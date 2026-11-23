@@ -1,0 +1,699 @@
+"""Rules engine: turns Sleeper + nflverse data into the weekly board.
+
+Each block is tagged with the CLAUDE.md decision rule it implements.
+"""
+from __future__ import annotations
+
+import statistics
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote_plus
+
+from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
+
+HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usual share
+HEALTHY_REL = 0.60
+SHARE_WINDOW = 4           # rule 1: last four healthy games
+SHARE_WEIGHTS = [4, 3, 2, 1]  # most recent first
+TEAM_WINDOW = 5            # rule 1: last five games for team/matchup context
+BIG_PASS_GAME = 45         # rule 3
+BIG_FAVOURITE = 7.0        # rule 2
+INACTIVES_BEFORE = timedelta(minutes=90)
+SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
+               "abdom", "pectoral", "chest", "achilles", "core")
+UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
+SKILL = ("RB", "WR", "TE")
+SLOT_ELIGIBLE = {
+    "QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
+    "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
+    "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
+}
+
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+@dataclass
+class Inputs:
+    season: int
+    week: int
+    league: dict
+    roster_name: str
+    roster_id: int
+    roster_players: list[str]          # Sleeper ids
+    starters: list[str]                # Sleeper ids in roster_positions order
+    reserve: list[str]
+    sleeper_players: dict
+    player_weeks: list[dict]           # nflverse, weeks < target week only
+    team_weeks: list[dict]
+    snaps: list[dict]
+    injuries: list[dict]               # nflverse report for the target week
+    schedule: list[dict]
+    injury_source: str                 # "sleeper" (live) or "nflverse" (replay)
+    refreshed: dict = field(default_factory=dict)
+    now: datetime | None = None
+
+
+# ---------------------------------------------------------------------------
+# Indexes
+# ---------------------------------------------------------------------------
+class Data:
+    def __init__(self, inp: Inputs):
+        self.inp = inp
+        w = inp.week
+        self.pw = [r for r in inp.player_weeks
+                   if r["season_type"] == "REG" and int(r["week"]) < w]
+        self.tw = [r for r in inp.team_weeks
+                   if r["season_type"] == "REG" and int(r["week"]) < w]
+        self.sn = [r for r in inp.snaps if r["game_type"] == "REG" and int(r["week"]) < w]
+
+        self.games = {}  # (team, week) -> game info from that team's side
+        for g in inp.schedule:
+            wk = int(g["week"])
+            ko = kickoff_utc(g)
+            spread, total = num(g["spread_line"], None), num(g["total_line"], None)
+            for side, opp, home in ((g["home_team"], g["away_team"], True),
+                                    (g["away_team"], g["home_team"], False)):
+                # nflverse spread_line is from the home side: positive = home favoured.
+                team_spread = None if spread is None else (spread if home else -spread)
+                self.games[(side, wk)] = {
+                    "game_id": g["game_id"], "opp": opp, "home": home, "kickoff": ko,
+                    "weekday_et": g["weekday"], "spread": team_spread, "total": total,
+                }
+
+        self.team = {}  # (team, week) -> team totals
+        for r in self.tw:
+            self.team[(r["team"], int(r["week"]))] = {
+                "att": num(r["attempts"]), "tgt": num(r["targets"]), "car": num(r["carries"]),
+            }
+
+        self.rows = defaultdict(dict)  # gsis -> week -> row
+        self.by_team_week = defaultdict(list)
+        self.name_index = defaultdict(list)  # (norm name, pos) -> [gsis]
+        last_team = {}
+        for r in self.pw:
+            gid, wk = r["player_id"], int(r["week"])
+            self.rows[gid][wk] = r
+            self.by_team_week[(r["team"], wk)].append(r)
+            key = (norm_name(r["player_display_name"]), r["position"])
+            if gid not in self.name_index[key]:
+                self.name_index[key].append(gid)
+            if wk >= last_team.get(gid, (0, ""))[0]:
+                last_team[gid] = (wk, r["team"])
+        self.last_team = {g: t for g, (_, t) in last_team.items()}
+
+        self.reported = {(norm_name(r["full_name"]), r["team"], int(r["week"]))
+                         for r in inp.injuries if r.get("report_status") and int(r["week"]) <= w}
+
+        self.snap = {}  # (norm name, team, week) -> offense pct
+        for r in self.sn:
+            self.snap[(norm_name(r["player"]), r["team"], int(r["week"]))] = num(r["offense_pct"])
+
+    # Sleeper id -> nflverse gsis id, by name + position, team as a tie-break.
+    def gsis_for(self, sp: dict) -> str | None:
+        if sp.get("gsis_id"):
+            return sp["gsis_id"].strip()
+        cands = self.name_index.get((norm_name(sp.get("full_name", "")), sp.get("position")), [])
+        if len(cands) == 1:
+            return cands[0]
+        team = nflverse_team(sp.get("team"))
+        for c in cands:
+            if self.last_team.get(c) == team:
+                return c
+        return cands[0] if cands else None
+
+
+# ---------------------------------------------------------------------------
+# Player history (rules 1 and 3)
+# ---------------------------------------------------------------------------
+def player_games(d: Data, gsis: str | None, name: str, team: str) -> list[dict]:
+    """Every team game before the target week, most recent first."""
+    out = []
+    for wk in range(d.inp.week - 1, 0, -1):
+        row = d.rows.get(gsis, {}).get(wk) if gsis else None
+        tm = row["team"] if row else team
+        if (tm, wk) not in d.team:
+            continue  # bye, or not on a team that played
+        snap = d.snap.get((norm_name(name), tm, wk))
+        tt = d.team[(tm, wk)]
+        tgts = num(row["targets"]) if row else 0.0
+        cars = num(row["carries"]) if row else 0.0
+        out.append({
+            "week": wk, "team": tm, "row": row, "snap": snap,
+            "played": (snap > 0) if snap is not None else row is not None,
+            "targets": tgts, "carries": cars,
+            "team_att": tt["att"], "team_tgt": tt["tgt"], "team_car": tt["car"],
+            "share": tgts / tt["tgt"] if tt["tgt"] else 0.0,
+            "carry_share": cars / tt["car"] if tt["car"] else 0.0,
+        })
+    # Healthy = a normal workload for him, so part-time roles still count.
+    snaps = [g["snap"] for g in out if g["snap"]]
+    cut = max(HEALTHY_FLOOR, HEALTHY_REL * statistics.median(snaps)) if snaps else HEALTHY_FLOOR
+    for g in out:
+        g["healthy"] = g["played"] and (g["snap"] is None or g["snap"] >= cut)
+    # Rule 4: a low-snap game followed by a missed game or an injury-report
+    # listing is most likely a game he left hurt, not his healthy role.
+    for i, g in enumerate(out):
+        if not g["healthy"] or g["snap"] is None or g["snap"] >= 0.75 * statistics.median(snaps):
+            continue
+        nxt = out[i - 1] if i > 0 else None
+        listed = (norm_name(name), g["team"], g["week"] + 1) in d.reported
+        if listed or (nxt is not None and not nxt["played"]):
+            g["healthy"], g["left_injured"] = False, True
+    return out
+
+
+def core_receivers(d: Data, team: str) -> dict[str, str]:
+    """Teammates with a 15%+ target share in the games they played: their
+    absence can inflate someone else's role (rule 3)."""
+    per = defaultdict(list)
+    names = {}
+    for wk in range(1, d.inp.week):
+        rows = d.by_team_week.get((team, wk), [])
+        tt = d.team.get((team, wk))
+        if not tt or not tt["tgt"]:
+            continue
+        for r in rows:
+            if num(r["targets"]) > 0:
+                per[r["player_id"]].append(num(r["targets"]) / tt["tgt"])
+                names[r["player_id"]] = r["player_display_name"]
+    return {g: names[g] for g, s in per.items() if len(s) >= 2 and statistics.mean(s) >= 0.15}
+
+
+def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str | None) -> list[str]:
+    out = []
+    for gid, name in core.items():
+        if gid == exclude:
+            continue
+        row = d.rows.get(gid, {}).get(wk)
+        snap = d.snap.get((norm_name(name), team, wk))
+        if (row is None or row["team"] != team) and (snap is None or snap < 0.1):
+            # Only count it if he was on this team around that week.
+            weeks = [w for w, r in d.rows.get(gid, {}).items() if r["team"] == team]
+            if weeks and min(weeks) < wk:
+                out.append(name)
+    return out
+
+
+def role(d: Data, gsis: str | None, name: str, team: str) -> dict:
+    """Weighted target and carry shares over the last four healthy, non-noise games."""
+    games = player_games(d, gsis, name, team)
+    core = core_receivers(d, team)
+    healthy = [g for g in games if g["healthy"]]
+    base_shares = [g["share"] for g in healthy]
+    for g in games:
+        g["noise"] = []
+        if g["team_att"] >= BIG_PASS_GAME:
+            g["noise"].append(f"team threw {int(g['team_att'])} passes")
+        missing = absent_core(d, g["team"], g["week"], core, gsis)
+        if missing and g["healthy"]:
+            others = [s for h, s in zip(healthy, base_shares) if h is not g]
+            if len(others) >= 2:
+                med = statistics.median(others)
+                if g["share"] > 1.5 * med and g["share"] - med >= 0.06:
+                    g["noise"].append(f"role inflated with {', '.join(missing)} out")
+
+    window = [g for g in healthy if not g["noise"]][:SHARE_WINDOW]
+    if len(window) < 2:  # too little clean data: fall back to noisy healthy games
+        window = healthy[:SHARE_WINDOW]
+    weights = SHARE_WEIGHTS[:len(window)]
+    wsum = sum(weights) or 1
+    share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
+    cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
+    plain = statistics.mean([g["share"] for g in window]) if window else 0.0
+    return {
+        "games": games, "window": window, "share": share, "carry_share": cshare,
+        "share_l4": plain,
+        "excluded": [{"week": g["week"], "reason": "; ".join(g["noise"])}
+                     for g in games if g["healthy"] and g["noise"]],
+        "unhealthy": [{"week": g["week"], "snap": g["snap"], "left_injured": g.get("left_injured", False)}
+                      for g in games if g["played"] and not g["healthy"]],
+        "missed": [g["week"] for g in games if not g["played"]],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Team projection (rule 2) and matchup nudge (rule 1)
+# ---------------------------------------------------------------------------
+def _recent_team(d: Data, team: str, before: int, key: str) -> float | None:
+    vals = [d.team[(team, w)][key] for w in range(before - 1, 0, -1) if (team, w) in d.team]
+    if key == "att":
+        clean = [v for v in vals if v < BIG_PASS_GAME]
+        vals = clean if len(clean) >= 3 else vals
+    vals = vals[:TEAM_WINDOW]
+    return statistics.mean(vals) if vals else None
+
+
+def _solve(rows: list[list[float]], ys: list[float]) -> list[float] | None:
+    """Least squares by normal equations + Gaussian elimination (tiny systems)."""
+    n = len(rows[0])
+    a = [[sum(r[i] * r[j] for r in rows) for j in range(n)] for i in range(n)]
+    b = [sum(r[i] * y for r, y in zip(rows, ys)) for i in range(n)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(a[r][c]))
+        if abs(a[p][c]) < 1e-9:
+            return None
+        a[c], a[p], b[c], b[p] = a[p], a[c], b[p], b[c]
+        for r in range(n):
+            if r != c:
+                f = a[r][c] / a[c][c]
+                a[r] = [x - f * y for x, y in zip(a[r], a[c])]
+                b[r] -= f * b[c]
+    return [b[i] / a[i][i] for i in range(n)]
+
+
+class TeamModel:
+    """Fits pass attempts (and carries) = a + b*recent avg + c*spread + d*total
+    on this season's earlier games, so favourites throw less once ahead."""
+
+    FALLBACK = {"att": [0.0, 1.0, -0.45, 0.1], "car": [0.0, 1.0, 0.45, 0.05]}
+
+    def __init__(self, d: Data):
+        self.d = d
+        self.coef = {}
+        self.fit_n = {}
+        for key in ("att", "car"):
+            X, y = [], []
+            for (team, wk), tt in d.team.items():
+                g = d.games.get((team, wk))
+                base = _recent_team(d, team, wk, key)
+                if g is None or base is None or g["spread"] is None or g["total"] is None:
+                    continue
+                if len([w for w in range(1, wk) if (team, w) in d.team]) < 2:
+                    continue
+                X.append([1.0, base, g["spread"], g["total"] - 44.0])
+                y.append(tt[key])
+            sol = _solve(X, y) if len(X) >= 40 else None
+            self.coef[key] = sol or self.FALLBACK[key]
+            self.fit_n[key] = len(X) if sol else 0
+
+    def project(self, team: str, week: int) -> dict:
+        g = self.d.games.get((team, week))
+        out = {"att": None, "car": None, "tgt": None,
+               "base_att": _recent_team(self.d, team, week, "att"),
+               "base_car": _recent_team(self.d, team, week, "car")}
+        if g is None or out["base_att"] is None:
+            return out
+        spread = g["spread"] or 0.0
+        total = (g["total"] or 44.0) - 44.0
+        for key, base in (("att", out["base_att"]), ("car", out["base_car"])):
+            a, b, c, dd = self.coef[key]
+            out[key] = max(15.0, a + b * base + c * spread + dd * total)
+        recent = [self.d.team[(team, w)] for w in range(week - 1, 0, -1) if (team, w) in self.d.team]
+        recent = recent[:TEAM_WINDOW]
+        ratio = (sum(t["tgt"] for t in recent) / sum(t["att"] for t in recent)) if recent else 0.95
+        out["tgt"] = out["att"] * ratio
+        return out
+
+
+def matchup_factor(d: Data, opp: str, pos: str, week: int) -> float:
+    """Opponent's targets allowed to this position over its last five games,
+    relative to the league. Capped at +/-10%: matchup only nudges (rule 1)."""
+    allowed = defaultdict(lambda: defaultdict(float))  # defence -> week -> targets
+    for r in d.pw:
+        if r["position"] == pos:
+            allowed[r["opponent_team"]][int(r["week"])] += num(r["targets"])
+    games_played = defaultdict(set)
+    for (team, wk) in d.team:
+        g = d.games.get((team, wk))
+        if g:
+            games_played[g["opp"]].add(wk)
+    league = [allowed[t][w] for t in games_played for w in games_played[t]]
+    if not league:
+        return 1.0
+    avg = statistics.mean(league)
+    weeks = sorted(games_played.get(opp, []), reverse=True)[:TEAM_WINDOW]
+    if not weeks or not avg:
+        return 1.0
+    ratio = statistics.mean([allowed[opp][w] for w in weeks]) / avg
+    return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))
+
+
+# ---------------------------------------------------------------------------
+# Scoring
+# ---------------------------------------------------------------------------
+def rec_points(r: dict, s: dict, pos: str) -> float:
+    rec = num(r["receptions"])
+    pts = s.get("rec", 0) * rec + s.get("rec_yd", 0) * num(r["receiving_yards"]) \
+        + s.get("rec_td", 0) * num(r["receiving_tds"])
+    if pos == "TE":
+        pts += s.get("bonus_rec_te", 0) * rec
+    return pts
+
+
+def rush_points(r: dict, s: dict) -> float:
+    return s.get("rush_yd", 0) * num(r["rushing_yards"]) + s.get("rush_td", 0) * num(r["rushing_tds"])
+
+
+def total_points(r: dict, s: dict, pos: str) -> float:
+    return (rec_points(r, s, pos) + rush_points(r, s)
+            + s.get("pass_yd", 0) * num(r["passing_yards"]) + s.get("pass_td", 0) * num(r["passing_tds"])
+            + s.get("pass_int", 0) * num(r["passing_interceptions"])
+            + s.get("fum_lost", 0) * num(r["fumbles_lost_total"]))
+
+
+def position_rates(d: Data, s: dict) -> dict:
+    tot = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
+    for r in d.pw:
+        t = tot[r["position"]]
+        t[0] += rec_points(r, s, r["position"]); t[1] += num(r["targets"])
+        t[2] += rush_points(r, s); t[3] += num(r["carries"])
+    return {p: (t[0] / t[1] if t[1] else 1.5, t[2] / t[3] if t[3] else 0.6) for p, t in tot.items()}
+
+
+# ---------------------------------------------------------------------------
+# Board
+# ---------------------------------------------------------------------------
+def _status(inp: Inputs, d: Data, sp: dict, gsis: str | None) -> dict:
+    """Injury status from Sleeper (live) or the nflverse report (replay)."""
+    rep = None
+    for r in inp.injuries:
+        if int(r["week"]) == inp.week and (r["gsis_id"] == gsis or (
+                norm_name(r["full_name"]) == norm_name(sp.get("full_name", ""))
+                and r["team"] == nflverse_team(sp.get("team")))):
+            rep = r
+    if inp.injury_source == "sleeper":
+        status = sp.get("injury_status")
+        body = sp.get("injury_body_part") or (rep or {}).get("report_primary_injury")
+    else:
+        status = (rep or {}).get("report_status") or None
+        body = (rep or {}).get("report_primary_injury") or None
+    return {
+        "status": status or None, "body_part": body or None,
+        "practice": (rep or {}).get("practice_status") or None,
+        "source": "Sleeper" if inp.injury_source == "sleeper" else "nflverse report",
+    }
+
+
+def _available(p: dict) -> bool:
+    return not p["bye"] and not p["on_ir"] and not p.get("inactive") \
+        and p["injury"]["status"] not in UNAVAILABLE \
+        and p["injury"]["status"] != "Doubtful"
+
+
+def build_board(inp: Inputs) -> dict:
+    d = Data(inp)
+    s = inp.league.get("scoring_settings", {})
+    tm = TeamModel(d)
+    prior = position_rates(d, s)
+    wk = inp.week
+    slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
+
+    week_games = [g for (t, w), g in d.games.items() if w == wk]
+    first_lock = min(g["kickoff"] for g in week_games) if week_games else None
+
+    current_slot = {}
+    for i, pid in enumerate(inp.starters):
+        if pid and pid != "0" and i < len(slots):
+            current_slot[pid] = slots[i]
+
+    players = []
+    role_cache = {}
+    for pid in inp.roster_players:
+        sp = inp.sleeper_players.get(pid, {})
+        pos = sp.get("position") or ("DEF" if pid.isalpha() else "?")
+        name = sp.get("full_name") or (f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip()
+                                       if pos == "DEF" else pid)
+        team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+        gsis = d.gsis_for(sp) if pos not in ("DEF", "K") else None
+        g = d.games.get((team, wk))
+        p = {
+            "id": pid, "name": name, "pos": pos, "team": team,
+            "slot": current_slot.get(pid, "IR" if pid in inp.reserve else "BN"),
+            "on_ir": pid in inp.reserve, "bye": g is None,
+            "opp": g["opp"] if g else None, "home": g["home"] if g else None,
+            "game_id": g["game_id"] if g else None,
+            "kickoff_utc": iso(g["kickoff"]) if g else None,
+            "kickoff_sast": sast(g["kickoff"]) if g else None,
+            "weekday_et": g["weekday_et"] if g else None,
+            "spread": g["spread"] if g else None, "total": g["total"] if g else None,
+            "implied": (round(g["total"] / 2 + g["spread"] / 2, 1)
+                        if g and g["total"] is not None and g["spread"] is not None else None),
+            "injury": _status(inp, d, sp, gsis),
+            "news_url": "https://news.google.com/search?q=" + quote_plus(f"{name} {team or ''} NFL"),
+            "flags": [], "exp_targets": None, "exp_carries": None, "exp_pts": None,
+            "share_l4": None, "weighted_share": None, "recent_pts": None,
+            "_ko": g["kickoff"] if g else None,
+        }
+        if g is None:
+            p["flags"].append({"code": "bye", "level": "high", "text": f"Bye in Week {wk}"})
+
+        if pos in SKILL + ("QB",) and team:
+            r = role(d, gsis, name, team)
+            role_cache[pid] = r
+            p["share_l4"] = round(r["share_l4"], 3)
+            p["weighted_share"] = round(r["share"], 3)
+            p["window_weeks"] = [x["week"] for x in r["window"]]
+            p["excluded_games"] = r["excluded"]
+            pts = [total_points(x["row"], s, pos) for x in r["window"] if x["row"]]
+            p["recent_pts"] = round(statistics.mean(pts), 1) if pts else None
+            recent = [x for x in r["games"]][:4]
+            if recent and not any(x["played"] for x in recent):
+                last = next((x["week"] for x in r["games"] if x["played"]), None)
+                p["inactive"] = True
+                p["flags"].append({"code": "inactive", "level": "high",
+                                   "text": f"Hasn't played since Week {last}" if last else "No games this season"})
+            for e in r["excluded"]:  # rule 3
+                p["flags"].append({"code": "noise", "level": "info",
+                                   "text": f"Week {e['week']} left out of averages: {e['reason']}"})
+            if g and pos in SKILL:
+                proj = tm.project(team, wk)
+                if proj["tgt"] is not None:
+                    mf = matchup_factor(d, g["opp"], pos, wk)
+                    et = r["share"] * proj["tgt"] * mf
+                    ec = r["carry_share"] * proj["car"]
+                    w = r["window"]
+                    rp = sum(rec_points(x["row"], s, pos) for x in w if x["row"])
+                    rt = sum(x["targets"] for x in w)
+                    up = sum(rush_points(x["row"], s) for x in w if x["row"])
+                    uc = sum(x["carries"] for x in w)
+                    ppt0, ppc0 = prior.get(pos, (1.5, 0.6))
+                    ppt = (rp + ppt0 * 15) / (rt + 15)
+                    ppc = (up + ppc0 * 25) / (uc + 25)
+                    p.update({
+                        "exp_targets": round(et, 1), "exp_carries": round(ec, 1),
+                        "exp_pts": round(et * ppt + ec * ppc, 1), "matchup": round(mf, 2),
+                        "team_pass_att": round(proj["att"], 1),
+                        "team_pass_att_recent": round(proj["base_att"], 1),
+                    })
+        players.append(p)
+
+    # ---- rule 2: depth on a big favourite -----------------------------------
+    for p in players:
+        if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
+            continue
+        rank, ahead = _depth_rank(inp, d, p, role_cache)
+        p["depth_rank"] = rank
+        limit = 3 if p["pos"] == "WR" else 2
+        if rank >= limit:
+            label = {3: "third", 4: "fourth", 5: "fifth"}.get(rank, f"#{rank}") if p["pos"] == "WR" \
+                else {2: "second", 3: "third"}.get(rank, f"#{rank}")
+            p["flags"].append({
+                "code": "volume_risk", "level": "high",
+                "text": (f"Volume risk: {label} {p['pos']} (behind {', '.join(ahead)}) on a "
+                         f"{p['spread']:g}-point favourite; favourites throw less once ahead"),
+            })
+
+    # ---- rule 4: injuries ---------------------------------------------------
+    for p in players:
+        st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
+        if st:
+            lvl = "high" if st in UNAVAILABLE or st == "Doubtful" else "medium"
+            txt = f"{st}" + (f" ({body})" if body else "")
+            if p["injury"]["practice"]:
+                txt += f"; practice: {p['injury']['practice']}"
+            if st == "Questionable":
+                txt += ". Ranked on his healthy role; check inactives 90 min before kickoff"
+            p["flags"].append({"code": "injury", "level": lvl, "text": txt})
+        if any(k in body.lower() for k in SOFT_TISSUE) and st not in UNAVAILABLE:
+            p["flags"].append({"code": "reaggravation", "level": "medium",
+                               "text": f"{body} injury: can still sit after warmups even if active"})
+
+    # ---- lineup ---------------------------------------------------------------
+    by_id = {p["id"]: p for p in players}
+    lineup = _best_lineup(players, slots, inp.starters)
+    swaps = _late_swaps(players, slots, lineup, inp.starters, first_lock)
+    for sw in swaps:  # rule 5: adopt a free (or near-free) rearrangement
+        if sw.get("apply"):
+            lineup = sw["lineup"]
+    lineup_out = [{"slot": sl, "player_id": pid} for sl, pid in lineup]
+    started = {pid for _, pid in lineup if pid}
+    for p in players:
+        p["suggested"] = "start" if p["id"] in started else "bench"
+
+    # ---- rule 6: byes and playoffs -------------------------------------------
+    byes = _bye_grid(d, players, wk, started | {pid for pid in inp.starters if pid in by_id})
+
+    for p in players:
+        p.pop("_ko", None)
+    for sw in swaps:
+        sw.pop("lineup", None)
+        sw.pop("apply", None)
+
+    return {
+        "season": inp.season, "week": wk,
+        "generated_at": iso(inp.now or datetime.now(timezone.utc)),
+        "league": {"name": inp.league.get("name"), "roster_positions": inp.league["roster_positions"]},
+        "team": {"name": inp.roster_name, "roster_id": inp.roster_id},
+        "first_lock_utc": iso(first_lock), "first_lock_sast": sast(first_lock) if first_lock else None,
+        "sources": inp.refreshed,
+        "model": {"pass_att_coef": [round(x, 3) for x in tm.coef["att"]], "fit_games": tm.fit_n["att"]},
+        "players": players,
+        "lineup": lineup_out,
+        "late_swap": swaps,
+        "byes": byes,
+    }
+
+
+def _depth_rank(inp: Inputs, d: Data, p: dict, role_cache: dict) -> tuple[int, list[str]]:
+    """Rank among the team's available players at the position by weighted share."""
+    team, pos = p["team"], p["pos"]
+    seen = {}
+    for (t, w), rows in d.by_team_week.items():
+        if t == team and w >= inp.week - 6:
+            for r in rows:
+                if r["position"] == pos and d.last_team.get(r["player_id"]) == team:
+                    seen[r["player_id"]] = r["player_display_name"]
+    out_names = _unavailable_names(inp, team)
+    shares = []
+    for gid, name in seen.items():
+        if norm_name(name) in out_names:
+            continue
+        r = role(d, gid, name, team)
+        if r["window"]:
+            shares.append((r["share"], name))
+    mine = role_cache[p["id"]]["share"] if p["id"] in role_cache else 0.0
+    ahead = sorted([n for sh, n in shares if sh > mine and norm_name(n) != norm_name(p["name"])])
+    return len(ahead) + 1, ahead
+
+
+def _unavailable_names(inp: Inputs, team: str) -> set[str]:
+    out = set()
+    if inp.injury_source == "sleeper":
+        for sp in inp.sleeper_players.values():
+            if nflverse_team(sp.get("team")) == team and (
+                    sp.get("injury_status") in UNAVAILABLE or sp.get("status") in ("Inactive", "Injured Reserve")):
+                out.add(norm_name(sp.get("full_name", "")))
+    for r in inp.injuries:
+        if int(r["week"]) == inp.week and r["team"] == team and r["report_status"] == "Out":
+            out.add(norm_name(r["full_name"]))
+    return out
+
+
+def _score(p: dict, current: set[str]) -> float:
+    if p["pos"] in SKILL:
+        return p["exp_pts"] or 0.0
+    # QB/K/DEF have no projection model in v1: keep the Sleeper starter.
+    return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("recent_pts") or 0) / 100
+
+
+def _fill(players: list[dict], slots: list[str], current: set[str],
+          fixed: dict[int, str] | None = None, exclude: set[str] = frozenset()) -> list[tuple[str, str | None]]:
+    fixed = fixed or {}
+    pool = [p for p in players if _available(p) and p["id"] not in exclude
+            and p["id"] not in fixed.values()]
+    pool.sort(key=lambda p: -_score(p, current))
+    assign: dict[int, str | None] = dict(fixed)
+    order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
+    used = set(fixed.values())
+    for i in order:
+        if i in assign:
+            continue
+        el = SLOT_ELIGIBLE.get(slots[i], set())
+        pick = next((p for p in pool if p["pos"] in el and p["id"] not in used), None)
+        assign[i] = pick["id"] if pick else None
+        if pick:
+            used.add(pick["id"])
+    return [(slots[i], assign[i]) for i in range(len(slots))]
+
+
+def _best_lineup(players, slots, starters):
+    return _fill(players, slots, set(starters))
+
+
+def _skill_total(lineup, by_id) -> float:
+    return sum(by_id[pid]["exp_pts"] or 0 for _, pid in lineup
+               if pid and by_id[pid]["pos"] in SKILL)
+
+
+def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
+    """Rule 5: for each questionable starter, a later-kickoff backup and the
+    slot to put him in so that backup can replace him."""
+    by_id = {p["id"]: p for p in players}
+    current = set(starters)
+    best_total = _skill_total(lineup, by_id)
+    started = [pid for _, pid in lineup if pid]
+    weakest = min((by_id[x]["exp_pts"] or 0 for x in started if by_id[x]["pos"] in SKILL), default=0)
+    out = []
+    for q in players:
+        if q["injury"]["status"] != "Questionable" or not q["_ko"] or not _available(q):
+            continue
+        is_starter = q["id"] in started
+        close_call = q["pos"] in SKILL and (q["exp_pts"] or 0) >= 0.85 * weakest
+        if not is_starter and not close_call:
+            continue
+        entry = {
+            "player_id": q["id"], "name": q["name"], "kickoff_utc": q["kickoff_utc"],
+            "in_suggested_lineup": is_starter,
+            "kickoff_sast": q["kickoff_sast"],
+            "hours_after_first_lock": round((q["_ko"] - first_lock).total_seconds() / 3600, 1),
+            "inactives_sast": sast(q["_ko"] - INACTIVES_BEFORE),
+            "backup": None,
+        }
+        options = []
+        for b in players:
+            if b["id"] == q["id"] or not _available(b) or b["pos"] not in SKILL or not b["_ko"]:
+                continue
+            if b["_ko"] < q["_ko"]:
+                continue  # locked before we learn whether q is active
+            for i, sl in enumerate(slots):
+                el = SLOT_ELIGIBLE.get(sl, set())
+                if q["pos"] in el and b["pos"] in el:
+                    lu = _fill(players, slots, current, fixed={i: q["id"]}, exclude={b["id"]})
+                    if q["id"] not in [pid for _, pid in lu]:
+                        continue
+                    cost = best_total - _skill_total(lu, by_id)
+                    options.append((round(cost, 1), -(b["exp_pts"] or 0), b, sl, lu))
+        if options:
+            options.sort(key=lambda o: (o[0], o[1]))
+            cost, _, b, sl, lu = options[0]
+            entry["backup"] = {
+                "player_id": b["id"], "name": b["name"], "slot": sl,
+                "kickoff_sast": b["kickoff_sast"], "weekday_et": b["weekday_et"],
+                "game_id": b["game_id"], "cost_pts": max(cost, 0.0),
+            }
+            entry["text"] = (
+                ("" if is_starter else f"Close call on the bench ({q['exp_pts']} vs {weakest} for the weakest starter). If you start him: ")
+                + f"Start {q['name']} at {sl}. If he's inactive (list out ~{entry['inactives_sast']} SAST), "
+                f"swap in {b['name']} ({b['weekday_et']} game, {b['kickoff_sast']} SAST)."
+                + (f" Keeping {b['name']} on the bench as the backup costs about {cost:.1f} projected points."
+                   if cost > 0.05 else ""))
+            entry["apply"] = is_starter and cost <= 1.0
+            entry["lineup"] = lu
+        else:
+            entry["text"] = (f"No bench player kicks off after {q['name']}. "
+                             f"If he's ruled out, his slot locks empty: decide before "
+                             f"{sast(min(p['_ko'] for p in players if p['_ko']))} SAST or pick up a later free agent.")
+        out.append(entry)
+    return out
+
+
+def _bye_grid(d: Data, players: list[dict], week: int, starters: set[str]) -> dict:
+    weeks = list(range(week, 18))
+    rows, clashes = [], []
+    for p in players:
+        cells = []
+        for w in weeks:
+            g = d.games.get((p["team"], w)) if p["team"] else None
+            cells.append({"week": w, "bye": g is None,
+                          "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])})
+        rows.append({"player_id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"],
+                     "starter": p["id"] in starters, "cells": cells,
+                     "playoffs": [c for c in cells if c["week"] >= 15]})
+    for i, w in enumerate(weeks):
+        out = [r for r in rows if r["starter"] and r["cells"][i]["bye"]]
+        if len(out) >= 2:
+            clashes.append({"week": w, "players": [r["name"] for r in out],
+                            "text": f"Week {w}: {' and '.join(r['name'] for r in out)} share a bye"})
+    return {"weeks": weeks, "rows": rows, "clashes": clashes}

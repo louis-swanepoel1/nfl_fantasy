@@ -1,0 +1,4 @@
+.cache/
+__pycache__/
+data/replay_*.json
+data/board.json

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fantasy Coach</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5d6673; --line: #e2e5ea;
+  --accent: #1f6feb; --start: #1a7f37; --bench: #8c959f;
+  --high: #c62828; --high-bg: #fdecea; --med: #9a6700; --med-bg: #fff4d6; --info: #57606a; --info-bg: #eef1f4;
+  --bye: #fdecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --card: #161b22; --ink: #e6edf3; --muted: #9aa4af; --line: #2a313b;
+    --accent: #4c8dff; --start: #3fb950; --bench: #6e7781;
+    --high: #ff7b72; --high-bg: #3a1d1d; --med: #e3b341; --med-bg: #3a2f12; --info: #a5b0bb; --info-bg: #21262d;
+    --bye: #3a1d1d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 12px 16px 48px; }
+header h1 { font-size: 20px; margin: 4px 0 2px; }
+.sub { color: var(--muted); font-size: 13px; }
+nav { display: flex; gap: 8px; margin: 14px 0; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+nav button { flex: 1; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  color: var(--ink); font: inherit; font-weight: 600; }
+nav button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+.lineup { width: 100%; border-collapse: collapse; }
+.lineup td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.lineup tr:first-child td { border-top: 0; }
+.slot { font-weight: 700; color: var(--muted); width: 48px; font-size: 13px; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.change { font-size: 12px; font-weight: 600; color: var(--accent); }
+.player { border-top: 1px solid var(--line); padding: 10px 0; }
+.player:first-of-type { border-top: 0; }
+.prow { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pname { font-weight: 700; }
+.pname a { color: inherit; }
+.meta { color: var(--muted); font-size: 13px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  border: 1px solid var(--line); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
+.badge.start { color: var(--start); border-color: var(--start); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0; }
+.stat { background: var(--bg); border-radius: 8px; padding: 4px 6px; }
+.stat b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+.flag { font-size: 13px; border-radius: 8px; padding: 4px 8px; margin-top: 4px; }
+.flag.high { background: var(--high-bg); color: var(--high); }
+.flag.medium { background: var(--med-bg); color: var(--med); }
+.flag.info { background: var(--info-bg); color: var(--info); }
+.swap { padding: 8px 0; border-top: 1px solid var(--line); }
+.swap:first-of-type { border-top: 0; }
+.gridwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.grid { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 13px; }
+.grid th, .grid td { border-bottom: 1px solid var(--line); padding: 6px 3px; text-align: center; white-space: nowrap; }
+.grid th:first-child, .grid td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+.grid th.po { color: var(--accent); }
+.grid td.bye { background: var(--bye); color: var(--high); font-weight: 700; }
+.grid tr.bench td:first-child { color: var(--muted); }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.sources { font-size: 13px; color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
+.empty { color: var(--muted); font-size: 14px; }
+.legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Fantasy Coach</h1>
+    <div class="sub" id="subtitle">Loading board…</div>
+    <details id="srcbox"><summary>Data last refreshed</summary><ul class="sources" id="sources"></ul></details>
+  </header>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="week">This week</button>
+    <button role="tab" aria-selected="false" data-tab="byes">Byes &amp; playoffs</button>
+  </nav>
+  <div id="week"></div>
+  <div id="byes" hidden></div>
+</main>
+<script>
+const TZ = "Africa/Johannesburg";
+const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
+const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const short = iso => fmt(iso, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const abbr = name => { const parts = String(name).split(" "); return parts.length > 1 && !/Chiefs|Bills|DEF/.test(name) ? parts[0][0] + ". " + parts.slice(1).join(" ") : name; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pct = x => x == null ? "–" : Math.round(x * 100) + "%";
+const n1 = x => x == null ? "–" : x.toFixed(1);
+const sgn = x => x == null ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "PK");  // team spread: favoured = negative line
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.getElementById("week").hidden = b.dataset.tab !== "week";
+  document.getElementById("byes").hidden = b.dataset.tab !== "byes";
+  try { localStorage.setItem("tab", b.dataset.tab); } catch (e) {}
+});
+try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
+
+fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(render).catch(err => {
+  document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
+});
+
+function render(b) {
+  const P = Object.fromEntries(b.players.map(p => [p.id, p]));
+  document.getElementById("title").textContent = `${b.team.name} · Week ${b.week}`;
+  document.getElementById("subtitle").textContent =
+    `First lock ${when(b.first_lock_utc)} SAST · built ${when(b.generated_at)} SAST`;
+  document.getElementById("sources").innerHTML = Object.entries(b.sources).map(([k, v]) =>
+    `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
+
+  // ---- This week -------------------------------------------------------
+  const cur = new Set(b.players.filter(p => !["BN", "IR"].includes(p.slot)).map(p => p.id));
+  const lineupRows = b.lineup.map(l => {
+    const p = P[l.player_id];
+    if (!p) return `<tr><td class="slot">${esc(l.slot)}</td><td class="empty">No eligible player</td><td></td></tr>`;
+    const ch = cur.has(p.id) ? "" : `<div class="change">Start (bench in Sleeper)</div>`;
+    const warn = p.flags.filter(f => f.level === "high" || f.code === "injury").length ? " ⚠︎" : "";
+    return `<tr><td class="slot">${esc(l.slot)}</td>
+      <td><b>${esc(p.name)}</b>${warn} <span class="meta">${esc(p.pos)} ${esc(p.team)} · ${p.kickoff_utc ? short(p.kickoff_utc) : "BYE"}</span>${ch}</td>
+      <td class="num">${p.exp_pts != null ? n1(p.exp_pts) + " pts" : '<span class="meta">kept</span>'}</td></tr>`;
+  }).join("");
+  const started = new Set(b.lineup.map(l => l.player_id));
+  const benchNow = [...cur].filter(id => !started.has(id) && P[id]).map(id => esc(P[id].name));
+
+  const swaps = b.late_swap.length ? b.late_swap.map(s =>
+    `<div class="swap"><b>${esc(s.name)}</b> <span class="meta">kicks off ${when(s.kickoff_utc)} SAST,
+      ${s.hours_after_first_lock}h after first lock</span><div>${esc(s.text)}</div></div>`).join("")
+    : `<p class="empty">No questionable starters this week.</p>`;
+
+  const order = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
+  const players = [...b.players].sort((a, c) =>
+    (started.has(c.id) - started.has(a.id)) || (order[a.pos] - order[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
+  const cards = players.map(p => {
+    const opp = p.opp ? (p.home ? "vs " : "@ ") + p.opp : "BYE";
+    const inj = p.injury.status ? ` · <b>${esc(p.injury.status)}</b>` : "";
+    const skill = ["RB", "WR", "TE"].includes(p.pos);
+    const stats = skill ? `<div class="stats">
+        <div class="stat"><b>${pct(p.share_l4)}</b><span>Tgt share L4</span></div>
+        <div class="stat"><b>${n1(p.exp_targets)}</b><span>Exp targets</span></div>
+        <div class="stat"><b>${n1(p.exp_pts)}</b><span>Exp pts</span></div>
+        <div class="stat"><b>${sgn(p.spread)} / ${p.total ?? "–"}</b><span>Spread / total</span></div>
+      </div>` : `<div class="stats">
+        <div class="stat"><b>${p.recent_pts != null ? n1(p.recent_pts) : "–"}</b><span>${p.pos === "QB" ? "Avg pts L4" : "—"}</span></div>
+        <div class="stat"><b>${sgn(p.spread)}</b><span>Spread</span></div>
+        <div class="stat"><b>${p.total ?? "–"}</b><span>Total</span></div>
+        <div class="stat"><b>${p.implied ?? "–"}</b><span>Team implied</span></div>
+      </div>`;
+    const flags = p.flags.map(f => `<div class="flag ${f.level}">${esc(f.text)}</div>`).join("");
+    return `<div class="player">
+      <div class="prow"><div class="pname"><a href="${esc(p.news_url)}" target="_blank" rel="noopener">${esc(p.name)}</a>
+        <span class="badge">${esc(p.slot)}</span>${started.has(p.id) ? '<span class="badge start">START</span>' : ""}</div>
+        <div class="meta">${esc(p.pos)} · ${esc(p.team ?? "")}</div></div>
+      <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}</div>
+      ${stats}${flags}</div>`;
+  }).join("");
+
+  document.getElementById("week").innerHTML = `
+    <section class="card"><h2>Suggested lineup</h2><table class="lineup">${lineupRows}</table>
+      ${benchNow.length ? `<p class="meta">Bench vs your Sleeper lineup: ${benchNow.join(", ")}</p>` : ""}
+      <p class="legend">RB/WR/TE ranked on expected targets × team pass volume, then expected points. QB/K/DEF kept as set in Sleeper unless unavailable. Check news before each lock.</p></section>
+    <section class="card"><h2>Late swap</h2>${swaps}</section>
+    <section class="card"><h2>Roster</h2>${cards}
+      <p class="legend">Tap a name for news. Spread is the team's line (−7 = favoured by 7).</p></section>`;
+
+  // ---- Byes & playoffs ---------------------------------------------------
+  const by = b.byes;
+  const head = `<tr><th>Player</th>${by.weeks.map(w => `<th class="${w >= 15 ? "po" : ""}">W${w}</th>`).join("")}</tr>`;
+  const rows = by.rows.map(r => `<tr class="${r.starter ? "" : "bench"}"><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${
+    r.cells.map(c => c.bye ? `<td class="bye">BYE</td>` : `<td>${esc(c.opp)}</td>`).join("")}</tr>`).join("");
+  const clashes = by.clashes.length ? by.clashes.map(c => `<div class="flag high">${esc(c.text)}</div>`).join("")
+    : `<p class="empty">No weeks with two or more starters on bye.</p>`;
+  document.getElementById("byes").innerHTML = `
+    <section class="card"><h2>Bye clashes</h2>${clashes}<p class="legend">Starters = suggested lineup plus your current Sleeper starters. Check before any waiver bid.</p></section>
+    <section class="card"><h2>Weeks ${by.weeks[0]}–17</h2><div class="gridwrap"><table class="grid">${head}${rows}</table></div>
+      <p class="legend">Weeks 15–17 (blue) are the fantasy playoffs. Grey names are bench players.</p></section>`;
+}
+</script>
+</body>
+</html>

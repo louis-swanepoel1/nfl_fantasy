@@ -3,9 +3,9 @@
 A phone-first helper for my Sleeper fantasy football league. It reads league and NFL data, ranks my players and flags the risks behind start/sit and waiver calls. It never changes my lineup: Sleeper's API is read-only.
 
 ## League (orientation only: read live settings from Sleeper)
-- Full PPR. Lineup: QB, RB, WR, WR, TE, FLEX (W/R/T), FLEX (W/R/T), K, DEF, plus IR slots.
-- Kicker scoring is distance-weighted: long field goals are worth more.
-- FAAB waivers with a limited budget.
+- Full PPR. Lineup: QB, RB, WR, WR, TE, FLEX (W/R/T), FLEX (W/R/T), K, DEF, four bench spots and one IR slot.
+- Kicker scoring is distance-weighted: 3 points up to 39 yards, 4 for 40–49, 5 for 50+; a miss is −1.
+- FAAB waivers with a $250 budget.
 - Fantasy playoffs are Weeks 15–17. The top six teams go to the upper bracket.
 - Keeper league: two keepers a season.
 - Pull `roster_positions` and `scoring_settings` from the league endpoint instead of hard-coding them.
@@ -23,7 +23,7 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 
 ## Data
 - **Sleeper API** (free, read-only, no key): `https://api.sleeper.app/v1`. Endpoints: `/state/nfl`, `/league/{id}`, `/league/{id}/rosters`, `/league/{id}/users`, `/league/{id}/matchups/{week}`, `/league/{id}/transactions/{week}`. Fetch `/players/nfl` at most once a day because it's large. Stay well under 1,000 calls a minute.
-- **nflverse** (free, on GitHub): weekly player stats (targets, target share, air yards), snap counts, and schedules with kickoff times and spread/total lines. Confirm the current season is published before relying on it.
+- **nflverse** (free, on GitHub): weekly player stats (`stats_player/stats_player_week_{season}.csv`), team stats (`stats_team/stats_team_week_{season}.csv`), snap counts, injury reports, and schedules with kickoff times and spread/total lines (`nfldata/data/games.csv`, kickoffs in ET). Confirm the current season is published before relying on it.
 - Store kickoffs in UTC and show them in SAST (Africa/Johannesburg). ET kickoffs shift by an hour in SAST when US clocks change.
 
 ## v1 (ship before Week 12's Thursday games)
@@ -31,7 +31,8 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
   - **This week:** every rostered player with slot, opponent, kickoff (SAST), injury status, target share (last 4), team spread and total, expected targets and flags. Then a suggested lineup and late-swap notes.
   - **Byes and playoffs:** a Weeks 12–17 grid showing bye clashes and playoff opponents.
 - A Python script builds `data/board.json`. A scheduled GitHub Action runs it every few hours from Thursday to Monday. The page only reads that file.
-- `config.json` holds the league ID and my roster ID. No secrets are needed.
+- `config.json` holds the league ID and my roster ID (11, "Questionable at Best"). No secrets are needed.
+- Some weeks start before Thursday (Week 12 of 2026 opens on Wednesday). The Action also runs once a day on Tuesday and Wednesday.
 
 ## Acceptance test
 Replay Week 11 of 2026 using data from before kickoff. The board must surface what we missed:
@@ -39,6 +40,19 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - Flournoy as the third receiver on a big favourite
 - McConkey's later kickoff, with a Monday-night fallback
 - Pickens and Flournoy sharing the Week 14 bye
+
+## How v1 applies the rules
+- **Healthy game:** at least 20% of snaps and at least 60% of the player's usual snap share. A low-snap game followed by a missed game or an injury-report listing counts as a game he left hurt, and is left out.
+- **Inflated role:** a core teammate (15%+ target share) was out and the player's share was over 1.5× his usual, and at least 6 points higher.
+- **Pass attempts:** fitted on this season's earlier games, from the team's last five games (45+ pass games left out), the spread and the total.
+- **Matchup:** targets the opponent allowed to the position over its last five games, capped at ±10%.
+- **Lineup:** RB/WR/TE ranked by expected points (expected targets and carries × the player's points per touch, shrunk toward the position average). QB, K and DEF are kept as set in Sleeper unless unavailable.
+- **Late swap:** covers questionable starters, and questionable bench players within 15% of the weakest starter. The suggested lineup adopts a rearrangement only when it costs 1 projected point or less.
+
+## Running it
+- `python scripts/build_board.py` builds `data/board.json` for the current week. Use `--week N` to choose a week, or `--replay N` for a pre-kickoff replay.
+- `python -m unittest discover tests` runs the Week 11 acceptance replay against live data.
+- `.github/workflows/board.yml` builds and deploys to GitHub Pages (Source: GitHub Actions).
 
 ## Working agreement
 - Build in small slices. Run each slice against live data before calling it done.

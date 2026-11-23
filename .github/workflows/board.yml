@@ -1,0 +1,58 @@
+name: Build board and deploy Pages
+
+on:
+  schedule:
+    # Every 3 hours Thursday to Monday (UTC), plus once a day Tuesday and
+    # Wednesday for injury reports and the odd Wednesday game.
+    - cron: "17 */3 * * 0,1,4,5,6"
+    - cron: "17 6 * * 2,3"
+  push:
+    paths: ["scripts/**", "index.html", "config.json", ".github/workflows/board.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore data cache (Sleeper players fetched at most once a day)
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Build data/board.json
+        run: python scripts/build_board.py
+      - name: Week 11 acceptance replay
+        continue-on-error: true
+        run: python -m unittest discover tests -v
+      - name: Assemble site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/board.json _site/data/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
