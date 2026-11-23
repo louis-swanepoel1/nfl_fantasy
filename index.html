@@ -84,6 +84,7 @@ table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
     <div class="sub" id="subtitle">Loading board…</div>
     <details id="srcbox"><summary>Data last refreshed</summary><ul class="sources" id="sources"></ul></details>
   </header>
+  <div id="alerts"></div>
   <nav role="tablist">
     <button role="tab" aria-selected="true" data-tab="week">This week</button>
     <button role="tab" aria-selected="false" data-tab="byes">Byes</button>
@@ -111,7 +112,13 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 });
 try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
 
-fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(render).catch(err => {
+fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => {
+  try { render(b); } catch (err) {
+    // A render bug must not leave a blank page: show the error and what still loaded.
+    document.getElementById("alerts").innerHTML = `<div class="flag high">Part of the page failed to draw: ${esc(err.message)}</div>`;
+    console.error(err);
+  }
+}).catch(err => {
   document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
 });
 
@@ -120,6 +127,11 @@ function render(b) {
   document.getElementById("title").textContent = `${b.team.name} · Week ${b.week}`;
   document.getElementById("subtitle").textContent =
     `First lock ${when(b.first_lock_utc)} SAST · built ${when(b.generated_at)} SAST`;
+  // Stale board or partial build: say so instead of failing quietly.
+  const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
+  const alerts = (b.warnings || []).map(w => `<div class="flag medium">${esc(w)}</div>`);
+  if (ageH > 8) alerts.unshift(`<div class="flag high">This board is ${Math.round(ageH)} hours old. The scheduled update may have failed: check the Actions tab on GitHub.</div>`);
+  document.getElementById("alerts").innerHTML = alerts.join("");
   document.getElementById("sources").innerHTML = Object.entries(b.sources).map(([k, v]) =>
     `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
 

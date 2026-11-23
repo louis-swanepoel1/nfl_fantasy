@@ -71,6 +71,8 @@ class Inputs:
     waiver: dict | None = None         # league-wide context for the waivers view
     refreshed: dict = field(default_factory=dict)
     now: datetime | None = None
+    warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
+    id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
 
 
 # ---------------------------------------------------------------------------
@@ -127,16 +129,27 @@ class Data:
                 last_team[gid] = (wk, r["team"])
         self.last_team = {g: t for g, (_, t) in last_team.items()}
 
+        self.id_map: dict[str, str] = {}
         self.reported = {(norm_name(r["full_name"]), r["team"], int(r["week"]))
                          for r in injuries if r.get("report_status") and int(r["week"]) <= week}
         self.snap = {}  # (norm name, team, week) -> offense pct
         for r in self.sn:
             self.snap[(norm_name(r["player"]), r["team"], int(r["week"]))] = num(r["offense_pct"])
 
-    # Sleeper id -> nflverse gsis id, by name + position, team as a tie-break.
+    # Sleeper id -> nflverse gsis id: the ID map first, then name + position,
+    # with team as a tie-break.
     def gsis_for(self, sp: dict) -> str | None:
-        if sp.get("gsis_id"):
-            return sp["gsis_id"].strip()
+        mapped = self.id_map.get(sp.get("player_id")) or (sp.get("gsis_id") or "").strip() or None
+        if mapped and mapped in self.rows:
+            return mapped
+        # The map can lag (new signings): a name match with stats wins over a
+        # mapped id with none; otherwise keep the mapped id.
+        named = self._name_match(sp)
+        if named and named in self.rows:
+            return named
+        return mapped or named
+
+    def _name_match(self, sp: dict) -> str | None:
         cands = self.name_index.get((norm_name(sp.get("full_name", "")), sp.get("position")), [])
         if len(cands) == 1:
             return cands[0]
@@ -476,6 +489,8 @@ class Ctx:
             h = inp.history[yr]
             self.seasons.append(Data(yr, 99, h["player_weeks"], h["team_weeks"], h["snaps"],
                                      h["injuries"], inp.schedule))
+        for d in self.seasons:
+            d.id_map = inp.id_map
         self.prev = next((d for d in self.seasons if d.season == inp.season - 1), None)
         self.tm = TeamModel(self.seasons, inp.season)
         self.matchups = Matchups(self.cur)
@@ -501,8 +516,10 @@ class Ctx:
         up = sum(rush_points(x["row"], self.s) for x in w if x["row"])
         uc = sum(x["carries"] for x in w)
         ppt0, ppc0 = self.prior.get(pos, (1.5, 0.6))
+        # matched = we know who he is in nflverse (even if he has no games yet).
+        matched = bool(gsis)
         prof = {
-            "gsis": gsis, "team": team, "pos": pos, "role": r,
+            "gsis": gsis, "team": team, "pos": pos, "role": r, "matched": matched,
             "ppt": (rp + ppt0 * 15) / (rt + 15), "ppc": (up + ppc0 * 25) / (uc + 25),
             # Return points are real in this league but swingy: shrink toward zero
             # with two games' worth of nothing.
@@ -597,7 +614,12 @@ def build_board(inp: Inputs) -> dict:
     d = ctx.cur
     wk = inp.week
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
-    km, dm = kdef.KickerModel(ctx), kdef.DefenseModel(ctx)
+    warnings = list(inp.warnings)
+    try:
+        km, dm = kdef.KickerModel(ctx), kdef.DefenseModel(ctx)
+    except Exception as e:  # noqa: BLE001 - one section must not take the board down
+        km = dm = None
+        warnings.append(f"Kicker and defense projections unavailable: {type(e).__name__}: {e}")
 
     week_games = [g for (t, w), g in d.games.items() if w == wk]
     first_lock = min(g["kickoff"] for g in week_games) if week_games else None
@@ -648,7 +670,11 @@ def build_board(inp: Inputs) -> dict:
             p["excluded_games"] = r["excluded"]
             p["recent_pts"] = prof["recent_pts"]
             recent = r["games"][:4]
-            if recent and not any(x["played"] for x in recent):
+            if not prof["matched"]:
+                # Never bench someone just because his name didn't match the stats.
+                p["flags"].append({"code": "unmatched", "level": "medium",
+                                   "text": "Couldn't match him to nflverse stats: no projection, so check him by hand"})
+            elif recent and not any(x["played"] for x in recent):
                 last = next((x["week"] for x in r["games"] if x["played"]), None)
                 p["inactive"] = True
                 p["flags"].append({"code": "inactive", "level": "high",
@@ -669,11 +695,11 @@ def build_board(inp: Inputs) -> dict:
                         "team_pass_att_recent": round(x["team_pass_att_recent"], 1) if x.get("team_pass_att_recent") else None,
                     })
                 p["ros"] = ctx.skill_ros(prof, wk)
-        elif pos == "K" and team:
+        elif pos == "K" and team and km:
             x = km.project(pid, sp, team, wk)
             p["exp_pts"] = x and round(x, 1)
             p["ros"] = km.ros(pid, sp, team, wk)
-        elif pos == "DEF" and team:
+        elif pos == "DEF" and team and dm:
             x = dm.project(team, wk)
             p["exp_pts"] = x and round(x, 1)
             p["ros"] = dm.ros(team, wk)
@@ -726,7 +752,14 @@ def build_board(inp: Inputs) -> dict:
     byes = _bye_grid(d, players, wk, starter_set)
 
     # ---- rule 8: waivers ------------------------------------------------------
-    wv = waivers.build(ctx, km, dm, players, starter_set, inp) if inp.waiver else None
+    wv = None
+    if inp.waiver and km and dm:
+        try:
+            wv = waivers.build(ctx, km, dm, players, starter_set, inp)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Waivers view unavailable: {type(e).__name__}: {e}")
+    elif inp.waiver:
+        warnings.append("Waivers view unavailable: kicker/defense models failed")
 
     for p in players:
         p.pop("_ko", None)
@@ -745,13 +778,14 @@ def build_board(inp: Inputs) -> dict:
             "seasons": [x.season for x in ctx.seasons],
             "season_share": {str(x.season): season_share(x.season, inp.season) for x in ctx.seasons},
             "pass_att_coef": [round(x, 3) for x in ctx.tm.coef["att"]], "fit_games": ctx.tm.fit_n["att"],
-            "kicker": km.summary(), "defense": dm.summary(),
+            "kicker": km.summary() if km else None, "defense": dm.summary() if dm else None,
         },
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
         "byes": byes,
         "waivers": wv,
+        "warnings": warnings,
     }
 
 
@@ -900,5 +934,5 @@ def _bye_grid(d: Data, players: list[dict], week: int, starters: set[str]) -> di
         out = [r for r in rows if r["starter"] and r["cells"][i]["bye"]]
         if len(out) >= 2:
             clashes.append({"week": w, "players": [r["name"] for r in out],
-                            "text": f"Week {w}: {' and '.join(r['name'] for r in out)} share a bye"})
+                            "text": f"Week {w}: {', '.join(r['name'] for r in out)} share a bye"})
     return {"weeks": weeks, "rows": rows, "clashes": clashes}

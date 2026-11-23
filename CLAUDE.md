@@ -30,6 +30,7 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 ## Data
 - **Sleeper API** (free, read-only, no key): `https://api.sleeper.app/v1`. Endpoints: `/state/nfl`, `/league/{id}`, `/league/{id}/rosters`, `/league/{id}/users`, `/league/{id}/matchups/{week}`, `/league/{id}/transactions/{week}`. Fetch `/players/nfl` at most once a day because it's large. Stay well under 1,000 calls a minute.
 - **nflverse** (free, on GitHub): weekly player stats (`stats_player/stats_player_week_{season}.csv`), team stats (`stats_team/stats_team_week_{season}.csv`), snap counts, injury reports, and schedules with kickoff times and spread/total lines (`nfldata/data/games.csv`, kickoffs in ET). Confirm the current season is published before relying on it.
+- **Player IDs:** DynastyProcess's public ID map (`db_playerids.csv`) links Sleeper ids to nflverse gsis ids. If the mapped id has no stats but a name match does, use the name match. A player we can't identify at all is flagged "unmatched" and never benched for it.
 - Store kickoffs in UTC and show them in SAST (Africa/Johannesburg). ET kickoffs shift by an hour in SAST when US clocks change.
 
 ## v1 (ship before Week 12's Thursday games)
@@ -64,10 +65,16 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 
 ## Running it
 - `python scripts/build_board.py` builds `data/board.json` for the current week. Use `--week N` to choose a week, or `--replay N` for a pre-kickoff replay.
-- `python -m unittest discover tests` runs the Week 11 acceptance replay and the waiver checks against live data.
-- `.github/workflows/board.yml` builds and deploys to GitHub Pages (Source: GitHub Actions).
+- Tests (`python -m unittest discover tests` runs them all):
+  - `tests/test_offline.py`: every rule against a synthetic league (`tests/fixtures.py`). No network; gates every deploy.
+  - `tests/test_page.py`: renders the page in headless Chromium (`tests/smoke.mjs`) with a full, a degraded and a stale board, and with the live board. Fails on any JS error, missing section or sideways scroll. Needs Node + Playwright; gates every deploy.
+  - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week.
+- `.github/workflows/board.yml` runs the offline tests, builds the board, runs the browser test, then deploys to GitHub Pages (Source: GitHub Actions) from `main` only. Pull requests run the same build and tests without deploying. If anything gating fails, nothing deploys and the last good board stays up; the page warns once a board is over 8 hours old.
+- A failing section (kicker/defense models, waivers, an old season's data, snap counts, injury reports, the ID map) doesn't stop the build: the board leaves it out and says so at the top of the page.
+- Live site: https://louis-swanepoel1.github.io/nfl_fantasy/
 
 ## Working agreement
 - Build in small slices. Run each slice against live data before calling it done.
 - Propose a plan before any large change.
 - When a rule changes, update this file, not just the chat.
+- Every new rule or data source gets an offline test in `tests/test_offline.py` (extend `tests/fixtures.py` as needed), and the page smoke test must pass.

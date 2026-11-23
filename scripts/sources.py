@@ -9,6 +9,7 @@ import io
 import json
 import re
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -20,6 +21,8 @@ CACHE = ROOT / ".cache"
 SLEEPER = "https://api.sleeper.app/v1"
 NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download"
 SCHEDULE_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+# DynastyProcess's public player ID map: Sleeper id -> nflverse gsis id.
+ID_MAP_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv"
 UA = {"User-Agent": "fantasy-coach/1.0"}
 
 ET = ZoneInfo("America/New_York")
@@ -41,10 +44,22 @@ def iso(dt: datetime | None) -> str | None:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
 
 
-def _get(url: str) -> tuple[bytes, dict]:
+def _get(url: str, tries: int = 4) -> tuple[bytes, dict]:
+    """GET with retries and backoff: a blip at Sleeper or GitHub shouldn't
+    fail the build. A 404 is final (the file really isn't there)."""
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return resp.read(), dict(resp.headers)
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read(), dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 or attempt == tries - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == tries - 1:
+                raise
+        time.sleep(2 ** attempt)
+    raise RuntimeError("unreachable")
 
 
 class Fetcher:
@@ -140,6 +155,12 @@ class Fetcher:
     def schedule_all(self) -> list[dict]:
         rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
         return [r for r in rows if r["game_type"] == "REG" and int(r["season"]) >= FIRST_SEASON]
+
+    def id_map(self) -> dict[str, str]:
+        rows = self._csv("Player ID map (DynastyProcess)", ID_MAP_URL, max_age=24 * 3600,
+                         keep=("sleeper_id", "gsis_id"))
+        return {r["sleeper_id"]: r["gsis_id"] for r in rows
+                if r["sleeper_id"] not in ("", "NA") and r["gsis_id"] not in ("", "NA")}
 
     def schedule(self, season: int) -> list[dict]:
         return [r for r in self.schedule_all() if r["season"] == str(season)]
