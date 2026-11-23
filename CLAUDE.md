@@ -16,20 +16,34 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 1. **Volume before matchup.** Rank pass catchers by expected targets: recent target share (last four healthy games, weighted to recent) × projected team pass attempts. Matchup only nudges the estimate. Use the last five games for it, never season-long numbers.
 2. **Game script.** Project pass attempts from the spread and total. Big favourites throw less once they're ahead. Flag a team's third receiver or second tight end as a volume risk when the team is favoured by 7 or more, however soft the matchup.
 3. **One game is noise.** Flag games where the team threw 45+ passes, or where a teammate's absence inflated a player's role. Don't let those games drive the averages.
-4. **Injuries.** Before inactives, show the risk. Once a player is confirmed active, rank him on his healthy role and ignore ranks that were discounted for the injury. Keep a re-aggravation note for back and soft-tissue injuries, because an active player can still sit after warmups.
+4. **Injuries.** Before inactives, rank on value × chance of playing, learned from 2020+ injury reports by status and final practice (e.g. questionable after a missed practice played 45% of the time), and show both numbers. Once a player is confirmed active, rank him on his healthy value and ignore the discount. Keep a re-aggravation note for back and soft-tissue injuries, because an active player can still sit after warmups.
 5. **Late swap.** For each questionable starter, show his kickoff relative to the first lock and which player in a later game (e.g. Monday night) could replace him. Put a questionable late-game player in a flex spot whose backup plays later.
 6. **Byes and playoffs.** Flag weeks where two or more starters share a bye, and show each player's Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Sleeper's injury status misses things like a coach announcing surgery. Show when each data source was last refreshed and link each player's news. I check news with Claude before each lock.
 8. **Waivers.** Rank free agents by rest-of-season points a week (playoff Weeks 15–17 count 1.5×) over the player I'd drop, and run rules 1–6 on them too. Pair every target with a drop and show the gain. Stream a kicker or defense when one beats mine this week, and suggest a permanent switch when one is better for the rest of the season. Suggest a FAAB bid for every target, with the likely winning bid from this league's past winning claims, never above what I have left. Show when the next waiver run is, in SAST.
+
+9. **Weekly wrap.** Once a week's last game is over, review it from a fantasy point of view: what the board projected before kickoff against what each player scored, my matchup result, and the lineup I started against the board's and the best possible. Explain each miss from the box score (inactive, touchdowns, role change, game script, efficiency) with what to watch next week. List scenarios (bench swaps, matchup-flipping lineups, free agents who'd have helped). Suggest model changes only with a measured, predicted improvement: re-run walk-forward over the last four weeks and the season so far, and recommend only when a change is 1%+ more accurate in both. A no-change control must score exactly 0% or nothing is recommended. Ideas the data can't test are listed with their share of the error, labelled as a ceiling, not a prediction.
 
 ## Data policy
 - Use every season from 2020 to now for anything fitted or learned: team pass volume, points per touch, kicker and defense models, and bids (the league's Sleeper history starts in 2023).
 - The current season always carries the most weight. Each fitted model splits its weight by season: current 50%, last season 20%, then 12%, 8%, 5%, 3% and 2% for 2020. That holds however few games the current season has.
 - A player's role still comes from his last four healthy games (rule 1). Last season's games fill the window only when this season has fewer than four, at half weight, and the board says so.
 
+## Decision matrix
+Every free signal goes into one matrix per position; its weights come from what has actually worked, not from judgement.
+- **Factors** (all known before kickoff): our volume model, Sleeper's own projection, last-4 average, expected fantasy points from usage (ffopportunity), red-zone and goal-line touches, team implied points, coach pass lean (pass rate over expected in neutral situations, following the head coach across teams), depth-chart rank, short week, wind, freezing, RB committee, yards after contact, broken tackles, drops (PFR). K: our model, Sleeper's, implied points, dome, wind, freezing. DEF: our model, Sleeper's, opponent implied points, wind.
+- **Fit:** ridge regression on standardised factors, rows weighted by the data policy, only games the player played. Value = chance of playing × (intercept + Σ weight × factor). The board shows each factor's points.
+- **Design per position**, chosen by `scripts/select_design.py`: every factor in one RB/WR/TE model, a model per position, Sleeper's projection recalibrated, only factors that helped, Sleeper's projection as is, or our own model as is. Choices live in `reports/design_selection.json`.
+- **Selection protocol:** choose factors and designs walk-forward on last season only (`select_factors.py`, `select_design.py`), then confirm, untouched, on this season. Never tune on the weeks being reported. Re-run both at the start of each season.
+- **Live-only signals** (no history to validate, so no weight): FantasyPros consensus ranks (weekly, rest of season, dynasty) and Sleeper trending adds. Shown beside our numbers.
+- **Coach and scheme findings (2020–2026):** a head coach's pass lean carries from season to season (r = 0.45) and follows him to a new team (r = 0.42). An RB committee doesn't follow the coach (r = 0.17); it comes from personnel. Once Sleeper's projection is a factor, coach lean, depth chart, red-zone share and committee add little measurable accuracy, so their weights stay small. That's expected: Sleeper's projections already price them in.
+
 ## Data
 - **Sleeper API** (free, read-only, no key): `https://api.sleeper.app/v1`. Endpoints: `/state/nfl`, `/league/{id}`, `/league/{id}/rosters`, `/league/{id}/users`, `/league/{id}/matchups/{week}`, `/league/{id}/transactions/{week}`. Fetch `/players/nfl` at most once a day because it's large. Stay well under 1,000 calls a minute.
 - **nflverse** (free, on GitHub): weekly player stats (`stats_player/stats_player_week_{season}.csv`), team stats (`stats_team/stats_team_week_{season}.csv`), snap counts, injury reports, and schedules with kickoff times and spread/total lines (`nfldata/data/games.csv`, kickoffs in ET). Confirm the current season is published before relying on it.
+- **Sleeper (unofficial, outside /v1):** weekly projections `https://api.sleeper.app/projections/nfl/{season}/{week}?season_type=regular&position[]=WR` (dated before kickoff, so usable point-in-time) and weekly stat lines `https://api.sleeper.app/stats/nfl/{season}/{week}?season_type=regular`. League scoring applied to Sleeper's stat lines matches Sleeper's own points exactly, so they are the "actual points" for every backtest. `/v1/players/nfl/trending/add` for trending adds.
+- **More free data:** nflverse play-by-play (`pbp/play_by_play_{season}.csv`, aggregated and cached), depth charts, PFR advanced stats (`pfr_advstats/advstats_week_{rec,rush}_{season}.csv`); ffopportunity expected points (`github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{season}.csv`); DynastyProcess FantasyPros ranks (`db_fpecr_latest.csv`); Open-Meteo forecasts for outdoor games (`api.open-meteo.com`, free, no key; past games use the schedule's recorded wind and temperature). No paid sources.
+- **League scoring bonuses:** +1 per 40+ yard completion, reception or run, +1/+1 for 40+/50+ yard TDs, −1 per sack, −4 extra per pick-six, 200/400-yard bonuses. Weekly stats cover all but the TD-length and pick-six bonuses.
 - **Player IDs:** DynastyProcess's public ID map (`db_playerids.csv`) links Sleeper ids to nflverse gsis ids. If the mapped id has no stats but a name match does, use the name match. A player we can't identify at all is flagged "unmatched" and never benched for it.
 - Store kickoffs in UTC and show them in SAST (Africa/Johannesburg). ET kickoffs shift by an hour in SAST when US clocks change.
 
@@ -53,25 +67,46 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Inflated role:** a core teammate (15%+ target share) was out and the player's share was over 1.5× his usual, and at least 6 points higher.
 - **Pass attempts:** fitted on this season's earlier games, from the team's last five games (45+ pass games left out), the spread and the total.
 - **Matchup:** targets the opponent allowed to the position over its last five games, capped at ±10%.
-- **Lineup:** RB/WR/TE ranked by expected points (expected targets and carries × the player's points per touch, shrunk toward the position average). QB, K and DEF are kept as set in Sleeper unless unavailable.
+- **Lineup:** RB/WR/TE and QB ranked by the decision matrix's value (chance of playing × value if he plays). K and DEF are kept as set in Sleeper unless unavailable; switching them is a waiver move (rule 8). Without the matrix, RB/WR/TE fall back to the volume model.
+- **Rest of season:** the volume model's later weeks, scaled by how the matrix rates the player this week (bounded to 0.5–1.5×).
 - **Late swap:** covers questionable starters, and questionable bench players within 15% of the weakest starter. The suggested lineup adopts a rearrangement only when it costs 1 projected point or less.
 - **Scoring:** the league's own `scoring_settings`, including return yards (1 point per 15) and 2-point conversions. Return points are shrunk toward zero (two empty games added) because they swing.
 - **Future weeks:** books only post lines a week ahead, so later weeks use each side's points scored and allowed this season.
 - **Kicker:** points = implied team points + dome, plus the kicker's own shrunk residual (accuracy and long-FG leg).
 - **Defense:** points = opponent implied points + the defense's recent sacks and takeaways, scored with the league's points-allowed and yards-allowed tiers.
 - **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
+- **Bid accuracy (2026, 193 winning claims, walk-forward):** the likely-winning-bid estimate is off by about $7.50 on average. It badly underestimates the few injury-driven bidding wars ($20+ claims miss by ~$24). Valuing claims by Sleeper's projection, or pricing injury replacements only against each other, didn't help (`scripts/bid_eval.py`, `reports/bid_eval.json`), so the page flags injury replacements in words instead.
 - **Bids:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money. The suggestion is about 10% over the likely winner and is capped at my FAAB.
 - **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
+
+## Weekly wrap (`scripts/wrap.py`)
+- Built by the scheduled run once the week's last game is 4+ hours old, cached for a day (the experiments take ~2 minutes). Shown on the Wrap tab.
+- Projections come from the matrix fitted only on earlier weeks, so they are what the board would have shown.
+- Experiments: switching the design for each position, and training changes (recent weeks weighted more, more or less weight on this season). Results are comparable only on the same rows; the control experiment guards that.
 
 ## Running it
 - `python scripts/build_board.py` builds `data/board.json` for the current week. Use `--week N` to choose a week, or `--replay N` for a pre-kickoff replay.
 - Tests (`python -m unittest discover tests` runs them all):
   - `tests/test_offline.py`: every rule against a synthetic league (`tests/fixtures.py`). No network; gates every deploy.
   - `tests/test_page.py`: renders the page in headless Chromium (`tests/smoke.mjs`) with a full, a degraded and a stale board, and with the live board. Fails on any JS error, missing section or sideways scroll. Needs Node + Playwright; gates every deploy.
-  - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week.
+  - `tests/test_matrix.py`: the decision matrix and its point-in-time features on synthetic data (no network; gates deploys).
+  - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week, and run on pull requests and manual runs only (~10 minutes; private repos get 2,000 free Actions minutes a month, and a scheduled build takes ~8).
 - `.github/workflows/board.yml` runs the offline tests, builds the board, runs the browser test, then deploys to GitHub Pages (Source: GitHub Actions) from `main` only. Pull requests run the same build and tests without deploying. If anything gating fails, nothing deploys and the last good board stays up; the page warns once a board is over 8 hours old.
 - A failing section (kicker/defense models, waivers, an old season's data, snap counts, injury reports, the ID map) doesn't stop the build: the board leaves it out and says so at the top of the page.
 - Live site: https://louis-swanepoel1.github.io/nfl_fantasy/
+- Backtest and model selection (run locally; not in CI because they take ~30 minutes):
+  - `python scripts/matrix.py build 2020-2026` caches factor rows; `python scripts/matrix.py pack 2020-2025` writes finished seasons to `data/training/` (committed, so CI never rebuilds them).
+  - `python scripts/select_factors.py`, then `python scripts/select_design.py`: choose on last season, confirm on this one.
+  - `python scripts/backtest.py --weeks 2-10`, then `python scripts/report.py`: week-by-week "what the board would have said" against actuals, in `reports/backtest_<season>.md`.
+
+## Engineering practices
+- **Point-in-time or nothing.** Every input carries the moment it was known: stats only from earlier weeks, depth charts dated before kickoff, that week's pre-game injury report, Sleeper projections dated before the games. A feature that can't be dated doesn't get fitted (expert ranks and trending adds are display-only).
+- **Walk-forward validation.** Each week is predicted by a model fitted only on what came before it. No random splits.
+- **Separate selection from reporting.** Factors and designs are chosen on last season and confirmed on this season. Results on the weeks used for choosing are never quoted as accuracy.
+- **Beat the baselines.** Every change is measured against Sleeper's free projections, the last-4 average and the previous model, on mean absolute error, rank correlation, and decisions (lineup points, waiver picks, streams). Report what got worse as plainly as what got better.
+- **Evidence before weight.** A factor earns weight only by lowering out-of-sample error; tried-and-dropped ideas are recorded in `reports/`.
+- **Tests gate deploys.** Offline tests on synthetic data (`tests/test_offline.py`, `tests/test_matrix.py`) and the browser smoke test must pass; live-data tests warn. New rules or sources get an offline test; deliberately breaking a rule must fail a test.
+- **Small, explainable models.** Standard library only at runtime, ridge regression over factors anyone can read, and the page shows every factor's contribution.
 
 ## Working agreement
 - Build in small slices. Run each slice against live data before calling it done.

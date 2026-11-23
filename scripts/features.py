@@ -1,0 +1,302 @@
+"""Point-in-time features from free sources, for the decision matrix.
+
+Every builder answers "what was known before week W kicked off": it only
+reads games from earlier weeks (or earlier seasons), the depth chart as it
+stood before kickoff, and that week's pre-game injury report.
+
+Sources (all free, no keys):
+  - nflverse play-by-play: coach/team pass rate over expected (neutral
+    situations), red-zone and goal-line opportunities
+  - ffopportunity: expected fantasy points from usage (xFP)
+  - nflverse depth charts: depth rank at the player's position
+  - nflverse injury reports 2020+: chance of playing by status and practice
+  - nflverse schedule: rest days, roof, wind and temperature
+  - Sleeper: its own weekly projections (a strong, free prior)
+  - Open-Meteo: wind/rain forecast for upcoming outdoor games (live only)
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import statistics
+import time
+from collections import defaultdict
+from datetime import datetime
+
+from sources import NFLVERSE, Fetcher, _get, kickoff_utc, num
+
+XFP_URL = "https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{season}.csv"
+SOFT = {"Questionable", "Doubtful", "Out"}
+
+
+def _age(season: int, current: int) -> float:
+    return 3 * 3600 if season >= current else 30 * 86400
+
+
+# ---------------------------------------------------------------------------
+# Play-by-play aggregates (compact: the raw file is ~60 MB a season)
+# ---------------------------------------------------------------------------
+def pbp_aggregates(f: Fetcher, season: int, current: int) -> dict:
+    """Per team-week: neutral-situation pass rate over expected (sum, plays).
+    Per player-week: red-zone and goal-line opportunities; per team-week totals."""
+    cache = f.cache_dir / f"pbp_agg_{season}.json"
+    if cache.exists() and time.time() - cache.stat().st_mtime < _age(season, current):
+        return json.loads(cache.read_text())
+    body, _ = _get(f"{NFLVERSE}/pbp/play_by_play_{season}.csv")
+    reader = csv.reader(io.StringIO(body.decode("utf-8")))
+    head = next(reader)
+    ix = {k: head.index(k) for k in ("season_type", "week", "posteam", "yardline_100", "half_seconds_remaining",
+                                     "down", "wp", "pass_oe", "receiver_player_id", "rusher_player_id",
+                                     "pass", "rush", "two_point_attempt")}
+    proe = defaultdict(lambda: [0.0, 0])
+    rz, gl, team_rz = defaultdict(int), defaultdict(int), defaultdict(int)
+    for row in reader:
+        if row[ix["season_type"]] != "REG" or not row[ix["posteam"]]:
+            continue
+        team, wk = row[ix["posteam"]], row[ix["week"]]
+        is_play = row[ix["pass"]] == "1" or row[ix["rush"]] == "1"
+        if not is_play or row[ix["two_point_attempt"]] == "1":
+            continue
+        # Neutral situations: early downs, win prob 20-80%, outside the last 2 min of a half.
+        wp, down, secs = num(row[ix["wp"]], None), row[ix["down"]], num(row[ix["half_seconds_remaining"]], 0)
+        if wp is not None and 0.2 <= wp <= 0.8 and down in ("1", "2") and secs > 120 and row[ix["pass_oe"]] not in ("", "NA"):
+            p = proe[f"{team}|{wk}"]
+            p[0] += num(row[ix["pass_oe"]]); p[1] += 1
+        yl = num(row[ix["yardline_100"]], 99)
+        if yl <= 20:
+            who = row[ix["receiver_player_id"]] or row[ix["rusher_player_id"]]
+            team_rz[f"{team}|{wk}"] += 1
+            if who and who != "NA":
+                rz[f"{who}|{wk}"] += 1
+                if yl <= 5:
+                    gl[f"{who}|{wk}"] += 1
+    out = {"proe": {k: v for k, v in proe.items()}, "rz": dict(rz), "gl": dict(gl), "team_rz": dict(team_rz)}
+    cache.write_text(json.dumps(out))
+    return out
+
+
+def xfp(f: Fetcher, season: int, current: int) -> dict[str, float]:
+    """Expected fantasy points per player-week ("gsis|week")."""
+    try:
+        rows = f._csv(None, XFP_URL.format(season=season), max_age=_age(season, current),
+                      keep=("week", "player_id", "total_fantasy_points_exp"))
+    except Exception:  # noqa: BLE001 - optional source
+        return {}
+    return {f"{r['player_id']}|{r['week']}": num(r["total_fantasy_points_exp"]) for r in rows if r["player_id"]}
+
+
+class DepthCharts:
+    """Depth rank at the player's position as it stood before kickoff."""
+
+    def __init__(self, f: Fetcher | None, season: int, current: int, rows: list[dict] | None = None):
+        self.by_player = defaultdict(list)   # gsis -> [(time or week, rank)]
+        if rows is None:
+            try:
+                rows = f._csv(None, f"{NFLVERSE}/depth_charts/depth_charts_{season}.csv", max_age=_age(season, current))
+            except Exception:  # noqa: BLE001
+                rows = []
+        for r in rows:
+            if "dt" in r and r.get("dt"):          # 2026+: dated snapshots
+                if r.get("pos_abb") not in ("QB", "RB", "WR", "TE"):
+                    continue
+                self.by_player[r["gsis_id"]].append((r["dt"], int(num(r["pos_rank"], 9))))
+            elif r.get("week"):                    # older: one chart a week
+                if r.get("formation") != "Offense" or r.get("game_type") != "REG":
+                    continue
+                self.by_player[r["gsis_id"]].append((int(r["week"]), int(num(r["depth_team"], 9))))
+        for v in self.by_player.values():
+            v.sort(key=lambda x: str(x[0]).zfill(3) if isinstance(x[0], int) else x[0])
+
+    def rank(self, gsis: str | None, week: int, kickoff: datetime) -> int | None:
+        snaps = self.by_player.get(gsis or "")
+        if not snaps:
+            return None
+        best = None
+        cut = kickoff.strftime("%Y-%m-%dT%H:%M:%SZ")
+        for when, rank in snaps:
+            if isinstance(when, int) and when <= week or isinstance(when, str) and when < cut:
+                best = rank
+        return best
+
+
+class PlayProbability:
+    """Chance a player plays, by injury status and final practice, learned
+    from 2020+ injury reports against who actually took snaps."""
+
+    def __init__(self, seasons: dict[int, tuple[list[dict], set]], current: int):
+        from model import season_share
+        tally = defaultdict(lambda: [0.0, 0.0])
+        for season, (reports, played) in seasons.items():
+            w = season_share(season, current)
+            seen = set()
+            for r in reports:
+                key = (r["gsis_id"], r["week"])
+                if key in seen or not r["report_status"] and not r["practice_status"]:
+                    continue
+                seen.add(key)
+                k = self.key(r["report_status"], r["practice_status"])
+                tally[k][0] += w * (1.0 if (r["gsis_id"], int(r["week"])) in played else 0.0)
+                tally[k][1] += w
+        self.table = {k: round(a / b, 3) for k, (a, b) in tally.items() if b}
+
+    @staticmethod
+    def key(status: str | None, practice: str | None) -> str:
+        p = (practice or "").lower()
+        prac = "dnp" if "did not" in p else "limited" if "limited" in p else "full" if "full" in p else "none"
+        return f"{status or 'none'}|{prac}"
+
+    def p(self, status: str | None, practice: str | None) -> float:
+        if status in ("Out", "IR", "PUP", "Sus", "Suspended"):
+            return 0.0
+        if not status and not practice:
+            return 1.0
+        return self.table.get(self.key(status, practice), 0.95 if not status else 0.6)
+
+
+def pfr_advanced(f: Fetcher, season: int, current: int, pfr_to_gsis: dict[str, str]) -> dict[str, dict]:
+    """PFR weekly advanced stats per "gsis|week": yards after contact, broken
+    tackles and drops (efficiency signals: the biggest source of error)."""
+    out = defaultdict(dict)
+    for kind, cols in (("rush", ("rushing_yards_after_contact", "carries", "rushing_broken_tackles")),
+                       ("rec", ("receiving_broken_tackles", "receiving_drop", "receiving_drop_pct"))):
+        try:
+            rows = f._csv(None, f"{NFLVERSE}/pfr_advstats/advstats_week_{kind}_{season}.csv",
+                          max_age=_age(season, current), keep=("week", "game_type", "pfr_player_id") + cols)
+        except Exception:  # noqa: BLE001 - optional source
+            continue
+        for r in rows:
+            g = pfr_to_gsis.get(r["pfr_player_id"])
+            if not g or r["game_type"] != "REG":
+                continue
+            d = out[f"{g}|{r['week']}"]
+            for c in cols:
+                d[c] = num(r[c])
+    return dict(out)
+
+
+ECR_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv"
+
+
+def live_signals(f: Fetcher) -> dict:
+    """Signals that only exist "right now", so they can't be validated on past
+    weeks and get no weight in the matrix. Shown next to our numbers:
+      - FantasyPros consensus ranks (weekly, rest of season, dynasty) via DynastyProcess
+      - Sleeper trending adds: how many Sleeper users added a player in the last 24 hours
+    """
+    out = {"experts": {}, "trending": {}, "experts_date": None}
+    try:
+        ids = f._csv(None, "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv",
+                     max_age=24 * 3600, keep=("fantasypros_id", "sleeper_id"))
+        fp_to_sleeper = {r["fantasypros_id"]: r["sleeper_id"] for r in ids
+                         if r["fantasypros_id"] not in ("", "NA") and r["sleeper_id"] not in ("", "NA")}
+        rows = f._csv("FantasyPros consensus ranks (DynastyProcess)", ECR_URL, max_age=12 * 3600,
+                      keep=("page_type", "id", "pos", "ecr", "scrape_date"))
+        for r in rows:
+            sid = fp_to_sleeper.get(r["id"])
+            kind = r["page_type"].split("-")[0]
+            if not sid or kind not in ("weekly", "redraft", "dynasty") or r["page_type"].endswith(("overall", "op", "idp")):
+                continue
+            out["experts"].setdefault(sid, {})[{"redraft": "ros"}.get(kind, kind)] = f"{r['pos']}{round(num(r['ecr']))}"
+            out["experts_date"] = r["scrape_date"]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for r in f.sleeper("/players/nfl/trending/add?lookback_hours=24&limit=300"):
+            out["trending"][r["player_id"]] = r["count"]
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def rest_days(game: dict, home: bool) -> float | None:
+    return num(game.get("home_rest" if home else "away_rest"), None)
+
+
+def coach_lean(f_pbp: dict[int, dict], schedule: list[dict], season: int, week: int, current: int) -> dict[str, float]:
+    """Head coach's pass rate over expected (neutral situations), from every
+    earlier game he coached since 2020, current season weighted most. Keyed
+    by the team he coaches in (season, week)."""
+    from model import season_share
+    coach_of = {}
+    for g in schedule:
+        s, w = int(g["season"]), int(g["week"])
+        coach_of[(s, g["home_team"], w)] = g.get("home_coach")
+        coach_of[(s, g["away_team"], w)] = g.get("away_coach")
+    acc = defaultdict(lambda: [0.0, 0.0])
+    for s, agg in f_pbp.items():
+        if s > season:
+            continue
+        for key, (tot, n) in agg["proe"].items():
+            team, wk = key.split("|")
+            wk = int(wk)
+            if s == season and wk >= week:
+                continue
+            c = coach_of.get((s, team, wk))
+            if c and n:
+                wt = season_share(s, current) * n
+                acc[c][0] += wt * tot / n
+                acc[c][1] += wt
+    lean = {c: a / (b + 1e-9) for c, (a, b) in acc.items() if b}
+    out = {}
+    for (s, team, w), c in coach_of.items():
+        if s == season and w == week:
+            out[team] = lean.get(c, 0.0)
+    return out
+
+
+# Stadium coordinates for weather (outdoor and open-roof venues; domes skip weather).
+STADIUMS = {
+    "BUF00": (42.774, -78.787), "MIA00": (25.958, -80.239), "NWE00": (42.091, -71.264), "NYC01": (40.813, -74.074),
+    "BAL00": (39.278, -76.623), "CIN00": (39.095, -84.516), "CLE00": (41.506, -81.700), "PIT00": (40.447, -80.016),
+    "DEN00": (39.744, -105.020), "KAN00": (39.049, -94.484), "JAX00": (30.324, -81.637), "TEN00": (36.166, -86.771),
+    "CHI98": (41.862, -87.617), "GNB00": (44.501, -88.062), "PHI00": (39.901, -75.168), "WAS00": (38.908, -76.864),
+    "CAR00": (35.226, -80.853), "TAM00": (27.976, -82.503), "SFO01": (37.403, -121.970), "SEA00": (47.595, -122.332),
+    "LAX01": (33.953, -118.339),
+}
+
+
+def forecast_weather(stadium_id: str, kickoff: datetime) -> dict | None:
+    """Open-Meteo forecast at kickoff (live boards only; free, no key)."""
+    if stadium_id not in STADIUMS:
+        return None
+    lat, lon = STADIUMS[stadium_id]
+    day = kickoff.strftime("%Y-%m-%d")
+    url = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=wind_speed_10m,"
+           f"precipitation,temperature_2m&wind_speed_unit=mph&timezone=UTC&start_date={day}&end_date={day}")
+    try:
+        body, _ = _get(url, tries=2)
+    except Exception:  # noqa: BLE001
+        return None
+    h = json.loads(body)["hourly"]
+    i = min(kickoff.hour, len(h["time"]) - 1)
+    return {"wind": h["wind_speed_10m"][i], "rain_mm": h["precipitation"][i],
+            "temp_f": h["temperature_2m"][i] * 9 / 5 + 32}
+
+
+def game_weather(game: dict, live: bool) -> dict:
+    """Wind (mph) and temperature for outdoor games. History uses the
+    schedule's recorded conditions; upcoming games use the forecast."""
+    if game.get("roof") in ("dome", "closed"):
+        return {"wind": 0.0, "temp_f": 70.0, "rain_mm": 0.0, "source": "dome"}
+    wind, temp = num(game.get("wind"), None), num(game.get("temp"), None)
+    if wind is not None:
+        return {"wind": wind, "temp_f": temp if temp is not None else 55.0, "rain_mm": 0.0, "source": "schedule"}
+    if live:
+        fc = forecast_weather(game.get("stadium_id", ""), kickoff_utc(game))
+        if fc:
+            return {**fc, "source": "Open-Meteo forecast"}
+    return {"wind": 8.0, "temp_f": 55.0, "rain_mm": 0.0, "source": "default"}
+
+
+def sleeper_week_proj(f: Fetcher, season: int, week: int) -> dict[str, dict]:
+    from actuals import week_projections
+    try:
+        return week_projections(f, season, week)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def mean_or_none(vals):
+    vals = [v for v in vals if v is not None]
+    return statistics.mean(vals) if vals else None

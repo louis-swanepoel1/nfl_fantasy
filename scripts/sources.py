@@ -93,6 +93,15 @@ class Fetcher:
         self.refreshed["Sleeper players"] = {"fetched_at": iso(fetched)}
         return json.loads(path.read_text())
 
+    def sleeper_root_cached(self, path: str, max_age: float):
+        """Sleeper endpoints outside /v1 (weekly stats and projections)."""
+        f = self.cache_dir / ("sleeper_root_" + re.sub(r"[^A-Za-z0-9]", "_", path.strip("/")) + ".json")
+        if f.exists() and time.time() - f.stat().st_mtime < max_age:
+            return json.loads(f.read_text())
+        body, _ = _get(SLEEPER.rsplit("/v1", 1)[0] + path)
+        f.write_bytes(body)
+        return json.loads(body)
+
     def sleeper_cached(self, path: str, max_age: float):
         """For league history that no longer changes (past seasons)."""
         f = self.cache_dir / ("sleeper_" + re.sub(r"[^A-Za-z0-9]", "_", path.strip("/")) + ".json")
@@ -156,6 +165,11 @@ class Fetcher:
         rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
         return [r for r in rows if r["game_type"] == "REG" and int(r["season"]) >= FIRST_SEASON]
 
+    def pfr_map(self) -> dict[str, str]:
+        rows = self._csv(None, ID_MAP_URL, max_age=24 * 3600, keep=("pfr_id", "gsis_id"))
+        return {r["pfr_id"]: r["gsis_id"] for r in rows
+                if r["pfr_id"] not in ("", "NA") and r["gsis_id"] not in ("", "NA")}
+
     def id_map(self) -> dict[str, str]:
         rows = self._csv("Player ID map (DynastyProcess)", ID_MAP_URL, max_age=24 * 3600,
                          keep=("sleeper_id", "gsis_id"))
@@ -174,6 +188,7 @@ PLAYER_COLS = (
     "passing_interceptions", "passing_2pt_conversions", "carries", "rushing_yards", "rushing_tds",
     "rushing_2pt_conversions", "receptions", "targets", "receiving_yards", "receiving_tds",
     "receiving_2pt_conversions", "target_share", "fumbles_lost_total", "punt_return_yards",
+    "passing_40", "rushing_40", "receiving_40", "sacks_suffered",
     "kickoff_return_yards", "special_teams_tds", "fantasy_points_ppr",
     "fg_att", "fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59",
     "fg_made_60_", "fg_missed", "pat_made", "pat_missed",

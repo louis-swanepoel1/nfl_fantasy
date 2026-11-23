@@ -40,10 +40,14 @@ try {
 
     for (const [tab, mustHave] of [["This week", ["Suggested lineup", "Late swap", "Roster"]],
                                    ["Byes", ["Bye clashes", "Weeks"]],
-                                   ["Waivers", []]]) {
+                                   ["Waivers", []], ["Wrap", []]]) {
       await page.click(`nav >> text=${tab}`);
       const visible = await page.$$eval("main > div:not([hidden]) h2", els => els.map(e => e.textContent));
       for (const h of mustHave) if (!visible.some(v => v.startsWith(h))) fail.push(`${scheme}/${tab}: missing "${h}"`);
+      if (tab === "Wrap" && visible.length === 0) {
+        const empty = await page.textContent("#wrap");
+        if (!empty.includes("No wrap yet")) fail.push(`${scheme}/Wrap: blank tab`);
+      }
       if (tab === "Waivers" && visible.length === 0) {
         const empty = await page.textContent("#waivers");
         if (!empty.includes("No waiver data")) fail.push(`${scheme}/Waivers: blank tab`);

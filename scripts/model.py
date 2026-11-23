@@ -73,6 +73,9 @@ class Inputs:
     now: datetime | None = None
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
+    matrix: object | None = None                   # matrix.Universe: enables the decision matrix
+    signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
+    wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
 
 
 # ---------------------------------------------------------------------------
@@ -315,6 +318,8 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
 # Weighted least squares (tiny systems, no numpy)
 # ---------------------------------------------------------------------------
 def wls(rows: list[list[float]], ys: list[float], ws: list[float]) -> list[float] | None:
+    if not rows:
+        return None  # nothing to fit on (e.g. Week 2 with no history): callers use defaults
     n = len(rows[0])
     a = [[sum(w * r[i] * r[j] for r, w in zip(rows, ws)) for j in range(n)] for i in range(n)]
     b = [sum(w * r[i] * y for r, y, w in zip(rows, ys, ws)) for i in range(n)]
@@ -448,8 +453,24 @@ def return_points(r: dict, s: dict) -> float:
         + s.get("st_td", 0) * num(r["special_teams_tds"])
 
 
+def bonus_points(r: dict, s: dict) -> float:
+    """This league's bonuses visible in weekly stats: 40+ yard plays, sacks
+    taken, and 200/400-yard games. (Long-TD and pick-six bonuses need
+    play-by-play; they're small and left out of projections.)"""
+    rec, rush, pas = num(r["receiving_yards"]), num(r["rushing_yards"]), num(r["passing_yards"])
+    pts = (s.get("rec_40p", 0) * num(r.get("receiving_40")) + s.get("rush_40p", 0) * num(r.get("rushing_40"))
+           + s.get("pass_cmp_40p", 0) * num(r.get("passing_40")) + s.get("pass_sack", 0) * num(r.get("sacks_suffered")))
+    for key, val, line in (("bonus_rec_yd_100", rec, 100), ("bonus_rec_yd_200", rec, 200),
+                           ("bonus_rush_yd_100", rush, 100), ("bonus_rush_yd_200", rush, 200),
+                           ("bonus_rush_rec_yd_100", rec + rush, 100), ("bonus_rush_rec_yd_200", rec + rush, 200),
+                           ("bonus_pass_yd_300", pas, 300), ("bonus_pass_yd_400", pas, 400)):
+        if val >= line:
+            pts += s.get(key, 0)
+    return pts
+
+
 def total_points(r: dict, s: dict, pos: str) -> float:
-    return (rec_points(r, s, pos) + rush_points(r, s) + return_points(r, s)
+    return (rec_points(r, s, pos) + rush_points(r, s) + return_points(r, s) + bonus_points(r, s)
             + s.get("pass_yd", 0) * num(r["passing_yards"]) + s.get("pass_td", 0) * num(r["passing_tds"])
             + s.get("pass_int", 0) * num(r["passing_interceptions"])
             + s.get("pass_2pt", 0) * num(r["passing_2pt_conversions"])
@@ -479,16 +500,23 @@ def position_rates(seasons: list[Data], s: dict, current: int) -> dict:
 # Shared projection context (roster board and waivers)
 # ---------------------------------------------------------------------------
 class Ctx:
-    def __init__(self, inp: Inputs):
+    def __init__(self, inp: Inputs, cache: dict | None = None):
+        """cache: optional {season: Data} for past seasons, reused across
+        backtest weeks (past seasons don't change week to week)."""
         self.inp = inp
         self.s = inp.league.get("scoring_settings", {})
         self.cur = Data(inp.season, inp.week, inp.player_weeks, inp.team_weeks, inp.snaps,
                         inp.injuries, inp.schedule)
         self.seasons = [self.cur]
         for yr in sorted(inp.history, reverse=True):
+            if cache is not None and yr in cache:
+                self.seasons.append(cache[yr])
+                continue
             h = inp.history[yr]
-            self.seasons.append(Data(yr, 99, h["player_weeks"], h["team_weeks"], h["snaps"],
-                                     h["injuries"], inp.schedule))
+            d = Data(yr, 99, h["player_weeks"], h["team_weeks"], h["snaps"], h["injuries"], inp.schedule)
+            if cache is not None:
+                cache[yr] = d
+            self.seasons.append(d)
         for d in self.seasons:
             d.id_map = inp.id_map
         self.prev = next((d for d in self.seasons if d.season == inp.season - 1), None)
@@ -560,11 +588,13 @@ class Ctx:
                 "playoff_avg": round(statistics.mean(po), 1) if po else None,
                 "byes": [w for w, v in weekly.items() if v is None]}
 
-    def skill_ros(self, prof: dict, start: int) -> dict:
+    def skill_ros(self, prof: dict, start: int, k: float = 1.0) -> dict:
+        """k: the decision matrix's view of this player relative to the volume
+        model this week, carried into later weeks (see matrix.scale)."""
         weekly = {}
         for w in range(start, LAST_REG_WEEK + 1):
             x = self.skill_week(prof, w)
-            weekly[w] = None if x is None else x["exp_pts"]
+            weekly[w] = None if x is None else x["exp_pts"] * k
         out = self.ros(weekly)
         out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
         return out
@@ -606,11 +636,11 @@ def player_name(pid: str, sp: dict) -> str:
     return sp.get("full_name") or pid
 
 
-def build_board(inp: Inputs) -> dict:
+def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
 
-    ctx = Ctx(inp)
+    ctx = ctx or Ctx(inp)
     d = ctx.cur
     wk = inp.week
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
@@ -705,6 +735,43 @@ def build_board(inp: Inputs) -> dict:
             p["ros"] = dm.ros(team, wk)
         players.append(p)
 
+    # ---- decision matrix: every free signal, weighted by what has worked -------
+    ctx.matrix_values = {}
+    if inp.matrix is not None:
+        import matrix as M
+        try:
+            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk)
+            ctx.matrix_summary = msum
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
+    for p in players:
+        m = ctx.matrix_values.get(p["id"])
+        if not m or p["bye"]:
+            continue
+        p["vol_pts"] = p["exp_pts"]
+        p["healthy_pts"] = round(m["healthy"], 1)
+        p["p_play"] = m["p_play"]
+        # Rule 4: before inactives, rank on value x chance of playing.
+        p["exp_pts"] = round(m["value"], 1)
+        p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        if p["ros"] and p["pos"] in SKILL:
+            k = M.scale(m["base"], m["healthy"])
+            prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
+            p["ros"] = ctx.skill_ros(prof, wk, k)
+        elif p["ros"] and p["pos"] in ("K", "DEF"):
+            k = M.scale(m["base"], m["healthy"])
+            weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
+            p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
+        if m["p_play"] < 0.95 and m["p_play"] > 0:
+            p["flags"].append({"code": "p_play", "level": "medium",
+                               "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
+                                       f"{p['healthy_pts']} if active"})
+
+    # Live-only signals, shown beside our numbers (no history to validate them on).
+    for p in players:
+        if inp.signals.get("experts", {}).get(p["id"]):
+            p["experts"] = inp.signals["experts"][p["id"]]
+
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
         if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
@@ -779,12 +846,14 @@ def build_board(inp: Inputs) -> dict:
             "season_share": {str(x.season): season_share(x.season, inp.season) for x in ctx.seasons},
             "pass_att_coef": [round(x, 3) for x in ctx.tm.coef["att"]], "fit_games": ctx.tm.fit_n["att"],
             "kicker": km.summary() if km else None, "defense": dm.summary() if dm else None,
+            "matrix": getattr(ctx, "matrix_summary", None),
         },
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
         "byes": byes,
         "waivers": wv,
+        "wrap": inp.wrap,
         "warnings": warnings,
     }
 
@@ -826,7 +895,7 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
 
 
 def _score(p: dict, current: set[str]) -> float:
-    if p["pos"] in SKILL:
+    if p["pos"] in SKILL or (p["pos"] == "QB" and p.get("matrix")):
         return p["exp_pts"] or 0.0
     # QB/K/DEF: keep the Sleeper starter (K/DEF changes are waiver moves, rule 8).
     return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
@@ -870,7 +939,10 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
         if q["injury"]["status"] != "Questionable" or not q["_ko"] or not _available(q):
             continue
         is_starter = q["id"] in started
-        close_call = q["pos"] in SKILL and (q["exp_pts"] or 0) >= 0.85 * weakest
+        # A late swap plans for the case where he IS active, so compare his
+        # value if he plays, not the value discounted for the injury.
+        q_val = q.get("healthy_pts") or q["exp_pts"] or 0
+        close_call = q["pos"] in SKILL and q_val >= 0.85 * weakest
         if not is_starter and not close_call:
             continue
         entry = {
@@ -903,7 +975,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
                 "game_id": b["game_id"], "cost_pts": max(cost, 0.0),
             }
             entry["text"] = (
-                ("" if is_starter else f"Close call on the bench ({q['exp_pts']} vs {weakest} for the weakest starter). If you start him: ")
+                ("" if is_starter else f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest starter). If you start him: ")
                 + f"Start {q['name']} at {sl}. If he's inactive (list out ~{entry['inactives_sast']} SAST), "
                 f"swap in {b['name']} ({b['weekday_et']} game, {b['kickoff_sast']} SAST)."
                 + (f" Keeping {b['name']} on the bench as the backup costs about {cost:.1f} projected points."

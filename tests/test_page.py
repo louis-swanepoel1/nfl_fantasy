@@ -50,6 +50,27 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "full")
 
+    def test_matrix_board(self):
+        """A board built with the decision matrix: factor tables, chance of
+        playing and the "How players are ranked" card."""
+        fake = {pid: {"healthy": 12.0, "p_play": 0.6 if pid == "6" else 1.0, "value": 12.0 * (0.6 if pid == "6" else 1.0),
+                      "base": 10.0, "intercept": 9.0, "design": "every factor",
+                      "factors": [{"factor": "sleeper", "label": "Sleeper projection", "value": 11.2, "points": 2.4},
+                                  {"factor": "wind", "label": "Wind (mph)", "value": 14, "points": -0.6}]}
+                for pid in fixtures.MY_ROSTER}
+        summary = {"rows": 50000, "choice": {"WR": "all", "QB": "raw_sleeper"},
+                   "importance": {"WR": {"design": "every factor; RB/WR/TE share one model",
+                                         "factors": [{"factor": "sleeper", "label": "Sleeper projection", "points_per_sd": 3.1}]},
+                                  "QB": {"design": "Sleeper's projection as is", "factors": []}}}
+        inp = fixtures.inputs()
+        inp.matrix = object()
+        inp.signals = {"experts": {"1": {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}}, "trending": {"20": 4100}}
+        inp.wrap = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
+        with mock.patch("matrix.live", return_value=(fake, summary)):
+            b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.render(b, "matrix + wrap")
+
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
             b = build_board(fixtures.inputs())

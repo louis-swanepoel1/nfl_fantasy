@@ -25,6 +25,16 @@ def pick_week(schedule: list[dict], now: datetime) -> int:
     return min(future) if future else max(int(g["week"]) for g in schedule)
 
 
+def last_finished_week(schedule: list[dict], now: datetime) -> int | None:
+    """The latest week whose last game kicked off more than 4 hours ago."""
+    last = {}
+    for g in schedule:
+        w = int(g["week"])
+        last[w] = max(last.get(w, kickoff_utc(g)), kickoff_utc(g))
+    done = [w for w, ko in last.items() if ko + timedelta(hours=4) < now]
+    return max(done) if done else None
+
+
 def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:
     """Winning waiver claims for this league and its previous seasons, plus
     this season's full transaction list. Past seasons are cached for 30 days."""
@@ -120,6 +130,23 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.waiver = {"rosters": rosters, "users": list(users.values()), "transactions": tx, "history": claims}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
+    if not replay:
+        import features
+        inputs.signals = features.live_signals(f)
+    try:
+        import matrix
+        inputs.matrix = matrix.Universe(f, season, league)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Decision matrix data unavailable ({type(e).__name__}); using the volume model alone")
+    # Weekly wrap for the last finished week (cached a day; experiments take ~2 minutes).
+    done = last_finished_week(schedule, now)
+    if not replay and inputs.matrix is not None and done and done >= 2:
+        try:
+            import wrap
+            inputs.wrap = wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
+                                     league["scoring_settings"], season, done)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Weekly wrap unavailable ({type(e).__name__}: {e})")
     inputs.refreshed = f.refreshed
     return inputs
 

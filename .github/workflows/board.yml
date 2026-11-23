@@ -34,7 +34,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -60,9 +60,13 @@ jobs:
         run: python -m unittest tests.test_page -v
 
       # 4. Live-data checks (Week 11 replay, waivers). Real data changes week to
-      #    week, so these warn without blocking the deploy.
+      #    week, so these warn without blocking the deploy. They take ~10 minutes,
+      #    so they run on pull requests and manual runs, not every scheduled build
+      #    (private repos get 2,000 free Actions minutes a month).
       - name: Live-data tests (warn only)
+        if: github.event_name != 'schedule'
         continue-on-error: true
+        timeout-minutes: 30
         run: python -m unittest tests.test_week11 tests.test_waivers -v
 
       - name: Assemble site

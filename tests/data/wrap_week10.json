@@ -1,0 +1,1131 @@
+{
+ "season": 2026,
+ "week": 10,
+ "lineup": {
+  "started_points": 134.86,
+  "started_projected": 98.5,
+  "board_points": 134.86,
+  "board_projected": 98.5,
+  "best_points": 134.86,
+  "left_on_bench": 0.0,
+  "board_lineup": [
+   "Jayden Daniels",
+   "Chase Brown",
+   "George Pickens",
+   "Tutu Atwell",
+   "Tyler Warren",
+   "Rico Dowdle",
+   "Chig Okonkwo",
+   "Jake Bates",
+   "Kansas City Chiefs"
+  ],
+  "best_lineup": [
+   "Jayden Daniels",
+   "Chase Brown",
+   "George Pickens",
+   "Tutu Atwell",
+   "Chig Okonkwo",
+   "Rico Dowdle",
+   "Tyler Warren",
+   "Jake Bates",
+   "Kansas City Chiefs"
+  ],
+  "opponent_points": 101.02,
+  "opponent": "Brown's Recovery Centre",
+  "result": "won"
+ },
+ "players": [
+  {
+   "id": "11539",
+   "name": "Jake Bates",
+   "pos": "K",
+   "started": true,
+   "projected": 9.2,
+   "if_active": 9.2,
+   "actual": 5.0,
+   "lesson": {
+    "miss": -4.2,
+    "reason": "variance",
+    "text": "Below projection by 4.2: kickers swing on a few plays.",
+    "watch": "Judge on matchup and implied points, not last week."
+   },
+   "top_factors": [
+    {
+     "factor": "base",
+     "label": "Our model",
+     "value": 9.23,
+     "points": 9.23
+    }
+   ]
+  },
+  {
+   "id": "11560",
+   "name": "Caleb Williams",
+   "pos": "QB",
+   "started": false,
+   "projected": null,
+   "if_active": null,
+   "actual": 0.0,
+   "lesson": {
+    "miss": null,
+    "reason": "bye",
+    "text": "Bye week.",
+    "watch": ""
+   },
+   "top_factors": []
+  },
+  {
+   "id": "11566",
+   "name": "Jayden Daniels",
+   "pos": "QB",
+   "started": true,
+   "projected": 17.5,
+   "if_active": 19.1,
+   "actual": 25.8,
+   "lesson": {
+    "miss": 6.7,
+    "reason": "touchdowns",
+    "text": "249 passing yards, 3 TDs, 2 INTs, 28 rushing yards: above projection by 6.7.",
+    "watch": "QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup."
+   },
+   "top_factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 19.05,
+     "points": 19.05
+    }
+   ]
+  },
+  {
+   "id": "11635",
+   "name": "Ladd McConkey",
+   "pos": "WR",
+   "started": false,
+   "projected": 1.1,
+   "if_active": 2.3,
+   "actual": 0.0,
+   "lesson": {
+    "miss": -2.3,
+    "reason": "inactive",
+    "text": "Didn't play. Before kickoff he was listed questionable and missed practice; we gave him 45% to play.",
+    "watch": "Check his practice reports midweek before trusting him again."
+   },
+   "top_factors": [
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 10.42,
+     "points": 0.27
+    },
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 0.0,
+     "points": -5.03
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 12.5,
+     "points": 0.49
+    }
+   ]
+  },
+  {
+   "id": "12518",
+   "name": "Tyler Warren",
+   "pos": "TE",
+   "started": true,
+   "projected": 13.2,
+   "if_active": 13.2,
+   "actual": 2.4,
+   "lesson": {
+    "miss": -10.8,
+    "reason": "role change",
+    "text": "Target share 14% vs 25% over his last four healthy games (3 targets).",
+    "watch": "His role shrank: check the depth chart and who returned from injury."
+   },
+   "top_factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 13.25,
+     "points": 13.25
+    }
+   ]
+  },
+  {
+   "id": "13417",
+   "name": "De'Zhaun Stribling",
+   "pos": "WR",
+   "started": false,
+   "projected": null,
+   "if_active": null,
+   "actual": 0.0,
+   "lesson": {
+    "miss": null,
+    "reason": "no projection",
+    "text": "No projection: no recent games (injured or inactive).",
+    "watch": ""
+   },
+   "top_factors": []
+  },
+  {
+   "id": "7021",
+   "name": "Rico Dowdle",
+   "pos": "RB",
+   "started": true,
+   "projected": 9.8,
+   "if_active": 9.8,
+   "actual": 5.4,
+   "lesson": {
+    "miss": -4.4,
+    "reason": "efficiency",
+    "text": "Volume roughly as expected (2 targets, 5 carries) but little came of it (4.9 yards per touch).",
+    "watch": "Efficiency swings week to week; keep ranking him on volume."
+   },
+   "top_factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 10.21,
+     "points": 2.34
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 8.3,
+     "points": 0.09
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 22.5,
+     "points": 0.0
+    }
+   ]
+  },
+  {
+   "id": "7525",
+   "name": "DeVonta Smith",
+   "pos": "WR",
+   "started": false,
+   "projected": null,
+   "if_active": null,
+   "actual": 0.0,
+   "lesson": {
+    "miss": null,
+    "reason": "bye",
+    "text": "Bye week.",
+    "watch": ""
+   },
+   "top_factors": []
+  },
+  {
+   "id": "7562",
+   "name": "Tutu Atwell",
+   "pos": "WR",
+   "started": true,
+   "projected": 7.2,
+   "if_active": 7.2,
+   "actual": 4.1,
+   "lesson": {
+    "miss": -3.1,
+    "reason": "efficiency",
+    "text": "Volume roughly as expected (2 targets, 0 carries) but little came of it (15.5 yards per target).",
+    "watch": "Efficiency swings week to week; keep ranking him on volume."
+   },
+   "top_factors": [
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 4.46,
+     "points": -0.32
+    },
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 7.73,
+     "points": 0.53
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 4.4,
+     "points": -0.35
+    }
+   ]
+  },
+  {
+   "id": "8137",
+   "name": "George Pickens",
+   "pos": "WR",
+   "started": true,
+   "projected": 13.0,
+   "if_active": 14.1,
+   "actual": 43.5,
+   "lesson": {
+    "miss": 29.4,
+    "reason": "role change",
+    "text": "Target share 37% vs 28% over his last four healthy games (18 targets).",
+    "watch": "His role grew: if it holds another week, he moves up."
+   },
+   "top_factors": [
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 15.5,
+     "points": 0.77
+    },
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 14.06,
+     "points": 5.09
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 14.8,
+     "points": 0.73
+    }
+   ]
+  },
+  {
+   "id": "8210",
+   "name": "Chig Okonkwo",
+   "pos": "TE",
+   "started": true,
+   "projected": 8.3,
+   "if_active": 9.1,
+   "actual": 6.4,
+   "lesson": {
+    "miss": -2.7,
+    "reason": "close to projection",
+    "text": "Within 3 points of the 9.1 projected if he played.",
+    "watch": ""
+   },
+   "top_factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 9.06,
+     "points": 9.06
+    }
+   ]
+  },
+  {
+   "id": "9224",
+   "name": "Chase Brown",
+   "pos": "RB",
+   "started": true,
+   "projected": 13.0,
+   "if_active": 13.0,
+   "actual": 28.3,
+   "lesson": {
+    "miss": 15.3,
+    "reason": "game script",
+    "text": "His team threw 44 passes vs 34 projected (chasing the game).",
+    "watch": "One game's script; the role is what to judge him on."
+   },
+   "top_factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 14.3,
+     "points": 5.31
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 9.1,
+     "points": 0.23
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 27.0,
+     "points": 0.16
+    }
+   ]
+  },
+  {
+   "id": "9493",
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "started": false,
+   "projected": 4.2,
+   "if_active": 6.1,
+   "actual": 0.0,
+   "lesson": {
+    "miss": -6.1,
+    "reason": "inactive",
+    "text": "Didn't play. Before kickoff he was not on the injury report and missed practice; we gave him 70% to play.",
+    "watch": "Check his practice reports midweek before trusting him again."
+   },
+   "top_factors": [
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 24.74,
+     "points": 1.69
+    },
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 0.0,
+     "points": -5.03
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 24.2,
+     "points": 1.7
+    }
+   ]
+  },
+  {
+   "id": "KC",
+   "name": "Kansas City Chiefs",
+   "pos": "DEF",
+   "started": true,
+   "projected": 7.2,
+   "if_active": 7.2,
+   "actual": 14.0,
+   "lesson": {
+    "miss": 6.8,
+    "reason": "variance",
+    "text": "Above projection by 6.8: defenses swing on a few plays.",
+    "watch": "Judge on matchup and implied points, not last week."
+   },
+   "top_factors": [
+    {
+     "factor": "base",
+     "label": "Our model",
+     "value": 7.25,
+     "points": 7.25
+    }
+   ]
+  }
+ ],
+ "scenarios": [
+  "Free agent Josh Cameron (WR JAX) scored 25.17; we projected 4.9.",
+  "Free agent Myles Price (WR MIN) scored 20.77; we projected 8.2.",
+  "Free agent Ryan Flournoy (WR DAL) scored 19.1; we projected 10.1."
+ ],
+ "accuracy": {
+  "QB": {
+   "n": 25,
+   "board_mae": 9.98,
+   "sleeper_mae": 9.98
+  },
+  "RB": {
+   "n": 53,
+   "board_mae": 6.85,
+   "sleeper_mae": 6.82
+  },
+  "WR": {
+   "n": 77,
+   "board_mae": 5.88,
+   "sleeper_mae": 5.83
+  },
+  "TE": {
+   "n": 34,
+   "board_mae": 5.28,
+   "sleeper_mae": 5.28
+  },
+  "K": {
+   "n": 24,
+   "board_mae": 3.66,
+   "sleeper_mae": 3.1
+  },
+  "DEF": {
+   "n": 25,
+   "board_mae": 4.75,
+   "sleeper_mae": 5.14
+  }
+ },
+ "biggest_misses": [
+  {
+   "name": "Christian McCaffrey",
+   "pos": "RB",
+   "team": "SF",
+   "projected": 21.5,
+   "actual": 57.3,
+   "lesson": {
+    "miss": 35.8,
+    "reason": "efficiency",
+    "text": "Volume roughly as expected (4 targets, 13 carries) but big plays (13.1 yards per touch).",
+    "watch": "Efficiency swings week to week; keep ranking him on volume."
+   }
+  },
+  {
+   "name": "George Pickens",
+   "pos": "WR",
+   "team": "DAL",
+   "projected": 14.1,
+   "actual": 43.5,
+   "lesson": {
+    "miss": 29.4,
+    "reason": "role change",
+    "text": "Target share 37% vs 28% over his last four healthy games (18 targets).",
+    "watch": "His role grew: if it holds another week, he moves up."
+   }
+  },
+  {
+   "name": "Patrick Mahomes",
+   "pos": "QB",
+   "team": "KC",
+   "projected": 20.9,
+   "actual": 47.42,
+   "lesson": {
+    "miss": 26.5,
+    "reason": "touchdowns",
+    "text": "348 passing yards, 5 TDs, 15 rushing yards: above projection by 26.5.",
+    "watch": "QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup."
+   }
+  },
+  {
+   "name": "Jahmyr Gibbs",
+   "pos": "RB",
+   "team": "DET",
+   "projected": 24.0,
+   "actual": 50.2,
+   "lesson": {
+    "miss": 26.2,
+    "reason": "efficiency",
+    "text": "Volume roughly as expected (8 targets, 22 carries) but big plays (8.4 yards per touch).",
+    "watch": "Efficiency swings week to week; keep ranking him on volume."
+   }
+  },
+  {
+   "name": "Dak Prescott",
+   "pos": "QB",
+   "team": "DAL",
+   "projected": 18.7,
+   "actual": 43.42,
+   "lesson": {
+    "miss": 24.7,
+    "reason": "touchdowns",
+    "text": "343 passing yards, 5 TDs, 1 INT, 7 rushing yards: above projection by 24.7.",
+    "watch": "QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup."
+   }
+  },
+  {
+   "name": "Ja'Marr Chase",
+   "pos": "WR",
+   "team": "CIN",
+   "projected": 20.5,
+   "actual": 44.1,
+   "lesson": {
+    "miss": 23.6,
+    "reason": "game script",
+    "text": "His team threw 44 passes vs 34 projected (chasing the game).",
+    "watch": "One game's script; the role is what to judge him on."
+   }
+  },
+  {
+   "name": "Joe Burrow",
+   "pos": "QB",
+   "team": "CIN",
+   "projected": 24.2,
+   "actual": 47.16,
+   "lesson": {
+    "miss": 22.9,
+    "reason": "touchdowns",
+    "text": "409 passing yards, 4 TDs, 8 rushing yards: above projection by 22.9.",
+    "watch": "QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup."
+   }
+  },
+  {
+   "name": "Drake Maye",
+   "pos": "QB",
+   "team": "NE",
+   "projected": 24.1,
+   "actual": 2.02,
+   "lesson": {
+    "miss": -22.1,
+    "reason": "touchdowns",
+    "text": "48 passing yards, 0 TDs, 11 rushing yards: below projection by 22.1.",
+    "watch": "QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup."
+   }
+  }
+ ],
+ "error_by_reason_pct": {
+  "efficiency": 28.5,
+  "touchdowns": 19.5,
+  "role change": 17.0,
+  "variance": 15.1,
+  "game script": 12.3
+ },
+ "experiments": [
+  {
+   "id": "design_K_raw_sleeper",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'Sleeper's projection as is'",
+   "gain_pct": {
+    "last 4 weeks": 2.9,
+    "season so far": 1.6
+   },
+   "positions": [
+    "K"
+   ],
+   "recommend": true,
+   "score": 1.6,
+   "valid": true
+  },
+  {
+   "id": "design_K_sleeper",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": 2.5,
+    "season so far": 1.4
+   },
+   "positions": [
+    "K"
+   ],
+   "recommend": true,
+   "score": 1.4,
+   "valid": true
+  },
+  {
+   "id": "design_WR_helped",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'only factors that helped on the selection season'",
+   "gain_pct": {
+    "last 4 weeks": 0.4,
+    "season so far": 0.4
+   },
+   "positions": [
+    "WR"
+   ],
+   "recommend": false,
+   "score": 0.4,
+   "valid": true
+  },
+  {
+   "id": "current_70",
+   "kind": "training",
+   "change": "Give this season 70% of the weight (now 50%)",
+   "gain_pct": {
+    "last 4 weeks": 0.3,
+    "season so far": 0.2
+   },
+   "positions": [
+    "QB",
+    "RB",
+    "WR",
+    "TE",
+    "K",
+    "DEF"
+   ],
+   "recommend": false,
+   "score": 0.2,
+   "valid": true
+  },
+  {
+   "id": "design_K_all",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'every factor; RB/WR/TE share one model'",
+   "gain_pct": {
+    "last 4 weeks": 0.8,
+    "season so far": 0.1
+   },
+   "positions": [
+    "K"
+   ],
+   "recommend": false,
+   "score": 0.1,
+   "valid": true
+  },
+  {
+   "id": "design_K_split",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": 0.8,
+    "season so far": 0.1
+   },
+   "positions": [
+    "K"
+   ],
+   "recommend": false,
+   "score": 0.1,
+   "valid": true
+  },
+  {
+   "id": "history_more",
+   "kind": "training",
+   "change": "Give past seasons more weight (this season 35%)",
+   "gain_pct": {
+    "last 4 weeks": 0.1,
+    "season so far": 0.1
+   },
+   "positions": [
+    "QB",
+    "RB",
+    "WR",
+    "TE",
+    "K",
+    "DEF"
+   ],
+   "recommend": false,
+   "score": 0.1,
+   "valid": true
+  },
+  {
+   "id": "recency_4",
+   "kind": "training",
+   "change": "Weight this season's recent weeks more (half-life 4 weeks)",
+   "gain_pct": {
+    "last 4 weeks": -0.0,
+    "season so far": 0.0
+   },
+   "positions": [
+    "QB",
+    "RB",
+    "WR",
+    "TE",
+    "K",
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -0.0,
+   "valid": true
+  },
+  {
+   "id": "recency_2",
+   "kind": "training",
+   "change": "Weight this season's recent weeks much more (half-life 2 weeks)",
+   "gain_pct": {
+    "last 4 weeks": 0.0,
+    "season so far": 0.1
+   },
+   "positions": [
+    "QB",
+    "RB",
+    "WR",
+    "TE",
+    "K",
+    "DEF"
+   ],
+   "recommend": false,
+   "score": 0.0,
+   "valid": true
+  },
+  {
+   "id": "design_RB_all",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'every factor; RB/WR/TE share one model'",
+   "gain_pct": {
+    "last 4 weeks": -0.5,
+    "season so far": -0.3
+   },
+   "positions": [
+    "RB"
+   ],
+   "recommend": false,
+   "score": -0.5,
+   "valid": true
+  },
+  {
+   "id": "design_QB_sleeper",
+   "kind": "design",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": -0.7,
+    "season so far": -0.6
+   },
+   "positions": [
+    "QB"
+   ],
+   "recommend": false,
+   "score": -0.7,
+   "valid": true
+  },
+  {
+   "id": "design_QB_all",
+   "kind": "design",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'every factor; RB/WR/TE share one model'",
+   "gain_pct": {
+    "last 4 weeks": 0.0,
+    "season so far": -0.8
+   },
+   "positions": [
+    "QB"
+   ],
+   "recommend": false,
+   "score": -0.8,
+   "valid": true
+  },
+  {
+   "id": "design_QB_split",
+   "kind": "design",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": 0.0,
+    "season so far": -0.8
+   },
+   "positions": [
+    "QB"
+   ],
+   "recommend": false,
+   "score": -0.8,
+   "valid": true
+  },
+  {
+   "id": "design_WR_split",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": -0.8,
+    "season so far": -0.9
+   },
+   "positions": [
+    "WR"
+   ],
+   "recommend": false,
+   "score": -0.9,
+   "valid": true
+  },
+  {
+   "id": "design_RB_split",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": -0.6,
+    "season so far": -1.0
+   },
+   "positions": [
+    "RB"
+   ],
+   "recommend": false,
+   "score": -1.0,
+   "valid": true
+  },
+  {
+   "id": "design_TE_split",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": 1.0,
+    "season so far": -1.0
+   },
+   "positions": [
+    "TE"
+   ],
+   "recommend": false,
+   "score": -1.0,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_all",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'every factor; RB/WR/TE share one model'",
+   "gain_pct": {
+    "last 4 weeks": -0.4,
+    "season so far": -1.0
+   },
+   "positions": [
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -1.0,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_split",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'every factor; its own model for this position'",
+   "gain_pct": {
+    "last 4 weeks": -0.4,
+    "season so far": -1.0
+   },
+   "positions": [
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -1.0,
+   "valid": true
+  },
+  {
+   "id": "design_QB_helped",
+   "kind": "design",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'only factors that helped on the selection season'",
+   "gain_pct": {
+    "last 4 weeks": -1.2,
+    "season so far": -1.3
+   },
+   "positions": [
+    "QB"
+   ],
+   "recommend": false,
+   "score": -1.3,
+   "valid": true
+  },
+  {
+   "id": "design_WR_sleeper",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": -0.7,
+    "season so far": -1.3
+   },
+   "positions": [
+    "WR"
+   ],
+   "recommend": false,
+   "score": -1.3,
+   "valid": true
+  },
+  {
+   "id": "design_RB_sleeper",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": -1.2,
+    "season so far": -1.5
+   },
+   "positions": [
+    "RB"
+   ],
+   "recommend": false,
+   "score": -1.5,
+   "valid": true
+  },
+  {
+   "id": "design_WR_raw_sleeper",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection as is'",
+   "gain_pct": {
+    "last 4 weeks": -0.9,
+    "season so far": -1.6
+   },
+   "positions": [
+    "WR"
+   ],
+   "recommend": false,
+   "score": -1.6,
+   "valid": true
+  },
+  {
+   "id": "design_TE_sleeper",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": -1.3,
+    "season so far": -1.7
+   },
+   "positions": [
+    "TE"
+   ],
+   "recommend": false,
+   "score": -1.7,
+   "valid": true
+  },
+  {
+   "id": "design_TE_all",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'every factor; RB/WR/TE share one model'",
+   "gain_pct": {
+    "last 4 weeks": -1.2,
+    "season so far": -2.0
+   },
+   "positions": [
+    "TE"
+   ],
+   "recommend": false,
+   "score": -2.0,
+   "valid": true
+  },
+  {
+   "id": "design_RB_raw_sleeper",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'Sleeper's projection as is'",
+   "gain_pct": {
+    "last 4 weeks": -2.0,
+    "season so far": -2.1
+   },
+   "positions": [
+    "RB"
+   ],
+   "recommend": false,
+   "score": -2.1,
+   "valid": true
+  },
+  {
+   "id": "design_K_helped",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'only factors that helped on the selection season'",
+   "gain_pct": {
+    "last 4 weeks": -2.4,
+    "season so far": -1.0
+   },
+   "positions": [
+    "K"
+   ],
+   "recommend": false,
+   "score": -2.4,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_helped",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'only factors that helped on the selection season'",
+   "gain_pct": {
+    "last 4 weeks": -2.0,
+    "season so far": -2.5
+   },
+   "positions": [
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -2.5,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_sleeper",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'Sleeper's projection, recalibrated'",
+   "gain_pct": {
+    "last 4 weeks": -1.8,
+    "season so far": -3.0
+   },
+   "positions": [
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -3.0,
+   "valid": true
+  },
+  {
+   "id": "design_TE_helped",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'only factors that helped on the selection season'",
+   "gain_pct": {
+    "last 4 weeks": -3.1,
+    "season so far": -2.8
+   },
+   "positions": [
+    "TE"
+   ],
+   "recommend": false,
+   "score": -3.1,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_raw_sleeper",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'Sleeper's projection as is'",
+   "gain_pct": {
+    "last 4 weeks": -1.6,
+    "season so far": -3.5
+   },
+   "positions": [
+    "DEF"
+   ],
+   "recommend": false,
+   "score": -3.5,
+   "valid": true
+  },
+  {
+   "id": "design_TE_raw_model",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'our own model as is'",
+   "gain_pct": {
+    "last 4 weeks": -7.1,
+    "season so far": -6.1
+   },
+   "positions": [
+    "TE"
+   ],
+   "recommend": false,
+   "score": -7.1,
+   "valid": true
+  },
+  {
+   "id": "design_WR_raw_model",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'our own model as is'",
+   "gain_pct": {
+    "last 4 weeks": -8.5,
+    "season so far": -8.2
+   },
+   "positions": [
+    "WR"
+   ],
+   "recommend": false,
+   "score": -8.5,
+   "valid": true
+  },
+  {
+   "id": "design_RB_raw_model",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'our own model as is'",
+   "gain_pct": {
+    "last 4 weeks": -11.0,
+    "season so far": -11.8
+   },
+   "positions": [
+    "RB"
+   ],
+   "recommend": false,
+   "score": -11.8,
+   "valid": true
+  },
+  {
+   "id": "design_QB_raw_model",
+   "kind": "design",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'our own model as is'",
+   "gain_pct": {
+    "last 4 weeks": -14.6,
+    "season so far": -15.0
+   },
+   "positions": [
+    "QB"
+   ],
+   "recommend": false,
+   "score": -15.0,
+   "valid": true
+  }
+ ],
+ "ideas": [
+  {
+   "reason": "efficiency",
+   "share_of_error_pct": 28.5,
+   "idea": "Efficiency is mostly noise; tested PFR stats add little",
+   "ceiling_pct": 14.2,
+   "note": "Ceiling if half of this error were removed; not measured."
+  },
+  {
+   "reason": "touchdowns",
+   "share_of_error_pct": 19.5,
+   "idea": "Nothing reliable: touchdowns are mostly noise week to week",
+   "ceiling_pct": 9.8,
+   "note": "Ceiling if half of this error were removed; not measured."
+  },
+  {
+   "reason": "role change",
+   "share_of_error_pct": 17.0,
+   "idea": "Model teammates returning or leaving (vacated targets) and daily depth-chart moves",
+   "ceiling_pct": 8.5,
+   "note": "Ceiling if half of this error were removed; not measured."
+  },
+  {
+   "reason": "variance",
+   "share_of_error_pct": 15.1,
+   "idea": "Kicker/defense outcomes hinge on a few plays",
+   "ceiling_pct": 7.5,
+   "note": "Ceiling if half of this error were removed; not measured."
+  },
+  {
+   "reason": "game script",
+   "share_of_error_pct": 12.3,
+   "idea": "Project pass volume from live line moves closer to kickoff",
+   "ceiling_pct": 6.2,
+   "note": "Ceiling if half of this error were removed; not measured."
+  }
+ ]
+}
