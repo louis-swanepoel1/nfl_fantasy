@@ -1,0 +1,351 @@
+"""Offline tests: every rule against a synthetic league (tests/fixtures.py).
+
+No network, same result every run, so these gate every deploy.
+    python -m unittest tests.test_offline -v
+"""
+import json
+import sys
+import unittest
+import urllib.error
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import fixtures  # noqa: E402
+import kdef  # noqa: E402
+import model  # noqa: E402
+import sources  # noqa: E402
+import waivers  # noqa: E402
+from model import Ctx, build_board, role, season_share  # noqa: E402
+
+
+def board(**kw):
+    return build_board(fixtures.inputs(**kw))
+
+
+class Sources(unittest.TestCase):
+    def test_kickoffs_follow_us_clock_change(self):
+        # 13:00 ET is 19:00 SAST before US clocks change (EDT) and 20:00 after (EST).
+        before = {"gameday": "2026-10-25", "gametime": "13:00"}
+        after = {"gameday": "2026-11-08", "gametime": "13:00"}
+        self.assertEqual(sources.sast(sources.kickoff_utc(before)), "Sun 25 Oct 19:00")
+        self.assertEqual(sources.sast(sources.kickoff_utc(after)), "Sun 08 Nov 20:00")
+
+    def test_name_matching(self):
+        self.assertEqual(sources.norm_name("Travis Etienne Jr."), sources.norm_name("Travis Etienne"))
+        self.assertEqual(sources.norm_name("Amon-Ra St. Brown"), sources.norm_name("Amon Ra St Brown"))
+        self.assertEqual(sources.nflverse_team("LAR"), "LA")
+        self.assertEqual(sources.nflverse_team("KC"), "KC")
+
+    def test_numbers_tolerate_blanks(self):
+        self.assertEqual(sources.num(""), 0.0)
+        self.assertEqual(sources.num("NA", None), None)
+        self.assertEqual(sources.num("x"), 0.0)
+
+    def test_get_retries_then_succeeds(self):
+        calls = {"n": 0}
+
+        class Resp:
+            headers = {}
+            def read(self): return b"ok"
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def flaky(req, timeout):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise urllib.error.URLError("blip")
+            return Resp()
+        with mock.patch("urllib.request.urlopen", flaky), mock.patch("time.sleep"):
+            body, _ = sources._get("https://example.invalid/x")
+        self.assertEqual(body, b"ok")
+        self.assertEqual(calls["n"], 3)
+
+    def test_get_does_not_retry_404(self):
+        calls = {"n": 0}
+
+        def missing(req, timeout):
+            calls["n"] += 1
+            raise urllib.error.HTTPError("u", 404, "nf", {}, None)
+        with mock.patch("urllib.request.urlopen", missing), mock.patch("time.sleep"):
+            with self.assertRaises(urllib.error.HTTPError):
+                sources._get("https://example.invalid/x")
+        self.assertEqual(calls["n"], 1)
+
+
+class DataPolicy(unittest.TestCase):
+    def test_current_season_weighted_most(self):
+        shares = [season_share(y, 2026) for y in range(2020, 2027)]
+        self.assertAlmostEqual(sum(shares), 1.0)
+        self.assertEqual(max(shares), season_share(2026, 2026))
+        self.assertEqual(season_share(2019, 2026), 0.0)
+
+    def test_previous_season_fills_thin_window_at_half_weight(self):
+        ctx = Ctx(fixtures.inputs())
+        sp = ctx.inp.sleeper_players["8"]  # one 2026 game
+        prof = ctx.profile("8", sp)
+        r = prof["role"]
+        self.assertTrue(r["used_prev_season"])
+        self.assertEqual([g["season"] for g in r["window"]], [2026, 2025, 2025, 2025])
+        self.assertEqual(r["weights"], [4, 1.5, 1.0, 0.5])
+
+
+class Rules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = board()
+        cls.p = {p["id"]: p for p in cls.b["players"]}
+
+    def codes(self, pid):
+        return [f["code"] for f in self.p[pid]["flags"]]
+
+    def test_rule1_window_is_last_four_healthy_weighted(self):
+        ctx = Ctx(fixtures.inputs())
+        r = role(ctx.cur, fixtures.GSIS["6"], "Quest Foxtrot", "BBB")
+        self.assertEqual([g["week"] for g in r["window"]], [4, 3, 2, 1])
+        expected = (4 * 8 / 33 + 3 * 9 / 32 + 2 * 7 / 30 + 1 * 8 / 31) / 10
+        self.assertAlmostEqual(r["share"], expected, places=2)
+
+    def test_rule2_third_receiver_on_big_favourite(self):
+        self.assertEqual(self.p["3"]["spread"], 8.0)
+        self.assertIn("volume_risk", self.codes("3"))
+        self.assertNotIn("volume_risk", self.codes("1"))
+
+    def test_rule3_big_pass_game_left_out(self):
+        self.assertNotIn(3, self.p["1"]["window_weeks"])
+        self.assertIn("noise", self.codes("1"))
+
+    def test_rule4_left_hurt_game_left_out(self):
+        # Deuce played 30% in Week 2 and missed Week 3.
+        self.assertNotIn(2, self.p["2"]["window_weeks"])
+        self.assertNotIn(3, self.p["2"]["window_weeks"])
+
+    def test_rule4_injury_flags(self):
+        self.assertIn("injury", self.codes("6"))
+        self.assertIn("reaggravation", self.codes("6"))  # hamstring
+        self.assertNotIn("reaggravation", self.codes("9"))  # Out: not active anyway
+        self.assertEqual(self.p["9"]["suggested"], "bench")  # Out never starts
+
+    def test_rule5_late_swap_finds_monday_backup(self):
+        sw = next(s for s in self.b["late_swap"] if s["player_id"] == "6")
+        self.assertEqual(sw["backup"]["weekday_et"], "Monday")
+        self.assertIn("swap in", sw["text"])
+
+    def test_rule5_never_picks_a_backup_who_locks_first(self):
+        # Flip Week 5: AAA-BBB on Monday night, CCC-DDD on Thursday. Quest (BBB) is
+        # now the late game, and Rookie (DDD, Thursday) would lock before Quest's
+        # inactives, so he must not be the backup even though he projects higher
+        # than Trey (AAA, same Monday game).
+        inp = fixtures.inputs()
+        for g in inp.schedule:
+            if g["season"] == "2026" and g["week"] == "5":
+                if g["home_team"] == "AAA":
+                    g.update(gameday="2026-10-12", weekday="Monday", gametime="20:15")
+                else:
+                    g.update(gameday="2026-10-08", weekday="Thursday", gametime="20:15")
+        b = build_board(inp)
+        sw = next(s for s in b["late_swap"] if s["player_id"] == "6")
+        self.assertIsNotNone(sw["backup"])
+        self.assertNotEqual(sw["backup"]["name"], "Rookie Hotel Jr.")
+        self.assertEqual(sw["backup"]["weekday_et"], "Monday")
+
+    def test_rule6_bye_clash_and_playoffs(self):
+        clash = next(c for c in self.b["byes"]["clashes"] if c["week"] == 14)
+        self.assertIn("Ace Alpha", clash["players"])
+        row = next(r for r in self.b["byes"]["rows"] if r["player_id"] == "1")
+        self.assertEqual([c["week"] for c in row["playoffs"]], [15, 16, 17])
+
+    def test_rule7_sources_and_news(self):
+        for p in self.b["players"]:
+            self.assertTrue(p["news_url"].startswith("https://"))
+
+    def test_lineup_fills_every_slot_with_eligible_players(self):
+        slots = [s for s in fixtures.LEAGUE["roster_positions"] if s != "BN"]
+        self.assertEqual([x["slot"] for x in self.b["lineup"]], slots)
+        used = [x["player_id"] for x in self.b["lineup"]]
+        self.assertNotIn(None, used)
+        self.assertEqual(len(used), len(set(used)))
+        for x in self.b["lineup"]:
+            pos = self.p[x["player_id"]]["pos"]
+            self.assertIn(pos, model.SLOT_ELIGIBLE[x["slot"]])
+
+    def test_unmatched_player_is_not_benched(self):
+        # The QB has no nflverse rows: flagged, but still starts.
+        self.assertIn("unmatched", self.codes("11"))
+        self.assertEqual(self.b["lineup"][0]["player_id"], "11")
+
+    def test_stale_id_map_falls_back_to_name_match(self):
+        inp = fixtures.inputs()
+        inp.id_map = {"8": "00-9999999"}  # wrong id: no stats under it
+        b = build_board(inp)
+        rookie = next(p for p in b["players"] if p["id"] == "8")
+        self.assertIn(4, rookie["window_weeks"])  # still found his Week 4 game by name
+        self.assertNotIn("unmatched", [f["code"] for f in rookie["flags"]])
+
+    def test_known_player_without_games_is_inactive_not_unmatched(self):
+        inp = fixtures.inputs()
+        inp.id_map = {"11": "00-9999998"}  # we know who he is, he just hasn't played
+        b = build_board(inp)
+        qb = next(p for p in b["players"] if p["id"] == "11")
+        codes = [f["code"] for f in qb["flags"]]
+        self.assertIn("inactive", codes)
+        self.assertNotIn("unmatched", codes)
+
+    def test_future_weeks_use_proxy_lines(self):
+        ctx = Ctx(fixtures.inputs())
+        spread, total, proxy = ctx.cur.lines("AAA", 9)
+        self.assertTrue(proxy)
+        self.assertIsNotNone(spread)
+        self.assertGreater(total, 0)
+        spread, total, proxy = ctx.cur.lines("AAA", 5)
+        self.assertFalse(proxy)
+        self.assertEqual((spread, total), (8.0, 48.0))
+
+    def test_bye_week_has_no_projection(self):
+        p = board(week=14)
+        ace = next(x for x in p["players"] if x["id"] == "1")
+        self.assertTrue(ace["bye"])
+        self.assertIsNone(ace["exp_pts"])
+        self.assertNotIn("1", [x["player_id"] for x in p["lineup"]])
+
+
+class Scoring(unittest.TestCase):
+    def test_kicker_distance_points(self):
+        row = {k: "0" for k in ("fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49",
+                                "fg_made_50_59", "fg_made_60_", "fg_missed", "pat_made", "pat_missed")}
+        row.update(fg_made_30_39="1", fg_made_40_49="1", fg_made_50_59="1", fg_missed="1", pat_made="2")
+        self.assertEqual(kdef.kicker_points(row, fixtures.SCORING), 3 + 4 + 5 - 1 + 2)
+
+    def test_defense_points_allowed_tiers(self):
+        row = {k: "0" for k in ("def_sacks", "def_interceptions", "fumble_recovery_opp", "def_fumbles_forced",
+                                "def_tds", "special_teams_tds", "def_safeties", "def_punt_blocks", "def_fg_blocks")}
+        self.assertEqual(kdef.defense_points(row, None, 0, fixtures.SCORING), 10)
+        self.assertEqual(kdef.defense_points(row, None, 40, fixtures.SCORING), -4)
+        row.update(def_sacks="3", def_interceptions="1")
+        self.assertEqual(kdef.defense_points(row, None, 17, fixtures.SCORING), 3 + 2 + 2)
+
+    def test_return_yards_score(self):
+        r = fixtures._stat_row(2026, 1, "20", "BBB", 0, 0, 150)
+        self.assertAlmostEqual(model.return_points(r, fixtures.SCORING), 10.0)
+
+
+class Waivers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = board()
+        cls.w = cls.b["waivers"]
+
+    def test_next_run_is_wednesday_7am_pacific(self):
+        t = self.w["timing"]
+        self.assertEqual(t["main_day_pt"], "Wed")
+        self.assertEqual(t["next_run_sast"], "Wed 14 Oct 16:06")  # PDT: 07:06 PT = 16:06 SAST
+
+    def test_targets_pair_with_drops_and_respect_budget(self):
+        self.assertTrue(self.w["targets"])
+        mine = set(fixtures.MY_ROSTER)
+        for t in self.w["targets"]:
+            self.assertNotIn(t["player_id"], mine)
+            self.assertIn(t["drop"]["player_id"], mine)
+            self.assertGreaterEqual(t["gain"], waivers.MIN_GAIN)
+            self.assertLessEqual(t["bid"]["suggested"], self.w["faab_left"])
+            self.assertGreaterEqual(t["bid"]["suggested"], 0)
+
+    def test_bid_is_zero_for_small_gain_and_capped(self):
+        ctx = Ctx(fixtures.inputs())
+        bm = waivers.BidModel(ctx, fixtures.waiver_context(ctx.inp.now)["history"], 250, 2)
+        self.assertEqual(bm.suggest("WR", 5.0, 0.1, 48, 100, {})["suggested"], 0)
+        self.assertLessEqual(bm.suggest("WR", 5.0, 9.0, 3, 100, {})["suggested"], 3)
+        empty = waivers.BidModel(ctx, [], 250, 2).suggest("WR", 5.0, 9.0, 48, 100, {})
+        self.assertEqual(empty["suggested"], 0)
+
+    def test_drop_keeps_lineup_minimums(self):
+        for d in self.w["drop_candidates"]:
+            self.assertNotEqual(d["pos"], "TE")  # only one healthy TE on the roster
+
+    def test_free_agent_locks_after_kickoff(self):
+        ctx = Ctx(fixtures.inputs())
+        tm = self.w["timing"]
+        late = datetime(2026, 10, 12, 4, 0, tzinfo=timezone.utc)  # after BBB's Week 5 kickoff
+        self.assertEqual(waivers.availability(ctx, "BBB", "20", [], tm, late)["status"], "waivers")
+
+    def test_kdef_blocks_present(self):
+        for block in ("kicker", "defense"):
+            self.assertTrue(self.w[block]["advice"])
+
+
+class Resilience(unittest.TestCase):
+    def test_waivers_crash_keeps_board(self):
+        with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
+            b = board()
+        self.assertIsNone(b["waivers"])
+        self.assertTrue(any("Waivers view unavailable" in w for w in b["warnings"]))
+        self.assertTrue(b["lineup"])
+
+    def test_kdef_crash_keeps_board(self):
+        with mock.patch("kdef.KickerModel", side_effect=ValueError("bad fit")):
+            b = board()
+        self.assertTrue(any("Kicker and defense" in w for w in b["warnings"]))
+        k = next(p for p in b["players"] if p["pos"] == "K")
+        self.assertIsNone(k["exp_pts"])
+        self.assertTrue(b["lineup"])
+
+    def test_missing_snaps_and_injuries(self):
+        inp = fixtures.inputs()
+        inp.snaps, inp.injuries = [], []
+        b = build_board(inp)
+        self.assertTrue(b["lineup"])
+
+    def test_no_history(self):
+        inp = fixtures.inputs()
+        inp.history = {}
+        b = build_board(inp)
+        self.assertEqual(b["model"]["seasons"], [2026])
+
+    def test_empty_starters_and_unknown_player(self):
+        inp = fixtures.inputs()
+        inp.starters = []
+        inp.roster_players = inp.roster_players + ["99999"]  # not in Sleeper's player list
+        b = build_board(inp)
+        self.assertTrue(any(x["player_id"] for x in b["lineup"]))
+
+
+class BoardContract(unittest.TestCase):
+    """The page reads these fields: if one disappears or changes type the page breaks."""
+
+    def test_board_shape(self):
+        b = json.loads(json.dumps(board()))  # must be JSON-serialisable
+        for key in ("season", "week", "generated_at", "team", "first_lock_utc", "sources", "players", "lineup",
+                    "late_swap", "byes", "waivers", "warnings", "model"):
+            self.assertIn(key, b)
+        for p in b["players"]:
+            for key in ("id", "name", "pos", "team", "slot", "opp", "home", "kickoff_utc", "spread", "total",
+                        "implied", "injury", "news_url", "flags", "exp_targets", "exp_pts", "share_l4",
+                        "recent_pts", "ros", "suggested"):
+                self.assertIn(key, p, key)
+            self.assertIn("status", p["injury"])
+            for f in p["flags"]:
+                self.assertIn(f["level"], ("high", "medium", "info"))
+        for row in b["byes"]["rows"]:
+            self.assertEqual(len(row["cells"]), len(b["byes"]["weeks"]))
+        w = b["waivers"]
+        for key in ("timing", "faab_left", "budget", "avg_faab_left", "league", "targets", "drop_candidates",
+                    "kicker", "defense", "bid_model"):
+            self.assertIn(key, w)
+        for t in w["targets"]:
+            for key in ("name", "pos", "team", "share_l4", "this_week", "ros", "playoff_avg", "bye",
+                        "playoff_opps", "drop", "gain", "notes", "availability", "bid", "news_url"):
+                self.assertIn(key, t, key)
+            for key in ("suggested", "likely", "range", "comparables", "outbid_by"):
+                self.assertIn(key, t["bid"], key)
+
+    def test_replay_like_board_has_no_waivers(self):
+        b = board(with_waivers=False)
+        self.assertIsNone(b["waivers"])
+        self.assertEqual(b["warnings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

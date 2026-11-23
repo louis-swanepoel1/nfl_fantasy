@@ -7,7 +7,8 @@ on:
     - cron: "17 */3 * * 0,1,4,5,6"
     - cron: "17 6 * * 2,3"
   push:
-    paths: ["scripts/**", "index.html", "config.json", ".github/workflows/board.yml"]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -27,17 +28,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # 1. Rules against a synthetic league: no network, must pass.
+      - name: Offline tests (gate)
+        run: python -m unittest tests.test_offline -v
+
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
         with:
           path: .cache
           key: data-${{ github.run_id }}
           restore-keys: data-
+
+      # 2. Build from live data. If this fails nothing deploys and the last
+      #    good board stays up (the page warns when it's over 8 hours old).
       - name: Build data/board.json
         run: python scripts/build_board.py
-      - name: Week 11 acceptance replay
+
+      # 3. Render the page in a real browser with the fresh board and with
+      #    degraded boards: any JS error, missing section or sideways scroll fails.
+      - name: Install browser for smoke test
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test (gate)
+        env:
+          REQUIRE_BROWSER: "1"
+        run: python -m unittest tests.test_page -v
+
+      # 4. Live-data checks (Week 11 replay, waivers). Real data changes week to
+      #    week, so these warn without blocking the deploy.
+      - name: Live-data tests (warn only)
         continue-on-error: true
-        run: python -m unittest discover tests -v
+        run: python -m unittest tests.test_week11 tests.test_waivers -v
+
       - name: Assemble site
         run: |
           mkdir -p _site/data
@@ -48,6 +75,8 @@ jobs:
           path: _site
 
   deploy:
+    # Only main deploys; pull requests run the same build and tests.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

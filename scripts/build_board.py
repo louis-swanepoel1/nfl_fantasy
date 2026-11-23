@@ -48,6 +48,16 @@ def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list
     return claims, current_tx
 
 
+def optional(fn, *args, warnings: list | None = None, label: str = ""):
+    """Snap counts and injury reports improve the board but aren't essential."""
+    try:
+        return fn(*args)
+    except Exception as e:  # noqa: BLE001
+        if warnings is not None:
+            warnings.append(f"{label} unavailable ({type(e).__name__}); the board was built without it")
+        return []
+
+
 def gather(week: int | None = None, replay: int | None = None, config_path: Path | None = None,
            fetcher: Fetcher | None = None) -> Inputs:
     cfg = json.loads((config_path or ROOT / "config.json").read_text())
@@ -82,23 +92,34 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         reserve = roster.get("reserve") or []
         injury_source = "sleeper"
 
+    warnings: list[str] = []
     pw = f.player_weeks(season)
-    history = {}
-    for yr in range(FIRST_SEASON, season):
-        history[yr] = {"player_weeks": f.player_weeks(yr, season), "team_weeks": f.team_weeks(yr, season),
-                       "snaps": f.snaps(yr, season), "injuries": f.injuries(yr, season)}
     if not pw:
         raise SystemExit(f"nflverse has no {season} player stats yet")
+    # Past seasons only sharpen the fits: skip one that fails rather than stop.
+    history = {}
+    for yr in range(FIRST_SEASON, season):
+        try:
+            history[yr] = {"player_weeks": f.player_weeks(yr, season), "team_weeks": f.team_weeks(yr, season),
+                           "snaps": optional(f.snaps, yr, season), "injuries": optional(f.injuries, yr, season)}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"{yr} history skipped: {type(e).__name__}")
+    snaps = optional(f.snaps, season, warnings=warnings, label="nflverse snap counts")
+    injuries = optional(f.injuries, season, warnings=warnings, label="nflverse injury reports")
     inputs = Inputs(
         season=season, week=wk, league=league, roster_name=roster_name, roster_id=roster_id,
         roster_players=list(dict.fromkeys(players + reserve)), starters=starters, reserve=reserve,
         sleeper_players=f.sleeper_players(), player_weeks=pw, team_weeks=f.team_weeks(season),
-        snaps=f.snaps(season), injuries=f.injuries(season), schedule=schedule_all,
-        injury_source=injury_source, now=now, history=history,
+        snaps=snaps, injuries=injuries, schedule=schedule_all,
+        injury_source=injury_source, now=now, history=history, warnings=warnings,
+        id_map=optional(f.id_map, warnings=warnings, label="player ID map") or {},
     )
     if not replay:
-        claims, tx = league_claims(f, league_id, season)
-        inputs.waiver = {"rosters": rosters, "users": list(users.values()), "transactions": tx, "history": claims}
+        try:
+            claims, tx = league_claims(f, league_id, season)
+            inputs.waiver = {"rosters": rosters, "users": list(users.values()), "transactions": tx, "history": claims}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Waiver history unavailable: {type(e).__name__}")
     inputs.refreshed = f.refreshed
     return inputs
 
