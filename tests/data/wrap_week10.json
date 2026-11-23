@@ -3,9 +3,9 @@
  "week": 10,
  "lineup": {
   "started_points": 134.86,
-  "started_projected": 98.5,
+  "started_projected": 98.6,
   "board_points": 134.86,
-  "board_projected": 98.5,
+  "board_projected": 98.6,
   "best_points": 134.86,
   "left_on_bench": 0.0,
   "board_lineup": [
@@ -102,7 +102,7 @@
    "name": "Ladd McConkey",
    "pos": "WR",
    "started": false,
-   "projected": 1.1,
+   "projected": 1.0,
    "if_active": 2.3,
    "actual": 0.0,
    "lesson": {
@@ -116,7 +116,7 @@
      "factor": "vol",
      "label": "Volume model (targets/carries x team plays)",
      "value": 10.42,
-     "points": 0.27
+     "points": 0.25
     },
     {
      "factor": "sleeper",
@@ -128,7 +128,7 @@
      "factor": "recent",
      "label": "Last 4 healthy games",
      "value": 12.5,
-     "points": 0.49
+     "points": 0.5
     }
    ]
   },
@@ -227,11 +227,11 @@
    "name": "Tutu Atwell",
    "pos": "WR",
    "started": true,
-   "projected": 7.2,
-   "if_active": 7.2,
+   "projected": 7.1,
+   "if_active": 7.1,
    "actual": 4.1,
    "lesson": {
-    "miss": -3.1,
+    "miss": -3.0,
     "reason": "efficiency",
     "text": "Volume roughly as expected (2 targets, 0 carries) but little came of it (15.5 yards per target).",
     "watch": "Efficiency swings week to week; keep ranking him on volume."
@@ -241,7 +241,7 @@
      "factor": "vol",
      "label": "Volume model (targets/carries x team plays)",
      "value": 4.46,
-     "points": -0.32
+     "points": -0.29
     },
     {
      "factor": "sleeper",
@@ -253,7 +253,7 @@
      "factor": "recent",
      "label": "Last 4 healthy games",
      "value": 4.4,
-     "points": -0.35
+     "points": -0.36
     }
    ]
   },
@@ -262,11 +262,11 @@
    "name": "George Pickens",
    "pos": "WR",
    "started": true,
-   "projected": 13.0,
-   "if_active": 14.1,
+   "projected": 13.1,
+   "if_active": 14.2,
    "actual": 43.5,
    "lesson": {
-    "miss": 29.4,
+    "miss": 29.3,
     "reason": "role change",
     "text": "Target share 37% vs 28% over his last four healthy games (18 targets).",
     "watch": "His role grew: if it holds another week, he moves up."
@@ -276,7 +276,7 @@
      "factor": "vol",
      "label": "Volume model (targets/carries x team plays)",
      "value": 15.5,
-     "points": 0.77
+     "points": 0.72
     },
     {
      "factor": "sleeper",
@@ -288,7 +288,7 @@
      "factor": "recent",
      "label": "Last 4 healthy games",
      "value": 14.8,
-     "points": 0.73
+     "points": 0.75
     }
    ]
   },
@@ -356,10 +356,10 @@
    "pos": "WR",
    "started": false,
    "projected": 4.2,
-   "if_active": 6.1,
+   "if_active": 6.0,
    "actual": 0.0,
    "lesson": {
-    "miss": -6.1,
+    "miss": -6.0,
     "reason": "inactive",
     "text": "Didn't play. Before kickoff he was not on the injury report and missed practice; we gave him 70% to play.",
     "watch": "Check his practice reports midweek before trusting him again."
@@ -369,7 +369,7 @@
      "factor": "vol",
      "label": "Volume model (targets/carries x team plays)",
      "value": 24.74,
-     "points": 1.69
+     "points": 1.56
     },
     {
      "factor": "sleeper",
@@ -381,7 +381,7 @@
      "factor": "recent",
      "label": "Last 4 healthy games",
      "value": 24.2,
-     "points": 1.7
+     "points": 1.75
     }
    ]
   },
@@ -411,8 +411,8 @@
  ],
  "scenarios": [
   "Free agent Josh Cameron (WR JAX) scored 25.17; we projected 4.9.",
-  "Free agent Myles Price (WR MIN) scored 20.77; we projected 8.2.",
-  "Free agent Ryan Flournoy (WR DAL) scored 19.1; we projected 10.1."
+  "Free agent Myles Price (WR MIN) scored 20.77; we projected 8.3.",
+  "Free agent Ryan Flournoy (WR DAL) scored 19.1; we projected 10.2."
  ],
  "accuracy": {
   "QB": {
@@ -464,10 +464,10 @@
    "name": "George Pickens",
    "pos": "WR",
    "team": "DAL",
-   "projected": 14.1,
+   "projected": 14.2,
    "actual": 43.5,
    "lesson": {
-    "miss": 29.4,
+    "miss": 29.3,
     "reason": "role change",
     "text": "Target share 37% vs 28% over his last four healthy games (18 targets).",
     "watch": "His role grew: if it holds another week, he moves up."
@@ -556,8 +556,8 @@
   "efficiency": 28.5,
   "touchdowns": 19.5,
   "role change": 17.0,
-  "variance": 15.1,
-  "game script": 12.3
+  "variance": 15.0,
+  "game script": 12.2
  },
  "experiments": [
   {
@@ -574,41 +574,87 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": 0.1,
+     "gain_pct": 0.12,
      "se_pct": 0.06,
-     "z": 1.65,
-     "gain_pts": 0.005,
-     "mae_now": 5.158,
-     "mae_new": 5.153,
-     "n": 1265,
+     "z": 1.86,
+     "gain_pts": 0.006,
+     "mae_now": 5.081,
+     "mae_new": 5.075,
+     "n": 1293,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": 0.11,
+     "gain_pct": 0.13,
      "se_pct": 0.04,
-     "z": 2.55,
-     "gain_pts": 0.005,
-     "mae_now": 5.065,
-     "mae_new": 5.06,
-     "n": 2965,
+     "z": 3.04,
+     "gain_pts": 0.007,
+     "mae_now": 4.997,
+     "mae_new": 4.99,
+     "n": 3028,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": 0.1,
-    "season so far": 0.11
+    "last 4 weeks": 0.12,
+    "season so far": 0.13
    },
    "se_pct": {
     "last 4 weeks": 0.06,
     "season so far": 0.04
    },
    "z": {
-    "last 4 weeks": 1.65,
-    "season so far": 2.55
+    "last 4 weeks": 1.86,
+    "season so far": 3.04
    },
    "significant": true,
    "recommend": false,
-   "score": 2.55,
+   "score": 3.04,
+   "valid": true
+  },
+  {
+   "id": "design_WR_helped",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'only factors that helped on the selection season'",
+   "positions": [
+    "WR"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": 0.62,
+     "se_pct": 0.44,
+     "z": 1.41,
+     "gain_pts": 0.03,
+     "mae_now": 4.844,
+     "mae_new": 4.814,
+     "n": 468,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": 0.46,
+     "se_pct": 0.34,
+     "z": 1.36,
+     "gain_pts": 0.022,
+     "mae_now": 4.878,
+     "mae_new": 4.856,
+     "n": 1097,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": 0.62,
+    "season so far": 0.46
+   },
+   "se_pct": {
+    "last 4 weeks": 0.44,
+    "season so far": 0.34
+   },
+   "z": {
+    "last 4 weeks": 1.41,
+    "season so far": 1.36
+   },
+   "significant": false,
+   "recommend": false,
+   "score": 1.36,
    "valid": true
   },
   {
@@ -627,21 +673,21 @@
     "last 4 weeks": {
      "gain_pct": 0.03,
      "se_pct": 0.04,
-     "z": 0.7,
-     "gain_pts": 0.001,
-     "mae_now": 5.158,
-     "mae_new": 5.157,
-     "n": 1265,
+     "z": 0.72,
+     "gain_pts": 0.002,
+     "mae_now": 5.081,
+     "mae_new": 5.079,
+     "n": 1293,
      "n_clusters": 57
     },
     "season so far": {
      "gain_pct": 0.03,
      "se_pct": 0.02,
-     "z": 1.52,
+     "z": 1.32,
      "gain_pts": 0.001,
-     "mae_now": 5.065,
-     "mae_new": 5.064,
-     "n": 2965,
+     "mae_now": 4.997,
+     "mae_new": 4.995,
+     "n": 3028,
      "n_clusters": 134
     }
    },
@@ -654,12 +700,12 @@
     "season so far": 0.02
    },
    "z": {
-    "last 4 weeks": 0.7,
-    "season so far": 1.52
+    "last 4 weeks": 0.72,
+    "season so far": 1.32
    },
    "significant": false,
    "recommend": false,
-   "score": 1.52,
+   "score": 1.32,
    "valid": true
   },
   {
@@ -677,22 +723,22 @@
    "stats": {
     "last 4 weeks": {
      "gain_pct": 0.05,
-     "se_pct": 0.07,
-     "z": 0.67,
+     "se_pct": 0.08,
+     "z": 0.63,
      "gain_pts": 0.003,
-     "mae_now": 5.158,
-     "mae_new": 5.155,
-     "n": 1265,
+     "mae_now": 5.081,
+     "mae_new": 5.078,
+     "n": 1293,
      "n_clusters": 57
     },
     "season so far": {
      "gain_pct": 0.05,
      "se_pct": 0.04,
-     "z": 1.51,
-     "gain_pts": 0.003,
-     "mae_now": 5.065,
-     "mae_new": 5.063,
-     "n": 2965,
+     "z": 1.21,
+     "gain_pts": 0.002,
+     "mae_now": 4.997,
+     "mae_new": 4.994,
+     "n": 3028,
      "n_clusters": 134
     }
    },
@@ -701,62 +747,16 @@
     "season so far": 0.05
    },
    "se_pct": {
-    "last 4 weeks": 0.07,
+    "last 4 weeks": 0.08,
     "season so far": 0.04
    },
    "z": {
-    "last 4 weeks": 0.67,
-    "season so far": 1.51
+    "last 4 weeks": 0.63,
+    "season so far": 1.21
    },
    "significant": false,
    "recommend": false,
-   "score": 1.51,
-   "valid": true
-  },
-  {
-   "id": "design_WR_helped",
-   "kind": "design",
-   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'only factors that helped on the selection season'",
-   "positions": [
-    "WR"
-   ],
-   "stats": {
-    "last 4 weeks": {
-     "gain_pct": 0.44,
-     "se_pct": 0.47,
-     "z": 0.94,
-     "gain_pts": 0.022,
-     "mae_now": 4.957,
-     "mae_new": 4.935,
-     "n": 450,
-     "n_clusters": 57
-    },
-    "season so far": {
-     "gain_pct": 0.35,
-     "se_pct": 0.32,
-     "z": 1.1,
-     "gain_pts": 0.018,
-     "mae_now": 4.962,
-     "mae_new": 4.944,
-     "n": 1064,
-     "n_clusters": 134
-    }
-   },
-   "gain_pct": {
-    "last 4 weeks": 0.44,
-    "season so far": 0.35
-   },
-   "se_pct": {
-    "last 4 weeks": 0.47,
-    "season so far": 0.32
-   },
-   "z": {
-    "last 4 weeks": 0.94,
-    "season so far": 1.1
-   },
-   "significant": false,
-   "recommend": false,
-   "score": 1.1,
+   "score": 1.21,
    "valid": true
   },
   {
@@ -952,41 +952,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": 0.02,
-     "se_pct": 1.73,
-     "z": 0.01,
-     "gain_pts": 0.002,
+     "gain_pct": -1.0,
+     "se_pct": 1.96,
+     "z": -0.51,
+     "gain_pts": -0.085,
      "mae_now": 8.515,
-     "mae_new": 8.513,
+     "mae_new": 8.6,
      "n": 116,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.79,
-     "se_pct": 1.34,
-     "z": -0.59,
-     "gain_pts": -0.065,
+     "gain_pct": -0.85,
+     "se_pct": 1.62,
+     "z": -0.53,
+     "gain_pts": -0.07,
      "mae_now": 8.14,
-     "mae_new": 8.205,
+     "mae_new": 8.21,
      "n": 270,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": 0.02,
-    "season so far": -0.79
+    "last 4 weeks": -1.0,
+    "season so far": -0.85
    },
    "se_pct": {
-    "last 4 weeks": 1.73,
-    "season so far": 1.34
+    "last 4 weeks": 1.96,
+    "season so far": 1.62
    },
    "z": {
-    "last 4 weeks": 0.01,
-    "season so far": -0.59
+    "last 4 weeks": -0.51,
+    "season so far": -0.53
    },
    "significant": false,
    "recommend": false,
-   "score": -0.59,
+   "score": -0.53,
    "valid": true
   },
   {
@@ -998,41 +998,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": 0.02,
-     "se_pct": 1.73,
-     "z": 0.01,
-     "gain_pts": 0.002,
+     "gain_pct": -1.0,
+     "se_pct": 1.96,
+     "z": -0.51,
+     "gain_pts": -0.085,
      "mae_now": 8.515,
-     "mae_new": 8.513,
+     "mae_new": 8.6,
      "n": 116,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.79,
-     "se_pct": 1.34,
-     "z": -0.59,
-     "gain_pts": -0.065,
+     "gain_pct": -0.85,
+     "se_pct": 1.62,
+     "z": -0.53,
+     "gain_pts": -0.07,
      "mae_now": 8.14,
-     "mae_new": 8.205,
+     "mae_new": 8.21,
      "n": 270,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": 0.02,
-    "season so far": -0.79
+    "last 4 weeks": -1.0,
+    "season so far": -0.85
    },
    "se_pct": {
-    "last 4 weeks": 1.73,
-    "season so far": 1.34
+    "last 4 weeks": 1.96,
+    "season so far": 1.62
    },
    "z": {
-    "last 4 weeks": 0.01,
-    "season so far": -0.59
+    "last 4 weeks": -0.51,
+    "season so far": -0.53
    },
    "significant": false,
    "recommend": false,
-   "score": -0.59,
+   "score": -0.53,
    "valid": true
   },
   {
@@ -1090,41 +1090,133 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.46,
-     "se_pct": 0.46,
-     "z": -1.0,
-     "gain_pts": -0.026,
-     "mae_now": 5.622,
-     "mae_new": 5.648,
-     "n": 264,
+     "gain_pct": -0.56,
+     "se_pct": 0.5,
+     "z": -1.11,
+     "gain_pts": -0.031,
+     "mae_now": 5.562,
+     "mae_new": 5.593,
+     "n": 268,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.25,
-     "se_pct": 0.37,
-     "z": -0.66,
-     "gain_pts": -0.013,
-     "mae_now": 5.149,
-     "mae_new": 5.162,
-     "n": 614,
+     "gain_pct": -0.4,
+     "se_pct": 0.4,
+     "z": -0.98,
+     "gain_pts": -0.02,
+     "mae_now": 5.08,
+     "mae_new": 5.1,
+     "n": 626,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.46,
-    "season so far": -0.25
+    "last 4 weeks": -0.56,
+    "season so far": -0.4
    },
    "se_pct": {
-    "last 4 weeks": 0.46,
-    "season so far": 0.37
+    "last 4 weeks": 0.5,
+    "season so far": 0.4
    },
    "z": {
-    "last 4 weeks": -1.0,
-    "season so far": -0.66
+    "last 4 weeks": -1.11,
+    "season so far": -0.98
    },
    "significant": false,
    "recommend": false,
-   "score": -0.66,
+   "score": -0.98,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_own",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'our own projection: every factor except Sleeper's'",
+   "positions": [
+    "DEF"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -0.11,
+     "se_pct": 0.63,
+     "z": -0.17,
+     "gain_pts": -0.005,
+     "mae_now": 4.807,
+     "mae_new": 4.812,
+     "n": 114,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -0.5,
+     "se_pct": 0.5,
+     "z": -1.01,
+     "gain_pts": -0.023,
+     "mae_now": 4.609,
+     "mae_new": 4.632,
+     "n": 268,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -0.11,
+    "season so far": -0.5
+   },
+   "se_pct": {
+    "last 4 weeks": 0.63,
+    "season so far": 0.5
+   },
+   "z": {
+    "last 4 weeks": -0.17,
+    "season so far": -1.01
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.01,
+   "valid": true
+  },
+  {
+   "id": "design_DEF_own_split",
+   "kind": "design",
+   "change": "DEF: switch from 'our own model as is' to 'our own projection, a model per position'",
+   "positions": [
+    "DEF"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -0.11,
+     "se_pct": 0.63,
+     "z": -0.17,
+     "gain_pts": -0.005,
+     "mae_now": 4.807,
+     "mae_new": 4.812,
+     "n": 114,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -0.5,
+     "se_pct": 0.5,
+     "z": -1.01,
+     "gain_pts": -0.023,
+     "mae_now": 4.609,
+     "mae_new": 4.632,
+     "n": 268,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -0.11,
+    "season so far": -0.5
+   },
+   "se_pct": {
+    "last 4 weeks": 0.63,
+    "season so far": 0.5
+   },
+   "z": {
+    "last 4 weeks": -0.17,
+    "season so far": -1.01
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.01,
    "valid": true
   },
   {
@@ -1136,87 +1228,225 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": 1.0,
-     "se_pct": 1.22,
-     "z": 0.82,
-     "gain_pts": 0.042,
-     "mae_now": 4.159,
-     "mae_new": 4.117,
-     "n": 221,
+     "gain_pct": -0.65,
+     "se_pct": 1.41,
+     "z": -0.46,
+     "gain_pts": -0.027,
+     "mae_now": 4.056,
+     "mae_new": 4.083,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -1.01,
-     "se_pct": 0.92,
-     "z": -1.1,
-     "gain_pts": -0.044,
-     "mae_now": 4.353,
-     "mae_new": 4.397,
-     "n": 511,
+     "gain_pct": -1.39,
+     "se_pct": 1.01,
+     "z": -1.38,
+     "gain_pts": -0.059,
+     "mae_now": 4.245,
+     "mae_new": 4.304,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": 1.0,
-    "season so far": -1.01
+    "last 4 weeks": -0.65,
+    "season so far": -1.39
    },
    "se_pct": {
-    "last 4 weeks": 1.22,
-    "season so far": 0.92
+    "last 4 weeks": 1.41,
+    "season so far": 1.01
    },
    "z": {
-    "last 4 weeks": 0.82,
-    "season so far": -1.1
+    "last 4 weeks": -0.46,
+    "season so far": -1.38
    },
    "significant": false,
    "recommend": false,
-   "score": -1.1,
+   "score": -1.38,
    "valid": true
   },
   {
-   "id": "design_RB_sleeper",
+   "id": "design_K_own",
    "kind": "design",
-   "change": "RB: switch from 'only factors that helped on the selection season' to 'Sleeper's projection, recalibrated'",
+   "change": "K: switch from 'our own model as is' to 'our own projection: every factor except Sleeper's'",
    "positions": [
-    "RB"
+    "K"
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.45,
-     "se_pct": 0.79,
-     "z": -0.56,
-     "gain_pts": -0.025,
-     "mae_now": 5.622,
-     "mae_new": 5.647,
-     "n": 264,
+     "gain_pct": -1.37,
+     "se_pct": 0.71,
+     "z": -1.94,
+     "gain_pts": -0.049,
+     "mae_now": 3.552,
+     "mae_new": 3.601,
+     "n": 100,
+     "n_clusters": 56
+    },
+    "season so far": {
+     "gain_pct": -1.06,
+     "se_pct": 0.74,
+     "z": -1.43,
+     "gain_pts": -0.041,
+     "mae_now": 3.866,
+     "mae_new": 3.906,
+     "n": 238,
+     "n_clusters": 132
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -1.37,
+    "season so far": -1.06
+   },
+   "se_pct": {
+    "last 4 weeks": 0.71,
+    "season so far": 0.74
+   },
+   "z": {
+    "last 4 weeks": -1.94,
+    "season so far": -1.43
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.43,
+   "valid": true
+  },
+  {
+   "id": "design_K_own_split",
+   "kind": "design",
+   "change": "K: switch from 'our own model as is' to 'our own projection, a model per position'",
+   "positions": [
+    "K"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -1.37,
+     "se_pct": 0.71,
+     "z": -1.94,
+     "gain_pts": -0.049,
+     "mae_now": 3.552,
+     "mae_new": 3.601,
+     "n": 100,
+     "n_clusters": 56
+    },
+    "season so far": {
+     "gain_pct": -1.06,
+     "se_pct": 0.74,
+     "z": -1.43,
+     "gain_pts": -0.041,
+     "mae_now": 3.866,
+     "mae_new": 3.906,
+     "n": 238,
+     "n_clusters": 132
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -1.37,
+    "season so far": -1.06
+   },
+   "se_pct": {
+    "last 4 weeks": 0.71,
+    "season so far": 0.74
+   },
+   "z": {
+    "last 4 weeks": -1.94,
+    "season so far": -1.43
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.43,
+   "valid": true
+  },
+  {
+   "id": "design_TE_own_split",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'our own projection, a model per position'",
+   "positions": [
+    "TE"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -3.89,
+     "se_pct": 3.02,
+     "z": -1.29,
+     "gain_pts": -0.158,
+     "mae_now": 4.056,
+     "mae_new": 4.214,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.9,
-     "se_pct": 0.52,
-     "z": -1.73,
-     "gain_pts": -0.046,
-     "mae_now": 5.149,
-     "mae_new": 5.196,
-     "n": 614,
+     "gain_pct": -3.0,
+     "se_pct": 1.88,
+     "z": -1.6,
+     "gain_pts": -0.127,
+     "mae_now": 4.245,
+     "mae_new": 4.373,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.45,
-    "season so far": -0.9
+    "last 4 weeks": -3.89,
+    "season so far": -3.0
    },
    "se_pct": {
-    "last 4 weeks": 0.79,
-    "season so far": 0.52
+    "last 4 weeks": 3.02,
+    "season so far": 1.88
    },
    "z": {
-    "last 4 weeks": -0.56,
-    "season so far": -1.73
+    "last 4 weeks": -1.29,
+    "season so far": -1.6
    },
    "significant": false,
    "recommend": false,
-   "score": -1.73,
+   "score": -1.6,
+   "valid": true
+  },
+  {
+   "id": "design_WR_sleeper",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection, recalibrated'",
+   "positions": [
+    "WR"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -0.31,
+     "se_pct": 0.6,
+     "z": -0.52,
+     "gain_pts": -0.015,
+     "mae_now": 4.844,
+     "mae_new": 4.86,
+     "n": 468,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -0.85,
+     "se_pct": 0.53,
+     "z": -1.62,
+     "gain_pts": -0.042,
+     "mae_now": 4.878,
+     "mae_new": 4.92,
+     "n": 1097,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -0.31,
+    "season so far": -0.85
+   },
+   "se_pct": {
+    "last 4 weeks": 0.6,
+    "season so far": 0.53
+   },
+   "z": {
+    "last 4 weeks": -0.52,
+    "season so far": -1.62
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.62,
    "valid": true
   },
   {
@@ -1312,49 +1542,95 @@
    "valid": true
   },
   {
-   "id": "design_WR_sleeper",
+   "id": "design_RB_sleeper",
    "kind": "design",
-   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection, recalibrated'",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'Sleeper's projection, recalibrated'",
+   "positions": [
+    "RB"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -0.44,
+     "se_pct": 0.79,
+     "z": -0.56,
+     "gain_pts": -0.025,
+     "mae_now": 5.562,
+     "mae_new": 5.587,
+     "n": 268,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -0.91,
+     "se_pct": 0.52,
+     "z": -1.76,
+     "gain_pts": -0.046,
+     "mae_now": 5.08,
+     "mae_new": 5.126,
+     "n": 626,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -0.44,
+    "season so far": -0.91
+   },
+   "se_pct": {
+    "last 4 weeks": 0.79,
+    "season so far": 0.52
+   },
+   "z": {
+    "last 4 weeks": -0.56,
+    "season so far": -1.76
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -1.76,
+   "valid": true
+  },
+  {
+   "id": "design_WR_raw_sleeper",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection as is'",
    "positions": [
     "WR"
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.48,
-     "se_pct": 0.63,
-     "z": -0.76,
-     "gain_pts": -0.024,
-     "mae_now": 4.957,
-     "mae_new": 4.981,
-     "n": 450,
+     "gain_pct": -0.61,
+     "se_pct": 0.88,
+     "z": -0.7,
+     "gain_pts": -0.03,
+     "mae_now": 4.844,
+     "mae_new": 4.874,
+     "n": 468,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.97,
-     "se_pct": 0.52,
-     "z": -1.88,
-     "gain_pts": -0.048,
-     "mae_now": 4.962,
-     "mae_new": 5.01,
-     "n": 1064,
+     "gain_pct": -1.44,
+     "se_pct": 0.73,
+     "z": -1.95,
+     "gain_pts": -0.07,
+     "mae_now": 4.878,
+     "mae_new": 4.948,
+     "n": 1097,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.48,
-    "season so far": -0.97
+    "last 4 weeks": -0.61,
+    "season so far": -1.44
    },
    "se_pct": {
-    "last 4 weeks": 0.63,
-    "season so far": 0.52
+    "last 4 weeks": 0.88,
+    "season so far": 0.73
    },
    "z": {
-    "last 4 weeks": -0.76,
-    "season so far": -1.88
+    "last 4 weeks": -0.7,
+    "season so far": -1.95
    },
    "significant": false,
    "recommend": false,
-   "score": -1.88,
+   "score": -1.95,
    "valid": true
   },
   {
@@ -1450,95 +1726,95 @@
    "valid": true
   },
   {
-   "id": "design_RB_split",
+   "id": "design_QB_own",
    "kind": "design",
-   "change": "RB: switch from 'only factors that helped on the selection season' to 'every factor; its own model for this position'",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'our own projection: every factor except Sleeper's'",
    "positions": [
-    "RB"
+    "QB"
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.6,
-     "se_pct": 0.53,
-     "z": -1.13,
-     "gain_pts": -0.034,
-     "mae_now": 5.622,
-     "mae_new": 5.655,
-     "n": 264,
+     "gain_pct": -8.5,
+     "se_pct": 4.68,
+     "z": -1.82,
+     "gain_pts": -0.724,
+     "mae_now": 8.515,
+     "mae_new": 9.239,
+     "n": 116,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -1.03,
-     "se_pct": 0.47,
-     "z": -2.17,
-     "gain_pts": -0.053,
-     "mae_now": 5.149,
-     "mae_new": 5.202,
-     "n": 614,
+     "gain_pct": -6.6,
+     "se_pct": 3.15,
+     "z": -2.09,
+     "gain_pts": -0.537,
+     "mae_now": 8.14,
+     "mae_new": 8.678,
+     "n": 270,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.6,
-    "season so far": -1.03
+    "last 4 weeks": -8.5,
+    "season so far": -6.6
    },
    "se_pct": {
-    "last 4 weeks": 0.53,
-    "season so far": 0.47
+    "last 4 weeks": 4.68,
+    "season so far": 3.15
    },
    "z": {
-    "last 4 weeks": -1.13,
-    "season so far": -2.17
+    "last 4 weeks": -1.82,
+    "season so far": -2.09
    },
    "significant": false,
    "recommend": false,
-   "score": -2.17,
+   "score": -2.09,
    "valid": true
   },
   {
-   "id": "design_WR_raw_sleeper",
+   "id": "design_QB_own_split",
    "kind": "design",
-   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'Sleeper's projection as is'",
+   "change": "QB: switch from 'Sleeper's projection as is' to 'our own projection, a model per position'",
    "positions": [
-    "WR"
+    "QB"
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.89,
-     "se_pct": 0.92,
-     "z": -0.97,
-     "gain_pts": -0.044,
-     "mae_now": 4.957,
-     "mae_new": 5.001,
-     "n": 450,
+     "gain_pct": -8.5,
+     "se_pct": 4.68,
+     "z": -1.82,
+     "gain_pts": -0.724,
+     "mae_now": 8.515,
+     "mae_new": 9.239,
+     "n": 116,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -1.63,
-     "se_pct": 0.74,
-     "z": -2.2,
-     "gain_pts": -0.081,
-     "mae_now": 4.962,
-     "mae_new": 5.043,
-     "n": 1064,
+     "gain_pct": -6.6,
+     "se_pct": 3.15,
+     "z": -2.09,
+     "gain_pts": -0.537,
+     "mae_now": 8.14,
+     "mae_new": 8.678,
+     "n": 270,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.89,
-    "season so far": -1.63
+    "last 4 weeks": -8.5,
+    "season so far": -6.6
    },
    "se_pct": {
-    "last 4 weeks": 0.92,
-    "season so far": 0.74
+    "last 4 weeks": 4.68,
+    "season so far": 3.15
    },
    "z": {
-    "last 4 weeks": -0.97,
-    "season so far": -2.2
+    "last 4 weeks": -1.82,
+    "season so far": -2.09
    },
    "significant": false,
    "recommend": false,
-   "score": -2.2,
+   "score": -2.09,
    "valid": true
   },
   {
@@ -1680,6 +1956,52 @@
    "valid": true
   },
   {
+   "id": "design_RB_split",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'every factor; its own model for this position'",
+   "positions": [
+    "RB"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -0.82,
+     "se_pct": 0.54,
+     "z": -1.51,
+     "gain_pts": -0.046,
+     "mae_now": 5.562,
+     "mae_new": 5.608,
+     "n": 268,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -1.1,
+     "se_pct": 0.47,
+     "z": -2.34,
+     "gain_pts": -0.056,
+     "mae_now": 5.08,
+     "mae_new": 5.136,
+     "n": 626,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -0.82,
+    "season so far": -1.1
+   },
+   "se_pct": {
+    "last 4 weeks": 0.54,
+    "season so far": 0.47
+   },
+   "z": {
+    "last 4 weeks": -1.51,
+    "season so far": -2.34
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -2.34,
+   "valid": true
+  },
+  {
    "id": "design_RB_raw_sleeper",
    "kind": "design",
    "change": "RB: switch from 'only factors that helped on the selection season' to 'Sleeper's projection as is'",
@@ -1688,41 +2010,87 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -2.02,
+     "gain_pct": -1.82,
      "se_pct": 1.29,
-     "z": -1.57,
-     "gain_pts": -0.114,
-     "mae_now": 5.622,
-     "mae_new": 5.735,
-     "n": 264,
+     "z": -1.41,
+     "gain_pts": -0.101,
+     "mae_now": 5.562,
+     "mae_new": 5.663,
+     "n": 268,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -2.13,
-     "se_pct": 0.83,
-     "z": -2.55,
-     "gain_pts": -0.11,
-     "mae_now": 5.149,
-     "mae_new": 5.259,
-     "n": 614,
+     "gain_pct": -1.99,
+     "se_pct": 0.85,
+     "z": -2.35,
+     "gain_pts": -0.101,
+     "mae_now": 5.08,
+     "mae_new": 5.181,
+     "n": 626,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -2.02,
-    "season so far": -2.13
+    "last 4 weeks": -1.82,
+    "season so far": -1.99
    },
    "se_pct": {
     "last 4 weeks": 1.29,
-    "season so far": 0.83
+    "season so far": 0.85
    },
    "z": {
-    "last 4 weeks": -1.57,
-    "season so far": -2.55
+    "last 4 weeks": -1.41,
+    "season so far": -2.35
    },
    "significant": false,
    "recommend": false,
-   "score": -2.55,
+   "score": -2.35,
+   "valid": true
+  },
+  {
+   "id": "design_WR_own",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'our own projection: every factor except Sleeper's'",
+   "positions": [
+    "WR"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -2.75,
+     "se_pct": 1.67,
+     "z": -1.65,
+     "gain_pts": -0.133,
+     "mae_now": 4.844,
+     "mae_new": 4.978,
+     "n": 468,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -2.74,
+     "se_pct": 1.15,
+     "z": -2.37,
+     "gain_pts": -0.133,
+     "mae_now": 4.878,
+     "mae_new": 5.012,
+     "n": 1097,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -2.75,
+    "season so far": -2.74
+   },
+   "se_pct": {
+    "last 4 weeks": 1.67,
+    "season so far": 1.15
+   },
+   "z": {
+    "last 4 weeks": -1.65,
+    "season so far": -2.37
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -2.37,
    "valid": true
   },
   {
@@ -1734,41 +2102,87 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -1.18,
-     "se_pct": 1.0,
-     "z": -1.18,
-     "gain_pts": -0.049,
-     "mae_now": 4.159,
-     "mae_new": 4.208,
-     "n": 221,
+     "gain_pct": -2.72,
+     "se_pct": 1.23,
+     "z": -2.2,
+     "gain_pts": -0.11,
+     "mae_now": 4.056,
+     "mae_new": 4.166,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -1.97,
-     "se_pct": 0.73,
-     "z": -2.71,
-     "gain_pts": -0.086,
-     "mae_now": 4.353,
-     "mae_new": 4.439,
-     "n": 511,
+     "gain_pct": -2.21,
+     "se_pct": 0.8,
+     "z": -2.77,
+     "gain_pts": -0.094,
+     "mae_now": 4.245,
+     "mae_new": 4.339,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -1.18,
-    "season so far": -1.97
+    "last 4 weeks": -2.72,
+    "season so far": -2.21
    },
    "se_pct": {
-    "last 4 weeks": 1.0,
-    "season so far": 0.73
+    "last 4 weeks": 1.23,
+    "season so far": 0.8
    },
    "z": {
-    "last 4 weeks": -1.18,
-    "season so far": -2.71
+    "last 4 weeks": -2.2,
+    "season so far": -2.77
    },
    "significant": false,
    "recommend": false,
-   "score": -2.71,
+   "score": -2.77,
+   "valid": true
+  },
+  {
+   "id": "design_RB_own_split",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'our own projection, a model per position'",
+   "positions": [
+    "RB"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -5.35,
+     "se_pct": 2.17,
+     "z": -2.46,
+     "gain_pts": -0.298,
+     "mae_now": 5.562,
+     "mae_new": 5.86,
+     "n": 268,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -4.79,
+     "se_pct": 1.64,
+     "z": -2.92,
+     "gain_pts": -0.244,
+     "mae_now": 5.08,
+     "mae_new": 5.323,
+     "n": 626,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -5.35,
+    "season so far": -4.79
+   },
+   "se_pct": {
+    "last 4 weeks": 2.17,
+    "season so far": 1.64
+   },
+   "z": {
+    "last 4 weeks": -2.46,
+    "season so far": -2.92
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -2.92,
    "valid": true
   },
   {
@@ -1780,41 +2194,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -7.09,
-     "se_pct": 3.54,
-     "z": -2.0,
-     "gain_pts": -0.295,
-     "mae_now": 4.159,
-     "mae_new": 4.453,
-     "n": 221,
+     "gain_pct": -7.72,
+     "se_pct": 3.49,
+     "z": -2.21,
+     "gain_pts": -0.313,
+     "mae_now": 4.056,
+     "mae_new": 4.369,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -6.11,
-     "se_pct": 2.19,
-     "z": -2.8,
-     "gain_pts": -0.266,
-     "mae_now": 4.353,
-     "mae_new": 4.619,
-     "n": 511,
+     "gain_pct": -6.42,
+     "se_pct": 2.16,
+     "z": -2.97,
+     "gain_pts": -0.272,
+     "mae_now": 4.245,
+     "mae_new": 4.518,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -7.09,
-    "season so far": -6.11
+    "last 4 weeks": -7.72,
+    "season so far": -6.42
    },
    "se_pct": {
-    "last 4 weeks": 3.54,
-    "season so far": 2.19
+    "last 4 weeks": 3.49,
+    "season so far": 2.16
    },
    "z": {
-    "last 4 weeks": -2.0,
-    "season so far": -2.8
+    "last 4 weeks": -2.21,
+    "season so far": -2.97
    },
    "significant": false,
    "recommend": false,
-   "score": -2.8,
+   "score": -2.97,
    "valid": true
   },
   {
@@ -1831,41 +2245,87 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.13,
+     "gain_pct": -0.17,
      "se_pct": 0.07,
-     "z": -1.86,
-     "gain_pts": -0.007,
-     "mae_now": 5.158,
-     "mae_new": 5.165,
-     "n": 1265,
+     "z": -2.26,
+     "gain_pts": -0.008,
+     "mae_now": 5.081,
+     "mae_new": 5.089,
+     "n": 1293,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.15,
+     "gain_pct": -0.18,
      "se_pct": 0.05,
-     "z": -2.84,
-     "gain_pts": -0.008,
-     "mae_now": 5.065,
-     "mae_new": 5.073,
-     "n": 2965,
+     "z": -3.3,
+     "gain_pts": -0.009,
+     "mae_now": 4.997,
+     "mae_new": 5.006,
+     "n": 3028,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.13,
-    "season so far": -0.15
+    "last 4 weeks": -0.17,
+    "season so far": -0.18
    },
    "se_pct": {
     "last 4 weeks": 0.07,
     "season so far": 0.05
    },
    "z": {
-    "last 4 weeks": -1.86,
-    "season so far": -2.84
+    "last 4 weeks": -2.26,
+    "season so far": -3.3
    },
    "significant": false,
    "recommend": false,
-   "score": -2.84,
+   "score": -3.3,
+   "valid": true
+  },
+  {
+   "id": "design_TE_own",
+   "kind": "design",
+   "change": "TE: switch from 'Sleeper's projection as is' to 'our own projection: every factor except Sleeper's'",
+   "positions": [
+    "TE"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -8.35,
+     "se_pct": 2.85,
+     "z": -2.93,
+     "gain_pts": -0.339,
+     "mae_now": 4.056,
+     "mae_new": 4.395,
+     "n": 227,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -5.9,
+     "se_pct": 1.76,
+     "z": -3.34,
+     "gain_pts": -0.25,
+     "mae_now": 4.245,
+     "mae_new": 4.495,
+     "n": 529,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -8.35,
+    "season so far": -5.9
+   },
+   "se_pct": {
+    "last 4 weeks": 2.85,
+    "season so far": 1.76
+   },
+   "z": {
+    "last 4 weeks": -2.93,
+    "season so far": -3.34
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -3.34,
    "valid": true
   },
   {
@@ -1877,41 +2337,133 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -0.8,
-     "se_pct": 0.37,
-     "z": -2.13,
-     "gain_pts": -0.039,
-     "mae_now": 4.957,
-     "mae_new": 4.997,
-     "n": 450,
+     "gain_pct": -1.06,
+     "se_pct": 0.43,
+     "z": -2.5,
+     "gain_pts": -0.052,
+     "mae_now": 4.844,
+     "mae_new": 4.896,
+     "n": 468,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -0.87,
-     "se_pct": 0.29,
-     "z": -2.96,
-     "gain_pts": -0.043,
-     "mae_now": 4.962,
-     "mae_new": 5.005,
-     "n": 1064,
+     "gain_pct": -1.09,
+     "se_pct": 0.3,
+     "z": -3.61,
+     "gain_pts": -0.053,
+     "mae_now": 4.878,
+     "mae_new": 4.932,
+     "n": 1097,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -0.8,
-    "season so far": -0.87
+    "last 4 weeks": -1.06,
+    "season so far": -1.09
    },
    "se_pct": {
-    "last 4 weeks": 0.37,
-    "season so far": 0.29
+    "last 4 weeks": 0.43,
+    "season so far": 0.3
    },
    "z": {
-    "last 4 weeks": -2.13,
-    "season so far": -2.96
+    "last 4 weeks": -2.5,
+    "season so far": -3.61
    },
    "significant": false,
    "recommend": false,
-   "score": -2.96,
+   "score": -3.61,
+   "valid": true
+  },
+  {
+   "id": "design_RB_own",
+   "kind": "design",
+   "change": "RB: switch from 'only factors that helped on the selection season' to 'our own projection: every factor except Sleeper's'",
+   "positions": [
+    "RB"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -7.42,
+     "se_pct": 2.21,
+     "z": -3.37,
+     "gain_pts": -0.413,
+     "mae_now": 5.562,
+     "mae_new": 5.975,
+     "n": 268,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -6.23,
+     "se_pct": 1.71,
+     "z": -3.65,
+     "gain_pts": -0.316,
+     "mae_now": 5.08,
+     "mae_new": 5.396,
+     "n": 626,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -7.42,
+    "season so far": -6.23
+   },
+   "se_pct": {
+    "last 4 weeks": 2.21,
+    "season so far": 1.71
+   },
+   "z": {
+    "last 4 weeks": -3.37,
+    "season so far": -3.65
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -3.65,
+   "valid": true
+  },
+  {
+   "id": "design_WR_own_split",
+   "kind": "design",
+   "change": "WR: switch from 'every factor; RB/WR/TE share one model' to 'our own projection, a model per position'",
+   "positions": [
+    "WR"
+   ],
+   "stats": {
+    "last 4 weeks": {
+     "gain_pct": -4.9,
+     "se_pct": 1.75,
+     "z": -2.79,
+     "gain_pts": -0.237,
+     "mae_now": 4.844,
+     "mae_new": 5.082,
+     "n": 468,
+     "n_clusters": 57
+    },
+    "season so far": {
+     "gain_pct": -4.58,
+     "se_pct": 1.21,
+     "z": -3.8,
+     "gain_pts": -0.224,
+     "mae_now": 4.878,
+     "mae_new": 5.102,
+     "n": 1097,
+     "n_clusters": 134
+    }
+   },
+   "gain_pct": {
+    "last 4 weeks": -4.9,
+    "season so far": -4.58
+   },
+   "se_pct": {
+    "last 4 weeks": 1.75,
+    "season so far": 1.21
+   },
+   "z": {
+    "last 4 weeks": -2.79,
+    "season so far": -3.8
+   },
+   "significant": false,
+   "recommend": false,
+   "score": -3.8,
    "valid": true
   },
   {
@@ -1969,41 +2521,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -3.11,
-     "se_pct": 1.09,
-     "z": -2.85,
-     "gain_pts": -0.129,
-     "mae_now": 4.159,
-     "mae_new": 4.288,
-     "n": 221,
+     "gain_pct": -4.38,
+     "se_pct": 1.31,
+     "z": -3.35,
+     "gain_pts": -0.178,
+     "mae_now": 4.056,
+     "mae_new": 4.234,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -2.79,
-     "se_pct": 0.66,
-     "z": -4.25,
-     "gain_pts": -0.121,
-     "mae_now": 4.353,
-     "mae_new": 4.475,
-     "n": 511,
+     "gain_pct": -3.45,
+     "se_pct": 0.7,
+     "z": -4.91,
+     "gain_pts": -0.146,
+     "mae_now": 4.245,
+     "mae_new": 4.392,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -3.11,
-    "season so far": -2.79
+    "last 4 weeks": -4.38,
+    "season so far": -3.45
    },
    "se_pct": {
-    "last 4 weeks": 1.09,
-    "season so far": 0.66
+    "last 4 weeks": 1.31,
+    "season so far": 0.7
    },
    "z": {
-    "last 4 weeks": -2.85,
-    "season so far": -4.25
+    "last 4 weeks": -3.35,
+    "season so far": -4.91
    },
    "significant": false,
    "recommend": false,
-   "score": -4.25,
+   "score": -4.91,
    "valid": true
   },
   {
@@ -2015,41 +2567,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -8.45,
+     "gain_pct": -8.25,
      "se_pct": 2.33,
-     "z": -3.63,
-     "gain_pts": -0.419,
-     "mae_now": 4.957,
-     "mae_new": 5.376,
-     "n": 450,
+     "z": -3.55,
+     "gain_pts": -0.4,
+     "mae_now": 4.844,
+     "mae_new": 5.244,
+     "n": 468,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -8.21,
-     "se_pct": 1.55,
-     "z": -5.31,
-     "gain_pts": -0.408,
-     "mae_now": 4.962,
-     "mae_new": 5.37,
-     "n": 1064,
+     "gain_pct": -8.09,
+     "se_pct": 1.54,
+     "z": -5.27,
+     "gain_pts": -0.395,
+     "mae_now": 4.878,
+     "mae_new": 5.273,
+     "n": 1097,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -8.45,
-    "season so far": -8.21
+    "last 4 weeks": -8.25,
+    "season so far": -8.09
    },
    "se_pct": {
     "last 4 weeks": 2.33,
-    "season so far": 1.55
+    "season so far": 1.54
    },
    "z": {
-    "last 4 weeks": -3.63,
-    "season so far": -5.31
+    "last 4 weeks": -3.55,
+    "season so far": -5.27
    },
    "significant": false,
    "recommend": false,
-   "score": -5.31,
+   "score": -5.27,
    "valid": true
   },
   {
@@ -2061,41 +2613,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -11.02,
-     "se_pct": 3.04,
-     "z": -3.63,
-     "gain_pts": -0.62,
-     "mae_now": 5.622,
-     "mae_new": 6.241,
-     "n": 264,
+     "gain_pct": -10.9,
+     "se_pct": 3.03,
+     "z": -3.6,
+     "gain_pts": -0.606,
+     "mae_now": 5.562,
+     "mae_new": 6.168,
+     "n": 268,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -11.78,
-     "se_pct": 2.19,
-     "z": -5.38,
-     "gain_pts": -0.607,
-     "mae_now": 5.149,
-     "mae_new": 5.756,
-     "n": 614,
+     "gain_pct": -11.71,
+     "se_pct": 2.18,
+     "z": -5.37,
+     "gain_pts": -0.595,
+     "mae_now": 5.08,
+     "mae_new": 5.675,
+     "n": 626,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -11.02,
-    "season so far": -11.78
+    "last 4 weeks": -10.9,
+    "season so far": -11.71
    },
    "se_pct": {
-    "last 4 weeks": 3.04,
-    "season so far": 2.19
+    "last 4 weeks": 3.03,
+    "season so far": 2.18
    },
    "z": {
-    "last 4 weeks": -3.63,
-    "season so far": -5.38
+    "last 4 weeks": -3.6,
+    "season so far": -5.37
    },
    "significant": false,
    "recommend": false,
-   "score": -5.38,
+   "score": -5.37,
    "valid": true
   },
   {
@@ -2107,41 +2659,41 @@
    ],
    "stats": {
     "last 4 weeks": {
-     "gain_pct": -2.61,
-     "se_pct": 0.99,
-     "z": -2.63,
-     "gain_pts": -0.109,
-     "mae_now": 4.159,
-     "mae_new": 4.267,
-     "n": 221,
+     "gain_pct": -3.44,
+     "se_pct": 1.08,
+     "z": -3.19,
+     "gain_pts": -0.14,
+     "mae_now": 4.056,
+     "mae_new": 4.196,
+     "n": 227,
      "n_clusters": 57
     },
     "season so far": {
-     "gain_pct": -3.31,
-     "se_pct": 0.6,
-     "z": -5.54,
-     "gain_pts": -0.144,
-     "mae_now": 4.353,
-     "mae_new": 4.497,
-     "n": 511,
+     "gain_pct": -3.75,
+     "se_pct": 0.61,
+     "z": -6.19,
+     "gain_pts": -0.159,
+     "mae_now": 4.245,
+     "mae_new": 4.404,
+     "n": 529,
      "n_clusters": 134
     }
    },
    "gain_pct": {
-    "last 4 weeks": -2.61,
-    "season so far": -3.31
+    "last 4 weeks": -3.44,
+    "season so far": -3.75
    },
    "se_pct": {
-    "last 4 weeks": 0.99,
-    "season so far": 0.6
+    "last 4 weeks": 1.08,
+    "season so far": 0.61
    },
    "z": {
-    "last 4 weeks": -2.63,
-    "season so far": -5.54
+    "last 4 weeks": -3.19,
+    "season so far": -6.19
    },
    "significant": false,
    "recommend": false,
-   "score": -5.54,
+   "score": -6.19,
    "valid": true
   }
  ],
@@ -2153,9 +2705,9 @@
     "se_pct": 0.0,
     "z": 0.0,
     "gain_pts": 0.0,
-    "mae_now": 5.158,
-    "mae_new": 5.158,
-    "n": 1265,
+    "mae_now": 5.081,
+    "mae_new": 5.081,
+    "n": 1293,
     "n_clusters": 57
    },
    "season so far": {
@@ -2163,9 +2715,9 @@
     "se_pct": 0.0,
     "z": 0.0,
     "gain_pts": 0.0,
-    "mae_now": 5.065,
-    "mae_new": 5.065,
-    "n": 2965,
+    "mae_now": 4.997,
+    "mae_new": 4.997,
+    "n": 3028,
     "n_clusters": 134
    }
   }
@@ -2183,21 +2735,21 @@
    9,
    10
   ],
-  "n": 3391,
+  "n": 3362,
   "overall": {
-   "n": 3391,
+   "n": 3362,
    "n_clusters": 134,
-   "bias": 0.15,
+   "bias": 0.23,
    "bias_se": 0.12,
-   "bias_z": 1.3,
-   "mae": 4.63,
-   "discounted": 659,
+   "bias_z": 1.91,
+   "mae": 4.6,
+   "discounted": 658,
    "brier": {
-    "model": 0.1057,
-    "everyone_plays": 0.1533,
-    "gain": 0.0476,
+    "model": 0.098,
+    "everyone_plays": 0.146,
+    "gain": 0.048,
     "se": 0.0039,
-    "z": 12.31
+    "z": 12.28
    }
   },
   "positions": {
@@ -2236,9 +2788,9 @@
    "WR": {
     "n": 1264,
     "n_clusters": 134,
-    "bias": 0.28,
+    "bias": 0.29,
     "bias_se": 0.17,
-    "bias_z": 1.64,
+    "bias_z": 1.72,
     "mae": 4.43,
     "discounted": 287,
     "brier": {
@@ -2250,32 +2802,32 @@
     }
    },
    "TE": {
-    "n": 481,
+    "n": 478,
     "n_clusters": 134,
-    "bias": -0.17,
+    "bias": -0.15,
     "bias_se": 0.27,
-    "bias_z": -0.62,
-    "mae": 4.26,
-    "discounted": 105,
+    "bias_z": -0.54,
+    "mae": 4.27,
+    "discounted": 104,
     "brier": {
-     "model": 0.0593,
-     "everyone_plays": 0.0915,
-     "gain": 0.0322,
-     "se": 0.009,
-     "z": 3.58
+     "model": 0.0537,
+     "everyone_plays": 0.0858,
+     "gain": 0.0321,
+     "se": 0.0091,
+     "z": 3.54
     }
    },
    "K": {
-    "n": 277,
-    "n_clusters": 134,
-    "bias": -1.06,
-    "bias_se": 0.32,
-    "bias_z": -3.29,
-    "mae": 4.43,
+    "n": 251,
+    "n_clusters": 132,
+    "bias": -0.34,
+    "bias_se": 0.31,
+    "bias_z": -1.11,
+    "mae": 4.07,
     "discounted": 0,
     "brier": {
-     "model": 0.1408,
-     "everyone_plays": 0.1408,
+     "model": 0.0518,
+     "everyone_plays": 0.0518,
      "gain": 0.0,
      "se": 0.0,
      "z": 0.0
@@ -2298,15 +2850,7 @@
     }
    }
   },
-  "warnings": [
-   {
-    "pos": "K",
-    "kind": "bias",
-    "z": -3.29,
-    "message": "K: players scored 1.1 \u00b1 0.3 points a game less than projected over 9 graded weeks (n 277): projections run high.",
-    "revisit": "Revisit the kicker model (implied points, dome, distance residual)."
-   }
-  ]
+  "warnings": []
  },
  "ideas": [
   {
@@ -2332,16 +2876,16 @@
   },
   {
    "reason": "variance",
-   "share_of_error_pct": 15.1,
+   "share_of_error_pct": 15.0,
    "idea": "Kicker/defense outcomes hinge on a few plays",
    "ceiling_pct": 7.5,
    "note": "Ceiling if half of this error were removed; not measured."
   },
   {
    "reason": "game script",
-   "share_of_error_pct": 12.3,
+   "share_of_error_pct": 12.2,
    "idea": "Project pass volume from live line moves closer to kickoff",
-   "ceiling_pct": 6.2,
+   "ceiling_pct": 6.1,
    "note": "Ceiling if half of this error were removed; not measured."
   }
  ]

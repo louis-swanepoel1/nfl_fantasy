@@ -110,6 +110,7 @@ def records(n_weeks=9, games=14, per_game=6, seed=11, better=None, noisy=None, l
                        # certain but trivial: 0.2% less error on every row
                        "tiny": actual + err * 0.998}
                 out.append({"season": 2026, "week": w, "pos": "WR", "team": f"T{g}", "played": True,
+                            "sleeper_id": f"{g}-{i}",
                             "actual": actual, "p_play": 1.0, "sleeper": 12.0, "base": cur, "pred": pred,
                             "alt": alt, "cluster": f"2026-{w}-g{g}"})
     return out, done
@@ -193,6 +194,13 @@ class Experiments(unittest.TestCase):
         self.assertIn("WR", card["positions"])
         self.assertIn("brier", card["positions"]["WR"])
         self.assertIsInstance(card["warnings"], list)
+
+    def test_unmatched_players_are_not_graded_as_zero(self):
+        recs, done = records(n_weeks=4)
+        recs[0].update(played=False, actual=None, sleeper_id=None)  # no Sleeper id: outcome unknown
+        recs[1].update(played=False, actual=None)                    # matched, didn't play: a real 0
+        card = wrap.season_scorecard(recs, {"WR": "all"})
+        self.assertEqual(card["n"], len(recs) - 1)
 
 
 class Fixture(unittest.TestCase):
