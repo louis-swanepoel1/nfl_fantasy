@@ -754,6 +754,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in SKILL:
             k = M.scale(m["base"], m["healthy"])
             prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
@@ -856,6 +857,47 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+
+
+ADJ_GROUPS = {
+    "Game script": ("li", "spread", "total"),
+    "Matchup": ("opp_allowed",),
+    "Injuries around him": ("vacated", "rec_out"),
+    "Weather": ("wind", "cold"),
+}
+
+
+def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
+    """The matrix's situational factors as percentages of the projection
+    without them, e.g. "Game script +9% (shootout: total 55.5)"."""
+    pts = {f["factor"]: f["points"] for f in factors}
+    vals = {f["factor"]: f["value"] for f in factors}
+    out = []
+    for label, keys in ADJ_GROUPS.items():
+        p = sum(pts.get(k, 0.0) for k in keys)
+        base = healthy - p
+        if base <= 0 or abs(p) < 0.05 or not any(k in pts for k in keys):
+            continue
+        detail = ""
+        if label == "Game script":
+            tot, spr = vals.get("total"), vals.get("spread")
+            bits = []
+            if tot is not None:
+                bits.append(f"total {tot + 44:.1f}")
+            if spr is not None:
+                bits.append(f"favoured by {spr:g}" if spr > 0 else f"underdog by {-spr:g}" if spr < 0 else "pick'em")
+            kind = "shootout" if (tot or 0) >= 5 else "low total" if (tot or 0) <= -4 else ""
+            if spr is not None and spr >= 7:
+                kind = "likely blowout"
+            detail = ", ".join(([kind] if kind else []) + bits)
+        elif label == "Matchup" and "opp_allowed" in vals:
+            detail = f"opponent allows {vals['opp_allowed']:.2f}x average to the position"
+        elif label == "Injuries around him":
+            detail = f"{p:+.1f} pts from teammates out"
+        elif label == "Weather" and "wind" in vals:
+            detail = f"wind {vals['wind']:.0f} mph"
+        out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail})
+    return out
 
 
 def _depth_rank(inp: Inputs, ctx: Ctx, p: dict, role_cache: dict) -> tuple[int, list[str]]:

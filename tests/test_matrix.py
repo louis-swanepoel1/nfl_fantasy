@@ -135,6 +135,20 @@ class Scoring(unittest.TestCase):
         self.assertAlmostEqual(model.total_points(r, s, "WR"), 9 + 20.5 + 2 + 3)
 
 
+class Adjustments(unittest.TestCase):
+    def test_percentages_relative_to_projection_without_them(self):
+        f = [{"factor": "li", "points": 1.0, "value": 0.2}, {"factor": "spread", "points": 0.0, "value": 9.0},
+             {"factor": "total", "points": 0.0, "value": 0.0}, {"factor": "opp_allowed", "points": -1.0, "value": 0.8},
+             {"factor": "sleeper", "points": 6.0, "value": 20.0}]
+        adj = {a["label"]: a for a in model.adjustments(f, 20.0, {})}
+        self.assertAlmostEqual(adj["Game script"]["pct"], 100 * 1.0 / 19.0, places=1)
+        self.assertIn("likely blowout", adj["Game script"]["detail"])
+        self.assertLess(adj["Matchup"]["pct"], 0)
+
+    def test_no_situational_factors_no_adjustments(self):
+        self.assertEqual(model.adjustments([{"factor": "sleeper", "points": 5, "value": 20}], 20.0, {}), [])
+
+
 class Scripts(unittest.TestCase):
     def test_entry_point_is_last(self):
         """Code after `if __name__ == "__main__": main()` isn't defined when the
