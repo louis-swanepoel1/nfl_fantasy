@@ -89,12 +89,13 @@ def xfp(f: Fetcher, season: int, current: int) -> dict[str, float]:
 class DepthCharts:
     """Depth rank at the player's position as it stood before kickoff."""
 
-    def __init__(self, f: Fetcher, season: int, current: int):
+    def __init__(self, f: Fetcher | None, season: int, current: int, rows: list[dict] | None = None):
         self.by_player = defaultdict(list)   # gsis -> [(time or week, rank)]
-        try:
-            rows = f._csv(None, f"{NFLVERSE}/depth_charts/depth_charts_{season}.csv", max_age=_age(season, current))
-        except Exception:  # noqa: BLE001
-            rows = []
+        if rows is None:
+            try:
+                rows = f._csv(None, f"{NFLVERSE}/depth_charts/depth_charts_{season}.csv", max_age=_age(season, current))
+            except Exception:  # noqa: BLE001
+                rows = []
         for r in rows:
             if "dt" in r and r.get("dt"):          # 2026+: dated snapshots
                 if r.get("pos_abb") not in ("QB", "RB", "WR", "TE"):
@@ -151,6 +152,61 @@ class PlayProbability:
         if not status and not practice:
             return 1.0
         return self.table.get(self.key(status, practice), 0.95 if not status else 0.6)
+
+
+def pfr_advanced(f: Fetcher, season: int, current: int, pfr_to_gsis: dict[str, str]) -> dict[str, dict]:
+    """PFR weekly advanced stats per "gsis|week": yards after contact, broken
+    tackles and drops (efficiency signals: the biggest source of error)."""
+    out = defaultdict(dict)
+    for kind, cols in (("rush", ("rushing_yards_after_contact", "carries", "rushing_broken_tackles")),
+                       ("rec", ("receiving_broken_tackles", "receiving_drop", "receiving_drop_pct"))):
+        try:
+            rows = f._csv(None, f"{NFLVERSE}/pfr_advstats/advstats_week_{kind}_{season}.csv",
+                          max_age=_age(season, current), keep=("week", "game_type", "pfr_player_id") + cols)
+        except Exception:  # noqa: BLE001 - optional source
+            continue
+        for r in rows:
+            g = pfr_to_gsis.get(r["pfr_player_id"])
+            if not g or r["game_type"] != "REG":
+                continue
+            d = out[f"{g}|{r['week']}"]
+            for c in cols:
+                d[c] = num(r[c])
+    return dict(out)
+
+
+ECR_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv"
+
+
+def live_signals(f: Fetcher) -> dict:
+    """Signals that only exist "right now", so they can't be validated on past
+    weeks and get no weight in the matrix. Shown next to our numbers:
+      - FantasyPros consensus ranks (weekly, rest of season, dynasty) via DynastyProcess
+      - Sleeper trending adds: how many Sleeper users added a player in the last 24 hours
+    """
+    out = {"experts": {}, "trending": {}, "experts_date": None}
+    try:
+        ids = f._csv(None, "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv",
+                     max_age=24 * 3600, keep=("fantasypros_id", "sleeper_id"))
+        fp_to_sleeper = {r["fantasypros_id"]: r["sleeper_id"] for r in ids
+                         if r["fantasypros_id"] not in ("", "NA") and r["sleeper_id"] not in ("", "NA")}
+        rows = f._csv("FantasyPros consensus ranks (DynastyProcess)", ECR_URL, max_age=12 * 3600,
+                      keep=("page_type", "id", "pos", "ecr", "scrape_date"))
+        for r in rows:
+            sid = fp_to_sleeper.get(r["id"])
+            kind = r["page_type"].split("-")[0]
+            if not sid or kind not in ("weekly", "redraft", "dynasty") or r["page_type"].endswith(("overall", "op", "idp")):
+                continue
+            out["experts"].setdefault(sid, {})[{"redraft": "ros"}.get(kind, kind)] = f"{r['pos']}{round(num(r['ecr']))}"
+            out["experts_date"] = r["scrape_date"]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for r in f.sleeper("/players/nfl/trending/add?lookback_hours=24&limit=300"):
+            out["trending"][r["player_id"]] = r["count"]
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def rest_days(game: dict, home: bool) -> float | None:

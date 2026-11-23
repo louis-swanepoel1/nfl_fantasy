@@ -74,6 +74,7 @@ class Inputs:
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
+    signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
 
 
 # ---------------------------------------------------------------------------
@@ -764,6 +765,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["flags"].append({"code": "p_play", "level": "medium",
                                "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
                                        f"{p['healthy_pts']} if active"})
+
+    # Live-only signals, shown beside our numbers (no history to validate them on).
+    for p in players:
+        if inp.signals.get("experts", {}).get(p["id"]):
+            p["experts"] = inp.signals["experts"][p["id"]]
 
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:

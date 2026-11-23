@@ -9,7 +9,8 @@ A player's value = chance he plays x (intercept + sum of weight x factor),
 and the board shows each factor's contribution, so every ranking can be read.
 
     python scripts/matrix.py build 2020-2026        # cache training rows
-    python scripts/matrix.py evaluate --weeks 2-10  # walk-forward on this season
+    python scripts/matrix.py pack 2020-2025         # commit finished seasons to data/training
+    python scripts/matrix.py evaluate --weeks 2-10  # walk-forward on this season, every design
 """
 from __future__ import annotations
 
@@ -35,7 +36,7 @@ NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if
 # Factors per position group. Each is "known before kickoff".
 FACTORS = {
     "skill": ["vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "coach", "depth1", "depth3p",
-              "short_rest", "wind", "cold", "committee"],
+              "short_rest", "wind", "cold", "committee", "yac", "broken", "drops"],
     "QB": ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest"],
     "K": ["model", "sleeper", "implied", "dome", "wind", "cold"],
     "DEF": ["model", "sleeper", "opp_implied", "wind"],
@@ -47,6 +48,7 @@ LABELS = {
     "depth1": "Depth chart: starter", "depth3p": "Depth chart: 3rd or lower", "short_rest": "Short week",
     "wind": "Wind (mph)", "cold": "Freezing", "committee": "RB committee (1A/1B)", "model": "Our K/DEF model",
     "dome": "Dome", "opp_implied": "Opponent implied points",
+    "yac": "Rush yards after contact/carry", "broken": "Broken tackles/game", "drops": "Drops/game",
 }
 RIDGE = 1.0
 GROUPS = {"RB": "skill", "WR": "skill", "TE": "skill", "QB": "QB", "K": "K", "DEF": "DEF"}
@@ -72,6 +74,11 @@ class Universe:
                            "snaps": f.snaps(s, current), "injuries": f.injuries(s, current)}
         self.pbp = {s: F.pbp_aggregates(f, s, current) for s in self.raw}
         self.xfp = {s: F.xfp(f, s, current) for s in self.raw}
+        try:
+            pfr_map = f.pfr_map()
+        except Exception:  # noqa: BLE001
+            pfr_map = {}
+        self.pfr = {s: F.pfr_advanced(f, s, current, pfr_map) for s in self.raw}
         self.cache = {}
         self._depth, self._pplay = {}, {}
 
@@ -116,6 +123,24 @@ def _window_mean(table: dict, gsis: str, window: list[dict], season: int, prev: 
         if v is not None:
             vals.append(v)
     return statistics.mean(vals) if vals else None
+
+
+def _pfr_window(U: "Universe", gsis: str, window: list[dict], season: int) -> dict:
+    """Efficiency over the role window: yards after contact per carry, broken
+    tackles and drops per game."""
+    yac = car = brk = drp = n = 0.0
+    for g in window:
+        d = U.pfr.get(g["season"], {}).get(f"{gsis}|{g['week']}")
+        if not d:
+            continue
+        n += 1
+        yac += d.get("rushing_yards_after_contact", 0.0)
+        car += d.get("carries", 0.0)
+        brk += d.get("rushing_broken_tackles", 0.0) + d.get("receiving_broken_tackles", 0.0)
+        drp += d.get("receiving_drop", 0.0)
+    if not n:
+        return {}
+    return {"yac": yac / car if car else 0.0, "broken": brk / n, "drops": drp / n}
 
 
 def committee(ctx: Ctx, team: str, week: int) -> float:
@@ -203,6 +228,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "rz": _window_mean({f"{k}": v for k, v in U.pbp[s]["rz"].items()}, gsis, win, s,
                                   U.pbp.get(s - 1, {}).get("rz")) or 0.0,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
+               **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
         if pos in SKILL:
             x = ctx.skill_week(prof, w)
@@ -279,14 +305,56 @@ def _vector(r: dict, names: list[str]) -> list[float] | None:
     return x
 
 
-def fit(rows: list[dict], group: str, current: int, names: list[str] | None = None) -> dict:
+DESIGNS = ["all", "split", "sleeper", "helped", "raw_sleeper", "raw_model"]
+DESIGN_NOTES = {
+    "all": "every factor; RB/WR/TE share one model",
+    "split": "every factor; its own model for this position",
+    "sleeper": "Sleeper's projection, recalibrated",
+    "helped": "only factors that helped on the selection season",
+    "raw_sleeper": "Sleeper's projection as is",
+    "raw_model": "our own model as is",
+}
+SELECTION = ROOT / "reports" / "design_selection.json"
+
+
+def base_value(r: dict) -> float | None:
+    g = group_of(r["pos"])
+    return r.get("vol") if g == "skill" else r.get("model") if g in ("K", "DEF") else r.get("recent")
+
+
+def load_selection() -> tuple[dict, dict]:
+    """Design per position and the factors that helped, as chosen by select_design.py."""
+    if SELECTION.exists():
+        sel = json.loads(SELECTION.read_text())
+        return sel.get("choice", {}), sel.get("helped", {})
+    return {}, {}
+
+
+def spec(design: str, pos: str, helped: dict | None = None):
+    """(model key, positions it is fitted on, factor names), or ("raw", field)."""
+    g = group_of(pos)
+    members = tuple(p for p, gg in GROUPS.items() if gg == g)
+    if design == "raw_sleeper":
+        return ("raw", "sleeper")
+    if design == "raw_model":
+        return ("raw", "base")
+    if design == "split":
+        return (("split", pos), (pos,), FACTORS[g])
+    if design == "sleeper":
+        return (("sleeper", g), members, ["sleeper"])
+    if design == "helped":
+        names = [n for n in FACTORS[g] if (helped or {}).get(f"{g}.{n}", {}).get("keep")] or ["sleeper"]
+        return (("helped", g), members, names)
+    return (("all", g), members, FACTORS[g])
+
+
+def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> dict:
     """Ridge on standardised factors, rows weighted so each season gets its
     SEASON_SHARE of the total (current season most). Healthy model: only
     rows where the player played."""
     from model import wls
-    names = names or FACTORS[group]
     data = [(r, _vector(r, names)) for r in rows
-            if group_of(r["pos"]) == group and r.get("played") and r.get("actual") is not None]
+            if r["pos"] in positions and r.get("played") and r.get("actual") is not None]
     if len(data) < 30:
         return {}
     count = defaultdict(int)
@@ -298,7 +366,7 @@ def fit(rows: list[dict], group: str, current: int, names: list[str] | None = No
     sd = [math.sqrt(sum(w * (x[i] - mu[i]) ** 2 for (_, x), w in zip(data, wts)) / tw) or 1.0 for i in range(len(names))]
     X = [[1.0] + [(x[i] - mu[i]) / sd[i] for i in range(len(names))] for _, x in data]
     y = [r["actual"] for r, _ in data]
-    # Ridge: append sqrt(lambda) * I rows (no penalty on the intercept).
+    # Ridge: extra rows of sqrt(lambda) * I (no penalty on the intercept).
     lam = RIDGE * tw / len(data)
     for i in range(len(names)):
         row = [0.0] * (len(names) + 1)
@@ -310,68 +378,99 @@ def fit(rows: list[dict], group: str, current: int, names: list[str] | None = No
     return {"names": names, "mu": mu, "sd": sd, "beta": beta, "n": len(data)}
 
 
-def predict(model: dict, r: dict) -> tuple[float, list[dict]] | tuple[None, list]:
-    if not model:
-        return None, []
-    x = _vector(r, model["names"])
-    contrib = []
-    val = model["beta"][0]
-    for i, n in enumerate(model["names"]):
-        c = model["beta"][i + 1] * (x[i] - model["mu"][i]) / model["sd"][i]
-        val += c
-        contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
-    return max(val, 0.0), contrib
+class Models:
+    """Fitted models for the designs in use, fitted lazily and shared."""
 
+    def __init__(self, rows: list[dict], current: int, helped: dict | None = None, drop: dict | None = None):
+        self.rows, self.current, self.helped, self.drop = rows, current, helped or {}, drop or {}
+        self.fitted = {}
 
-def fit_all(rows: list[dict], current: int, drop: dict[str, set] | None = None) -> dict:
-    out = {}
-    for g, names in FACTORS.items():
-        keep = [n for n in names if n not in (drop or {}).get(g, set())]
-        out[g] = fit(rows, g, current, keep)
-    return out
+    def predict(self, r: dict, design: str) -> tuple[float | None, list[dict], float]:
+        """(value if he plays, factor contributions, intercept)."""
+        sp = spec(design, r["pos"], self.helped)
+        if sp[0] == "raw":
+            v = r.get("sleeper") if sp[1] == "sleeper" else None
+            v = v if v is not None else base_value(r)
+            if v is None:
+                return None, [], 0.0
+            label = "Sleeper projection" if sp[1] == "sleeper" and r.get("sleeper") is not None else "Our model"
+            return max(v, 0.0), [{"factor": sp[1], "label": label, "value": round(v, 2), "points": round(v, 2)}], 0.0
+        key, positions, names = sp
+        names = [n for n in names if n not in self.drop.get(group_of(r["pos"]), set())]
+        key = (key, tuple(names))
+        if key not in self.fitted:
+            self.fitted[key] = fit(self.rows, positions, self.current, names)
+        m = self.fitted[key]
+        if not m:
+            return None, [], 0.0
+        x = _vector(r, m["names"])
+        contrib, val = [], m["beta"][0]
+        for i, n in enumerate(m["names"]):
+            c = m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i]
+            val += c
+            contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
+        return max(val, 0.0), contrib, round(m["beta"][0], 2)
+
+    def importance(self, choice: dict) -> dict:
+        """Points moved by a one-standard-deviation change in each factor, per position."""
+        out = {}
+        for pos in ("QB", "RB", "WR", "TE", "K", "DEF"):
+            sp = spec(choice.get(pos, "all"), pos, self.helped)
+            if sp[0] == "raw":
+                out[pos] = {"design": DESIGN_NOTES[choice.get(pos)], "factors": []}
+                continue
+            m = self.fitted.get((sp[0], tuple(sp[2])))
+            if m:
+                out[pos] = {"design": DESIGN_NOTES[choice.get(pos, "all")], "factors": sorted(
+                    [{"factor": n, "label": LABELS.get(n, n), "points_per_sd": round(m["beta"][i + 1], 2)}
+                     for i, n in enumerate(m["names"])], key=lambda x: -abs(x["points_per_sd"]))}
+        return out
 
 
 # ---------------------------------------------------------------------------
 # Walk-forward evaluation
 # ---------------------------------------------------------------------------
-def evaluate(U: Universe, weeks: list[int], drop: dict | None = None, verbose: bool = True) -> dict:
-    s = U.current
+def evaluate(U: Universe, weeks: list[int], drop: dict | None = None, verbose: bool = True,
+             season: int | None = None, designs: list[str] | None = None, choice: dict | None = None) -> dict:
+    """Walk-forward: for each week, fit on everything before it, predict it.
+    Returns {design: {pos: {mae, n}}} plus "sleeper" and "old" baselines on the
+    same players. With `choice`, also scores the per-position chosen design as "chosen"."""
+    s = season or U.current
+    designs = designs or ["all"]
+    _, helped = load_selection()
     past = []
     for y in range(FIRST_SEASON, s):
         for w in range(2, 19):
             past.extend(cached_rows(U, y, w))
     res = defaultdict(lambda: defaultdict(list))
     for w in weeks:
-        train = past + [r for x in range(2, w) for r in cached_rows(U, s, x)]
-        models = fit_all(train, s, drop)
+        models = Models(past + [r for x in range(2, w) for r in cached_rows(U, s, x)], s, helped, drop)
         for r in cached_rows(U, s, w):
             if not r.get("played") or r.get("actual") is None:
                 continue
-            g = group_of(r["pos"])
-            pred, _ = predict(models.get(g, {}), r)
-            if pred is None:
+            preds = {d: models.predict(r, d)[0] for d in designs}
+            if choice:
+                preds["chosen"] = models.predict(r, choice.get(r["pos"], "all"))[0]
+            if any(v is None for v in preds.values()):
                 continue
-            base = r.get("vol") if g == "skill" else (r.get("model") if g in ("K", "DEF") else r.get("recent"))
-            if max(pred, r.get("sleeper") or 0, base or 0) < 3:
+            base = base_value(r)
+            if max(list(preds.values()) + [r.get("sleeper") or 0, base or 0]) < 3:
                 continue
-            res[r["pos"]]["matrix"].append((pred, r["actual"]))
-            if r.get("sleeper") is not None:
-                res[r["pos"]]["sleeper"].append((r["sleeper"], r["actual"]))
-                res[r["pos"]]["matrix_same"].append((pred, r["actual"]))
-            if base is not None:
-                res[r["pos"]]["old"].append((base, r["actual"]))
-    out = {}
-    for pos, d in res.items():
-        out[pos] = {k: {"n": len(v), "mae": round(statistics.mean(abs(a - b) for a, b in v), 3)} for k, v in d.items()}
+            for d, v in preds.items():
+                res[d][r["pos"]].append((v, r["actual"]))
+            res["sleeper"][r["pos"]].append((r["sleeper"] if r.get("sleeper") is not None else base or 0, r["actual"]))
+            res["old"][r["pos"]].append((base or 0, r["actual"]))
+    out = {d: {pos: {"n": len(v), "mae": round(statistics.mean(abs(a - b) for a, b in v), 3)}
+               for pos, v in by.items()} for d, by in res.items()}
     if verbose:
-        for pos, d in sorted(out.items()):
-            print(pos, {k: v["mae"] for k, v in d.items()}, "n", d["matrix"]["n"])
+        for d, by in out.items():
+            print(d, {p: v["mae"] for p, v in sorted(by.items())})
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "evaluate", "ablate"])
+    ap.add_argument("cmd", choices=["build", "evaluate", "pack"])
     ap.add_argument("seasons", nargs="?", default=None)
     ap.add_argument("--weeks", default="2-10")
     args = ap.parse_args()
@@ -379,6 +478,11 @@ def main():
     f = Fetcher()
     league = f.sleeper(f"/league/{cfg['league_id']}")
     U = Universe(f, int(league["season"]), league)
+    if args.cmd == "pack":
+        a, _, b = (args.seasons or f"{FIRST_SEASON}-{U.current - 1}").partition("-")
+        for s in range(int(a), int(b or a) + 1):
+            pack(U, s)
+        return
     if args.cmd == "build":
         a, _, b = (args.seasons or f"{FIRST_SEASON}-{U.current}").partition("-")
         for s in range(int(a), int(b or a) + 1):
@@ -391,21 +495,8 @@ def main():
         return
     a, _, b = args.weeks.partition("-")
     weeks = list(range(int(a), int(b or a) + 1))
-    if args.cmd == "evaluate":
-        evaluate(U, weeks)
-    else:
-        base = evaluate(U, weeks, verbose=False)
-        print("all factors:", {p: v["matrix"]["mae"] for p, v in base.items()})
-        for g, names in FACTORS.items():
-            for n in names:
-                r = evaluate(U, weeks, drop={g: {n}}, verbose=False)
-                delta = {p: round(r[p]["matrix"]["mae"] - base[p]["matrix"]["mae"], 3)
-                         for p in r if group_of(p) == g}
-                print(f"without {g}.{n}: MAE change {delta}  (positive = the factor helps)", flush=True)
-
-
-if __name__ == "__main__":
-    main()
+    choice, _ = load_selection()
+    evaluate(U, weeks, designs=DESIGNS, choice=choice or None)
 
 
 # ---------------------------------------------------------------------------
@@ -431,31 +522,45 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
     return rows
 
 
-def importance(models: dict) -> dict:
-    """Points moved by a one-standard-deviation change in each factor."""
-    return {g: sorted([{"factor": n, "label": LABELS.get(n, n), "points_per_sd": round(m["beta"][i + 1], 2)}
-                       for i, n in enumerate(m["names"])], key=lambda x: -abs(x["points_per_sd"]))
-            for g, m in models.items() if m}
+PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "status",
+             "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
+             "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
+             "yac", "broken", "drops")
+
+
+def pack(U: Universe, season: int) -> None:
+    """Write a finished season's rows to data/training (committed: past seasons
+    never change, so CI doesn't rebuild them every run)."""
+    import gzip
+    rows = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k in PACK_KEYS and v is not None}
+            for w in range(2, 19) for r in cached_rows(U, season, w)]
+    PACKED.mkdir(parents=True, exist_ok=True)
+    (PACKED / f"rows_{season}.json.gz").write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode(), 9))
+    print(f"packed {season}: {len(rows)} rows")
 
 
 def live(U: Universe, season: int, week: int) -> tuple[dict, dict]:
-    """Matrix values for every projectable player this week, keyed by Sleeper id."""
-    models = fit_all(training_rows(U, season, week), U.current)
+    """Matrix values for every projectable player this week, keyed by Sleeper id,
+    using the design chosen per position by select_design.py."""
+    choice, helped = load_selection()
+    models = Models(training_rows(U, season, week), U.current, helped)
     out = {}
     for r in week_rows(U, season, week, live=True):
-        g = group_of(r["pos"])
-        v, contrib = predict(models.get(g, {}), r)
-        if v is None or not r.get("sleeper_id"):
+        if not r.get("sleeper_id"):
             continue
-        base = r.get("vol") if g == "skill" else r.get("model") if g in ("K", "DEF") else r.get("recent")
+        design = choice.get(r["pos"], "all")
+        v, contrib, intercept = models.predict(r, design)
+        if v is None:
+            continue
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
-            "base": base, "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
-            "intercept": round(models[g]["beta"][0], 2), "status": r.get("status"), "practice": r.get("practice"),
-            "depth_rank": r.get("depth_rank"), "wind": r.get("wind"), "committee": r.get("committee"),
+            "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
+            "intercept": intercept, "design": DESIGN_NOTES.get(design, design), "status": r.get("status"),
+            "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
+            "committee": r.get("committee"), "coach": r.get("coach"),
         }
-    summary = {"rows": sum(m.get("n", 0) for m in models.values() if m), "importance": importance(models)}
-    return out, summary
+    rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
+    return out, {"rows": rows, "importance": models.importance(choice), "choice": choice}
 
 
 def scale(base: float | None, healthy: float) -> float:
@@ -464,3 +569,7 @@ def scale(base: float | None, healthy: float) -> float:
     if not base or base <= 0:
         return 1.0
     return max(0.5, min(1.5, healthy / base))
+
+
+if __name__ == "__main__":
+    main()

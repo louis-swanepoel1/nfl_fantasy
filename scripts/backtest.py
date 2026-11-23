@@ -202,14 +202,21 @@ def run(weeks: list[int] | None = None) -> dict:
         actual = {pid: score(st, S.scoring) for pid, st in stats.items()}
 
         # ---- projection accuracy -------------------------------------------
+        # The board's projection is the decision matrix when it ran (value if
+        # he plays); the volume/K/DEF models are kept as "old" for comparison.
+        mv = getattr(ctx, "matrix_values", {}) or {}
         rows = []
         for pid, p in proj.items():
+            p = dict(p)
+            p["old"] = p["proj"]
+            if pid in mv:
+                p["proj"] = mv[pid]["healthy"]
             sl = score(sl_proj.get(pid, {}), S.scoring) if pid in sl_proj else None
             if max(p["proj"], sl or 0) < RELEVANT:
                 continue
             st = stats.get(pid, {})
             row = {"pid": pid, "name": player_name(pid, S.sp.get(pid, {})), "pos": p["pos"], "team": p["team"],
-                   "proj": round(p["proj"], 2), "sleeper": sl, "recent": p["recent"],
+                   "proj": round(p["proj"], 2), "old": round(p["old"], 2), "sleeper": sl, "recent": p["recent"],
                    "actual": actual.get(pid, 0.0), "played": played(st)}
             if p["pos"] in SKILL:
                 nv = nv_week[w].get(p.get("gsis"))
@@ -269,6 +276,12 @@ def run(weeks: list[int] | None = None) -> dict:
         for c in S.claims:
             if c["season"] == S.season and c["leg"] == w:
                 claimed[c["player_id"]] = c["bid"]
+        # Benchmark: the five free agents Sleeper projected highest this week.
+        owned = {p for m in (S.matchups(w - 1) if w > 1 else []) for p in (m["players"] or [])}
+        fa = [(score(v, S.scoring), pid) for pid, v in sl_proj.items()
+              if pid not in owned and (S.sp.get(pid, {}).get("position") in SKILL)]
+        bench_fa = [pid for _, pid in sorted(fa, reverse=True)[:5]]
+        bench_avg = [a for a in (avg_pts(pid) for pid in bench_fa) if a is not None]
         targets = [{"name": t["name"], "pos": t["pos"], "gain_proj": t["gain"], "drop": t["drop"]["name"],
                     "target_avg": avg_pts(t["player_id"]), "drop_avg": avg_pts(t["drop"]["player_id"]),
                     "bid": t["bid"]["suggested"], "likely": t["bid"]["likely"],
@@ -286,7 +299,9 @@ def run(weeks: list[int] | None = None) -> dict:
                              "mine_actual": pts.get(mine_id, 0) if mine_id else None}
 
         out["weeks"].append({"week": w, "projections": rows, "decision": decision, "late_swap": swaps,
-                             "waivers": targets, "kdef": kd, "warnings": board["warnings"]})
+                             "waivers": targets, "sleeper_top_fa_avg": round(statistics.mean(bench_avg), 2) if bench_avg else None,
+                             "sleeper_top_fa": [player_name(x, S.sp.get(x, {})) for x in bench_fa],
+                             "kdef": kd, "warnings": board["warnings"]})
         print(f"Week {w}: {len(rows)} players, lineup ours {decision['ours']} / started {decision['started']} "
               f"/ best {decision['best']}", flush=True)
     out["summary"] = summarise(out["weeks"])
@@ -318,6 +333,7 @@ def summarise(weeks: list[dict]) -> dict:
         acc[pos] = {
             "n": len(rs),
             "ours_mae": _mae([(r["proj"], r["actual"]) for r in rs]),
+            "old_model_mae": _mae([(r["old"], r["actual"]) for r in rs if r.get("old") is not None]),
             "sleeper_mae": _mae([(r["sleeper"], r["actual"]) for r in rs]),
             "recent_mae": _mae([(r["recent"], r["actual"]) for r in rs if r["recent"] is not None]),
             "ours_bias": round(statistics.mean(r["proj"] - r["actual"] for r in rs), 2),
@@ -336,8 +352,12 @@ def summarise(weeks: list[dict]) -> dict:
     bids = [(t["likely"], t["actual_winning_bid"]) for wk in weeks for t in wk["waivers"]
             if t["actual_winning_bid"] is not None]
     kd = [v for wk in weeks for v in wk["kdef"].values()]
+    ours_t = [t["target_avg"] for wk in weeks for t in wk["waivers"] if t["target_avg"] is not None]
+    bench = [wk["sleeper_top_fa_avg"] for wk in weeks if wk.get("sleeper_top_fa_avg") is not None]
     return {
         "accuracy": acc,
+        "waiver_benchmark": {"our_targets_avg_next3": round(statistics.mean(ours_t), 2) if ours_t else None,
+                             "sleeper_top5_fa_avg_next3": round(statistics.mean(bench), 2) if bench else None},
         "miss_reasons": {k: {"players": v[0], "abs_error": round(v[1], 1)} for k, v in
                          sorted(why.items(), key=lambda kv: -kv[1][1])},
         "lineup": {"ours": round(sum(d["ours"] for d in dec), 1), "started": round(sum(d["started"] for d in dec), 1),

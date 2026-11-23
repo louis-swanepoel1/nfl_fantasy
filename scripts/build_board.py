@@ -120,6 +120,9 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.waiver = {"rosters": rosters, "users": list(users.values()), "transactions": tx, "history": claims}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
+    if not replay:
+        import features
+        inputs.signals = features.live_signals(f)
     try:
         import matrix
         inputs.matrix = matrix.Universe(f, season, league)

@@ -165,6 +165,11 @@ class Fetcher:
         rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
         return [r for r in rows if r["game_type"] == "REG" and int(r["season"]) >= FIRST_SEASON]
 
+    def pfr_map(self) -> dict[str, str]:
+        rows = self._csv(None, ID_MAP_URL, max_age=24 * 3600, keep=("pfr_id", "gsis_id"))
+        return {r["pfr_id"]: r["gsis_id"] for r in rows
+                if r["pfr_id"] not in ("", "NA") and r["gsis_id"] not in ("", "NA")}
+
     def id_map(self) -> dict[str, str]:
         rows = self._csv("Player ID map (DynastyProcess)", ID_MAP_URL, max_age=24 * 3600,
                          keep=("sleeper_id", "gsis_id"))

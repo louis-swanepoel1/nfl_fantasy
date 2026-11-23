@@ -293,6 +293,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "gain": round(gain, 1), "notes": notes,
             "availability": availability(ctx, team, pid, tx, tm, now),
             "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
+            "trending_adds": inp.signals.get("trending", {}).get(pid),
+            "experts": inp.signals.get("experts", {}).get(pid),
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })
     rows.sort(key=lambda r: -r["gain"])
