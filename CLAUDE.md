@@ -20,6 +20,12 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 5. **Late swap.** For each questionable starter, show his kickoff relative to the first lock and which player in a later game (e.g. Monday night) could replace him. Put a questionable late-game player in a flex spot whose backup plays later.
 6. **Byes and playoffs.** Flag weeks where two or more starters share a bye, and show each player's Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Sleeper's injury status misses things like a coach announcing surgery. Show when each data source was last refreshed and link each player's news. I check news with Claude before each lock.
+8. **Waivers.** Rank free agents by rest-of-season points a week (playoff Weeks 15–17 count 1.5×) over the player I'd drop, and run rules 1–6 on them too. Pair every target with a drop and show the gain. Stream a kicker or defense when one beats mine this week, and suggest a permanent switch when one is better for the rest of the season. Suggest a FAAB bid for every target, with the likely winning bid from this league's past winning claims, never above what I have left. Show when the next waiver run is, in SAST.
+
+## Data policy
+- Use every season from 2020 to now for anything fitted or learned: team pass volume, points per touch, kicker and defense models, and bids (the league's Sleeper history starts in 2023).
+- The current season always carries the most weight. Each fitted model splits its weight by season: current 50%, last season 20%, then 12%, 8%, 5%, 3% and 2% for 2020. That holds however few games the current season has.
+- A player's role still comes from his last four healthy games (rule 1). Last season's games fill the window only when this season has fewer than four, at half weight, and the board says so.
 
 ## Data
 - **Sleeper API** (free, read-only, no key): `https://api.sleeper.app/v1`. Endpoints: `/state/nfl`, `/league/{id}`, `/league/{id}/rosters`, `/league/{id}/users`, `/league/{id}/matchups/{week}`, `/league/{id}/transactions/{week}`. Fetch `/players/nfl` at most once a day because it's large. Stay well under 1,000 calls a minute.
@@ -48,10 +54,17 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Matchup:** targets the opponent allowed to the position over its last five games, capped at ±10%.
 - **Lineup:** RB/WR/TE ranked by expected points (expected targets and carries × the player's points per touch, shrunk toward the position average). QB, K and DEF are kept as set in Sleeper unless unavailable.
 - **Late swap:** covers questionable starters, and questionable bench players within 15% of the weakest starter. The suggested lineup adopts a rearrangement only when it costs 1 projected point or less.
+- **Scoring:** the league's own `scoring_settings`, including return yards (1 point per 15) and 2-point conversions. Return points are shrunk toward zero (two empty games added) because they swing.
+- **Future weeks:** books only post lines a week ahead, so later weeks use each side's points scored and allowed this season.
+- **Kicker:** points = implied team points + dome, plus the kicker's own shrunk residual (accuracy and long-FG leg).
+- **Defense:** points = opponent implied points + the defense's recent sacks and takeaways, scored with the league's points-allowed and yards-allowed tiers.
+- **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
+- **Bids:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money. The suggestion is about 10% over the likely winner and is capped at my FAAB.
+- **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
 
 ## Running it
 - `python scripts/build_board.py` builds `data/board.json` for the current week. Use `--week N` to choose a week, or `--replay N` for a pre-kickoff replay.
-- `python -m unittest discover tests` runs the Week 11 acceptance replay against live data.
+- `python -m unittest discover tests` runs the Week 11 acceptance replay and the waiver checks against live data.
 - `.github/workflows/board.yml` builds and deploys to GitHub Pages (Source: GitHub Actions).
 
 ## Working agreement

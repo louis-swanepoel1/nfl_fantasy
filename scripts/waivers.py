@@ -1,0 +1,354 @@
+"""Rule 8: waiver targets, drop candidates, K/DEF streaming and FAAB bids.
+
+Bids are learned from this league's own winning claims since 2023. Each past
+bid is turned into a fraction of the league's average remaining FAAB at that
+moment, so a late-season $10 and an early-season $40 can be compared.
+"""
+from __future__ import annotations
+
+import math
+import statistics
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from model import (PLAYOFF_WEEKS, SKILL, UNAVAILABLE, Ctx, player_name, recent_team, role,
+                   season_share)
+from sources import iso, nflverse_team, sast
+
+PT = ZoneInfo("America/Los_Angeles")
+MIN_GAIN = 0.5           # projected points a week a pickup must add
+STREAM_GAIN = 1.5        # K/DEF: this-week edge worth a stream
+PIVOT_GAIN = 0.75        # K/DEF: rest-of-season edge (per week) worth a permanent switch
+NEIGHBOURS = 12
+LINEUP_MIN = {"RB": 1, "WR": 2, "TE": 1}
+
+
+# ---------------------------------------------------------------------------
+# Waiver timing
+# ---------------------------------------------------------------------------
+def _ts(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, timezone.utc)
+
+
+def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
+    runs = sorted({_ts(t["status_updated"]).replace(second=0, microsecond=0)
+                   for t in tx if t["type"] == "waiver" and t.get("status_updated")})
+    last_run = runs[-1] if runs else None
+    recent = [r for r in runs if r > now - timedelta(days=21)] or runs
+    days = defaultdict(int)
+    for t in tx:
+        if t["type"] == "waiver" and t.get("status_updated") and _ts(t["status_updated"]) > now - timedelta(days=21):
+            days[_ts(t["status_updated"]).astimezone(PT).weekday()] += 1
+    run_days = sorted(days) or [2]
+    main_day = max(days, key=days.get) if days else 2
+    hour = int(settings.get("daily_waivers_hour") or 7)
+    minute = statistics.median([r.astimezone(PT).minute for r in recent]) if recent else 0
+    nxt, main = None, None
+    local = now.astimezone(PT)
+    for i in range(0, 9):
+        day = (local + timedelta(days=i)).replace(hour=hour, minute=int(minute), second=0, microsecond=0)
+        if day <= local or day.weekday() not in run_days:
+            continue
+        nxt = nxt or day
+        if day.weekday() == main_day:
+            main = day
+            break
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    return {
+        "last_run_utc": iso(last_run), "next_run_utc": iso(nxt), "next_run_sast": nxt and sast(nxt),
+        "next_main_run_utc": iso(main), "next_main_run_sast": main and sast(main),
+        "run_days_pt": [names[d] for d in run_days], "main_day_pt": names[main_day],
+        "clear_days": settings.get("waiver_clear_days"),
+    }
+
+
+def availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict, now: datetime) -> dict:
+    """Free agent now, or on waivers until the next run: a player locks to
+    waivers once his game kicks off, and a dropped player waits a day."""
+    last_run = datetime.fromisoformat(tm["last_run_utc"].replace("Z", "+00:00")) if tm["last_run_utc"] else None
+    reason = None
+    if team and last_run:
+        kicked = [g["kickoff"] for (t, w), g in ctx.cur.games.items() if t == team and g["kickoff"] <= now]
+        if kicked and max(kicked) > last_run:
+            reason = "his game kicked off since the last waiver run"
+    for t in tx:
+        if t.get("drops") and pid in t["drops"] and t["status"] == "complete" and last_run \
+                and _ts(t["status_updated"]) > last_run:
+            reason = "dropped since the last waiver run"
+    if reason:
+        return {"status": "waivers", "clears_sast": tm["next_run_sast"], "why": reason}
+    return {"status": "free_agent", "clears_sast": None, "why": "claim instantly in Sleeper"}
+
+
+# ---------------------------------------------------------------------------
+# Bid model
+# ---------------------------------------------------------------------------
+def volume_value(ctx: Ctx, d, sp: dict, pos: str, before: int) -> float:
+    """Role-based weekly points at a point in time (no betting lines needed),
+    so past claims and today's targets are valued the same way."""
+    gsis = d.gsis_for(sp)
+    if not gsis or gsis not in d.rows:
+        return 0.0
+    weeks = [w for w in d.rows[gsis] if w < before]
+    if not weeks:
+        return 0.0
+    team = d.rows[gsis][max(weeks)]["team"]
+    r = role(d, gsis, sp.get("full_name", ""), team, before=before)
+    if len(r["window"]) < 1:
+        return 0.0
+    ppt, ppc = ctx.prior.get(pos, (1.5, 0.6))
+    tgt = recent_team(d, team, before, "tgt") or 0.0
+    car = recent_team(d, team, before, "car") or 0.0
+    return r["share"] * tgt * ppt + r["carry_share"] * car * ppc
+
+
+class BidModel:
+    def __init__(self, ctx: Ctx, history: list[dict], budget: float, teams: int):
+        self.ctx, self.budget, self.teams = ctx, budget, teams
+        by_season = {d.season: d for d in ctx.seasons}
+        sps = ctx.inp.sleeper_players
+        # League-average FAAB remaining at the moment of each claim.
+        spent = defaultdict(lambda: defaultdict(float))
+        rows = []
+        for c in sorted(history, key=lambda c: (c["season"], c["processed"])):
+            avg_left = budget - sum(spent[c["season"]].values()) / teams
+            spent[c["season"]][c["roster_id"]] += c["bid"]
+            sp = sps.get(c["player_id"], {})
+            pos = sp.get("position") or ("DEF" if c["player_id"].isalpha() else None)
+            if pos not in SKILL + ("K", "DEF", "QB"):
+                continue
+            d = by_season.get(c["season"])
+            value = volume_value(ctx, d, sp, pos, c["leg"]) if (d and pos in SKILL) else 0.0
+            rows.append({**c, "pos": pos, "name": player_name(c["player_id"], sp), "value": value,
+                         "frac": c["bid"] / avg_left if avg_left > 0 else 0.0})
+        self.rows = rows
+        self.n = len(rows)
+
+    def comparables(self, pos: str, value: float) -> list[dict]:
+        cur = self.ctx.inp.season
+        pool = [r for r in self.rows if r["pos"] == pos and (pos not in SKILL or r["value"] > 0)]
+        if not pool:
+            return []
+        scale = max(1.0, statistics.pstdev([r["value"] for r in pool]) or 1.0)
+        for r in pool:
+            closeness = 1.0 / (1.0 + abs(r["value"] - value) / (0.25 * scale))
+            r["_w"] = closeness * season_share(r["season"], cur) / season_share(cur, cur)
+        return sorted(pool, key=lambda r: -r["_w"])[:NEIGHBOURS]
+
+    @staticmethod
+    def _wquant(vals: list[tuple[float, float]], q: float) -> float:
+        vals = sorted(vals)
+        tot = sum(w for _, w in vals)
+        acc = 0.0
+        for v, w in vals:
+            acc += w
+            if acc >= q * tot:
+                return v
+        return vals[-1][0] if vals else 0.0
+
+    def suggest(self, pos: str, value: float, gain: float, my_left: float, avg_left_now: float,
+                lefts: dict[str, float]) -> dict:
+        comps = self.comparables(pos, value)
+        if not comps:
+            return {"likely": 0, "suggested": 0, "range": [0, 0], "comparables": [], "outbid_by": 0}
+        fr = [(c["frac"], c["_w"]) for c in comps]
+        likely = self._wquant(fr, 0.5) * avg_left_now
+        lo, hi = self._wquant(fr, 0.25) * avg_left_now, self._wquant(fr, 0.75) * avg_left_now
+        if gain < MIN_GAIN:
+            sug = 0
+        else:
+            # Bid a touch over the likely winner, scaled down for small gains.
+            sug = math.ceil(likely * 1.1 + 0.5) if likely >= 1 else (1 if gain >= 1.5 else 0)
+            sug = min(sug, int(my_left))
+        same_pos = [r["bid"] for r in self.rows if r["pos"] == pos]
+        beats = round(100 * sum(1 for b in same_pos if b <= sug) / len(same_pos)) if same_pos else None
+        return {
+            "likely": round(likely), "range": [round(lo), round(hi)], "suggested": sug,
+            "pct_of_past_wins_at_or_below": beats,
+            "outbid_by": sum(1 for v in lefts.values() if v > sug),
+            "short_of_likely": my_left < likely,
+            "comparables": [{"name": c["name"], "season": c["season"], "week": c["leg"], "bid": c["bid"]}
+                            for c in comps[:4]],
+        }
+
+
+# ---------------------------------------------------------------------------
+# Build the waivers view
+# ---------------------------------------------------------------------------
+def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:
+    w = inp.waiver
+    now = inp.now or datetime.now(timezone.utc)
+    wk = inp.week
+    sps = inp.sleeper_players
+    settings = inp.league.get("settings", {})
+    budget = float(settings.get("waiver_budget") or 0)
+    tx = w["transactions"]
+    tm = timing(tx, settings, now)
+
+    owned = set()
+    for r in w["rosters"]:
+        owned.update(r.get("players") or [])
+        owned.update(r.get("reserve") or [])
+        owned.update(r.get("taxi") or [])
+    names = {u["user_id"]: (u.get("metadata") or {}).get("team_name") or u.get("display_name") for u in w["users"]}
+    lefts = {}
+    league = []
+    for r in w["rosters"]:
+        left = budget - float(r["settings"].get("waiver_budget_used") or 0)
+        team_name = names.get(r.get("owner_id"), f"Roster {r['roster_id']}")
+        if r["roster_id"] != inp.roster_id:
+            lefts[team_name] = left
+        adds = [t for t in tx if t["type"] in ("waiver", "free_agent") and t["status"] == "complete"
+                and r["roster_id"] in (t.get("roster_ids") or []) and (t.get("leg") or 0) >= wk - 2]
+        league.append({
+            "roster_id": r["roster_id"], "team": team_name, "faab_left": left,
+            "waiver_position": r["settings"].get("waiver_position"), "me": r["roster_id"] == inp.roster_id,
+            "recent_adds": [{"name": player_name(pid, sps.get(pid, {})), "pos": sps.get(pid, {}).get("position"),
+                             "bid": (t.get("settings") or {}).get("waiver_bid"), "type": t["type"], "week": t.get("leg")}
+                            for t in adds for pid in (t.get("adds") or {})],
+        })
+    league.sort(key=lambda x: -x["faab_left"])
+    my_left = next(x["faab_left"] for x in league if x["me"])
+    avg_left_now = statistics.mean([x["faab_left"] for x in league])
+    bids = BidModel(ctx, w["history"], budget, len(w["rosters"]))
+
+    mine = {p["id"]: p for p in players}
+    my_skill = [p for p in players if p["pos"] in SKILL and not p["on_ir"] and p.get("ros")]
+    clash_weeks = defaultdict(list)
+    for p in players:
+        if p["id"] in starters and p.get("ros"):
+            for b in p["ros"]["byes"]:
+                clash_weeks[b].append(p["name"])
+
+    def can_drop(p: dict) -> bool:
+        left = [q for q in my_skill if q["id"] != p["id"] and not q.get("inactive")]
+        cnt = defaultdict(int)
+        for q in left:
+            cnt[q["pos"]] += 1
+        return all(cnt[k] >= v for k, v in LINEUP_MIN.items()) and len(left) >= 5
+
+    drops = sorted([p for p in my_skill if can_drop(p)], key=lambda p: p["ros"]["value"])
+    drop_rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
+                  "this_week": p["exp_pts"], "byes": p["ros"]["byes"],
+                  "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive"))}
+                 for p in drops[:3]]
+
+    # ---- RB/WR/TE targets ----------------------------------------------------
+    targets = []
+    recent_cut = wk - 3
+    for pid, sp in sps.items():
+        pos = sp.get("position")
+        if pos not in SKILL or pid in owned or not sp.get("team") or sp.get("status") != "Active":
+            continue
+        if sp.get("injury_status") in UNAVAILABLE:
+            continue
+        gsis = ctx.cur.gsis_for(sp)
+        if not gsis or not any(wkk >= recent_cut for wkk in ctx.cur.rows.get(gsis, {})):
+            continue
+        prof = ctx.profile(pid, sp)
+        if not prof or len(prof["role"]["window"]) < 2:
+            continue
+        healthy_recent = [g for g in prof["role"]["games"][:3] if g["healthy"]]
+        if not healthy_recent:
+            continue  # last healthy game is more than three team games ago
+        ros = ctx.skill_ros(prof, wk)
+        this = ctx.skill_week(prof, wk)
+        targets.append((pid, sp, prof, ros, this))
+
+    rows = []
+    for pid, sp, prof, ros, this in targets:
+        drop = next((p for p in drops if p["ros"]["value"] < ros["value"]), None)
+        if drop is None:
+            continue
+        gain = ros["value"] - drop["ros"]["value"]
+        if gain < MIN_GAIN:
+            continue
+        team = prof["team"]
+        bye = ros["byes"][0] if ros["byes"] else None
+        notes = []
+        if bye and clash_weeks.get(bye):
+            notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")
+        if drop["id"] in starters:
+            fixed = [b for b in drop["ros"]["byes"] if len(clash_weeks.get(b, [])) >= 2]
+            if fixed:
+                notes.append(f"Dropping {drop['name']} clears the Week {fixed[0]} bye clash")
+        po = [(w_, ctx.cur.games.get((team, w_))) for w_ in PLAYOFF_WEEKS]
+        value_now = volume_value(ctx, ctx.cur, sp, prof["pos"], wk)
+        rows.append({
+            "player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"], "team": team,
+            "injury": sp.get("injury_status"),
+            "share_l4": round(prof["role"]["share_l4"], 3),
+            "this_week": this and round(this["exp_pts"], 1),
+            "ros": ros["value"], "playoff_avg": ros["playoff_avg"], "bye": bye,
+            "playoff_opps": [{"week": w_, "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])}
+                             for w_, g in po],
+            "drop": {"player_id": drop["id"], "name": drop["name"], "ros": drop["ros"]["value"]},
+            "gain": round(gain, 1), "notes": notes,
+            "availability": availability(ctx, team, pid, tx, tm, now),
+            "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
+            "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
+        })
+    rows.sort(key=lambda r: -r["gain"])
+
+    # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
+    def kdef_block(pos: str) -> dict:
+        mine_p = next((p for p in players if p["pos"] == pos), None)
+        cands = []
+        for pid, sp in sps.items():
+            if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
+                continue
+            if pos == "K" and sp.get("status") != "Active":
+                continue
+            team = nflverse_team(sp.get("team") if pos == "K" else pid)
+            if pos == "K":
+                this, ros = km.project(pid, sp, team, wk), km.ros(pid, sp, team, wk)
+                # Only kickers who are their team's kicker this season.
+                gsis = km._gsis(sp)
+                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
+                    continue
+            else:
+                this, ros = dm.project(team, wk), dm.ros(team, wk)
+            cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
+                          "this_week": this and round(this, 1), "ros": ros["value"],
+                          "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
+                          "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
+                          "availability": availability(ctx, team, pid, tx, tm, now)})
+        my_this = (mine_p or {}).get("exp_pts") or 0.0
+        my_ros = ((mine_p or {}).get("ros") or {}).get("value") or 0.0
+        stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
+        pivot = sorted(cands, key=lambda c: -c["ros"])[:5]
+        out = {"mine": mine_p and {"name": mine_p["name"], "this_week": my_this, "ros": my_ros,
+                                   "playoff_avg": (mine_p.get("ros") or {}).get("playoff_avg"),
+                                   "bye": mine_p["bye"]},
+               "stream": stream, "pivot": pivot, "advice": []}
+        if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
+            c = stream[0]
+            out["advice"].append({"kind": "stream", "player_id": c["player_id"],
+                                  "text": f"Stream {c['name']} this week: {c['this_week']} vs {my_this:.1f} projected"
+                                          + (" (yours is on bye)" if mine_p and mine_p["bye"] else "")})
+        if pivot and pivot[0]["ros"] - my_ros >= PIVOT_GAIN:
+            c = pivot[0]
+            out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
+                                  "text": f"Switch to {c['name']} for the rest of the season: "
+                                          f"{c['ros']:.1f} vs {my_ros:.1f} a week (playoff weeks count 1.5x)"})
+        if not out["advice"]:
+            out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
+                                                          f"no free agent is clearly better"})
+        for c in stream + pivot:
+            c.setdefault("bid", bids.suggest(pos, 0.0, max(c["this_week"] or 0, 0) - my_this,
+                                             my_left, avg_left_now, lefts))
+        return out
+
+    return {
+        "timing": tm,
+        "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
+        "league": league,
+        "targets": rows[:10],
+        "drop_candidates": drop_rows,
+        "kicker": kdef_block("K"),
+        "defense": kdef_block("DEF"),
+        "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),
+                      "note": "Winning bids since 2023, as a share of the league's average FAAB left at the time; "
+                              "nearest claims by role value at the same position, this season weighted most."},
+    }

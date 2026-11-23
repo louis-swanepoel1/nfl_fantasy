@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from model import Inputs, build_board  # noqa: E402
-from sources import ROOT, Fetcher, kickoff_utc  # noqa: E402
+from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
 
 
 def pick_week(schedule: list[dict], now: datetime) -> int:
@@ -23,6 +23,29 @@ def pick_week(schedule: list[dict], now: datetime) -> int:
     or later. So the board flips to next week once Monday night is over."""
     future = [int(g["week"]) for g in schedule if kickoff_utc(g) > now - timedelta(hours=4)]
     return min(future) if future else max(int(g["week"]) for g in schedule)
+
+
+def league_claims(f: Fetcher, league_id: str, current_season: int) -> tuple[list[dict], list[dict]]:
+    """Winning waiver claims for this league and its previous seasons, plus
+    this season's full transaction list. Past seasons are cached for 30 days."""
+    claims, current_tx = [], []
+    lid = league_id
+    while lid and lid != "0":
+        info = f.sleeper_cached(f"/league/{lid}", 30 * 86400) if lid != league_id else f.sleeper(f"/league/{lid}")
+        season = int(info["season"])
+        for w in range(1, 19):
+            path = f"/league/{lid}/transactions/{w}"
+            tx = f.sleeper(path) if season == current_season else f.sleeper_cached(path, 30 * 86400)
+            if season == current_season:
+                current_tx.extend(tx)
+            for t in tx:
+                if t["type"] == "waiver" and t["status"] == "complete" and t.get("adds"):
+                    for pid, rid in t["adds"].items():
+                        claims.append({"season": season, "leg": t.get("leg") or w, "player_id": pid,
+                                       "roster_id": rid, "bid": (t.get("settings") or {}).get("waiver_bid", 0) or 0,
+                                       "processed": t.get("status_updated") or 0})
+        lid = info.get("previous_league_id")
+    return claims, current_tx
 
 
 def gather(week: int | None = None, replay: int | None = None, config_path: Path | None = None,
@@ -40,7 +63,8 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     owner = users.get(roster.get("owner_id"), {})
     roster_name = (owner.get("metadata") or {}).get("team_name") or owner.get("display_name") or f"Roster {roster_id}"
 
-    schedule = f.schedule(season)
+    schedule_all = f.schedule_all()
+    schedule = [g for g in schedule_all if g["season"] == str(season)]
     if not schedule:
         raise SystemExit(f"nflverse has no {season} schedule yet")
     now = datetime.now(timezone.utc)
@@ -59,15 +83,22 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         injury_source = "sleeper"
 
     pw = f.player_weeks(season)
+    history = {}
+    for yr in range(FIRST_SEASON, season):
+        history[yr] = {"player_weeks": f.player_weeks(yr, season), "team_weeks": f.team_weeks(yr, season),
+                       "snaps": f.snaps(yr, season), "injuries": f.injuries(yr, season)}
     if not pw:
         raise SystemExit(f"nflverse has no {season} player stats yet")
     inputs = Inputs(
         season=season, week=wk, league=league, roster_name=roster_name, roster_id=roster_id,
         roster_players=list(dict.fromkeys(players + reserve)), starters=starters, reserve=reserve,
         sleeper_players=f.sleeper_players(), player_weeks=pw, team_weeks=f.team_weeks(season),
-        snaps=f.snaps(season), injuries=f.injuries(season), schedule=schedule,
-        injury_source=injury_source, now=now,
+        snaps=f.snaps(season), injuries=f.injuries(season), schedule=schedule_all,
+        injury_source=injury_source, now=now, history=history,
     )
+    if not replay:
+        claims, tx = league_claims(f, league_id, season)
+        inputs.waiver = {"rosters": rosters, "users": list(users.values()), "transactions": tx, "history": claims}
     inputs.refreshed = f.refreshed
     return inputs
 

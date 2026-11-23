@@ -78,8 +78,18 @@ class Fetcher:
         self.refreshed["Sleeper players"] = {"fetched_at": iso(fetched)}
         return json.loads(path.read_text())
 
+    def sleeper_cached(self, path: str, max_age: float):
+        """For league history that no longer changes (past seasons)."""
+        f = self.cache_dir / ("sleeper_" + re.sub(r"[^A-Za-z0-9]", "_", path.strip("/")) + ".json")
+        if f.exists() and time.time() - f.stat().st_mtime < max_age:
+            return json.loads(f.read_text())
+        data = self.sleeper(path)
+        f.write_text(json.dumps(data))
+        return data
+
     # ---- nflverse ------------------------------------------------------
-    def _csv(self, label: str, url: str, max_age: float = 3 * 3600) -> list[dict]:
+    def _csv(self, label: str | None, url: str, max_age: float = 3 * 3600,
+             keep: tuple[str, ...] | None = None, where=None) -> list[dict]:
         name = re.sub(r"[^A-Za-z0-9_.]", "_", url.rsplit("/", 1)[-1])
         path = self.cache_dir / name
         meta = self.cache_dir / (name + ".meta.json")
@@ -88,30 +98,74 @@ class Fetcher:
             path.write_bytes(body)
             lm = headers.get("Last-Modified")
             meta.write_text(json.dumps({"fetched_at": iso(_now()), "last_modified": lm}))
-        info = json.loads(meta.read_text()) if meta.exists() else {}
-        updated = None
-        if info.get("last_modified"):
-            updated = iso(parsedate_to_datetime(info["last_modified"]))
-        self.refreshed[label] = {"fetched_at": info.get("fetched_at"), "source_updated_at": updated}
-        return list(csv.DictReader(io.StringIO(path.read_text())))
+        if label:
+            info = json.loads(meta.read_text()) if meta.exists() else {}
+            updated = None
+            if info.get("last_modified"):
+                updated = iso(parsedate_to_datetime(info["last_modified"]))
+            self.refreshed[label] = {"fetched_at": info.get("fetched_at"), "source_updated_at": updated}
+        out = []
+        with path.open(newline="") as fh:
+            for row in csv.DictReader(fh):
+                if where and not where(row):
+                    continue
+                out.append({k: row.get(k, "") for k in keep} if keep else row)
+        return out
 
-    def player_weeks(self, season: int) -> list[dict]:
-        return self._csv("nflverse player stats",
-                         f"{NFLVERSE}/stats_player/stats_player_week_{season}.csv")
+    def _season_csv(self, label: str, kind: str, season: int, current: int, **kw) -> list[dict]:
+        # Past seasons are final: re-check them once a week at most.
+        age = 3 * 3600 if season >= current else 7 * 24 * 3600
+        return self._csv(label if season == current else None,
+                         f"{NFLVERSE}/{kind}_{season}.csv", max_age=age, **kw)
 
-    def team_weeks(self, season: int) -> list[dict]:
-        return self._csv("nflverse team stats",
-                         f"{NFLVERSE}/stats_team/stats_team_week_{season}.csv")
+    def player_weeks(self, season: int, current: int | None = None) -> list[dict]:
+        return self._season_csv("nflverse player stats", "stats_player/stats_player_week", season,
+                                current or season, keep=PLAYER_COLS,
+                                where=lambda r: r["position"] in PLAYER_POSITIONS)
 
-    def snaps(self, season: int) -> list[dict]:
-        return self._csv("nflverse snap counts", f"{NFLVERSE}/snap_counts/snap_counts_{season}.csv")
+    def team_weeks(self, season: int, current: int | None = None) -> list[dict]:
+        return self._season_csv("nflverse team stats", "stats_team/stats_team_week", season,
+                                current or season, keep=TEAM_COLS)
 
-    def injuries(self, season: int) -> list[dict]:
-        return self._csv("nflverse injury reports", f"{NFLVERSE}/injuries/injuries_{season}.csv")
+    def snaps(self, season: int, current: int | None = None) -> list[dict]:
+        return self._season_csv("nflverse snap counts", "snap_counts/snap_counts", season,
+                                current or season, keep=SNAP_COLS,
+                                where=lambda r: r["position"] in PLAYER_POSITIONS)
+
+    def injuries(self, season: int, current: int | None = None) -> list[dict]:
+        return self._season_csv("nflverse injury reports", "injuries/injuries", season,
+                                current or season, keep=INJURY_COLS,
+                                where=lambda r: r["position"] in PLAYER_POSITIONS)
+
+    def schedule_all(self) -> list[dict]:
+        rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
+        return [r for r in rows if r["game_type"] == "REG" and int(r["season"]) >= FIRST_SEASON]
 
     def schedule(self, season: int) -> list[dict]:
-        rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
-        return [r for r in rows if r["season"] == str(season) and r["game_type"] == "REG"]
+        return [r for r in self.schedule_all() if r["season"] == str(season)]
+
+
+FIRST_SEASON = 2020
+PLAYER_POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
+PLAYER_COLS = (
+    "player_id", "player_display_name", "position", "season", "week", "season_type", "game_id",
+    "team", "opponent_team", "attempts", "completions", "passing_yards", "passing_tds",
+    "passing_interceptions", "passing_2pt_conversions", "carries", "rushing_yards", "rushing_tds",
+    "rushing_2pt_conversions", "receptions", "targets", "receiving_yards", "receiving_tds",
+    "receiving_2pt_conversions", "target_share", "fumbles_lost_total", "punt_return_yards",
+    "kickoff_return_yards", "special_teams_tds", "fantasy_points_ppr",
+    "fg_att", "fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59",
+    "fg_made_60_", "fg_missed", "pat_made", "pat_missed",
+)
+TEAM_COLS = (
+    "season", "week", "team", "season_type", "opponent_team", "attempts", "targets", "carries",
+    "passing_yards", "rushing_yards", "sacks_suffered", "def_sacks", "def_interceptions",
+    "fumble_recovery_opp", "def_fumbles_forced", "def_tds", "special_teams_tds", "def_safeties",
+    "def_punt_blocks", "def_fg_blocks", "def_pat_blocks", "fg_made", "fg_att",
+)
+SNAP_COLS = ("game_type", "week", "player", "team", "position", "offense_pct")
+INJURY_COLS = ("season", "week", "team", "gsis_id", "full_name", "position",
+               "report_primary_injury", "report_status", "practice_status")
 
 
 # ---- helpers shared by the model -----------------------------------------
