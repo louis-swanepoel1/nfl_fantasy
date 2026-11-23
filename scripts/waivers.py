@@ -252,8 +252,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         healthy_recent = [g for g in prof["role"]["games"][:3] if g["healthy"]]
         if not healthy_recent:
             continue  # last healthy game is more than three team games ago
-        ros = ctx.skill_ros(prof, wk)
+        m = getattr(ctx, "matrix_values", {}).get(pid)
         this = ctx.skill_week(prof, wk)
+        if m:
+            from matrix import scale
+            ros = ctx.skill_ros(prof, wk, scale(m["base"], m["healthy"]))
+            this = {**(this or {}), "exp_pts": m["value"]}
+        else:
+            ros = ctx.skill_ros(prof, wk)
         targets.append((pid, sp, prof, ros, this))
 
     rows = []
@@ -309,6 +315,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                     continue
             else:
                 this, ros = dm.project(team, wk), dm.ros(team, wk)
+            m = getattr(ctx, "matrix_values", {}).get(pid)
+            if m and this is not None:
+                from matrix import scale
+                k = scale(m["base"], m["healthy"])
+                this = m["value"]
+                weekly = {w: (None if v is None else v * k) for w, v in ros["weekly"].items()}
+                ros = {**ctx.ros(weekly), "weekly": weekly}
             cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
                           "this_week": this and round(this, 1), "ros": ros["value"],
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,

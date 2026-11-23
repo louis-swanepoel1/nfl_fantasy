@@ -298,6 +298,14 @@ class Resilience(unittest.TestCase):
         b = build_board(inp)
         self.assertTrue(b["lineup"])
 
+    def test_fit_with_no_samples_uses_defaults(self):
+        self.assertIsNone(model.wls([], [], []))
+        inp = fixtures.inputs(week=2)
+        inp.history = {}
+        b = build_board(inp)  # Week 2, no history: K/DEF fits have nothing to learn from
+        self.assertTrue(b["lineup"])
+        self.assertIsNotNone(b["model"]["defense"])
+
     def test_no_history(self):
         inp = fixtures.inputs()
         inp.history = {}
