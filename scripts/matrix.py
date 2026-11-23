@@ -51,6 +51,9 @@ LABELS = {
     "yac": "Rush yards after contact/carry", "broken": "Broken tackles/game", "drops": "Drops/game",
 }
 RIDGE = 1.0
+# Training switches the weekly wrap experiments with (see wrap.py). Off by default.
+RECENCY_HALF_LIFE: float | None = None   # weeks: within the current season, recent weeks count more
+SEASON_SHARE_OVERRIDE: list | None = None  # replaces model.SEASON_SHARE for fitting
 GROUPS = {"RB": "skill", "WR": "skill", "TE": "skill", "QB": "QB", "K": "K", "DEF": "DEF"}
 
 
@@ -360,7 +363,26 @@ def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> d
     count = defaultdict(int)
     for r, _ in data:
         count[r["season"]] += 1
-    wts = [season_share(r["season"], current) / count[r["season"]] for r, _ in data]
+    shares = SEASON_SHARE_OVERRIDE
+
+    def share(season):
+        if shares is None:
+            return season_share(season, current)
+        back = current - season
+        return shares[back] if 0 <= back < len(shares) else 0.0
+
+    latest = max((r["week"] for r, _ in data if r["season"] == current), default=0)
+
+    def recency(r):
+        if RECENCY_HALF_LIFE is None or r["season"] != current:
+            return 1.0
+        return 0.5 ** ((latest - r["week"]) / RECENCY_HALF_LIFE)
+
+    rec = [recency(r) for r, _ in data]
+    norm = defaultdict(float)
+    for (r, _), k in zip(data, rec):
+        norm[r["season"]] += k
+    wts = [share(r["season"]) * k / norm[r["season"]] for (r, _), k in zip(data, rec)]
     tw = sum(wts)
     mu = [sum(w * x[i] for (_, x), w in zip(data, wts)) / tw for i in range(len(names))]
     sd = [math.sqrt(sum(w * (x[i] - mu[i]) ** 2 for (_, x), w in zip(data, wts)) / tw) or 1.0 for i in range(len(names))]

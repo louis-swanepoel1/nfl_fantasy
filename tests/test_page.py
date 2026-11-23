@@ -65,10 +65,11 @@ class Page(unittest.TestCase):
         inp = fixtures.inputs()
         inp.matrix = object()
         inp.signals = {"experts": {"1": {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}}, "trending": {"20": 4100}}
+        inp.wrap = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "matrix")
+        self.render(b, "matrix + wrap")
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

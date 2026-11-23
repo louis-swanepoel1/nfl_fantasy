@@ -22,6 +22,8 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 7. **News is outside the app.** Sleeper's injury status misses things like a coach announcing surgery. Show when each data source was last refreshed and link each player's news. I check news with Claude before each lock.
 8. **Waivers.** Rank free agents by rest-of-season points a week (playoff Weeks 15–17 count 1.5×) over the player I'd drop, and run rules 1–6 on them too. Pair every target with a drop and show the gain. Stream a kicker or defense when one beats mine this week, and suggest a permanent switch when one is better for the rest of the season. Suggest a FAAB bid for every target, with the likely winning bid from this league's past winning claims, never above what I have left. Show when the next waiver run is, in SAST.
 
+9. **Weekly wrap.** Once a week's last game is over, review it from a fantasy point of view: what the board projected before kickoff against what each player scored, my matchup result, and the lineup I started against the board's and the best possible. Explain each miss from the box score (inactive, touchdowns, role change, game script, efficiency) with what to watch next week. List scenarios (bench swaps, matchup-flipping lineups, free agents who'd have helped). Suggest model changes only with a measured, predicted improvement: re-run walk-forward over the last four weeks and the season so far, and recommend only when a change is 1%+ more accurate in both. A no-change control must score exactly 0% or nothing is recommended. Ideas the data can't test are listed with their share of the error, labelled as a ceiling, not a prediction.
+
 ## Data policy
 - Use every season from 2020 to now for anything fitted or learned: team pass volume, points per touch, kicker and defense models, and bids (the league's Sleeper history starts in 2023).
 - The current season always carries the most weight. Each fitted model splits its weight by season: current 50%, last season 20%, then 12%, 8%, 5%, 3% and 2% for 2020. That holds however few games the current season has.
@@ -76,6 +78,11 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Bid accuracy (2026, 193 winning claims, walk-forward):** the likely-winning-bid estimate is off by about $7.50 on average. It badly underestimates the few injury-driven bidding wars ($20+ claims miss by ~$24). Valuing claims by Sleeper's projection, or pricing injury replacements only against each other, didn't help (`scripts/bid_eval.py`, `reports/bid_eval.json`), so the page flags injury replacements in words instead.
 - **Bids:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money. The suggestion is about 10% over the likely winner and is capped at my FAAB.
 - **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
+
+## Weekly wrap (`scripts/wrap.py`)
+- Built by the scheduled run once the week's last game is 4+ hours old, cached for a day (the experiments take ~2 minutes). Shown on the Wrap tab.
+- Projections come from the matrix fitted only on earlier weeks, so they are what the board would have shown.
+- Experiments: switching the design for each position, and training changes (recent weeks weighted more, more or less weight on this season). Results are comparable only on the same rows; the control experiment guards that.
 
 ## Running it
 - `python scripts/build_board.py` builds `data/board.json` for the current week. Use `--week N` to choose a week, or `--replay N` for a pre-kickoff replay.

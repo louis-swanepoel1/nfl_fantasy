@@ -8,6 +8,7 @@
 :root {
   --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5d6673; --line: #e2e5ea;
   --accent: #1f6feb; --start: #1a7f37; --bench: #8c959f;
+  --good-bg: #e6f4ea;
   --high: #c62828; --high-bg: #fdecea; --med: #9a6700; --med-bg: #fff4d6; --info: #57606a; --info-bg: #eef1f4;
   --bye: #fdecea;
 }
@@ -15,6 +16,7 @@
   :root {
     --bg: #0d1117; --card: #161b22; --ink: #e6edf3; --muted: #9aa4af; --line: #2a313b;
     --accent: #4c8dff; --start: #3fb950; --bench: #6e7781;
+    --good-bg: #12301c;
     --high: #ff7b72; --high-bg: #3a1d1d; --med: #e3b341; --med-bg: #3a2f12; --info: #a5b0bb; --info-bg: #21262d;
     --bye: #3a1d1d;
   }
@@ -75,6 +77,10 @@ table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
 .mini th:first-child { text-align: left; }
 .mini td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
 .mini tr.me td { color: var(--accent); }
+.flag.good { background: var(--good-bg); color: var(--start); }
+.barrow { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.bar { background: var(--bg); border-radius: 4px; height: 10px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
 details.why { margin-top: 6px; }
 details.why summary { color: var(--accent); font-size: 13px; }
 </style>
@@ -91,10 +97,12 @@ details.why summary { color: var(--accent); font-size: 13px; }
     <button role="tab" aria-selected="true" data-tab="week">This week</button>
     <button role="tab" aria-selected="false" data-tab="byes">Byes</button>
     <button role="tab" aria-selected="false" data-tab="waivers">Waivers</button>
+    <button role="tab" aria-selected="false" data-tab="wrap">Wrap</button>
   </nav>
   <div id="week"></div>
   <div id="byes" hidden></div>
   <div id="waivers" hidden></div>
+  <div id="wrap" hidden></div>
 </main>
 <script>
 const TZ = "Africa/Johannesburg";
@@ -109,7 +117,7 @@ const sgn = x => x == null ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
-  for (const id of ["week", "byes", "waivers"]) document.getElementById(id).hidden = b.dataset.tab !== id;
+  for (const id of ["week", "byes", "waivers", "wrap"]) document.getElementById(id).hidden = b.dataset.tab !== id;
   try { localStorage.setItem("tab", b.dataset.tab); } catch (e) {}
 });
 try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
@@ -220,6 +228,50 @@ function render(b) {
       <p class="legend">Weeks 15–17 (blue) are the fantasy playoffs. Grey names are bench players.</p></section>`;
 
   renderWaivers(b.waivers);
+  renderWrap(b.wrap);
+}
+
+function renderWrap(w) {
+  const el = document.getElementById("wrap");
+  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
+  const L = w.lineup;
+  const res = L.result ? `You ${L.result} ${n1(L.started_points)}–${n1(L.opponent_points)}${L.opponent ? " vs " + esc(L.opponent) : ""}` : "";
+  const sign = x => x == null ? "" : (x > 0 ? "+" : "") + x.toFixed(1);
+  const head = `<section class="card"><h2>Week ${w.week} wrap</h2><div class="big">${esc(res)}</div>
+    <div class="stats" style="margin-top:8px">
+      <div class="stat"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
+      <div class="stat"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
+      <div class="stat"><b>${n1(L.best_points)}</b><span>Best possible</span></div>
+      <div class="stat"><b>${n1(L.left_on_bench)}</b><span>Left on bench</span></div>
+    </div></section>`;
+  const scen = w.scenarios.length ? `<section class="card"><h2>Scenarios</h2>${w.scenarios.map(x => `<div class="swap">${esc(x)}</div>`).join("")}</section>` : "";
+  const order = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
+  const players = [...w.players].sort((a, c) => (c.started - a.started) || (order[a.pos] - order[c.pos]));
+  const cards = players.map(p => {
+    const miss = p.lesson.miss;
+    const lvl = miss == null ? "info" : Math.abs(miss) < 3 ? "info" : miss > 0 ? "good" : "medium";
+    return `<div class="player"><div class="prow"><div class="pname">${esc(p.name)} <span class="badge">${esc(p.pos || "")}</span>${p.started ? '<span class="badge start">STARTED</span>' : ""}</div>
+      <div class="num"><b>${n1(p.actual)}</b> <span class="meta">vs ${p.projected == null ? "–" : n1(p.projected)}${miss != null && Math.abs(miss) >= 3 ? " (" + sign(miss) + ")" : ""}</span></div></div>
+      <div class="flag ${lvl}">${esc(p.lesson.text)}</div>${p.lesson.watch ? `<div class="meta">Next: ${esc(p.lesson.watch)}</div>` : ""}</div>`;
+  }).join("");
+  const acc = Object.entries(w.accuracy).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("");
+  const reasons = Object.entries(w.error_by_reason_pct).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
+  const misses = w.biggest_misses.map(m => `<div class="swap"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson.text)}</div></div>`).join("");
+  const recs = w.experiments.filter(e => e.recommend);
+  const others = w.experiments.filter(e => !e.recommend).slice(0, 5);
+  const expRow = e => `<div class="swap"><b>${esc(e.change)}</b><div class="meta">Would have been ${Object.entries(e.gain_pct).map(([k, v]) => `${v > 0 ? v + "% more" : Math.abs(v) + "% less"} accurate (${esc(k)})`).join(", ")}</div></div>`;
+  const ideas = w.ideas.filter(i => i.idea).map(i => `<div class="swap"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
+      <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
+  el.innerHTML = head + scen
+    + `<section class="card"><h2>Your players</h2>${cards}<p class="legend">Projections are what the board would have shown before kickoff; actuals are Sleeper's league scoring.</p></section>`
+    + `<section class="card"><h2>Biggest misses league-wide</h2>${misses}</section>`
+    + `<section class="card"><h2>Accuracy this week</h2><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board error</th><th>Sleeper error</th></tr>${acc}</table>
+        <h3>Where the error came from</h3>${reasons}<p class="legend">Mean absolute error in points for players who played and were projected 5+.</p></section>`
+    + `<section class="card"><h2>Model suggestions</h2>
+        ${recs.length ? recs.map(expRow).join("") : `<p class="empty">No change beat the current model by 1%+ in both the last 4 weeks and the season so far.</p>`}
+        ${others.length ? `<h3>Tested, not recommended</h3>${others.map(expRow).join("")}` : ""}
+        ${ideas ? `<h3>Ideas the data can't test yet</h3>${ideas}` : ""}
+        <p class="legend">Predicted improvement = how much more accurate the change would have been, re-run week by week on games it hadn't seen. Recommended only when it helps by 1%+ in both windows.</p></section>`;
 }
 
 function modelCard(m) {

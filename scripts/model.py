@@ -75,6 +75,7 @@ class Inputs:
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
+    wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
 
 
 # ---------------------------------------------------------------------------
@@ -852,6 +853,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "late_swap": swaps,
         "byes": byes,
         "waivers": wv,
+        "wrap": inp.wrap,
         "warnings": warnings,
     }
 
