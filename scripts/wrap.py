@@ -318,11 +318,14 @@ def compare(records: list[dict], done: int, choice: dict, configs=EXPERIMENTS) -
 def season_scorecard(records: list[dict], choice: dict) -> dict:
     """The board's chosen projections (chance of playing x value if he plays)
     graded against what happened: every player-week someone projected for 3+,
-    including the ones who sat (they score 0)."""
+    including the ones who sat (they score 0). A player with no Sleeper id
+    ("unmatched") has no known outcome, so he isn't graded rather than scored 0."""
     rows = []
     for r in records:
         v = _chosen(r, choice)
         if v is None or max(v, r["sleeper"] or 0, r["base"] or 0) < MIN_PROJ:
+            continue
+        if r["actual"] is None and not r.get("sleeper_id"):
             continue
         pp = r["p_play"] if r["p_play"] is not None else 1.0
         rows.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "played": r["played"],
