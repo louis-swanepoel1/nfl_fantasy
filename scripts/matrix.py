@@ -36,8 +36,10 @@ NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if
 # Factors per position group. Each is "known before kickoff".
 FACTORS = {
     "skill": ["vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "coach", "depth1", "depth3p",
-              "short_rest", "wind", "cold", "committee", "yac", "broken", "drops"],
-    "QB": ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest"],
+              "short_rest", "wind", "cold", "committee", "yac", "broken", "drops",
+              "li", "spread", "total", "opp_allowed", "vacated"],
+    "QB": ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest",
+           "li", "spread", "total", "opp_allowed", "rec_out"],
     "K": ["model", "sleeper", "implied", "dome", "wind", "cold"],
     "DEF": ["model", "sleeper", "opp_implied", "wind"],
 }
@@ -49,6 +51,9 @@ LABELS = {
     "wind": "Wind (mph)", "cold": "Freezing", "committee": "RB committee (1A/1B)", "model": "Our K/DEF model",
     "dome": "Dome", "opp_implied": "Opponent implied points",
     "yac": "Rush yards after contact/carry", "broken": "Broken tackles/game", "drops": "Drops/game",
+    "li": "Team implied vs week average (log)", "spread": "Spread (+ = favoured)", "total": "Game total vs 44",
+    "opp_allowed": "Opponent's points allowed to position (x avg)", "vacated": "Vacated targets/carries (pts)",
+    "rec_out": "Share of team targets out injured",
 }
 RIDGE = 1.0
 # Training switches the weekly wrap experiments with (see wrap.py). Off by default.
@@ -146,6 +151,47 @@ def _pfr_window(U: "Universe", gsis: str, window: list[dict], season: int) -> di
     return {"yac": yac / car if car else 0.0, "broken": brk / n, "drops": drp / n}
 
 
+def opp_allowed(d, scoring: dict, week: int, k: float = 3.0) -> dict:
+    """Fantasy points each defense allowed to each position over its last five
+    games, relative to the league average, shrunk toward 1 with k games of
+    average evidence. >1 = soft against that position (e.g. 1.15 = 15% more)."""
+    from model import total_points
+    per = defaultdict(lambda: defaultdict(float))   # (defense, pos) -> week -> points
+    for r in d.pw:
+        pos = r["position"]
+        if pos in SKILL + ("QB",):
+            per[(r["opponent_team"], pos)][int(r["week"])] += total_points(r, scoring, pos)
+    league = defaultdict(list)
+    for (dfn, pos), wk in per.items():
+        league[pos].extend(wk.values())
+    avg = {pos: statistics.mean(v) for pos, v in league.items() if v}
+    out = {}
+    for (dfn, pos), wk in per.items():
+        recent = [wk[w] for w in sorted(wk, reverse=True) if w < week][:5]
+        a = avg.get(pos)
+        if a:
+            out[(dfn, pos)] = (sum(recent) + k * a) / ((len(recent) + k) * a)
+    return out
+
+
+def vacated(d, report: dict, week: int) -> dict:
+    """Share of each team's targets and carries (last four team games) that
+    belonged to players listed Out or Doubtful for this week."""
+    out = {}
+    teams = {t for (t, _w) in d.games if _w == week}
+    for team in teams:
+        weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
+        tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
+        tc = sum(d.team[(team, w)]["car"] for w in weeks) or 1.0
+        tg = defaultdict(float); ca = defaultdict(float)
+        for w in weeks:
+            for r in d.by_team_week.get((team, w), []):
+                tg[r["player_id"]] += num(r["targets"]); ca[r["player_id"]] += num(r["carries"])
+        gone = [g for g, (st, _) in report.items() if st in ("Out", "Doubtful") and d.last_team.get(g) == team]
+        out[team] = (min(0.6, sum(tg[g] for g in gone) / tt), min(0.6, sum(ca[g] for g in gone) / tc), gone)
+    return out
+
+
 def committee(ctx: Ctx, team: str, week: int) -> float:
     """1 when the team's top RB has under 55% of RB carries over its last four games."""
     d = ctx.cur
@@ -185,7 +231,22 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     for r in U.raw[s]["injuries"]:
         if int(r["week"]) == w:
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
+    if live and sleeper_players:
+        # The nflverse report for this week isn't out until Thursday/Friday: live
+        # boards use Sleeper's current statuses for anyone the report doesn't list.
+        for sid, sp in sleeper_players.items():
+            g = U.id_map.get(sid)
+            st = sp.get("injury_status")
+            if g and st and g not in report:
+                report[g] = ({"IR": "Out", "PUP": "Out", "Sus": "Out"}.get(st, st), None)
     prev_xfp = U.xfp.get(s - 1)
+    allowed = opp_allowed(d, U.scoring, w)
+    vac = vacated(d, report, w)
+    implied_all = []
+    for t in games:
+        sp_, to_, _ = d.lines(t, w)
+        implied_all.append((to_ or 44) / 2 + (sp_ or 0) / 2)
+    week_avg = statistics.mean(implied_all) if implied_all else 22.0
 
     def common(team, row):
         g, home = game_row[team]
@@ -193,7 +254,14 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         spread, total, _ = d.lines(team, w)
         wx = F.game_weather(g, live)
         rest = F.rest_days(g, home)
-        return {"implied": (total or 44) / 2 + (spread or 0) / 2, "opp_implied": (total or 44) / 2 - (spread or 0) / 2,
+        imp = (total or 44) / 2 + (spread or 0) / 2
+        pos = row.get("pos")
+        return {"implied": imp, "opp_implied": (total or 44) / 2 - (spread or 0) / 2,
+                # Game script, scale-free: log of team implied vs that week's average,
+                # spread (+ = favoured; blowouts lean run) and total (shootouts).
+                "li": math.log(max(imp, 5) / week_avg), "spread": spread or 0.0, "total": (total or 44.0) - 44.0,
+                "opp_allowed": allowed.get((x["opp"], pos), 1.0) if pos in SKILL + ("QB",) else 1.0,
+                "rec_out": vac.get(team, (0, 0, []))[0],
                 "wind": wx["wind"], "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
                 "short_rest": 1.0 if rest is not None and rest < 6 else 0.0, "coach": lean.get(team, 0.0),
                 "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"), **row}
@@ -238,7 +306,15 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             if not x:
                 continue
             rk = depth.rank(gsis, w, kickoff_utc(game_row[team][0]))
-            row.update(vol=x["exp_pts"], depth1=1.0 if rk == 1 else 0.0, depth3p=1.0 if (rk or 2) >= 3 else 0.0,
+            vt, vc, gone = vac.get(team, (0.0, 0.0, []))
+            vt_mine = vt if gsis not in gone else 0.0
+            vc_mine = vc if gsis not in gone else 0.0
+            # Vacated volume, shared out pro rata: expected extra points if the
+            # missing teammates' targets/carries spread across those left.
+            share = prof["role"]["share"]; cshare = prof["role"]["carry_share"]
+            boost = (x["exp_targets"] * (1 / (1 - vt_mine) - 1) * prof["ppt"]
+                     + x["exp_carries"] * (1 / (1 - vc_mine) - 1) * prof["ppc"]) if (share or cshare) else 0.0
+            row.update(vol=x["exp_pts"], vacated=boost, depth1=1.0 if rk == 1 else 0.0, depth3p=1.0 if (rk or 2) >= 3 else 0.0,
                        committee=committee(ctx, team, w) if pos == "RB" else 0.0, depth_rank=rk,
                        exp_targets=x["exp_targets"], share=prof["role"]["share"])
         if row["recent"] is None and pos == "QB":
@@ -308,7 +384,7 @@ def _vector(r: dict, names: list[str]) -> list[float] | None:
     return x
 
 
-DESIGNS = ["all", "split", "sleeper", "helped", "raw_sleeper", "raw_model"]
+DESIGNS = ["all", "split", "sleeper", "helped", "raw_sleeper", "raw_model", "own", "own_split"]
 DESIGN_NOTES = {
     "all": "every factor; RB/WR/TE share one model",
     "split": "every factor; its own model for this position",
@@ -316,6 +392,8 @@ DESIGN_NOTES = {
     "helped": "only factors that helped on the selection season",
     "raw_sleeper": "Sleeper's projection as is",
     "raw_model": "our own model as is",
+    "own": "our own projection: every factor except Sleeper's",
+    "own_split": "our own projection, a model per position",
 }
 SELECTION = ROOT / "reports" / "design_selection.json"
 
@@ -343,6 +421,10 @@ def spec(design: str, pos: str, helped: dict | None = None):
         return ("raw", "base")
     if design == "split":
         return (("split", pos), (pos,), FACTORS[g])
+    if design == "own":
+        return (("own", g), members, [n for n in FACTORS[g] if n != "sleeper"])
+    if design == "own_split":
+        return (("own_split", pos), (pos,), [n for n in FACTORS[g] if n != "sleeper"])
     if design == "sleeper":
         return (("sleeper", g), members, ["sleeper"])
     if design == "helped":
@@ -547,7 +629,7 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
 PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "status",
              "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
-             "yac", "broken", "drops")
+             "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out")
 
 
 def pack(U: Universe, season: int) -> None:
@@ -561,13 +643,13 @@ def pack(U: Universe, season: int) -> None:
     print(f"packed {season}: {len(rows)} rows")
 
 
-def live(U: Universe, season: int, week: int) -> tuple[dict, dict]:
+def live(U: Universe, season: int, week: int, sleeper_players: dict | None = None) -> tuple[dict, dict]:
     """Matrix values for every projectable player this week, keyed by Sleeper id,
     using the design chosen per position by select_design.py."""
     choice, helped = load_selection()
     models = Models(training_rows(U, season, week), U.current, helped)
     out = {}
-    for r in week_rows(U, season, week, live=True):
+    for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True):
         if not r.get("sleeper_id"):
             continue
         design = choice.get(r["pos"], "all")

@@ -740,7 +740,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None:
         import matrix as M
         try:
-            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk)
+            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk, inp.sleeper_players)
             ctx.matrix_summary = msum
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
