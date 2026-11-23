@@ -339,7 +339,10 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         st_proj = sl_proj.get(spid) if spid else None
         rows.append(common(team, {"season": s, "week": w, "gsis": gsis, "sleeper_id": spid, "name": last["player_display_name"],
                                   "pos": "K", "team": team, "model": m,
-                                  "sleeper": score(st_proj, U.scoring) if st_proj else None, "p_play": 1.0}))
+                                  "sleeper": score(st_proj, U.scoring) if st_proj else None,
+                                  # A kicker who didn't kick his team's latest game (cut or replaced)
+                                  # rarely plays: learned from 2020+ (see KickerModel.p_active).
+                                  "p_play": km.p_active(gsis, team, w)}))
     for team in games:
         spid = NFLVERSE_TO_SLEEPER_TEAM.get(team, team)
         if only is not None and spid not in only:
