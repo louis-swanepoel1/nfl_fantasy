@@ -1,6 +1,9 @@
 """Rules engine: turns Sleeper + nflverse data into the weekly board.
 
 Each block is tagged with the CLAUDE.md decision rule it implements.
+
+Data from 2020 onward feeds every fitted model, but the current season always
+carries the most weight (see SEASON_SHARE).
 """
 from __future__ import annotations
 
@@ -16,10 +19,14 @@ HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usu
 HEALTHY_REL = 0.60
 SHARE_WINDOW = 4           # rule 1: last four healthy games
 SHARE_WEIGHTS = [4, 3, 2, 1]  # most recent first
+PREV_SEASON_FACTOR = 0.5   # last season's games, used only to fill a thin window
 TEAM_WINDOW = 5            # rule 1: last five games for team/matchup context
 BIG_PASS_GAME = 45         # rule 3
 BIG_FAVOURITE = 7.0        # rule 2
 INACTIVES_BEFORE = timedelta(minutes=90)
+LAST_REG_WEEK = 17         # fantasy season ends with Week 17
+PLAYOFF_WEEKS = (15, 16, 17)
+PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
 SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
                "abdom", "pectoral", "chest", "achilles", "core")
 UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
@@ -29,6 +36,15 @@ SLOT_ELIGIBLE = {
     "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
     "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
 }
+
+# Share of total weight each season gets in a fitted model, by years back.
+# The current season always gets the most, however few games it has so far.
+SEASON_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]
+
+
+def season_share(season: int, current: int) -> float:
+    back = current - season
+    return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -45,34 +61,38 @@ class Inputs:
     starters: list[str]                # Sleeper ids in roster_positions order
     reserve: list[str]
     sleeper_players: dict
-    player_weeks: list[dict]           # nflverse, weeks < target week only
+    player_weeks: list[dict]           # nflverse, current season
     team_weeks: list[dict]
     snaps: list[dict]
-    injuries: list[dict]               # nflverse report for the target week
-    schedule: list[dict]
+    injuries: list[dict]
+    schedule: list[dict]               # all seasons from 2020
     injury_source: str                 # "sleeper" (live) or "nflverse" (replay)
+    history: dict = field(default_factory=dict)   # season -> {player_weeks, team_weeks, snaps, injuries}
+    waiver: dict | None = None         # league-wide context for the waivers view
     refreshed: dict = field(default_factory=dict)
     now: datetime | None = None
 
 
 # ---------------------------------------------------------------------------
-# Indexes
+# One season of data, cut at a week
 # ---------------------------------------------------------------------------
 class Data:
-    def __init__(self, inp: Inputs):
-        self.inp = inp
-        w = inp.week
-        self.pw = [r for r in inp.player_weeks
-                   if r["season_type"] == "REG" and int(r["week"]) < w]
-        self.tw = [r for r in inp.team_weeks
-                   if r["season_type"] == "REG" and int(r["week"]) < w]
-        self.sn = [r for r in inp.snaps if r["game_type"] == "REG" and int(r["week"]) < w]
+    def __init__(self, season: int, week: int, player_weeks, team_weeks, snaps, injuries, schedule):
+        self.season, self.week = season, week
+        self.pw = [r for r in player_weeks if r["season_type"] == "REG" and int(r["week"]) < week]
+        self.tw = [r for r in team_weeks if r["season_type"] == "REG" and int(r["week"]) < week]
+        self.sn = [r for r in snaps if r["game_type"] == "REG" and int(r["week"]) < week]
+        self._core = {}
 
-        self.games = {}  # (team, week) -> game info from that team's side
-        for g in inp.schedule:
+        self.games = {}   # (team, week) -> that team's view of the game
+        self.score = {}   # (team, week) -> (points for, points against), played games only
+        for g in schedule:
+            if int(g["season"]) != season:
+                continue
             wk = int(g["week"])
             ko = kickoff_utc(g)
             spread, total = num(g["spread_line"], None), num(g["total_line"], None)
+            hs, as_ = num(g["home_score"], None), num(g["away_score"], None)
             for side, opp, home in ((g["home_team"], g["away_team"], True),
                                     (g["away_team"], g["home_team"], False)):
                 # nflverse spread_line is from the home side: positive = home favoured.
@@ -80,13 +100,17 @@ class Data:
                 self.games[(side, wk)] = {
                     "game_id": g["game_id"], "opp": opp, "home": home, "kickoff": ko,
                     "weekday_et": g["weekday"], "spread": team_spread, "total": total,
+                    "dome": g.get("roof") in ("dome", "closed"),
                 }
+                if hs is not None and as_ is not None and wk < week:
+                    self.score[(side, wk)] = (hs, as_) if home else (as_, hs)
 
         self.team = {}  # (team, week) -> team totals
+        self.team_rows = {}
         for r in self.tw:
-            self.team[(r["team"], int(r["week"]))] = {
-                "att": num(r["attempts"]), "tgt": num(r["targets"]), "car": num(r["carries"]),
-            }
+            key = (r["team"], int(r["week"]))
+            self.team[key] = {"att": num(r["attempts"]), "tgt": num(r["targets"]), "car": num(r["carries"])}
+            self.team_rows[key] = r
 
         self.rows = defaultdict(dict)  # gsis -> week -> row
         self.by_team_week = defaultdict(list)
@@ -104,8 +128,7 @@ class Data:
         self.last_team = {g: t for g, (_, t) in last_team.items()}
 
         self.reported = {(norm_name(r["full_name"]), r["team"], int(r["week"]))
-                         for r in inp.injuries if r.get("report_status") and int(r["week"]) <= w}
-
+                         for r in injuries if r.get("report_status") and int(r["week"]) <= week}
         self.snap = {}  # (norm name, team, week) -> offense pct
         for r in self.sn:
             self.snap[(norm_name(r["player"]), r["team"], int(r["week"]))] = num(r["offense_pct"])
@@ -123,14 +146,35 @@ class Data:
                 return c
         return cands[0] if cands else None
 
+    # ---- lines, or a proxy when the book hasn't posted them --------------
+    def _ppg(self, team: str, before: int, idx: int) -> float | None:
+        vals = [self.score[(team, w)][idx] for w in range(before - 1, 0, -1) if (team, w) in self.score][:8]
+        return statistics.mean(vals) if len(vals) >= 2 else None
+
+    def lines(self, team: str, week: int) -> tuple[float | None, float | None, bool]:
+        """(team spread, total, is_proxy). Future weeks have no lines yet, so we
+        estimate from each side's points scored and allowed this season."""
+        g = self.games.get((team, week))
+        if g is None:
+            return None, None, False
+        if g["spread"] is not None and g["total"] is not None:
+            return g["spread"], g["total"], False
+        cut = min(self.week, week)
+        mine = [self._ppg(team, cut, 0), self._ppg(g["opp"], cut, 1)]
+        theirs = [self._ppg(g["opp"], cut, 0), self._ppg(team, cut, 1)]
+        if None in mine + theirs:
+            return 0.0, 44.0, True
+        pf, pa = statistics.mean(mine), statistics.mean(theirs)
+        return round(pf - pa, 1), round(pf + pa, 1), True
+
 
 # ---------------------------------------------------------------------------
-# Player history (rules 1 and 3)
+# Player history (rules 1, 3 and 4)
 # ---------------------------------------------------------------------------
-def player_games(d: Data, gsis: str | None, name: str, team: str) -> list[dict]:
-    """Every team game before the target week, most recent first."""
+def player_games(d: Data, gsis: str | None, name: str, team: str, before: int | None = None) -> list[dict]:
+    """Every team game before `before`, most recent first."""
     out = []
-    for wk in range(d.inp.week - 1, 0, -1):
+    for wk in range((before or d.week) - 1, 0, -1):
         row = d.rows.get(gsis, {}).get(wk) if gsis else None
         tm = row["team"] if row else team
         if (tm, wk) not in d.team:
@@ -140,7 +184,7 @@ def player_games(d: Data, gsis: str | None, name: str, team: str) -> list[dict]:
         tgts = num(row["targets"]) if row else 0.0
         cars = num(row["carries"]) if row else 0.0
         out.append({
-            "week": wk, "team": tm, "row": row, "snap": snap,
+            "season": d.season, "week": wk, "team": tm, "row": row, "snap": snap,
             "played": (snap > 0) if snap is not None else row is not None,
             "targets": tgts, "carries": cars,
             "team_att": tt["att"], "team_tgt": tt["tgt"], "team_car": tt["car"],
@@ -164,21 +208,25 @@ def player_games(d: Data, gsis: str | None, name: str, team: str) -> list[dict]:
     return out
 
 
-def core_receivers(d: Data, team: str) -> dict[str, str]:
+def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, str]:
     """Teammates with a 15%+ target share in the games they played: their
     absence can inflate someone else's role (rule 3)."""
+    before = before or d.week
+    if (team, before) in d._core:
+        return d._core[(team, before)]
     per = defaultdict(list)
     names = {}
-    for wk in range(1, d.inp.week):
-        rows = d.by_team_week.get((team, wk), [])
+    for wk in range(1, before):
         tt = d.team.get((team, wk))
         if not tt or not tt["tgt"]:
             continue
-        for r in rows:
+        for r in d.by_team_week.get((team, wk), []):
             if num(r["targets"]) > 0:
                 per[r["player_id"]].append(num(r["targets"]) / tt["tgt"])
                 names[r["player_id"]] = r["player_display_name"]
-    return {g: names[g] for g, s in per.items() if len(s) >= 2 and statistics.mean(s) >= 0.15}
+    out = {g: names[g] for g, s in per.items() if len(s) >= 2 and statistics.mean(s) >= 0.15}
+    d._core[(team, before)] = out
+    return out
 
 
 def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str | None) -> list[str]:
@@ -189,70 +237,77 @@ def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str 
         row = d.rows.get(gid, {}).get(wk)
         snap = d.snap.get((norm_name(name), team, wk))
         if (row is None or row["team"] != team) and (snap is None or snap < 0.1):
-            # Only count it if he was on this team around that week.
+            # Only count it if he was on this team before that week.
             weeks = [w for w, r in d.rows.get(gid, {}).items() if r["team"] == team]
             if weeks and min(weeks) < wk:
                 out.append(name)
     return out
 
 
-def role(d: Data, gsis: str | None, name: str, team: str) -> dict:
-    """Weighted target and carry shares over the last four healthy, non-noise games."""
-    games = player_games(d, gsis, name, team)
-    core = core_receivers(d, team)
+def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before: int) -> None:
+    core = core_receivers(d, team, before)
     healthy = [g for g in games if g["healthy"]]
-    base_shares = [g["share"] for g in healthy]
     for g in games:
         g["noise"] = []
         if g["team_att"] >= BIG_PASS_GAME:
             g["noise"].append(f"team threw {int(g['team_att'])} passes")
+        if not g["healthy"]:
+            continue
         missing = absent_core(d, g["team"], g["week"], core, gsis)
-        if missing and g["healthy"]:
-            others = [s for h, s in zip(healthy, base_shares) if h is not g]
+        if missing:
+            others = [h["share"] for h in healthy if h is not g]
             if len(others) >= 2:
                 med = statistics.median(others)
                 if g["share"] > 1.5 * med and g["share"] - med >= 0.06:
                     g["noise"].append(f"role inflated with {', '.join(missing)} out")
 
-    window = [g for g in healthy if not g["noise"]][:SHARE_WINDOW]
+
+def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
+         prev: Data | None = None) -> dict:
+    """Weighted target and carry shares over the last four healthy, non-noise
+    games. Only if this season has fewer than four, last season's games fill
+    the window, at half weight."""
+    before = before or d.week
+    games = player_games(d, gsis, name, team, before)
+    _mark_noise(d, games, gsis, team, before)
+    healthy = [g for g in games if g["healthy"]]
+    clean = [g for g in healthy if not g["noise"]]
+    window = clean[:SHARE_WINDOW]
     if len(window) < 2:  # too little clean data: fall back to noisy healthy games
         window = healthy[:SHARE_WINDOW]
-    weights = SHARE_WEIGHTS[:len(window)]
+    factors = [1.0] * len(window)
+    if len(window) < SHARE_WINDOW and prev is not None and gsis:
+        pteam = prev.last_team.get(gsis, team)
+        pg = player_games(prev, gsis, name, pteam)
+        _mark_noise(prev, pg, gsis, pteam, prev.week)
+        fill = [g for g in pg if g["healthy"] and not g["noise"]][:SHARE_WINDOW - len(window)]
+        window = window + fill
+        factors += [PREV_SEASON_FACTOR] * len(fill)
+    weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
     wsum = sum(weights) or 1
     share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
     cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
     plain = statistics.mean([g["share"] for g in window]) if window else 0.0
     return {
-        "games": games, "window": window, "share": share, "carry_share": cshare,
-        "share_l4": plain,
+        "games": games, "window": window, "weights": weights, "share": share,
+        "carry_share": cshare, "share_l4": plain,
+        "used_prev_season": any(g["season"] != d.season for g in window),
         "excluded": [{"week": g["week"], "reason": "; ".join(g["noise"])}
                      for g in games if g["healthy"] and g["noise"]],
-        "unhealthy": [{"week": g["week"], "snap": g["snap"], "left_injured": g.get("left_injured", False)}
-                      for g in games if g["played"] and not g["healthy"]],
         "missed": [g["week"] for g in games if not g["played"]],
     }
 
 
 # ---------------------------------------------------------------------------
-# Team projection (rule 2) and matchup nudge (rule 1)
+# Weighted least squares (tiny systems, no numpy)
 # ---------------------------------------------------------------------------
-def _recent_team(d: Data, team: str, before: int, key: str) -> float | None:
-    vals = [d.team[(team, w)][key] for w in range(before - 1, 0, -1) if (team, w) in d.team]
-    if key == "att":
-        clean = [v for v in vals if v < BIG_PASS_GAME]
-        vals = clean if len(clean) >= 3 else vals
-    vals = vals[:TEAM_WINDOW]
-    return statistics.mean(vals) if vals else None
-
-
-def _solve(rows: list[list[float]], ys: list[float]) -> list[float] | None:
-    """Least squares by normal equations + Gaussian elimination (tiny systems)."""
+def wls(rows: list[list[float]], ys: list[float], ws: list[float]) -> list[float] | None:
     n = len(rows[0])
-    a = [[sum(r[i] * r[j] for r in rows) for j in range(n)] for i in range(n)]
-    b = [sum(r[i] * y for r, y in zip(rows, ys)) for i in range(n)]
+    a = [[sum(w * r[i] * r[j] for r, w in zip(rows, ws)) for j in range(n)] for i in range(n)]
+    b = [sum(w * r[i] * y for r, y, w in zip(rows, ys, ws)) for i in range(n)]
     for c in range(n):
         p = max(range(c, n), key=lambda r: abs(a[r][c]))
-        if abs(a[p][c]) < 1e-9:
+        if abs(a[p][c]) < 1e-12:
             return None
         a[c], a[p], b[c], b[p] = a[p], a[c], b[p], b[c]
         for r in range(n):
@@ -263,109 +318,245 @@ def _solve(rows: list[list[float]], ys: list[float]) -> list[float] | None:
     return [b[i] / a[i][i] for i in range(n)]
 
 
+def season_weights(samples: list[tuple], current: int) -> list[float]:
+    """samples: (season, ...). Each season's samples share that season's weight."""
+    count = defaultdict(int)
+    for s in samples:
+        count[s[0]] += 1
+    return [season_share(s[0], current) / count[s[0]] for s in samples]
+
+
+# ---------------------------------------------------------------------------
+# Team projection (rule 2) and matchup nudge (rule 1)
+# ---------------------------------------------------------------------------
+def recent_team(d: Data, team: str, before: int, key: str) -> float | None:
+    vals = [d.team[(team, w)][key] for w in range(before - 1, 0, -1) if (team, w) in d.team]
+    if key == "att":
+        clean = [v for v in vals if v < BIG_PASS_GAME]
+        vals = clean if len(clean) >= 3 else vals
+    vals = vals[:TEAM_WINDOW]
+    return statistics.mean(vals) if vals else None
+
+
 class TeamModel:
-    """Fits pass attempts (and carries) = a + b*recent avg + c*spread + d*total
-    on this season's earlier games, so favourites throw less once ahead."""
+    """Pass attempts (and carries) = a + b*last-five avg + c*spread + d*total,
+    fitted on 2020 onward with the current season weighted most. Favourites
+    throw less once they're ahead."""
 
     FALLBACK = {"att": [0.0, 1.0, -0.45, 0.1], "car": [0.0, 1.0, 0.45, 0.05]}
 
-    def __init__(self, d: Data):
-        self.d = d
-        self.coef = {}
-        self.fit_n = {}
+    def __init__(self, seasons: list[Data], current: int):
+        self.cur = next(d for d in seasons if d.season == current)
+        self.coef, self.fit_n = {}, {}
         for key in ("att", "car"):
-            X, y = [], []
-            for (team, wk), tt in d.team.items():
-                g = d.games.get((team, wk))
-                base = _recent_team(d, team, wk, key)
-                if g is None or base is None or g["spread"] is None or g["total"] is None:
-                    continue
-                if len([w for w in range(1, wk) if (team, w) in d.team]) < 2:
-                    continue
-                X.append([1.0, base, g["spread"], g["total"] - 44.0])
-                y.append(tt[key])
-            sol = _solve(X, y) if len(X) >= 40 else None
+            X, y, tags = [], [], []
+            for d in seasons:
+                for (team, wk), tt in d.team.items():
+                    g = d.games.get((team, wk))
+                    base = recent_team(d, team, wk, key)
+                    if g is None or base is None or g["spread"] is None or g["total"] is None:
+                        continue
+                    if len([w for w in range(1, wk) if (team, w) in d.team]) < 2:
+                        continue
+                    X.append([1.0, base, g["spread"], g["total"] - 44.0])
+                    y.append(tt[key])
+                    tags.append((d.season,))
+            sol = wls(X, y, season_weights(tags, current)) if len(X) >= 40 else None
             self.coef[key] = sol or self.FALLBACK[key]
             self.fit_n[key] = len(X) if sol else 0
 
     def project(self, team: str, week: int) -> dict:
-        g = self.d.games.get((team, week))
-        out = {"att": None, "car": None, "tgt": None,
-               "base_att": _recent_team(self.d, team, week, "att"),
-               "base_car": _recent_team(self.d, team, week, "car")}
-        if g is None or out["base_att"] is None:
+        d = self.cur
+        before = min(d.week, week)
+        out = {"att": None, "car": None, "tgt": None, "proxy_lines": False,
+               "base_att": recent_team(d, team, before, "att"),
+               "base_car": recent_team(d, team, before, "car")}
+        if (team, week) not in d.games or out["base_att"] is None:
             return out
-        spread = g["spread"] or 0.0
-        total = (g["total"] or 44.0) - 44.0
+        spread, total, proxy = d.lines(team, week)
+        out["proxy_lines"] = proxy
         for key, base in (("att", out["base_att"]), ("car", out["base_car"])):
             a, b, c, dd = self.coef[key]
-            out[key] = max(15.0, a + b * base + c * spread + dd * total)
-        recent = [self.d.team[(team, w)] for w in range(week - 1, 0, -1) if (team, w) in self.d.team]
-        recent = recent[:TEAM_WINDOW]
+            out[key] = max(15.0, a + b * base + c * (spread or 0.0) + dd * ((total or 44.0) - 44.0))
+        recent = [d.team[(team, w)] for w in range(before - 1, 0, -1) if (team, w) in d.team][:TEAM_WINDOW]
         ratio = (sum(t["tgt"] for t in recent) / sum(t["att"] for t in recent)) if recent else 0.95
         out["tgt"] = out["att"] * ratio
         return out
 
 
-def matchup_factor(d: Data, opp: str, pos: str, week: int) -> float:
-    """Opponent's targets allowed to this position over its last five games,
+class Matchups:
+    """Opponent's targets allowed to a position over its last five games,
     relative to the league. Capped at +/-10%: matchup only nudges (rule 1)."""
-    allowed = defaultdict(lambda: defaultdict(float))  # defence -> week -> targets
-    for r in d.pw:
-        if r["position"] == pos:
-            allowed[r["opponent_team"]][int(r["week"])] += num(r["targets"])
-    games_played = defaultdict(set)
-    for (team, wk) in d.team:
-        g = d.games.get((team, wk))
-        if g:
-            games_played[g["opp"]].add(wk)
-    league = [allowed[t][w] for t in games_played for w in games_played[t]]
-    if not league:
-        return 1.0
-    avg = statistics.mean(league)
-    weeks = sorted(games_played.get(opp, []), reverse=True)[:TEAM_WINDOW]
-    if not weeks or not avg:
-        return 1.0
-    ratio = statistics.mean([allowed[opp][w] for w in weeks]) / avg
-    return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))
+
+    def __init__(self, d: Data):
+        self.d = d
+        self.allowed = defaultdict(lambda: defaultdict(float))  # (defence, pos) -> week -> targets
+        for r in d.pw:
+            self.allowed[(r["opponent_team"], r["position"])][int(r["week"])] += num(r["targets"])
+        self.played = defaultdict(set)
+        for (team, wk) in d.team:
+            g = d.games.get((team, wk))
+            if g:
+                self.played[g["opp"]].add(wk)
+        self._avg = {}
+
+    def factor(self, opp: str, pos: str) -> float:
+        if pos not in self._avg:
+            vals = [self.allowed[(t, pos)][w] for t in self.played for w in self.played[t]]
+            self._avg[pos] = statistics.mean(vals) if vals else 0.0
+        avg = self._avg[pos]
+        weeks = sorted(self.played.get(opp, []), reverse=True)[:TEAM_WINDOW]
+        if not weeks or not avg:
+            return 1.0
+        ratio = statistics.mean([self.allowed[(opp, pos)][w] for w in weeks]) / avg
+        return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))
 
 
 # ---------------------------------------------------------------------------
-# Scoring
+# League scoring
 # ---------------------------------------------------------------------------
 def rec_points(r: dict, s: dict, pos: str) -> float:
     rec = num(r["receptions"])
     pts = s.get("rec", 0) * rec + s.get("rec_yd", 0) * num(r["receiving_yards"]) \
-        + s.get("rec_td", 0) * num(r["receiving_tds"])
+        + s.get("rec_td", 0) * num(r["receiving_tds"]) + s.get("rec_2pt", 0) * num(r["receiving_2pt_conversions"])
     if pos == "TE":
         pts += s.get("bonus_rec_te", 0) * rec
     return pts
 
 
 def rush_points(r: dict, s: dict) -> float:
-    return s.get("rush_yd", 0) * num(r["rushing_yards"]) + s.get("rush_td", 0) * num(r["rushing_tds"])
+    return s.get("rush_yd", 0) * num(r["rushing_yards"]) + s.get("rush_td", 0) * num(r["rushing_tds"]) \
+        + s.get("rush_2pt", 0) * num(r["rushing_2pt_conversions"])
+
+
+def return_points(r: dict, s: dict) -> float:
+    """This league scores return yards (1 point per 15) and return TDs."""
+    return s.get("kr_yd", 0) * num(r["kickoff_return_yards"]) + s.get("pr_yd", 0) * num(r["punt_return_yards"]) \
+        + s.get("st_td", 0) * num(r["special_teams_tds"])
 
 
 def total_points(r: dict, s: dict, pos: str) -> float:
-    return (rec_points(r, s, pos) + rush_points(r, s)
+    return (rec_points(r, s, pos) + rush_points(r, s) + return_points(r, s)
             + s.get("pass_yd", 0) * num(r["passing_yards"]) + s.get("pass_td", 0) * num(r["passing_tds"])
             + s.get("pass_int", 0) * num(r["passing_interceptions"])
+            + s.get("pass_2pt", 0) * num(r["passing_2pt_conversions"])
             + s.get("fum_lost", 0) * num(r["fumbles_lost_total"]))
 
 
-def position_rates(d: Data, s: dict) -> dict:
+def position_rates(seasons: list[Data], s: dict, current: int) -> dict:
+    """Points per target / per carry by position, 2020 onward, season-weighted."""
     tot = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
-    for r in d.pw:
-        t = tot[r["position"]]
-        t[0] += rec_points(r, s, r["position"]); t[1] += num(r["targets"])
-        t[2] += rush_points(r, s); t[3] += num(r["carries"])
+    for d in seasons:
+        per = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
+        for r in d.pw:
+            t = per[r["position"]]
+            t[0] += rec_points(r, s, r["position"]); t[1] += num(r["targets"])
+            t[2] += rush_points(r, s); t[3] += num(r["carries"])
+        w = season_share(d.season, current)
+        for pos, t in per.items():
+            # Weight each season's rate, not its raw volume.
+            if t[1]:
+                tot[pos][0] += w * t[0] / t[1]; tot[pos][1] += w
+            if t[3]:
+                tot[pos][2] += w * t[2] / t[3]; tot[pos][3] += w
     return {p: (t[0] / t[1] if t[1] else 1.5, t[2] / t[3] if t[3] else 0.6) for p, t in tot.items()}
+
+
+# ---------------------------------------------------------------------------
+# Shared projection context (roster board and waivers)
+# ---------------------------------------------------------------------------
+class Ctx:
+    def __init__(self, inp: Inputs):
+        self.inp = inp
+        self.s = inp.league.get("scoring_settings", {})
+        self.cur = Data(inp.season, inp.week, inp.player_weeks, inp.team_weeks, inp.snaps,
+                        inp.injuries, inp.schedule)
+        self.seasons = [self.cur]
+        for yr in sorted(inp.history, reverse=True):
+            h = inp.history[yr]
+            self.seasons.append(Data(yr, 99, h["player_weeks"], h["team_weeks"], h["snaps"],
+                                     h["injuries"], inp.schedule))
+        self.prev = next((d for d in self.seasons if d.season == inp.season - 1), None)
+        self.tm = TeamModel(self.seasons, inp.season)
+        self.matchups = Matchups(self.cur)
+        self.prior = position_rates(self.seasons, self.s, inp.season)
+        self._profiles = {}
+
+    def profile(self, pid: str, sp: dict) -> dict | None:
+        """Role and per-touch scoring for a skill player (cached)."""
+        if pid in self._profiles:
+            return self._profiles[pid]
+        pos = sp.get("position")
+        team = nflverse_team(sp.get("team"))
+        gsis = self.cur.gsis_for(sp)
+        if (gsis is None or gsis not in self.cur.rows) and self.prev is not None:
+            gsis = gsis or self.prev.gsis_for(sp)
+        if not team or pos not in SKILL + ("QB",):
+            self._profiles[pid] = None
+            return None
+        r = role(self.cur, gsis, sp.get("full_name", pid), team, prev=self.prev)
+        w = r["window"]
+        rp = sum(rec_points(x["row"], self.s, pos) for x in w if x["row"])
+        rt = sum(x["targets"] for x in w)
+        up = sum(rush_points(x["row"], self.s) for x in w if x["row"])
+        uc = sum(x["carries"] for x in w)
+        ppt0, ppc0 = self.prior.get(pos, (1.5, 0.6))
+        prof = {
+            "gsis": gsis, "team": team, "pos": pos, "role": r,
+            "ppt": (rp + ppt0 * 15) / (rt + 15), "ppc": (up + ppc0 * 25) / (uc + 25),
+            # Return points are real in this league but swingy: shrink toward zero
+            # with two games' worth of nothing.
+            "ret": sum(return_points(x["row"], self.s) for x in w if x["row"]) / (len(w) + 2),
+            "recent_pts": (round(statistics.mean([total_points(x["row"], self.s, pos) for x in w if x["row"]]), 1)
+                           if any(x["row"] for x in w) else None),
+        }
+        self._profiles[pid] = prof
+        return prof
+
+    def skill_week(self, prof: dict, week: int) -> dict | None:
+        """Expected targets, carries and points for one week (None on a bye)."""
+        team, pos, r = prof["team"], prof["pos"], prof["role"]
+        g = self.cur.games.get((team, week))
+        if g is None:
+            return None
+        proj = self.tm.project(team, week)
+        if proj["tgt"] is None:
+            return {"exp_targets": 0.0, "exp_carries": 0.0, "exp_pts": 0.0, "proxy_lines": True}
+        mf = self.matchups.factor(g["opp"], pos)
+        et = r["share"] * proj["tgt"] * mf
+        ec = r["carry_share"] * proj["car"]
+        return {
+            "exp_targets": et, "exp_carries": ec, "matchup": mf,
+            "exp_pts": et * prof["ppt"] + ec * prof["ppc"] + prof["ret"],
+            "team_pass_att": proj["att"], "team_pass_att_recent": proj["base_att"],
+            "proxy_lines": proj["proxy_lines"],
+        }
+
+    def ros(self, weekly: dict[int, float | None]) -> dict:
+        """Rest-of-season summary from a {week: points or None for bye} map."""
+        reg = [v for w, v in weekly.items() if w not in PLAYOFF_WEEKS and v is not None]
+        po = [v for w, v in weekly.items() if w in PLAYOFF_WEEKS and v is not None]
+        n = len([w for w in weekly if w not in PLAYOFF_WEEKS]) + PLAYOFF_WEIGHT * len(
+            [w for w in weekly if w in PLAYOFF_WEEKS])
+        value = (sum(reg) + PLAYOFF_WEIGHT * sum(po)) / n if n else 0.0
+        return {"value": round(value, 2),
+                "playoff_avg": round(statistics.mean(po), 1) if po else None,
+                "byes": [w for w, v in weekly.items() if v is None]}
+
+    def skill_ros(self, prof: dict, start: int) -> dict:
+        weekly = {}
+        for w in range(start, LAST_REG_WEEK + 1):
+            x = self.skill_week(prof, w)
+            weekly[w] = None if x is None else x["exp_pts"]
+        out = self.ros(weekly)
+        out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
+        return out
 
 
 # ---------------------------------------------------------------------------
 # Board
 # ---------------------------------------------------------------------------
-def _status(inp: Inputs, d: Data, sp: dict, gsis: str | None) -> dict:
+def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
     """Injury status from Sleeper (live) or the nflverse report (replay)."""
     rep = None
     for r in inp.injuries:
@@ -392,13 +583,21 @@ def _available(p: dict) -> bool:
         and p["injury"]["status"] != "Doubtful"
 
 
+def player_name(pid: str, sp: dict) -> str:
+    if sp.get("position") == "DEF" or pid.isalpha():
+        return f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip() or pid
+    return sp.get("full_name") or pid
+
+
 def build_board(inp: Inputs) -> dict:
-    d = Data(inp)
-    s = inp.league.get("scoring_settings", {})
-    tm = TeamModel(d)
-    prior = position_rates(d, s)
+    import kdef
+    import waivers
+
+    ctx = Ctx(inp)
+    d = ctx.cur
     wk = inp.week
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
+    km, dm = kdef.KickerModel(ctx), kdef.DefenseModel(ctx)
 
     week_games = [g for (t, w), g in d.games.items() if w == wk]
     first_lock = min(g["kickoff"] for g in week_games) if week_games else None
@@ -413,11 +612,12 @@ def build_board(inp: Inputs) -> dict:
     for pid in inp.roster_players:
         sp = inp.sleeper_players.get(pid, {})
         pos = sp.get("position") or ("DEF" if pid.isalpha() else "?")
-        name = sp.get("full_name") or (f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip()
-                                       if pos == "DEF" else pid)
+        name = player_name(pid, sp)
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
-        gsis = d.gsis_for(sp) if pos not in ("DEF", "K") else None
+        prof = ctx.profile(pid, sp) if pos in SKILL + ("QB",) else None
+        gsis = prof["gsis"] if prof else None
         g = d.games.get((team, wk))
+        spread, total, proxy = d.lines(team, wk) if g else (None, None, False)
         p = {
             "id": pid, "name": name, "pos": pos, "team": team,
             "slot": current_slot.get(pid, "IR" if pid in inp.reserve else "BN"),
@@ -427,63 +627,63 @@ def build_board(inp: Inputs) -> dict:
             "kickoff_utc": iso(g["kickoff"]) if g else None,
             "kickoff_sast": sast(g["kickoff"]) if g else None,
             "weekday_et": g["weekday_et"] if g else None,
-            "spread": g["spread"] if g else None, "total": g["total"] if g else None,
-            "implied": (round(g["total"] / 2 + g["spread"] / 2, 1)
-                        if g and g["total"] is not None and g["spread"] is not None else None),
-            "injury": _status(inp, d, sp, gsis),
+            "spread": spread, "total": total,
+            "implied": (round(total / 2 + spread / 2, 1) if g and total is not None and spread is not None else None),
+            "injury": _status(inp, sp, gsis),
             "news_url": "https://news.google.com/search?q=" + quote_plus(f"{name} {team or ''} NFL"),
             "flags": [], "exp_targets": None, "exp_carries": None, "exp_pts": None,
-            "share_l4": None, "weighted_share": None, "recent_pts": None,
+            "share_l4": None, "weighted_share": None, "recent_pts": None, "ros": None,
             "_ko": g["kickoff"] if g else None,
         }
         if g is None:
             p["flags"].append({"code": "bye", "level": "high", "text": f"Bye in Week {wk}"})
 
-        if pos in SKILL + ("QB",) and team:
-            r = role(d, gsis, name, team)
+        if prof:
+            r = prof["role"]
             role_cache[pid] = r
             p["share_l4"] = round(r["share_l4"], 3)
             p["weighted_share"] = round(r["share"], 3)
-            p["window_weeks"] = [x["week"] for x in r["window"]]
+            p["window_weeks"] = [x["week"] if x["season"] == inp.season else f"{x['season']} W{x['week']}"
+                                 for x in r["window"]]
             p["excluded_games"] = r["excluded"]
-            pts = [total_points(x["row"], s, pos) for x in r["window"] if x["row"]]
-            p["recent_pts"] = round(statistics.mean(pts), 1) if pts else None
-            recent = [x for x in r["games"]][:4]
+            p["recent_pts"] = prof["recent_pts"]
+            recent = r["games"][:4]
             if recent and not any(x["played"] for x in recent):
                 last = next((x["week"] for x in r["games"] if x["played"]), None)
                 p["inactive"] = True
                 p["flags"].append({"code": "inactive", "level": "high",
                                    "text": f"Hasn't played since Week {last}" if last else "No games this season"})
+            if r["used_prev_season"]:
+                p["flags"].append({"code": "prev_season", "level": "info",
+                                   "text": f"Fewer than four healthy games this season: last season's games fill the window at half weight"})
             for e in r["excluded"]:  # rule 3
                 p["flags"].append({"code": "noise", "level": "info",
                                    "text": f"Week {e['week']} left out of averages: {e['reason']}"})
-            if g and pos in SKILL:
-                proj = tm.project(team, wk)
-                if proj["tgt"] is not None:
-                    mf = matchup_factor(d, g["opp"], pos, wk)
-                    et = r["share"] * proj["tgt"] * mf
-                    ec = r["carry_share"] * proj["car"]
-                    w = r["window"]
-                    rp = sum(rec_points(x["row"], s, pos) for x in w if x["row"])
-                    rt = sum(x["targets"] for x in w)
-                    up = sum(rush_points(x["row"], s) for x in w if x["row"])
-                    uc = sum(x["carries"] for x in w)
-                    ppt0, ppc0 = prior.get(pos, (1.5, 0.6))
-                    ppt = (rp + ppt0 * 15) / (rt + 15)
-                    ppc = (up + ppc0 * 25) / (uc + 25)
+            if pos in SKILL:
+                x = ctx.skill_week(prof, wk) if g else None
+                if x:
                     p.update({
-                        "exp_targets": round(et, 1), "exp_carries": round(ec, 1),
-                        "exp_pts": round(et * ppt + ec * ppc, 1), "matchup": round(mf, 2),
-                        "team_pass_att": round(proj["att"], 1),
-                        "team_pass_att_recent": round(proj["base_att"], 1),
+                        "exp_targets": round(x["exp_targets"], 1), "exp_carries": round(x["exp_carries"], 1),
+                        "exp_pts": round(x["exp_pts"], 1), "matchup": round(x.get("matchup", 1.0), 2),
+                        "team_pass_att": round(x["team_pass_att"], 1) if x.get("team_pass_att") else None,
+                        "team_pass_att_recent": round(x["team_pass_att_recent"], 1) if x.get("team_pass_att_recent") else None,
                     })
+                p["ros"] = ctx.skill_ros(prof, wk)
+        elif pos == "K" and team:
+            x = km.project(pid, sp, team, wk)
+            p["exp_pts"] = x and round(x, 1)
+            p["ros"] = km.ros(pid, sp, team, wk)
+        elif pos == "DEF" and team:
+            x = dm.project(team, wk)
+            p["exp_pts"] = x and round(x, 1)
+            p["ros"] = dm.ros(team, wk)
         players.append(p)
 
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
         if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
             continue
-        rank, ahead = _depth_rank(inp, d, p, role_cache)
+        rank, ahead = _depth_rank(inp, ctx, p, role_cache)
         p["depth_rank"] = rank
         limit = 3 if p["pos"] == "WR" else 2
         if rank >= limit:
@@ -512,18 +712,21 @@ def build_board(inp: Inputs) -> dict:
 
     # ---- lineup ---------------------------------------------------------------
     by_id = {p["id"]: p for p in players}
-    lineup = _best_lineup(players, slots, inp.starters)
+    lineup = _fill(players, slots, set(inp.starters))
     swaps = _late_swaps(players, slots, lineup, inp.starters, first_lock)
     for sw in swaps:  # rule 5: adopt a free (or near-free) rearrangement
         if sw.get("apply"):
             lineup = sw["lineup"]
-    lineup_out = [{"slot": sl, "player_id": pid} for sl, pid in lineup]
     started = {pid for _, pid in lineup if pid}
     for p in players:
         p["suggested"] = "start" if p["id"] in started else "bench"
 
     # ---- rule 6: byes and playoffs -------------------------------------------
-    byes = _bye_grid(d, players, wk, started | {pid for pid in inp.starters if pid in by_id})
+    starter_set = started | {pid for pid in inp.starters if pid in by_id}
+    byes = _bye_grid(d, players, wk, starter_set)
+
+    # ---- rule 8: waivers ------------------------------------------------------
+    wv = waivers.build(ctx, km, dm, players, starter_set, inp) if inp.waiver else None
 
     for p in players:
         p.pop("_ko", None)
@@ -538,16 +741,23 @@ def build_board(inp: Inputs) -> dict:
         "team": {"name": inp.roster_name, "roster_id": inp.roster_id},
         "first_lock_utc": iso(first_lock), "first_lock_sast": sast(first_lock) if first_lock else None,
         "sources": inp.refreshed,
-        "model": {"pass_att_coef": [round(x, 3) for x in tm.coef["att"]], "fit_games": tm.fit_n["att"]},
+        "model": {
+            "seasons": [x.season for x in ctx.seasons],
+            "season_share": {str(x.season): season_share(x.season, inp.season) for x in ctx.seasons},
+            "pass_att_coef": [round(x, 3) for x in ctx.tm.coef["att"]], "fit_games": ctx.tm.fit_n["att"],
+            "kicker": km.summary(), "defense": dm.summary(),
+        },
         "players": players,
-        "lineup": lineup_out,
+        "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,
         "byes": byes,
+        "waivers": wv,
     }
 
 
-def _depth_rank(inp: Inputs, d: Data, p: dict, role_cache: dict) -> tuple[int, list[str]]:
+def _depth_rank(inp: Inputs, ctx: Ctx, p: dict, role_cache: dict) -> tuple[int, list[str]]:
     """Rank among the team's available players at the position by weighted share."""
+    d = ctx.cur
     team, pos = p["team"], p["pos"]
     seen = {}
     for (t, w), rows in d.by_team_week.items():
@@ -584,8 +794,8 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
 def _score(p: dict, current: set[str]) -> float:
     if p["pos"] in SKILL:
         return p["exp_pts"] or 0.0
-    # QB/K/DEF have no projection model in v1: keep the Sleeper starter.
-    return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("recent_pts") or 0) / 100
+    # QB/K/DEF: keep the Sleeper starter (K/DEF changes are waiver moves, rule 8).
+    return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
 
 
 def _fill(players: list[dict], slots: list[str], current: set[str],
@@ -608,18 +818,14 @@ def _fill(players: list[dict], slots: list[str], current: set[str],
     return [(slots[i], assign[i]) for i in range(len(slots))]
 
 
-def _best_lineup(players, slots, starters):
-    return _fill(players, slots, set(starters))
-
-
 def _skill_total(lineup, by_id) -> float:
     return sum(by_id[pid]["exp_pts"] or 0 for _, pid in lineup
                if pid and by_id[pid]["pos"] in SKILL)
 
 
 def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
-    """Rule 5: for each questionable starter, a later-kickoff backup and the
-    slot to put him in so that backup can replace him."""
+    """Rule 5: for each questionable starter (or close-call bench player), a
+    later-kickoff backup and the slot to put him in so that backup can replace him."""
     by_id = {p["id"]: p for p in players}
     current = set(starters)
     best_total = _skill_total(lineup, by_id)
@@ -635,8 +841,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
             continue
         entry = {
             "player_id": q["id"], "name": q["name"], "kickoff_utc": q["kickoff_utc"],
-            "in_suggested_lineup": is_starter,
-            "kickoff_sast": q["kickoff_sast"],
+            "in_suggested_lineup": is_starter, "kickoff_sast": q["kickoff_sast"],
             "hours_after_first_lock": round((q["_ko"] - first_lock).total_seconds() / 3600, 1),
             "inactives_sast": sast(q["_ko"] - INACTIVES_BEFORE),
             "backup": None,
@@ -680,7 +885,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
 
 
 def _bye_grid(d: Data, players: list[dict], week: int, starters: set[str]) -> dict:
-    weeks = list(range(week, 18))
+    weeks = list(range(week, LAST_REG_WEEK + 1))
     rows, clashes = [], []
     for p in players:
         cells = []

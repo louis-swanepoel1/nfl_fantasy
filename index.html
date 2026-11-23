@@ -67,6 +67,14 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .sources { font-size: 13px; color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
 .empty { color: var(--muted); font-size: 14px; }
 .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
+h3 { font-size: 14px; margin: 12px 0 4px; }
+.big { font-size: 20px; font-weight: 700; }
+.bid { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mini th { font-size: 12px; color: var(--muted); text-align: right; font-weight: 600; }
+.mini th:first-child { text-align: left; }
+.mini td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
+.mini tr.me td { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -78,10 +86,12 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   </header>
   <nav role="tablist">
     <button role="tab" aria-selected="true" data-tab="week">This week</button>
-    <button role="tab" aria-selected="false" data-tab="byes">Byes &amp; playoffs</button>
+    <button role="tab" aria-selected="false" data-tab="byes">Byes</button>
+    <button role="tab" aria-selected="false" data-tab="waivers">Waivers</button>
   </nav>
   <div id="week"></div>
   <div id="byes" hidden></div>
+  <div id="waivers" hidden></div>
 </main>
 <script>
 const TZ = "Africa/Johannesburg";
@@ -96,8 +106,7 @@ const sgn = x => x == null ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
-  document.getElementById("week").hidden = b.dataset.tab !== "week";
-  document.getElementById("byes").hidden = b.dataset.tab !== "byes";
+  for (const id of ["week", "byes", "waivers"]) document.getElementById(id).hidden = b.dataset.tab !== id;
   try { localStorage.setItem("tab", b.dataset.tab); } catch (e) {}
 });
 try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
@@ -145,18 +154,24 @@ function render(b) {
         <div class="stat"><b>${n1(p.exp_targets)}</b><span>Exp targets</span></div>
         <div class="stat"><b>${n1(p.exp_pts)}</b><span>Exp pts</span></div>
         <div class="stat"><b>${sgn(p.spread)} / ${p.total ?? "–"}</b><span>Spread / total</span></div>
-      </div>` : `<div class="stats">
-        <div class="stat"><b>${p.recent_pts != null ? n1(p.recent_pts) : "–"}</b><span>${p.pos === "QB" ? "Avg pts L4" : "—"}</span></div>
+      </div>` : p.pos === "QB" ? `<div class="stats">
+        <div class="stat"><b>${n1(p.recent_pts)}</b><span>Avg pts L4</span></div>
         <div class="stat"><b>${sgn(p.spread)}</b><span>Spread</span></div>
         <div class="stat"><b>${p.total ?? "–"}</b><span>Total</span></div>
         <div class="stat"><b>${p.implied ?? "–"}</b><span>Team implied</span></div>
+      </div>` : `<div class="stats">
+        <div class="stat"><b>${n1(p.exp_pts)}</b><span>Exp pts</span></div>
+        <div class="stat"><b>${n1(p.ros?.value)}</b><span>Rest of season/wk</span></div>
+        <div class="stat"><b>${n1(p.ros?.playoff_avg)}</b><span>Playoff avg</span></div>
+        <div class="stat"><b>${sgn(p.spread)} / ${p.total ?? "–"}</b><span>Spread / total</span></div>
       </div>`;
+    const rosLine = skill && p.ros ? ` · rest of season ${n1(p.ros.value)}/wk` : "";
     const flags = p.flags.map(f => `<div class="flag ${f.level}">${esc(f.text)}</div>`).join("");
     return `<div class="player">
       <div class="prow"><div class="pname"><a href="${esc(p.news_url)}" target="_blank" rel="noopener">${esc(p.name)}</a>
         <span class="badge">${esc(p.slot)}</span>${started.has(p.id) ? '<span class="badge start">START</span>' : ""}</div>
         <div class="meta">${esc(p.pos)} · ${esc(p.team ?? "")}</div></div>
-      <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}</div>
+      <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}${rosLine}</div>
       ${stats}${flags}</div>`;
   }).join("");
 
@@ -179,6 +194,82 @@ function render(b) {
     <section class="card"><h2>Bye clashes</h2>${clashes}<p class="legend">Starters = suggested lineup plus your current Sleeper starters. Check before any waiver bid.</p></section>
     <section class="card"><h2>Weeks ${by.weeks[0]}–17</h2><div class="gridwrap"><table class="grid">${head}${rows}</table></div>
       <p class="legend">Weeks 15–17 (blue) are the fantasy playoffs. Grey names are bench players.</p></section>`;
+
+  renderWaivers(b.waivers);
+}
+
+function avail(a) {
+  return a.status === "free_agent" ? `<span class="badge start">Free agent now</span>`
+    : `<span class="badge">Waivers · clears ${esc(a.clears_sast)}</span>`;
+}
+
+function bidLine(bd, pos) {
+  if (!bd) return "";
+  const comps = bd.comparables.map(c => `${esc(c.name)} (${c.season} W${c.week}, $${c.bid})`).join(", ");
+  return `<div class="bid"><b>Bid $${bd.suggested}</b> · likely winning bid ~$${bd.likely}
+      <span class="meta">(range $${bd.range[0]}–$${bd.range[1]})</span>
+      ${bd.pct_of_past_wins_at_or_below != null ? `<div class="meta">$${bd.suggested} is at or above ${bd.pct_of_past_wins_at_or_below}% of past winning ${esc(pos)} bids in this league · ${bd.outbid_by} other teams have more than $${bd.suggested} left</div>` : ""}
+      ${bd.short_of_likely ? `<div class="flag medium">The likely winning bid is more than you have left</div>` : ""}
+      ${comps ? `<div class="meta">Closest past claims: ${comps}</div>` : ""}</div>`;
+}
+
+function renderWaivers(w) {
+  const el = document.getElementById("waivers");
+  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No waiver data in this build.</p></section>`; return; }
+  const t = w.timing;
+  const me = w.league.find(x => x.me) || {};
+  const head = `<section class="card"><h2>Next waiver run</h2>
+      <div class="big">${when(t.next_run_utc)} SAST</div>
+      <div class="meta">${t.next_run_utc === t.next_main_run_utc ? "Main weekly run" : `Daily run · main run ${when(t.next_main_run_utc)} SAST`}.
+        Runs ${t.run_days_pt.join(", ")} at 07:00 Pacific. Dropped players wait ${t.clear_days} day on waivers.</div>
+      <div class="stats" style="margin-top:8px">
+        <div class="stat"><b>$${w.faab_left}</b><span>Your FAAB of $${w.budget}</span></div>
+        <div class="stat"><b>$${w.avg_faab_left}</b><span>League avg left</span></div>
+        <div class="stat"><b>${me.waiver_position ?? "–"}</b><span>Your priority</span></div>
+        <div class="stat"><b>${w.bid_model.claims}</b><span>Past claims used</span></div>
+      </div></section>`;
+
+  const drops = w.drop_candidates.length ? w.drop_candidates.map(d =>
+    `<div class="swap"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${d.byes.length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`;
+
+  const targets = w.targets.length ? w.targets.map(x => `<div class="player">
+      <div class="prow"><div class="pname"><a href="${esc(x.news_url)}" target="_blank" rel="noopener">${esc(x.name)}</a>
+        <span class="badge">${esc(x.pos)} ${esc(x.team)}</span></div><div>${avail(x.availability)}</div></div>
+      <div><b>Add ${esc(x.name)}, drop ${esc(x.drop.name)}</b>: +${n1(x.gain)} pts a week rest of season</div>
+      <div class="stats">
+        <div class="stat"><b>${pct(x.share_l4)}</b><span>Tgt share L4</span></div>
+        <div class="stat"><b>${n1(x.this_week)}</b><span>This week</span></div>
+        <div class="stat"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
+        <div class="stat"><b>${n1(x.playoff_avg)}</b><span>Playoff avg</span></div>
+      </div>
+      <div class="meta">Bye ${x.bye ? "W" + x.bye : "already taken"} · playoffs ${x.playoff_opps.map(o => `W${o.week} ${esc(o.opp ?? "BYE")}`).join(", ")}${x.injury ? ` · <b>${esc(x.injury)}</b>` : ""}</div>
+      ${x.notes.map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
+      ${bidLine(x.bid, x.pos)}</div>`).join("") : `<p class="empty">No free agent beats your weakest RB/WR/TE by 0.5+ points a week.</p>`;
+
+  const kd = (label, k, pos) => {
+    if (!k) return "";
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const advice = k.advice.map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
+    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability.status === "free_agent" ? "FA now" : "waivers"}</div></td>
+      <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">$${c.bid.suggested}</td></tr>`;
+    return `<section class="card"><h2>${label}</h2>${mine}${advice}
+      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${k.stream.map(c => row(c, "this_week")).join("")}</table>
+      <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${k.pivot.map(c => row(c, "ros")).join("")}</table>
+      <p class="legend">${pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points." : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers."} Rest of season counts playoff weeks 1.5×.</p></section>`;
+  };
+
+  const league = `<section class="card"><h2>League FAAB</h2><table class="mini">
+      <tr><th>Team</th><th>Left</th><th>Prio</th></tr>${w.league.map(x => `<tr class="${x.me ? "me" : ""}"><td>${esc(x.team)}
+        ${x.recent_adds.length ? `<div class="meta">${x.recent_adds.slice(0, 3).map(a => `${esc(a.name)}${a.bid != null ? " $" + a.bid : " (FA)"}`).join(", ")}</div>` : ""}</td>
+        <td class="num">$${x.faab_left}</td><td class="num">${x.waiver_position ?? "–"}</td></tr>`).join("")}</table>
+      <p class="legend">Recent adds are from the last two weeks.</p></section>`;
+
+  el.innerHTML = head
+    + `<section class="card"><h2>Drop candidates</h2>${drops}</section>`
+    + `<section class="card"><h2>RB / WR / TE targets</h2>${targets}
+        <p class="legend">Ranked by rest-of-season points a week over the player you'd drop (playoff weeks count 1.5×). Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now.</p></section>`
+    + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + league;
 }
 </script>
 </body>
