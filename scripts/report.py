@@ -19,6 +19,23 @@ HELP = {
 }
 
 
+def bid_all() -> str:
+    path = ROOT / "reports" / "bid_eval.json"
+    if not path.exists():
+        return ""
+    import statistics
+    pairs = json.loads(path.read_text()).get("role", [])
+    if not pairs:
+        return ""
+    mae = statistics.mean(abs(x["likely"] - x["won"]) for x in pairs)
+    big = [x for x in pairs if x["won"] >= 20]
+    out = f"; ${mae:.2f} across all {len(pairs)} winning claims this season"
+    if big:
+        out += (f", but ${statistics.mean(abs(x['likely'] - x['won']) for x in big):.2f} on the {len(big)} bidding wars "
+                "of $20+ (injury replacements the model can't see coming)")
+    return out
+
+
 def table(rows: list[list], head: list[str]) -> str:
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
@@ -72,8 +89,8 @@ def render(res: dict, baseline: dict | None, design: dict | None) -> str:
               f"Sleeper's five highest-projected free agents averaged **{wb.get('sleeper_top5_fa_avg_next3')}**.",
               f"- Targets outscored their paired drop {w['beat_drop']} of {w['targets']} times "
               "(the drop was often an injured player, so this flatters us).",
-              f"- Likely-winning-bid error against the real winning bid: ${w['bid_mae_vs_actual_winner']} "
-              f"({w['bids_compared']} claims to compare).",
+              f"- Likely-winning-bid error against the real winning bid: ${w['bid_mae_vs_actual_winner']} on the "
+              f"{w['bids_compared']} claims for players we targeted" + bid_all() + ".",
               f"- Kicker/defense streams beat the one on my roster {s['kdef_streams']['beat_mine']} of "
               f"{s['kdef_streams']['n']} times.", ""]
 

@@ -13,7 +13,7 @@ Each week was rebuilt with only what was known before kickoff: earlier games, th
 
 Before the decision matrix the board's lineups scored **953.6** over the same weeks.
 
-The board beat your lineup in 1 weeks and trailed it in 4.
+The board beat your lineup in 1 week, trailed it in 4 weeks and matched it in 4 weeks.
 
 ## Projection accuracy (players who played)
 
@@ -24,7 +24,7 @@ Mean absolute error in points (lower is better) and rank correlation (higher is 
 | DEF | 267 | 4.6 | 4.6 | 4.77 | 0.285 | 0.244 |
 | K | 241 | 3.8 | 3.81 | 3.76 | 0.167 | 0.123 |
 | QB | 243 | 8.51 | 9.27 | 8.51 | 0.362 | 0.362 |
-| RB | 562 | 5.4 | 5.85 | 5.45 | 0.553 | 0.555 |
+| RB | 562 | 5.39 | 5.85 | 5.45 | 0.553 | 0.555 |
 | TE | 395 | 4.89 | 5.18 | 4.89 | 0.427 | 0.427 |
 | WR | 959 | 5.18 | 5.56 | 5.26 | 0.51 | 0.5 |
 
@@ -45,17 +45,17 @@ Designs were compared on 2025 only, then checked untouched on 2026 Weeks 2-10:
 
 | Reason | Players | Total points missed | What could have helped |
 |---|---|---|---|
-| efficiency / yards | 1140 | 4825.5 | Yards after contact, broken tackles, drops (PFR) and weather were tested; the rest is game-to-game variance |
+| efficiency / yards | 1140 | 4825.1 | Yards after contact, broken tackles, drops (PFR) and weather were tested; the rest is game-to-game variance |
 | touchdowns | 354 | 2652.6 | Mostly luck week to week; red-zone and goal-line share were tested and added little beyond Sleeper's projection |
-| role change (target share) | 346 | 2053.7 | Depth-chart moves and teammates returning or leaving (vacated targets): not yet modelled |
-| no box score | 76 | 396.4 | Played but got no touches: a role collapse the box score can't show in advance |
-| did not play | 91 | 346.1 | Injury report and practice status (now priced in as chance of playing); late news (rule 7: check before lock) |
+| role change (target share) | 346 | 2053.4 | Depth-chart moves and teammates returning or leaving (vacated targets): not yet modelled |
+| no box score | 76 | 396.3 | Played but got no touches: a role collapse the box score can't show in advance |
+| did not play | 91 | 346.0 | Injury report and practice status (now priced in as chance of playing); late news (rule 7: check before lock) |
 
 ## Waivers
 
 - Top-5 targets averaged **8.48** points a week over the next three weeks; Sleeper's five highest-projected free agents averaged **8.65**.
 - Targets outscored their paired drop 44 of 45 times (the drop was often an injured player, so this flatters us).
-- Likely-winning-bid error against the real winning bid: $13.11 (19 claims to compare).
+- Likely-winning-bid error against the real winning bid: $13.11 on the 19 claims for players we targeted; $7.47 across all 193 winning claims this season, but $23.82 on the 28 bidding wars of $20+ (injury replacements the model can't see coming).
 - Kicker/defense streams beat the one on my roster 5 of 6 times.
 
 ## Week by week
@@ -109,7 +109,7 @@ Biggest misses: Tampa Bay Buccaneers 6.41 → 30.0 (-); Tony Pollard 13.45 → 3
 Lineup: board **98.68**, you started 98.68, best possible 101.65.
 Waiver targets: Brenton Strange (bid $7, likely $6, next 3 weeks 7.2/wk); Jonah Coleman (bid $10, likely $8, won for $52, next 3 weeks 13.4/wk); Hunter Henry (bid $6, likely $5, next 3 weeks 5.57/wk).
 Defense stream: Cincinnati Bengals 7.0 vs yours (Kansas City Chiefs) 0.0.
-Biggest misses: Tyler Allgeier 8.82 → 40.1 (efficiency / yards); Joe Burrow 23.44 → 51.48 (-); Emmett Johnson 5.16 → 31.23 (efficiency / yards); Chimere Dike 6.15 → 29.3 (role change (target share)); Adonai Mitchell 6.03 → 28.2 (role change (target share)).
+Biggest misses: Tyler Allgeier 8.82 → 40.1 (efficiency / yards); Joe Burrow 23.44 → 51.48 (-); Emmett Johnson 5.27 → 31.23 (efficiency / yards); Chimere Dike 6.15 → 29.3 (role change (target share)); Adonai Mitchell 5.9 → 28.2 (role change (target share)).
 
 ### Week 9
 
