@@ -41,8 +41,11 @@ def render(res: dict, baseline: dict | None, design: dict | None) -> str:
     if baseline:
         b = baseline["summary"]["lineup"]
         lines += ["", f"Before the decision matrix the board's lineups scored **{b['ours']}** over the same weeks."]
-    lines += ["", f"The board beat your lineup in {lu['weeks_ours_beat_started']} weeks and trailed it in "
-              f"{lu['weeks_started_beat_ours']}.", ""]
+    def weeks(n):
+        return f"{n} week" + ("" if n == 1 else "s")
+    tied = lu["weeks"] - lu["weeks_ours_beat_started"] - lu["weeks_started_beat_ours"]
+    lines += ["", f"The board beat your lineup in {weeks(lu['weeks_ours_beat_started'])}, trailed it in "
+              f"{weeks(lu['weeks_started_beat_ours'])} and matched it in {weeks(tied)}.", ""]
 
     lines += ["## Projection accuracy (players who played)", "",
               "Mean absolute error in points (lower is better) and rank correlation (higher is better).", ""]

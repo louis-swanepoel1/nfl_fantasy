@@ -103,8 +103,30 @@ def volume_value(ctx: Ctx, d, sp: dict, pos: str, before: int) -> float:
     return r["share"] * tgt * ppt + r["carry_share"] * car * ppc
 
 
+def replacement(ctx: Ctx, season: int, leg: int, sp: dict, pos: str) -> bool:
+    """Was a same-position teammate listed Out (or on IR) on that week's
+    pre-game injury report? Leagues pay far more for an injury replacement."""
+    team = None
+    d = next((x for x in ctx.seasons if x.season == season), None)
+    if d is None or pos not in SKILL:
+        return False
+    gsis = d.gsis_for(sp)
+    rows = d.rows.get(gsis or "", {})
+    prior = [w for w in rows if w < leg]
+    team = rows[max(prior)]["team"] if prior else nflverse_team(sp.get("team"))
+    key = (season, leg, team, pos)
+    cache = ctx.__dict__.setdefault("_repl", {})
+    if key not in cache:
+        reports = ctx.inp.injuries if season == ctx.inp.season else ctx.inp.history.get(season, {}).get("injuries", [])
+        cache[key] = {r["gsis_id"] for r in reports if int(r["week"]) == leg and r["team"] == team
+                      and r["position"] == pos and r["report_status"] in ("Out", "IR")}
+    return bool(cache[key] - {gsis})
+
+
 class BidModel:
-    def __init__(self, ctx: Ctx, history: list[dict], budget: float, teams: int):
+    def __init__(self, ctx: Ctx, history: list[dict], budget: float, teams: int, value_fn=None):
+        """value_fn(season, leg, player_id, sleeper_player, pos) -> value of a past
+        claim; default is role-based volume_value."""
         self.ctx, self.budget, self.teams = ctx, budget, teams
         by_season = {d.season: d for d in ctx.seasons}
         sps = ctx.inp.sleeper_players
@@ -119,15 +141,25 @@ class BidModel:
             if pos not in SKILL + ("K", "DEF", "QB"):
                 continue
             d = by_season.get(c["season"])
-            value = volume_value(ctx, d, sp, pos, c["leg"]) if (d and pos in SKILL) else 0.0
+            if value_fn is not None:
+                value = value_fn(c["season"], c["leg"], c["player_id"], sp, pos)
+            else:
+                value = volume_value(ctx, d, sp, pos, c["leg"]) if (d and pos in SKILL) else 0.0
             rows.append({**c, "pos": pos, "name": player_name(c["player_id"], sp), "value": value,
-                         "frac": c["bid"] / avg_left if avg_left > 0 else 0.0})
+                         "frac": c["bid"] / avg_left if avg_left > 0 else 0.0,
+                         "replacement": replacement(ctx, c["season"], c["leg"], sp, pos)})
         self.rows = rows
         self.n = len(rows)
+        # Tested (scripts/bid_eval.py, reports/bid_eval.json): pricing injury
+        # replacements against each other didn't beat the plain model, so off.
+        self.use_replacement = False
 
-    def comparables(self, pos: str, value: float) -> list[dict]:
+    def comparables(self, pos: str, value: float, repl: bool = False) -> list[dict]:
         cur = self.ctx.inp.season
-        pool = [r for r in self.rows if r["pos"] == pos and (pos not in SKILL or r["value"] > 0)]
+        pool = [r for r in self.rows if r["pos"] == pos and (pos not in SKILL or r["value"] > 0)
+                and (not self.use_replacement or r["replacement"] == repl)]
+        if not pool:  # no claims like this: fall back to the whole position
+            pool = [r for r in self.rows if r["pos"] == pos and (pos not in SKILL or r["value"] > 0)]
         if not pool:
             return []
         scale = max(1.0, statistics.pstdev([r["value"] for r in pool]) or 1.0)
@@ -148,8 +180,8 @@ class BidModel:
         return vals[-1][0] if vals else 0.0
 
     def suggest(self, pos: str, value: float, gain: float, my_left: float, avg_left_now: float,
-                lefts: dict[str, float]) -> dict:
-        comps = self.comparables(pos, value)
+                lefts: dict[str, float], repl: bool = False) -> dict:
+        comps = self.comparables(pos, value, repl)
         if not comps:
             return {"likely": 0, "suggested": 0, "range": [0, 0], "comparables": [], "outbid_by": 0}
         fr = [(c["frac"], c["_w"]) for c in comps]
@@ -294,6 +326,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "availability": availability(ctx, team, pid, tx, tm, now),
             "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
             "trending_adds": inp.signals.get("trending", {}).get(pid),
+            "replacement": replacement(ctx, inp.season, wk, sp, prof["pos"]),
             "experts": inp.signals.get("experts", {}).get(pid),
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })

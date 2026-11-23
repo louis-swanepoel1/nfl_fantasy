@@ -937,7 +937,10 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
         if q["injury"]["status"] != "Questionable" or not q["_ko"] or not _available(q):
             continue
         is_starter = q["id"] in started
-        close_call = q["pos"] in SKILL and (q["exp_pts"] or 0) >= 0.85 * weakest
+        # A late swap plans for the case where he IS active, so compare his
+        # value if he plays, not the value discounted for the injury.
+        q_val = q.get("healthy_pts") or q["exp_pts"] or 0
+        close_call = q["pos"] in SKILL and q_val >= 0.85 * weakest
         if not is_starter and not close_call:
             continue
         entry = {
@@ -970,7 +973,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
                 "game_id": b["game_id"], "cost_pts": max(cost, 0.0),
             }
             entry["text"] = (
-                ("" if is_starter else f"Close call on the bench ({q['exp_pts']} vs {weakest} for the weakest starter). If you start him: ")
+                ("" if is_starter else f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest starter). If you start him: ")
                 + f"Start {q['name']} at {sl}. If he's inactive (list out ~{entry['inactives_sast']} SAST), "
                 f"swap in {b['name']} ({b['weekday_et']} game, {b['kickoff_sast']} SAST)."
                 + (f" Keeping {b['name']} on the bench as the backup costs about {cost:.1f} projected points."

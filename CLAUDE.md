@@ -73,6 +73,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Kicker:** points = implied team points + dome, plus the kicker's own shrunk residual (accuracy and long-FG leg).
 - **Defense:** points = opponent implied points + the defense's recent sacks and takeaways, scored with the league's points-allowed and yards-allowed tiers.
 - **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
+- **Bid accuracy (2026, 193 winning claims, walk-forward):** the likely-winning-bid estimate is off by about $7.50 on average. It badly underestimates the few injury-driven bidding wars ($20+ claims miss by ~$24). Valuing claims by Sleeper's projection, or pricing injury replacements only against each other, didn't help (`scripts/bid_eval.py`, `reports/bid_eval.json`), so the page flags injury replacements in words instead.
 - **Bids:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money. The suggestion is about 10% over the likely winner and is capped at my FAAB.
 - **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
 
@@ -81,7 +82,8 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - Tests (`python -m unittest discover tests` runs them all):
   - `tests/test_offline.py`: every rule against a synthetic league (`tests/fixtures.py`). No network; gates every deploy.
   - `tests/test_page.py`: renders the page in headless Chromium (`tests/smoke.mjs`) with a full, a degraded and a stale board, and with the live board. Fails on any JS error, missing section or sideways scroll. Needs Node + Playwright; gates every deploy.
-  - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week.
+  - `tests/test_matrix.py`: the decision matrix and its point-in-time features on synthetic data (no network; gates deploys).
+  - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week, and run on pull requests and manual runs only (~10 minutes; private repos get 2,000 free Actions minutes a month, and a scheduled build takes ~8).
 - `.github/workflows/board.yml` runs the offline tests, builds the board, runs the browser test, then deploys to GitHub Pages (Source: GitHub Actions) from `main` only. Pull requests run the same build and tests without deploying. If anything gating fails, nothing deploys and the last good board stays up; the page warns once a board is over 8 hours old.
 - A failing section (kicker/defense models, waivers, an old season's data, snap counts, injury reports, the ID map) doesn't stop the build: the board leaves it out and says so at the top of the page.
 - Live site: https://louis-swanepoel1.github.io/nfl_fantasy/

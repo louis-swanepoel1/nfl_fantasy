@@ -1,0 +1,3482 @@
+{
+ "role": [
+  {
+   "likely": 2,
+   "won": 15,
+   "player": "SF",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "CAR",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Pat Freiermuth",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 8,
+   "player": "Devaughn Vele",
+   "week": 2
+  },
+  {
+   "likely": 26,
+   "won": 6,
+   "player": "Jacory Croskey-Merritt",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Brock Purdy",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 7,
+   "player": "PHI",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "JAX",
+   "week": 2
+  },
+  {
+   "likely": 10,
+   "won": 0,
+   "player": "Emmett Johnson",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 6,
+   "player": "T.J. Hockenson",
+   "week": 2
+  },
+  {
+   "likely": 9,
+   "won": 3,
+   "player": "Rashod Bateman",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "GB",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jordan Love",
+   "week": 2
+  },
+  {
+   "likely": 15,
+   "won": 11,
+   "player": "Dontayvion Wicks",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 21,
+   "player": "Jared Goff",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "CIN",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 30,
+   "player": "Tyler Shough",
+   "week": 2
+  },
+  {
+   "likely": 15,
+   "won": 22,
+   "player": "Tre Tucker",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 22,
+   "player": "Bryce Young",
+   "week": 2
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Harrison Butker",
+   "week": 3
+  },
+  {
+   "likely": 17,
+   "won": 15,
+   "player": "Adonai Mitchell",
+   "week": 3
+  },
+  {
+   "likely": 0,
+   "won": 13,
+   "player": "Jonah Coleman",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 9,
+   "player": "Khalil Shakir",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Terrance Ferguson",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 0,
+   "player": "LV",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 1,
+   "player": "Kirk Cousins",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 2,
+   "player": "HOU",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Chase McLaughlin",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 4,
+   "player": "Tony Pollard",
+   "week": 3
+  },
+  {
+   "likely": 10,
+   "won": 15,
+   "player": "Malik Washington",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 57,
+   "player": "Kenyon Sadiq",
+   "week": 3
+  },
+  {
+   "likely": 19,
+   "won": 35,
+   "player": "Wan'Dale Robinson",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 25,
+   "player": "Ollie Gordon II",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 8,
+   "player": "PIT",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 10,
+   "player": "C.J. Stroud",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 5,
+   "player": "Kalif Raymond",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Spencer Shrader",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 18,
+   "player": "BAL",
+   "week": 4
+  },
+  {
+   "likely": 26,
+   "won": 32,
+   "player": "Braelon Allen",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 24,
+   "player": "Alvin Kamara",
+   "week": 4
+  },
+  {
+   "likely": 9,
+   "won": 0,
+   "player": "MarShawn Lloyd",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "CLE",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 34,
+   "player": "Aaron Jones Sr.",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "CHI",
+   "week": 4
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Keenan Allen",
+   "week": 4
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 4
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Jauan Jennings",
+   "week": 4
+  },
+  {
+   "likely": 14,
+   "won": 8,
+   "player": "Romeo Doubs",
+   "week": 4
+  },
+  {
+   "likely": 14,
+   "won": 16,
+   "player": "Will Shipley",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "JAX",
+   "week": 4
+  },
+  {
+   "likely": 10,
+   "won": 9,
+   "player": "Keon Coleman",
+   "week": 4
+  },
+  {
+   "likely": 9,
+   "won": 40,
+   "player": "Roman Wilson",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "Pat Freiermuth",
+   "week": 4
+  },
+  {
+   "likely": 4,
+   "won": 51,
+   "player": "Emanuel Wilson",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "Jayden Daniels",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "DAL",
+   "week": 5
+  },
+  {
+   "likely": 8,
+   "won": 5,
+   "player": "Dohnte Meyers",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 4,
+   "player": "Jacoby Brissett",
+   "week": 5
+  },
+  {
+   "likely": 24,
+   "won": 10,
+   "player": "Keaton Mitchell",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 40,
+   "player": "Drake Maye",
+   "week": 5
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Brian Robinson Jr.",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "Aaron Rodgers",
+   "week": 5
+  },
+  {
+   "likely": 18,
+   "won": 2,
+   "player": "Tre' Harris",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "NYJ",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 3,
+   "player": "Matt Gay",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "KC",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Tyler Bass",
+   "week": 5
+  },
+  {
+   "likely": 5,
+   "won": 20,
+   "player": "Brenton Strange",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 3,
+   "player": "BAL",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 11,
+   "player": "NE",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "PHI",
+   "week": 5
+  },
+  {
+   "likely": 9,
+   "won": 13,
+   "player": "Germie Bernard",
+   "week": 5
+  },
+  {
+   "likely": 7,
+   "won": 1,
+   "player": "Makai Lemon",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 7,
+   "player": "Jaylin Noel",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Eddy Pineiro",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 46,
+   "player": "MarShawn Lloyd",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Bo Nix",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 17,
+   "player": "Bryce Young",
+   "week": 6
+  },
+  {
+   "likely": 12,
+   "won": 5,
+   "player": "Keenan Allen",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Nick Folk",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 6
+  },
+  {
+   "likely": 18,
+   "won": 15,
+   "player": "Braelon Allen",
+   "week": 6
+  },
+  {
+   "likely": 9,
+   "won": 0,
+   "player": "Kimani Vidal",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "JAX",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Tyler Higbee",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "IND",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 9,
+   "player": "CHI",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 4,
+   "player": "Chris Godwin Jr.",
+   "week": 6
+  },
+  {
+   "likely": 3,
+   "won": 25,
+   "player": "Tyler Allgeier",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Cyrus Allen",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "Kyler Murray",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 41,
+   "player": "DeMario Douglas",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Chris Boswell",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 11,
+   "player": "CLE",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 2,
+   "player": "Evan McPherson",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "CAR",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 41,
+   "player": "Omar Cooper Jr.",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 9,
+   "player": "NYJ",
+   "week": 6
+  },
+  {
+   "likely": 6,
+   "won": 6,
+   "player": "Kyle Pitts Sr.",
+   "week": 6
+  },
+  {
+   "likely": 10,
+   "won": 21,
+   "player": "J.K. Dobbins",
+   "week": 6
+  },
+  {
+   "likely": 3,
+   "won": 15,
+   "player": "Geno Smith",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 11,
+   "player": "Ja'Kobi Lane",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Chig Okonkwo",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "TEN",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Trey Smack",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "KC",
+   "week": 7
+  },
+  {
+   "likely": 3,
+   "won": 1,
+   "player": "Tyrone Tracy Jr.",
+   "week": 7
+  },
+  {
+   "likely": 11,
+   "won": 5,
+   "player": "Marvin Harrison Jr.",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 20,
+   "player": "Jaylin Noel",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Rashid Shaheed",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 20,
+   "player": "Makai Lemon",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 9,
+   "player": "Cam Little",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Brenton Strange",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "CIN",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Matt Gay",
+   "week": 7
+  },
+  {
+   "likely": 21,
+   "won": 10,
+   "player": "Emanuel Wilson",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 20,
+   "player": "Hunter Henry",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 26,
+   "player": "Caleb Douglas",
+   "week": 7
+  },
+  {
+   "likely": 12,
+   "won": 0,
+   "player": "Kaelon Black",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "SEA",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 15,
+   "player": "NE",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Antonio Williams",
+   "week": 8
+  },
+  {
+   "likely": 8,
+   "won": 4,
+   "player": "Blake Corum",
+   "week": 8
+  },
+  {
+   "likely": 8,
+   "won": 52,
+   "player": "Jonah Coleman",
+   "week": 8
+  },
+  {
+   "likely": 3,
+   "won": 2,
+   "player": "Jacoby Brissett",
+   "week": 8
+  },
+  {
+   "likely": 3,
+   "won": 10,
+   "player": "Baker Mayfield",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 3,
+   "player": "Rashid Shaheed",
+   "week": 8
+  },
+  {
+   "likely": 12,
+   "won": 0,
+   "player": "Braelon Allen",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Chad Ryland",
+   "week": 8
+  },
+  {
+   "likely": 2,
+   "won": 5,
+   "player": "Khalil Shakir",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 2,
+   "player": "WAS",
+   "week": 8
+  },
+  {
+   "likely": 2,
+   "won": 2,
+   "player": "Deebo Samuel Sr.",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 31,
+   "player": "Rome Odunze",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "TB",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Tyler Bass",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 6,
+   "player": "Wan'Dale Robinson",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Barion Brown",
+   "week": 8
+  },
+  {
+   "likely": 7,
+   "won": 11,
+   "player": "Seth McGowan",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 6,
+   "player": "DeMario Douglas",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "DAL",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 7,
+   "player": "NYG",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 11,
+   "player": "Mike Gesicki",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 17,
+   "player": "HOU",
+   "week": 8
+  },
+  {
+   "likely": 14,
+   "won": 5,
+   "player": "Alvin Kamara",
+   "week": 9
+  },
+  {
+   "likely": 15,
+   "won": 6,
+   "player": "Tyler Allgeier",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "Josh Downs",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "SEA",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 3,
+   "player": "DeMario Douglas",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "NO",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Sam Darnold",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Devaughn Vele",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "Xavier Worthy",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Chimere Dike",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 10,
+   "player": "SF",
+   "week": 9
+  },
+  {
+   "likely": 2,
+   "won": 5,
+   "player": "Adonai Mitchell",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 15,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Antonio Williams",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "NYG",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Dohnte Meyers",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 4,
+   "player": "Ryan Flournoy",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Jason Sanders",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 25,
+   "player": "Konata Mumpfield",
+   "week": 9
+  },
+  {
+   "likely": 2,
+   "won": 30,
+   "player": "Tank Dell",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 6,
+   "player": "BAL",
+   "week": 10
+  },
+  {
+   "likely": 2,
+   "won": 19,
+   "player": "Bryce Young",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 15,
+   "player": "DK Metcalf",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "IND",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Tyler Higbee",
+   "week": 10
+  },
+  {
+   "likely": 1,
+   "won": 7,
+   "player": "Emmett Johnson",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "GB",
+   "week": 10
+  },
+  {
+   "likely": 8,
+   "won": 8,
+   "player": "Woody Marks",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 3,
+   "player": "Chimere Dike",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "BUF",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 8,
+   "player": "Elic Ayomanor",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "Mark Andrews",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 22,
+   "player": "Ryan Flournoy",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 10,
+   "player": "DET",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 11,
+   "player": "Dallas Goedert",
+   "week": 10
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Cairo Santos",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 13,
+   "player": "Michael Mayer",
+   "week": 11
+  },
+  {
+   "likely": 2,
+   "won": 4,
+   "player": "Bo Nix",
+   "week": 11
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Xavier Hutchinson",
+   "week": 11
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Myles Price",
+   "week": 11
+  },
+  {
+   "likely": 12,
+   "won": 7,
+   "player": "Jordan Mason",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "DAL",
+   "week": 11
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Chris Boswell",
+   "week": 11
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "Adonai Mitchell",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "LAC",
+   "week": 11
+  }
+ ],
+ "sleeper": [
+  {
+   "likely": 2,
+   "won": 15,
+   "player": "SF",
+   "week": 2
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "CAR",
+   "week": 2
+  },
+  {
+   "likely": 12,
+   "won": 0,
+   "player": "Pat Freiermuth",
+   "week": 2
+  },
+  {
+   "likely": 9,
+   "won": 8,
+   "player": "Devaughn Vele",
+   "week": 2
+  },
+  {
+   "likely": 7,
+   "won": 6,
+   "player": "Jacory Croskey-Merritt",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Brock Purdy",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 7,
+   "player": "PHI",
+   "week": 2
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "JAX",
+   "week": 2
+  },
+  {
+   "likely": 15,
+   "won": 0,
+   "player": "Emmett Johnson",
+   "week": 2
+  },
+  {
+   "likely": 12,
+   "won": 6,
+   "player": "T.J. Hockenson",
+   "week": 2
+  },
+  {
+   "likely": 34,
+   "won": 3,
+   "player": "Rashod Bateman",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "GB",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jordan Love",
+   "week": 2
+  },
+  {
+   "likely": 17,
+   "won": 11,
+   "player": "Dontayvion Wicks",
+   "week": 2
+  },
+  {
+   "likely": 3,
+   "won": 21,
+   "player": "Jared Goff",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "CIN",
+   "week": 2
+  },
+  {
+   "likely": 3,
+   "won": 30,
+   "player": "Tyler Shough",
+   "week": 2
+  },
+  {
+   "likely": 34,
+   "won": 22,
+   "player": "Tre Tucker",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 22,
+   "player": "Bryce Young",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "Harrison Butker",
+   "week": 3
+  },
+  {
+   "likely": 3,
+   "won": 15,
+   "player": "Adonai Mitchell",
+   "week": 3
+  },
+  {
+   "likely": 15,
+   "won": 13,
+   "player": "Jonah Coleman",
+   "week": 3
+  },
+  {
+   "likely": 22,
+   "won": 9,
+   "player": "Khalil Shakir",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 1,
+   "player": "Terrance Ferguson",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "LV",
+   "week": 3
+  },
+  {
+   "likely": 20,
+   "won": 1,
+   "player": "Kirk Cousins",
+   "week": 3
+  },
+  {
+   "likely": 0,
+   "won": 2,
+   "player": "HOU",
+   "week": 3
+  },
+  {
+   "likely": 2,
+   "won": 1,
+   "player": "Chase McLaughlin",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 4,
+   "player": "Tony Pollard",
+   "week": 3
+  },
+  {
+   "likely": 23,
+   "won": 15,
+   "player": "Malik Washington",
+   "week": 3
+  },
+  {
+   "likely": 11,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 57,
+   "player": "Kenyon Sadiq",
+   "week": 3
+  },
+  {
+   "likely": 22,
+   "won": 35,
+   "player": "Wan'Dale Robinson",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 25,
+   "player": "Ollie Gordon II",
+   "week": 3
+  },
+  {
+   "likely": 3,
+   "won": 8,
+   "player": "PIT",
+   "week": 3
+  },
+  {
+   "likely": 20,
+   "won": 10,
+   "player": "C.J. Stroud",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 5,
+   "player": "Kalif Raymond",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Spencer Shrader",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 18,
+   "player": "BAL",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 32,
+   "player": "Braelon Allen",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 24,
+   "player": "Alvin Kamara",
+   "week": 4
+  },
+  {
+   "likely": 13,
+   "won": 0,
+   "player": "MarShawn Lloyd",
+   "week": 4
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "CLE",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 34,
+   "player": "Aaron Jones Sr.",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "CHI",
+   "week": 4
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Keenan Allen",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 4
+  },
+  {
+   "likely": 14,
+   "won": 0,
+   "player": "Jauan Jennings",
+   "week": 4
+  },
+  {
+   "likely": 20,
+   "won": 8,
+   "player": "Romeo Doubs",
+   "week": 4
+  },
+  {
+   "likely": 13,
+   "won": 16,
+   "player": "Will Shipley",
+   "week": 4
+  },
+  {
+   "likely": 7,
+   "won": 8,
+   "player": "JAX",
+   "week": 4
+  },
+  {
+   "likely": 2,
+   "won": 9,
+   "player": "Keon Coleman",
+   "week": 4
+  },
+  {
+   "likely": 2,
+   "won": 40,
+   "player": "Roman Wilson",
+   "week": 4
+  },
+  {
+   "likely": 7,
+   "won": 5,
+   "player": "Pat Freiermuth",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 51,
+   "player": "Emanuel Wilson",
+   "week": 4
+  },
+  {
+   "likely": 17,
+   "won": 2,
+   "player": "Jayden Daniels",
+   "week": 4
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "DAL",
+   "week": 5
+  },
+  {
+   "likely": 9,
+   "won": 5,
+   "player": "Dohnte Meyers",
+   "week": 5
+  },
+  {
+   "likely": 5,
+   "won": 4,
+   "player": "Jacoby Brissett",
+   "week": 5
+  },
+  {
+   "likely": 22,
+   "won": 10,
+   "player": "Keaton Mitchell",
+   "week": 5
+  },
+  {
+   "likely": 5,
+   "won": 40,
+   "player": "Drake Maye",
+   "week": 5
+  },
+  {
+   "likely": 13,
+   "won": 0,
+   "player": "Brian Robinson Jr.",
+   "week": 5
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Aaron Rodgers",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 2,
+   "player": "Tre' Harris",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "NYJ",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 3,
+   "player": "Matt Gay",
+   "week": 5
+  },
+  {
+   "likely": 12,
+   "won": 8,
+   "player": "KC",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Tyler Bass",
+   "week": 5
+  },
+  {
+   "likely": 10,
+   "won": 20,
+   "player": "Brenton Strange",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 3,
+   "player": "BAL",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 11,
+   "player": "NE",
+   "week": 5
+  },
+  {
+   "likely": 7,
+   "won": 1,
+   "player": "PHI",
+   "week": 5
+  },
+  {
+   "likely": 4,
+   "won": 13,
+   "player": "Germie Bernard",
+   "week": 5
+  },
+  {
+   "likely": 8,
+   "won": 1,
+   "player": "Makai Lemon",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 7,
+   "player": "Jaylin Noel",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Eddy Pineiro",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 46,
+   "player": "MarShawn Lloyd",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 5,
+   "player": "Bo Nix",
+   "week": 6
+  },
+  {
+   "likely": 6,
+   "won": 17,
+   "player": "Bryce Young",
+   "week": 6
+  },
+  {
+   "likely": 7,
+   "won": 5,
+   "player": "Keenan Allen",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Nick Folk",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 15,
+   "player": "Braelon Allen",
+   "week": 6
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "Kimani Vidal",
+   "week": 6
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "JAX",
+   "week": 6
+  },
+  {
+   "likely": 13,
+   "won": 6,
+   "player": "Tyler Higbee",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "IND",
+   "week": 6
+  },
+  {
+   "likely": 6,
+   "won": 9,
+   "player": "CHI",
+   "week": 6
+  },
+  {
+   "likely": 9,
+   "won": 4,
+   "player": "Chris Godwin Jr.",
+   "week": 6
+  },
+  {
+   "likely": 9,
+   "won": 25,
+   "player": "Tyler Allgeier",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Cyrus Allen",
+   "week": 6
+  },
+  {
+   "likely": 2,
+   "won": 1,
+   "player": "Kyler Murray",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 41,
+   "player": "DeMario Douglas",
+   "week": 6
+  },
+  {
+   "likely": 2,
+   "won": 5,
+   "player": "Chris Boswell",
+   "week": 6
+  },
+  {
+   "likely": 6,
+   "won": 11,
+   "player": "CLE",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 2,
+   "player": "Evan McPherson",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 2,
+   "player": "CAR",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 41,
+   "player": "Omar Cooper Jr.",
+   "week": 6
+  },
+  {
+   "likely": 3,
+   "won": 9,
+   "player": "NYJ",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Kyle Pitts Sr.",
+   "week": 6
+  },
+  {
+   "likely": 9,
+   "won": 21,
+   "player": "J.K. Dobbins",
+   "week": 6
+  },
+  {
+   "likely": 14,
+   "won": 15,
+   "player": "Geno Smith",
+   "week": 7
+  },
+  {
+   "likely": 7,
+   "won": 11,
+   "player": "Ja'Kobi Lane",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Chig Okonkwo",
+   "week": 7
+  },
+  {
+   "likely": 0,
+   "won": 5,
+   "player": "TEN",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Trey Smack",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 7,
+   "player": "KC",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Tyrone Tracy Jr.",
+   "week": 7
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Marvin Harrison Jr.",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 20,
+   "player": "Jaylin Noel",
+   "week": 7
+  },
+  {
+   "likely": 7,
+   "won": 0,
+   "player": "Rashid Shaheed",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 20,
+   "player": "Makai Lemon",
+   "week": 7
+  },
+  {
+   "likely": 3,
+   "won": 9,
+   "player": "Cam Little",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 6,
+   "player": "Brenton Strange",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 5,
+   "player": "CIN",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Matt Gay",
+   "week": 7
+  },
+  {
+   "likely": 18,
+   "won": 10,
+   "player": "Emanuel Wilson",
+   "week": 7
+  },
+  {
+   "likely": 10,
+   "won": 20,
+   "player": "Hunter Henry",
+   "week": 7
+  },
+  {
+   "likely": 7,
+   "won": 26,
+   "player": "Caleb Douglas",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Kaelon Black",
+   "week": 7
+  },
+  {
+   "likely": 0,
+   "won": 6,
+   "player": "SEA",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 15,
+   "player": "NE",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Antonio Williams",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 4,
+   "player": "Blake Corum",
+   "week": 8
+  },
+  {
+   "likely": 10,
+   "won": 52,
+   "player": "Jonah Coleman",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 2,
+   "player": "Jacoby Brissett",
+   "week": 8
+  },
+  {
+   "likely": 7,
+   "won": 10,
+   "player": "Baker Mayfield",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "Rashid Shaheed",
+   "week": 8
+  },
+  {
+   "likely": 21,
+   "won": 0,
+   "player": "Braelon Allen",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Chad Ryland",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "Khalil Shakir",
+   "week": 8
+  },
+  {
+   "likely": 2,
+   "won": 2,
+   "player": "WAS",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "Deebo Samuel Sr.",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 31,
+   "player": "Rome Odunze",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "TB",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Tyler Bass",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 6,
+   "player": "Wan'Dale Robinson",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Barion Brown",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 11,
+   "player": "Seth McGowan",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 6,
+   "player": "DeMario Douglas",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 1,
+   "player": "DAL",
+   "week": 8
+  },
+  {
+   "likely": 8,
+   "won": 7,
+   "player": "NYG",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 11,
+   "player": "Mike Gesicki",
+   "week": 8
+  },
+  {
+   "likely": 8,
+   "won": 17,
+   "player": "HOU",
+   "week": 8
+  },
+  {
+   "likely": 11,
+   "won": 5,
+   "player": "Alvin Kamara",
+   "week": 9
+  },
+  {
+   "likely": 15,
+   "won": 6,
+   "player": "Tyler Allgeier",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 7,
+   "player": "Josh Downs",
+   "week": 9
+  },
+  {
+   "likely": 0,
+   "won": 15,
+   "player": "SEA",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "DeMario Douglas",
+   "week": 9
+  },
+  {
+   "likely": 15,
+   "won": 0,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 2,
+   "won": 1,
+   "player": "NO",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Sam Darnold",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Devaughn Vele",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 3,
+   "player": "Xavier Worthy",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Chimere Dike",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 10,
+   "player": "SF",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Adonai Mitchell",
+   "week": 9
+  },
+  {
+   "likely": 15,
+   "won": 15,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Antonio Williams",
+   "week": 9
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "NYG",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Dohnte Meyers",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 4,
+   "player": "Ryan Flournoy",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Jason Sanders",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 25,
+   "player": "Konata Mumpfield",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 30,
+   "player": "Tank Dell",
+   "week": 10
+  },
+  {
+   "likely": 0,
+   "won": 6,
+   "player": "BAL",
+   "week": 10
+  },
+  {
+   "likely": 2,
+   "won": 19,
+   "player": "Bryce Young",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 15,
+   "player": "DK Metcalf",
+   "week": 10
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "IND",
+   "week": 10
+  },
+  {
+   "likely": 9,
+   "won": 0,
+   "player": "Tyler Higbee",
+   "week": 10
+  },
+  {
+   "likely": 6,
+   "won": 7,
+   "player": "Emmett Johnson",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 10
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "GB",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 8,
+   "player": "Woody Marks",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "Chimere Dike",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "BUF",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 8,
+   "player": "Elic Ayomanor",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "Mark Andrews",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 22,
+   "player": "Ryan Flournoy",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 10,
+   "player": "DET",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 11,
+   "player": "Dallas Goedert",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Cairo Santos",
+   "week": 10
+  },
+  {
+   "likely": 0,
+   "won": 13,
+   "player": "Michael Mayer",
+   "week": 11
+  },
+  {
+   "likely": 9,
+   "won": 4,
+   "player": "Bo Nix",
+   "week": 11
+  },
+  {
+   "likely": 7,
+   "won": 0,
+   "player": "Xavier Hutchinson",
+   "week": 11
+  },
+  {
+   "likely": 7,
+   "won": 0,
+   "player": "Myles Price",
+   "week": 11
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "Jordan Mason",
+   "week": 11
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "DAL",
+   "week": 11
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "Chris Boswell",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 2,
+   "player": "Adonai Mitchell",
+   "week": 11
+  },
+  {
+   "likely": 0,
+   "won": 0,
+   "player": "LAC",
+   "week": 11
+  }
+ ],
+ "role+replacement": [
+  {
+   "likely": 2,
+   "won": 15,
+   "player": "SF",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "CAR",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Pat Freiermuth",
+   "week": 2
+  },
+  {
+   "likely": 7,
+   "won": 8,
+   "player": "Devaughn Vele",
+   "week": 2
+  },
+  {
+   "likely": 26,
+   "won": 6,
+   "player": "Jacory Croskey-Merritt",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Brock Purdy",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 7,
+   "player": "PHI",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "JAX",
+   "week": 2
+  },
+  {
+   "likely": 24,
+   "won": 0,
+   "player": "Emmett Johnson",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 6,
+   "player": "T.J. Hockenson",
+   "week": 2
+  },
+  {
+   "likely": 15,
+   "won": 3,
+   "player": "Rashod Bateman",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "GB",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jordan Love",
+   "week": 2
+  },
+  {
+   "likely": 17,
+   "won": 11,
+   "player": "Dontayvion Wicks",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 21,
+   "player": "Jared Goff",
+   "week": 2
+  },
+  {
+   "likely": 2,
+   "won": 8,
+   "player": "CIN",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 30,
+   "player": "Tyler Shough",
+   "week": 2
+  },
+  {
+   "likely": 17,
+   "won": 22,
+   "player": "Tre Tucker",
+   "week": 2
+  },
+  {
+   "likely": 8,
+   "won": 22,
+   "player": "Bryce Young",
+   "week": 2
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Harrison Butker",
+   "week": 3
+  },
+  {
+   "likely": 17,
+   "won": 15,
+   "player": "Adonai Mitchell",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 13,
+   "player": "Jonah Coleman",
+   "week": 3
+  },
+  {
+   "likely": 10,
+   "won": 9,
+   "player": "Khalil Shakir",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Terrance Ferguson",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 0,
+   "player": "LV",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 1,
+   "player": "Kirk Cousins",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 2,
+   "player": "HOU",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Chase McLaughlin",
+   "week": 3
+  },
+  {
+   "likely": 3,
+   "won": 4,
+   "player": "Tony Pollard",
+   "week": 3
+  },
+  {
+   "likely": 8,
+   "won": 15,
+   "player": "Malik Washington",
+   "week": 3
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 3
+  },
+  {
+   "likely": 20,
+   "won": 57,
+   "player": "Kenyon Sadiq",
+   "week": 3
+  },
+  {
+   "likely": 14,
+   "won": 35,
+   "player": "Wan'Dale Robinson",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 25,
+   "player": "Ollie Gordon II",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 8,
+   "player": "PIT",
+   "week": 3
+  },
+  {
+   "likely": 7,
+   "won": 10,
+   "player": "C.J. Stroud",
+   "week": 3
+  },
+  {
+   "likely": 17,
+   "won": 5,
+   "player": "Kalif Raymond",
+   "week": 3
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Spencer Shrader",
+   "week": 3
+  },
+  {
+   "likely": 6,
+   "won": 18,
+   "player": "BAL",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 32,
+   "player": "Braelon Allen",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 24,
+   "player": "Alvin Kamara",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "MarShawn Lloyd",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "CLE",
+   "week": 4
+  },
+  {
+   "likely": 12,
+   "won": 34,
+   "player": "Aaron Jones Sr.",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "CHI",
+   "week": 4
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Keenan Allen",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 4
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jauan Jennings",
+   "week": 4
+  },
+  {
+   "likely": 14,
+   "won": 8,
+   "player": "Romeo Doubs",
+   "week": 4
+  },
+  {
+   "likely": 14,
+   "won": 16,
+   "player": "Will Shipley",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "JAX",
+   "week": 4
+  },
+  {
+   "likely": 20,
+   "won": 9,
+   "player": "Keon Coleman",
+   "week": 4
+  },
+  {
+   "likely": 8,
+   "won": 40,
+   "player": "Roman Wilson",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "Pat Freiermuth",
+   "week": 4
+  },
+  {
+   "likely": 0,
+   "won": 51,
+   "player": "Emanuel Wilson",
+   "week": 4
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "Jayden Daniels",
+   "week": 4
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "DAL",
+   "week": 5
+  },
+  {
+   "likely": 8,
+   "won": 5,
+   "player": "Dohnte Meyers",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 4,
+   "player": "Jacoby Brissett",
+   "week": 5
+  },
+  {
+   "likely": 11,
+   "won": 10,
+   "player": "Keaton Mitchell",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 40,
+   "player": "Drake Maye",
+   "week": 5
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Brian Robinson Jr.",
+   "week": 5
+  },
+  {
+   "likely": 2,
+   "won": 0,
+   "player": "Aaron Rodgers",
+   "week": 5
+  },
+  {
+   "likely": 9,
+   "won": 2,
+   "player": "Tre' Harris",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "NYJ",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 3,
+   "player": "Matt Gay",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 8,
+   "player": "KC",
+   "week": 5
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Tyler Bass",
+   "week": 5
+  },
+  {
+   "likely": 5,
+   "won": 20,
+   "player": "Brenton Strange",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 3,
+   "player": "BAL",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 11,
+   "player": "NE",
+   "week": 5
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "PHI",
+   "week": 5
+  },
+  {
+   "likely": 4,
+   "won": 13,
+   "player": "Germie Bernard",
+   "week": 5
+  },
+  {
+   "likely": 8,
+   "won": 1,
+   "player": "Makai Lemon",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 7,
+   "player": "Jaylin Noel",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Eddy Pineiro",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 46,
+   "player": "MarShawn Lloyd",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Bo Nix",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 17,
+   "player": "Bryce Young",
+   "week": 6
+  },
+  {
+   "likely": 6,
+   "won": 5,
+   "player": "Keenan Allen",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Nick Folk",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Jakobi Meyers",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 15,
+   "player": "Braelon Allen",
+   "week": 6
+  },
+  {
+   "likely": 9,
+   "won": 0,
+   "player": "Kimani Vidal",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "JAX",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Tyler Higbee",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "IND",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 9,
+   "player": "CHI",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 4,
+   "player": "Chris Godwin Jr.",
+   "week": 6
+  },
+  {
+   "likely": 11,
+   "won": 25,
+   "player": "Tyler Allgeier",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Cyrus Allen",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "Kyler Murray",
+   "week": 6
+  },
+  {
+   "likely": 17,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 6
+  },
+  {
+   "likely": 8,
+   "won": 41,
+   "player": "DeMario Douglas",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Chris Boswell",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 11,
+   "player": "CLE",
+   "week": 6
+  },
+  {
+   "likely": 1,
+   "won": 2,
+   "player": "Evan McPherson",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "CAR",
+   "week": 6
+  },
+  {
+   "likely": 4,
+   "won": 41,
+   "player": "Omar Cooper Jr.",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 9,
+   "player": "NYJ",
+   "week": 6
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Kyle Pitts Sr.",
+   "week": 6
+  },
+  {
+   "likely": 10,
+   "won": 21,
+   "player": "J.K. Dobbins",
+   "week": 6
+  },
+  {
+   "likely": 3,
+   "won": 15,
+   "player": "Geno Smith",
+   "week": 7
+  },
+  {
+   "likely": 7,
+   "won": 11,
+   "player": "Ja'Kobi Lane",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 5,
+   "player": "Chig Okonkwo",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "TEN",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Deebo Samuel Sr.",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 1,
+   "player": "Trey Smack",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 7,
+   "player": "KC",
+   "week": 7
+  },
+  {
+   "likely": 3,
+   "won": 1,
+   "player": "Tyrone Tracy Jr.",
+   "week": 7
+  },
+  {
+   "likely": 7,
+   "won": 5,
+   "player": "Marvin Harrison Jr.",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 20,
+   "player": "Jaylin Noel",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Rashid Shaheed",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 20,
+   "player": "Makai Lemon",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 9,
+   "player": "Cam Little",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "Brenton Strange",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 5,
+   "player": "CIN",
+   "week": 7
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Matt Gay",
+   "week": 7
+  },
+  {
+   "likely": 13,
+   "won": 10,
+   "player": "Emanuel Wilson",
+   "week": 7
+  },
+  {
+   "likely": 4,
+   "won": 20,
+   "player": "Hunter Henry",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 26,
+   "player": "Caleb Douglas",
+   "week": 7
+  },
+  {
+   "likely": 8,
+   "won": 0,
+   "player": "Kaelon Black",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 6,
+   "player": "SEA",
+   "week": 7
+  },
+  {
+   "likely": 5,
+   "won": 15,
+   "player": "NE",
+   "week": 7
+  },
+  {
+   "likely": 6,
+   "won": 1,
+   "player": "Antonio Williams",
+   "week": 8
+  },
+  {
+   "likely": 8,
+   "won": 4,
+   "player": "Blake Corum",
+   "week": 8
+  },
+  {
+   "likely": 21,
+   "won": 52,
+   "player": "Jonah Coleman",
+   "week": 8
+  },
+  {
+   "likely": 3,
+   "won": 2,
+   "player": "Jacoby Brissett",
+   "week": 8
+  },
+  {
+   "likely": 3,
+   "won": 10,
+   "player": "Baker Mayfield",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 3,
+   "player": "Rashid Shaheed",
+   "week": 8
+  },
+  {
+   "likely": 19,
+   "won": 0,
+   "player": "Braelon Allen",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Chad Ryland",
+   "week": 8
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Khalil Shakir",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 2,
+   "player": "WAS",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 2,
+   "player": "Deebo Samuel Sr.",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 31,
+   "player": "Rome Odunze",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "TB",
+   "week": 8
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Tyler Bass",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 6,
+   "player": "Wan'Dale Robinson",
+   "week": 8
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Barion Brown",
+   "week": 8
+  },
+  {
+   "likely": 0,
+   "won": 11,
+   "player": "Seth McGowan",
+   "week": 8
+  },
+  {
+   "likely": 10,
+   "won": 6,
+   "player": "DeMario Douglas",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "DAL",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 7,
+   "player": "NYG",
+   "week": 8
+  },
+  {
+   "likely": 5,
+   "won": 11,
+   "player": "Mike Gesicki",
+   "week": 8
+  },
+  {
+   "likely": 4,
+   "won": 17,
+   "player": "HOU",
+   "week": 8
+  },
+  {
+   "likely": 11,
+   "won": 5,
+   "player": "Alvin Kamara",
+   "week": 9
+  },
+  {
+   "likely": 18,
+   "won": 6,
+   "player": "Tyler Allgeier",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 7,
+   "player": "Josh Downs",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "SEA",
+   "week": 9
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "DeMario Douglas",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 1,
+   "player": "NO",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Sam Darnold",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Devaughn Vele",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 3,
+   "player": "Xavier Worthy",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "Chimere Dike",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 10,
+   "player": "SF",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 5,
+   "player": "Adonai Mitchell",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 15,
+   "player": "Devin Singletary",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Antonio Williams",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 0,
+   "player": "NYG",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 0,
+   "player": "Dohnte Meyers",
+   "week": 9
+  },
+  {
+   "likely": 4,
+   "won": 4,
+   "player": "Ryan Flournoy",
+   "week": 9
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Jason Sanders",
+   "week": 9
+  },
+  {
+   "likely": 6,
+   "won": 25,
+   "player": "Konata Mumpfield",
+   "week": 9
+  },
+  {
+   "likely": 3,
+   "won": 30,
+   "player": "Tank Dell",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 6,
+   "player": "BAL",
+   "week": 10
+  },
+  {
+   "likely": 2,
+   "won": 19,
+   "player": "Bryce Young",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "DK Metcalf",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "IND",
+   "week": 10
+  },
+  {
+   "likely": 25,
+   "won": 0,
+   "player": "Tyler Higbee",
+   "week": 10
+  },
+  {
+   "likely": 1,
+   "won": 7,
+   "player": "Emmett Johnson",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Darren Waller",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "GB",
+   "week": 10
+  },
+  {
+   "likely": 8,
+   "won": 8,
+   "player": "Woody Marks",
+   "week": 10
+  },
+  {
+   "likely": 5,
+   "won": 3,
+   "player": "Chimere Dike",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "BUF",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 8,
+   "player": "Elic Ayomanor",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 15,
+   "player": "Mark Andrews",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 22,
+   "player": "Ryan Flournoy",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 10,
+   "player": "DET",
+   "week": 10
+  },
+  {
+   "likely": 4,
+   "won": 11,
+   "player": "Dallas Goedert",
+   "week": 10
+  },
+  {
+   "likely": 1,
+   "won": 5,
+   "player": "Cairo Santos",
+   "week": 10
+  },
+  {
+   "likely": 3,
+   "won": 13,
+   "player": "Michael Mayer",
+   "week": 11
+  },
+  {
+   "likely": 2,
+   "won": 4,
+   "player": "Bo Nix",
+   "week": 11
+  },
+  {
+   "likely": 5,
+   "won": 0,
+   "player": "Xavier Hutchinson",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "Myles Price",
+   "week": 11
+  },
+  {
+   "likely": 7,
+   "won": 7,
+   "player": "Jordan Mason",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "DAL",
+   "week": 11
+  },
+  {
+   "likely": 1,
+   "won": 0,
+   "player": "Chris Boswell",
+   "week": 11
+  },
+  {
+   "likely": 5,
+   "won": 2,
+   "player": "Adonai Mitchell",
+   "week": 11
+  },
+  {
+   "likely": 3,
+   "won": 0,
+   "player": "LAC",
+   "week": 11
+  }
+ ]
+}

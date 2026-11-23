@@ -225,9 +225,12 @@ function render(b) {
 function modelCard(m) {
   const mx = m && m.matrix;
   if (!mx || !mx.importance) return "";
-  const names = { skill: "RB / WR / TE", QB: "QB", K: "Kicker", DEF: "Defense" };
-  const groups = Object.entries(mx.importance).map(([g, fs]) => `<h3>${names[g] || esc(g)}</h3>
-    <div class="meta">${fs.slice(0, 5).map(f => `${esc(f.label)} ${f.points_per_sd > 0 ? "+" : ""}${f.points_per_sd.toFixed(1)}`).join(" · ")}</div>`).join("");
+  const groups = Object.entries(mx.importance).map(([pos, g]) => {
+    const fs = Array.isArray(g) ? g : (g.factors || []);
+    const design = Array.isArray(g) ? "" : g.design || "";
+    return `<h3>${esc(pos)}</h3><div class="meta">${esc(design)}${fs.length ? ": " : ""}${fs.slice(0, 5).map(f =>
+      `${esc(f.label)} ${f.points_per_sd > 0 ? "+" : ""}${f.points_per_sd.toFixed(1)}`).join(" · ")}</div>`;
+  }).join("");
   return `<section class="card"><h2>How players are ranked</h2>
     <p class="meta">A decision matrix fitted on ${mx.rows.toLocaleString()} player-games since 2020, this season weighted most.
     Each number is the points a typical (one standard deviation) change in that factor moves a projection.</p>${groups}</section>`;
@@ -281,6 +284,7 @@ function renderWaivers(w) {
       ${x.trending_adds ? `<div class="meta"><b>${x.trending_adds.toLocaleString()}</b> Sleeper users added him in the last 24h${x.experts ? ` · experts ${x.experts.weekly || ""} this week, ${x.experts.ros || ""} rest of season` : ""}</div>` : x.experts ? `<div class="meta">Experts ${x.experts.weekly || ""} this week, ${x.experts.ros || ""} rest of season</div>` : ""}
       <div class="meta">Bye ${x.bye ? "W" + x.bye : "already taken"} · playoffs ${x.playoff_opps.map(o => `W${o.week} ${esc(o.opp ?? "BYE")}`).join(", ")}${x.injury ? ` · <b>${esc(x.injury)}</b>` : ""}</div>
       ${x.notes.map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
+      ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
       ${bidLine(x.bid, x.pos)}</div>`).join("") : `<p class="empty">No free agent beats your weakest RB/WR/TE by 0.5+ points a week.</p>`;
 
   const kd = (label, k, pos) => {
