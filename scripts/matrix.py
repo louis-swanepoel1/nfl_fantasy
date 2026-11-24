@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import coverage as COV  # noqa: E402
 import features as F  # noqa: E402
 import script_adj  # noqa: E402
 import kdef  # noqa: E402
@@ -38,7 +39,9 @@ NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if
 FACTORS = {
     "skill": ["vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "coach", "depth1", "depth3p",
               "short_rest", "wind", "cold", "committee", "yac", "broken", "drops",
-              "li", "spread", "total", "opp_allowed", "vacated"],
+              "li", "spread", "total", "opp_allowed", "vacated",
+              # Usage (reports/own_gap.md): playing time and team volume, both pre-kickoff.
+              "snap4", "snap_x_imp", "opp_x_imp"],
     "QB": ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest",
            "li", "spread", "total", "opp_allowed", "rec_out"],
     "K": ["model", "sleeper", "implied", "dome", "wind", "cold"],
@@ -56,6 +59,34 @@ LABELS = {
     "opp_allowed": "Opponent's points allowed to position (x avg)", "vacated": "Vacated targets/carries (pts)",
     "rec_out": "Share of team targets out injured",
 }
+LABELS.update({
+    "snap4": "Snap share (last 4 healthy games)", "snap_x_imp": "Snap share x team implied points",
+    "opp_x_imp": "Opportunity share x team implied points",
+    "form_ratio": "Form: last 2 vs last 6 games", "form_x_opp": "Form x opponent allowed",
+    "tgt_slope": "Target-share trend (per game)", "snap_slope": "Snap-share trend (per game)",
+    "rz_slope": "Red-zone trend (per game)", "cov_edge": "Man/zone matchup (pts)",
+    "calib": "Median calibration",
+    "playoff_prob": "Team playoff odds", "late_cold": "Freezing, Week 14+",
+    "elim_late": "Team eliminated, Week 13+", "rookie_late": "Rookie, Week 10+",
+})
+# Challenger variable groups (scripts/challengers.py): not in the champion's
+# factors until one beats it walk-forward by the promotion rule.
+CHALLENGER_GROUPS = {
+    # The user's: recent form against the coming matchup, usage trends, man/zone.
+    "form": {"positions": ("RB", "WR", "TE"), "factors": ["form_ratio", "form_x_opp"]},
+    "trend": {"positions": ("RB", "WR", "TE"), "factors": ["tgt_slope", "snap_slope", "rz_slope"]},
+    "coverage": {"positions": ("RB", "WR", "TE"), "factors": ["cov_edge"]},
+    # Team situation leads (reports/team_state.md): biased vs our baseline, not yet earned.
+    "contender": {"positions": ("QB",), "factors": ["playoff_prob"]},
+    "late_cold": {"positions": ("K",), "factors": ["late_cold"]},
+    "elim_late": {"positions": ("DEF",), "factors": ["elim_late"]},
+    "rookie_late": {"positions": ("WR",), "factors": ["rookie_late"]},
+}
+# "own" designs predict the conditional median (MAE rewards it; fringe players'
+# points are skewed): an offset per projection bin, from training rows only.
+CALIBRATE_OWN = True
+CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
+SNAP_DEFAULT = 0.6  # no snap data for the window (name mismatch): a typical skill-player share
 RIDGE = 1.0
 # Training switches the weekly wrap experiments with (see wrap.py). Off by default.
 RECENCY_HALF_LIFE: float | None = None   # weeks: within the current season, recent weeks count more
@@ -90,6 +121,34 @@ class Universe:
         self.pfr = {s: F.pfr_advanced(f, s, current, pfr_map) for s in self.raw}
         self.cache = {}
         self._depth, self._pplay = {}, {}
+        self._cov = None
+        self._draft = None
+
+    def draft_year(self, gsis: str | None) -> int | None:
+        """Draft year by gsis id (DynastyProcess ID map), for rookie flags."""
+        if self._draft is None:
+            import csv
+            self._draft = {}
+            path = self.f.cache_dir / "db_playerids.csv"
+            if path.exists():
+                with path.open(newline="") as fh:
+                    for r in csv.DictReader(fh):
+                        if r.get("gsis_id") not in (None, "", "NA") and r.get("draft_year") not in (None, "", "NA"):
+                            self._draft[r["gsis_id"]] = int(float(r["draft_year"]))
+        return self._draft.get(gsis) if gsis else None
+
+    @property
+    def cov(self) -> COV.Coverage:
+        """Man/zone coverage (2023+; seasons without participation data are neutral)."""
+        if self._cov is None:
+            data = {}
+            for s in range(COV.FIRST, self.current + 1):
+                try:
+                    data[s] = COV.aggregates(self.f, s, self.current)
+                except Exception:  # noqa: BLE001  (a missing season only removes the signal)
+                    data[s] = {"available": False}
+            self._cov = COV.Coverage(data)
+        return self._cov
 
     def depth(self, s):
         if s not in self._depth:
@@ -206,6 +265,42 @@ def committee(ctx: Ctx, team: str, week: int) -> float:
     return 1.0 if allc and max(tot.values()) / allc < 0.55 else 0.0
 
 
+def _slope(vals: list[float]) -> float:
+    """Least-squares slope per game, oldest to newest; 0 with under 3 games."""
+    n = len(vals)
+    if n < 3:
+        return 0.0
+    mx = (n - 1) / 2
+    my = sum(vals) / n
+    den = sum((i - mx) ** 2 for i in range(n))
+    return sum((i - mx) * (v - my) for i, v in enumerate(vals)) / den
+
+
+def usage_form(U: Universe, prof: dict, gsis: str, s: int, scoring: dict) -> dict:
+    """Point-in-time usage, form and trend factors from the role window (the
+    last four healthy games: games he left hurt and inflated roles are already
+    left out by model.role) and this season's healthy games."""
+    from model import total_points
+    win = prof["role"]["window"]
+    snaps = [g["snap"] for g in win if g.get("snap") is not None]
+    opp = sum(g["targets"] + g["carries"] for g in win)
+    team = sum(g["team_tgt"] + g["team_car"] for g in win)
+    chron = list(reversed(win))
+    rz_of = lambda g: (U.pbp.get(g["season"], {}).get("rz") or {}).get(f"{gsis}|{g['week']}", 0)  # noqa: E731
+    pts = [total_points(g["row"], scoring, prof["pos"]) for g in prof["role"]["games"]
+           if g.get("healthy") and g.get("row") and g["season"] == s]
+    if len(pts) >= 3:
+        l2, l6 = sum(pts[:2]) / 2, sum(pts[:6]) / len(pts[:6])
+        ratio = max(0.5, min(2.0, (l2 + 2.0) / (l6 + 2.0)))
+    else:
+        ratio = 1.0
+    return {"snap4": sum(snaps) / len(snaps) if snaps else SNAP_DEFAULT,
+            "opp_share": opp / team if team else 0.0, "form_ratio": ratio,
+            "tgt_slope": _slope([g["share"] for g in chron]),
+            "snap_slope": _slope([g["snap"] for g in chron if g.get("snap") is not None]),
+            "rz_slope": _slope([float(rz_of(g)) for g in chron])}
+
+
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
               only: set[str] | None = None, live: bool = False) -> list[dict]:
     """One row per projectable player for (season, week): factors + actual."""
@@ -241,6 +336,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             if g and st and g not in report:
                 report[g] = ({"IR": "Out", "PUP": "Out", "Sus": "Out"}.get(st, st), None)
     prev_xfp = U.xfp.get(s - 1)
+    try:  # team situation before this week (scripts/team_state.py); neutral if unavailable
+        import team_state as TS
+        tstate = TS.team_state(U, s, w)
+    except Exception:  # noqa: BLE001
+        tstate = {}
     allowed = opp_allowed(d, U.scoring, w)
     vac = vacated(d, report, w)
     implied_all = []
@@ -265,7 +365,12 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 "rec_out": vac.get(team, (0, 0, []))[0],
                 "wind": wx["wind"], "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
                 "short_rest": 1.0 if rest is not None and rest < 6 else 0.0, "coach": lean.get(team, 0.0),
-                "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"), **row}
+                "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "playoff_prob": (tstate.get(team) or {}).get("playoff_prob", 0.5),
+                "elim_late": 1.0 if (w >= 13 and (tstate.get(team) or {}).get("eliminated")) else 0.0,
+                "late_cold": 1.0 if (w >= 14 and wx["temp_f"] < 32) else 0.0,
+                "rookie_late": 1.0 if (w >= 10 and row.get("gsis") and U.draft_year(row.get("gsis")) == s) else 0.0,
+                **row}
 
     rows = []
     # Skill players and QBs: everyone with a game in the last four team weeks.
@@ -319,10 +424,18 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                      + x["exp_carries"] * (1 / (1 - vc_mine) - 1) * prof["ppc"]) if (share or cshare) else 0.0
             row.update(vol=x["exp_pts"], vacated=boost, depth1=1.0 if rk == 1 else 0.0, depth3p=1.0 if (rk or 2) >= 3 else 0.0,
                        committee=committee(ctx, team, w) if pos == "RB" else 0.0, depth_rank=rk,
-                       exp_targets=x["exp_targets"], share=prof["role"]["share"])
+                       exp_targets=x["exp_targets"], share=prof["role"]["share"],
+                       **usage_form(U, prof, gsis, s, U.scoring),
+                       cov_edge=U.cov.edge(gsis, games[team]["opp"], s, w, x["exp_targets"]))
         if row["recent"] is None and pos == "QB":
             continue
-        rows.append(common(team, row))
+        row = common(team, row)
+        if pos in SKILL:
+            # Products need the game's implied points and the opponent, set by common().
+            row["snap_x_imp"] = row["snap4"] * row["implied"]
+            row["opp_x_imp"] = row.pop("opp_share") * row["implied"]
+            row["form_x_opp"] = row["form_ratio"] * row["opp_allowed"]
+        rows.append(row)
 
     # Kickers and defenses
     kickers = {}
@@ -404,6 +517,12 @@ DESIGN_NOTES = {
 SELECTION = ROOT / "reports" / "design_selection.json"
 
 
+def design_note(design: str) -> str:
+    base, *groups = design.split("+")
+    note = DESIGN_NOTES.get(base, base)
+    return note + "".join(f" + {g}" for g in groups)
+
+
 def base_value(r: dict) -> float | None:
     g = group_of(r["pos"])
     return r.get("vol") if g == "skill" else r.get("model") if g in ("K", "DEF") else r.get("recent")
@@ -421,6 +540,17 @@ def spec(design: str, pos: str, helped: dict | None = None):
     """(model key, positions it is fitted on, factor names), or ("raw", field)."""
     g = group_of(pos)
     members = tuple(p for p, gg in GROUPS.items() if gg == g)
+    if "+" in design:
+        # A design plus challenger groups, e.g. "all+form" or "own+coverage+trend".
+        # A raw design (Sleeper as is) gains groups as Sleeper recalibrated + the groups.
+        base, *groups = design.split("+")
+        sp = spec(base, pos, helped)
+        if sp[0] == "raw":
+            sp = spec("sleeper", pos, helped)
+        key, mem, names = sp
+        for grp in groups:
+            names = names + [n for n in CHALLENGER_GROUPS.get(grp, {}).get("factors", []) if n not in names]
+        return (key + tuple("+" + g for g in groups), mem, names)
     if design == "raw_sleeper":
         return ("raw", "sleeper")
     if design == "raw_model":
@@ -437,6 +567,10 @@ def spec(design: str, pos: str, helped: dict | None = None):
         names = [n for n in FACTORS[g] if (helped or {}).get(f"{g}.{n}", {}).get("keep")] or ["sleeper"]
         return (("helped", g), members, names)
     return (("all", g), members, FACTORS[g])
+
+
+def calib_bin(v: float) -> int:
+    return sum(1 for e in CALIB_EDGES if v >= e)
 
 
 def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> dict:
@@ -494,6 +628,31 @@ class Models:
     def __init__(self, rows: list[dict], current: int, helped: dict | None = None, drop: dict | None = None):
         self.rows, self.current, self.helped, self.drop = rows, current, helped or {}, drop or {}
         self.fitted = {}
+        self._offsets = {}
+
+    @staticmethod
+    def _raw(m: dict, r: dict) -> tuple[float, list[dict]]:
+        x = _vector(r, m["names"])
+        contrib, val = [], m["beta"][0]
+        for i, n in enumerate(m["names"]):
+            c = m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i]
+            val += c
+            contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
+        return max(val, 0.0), contrib
+
+    def offsets(self, key, m: dict, positions: tuple) -> dict:
+        """Median of (actual - prediction) per (position, projection bin) on the
+        training rows of this season and last (point-in-time: rows are all before
+        the predicted week). Bins with under 30 rows get no offset."""
+        if key not in self._offsets:
+            res = defaultdict(list)
+            for r in self.rows:
+                if (r["season"] >= self.current - 1 and r["pos"] in positions and r.get("played")
+                        and r.get("actual") is not None):
+                    v, _ = self._raw(m, r)
+                    res[(r["pos"], calib_bin(v))].append(r["actual"] - v)
+            self._offsets[key] = {k: statistics.median(v) for k, v in res.items() if len(v) >= 30}
+        return self._offsets[key]
 
     def predict(self, r: dict, design: str) -> tuple[float | None, list[dict], float]:
         """(value if he plays, factor contributions, intercept)."""
@@ -513,13 +672,14 @@ class Models:
         m = self.fitted[key]
         if not m:
             return None, [], 0.0
-        x = _vector(r, m["names"])
-        contrib, val = [], m["beta"][0]
-        for i, n in enumerate(m["names"]):
-            c = m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i]
-            val += c
-            contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
-        return max(val, 0.0), contrib, round(m["beta"][0], 2)
+        val, contrib = self._raw(m, r)
+        if CALIBRATE_OWN and design.split("+")[0] in ("own", "own_split"):
+            off = self.offsets(key, m, positions).get((r["pos"], calib_bin(val)), 0.0)
+            if off:
+                contrib = contrib + [{"factor": "calib", "label": LABELS["calib"], "value": round(off, 2),
+                                      "points": round(max(val + off, 0.0) - val, 2)}]
+                val = max(val + off, 0.0)
+        return val, contrib, round(m["beta"][0], 2)
 
     def importance(self, choice: dict) -> dict:
         """Points moved by a one-standard-deviation change in each factor, per position."""
@@ -527,11 +687,11 @@ class Models:
         for pos in ("QB", "RB", "WR", "TE", "K", "DEF"):
             sp = spec(choice.get(pos, "all"), pos, self.helped)
             if sp[0] == "raw":
-                out[pos] = {"design": DESIGN_NOTES[choice.get(pos)], "factors": []}
+                out[pos] = {"design": DESIGN_NOTES.get(choice.get(pos), choice.get(pos)), "factors": []}
                 continue
             m = self.fitted.get((sp[0], tuple(sp[2])))
             if m:
-                out[pos] = {"design": DESIGN_NOTES[choice.get(pos, "all")], "factors": sorted(
+                out[pos] = {"design": design_note(choice.get(pos, "all")), "factors": sorted(
                     [{"factor": n, "label": LABELS.get(n, n), "points_per_sd": round(m["beta"][i + 1], 2)}
                      for i, n in enumerate(m["names"])], key=lambda x: -abs(x["points_per_sd"]))}
         return out
@@ -578,12 +738,36 @@ def evaluate(U: Universe, weeks: list[int], drop: dict | None = None, verbose: b
     return out
 
 
+def use_numpy() -> bool:
+    """Offline scripts only (selection, backtests, challengers CLI): solve the
+    same normal equations with numpy when it is installed. Runtime stays stdlib."""
+    try:
+        import numpy as np
+    except ImportError:
+        return False
+    import model
+
+    def wls(rows, ys, ws):
+        if not rows:
+            return None
+        X, y, w = np.asarray(rows, float), np.asarray(ys, float), np.asarray(ws, float)
+        A = (X * w[:, None]).T @ X
+        try:
+            return list(np.linalg.solve(A, (X * w[:, None]).T @ y))
+        except np.linalg.LinAlgError:
+            return None
+    model.wls = wls
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["build", "evaluate", "pack"])
     ap.add_argument("seasons", nargs="?", default=None)
     ap.add_argument("--weeks", default="2-10")
+    ap.add_argument("--rebuild", action="store_true", help="build: ignore cached rows")
     args = ap.parse_args()
+    use_numpy()
     cfg = json.loads((ROOT / "config.json").read_text())
     f = Fetcher()
     league = f.sleeper(f"/league/{cfg['league_id']}")
@@ -600,6 +784,8 @@ def main():
                                                  and kickoff_utc(g).timestamp() < time.time() - 4 * 3600)
             for w in range(2, last + 1):
                 t = time.time()
+                if args.rebuild:
+                    (f.cache_dir / f"matrix_rows_{s}_{w:02d}.json").unlink(missing_ok=True)
                 rows = cached_rows(U, s, w)
                 print(f"{s} W{w}: {len(rows)} rows ({time.time() - t:.0f}s)", flush=True)
         return
@@ -635,7 +821,9 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
 PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "played", "p_play", "status",
              "practice", "vol", "sleeper", "recent", "xfp", "rz", "gl", "implied", "opp_implied", "coach",
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
-             "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out")
+             "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",
+             "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
+             "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late")
 
 
 def pack(U: Universe, season: int) -> None:
@@ -673,7 +861,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
-            "intercept": intercept, "design": DESIGN_NOTES.get(design, design), "status": r.get("status"),
+            "intercept": intercept, "design": design_note(design), "status": r.get("status"),
             "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
             "committee": r.get("committee"), "coach": r.get("coach"),
         }

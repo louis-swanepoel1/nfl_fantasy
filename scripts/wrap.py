@@ -17,6 +17,7 @@ import json
 import statistics
 import time
 from collections import defaultdict
+from pathlib import Path
 
 import matrix as M
 import stats as ST
@@ -212,7 +213,8 @@ def walk_forward(U: M.Universe, season: int, weeks: list[int], choice: dict, hel
         have = w
         rows = M.cached_rows(U, season, w)
         base = M.Models(train, season, helped)
-        preds = [{d: base.predict(r, d)[0] for d in M.DESIGNS} for r in rows]
+        designs = list(dict.fromkeys(list(M.DESIGNS) + list(choice.values())))
+        preds = [{d: base.predict(r, d)[0] for d in designs} for r in rows]
         alt = [dict() for _ in rows]
         for key, _, apply in configs:
             apply()
@@ -274,7 +276,7 @@ def compare(records: list[dict], done: int, choice: dict, configs=EXPERIMENTS) -
         for d in M.DESIGNS:
             if d != cur:
                 cands.append({"id": f"design_{pos}_{d}", "kind": "design",
-                              "change": f"{pos}: switch from '{M.DESIGN_NOTES[cur]}' to '{M.DESIGN_NOTES[d]}'",
+                              "change": f"{pos}: switch from '{M.design_note(cur)}' to '{M.DESIGN_NOTES[d]}'",
                               "positions": [pos], "_rows": lambda r, pos=pos: r["pos"] == pos,
                               "_new": lambda r, d=d: r["pred"][d]})
     for key, text, _ in configs:
@@ -315,12 +317,29 @@ def compare(records: list[dict], done: int, choice: dict, configs=EXPERIMENTS) -
     return out, ctrl
 
 
-def season_scorecard(records: list[dict], choice: dict) -> dict:
+def published_by_week(ledger_dir, season: int, weeks) -> dict:
+    """{week: {sleeper id: ledger record}} for weeks the prediction ledger holds."""
+    if not ledger_dir:
+        return {}
+    import ledger
+    out = {}
+    for w in weeks:
+        rec = ledger.load(Path(ledger_dir), season, w)
+        if rec and rec.get("players"):
+            out[w] = rec["players"]
+    return out
+
+
+def season_scorecard(records: list[dict], choice: dict, ledger_dir=None) -> dict:
     """The board's chosen projections (chance of playing x value if he plays)
     graded against what happened: every player-week someone projected for 3+,
     including the ones who sat (they score 0). A player with no Sleeper id
-    ("unmatched") has no known outcome, so he isn't graded rather than scored 0."""
-    rows = []
+    ("unmatched") has no known outcome, so he isn't graded rather than scored 0.
+    Where the prediction ledger holds what the board published before kickoff,
+    that number is graded ("published"); otherwise the point-in-time
+    recomputation ("recomputed")."""
+    pub = published_by_week(ledger_dir, records[0]["season"], {r["week"] for r in records}) if records else {}
+    rows, source = [], {"published": 0, "recomputed": 0}
     for r in records:
         v = _chosen(r, choice)
         if v is None or max(v, r["sleeper"] or 0, r["base"] or 0) < MIN_PROJ:
@@ -328,26 +347,34 @@ def season_scorecard(records: list[dict], choice: dict) -> dict:
         if r["actual"] is None and not r.get("sleeper_id"):
             continue
         pp = r["p_play"] if r["p_play"] is not None else 1.0
+        proj, src = v * pp, "recomputed"
+        e = pub.get(r["week"], {}).get(r.get("sleeper_id"))
+        if e and e.get("exp_pts") is not None:
+            proj, src = e["exp_pts"], "published"
+            pp = e["p_play"] if e.get("p_play") is not None else pp
+        source[src] += 1
         rows.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "played": r["played"],
-                     "p_play": pp, "projection": v * pp,
+                     "p_play": pp, "projection": proj, "source": src,
                      "actual": r["actual"] if (r["played"] and r["actual"] is not None) else 0.0,
                      "cluster": r["cluster"]})
-    return ST.scorecard(rows)
+    card = ST.scorecard(rows)
+    card["source"] = source
+    return card
 
 
-def experiments(U: M.Universe, season: int, done: int) -> tuple[list[dict], dict, dict]:
+def experiments(U: M.Universe, season: int, done: int, ledger_dir=None) -> tuple[list[dict], dict, dict]:
     """(experiments, control, season scorecard), walk-forward over weeks 2..done."""
     choice, helped = M.load_selection()
     records = walk_forward(U, season, windows_for(done)["season so far"], choice, helped)
     exp, control = compare(records, done, choice)
-    return exp, control, season_scorecard(records, choice)
+    return exp, control, season_scorecard(records, choice, ledger_dir)
 
 
 # ---------------------------------------------------------------------------
 # The wrap
 # ---------------------------------------------------------------------------
 def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dict, scoring: dict,
-          season: int, week: int, run_experiments: bool = True) -> dict:
+          season: int, week: int, run_experiments: bool = True, ledger_dir=None) -> dict:
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
     if cache.exists() and time.time() - cache.stat().st_mtime < 24 * 3600:
         return json.loads(cache.read_text())
@@ -486,10 +513,17 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         upper.append({"reason": reason, "share_of_error_pct": pct_err, "idea": idea,
                       "ceiling_pct": round(pct_err / 2, 1),
                       "note": "Ceiling if half of this error were removed; not measured."})
-    exp, control, card = experiments(U, season, week) if run_experiments else ([], None, None)
+    exp, control, card = experiments(U, season, week, ledger_dir) if run_experiments else ([], None, None)
+    champions = None
+    if run_experiments:
+        try:  # champion vs challengers (scripts/challengers.py): decisions are logged
+            import challengers
+            champions = challengers.run(U, season, week, ledger_dir=ledger_dir, log=True)
+        except Exception as e:  # noqa: BLE001  (the wrap stands without it)
+            champions = {"error": f"{type(e).__name__}: {e}"}
 
     out = {"season": season, "week": week, "lineup": lineup, "players": players, "scenarios": scen,
            "accuracy": accuracy, "biggest_misses": biggest, "error_by_reason_pct": share,
-           "experiments": exp, "control": control, "scorecard": card, "ideas": upper}
+           "experiments": exp, "control": control, "scorecard": card, "challengers": champions, "ideas": upper}
     cache.write_text(json.dumps(out))
     return out
