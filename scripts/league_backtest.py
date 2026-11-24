@@ -270,6 +270,14 @@ def write_report(s: dict) -> None:
                        ("Projections only, 2025", "projections_only_confirm")):
         p = s["all_weeks"][key]
         w(f"| {label} | {p['playoff']['skill']:+.0%} | {p['bye']['skill']:+.0%} | {p['title']['skill']:+.0%} |")
+    po, poc = s["all_weeks"]["projections_only"], s["all_weeks"]["projections_only_confirm"]
+    w(f"\nPlainly: the setting chosen on 2023–2024 (wide strength uncertainty, half-weight on form) did **not** "
+      f"hold up on 2025, where projections alone scored better on all three (playoffs {poc['playoff']['skill']:+.0%} "
+      f"vs {c['playoff']['skill']:+.0%}, bye {poc['bye']['skill']:+.0%} vs {c['bye']['skill']:+.0%}, title "
+      f"{poc['title']['skill']:+.0%} vs {c['title']['skill']:+.0%}). Over all three seasons the two are close on "
+      f"playoffs and bye and projections alone are better on the title ({po['title']['skill']:+.0%} vs "
+      f"{a['title']['skill']:+.0%}). With three seasons no setting is clearly best; the protocol keeps the 2023–24 "
+      "choice, and the grid will be re-run as 2026 finishes.")
     w("\nThe league mate's tool reports +21% (playoffs), +10% (bye) and +8% (title) against the same kind of naive "
       "baseline; its sample and as-of weeks aren't stated, so the comparison is loose.\n")
     w("| As of week | " + " | ".join(s["by_week"]) + " |")
@@ -302,4 +310,7 @@ def write_report(s: dict) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["report"]:  # rewrite the report from the last run's cached summary
+        write_report(json.loads((SF.CACHE / "sim_league_backtest.json").read_text()))
+    else:
+        main()

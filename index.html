@@ -104,6 +104,10 @@ nav button { padding: 10px 4px; min-width: 0; }
 .span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
 .span.them i, .span.them b { background: var(--muted); }
 .range { margin: 4px 0 2px; }
+.lrange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-top: 3px; }
+.lrange .meta { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.span.mini { height: 6px; margin: 0; }
+.span.mini b { top: -2px; bottom: -2px; width: 2px; }
 .range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -171,13 +175,21 @@ function render(b) {
 
   // ---- This week -------------------------------------------------------
   const cur = new Set(b.players.filter(p => !["BN", "IR"].includes(p.slot)).map(p => p.id));
+  // Each starter's floor-ceiling (10th-90th percentile) on one shared scale, median ticked.
+  const lineupMax = Math.max(1, ...b.lineup.map(l => (P[l.player_id]?.range?.p90) || 0));
   const lineupRows = b.lineup.map(l => {
     const p = P[l.player_id];
     if (!p) return `<tr><td class="slot">${esc(l.slot)}</td><td class="empty">No eligible player</td><td></td></tr>`;
     const ch = cur.has(p.id) ? "" : `<div class="change">Start (bench in Sleeper)</div>`;
     const warn = p.flags.filter(f => f.level === "high" || f.code === "injury").length ? " ⚠︎" : "";
+    const game = p.opp ? `${esc(p.team)} ${p.home ? "v" : "@"} ${esc(p.opp)}` : `${esc(p.team ?? "")} BYE`;
+    const r = p.range;
+    const x = v => Math.max(0, Math.min(100, (v / lineupMax) * 100));
+    const bar = r && r.p10 != null && r.p90 != null ? `<div class="lrange"><div class="span mini" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}">
+        <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
+        <span class="meta">${n1(r.p10)}–${n1(r.p90)}</span></div>` : "";
     return `<tr><td class="slot">${esc(l.slot)}</td>
-      <td><b>${esc(p.name)}</b>${warn} <span class="meta">${esc(p.pos)} ${esc(p.team)} · ${p.kickoff_utc ? short(p.kickoff_utc) : "BYE"}</span>${ch}</td>
+      <td><b>${esc(p.name)}</b>${warn} <span class="meta">${esc(p.pos)} · ${game} · ${p.kickoff_utc ? short(p.kickoff_utc) : "no game"}</span>${bar}${ch}</td>
       <td class="num">${p.exp_pts != null ? n1(p.exp_pts) + " pts" : '<span class="meta">kept</span>'}</td></tr>`;
   }).join("");
   const started = new Set(b.lineup.map(l => l.player_id));
@@ -234,7 +246,7 @@ function render(b) {
   document.getElementById("week").innerHTML = `${matchupCard(b.matchup, b.team)}
     <section class="card"><h2>Suggested lineup</h2><table class="lineup">${lineupRows}</table>
       ${benchNow.length ? `<p class="meta">Bench vs your Sleeper lineup: ${benchNow.join(", ")}</p>` : ""}
-      <p class="legend">RB/WR/TE ranked on expected targets × team pass volume, then expected points. QB/K/DEF kept as set in Sleeper unless unavailable. Check news before each lock.</p></section>
+      <p class="legend">QB, RB, WR and TE ranked by the decision matrix: points if he plays × chance he plays. K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Bars run from floor to ceiling (10th–90th percentile), median marked. Check news before each lock.</p></section>
     <section class="card"><h2>Late swap</h2>${swaps}</section>
     ${modelCard(b.model)}
     <section class="card"><h2>Roster</h2>${cards}
@@ -264,7 +276,21 @@ function adjLine(p) {
     `<span class="chip ${a.pct > 0 ? "up" : "down"}" title="${esc(a.detail || "")}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${a.detail ? ` <span class="meta">· ${esc(a.detail)}</span>` : ""}</span>`);
   const q = p.qb;
   const qb = q && q.starter ? `<div class="meta">QB: ${esc(q.starter)}${q.new_qb ? " · new starter" : ""}${q.quality != null ? ` · quality ${Number(q.quality).toFixed(2)}×` : ""}${q.player_delta != null && Math.abs(q.player_delta) >= 0.05 ? ` · ${q.player_delta > 0 ? "+" : "−"}${Math.abs(q.player_delta).toFixed(1)} pts for him` : ""}</div>` : "";
-  return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb;
+  return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb + teamState(p.team_state, p.team);
+}
+
+// His NFL team's situation (display only): clinched / eliminated / playoff odds, rest and tank signals.
+function teamState(t, team) {
+  if (!t || typeof t !== "object") return "";
+  const b = [];
+  if (t.clinched) b.push(["good", t.seed_locked ? "clinched, seed locked: starters may rest" : "clinched playoffs"]);
+  else if (t.eliminated) b.push(["medium", "eliminated"]);
+  else if (t.playoff_prob != null) b.push(["info", `NFL playoff odds ${Math.round(t.playoff_prob * 100)}%`]);
+  if (t.tank_signal != null && t.tank_signal >= 0.5) b.push(["medium", "draft-position race"]);
+  if (t.bother) b.push(["medium", "in a world of bother"]);
+  if (typeof t.form === "number" && Math.abs(t.form) >= 3) b.push([t.form > 0 ? "good" : "medium", `form ${t.form > 0 ? "+" : "−"}${Math.abs(t.form).toFixed(1)} pts/game`]);
+  return b.length ? `<div class="chips"><span class="meta">${esc(team || "Team")}:</span>${b.map(([lvl, txt]) =>
+    `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
 }
 
 // League tab: standings with playoff, bye and title odds, and my remaining weeks.

@@ -64,9 +64,13 @@ class Season(unittest.TestCase):
         means = {t: 110.0 for t in TEAMS}
         means[5] = 140.0
         results, schedule, dists = season(3, means=means)
-        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7)
+        # Projections trusted fully (no strength uncertainty, no form blend): the mechanics.
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7, tau=6.0, blend=0.0)
         self.assertGreater(r["teams"][5]["playoff_prob"], 0.85)
         self.assertGreater(r["teams"][5]["title_prob"], 0.2)
+        # With the live defaults (wide strength uncertainty) still the clear favourite.
+        d = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7)
+        self.assertEqual(max(d["teams"], key=lambda t: d["teams"][t]["title_prob"]), 5)
 
     def test_seeded_determinism(self):
         results, schedule, dists = season(5)

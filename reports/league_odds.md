@@ -24,6 +24,8 @@ Skill = 1 − Brier / naive Brier (naive: 6/12 playoffs, 2/12 bye, 1/12 title); 
 | Projections only (τ 0, b 0), all weeks 2023–25 | +25% | +16% | +10% |
 | Projections only, 2025 | +46% | +29% | +18% |
 
+Plainly: the setting chosen on 2023–2024 (wide strength uncertainty, half-weight on form) did **not** hold up on 2025, where projections alone scored better on all three (playoffs +46% vs +38%, bye +29% vs +18%, title +18% vs +5%). Over all three seasons the two are close on playoffs and bye and projections alone are better on the title (+10% vs +5%). With three seasons no setting is clearly best; the protocol keeps the 2023–24 choice, and the grid will be re-run as 2026 finishes.
+
 The league mate's tool reports +21% (playoffs), +10% (bye) and +8% (title) against the same kind of naive baseline; its sample and as-of weeks aren't stated, so the comparison is loose.
 
 | As of week | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |

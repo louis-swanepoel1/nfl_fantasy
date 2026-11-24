@@ -86,6 +86,9 @@ class Page(unittest.TestCase):
                         "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000,
                         "unprojected": ["999"]}
         self.assertGreater(ranged, 3)
+        by_id = {p["id"]: p for p in b["players"]}
+        lined = sum(1 for l in b["lineup"] if by_id.get(l["player_id"], {}).get("range"))
+        self.assertGreater(lined, 3)  # floor-ceiling bars in the suggested lineup rows
         # Situational adjustments and the player's quarterback on roster cards.
         skill = [p for p in b["players"] if p["pos"] in ("WR", "TE", "RB")]
         skill[0]["adjustments"] = [
@@ -94,6 +97,10 @@ class Page(unittest.TestCase):
             {"label": "Weather", "pct": -2.0, "points": -0.3, "detail": "wind 21 mph"}]
         skill[0]["qb"] = {"starter": "Fernando Mendoza", "new_qb": True, "quality": 0.85, "player_delta": -1.2}
         skill[1]["qb"] = {"starter": "Patrick Mahomes", "new_qb": False, "quality": 1.12, "player_delta": None}
+        skill[0]["team_state"] = {"playoff_prob": 0.34, "eliminated": False, "clinched": False, "seed_locked": False,
+                                  "tank_signal": 0.0, "form": -4.2, "bother": True, "draft_slot_proj": 14.2}
+        skill[1]["team_state"] = {"playoff_prob": 1.0, "eliminated": False, "clinched": True, "seed_locked": True,
+                                  "tank_signal": 0.0, "form": 1.0, "bother": False}
         # League odds (League tab).
         teams = [{"roster_id": i, "team": ("Questionable at Best" if i == 11 else f"A Rather Long Team Name {i}"),
                   "me": i == 11, "rank_now": i, "wins_now": 22 - i, "losses_now": i, "points_for_now": 1400 - 10 * i,
@@ -107,7 +114,12 @@ class Page(unittest.TestCase):
                             "backtest": {"tau": 12, "skill_all_weeks": {"playoff": 0.27, "bye": 0.2, "title": 0.1}}}
         self.render(b, "matchup + league", {
             "week": ["Matchup vs"], "tabs": [["League", ["Playoff odds", "Your remaining weeks"]]],
-            "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 3, "#league tr.me": 1}})
+            "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 1,
+                      "#week table.lineup .lrange": lined}})
+        # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
+        html = (ROOT / "index.html").read_text()
+        self.assertNotIn("QB/K/DEF kept", html)
+        self.assertIn("K and DEF kept as set in Sleeper", html)
         # Without the fields nothing is drawn (and nothing breaks): covered by test_full_board.
 
     def test_waivers_failed_board(self):

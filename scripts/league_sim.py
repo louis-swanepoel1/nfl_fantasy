@@ -32,8 +32,8 @@ from collections import defaultdict
 
 import sim
 
-TAU = 6.0               # points a week: spread of true team strength around its projection (see league_backtest.py)
-BLEND = 0.0             # share of the gap between scoring so far and projection kept (see blend_form)
+TAU = 48.0              # points a week: season-long strength uncertainty, chosen on 2023-2024 (league_backtest.py)
+BLEND = 0.5             # share of the gap between scoring so far and projection kept (see blend_form)
 SLOT_ELIGIBLE = {
     "QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
     "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
