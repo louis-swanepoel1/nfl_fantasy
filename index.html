@@ -83,6 +83,17 @@ table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
 .bar i { display: block; height: 100%; background: var(--accent); }
 details.why { margin-top: 6px; }
 details.why summary { color: var(--accent); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.chip { font-size: 12px; border-radius: 6px; padding: 1px 6px; background: var(--info-bg); color: var(--info); max-width: 100%; overflow-wrap: anywhere; }
+.chip.up { background: var(--good-bg); color: var(--start); }
+.chip.down { background: var(--med-bg); color: var(--med); }
+.chip .meta { font-size: 12px; color: inherit; opacity: .8; }
+table.league { table-layout: fixed; }
+table.league th:first-child { width: 44%; }
+table.league td.lt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.league th, table.league td { padding-left: 3px; padding-right: 3px; }
+.rk { display: inline-block; min-width: 1.4em; color: var(--muted); font-size: 12px; }
+nav button { padding: 10px 4px; min-width: 0; }
 .winline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .winbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 6px 0 10px; }
 .winbar i { display: block; background: var(--accent); }
@@ -109,11 +120,13 @@ details.why summary { color: var(--accent); font-size: 13px; }
     <button role="tab" aria-selected="false" data-tab="byes">Byes</button>
     <button role="tab" aria-selected="false" data-tab="waivers">Waivers</button>
     <button role="tab" aria-selected="false" data-tab="wrap">Wrap</button>
+    <button role="tab" aria-selected="false" data-tab="league" hidden>League</button>
   </nav>
   <div id="week"></div>
   <div id="byes" hidden></div>
   <div id="waivers" hidden></div>
   <div id="wrap" hidden></div>
+  <div id="league" hidden></div>
 </main>
 <script>
 const TZ = "Africa/Johannesburg";
@@ -128,7 +141,7 @@ const sgn = x => x == null ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
-  for (const id of ["week", "byes", "waivers", "wrap"]) document.getElementById(id).hidden = b.dataset.tab !== id;
+  for (const id of ["week", "byes", "waivers", "wrap", "league"]) document.getElementById(id).hidden = b.dataset.tab !== id;
   try { localStorage.setItem("tab", b.dataset.tab); } catch (e) {}
 });
 try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
@@ -215,7 +228,7 @@ function render(b) {
         <span class="badge">${esc(p.slot)}</span>${started.has(p.id) ? '<span class="badge start">START</span>' : ""}</div>
         <div class="meta">${esc(p.pos)} · ${esc(p.team ?? "")}</div></div>
       <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}${rosLine}</div>
-      ${stats}${rangeBar(p.range, rangeMax)}${flags}${why}</div>`;
+      ${stats}${rangeBar(p.range, rangeMax)}${adjLine(p)}${flags}${why}</div>`;
   }).join("");
 
   document.getElementById("week").innerHTML = `${matchupCard(b.matchup, b.team)}
@@ -241,6 +254,46 @@ function render(b) {
 
   renderWaivers(b.waivers);
   renderWrap(b.wrap);
+  renderLeague(b.league_odds);
+}
+
+// Situational adjustments (game script, matchup, injuries around him, weather)
+// and his quarterback, as one compact line under the stats.
+function adjLine(p) {
+  const chips = (p.adjustments || []).filter(a => a && a.pct != null).map(a =>
+    `<span class="chip ${a.pct > 0 ? "up" : "down"}" title="${esc(a.detail || "")}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${a.detail ? ` <span class="meta">· ${esc(a.detail)}</span>` : ""}</span>`);
+  const q = p.qb;
+  const qb = q && q.starter ? `<div class="meta">QB: ${esc(q.starter)}${q.new_qb ? " · new starter" : ""}${q.quality != null ? ` · quality ${Number(q.quality).toFixed(2)}×` : ""}${q.player_delta != null && Math.abs(q.player_delta) >= 0.05 ? ` · ${q.player_delta > 0 ? "+" : "−"}${Math.abs(q.player_delta).toFixed(1)} pts for him` : ""}</div>` : "";
+  return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb;
+}
+
+// League tab: standings with playoff, bye and title odds, and my remaining weeks.
+function renderLeague(L) {
+  const btn = document.querySelector('nav [data-tab="league"]');
+  const el = document.getElementById("league");
+  if (!L || !L.teams || !L.teams.length) {
+    btn.hidden = true; el.innerHTML = "";
+    if (btn.getAttribute("aria-selected") === "true") document.querySelector('nav [data-tab="week"]').click();
+    return;
+  }
+  btn.hidden = false;
+  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
+  const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rk">${x.rank_now}</span> ${esc(x.team)}
+      <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now)} pts</div></td>
+      <td class="num">${n1(x.wins)}</td><td class="num">${p0(x.playoff_prob)}</td><td class="num">${p0(x.bye_prob)}</td><td class="num">${p0(x.title_prob)}</td></tr>`).join("");
+  const swing = (L.swing || []).map(s => {
+    const d = s.playoff_if_win != null && s.playoff_if_lose != null ? s.playoff_if_win - s.playoff_if_lose : null;
+    return `<div class="swap"><div class="prow"><b>Week ${s.week} vs ${esc(s.opponent_name || "Roster " + s.opponent)}</b><span class="meta" style="white-space:nowrap">${p0(s.win_prob)} to win</span></div>
+      <div class="meta">Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}</div></div>`;
+  }).join("");
+  const bt = L.backtest;
+  const skill = bt && bt.skill_all_weeks ? ` Tested on 2023–2025, scoring each week's odds on how the season ended: ${["playoff", "bye", "title"].map(k => `${k} odds ${bt.skill_all_weeks[k] > 0 ? "+" : ""}${Math.round(bt.skill_all_weeks[k] * 100)}%`).join(", ")} better (Brier) than naive odds.` : "";
+  el.innerHTML = `<section class="card"><h2>Playoff odds</h2>
+      <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th></tr>${rows}</table>
+      <p class="legend">Wins = projected final wins, median games included (each week every team also plays the league median). Top ${L.playoff_teams} make the playoffs from Week ${L.playoff_week_start}; ties broken on points for.
+      From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}</p></section>
+    ${swing ? `<section class="card"><h2>Your remaining weeks</h2>${swing}<p class="legend">Your playoff and title odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
 }
 
 // Floor-ceiling bar: 10th to 90th percentile of his points, median marked.

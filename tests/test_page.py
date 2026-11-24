@@ -48,7 +48,7 @@ class Page(unittest.TestCase):
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "full")
+        self.render(b, "full", {"noLeague": True})
 
     def test_matrix_board(self):
         """A board built with the decision matrix: factor tables, chance of
@@ -86,7 +86,28 @@ class Page(unittest.TestCase):
                         "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000,
                         "unprojected": ["999"]}
         self.assertGreater(ranged, 3)
-        self.render(b, "matchup", {"week": ["Matchup vs"], "count": {"#week .range": ranged, "#week .winbar": 1}})
+        # Situational adjustments and the player's quarterback on roster cards.
+        skill = [p for p in b["players"] if p["pos"] in ("WR", "TE", "RB")]
+        skill[0]["adjustments"] = [
+            {"label": "Game script", "pct": 4.1, "points": 0.6, "detail": "shootout, total 55.5, underdog by 3.5"},
+            {"label": "Matchup", "pct": -6.3, "points": -0.9, "detail": "opponent allows 0.88x average to the position"},
+            {"label": "Weather", "pct": -2.0, "points": -0.3, "detail": "wind 21 mph"}]
+        skill[0]["qb"] = {"starter": "Fernando Mendoza", "new_qb": True, "quality": 0.85, "player_delta": -1.2}
+        skill[1]["qb"] = {"starter": "Patrick Mahomes", "new_qb": False, "quality": 1.12, "player_delta": None}
+        # League odds (League tab).
+        teams = [{"roster_id": i, "team": ("Questionable at Best" if i == 11 else f"A Rather Long Team Name {i}"),
+                  "me": i == 11, "rank_now": i, "wins_now": 22 - i, "losses_now": i, "points_for_now": 1400 - 10 * i,
+                  "wins": 24.3 - i, "points_for": 1700.0, "playoff_prob": max(0.0, 1 - i / 10), "bye_prob": 0.9 / i,
+                  "title_prob": 0.3 / i} for i in range(1, 13)]
+        b["league_odds"] = {"week": 12, "teams": teams, "n": 10000, "seed": 7, "tau": 12, "playoff_teams": 6,
+                            "playoff_week_start": 15, "median_game": True,
+                            "swing": [{"week": w, "opponent": 3, "opponent_name": "A Rather Long Team Name 3",
+                                       "win_prob": 0.48, "playoff_if_win": 0.71, "playoff_if_lose": 0.42,
+                                       "title_if_win": 0.09, "title_if_lose": 0.05} for w in (12, 13, 14)],
+                            "backtest": {"tau": 12, "skill_all_weeks": {"playoff": 0.27, "bye": 0.2, "title": 0.1}}}
+        self.render(b, "matchup + league", {
+            "week": ["Matchup vs"], "tabs": [["League", ["Playoff odds", "Your remaining weeks"]]],
+            "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 3, "#league tr.me": 1}})
         # Without the fields nothing is drawn (and nothing breaks): covered by test_full_board.
 
     def test_waivers_failed_board(self):
