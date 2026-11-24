@@ -301,7 +301,40 @@ function renderWrap(w) {
   const misses = w.biggest_misses.map(m => `<div class="swap"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson.text)}</div></div>`).join("");
   const recs = w.experiments.filter(e => e.recommend);
   const others = w.experiments.filter(e => !e.recommend).slice(0, 5);
-  const expRow = e => `<div class="swap"><b>${esc(e.change)}</b><div class="meta">Would have been ${Object.entries(e.gain_pct).map(([k, v]) => `${v > 0 ? v + "% more" : Math.abs(v) + "% less"} accurate (${esc(k)})`).join(", ")}</div></div>`;
+  const f1 = x => x == null ? "–" : (+x).toFixed(1);
+  const sgn = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
+  // One window: gain in % of error, ± its standard error (paired, clustered by game) and z; green past 2 SE.
+  const win = (e, k) => {
+    const g = e.gain_pct[k], se = e.se_pct ? e.se_pct[k] : undefined, z = e.z ? e.z[k] : undefined;
+    if (se === undefined) return `${g > 0 ? g + "% more" : Math.abs(g) + "% less"} accurate (${esc(k)})`;
+    const col = z != null && z > 2 ? "color:var(--start);font-weight:600" : z != null && z < -2 ? "color:var(--high)" : "";
+    return `<span style="${col}">${sgn(g)}% ± ${se == null ? "?" : (+se).toFixed(2)}% · z ${z == null ? "–" : f1(z)}</span> ${esc(k)}`;
+  };
+  const expRow = e => `<div class="swap"><b>${esc(e.change)}</b><div class="meta">${e.se_pct ? "Accuracy change: " : "Would have been "}${Object.keys(e.gain_pct).map(k => win(e, k)).join(e.se_pct ? "<br>" : ", ")}</div>${e.significant && e.valid && !e.recommend ? `<div class="meta">${e.gain_pct["last 4 weeks"] < 0 ? "Clears 2 standard errors over the season but did worse in the last 4 weeks." : "Clears 2 standard errors but the gain is too small to be worth a change."}</div>` : ""}</div>`;
+  const C = w.control;
+  const ctrl = C && C.stats && C.stats["season so far"] ? `<div class="flag ${C.valid ? "info" : "high"}">Control (no change): ${Object.entries(C.stats).map(([k, s]) => `${sgn(s.gain_pct)}% ± ${s.se_pct == null ? "?" : (+s.se_pct).toFixed(2)}% ${esc(k)}`).join(", ")}${C.valid ? ": the comparison is sound." : ": not zero, so the comparison is broken and nothing is recommended."}</div>` : "";
+  const S = w.scorecard;
+  let card = "";
+  if (S && S.overall) {
+    const O = S.overall;
+    const pm = (b, se) => b == null ? "–" : `${b > 0 ? "+" : b < 0 ? "−" : ""}${Math.abs(b).toFixed(1)} ± ${se == null ? "?" : (+se).toFixed(1)}`;
+    const gap = z => z != null && Math.abs(z) >= 2 ? "color:var(--high);font-weight:600" : "";
+    const hasRange = Object.values(S.positions).some(p => p.below_p10);
+    const prow = ([pos, p]) => `<tr><td>${esc(pos)}</td><td class="num">${p.n}</td><td class="num" style="${gap(p.bias_z)}">${pm(p.bias, p.bias_se)}</td><td class="num">${f1(p.mae)}</td>${hasRange ? `<td class="num">${p.below_p10 ? Math.round(p.below_p10.share * 100) + "/" + Math.round(p.above_p90.share * 100) + "%" : "–"}</td>` : ""}</tr>`;
+    const warn = S.warnings.length ? S.warnings.map(x => `<div class="flag medium">${esc(x.message)}<div class="meta">${esc(x.revisit)}</div></div>`).join("")
+      : `<p class="meta">${S.weeks_graded >= 3 ? "No gap of 2+ standard errors: projections look calibrated." : "Warnings start once 3 weeks are graded."}</p>`;
+    const B = O.brier;
+    card = `<section class="card"><h2>Scorecard</h2>
+      <div class="stats">
+        <div class="stat"><b>${S.weeks_graded}</b><span>Weeks graded</span></div>
+        <div class="stat"><b>${pm(O.bias, O.bias_se)}</b><span>Actual − projected</span></div>
+        <div class="stat"><b>${f1(O.mae)}</b><span>Error a player</span></div>
+        <div class="stat"><b>${B ? B.model.toFixed(3) : "–"}</b><span>Play/sit Brier${B ? " (all play " + B.everyone_plays.toFixed(3) + ")" : ""}</span></div>
+      </div>
+      ${warn}
+      <table class="mini"><tr><th>Pos</th><th>Players</th><th>Actual − proj</th><th>Error</th>${hasRange ? "<th>Below/above range</th>" : ""}</tr>${Object.entries(S.positions).map(prow).join("")}</table>
+      <p class="legend">Weeks ${S.weeks.length ? S.weeks[0] + "–" + S.weeks[S.weeks.length - 1] : ""}: what the board would have shown before kickoff (chance of playing × points if he plays) against what each player scored, players who sat counting 0. ± is one standard error, clustered by game; red marks a gap of 2+. Brier scores the chance of playing; lower is better, and "all play" is the score for assuming everyone plays.</p></section>`;
+  }
   const ideas = w.ideas.filter(i => i.idea).map(i => `<div class="swap"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
       <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
   el.innerHTML = head + scen
@@ -309,11 +342,14 @@ function renderWrap(w) {
     + `<section class="card"><h2>Biggest misses league-wide</h2>${misses}</section>`
     + `<section class="card"><h2>Accuracy this week</h2><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board error</th><th>Sleeper error</th></tr>${acc}</table>
         <h3>Where the error came from</h3>${reasons}<p class="legend">Mean absolute error in points for players who played and were projected 5+.</p></section>`
+    + card
     + `<section class="card"><h2>Model suggestions</h2>
-        ${recs.length ? recs.map(expRow).join("") : `<p class="empty">No change beat the current model by 1%+ in both the last 4 weeks and the season so far.</p>`}
+        ${recs.length ? recs.map(expRow).join("") : `<p class="empty">${w.control ? "No change beat the current model by more than 2 standard errors over the season so far without doing worse in the last 4 weeks." : "No change beat the current model by 1%+ in both the last 4 weeks and the season so far."}</p>`}
         ${others.length ? `<h3>Tested, not recommended</h3>${others.map(expRow).join("")}` : ""}
+        ${ctrl}
         ${ideas ? `<h3>Ideas the data can't test yet</h3>${ideas}` : ""}
-        <p class="legend">Predicted improvement = how much more accurate the change would have been, re-run week by week on games it hadn't seen. Recommended only when it helps by 1%+ in both windows.</p></section>`;
+        <p class="legend">${w.control ? "Accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players. ± is one standard error, paired and clustered by game; z is the change in standard errors, green past 2. Recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks."
+          : "Predicted improvement = how much more accurate the change would have been, re-run week by week on games it hadn't seen. Recommended only when it helps by 1%+ in both windows."}</p></section>`;
 }
 
 function modelCard(m) {
