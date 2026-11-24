@@ -1,0 +1,206 @@
+"""Offline tests for the league odds simulator (scripts/league_sim.py). No network."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import league_sim as LS  # noqa: E402
+from test_sim import PARAMS  # noqa: E402  (synthetic fitted distributions)
+
+TEAMS = list(range(1, 13))
+SETTINGS = {"playoff_teams": 6, "playoff_week_start": 15, "league_average_match": 1, "playoff_seed_type": 1}
+
+
+def round_robin(week):
+    """12 teams, a different pairing each week (circle method)."""
+    t = TEAMS[:]
+    k = (week - 1) % 11
+    rest = t[1:]
+    rest = rest[k:] + rest[:k]
+    t = [t[0]] + rest
+    return [(t[i], t[11 - i]) for i in range(6)]
+
+
+def season(done_weeks, means=None, sd=20.0, points=None):
+    means = means or {t: 110.0 for t in TEAMS}
+    results = [{"week": w, "pairs": round_robin(w),
+                "points": (points or {}).get(w, {t: 100.0 for t in TEAMS})} for w in range(1, done_weeks + 1)]
+    schedule = [{"week": w, "pairs": round_robin(w)} for w in range(done_weeks + 1, 15)]
+    dists = {w: {t: (means[t], sd) for t in TEAMS} for w in range(done_weeks + 1, 18)}
+    return results, schedule, dists
+
+
+class Season(unittest.TestCase):
+    def test_probabilities_add_up(self):
+        results, schedule, dists = season(6)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7)
+        t = r["teams"].values()
+        self.assertAlmostEqual(sum(x["playoff_prob"] for x in t), 6.0, places=3)
+        self.assertAlmostEqual(sum(x["bye_prob"] for x in t), 2.0, places=3)
+        self.assertAlmostEqual(sum(x["title_prob"] for x in t), 1.0, places=3)
+        # Six tied weeks (all 100: half a win each, nobody beats the median), then 12 wins a week.
+        self.assertAlmostEqual(sum(x["wins"] for x in t), 6 * 6 + 8 * 12, places=6)
+
+    def test_equal_teams_are_symmetric(self):
+        results, schedule, dists = season(0)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=6000, seed=3)
+        for x in r["teams"].values():
+            self.assertAlmostEqual(x["playoff_prob"], 0.5, delta=0.05)
+            self.assertAlmostEqual(x["title_prob"], 1 / 12, delta=0.025)
+
+    def test_unbeaten_team_near_certain(self):
+        """Team 1 won all 10 head-to-head and median games so far."""
+        pts = {w: {t: (150.0 if t == 1 else 100.0 - t) for t in TEAMS} for w in range(1, 11)}
+        results, schedule, dists = season(10, points=pts)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7)
+        me = r["teams"][1]
+        self.assertEqual(me["wins_now"], 20.0)
+        self.assertGreater(me["playoff_prob"], 0.995)
+        self.assertGreater(me["bye_prob"], 0.7)  # team 2 also wins nearly every week
+
+    def test_stronger_team_better_odds(self):
+        means = {t: 110.0 for t in TEAMS}
+        means[5] = 140.0
+        results, schedule, dists = season(3, means=means)
+        # Projections trusted fully (no strength uncertainty, no form blend): the mechanics.
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7, tau=6.0, blend=0.0)
+        self.assertGreater(r["teams"][5]["playoff_prob"], 0.85)
+        self.assertGreater(r["teams"][5]["title_prob"], 0.2)
+        # With the live defaults (wide strength uncertainty) still the clear favourite.
+        d = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7)
+        self.assertEqual(max(d["teams"], key=lambda t: d["teams"][t]["title_prob"]), 5)
+
+    def test_seeded_determinism(self):
+        results, schedule, dists = season(5)
+        a = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=1000, seed=7, my=11)
+        b = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=1000, seed=7, my=11)
+        c = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=1000, seed=8, my=11)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+
+    def test_swing(self):
+        results, schedule, dists = season(8)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=4000, seed=7, my=11)
+        self.assertEqual([s["week"] for s in r["swing"]], list(range(9, 15)))
+        for s in r["swing"]:
+            self.assertGreater(s["playoff_if_win"], s["playoff_if_lose"])
+            self.assertAlmostEqual(s["win_prob"], 0.5, delta=0.05)
+
+    def test_tau_spreads_outcomes(self):
+        """Strength uncertainty pulls a strong team's odds toward the middle."""
+        means = {t: 110.0 for t in TEAMS}
+        means[5] = 135.0
+        results, schedule, dists = season(2, means=means)
+        sure = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7, tau=0.0)
+        unsure = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=7, tau=20.0)
+        self.assertGreater(sure["teams"][5]["playoff_prob"], unsure["teams"][5]["playoff_prob"])
+
+
+    def test_blend_moves_toward_form(self):
+        """A team outscoring its projection so far gains strength by blend x the gap (relative to the league)."""
+        pts = {w: {t: (130.0 if t == 4 else 100.0) for t in TEAMS} for w in range(1, 5)}
+        results, schedule, dists = season(4, points=pts)
+        out = LS.blend_form(TEAMS, results, dists, 0.5)
+        gap = 30.0 - 30.0 / 12   # 4 is 27.5 above the league average; projections are equal
+        self.assertAlmostEqual(out[10][4][0] - dists[10][4][0], 0.5 * gap, places=6)
+        self.assertAlmostEqual(sum(out[10][t][0] - dists[10][t][0] for t in TEAMS), 0.0, places=6)
+        self.assertIs(LS.blend_form(TEAMS, results, dists, 0.0), dists)
+
+
+class Brackets(unittest.TestCase):
+    def test_reseeded_bracket(self):
+        """6 teams: 1 and 2 rest, 3v6 and 4v5; round 2 top seed plays the lowest left."""
+        played = []
+
+        def scores(rnd, t, s):
+            played.append((rnd, t))
+            return {1: 50, 2: 60, 3: 10, 4: 10, 5: 30, 6: 40}[t]
+
+        champ, first = LS.playoffs([1, 2, 3, 4, 5, 6], scores, 0, reseed=True)
+        self.assertEqual(sorted(first), [3, 4, 5, 6])
+        self.assertEqual({t for r, t in played if r == 1}, {1, 6, 2, 5})
+        self.assertEqual(champ, 2)
+
+    def test_fixed_bracket(self):
+        def scores(rnd, t, s):
+            return {1: 10, 2: 10, 3: 10, 4: 10, 5: 90, 6: 80}[t]
+
+        champ, first = LS.playoffs([1, 2, 3, 4, 5, 6], scores, 0, reseed=False)
+        self.assertEqual(sorted(first), [3, 4, 5, 6])
+        self.assertEqual(champ, 5)  # 5 beats 4, then 1, then 6 (who beat 3 and 2)
+
+    def test_standings_median(self):
+        res = [{"week": 1, "pairs": [(1, 2), (3, 4)], "points": {1: 100, 2: 90, 3: 80, 4: 70}}]
+        w, pf = LS.standings(res, [1, 2, 3, 4], median=True)
+        self.assertEqual(w, {1: 2.0, 2: 1.0, 3: 1.0, 4: 0.0})
+        self.assertEqual(pf[1], 100)
+
+
+class Lineups(unittest.TestCase):
+    def roster(self):
+        ps = [("QB", "KC", 20), ("QB", "BUF", 18), ("RB", "KC", 15), ("RB", "DAL", 12), ("RB", "MIA", 9),
+              ("WR", "KC", 16), ("WR", "SF", 13), ("WR", "DEN", 11), ("WR", "NYJ", 7), ("TE", "LA", 9),
+              ("K", "KC", 8), ("DEF", "SF", 7)]
+        return [{"id": str(i), "pos": p, "team": t, "proj": v, "p_play": 1.0, "status": None}
+                for i, (p, t, v) in enumerate(ps)]
+
+    SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+
+    def test_best_lineup_fills_slots(self):
+        lu = LS.best_lineup(self.roster(), self.SLOTS, 12, {}, 12, PARAMS)
+        self.assertEqual(len(lu), 9)
+        ids = {p["id"] for p, _, _ in lu}
+        self.assertIn("0", ids)          # best QB
+        self.assertNotIn("1", ids)       # backup QB can't flex
+        self.assertNotIn("8", ids)       # 7-point WR loses to a 9-point RB
+
+    def test_bye_removes_players(self):
+        byes = {"KC": {13}}
+        m12, _ = LS.team_dist(self.roster(), self.SLOTS, 12, byes, 12, PARAMS)
+        m13, _ = LS.team_dist(self.roster(), self.SLOTS, 13, byes, 12, PARAMS)
+        self.assertLess(m13, m12 - 15)
+        ids = {p["id"] for p, _, _ in LS.best_lineup(self.roster(), self.SLOTS, 13, byes, 12, PARAMS)}
+        self.assertIn("1", ids)          # backup QB starts on the bye week
+
+    def test_out_player_counts_half_later(self):
+        r = self.roster()
+        r[0].update(p_play=0.0, status="Out")
+        now, _ = LS.team_dist(r, self.SLOTS, 12, {}, 12, PARAMS)
+        later, _ = LS.team_dist(r, self.SLOTS, 14, {}, 12, PARAMS)
+        full, _ = LS.team_dist(self.roster(), self.SLOTS, 14, {}, 12, PARAMS)
+        self.assertLessEqual(now, later)
+        self.assertLess(later, full)
+
+    def test_league_block(self):
+        league = {"settings": SETTINGS, "roster_positions": self.SLOTS + ["BN", "BN"]}
+        rosters, values, sp = [], {}, {}
+        for t in TEAMS:
+            pids = []
+            for p in self.roster():
+                pid = f"{t}-{p['id']}"
+                pids.append(pid)
+                values[pid] = {"healthy": p["proj"] * (1.3 if t == 11 else 1.0), "p_play": 1.0}
+                sp[pid] = {"position": p["pos"], "team": p["team"]}
+            rosters.append({"roster_id": t, "players": pids})
+        mw = {}
+        for w in range(1, 15):
+            ms = []
+            for k, (a, b) in enumerate(round_robin(w)):
+                for x in (a, b):
+                    ms.append({"roster_id": x, "matchup_id": k + 1, "points": 100.0 if w < 12 else 0.0})
+            mw[w] = ms
+        out = LS.league_block(league, mw, values, sp, {}, 12, 11, rosters, names={11: "Questionable at Best"},
+                              params=PARAMS, n=1000)
+        self.assertEqual(len(out["teams"]), 12)
+        me = next(x for x in out["teams"] if x["me"])
+        self.assertEqual(me["team"], "Questionable at Best")
+        self.assertEqual(max(out["teams"], key=lambda x: x["title_prob"])["roster_id"], 11)
+        self.assertEqual([s["week"] for s in out["swing"]], [12, 13, 14])
+        self.assertAlmostEqual(sum(x["playoff_prob"] for x in out["teams"]), 6.0, places=3)
+        self.assertIsNone(LS.league_block(league, mw, values, sp, {}, 15, 11, rosters, params=PARAMS, n=100))
+
+
+if __name__ == "__main__":
+    unittest.main()

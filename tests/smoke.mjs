@@ -9,7 +9,8 @@ import path from "path";
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
-// Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches}}
+// Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches},
+//   "tabs": [["League", [headings]]], "noLeague": true (the League tab must stay hidden)}
 const expect = JSON.parse(expectJson);
 
 const types = { ".html": "text/html", ".json": "application/json" };
@@ -39,10 +40,16 @@ try {
     if (sub.includes("Couldn't load")) fail.push(`${scheme}: ${sub}`);
     const partial = await page.$$eval("#alerts .flag.high", els => els.map(e => e.textContent));
     for (const t of partial) if (t.includes("failed to draw")) fail.push(`${scheme}: ${t}`);
+    if (expect.noLeague && await page.isVisible('nav [data-tab="league"]')) fail.push(`${scheme}: League tab shown without league odds`);
 
     for (const [tab, mustHave] of [["This week", ["Suggested lineup", "Late swap", "Roster", ...(expect.week || [])]],
                                    ["Byes", ["Bye clashes", "Weeks"]],
-                                   ["Waivers", []], ["Wrap", []]]) {
+                                   ["Waivers", []], ["Wrap", []], ...(expect.tabs || [])]) {
+      if (tab === "League") {
+        // Only shown when the board has league odds; hidden otherwise.
+        const shown = await page.isVisible('nav [data-tab="league"]');
+        if (!shown) { fail.push(`${scheme}: League tab hidden although expected`); continue; }
+      }
       await page.click(`nav >> text=${tab}`);
       const visible = await page.$$eval("main > div:not([hidden]) h2", els => els.map(e => e.textContent));
       for (const h of mustHave) if (!visible.some(v => v.startsWith(h))) fail.push(`${scheme}/${tab}: missing "${h}"`);
