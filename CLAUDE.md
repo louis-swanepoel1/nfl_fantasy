@@ -110,6 +110,11 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Tests gate deploys.** Offline tests on synthetic data (`tests/test_offline.py`, `tests/test_matrix.py`) and the browser smoke test must pass; live-data tests warn. New rules or sources get an offline test; deliberately breaking a rule must fail a test.
 - **Small, explainable models.** Standard library only at runtime, ridge regression over factors anyone can read, and the page shows every factor's contribution.
 
+## Learning loop (week over week)
+- **Prediction ledger** (`scripts/ledger.py`): every scheduled build on `main` records the week's projections, ranges, chance of playing, lineup, late swaps, waiver targets and bids, K/DEF advice and matchup odds on the `ledger` branch. A player's entry freezes when his game kicks off and the decisions freeze at the first lock, so grading uses what was published, never a recomputation.
+- **Champion and challengers** (`scripts/challengers.py`): the live design per position is the champion; challengers add one variable group each (e.g. form against the coming matchup, usage trends, man/zone coverage, snap share). Every week they are scored on identical rows. A challenger replaces the champion only when it beats it by more than 2 SE and ≥0.5% over the season so far, is ahead over the last four weeks, with at least four graded weeks; at most one promotion per position per week; every decision is logged in `reports/challenger_log.json`.
+- New ideas enter as challengers, never straight into the champion.
+
 ## Team of agents
 Larger work is split across specialist agents working in parallel in their own git worktrees, managed by a chief-of-staff session that sets scope, owns integration (`matrix.py`, `model.py`, `CLAUDE.md`) and merges. Each agent owns specific files, gets a written brief (task, data, deliverables, tests, what not to touch, report format), commits in its worktree branch and never pushes. Agent worktrees live in `.claude/worktrees/` (git-ignored).
 
