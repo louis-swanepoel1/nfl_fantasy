@@ -1,0 +1,532 @@
+"""Our own QB projection, built from components (no Sleeper input).
+
+For the expected starter of every team in (season, week), each part of a QB's
+fantasy line is projected from free, point-in-time data and scored with the
+league's scoring_settings:
+
+  dropbacks      team-volume regression fitted on every earlier team-game: the
+                 team's recent dropbacks, the opponent's dropbacks allowed, the
+                 spread and the total (game script: favourites throw less)
+  sacks, scrambles, attempts          his rates per dropback x opponent allowed
+  completions 40+, yards, TDs, INTs   his rates per attempt x opponent allowed;
+                 TDs also scale with the team's implied points
+  TD length      share of passing TDs of 40+ / 50+ yards (league rate)
+  pick-sixes     share of interceptions returned for a TD (league rate)
+  rushing        designed runs a game, scramble rate, yards per carry, rushing
+                 TDs and 40+ runs a game (TDs scale with implied points)
+  fumbles, 2-pt  per game
+  400-yard bonus P(passing yards >= 400), normal around the projection
+
+Every rate is his own (last QB_GAMES games with 10+ dropbacks; last season at
+half weight, two back at a quarter) shrunk toward the rate of QBs with little
+history, and every opponent rate (last DEF_GAMES games) shrunk toward league
+average. Only games before the week count.
+
+    qb_projection(U, season, week) -> {gsis: {"pts", "team", "name", "parts": {...}}}
+
+Play-by-play is aggregated once per season to .cache/qbproj_pbp_{season}.json.
+Standard library only.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import math
+import statistics
+import time
+from collections import defaultdict
+
+from sources import NFLVERSE, _get, num
+
+# Tunable (selected on 2025 by scripts/qb_proj_eval.py; see reports/qb_proj.md)
+QB_GAMES = 16          # his own games looked back on
+DEF_GAMES = 8          # opponent games looked back on
+K_ATT = 300            # shrink strength for per-attempt / per-dropback rates (attempts)
+K_GAMES = 6            # shrink strength for per-game rushing rates (games)
+K_DEF = 400            # shrink strength for opponent rates (dropbacks faced)
+DEF_EXP = 0.5          # weight on the opponent adjustment (1 = full ratio, 0 = none)
+TD_IMPLIED_EXP = 1.0   # TD rate x (implied points / league implied) ^ this
+TEAM_GAMES = 6         # team / opponent games behind the volume regression
+PRIOR_DB = 60          # "little history": fewer prior dropbacks than this
+SEASON_WEIGHT = (1.0, 0.5, 0.25)
+CAL_SEASONS = 3        # seasons behind the per-stat calibration
+
+# Per-QB game vector layout (pass side, from dropbacks)
+P = ("db", "att", "cmp", "yds", "td", "td40", "td50", "int", "pick6", "sack", "scr", "scr_yds", "scr_td",
+     "cmp40", "epa")
+# Rushing vector (designed runs and kneels; scrambles are on the pass side)
+R = ("run", "run_yds", "run_td", "r40", "rtd40", "rtd50")
+D = ("db", "att", "yds", "td", "int", "sack", "scr", "epa")   # defense, per game faced
+
+
+# ---------------------------------------------------------------------------
+# Play-by-play aggregation
+# ---------------------------------------------------------------------------
+def pbp_games(f, season: int, current: int) -> dict:
+    cache = f.cache_dir / f"qbproj_pbp_{season}.json"
+    age = 3 * 3600 if season >= current else 60 * 86400
+    if cache.exists() and time.time() - cache.stat().st_mtime < age:
+        return json.loads(cache.read_text())
+    body, _ = _get(f"{NFLVERSE}/pbp/play_by_play_{season}.csv")
+    out = aggregate(io.StringIO(body.decode("utf-8")))
+    cache.write_text(json.dumps(out, separators=(",", ":")))
+    return out
+
+
+def aggregate(fh) -> dict:
+    """{"qb": {"wk|team": {gsis: P-vector}}, "run": {"wk|team": {gsis: R-vector}},
+        "def": {"wk|defteam": D-vector}}"""
+    reader = csv.reader(fh)
+    head = next(reader)
+    col = {k: i for i, k in enumerate(head)}
+
+    def g(row, k):
+        i = col.get(k)
+        return row[i] if i is not None and i < len(row) else ""
+
+    qb = defaultdict(dict)
+    run = defaultdict(dict)
+    de = defaultdict(lambda: [0.0] * len(D))
+    pi = {k: i for i, k in enumerate(P)}
+    ri = {k: i for i, k in enumerate(R)}
+    di = {k: i for i, k in enumerate(D)}
+    for row in reader:
+        if g(row, "season_type") != "REG" or g(row, "two_point_attempt") == "1" or g(row, "play_type") == "no_play":
+            continue   # plays wiped out by a penalty count for nothing in the box score
+        team, opp, wk = g(row, "posteam"), g(row, "defteam"), g(row, "week")
+        if not team:
+            continue
+        key, dkey = f"{wk}|{team}", f"{wk}|{opp}"
+        yards = num(g(row, "yards_gained"))
+        if g(row, "qb_dropback") == "1" and g(row, "qb_spike") != "1":
+            who = next((v for v in (g(row, "passer_id"), g(row, "passer_player_id"), g(row, "rusher_player_id"))
+                        if v and v != "NA"), None)
+            if not who:
+                continue
+            v = qb[key].setdefault(who, [0.0] * len(P))
+            d = de[dkey]
+            epa = num(g(row, "qb_epa"), None)
+            epa = num(g(row, "epa")) if epa is None else epa
+            v[pi["db"]] += 1; d[di["db"]] += 1
+            v[pi["epa"]] += epa; d[di["epa"]] += epa
+            if g(row, "sack") == "1":
+                v[pi["sack"]] += 1; d[di["sack"]] += 1
+            elif g(row, "qb_scramble") == "1":
+                v[pi["scr"]] += 1; d[di["scr"]] += 1
+                v[pi["scr_yds"]] += yards
+                v[pi["scr_td"]] += g(row, "rush_touchdown") == "1"
+            elif g(row, "pass_attempt") == "1":
+                v[pi["att"]] += 1; d[di["att"]] += 1
+                if g(row, "complete_pass") == "1":
+                    v[pi["cmp"]] += 1
+                    v[pi["yds"]] += yards; d[di["yds"]] += yards
+                    v[pi["cmp40"]] += yards >= 40
+                if g(row, "pass_touchdown") == "1":
+                    v[pi["td"]] += 1; d[di["td"]] += 1
+                    v[pi["td40"]] += yards >= 40
+                    v[pi["td50"]] += yards >= 50
+                if g(row, "interception") == "1":
+                    v[pi["int"]] += 1; d[di["int"]] += 1
+                    v[pi["pick6"]] += g(row, "return_touchdown") == "1"
+        elif g(row, "rush_attempt") == "1":   # kneels included: they are in his rushing line
+            who = g(row, "rusher_player_id")
+            if not who or who == "NA":
+                continue
+            v = run[key].setdefault(who, [0.0] * len(R))
+            v[ri["run"]] += 1
+            v[ri["run_yds"]] += yards
+            if g(row, "rush_touchdown") == "1":
+                v[ri["run_td"]] += 1
+                v[ri["rtd40"]] += yards >= 40
+                v[ri["rtd50"]] += yards >= 50
+            v[ri["r40"]] += yards >= 40
+    # Keep only quarterbacks' runs (players with a dropback that season).
+    qbs = {q for m in qb.values() for q in m}
+    run = {k: {q: v for q, v in m.items() if q in qbs} for k, m in run.items()}
+    return {"qb": dict(qb), "run": {k: v for k, v in run.items() if v}, "def": dict(de)}
+
+
+# ---------------------------------------------------------------------------
+# The model
+# ---------------------------------------------------------------------------
+def _w(gs: int, s: int) -> float:
+    back = s - gs
+    return SEASON_WEIGHT[back] if 0 <= back < len(SEASON_WEIGHT) else 0.0
+
+
+class QBProjector:
+    """pbp: {season: aggregate()}; stats: {season: [player_weeks rows]}; schedule: nflverse
+    games; starter(team, s, w) -> gsis (qb_context.QBContext.expected_starter);
+    status(gsis, s, w) -> pre-game injury report status."""
+
+    def __init__(self, pbp: dict, stats: dict, schedule: list[dict], scoring: dict, starter=None,
+                 names: dict | None = None, status=None):
+        self.sc = scoring
+        self.starter = starter
+        self.status = status            # (gsis, s, w) -> that week's report status or None
+        self.names = names or {}
+        self.qb = defaultdict(list)     # gsis -> [(s, w, team, P, R)]
+        self.team_db = {}               # (s, w, team) -> total dropbacks
+        self.defense = defaultdict(list)  # team -> [(s, w, D)]
+        for s, agg in pbp.items():
+            for key, m in agg["qb"].items():
+                wk, team = key.split("|")
+                runs = agg["run"].get(key, {})
+                self.team_db[(s, int(wk), team)] = sum(v[0] for v in m.values())
+                for q, v in m.items():
+                    self.qb[q].append((s, int(wk), team, v, runs.get(q, [0.0] * len(R))))
+            for key, m in agg["run"].items():   # QBs who only ran or knelt in a game
+                wk, team = key.split("|")
+                for q, rv in m.items():
+                    if q not in agg["qb"].get(key, {}):
+                        self.qb[q].append((s, int(wk), team, [0.0] * len(P), rv))
+            for key, v in agg["def"].items():
+                wk, team = key.split("|")
+                self.defense[team].append((s, int(wk), v))
+        for v in self.qb.values():
+            v.sort(key=lambda x: (x[0], x[1]))
+        self.team_list = defaultdict(list)   # team -> [(s, w, dropbacks)] sorted
+        for (gs, gw, t), v in self.team_db.items():
+            self.team_list[t].append((gs, gw, v))
+        for v in self.team_list.values():
+            v.sort()
+        for v in self.defense.values():
+            v.sort(key=lambda x: (x[0], x[1]))
+        self.extra = {}                 # (s, w, gsis) -> (fumbles lost, 2-pt passes, 2-pt runs)
+        for s, rows in stats.items():
+            for r in rows:
+                if r.get("season_type", "REG") == "REG" and r["position"] == "QB":
+                    self.extra[(s, int(r["week"]), r["player_id"])] = (
+                        num(r.get("fumbles_lost_total")), num(r.get("passing_2pt_conversions")),
+                        num(r.get("rushing_2pt_conversions")))
+                    self.names.setdefault(r["player_id"], r["player_display_name"])
+        self.games = {}                 # (s, w, team) -> (opp, team spread, total)
+        for g in schedule:
+            s, w = int(g["season"]), int(g["week"])
+            sp, tot = num(g.get("spread_line"), None), num(g.get("total_line"), None)
+            self.games[(s, w, g["home_team"])] = (g["away_team"], sp, tot)
+            self.games[(s, w, g["away_team"])] = (g["home_team"], None if sp is None else -sp, tot)
+        self._prior, self._vol, self._cal = {}, {}, {}
+
+    # ---- history ---------------------------------------------------------
+    @staticmethod
+    def _before(x, s, w):
+        return (x[0] < s or x[0] == s and x[1] < w) and x[0] >= s - 2
+
+    def history(self, q: str, s: int, w: int) -> list[tuple]:
+        return [x for x in self.qb.get(q, []) if self._before(x, s, w) and x[3][0] >= 10][::-1][:QB_GAMES]
+
+    @staticmethod
+    def _sums(games, s):
+        p, r, n = [0.0] * len(P), [0.0] * len(R), 0.0
+        for gs, _, _, pv, rv in games:
+            k = _w(gs, s)
+            p = [a + k * b for a, b in zip(p, pv)]
+            r = [a + k * b for a, b in zip(r, rv)]
+            n += k
+        return p, r, n
+
+    def priors(self, s: int, w: int) -> dict:
+        """League and little-history QB rates, from last season and this season's earlier weeks."""
+        key = (s, w)
+        if key in self._prior:
+            return self._prior[key]
+        lg_p, lg_r, lg_n = [0.0] * len(P), [0.0] * len(R), 0.0
+        lo_p, lo_r, lo_n = [0.0] * len(P), [0.0] * len(R), 0.0
+        ex_lg, ex_n = [0.0, 0.0, 0.0], 0.0
+        seen = defaultdict(float)
+        for q, games in self.qb.items():
+            run = 0.0
+            for gs, gw, team, pv, rv in games:
+                if gs < s - 2 or gs > s or gs == s and gw >= w:
+                    run += pv[0]
+                    continue
+                if pv[0] >= 10 and gs >= s - 1:
+                    lg_p = [a + b for a, b in zip(lg_p, pv)]; lg_r = [a + b for a, b in zip(lg_r, rv)]; lg_n += 1
+                    if run < PRIOR_DB:
+                        lo_p = [a + b for a, b in zip(lo_p, pv)]; lo_r = [a + b for a, b in zip(lo_r, rv)]; lo_n += 1
+                    e = self.extra.get((gs, gw, q))
+                    if e:
+                        ex_lg = [a + b for a, b in zip(ex_lg, e)]; ex_n += 1
+                run += pv[0]
+        de_lg, de_n = [0.0] * len(D), 0.0
+        for team, games in self.defense.items():
+            for gs, gw, v in games:
+                if gs == s - 1 or gs == s and gw < w:
+                    de_lg = [a + b for a, b in zip(de_lg, v)]; de_n += 1
+        imp = [((tot or 44) / 2 + (sp or 0) / 2) for (gs, gw, _), (_, sp, tot) in self.games.items()
+               if gs == s - 1 or gs == s and gw < w]
+        if lo_n < 20:   # too few little-history games to learn a prior from: league average
+            lo_p, lo_r, lo_n = lg_p, lg_r, lg_n
+        out = {"lg_p": lg_p, "lg_r": lg_r, "lg_n": max(lg_n, 1), "lo_p": lo_p, "lo_r": lo_r, "lo_n": max(lo_n, 1),
+               "ex": [x / max(ex_n, 1) for x in ex_lg], "de": de_lg, "de_n": max(de_n, 1),
+               "implied": statistics.mean(imp) if imp else 22.0}
+        self._prior[key] = out
+        return out
+
+    # ---- team volume ---------------------------------------------------------
+    def _vol_features(self, team, s, w, lg_db, q=None):
+        opp, sp, tot = self.games.get((s, w, team), (None, None, None))
+        own = [x for x in self.team_list.get(team, []) if (x[0] < s or x[0] == s and x[1] < w)
+               and x[0] >= s - 1][::-1][:TEAM_GAMES]
+        allowed = sorted(((gs, gw, v[0]) for gs, gw, v in self.defense.get(opp, [])
+                          if (gs < s or gs == s and gw < w) and gs >= s - 1), reverse=True)[:TEAM_GAMES]
+
+        def shrunk(xs):
+            k = sum(_w(gs, s) for gs, _, _ in xs)
+            return (sum(_w(gs, s) * v for gs, _, v in xs) + 3 * lg_db) / (k + 3)
+        mine = [(gs, gw, pv[0]) for gs, gw, _, pv, _ in self.history(q, s, w)] if q else []
+        return [1.0, shrunk(own), shrunk(allowed), sp if sp is not None else 0.0, tot if tot is not None else 44.0,
+                shrunk(mine)]
+
+    def volume_model(self, s: int, w: int) -> list[float]:
+        """Starter dropbacks = b . [1, team recent, opponent allowed, spread, total, his own recent], fitted on
+        every earlier team-game (two seasons back on), in games the starter played."""
+        key = (s, w)
+        if key in self._vol:
+            return self._vol[key]
+        from model import wls
+        X, y, wt = [], [], []
+        lg = self.priors(s, w)
+        lg_db = lg["lg_p"][0] / lg["lg_n"]
+        for (gs, gw, team), tdb in self.team_db.items():
+            if not (gs >= s - 2 and (gs < s or gs == s and gw < w)) or gw < 2:
+                continue
+            top = max((x for x in self.qb_at(gs, gw, team)), key=lambda x: x[1], default=None)
+            if not top or top[1] < 10:
+                continue
+            X.append(self._vol_features(team, gs, gw, lg_db, top[0])); y.append(top[1]); wt.append(_w(gs, s))
+        beta = wls(X, y, wt) if len(X) > 50 else None
+        self._vol[key] = beta or [lg_db, 0.0, 0.0, 0.0, 0.0, 0.0]
+        return self._vol[key]
+
+    def qb_at(self, s, w, team):
+        if not hasattr(self, "_by_game"):
+            self._by_game = defaultdict(list)
+            for q, games in self.qb.items():
+                for gs, gw, t, pv, _ in games:
+                    self._by_game[(gs, gw, t)].append((q, pv[0]))
+        return self._by_game.get((s, w, team), [])
+
+    # ---- one QB ---------------------------------------------------------------
+    def project(self, q: str, team: str, s: int, w: int, raw: bool = False) -> dict | None:
+        if (s, w, team) not in self.games:
+            return None
+        opp, sp, tot = self.games[(s, w, team)]
+        pr = self.priors(s, w)
+        ix = {k: i for i, k in enumerate(P)}
+        rx = {k: i for i, k in enumerate(R)}
+        lo_p, lo_r, lo_n = pr["lo_p"], pr["lo_r"], pr["lo_n"]
+        lg_p, lg_n = pr["lg_p"], pr["lg_n"]
+        games = self.history(q, s, w)
+        p, r, n = self._sums(games, s)
+
+        def rate(num_k, den_k, k=K_ATT):
+            """His rate num/den shrunk toward the little-history prior, k units of den."""
+            prior = lo_p[ix[num_k]] / lo_p[ix[den_k]] if lo_p[ix[den_k]] else 0.0
+            return (p[ix[num_k]] + k * prior) / (p[ix[den_k]] + k)
+
+        def per_game(vec, prior_vec, i):
+            prior = prior_vec[i] / lo_n
+            return (vec[i] + K_GAMES * prior) / (n + K_GAMES)
+
+        # Opponent: rates allowed over his last DEF_GAMES games, shrunk toward league.
+        dg = sorted(((gs, gw, v) for gs, gw, v in self.defense.get(opp, [])
+                     if (gs < s or gs == s and gw < w) and gs >= s - 1), reverse=True)[:DEF_GAMES]
+        dv = [0.0] * len(D)
+        for gs, _, v in dg:
+            k = _w(gs, s)
+            dv = [a + k * b for a, b in zip(dv, v)]
+        de = pr["de"]
+        di = {k: i for i, k in enumerate(D)}
+
+        def opp_factor(num_k, den_k):
+            lg_rate = de[di[num_k]] / de[di[den_k]] if de[di[den_k]] else 0.0
+            if not lg_rate:
+                return 1.0
+            k = K_DEF * (de[di[den_k]] / de[di["db"]])   # same strength in this denominator's units
+            mine = (dv[di[num_k]] + k * lg_rate) / (dv[di[den_k]] + k)
+            return (mine / lg_rate) ** DEF_EXP
+
+        beta = self.volume_model(s, w)
+        lg_db = lg_p[0] / lg_n
+        dbs = max(sum(b * x for b, x in zip(beta, self._vol_features(team, s, w, lg_db, q))), 15.0)
+        implied = (tot or 44) / 2 + (sp or 0) / 2
+        td_env = (implied / pr["implied"]) ** TD_IMPLIED_EXP if pr["implied"] else 1.0
+
+        sack_r = rate("sack", "db") * opp_factor("sack", "db")
+        scr_r = rate("scr", "db") * opp_factor("scr", "db")
+        sacks, scr = dbs * sack_r, dbs * scr_r
+        att = max(dbs - sacks - scr, 0.0)
+        ypa = rate("yds", "att") * opp_factor("yds", "att")
+        tdpa = rate("td", "att") * opp_factor("td", "att") * td_env
+        intpa = rate("int", "att") * opp_factor("int", "att")
+        c40 = rate("cmp40", "att")
+        yds, tds, ints = att * ypa, att * tdpa, att * intpa
+        lg_td = lg_p[ix["td"]] or 1.0
+        td40, td50 = tds * lg_p[ix["td40"]] / lg_td, tds * lg_p[ix["td50"]] / lg_td
+        pick6 = ints * (lg_p[ix["pick6"]] / lg_p[ix["int"]] if lg_p[ix["int"]] else 0.0)
+        scr_ypc = (p[ix["scr_yds"]] + 20 * (lo_p[ix["scr_yds"]] / max(lo_p[ix["scr"]], 1))) / (p[ix["scr"]] + 20)
+        scr_td = scr * (p[ix["scr_td"]] + 50 * lo_p[ix["scr_td"]] / max(lo_p[ix["scr"]], 1)) / (p[ix["scr"]] + 50)
+        runs = per_game(r, lo_r, rx["run"])
+        run_ypc = (r[rx["run_yds"]] + 20 * (lo_r[rx["run_yds"]] / max(lo_r[rx["run"]], 1))) / (r[rx["run"]] + 20)
+        run_td = per_game(r, lo_r, rx["run_td"]) * td_env
+        r40 = per_game(r, lo_r, rx["r40"])
+        rtd40 = run_td * (lo_r[rx["rtd40"]] / lo_r[rx["run_td"]] if lo_r[rx["run_td"]] else 0.0)
+        rtd50 = run_td * (lo_r[rx["rtd50"]] / lo_r[rx["run_td"]] if lo_r[rx["run_td"]] else 0.0)
+        # fumbles and two-point plays: per game, shrunk toward league
+        fl = p2 = r2 = 0.0
+        kk = 0.0
+        for gs, gw, _, _, _ in games:
+            e = self.extra.get((gs, gw, q))
+            if e:
+                k = _w(gs, s)
+                fl += k * e[0]; p2 += k * e[1]; r2 += k * e[2]; kk += k
+        ex = pr["ex"]
+        fum = (fl + K_GAMES * ex[0]) / (kk + K_GAMES)
+        pass2 = (p2 + 2 * K_GAMES * ex[1]) / (kk + 2 * K_GAMES)
+        rush2 = (r2 + 2 * K_GAMES * ex[2]) / (kk + 2 * K_GAMES)
+        rush_yds = scr * scr_ypc + runs * run_ypc
+        stat = {"pass_att": att, "pass_yd": yds, "pass_td": tds, "pass_int": ints, "pass_int_td": pick6,
+                "pass_sack": sacks, "pass_cmp_40p": att * c40, "pass_td_40p": td40, "pass_td_50p": td50,
+                "pass_2pt": pass2, "rush_yd": rush_yds, "rush_td": run_td + scr_td,
+                "rush_40p": r40, "rush_td_40p": rtd40, "rush_td_50p": rtd50, "rush_2pt": rush2, "fum_lost": fum}
+        if not raw:
+            cal = self.calibration(s)
+            stat = {k: max(cal[k][0] + cal[k][1] * v, 0.0) if k in cal else v for k, v in stat.items()}
+            if self.starter and self.starter(team, s, w) not in (None, q):
+                # Not the expected starter: what backups who get in have scored, as a share.
+                shares = cal["_backup_share"]
+                share = shares.get(self._status_group(self.starter(team, s, w), s, w), shares.get("all", 0.4))
+                stat = {k: v * share for k, v in stat.items()}
+        # 400-yard passing bonus: normal with sd ~ 0.3 x mean (+ 25)
+        sd = 0.3 * stat["pass_yd"] + 25
+        stat["bonus_pass_yd_400"] = 0.5 * math.erfc((400 - stat["pass_yd"]) / (sd * math.sqrt(2)))
+        parts = {k: round(v * self.sc.get(k, 0.0), 3) for k, v in stat.items() if self.sc.get(k)}
+        role = "starter" if not self.starter or self.starter(team, s, w) in (None, q) else "backup"
+        return {"pts": round(sum(parts.values()), 2), "team": team, "opp": opp, "name": self.names.get(q, q),
+                "role": role,
+                "dropbacks": round(dbs, 1), "games": len(games), "stats": {k: round(v, 3) for k, v in stat.items()},
+                "parts": parts, "opp_factor": {k: round(opp_factor(a, b), 3) for k, a, b in
+                                               (("yds", "yds", "att"), ("td", "td", "att"), ("int", "int", "att"),
+                                                ("sack", "sack", "db"))}}
+
+    def _status_group(self, q, s, w) -> str:
+        st = self.status(q, s, w) if self.status and q else None
+        return "questionable" if st == "Questionable" else "listed" if st else "none"
+
+    # ---- calibration ---------------------------------------------------------
+    def actual_line(self, q: str, s: int, w: int, team: str) -> dict | None:
+        """His box-score line for one played game, from play-by-play (and weekly stats)."""
+        g = next((x for x in self.qb.get(q, []) if x[0] == s and x[1] == w and x[2] == team), None)
+        if not g:
+            return None
+        pv, rv = dict(zip(P, g[3])), dict(zip(R, g[4]))
+        fl, p2, r2 = self.extra.get((s, w, q), (0.0, 0.0, 0.0))
+        return {"pass_att": pv["att"], "pass_yd": pv["yds"], "pass_td": pv["td"], "pass_int": pv["int"],
+                "pass_int_td": pv["pick6"], "pass_sack": pv["sack"], "pass_cmp_40p": pv["cmp40"],
+                "pass_td_40p": pv["td40"], "pass_td_50p": pv["td50"], "pass_2pt": p2,
+                "rush_yd": pv["scr_yds"] + rv["run_yds"], "rush_td": pv["scr_td"] + rv["run_td"],
+                "rush_40p": rv["r40"], "rush_td_40p": rv["rtd40"], "rush_td_50p": rv["rtd50"], "rush_2pt": r2,
+                "fum_lost": fl}
+
+    def calibration(self, s: int) -> dict:
+        """Per stat, actual = a + b * raw projection, fitted on the expected starters' games
+        (he played) of the CAL_SEASONS seasons before s, recent seasons weighted more.
+        Fixes the biases of the raw component model (e.g. shrinking starters toward a
+        backup-level prior) without touching this season."""
+        if s in self._cal:
+            return self._cal[s]
+        pairs = defaultdict(list)
+        for gs in range(s - CAL_SEASONS, s):
+            wt = SEASON_WEIGHT[min(s - gs - 1, len(SEASON_WEIGHT) - 1)]
+            for (ys, yw, team) in [k for k in self.games if k[0] == gs and k[1] >= 2]:
+                q = self.starter(team, ys, yw) if self.starter else None
+                act = self.actual_line(q, ys, yw, team) if q else None
+                if not act:
+                    continue
+                pj = self.project(q, team, ys, yw, raw=True)
+                if not pj:
+                    continue
+                for k, v in pj["stats"].items():
+                    if k in act:
+                        pairs[k].append((v, act[k], wt))
+        # Backups who got into the game: what share of a full-game projection they scored,
+        # by the expected starter's injury status (a questionable starter sits more often).
+        num_, den = defaultdict(float), defaultdict(float)
+        for gs in range(s - CAL_SEASONS, s):
+            wt = SEASON_WEIGHT[min(s - gs - 1, len(SEASON_WEIGHT) - 1)]
+            for (ys, yw, team) in [k for k in self.games if k[0] == gs and k[1] >= 2]:
+                st = self.starter(team, ys, yw) if self.starter else None
+                for q, db in self.qb_at(ys, yw, team):
+                    if q == st:   # every backup who got on the field, kneel-downs included
+                        continue
+                    pj, act = self.project(q, team, ys, yw, raw=True), self.actual_line(q, ys, yw, team)
+                    if pj and act and pj["pts"] > 0:
+                        for grp in ("all", self._status_group(st, ys, yw)):
+                            num_[grp] += wt * sum(v * self.sc.get(k, 0.0) for k, v in act.items())
+                            den[grp] += wt * pj["pts"]
+        overall = num_["all"] / den["all"] if den["all"] else 0.4
+        cal = {"_backup_share": {g: (num_[g] + 30 * overall) / (den[g] + 30) for g in den}}
+        for k, xs in pairs.items():
+            sw = sum(w for _, _, w in xs)
+            if len(xs) < 100 or not sw:
+                continue
+            mx = sum(w * x for x, _, w in xs) / sw
+            my = sum(w * y for _, y, w in xs) / sw
+            vx = sum(w * (x - mx) ** 2 for x, _, w in xs)
+            b = sum(w * (x - mx) * (y - my) for x, y, w in xs) / vx if vx > 1e-9 else 0.0
+            b = min(max(b, 0.0), 2.0)
+            cal[k] = (my - b * mx, b)
+        self._cal[s] = cal
+        return cal
+
+    def week(self, s: int, w: int) -> dict[str, dict]:
+        out = {}
+        for (gs, gw, team) in self.games:
+            if gs != s or gw != w or self.starter is None:
+                continue
+            q = self.starter(team, s, w)
+            if q:
+                pj = self.project(q, team, s, w)
+                if pj:
+                    out[q] = pj
+        return out
+
+
+# ---------------------------------------------------------------------------
+# From the Universe (matrix.Universe)
+# ---------------------------------------------------------------------------
+def build(U) -> QBProjector:
+    import qb_context
+    pbp = {}
+    for s in U.raw:
+        try:
+            pbp[s] = pbp_games(U.f, s, U.current)
+        except Exception:  # noqa: BLE001 - a missing season just has no history
+            continue
+    ctx = qb_context.context_for(U)
+    return QBProjector(pbp, {s: U.raw[s]["player_weeks"] for s in U.raw}, U.schedule, U.scoring,
+                       starter=lambda t, s, w: ctx.expected_starter(t, s, w)[0], names=dict(ctx.names),
+                       status=lambda q, s, w: ctx.status.get((s, w, q)))
+
+
+_CACHE: dict = {}
+
+
+def projector_for(U) -> QBProjector:
+    if id(U) not in _CACHE:
+        _CACHE[id(U)] = build(U)
+    return _CACHE[id(U)]
+
+
+def qb_value(U, season: int, week: int, gsis: str, team: str) -> dict | None:
+    """Our projection for any QB on a team (a backup gets the share of a full game that
+    backups who got into games have scored): the decision matrix's "qb_own" factor."""
+    return projector_for(U).project(gsis, team, season, week)
+
+
+def qb_projection(U, season: int, week: int) -> dict[str, dict]:
+    """Our own projection for every expected starting QB in (season, week), keyed by gsis."""
+    return projector_for(U).week(season, week)
