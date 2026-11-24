@@ -1,0 +1,105 @@
+"""Prediction ledger: what the board actually published, frozen at kickoff.
+
+Each scheduled build calls `update(board, ledger_dir)`. For the board's week,
+every player's latest projection is recorded until his game kicks off; after
+that his entry is frozen, so the ledger holds the last number we published
+before the game, not a recomputation. Lineup, waiver targets and bids, K/DEF
+advice and matchup odds are recorded the same way (frozen at the first lock).
+
+Files: <ledger_dir>/<season>/week_<WW>.json. In CI the ledger lives on the
+`ledger` branch (see .github/workflows/board.yml), so it survives deploys
+without adding commits to main.
+
+    python scripts/ledger.py update data/board.json ledger
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_pts", "p_play", "vol_pts",
+               "range", "suggested", "slot", "adjustments")
+
+
+def _ts(s: str | None) -> datetime | None:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+def path_for(ledger_dir: Path, season: int, week: int) -> Path:
+    return Path(ledger_dir) / str(season) / f"week_{week:02d}.json"
+
+
+def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
+    """Merge the board into the week's ledger; returns the ledger record."""
+    now = now or datetime.now(timezone.utc)
+    path = path_for(ledger_dir, board["season"], board["week"])
+    rec = json.loads(path.read_text()) if path.exists() else {
+        "season": board["season"], "week": board["week"], "players": {}, "decisions": None, "updates": 0}
+    for p in board.get("players", []):
+        ko = _ts(p.get("kickoff_utc"))
+        prev = rec["players"].get(p["id"])
+        if prev and prev.get("frozen"):
+            continue
+        entry = {k: p.get(k) for k in PLAYER_KEYS}
+        entry["published_at"] = board.get("generated_at")
+        # Frozen once his game has started: later builds can't rewrite history.
+        entry["frozen"] = bool(ko and ko <= now)
+        if prev and entry["frozen"]:
+            # The game started since the last build: keep what we published before kickoff.
+            prev["frozen"] = True
+            continue
+        rec["players"][p["id"]] = entry
+    first_lock = _ts(board.get("first_lock_utc"))
+    locked = bool(first_lock and first_lock <= now)
+    if rec.get("decisions") and locked and not rec["decisions"].get("frozen"):
+        # First lock passed since the last build: keep the pre-lock decisions.
+        rec["decisions"]["frozen"] = True
+    elif not (rec.get("decisions") or {}).get("frozen"):
+        wv = board.get("waivers") or {}
+        rec["decisions"] = {
+            "published_at": board.get("generated_at"),
+            "frozen": locked,
+            "lineup": board.get("lineup"),
+            "late_swap": [{k: s.get(k) for k in ("player_id", "name", "text")} for s in board.get("late_swap", [])],
+            "matchup": {k: v for k, v in (board.get("matchup") or {}).items()
+                        if k in ("win_prob", "my_mean", "their_mean", "beat_median_prob", "opponent")},
+            "waiver_targets": [{"player_id": t.get("player_id"), "name": t.get("name"), "gain": t.get("gain"),
+                                "ros": t.get("ros"), "bid": (t.get("bid") or {}).get("suggested"),
+                                "likely": (t.get("bid") or {}).get("likely"), "drop": (t.get("drop") or {}).get("name")}
+                               for t in (wv.get("targets") or [])[:10]],
+            "kdef_advice": {k: (wv.get(k) or {}).get("advice") for k in ("kicker", "defense")},
+            "model": (board.get("model") or {}).get("matrix", {}) and
+                     {"choice": ((board.get("model") or {}).get("matrix") or {}).get("choice")},
+        }
+    rec["updates"] = rec.get("updates", 0) + 1
+    rec["last_build"] = board.get("generated_at")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec, indent=1, sort_keys=True))
+    return rec
+
+
+def load(ledger_dir: Path, season: int, week: int) -> dict | None:
+    path = path_for(ledger_dir, season, week)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def published(ledger_dir: Path, season: int, week: int) -> dict[str, float]:
+    """{player id: projection published before his kickoff} for grading."""
+    rec = load(ledger_dir, season, week) or {}
+    return {pid: e["exp_pts"] for pid, e in (rec.get("players") or {}).items() if e.get("exp_pts") is not None}
+
+
+def main() -> None:
+    if len(sys.argv) != 4 or sys.argv[1] != "update":
+        raise SystemExit("usage: python scripts/ledger.py update <board.json> <ledger_dir>")
+    board = json.loads(Path(sys.argv[2]).read_text())
+    rec = update(board, Path(sys.argv[3]))
+    frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
+    print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen, "
+          f"update #{rec['updates']}")
+
+
+if __name__ == "__main__":
+    main()

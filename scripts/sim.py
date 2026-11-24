@@ -1,0 +1,588 @@
+"""Floor, ceiling and win odds (standard library only).
+
+Per player: the board's projection says what he scores on average if he plays.
+How far real results fall from it is learned, not assumed: for every player-week
+since 2020 we have the board's point-in-time projection and what he actually
+scored, so for each position and projection level we keep the empirical
+distribution of actual / projection (100 quantiles), weighted by the data
+policy (current season 50%, then 20/12/8/5/3/2%). Not playing is a separate
+zero: chance of playing (p_play, from injury reports) times the small chance a
+healthy-looking player still sits (learned the same way).
+
+Per matchup: players in the same NFL game move together (a QB and his receivers
+rise together; a defense falls when the QB it faces has a big day). Those
+correlations are estimated from normal scores of each result under its own
+distribution (sim_fit.py), and a Gaussian copula draws every lineup's players
+together: one correlated normal per player, mapped through his own
+distribution. Games are independent, so each game is its own small block.
+
+    params = sim.load_params()
+    sim.player_range("WR", 14.2, 0.95, params)          # {"p10", "p50", "p90", "mean"}
+    sim.simulate_matchup(mine, theirs, league, n=20000, seed=7)
+
+Fitted by scripts/sim_fit.py into data/sim_params.json (committed).
+"""
+from __future__ import annotations
+
+import bisect
+import json
+import math
+import random
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PARAMS_PATH = ROOT / "data" / "sim_params.json"
+
+POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+ORDER = {p: i for i, p in enumerate(POSITIONS)}
+NQ = 100
+PROBS = [(i + 0.5) / NQ for i in range(NQ)]
+# Lower edges of the projection levels each position's distribution is fitted on.
+EDGES = {
+    "QB": [0, 8, 12, 15, 18, 21],   # under 8 is almost always a backup
+    "RB": [0, 3, 6, 9, 12, 15, 19],
+    "WR": [0, 3, 6, 9, 12, 15, 19],
+    "TE": [0, 3, 6, 9, 12],
+    "K": [0, 7.5, 9],
+    "DEF": [0, 6, 8],
+}
+MIN_BUCKET = 60          # rows; smaller levels merge into the one below
+PROJ_FLOOR = 1.0         # ratios use max(projection, 1) so tiny projections don't explode
+CORR_SHRINK_N = 100      # correlation estimates shrink toward 0 by n / (n + 100)
+SEASON_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]  # = model.SEASON_SHARE (data policy)
+UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
+MAX_UNPROJECTED = 2      # more opponent starters than this without a projection: no win odds
+RELEVANT = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 5.0, "K": 0.0, "DEF": 0.0}
+TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LA"}
+
+PAIR_LABELS = {
+    "same:QB-WR": "QB and his WR", "same:QB-TE": "QB and his TE", "same:QB-RB": "QB and his RB",
+    "same:RB-RB": "RB and RB, same team", "same:WR-WR": "WR and WR, same team", "same:RB-WR": "RB and WR, same team",
+    "same:RB-TE": "RB and TE, same team", "same:WR-TE": "WR and TE, same team", "same:TE-TE": "TE and TE, same team",
+    "same:QB-K": "QB and his K", "same:RB-K": "RB and his K", "same:WR-K": "WR and his K", "same:TE-K": "TE and his K",
+    "same:QB-DEF": "QB and his own DEF", "same:RB-DEF": "RB and his own DEF", "same:WR-DEF": "WR and his own DEF",
+    "same:TE-DEF": "TE and his own DEF", "same:K-DEF": "K and his own DEF",
+    "opp:QB-QB": "QB vs QB, same game", "opp:QB-RB": "QB and opposing RB", "opp:QB-WR": "QB and opposing WR",
+    "opp:QB-TE": "QB and opposing TE", "opp:RB-RB": "RB vs RB, same game", "opp:RB-WR": "RB and opposing WR",
+    "opp:RB-TE": "RB and opposing TE", "opp:WR-WR": "WR vs WR, same game", "opp:WR-TE": "WR and opposing TE",
+    "opp:TE-TE": "TE vs TE, same game", "opp:QB-K": "QB and opposing K", "opp:RB-K": "RB and opposing K",
+    "opp:WR-K": "WR and opposing K", "opp:TE-K": "TE and opposing K", "opp:K-K": "K vs K, same game",
+    "opp:QB-DEF": "DEF vs the QB it faces", "opp:RB-DEF": "DEF vs opposing RB", "opp:WR-DEF": "DEF vs opposing WR",
+    "opp:TE-DEF": "DEF vs opposing TE", "opp:K-DEF": "DEF vs opposing K", "opp:DEF-DEF": "DEF vs DEF, same game",
+}
+
+
+def season_share(season: int, current: int) -> float:
+    back = current - season
+    return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
+
+
+def nflverse_team(team: str | None) -> str | None:
+    return TEAM_FIX.get(team, team) if team else team
+
+
+def relevant(pos: str, proj: float) -> bool:
+    """Fantasy-relevant projection (what a lineup could start): used for
+    correlations and calibration so deep reserves don't dominate."""
+    return proj is not None and proj >= RELEVANT.get(pos, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Normal distribution helpers
+# ---------------------------------------------------------------------------
+def norm_cdf(z: float) -> float:
+    return 0.5 * math.erfc(-z / math.sqrt(2))
+
+
+def norm_ppf(p: float) -> float:
+    """Inverse standard normal (Acklam's rational approximation, ~1e-9)."""
+    if p <= 0:
+        return -math.inf
+    if p >= 1:
+        return math.inf
+    a = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02,
+         -3.066479806614716e+01, 2.506628277459239e+00)
+    b = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01,
+         -1.328068155288572e+01)
+    c = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00,
+         4.374664141464968e+00, 2.938163982698783e+00)
+    d = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00)
+    lo = 0.02425
+    if p < lo:
+        q = math.sqrt(-2 * math.log(p))
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+               ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    if p > 1 - lo:
+        q = math.sqrt(-2 * math.log(1 - p))
+        return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+                ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = p - 0.5
+    r = q * q
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / \
+           (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+
+
+# ---------------------------------------------------------------------------
+# Fitting the distributions (point-in-time)
+# ---------------------------------------------------------------------------
+def weighted_quantiles(pairs: list[tuple[float, float]], probs: list[float]) -> list[float]:
+    """pairs: (value, weight). Midpoint convention, linear between points."""
+    pairs = sorted(pairs)
+    tw = sum(w for _, w in pairs)
+    pos, cum = [], 0.0
+    for _, w in pairs:
+        pos.append((cum + w / 2) / tw)
+        cum += w
+    vals = [v for v, _ in pairs]
+    out = []
+    for p in probs:
+        i = bisect.bisect_left(pos, p)
+        if i <= 0:
+            out.append(vals[0])
+        elif i >= len(vals):
+            out.append(vals[-1])
+        else:
+            f = (p - pos[i - 1]) / (pos[i] - pos[i - 1]) if pos[i] > pos[i - 1] else 0.0
+            out.append(vals[i - 1] + f * (vals[i] - vals[i - 1]))
+    return out
+
+
+def fit(rows: list[dict], season: int, week: int) -> dict:
+    """Distributions known before (season, week): every earlier season plus this
+    season's earlier weeks, each season getting its data-policy share (the
+    current season 50% however few weeks it has; shares renormalise when a
+    season has no rows yet).
+
+    rows: {season, week, pos, proj (if he plays), p_play, played, actual}."""
+    use = [r for r in rows if r.get("proj") is not None and r["pos"] in POSITIONS
+           and (r["season"] < season or (r["season"] == season and r["week"] < week))]
+    out = {"version": 1, "season": season, "week": week, "marginals": {}, "spread": {}, "corr": {}}
+    for pos in POSITIONS:
+        pr = [r for r in use if r["pos"] == pos]
+        if not pr:
+            continue
+        count = defaultdict(int)
+        for r in pr:
+            count[r["season"]] += 1
+        share = {s: season_share(s, season) for s in count}
+        tot = sum(share.values()) or 1.0
+        wt = {s: share[s] / tot / count[s] for s in count}
+        edges = EDGES[pos]
+        groups = defaultdict(list)
+        for r in pr:
+            groups[bisect.bisect_right(edges, r["proj"]) - 1 if r["proj"] >= 0 else 0].append(r)
+        # Merge thin levels into the one below.
+        levels, carry, start = [], [], 0
+        for b in range(len(edges)):
+            if not carry:
+                start = b
+            carry.extend(groups.get(b, []))
+            if sum(1 for r in carry if r["played"]) >= MIN_BUCKET:
+                levels.append((edges[start], carry))
+                carry = []
+        if carry:
+            if levels:
+                lo, prev = levels.pop()
+                levels.append((lo, prev + carry))
+            else:
+                levels.append((edges[0], carry))
+        buckets = []
+        for lo, rs in levels:
+            healthy = [(r["actual"] / max(r["proj"], PROJ_FLOOR), wt[r["season"]]) for r in rs if r["played"]]
+            if not healthy:
+                continue
+            sure = [r for r in rs if r["p_play"] >= 0.99]
+            sw = sum(wt[r["season"]] for r in sure)
+            dnp = sum(wt[r["season"]] for r in sure if not r["played"]) / sw if sw else 0.0
+            hw = sum(w for _, w in healthy)
+            center = sum(wt[r["season"]] * r["proj"] for r in rs if r["played"]) / hw
+            buckets.append({"lo": lo, "center": round(center, 3), "n": len(healthy),
+                            "q": [round(x, 4) for x in weighted_quantiles(healthy, PROBS)],
+                            "dnp": round(dnp, 4)})
+        out["marginals"][pos] = {"buckets": buckets, "n": len(pr)}
+    return out
+
+
+# ---------------------------------------------------------------------------
+# One player's distribution
+# ---------------------------------------------------------------------------
+class Marginal:
+    """A position's fitted distribution, evaluated at a projection."""
+
+    def __init__(self, m: dict, spread: float = 1.0):
+        self.b = m["buckets"]
+        self.spread = spread
+
+    def _ratio_q(self, proj: float) -> tuple[list[float], float]:
+        b = self.b
+        if len(b) == 1 or proj <= b[0]["center"]:
+            q, dnp = b[0]["q"], b[0]["dnp"]
+        elif proj >= b[-1]["center"]:
+            q, dnp = b[-1]["q"], b[-1]["dnp"]
+        else:
+            i = next(k for k in range(1, len(b)) if proj <= b[k]["center"])
+            lo, hi = b[i - 1], b[i]
+            f = (proj - lo["center"]) / (hi["center"] - lo["center"])
+            q = [x + f * (y - x) for x, y in zip(lo["q"], hi["q"])]
+            dnp = lo["dnp"] + f * (hi["dnp"] - lo["dnp"])
+        if self.spread != 1.0:
+            med = (q[NQ // 2 - 1] + q[NQ // 2]) / 2
+            q = [med + self.spread * (x - med) for x in q]
+        return q, dnp
+
+    def healthy(self, proj: float) -> list[float]:
+        """100 quantiles of his points if he plays."""
+        q, _ = self._ratio_q(proj)
+        s = max(proj, PROJ_FLOOR)
+        return [x * s for x in q]
+
+    def dnp(self, proj: float) -> float:
+        return self._ratio_q(proj)[1]
+
+    def cdf_healthy(self, proj: float, x: float) -> float:
+        """Mid-rank probability integral transform of a healthy result."""
+        q = self.healthy(proj)
+        lo, hi = bisect.bisect_left(q, x), bisect.bisect_right(q, x)
+        if hi > lo:
+            return (lo + hi) / (2 * NQ)
+        if lo == 0:
+            return PROBS[0] / 2
+        if lo == NQ:
+            return 1 - PROBS[0] / 2
+        f = (x - q[lo - 1]) / (q[lo] - q[lo - 1])
+        return PROBS[lo - 1] + f * (PROBS[lo] - PROBS[lo - 1])
+
+
+def _qinterp(q: list[float], u: float) -> float:
+    x = u * NQ - 0.5
+    if x <= 0:
+        return q[0]
+    if x >= NQ - 1:
+        return q[-1]
+    i = int(x)
+    return q[i] + (x - i) * (q[i + 1] - q[i])
+
+
+def play_prob(p_play: float | None, dnp: float) -> float:
+    """Chance he takes the field: the injury-report estimate, capped by the
+    learned chance that a player with no designation still sits."""
+    p = 1.0 if p_play is None else max(0.0, min(1.0, p_play))
+    return min(p, 1.0 - dnp)
+
+
+def _params(params: dict | None) -> dict:
+    return params if params is not None else load_params()
+
+
+def _marginal(pos: str, params: dict) -> Marginal | None:
+    m = params.get("marginals", {}).get(pos)
+    return Marginal(m, params.get("spread", {}).get(pos, 1.0)) if m and m.get("buckets") else None
+
+
+def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict | None = None) -> dict:
+    """10th, 50th and 90th percentile and mean of his points this week,
+    including the chance he doesn't play (a zero)."""
+    params = _params(params)
+    m = _marginal(pos, params)
+    if m is None or proj is None:
+        return {"p10": None, "p50": None, "p90": None, "mean": None}
+    q = m.healthy(proj)
+    pp = play_prob(p_play, m.dnp(proj))
+    below0 = bisect.bisect_left(q, 0.0) / NQ
+    upto0 = bisect.bisect_right(q, 0.0) / NQ
+
+    def mix(t):
+        if pp <= 0:
+            return 0.0
+        if t < pp * below0:
+            return _qinterp(q, t / pp)
+        if t <= (1 - pp) + pp * upto0:
+            return 0.0
+        return _qinterp(q, (t - (1 - pp)) / pp)
+
+    return {"p10": round(mix(0.10), 2), "p50": round(mix(0.50), 2), "p90": round(mix(0.90), 2),
+            "mean": round(pp * sum(q) / NQ, 2), "p_play": round(pp, 3)}
+
+
+# ---------------------------------------------------------------------------
+# Correlations
+# ---------------------------------------------------------------------------
+def pair_key(a: dict, b: dict) -> str | None:
+    """Which correlation applies to two players (dicts with pos, team, opp)."""
+    if a["pos"] not in ORDER or b["pos"] not in ORDER or not a.get("team") or not b.get("team"):
+        return None
+    pa, pb = sorted((a["pos"], b["pos"]), key=ORDER.get)
+    if a["team"] == b["team"]:
+        return f"same:{pa}-{pb}"
+    if a["team"] == b.get("opp") or b["team"] == a.get("opp"):
+        return f"opp:{pa}-{pb}"
+    return None
+
+
+def cholesky(c: list[list[float]]) -> list[list[float]] | None:
+    n = len(c)
+    L = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1):
+            s = c[i][j] - sum(L[i][k] * L[j][k] for k in range(j))
+            if i == j:
+                if s <= 1e-10:
+                    return None
+                L[i][i] = math.sqrt(s)
+            else:
+                L[i][j] = s / L[j][j]
+    return L
+
+
+def jacobi_eigen(a: list[list[float]], sweeps: int = 60) -> tuple[list[float], list[list[float]]]:
+    """Eigenvalues and eigenvectors (columns) of a symmetric matrix."""
+    n = len(a)
+    a = [row[:] for row in a]
+    v = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+    for _ in range(sweeps):
+        off = sum(a[i][j] ** 2 for i in range(n) for j in range(n) if i != j)
+        if off < 1e-18:
+            break
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                if abs(a[p][q]) < 1e-15:
+                    continue
+                theta = (a[q][q] - a[p][p]) / (2 * a[p][q])
+                t = (1 if theta >= 0 else -1) / (abs(theta) + math.sqrt(theta * theta + 1))
+                c = 1 / math.sqrt(t * t + 1)
+                s = t * c
+                for k in range(n):
+                    akp, akq = a[k][p], a[k][q]
+                    a[k][p], a[k][q] = c * akp - s * akq, s * akp + c * akq
+                for k in range(n):
+                    apk, aqk = a[p][k], a[q][k]
+                    a[p][k], a[q][k] = c * apk - s * aqk, s * apk + c * aqk
+                for k in range(n):
+                    vkp, vkq = v[k][p], v[k][q]
+                    v[k][p], v[k][q] = c * vkp - s * vkq, s * vkp + c * vkq
+    return [a[i][i] for i in range(n)], v
+
+
+def nearest_psd(c: list[list[float]], eps: float = 1e-4, rounds: int = 20) -> list[list[float]]:
+    """A valid correlation matrix close to c: clip negative eigenvalues, put
+    ones back on the diagonal, repeat until Cholesky succeeds (Higham-style)."""
+    n = len(c)
+    m = [row[:] for row in c]
+    for _ in range(rounds):
+        if cholesky(m) is not None:
+            return m
+        w, v = jacobi_eigen(m)
+        w = [max(x, eps) for x in w]
+        m = [[sum(v[i][k] * w[k] * v[j][k] for k in range(n)) for j in range(n)] for i in range(n)]
+        d = [math.sqrt(m[i][i]) for i in range(n)]
+        m = [[1.0 if i == j else m[i][j] / (d[i] * d[j]) for j in range(n)] for i in range(n)]
+    # Last resort: shrink toward independence until it factors.
+    for _ in range(100):
+        if cholesky(m) is not None:
+            break
+        m = [[1.0 if i == j else m[i][j] * 0.9 for j in range(n)] for i in range(n)]
+    return m
+
+
+# ---------------------------------------------------------------------------
+# Matchup simulation
+# ---------------------------------------------------------------------------
+ZMAX, ZSTEP = 6.0, 0.02
+ZN = int(2 * ZMAX / ZSTEP) + 1
+
+
+def _table(q: list[float]) -> list[float]:
+    """Points at each z on a grid: his healthy quantile function through Phi."""
+    return [_qinterp(q, norm_cdf(-ZMAX + i * ZSTEP)) for i in range(ZN)]
+
+
+def _quantile(xs: list[float], p: float) -> float:
+    s = sorted(xs)
+    k = p * (len(s) - 1)
+    i = int(k)
+    return s[i] + (k - i) * (s[min(i + 1, len(s) - 1)] - s[i])
+
+
+def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dict]] | None = None,
+                     n: int = 20000, seed: int = 7, params: dict | None = None) -> dict:
+    """Win odds for my lineup against theirs from n simulated weeks.
+
+    Each player: {pos, team, opp, proj (points if he plays), p_play}, optional
+    "id" (the same id in two lineups is one player). `league`: every team's
+    lineup this week (mine and theirs may be included); with it, also the
+    chance of beating the league median."""
+    params = _params(params)
+    corr = params.get("corr", {})
+    dnp_factor = params.get("lineup_dnp_factor", 1.0)
+    teams = [mine, theirs]
+    for lu in league or []:
+        if lu is mine or lu is theirs or lu == mine or lu == theirs:
+            continue
+        teams.append(lu)
+    # One variable per distinct player.
+    var, var_teams = [], []
+    index = {}
+    for t, lu in enumerate(teams):
+        for k, p in enumerate(lu):
+            key = p.get("id") or ("anon", t, k)
+            if key not in index:
+                m = _marginal(p.get("pos"), params)
+                if m is None or p.get("proj") is None:
+                    continue
+                index[key] = len(var)
+                q = m.healthy(p["proj"])
+                pp = play_prob(p.get("p_play"), m.dnp(p["proj"]))
+                # Managers bench most players ruled out before their game: only this
+                # share of would-be zeros reaches a final lineup (learned on 2025 starters).
+                pp = 1.0 - (1.0 - pp) * dnp_factor
+                var.append({**p, "table": _table(q), "pp": pp})
+                var_teams.append([])
+            var_teams[index[key]].append(t)
+    # Block by NFL game.
+    blocks = defaultdict(list)
+    for i, p in enumerate(var):
+        g = tuple(sorted(x for x in (p.get("team"), p.get("opp")) if x)) or ("?", i)
+        blocks[g].append(i)
+    rnd = random.Random(seed)
+    totals = [[0.0] * n for _ in teams]
+    hi = ZN - 1
+    inv = 1 / ZSTEP
+    for g in sorted(blocks, key=str):
+        idx = blocks[g]
+        c = [[1.0 if a == b else corr.get(pair_key(var[a], var[b]) or "", 0.0) for b in idx] for a in idx]
+        L = cholesky(c) or cholesky(nearest_psd(c))
+        eps = [[rnd.gauss(0.0, 1.0) for _ in range(n)] for _ in idx]
+        for a, i in enumerate(idx):
+            p = var[i]
+            z = [L[a][0] * x for x in eps[0]]
+            for b in range(1, a + 1):
+                lab = L[a][b]
+                if lab:
+                    z = [x + lab * y for x, y in zip(z, eps[b])]
+            tab = p["table"]
+            pts = [tab[min(hi, max(0, int((x + ZMAX) * inv + 0.5)))] for x in z]
+            if p["pp"] < 1.0:
+                pp = p["pp"]
+                pts = [x if rnd.random() < pp else 0.0 for x in pts]
+            for t in var_teams[i]:
+                tt = totals[t]
+                totals[t] = [x + y for x, y in zip(tt, pts)]
+    me, them = totals[0], totals[1]
+    wins = sum(1.0 if a > b else 0.5 if a == b else 0.0 for a, b in zip(me, them))
+    out = {"win_prob": round(wins / n, 4), "n": n, "seed": seed,
+           "my_mean": round(sum(me) / n, 1), "their_mean": round(sum(them) / n, 1),
+           "my_p10": round(_quantile(me, 0.1), 1), "my_p50": round(_quantile(me, 0.5), 1),
+           "my_p90": round(_quantile(me, 0.9), 1), "their_p10": round(_quantile(them, 0.1), 1),
+           "their_p50": round(_quantile(them, 0.5), 1), "their_p90": round(_quantile(them, 0.9), 1)}
+    if league:
+        k = len(teams)
+        beat = beat2 = 0
+        for s in range(n):
+            col = sorted(totals[t][s] for t in range(k))
+            med = (col[(k - 1) // 2] + col[k // 2]) / 2
+            beat += me[s] > med
+            beat2 += them[s] > med
+        out["beat_median_prob"] = round(beat / n, 4)
+        out["their_beat_median_prob"] = round(beat2 / n, 4)
+        out["league_teams"] = k
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Parameters and the board
+# ---------------------------------------------------------------------------
+_CACHE: dict = {}
+
+
+def load_params(path: Path | None = None) -> dict:
+    path = path or PARAMS_PATH
+    if path not in _CACHE:
+        _CACHE[path] = json.loads(path.read_text()) if path.exists() else {}
+    return _CACHE[path]
+
+
+def board_player(p: dict) -> dict | None:
+    """A board player as a simulation input (None on a bye or without a projection)."""
+    if p.get("bye") or p.get("pos") not in ORDER:
+        return None
+    proj = p.get("healthy_pts") if p.get("healthy_pts") is not None else p.get("exp_pts")
+    if proj is None:
+        return None
+    pp = p.get("p_play")
+    if pp is None:
+        pp = 0.0 if ((p.get("injury") or {}).get("status") in UNAVAILABLE) else 1.0
+    return {"id": p["id"], "pos": p["pos"], "team": p.get("team"), "opp": p.get("opp"), "proj": proj, "p_play": pp}
+
+
+def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_players: dict,
+                  team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
+                  params: dict | None = None, n: int = 20000, seed: int = 7) -> dict | None:
+    """Fill players[].range in `board` and return the "matchup" block.
+
+    matchups: Sleeper /league/{id}/matchups/{week} (every roster's starters, matchup_id).
+    values: decision-matrix values by Sleeper id ({"healthy", "p_play"}, as matrix.live returns).
+    sleeper_players: /players/nfl (position and team for the other teams' starters).
+    team_opp: {nflverse team: opponent} this week (correlations need to know who plays whom).
+    names: {roster_id: team name}. fallback: {Sleeper id: points} for starters the matrix lacks.
+    My side is the board's suggested lineup; every other team is as set in Sleeper."""
+    params = _params(params)
+    if not params.get("marginals"):
+        return None
+    for p in board.get("players", []):
+        sp = board_player(p)
+        if sp:
+            r = player_range(sp["pos"], sp["proj"], sp["p_play"], params)
+            p["range"] = {"p10": round(r["p10"], 1), "p50": round(r["p50"], 1), "p90": round(r["p90"], 1)}
+    full_schedule = bool(team_opp)
+    team_opp = dict(team_opp or {})
+    for p in board.get("players", []):
+        if p.get("team") and p.get("opp"):
+            team_opp.setdefault(p["team"], p["opp"])
+    by_id = {p["id"]: p for p in board.get("players", [])}
+    my_rid = (board.get("team") or {}).get("roster_id")
+    mine = [x for x in (board_player(by_id[l["player_id"]]) for l in board.get("lineup", [])
+                        if l.get("player_id") in by_id) if x]
+    unprojected = []
+
+    def lineup(m: dict, missing: list) -> tuple[list[dict], int]:
+        """A team's Sleeper starters as simulation inputs, and how many starters it has."""
+        out, count = [], 0
+        for pid in m.get("starters") or []:
+            if not pid or pid == "0":
+                continue
+            count += 1
+            sp = sleeper_players.get(pid, {})
+            pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+            team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+            if full_schedule and team and team not in team_opp:
+                continue  # on bye: a known zero
+            v = values.get(pid)
+            proj = v["healthy"] if v else (fallback or {}).get(pid)
+            pp = v.get("p_play", 1.0) if v else (0.0 if sp.get("injury_status") in UNAVAILABLE else 1.0)
+            if pos not in ORDER or proj is None or not team:
+                missing.append(pid)
+                continue
+            out.append({"id": pid, "pos": pos, "team": team, "opp": team_opp.get(team), "proj": proj, "p_play": pp})
+        return out, count
+
+    me_m = next((m for m in matchups if m.get("roster_id") == my_rid), None)
+    if not mine or not me_m or not me_m.get("matchup_id"):
+        return None
+    opp_m = next((m for m in matchups if m.get("matchup_id") == me_m["matchup_id"] and m.get("roster_id") != my_rid), None)
+    if not opp_m:
+        return None
+    theirs, count = lineup(opp_m, unprojected)
+    if count and len(unprojected) > MAX_UNPROJECTED:
+        return None  # too little known about their lineup to quote odds
+    league, lost, total = [mine, theirs], [], 0
+    for m in matchups:
+        if m.get("roster_id") not in (my_rid, opp_m["roster_id"]):
+            lu, k = lineup(m, lost)
+            league.append(lu)
+            total += k
+    use_league = len(league) >= 4 and len(lost) <= 0.1 * max(total, 1)
+    res = simulate_matchup(mine, theirs, league if use_league else None, n=n, seed=seed, params=params)
+    return {**res, "opponent": (names or {}).get(opp_m["roster_id"], f"Roster {opp_m['roster_id']}"),
+            "opponent_roster_id": opp_m["roster_id"], "my_lineup": "suggested",
+            "unprojected": unprojected, "fitted": params.get("fitted")}

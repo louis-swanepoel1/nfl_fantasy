@@ -36,19 +36,19 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str) -> None:
+    def render(self, board: dict, label: str, expect: dict | None = None) -> None:
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
-            out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label],
+            out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "full")
+        self.render(b, "full", {"noLeague": True})
 
     def test_matrix_board(self):
         """A board built with the decision matrix: factor tables, chance of
@@ -66,10 +66,84 @@ class Page(unittest.TestCase):
         inp.matrix = object()
         inp.signals = {"experts": {"1": {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}}, "trending": {"20": 4100}}
         inp.wrap = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
+        inp.wrap["challengers"] = {
+            "season": 2026, "week": 10, "rule": {"se_threshold": 2.0, "watch_se": 1.0, "min_gain_pct": 0.5,
+                                                 "min_weeks": 4, "recent_weeks": 4},
+            "champions": {"QB": "raw_sleeper", "RB": "sleeper", "WR": "all", "TE": "raw_sleeper", "K": "raw_model", "DEF": "own"},
+            "promotions": [{"pos": "TE", "from": "raw_sleeper", "to": "own_split"}],
+            "table": [{"pos": "TE", "challenger": "own_split", "gain_pct": 3.7, "se_pct": 1.2, "z": 3.1, "last4_gain_pct": 2.0,
+                       "eligible": True, "watch": True},
+                      {"pos": "WR", "challenger": "all+form_against_a_very_long_matchup_name", "gain_pct": 0.4, "se_pct": 0.3,
+                       "z": 1.3, "last4_gain_pct": -0.2, "eligible": False, "watch": True},
+                      {"pos": "RB", "challenger": "sleeper+trend", "gain_pct": -0.1, "se_pct": 0.2, "z": -0.5,
+                       "last4_gain_pct": None, "eligible": False, "watch": False}]}
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "matrix + wrap")
+        self.render(b, "matrix + wrap", {"tabs": [["Wrap", ["Scorecard", "Challengers", "Model suggestions"]]]})
+
+    def test_matchup_board(self):
+        """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ranged = 0
+        for p in b["players"]:
+            if p.get("exp_pts") is not None and not p.get("bye"):
+                e = p["exp_pts"]
+                p["range"] = {"p10": round(e * 0.35, 1), "p50": round(e * 0.9, 1), "p90": round(e * 1.8, 1)}
+                ranged += 1
+        b["matchup"] = {"opponent": "A Very Long Opponent Team Name That Should Not Overflow", "win_prob": 0.6234,
+                        "my_mean": 118.4, "their_mean": 109.9, "my_p10": 92.1, "my_p90": 146.0,
+                        "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000,
+                        "unprojected": ["999"]}
+        self.assertGreater(ranged, 3)
+        by_id = {p["id"]: p for p in b["players"]}
+        lined = sum(1 for l in b["lineup"] if by_id.get(l["player_id"], {}).get("range"))
+        self.assertGreater(lined, 3)  # floor-ceiling bars in the suggested lineup rows
+        # Situational adjustments and the player's quarterback on roster cards.
+        skill = [p for p in b["players"] if p["pos"] in ("WR", "TE", "RB")]
+        skill[0]["adjustments"] = [
+            {"label": "Game script", "pct": 4.1, "points": 0.6, "detail": "shootout, total 55.5, underdog by 3.5"},
+            {"label": "Matchup", "pct": -6.3, "points": -0.9, "detail": "opponent allows 0.88x average to the position"},
+            {"label": "Weather", "pct": -2.0, "points": -0.3, "detail": "wind 21 mph"}]
+        skill[0]["qb"] = {"starter": "Fernando Mendoza", "new_qb": True, "quality": 0.85, "player_delta": -1.2}
+        skill[1]["qb"] = {"starter": "Patrick Mahomes", "new_qb": False, "quality": 1.12, "player_delta": None}
+        skill[0]["team_state"] = {"playoff_prob": 0.34, "eliminated": False, "clinched": False, "seed_locked": False,
+                                  "tank_signal": 0.0, "form": -4.2, "bother": True, "draft_slot_proj": 14.2}
+        skill[1]["team_state"] = {"playoff_prob": 1.0, "eliminated": False, "clinched": True, "seed_locked": True,
+                                  "tank_signal": 0.0, "form": 1.0, "bother": False}
+        # League odds (League tab).
+        teams = [{"roster_id": i, "team": ("Questionable at Best" if i == 11 else f"A Rather Long Team Name {i}"),
+                  "me": i == 11, "rank_now": i, "wins_now": 22 - i, "losses_now": i, "points_for_now": 1400 - 10 * i,
+                  "wins": 24.3 - i, "points_for": 1700.0, "playoff_prob": max(0.0, 1 - i / 10), "bye_prob": 0.9 / i,
+                  "title_prob": 0.3 / i} for i in range(1, 13)]
+        b["league_odds"] = {"week": 12, "teams": teams, "n": 10000, "seed": 7, "tau": 12, "playoff_teams": 6,
+                            "playoff_week_start": 15, "median_game": True,
+                            "swing": [{"week": w, "opponent": 3, "opponent_name": "A Rather Long Team Name 3",
+                                       "win_prob": 0.48, "playoff_if_win": 0.71, "playoff_if_lose": 0.42,
+                                       "title_if_win": 0.09, "title_if_lose": 0.05} for w in (12, 13, 14)],
+                            "backtest": {"tau": 12, "skill_all_weeks": {"playoff": 0.27, "bye": 0.2, "title": 0.1}}}
+        # Keeper values (Keepers card on the League tab).
+        mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": (5 if i else None),
+                 "cost_why": "drafted in round 6: round 5" if i else "drafted in round 1: no earlier round to keep him in",
+                 "ppg": 14.2 - i, "games": 10, "age": 25.5, "proj_pts": 150.0 - 9 * i, "par": 30.0 - 4 * i,
+                 "pick": 54.5 if i else None, "pick_value": 18.4 if i else None, "value": (12.0 - 5 * i) if i else None,
+                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {})}
+                for i, p in enumerate(b["players"][:8])]
+        b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
+                        "best": [mine[1]["id"], mine[2]["id"]],
+                        "league": [{"roster_id": r, "team": f"A Rather Long Team Name {r}", "me": r == 11,
+                                    "best": [{"id": "x", "name": "Jaxon Smith-Njigba", "pos": "WR", "cost_round": 6,
+                                              "value": 108.7}]} for r in range(1, 13)]}
+        self.render(b, "matchup + league", {
+            "week": ["Matchup vs"], "tabs": [["League", ["Playoff odds", "Your remaining weeks", "Keepers for"]]],
+            "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 3, "#league table.keep tr.me": 2,
+                      "#week table.lineup .lrange": lined}})
+        # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
+        html = (ROOT / "index.html").read_text()
+        self.assertNotIn("QB/K/DEF kept", html)
+        self.assertIn("K and DEF kept as set in Sleeper", html)
+        # Without the fields nothing is drawn (and nothing breaks): covered by test_full_board.
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -133,6 +134,27 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay:
         import features
         inputs.signals = features.live_signals(f)
+        try:
+            inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
+            # Every regular-season week's pairings, for the league playoff odds
+            # (finished weeks change rarely: cached for an hour).
+            last_reg = int(league.get("settings", {}).get("playoff_week_start") or 15) - 1
+            inputs.matchups_by_week = {w: (inputs.matchups if w == wk else
+                                           f.sleeper_cached(f"/league/{league_id}/matchups/{w}", 3600))
+                                       for w in range(1, last_reg + 1)}
+            inputs.rosters = rosters
+            # Keepers: this season's draft and every finished week's points (cached).
+            import actuals
+            import keepers
+            picks = f.sleeper_cached(f"/draft/{league['draft_id']}/picks", 7 * 86400) if league.get("draft_id") else []
+            inputs.keeper_inputs = {"picks": picks, "season_points": keepers.season_points(
+                {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)},
+                league["scoring_settings"], f.sleeper_players())}
+            for r in rosters:
+                u = users.get(r.get("owner_id"), {})
+                inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Sleeper matchups unavailable ({type(e).__name__})")
     try:
         import matrix
         inputs.matrix = matrix.Universe(f, season, league)
@@ -143,8 +165,12 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay and inputs.matrix is not None and done and done >= 2:
         try:
             import wrap
+            # The ledger branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
+            # what was published, and challenger decisions are logged there.
+            ledger_dir = os.environ.get("LEDGER_DIR")
+            ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
             inputs.wrap = wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
-                                     league["scoring_settings"], season, done)
+                                     league["scoring_settings"], season, done, ledger_dir=ledger_dir)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Weekly wrap unavailable ({type(e).__name__}: {e})")
     inputs.refreshed = f.refreshed

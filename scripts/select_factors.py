@@ -31,6 +31,7 @@ def pooled(res: dict, group: str) -> float:
 
 
 def main():
+    M.use_numpy()  # offline: same normal equations, solved with numpy when installed
     cfg = json.loads((ROOT / "config.json").read_text())
     f = Fetcher()
     league = f.sleeper(f"/league/{cfg['league_id']}")

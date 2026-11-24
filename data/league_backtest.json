@@ -1,0 +1,27 @@
+{
+ "tau": 48.0,
+ "blend": 0.5,
+ "seasons": "2023-2025",
+ "skill": {
+  "1": {
+   "playoff": 0.046,
+   "bye": -0.013,
+   "title": -0.001
+  },
+  "5": {
+   "playoff": 0.152,
+   "bye": 0.097,
+   "title": 0.032
+  },
+  "10": {
+   "playoff": 0.377,
+   "bye": 0.332,
+   "title": 0.083
+  }
+ },
+ "skill_all_weeks": {
+  "playoff": 0.272,
+  "bye": 0.213,
+  "title": 0.05
+ }
+}

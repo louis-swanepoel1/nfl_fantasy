@@ -47,6 +47,24 @@ def season_share(season: int, current: int) -> float:
     return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
 
 
+# The decision matrix's fit ramps the current season up as its weeks come in
+# (reports/calibration.md: better in every season 2021-2026). With n weeks so far
+# the current season gets RAMP_MAX * n / (n + RAMP_K); past seasons share the
+# rest, each RAMP_DECAY of the one after it. Week 4: 10%; week 11: 31%; week 18: 37%.
+RAMP_MAX, RAMP_K, RAMP_DECAY = 0.6, 10, 0.7
+
+
+def ramp_share(season: int, current: int, weeks: int) -> float:
+    back = current - season
+    if not 0 <= back < len(SEASON_SHARE):
+        return 0.0
+    cur = RAMP_MAX * weeks / (weeks + RAMP_K)
+    if back == 0:
+        return cur
+    past = [RAMP_DECAY ** k for k in range(len(SEASON_SHARE) - 1)]
+    return (1 - cur) * past[back - 1] / sum(past)
+
+
 # ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------
@@ -76,6 +94,11 @@ class Inputs:
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
+    matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
+    team_names: dict = field(default_factory=dict) # roster_id -> team name
+    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
+    rosters: list | None = None                    # Sleeper /rosters (records, points for)
+    keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
 
 
 # ---------------------------------------------------------------------------
@@ -740,7 +763,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None:
         import matrix as M
         try:
-            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk)
+            # Sleeper's statuses are today's: only a live board may use them. A replay
+            # of a past week reads that week's nflverse report (point-in-time).
+            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk,
+                                             inp.sleeper_players if inp.injury_source == "sleeper" else None)
             ctx.matrix_summary = msum
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
@@ -754,6 +780,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in SKILL:
             k = M.scale(m["base"], m["healthy"])
             prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
@@ -766,6 +793,36 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["flags"].append({"code": "p_play", "level": "medium",
                                "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
                                        f"{p['healthy_pts']} if active"})
+
+    # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
+    # factor beat the matrix by 2 SE out of sample (reports/qb_context.md).
+    if inp.matrix is not None:
+        try:
+            import qb_context
+            qc = qb_context.qb_context(inp.matrix, inp.season, wk)
+            for p in players:
+                q = qc.get(p["team"] or "")
+                if q and p["pos"] in SKILL + ("QB",):
+                    p["qb"] = {"starter": q.get("starter"), "new_qb": bool(q.get("new_qb")),
+                               "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB context unavailable ({type(e).__name__})")
+
+    # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
+    # none earned weight (reports/team_state.md); late-season effects are challengers.
+    if inp.matrix is not None:
+        try:
+            import team_state
+            ts = team_state.team_state(inp.matrix, inp.season, wk)
+            ctx.team_state = ts
+            for p in players:
+                t = ts.get(p["team"] or "")
+                if t:
+                    p["team_state"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in t.items()
+                                       if k in ("playoff_prob", "division_prob", "eliminated", "clinched",
+                                                "seed_locked", "draft_slot_proj", "tank_signal", "form", "bother")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Team situation unavailable ({type(e).__name__})")
 
     # Live-only signals, shown beside our numbers (no history to validate them on).
     for p in players:
@@ -834,7 +891,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         sw.pop("lineup", None)
         sw.pop("apply", None)
 
-    return {
+    board = {
         "season": inp.season, "week": wk,
         "generated_at": iso(inp.now or datetime.now(timezone.utc)),
         "league": {"name": inp.league.get("name"), "roster_positions": inp.league["roster_positions"]},
@@ -856,6 +913,82 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+    # Ranges (10th-90th) for every player and the matchup win odds from simulated
+    # weeks (scripts/sim.py). Needs this week's Sleeper matchups.
+    if inp.matchups:
+        try:
+            import sim
+            board["matchup"] = sim.matchup_block(
+                board, inp.matchups, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
+    # Fantasy league playoff, bye and title odds (scripts/league_sim.py).
+    if inp.matchups_by_week and inp.rosters:
+        try:
+            import league_sim
+            teams = {t for (t, w) in d.games}
+            board["league_odds"] = league_sim.league_block(
+                inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
+                week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk})
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
+    # Keeper values for next season (scripts/keepers.py).
+    if inp.keeper_inputs and inp.rosters:
+        try:
+            import keepers
+            by_id = {p["id"]: p for p in players}
+            board["keepers"] = keepers.keepers_block(
+                inp.season, inp.rosters, inp.keeper_inputs["picks"], (inp.waiver or {}).get("transactions", []),
+                inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
+                dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
+                         if (x.get("experts") or {}).get("dynasty")})
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
+    return board
+
+
+ADJ_GROUPS = {
+    "Game script": ("li", "spread", "total"),
+    "Matchup": ("opp_allowed",),
+    "Injuries around him": ("vacated", "rec_out"),
+    "Weather": ("wind", "cold"),
+}
+
+
+def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
+    """The matrix's situational factors as percentages of the projection
+    without them, e.g. "Game script +9% (shootout: total 55.5)"."""
+    pts = {f["factor"]: f["points"] for f in factors}
+    vals = {f["factor"]: f["value"] for f in factors}
+    out = []
+    for label, keys in ADJ_GROUPS.items():
+        p = sum(pts.get(k, 0.0) for k in keys)
+        base = healthy - p
+        if base <= 0 or abs(p) < 0.05 or not any(k in pts for k in keys):
+            continue
+        detail = ""
+        if label == "Game script":
+            tot, spr = vals.get("total"), vals.get("spread")
+            bits = []
+            if tot is not None:
+                bits.append(f"total {tot + 44:.1f}")
+            if spr is not None:
+                bits.append(f"favoured by {spr:g}" if spr > 0 else f"underdog by {-spr:g}" if spr < 0 else "pick'em")
+            kind = "shootout" if (tot or 0) >= 5 else "low total" if (tot or 0) <= -4 else ""
+            if spr is not None and spr >= 7:
+                kind = "likely blowout"
+            detail = ", ".join(([kind] if kind else []) + bits)
+        elif label == "Matchup" and "opp_allowed" in vals:
+            detail = f"opponent allows {vals['opp_allowed']:.2f}x average to the position"
+        elif label == "Injuries around him":
+            detail = f"{p:+.1f} pts from teammates out"
+        elif label == "Weather" and "wind" in vals:
+            detail = f"wind {vals['wind']:.0f} mph"
+        out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail})
+    return out
 
 
 def _depth_rank(inp: Inputs, ctx: Ctx, p: dict, role_cache: dict) -> tuple[int, list[str]]:

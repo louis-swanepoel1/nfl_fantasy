@@ -44,6 +44,49 @@ def defense_points(row: dict, opp_row: dict | None, pa: float, s: dict) -> float
     return pts
 
 
+def kicks_by_team(pw: list[dict]) -> dict:
+    """team -> week -> kickers (gsis) with a stat line for that team that week."""
+    out = defaultdict(lambda: defaultdict(set))
+    for r in pw:
+        if r["position"] == "K":
+            out[r["team"]][int(r["week"])].add(r["player_id"])
+    return out
+
+
+def kicker_status(by_team: dict, gsis: str, team: str, week: int) -> str | None:
+    """'incumbent' if he kicked his team's latest game before `week`,
+    'displaced' if someone else did, None with no team game to go on."""
+    weeks = [w for w in by_team.get(team, {}) if w < week]
+    if not weeks:
+        return None
+    return "incumbent" if gsis in by_team[team][max(weeks)] else "displaced"
+
+
+def active_events(pw: list[dict], games: dict) -> list[tuple[str, int]]:
+    """(status, kicked) for every kicker the board would have projected in each
+    week of `pw`: kicked within the previous three weeks, for a team that played
+    that week (and whose game has kicking data)."""
+    by_team = kicks_by_team(pw)
+    by_kicker = defaultdict(dict)
+    for r in pw:
+        if r["position"] == "K":
+            by_kicker[r["player_id"]][int(r["week"])] = r["team"]
+    last = max((w for wk in by_kicker.values() for w in wk), default=0)
+    out = []
+    for w in range(2, last + 1):
+        for g, wk in by_kicker.items():
+            before = [x for x in wk if x < w]
+            if not before or max(before) < w - 3:
+                continue
+            team = wk[max(before)]
+            if (team, w) not in games or w not in by_team.get(team, {}):
+                continue
+            status = kicker_status(by_team, g, team, w)
+            if status:
+                out.append((status, 1 if w in wk else 0))
+    return out
+
+
 def _relative(season: int, current: int) -> float:
     return season_share(season, current) / season_share(current, current)
 
@@ -86,6 +129,44 @@ class KickerModel:
             acc[ks[0]][0] += w * res
             acc[ks[0]][1] += w
         self.resid = {k: a / (wt + self.SHRINK) for k, (a, wt) in acc.items()}
+        self._wt = {k: wt for k, (_, wt) in acc.items()}  # evidence behind each residual
+        self._cur_kicks = kicks_by_team(ctx.cur.pw)
+        self.active = self._learn_active()
+
+    # ---- Is he still his team's kicker? -----------------------------------
+    # Kickers are rarely on an injury report: they get cut or replaced instead.
+    # A kicker whose team's latest game was kicked by someone else seldom kicks
+    # the next one. The rate is learned from 2020 on: each season's rate shrunk
+    # toward the pooled one, then weighted by the data policy (current season 50%).
+    ACTIVE_PRIOR = 10.0  # pseudo-rows of the pooled rate added to each season
+
+    def _learn_active(self) -> dict:
+        cur = self.ctx.inp.season
+        counts = defaultdict(lambda: defaultdict(lambda: [0, 0]))  # status -> season -> [kicked, n]
+        for d in self.ctx.seasons:
+            for status, kicked in active_events(d.pw, d.games):
+                c = counts[status][d.season]
+                c[0] += kicked
+                c[1] += 1
+        out = {}
+        for status, by_season in counts.items():
+            k = sum(c[0] for c in by_season.values())
+            n = sum(c[1] for c in by_season.values())
+            pooled = k / n if n else 1.0
+            num_ = den = 0.0
+            for season in range(min(by_season), cur + 1):
+                kk, nn = by_season.get(season, [0, 0])
+                wt = season_share(season, cur)
+                num_ += wt * (kk + self.ACTIVE_PRIOR * pooled) / (nn + self.ACTIVE_PRIOR)
+                den += wt
+            out[status] = {"rate": num_ / den if den else pooled, "n": n}
+        return out
+
+    def p_active(self, gsis: str | None, team: str, week: int) -> float:
+        """Chance he kicks for `team` in `week`, from who kicked its latest game
+        before `week` (point-in-time: ctx.cur only holds earlier weeks)."""
+        status = kicker_status(self._cur_kicks, gsis, team, week) if gsis else None
+        return round(self.active.get(status or "incumbent", {}).get("rate", 1.0), 3)
 
     def _gsis(self, sp: dict) -> str | None:
         g = self.ctx.cur.gsis_for(sp)
@@ -111,15 +192,24 @@ class KickerModel:
 
     def summary(self) -> dict:
         return {"coef": [round(c, 3) for c in self.coef], "games": self.n,
-                "terms": ["intercept", "implied team points", "dome"]}
+                "terms": ["intercept", "implied team points", "dome"],
+                "p_active": {k: round(v["rate"], 3) for k, v in self.active.items()}}
 
 
 class DefenseModel:
     """Defense points = a + b*opponent implied points + c*the defense's recent
-    sacks + takeaways per game (last eight games that season)."""
+    sacks + takeaways per game (last eight games that season).
 
-    def __init__(self, ctx: Ctx):
+    `extra` (optional, off by default) adds challenger terms: a callable
+    (season, week, team) -> {name: value} known before that week's kickoff,
+    for the names in `extra_names`. Each becomes one more fitted column. Tested
+    and not adopted (reports/kdef_qb.md): the opposing QB's quality, EPA, new or
+    backup starter, projected sacks and turnovers, and the team being eliminated
+    in Week 13+ (pending confirmation on 2026 Weeks 13-17)."""
+
+    def __init__(self, ctx: Ctx, extra=None, extra_names: tuple = ()):
         self.ctx = ctx
+        self.extra, self.extra_names = (extra, tuple(extra_names)) if extra else (None, ())
         s, cur = ctx.s, ctx.inp.season
         X, y, tags = [], [], []
         for d in ctx.seasons:
@@ -132,11 +222,17 @@ class DefenseModel:
                 if pressure is None:
                     continue
                 opp_row = d.team_rows.get((g["opp"], wk))
-                X.append([1.0, g["total"] / 2 - g["spread"] / 2, pressure])
+                X.append([1.0, g["total"] / 2 - g["spread"] / 2, pressure] + self._extra(d.season, wk, team))
                 y.append(defense_points(row, opp_row, sc[1], s))
                 tags.append((d.season,))
         self.n = len(X)
-        self.coef = wls(X, y, season_weights(tags, cur)) or [12.0, -0.3, 0.5]
+        self.coef = wls(X, y, season_weights(tags, cur)) or [12.0, -0.3, 0.5] + [0.0] * len(self.extra_names)
+
+    def _extra(self, season: int, week: int, team: str) -> list[float]:
+        if not self.extra:
+            return []
+        vals = self.extra(season, week, team) or {}
+        return [float(vals.get(n, 0.0) or 0.0) for n in self.extra_names]
 
     @staticmethod
     def _pressure(d, team: str, before: int) -> float | None:
@@ -158,7 +254,8 @@ class DefenseModel:
         pressure = self._pressure(d, team, min(d.week, week))
         if pressure is None:
             pressure = 3.0
-        return self.coef[0] + self.coef[1] * opp_implied + self.coef[2] * pressure
+        x = [opp_implied, pressure] + self._extra(self.ctx.inp.season, week, team)
+        return self.coef[0] + sum(c * v for c, v in zip(self.coef[1:], x))
 
     def ros(self, team: str, start: int) -> dict:
         weekly = {w: self.project(team, w) for w in range(start, LAST_REG_WEEK + 1)}
@@ -168,4 +265,4 @@ class DefenseModel:
 
     def summary(self) -> dict:
         return {"coef": [round(c, 3) for c in self.coef], "games": self.n,
-                "terms": ["intercept", "opponent implied points", "sacks+takeaways per game"]}
+                "terms": ["intercept", "opponent implied points", "sacks+takeaways per game", *self.extra_names]}

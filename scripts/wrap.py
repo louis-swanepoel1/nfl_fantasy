@@ -17,8 +17,10 @@ import json
 import statistics
 import time
 from collections import defaultdict
+from pathlib import Path
 
 import matrix as M
+import stats as ST
 from actuals import played, score, week_stats
 from model import SKILL, SLOT_ELIGIBLE, Ctx, player_name
 from sources import nflverse_team, num
@@ -155,9 +157,12 @@ def pct(new: float, old: float) -> float:
 # ---------------------------------------------------------------------------
 # Model experiments: predicted improvement = measured on recent past weeks
 # ---------------------------------------------------------------------------
+# Every candidate is scored walk-forward on exactly the same player-weeks as the
+# current choice, row by row, so the comparison is paired. The standard error is
+# clustered by team-game (stats.paired_diff): teammates' errors move together.
 EXPERIMENTS = [
-    # Control: changes nothing, so it must score exactly 0%. If it doesn't, the
-    # comparison is broken and no suggestion is trusted.
+    # Control: changes nothing, so it must score exactly 0% with SE 0. If it
+    # doesn't, the comparison is broken and no suggestion is trusted.
     ("control", "No change (control)", lambda: None),
     ("recency_4", "Weight this season's recent weeks more (half-life 4 weeks)",
      lambda: setattr(M, "RECENCY_HALF_LIFE", 4.0)),
@@ -168,6 +173,9 @@ EXPERIMENTS = [
     ("history_more", "Give past seasons more weight (this season 35%)",
      lambda: setattr(M, "SEASON_SHARE_OVERRIDE", [0.35, 0.22, 0.15, 0.11, 0.08, 0.05, 0.04])),
 ]
+SE_GATE = 2.0   # recommend only when better by more than this many standard errors ...
+MIN_GAIN_PCT = 0.5  # ... and by enough to matter: a certain 0.1% is not worth a change
+MIN_PROJ = 3.0  # same rows as matrix.evaluate(): someone projected him for 3+ points
 
 
 def _reset():
@@ -175,64 +183,198 @@ def _reset():
     M.SEASON_SHARE_OVERRIDE = None
 
 
-def _pooled(res: dict, key: str, positions=POSITIONS) -> tuple[float, int]:
-    pairs = [(res[key][p]["mae"], res[key][p]["n"]) for p in positions if p in res.get(key, {})]
-    n = sum(k for _, k in pairs)
-    return (sum(m * k for m, k in pairs) / n if n else 0.0), n
+def windows_for(done: int) -> dict:
+    return {"last 4 weeks": list(range(max(2, done - 3), done + 1)), "season so far": list(range(2, done + 1))}
 
 
-def experiments(U: M.Universe, season: int, done: int) -> list[dict]:
-    choice, _ = M.load_selection()
-    windows = {"last 4 weeks": list(range(max(2, done - 3), done + 1)), "season so far": list(range(2, done + 1))}
-    base, base_chosen = {}, {}
-    for name, weeks in windows.items():
-        # Design switches are compared within one run (same players for every design).
-        base[name] = M.evaluate(U, weeks, season=season, designs=M.DESIGNS, choice=choice, verbose=False)
-        # Training switches are compared against a run scored on exactly the same rows.
-        base_chosen[name] = M.evaluate(U, weeks, season=season, designs=[], choice=choice, verbose=False)
+def game_keys(schedule: list[dict], season: int) -> dict:
+    """(week, team) -> team-game cluster key."""
+    out = {}
+    for g in schedule:
+        if str(g.get("season")) != str(season) or g.get("game_type", "REG") != "REG":
+            continue
+        key = ST.game_cluster(season, int(g["week"]), g["home_team"], g["away_team"])
+        out[(int(g["week"]), g["home_team"])] = out[(int(g["week"]), g["away_team"])] = key
+    return out
+
+
+def walk_forward(U: M.Universe, season: int, weeks: list[int], choice: dict, helped: dict,
+                 configs=EXPERIMENTS) -> list[dict]:
+    """One record per player-week: the healthy prediction of every design (fitted
+    only on earlier weeks) and of the chosen design under each training config.
+    The slow part of the wrap; everything after it is pure."""
+    games = game_keys(U.schedule, season)
+    train = M.training_rows(U, season, min(weeks))
+    have = min(weeks)
     out = []
+    for w in sorted(weeks):
+        for x in range(have, w):
+            train.extend(M.cached_rows(U, season, x))
+        have = w
+        rows = M.cached_rows(U, season, w)
+        base = M.Models(train, season, helped)
+        designs = list(dict.fromkeys(list(M.DESIGNS) + list(choice.values())))
+        preds = [{d: base.predict(r, d)[0] for d in designs} for r in rows]
+        alt = [dict() for _ in rows]
+        for key, _, apply in configs:
+            apply()
+            try:
+                m = M.Models(train, season, helped)
+                for r, a in zip(rows, alt):
+                    a[key] = m.predict(r, choice.get(r["pos"], "all"))[0]
+            finally:
+                _reset()
+        for r, p, a in zip(rows, preds, alt):
+            out.append({"season": season, "week": w, "sleeper_id": r.get("sleeper_id"), "name": r.get("name"),
+                        "pos": r["pos"], "team": r.get("team"), "played": bool(r.get("played")),
+                        "actual": r.get("actual"), "p_play": r.get("p_play", 1.0), "sleeper": r.get("sleeper"),
+                        "base": M.base_value(r), "pred": p, "alt": a,
+                        "cluster": games.get((w, r.get("team"))) or ST.game_cluster(season, w, r.get("team"))})
+    return out
 
-    # Design switches per position
+
+def _chosen(rec: dict, choice: dict) -> float | None:
+    return rec["pred"].get(choice.get(rec["pos"], "all"))
+
+
+def graded(records: list[dict]) -> list[dict]:
+    """The rows every comparison is scored on (matrix.evaluate's rule): he played,
+    every design and training config projected him, and someone had him at 3+."""
+    out = []
+    for r in records:
+        if not r["played"] or r["actual"] is None:
+            continue
+        if any(v is None for v in r["pred"].values()) or any(v is None for v in r["alt"].values()):
+            continue
+        if max(list(r["pred"].values()) + [r["sleeper"] or 0, r["base"] or 0]) < MIN_PROJ:
+            continue
+        out.append(r)
+    return out
+
+
+def _stat(rows: list[dict], cur, new) -> dict:
+    a = [cur(r) - r["actual"] for r in rows]
+    b = [new(r) - r["actual"] for r in rows]
+    d = ST.paired_diff(a, b, [r["cluster"] for r in rows])
+    mae = d["loss_a"]
+    return {"gain_pct": round(100 * d["mean"] / mae, 2) if mae else 0.0,
+            "se_pct": round(100 * d["se"] / mae, 2) if (mae and d["se"] is not None) else None,
+            "z": round(d["z"], 2) if d["z"] is not None else None,
+            "gain_pts": round(d["mean"], 3), "mae_now": round(mae, 3), "mae_new": round(d["loss_b"], 3),
+            "n": d["n"], "n_clusters": d["n_clusters"], "_mean": d["mean"], "_se": d["se"]}
+
+
+def compare(records: list[dict], done: int, choice: dict, configs=EXPERIMENTS) -> tuple[list[dict], dict]:
+    """Paired, clustered comparison of every candidate against the current
+    choice, in both windows. Returns (experiments, control)."""
+    rows = graded(records)
+    wins = windows_for(done)
+    by_win = {name: [r for r in rows if r["week"] in set(ws)] for name, ws in wins.items()}
+    cands = []
     for pos in POSITIONS:
         cur = choice.get(pos, "all")
         for d in M.DESIGNS:
-            if d == cur:
-                continue
-            gains = {w: pct(base[w][d][pos]["mae"], base[w]["chosen"][pos]["mae"]) for w in windows if pos in base[w].get(d, {})}
-            if len(gains) == 2:
-                out.append({"id": f"design_{pos}_{d}", "kind": "design",
-                            "change": f"{pos}: switch from '{M.DESIGN_NOTES[cur]}' to '{M.DESIGN_NOTES[d]}'",
-                            "gain_pct": gains, "positions": [pos]})
-    # Training switches
-    for key, text, apply in EXPERIMENTS:
-        apply()
-        try:
-            gains = {}
-            for name, weeks in windows.items():
-                r = M.evaluate(U, weeks, season=season, designs=[], choice=choice, verbose=False)
-                new, _ = _pooled(r, "chosen")
-                old, _ = _pooled(base_chosen[name], "chosen")
-                gains[name] = pct(new, old)
-        finally:
-            _reset()
-        out.append({"id": key, "kind": "training", "change": text, "gain_pct": gains, "positions": list(POSITIONS)})
-    control = next(x for x in out if x["id"] == "control")
-    valid = all(abs(v) < 0.05 for v in control["gain_pct"].values())
-    out = [x for x in out if x["id"] != "control"]
+            if d != cur:
+                cands.append({"id": f"design_{pos}_{d}", "kind": "design",
+                              "change": f"{pos}: switch from '{M.design_note(cur)}' to '{M.DESIGN_NOTES[d]}'",
+                              "positions": [pos], "_rows": lambda r, pos=pos: r["pos"] == pos,
+                              "_new": lambda r, d=d: r["pred"][d]})
+    for key, text, _ in configs:
+        cands.append({"id": key, "kind": "training", "change": text, "positions": list(POSITIONS),
+                      "_rows": lambda r: True, "_new": lambda r, key=key: r["alt"][key]})
+
+    def cur_of(r):
+        return _chosen(r, choice)
+
+    out = []
+    for c in cands:
+        st = {}
+        for name, rs in by_win.items():
+            sub = [r for r in rs if c["_rows"](r)]
+            if sub:
+                st[name] = _stat(sub, cur_of, c["_new"])
+        if len(st) != len(wins):
+            continue
+        out.append({**{k: v for k, v in c.items() if not k.startswith("_")}, "stats": st})
+    control = next((x for x in out if x["id"] == "control"), None)
+    valid = bool(control) and all(s["_mean"] == 0.0 and s["_se"] == 0.0 for s in control["stats"].values())
     for x in out:
-        g = list(x["gain_pct"].values())
-        x["recommend"] = valid and all(v >= 1.0 for v in g)
-        x["score"] = min(g)
+        s, l4 = x["stats"]["season so far"], x["stats"]["last 4 weeks"]
+        x["gain_pct"] = {k: v["gain_pct"] for k, v in x["stats"].items()}
+        x["se_pct"] = {k: v["se_pct"] for k, v in x["stats"].items()}
+        x["z"] = {k: v["z"] for k, v in x["stats"].items()}
+        # Better by more than 2 SE on the season so far, by enough to matter, and not worse lately.
+        x["significant"] = bool(s["z"] is not None and s["z"] > SE_GATE)
+        x["recommend"] = bool(valid and x["significant"] and s["gain_pct"] >= MIN_GAIN_PCT and l4["_mean"] >= 0)
+        x["score"] = s["z"] if s["z"] is not None else -99.0
         x["valid"] = valid
+    for x in out:
+        for v in x["stats"].values():
+            v.pop("_mean"), v.pop("_se")
+    ctrl = {"valid": valid, "stats": control["stats"] if control else {}}
+    out = [x for x in out if x["id"] != "control"]
     out.sort(key=lambda x: -x["score"])
+    return out, ctrl
+
+
+def published_by_week(ledger_dir, season: int, weeks) -> dict:
+    """{week: {sleeper id: ledger record}} for weeks the prediction ledger holds."""
+    if not ledger_dir:
+        return {}
+    import ledger
+    out = {}
+    for w in weeks:
+        rec = ledger.load(Path(ledger_dir), season, w)
+        if rec and rec.get("players"):
+            out[w] = rec["players"]
     return out
+
+
+def season_scorecard(records: list[dict], choice: dict, ledger_dir=None) -> dict:
+    """The board's chosen projections (chance of playing x value if he plays)
+    graded against what happened: every player-week someone projected for 3+,
+    including the ones who sat (they score 0). A player with no Sleeper id
+    ("unmatched") has no known outcome, so he isn't graded rather than scored 0.
+    Where the prediction ledger holds what the board published before kickoff,
+    that number is graded ("published"); otherwise the point-in-time
+    recomputation ("recomputed")."""
+    pub = published_by_week(ledger_dir, records[0]["season"], {r["week"] for r in records}) if records else {}
+    rows, source = [], {"published": 0, "recomputed": 0}
+    for r in records:
+        v = _chosen(r, choice)
+        if v is None or max(v, r["sleeper"] or 0, r["base"] or 0) < MIN_PROJ:
+            continue
+        if r["actual"] is None and not r.get("sleeper_id"):
+            continue
+        pp = r["p_play"] if r["p_play"] is not None else 1.0
+        proj, src = v * pp, "recomputed"
+        e = pub.get(r["week"], {}).get(r.get("sleeper_id"))
+        if e and e.get("exp_pts") is not None:
+            proj, src = e["exp_pts"], "published"
+            pp = e["p_play"] if e.get("p_play") is not None else pp
+        source[src] += 1
+        rows.append({"season": r["season"], "week": r["week"], "pos": r["pos"], "played": r["played"],
+                     "p_play": pp, "projection": proj, "source": src,
+                     "actual": r["actual"] if (r["played"] and r["actual"] is not None) else 0.0,
+                     "cluster": r["cluster"]})
+    card = ST.scorecard(rows)
+    card["source"] = source
+    return card
+
+
+def experiments(U: M.Universe, season: int, done: int, ledger_dir=None) -> tuple[list[dict], dict, dict]:
+    """(experiments, control, season scorecard), walk-forward over weeks 2..done."""
+    choice, helped = M.load_selection()
+    records = walk_forward(U, season, windows_for(done)["season so far"], choice, helped)
+    exp, control = compare(records, done, choice)
+    return exp, control, season_scorecard(records, choice, ledger_dir)
 
 
 # ---------------------------------------------------------------------------
 # The wrap
 # ---------------------------------------------------------------------------
 def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dict, scoring: dict,
-          season: int, week: int, run_experiments: bool = True) -> dict:
+          season: int, week: int, run_experiments: bool = True, ledger_dir=None) -> dict:
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
     if cache.exists() and time.time() - cache.stat().st_mtime < 24 * 3600:
         return json.loads(cache.read_text())
@@ -371,10 +513,18 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         upper.append({"reason": reason, "share_of_error_pct": pct_err, "idea": idea,
                       "ceiling_pct": round(pct_err / 2, 1),
                       "note": "Ceiling if half of this error were removed; not measured."})
-    exp = experiments(U, season, week) if run_experiments else []
+    exp, control, card = experiments(U, season, week, ledger_dir) if run_experiments else ([], None, None)
+    champions = None
+    if run_experiments:
+        try:  # champion vs challengers (scripts/challengers.py): decisions are logged
+            import challengers
+            log_path = Path(ledger_dir) / "challenger_log.json" if ledger_dir else challengers.LOG
+            champions = challengers.run(U, season, week, ledger_dir=ledger_dir, log=True, log_path=log_path)
+        except Exception as e:  # noqa: BLE001  (the wrap stands without it)
+            champions = {"error": f"{type(e).__name__}: {e}"}
 
     out = {"season": season, "week": week, "lineup": lineup, "players": players, "scenarios": scen,
            "accuracy": accuracy, "biggest_misses": biggest, "error_by_reason_pct": share,
-           "experiments": exp, "ideas": upper}
+           "experiments": exp, "control": control, "scorecard": card, "challengers": champions, "ideas": upper}
     cache.write_text(json.dumps(out))
     return out
