@@ -318,7 +318,8 @@ function accNote(pos, A) {
   const a = A && A.positions && A.positions[pos];
   if (!a) return "";
   if (a.uses_sleeper) {
-    const own = isNum(a.own_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0 ? (a.own_mae / a.sleeper_mae - 1) * 100 : null;
+    // own_pct_better compares our own model with Sleeper's on the same games (positive = ours better).
+    const own = isNum(a.own_pct_better) ? -a.own_pct_better : null;
     return `${esc(pos)}: we use Sleeper's number${isNum(a.sleeper_mae) ? ` (${n2(a.sleeper_mae)} pts error)` : ""}${own != null
       ? `; our own ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
   }
@@ -547,9 +548,9 @@ function matchupCard(m, team) {
 function modelCard(m, A) {
   const mx = m && m.matrix;
   const accRows = A && A.positions ? Object.entries(A.positions).sort(([a], [c]) => (POS_ORDER[a] ?? 9) - (POS_ORDER[c] ?? 9)).map(([pos, a]) =>
-    `<tr><td>${esc(pos)}${a.uses_sleeper ? ' <span class="meta">Sleeper as is</span>' : ""}</td><td class="num">${n2(a.ours_mae)}</td><td class="num">${n2(a.sleeper_mae)}</td><td class="num">${n2(a.own_mae)}</td><td class="num">${a.n ?? "–"}</td></tr>`).join("") : "";
+    `<tr><td>${esc(pos)}${a.uses_sleeper ? ' <span class="meta">Sleeper as is</span>' : ""}</td><td class="num">${n2(a.ours_mae)}</td><td class="num">${n2(a.sleeper_mae)}</td><td class="num">${isNum(a.own_pct_better) ? (a.own_pct_better > 0 ? "+" : "") + a.own_pct_better.toFixed(1) + "%" : "–"}</td><td class="num">${a.n ?? "–"}</td></tr>`).join("") : "";
   const acc = accRows ? `<h3>Accuracy${A.season ? ", " + esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3>
-    <table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own</th><th>Players</th></tr>${accRows}</table>
+    <table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own vs Sleeper</th><th>Players</th></tr>${accRows}</table>
     <p class="legend">Average points error a player (lower is better). Ours = the live design per position; Own = our model without Sleeper's projection.</p>` : "";
   if ((!mx || !mx.importance) && !acc) return "";
   const groups = mx && mx.importance ? Object.entries(mx.importance).map(([pos, g]) => {

@@ -175,7 +175,7 @@ class Page(unittest.TestCase):
                                          "note": "Leads the team in pressures; out since Week 6"}],
                             "notes": ["Detroit has allowed the fourth-most QB rushing yards over the last five games."]}
         b["accuracy"] = {"season": 2026, "weeks": "2-11", "source": "backtest", "positions": {
-            "QB": {"n": 260, "ours_mae": 6.41, "sleeper_mae": 6.41, "own_mae": 6.67, "pct_better": 0.0,
+            "QB": {"n": 260, "ours_mae": 6.41, "sleeper_mae": 6.41, "own_mae": 6.67, "own_pct_better": -4.1, "pct_better": 0.0,
                    "design": "Sleeper's projection as is", "uses_sleeper": True},
             "RB": {"n": 820, "ours_mae": 5.02, "sleeper_mae": 5.04, "own_mae": 5.05, "pct_better": 0.4, "design": "only factors that helped"},
             "WR": {"n": 1002, "ours_mae": 5.22, "sleeper_mae": 5.33, "own_mae": 5.30, "pct_better": 2.1, "design": "every factor"},
