@@ -78,6 +78,8 @@ class Inputs:
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
+    matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
+    rosters: list | None = None                    # Sleeper /rosters (records, points for)
 
 
 # ---------------------------------------------------------------------------
@@ -899,6 +901,18 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
+    # Fantasy league playoff, bye and title odds (scripts/league_sim.py).
+    if inp.matchups_by_week and inp.rosters:
+        try:
+            import league_sim
+            teams = {t for (t, w) in d.games}
+            board["league_odds"] = league_sim.league_block(
+                inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
+                week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk})
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
     return board
 
 

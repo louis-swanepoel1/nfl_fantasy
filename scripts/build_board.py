@@ -135,6 +135,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         inputs.signals = features.live_signals(f)
         try:
             inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
+            # Every regular-season week's pairings, for the league playoff odds
+            # (finished weeks change rarely: cached for an hour).
+            last_reg = int(league.get("settings", {}).get("playoff_week_start") or 15) - 1
+            inputs.matchups_by_week = {w: (inputs.matchups if w == wk else
+                                           f.sleeper_cached(f"/league/{league_id}/matchups/{w}", 3600))
+                                       for w in range(1, last_reg + 1)}
+            inputs.rosters = rosters
             for r in rosters:
                 u = users.get(r.get("owner_id"), {})
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")

@@ -1,0 +1,1139 @@
+{
+ "bar": {
+  "z": 2.0,
+  "pct": 0.5
+ },
+ "settings": {
+  "K_ATT": 300,
+  "DEF_EXP": 0.5,
+  "TD_IMPLIED_EXP": 1.0,
+  "QB_GAMES": 16
+ },
+ "grid_2025": [
+  {
+   "mae": 8.3863,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.3886,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.3892,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.3899,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.3908,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.3919,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.3931,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.3937,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.3945,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.3997,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4042,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4089,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4113,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4118,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4124,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4134,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4153,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4267,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4271,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4308,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4311,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4328,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4357,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 1.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4391,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4428,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4436,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4468,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4481,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4513,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4551,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4608,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4684,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4717,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4728,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4762,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4816,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.482,
+   "K_ATT": 150,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.4863,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.487,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4938,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.4985,
+   "K_ATT": 150,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5025,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.5,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5084,
+   "K_ATT": 300,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5112,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.5132,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.5158,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.5159,
+   "K_ATT": 300,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5231,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.527,
+   "K_ATT": 150,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5426,
+   "K_ATT": 300,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5461,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 16
+  },
+  {
+   "mae": 8.5488,
+   "K_ATT": 600,
+   "DEF_EXP": 1.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5649,
+   "K_ATT": 600,
+   "DEF_EXP": 0.5,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  },
+  {
+   "mae": 8.5923,
+   "K_ATT": 600,
+   "DEF_EXP": 0.0,
+   "TD_IMPLIED_EXP": 0.0,
+   "QB_GAMES": 8
+  }
+ ],
+ "starter_share_of_rows": {
+  "2022": 0.676,
+  "2023": 0.644,
+  "2024": 0.64,
+  "2025": 0.623,
+  "2026": 0.635
+ },
+ "selection_2025": {
+  "n": 537,
+  "sleeper_mae": 8.0864,
+  "variants": {
+   "raw qb_own": {
+    "gain": -0.2998,
+    "se": 0.114,
+    "z": -2.63,
+    "pct": -3.71,
+    "n": 537,
+    "passes": false,
+    "mae": 8.3863,
+    "vs_own_now": {
+     "gain": 0.6162,
+     "se": 0.1454,
+     "z": 4.24,
+     "pct": 6.84,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.0877,
+     "se": 0.096,
+     "z": 0.91,
+     "pct": 1.01
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0286,
+     "se": 0.1176,
+     "z": -0.24,
+     "pct": -0.34
+    }
+   },
+   "qb_own recalibrated": {
+    "gain": -0.3352,
+    "se": 0.1206,
+    "z": -2.78,
+    "pct": -4.15,
+    "n": 537,
+    "passes": false,
+    "mae": 8.4216,
+    "vs_own_now": {
+     "gain": 0.5808,
+     "se": 0.152,
+     "z": 3.82,
+     "pct": 6.45,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.0399,
+     "se": 0.1058,
+     "z": 0.38,
+     "pct": 0.46
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0764,
+     "se": 0.1248,
+     "z": -0.61,
+     "pct": -0.89
+    }
+   },
+   "own design (now)": {
+    "gain": -0.916,
+    "se": 0.2093,
+    "z": -4.38,
+    "pct": -11.33,
+    "n": 537,
+    "passes": false,
+    "mae": 9.0024,
+    "vs_own_now": null,
+    "starters_only": {
+     "n": 484,
+     "gain": 0.1163,
+     "se": 0.1468,
+     "z": 0.79,
+     "pct": 1.34
+    }
+   },
+   "own design + qb_own": {
+    "gain": -0.3817,
+    "se": 0.1418,
+    "z": -2.69,
+    "pct": -4.72,
+    "n": 537,
+    "passes": false,
+    "mae": 8.4681,
+    "vs_own_now": {
+     "gain": 0.5343,
+     "se": 0.1317,
+     "z": 4.06,
+     "pct": 5.93,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.0672,
+     "se": 0.1325,
+     "z": 0.51,
+     "pct": 0.78
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0492,
+     "se": 0.1003,
+     "z": -0.49,
+     "pct": -0.58
+    }
+   },
+   "sleeper + qb_own": {
+    "gain": -0.0957,
+    "se": 0.0574,
+    "z": -1.67,
+    "pct": -1.18,
+    "n": 537,
+    "passes": false,
+    "mae": 8.1822,
+    "vs_own_now": {
+     "gain": 0.8203,
+     "se": 0.1834,
+     "z": 4.47,
+     "pct": 9.11,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.0083,
+     "se": 0.0536,
+     "z": 0.15,
+     "pct": 0.1
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.1081,
+     "se": 0.1296,
+     "z": -0.83,
+     "pct": -1.26
+    }
+   },
+   "helped + qb_own": {
+    "gain": -0.0883,
+    "se": 0.0906,
+    "z": -0.98,
+    "pct": -1.09,
+    "n": 537,
+    "passes": false,
+    "mae": 8.1748,
+    "vs_own_now": {
+     "gain": 0.8276,
+     "se": 0.1669,
+     "z": 4.96,
+     "pct": 9.19,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.0966,
+     "se": 0.0913,
+     "z": 1.06,
+     "pct": 1.11
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0198,
+     "se": 0.1101,
+     "z": -0.18,
+     "pct": -0.23
+    }
+   },
+   "helped (for reference)": {
+    "gain": -0.0965,
+    "se": 0.0825,
+    "z": -1.17,
+    "pct": -1.19,
+    "n": 537,
+    "passes": false,
+    "mae": 8.183,
+    "vs_own_now": {
+     "gain": 0.8195,
+     "se": 0.1651,
+     "z": 4.96,
+     "pct": 9.1,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.107,
+     "se": 0.0804,
+     "z": 1.33,
+     "pct": 1.24
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0094,
+     "se": 0.1075,
+     "z": -0.09,
+     "pct": -0.11
+    }
+   },
+   "own design + qb_start": {
+    "gain": -0.326,
+    "se": 0.1471,
+    "z": -2.22,
+    "pct": -4.03,
+    "n": 537,
+    "passes": false,
+    "mae": 8.4125,
+    "vs_own_now": {
+     "gain": 0.59,
+     "se": 0.1229,
+     "z": 4.8,
+     "pct": 6.55,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.1652,
+     "se": 0.1355,
+     "z": 1.22,
+     "pct": 1.91
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": 0.0488,
+     "se": 0.0665,
+     "z": 0.73,
+     "pct": 0.57
+    }
+   },
+   "own design + qb_own + qb_start": {
+    "gain": -0.3057,
+    "se": 0.1362,
+    "z": -2.24,
+    "pct": -3.78,
+    "n": 537,
+    "passes": false,
+    "mae": 8.3921,
+    "vs_own_now": {
+     "gain": 0.6103,
+     "se": 0.1366,
+     "z": 4.47,
+     "pct": 6.78,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.1027,
+     "se": 0.1293,
+     "z": 0.79,
+     "pct": 1.19
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": -0.0137,
+     "se": 0.0872,
+     "z": -0.16,
+     "pct": -0.16
+    }
+   },
+   "helped + qb_start": {
+    "gain": -0.0603,
+    "se": 0.088,
+    "z": -0.69,
+    "pct": -0.75,
+    "n": 537,
+    "passes": false,
+    "mae": 8.1468,
+    "vs_own_now": {
+     "gain": 0.8557,
+     "se": 0.1671,
+     "z": 5.12,
+     "pct": 9.5,
+     "n": 537,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 484,
+     "gain": 0.1348,
+     "se": 0.0873,
+     "z": 1.54,
+     "pct": 1.56
+    },
+    "starters_vs_own_now": {
+     "n": 484,
+     "gain": 0.0185,
+     "se": 0.1016,
+     "z": 0.18,
+     "pct": 0.22
+    }
+   }
+  }
+ },
+ "confirm_2026": {
+  "n": 277,
+  "sleeper_mae": 8.0322,
+  "variants": {
+   "raw qb_own": {
+    "gain": -0.3884,
+    "se": 0.1482,
+    "z": -2.62,
+    "pct": -4.84,
+    "n": 277,
+    "passes": false,
+    "mae": 8.4206,
+    "vs_own_now": {
+     "gain": 0.3929,
+     "se": 0.2059,
+     "z": 1.91,
+     "pct": 4.46,
+     "n": 277,
+     "passes": false
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.1034,
+     "se": 0.1227,
+     "z": -0.84,
+     "pct": -1.23
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0911,
+     "se": 0.1496,
+     "z": -0.61,
+     "pct": -1.08
+    }
+   },
+   "qb_own recalibrated": {
+    "gain": -0.378,
+    "se": 0.1505,
+    "z": -2.51,
+    "pct": -4.71,
+    "n": 277,
+    "passes": false,
+    "mae": 8.4101,
+    "vs_own_now": {
+     "gain": 0.4034,
+     "se": 0.2091,
+     "z": 1.93,
+     "pct": 4.58,
+     "n": 277,
+     "passes": false
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.1007,
+     "se": 0.1292,
+     "z": -0.78,
+     "pct": -1.2
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0885,
+     "se": 0.1446,
+     "z": -0.61,
+     "pct": -1.05
+    }
+   },
+   "own design (now)": {
+    "gain": -0.7814,
+    "se": 0.2813,
+    "z": -2.78,
+    "pct": -9.73,
+    "n": 277,
+    "passes": false,
+    "mae": 8.8135,
+    "vs_own_now": null,
+    "starters_only": {
+     "n": 255,
+     "gain": -0.0123,
+     "se": 0.1674,
+     "z": -0.07,
+     "pct": -0.15
+    }
+   },
+   "own design + qb_own": {
+    "gain": -0.4603,
+    "se": 0.1874,
+    "z": -2.46,
+    "pct": -5.73,
+    "n": 277,
+    "passes": false,
+    "mae": 8.4925,
+    "vs_own_now": {
+     "gain": 0.3211,
+     "se": 0.1744,
+     "z": 1.84,
+     "pct": 3.64,
+     "n": 277,
+     "passes": false
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.092,
+     "se": 0.169,
+     "z": -0.54,
+     "pct": -1.09
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0797,
+     "se": 0.1011,
+     "z": -0.79,
+     "pct": -0.94
+    }
+   },
+   "sleeper + qb_own": {
+    "gain": -0.1132,
+    "se": 0.082,
+    "z": -1.38,
+    "pct": -1.41,
+    "n": 277,
+    "passes": false,
+    "mae": 8.1454,
+    "vs_own_now": {
+     "gain": 0.6681,
+     "se": 0.2511,
+     "z": 2.66,
+     "pct": 7.58,
+     "n": 277,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.0356,
+     "se": 0.0785,
+     "z": -0.45,
+     "pct": -0.42
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0233,
+     "se": 0.1496,
+     "z": -0.16,
+     "pct": -0.28
+    }
+   },
+   "helped + qb_own": {
+    "gain": -0.1204,
+    "se": 0.1004,
+    "z": -1.2,
+    "pct": -1.5,
+    "n": 277,
+    "passes": false,
+    "mae": 8.1526,
+    "vs_own_now": {
+     "gain": 0.6609,
+     "se": 0.2366,
+     "z": 2.79,
+     "pct": 7.5,
+     "n": 277,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": 0.0346,
+     "se": 0.1003,
+     "z": 0.35,
+     "pct": 0.41
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": 0.0469,
+     "se": 0.1367,
+     "z": 0.34,
+     "pct": 0.56
+    }
+   },
+   "helped (for reference)": {
+    "gain": -0.0744,
+    "se": 0.0875,
+    "z": -0.85,
+    "pct": -0.93,
+    "n": 277,
+    "passes": false,
+    "mae": 8.1065,
+    "vs_own_now": {
+     "gain": 0.707,
+     "se": 0.2299,
+     "z": 3.07,
+     "pct": 8.02,
+     "n": 277,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": 0.0891,
+     "se": 0.0803,
+     "z": 1.11,
+     "pct": 1.06
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": 0.1014,
+     "se": 0.1392,
+     "z": 0.73,
+     "pct": 1.2
+    }
+   },
+   "own design + qb_start": {
+    "gain": -0.3989,
+    "se": 0.1771,
+    "z": -2.25,
+    "pct": -4.97,
+    "n": 277,
+    "passes": false,
+    "mae": 8.4311,
+    "vs_own_now": {
+     "gain": 0.3824,
+     "se": 0.201,
+     "z": 1.9,
+     "pct": 4.34,
+     "n": 277,
+     "passes": false
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.0789,
+     "se": 0.1631,
+     "z": -0.48,
+     "pct": -0.94
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0667,
+     "se": 0.0785,
+     "z": -0.85,
+     "pct": -0.79
+    }
+   },
+   "own design + qb_own + qb_start": {
+    "gain": -0.3743,
+    "se": 0.1695,
+    "z": -2.21,
+    "pct": -4.66,
+    "n": 277,
+    "passes": false,
+    "mae": 8.4064,
+    "vs_own_now": {
+     "gain": 0.4071,
+     "se": 0.206,
+     "z": 1.98,
+     "pct": 4.62,
+     "n": 277,
+     "passes": false
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": -0.0792,
+     "se": 0.1622,
+     "z": -0.49,
+     "pct": -0.94
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": -0.0669,
+     "se": 0.0836,
+     "z": -0.8,
+     "pct": -0.79
+    }
+   },
+   "helped + qb_start": {
+    "gain": -0.072,
+    "se": 0.0895,
+    "z": -0.81,
+    "pct": -0.9,
+    "n": 277,
+    "passes": false,
+    "mae": 8.1042,
+    "vs_own_now": {
+     "gain": 0.7093,
+     "se": 0.2498,
+     "z": 2.84,
+     "pct": 8.05,
+     "n": 277,
+     "passes": true
+    },
+    "starters_only": {
+     "n": 255,
+     "gain": 0.0619,
+     "se": 0.0912,
+     "z": 0.68,
+     "pct": 0.73
+    },
+    "starters_vs_own_now": {
+     "n": 255,
+     "gain": 0.0742,
+     "se": 0.1358,
+     "z": 0.55,
+     "pct": 0.88
+    }
+   }
+  }
+ },
+ "components_2026": {
+  "rows": 277,
+  "mean_parts": {
+   "pass_td": 8.578,
+   "pass_yd": 8.267,
+   "pass_sack": -2.339,
+   "pass_int": -1.385,
+   "rush_yd": 1.201,
+   "rush_td": 0.835,
+   "pass_cmp_40p": 0.442,
+   "fum_lost": -0.361,
+   "pass_int_td": -0.199,
+   "pass_td_40p": 0.139,
+   "pass_2pt": 0.139,
+   "bonus_pass_yd_400": 0.124,
+   "pass_td_50p": 0.077,
+   "rush_2pt": 0.022,
+   "rush_40p": 0.002,
+   "rush_td_40p": 0.001,
+   "rush_td_50p": 0.001
+  },
+  "mean_projection": 15.545,
+  "mean_actual": 16.714
+ },
+ "week12": {
+  "Caleb Williams": {
+   "pts": 19.45,
+   "team": "CHI",
+   "opp": "DET",
+   "name": "Caleb Williams",
+   "role": "starter",
+   "dropbacks": 38.7,
+   "games": 16,
+   "stats": {
+    "pass_att": 33.337,
+    "pass_yd": 233.754,
+    "pass_td": 1.793,
+    "pass_int": 0.713,
+    "pass_int_td": 0.049,
+    "pass_sack": 2.482,
+    "pass_cmp_40p": 0.457,
+    "pass_td_40p": 0.172,
+    "pass_td_50p": 0.091,
+    "pass_2pt": 0.072,
+    "rush_yd": 18.957,
+    "rush_td": 0.136,
+    "rush_40p": 0.002,
+    "rush_td_40p": 0.001,
+    "rush_td_50p": 0.001,
+    "rush_2pt": 0.011,
+    "fum_lost": 0.178,
+    "bonus_pass_yd_400": 0.04
+   },
+   "parts": {
+    "pass_yd": 9.35,
+    "pass_td": 10.759,
+    "pass_int": -1.426,
+    "pass_int_td": -0.198,
+    "pass_sack": -2.482,
+    "pass_cmp_40p": 0.457,
+    "pass_td_40p": 0.172,
+    "pass_td_50p": 0.091,
+    "pass_2pt": 0.145,
+    "rush_yd": 1.896,
+    "rush_td": 0.815,
+    "rush_40p": 0.002,
+    "rush_td_40p": 0.001,
+    "rush_td_50p": 0.001,
+    "rush_2pt": 0.021,
+    "fum_lost": -0.357,
+    "bonus_pass_yd_400": 0.201
+   },
+   "opp_factor": {
+    "yds": 0.99,
+    "td": 1.029,
+    "int": 0.955,
+    "sack": 1.077
+   },
+   "sleeper": 22.04
+  },
+  "Jayden Daniels": {
+   "pts": 17.24,
+   "team": "WAS",
+   "opp": "ARI",
+   "name": "Jayden Daniels",
+   "role": "starter",
+   "dropbacks": 34.7,
+   "games": 16,
+   "stats": {
+    "pass_att": 28.06,
+    "pass_yd": 204.179,
+    "pass_td": 1.441,
+    "pass_int": 0.582,
+    "pass_int_td": 0.041,
+    "pass_sack": 2.453,
+    "pass_cmp_40p": 0.445,
+    "pass_td_40p": 0.146,
+    "pass_td_50p": 0.081,
+    "pass_2pt": 0.072,
+    "rush_yd": 27.198,
+    "rush_td": 0.16,
+    "rush_40p": 0.002,
+    "rush_td_40p": 0.001,
+    "rush_td_50p": 0.001,
+    "rush_2pt": 0.011,
+    "fum_lost": 0.187,
+    "bonus_pass_yd_400": 0.012
+   },
+   "parts": {
+    "pass_yd": 8.167,
+    "pass_td": 8.647,
+    "pass_int": -1.165,
+    "pass_int_td": -0.165,
+    "pass_sack": -2.453,
+    "pass_cmp_40p": 0.445,
+    "pass_td_40p": 0.146,
+    "pass_td_50p": 0.081,
+    "pass_2pt": 0.145,
+    "rush_yd": 2.72,
+    "rush_td": 0.962,
+    "rush_40p": 0.002,
+    "rush_td_40p": 0.001,
+    "rush_td_50p": 0.001,
+    "rush_2pt": 0.021,
+    "fum_lost": -0.373,
+    "bonus_pass_yd_400": 0.058
+   },
+   "opp_factor": {
+    "yds": 1.022,
+    "td": 1.097,
+    "int": 0.907,
+    "sack": 1.006
+   },
+   "sleeper": 23.71
+  }
+ }
+}
