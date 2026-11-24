@@ -83,6 +83,17 @@ table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
 .bar i { display: block; height: 100%; background: var(--accent); }
 details.why { margin-top: 6px; }
 details.why summary { color: var(--accent); font-size: 13px; }
+.winline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.winbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 6px 0 10px; }
+.winbar i { display: block; background: var(--accent); }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; margin: 8px 0 2px; font-size: 14px; }
+.mrow .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.span { position: relative; height: 10px; border-radius: 5px; background: var(--bg); margin: 4px 0 2px; }
+.span i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); opacity: .35; }
+.span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
+.span.them i, .span.them b { background: var(--muted); }
+.range { margin: 4px 0 2px; }
+.range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -165,6 +176,7 @@ function render(b) {
     : `<p class="empty">No questionable starters this week.</p>`;
 
   const order = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
+  const rangeMax = Math.max(1, ...b.players.map(p => (p.range && p.range.p90) || 0));
   const players = [...b.players].sort((a, c) =>
     (started.has(c.id) - started.has(a.id)) || (order[a.pos] - order[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const cards = players.map(p => {
@@ -203,10 +215,10 @@ function render(b) {
         <span class="badge">${esc(p.slot)}</span>${started.has(p.id) ? '<span class="badge start">START</span>' : ""}</div>
         <div class="meta">${esc(p.pos)} · ${esc(p.team ?? "")}</div></div>
       <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}${rosLine}</div>
-      ${stats}${flags}${why}</div>`;
+      ${stats}${rangeBar(p.range, rangeMax)}${flags}${why}</div>`;
   }).join("");
 
-  document.getElementById("week").innerHTML = `
+  document.getElementById("week").innerHTML = `${matchupCard(b.matchup, b.team)}
     <section class="card"><h2>Suggested lineup</h2><table class="lineup">${lineupRows}</table>
       ${benchNow.length ? `<p class="meta">Bench vs your Sleeper lineup: ${benchNow.join(", ")}</p>` : ""}
       <p class="legend">RB/WR/TE ranked on expected targets × team pass volume, then expected points. QB/K/DEF kept as set in Sleeper unless unavailable. Check news before each lock.</p></section>
@@ -229,6 +241,36 @@ function render(b) {
 
   renderWaivers(b.waivers);
   renderWrap(b.wrap);
+}
+
+// Floor-ceiling bar: 10th to 90th percentile of his points, median marked.
+// `max` puts every bar on one scale so players can be compared at a glance.
+function rangeBar(r, max) {
+  if (!r || r.p10 == null || r.p90 == null) return "";
+  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  return `<div class="range"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)} points">
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
+    <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
+}
+
+function matchupCard(m, team) {
+  if (!m || m.win_prob == null) return "";
+  const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
+  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  const row = (who, mean, lo, hi, cls) => `<div class="mrow"><span class="who">${esc(who)}</span>
+      <span class="num"><b>${n1(mean)}</b> <span class="meta">${n1(lo)}–${n1(hi)}</span></span></div>
+    <div class="span ${cls}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i><b style="left:${x(mean)}%"></b></div>`;
+  const win = Math.round(m.win_prob * 100);
+  return `<section class="card"><h2>Matchup vs ${esc(m.opponent || "opponent")}</h2>
+    <div class="winline"><span class="big">${win}% to win</span>
+      ${m.beat_median_prob != null ? `<span class="meta">${pct(m.beat_median_prob)} to beat the league median</span>` : ""}</div>
+    <div class="winbar" role="img" aria-label="${win}% to win"><i style="width:${win}%"></i></div>
+    ${row((team && team.name) || "You", m.my_mean, m.my_p10, m.my_p90, "")}
+    ${row(m.opponent || "Opponent", m.their_mean, m.their_p10, m.their_p90, "them")}
+    <p class="legend">Projected points with the 10th–90th percentile range (8 weeks in 10 land inside), from
+      ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set in Sleeper.
+      Each player's spread is learned from 2020+ results at his projection level; teammates and opponents in the
+      same game move together.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}</p></section>`;
 }
 
 function renderWrap(w) {
