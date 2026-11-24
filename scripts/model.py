@@ -770,6 +770,36 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
                                        f"{p['healthy_pts']} if active"})
 
+    # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
+    # factor beat the matrix by 2 SE out of sample (reports/qb_context.md).
+    if inp.matrix is not None:
+        try:
+            import qb_context
+            qc = qb_context.qb_context(inp.matrix, inp.season, wk)
+            for p in players:
+                q = qc.get(p["team"] or "")
+                if q and p["pos"] in SKILL + ("QB",):
+                    p["qb"] = {"starter": q.get("starter"), "new_qb": bool(q.get("new_qb")),
+                               "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB context unavailable ({type(e).__name__})")
+
+    # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
+    # none earned weight (reports/team_state.md); late-season effects are challengers.
+    if inp.matrix is not None:
+        try:
+            import team_state
+            ts = team_state.team_state(inp.matrix, inp.season, wk)
+            ctx.team_state = ts
+            for p in players:
+                t = ts.get(p["team"] or "")
+                if t:
+                    p["team_state"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in t.items()
+                                       if k in ("playoff_prob", "division_prob", "eliminated", "clinched",
+                                                "seed_locked", "draft_slot_proj", "tank_signal", "form", "bother")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Team situation unavailable ({type(e).__name__})")
+
     # Live-only signals, shown beside our numbers (no history to validate them on).
     for p in players:
         if inp.signals.get("experts", {}).get(p["id"]):

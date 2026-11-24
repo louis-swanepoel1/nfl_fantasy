@@ -271,7 +271,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     # Skill players and QBs: everyone with a game in the last four team weeks.
     recent_players = {}
     for gsis, by_wk in d.rows.items():
-        wks = [k for k in by_wk if k >= w - 4]
+        # Any game this season: players back from a long injury (e.g. DeVonta Smith,
+        # Weeks 4-10) still get a row; whether he plays comes from the injury report.
+        wks = [k for k in by_wk if k < w]
         if not wks:
             continue
         last = by_wk[max(by_wk)]

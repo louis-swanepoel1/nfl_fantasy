@@ -23,6 +23,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the prediction ledger is pushed to the "ledger" branch
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +38,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -68,6 +72,26 @@ jobs:
         continue-on-error: true
         timeout-minutes: 30
         run: python -m unittest tests.test_week11 tests.test_waivers -v
+
+      # 5. Prediction ledger: freeze what we published before each kickoff, on the
+      #    "ledger" branch (not main, so no extra deploys). Graded in the weekly wrap.
+      - name: Record predictions in the ledger
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          git config user.name "board-bot"
+          git config user.email "board-bot@users.noreply.github.com"
+          if git fetch -q origin ledger:ledger; then
+            git worktree add -q ../ledger ledger
+          else
+            git worktree add -q --detach ../ledger
+            (cd ../ledger && git checkout -q --orphan ledger && git rm -rfq . && printf '# Prediction ledger\nWhat the board published before each kickoff (scripts/ledger.py).\n' > README.md)
+          fi
+          python scripts/ledger.py update data/board.json ../ledger
+          cd ../ledger
+          git add -A
+          git commit -qm "Ledger update $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
+          git push -q origin ledger
 
       - name: Assemble site
         run: |
