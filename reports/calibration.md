@@ -133,7 +133,7 @@ Every gated variant beats raw Sleeper by about 0.01 points (z 1.9–3.1). Betwee
 
 ## 3. Season and recency weights (rolling origin, 2021–2026)
 
-### Schemes searched (37)
+### Schemes searched (38, including the default)
 - Geometric: current share 0.2–0.8 × decay 0.5/0.7/0.9.
 - Ramps (current share grows with weeks played): c × n/(n+k) for k = 3–16.
 - Within-season recency half-lives of 4 and 8 weeks.
