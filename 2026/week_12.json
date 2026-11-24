@@ -1,0 +1,611 @@
+{
+ "decisions": {
+  "frozen": false,
+  "kdef_advice": {
+   "defense": [
+    {
+     "kind": "stream",
+     "player_id": "WAS",
+     "text": "Stream Washington Commanders this week: 9.1 vs 4.8 projected"
+    },
+    {
+     "kind": "pivot",
+     "player_id": "TB",
+     "text": "Switch to Tampa Bay Buccaneers for the rest of the season: 7.9 vs 6.5 a week (playoff weeks count 1.5x)"
+    }
+   ],
+   "kicker": [
+    {
+     "kind": "hold",
+     "text": "Keep Jake Bates: no free agent is clearly better"
+    }
+   ]
+  },
+  "late_swap": [],
+  "lineup": [
+   {
+    "player_id": "11566",
+    "slot": "QB"
+   },
+   {
+    "player_id": "9224",
+    "slot": "RB"
+   },
+   {
+    "player_id": "8137",
+    "slot": "WR"
+   },
+   {
+    "player_id": "7525",
+    "slot": "WR"
+   },
+   {
+    "player_id": "8210",
+    "slot": "TE"
+   },
+   {
+    "player_id": "11620",
+    "slot": "FLEX"
+   },
+   {
+    "player_id": "7543",
+    "slot": "FLEX"
+   },
+   {
+    "player_id": "11539",
+    "slot": "K"
+   },
+   {
+    "player_id": "KC",
+    "slot": "DEF"
+   }
+  ],
+  "matchup": {
+   "beat_median_prob": 0.4938,
+   "my_mean": 117.5,
+   "opponent": "Joshank Redemption",
+   "their_mean": 111.8,
+   "win_prob": 0.5677
+  },
+  "model": {
+   "choice": {
+    "DEF": "own",
+    "K": "all",
+    "QB": "raw_sleeper",
+    "RB": "helped",
+    "TE": "split",
+    "WR": "all"
+   }
+  },
+  "published_at": "2026-11-24T22:33:14Z",
+  "waiver_targets": [
+   {
+    "bid": 7,
+    "drop": "Tyler Warren",
+    "gain": 5.0,
+    "likely": 6,
+    "name": "Rhamondre Stevenson",
+    "player_id": "7611",
+    "ros": 12.73
+   },
+   {
+    "bid": 9,
+    "drop": "Tyler Warren",
+    "gain": 2.4,
+    "likely": 7,
+    "name": "Dylan Sampson",
+    "player_id": "12469",
+    "ros": 10.16
+   },
+   {
+    "bid": 5,
+    "drop": "Tyler Warren",
+    "gain": 2.2,
+    "likely": 4,
+    "name": "Tyler Higbee",
+    "player_id": "3271",
+    "ros": 9.92
+   },
+   {
+    "bid": 4,
+    "drop": "Tyler Warren",
+    "gain": 1.8,
+    "likely": 2,
+    "name": "Jakobi Meyers",
+    "player_id": "5947",
+    "ros": 9.55
+   },
+   {
+    "bid": 4,
+    "drop": "Tyler Warren",
+    "gain": 1.3,
+    "likely": 2,
+    "name": "Kalif Raymond",
+    "player_id": "3634",
+    "ros": 9.02
+   },
+   {
+    "bid": 0,
+    "drop": "Tyler Warren",
+    "gain": 1.3,
+    "likely": 0,
+    "name": "Chris Rodriguez Jr.",
+    "player_id": "10219",
+    "ros": 9.02
+   },
+   {
+    "bid": 5,
+    "drop": "Tyler Warren",
+    "gain": 1.0,
+    "likely": 4,
+    "name": "DeMario Douglas",
+    "player_id": "9501",
+    "ros": 8.71
+   },
+   {
+    "bid": 3,
+    "drop": "Tyler Warren",
+    "gain": 0.8,
+    "likely": 2,
+    "name": "Samaje Perine",
+    "player_id": "4147",
+    "ros": 8.52
+   }
+  ]
+ },
+ "last_build": "2026-11-24T22:33:14Z",
+ "players": {
+  "11539": {
+   "adjustments": [
+    {
+     "detail": "wind 0 mph",
+     "label": "Weather",
+     "pct": 2.9,
+     "points": 0.2
+    }
+   ],
+   "exp_pts": 8.6,
+   "frozen": false,
+   "healthy_pts": 8.9,
+   "kickoff_utc": "2026-11-26T18:00:00Z",
+   "name": "Jake Bates",
+   "opp": "CHI",
+   "p_play": 0.963,
+   "pos": "K",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 1.5,
+    "p50": 8.1,
+    "p90": 15.1
+   },
+   "slot": "K",
+   "suggested": "start",
+   "team": "DET",
+   "vol_pts": 9.0
+  },
+  "11560": {
+   "adjustments": [],
+   "exp_pts": 22.0,
+   "frozen": false,
+   "healthy_pts": 22.0,
+   "kickoff_utc": "2026-11-26T18:00:00Z",
+   "name": "Caleb Williams",
+   "opp": "DET",
+   "p_play": 1.0,
+   "pos": "QB",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 8.5,
+    "p50": 21.2,
+    "p90": 36.9
+   },
+   "slot": "BN",
+   "suggested": "bench",
+   "team": "CHI",
+   "vol_pts": null
+  },
+  "11566": {
+   "adjustments": [],
+   "exp_pts": 24.4,
+   "frozen": false,
+   "healthy_pts": 24.4,
+   "kickoff_utc": "2026-11-29T21:25:00Z",
+   "name": "Jayden Daniels",
+   "opp": "ARI",
+   "p_play": 1.0,
+   "pos": "QB",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 10.6,
+    "p50": 23.6,
+    "p90": 40.4
+   },
+   "slot": "QB",
+   "suggested": "start",
+   "team": "WAS",
+   "vol_pts": null
+  },
+  "11620": {
+   "adjustments": [
+    {
+     "detail": "shootout, total 55.5, favoured by 2.5",
+     "label": "Game script",
+     "pct": -4.9,
+     "points": -0.7
+    },
+    {
+     "detail": "opponent allows 0.86x average to the position",
+     "label": "Matchup",
+     "pct": -0.4,
+     "points": -0.1
+    },
+    {
+     "detail": "wind 0 mph",
+     "label": "Weather",
+     "pct": 1.1,
+     "points": 0.1
+    }
+   ],
+   "exp_pts": 13.5,
+   "frozen": false,
+   "healthy_pts": 13.5,
+   "kickoff_utc": "2026-11-26T18:00:00Z",
+   "name": "Rome Odunze",
+   "opp": "DET",
+   "p_play": 1.0,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 4.0,
+    "p50": 12.7,
+    "p90": 25.2
+   },
+   "slot": "BN",
+   "suggested": "start",
+   "team": "CHI",
+   "vol_pts": 12.6
+  },
+  "11635": {
+   "adjustments": [
+    {
+     "detail": "low total, total 35.5, favoured by 1.5",
+     "label": "Game script",
+     "pct": 3.0,
+     "points": 0.3
+    },
+    {
+     "detail": "opponent allows 1.24x average to the position",
+     "label": "Matchup",
+     "pct": -1.4,
+     "points": -0.2
+    },
+    {
+     "detail": "wind 0 mph",
+     "label": "Weather",
+     "pct": 1.4,
+     "points": 0.1
+    }
+   ],
+   "exp_pts": 11.0,
+   "frozen": false,
+   "healthy_pts": 11.0,
+   "kickoff_utc": "2026-11-29T21:05:00Z",
+   "name": "Ladd McConkey",
+   "opp": "NE",
+   "p_play": 1.0,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 2.7,
+    "p50": 9.5,
+    "p90": 21.1
+   },
+   "slot": "BN",
+   "suggested": "bench",
+   "team": "LAC",
+   "vol_pts": 10.0
+  },
+  "11783": {
+   "adjustments": [
+    {
+     "detail": "likely blowout, total 47.5, favoured by 8.5",
+     "label": "Game script",
+     "pct": -5.9,
+     "points": -0.6
+    },
+    {
+     "detail": "opponent allows 1.04x average to the position",
+     "label": "Matchup",
+     "pct": -1.0,
+     "points": -0.1
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -0.7,
+     "points": -0.1
+    }
+   ],
+   "exp_pts": 9.8,
+   "frozen": false,
+   "healthy_pts": 9.8,
+   "kickoff_utc": "2026-11-26T21:30:00Z",
+   "name": "Ryan Flournoy",
+   "opp": "PHI",
+   "p_play": 1.0,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 1.9,
+    "p50": 8.3,
+    "p90": 19.4
+   },
+   "slot": "WR",
+   "suggested": "bench",
+   "team": "DAL",
+   "vol_pts": 6.9
+  },
+  "12518": {
+   "adjustments": [
+    {
+     "detail": "total 41.5, underdog by 6.5",
+     "label": "Game script",
+     "pct": 5.1,
+     "points": 0.4
+    }
+   ],
+   "exp_pts": 8.9,
+   "frozen": false,
+   "healthy_pts": 8.9,
+   "kickoff_utc": "2026-11-29T18:00:00Z",
+   "name": "Tyler Warren",
+   "opp": "NYG",
+   "p_play": 1.0,
+   "pos": "TE",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 1.5,
+    "p50": 7.2,
+    "p90": 16.1
+   },
+   "slot": "TE",
+   "suggested": "bench",
+   "team": "IND",
+   "vol_pts": 6.7
+  },
+  "13417": {
+   "adjustments": null,
+   "exp_pts": 0.0,
+   "frozen": false,
+   "healthy_pts": null,
+   "kickoff_utc": "2026-11-29T21:25:00Z",
+   "name": "De'Zhaun Stribling",
+   "opp": "SEA",
+   "p_play": null,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 0.0
+   },
+   "slot": "IR",
+   "suggested": "bench",
+   "team": "SF",
+   "vol_pts": null
+  },
+  "7525": {
+   "adjustments": [
+    {
+     "detail": "total 47.5, underdog by 8.5",
+     "label": "Game script",
+     "pct": 2.1,
+     "points": 0.3
+    },
+    {
+     "detail": "opponent allows 1.11x average to the position",
+     "label": "Matchup",
+     "pct": -0.9,
+     "points": -0.1
+    },
+    {
+     "detail": "-0.1 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": -0.4,
+     "points": -0.1
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -0.5,
+     "points": -0.1
+    }
+   ],
+   "exp_pts": 13.9,
+   "frozen": false,
+   "healthy_pts": 13.9,
+   "kickoff_utc": "2026-11-26T21:30:00Z",
+   "name": "DeVonta Smith",
+   "opp": "DAL",
+   "p_play": 1.0,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 4.2,
+    "p50": 13.0,
+    "p90": 25.8
+   },
+   "slot": "FLEX",
+   "suggested": "start",
+   "team": "PHI",
+   "vol_pts": 18.3
+  },
+  "7543": {
+   "adjustments": [
+    {
+     "detail": "+0.3 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": 3.1,
+     "points": 0.3
+    }
+   ],
+   "exp_pts": 11.2,
+   "frozen": false,
+   "healthy_pts": 11.2,
+   "kickoff_utc": "2026-11-29T18:00:00Z",
+   "name": "Travis Etienne Jr.",
+   "opp": "CIN",
+   "p_play": 1.0,
+   "pos": "RB",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 3.4,
+    "p50": 9.7,
+    "p90": 20.9
+   },
+   "slot": "BN",
+   "suggested": "start",
+   "team": "NO",
+   "vol_pts": 9.6
+  },
+  "8137": {
+   "adjustments": [
+    {
+     "detail": "likely blowout, total 47.5, favoured by 8.5",
+     "label": "Game script",
+     "pct": -4.0,
+     "points": -0.6
+    },
+    {
+     "detail": "opponent allows 1.04x average to the position",
+     "label": "Matchup",
+     "pct": -0.7,
+     "points": -0.1
+    },
+    {
+     "detail": "+0.2 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": 1.3,
+     "points": 0.2
+    },
+    {
+     "detail": "wind 8 mph",
+     "label": "Weather",
+     "pct": -0.5,
+     "points": -0.1
+    }
+   ],
+   "exp_pts": 14.5,
+   "frozen": false,
+   "healthy_pts": 14.5,
+   "kickoff_utc": "2026-11-26T21:30:00Z",
+   "name": "George Pickens",
+   "opp": "PHI",
+   "p_play": 1.0,
+   "pos": "WR",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 4.5,
+    "p50": 13.4,
+    "p90": 26.7
+   },
+   "slot": "WR",
+   "suggested": "start",
+   "team": "DAL",
+   "vol_pts": 19.6
+  },
+  "8210": {
+   "adjustments": [
+    {
+     "detail": "likely blowout, total 42.5, favoured by 7.5",
+     "label": "Game script",
+     "pct": -2.6,
+     "points": -0.3
+    },
+    {
+     "detail": "opponent allows 1.08x average to the position",
+     "label": "Matchup",
+     "pct": -0.6,
+     "points": -0.1
+    }
+   ],
+   "exp_pts": 10.8,
+   "frozen": false,
+   "healthy_pts": 10.8,
+   "kickoff_utc": "2026-11-29T21:25:00Z",
+   "name": "Chig Okonkwo",
+   "opp": "ARI",
+   "p_play": 1.0,
+   "pos": "TE",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 2.6,
+    "p50": 8.7,
+    "p90": 18.6
+   },
+   "slot": "FLEX",
+   "suggested": "start",
+   "team": "WAS",
+   "vol_pts": 9.2
+  },
+  "9224": {
+   "adjustments": [
+    {
+     "detail": "-0.1 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": -0.3,
+     "points": -0.1
+    }
+   ],
+   "exp_pts": 15.7,
+   "frozen": false,
+   "healthy_pts": 15.7,
+   "kickoff_utc": "2026-11-29T18:00:00Z",
+   "name": "Chase Brown",
+   "opp": "NO",
+   "p_play": 1.0,
+   "pos": "RB",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": 5.9,
+    "p50": 14.3,
+    "p90": 26.5
+   },
+   "slot": "RB",
+   "suggested": "start",
+   "team": "CIN",
+   "vol_pts": 16.7
+  },
+  "KC": {
+   "adjustments": [
+    {
+     "detail": "wind 18 mph",
+     "label": "Weather",
+     "pct": 2.8,
+     "points": 0.1
+    }
+   ],
+   "exp_pts": 4.8,
+   "frozen": false,
+   "healthy_pts": 4.8,
+   "kickoff_utc": "2026-11-27T01:20:00Z",
+   "name": "Kansas City Chiefs",
+   "opp": "BUF",
+   "p_play": 1.0,
+   "pos": "DEF",
+   "published_at": "2026-11-24T22:33:14Z",
+   "range": {
+    "p10": -1.9,
+    "p50": 4.3,
+    "p90": 14.3
+   },
+   "slot": "DEF",
+   "suggested": "start",
+   "team": "KC",
+   "vol_pts": 5.6
+  }
+ },
+ "season": 2026,
+ "updates": 1,
+ "week": 12
+}
