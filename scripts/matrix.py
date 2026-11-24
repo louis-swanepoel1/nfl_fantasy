@@ -43,7 +43,10 @@ FACTORS = {
               # Usage (reports/own_gap.md): playing time and team volume, both pre-kickoff.
               "snap4", "snap_x_imp", "opp_x_imp"],
     "QB": ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest",
-           "li", "spread", "total", "opp_allowed", "rec_out"],
+           "li", "spread", "total", "opp_allowed", "rec_out",
+           # Our own component QB projection (scripts/qb_proj.py) and whether he is the
+           # expected starter (scripts/qb_context.py): both point-in-time.
+           "qb_own", "qb_start"],
     "K": ["model", "sleeper", "implied", "dome", "wind", "cold"],
     "DEF": ["model", "sleeper", "opp_implied", "wind"],
 }
@@ -66,6 +69,7 @@ LABELS.update({
     "tgt_slope": "Target-share trend (per game)", "snap_slope": "Snap-share trend (per game)",
     "rz_slope": "Red-zone trend (per game)", "cov_edge": "Man/zone matchup (pts)",
     "calib": "Median calibration",
+    "qb_own": "Our QB projection (components)", "qb_start": "Expected starter",
     "playoff_prob": "Team playoff odds", "late_cold": "Freezing, Week 14+",
     "elim_late": "Team eliminated, Week 13+", "rookie_late": "Rookie, Week 10+",
 })
@@ -301,6 +305,47 @@ def usage_form(U: Universe, prof: dict, gsis: str, s: int, scoring: dict) -> dic
             "rz_slope": _slope([float(rz_of(g)) for g in chron])}
 
 
+def off_report_absences(ctx: Ctx, report: dict):
+    """f(gsis, team) -> chance he is back this week, for a player missing games
+    while off the injury report (returns.py's "IR" state), else None."""
+    try:
+        import returns as RT
+        params = RT.load_params()
+        if not params:
+            return lambda g, t: None
+        ret = RT.Returns(ctx, params)
+    except Exception:  # noqa: BLE001  (no return model: p_play stays from the report)
+        return lambda g, t: None
+
+    def f(gsis: str, team: str) -> float | None:
+        try:
+            st = ret.state(gsis, team)
+        except Exception:  # noqa: BLE001
+            return None
+        if not st or st["status"] != "IR":
+            return None
+        return round(ret.model.curve(st)[0], 3)
+    return f
+
+
+def qb_factors(U: Universe, s: int, w: int, gsis: str, team: str, recent: float | None) -> dict:
+    """qb_own: our component projection (falls back to his last-4 average when it
+    can't be built); qb_start: 1 when he is the expected starter."""
+    own = start = None
+    try:
+        import qb_proj
+        v = qb_proj.qb_value(U, s, w, gsis, team)
+        own = v.get("pts") if v else None
+    except Exception:  # noqa: BLE001  (missing play-by-play: fall back)
+        own = None
+    try:
+        import qb_context
+        start = 1.0 if qb_context.context_for(U).expected_starter(team, s, w)[0] == gsis else 0.0
+    except Exception:  # noqa: BLE001
+        start = None
+    return {"qb_own": own if own is not None else recent, "qb_start": start if start is not None else 1.0}
+
+
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
               only: set[str] | None = None, live: bool = False) -> list[dict]:
     """One row per projectable player for (season, week): factors + actual."""
@@ -343,6 +388,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         tstate = {}
     allowed = opp_allowed(d, U.scoring, w)
     vac = vacated(d, report, w)
+    absent = off_report_absences(ctx, report) if not live else (lambda g, t: None)
     implied_all = []
     for t in games:
         sp_, to_, _ = d.lines(t, w)
@@ -409,6 +455,12 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
                **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
+        if status is None:
+            # Missing games while off the weekly report: a reserve-list (IR) absence,
+            # not a healthy player (scripts/returns.py; point-in-time).
+            back = absent(gsis, team)
+            if back is not None:
+                row.update(status="IR (off report)", p_play=back)
         if pos in SKILL:
             x = ctx.skill_week(prof, w)
             if not x:
@@ -429,6 +481,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                        cov_edge=U.cov.edge(gsis, games[team]["opp"], s, w, x["exp_targets"]))
         if row["recent"] is None and pos == "QB":
             continue
+        if pos == "QB":
+            row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
         row = common(team, row)
         if pos in SKILL:
             # Products need the game's implied points and the opponent, set by common().
@@ -753,7 +807,7 @@ def use_numpy() -> bool:
         X, y, w = np.asarray(rows, float), np.asarray(ys, float), np.asarray(ws, float)
         A = (X * w[:, None]).T @ X
         try:
-            return list(np.linalg.solve(A, (X * w[:, None]).T @ y))
+            return [float(v) for v in np.linalg.solve(A, (X * w[:, None]).T @ y)]
         except np.linalg.LinAlgError:
             return None
     model.wls = wls
@@ -823,7 +877,7 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",
              "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
-             "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late")
+             "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start")
 
 
 def pack(U: Universe, season: int) -> None:

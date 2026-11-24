@@ -63,6 +63,21 @@ class UsageForm(unittest.TestCase):
         self.assertGreater(r, 1.5)
         self.assertLessEqual(r, 2.0)
 
+    def test_qb_factors_and_fallbacks(self):
+        import qb_context
+        import qb_proj
+        ctx = mock.Mock()
+        ctx.expected_starter.return_value = ("g1", "depth")
+        with mock.patch.object(qb_proj, "qb_value", return_value={"pts": 19.5}), \
+                mock.patch.object(qb_context, "context_for", return_value=ctx):
+            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 19.5, "qb_start": 1.0})
+            self.assertEqual(M.qb_factors(object(), 2026, 9, "g2", "BUF", 6.0)["qb_start"], 0.0)
+        with mock.patch.object(qb_proj, "qb_value", side_effect=RuntimeError("no pbp")), \
+                mock.patch.object(qb_context, "context_for", side_effect=RuntimeError("no data")):
+            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 17.0, "qb_start": 1.0})
+        self.assertTrue({"qb_own", "qb_start"} <= set(M.spec("own", "QB")[2]))
+        self.assertNotIn("sleeper", M.spec("own", "QB")[2])
+
     def test_new_factors_are_packed_and_in_the_own_design(self):
         for k in ("snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "tgt_slope", "cov_edge", "playoff_prob"):
             self.assertIn(k, M.PACK_KEYS)
