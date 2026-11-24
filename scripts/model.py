@@ -770,6 +770,20 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
                                        f"{p['healthy_pts']} if active"})
 
+    # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
+    # factor beat the matrix by 2 SE out of sample (reports/qb_context.md).
+    if inp.matrix is not None:
+        try:
+            import qb_context
+            qc = qb_context.qb_context(inp.matrix, inp.season, wk)
+            for p in players:
+                q = qc.get(p["team"] or "")
+                if q and p["pos"] in SKILL + ("QB",):
+                    p["qb"] = {"starter": q.get("starter"), "new_qb": bool(q.get("new_qb")),
+                               "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB context unavailable ({type(e).__name__})")
+
     # Live-only signals, shown beside our numbers (no history to validate them on).
     for p in players:
         if inp.signals.get("experts", {}).get(p["id"]):
