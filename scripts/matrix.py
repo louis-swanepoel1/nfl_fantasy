@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import features as F  # noqa: E402
+import script_adj  # noqa: E402
 import kdef  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
 from model import SKILL, Ctx, Inputs, season_share  # noqa: E402
@@ -659,6 +660,14 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         v, contrib, intercept = models.predict(r, design)
         if v is None:
             continue
+        # Game-script layer (scripts/script_adj.py): a multiplier applied only
+        # where it beat the matrix by >2 SE in holdout (currently TEs only).
+        mult, parts = script_adj.adjust(r["pos"], v, r.get("li"), r.get("spread"), r.get("total"),
+                                        r.get("opp_allowed"))
+        if mult != 1.0:
+            contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
+                                  "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
+            v = v * mult
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
