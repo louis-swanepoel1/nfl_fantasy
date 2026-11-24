@@ -265,5 +265,44 @@ class Ledger(unittest.TestCase):
             self.assertGreater(card["overall"]["bias"], no["overall"]["bias"])
 
 
+class RecordCache(unittest.TestCase):
+    def test_graded_weeks_are_fitted_once(self):
+        """A finished week's records are cached: a second run fits nothing, and a
+        new week fits only that week. Changing a design changes the key."""
+        from types import SimpleNamespace
+        fits = []
+
+        class FakeModels:
+            def __init__(self, train, season, helped):
+                fits.append(len(train))
+
+            def predict(self, r, design):
+                return (r["actual"] + (1.0 if design == "all" else 0.5), [], 0.0)
+
+        def rows(U, season, w):
+            return [{"pos": "WR", "played": True, "actual": 10.0 + w, "sleeper": 9.0, "team": "AAA",
+                     "sleeper_id": f"p{w}"}]
+
+        reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form"}]}}
+        with tempfile.TemporaryDirectory() as d:
+            U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[])
+            with mock.patch.object(CH.M, "training_rows", side_effect=lambda *a: []), \
+                    mock.patch.object(CH.M, "cached_rows", side_effect=rows), \
+                    mock.patch.object(CH.M, "Models", FakeModels), \
+                    mock.patch.object(CH, "game_keys", return_value={}):
+                a = CH.walk(U, 2026, [2, 3, 4], reg, {})
+                self.assertEqual(len(fits), 3)
+                b = CH.walk(U, 2026, [2, 3, 4], reg, {})
+                self.assertEqual(len(fits), 3)                 # all cached
+                self.assertEqual(a, b)
+                CH.walk(U, 2026, [2, 3, 4, 5], reg, {})
+                self.assertEqual(len(fits), 4)                 # only the new week
+                self.assertEqual(fits[-1], 3)                  # trained on weeks 2-4
+                reg2 = {"WR": {"champion": "all", "challengers": [{"id": "y", "design": "all+trend"}]}}
+                CH.walk(U, 2026, [2, 3], reg2, {})
+                self.assertEqual(len(fits), 6)                 # new registry: refitted
+        self.assertNotEqual(CH.records_key(reg, {}), CH.records_key(reg2, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -100,12 +100,22 @@ def walk(U, season: int, weeks: list[int], reg: dict, helped: dict, ledger_dir=N
     train = M.training_rows(U, season, min(weeks))
     have = min(weeks)
     out = []
+    key = records_key(reg, helped)
     for w in sorted(weeks):
         for x in range(have, w):
             train.extend(M.cached_rows(U, season, x))
         have = w
-        models = M.Models(train, season, helped)
         pub = published_healthy(ledger_dir, season, w)
+        # A graded week's records never change (each week is predicted from earlier
+        # weeks only), so they're cached: the weekly build fits only the new week.
+        path = U.f.cache_dir / f"challenger_rec_{season}_{w:02d}_{key}{'_pub' if pub else ''}.json"
+        try:
+            out.extend(json.loads(path.read_text()))
+            continue
+        except (OSError, ValueError):
+            pass
+        start = len(out)
+        models = M.Models(train, season, helped)
         for r in M.cached_rows(U, season, w):
             pos = r["pos"]
             if pos not in reg or not r.get("played") or r.get("actual") is None:
@@ -120,7 +130,22 @@ def walk(U, season: int, weeks: list[int], reg: dict, helped: dict, ledger_dir=N
                         "sleeper_id": r.get("sleeper_id"),
                         "cluster": games.get((w, r["team"])) or ST.game_cluster(season, w, r["team"]),
                         "pred": {c["id"]: models.predict(r, c["design"])[0] for c in reg[pos]["challengers"]}})
+        try:
+            path.write_text(json.dumps(out[start:]))
+        except OSError:
+            pass
     return out
+
+
+def records_key(reg: dict, helped: dict) -> str:
+    """Changes whenever anything that shapes a week's predictions does: the designs,
+    the factors that helped, the fit settings and the code of matrix.py and this file."""
+    import hashlib
+    h = hashlib.sha1(json.dumps([reg, helped, M.SEASON_RAMP, M.RIDGE,
+                                 M.CALIBRATE_OWN, MIN_PROJ], sort_keys=True, default=str).encode())
+    for f in (Path(M.__file__), Path(__file__)):
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def _stat(rows: list[dict], cid: str) -> dict | None:
