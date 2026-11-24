@@ -21,6 +21,7 @@ MIN_GAIN = 0.5           # projected points a week a pickup must add
 STREAM_GAIN = 1.5        # K/DEF: this-week edge worth a stream
 PIVOT_GAIN = 0.75        # K/DEF: rest-of-season edge (per week) worth a permanent switch
 NEIGHBOURS = 12
+STASH_MIN_PLAYOFF = 0.3  # an injured free agent is a stash only if this likely back by Week 15
 LINEUP_MIN = {"RB": 1, "WR": 2, "TE": 1}
 
 
@@ -206,6 +207,45 @@ class BidModel:
 
 
 # ---------------------------------------------------------------------------
+# Returns: absent first choices coming back (scripts/returns.py)
+# ---------------------------------------------------------------------------
+def returns_context(ctx: Ctx, inp):
+    """Return-aware rest of season, or None without parameters. Live boards add
+    Sleeper's current status (IR, Out, ...) for every skill player."""
+    import returns
+    params = returns.load_params()
+    if not params:
+        return None
+    live = {}
+    if inp.injury_source == "sleeper":
+        for pid, sp in inp.sleeper_players.items():
+            if sp.get("position") in SKILL and sp.get("injury_status") and sp.get("team"):
+                gsis = ctx.cur.gsis_for(sp)
+                if gsis:
+                    live[gsis] = {"status": sp.get("injury_status"), "body": sp.get("injury_body_part")}
+    return returns.Returns(ctx, params, live)
+
+
+def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
+    """(adjusted ros, note) when a return applies, else (ros, None)."""
+    if ret is None or not prof:
+        return ros, None
+    import returns
+    adj = ret.adjust(prof, k)
+    if not adj:
+        return ros, None
+    note = returns.note(name, adj, prof["pos"], wk)
+    out = {"value": adj["value"], "playoff_avg": adj["playoff_avg"], "byes": adj["byes"], "weekly": adj["weekly"],
+           "before_returns": ros["value"], "returns_note": note}
+    if adj.get("own"):
+        p = adj["own"]["p_back"]
+        out["p_back"] = {w: round(v, 2) for w, v in p.items()}
+    else:
+        out["share_factor"] = adj["share_factor"]
+    return out, note
+
+
+# ---------------------------------------------------------------------------
 # Build the waivers view
 # ---------------------------------------------------------------------------
 def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:
@@ -246,6 +286,27 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     bids = BidModel(ctx, w["history"], budget, len(w["rosters"]))
 
     mine = {p["id"]: p for p in players}
+    # Returns: my players' rest of season counts absent first choices coming
+    # back (and, for an absent player, his own chance of being back).
+    ret = None
+    try:
+        ret = returns_context(ctx, inp)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Return timelines unavailable ({type(e).__name__}: {e})")
+    if ret is not None:
+        for p in players:
+            if p["pos"] not in SKILL or not p.get("ros"):
+                continue
+            prof = ctx.profile(p["id"], sps.get(p["id"], {}))
+            m = getattr(ctx, "matrix_values", {}).get(p["id"])
+            k = 1.0
+            if m:
+                from matrix import scale
+                k = scale(m["base"], m["healthy"])
+            new, note = returns_adjust(ret, prof, p["ros"], k, p["name"], wk)
+            if note:
+                p["ros"] = new
+                p["flags"].append({"code": "returns", "level": "medium", "text": note})
     my_skill = [p for p in players if p["pos"] in SKILL and not p["on_ir"] and p.get("ros")]
     clash_weeks = defaultdict(list)
     for p in players:
@@ -263,7 +324,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     drops = sorted([p for p in my_skill if can_drop(p)], key=lambda p: p["ros"]["value"])
     drop_rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                   "this_week": p["exp_pts"], "byes": p["ros"]["byes"],
-                  "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive"))}
+                  "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive", "returns"))}
                  for p in drops[:3]]
 
     # ---- RB/WR/TE targets ----------------------------------------------------
@@ -271,9 +332,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     recent_cut = wk - 3
     for pid, sp in sps.items():
         pos = sp.get("position")
-        if pos not in SKILL or pid in owned or not sp.get("team") or sp.get("status") != "Active":
+        if pos not in SKILL or pid in owned or not sp.get("team"):
             continue
-        if sp.get("injury_status") in UNAVAILABLE:
+        injured = sp.get("injury_status") in UNAVAILABLE or sp.get("status") != "Active"
+        if injured and (ret is None or sp.get("injury_status") not in UNAVAILABLE):
             continue
         gsis = ctx.cur.gsis_for(sp)
         if not gsis or not any(wkk >= recent_cut for wkk in ctx.cur.rows.get(gsis, {})):
@@ -282,29 +344,48 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if not prof or len(prof["role"]["window"]) < 2:
             continue
         healthy_recent = [g for g in prof["role"]["games"][:3] if g["healthy"]]
-        if not healthy_recent:
+        # An injured first choice can be a stash: only with return timelines.
+        own = ret.state(gsis, prof["team"]) if (ret is not None and gsis) else None
+        if injured and not own:
+            continue
+        if not healthy_recent and not own:
             continue  # last healthy game is more than three team games ago
         m = getattr(ctx, "matrix_values", {}).get(pid)
         this = ctx.skill_week(prof, wk)
+        k = 1.0
         if m:
             from matrix import scale
-            ros = ctx.skill_ros(prof, wk, scale(m["base"], m["healthy"]))
+            k = scale(m["base"], m["healthy"])
             this = {**(this or {}), "exp_pts": m["value"]}
-        else:
-            ros = ctx.skill_ros(prof, wk)
-        targets.append((pid, sp, prof, ros, this))
+        ros = ctx.skill_ros(prof, wk, k)
+        ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk)
+        if own:
+            if (ros.get("p_back") or {}).get(PLAYOFF_WEEKS[0], 0.0) < STASH_MIN_PLAYOFF:
+                continue
+            this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
+        targets.append((pid, sp, prof, ros, this, rnote, bool(own)))
 
-    rows = []
-    for pid, sp, prof, ros, this in targets:
+    rows, demoted = [], []
+    for pid, sp, prof, ros, this, rnote, stash in targets:
         drop = next((p for p in drops if p["ros"]["value"] < ros["value"]), None)
-        if drop is None:
-            continue
-        gain = ros["value"] - drop["ros"]["value"]
-        if gain < MIN_GAIN:
+        gain = ros["value"] - drop["ros"]["value"] if drop else 0.0
+        if drop is None or gain < MIN_GAIN:
+            # Would he have been a target if nobody came back? Say why he isn't.
+            before = ros.get("before_returns")
+            d0 = next((p for p in drops if before is not None and p["ros"]["value"] < before), None)
+            if rnote and d0 and before - d0["ros"]["value"] >= MIN_GAIN:
+                demoted.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"],
+                                "team": prof["team"], "ros": ros["value"], "ros_before_returns": before,
+                                "drop": d0["name"], "note": rnote})
             continue
         team = prof["team"]
         bye = ros["byes"][0] if ros["byes"] else None
         notes = []
+        if rnote:
+            notes.append(rnote)
+        if stash:
+            notes.append("Stash: he can go in the IR slot while he's out" if sp.get("injury_status") in ("IR", "PUP")
+                         else "Stash: a bench spot while he's out")
         if bye and clash_weeks.get(bye):
             notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")
         if drop["id"] in starters:
@@ -319,6 +400,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
             "ros": ros["value"], "playoff_avg": ros["playoff_avg"], "bye": bye,
+            "ros_before_returns": ros.get("before_returns"), "stash": stash,
             "playoff_opps": [{"week": w_, "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])}
                              for w_, g in po],
             "drop": {"player_id": drop["id"], "name": drop["name"], "ros": drop["ros"]["value"]},
@@ -393,6 +475,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
         "targets": rows[:10],
+        # Targets on the old rest-of-season value that a returning first choice
+        # (scripts/returns.py) takes off the list, with the reason.
+        "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),

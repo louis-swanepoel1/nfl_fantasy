@@ -1,0 +1,892 @@
+{
+ "calibration": {
+  "select_2025": {
+   "never_back": {
+    "brier": 0.6877,
+    "logloss": 4.7509,
+    "n": 5242,
+    "by_j": {
+     "0": {
+      "brier": 0.2888,
+      "mean_p": 0.0,
+      "rate": 0.289,
+      "n": 741
+     },
+     "1": {
+      "brier": 0.475,
+      "mean_p": 0.0,
+      "rate": 0.475,
+      "n": 680
+     },
+     "2": {
+      "brier": 0.6066,
+      "mean_p": 0.0,
+      "rate": 0.607,
+      "n": 633
+     },
+     "3": {
+      "brier": 0.7003,
+      "mean_p": 0.0,
+      "rate": 0.7,
+      "n": 594
+     },
+     "4": {
+      "brier": 0.774,
+      "mean_p": 0.0,
+      "rate": 0.774,
+      "n": 562
+     },
+     "5": {
+      "brier": 0.8408,
+      "mean_p": 0.0,
+      "rate": 0.841,
+      "n": 534
+     },
+     "6": {
+      "brier": 0.8926,
+      "mean_p": 0.0,
+      "rate": 0.893,
+      "n": 512
+     },
+     "7": {
+      "brier": 0.9296,
+      "mean_p": 0.0,
+      "rate": 0.93,
+      "n": 497
+     },
+     "8": {
+      "brier": 0.9509,
+      "mean_p": 0.0,
+      "rate": 0.951,
+      "n": 489
+     }
+    }
+   },
+   "status_only": {
+    "brier": 0.1515,
+    "logloss": 0.4795,
+    "n": 5242,
+    "by_j": {
+     "0": {
+      "brier": 0.1809,
+      "mean_p": 0.289,
+      "rate": 0.289,
+      "n": 741
+     },
+     "1": {
+      "brier": 0.2144,
+      "mean_p": 0.514,
+      "rate": 0.475,
+      "n": 680
+     },
+     "2": {
+      "brier": 0.2093,
+      "mean_p": 0.663,
+      "rate": 0.607,
+      "n": 633
+     },
+     "3": {
+      "brier": 0.19,
+      "mean_p": 0.76,
+      "rate": 0.7,
+      "n": 594
+     },
+     "4": {
+      "brier": 0.1657,
+      "mean_p": 0.829,
+      "rate": 0.774,
+      "n": 562
+     },
+     "5": {
+      "brier": 0.1322,
+      "mean_p": 0.877,
+      "rate": 0.841,
+      "n": 534
+     },
+     "6": {
+      "brier": 0.096,
+      "mean_p": 0.913,
+      "rate": 0.893,
+      "n": 512
+     },
+     "7": {
+      "brier": 0.066,
+      "mean_p": 0.939,
+      "rate": 0.93,
+      "n": 497
+     },
+     "8": {
+      "brier": 0.0475,
+      "mean_p": 0.96,
+      "rate": 0.951,
+      "n": 489
+     }
+    }
+   },
+   "model": {
+    "brier": 0.1502,
+    "logloss": 0.4673,
+    "n": 5242,
+    "by_j": {
+     "0": {
+      "brier": 0.18,
+      "mean_p": 0.286,
+      "rate": 0.289,
+      "n": 741
+     },
+     "1": {
+      "brier": 0.2108,
+      "mean_p": 0.506,
+      "rate": 0.475,
+      "n": 680
+     },
+     "2": {
+      "brier": 0.2078,
+      "mean_p": 0.655,
+      "rate": 0.607,
+      "n": 633
+     },
+     "3": {
+      "brier": 0.1896,
+      "mean_p": 0.75,
+      "rate": 0.7,
+      "n": 594
+     },
+     "4": {
+      "brier": 0.1644,
+      "mean_p": 0.82,
+      "rate": 0.774,
+      "n": 562
+     },
+     "5": {
+      "brier": 0.1311,
+      "mean_p": 0.869,
+      "rate": 0.841,
+      "n": 534
+     },
+     "6": {
+      "brier": 0.0952,
+      "mean_p": 0.908,
+      "rate": 0.893,
+      "n": 512
+     },
+     "7": {
+      "brier": 0.0654,
+      "mean_p": 0.936,
+      "rate": 0.93,
+      "n": 497
+     },
+     "8": {
+      "brier": 0.0469,
+      "mean_p": 0.956,
+      "rate": 0.951,
+      "n": 489
+     }
+    }
+   },
+   "model_vs_status_only": {
+    "mean": 0.00128,
+    "se": 0.00101,
+    "z": 1.26476,
+    "n": 5242,
+    "n_clusters": 363,
+    "loss_a": 0.15149,
+    "loss_b": 0.15021
+   },
+   "model_vs_never_back": {
+    "mean": 0.5375,
+    "se": 0.01926,
+    "z": 27.91446,
+    "n": 5242,
+    "n_clusters": 363,
+    "loss_a": 0.68771,
+    "loss_b": 0.15021
+   },
+   "model_vs_model_equal_seasons": {
+    "mean": -0.00093,
+    "se": 0.00085,
+    "z": -1.09151,
+    "n": 5242,
+    "n_clusters": 363,
+    "loss_a": 0.14928,
+    "loss_b": 0.15021
+   },
+   "reliability": [
+    {
+     "bin": "0.0-0.1",
+     "pred": 0.077,
+     "obs": 0.052,
+     "n": 58
+    },
+    {
+     "bin": "0.1-0.2",
+     "pred": 0.142,
+     "obs": 0.117,
+     "n": 214
+    },
+    {
+     "bin": "0.2-0.3",
+     "pred": 0.264,
+     "obs": 0.255,
+     "n": 286
+    },
+    {
+     "bin": "0.3-0.4",
+     "pred": 0.346,
+     "obs": 0.325,
+     "n": 351
+    },
+    {
+     "bin": "0.4-0.5",
+     "pred": 0.452,
+     "obs": 0.427,
+     "n": 274
+    },
+    {
+     "bin": "0.5-0.6",
+     "pred": 0.554,
+     "obs": 0.52,
+     "n": 373
+    },
+    {
+     "bin": "0.6-0.7",
+     "pred": 0.649,
+     "obs": 0.613,
+     "n": 377
+    },
+    {
+     "bin": "0.7-0.8",
+     "pred": 0.751,
+     "obs": 0.753,
+     "n": 563
+    },
+    {
+     "bin": "0.8-0.9",
+     "pred": 0.853,
+     "obs": 0.818,
+     "n": 1003
+    },
+    {
+     "bin": "0.9-1.0",
+     "pred": 0.949,
+     "obs": 0.92,
+     "n": 1743
+    }
+   ]
+  },
+  "confirm_2026": {
+   "never_back": {
+    "brier": 0.7651,
+    "logloss": 5.2853,
+    "n": 2286,
+    "by_j": {
+     "0": {
+      "brier": 0.3097,
+      "mean_p": 0.0,
+      "rate": 0.31,
+      "n": 339
+     },
+     "1": {
+      "brier": 0.5455,
+      "mean_p": 0.0,
+      "rate": 0.545,
+      "n": 297
+     },
+     "2": {
+      "brier": 0.7063,
+      "mean_p": 0.0,
+      "rate": 0.706,
+      "n": 269
+     },
+     "3": {
+      "brier": 0.8221,
+      "mean_p": 0.0,
+      "rate": 0.822,
+      "n": 253
+     },
+     "4": {
+      "brier": 0.9,
+      "mean_p": 0.0,
+      "rate": 0.9,
+      "n": 240
+     },
+     "5": {
+      "brier": 0.9435,
+      "mean_p": 0.0,
+      "rate": 0.943,
+      "n": 230
+     },
+     "6": {
+      "brier": 0.9731,
+      "mean_p": 0.0,
+      "rate": 0.973,
+      "n": 223
+     },
+     "7": {
+      "brier": 0.9954,
+      "mean_p": 0.0,
+      "rate": 0.995,
+      "n": 218
+     },
+     "8": {
+      "brier": 1.0,
+      "mean_p": 0.0,
+      "rate": 1,
+      "n": 217
+     }
+    }
+   },
+   "status_only": {
+    "brier": 0.1119,
+    "logloss": 0.3554,
+    "n": 2286,
+    "by_j": {
+     "0": {
+      "brier": 0.1767,
+      "mean_p": 0.299,
+      "rate": 0.31,
+      "n": 339
+     },
+     "1": {
+      "brier": 0.2107,
+      "mean_p": 0.539,
+      "rate": 0.545,
+      "n": 297
+     },
+     "2": {
+      "brier": 0.1962,
+      "mean_p": 0.687,
+      "rate": 0.706,
+      "n": 269
+     },
+     "3": {
+      "brier": 0.1462,
+      "mean_p": 0.787,
+      "rate": 0.822,
+      "n": 253
+     },
+     "4": {
+      "brier": 0.0894,
+      "mean_p": 0.846,
+      "rate": 0.9,
+      "n": 240
+     },
+     "5": {
+      "brier": 0.055,
+      "mean_p": 0.89,
+      "rate": 0.943,
+      "n": 230
+     },
+     "6": {
+      "brier": 0.0312,
+      "mean_p": 0.925,
+      "rate": 0.973,
+      "n": 223
+     },
+     "7": {
+      "brier": 0.0092,
+      "mean_p": 0.949,
+      "rate": 0.995,
+      "n": 218
+     },
+     "8": {
+      "brier": 0.0023,
+      "mean_p": 0.964,
+      "rate": 1,
+      "n": 217
+     }
+    }
+   },
+   "model": {
+    "brier": 0.1076,
+    "logloss": 0.3454,
+    "n": 2286,
+    "by_j": {
+     "0": {
+      "brier": 0.1772,
+      "mean_p": 0.289,
+      "rate": 0.31,
+      "n": 339
+     },
+     "1": {
+      "brier": 0.1981,
+      "mean_p": 0.516,
+      "rate": 0.545,
+      "n": 297
+     },
+     "2": {
+      "brier": 0.1852,
+      "mean_p": 0.667,
+      "rate": 0.706,
+      "n": 269
+     },
+     "3": {
+      "brier": 0.1404,
+      "mean_p": 0.77,
+      "rate": 0.822,
+      "n": 253
+     },
+     "4": {
+      "brier": 0.0859,
+      "mean_p": 0.832,
+      "rate": 0.9,
+      "n": 240
+     },
+     "5": {
+      "brier": 0.0524,
+      "mean_p": 0.878,
+      "rate": 0.943,
+      "n": 230
+     },
+     "6": {
+      "brier": 0.0292,
+      "mean_p": 0.916,
+      "rate": 0.973,
+      "n": 223
+     },
+     "7": {
+      "brier": 0.0091,
+      "mean_p": 0.942,
+      "rate": 0.995,
+      "n": 218
+     },
+     "8": {
+      "brier": 0.0027,
+      "mean_p": 0.959,
+      "rate": 1,
+      "n": 217
+     }
+    }
+   },
+   "model_vs_status_only": {
+    "mean": 0.00427,
+    "se": 0.00168,
+    "z": 2.54862,
+    "n": 2286,
+    "n_clusters": 187,
+    "loss_a": 0.11188,
+    "loss_b": 0.10761
+   },
+   "model_vs_never_back": {
+    "mean": 0.65748,
+    "se": 0.01802,
+    "z": 36.49157,
+    "n": 2286,
+    "n_clusters": 187,
+    "loss_a": 0.76509,
+    "loss_b": 0.10761
+   },
+   "model_vs_model_equal_seasons": {
+    "mean": 0.00186,
+    "se": 0.00121,
+    "z": 1.53789,
+    "n": 2286,
+    "n_clusters": 187,
+    "loss_a": 0.10947,
+    "loss_b": 0.10761
+   },
+   "reliability": [
+    {
+     "bin": "0.0-0.1",
+     "pred": 0.084,
+     "obs": 0.03,
+     "n": 33
+    },
+    {
+     "bin": "0.1-0.2",
+     "pred": 0.145,
+     "obs": 0.141,
+     "n": 85
+    },
+    {
+     "bin": "0.2-0.3",
+     "pred": 0.249,
+     "obs": 0.22,
+     "n": 132
+    },
+    {
+     "bin": "0.3-0.4",
+     "pred": 0.35,
+     "obs": 0.382,
+     "n": 136
+    },
+    {
+     "bin": "0.4-0.5",
+     "pred": 0.454,
+     "obs": 0.546,
+     "n": 119
+    },
+    {
+     "bin": "0.5-0.6",
+     "pred": 0.556,
+     "obs": 0.611,
+     "n": 157
+    },
+    {
+     "bin": "0.6-0.7",
+     "pred": 0.654,
+     "obs": 0.713,
+     "n": 167
+    },
+    {
+     "bin": "0.7-0.8",
+     "pred": 0.757,
+     "obs": 0.852,
+     "n": 229
+    },
+    {
+     "bin": "0.8-0.9",
+     "pred": 0.857,
+     "obs": 0.902,
+     "n": 430
+    },
+    {
+     "bin": "0.9-1.0",
+     "pred": 0.948,
+     "obs": 0.992,
+     "n": 798
+    }
+   ]
+  }
+ },
+ "ros": {
+  "2025": {
+   "all": {
+    "n": 3192,
+    "mae_before": 4.183,
+    "mae_after": 3.883,
+    "gain": 0.3004,
+    "se": 0.0281,
+    "z": 10.7,
+    "se_team_season": 0.0514,
+    "pct": 7.18,
+    "bias_before": 1.84,
+    "bias_after": 1.296,
+    "this_week": {
+     "n": 2961,
+     "mae_before": 6.064,
+     "mae_after": 5.509,
+     "gain": 0.5548,
+     "se": 0.0481
+    }
+   },
+   "fill_ins": {
+    "n": 170,
+    "mae_before": 4.409,
+    "mae_after": 3.634,
+    "gain": 0.7746,
+    "se": 0.201,
+    "z": 3.85,
+    "se_team_season": 0.2272,
+    "pct": 17.57,
+    "bias_before": 2.047,
+    "bias_after": -0.654,
+    "this_week": {
+     "n": 155,
+     "mae_before": 6.265,
+     "mae_after": 5.924,
+     "gain": 0.341,
+     "se": 0.098
+    }
+   },
+   "absent": {
+    "n": 441,
+    "mae_before": 5.076,
+    "mae_after": 3.2,
+    "gain": 1.8761,
+    "se": 0.1419,
+    "z": 13.22,
+    "se_team_season": 0.2714,
+    "pct": 36.96,
+    "bias_before": 4.316,
+    "bias_after": 1.418,
+    "this_week": {
+     "n": 401,
+     "mae_before": 6.712,
+     "mae_after": 2.748,
+     "gain": 3.9648,
+     "se": 0.2677
+    }
+   }
+  },
+  "2026": {
+   "all": {
+    "n": 1719,
+    "mae_before": 4.291,
+    "mae_after": 4.031,
+    "gain": 0.2599,
+    "se": 0.0336,
+    "z": 7.72,
+    "se_team_season": 0.056,
+    "pct": 6.06,
+    "bias_before": 1.957,
+    "bias_after": 1.496,
+    "this_week": {
+     "n": 1615,
+     "mae_before": 6.257,
+     "mae_after": 5.835,
+     "gain": 0.4222,
+     "se": 0.0534
+    }
+   },
+   "fill_ins": {
+    "n": 63,
+    "mae_before": 5.012,
+    "mae_after": 3.876,
+    "gain": 1.1362,
+    "se": 0.2679,
+    "z": 4.24,
+    "se_team_season": 0.2469,
+    "pct": 22.67,
+    "bias_before": 4.015,
+    "bias_after": 1.584,
+    "this_week": {
+     "n": 54,
+     "mae_before": 5.458,
+     "mae_after": 5.154,
+     "gain": 0.3038,
+     "se": 0.2039
+    }
+   },
+   "absent": {
+    "n": 175,
+    "mae_before": 5.135,
+    "mae_after": 2.991,
+    "gain": 2.1438,
+    "se": 0.2408,
+    "z": 8.9,
+    "se_team_season": 0.3909,
+    "pct": 41.75,
+    "bias_before": 4.555,
+    "bias_after": 0.902,
+    "this_week": {
+     "n": 160,
+     "mae_before": 7.482,
+     "mae_after": 3.323,
+     "gain": 4.1589,
+     "se": 0.3971
+    }
+   }
+  }
+ },
+ "cases_2025": [
+  {
+   "season": 2025,
+   "week": 7,
+   "name": "Rico Dowdle",
+   "team": "CAR",
+   "base": {
+    "7": 21.5,
+    "8": 22.9,
+    "9": 22.7,
+    "10": 22.5,
+    "11": 21.4,
+    "12": 22.8
+   },
+   "adjusted": {
+    "7": 17.3,
+    "8": 14.4,
+    "9": 12.2,
+    "10": 11.6,
+    "11": 10.7,
+    "12": 11.0
+   },
+   "actual": {
+    "7": 10.6,
+    "8": 7.3,
+    "9": 28.1,
+    "10": 15.3,
+    "11": 15.0,
+    "12": 11.4
+   },
+   "note": "Role inflated: Chuba Hubbard (Out, soft) ~83% back by Week 9, 97% by Week 15; Dowdle's carry share falls from 75% to ~34% when he returns",
+   "leaders": [
+    {
+     "name": "Chuba Hubbard",
+     "state": {
+      "status": "Out",
+      "missed": 2,
+      "body": "soft"
+     },
+     "p_back": {
+      "7": 0.36,
+      "8": 0.67,
+      "9": 0.83,
+      "10": 0.89,
+      "11": 0.92,
+      "12": 0.94
+     },
+     "with": {
+      "with_games": 4,
+      "during_games": 2,
+      "with_share": 0.045004971328153905,
+      "during_share": 0.1931216931216931,
+      "with_carry_share": 0.27263784461152885,
+      "during_carry_share": 0.7541118421052632
+     },
+     "post": {
+      "carry_share": 0.3438959962406015,
+      "share": 0.06885176353691372
+     },
+     "actually_back_week": 7
+    }
+   ]
+  },
+  {
+   "season": 2025,
+   "week": 8,
+   "name": "Rachaad White",
+   "team": "TB",
+   "base": {
+    "8": 14.8,
+    "10": 15.2,
+    "11": 15.4,
+    "12": 15.1,
+    "13": 15.7,
+    "14": 15.0
+   },
+   "adjusted": {
+    "8": 12.0,
+    "10": 10.2,
+    "11": 9.0,
+    "12": 8.3,
+    "13": 8.0,
+    "14": 7.5
+   },
+   "actual": {
+    "8": 8.1,
+    "10": 10.4,
+    "11": 8.2,
+    "12": 5.2,
+    "13": 5.9,
+    "14": 6.5
+   },
+   "note": "Role inflated: Bucky Irving (Out, foot) ~63% back by Week 10, 96% by Week 15; White's carry share falls from 69% to ~27% when he returns",
+   "leaders": [
+    {
+     "name": "Bucky Irving",
+     "state": {
+      "status": "Out",
+      "missed": 3,
+      "body": "foot"
+     },
+     "p_back": {
+      "8": 0.36,
+      "10": 0.63,
+      "11": 0.8,
+      "12": 0.86,
+      "13": 0.92,
+      "14": 0.94
+     },
+     "with": {
+      "with_games": 4,
+      "during_games": 3,
+      "with_share": 0.06289419392867668,
+      "during_share": 0.12514492753623188,
+      "with_carry_share": 0.19952947734277657,
+      "during_carry_share": 0.6901709401709402
+     },
+     "post": {
+      "carry_share": 0.2721444138413448,
+      "share": 0.07291656203949307
+     },
+     "actually_back_week": 13
+    }
+   ]
+  },
+  {
+   "season": 2025,
+   "week": 8,
+   "name": "Kimani Vidal",
+   "team": "LAC",
+   "base": {
+    "8": 12.1,
+    "9": 12.2,
+    "10": 12.4,
+    "11": 12.3,
+    "13": 12.4,
+    "14": 11.6
+   },
+   "adjusted": {
+    "8": 10.7,
+    "9": 9.0,
+    "10": 8.1,
+    "11": 7.3,
+    "13": 6.5,
+    "14": 5.3
+   },
+   "actual": {
+    "8": 19.7,
+    "9": 3.0,
+    "10": 17.8,
+    "11": 3.2,
+    "13": 23.7,
+    "14": 19.8
+   },
+   "note": "Role inflated: Omarion Hampton (IR, unknown) ~47% back by Week 10, 78% by Week 15; Vidal's carry share falls from 64% to ~16% when he returns",
+   "leaders": [
+    {
+     "name": "Omarion Hampton",
+     "state": {
+      "status": "IR",
+      "missed": 2,
+      "body": "unknown"
+     },
+     "p_back": {
+      "8": 0.15,
+      "9": 0.36,
+      "10": 0.47,
+      "11": 0.56,
+      "13": 0.64,
+      "14": 0.73
+     },
+     "with": {
+      "with_games": 2,
+      "during_games": 2,
+      "with_share": 0.015625,
+      "during_share": 0.09892787524366471,
+      "with_carry_share": 0.07407407407407407,
+      "during_carry_share": 0.64125
+     },
+     "post": {
+      "carry_share": 0.1580161111111111,
+      "share": 0.02903676291423002
+     },
+     "actually_back_week": 14
+    }
+   ]
+  }
+ ],
+ "lam": {
+  "RB|carry_share": {
+   "lam": 0.148,
+   "n": 153,
+   "ratio_no_with": 0.666,
+   "n_no_with": 40
+  },
+  "RB|share": {
+   "lam": 0.062,
+   "n": 153,
+   "ratio_no_with": 0.638,
+   "n_no_with": 40
+  },
+  "WR|share": {
+   "lam": 0.19,
+   "n": 312,
+   "ratio_no_with": 0.483,
+   "n_no_with": 52
+  },
+  "TE|share": {
+   "lam": 0.136,
+   "n": 41,
+   "ratio_no_with": 0.19,
+   "n_no_with": 6
+  }
+ },
+ "fitted": {
+  "seasons": "2020-2026",
+  "through_week": 11,
+  "absence_rows": 4832,
+  "return_events": 604
+ }
+}

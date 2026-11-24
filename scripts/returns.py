@@ -1,0 +1,508 @@
+"""Return timelines and roles after a return (rule 8: waivers).
+
+A free agent's recent role can be inflated because the player ahead of him is
+hurt. Projecting that role to Week 17 assumes nobody comes back. This module:
+
+1. Return timelines: P(an absent player is back by his team's j-th next game),
+   learned from 2020+ nflverse injury reports against who actually played, by
+   status (IR, Out, Doubtful, Questionable, none), games missed so far (games
+   served for IR), position and body part, with each level shrunk to the one
+   above it. "IR" means he is missing games while off the weekly report, which
+   is where reserve-list players go (the report only lists the active roster).
+2. First choice: an absent teammate at the same position whose pre-injury role
+   (last four healthy games before the absence) was a lead role.
+3. Role after return: the fill-in keeps `with + lam * (during - with)` of his
+   share, where `with` is his share in games next to the first choice and
+   `during` is his share while he was out. `lam` is fitted on 2020+ returns by
+   position.
+4. Rest of season: each later week's share = share now x (1 - P(back) x (1 -
+   post/during)); an absent player's own weekly value is scaled by P(back).
+
+Point-in-time: a state at week W reads only games before W and injury reports
+for weeks before W (plus Sleeper's live status, which is "now").
+
+Standard library only. Parameters live in data/returns_params.json, written by
+scripts/returns_fit.py.
+"""
+from __future__ import annotations
+
+import json
+import math
+import statistics
+from collections import defaultdict
+from pathlib import Path
+
+from model import SKILL, PLAYOFF_WEEKS, player_games, season_share
+from sources import norm_name, num
+
+ROOT = Path(__file__).resolve().parent.parent
+PARAMS_PATH = ROOT / "data" / "returns_params.json"
+
+HORIZON = 8              # team games ahead the return curve covers (j = 0..HORIZON)
+SHRINK = 80.0            # pseudo-rows pulling a cell toward its parent (chosen on 2025)
+LIVE_IR = {"IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"}
+NOT_INJURY = ("not injury related", "coach", "personal", "resting", "rest")
+# Pre-injury role that makes a player the "first choice", and the jump in a
+# fill-in's share that counts as an inflated role. Opportunity = carry share
+# for RBs, target share for WR/TE.
+LEAD = {"RB": 0.30, "WR": 0.15, "TE": 0.12}
+INFLATED = {"RB": 0.10, "WR": 0.05, "TE": 0.05}
+DIMS = {"RB": ("carry_share", "share"), "WR": ("share",), "TE": ("share",)}
+WINDOW = 4
+FORM = "ratio"           # how the return enters the share (chosen on 2025: see reports/returns.md)
+
+BODY = (
+    ("knee", ("knee", "acl", "mcl", "patella", "meniscus")),
+    ("ankle", ("ankle",)),
+    ("foot", ("foot", "toe", "heel", "achilles", "plantar")),
+    ("hamstring", ("hamstring",)),
+    ("soft", ("groin", "calf", "quad", "thigh", "hip", "oblique", "abdom", "pectoral", "core")),
+    ("concussion", ("concussion", "head")),
+    ("upper", ("shoulder", "elbow", "wrist", "hand", "finger", "thumb", "forearm", "arm", "collarbone", "clavicle")),
+    ("trunk", ("back", "neck", "rib", "chest", "spine", "kidney")),
+    ("illness", ("illness", "ill")),
+)
+
+
+def body_group(text: str | None) -> str:
+    t = (text or "").lower()
+    if not t:
+        return "unknown"
+    for g, keys in BODY:
+        if any(k in t for k in keys):
+            return g
+    return "other"
+
+
+def is_injury(text: str | None) -> bool:
+    t = (text or "").strip().lower()
+    return bool(t) and not any(k in t for k in NOT_INJURY)
+
+
+def missed_bucket(m: int) -> str:
+    return "1" if m <= 1 else "2" if m == 2 else "3" if m == 3 else "4-5" if m <= 5 else "6-8" if m <= 8 else "9+"
+
+
+def served_bucket(m: int) -> str:
+    return str(m) if m <= 3 else "4-5" if m <= 5 else "6-8" if m <= 8 else "9+"
+
+
+# ---------------------------------------------------------------------------
+# Injury reports, point-in-time
+# ---------------------------------------------------------------------------
+class Reports:
+    """One season's nflverse injury reports: (status, body part) by player and week."""
+
+    def __init__(self, rows: list[dict]):
+        self.by_id = defaultdict(dict)
+        self.by_name = defaultdict(dict)
+        for r in rows:
+            if (r.get("game_type") or "REG") != "REG":
+                continue
+            wk = int(r["week"])
+            v = ((r.get("report_status") or "").strip(), (r.get("report_primary_injury") or "").strip())
+            if r.get("gsis_id"):
+                self.by_id[r["gsis_id"]][wk] = v
+            self.by_name[(norm_name(r.get("full_name", "")), r.get("team"))][wk] = v
+
+    def get(self, gsis: str | None, name: str, team: str, week: int, before: int):
+        """The listing for `week`, only if that report was out before `before`."""
+        if week >= before:
+            return None
+        if gsis and week in self.by_id.get(gsis, {}):
+            return self.by_id[gsis][week]
+        return self.by_name.get((norm_name(name), team), {}).get(week)
+
+
+def _on_team(g: dict) -> bool:
+    return g["snap"] is not None or g["row"] is not None
+
+
+def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: str, before: int,
+            pos: str | None = None, live: dict | None = None) -> dict | None:
+    """Is he in an injury absence going into week `before`? games: player_games
+    output (most recent first) for weeks before `before`. live: Sleeper's
+    {"status", "body"} now (live boards only). None if he played his team's
+    latest game, never played for the team this season, or there is no sign of
+    an injury (cuts, trades and healthy scratches are not absences)."""
+    games = [g for g in games if g["week"] < before]
+    m = 0
+    while m < len(games) and not games[m]["played"]:
+        m += 1
+    if m == 0 or m == len(games):
+        return None
+    missed = games[:m]
+    last = games[m]
+    if last["team"] != team:
+        return None
+    listings = [(g["week"], rep.get(gsis, name, team, g["week"], before)) for g in missed + [last]]
+    live_status = (live or {}).get("status")
+    live_body = (live or {}).get("body")
+    if live_body and not is_injury(live_body):
+        live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
+    evidence = (any(lst and is_injury(lst[1]) for _, lst in listings) or bool(last.get("left_injured"))
+                or live_status in LIVE_IR | {"Out", "Doubtful", "Questionable"})
+    if not evidence:
+        return None
+    served = 0
+    while served < m and rep.get(gsis, name, team, missed[served]["week"], before) is None:
+        served += 1
+    latest = rep.get(gsis, name, team, missed[0]["week"], before)
+    status = "IR" if latest is None else (latest[0] or "None")
+    if status not in ("Out", "Doubtful", "Questionable", "IR"):
+        status = "None"
+    confirmed = live_status in LIVE_IR
+    if confirmed:
+        status = "IR"
+    elif live_status in ("Out", "Doubtful", "Questionable") and status != "IR":
+        status = live_status
+    body = next((lst[1] for _, lst in listings if lst and is_injury(lst[1])), None) or (
+        live_body if live_status else None)
+    return {"missed": m, "status": status, "ir_served": served if status == "IR" else 0, "ir_confirmed": confirmed,
+            "body": body_group(body), "body_text": body, "pos": pos, "team": team,
+            "last_played": last["week"], "spell_start": missed[-1]["week"],
+            "missed_weeks": sorted(g["week"] for g in missed)}
+
+
+def cell_keys(state: dict) -> list[str]:
+    """Most general first: status, status x games-missed, + position, + body part."""
+    st = state["status"]
+    b = served_bucket(state["ir_served"]) if st == "IR" else missed_bucket(state["missed"])
+    pos = state.get("pos") or "?"
+    base = f"{st}|{b}"
+    return [st, base, f"{base}|{pos}", f"{base}|{pos}|{state['body']}"]
+
+
+# ---------------------------------------------------------------------------
+# Return curves: fit (offline or tests) and predict (runtime)
+# ---------------------------------------------------------------------------
+def outcome_rows(season: int, games_all: list[dict], state: dict, week: int, team_weeks: list[int]) -> dict:
+    """Training row: the state going into `week` and the weeks of his team's next
+    games (team_weeks, ascending, from `week` on) with the index of the first one
+    he played (None if he didn't come back in the data)."""
+    played = {g["week"] for g in games_all if g["played"]}
+    fweeks = [w for w in team_weeks if w >= week][:HORIZON + 1]
+    g = next((i for i, w in enumerate(fweeks) if w in played), None)
+    return {"season": season, "week": week, "keys": cell_keys(state), "fweeks": fweeks, "g": g,
+            "status": state["status"], "missed": state["missed"], "pos": state.get("pos"),
+            "body": state["body"], "ir_served": state["ir_served"]}
+
+
+def labels(row: dict, cutoff: int | None = None) -> list[int | None]:
+    """back-by-game-j labels (1/0), None where the outcome is not yet known
+    (beyond the season, or at/after `cutoff` for the current season)."""
+    fweeks = [w for w in row["fweeks"] if cutoff is None or w < cutoff]
+    g = row["g"] if row["g"] is not None and row["g"] < len(fweeks) else None
+    out = []
+    for j in range(HORIZON + 1):
+        if g is not None and g <= j:
+            out.append(1)
+        elif j < len(fweeks):
+            out.append(0)
+        else:
+            out.append(None)
+    return out
+
+
+def fit(rows: list[dict], current: int, before: int | None = None, policy: bool = True) -> dict:
+    """Weighted counts per cell and j. Rows from the current season count only
+    if they and their outcomes were known before week `before`. Seasons split
+    the weight per the data policy (current 50%, then 20%, 12% ...)."""
+    use = []
+    for r in rows:
+        if r["season"] > current:
+            continue
+        if r["season"] == current:
+            if before is None or r["week"] >= before:
+                continue
+            lab = labels(r, before)
+        else:
+            lab = labels(r)
+        use.append((r, lab))
+    count = defaultdict(int)
+    for r, _ in use:
+        count[r["season"]] += 1
+    shares = {s: season_share(s, current) for s in count}
+    tot_share = sum(shares.values()) or 1.0
+    n = len(use)
+    cells = defaultdict(lambda: [[0.0] * (HORIZON + 1), [0.0] * (HORIZON + 1), [0.0] * (HORIZON + 1)])
+    for r, lab in use:
+        w = (n * shares[r["season"]] / tot_share / count[r["season"]]) if policy else 1.0
+        for key in ["*"] + r["keys"]:
+            c = cells[key]
+            for j, y in enumerate(lab):
+                if y is None:
+                    continue
+                c[0][j] += w * y
+                c[1][j] += w
+                c[2][j] += w * w
+    out = {}
+    for key, (num_, den, sq) in cells.items():
+        # Effective sample size per j, so a few heavily weighted rows don't
+        # pass for many.
+        eff = [(d * d / s) if s else 0.0 for d, s in zip(den, sq)]
+        out[key] = {"p": [round(a / d, 4) if d else None for a, d in zip(num_, den)],
+                    "n": [round(e, 1) for e in eff]}
+    return {"cells": out, "rows": n, "current": current, "before": before}
+
+
+class ReturnModel:
+    def __init__(self, params: dict):
+        self.cells = params.get("cells", {})
+
+    def curve(self, state: dict) -> list[float]:
+        """P(back by his team's j-th next game), j = 0..HORIZON, monotone."""
+        base = self.cells.get("*", {"p": [0.5] * (HORIZON + 1), "n": [0] * (HORIZON + 1)})
+        p = [x if x is not None else (p_prev if j else 0.5)
+             for j, (x, p_prev) in enumerate(zip(base["p"], [0.5] + base["p"][:-1]))]
+        for key in cell_keys(state):
+            c = self.cells.get(key)
+            if not c:
+                continue
+            nxt = []
+            for j in range(HORIZON + 1):
+                cp, cn = c["p"][j], c["n"][j]
+                if cp is None or not cn:
+                    nxt.append(p[j])
+                else:
+                    nxt.append((cp * cn + p[j] * SHRINK) / (cn + SHRINK))
+            p = nxt
+        # Confirmed IR (Sleeper, live): nobody comes back before the minimum
+        # stay of 4 games. Missing games off the report (history) is not proof
+        # of IR (10% of those players are back the next game), so no floor there.
+        if state["status"] == "IR" and state.get("ir_confirmed"):
+            wait = max(0, 4 - state["ir_served"])
+            p = [0.0 if j < wait else v for j, v in enumerate(p)]
+        out, run = [], 0.0
+        for v in p:
+            run = max(run, min(1.0, max(0.0, v)))
+            out.append(round(run, 4))
+        return out
+
+
+def by_week(curve: list[float], team_weeks: list[int], start: int, last: int = 17) -> dict[int, float]:
+    """Map a per-game curve onto calendar weeks start..last (bye weeks repeat the
+    previous value; weeks past the horizon keep the last value)."""
+    games = [w for w in team_weeks if w >= start]
+    out, j, val = {}, 0, 0.0
+    for w in range(start, last + 1):
+        if w in games:
+            j = games.index(w)
+            val = curve[min(j, len(curve) - 1)]
+        out[w] = val
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Who is the first choice, and what share does the fill-in keep?
+# ---------------------------------------------------------------------------
+def _mean(vals: list[float]) -> float | None:
+    return statistics.mean(vals) if vals else None
+
+
+def pre_role(games_a: list[dict], state: dict) -> dict:
+    """The absent player's share in his last healthy games before the absence."""
+    team = state["team"]
+    before = [g for g in games_a if g["week"] < state["spell_start"] and g["healthy"] and g["team"] == team][:WINDOW]
+    return {"share": _mean([g["share"] for g in before]) or 0.0,
+            "carry_share": _mean([g["carry_share"] for g in before]) or 0.0, "games": len(before)}
+
+
+def split_shares(games_x: list[dict], a_played: set[int], spell: set[int], spell_start: int,
+                 team: str | None = None) -> dict:
+    """The fill-in's shares in games he played next to the first choice (before
+    the absence) and in games he played while the first choice was out."""
+    games_x = [g for g in games_x if team is None or g["team"] == team]
+    with_g = [g for g in games_x if g["week"] < spell_start and g["week"] in a_played and g["played"]][:WINDOW]
+    during = [g for g in games_x if g["week"] in spell and g["played"]][:WINDOW]
+    out = {"with_games": len(with_g), "during_games": len(during)}
+    for dim in ("share", "carry_share"):
+        out[f"with_{dim}"] = _mean([g[dim] for g in with_g])
+        out[f"during_{dim}"] = _mean([g[dim] for g in during])
+    return out
+
+
+def opp(pos: str) -> str:
+    return DIMS.get(pos, ("share",))[0]
+
+
+def is_first_choice(pos: str, pre: dict, split: dict) -> bool:
+    k = opp(pos)
+    if pre["games"] < 2 or pre[k] < LEAD.get(pos, 0.15):
+        return False
+    w = split[f"with_{k}"]
+    return w is None or pre[k] >= w
+
+
+def is_inflated(pos: str, split: dict) -> bool:
+    k = opp(pos)
+    d = split[f"during_{k}"]
+    if d is None:
+        return False
+    w = split[f"with_{k}"] or 0.0
+    return d - w >= INFLATED.get(pos, 0.05)
+
+
+def post_share(params: dict, pos: str, dim: str, split: dict) -> float | None:
+    """Expected share once the first choice is back."""
+    d = split[f"during_{dim}"]
+    if d is None:
+        return None
+    lam = (params.get("lam") or {}).get(f"{pos}|{dim}", {})
+    w = split[f"with_{dim}"]
+    if w is None:
+        return max(0.0, min(d, d * lam.get("ratio_no_with", 0.5)))
+    return max(0.0, min(max(d, w), w + lam.get("lam", 0.3) * (d - w)))
+
+
+# ---------------------------------------------------------------------------
+# Runtime: everything for one player at one week
+# ---------------------------------------------------------------------------
+def load_params(path: Path = PARAMS_PATH) -> dict | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def team_game_weeks(d, team: str) -> list[int]:
+    return sorted(w for (t, w) in d.games if t == team)
+
+
+class Returns:
+    """Return-aware context for one board (one season, one week)."""
+
+    def __init__(self, ctx, params: dict, live_status: dict | None = None):
+        """live_status: gsis or Sleeper id -> {"status", "body"} (Sleeper's now)."""
+        self.ctx, self.params = ctx, params
+        self.d, self.week = ctx.cur, ctx.inp.week
+        self.rep = Reports(ctx.inp.injuries)
+        self.model = ReturnModel(params)
+        self.live = live_status or {}
+        self._abs = {}
+        self._games = {}
+        self.names = {}
+        self.pos_of = {}
+        for r in self.d.pw:
+            self.names[r["player_id"]] = r["player_display_name"]
+            self.pos_of[r["player_id"]] = r["position"]
+
+    def games(self, gsis: str, team: str) -> list[dict]:
+        key = (gsis, team)
+        if key not in self._games:
+            self._games[key] = player_games(self.d, gsis, self.names.get(gsis, ""), team, self.week)
+        return self._games[key]
+
+    def state(self, gsis: str, team: str) -> dict | None:
+        key = (gsis, team)
+        if key not in self._abs:
+            self._abs[key] = absence(self.games(gsis, team), self.rep, gsis, self.names.get(gsis, ""), team,
+                                     self.week, self.pos_of.get(gsis), self.live.get(gsis))
+        return self._abs[key]
+
+    def back_by_week(self, state: dict, team: str) -> dict[int, float]:
+        return by_week(self.model.curve(state), team_game_weeks(self.d, team), self.week)
+
+    def teammates(self, team: str, pos: str) -> list[str]:
+        seen = set()
+        for (t, w), rows in self.d.by_team_week.items():
+            if t == team:
+                seen.update(r["player_id"] for r in rows if r["position"] == pos)
+        return sorted(seen)
+
+    def absent_leaders(self, gsis: str | None, team: str, pos: str) -> list[dict]:
+        """Absent first choices whose absence inflates this player's role."""
+        if pos not in SKILL or not gsis:
+            return []
+        gx = self.games(gsis, team)
+        out = []
+        for a in self.teammates(team, pos):
+            if a == gsis:
+                continue
+            st = self.state(a, team)
+            if not st:
+                continue
+            ga = self.games(a, team)
+            pre = pre_role(ga, st)
+            a_played = {g["week"] for g in ga if g["played"]}
+            split = split_shares(gx, a_played, set(st["missed_weeks"]), st["spell_start"], team)
+            if not (is_first_choice(pos, pre, split) and is_inflated(pos, split)):
+                continue
+            post = {dim: post_share(self.params, pos, dim, split) for dim in DIMS[pos]}
+            out.append({"gsis": a, "name": self.names.get(a, a), "state": st, "pre": pre, "split": split,
+                        "post": post, "p_back": self.back_by_week(st, team)})
+        return out
+
+    def adjust(self, prof: dict, k: float = 1.0) -> dict | None:
+        """Return-aware rest of season for a skill player: his share shrinks as
+        absent first choices come back; if he is the absent one, each week counts
+        by his chance of being back. None when nothing applies."""
+        if not prof or prof["pos"] not in SKILL or not prof.get("gsis"):
+            return None
+        team, pos, gsis = prof["team"], prof["pos"], prof["gsis"]
+        own = self.state(gsis, team)
+        leaders = [] if own else self.absent_leaders(gsis, team, pos)
+        if not own and not leaders:
+            return None
+        weekly, factors = {}, {}
+        own_p = self.back_by_week(own, team) if own else None
+        r = prof["role"]
+        for w in range(self.week, 18):
+            sh = {"share": r["share"], "carry_share": r["carry_share"]}
+            for L in leaders:
+                p = L["p_back"].get(w, 0.0)
+                for dim in DIMS[pos]:
+                    dur, post = L["split"][f"during_{dim}"], L["post"][dim]
+                    if not dur or post is None:
+                        continue
+                    if FORM == "mix":   # (1 - P) x share now + P x share after his return
+                        sh[dim] = (1.0 - p) * sh[dim] + p * min(sh[dim], post)
+                    else:               # share now x (1 - P x (1 - after/during))
+                        sh[dim] *= 1.0 - p * (1.0 - min(1.0, post / dur))
+            f = {dim: (sh[dim] / r[dim] if r[dim] else 1.0) for dim in sh}
+            prof_w = {**prof, "role": {**r, **sh}}
+            x = self.ctx.skill_week(prof_w, w)
+            if x is None:
+                weekly[w] = None
+                continue
+            v = x["exp_pts"] * k
+            if own_p is not None:
+                v *= own_p.get(w, 0.0)
+            weekly[w] = v
+            factors[w] = round(f[opp(pos)], 3)
+        out = self.ctx.ros(weekly)
+        out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
+        out["share_factor"] = factors
+        out["own"] = own and {**own, "p_back": own_p}
+        out["leaders"] = leaders
+        return out
+
+
+def last_name(name: str) -> str:
+    parts = [x for x in (name or "").split() if x.rstrip(".").lower() not in ("jr", "sr", "ii", "iii", "iv", "v")]
+    return parts[-1] if parts else name
+
+
+def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
+    """Plain words for the board, e.g. "Role inflated: Jeremiyah Love (IR, ankle)
+    ~60% back by Week 14; Knight's share falls from 45% to ~20% when he returns"."""
+    po = PLAYOFF_WEEKS[0]
+    if adj.get("own"):
+        st, p = adj["own"], adj["own"]["p_back"]
+        wk = next((w for w in sorted(p) if p[w] >= 0.5), None)
+        when = f"~50% back by Week {wk}" if wk else f"{round(100 * p.get(17, 0))}% back by Week 17"
+        return (f"Absent: {st['status']} ({st['body']}), missed {st['missed']} game{'s' * (st['missed'] != 1)}; "
+                f"{when}, {round(100 * p.get(po, 0))}% by Week {po}. Rest-of-season value counts each week "
+                f"by his chance of being back")
+    bits = []
+    k = opp(pos)
+    for L in adj.get("leaders", []):
+        st, p = L["state"], L["p_back"]
+        mid = min(max(first_week + 2, first_week), 17)
+        dur, post = L["split"][f"during_{k}"], L["post"][k]
+        what = "carry share" if k == "carry_share" else "target share"
+        bits.append(f"Role inflated: {L['name']} ({st['status']}, {st['body']}) ~{round(100 * p.get(mid, 0))}% "
+                    f"back by Week {mid}, {round(100 * p.get(po, 0))}% by Week {po}, "
+                    f"{round(100 * p.get(17, 0))}% by Week 17; {last_name(name)}'s {what} "
+                    f"falls from {round(100 * (dur or 0))}% to ~{round(100 * (post or 0))}% when he returns")
+    return "; ".join(bits) or None
