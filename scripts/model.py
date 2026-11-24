@@ -76,6 +76,8 @@ class Inputs:
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
     signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
+    matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
+    team_names: dict = field(default_factory=dict) # roster_id -> team name
 
 
 # ---------------------------------------------------------------------------
@@ -835,7 +837,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         sw.pop("lineup", None)
         sw.pop("apply", None)
 
-    return {
+    board = {
         "season": inp.season, "week": wk,
         "generated_at": iso(inp.now or datetime.now(timezone.utc)),
         "league": {"name": inp.league.get("name"), "roster_positions": inp.league["roster_positions"]},
@@ -857,6 +859,17 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "wrap": inp.wrap,
         "warnings": warnings,
     }
+    # Ranges (10th-90th) for every player and the matchup win odds from simulated
+    # weeks (scripts/sim.py). Needs this week's Sleeper matchups.
+    if inp.matchups:
+        try:
+            import sim
+            board["matchup"] = sim.matchup_block(
+                board, inp.matchups, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
+    return board
 
 
 ADJ_GROUPS = {

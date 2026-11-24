@@ -133,6 +133,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay:
         import features
         inputs.signals = features.live_signals(f)
+        try:
+            inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
+            for r in rosters:
+                u = users.get(r.get("owner_id"), {})
+                inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Sleeper matchups unavailable ({type(e).__name__})")
     try:
         import matrix
         inputs.matrix = matrix.Universe(f, season, league)
