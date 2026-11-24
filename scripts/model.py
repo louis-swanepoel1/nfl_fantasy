@@ -763,7 +763,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None:
         import matrix as M
         try:
-            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk, inp.sleeper_players)
+            # Sleeper's statuses are today's: only a live board may use them. A replay
+            # of a past week reads that week's nflverse report (point-in-time).
+            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk,
+                                             inp.sleeper_players if inp.injury_source == "sleeper" else None)
             ctx.matrix_summary = msum
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")

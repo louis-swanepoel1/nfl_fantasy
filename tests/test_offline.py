@@ -98,6 +98,22 @@ class DataPolicy(unittest.TestCase):
         self.assertLess(ramp_share(2026, 2026, 3), ramp_share(2025, 2026, 3))      # early on, last season most
         self.assertEqual(ramp_share(2019, 2026, 10), 0.0)
 
+    def test_replay_never_sees_todays_sleeper_statuses(self):
+        """A replay of a past week ranks on that week's injury report: Sleeper's
+        statuses are today's (Nacua on IR in Week 12 zeroed him in a Week 5 replay)."""
+        seen = []
+
+        def fake_live(U, season, week, sleeper_players=None):
+            seen.append(sleeper_players)
+            return {}, {}
+        for source, expect_none in (("nflverse", True), ("sleeper", False)):
+            inp = fixtures.inputs()
+            inp.injury_source = source
+            inp.matrix = object()
+            with mock.patch("matrix.live", side_effect=fake_live):
+                build_board(inp)
+            self.assertEqual(seen[-1] is None, expect_none, source)
+
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["8"]  # one 2026 game
