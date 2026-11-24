@@ -178,6 +178,14 @@ class Rule(unittest.TestCase):
             self.assertEqual(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6)[0], "a")
         self.assertIsNone(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6)[0])
 
+    def test_watch_at_one_se_promotion_at_two(self):
+        """1 SE puts a challenger on watch (shown, no weight); promotion still needs 2 SE."""
+        self.assertTrue(CH.watch({"z": 1.2, "gain_pct": 0.4}))
+        self.assertFalse(CH.watch({"z": 0.9, "gain_pct": 0.4}))
+        self.assertFalse(CH.watch({"z": None, "gain_pct": None}))
+        self.assertIsNone(CH.decide({"a": st(1.2, 1.0, 0.1)}, 6)[0])
+        self.assertEqual((CH.WATCH_SE, CH.SE_THRESHOLD), (1.0, 2.0))
+
     def records(self, fluke=None, weeks=range(2, 11), seed=9):
         rnd = random.Random(seed)
         out = []

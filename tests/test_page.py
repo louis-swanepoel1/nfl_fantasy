@@ -66,10 +66,21 @@ class Page(unittest.TestCase):
         inp.matrix = object()
         inp.signals = {"experts": {"1": {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}}, "trending": {"20": 4100}}
         inp.wrap = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
+        inp.wrap["challengers"] = {
+            "season": 2026, "week": 10, "rule": {"se_threshold": 2.0, "watch_se": 1.0, "min_gain_pct": 0.5,
+                                                 "min_weeks": 4, "recent_weeks": 4},
+            "champions": {"QB": "raw_sleeper", "RB": "sleeper", "WR": "all", "TE": "raw_sleeper", "K": "raw_model", "DEF": "own"},
+            "promotions": [{"pos": "TE", "from": "raw_sleeper", "to": "own_split"}],
+            "table": [{"pos": "TE", "challenger": "own_split", "gain_pct": 3.7, "se_pct": 1.2, "z": 3.1, "last4_gain_pct": 2.0,
+                       "eligible": True, "watch": True},
+                      {"pos": "WR", "challenger": "all+form_against_a_very_long_matchup_name", "gain_pct": 0.4, "se_pct": 0.3,
+                       "z": 1.3, "last4_gain_pct": -0.2, "eligible": False, "watch": True},
+                      {"pos": "RB", "challenger": "sleeper+trend", "gain_pct": -0.1, "se_pct": 0.2, "z": -0.5,
+                       "last4_gain_pct": None, "eligible": False, "watch": False}]}
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "matrix + wrap")
+        self.render(b, "matrix + wrap", {"tabs": [["Wrap", ["Scorecard", "Challengers", "Model suggestions"]]]})
 
     def test_matchup_board(self):
         """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""

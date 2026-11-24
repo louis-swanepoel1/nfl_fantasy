@@ -37,7 +37,10 @@ import matrix as M  # noqa: E402
 import stats as ST  # noqa: E402
 from sources import ROOT  # noqa: E402
 
-SE_THRESHOLD = 2.0   # standard errors (paired, clustered by team-game)
+SE_THRESHOLD = 2.0   # standard errors (paired, clustered by team-game) to replace the champion
+WATCH_SE = 1.0       # ahead by 1+ SE over the season: shown as "watch" (no weight until it clears the bar).
+                     # A 1 SE promotion bar was tested on 2022-26 (reports/calibration.md): +0.03%, and
+                     # 40% of what it promoted didn't help the next season, so promotion stays at 2 SE.
 MIN_GAIN_PCT = 0.5   # % of the champion's mean absolute error
 MIN_WEEKS = 4        # graded weeks before any promotion
 RECENT_WEEKS = 4     # "last 4 weeks" window: mean gain must be positive
@@ -238,6 +241,12 @@ def apply_promotions(result: dict, season: int, week: int, path: Path = M.SELECT
     return done
 
 
+def watch(season_stats: dict) -> bool:
+    """Ahead of the champion by WATCH_SE+ standard errors over the season so far:
+    shown on the Wrap tab, no weight until it clears the promotion rule."""
+    return (season_stats.get("z") or 0) >= WATCH_SE and (season_stats.get("gain_pct") or 0) > 0
+
+
 def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, apply: bool = False,
         log_path: Path = LOG) -> dict:
     """Score every challenger on weeks 2..through_week; log decisions; optionally apply."""
@@ -255,9 +264,11 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
             table.append({"pos": pos, "champion": r["champion"], "challenger": c["design"], "kind": c["kind"],
                           "gain_pct": s.get("gain_pct"), "se_pct": s.get("se_pct"), "z": s.get("z"),
                           "last4_gain_pct": l4.get("gain_pct"), "n": s.get("n"), "eligible": c["eligible"],
+                          "watch": watch(s),
                           "reasons": c["reasons"]})
     table.sort(key=lambda x: (POSITIONS.index(x["pos"]), -(x["z"] if x["z"] is not None else -99)))
-    return {"season": season, "week": through_week, "rule": {"se_threshold": SE_THRESHOLD, "min_gain_pct": MIN_GAIN_PCT,
+    return {"season": season, "week": through_week, "rule": {"se_threshold": SE_THRESHOLD, "watch_se": WATCH_SE,
+                                                             "min_gain_pct": MIN_GAIN_PCT,
                                                              "min_weeks": MIN_WEEKS, "recent_weeks": RECENT_WEEKS},
             "champions": {p: r["champion"] for p, r in result.items()},
             "graded_weeks": {p: r["graded_weeks"] for p, r in result.items()},

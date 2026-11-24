@@ -30,7 +30,7 @@ import features as F  # noqa: E402
 import script_adj  # noqa: E402
 import kdef  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
-from model import SKILL, Ctx, Inputs, season_share  # noqa: E402
+from model import SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
 from sources import FIRST_SEASON, ROOT, SLEEPER_TO_NFLVERSE_TEAM, Fetcher, kickoff_utc, num  # noqa: E402
 
 NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if k in ("LAR",)}
@@ -95,6 +95,7 @@ RIDGE = 1.0
 # Training switches the weekly wrap experiments with (see wrap.py). Off by default.
 RECENCY_HALF_LIFE: float | None = None   # weeks: within the current season, recent weeks count more
 SEASON_SHARE_OVERRIDE: list | None = None  # replaces model.SEASON_SHARE for fitting
+SEASON_RAMP = True   # current season's share grows with its weeks (model.ramp_share); False = fixed SEASON_SHARE
 GROUPS = {"RB": "skill", "WR": "skill", "TE": "skill", "QB": "QB", "K": "K", "DEF": "DEF"}
 
 
@@ -629,7 +630,7 @@ def calib_bin(v: float) -> int:
 
 def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> dict:
     """Ridge on standardised factors, rows weighted so each season gets its
-    SEASON_SHARE of the total (current season most). Healthy model: only
+    share of the total (model.ramp_share: the current season's grows with its weeks). Healthy model: only
     rows where the player played."""
     from model import wls
     data = [(r, _vector(r, names)) for r in rows
@@ -641,9 +642,11 @@ def fit(rows: list[dict], positions: tuple, current: int, names: list[str]) -> d
         count[r["season"]] += 1
     shares = SEASON_SHARE_OVERRIDE
 
+    cur_weeks = len({r["week"] for r, _ in data if r["season"] == current})
+
     def share(season):
         if shares is None:
-            return season_share(season, current)
+            return ramp_share(season, current, cur_weeks) if SEASON_RAMP else season_share(season, current)
         back = current - season
         return shares[back] if 0 <= back < len(shares) else 0.0
 

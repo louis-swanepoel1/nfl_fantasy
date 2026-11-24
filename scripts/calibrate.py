@@ -119,11 +119,15 @@ class Data:
 class Scheme:
     """How the training rows are weighted. Default = matrix.fit with model.SEASON_SHARE."""
 
-    def __init__(self, shares=None, half_life=None, ramp_k=None, name="default"):
+    def __init__(self, shares=None, half_life=None, ramp_k=None, name="default", live_ramp=False):
         self.shares = list(shares) if shares is not None else list(SEASON_SHARE)
         self.half_life, self.ramp_k, self.name = half_life, ramp_k, name
+        self.live_ramp = live_ramp  # exactly model.ramp_share, as matrix.fit uses it
 
     def share(self, back: np.ndarray, cur_weeks: int) -> np.ndarray:
+        if self.live_ramp:
+            from model import ramp_share
+            return np.array([ramp_share(100 - int(b), 100, cur_weeks) for b in back])
         s = np.array([self.shares[b] if 0 <= b < len(self.shares) else 0.0 for b in range(10)])
         if self.ramp_k is not None:
             # Current season's share grows with the weeks it has: c x n / (n + k);
@@ -141,7 +145,8 @@ class Scheme:
         return Scheme([current] + [round(x, 4) for x in past], name=name, **kw)
 
 
-DEFAULT = Scheme()
+FIXED = Scheme(name="fixed 50/20/12/8/5/3/2")      # the data policy before the ramp
+DEFAULT = Scheme(name="default", live_ramp=M.SEASON_RAMP) if M.SEASON_RAMP else Scheme()  # = matrix.fit
 
 
 def fit_np(D: Data, train: np.ndarray, positions: tuple, current: int, names: list[str],

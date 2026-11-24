@@ -83,6 +83,21 @@ class DataPolicy(unittest.TestCase):
         self.assertEqual(max(shares), season_share(2026, 2026))
         self.assertEqual(season_share(2019, 2026), 0.0)
 
+    def test_matrix_ramp_grows_current_season(self):
+        """Decision matrix fit: the current season's share is 0.6 x n/(n+10) of the
+        weight with n weeks in, past seasons decay 0.7 each; it always sums to 1."""
+        from model import ramp_share
+        for n in (1, 4, 10, 17):
+            shares = [ramp_share(y, 2026, n) for y in range(2020, 2027)]
+            self.assertAlmostEqual(sum(shares), 1.0)
+            self.assertAlmostEqual(shares[-1], 0.6 * n / (n + 10))
+            past = shares[:-1][::-1]
+            for a, b in zip(past, past[1:]):
+                self.assertAlmostEqual(b / a, 0.7)
+        self.assertGreater(ramp_share(2026, 2026, 10), ramp_share(2025, 2026, 10))  # after 8 weeks of rows (Week 10), this season most
+        self.assertLess(ramp_share(2026, 2026, 3), ramp_share(2025, 2026, 3))      # early on, last season most
+        self.assertEqual(ramp_share(2019, 2026, 10), 0.0)
+
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["8"]  # one 2026 game

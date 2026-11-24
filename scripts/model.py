@@ -47,6 +47,24 @@ def season_share(season: int, current: int) -> float:
     return SEASON_SHARE[back] if 0 <= back < len(SEASON_SHARE) else 0.0
 
 
+# The decision matrix's fit ramps the current season up as its weeks come in
+# (reports/calibration.md: better in every season 2021-2026). With n weeks so far
+# the current season gets RAMP_MAX * n / (n + RAMP_K); past seasons share the
+# rest, each RAMP_DECAY of the one after it. Week 4: 10%; week 11: 31%; week 18: 37%.
+RAMP_MAX, RAMP_K, RAMP_DECAY = 0.6, 10, 0.7
+
+
+def ramp_share(season: int, current: int, weeks: int) -> float:
+    back = current - season
+    if not 0 <= back < len(SEASON_SHARE):
+        return 0.0
+    cur = RAMP_MAX * weeks / (weeks + RAMP_K)
+    if back == 0:
+        return cur
+    past = [RAMP_DECAY ** k for k in range(len(SEASON_SHARE) - 1)]
+    return (1 - cur) * past[back - 1] / sum(past)
+
+
 # ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------

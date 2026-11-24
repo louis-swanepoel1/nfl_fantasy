@@ -442,6 +442,24 @@ function renderWrap(w) {
       <table class="mini"><tr><th>Pos</th><th>Players</th><th>Actual − proj</th><th>Error</th>${hasRange ? "<th>Below/above range</th>" : ""}</tr>${Object.entries(S.positions).map(prow).join("")}</table>
       <p class="legend">Weeks ${S.weeks.length ? S.weeks[0] + "–" + S.weeks[S.weeks.length - 1] : ""}: what the board would have shown before kickoff (chance of playing × points if he plays) against what each player scored, players who sat counting 0. ± is one standard error, clustered by game; red marks a gap of 2+. Brier scores the chance of playing; lower is better, and "all play" is the score for assuming everyone plays.</p></section>`;
   }
+  // Champion and challengers (scripts/challengers.py): the live design per position against
+  // one-change challengers, on identical rows; 1 SE = watch, 2 SE + 0.5% + last 4 weeks = promote.
+  const CH = w.challengers;
+  let chal = "";
+  if (CH && CH.error) chal = `<section class="card"><h2>Challengers</h2><div class="flag medium">Not scored this week (${esc(CH.error)}).</div></section>`;
+  else if (CH && CH.table) {
+    const R = CH.rule || {};
+    const top = CH.table.filter(x => x.gain_pct != null).sort((a, b) => (b.z ?? -99) - (a.z ?? -99));
+    const shown = top.filter(x => x.eligible || x.watch).concat(top.filter(x => !x.eligible && !x.watch).slice(0, 4));
+    const crow = x => `<tr class="${x.eligible ? "me" : ""}"><td>${esc(x.pos)}</td><td>${esc(x.challenger)}${x.eligible ? " <b>promote</b>" : x.watch ? " <i>watch</i>" : ""}</td>
+      <td class="num">${sgn(x.gain_pct)}% ± ${x.se_pct == null ? "?" : (+x.se_pct).toFixed(2)}</td><td class="num">${f1(x.z)}</td><td class="num">${x.last4_gain_pct == null ? "–" : sgn(x.last4_gain_pct) + "%"}</td></tr>`;
+    const promos = (CH.promotions || []).map(p => `<div class="flag medium">${esc(p.pos)}: ${esc(p.to)} beats ${esc(p.from)} and qualifies to replace it.</div>`).join("");
+    chal = `<section class="card"><h2>Challengers</h2>
+      <div class="meta">Live designs: ${Object.entries(CH.champions || {}).map(([p, d]) => `${esc(p)} ${esc(d)}`).join(" · ")}</div>
+      ${promos}
+      ${shown.length ? `<table class="mini"><tr><th>Pos</th><th>Challenger</th><th>Season</th><th>z</th><th>Last 4</th></tr>${shown.map(crow).join("")}</table>` : `<p class="empty">No challenger scored yet.</p>`}
+      <p class="legend">Each challenger is the live design plus one group of variables (form against the matchup, usage trends, man/zone coverage, team situation), re-run week by week on exactly the same players. Season = less error than the live design, in % of its error, ± one standard error (paired, clustered by game). <i>Watch</i>: ahead by ${R.watch_se ?? 1}+ standard error. <b>Promote</b>: ahead by more than ${R.se_threshold ?? 2} and ${R.min_gain_pct ?? 0.5}%+, ahead over the last ${R.recent_weeks ?? 4} weeks and without its best week, after ${R.min_weeks ?? 4}+ graded weeks.</p></section>`;
+  }
   const ideas = w.ideas.filter(i => i.idea).map(i => `<div class="swap"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
       <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
   el.innerHTML = head + scen
@@ -449,7 +467,7 @@ function renderWrap(w) {
     + `<section class="card"><h2>Biggest misses league-wide</h2>${misses}</section>`
     + `<section class="card"><h2>Accuracy this week</h2><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board error</th><th>Sleeper error</th></tr>${acc}</table>
         <h3>Where the error came from</h3>${reasons}<p class="legend">Mean absolute error in points for players who played and were projected 5+.</p></section>`
-    + card
+    + card + chal
     + `<section class="card"><h2>Model suggestions</h2>
         ${recs.length ? recs.map(expRow).join("") : `<p class="empty">${w.control ? "No change beat the current model by more than 2 standard errors over the season so far without doing worse in the last 4 weeks." : "No change beat the current model by 1%+ in both the last 4 weeks and the season so far."}</p>`}
         ${others.length ? `<h3>Tested, not recommended</h3>${others.map(expRow).join("")}` : ""}

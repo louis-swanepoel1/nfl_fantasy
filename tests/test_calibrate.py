@@ -60,7 +60,8 @@ class Parity(unittest.TestCase):
         with mock.patch.object(M, "SEASON_SHARE_OVERRIDE", override), \
                 mock.patch.object(M, "RECENCY_HALF_LIFE", half_life), mock.patch.object(M, "RIDGE", ridge):
             ref = M.fit(trows, ("RB", "WR", "TE"), current, names)
-        scheme = C.Scheme(shares=override, half_life=half_life) if (override or half_life) else C.DEFAULT
+        scheme = (C.Scheme(shares=override, half_life=half_life) if override else
+                  C.Scheme(half_life=half_life, live_ramp=M.SEASON_RAMP) if half_life else C.DEFAULT)
         got = C.fit_np(self.D, train, ("RB", "WR", "TE"), current, names, scheme, ridge)
         np.testing.assert_allclose(got["beta"], ref["beta"], rtol=1e-9, atol=1e-9)
         np.testing.assert_allclose(got["mu"], ref["mu"], rtol=1e-9)
@@ -79,6 +80,10 @@ class Parity(unittest.TestCase):
         s, w = 2025, 7
         train = (self.D.season < s) | ((self.D.season == s) & (self.D.week < w))
         models = M.Models([r for r, k in zip(self.rows, train) if k], s)
+        # calibrate.py fits the uncalibrated "own" design (matrix.CALIBRATE_OWN adds a
+        # median offset per projection bin on top, which calibrate doesn't model).
+        mock.patch.object(M, "CALIBRATE_OWN", False).start()
+        self.addCleanup(mock.patch.stopall)
         for design in ("all", "own", "sleeper", "raw_sleeper", "raw_model", "split"):
             got = C.walk(self.D, s, {"m": C.design_fn(design)}, weeks=[w])["m"]
             idx = np.where(~np.isnan(got))[0]
@@ -137,10 +142,21 @@ class Draft(unittest.TestCase):
 
 @NEEDS_NUMPY
 class Schemes(unittest.TestCase):
-    def test_default_is_the_data_policy(self):
-        s = C.DEFAULT.share(np.arange(8), 5)
+    def test_fixed_is_the_old_data_policy(self):
+        s = C.FIXED.share(np.arange(8), 5)
         np.testing.assert_allclose(s[:7], SEASON_SHARE)
         self.assertEqual(s[7], 0.0)
+
+    def test_default_is_the_ramp(self):
+        """The current season's share grows with its weeks: 0.6 x n / (n + 10)."""
+        from model import ramp_share
+        for n in (2, 10, 17):
+            s = C.DEFAULT.share(np.arange(8), n)
+            self.assertAlmostEqual(s[0], 0.6 * n / (n + 10))
+            self.assertAlmostEqual(s[:7].sum(), 1.0)
+            self.assertEqual(s[7], 0.0)
+            self.assertTrue(all(a > b for a, b in zip(s[1:7], s[2:7])))
+            self.assertAlmostEqual(s[1], ramp_share(2025, 2026, n))
 
     def test_geometric_shares_sum_to_one(self):
         g = C.Scheme.geometric(0.6, 0.7)

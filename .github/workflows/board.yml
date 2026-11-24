@@ -38,7 +38,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -47,9 +47,25 @@ jobs:
           key: data-${{ github.run_id }}
           restore-keys: data-
 
+      # The prediction ledger (branch "ledger"), checked out next to the repo: the
+      # weekly wrap grades what was published and logs challenger decisions there.
+      - name: Check out the prediction ledger
+        continue-on-error: true
+        run: |
+          git config user.name "board-bot"
+          git config user.email "board-bot@users.noreply.github.com"
+          if git fetch -q origin ledger:ledger; then
+            git worktree add -q ../ledger ledger
+          else
+            git worktree add -q --detach ../ledger
+            (cd ../ledger && git checkout -q --orphan ledger && git rm -rfq . && printf '# Prediction ledger\nWhat the board published before each kickoff (scripts/ledger.py).\n' > README.md)
+          fi
+
       # 2. Build from live data. If this fails nothing deploys and the last
       #    good board stays up (the page warns when it's over 8 hours old).
       - name: Build data/board.json
+        env:
+          LEDGER_DIR: ../ledger
         run: python scripts/build_board.py
 
       # 3. Render the page in a real browser with the fresh board and with
@@ -74,19 +90,13 @@ jobs:
         run: python -m unittest tests.test_week11 tests.test_waivers -v
 
       # 5. Prediction ledger: freeze what we published before each kickoff, on the
-      #    "ledger" branch (not main, so no extra deploys). Graded in the weekly wrap.
+      #    "ledger" branch (not main, so no extra deploys). Graded in the weekly wrap,
+      #    which also logs champion/challenger decisions there (challenger_log.json).
       - name: Record predictions in the ledger
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
-          git config user.name "board-bot"
-          git config user.email "board-bot@users.noreply.github.com"
-          if git fetch -q origin ledger:ledger; then
-            git worktree add -q ../ledger ledger
-          else
-            git worktree add -q --detach ../ledger
-            (cd ../ledger && git checkout -q --orphan ledger && git rm -rfq . && printf '# Prediction ledger\nWhat the board published before each kickoff (scripts/ledger.py).\n' > README.md)
-          fi
+          test -d ../ledger
           python scripts/ledger.py update data/board.json ../ledger
           cd ../ledger
           git add -A

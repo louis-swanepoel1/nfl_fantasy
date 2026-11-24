@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -164,8 +165,12 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay and inputs.matrix is not None and done and done >= 2:
         try:
             import wrap
+            # The ledger branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
+            # what was published, and challenger decisions are logged there.
+            ledger_dir = os.environ.get("LEDGER_DIR")
+            ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
             inputs.wrap = wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
-                                     league["scoring_settings"], season, done)
+                                     league["scoring_settings"], season, done, ledger_dir=ledger_dir)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Weekly wrap unavailable ({type(e).__name__}: {e})")
     inputs.refreshed = f.refreshed

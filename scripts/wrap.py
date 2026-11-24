@@ -518,7 +518,8 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     if run_experiments:
         try:  # champion vs challengers (scripts/challengers.py): decisions are logged
             import challengers
-            champions = challengers.run(U, season, week, ledger_dir=ledger_dir, log=True)
+            log_path = Path(ledger_dir) / "challenger_log.json" if ledger_dir else challengers.LOG
+            champions = challengers.run(U, season, week, ledger_dir=ledger_dir, log=True, log_path=log_path)
         except Exception as e:  # noqa: BLE001  (the wrap stands without it)
             champions = {"error": f"{type(e).__name__}: {e}"}
 
