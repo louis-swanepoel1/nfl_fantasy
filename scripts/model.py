@@ -7,8 +7,10 @@ carries the most weight (see SEASON_SHARE).
 """
 from __future__ import annotations
 
+import json
 import statistics
 from collections import defaultdict
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
@@ -626,6 +628,42 @@ class Ctx:
 # ---------------------------------------------------------------------------
 # Board
 # ---------------------------------------------------------------------------
+def accuracy_block(season: int, root: Path | None = None) -> dict | None:
+    """Our projection against Sleeper's this season, per position, for the small
+    note under every number: the backtest (what the board would have shown before
+    kickoff, weeks so far) and, on the selection's confirm weeks, our own
+    projection without Sleeper's input on the same rows. None without reports."""
+    root = root or Path(__file__).resolve().parent.parent / "reports"
+    try:
+        bt = json.loads((root / f"backtest_{season}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    acc = (bt.get("summary") or {}).get("accuracy") or {}
+    weeks = sorted(w["week"] for w in bt.get("weeks", []) if "week" in w)
+    try:
+        sel = json.loads((root / "design_selection.json").read_text())
+    except (OSError, ValueError):
+        sel = {}
+    conf, choice = sel.get("confirm") or {}, sel.get("choice") or {}
+    out = {}
+    for pos, a in acc.items():
+        ours, sl = a.get("ours_mae"), a.get("sleeper_mae")
+        if ours is None or sl is None:
+            continue
+        design = choice.get(pos, "all")
+        own = min((conf.get(d, {}).get(pos, {}).get("mae") for d in ("own", "own_split")
+                   if conf.get(d, {}).get(pos, {}).get("mae") is not None), default=None)
+        sl_same = conf.get("raw_sleeper", {}).get(pos, {}).get("mae")
+        import matrix as M
+        out[pos] = {"n": a.get("n"), "ours_mae": ours, "sleeper_mae": sl,
+                    "pct_better": round(100 * (sl - ours) / sl, 1) if sl else None,
+                    "own_mae": own, "own_pct_better": round(100 * (sl_same - own) / sl_same, 1) if own and sl_same else None,
+                    "design": M.DESIGN_NOTES.get(design.split("+")[0], design),
+                    "uses_sleeper": design.split("+")[0] == "raw_sleeper"}
+    return {"season": season, "weeks": f"{weeks[0]}-{weeks[-1]}" if weeks else None, "source": "backtest",
+            "confirm_season": sel.get("confirm_season"), "positions": out} if out else None
+
+
 def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
     """Injury status from Sleeper (live) or the nflverse report (replay)."""
     rep = None
@@ -780,6 +818,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
+        p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in SKILL:
             k = M.scale(m["base"], m["healthy"])
@@ -905,6 +945,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             "kicker": km.summary() if km else None, "defense": dm.summary() if dm else None,
             "matrix": getattr(ctx, "matrix_summary", None),
         },
+        "accuracy": accuracy_block(inp.season),
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,

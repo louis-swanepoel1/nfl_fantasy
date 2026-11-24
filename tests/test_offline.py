@@ -326,6 +326,102 @@ class Waivers(unittest.TestCase):
             self.assertIsNone(waivers.stream_record("DEF", path=Path(d) / "missing.json"))
 
 
+class ClaimPlan(unittest.TestCase):
+    """Rule 8 as a set of Sleeper claims: highest bid processed first, and once a
+    drop player is gone the remaining claims with that drop fail."""
+
+    @staticmethod
+    def cand(pid, name, wk, ros, status="waivers", po=7.0, opp="XXX"):
+        return {"player_id": pid, "name": name, "team": pid, "this_week": wk, "ros": ros, "playoff_avg": po,
+                "opp": opp, "availability": {"status": status}}
+
+    def block(self, fa_week=None):
+        stream = [self.cand("WAS", "Washington", 9.1, 6.6), self.cand("NYG", "Giants", 9.1, 6.4),
+                  self.cand("NYJ", "Jets", 8.6, 5.5)]
+        if fa_week is not None:
+            stream.append(self.cand("CLE", "Cleveland", fa_week, 7.2, status="free_agent", po=7.6))
+        return {"mine": {"id": "KC", "name": "Chiefs", "this_week": 4.7, "ros": 6.4, "playoff_avg": 7.2},
+                "stream": stream, "pivot": [self.cand("TB", "Tampa", 7.8, 7.8)],
+                "advice": [{"kind": "stream", "player_id": "WAS"}, {"kind": "pivot", "player_id": "TB"}]}
+
+    market = {"uncontested": {"n": 20, "median": 1, "max": 10}, "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
+    drops = [{"player_id": "12", "name": "Warren", "pos": "TE"}, {"player_id": "13", "name": "Flournoy", "pos": "WR"}]
+
+    def test_market_splits_contested_from_uncontested(self):
+        sps = {}
+        tx = [{"type": "waiver", "leg": 8, "status": "complete", "adds": {"HOU": 1}, "settings": {"waiver_bid": 17}},
+              {"type": "waiver", "leg": 8, "status": "failed", "adds": {"HOU": 2}, "settings": {"waiver_bid": 11}},
+              {"type": "waiver", "leg": 9, "status": "complete", "adds": {"NO": 3}, "settings": {"waiver_bid": 1}},
+              {"type": "free_agent", "leg": 9, "status": "complete", "adds": {"GB": 3}}]
+        m = waivers.kdef_market(tx, "DEF", sps)
+        self.assertEqual(m["contested"]["max"], 17)
+        self.assertEqual(m["uncontested"]["median"], 1)
+        self.assertEqual((m["contested"]["n"], m["uncontested"]["n"]), (1, 1))
+
+    def test_stack_bids_descend_on_one_drop_and_pivot_bids_to_win(self):
+        used = {"12"}  # Warren already goes in a skill-player claim
+        p = waivers.claim_plan(self.block(), "DEF", self.market, 48, self.drops, used, self.block()["stream"], "Wed")
+        st = p["steps"]
+        self.assertEqual(st[0]["add"]["name"], "Tampa")
+        self.assertEqual(st[0]["drop"]["id"], "KC")
+        self.assertEqual(st[0]["bid"], 19)  # over every contested claim (18), capped at 40% of $48
+        stack = [x for x in st[1:] if x["kind"] == "claim"]
+        self.assertEqual([x["add"]["name"] for x in stack], ["Washington", "Giants", "Jets"])
+        self.assertEqual({x["drop"]["name"] for x in stack}, {"Flournoy"})
+        bids = [x["bid"] for x in stack]
+        self.assertEqual(bids, sorted(bids, reverse=True))
+        self.assertEqual(len(set(bids)), len(bids))          # strictly descending: tried in order
+        self.assertTrue(all(b < st[0]["bid"] for b in bids))
+        self.assertEqual([x["fallback_of"] for x in stack], [None, 2, 3])
+
+    def test_free_agent_close_to_the_best_claim_is_taken_now(self):
+        blk = self.block(fa_week=8.8)
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
+        kinds = [(x["kind"], x["add"]["name"]) for x in p["steps"]]
+        self.assertEqual(kinds, [("claim", "Tampa"), ("now", "Cleveland")])
+        self.assertEqual([a["add"] for a in p["alternatives"]], ["Washington", "Giants", "Jets"])
+        far = self.block(fa_week=8.0)   # 1.1 behind the best claim: the stack stays, Cleveland is the last resort
+        p2 = waivers.claim_plan(far, "DEF", self.market, 48, self.drops, {"12"}, far["stream"], "Wed")
+        self.assertEqual(p2["steps"][-1]["add"]["name"], "Cleveland")
+        self.assertIsNotNone(p2["steps"][-1]["fallback_of"])
+
+    def test_bids_never_exceed_faab(self):
+        p = waivers.claim_plan(self.block(), "DEF", self.market, 5, self.drops, {"12"}, self.block()["stream"], "Wed")
+        self.assertLessEqual(p["steps"][0]["bid"], 2)        # 40% of $5
+        self.assertTrue(all((x["bid"] or 0) <= 5 for x in p["steps"]))
+
+    def test_outcomes_pick_the_better_defense(self):
+        blk = self.block(fa_week=8.8)
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
+        out = waivers.def_outcomes(blk, p["steps"])
+        self.assertEqual({o["start_def"] for o in out}, {"Cleveland"})
+        self.assertEqual(len(out), 2)  # Tampa wins / fails
+
+    def test_board_carries_a_plan(self):
+        w = board()["waivers"]
+        self.assertIn("plan", w)
+        self.assertNotIn("error", w["plan"])
+
+
+class Accuracy(unittest.TestCase):
+    def test_accuracy_block_from_reports(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "backtest_2026.json").write_text(json.dumps({"weeks": [{"week": 2}, {"week": 11}], "summary": {
+                "accuracy": {"WR": {"n": 10, "ours_mae": 5.22, "sleeper_mae": 5.33},
+                             "QB": {"n": 5, "ours_mae": 8.44, "sleeper_mae": 8.44}}}}))
+            (root / "design_selection.json").write_text(json.dumps({"choice": {"WR": "all", "QB": "raw_sleeper"},
+                "confirm": {"own": {"WR": {"mae": 5.07}, "QB": {"mae": 8.39}},
+                            "raw_sleeper": {"WR": {"mae": 5.08}, "QB": {"mae": 8.03}}}}))
+            a = model.accuracy_block(2026, root)
+            self.assertEqual(a["weeks"], "2-11")
+            self.assertAlmostEqual(a["positions"]["WR"]["pct_better"], 2.1)
+            self.assertTrue(a["positions"]["QB"]["uses_sleeper"])
+            self.assertLess(a["positions"]["QB"]["own_pct_better"], 0)
+            self.assertIsNone(model.accuracy_block(2026, root / "missing"))
+
+
 class Resilience(unittest.TestCase):
     def test_waivers_crash_keeps_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
