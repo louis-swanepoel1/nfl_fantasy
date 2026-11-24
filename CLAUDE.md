@@ -50,6 +50,12 @@ Every free signal goes into one matrix per position; its weights come from what 
 - **Player IDs:** DynastyProcess's public ID map (`db_playerids.csv`) links Sleeper ids to nflverse gsis ids. If the mapped id has no stats but a name match does, use the name match. A player we can't identify at all is flagged "unmatched" and never benched for it.
 - Store kickoffs in UTC and show them in SAST (Africa/Johannesburg). ET kickoffs shift by an hour in SAST when US clocks change.
 
+## Page layout (`reports/ui_review.md`)
+- Each tab leads with the decision; details open in place. On phones the tab bar sits at the bottom, touch targets are at least 44px, and there's a light and a dark theme.
+- **This week:** matchup odds, then **Lineup vs bench**: starters, bench and IR in one list with floor–ceiling bars on a shared scale. Close calls are flagged: a bench player within 10% of the weakest starter he could replace. Tapping a row opens the player card.
+- **Waivers:** **Your moves** first, then compact target rows; returns, K, DEF, drops, league FAAB and the schedule are collapsed with one-line summaries.
+- The page smoke test fails if the lineup comparison or Your moves isn't on the first screen.
+
 ## v1 (ship before Week 12's Thursday games)
 - One static page on GitHub Pages, readable on a phone, with two views:
   - **This week:** every rostered player with slot, opponent, kickoff (SAST), injury status, target share (last 4), team spread and total, expected targets and flags. Then a suggested lineup and late-swap notes.
@@ -79,6 +85,13 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Defense:** points = opponent implied points + the defense's recent sacks and takeaways, scored with the league's points-allowed and yards-allowed tiers.
 - **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
 - **Bid accuracy (2026, 193 winning claims, walk-forward):** the likely-winning-bid estimate is off by about $7.50 on average. It badly underestimates the few injury-driven bidding wars ($20+ claims miss by ~$24). Valuing claims by Sleeper's projection, or pricing injury replacements only against each other, didn't help (`scripts/bid_eval.py`, `reports/bid_eval.json`), so the page flags injury replacements in words instead.
+- **Claim plan ("Your moves", top of the Waivers tab):** every suggested move as Sleeper claims, in the order Sleeper runs them (highest bid first; once a drop player is gone, the remaining claims with that drop fail).
+  - The best RB/WR/TE target with its own drop.
+  - A rest-of-season K/DEF switch that drops the current one. Its bid beats every contested claim at that position this season (two or more teams claiming the same player in the same run), capped at 40% of my FAAB.
+  - This week's K/DEF stream: up to three claims stacked on one bench drop, with strictly descending bids so they're tried in order. A free agent within 0.5 points of the best claim is taken now instead (no bid, no bidding war), and the stack is listed as the alternative.
+  - The plan shows which defense starts in each outcome, and its total spend counts one claim per stack.
+  - In 2026, uncontested DEF claims won for a median of $1, contested ones for $8–18.
+- **Our number first:** every projection on the page is ours; Sleeper's projection (`sleeper_pts`) and our own without Sleeper's input (`own_pts`) are shown small beside it, with a per-position note of our error against Sleeper's this season (`board.accuracy`, from the backtest). Where a position uses Sleeper's projection as is (QB), the page says so.
 - **Bids:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money. The suggestion is about 10% over the likely winner and is capped at my FAAB.
 - **Returning first choices:** waivers rank on rest-of-season value adjusted for an absent first choice coming back (`scripts/returns.py`). The return curve (chance he's back by each coming game) is learned from 2020+ absences by status, games missed, position and body part; the fill-in keeps a learned share of the role afterwards. On untouched 2026 weeks this was 23% more accurate for fill-ins and 42% for the absent players. Targets it pushes down are listed with the reason (Knight behind Love's return).
 - **Defense streams:** the Defense card shows how streaming at the 1.5-point margin has gone in the backtest (`reports/kdef_qb.json`) and flags a season under 50% or not gaining points (2026: 42% of 26 streams, −0.02 a team-week; 2025: 76%).
