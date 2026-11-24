@@ -92,6 +92,7 @@ table.league { table-layout: fixed; }
 table.league th:first-child { width: 44%; }
 table.league td.lt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.league th, table.league td { padding-left: 3px; padding-right: 3px; }
+table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .rk { display: inline-block; min-width: 1.4em; color: var(--muted); font-size: 12px; }
 nav button { padding: 10px 4px; min-width: 0; }
 .winline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -266,7 +267,7 @@ function render(b) {
 
   renderWaivers(b.waivers);
   renderWrap(b.wrap);
-  renderLeague(b.league_odds);
+  renderLeague(b.league_odds, b.keepers);
 }
 
 // Situational adjustments (game script, matchup, injuries around him, weather)
@@ -294,15 +295,42 @@ function teamState(t, team) {
 }
 
 // League tab: standings with playoff, bye and title odds, and my remaining weeks.
-function renderLeague(L) {
+function renderLeague(L, Kp) {
   const btn = document.querySelector('nav [data-tab="league"]');
   const el = document.getElementById("league");
-  if (!L || !L.teams || !L.teams.length) {
+  const odds = L && L.teams && L.teams.length ? leagueOdds(L) : "";
+  const keep = Kp && Kp.mine && Kp.mine.length ? keepersCard(Kp) : "";
+  if (!odds && !keep) {
     btn.hidden = true; el.innerHTML = "";
     if (btn.getAttribute("aria-selected") === "true") document.querySelector('nav [data-tab="week"]').click();
     return;
   }
   btn.hidden = false;
+  el.innerHTML = odds + keep;
+}
+
+// Keeper values for next season: projected points above replacement minus the pick each one costs.
+function keepersCard(K) {
+  const best = new Set(K.best || []);
+  const sg = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(0);
+  const rows = K.mine.map(x => `<tr class="${best.has(x.id) ? "me" : ""}"><td class="lt">${best.has(x.id) ? "★ " : ""}${esc(x.name)}
+      <div class="meta">${esc(x.pos)}${x.team ? " " + esc(x.team) : ""} · ${x.cost_round ? "costs round " + x.cost_round : "can't be kept"}${x.dynasty ? " · dynasty " + esc(x.dynasty) : ""}</div></td>
+      <td class="num">${n1(x.ppg)}<div class="meta">${x.games ?? 0} g</div></td>
+      <td class="num">${x.proj_pts == null ? "–" : Math.round(x.proj_pts)}</td>
+      <td class="num"><b>${sg(x.value)}</b>${x.sd != null ? `<div class="meta">±${Math.round(x.sd)}</div>` : ""}</td></tr>`).join("");
+  const why = K.mine.filter(x => best.has(x.id)).map(x => `<div class="swap"><b>${esc(x.name)}</b>
+      <div class="meta">${esc(x.cost_why || "")} · ${Math.round(x.par)} pts above replacement expected vs ${Math.round(x.pick_value)} for that pick</div></div>`).join("");
+  const league = (K.league || []).map(t => `<div class="${t.me ? "change" : "meta"}">${esc(t.team)}: ${t.best.map(b =>
+      `${esc(b.name)} (rd ${b.cost_round}, ${sg(b.value)})`).join(", ") || "–"}</div>`).join("");
+  return `<section class="card"><h2>Keepers for ${esc(K.season)}</h2>
+      <table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table>
+      ${why ? `<h3>Your best ${K.keep || 2}</h3>${why}` : ""}
+      ${league ? `<details class="why"><summary>Every team's best ${K.keep || 2}</summary>${league}</details>` : ""}
+      <p class="legend">Proj = projected Weeks 1–14 points next season from this season's points a game, games and age.
+      Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. ${esc(K.rule || "")}</p></section>`;
+}
+
+function leagueOdds(L) {
   const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rk">${x.rank_now}</span> ${esc(x.team)}
@@ -315,7 +343,7 @@ function renderLeague(L) {
   }).join("");
   const bt = L.backtest;
   const skill = bt && bt.skill_all_weeks ? ` Tested on 2023–2025, scoring each week's odds on how the season ended: ${["playoff", "bye", "title"].map(k => `${k} odds ${bt.skill_all_weeks[k] > 0 ? "+" : ""}${Math.round(bt.skill_all_weeks[k] * 100)}%`).join(", ")} better (Brier) than naive odds.` : "";
-  el.innerHTML = `<section class="card"><h2>Playoff odds</h2>
+  return `<section class="card"><h2>Playoff odds</h2>
       <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th></tr>${rows}</table>
       <p class="legend">Wins = projected final wins, median games included (each week every team also plays the league median). Top ${L.playoff_teams} make the playoffs from Week ${L.playoff_week_start}; ties broken on points for.
       From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}</p></section>
