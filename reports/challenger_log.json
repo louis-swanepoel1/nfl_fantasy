@@ -1,0 +1,228 @@
+[
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "QB",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "raw_sleeper",
+  "decision": "keep",
+  "challenger": "raw_sleeper+contender",
+  "season_stats": {
+   "n": 306,
+   "n_clusters": 147,
+   "gain": -0.1244,
+   "gain_pct": -1.57,
+   "se_pct": 0.82,
+   "z": -1.91,
+   "mae_champion": 7.91,
+   "mae_challenger": 8.035
+  },
+  "last4_stats": {
+   "n": 121,
+   "n_clusters": 56,
+   "gain": -0.2241,
+   "gain_pct": -2.7,
+   "se_pct": 1.49,
+   "z": -1.81,
+   "mae_champion": 8.294,
+   "mae_challenger": 8.518
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "not ahead over the last 4 weeks",
+   "the whole gain comes from one week"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 306
+  }
+ },
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "RB",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "helped",
+  "decision": "keep",
+  "challenger": "helped+trend",
+  "season_stats": {
+   "n": 685,
+   "n_clusters": 147,
+   "gain": 0.0016,
+   "gain_pct": 0.03,
+   "se_pct": 0.07,
+   "z": 0.47,
+   "mae_champion": 5.044,
+   "mae_challenger": 5.043
+  },
+  "last4_stats": {
+   "n": 275,
+   "n_clusters": 56,
+   "gain": 0.002,
+   "gain_pct": 0.04,
+   "se_pct": 0.12,
+   "z": 0.32,
+   "mae_champion": 5.257,
+   "mae_challenger": 5.255
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 685
+  }
+ },
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "WR",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "all",
+  "decision": "keep",
+  "challenger": "all+trend",
+  "season_stats": {
+   "n": 1162,
+   "n_clusters": 147,
+   "gain": 0.0048,
+   "gain_pct": 0.1,
+   "se_pct": 0.06,
+   "z": 1.58,
+   "mae_champion": 4.994,
+   "mae_challenger": 4.989
+  },
+  "last4_stats": {
+   "n": 442,
+   "n_clusters": 56,
+   "gain": 0.0068,
+   "gain_pct": 0.13,
+   "se_pct": 0.12,
+   "z": 1.14,
+   "mae_champion": 5.087,
+   "mae_challenger": 5.081
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 1162
+  }
+ },
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "TE",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "split",
+  "decision": "keep",
+  "challenger": "own_split",
+  "season_stats": {
+   "n": 490,
+   "n_clusters": 147,
+   "gain": 0.0822,
+   "gain_pct": 1.82,
+   "se_pct": 1.83,
+   "z": 1.0,
+   "mae_champion": 4.505,
+   "mae_challenger": 4.423
+  },
+  "last4_stats": {
+   "n": 197,
+   "n_clusters": 56,
+   "gain": 0.1488,
+   "gain_pct": 3.69,
+   "se_pct": 3.1,
+   "z": 1.19,
+   "mae_champion": 4.037,
+   "mae_challenger": 3.889
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 490
+  }
+ },
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "K",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "all",
+  "decision": "keep",
+  "challenger": "all+late_cold",
+  "season_stats": {
+   "n": 260,
+   "n_clusters": 145,
+   "gain": 0.0002,
+   "gain_pct": 0.01,
+   "se_pct": 0.0,
+   "z": 1.7,
+   "mae_champion": 3.836,
+   "mae_challenger": 3.836
+  },
+  "last4_stats": {
+   "n": 98,
+   "n_clusters": 55,
+   "gain": 0.0003,
+   "gain_pct": 0.01,
+   "se_pct": 0.01,
+   "z": 1.23,
+   "mae_champion": 3.58,
+   "mae_challenger": 3.58
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 260
+  }
+ },
+ {
+  "season": 2026,
+  "week": 11,
+  "pos": "DEF",
+  "logged_at": "2026-11-24T19:39:31Z",
+  "champion": "own",
+  "decision": "keep",
+  "challenger": "own+elim_late",
+  "season_stats": {
+   "n": 292,
+   "n_clusters": 147,
+   "gain": 0.0286,
+   "gain_pct": 0.62,
+   "se_pct": 0.72,
+   "z": 0.86,
+   "mae_champion": 4.586,
+   "mae_challenger": 4.557
+  },
+  "last4_stats": {
+   "n": 111,
+   "n_clusters": 56,
+   "gain": -0.0194,
+   "gain_pct": -0.43,
+   "se_pct": 0.81,
+   "z": -0.54,
+   "mae_champion": 4.469,
+   "mae_challenger": 4.488
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "not ahead over the last 4 weeks",
+   "the whole gain comes from one week"
+  ],
+  "graded_weeks": 10,
+  "threshold_se": 2.0,
+  "source": {
+   "recomputed": 292
+  }
+ }
+]
