@@ -2,14 +2,15 @@
     python -m unittest tests.test_wrap -v
 """
 import json
+import random
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
+import matrix  # noqa: E402
 import wrap  # noqa: E402
 
 
@@ -82,32 +83,124 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(wrap.pct(11.0, 10.0), -10.0)
 
 
+def records(n_weeks=9, games=14, per_game=6, seed=11, better=None, noisy=None, late_worse=None):
+    """Synthetic walk-forward records for weeks 2..(n_weeks+1).
+
+    The current choice for WR is "all". Each candidate's error is the current
+    error shrunk or grown by a rule, so its real advantage is known."""
+    rng = random.Random(seed)
+    out = []
+    done = 1 + n_weeks
+    for w in range(2, done + 1):
+        for g in range(games):
+            shock = rng.gauss(0, 3)
+            for i in range(per_game):
+                actual = max(0.0, 12 + shock + rng.gauss(0, 5))
+                err = shock * 0.5 + rng.gauss(0, 5)
+                cur = actual + err
+                pred = {d: cur + rng.gauss(0, 2) for d in matrix.DESIGNS}
+                pred["all"] = cur
+                alt = {"control": cur,
+                       # 15% less error on every row: clearly better
+                       "better": actual + err * 0.85,
+                       # noise on every row: no real gain (if anything, worse)
+                       "noisy": cur + rng.gauss(0, 2),
+                       # better early, much worse in the last four weeks
+                       "late_worse": actual + err * (0.6 if w <= done - 4 else 1.1),
+                       # certain but trivial: 0.2% less error on every row
+                       "tiny": actual + err * 0.998}
+                out.append({"season": 2026, "week": w, "pos": "WR", "team": f"T{g}", "played": True,
+                            "sleeper_id": f"{g}-{i}",
+                            "actual": actual, "p_play": 1.0, "sleeper": 12.0, "base": cur, "pred": pred,
+                            "alt": alt, "cluster": f"2026-{w}-g{g}"})
+    return out, done
+
+
+CONFIGS = [("control", "No change (control)", None), ("better", "Better", None),
+           ("noisy", "Noisy", None), ("late_worse", "Late worse", None), ("tiny", "Tiny", None)]
+
+
 class Experiments(unittest.TestCase):
-    def fake_eval(self, maes):
-        """evaluate() stand-in: chosen MAE per call, in order."""
-        calls = iter(maes)
+    def run_compare(self, recs, done):
+        return wrap.compare(recs, done, {"WR": "all"}, configs=CONFIGS)
 
-        def ev(U, weeks, season=None, designs=None, choice=None, verbose=False, drop=None):
-            m = next(calls)
-            per = {p: {"mae": m, "n": 10} for p in wrap.POSITIONS}
-            return {"chosen": per, **{d: per for d in (designs or [])}, "sleeper": per, "old": per}
-        return ev
-
-    def test_control_must_be_zero(self):
-        # 4 baseline calls (2 windows x 2), then control and 4 experiments x 2 windows.
-        maes = [5.0, 5.0, 5.0, 5.0] + [5.0, 5.0] + [4.5, 4.5] * 4
-        with mock.patch("matrix.evaluate", self.fake_eval(maes)), mock.patch("matrix.load_selection", return_value=({}, {})):
-            out = wrap.experiments(object(), 2026, 10)
-        training = [x for x in out if x["kind"] == "training"]
-        self.assertTrue(all(x["recommend"] for x in training))  # 10% better in both windows
+    def test_control_is_exactly_zero_with_zero_se(self):
+        recs, done = records()
+        out, control = self.run_compare(recs, done)
+        self.assertTrue(control["valid"])
+        for s in control["stats"].values():
+            self.assertEqual((s["gain_pct"], s["se_pct"], s["z"]), (0.0, 0.0, 0.0))
         self.assertNotIn("control", [x["id"] for x in out])
 
+    def test_clear_gain_is_recommended_with_se_and_z(self):
+        recs, done = records()
+        out, _ = self.run_compare(recs, done)
+        x = next(e for e in out if e["id"] == "better")
+        self.assertTrue(x["recommend"])
+        self.assertGreater(x["z"]["season so far"], 2)
+        self.assertAlmostEqual(x["gain_pct"]["season so far"], 15.0, delta=0.5)
+        self.assertGreater(x["se_pct"]["season so far"], 0)
+        self.assertEqual(set(x["gain_pct"]), {"last 4 weeks", "season so far"})
+        self.assertEqual(out[0]["id"], "better")  # sorted by z on the season so far
+
+    def test_noise_is_not_recommended(self):
+        recs, done = records()
+        out, _ = self.run_compare(recs, done)
+        x = next(e for e in out if e["id"] == "noisy")
+        self.assertFalse(x["recommend"])
+        self.assertLess(x["z"]["season so far"], 2)
+        designs = [e for e in out if e["kind"] == "design"]
+        self.assertTrue(designs and not any(e["recommend"] for e in designs))
+
+    def test_worse_in_the_last_four_weeks_blocks_a_season_gain(self):
+        recs, done = records()
+        out, _ = self.run_compare(recs, done)
+        x = next(e for e in out if e["id"] == "late_worse")
+        self.assertGreater(x["z"]["season so far"], 2)
+        self.assertLess(x["gain_pct"]["last 4 weeks"], 0)
+        self.assertFalse(x["recommend"])
+
+    def test_a_certain_but_trivial_gain_is_not_recommended(self):
+        recs, done = records()
+        out, _ = self.run_compare(recs, done)
+        x = next(e for e in out if e["id"] == "tiny")
+        self.assertTrue(x["significant"])
+        self.assertLess(x["gain_pct"]["season so far"], wrap.MIN_GAIN_PCT)
+        self.assertFalse(x["recommend"])
+
     def test_broken_control_blocks_every_recommendation(self):
-        maes = [5.0, 5.0, 5.0, 5.0] + [4.0, 4.0] + [4.5, 4.5] * 4  # control "improves": comparison broken
-        with mock.patch("matrix.evaluate", self.fake_eval(maes)), mock.patch("matrix.load_selection", return_value=({}, {})):
-            out = wrap.experiments(object(), 2026, 10)
+        recs, done = records()
+        for r in recs[::7]:
+            r["alt"]["control"] += 0.5  # the "no change" run changed something: comparison broken
+        out, control = self.run_compare(recs, done)
+        self.assertFalse(control["valid"])
         self.assertFalse(any(x["recommend"] for x in out))
-        self.assertFalse(out[0]["valid"])
+
+    def test_every_candidate_is_scored_on_identical_rows(self):
+        recs, done = records()
+        recs[0]["alt"]["noisy"] = None   # one candidate can't project him: nobody is scored on him
+        recs[1]["played"] = False
+        recs[2]["pred"]["split"] = None
+        out, control = self.run_compare(recs, done)
+        ns = {x["stats"]["season so far"]["n"] for x in out} | {control["stats"]["season so far"]["n"]}
+        self.assertEqual(ns, {len(recs) - 3})
+
+    def test_season_scorecard_grades_the_boards_value_including_inactives(self):
+        recs, done = records(n_weeks=4)
+        recs[0].update(played=False, actual=None, p_play=0.4)
+        card = wrap.season_scorecard(recs, {"WR": "all"})
+        self.assertEqual(card["weeks_graded"], 4)
+        self.assertEqual(card["n"], len(recs))
+        self.assertIn("WR", card["positions"])
+        self.assertIn("brier", card["positions"]["WR"])
+        self.assertIsInstance(card["warnings"], list)
+
+    def test_unmatched_players_are_not_graded_as_zero(self):
+        recs, done = records(n_weeks=4)
+        recs[0].update(played=False, actual=None, sleeper_id=None)  # no Sleeper id: outcome unknown
+        recs[1].update(played=False, actual=None)                    # matched, didn't play: a real 0
+        card = wrap.season_scorecard(recs, {"WR": "all"})
+        self.assertEqual(card["n"], len(recs) - 1)
 
 
 class Fixture(unittest.TestCase):
@@ -120,6 +213,16 @@ class Fixture(unittest.TestCase):
             self.assertIn("text", p["lesson"])
         for e in w["experiments"]:
             self.assertEqual(set(e["gain_pct"]), {"last 4 weeks", "season so far"})
+            self.assertEqual(set(e["se_pct"]), {"last 4 weeks", "season so far"})
+            self.assertEqual(set(e["z"]), {"last 4 weeks", "season so far"})
+        self.assertTrue(w["control"]["valid"])
+        for s in w["control"]["stats"].values():
+            self.assertEqual((s["gain_pct"], s["z"]), (0.0, 0.0))
+        card = w["scorecard"]
+        for key in ("weeks_graded", "overall", "positions", "warnings"):
+            self.assertIn(key, card)
+        for wn in card["warnings"]:
+            self.assertTrue(wn["message"] and wn["revisit"])
 
 
 if __name__ == "__main__":
