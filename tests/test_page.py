@@ -138,12 +138,93 @@ class Page(unittest.TestCase):
         self.render(b, "matchup + league", {
             "week": ["Matchup vs"], "tabs": [["League", ["Playoff odds", "Your remaining weeks", "Keepers for"]]],
             "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 3, "#league table.keep tr.me": 2,
-                      "#week table.lineup .lrange": lined}})
+                      "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
         html = (ROOT / "index.html").read_text()
         self.assertNotIn("QB/K/DEF kept", html)
         self.assertIn("K and DEF kept as set in Sleeper", html)
         # Without the fields nothing is drawn (and nothing breaks): covered by test_full_board.
+
+    def test_plan_board(self):
+        """The newer fields: a waiver claim plan, a QB-vs-defense block, Sleeper's and our own
+        no-Sleeper projections beside ours, the per-position accuracy note, and the
+        lineup-vs-bench compare view with floor-ceiling bars and a close call."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        by_id = {p["id"]: p for p in b["players"]}
+        started = {l["player_id"] for l in b["lineup"]}
+        bench = [p for p in b["players"] if p["id"] not in started and p["slot"] != "IR" and p["pos"] in ("WR", "RB", "TE")
+                 and not (p["injury"] or {}).get("status")]
+        self.assertTrue(bench)
+        flex = [by_id[l["player_id"]] for l in b["lineup"] if l["slot"] in ("WR", "FLEX") and by_id.get(l["player_id"])]
+        weakest = min(p["exp_pts"] for p in flex if p.get("exp_pts") is not None)
+        bench[0]["exp_pts"] = round(weakest * 0.95, 1)  # a close call: within 10% of the weakest WR/FLEX starter
+        for p in b["players"]:
+            e = p.get("exp_pts")
+            if e is None and p["pos"] == "QB":
+                e = p["exp_pts"] = 19.8
+                p["healthy_pts"], p["p_play"] = 19.8, 1.0
+            if e is not None:
+                p["range"] = {"p10": round(e * 0.35, 1), "p50": round(e * 0.9, 1), "p90": round(e * 1.8, 1)}
+                p["sleeper_pts"] = round(e * 1.04, 1)
+                p["own_pts"] = round(e * 0.97, 1) if p["pos"] != "K" else None
+        qb = next(p for p in b["players"] if p["pos"] == "QB")
+        qb["qb_matchup"] = {"opp": "DET", "own_pts": 19.5, "sleeper_pts": 22.0, "dropbacks": 38.7, "sacks": 2.5, "rush_yds": 19.0,
+                            "opp_factor": {"yds": 0.99, "td": 1.03, "int": 0.96, "sack": 1.08},
+                            "def_out": [{"name": "Aidan Hutchinson", "pos": "DE", "status": "IR",
+                                         "note": "Leads the team in pressures; out since Week 6"}],
+                            "notes": ["Detroit has allowed the fourth-most QB rushing yards over the last five games."]}
+        b["accuracy"] = {"season": 2026, "weeks": "2-11", "source": "backtest", "positions": {
+            "QB": {"n": 260, "ours_mae": 6.41, "sleeper_mae": 6.41, "own_mae": 6.67, "pct_better": 0.0,
+                   "design": "Sleeper's projection as is", "uses_sleeper": True},
+            "RB": {"n": 820, "ours_mae": 5.02, "sleeper_mae": 5.04, "own_mae": 5.05, "pct_better": 0.4, "design": "only factors that helped"},
+            "WR": {"n": 1002, "ours_mae": 5.22, "sleeper_mae": 5.33, "own_mae": 5.30, "pct_better": 2.1, "design": "every factor"},
+            "TE": {"n": 480, "ours_mae": 4.10, "sleeper_mae": 4.26, "own_mae": 4.10, "pct_better": 3.7, "design": "our own"}}}
+        steps = [
+            {"order": 1, "kind": "now", "add": {"id": "20", "name": "Free Lima", "pos": "WR", "team": "BBB"},
+             "drop": {"id": "3", "name": "Trey Charlie", "pos": "WR"}, "bid": None, "likely": None, "contested": None,
+             "fallback_of": None, "this_week": 16.5, "ros": 15.49, "gain_week": 11.4, "gain_ros": 10.9,
+             "why": "Free agent now: add him before anyone else can.", "if": None},
+            {"order": 2, "kind": "claim", "add": {"id": "TB", "name": "Tampa Bay Buccaneers", "pos": "DEF", "team": "TB"},
+             "drop": {"id": "AAA", "name": "Aaa Defense", "pos": "DEF"}, "bid": 16, "likely": 6, "contested": 15,
+             "fallback_of": None, "this_week": 7.8, "ros": 7.78, "gain_week": 3.1, "gain_ros": 1.3,
+             "why": "Better defense for the rest of the season, playoff weeks counted 1.5x.", "if": None},
+            {"order": 3, "kind": "claim", "add": {"id": "WAS", "name": "Washington Commanders", "pos": "DEF", "team": "WAS"},
+             "drop": {"id": "AAA", "name": "Aaa Defense", "pos": "DEF"}, "bid": 2, "likely": 1, "contested": 4,
+             "fallback_of": 2, "this_week": 9.1, "ros": 6.2, "gain_week": 4.4, "gain_ros": -0.3,
+             "why": "Streams this week if the Tampa Bay claim fails.", "if": "Only if the Tampa claim fails"}]
+        b["waivers"]["plan"] = {"run_sast": "Wed 25 Nov 17:06", "faab_left": 48, "spend": 18, "left_after": 30, "steps": steps,
+                                "outcomes": [{"if": "Tampa wins", "roster": "TB in; Aaa Defense out", "start_def": "TB", "week_pts": 7.8},
+                                             {"if": "Tampa fails, Washington wins", "roster": "WAS in; Aaa Defense out",
+                                              "start_def": "WAS", "week_pts": 9.1}],
+                                "notes": ["Sleeper processes claims from the highest bid down; once the drop player is gone, "
+                                          "the remaining claims with that drop fail."]}
+        priced = sum(1 for p in b["players"] if p.get("sleeper_pts") is not None)
+        self.render(b, "plan + qb + accuracy", {
+            "tabs": [["Waivers", ["Your moves", "Targets"]]],
+            "count": {"#waivers .plan-step": 3, "#waivers .plan-step.fallback": 1, "#week .qbm": 1,
+                      "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
+                      "#week #compare .pts small": priced, "#week #compare .span u": 1},
+            "text": {"#week #compare": ["Lineup vs bench", "Close call", "WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
+                                        "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far", "Slp "],
+                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
+                     "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
+                                        "What you end up with"]}})
+
+    def test_sparse_board(self):
+        """Optional fields missing everywhere: the page still draws every tab without an error."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for k in ("model", "sources", "late_swap", "warnings", "matchup", "accuracy"):
+            b.pop(k, None)
+        for p in b["players"]:
+            for k in ("flags", "injury", "range", "matrix", "ros", "adjustments", "qb", "team_state", "p_play", "news_url", "experts"):
+                p.pop(k, None)
+        w = b["waivers"]
+        for k in ("targets", "timing", "league", "drop_candidates", "kicker", "defense", "bid_model", "returns_demoted"):
+            w.pop(k, None)
+        w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
+        self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

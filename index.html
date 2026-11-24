@@ -2,114 +2,226 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Fantasy Coach</title>
 <style>
+/* ---- Design tokens ------------------------------------------------------
+   Colours meet WCAG 2.2 AA (4.5:1 for text) on --surface and --surface-2 in both themes.
+   Spacing: 4/8/12/16/24. Type: 12/13/15/17/22. Touch targets: 44px+ (Apple HIG 44pt). */
 :root {
-  --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5d6673; --line: #e2e5ea;
-  --accent: #1f6feb; --start: #1a7f37; --bench: #8c959f;
-  --good-bg: #e6f4ea;
-  --high: #c62828; --high-bg: #fdecea; --med: #9a6700; --med-bg: #fff4d6; --info: #57606a; --info-bg: #eef1f4;
-  --bye: #fdecea;
+  --bg: #f2f3f5; --surface: #ffffff; --surface-2: #f6f7f9; --ink: #111827; --muted: #535c69; --line: #e2e5ea;
+  --accent: #1d4ed8; --accent-weak: #e6edfd; --bar: #8fb0f3;
+  --good: #146c34; --good-bg: #e5f4ea; --warn: #855700; --warn-bg: #fff2d1;
+  --bad: #b42318; --bad-bg: #fdeceb; --info: #4b5563; --info-bg: #edf0f3;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --r: 14px; --r-sm: 8px;
+  --fs-xs: 12px; --fs-s: 13px; --fs-m: 15px; --fs-l: 17px; --fs-xl: 22px;
+  --nav-h: 58px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1117; --card: #161b22; --ink: #e6edf3; --muted: #9aa4af; --line: #2a313b;
-    --accent: #4c8dff; --start: #3fb950; --bench: #6e7781;
-    --good-bg: #12301c;
-    --high: #ff7b72; --high-bg: #3a1d1d; --med: #e3b341; --med-bg: #3a2f12; --info: #a5b0bb; --info-bg: #21262d;
-    --bye: #3a1d1d;
+    --bg: #0b0d11; --surface: #15181e; --surface-2: #1c2028; --ink: #e8ebf0; --muted: #a3abb7; --line: #2b303a;
+    --accent: #84a9ff; --accent-weak: #1c2742; --bar: #3d5fa8;
+    --good: #5fd38a; --good-bg: #12291b; --warn: #f0b543; --warn-bg: #32270f;
+    --bad: #ff8a80; --bad-bg: #3a1b1b; --info: #b3bbc6; --info-bg: #232833;
+    --shadow: none;
   }
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 12px 16px 48px; }
-header h1 { font-size: 20px; margin: 4px 0 2px; }
-.sub { color: var(--muted); font-size: 13px; }
-nav { display: flex; gap: 8px; margin: 14px 0; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
-nav button { flex: 1; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-  color: var(--ink); font: inherit; font-weight: 600; }
-nav button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
-section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-h2 { font-size: 16px; margin: 0 0 8px; }
-.lineup { width: 100%; border-collapse: collapse; }
-.lineup td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
-.lineup tr:first-child td { border-top: 0; }
-.slot { font-weight: 700; color: var(--muted); width: 48px; font-size: 13px; }
-.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.change { font-size: 12px; font-weight: 600; color: var(--accent); }
-.player { border-top: 1px solid var(--line); padding: 10px 0; }
-.player:first-of-type { border-top: 0; }
-.prow { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.pname { font-weight: 700; }
-.pname a { color: inherit; }
-.meta { color: var(--muted); font-size: 13px; }
-.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
-  border: 1px solid var(--line); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
-.badge.start { color: var(--start); border-color: var(--start); }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 6px 0; }
-.stat { background: var(--bg); border-radius: 8px; padding: 4px 6px; }
-.stat b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
-.stat span { font-size: 11px; color: var(--muted); }
-.flag { font-size: 13px; border-radius: 8px; padding: 4px 8px; margin-top: 4px; }
-.flag.high { background: var(--high-bg); color: var(--high); }
-.flag.medium { background: var(--med-bg); color: var(--med); }
+  font: var(--fs-m)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: var(--s3) var(--s4) calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--s5)); }
+a { color: var(--accent); }
+h1 { font-size: 20px; line-height: 1.2; margin: var(--s1) 0 2px; letter-spacing: -.01em; }
+h2 { font-size: var(--fs-l); margin: 0; line-height: 1.3; }
+h3 { font-size: var(--fs-s); margin: var(--s3) 0 var(--s1); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.sub, .meta { color: var(--muted); font-size: var(--fs-s); }
+.num, .tn { font-variant-numeric: tabular-nums; }
+.num { text-align: right; white-space: nowrap; }
+.empty { color: var(--muted); font-size: var(--fs-s); margin: var(--s2) 0 0; }
+.legend { font-size: var(--fs-xs); color: var(--muted); margin: var(--s2) 0 0; }
+header { margin-bottom: var(--s3); }
+header details { margin-top: 2px; }
+
+/* ---- Tab bar: bottom on phones (thumb reach), top on wide screens ---- */
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); border-top: 1px solid var(--line);
+  padding: 0 max(var(--s1), env(safe-area-inset-left)) env(safe-area-inset-bottom);
+  -webkit-backdrop-filter: saturate(1.6) blur(12px); backdrop-filter: saturate(1.6) blur(12px); }
+nav button { flex: 1 1 0; min-width: 0; min-height: var(--nav-h); border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: var(--fs-xs); font-weight: 600; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; padding: 6px 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav button[aria-selected="true"] { color: var(--accent); }
+nav button[aria-selected="true"] svg { stroke-width: 2.4; }
+nav button[hidden] { display: none; }
+nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+@media (min-width: 720px) {
+  main { padding-bottom: var(--s5); }
+  nav { position: sticky; top: 0; bottom: auto; margin: 0 0 var(--s3); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+  nav button { flex-direction: row; min-height: 44px; font-size: var(--fs-s); border-radius: 9px; gap: 6px; }
+  nav button svg { width: 18px; height: 18px; }
+  nav button[aria-selected="true"] { background: var(--accent-weak); }
+}
+
+/* ---- Cards and folds (progressive disclosure) ---- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4);
+  margin: 0 0 var(--s3); box-shadow: var(--shadow); }
+.ch { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s2); margin-bottom: var(--s2); }
+.ch h2 { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ch .meta { text-align: right; margin-left: auto; }
+.ch .big { margin-left: auto; color: var(--accent); }
+details > summary { cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+details > summary::-webkit-details-marker { display: none; }
+details.fold { padding: 0; }
+details.fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 52px; padding: var(--s2) var(--s4); }
+details.fold > summary h2 { flex: 0 1 auto; }
+details.fold > summary .fsum { flex: 1 1 auto; min-width: 0; text-align: right; color: var(--muted); font-size: var(--fs-s);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.fold > summary::after, details.row > summary .chev::after, details.about > summary::after {
+  content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg); margin: -4px 2px 0 var(--s1); transition: transform .15s; }
+details[open].fold > summary::after, details[open].row > summary .chev::after, details[open].about > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.fold > .fbody { padding: 0 var(--s4) var(--s3); }
+details.about { margin-top: var(--s2); }
+details.about > summary { display: inline-flex; align-items: center; min-height: 32px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+details.about > summary::after { width: 6px; height: 6px; }
+details.about p { font-size: var(--fs-xs); color: var(--muted); margin: 0 0 var(--s1); }
+details.plain > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: var(--fs-s); font-weight: 600; }
+details.plain > summary::after { content: "▾"; margin-left: 6px; font-size: 11px; }
+details[open].plain > summary::after { content: "▴"; }
+
+/* ---- Chips, flags, tiles ---- */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.chip { display: inline-block; font-size: var(--fs-xs); line-height: 1.5; font-weight: 600; border-radius: 6px; padding: 0 6px;
+  background: var(--info-bg); color: var(--info); max-width: 100%; overflow-wrap: anywhere; }
+.chip.up, .chip.good { background: var(--good-bg); color: var(--good); }
+.chip.down, .chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.bad { background: var(--bad-bg); color: var(--bad); }
+.chip.acc { background: var(--accent-weak); color: var(--accent); }
+.chip .meta { font-size: var(--fs-xs); color: inherit; opacity: .85; font-weight: 400; }
+.flag { font-size: var(--fs-s); border-radius: var(--r-sm); padding: 6px 10px; margin-top: 6px; overflow-wrap: anywhere; }
+.flag.high { background: var(--bad-bg); color: var(--bad); }
+.flag.medium { background: var(--warn-bg); color: var(--warn); }
 .flag.info { background: var(--info-bg); color: var(--info); }
-.swap { padding: 8px 0; border-top: 1px solid var(--line); }
-.swap:first-of-type { border-top: 0; }
-.gridwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-table.grid { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 13px; }
-.grid th, .grid td { border-bottom: 1px solid var(--line); padding: 6px 3px; text-align: center; white-space: nowrap; }
-.grid th:first-child, .grid td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
-.grid th.po { color: var(--accent); }
-.grid td.bye { background: var(--bye); color: var(--high); font-weight: 700; }
-.grid tr.bench td:first-child { color: var(--muted); }
-details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-.sources { font-size: 13px; color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
-.empty { color: var(--muted); font-size: 14px; }
-.legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
-h3 { font-size: 14px; margin: 12px 0 4px; }
-.big { font-size: 20px; font-weight: 700; }
-.bid { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
-table.mini { width: 100%; border-collapse: collapse; font-size: 14px; }
-.mini th { font-size: 12px; color: var(--muted); text-align: right; font-weight: 600; }
+.flag.good { background: var(--good-bg); color: var(--good); }
+#alerts .flag { margin: 0 0 var(--s2); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: var(--s2) 0; }
+.tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tile { background: var(--surface-2); border-radius: var(--r-sm); padding: 6px 8px; min-width: 0; }
+.tile b { display: block; font-size: var(--fs-m); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile span { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.25; }
+.big { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -.01em; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 5px; line-height: 1.6;
+  border: 1px solid var(--line); color: var(--muted); vertical-align: 1px; }
+.badge.start { color: var(--good); border-color: currentColor; }
+.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); border-radius: 10px;
+  background: var(--accent-weak); color: var(--accent); font-weight: 600; font-size: var(--fs-s); text-decoration: none; }
+
+/* ---- Compact rows with expandable detail (lineup vs bench, targets, wrap) ---- */
+.list { margin: 0 calc(-1 * var(--s4)); }
+.grp { display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s4) 2px; font-size: var(--fs-xs); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-top: 1px solid var(--line); }
+.list > .grp:first-child { border-top: 0; padding-top: 0; }
+details.row { border-top: 1px solid var(--line); }
+.grp + details.row, .grp + .row { border-top: 0; }
+details.row > summary, .row.static { display: grid; grid-template-columns: 38px minmax(0, 1fr) 62px; gap: 0 10px; align-items: center;
+  min-height: 56px; padding: 6px var(--s4); }
+details.row.noslot > summary { grid-template-columns: minmax(0, 1fr) auto; }
+details.row[open] > summary { background: var(--surface-2); }
+.slot { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+.row.close-call > summary { box-shadow: inset 3px 0 0 var(--warn); }
+.row.ir { opacity: .75; }
+.who { min-width: 0; }
+.nm { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.nm > .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.nm .chip { font-size: 11px; }
+.who .meta { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pts { text-align: right; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.pts .v { display: block; }
+.pts b { display: block; font-size: var(--fs-l); line-height: 1.15; }
+.pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.chev { display: inline-flex; align-items: center; }
+.rowbody { padding: var(--s1) var(--s4) var(--s3); background: var(--surface-2); }
+.rowbody .tile { background: var(--surface); }
+
+/* Floor-ceiling bars: 10th-90th percentile on one shared scale, median ticked, dashed = the starter to beat */
+.lrange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-top: 4px; }
+.lrange .meta { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.span { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.span i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--bar); }
+.span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
+.span u { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--warn); margin-left: -1px; }
+.span.them i { background: var(--line); outline: 1px solid var(--muted); outline-offset: -1px; }
+.span.them b { background: var(--muted); }
+.range { margin: var(--s2) 0 2px; }
+.range .span { height: 10px; }
+.range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+/* ---- Tables ---- */
+table.mini { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.mini th { font-size: var(--fs-xs); color: var(--muted); text-align: right; font-weight: 600; padding: 4px; }
 .mini th:first-child { text-align: left; }
 .mini td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
-.mini tr.me td { color: var(--accent); }
-.flag.good { background: var(--good-bg); color: var(--start); }
-.barrow { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
-.bar { background: var(--bg); border-radius: 4px; height: 10px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
-details.why { margin-top: 6px; }
-details.why summary { color: var(--accent); font-size: 13px; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
-.chip { font-size: 12px; border-radius: 6px; padding: 1px 6px; background: var(--info-bg); color: var(--info); max-width: 100%; overflow-wrap: anywhere; }
-.chip.up { background: var(--good-bg); color: var(--start); }
-.chip.down { background: var(--med-bg); color: var(--med); }
-.chip .meta { font-size: 12px; color: inherit; opacity: .8; }
+.mini td.num { font-variant-numeric: tabular-nums; }
+.mini tr.me td { color: var(--accent); font-weight: 600; }
+.mini tr.me td .meta { font-weight: 400; }
 table.league { table-layout: fixed; }
 table.league th:first-child { width: 44%; }
 table.league td.lt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.league th, table.league td { padding-left: 3px; padding-right: 3px; }
 table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
-.rk { display: inline-block; min-width: 1.4em; color: var(--muted); font-size: 12px; }
-nav button { padding: 10px 4px; min-width: 0; }
-.winline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.winbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 6px 0 10px; }
+.rk { display: inline-block; min-width: 1.4em; color: var(--muted); font-size: var(--fs-xs); }
+.gridwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 calc(-1 * var(--s2)); }
+table.grid { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+table.grid { min-width: 340px; }
+.grid th, .grid td { border-bottom: 1px solid var(--line); padding: 8px 0; text-align: center; white-space: nowrap; letter-spacing: -.01em; }
+.grid th:first-child, .grid td:first-child { text-align: left; width: 27%; padding-left: var(--s2); position: sticky; left: 0; background: var(--surface);
+  white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+.grid td:first-child .meta { font-size: 11px; }
+.grid th { color: var(--muted); font-weight: 700; }
+.grid th.po { color: var(--accent); }
+.grid th.clash { color: var(--bad); }
+.grid td.bye { background: var(--bad-bg); color: var(--bad); font-weight: 700; }
+.grid td.po { background: var(--accent-weak); }
+.grid tr.bench td:first-child { color: var(--muted); }
+.barrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: var(--fs-s); margin: 4px 0; }
+.bar { background: var(--line); border-radius: 4px; height: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.sources { font-size: var(--fs-s); color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
+.item { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; }
+
+/* ---- Matchup ---- */
+.winline { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.winbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); margin: 6px 0 8px; }
 .winbar i { display: block; background: var(--accent); }
-.mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; margin: 8px 0 2px; font-size: 14px; }
-.mrow .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.span { position: relative; height: 10px; border-radius: 5px; background: var(--bg); margin: 4px 0 2px; }
-.span i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--accent); opacity: .35; }
-.span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
-.span.them i, .span.them b { background: var(--muted); }
-.range { margin: 4px 0 2px; }
-.lrange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-top: 3px; }
-.lrange .meta { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.span.mini { height: 6px; margin: 0; }
-.span.mini b { top: -2px; bottom: -2px; width: 2px; }
-.range .meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mrow { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr) 44px; gap: 10px; align-items: center; margin: 8px 0 0; font-size: var(--fs-s); }
+.mrow .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh { flex-wrap: nowrap; margin-bottom: 0; }
+.mh h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh .big { flex: none; }
+
+/* ---- Waiver plan ---- */
+ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
+.plan-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.plan-step:first-child { border-top: 0; }
+.plan-step .ord { width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: var(--surface); font-weight: 800;
+  font-size: var(--fs-s); display: flex; align-items: center; justify-content: center; }
+.plan-step.fallback .ord { background: var(--surface-2); color: var(--accent); border: 2px solid var(--accent); }
+.plan-step .act { font-weight: 700; overflow-wrap: anywhere; }
+.plan-step .bidbox { text-align: right; font-variant-numeric: tabular-nums; }
+.plan-step .bidbox b { display: block; font-size: var(--fs-l); }
+.plan-step .bidbox small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.drop { color: var(--bad); font-weight: 600; }
+
+/* ---- QB vs defense ---- */
+.qbm { margin-top: var(--s2); padding: var(--s2) 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.qbm h3 { margin-top: 2px; }
+.qbm ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-s); }
 </style>
 </head>
 <body>
@@ -117,161 +229,278 @@ nav button { padding: 10px 4px; min-width: 0; }
   <header>
     <h1 id="title">Fantasy Coach</h1>
     <div class="sub" id="subtitle">Loading board…</div>
-    <details id="srcbox"><summary>Data last refreshed</summary><ul class="sources" id="sources"></ul></details>
+    <details id="srcbox" class="about"><summary>Data last refreshed</summary><ul class="sources" id="sources"></ul></details>
   </header>
   <div id="alerts"></div>
-  <nav role="tablist">
-    <button role="tab" aria-selected="true" data-tab="week">This week</button>
-    <button role="tab" aria-selected="false" data-tab="byes">Byes</button>
-    <button role="tab" aria-selected="false" data-tab="waivers">Waivers</button>
-    <button role="tab" aria-selected="false" data-tab="wrap">Wrap</button>
-    <button role="tab" aria-selected="false" data-tab="league" hidden>League</button>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-tab="week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>This week</span></button>
+    <button role="tab" aria-selected="false" data-tab="byes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Byes</span></button>
+    <button role="tab" aria-selected="false" data-tab="waivers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h13l-3-3M19 16H6l3 3"/></svg><span>Waivers</span></button>
+    <button role="tab" aria-selected="false" data-tab="wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Wrap</span></button>
+    <button role="tab" aria-selected="false" data-tab="league" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg><span>League</span></button>
   </nav>
-  <div id="week"></div>
-  <div id="byes" hidden></div>
-  <div id="waivers" hidden></div>
-  <div id="wrap" hidden></div>
-  <div id="league" hidden></div>
+  <div id="week" role="tabpanel"></div>
+  <div id="byes" role="tabpanel" hidden></div>
+  <div id="waivers" role="tabpanel" hidden></div>
+  <div id="wrap" role="tabpanel" hidden></div>
+  <div id="league" role="tabpanel" hidden></div>
 </main>
 <script>
 const TZ = "Africa/Johannesburg";
+const TABS = ["week", "byes", "waivers", "wrap", "league"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const short = iso => fmt(iso, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-const abbr = name => { const parts = String(name).split(" "); return parts.length > 1 && !/Chiefs|Bills|DEF/.test(name) ? parts[0][0] + ". " + parts.slice(1).join(" ") : name; };
+const abbr = name => { const parts = String(name ?? "").split(" "); return parts.length > 1 && !/Chiefs|Bills|DEF|Commanders|Buccaneers|Defense/.test(name) ? parts[0][0] + ". " + parts.slice(1).join(" ") : String(name ?? ""); };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const pct = x => x == null ? "–" : Math.round(x * 100) + "%";
-const n1 = x => x == null ? "–" : x.toFixed(1);
-const sgn = x => x == null ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "PK");  // team spread: favoured = negative line
+const isNum = x => x != null && x !== "" && !isNaN(x);
+const pct = x => isNum(x) ? Math.round(x * 100) + "%" : "–";
+const n1 = x => isNum(x) ? (+x).toFixed(1) : "–";
+const n2 = x => isNum(x) ? (+x).toFixed(2) : "–";
+const plus = x => isNum(x) ? (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(+x).toFixed(1) : "–";
+const sgn = x => !isNum(x) ? "–" : (x > 0 ? "−" + x : x < 0 ? "+" + (-x) : "PK");  // team spread: favoured = negative line
+const money = x => isNum(x) ? "$" + Math.round(x) : "–";
+const POS_ORDER = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
+const ELIG = { QB: ["QB", "SUPER_FLEX"], RB: ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], WR: ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
+  TE: ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], K: ["K"], DEF: ["DEF"] };
+const FLAG_LABEL = { volume_risk: "Volume risk", inactive: "Inactive", noise: "Noisy game", prev_season: "Last season's games",
+  injury: "Injury", reaggravation: "Re-aggravation", unmatched: "Unmatched", bye: "Bye" };
+const chip = (html, cls = "") => `<span class="chip ${cls}">${html}</span>`;
+const about = (html, label = "How this works") => html ? `<details class="about"><summary>${label}</summary><p>${html}</p></details>` : "";
+// A card whose body is one tap away; the heading stays visible (progressive disclosure).
+const fold = (title, sum, body, open = false, extra = "") =>
+  `<details class="card fold"${open ? " open" : ""}${extra}><summary><h2>${title}</h2><span class="fsum">${sum || ""}</span></summary><div class="fbody">${body}</div></details>`;
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
-  for (const id of ["week", "byes", "waivers", "wrap", "league"]) document.getElementById(id).hidden = b.dataset.tab !== id;
-  try { localStorage.setItem("tab", b.dataset.tab); } catch (e) {}
-});
-try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav [data-tab="${t}"]`)?.click(); } catch (e) {}
+function showTab(tab, scroll) {
+  if (!TABS.includes(tab)) tab = "week";
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === tab));
+  for (const id of TABS) document.getElementById(id).hidden = id !== tab;
+  try { localStorage.setItem("tab", tab); } catch (e) {}
+  if (scroll) window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab, true));
+try {
+  const h = location.hash.slice(1), t = TABS.includes(h) ? h : localStorage.getItem("tab");
+  if (t && t !== "league") showTab(t);
+} catch (e) {}
 
-fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => {
-  try { render(b); } catch (err) {
-    // A render bug must not leave a blank page: show the error and what still loaded.
-    document.getElementById("alerts").innerHTML = `<div class="flag high">Part of the page failed to draw: ${esc(err.message)}</div>`;
-    console.error(err);
-  }
-}).catch(err => {
+fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => render(b)).catch(err => {
   document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
 });
 
-function render(b) {
-  const P = Object.fromEntries(b.players.map(p => [p.id, p]));
-  document.getElementById("title").textContent = `${b.team.name} · Week ${b.week}`;
-  document.getElementById("subtitle").textContent =
-    `First lock ${when(b.first_lock_utc)} SAST · built ${when(b.generated_at)} SAST`;
-  // Stale board or partial build: say so instead of failing quietly.
-  const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
-  const alerts = (b.warnings || []).map(w => `<div class="flag medium">${esc(w)}</div>`);
-  if (ageH > 8) alerts.unshift(`<div class="flag high">This board is ${Math.round(ageH)} hours old. The scheduled update may have failed: check the Actions tab on GitHub.</div>`);
-  document.getElementById("alerts").innerHTML = alerts.join("");
-  document.getElementById("sources").innerHTML = Object.entries(b.sources).map(([k, v]) =>
-    `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
-
-  // ---- This week -------------------------------------------------------
-  const cur = new Set(b.players.filter(p => !["BN", "IR"].includes(p.slot)).map(p => p.id));
-  // Each starter's floor-ceiling (10th-90th percentile) on one shared scale, median ticked.
-  const lineupMax = Math.max(1, ...b.lineup.map(l => (P[l.player_id]?.range?.p90) || 0));
-  const lineupRows = b.lineup.map(l => {
-    const p = P[l.player_id];
-    if (!p) return `<tr><td class="slot">${esc(l.slot)}</td><td class="empty">No eligible player</td><td></td></tr>`;
-    const ch = cur.has(p.id) ? "" : `<div class="change">Start (bench in Sleeper)</div>`;
-    const warn = p.flags.filter(f => f.level === "high" || f.code === "injury").length ? " ⚠︎" : "";
-    const game = p.opp ? `${esc(p.team)} ${p.home ? "v" : "@"} ${esc(p.opp)}` : `${esc(p.team ?? "")} BYE`;
-    const r = p.range;
-    const x = v => Math.max(0, Math.min(100, (v / lineupMax) * 100));
-    const bar = r && r.p10 != null && r.p90 != null ? `<div class="lrange"><div class="span mini" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}">
-        <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
-        <span class="meta">${n1(r.p10)}–${n1(r.p90)}</span></div>` : "";
-    return `<tr><td class="slot">${esc(l.slot)}</td>
-      <td><b>${esc(p.name)}</b>${warn} <span class="meta">${esc(p.pos)} · ${game} · ${p.kickoff_utc ? short(p.kickoff_utc) : "no game"}</span>${bar}${ch}</td>
-      <td class="num">${p.exp_pts != null ? n1(p.exp_pts) + " pts" : '<span class="meta">kept</span>'}</td></tr>`;
-  }).join("");
-  const started = new Set(b.lineup.map(l => l.player_id));
-  const benchNow = [...cur].filter(id => !started.has(id) && P[id]).map(id => esc(P[id].name));
-
-  const swaps = b.late_swap.length ? b.late_swap.map(s =>
-    `<div class="swap"><b>${esc(s.name)}</b> <span class="meta">kicks off ${when(s.kickoff_utc)} SAST,
-      ${s.hours_after_first_lock}h after first lock</span><div>${esc(s.text)}</div></div>`).join("")
-    : `<p class="empty">No questionable starters this week.</p>`;
-
-  const order = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
-  const rangeMax = Math.max(1, ...b.players.map(p => (p.range && p.range.p90) || 0));
-  const players = [...b.players].sort((a, c) =>
-    (started.has(c.id) - started.has(a.id)) || (order[a.pos] - order[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
-  const cards = players.map(p => {
-    const opp = p.opp ? (p.home ? "vs " : "@ ") + p.opp : "BYE";
-    const inj = p.injury.status ? ` · <b>${esc(p.injury.status)}</b>` : "";
-    const skill = ["RB", "WR", "TE"].includes(p.pos);
-    const stats = skill ? `<div class="stats">
-        <div class="stat"><b>${pct(p.share_l4)}</b><span>Tgt share L4</span></div>
-        <div class="stat"><b>${n1(p.exp_targets)}</b><span>Exp targets</span></div>
-        <div class="stat"><b>${n1(p.exp_pts)}</b><span>Exp pts</span></div>
-        <div class="stat"><b>${sgn(p.spread)} / ${p.total ?? "–"}</b><span>Spread / total</span></div>
-      </div>` : p.pos === "QB" ? `<div class="stats">
-        <div class="stat"><b>${n1(p.recent_pts)}</b><span>Avg pts L4</span></div>
-        <div class="stat"><b>${sgn(p.spread)}</b><span>Spread</span></div>
-        <div class="stat"><b>${p.total ?? "–"}</b><span>Total</span></div>
-        <div class="stat"><b>${p.implied ?? "–"}</b><span>Team implied</span></div>
-      </div>` : `<div class="stats">
-        <div class="stat"><b>${n1(p.exp_pts)}</b><span>Exp pts</span></div>
-        <div class="stat"><b>${n1(p.ros?.value)}</b><span>Rest of season/wk</span></div>
-        <div class="stat"><b>${n1(p.ros?.playoff_avg)}</b><span>Playoff avg</span></div>
-        <div class="stat"><b>${sgn(p.spread)} / ${p.total ?? "–"}</b><span>Spread / total</span></div>
-      </div>`;
-    const rosLine = (skill && p.ros ? ` · rest of season ${n1(p.ros.value)}/wk` : "")
-      + (p.experts ? ` · experts ${[p.experts.weekly && "this week " + p.experts.weekly, p.experts.ros && "ROS " + p.experts.ros, p.experts.dynasty && "dynasty " + p.experts.dynasty].filter(Boolean).join(", ")}` : "");
-    const flags = p.flags.map(f => `<div class="flag ${f.level}">${esc(f.text)}</div>`).join("");
-    const why = p.matrix ? `<details class="why"><summary>Why ${n1(p.exp_pts)} pts</summary>
-        <table class="mini"><tr><th>Factor</th><th>Value</th><th>Points</th></tr>
-        <tr><td>Average ${esc(p.pos)} who plays</td><td></td><td class="num">${n1(p.matrix.intercept)}</td></tr>
-        ${p.matrix.factors.filter(f => Math.abs(f.points) >= 0.05).map(f => `<tr><td>${esc(f.label)}</td>
-          <td class="num">${f.value}</td><td class="num">${f.points > 0 ? "+" : ""}${f.points.toFixed(1)}</td></tr>`).join("")}
-        <tr><td><b>If he plays</b></td><td></td><td class="num"><b>${n1(p.healthy_pts)}</b></td></tr>
-        ${p.p_play != null && p.p_play < 1 ? `<tr><td>× chance he plays</td><td class="num">${Math.round(p.p_play * 100)}%</td><td class="num"><b>${n1(p.exp_pts)}</b></td></tr>` : ""}
-        </table></details>` : "";
-    return `<div class="player">
-      <div class="prow"><div class="pname"><a href="${esc(p.news_url)}" target="_blank" rel="noopener">${esc(p.name)}</a>
-        <span class="badge">${esc(p.slot)}</span>${started.has(p.id) ? '<span class="badge start">START</span>' : ""}</div>
-        <div class="meta">${esc(p.pos)} · ${esc(p.team ?? "")}</div></div>
-      <div class="meta">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${inj}${rosLine}</div>
-      ${stats}${rangeBar(p.range, rangeMax)}${adjLine(p)}${flags}${why}</div>`;
-  }).join("");
-
-  document.getElementById("week").innerHTML = `${matchupCard(b.matchup, b.team)}
-    <section class="card"><h2>Suggested lineup</h2><table class="lineup">${lineupRows}</table>
-      ${benchNow.length ? `<p class="meta">Bench vs your Sleeper lineup: ${benchNow.join(", ")}</p>` : ""}
-      <p class="legend">QB, RB, WR and TE ranked by the decision matrix: points if he plays × chance he plays. K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Bars run from floor to ceiling (10th–90th percentile), median marked. Check news before each lock.</p></section>
-    <section class="card"><h2>Late swap</h2>${swaps}</section>
-    ${modelCard(b.model)}
-    <section class="card"><h2>Roster</h2>${cards}
-      <p class="legend">Tap a name for news. Spread is the team's line (−7 = favoured by 7).</p></section>`;
-
-  // ---- Byes & playoffs ---------------------------------------------------
-  const by = b.byes;
-  const head = `<tr><th>Player</th>${by.weeks.map(w => `<th class="${w >= 15 ? "po" : ""}">W${w}</th>`).join("")}</tr>`;
-  const rows = by.rows.map(r => `<tr class="${r.starter ? "" : "bench"}"><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${
-    r.cells.map(c => c.bye ? `<td class="bye">BYE</td>` : `<td>${esc(c.opp)}</td>`).join("")}</tr>`).join("");
-  const clashes = by.clashes.length ? by.clashes.map(c => `<div class="flag high">${esc(c.text)}</div>`).join("")
-    : `<p class="empty">No weeks with two or more starters on bye.</p>`;
-  document.getElementById("byes").innerHTML = `
-    <section class="card"><h2>Bye clashes</h2>${clashes}<p class="legend">Starters = suggested lineup plus your current Sleeper starters. Check before any waiver bid.</p></section>
-    <section class="card"><h2>Weeks ${by.weeks[0]}–17</h2><div class="gridwrap"><table class="grid">${head}${rows}</table></div>
-      <p class="legend">Weeks 15–17 (blue) are the fantasy playoffs. Grey names are bench players.</p></section>`;
-
-  renderWaivers(b.waivers);
-  renderWrap(b.wrap);
-  renderLeague(b.league_odds, b.keepers);
+// One failing section must not blank the page: draw the rest and say what broke.
+const broken = [];
+function safely(name, fn) {
+  try { fn(); } catch (err) { broken.push(`${name}: ${err.message}`); console.error(err); }
 }
 
-// Situational adjustments (game script, matchup, injuries around him, weather)
-// and his quarterback, as one compact line under the stats.
+function render(b) {
+  document.getElementById("title").textContent = `${b.team?.name || "Fantasy Coach"} · Week ${b.week ?? "?"}`;
+  document.getElementById("subtitle").textContent =
+    `First lock ${when(b.first_lock_utc) || "–"} SAST · built ${short(b.generated_at) || "–"}`;
+  const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
+  const alerts = (b.warnings || []).map(w => `<div class="flag medium">${esc(w)}</div>`);
+  if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">This board is ${isFinite(ageH) ? Math.round(ageH) + " hours" : "of unknown age and may be"} old. The scheduled update may have failed: check the Actions tab on GitHub.</div>`);
+  document.getElementById("sources").innerHTML = Object.entries(b.sources || {}).map(([k, v]) =>
+    `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
+
+  safely("This week", () => renderWeek(b));
+  safely("Byes", () => renderByes(b.byes));
+  safely("Waivers", () => renderWaivers(b.waivers, b));
+  safely("Wrap", () => renderWrap(b.wrap));
+  safely("League", () => renderLeague(b.league_odds, b.keepers));
+  if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
+  document.getElementById("alerts").innerHTML = alerts.join("");
+}
+
+// ---- Accuracy: ours vs Sleeper, per position (board.accuracy) -------------
+function accNote(pos, A) {
+  const a = A && A.positions && A.positions[pos];
+  if (!a) return "";
+  if (a.uses_sleeper) {
+    const own = isNum(a.own_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0 ? (a.own_mae / a.sleeper_mae - 1) * 100 : null;
+    return `${esc(pos)}: we use Sleeper's number${isNum(a.sleeper_mae) ? ` (${n2(a.sleeper_mae)} pts error)` : ""}${own != null
+      ? `; our own ${esc(pos)} model is ${Math.abs(own).toFixed(Math.abs(own) < 10 ? 1 : 0)}% ${own > 0 ? "less" : "more"} accurate so far` : ""}`;
+  }
+  let g = a.pct_better;
+  if (!isNum(g) && isNum(a.ours_mae) && isNum(a.sleeper_mae) && a.sleeper_mae > 0) g = (1 - a.ours_mae / a.sleeper_mae) * 100;
+  return `${esc(pos)} this season: ours ${n2(a.ours_mae)} pts error vs Sleeper ${n2(a.sleeper_mae)}${isNum(g)
+    ? ` (${Math.abs(g).toFixed(Math.abs(g) < 10 ? 1 : 0)}% ${g >= 0 ? "better" : "worse"})` : ""}`;
+}
+function accBlock(A, positions) {
+  if (!A || !A.positions) return "";
+  const ps = positions.filter(p => A.positions[p]);
+  if (!ps.length) return "";
+  return `<div class="legend"><b>Accuracy${A.season ? `, ${esc(A.season)}` : ""}${A.weeks ? ` Weeks ${esc(A.weeks)}` : ""}</b>${A.source ? ` (${esc(A.source)})` : ""}:
+    ${ps.map(p => accNote(p, A)).join(" · ")}.</div>`;
+}
+
+// Big number = our projection; Sleeper's (and our own no-Sleeper model) small underneath.
+function projCell(p) {
+  const v = p.exp_pts;
+  const s = isNum(p.sleeper_pts) ? `<small>Slp ${n1(p.sleeper_pts)}</small>` : "";
+  return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${s}</span>`;
+}
+
+// Floor-ceiling bar on a shared scale; `mark` = a dashed line (the starter he'd replace).
+function spanMini(r, max, mark) {
+  if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
+  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  if (!(r.p90 > 0)) return "";
+  return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${isNum(mark) ? `, starter to beat ${n1(mark)}` : ""}">
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div>
+    <span class="meta">${n1(r.p10)}–${n1(r.p90)}</span></div>`;
+}
+function rangeBar(r, max) {
+  if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
+  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  return `<div class="range"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)} points">
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
+    <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
+}
+
+function statusChip(p) {
+  const s = p.injury && p.injury.status;
+  if (!s) return "";
+  const shortS = { Questionable: "Q", Doubtful: "D" }[s] || s;
+  return chip(esc(shortS), /^(Out|IR|Doubtful|PUP|Sus)/.test(s) ? "bad" : "warn");
+}
+function flagChips(p) {
+  const seen = new Set();
+  return (p.flags || []).filter(f => (f.level === "high" || f.level === "medium") && f.code !== "injury").map(f => {
+    const label = FLAG_LABEL[f.code] || String(f.code || "Check").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+    if (seen.has(label)) return "";
+    seen.add(label);
+    return chip(esc(label), f.level === "high" ? "bad" : "warn");
+  }).join("");
+}
+
+// ---- This week -------------------------------------------------------
+function renderWeek(b) {
+  const players = b.players || [];
+  const P = Object.fromEntries(players.map(p => [p.id, p]));
+  const lineup = b.lineup || [];
+  const cur = new Set(players.filter(p => !["BN", "IR"].includes(p.slot)).map(p => p.id));
+  const started = new Set(lineup.map(l => l.player_id));
+  const A = b.accuracy;
+  const max = Math.max(1, ...players.map(p => (p.range && isNum(p.range.p90) ? +p.range.p90 : 0)), ...players.map(p => +p.exp_pts || 0));
+
+  // Close calls: each bench player against the weakest starter in a slot he could fill.
+  const starters = lineup.map(l => ({ slot: l.slot, p: P[l.player_id] })).filter(s => s.p);
+  const target = {}, closeTo = {};
+  for (const p of players) {
+    if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0) continue;
+    const slots = ELIG[p.pos] || [];
+    const pool = starters.filter(s => slots.includes(s.slot) && isNum(s.p.exp_pts));
+    if (!pool.length) continue;
+    const w = pool.reduce((a, c) => (c.p.exp_pts < a.p.exp_pts ? c : a));
+    const close = w.p.exp_pts > 0 && p.exp_pts >= 0.9 * w.p.exp_pts;
+    target[p.id] = { ...w, close, diff: p.exp_pts - w.p.exp_pts };
+    if (close) closeTo[w.p.id] = (closeTo[w.p.id] || []).concat(p);
+  }
+
+  const row = (slot, p, kind) => {
+    const t = target[p.id];
+    const chips = [statusChip(p), flagChips(p)];
+    if (isNum(p.p_play) && p.p_play < 0.95 && !(p.injury && /^(Out|IR)$/.test(p.injury.status))) chips.push(chip(`${Math.round(p.p_play * 100)}% to play`, "warn"));
+    if (kind === "start" && !cur.has(p.id)) chips.push(chip("Start: benched in Sleeper", "acc"));
+    if (kind === "bench" && cur.has(p.id)) chips.push(chip("Sit: starting in Sleeper", "acc"));
+    if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
+    if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)} over ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
+    const game = p.opp ? `${esc(p.team ?? "")} ${p.home ? "v" : "@"} ${esc(p.opp)}` : `${esc(p.team ?? "")} bye`;
+    const cls = ["row", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : ""].join(" ");
+    return `<details class="${cls}" data-pid="${esc(p.id)}"><summary><span class="slot">${esc(slot)}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${chips.join("")}</span>
+        <span class="meta" style="display:block">${esc(p.pos)} · ${game}${p.kickoff_utc ? " · " + short(p.kickoff_utc) : ""}</span>
+        ${spanMini(p.range, max, kind === "bench" && t ? t.p.exp_pts : null)}</span>
+      <span class="pts">${projCell(p)}<span class="chev"></span></span></summary>
+      <div class="rowbody">${playerDetail(p, A)}</div></details>`;
+  };
+
+  const startRows = lineup.map(l => P[l.player_id] ? row(l.slot, P[l.player_id], "start")
+    : `<div class="row static"><span class="slot">${esc(l.slot)}</span><span class="empty">No eligible player</span><span></span></div>`).join("");
+  const benchPl = players.filter(p => !started.has(p.id) && p.slot !== "IR" && !p.on_ir)
+    .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
+  const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
+  const nClose = Object.values(target).filter(t => t.close).length;
+  const sumStart = lineup.reduce((s, l) => s + (+P[l.player_id]?.exp_pts || 0), 0);
+  const posOnRoster = [...new Set(players.map(p => p.pos))].sort((a, c) => POS_ORDER[a] - POS_ORDER[c]);
+
+  const compare = `<section class="card" id="compare"><div class="ch"><h2>Lineup vs bench</h2>
+      <span class="meta">${sumStart ? `${n1(sumStart)} pts` : ""}${nClose ? ` · ${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
+    <div class="list cmp">
+      <div class="grp"><span>Suggested lineup</span><span>Ours · Slp</span></div>${startRows}
+      ${benchPl.length ? `<div class="grp"><span>Bench</span><span>Bar = floor–ceiling</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
+      ${irPl.length ? `<div class="grp"><span>IR</span><span></span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
+    </div>
+    <p class="legend">Big number = our projection (points if he plays × chance he plays); Slp = Sleeper's. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. Tap a player for details.</p>
+    ${accBlock(A, posOnRoster)}
+    ${about("QB, RB, WR and TE ranked by the decision matrix: points if he plays × chance he plays. K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.")}</section>`;
+
+  const ls = b.late_swap || [];
+  const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b> <span class="meta">kicks off ${when(s.kickoff_utc)} SAST, ${esc(s.hours_after_first_lock)}h after first lock</span>
+      <div>${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters this week.</p>`;
+  const swapCard = ls.length ? `<section class="card"><div class="ch"><h2>Late swap</h2><span class="meta">${ls.length} to watch</span></div>${swaps}</section>`
+    : fold("Late swap", "None needed", swaps);
+
+  document.getElementById("week").innerHTML = matchupCard(b.matchup, b.team) + compare + swapCard + modelCard(b.model, A);
+}
+
+function playerDetail(p, A) {
+  const skill = ["RB", "WR", "TE"].includes(p.pos);
+  const inj = p.injury || {};
+  const injTxt = inj.status ? `<b>${esc(inj.status)}</b>${inj.body_part ? " (" + esc(inj.body_part) + ")" : ""}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  const opp = p.opp ? (p.home ? "vs " : "@ ") + esc(p.opp) : "Bye";
+  const tiles = skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], [n1(p.healthy_pts), "Pts if he plays"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"]]
+    : p.pos === "QB" ? [[n1(p.recent_pts), "Avg pts L4"], [n1(p.healthy_pts), "Pts if he plays"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"], [p.implied ?? "–", "Team implied"]]
+    : [[n1(p.exp_pts), "This week"], [n1(p.ros?.value), "Rest of season/wk"], [n1(p.ros?.playoff_avg), "Playoff avg"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"]];
+  const projBits = [`Ours <b>${n1(p.exp_pts)}</b>`];
+  if (isNum(p.p_play) && p.p_play < 1) projBits.push(`${Math.round(p.p_play * 100)}% to play, ${n1(p.healthy_pts)} if he does`);
+  if (isNum(p.sleeper_pts)) projBits.push(`Sleeper ${n1(p.sleeper_pts)}`);
+  if (isNum(p.own_pts)) projBits.push(`our own model (no Sleeper input) ${n1(p.own_pts)}`);
+  const acc = accNote(p.pos, A);
+  const extra = [skill && p.ros ? `Rest of season ${n1(p.ros.value)}/wk, playoffs ${n1(p.ros.playoff_avg)}` : "",
+    p.experts ? `Experts: ${[p.experts.weekly && "this week " + esc(p.experts.weekly), p.experts.ros && "ROS " + esc(p.experts.ros), p.experts.dynasty && "dynasty " + esc(p.experts.dynasty)].filter(Boolean).join(", ")}` : ""].filter(Boolean).join(" · ");
+  const why = p.matrix && Array.isArray(p.matrix.factors) ? `<details class="plain"><summary>Why ${n1(p.exp_pts)} pts (our projection)</summary>
+      <table class="mini"><tr><th>Factor</th><th>Value</th><th>Points</th></tr>
+      <tr><td>Average ${esc(p.pos)} who plays</td><td></td><td class="num">${n1(p.matrix.intercept)}</td></tr>
+      ${p.matrix.factors.filter(f => Math.abs(f.points) >= 0.05).map(f => `<tr><td>${esc(f.label)}</td>
+        <td class="num">${esc(f.value)}</td><td class="num">${f.points > 0 ? "+" : ""}${n1(f.points)}</td></tr>`).join("")}
+      <tr><td><b>If he plays</b></td><td></td><td class="num"><b>${n1(p.healthy_pts)}</b></td></tr>
+      ${isNum(p.p_play) && p.p_play < 1 ? `<tr><td>× chance he plays</td><td class="num">${Math.round(p.p_play * 100)}%</td><td class="num"><b>${n1(p.exp_pts)}</b></td></tr>` : ""}
+      </table></details>` : "";
+  return `<div class="meta" style="margin-top:6px">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${injTxt ? " · " + injTxt : ""}</div>
+    <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="meta">${projBits.join(" · ")}</div>
+    ${acc ? `<div class="legend" style="margin-top:2px">${acc}</div>` : ""}
+    ${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}
+    ${adjLine(p)}${qbMatchup(p.qb_matchup)}
+    ${(p.flags || []).map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
+    ${extra ? `<div class="meta" style="margin-top:6px">${extra}</div>` : ""}
+    ${why}
+    ${p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(p.name)} ↗</a></div>` : ""}`;
+}
+
+// QB against this week's defense (players[].qb_matchup); nothing when absent.
+function qbMatchup(q) {
+  if (!q || typeof q !== "object") return "";
+  const f = q.opp_factor || {};
+  const fac = (k, label, goodHigh) => {
+    if (!isNum(f[k])) return "";
+    const d = f[k] - 1, cls = Math.abs(d) < 0.02 ? "" : (d > 0) === goodHigh ? "up" : "down";
+    return chip(`${label} ${(+f[k]).toFixed(2)}×`, cls);
+  };
+  const tiles = [[n1(q.own_pts), "Our QB model"], [n1(q.sleeper_pts), "Sleeper"], [n1(q.dropbacks), "Dropbacks"], [`${n1(q.sacks)} / ${n1(q.rush_yds)}`, "Sacks / rush yds"]];
+  const outs = (q.def_out || []).map(d => `<li><b>${esc(d.name)}</b> ${esc(d.pos || "")}${d.status ? " · " + esc(d.status) : ""}${d.note ? ` <span class="meta">${esc(d.note)}</span>` : ""}</li>`).join("");
+  return `<div class="qbm"><h3>vs ${esc(q.opp || "")} defense</h3>
+    <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="chips">${fac("yds", "Yards", true)}${fac("td", "TDs", true)}${fac("int", "INTs", false)}${fac("sack", "Sacks", false)}</div>
+    ${outs ? `<div class="meta" style="margin-top:4px">Defenders out:</div><ul>${outs}</ul>` : ""}
+    ${(q.notes || []).map(n => `<div class="meta" style="margin-top:4px">${esc(n)}</div>`).join("")}
+    <p class="legend">Opponent factors are what this defense allows against an average one (1.00×); green helps him.</p></div>`;
+}
+
+// Situational adjustments (game script, matchup, injuries around him, weather) and his quarterback.
 function adjLine(p) {
   const chips = (p.adjustments || []).filter(a => a && a.pct != null).map(a =>
     `<span class="chip ${a.pct > 0 ? "up" : "down"}" title="${esc(a.detail || "")}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${a.detail ? ` <span class="meta">· ${esc(a.detail)}</span>` : ""}</span>`);
@@ -280,7 +509,7 @@ function adjLine(p) {
   return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb + teamState(p.team_state, p.team);
 }
 
-// His NFL team's situation (display only): clinched / eliminated / playoff odds, rest and tank signals.
+// His NFL team's situation (display only).
 function teamState(t, team) {
   if (!t || typeof t !== "object") return "";
   const b = [];
@@ -294,7 +523,304 @@ function teamState(t, team) {
     `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
 }
 
-// League tab: standings with playoff, bye and title odds, and my remaining weeks.
+function matchupCard(m, team) {
+  if (!m || m.win_prob == null) return "";
+  const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
+  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
+  const me = (team && team.name) || "You", them = m.opponent || "Opponent";
+  // One line per team: name, floor-ceiling bar (mean ticked), projected points.
+  const row = (who, mean, lo, hi, cls) => `<div class="mrow"><span class="who">${esc(who)}</span>
+      <div class="span ${cls}" role="img" aria-label="${esc(who)}: ${n1(mean)} projected, ${n1(lo)} to ${n1(hi)}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i><b style="left:${x(mean)}%"></b></div>
+      <b class="num">${n1(mean)}</b></div>`;
+  const win = Math.round(m.win_prob * 100);
+  return `<section class="card"><div class="ch mh"><h2>Matchup vs ${esc(them)}</h2><span class="big">${win}%</span></div>
+    <div class="meta">to win${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to beat the league median` : ""}</div>
+    <div class="winbar" role="img" aria-label="${win}% to win"><i style="width:${win}%"></i></div>
+    ${row(me, m.my_mean, m.my_p10, m.my_p90, "")}
+    ${row(them, m.their_mean, m.their_p10, m.their_p90, "them")}
+    ${about(`Projected points (tick) with the 10th–90th percentile range as the bar (8 weeks in 10 land inside): you ${n1(m.my_p10)}–${n1(m.my_p90)}, ${esc(them)} ${n1(m.their_p10)}–${n1(m.their_p90)}. From
+      ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set in Sleeper.
+      Each player's spread is learned from 2020+ results at his projection level; teammates and opponents in the
+      same game move together.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`)}</section>`;
+}
+
+function modelCard(m, A) {
+  const mx = m && m.matrix;
+  const accRows = A && A.positions ? Object.entries(A.positions).sort(([a], [c]) => (POS_ORDER[a] ?? 9) - (POS_ORDER[c] ?? 9)).map(([pos, a]) =>
+    `<tr><td>${esc(pos)}${a.uses_sleeper ? ' <span class="meta">Sleeper as is</span>' : ""}</td><td class="num">${n2(a.ours_mae)}</td><td class="num">${n2(a.sleeper_mae)}</td><td class="num">${n2(a.own_mae)}</td><td class="num">${a.n ?? "–"}</td></tr>`).join("") : "";
+  const acc = accRows ? `<h3>Accuracy${A.season ? ", " + esc(A.season) : ""}${A.weeks ? " Weeks " + esc(A.weeks) : ""}</h3>
+    <table class="mini"><tr><th>Pos</th><th>Ours</th><th>Sleeper</th><th>Own</th><th>Players</th></tr>${accRows}</table>
+    <p class="legend">Average points error a player (lower is better). Ours = the live design per position; Own = our model without Sleeper's projection.</p>` : "";
+  if ((!mx || !mx.importance) && !acc) return "";
+  const groups = mx && mx.importance ? Object.entries(mx.importance).map(([pos, g]) => {
+    const fs = Array.isArray(g) ? g : (g.factors || []);
+    const design = Array.isArray(g) ? "" : g.design || "";
+    return `<div class="item"><b>${esc(pos)}</b> <span class="meta">${esc(design)}${fs.length ? ": " : ""}${fs.slice(0, 5).map(f =>
+      `${esc(f.label)} ${f.points_per_sd > 0 ? "+" : ""}${n1(f.points_per_sd)}`).join(" · ")}</span></div>`;
+  }).join("") : "";
+  return fold("How players are ranked", A && A.positions ? "+ accuracy" : mx && mx.rows ? `${Math.round(mx.rows / 1000)}k games` : "", `${groups ? `<p class="meta" style="margin-top:0">A decision matrix fitted on ${(mx.rows || 0).toLocaleString()} player-games since 2020, this season weighted most.
+    Each number is the points a typical (one standard deviation) change in that factor moves a projection.</p>${groups}` : ""}${acc}`);
+}
+
+// ---- Byes & playoffs ---------------------------------------------------
+function renderByes(by) {
+  const el = document.getElementById("byes");
+  if (!by || !Array.isArray(by.weeks)) { el.innerHTML = `<section class="card"><h2>Bye clashes</h2><p class="empty">No bye data in this build.</p></section>`; return; }
+  const clashWeeks = new Set((by.clashes || []).map(c => c.week));
+  const head = `<tr><th>Player</th>${by.weeks.map(w => `<th class="${clashWeeks.has(w) ? "clash" : w >= 15 ? "po" : ""}">W${w}</th>`).join("")}</tr>`;
+  const rows = (by.rows || []).map(r => `<tr class="${r.starter ? "" : "bench"}"><td>${esc(abbr(r.name))}<br><span class="meta">${esc(r.pos)}</span></td>${
+    (r.cells || []).map(c => c.bye ? `<td class="bye">BYE</td>` : `<td class="${c.week >= 15 ? "po" : ""}">${esc(c.opp)}</td>`).join("")}</tr>`).join("");
+  const clashes = (by.clashes || []).length ? by.clashes.map(c => `<div class="flag high">${esc(c.text)}</div>`).join("")
+    : `<p class="empty">No weeks with two or more starters on bye.</p>`;
+  el.innerHTML = `
+    <section class="card"><div class="ch"><h2>Bye clashes</h2><span class="meta">${(by.clashes || []).length ? by.clashes.length + " week" + (by.clashes.length > 1 ? "s" : "") : "none"}</span></div>${clashes}
+      <p class="legend">Starters = suggested lineup plus your current Sleeper starters. Check before any waiver bid.</p></section>
+    <section class="card"><div class="ch"><h2>Weeks ${esc(by.weeks[0])}–17</h2><span class="meta">playoffs shaded</span></div>
+      <div class="gridwrap"><table class="grid">${head}${rows}</table></div>
+      <p class="legend">Weeks 15–17 (shaded blue) are the fantasy playoffs; a red week header is a bye clash. Grey names are bench players.</p></section>`;
+}
+
+// ---- Waivers -------------------------------------------------------------
+function avail(a) {
+  if (!a) return "";
+  return a.status === "free_agent" ? chip("Free agent now", "good") : chip(`Waivers${a.clears_sast ? " · clears " + esc(a.clears_sast) : ""}`);
+}
+
+function bidLine(bd, pos) {
+  if (!bd) return "";
+  const comps = (bd.comparables || []).map(c => `${esc(c.name)} (${esc(c.season)} W${esc(c.week)}, $${esc(c.bid)})`).join(", ");
+  return `<div class="item" style="border-top:0"><b>Bid ${money(bd.suggested)}</b> · likely winning bid ~${money(bd.likely)}
+      ${bd.range ? `<span class="meta">(range ${money(bd.range[0])}–${money(bd.range[1])})</span>` : ""}
+      ${bd.pct_of_past_wins_at_or_below != null ? `<div class="meta">${money(bd.suggested)} is at or above ${esc(bd.pct_of_past_wins_at_or_below)}% of past winning ${esc(pos)} bids in this league · ${esc(bd.outbid_by)} other teams have more than ${money(bd.suggested)} left</div>` : ""}
+      ${bd.short_of_likely ? `<div class="flag medium">The likely winning bid is more than you have left</div>` : ""}
+      ${comps ? `<div class="meta">Closest past claims: ${comps}</div>` : ""}</div>`;
+}
+
+// The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
+function planCard(P, w) {
+  const steps = (P.steps || []).slice().sort((a, c) => (a.order ?? 0) - (c.order ?? 0));
+  const li = s => {
+    const add = s.add || {};
+    const now = s.kind === "now";
+    const gains = [isNum(s.gain_week) ? `${plus(s.gain_week)} this week` : "", isNum(s.gain_ros) ? `${plus(s.gain_ros)}/wk rest of season` : "",
+      isNum(s.this_week) ? `projects ${n1(s.this_week)}` : ""].filter(Boolean).join(" · ");
+    return `<li class="plan-step${s.fallback_of != null ? " fallback" : ""}"><span class="ord">${esc(s.order ?? "")}</span>
+      <div style="min-width:0"><div class="act">${now ? "Add" : "Claim"} ${esc(add.name || "?")}${now ? " now" : ""} <span class="meta">${esc(add.pos || "")} ${esc(add.team || "")}</span></div>
+        <div class="meta">${s.drop ? `drop <span class="drop">${esc(s.drop.name)}</span> ${esc(s.drop.pos || "")}` : "no drop needed"}</div>
+        ${gains ? `<div class="meta tn">${gains}</div>` : ""}
+        <div class="chips">${s.fallback_of != null ? chip(`Fallback for #${esc(s.fallback_of)}`, "acc") : ""}${s.if ? chip(esc(s.if), "warn") : ""}</div>
+        ${s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}</div>
+      <div class="bidbox">${now ? `<b>Free</b><small>add in Sleeper</small>` : `<b>${money(s.bid)}</b>${isNum(s.likely) ? `<small>likely ${money(s.likely)}</small>` : ""}${isNum(s.contested) ? `<small>contested ${money(s.contested)}</small>` : ""}`}</div></li>`;
+  };
+  const outs = (P.outcomes || []).length ? `<details class="plain"><summary>What you end up with</summary>
+      <table class="mini"><tr><th>If</th><th>Start DEF</th><th>Week</th></tr>${P.outcomes.map(o => `<tr><td>${esc(o.if)}<div class="meta">${esc(o.roster || "")}</div></td>
+        <td class="num">${esc(o.start_def ?? "–")}</td><td class="num">${n1(o.week_pts)}</td></tr>`).join("")}</table></details>` : "";
+  const notes = (P.notes || []).length ? about(P.notes.map(esc).join(" "), "How claims are processed") : "";
+  return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">claims run ${esc(P.run_sast || (w.timing && w.timing.next_run_sast) || "–")} SAST</span></div>
+    <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
+      <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
+      <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
+    ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : `<p class="empty">No moves this week: nobody available beats your roster by enough.</p>`}
+    ${outs}${notes}</section>`;
+}
+
+// Without a backend plan: the best target and K/DEF advice, so the tab still leads with a decision.
+function movesFallback(w) {
+  const t = (w.targets || [])[0];
+  const adv = [["Defense", w.defense], ["Kicker", w.kicker]].filter(([, k]) => k).flatMap(([lab, k]) => (k.advice || []).filter(a => a.kind !== "hold").map(a => ({ ...a, lab })));
+  const items = [];
+  if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
+      <div class="meta tn">${plus(t.gain)}/wk rest of season${t.bid ? ` · bid ${money(t.bid.suggested)} (likely ${money(t.bid.likely)})` : ""}${t.availability?.status === "free_agent" ? " · free agent now" : ""}</div></div>`);
+  for (const a of adv) items.push(`<div class="item"><span class="badge">${a.lab === "Kicker" ? "K" : "DEF"}</span> ${esc(a.text)}</div>`);
+  const t0 = w.timing || {};
+  return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">next run ${t0.next_run_utc ? when(t0.next_run_utc) : "–"} SAST</span></div>
+    <div class="tiles t3"><div class="tile"><b>${money(w.faab_left)}</b><span>Your FAAB of ${money(w.budget)}</span></div>
+      <div class="tile"><b>${(w.league || []).find(x => x.me)?.waiver_position ?? "–"}</b><span>Your priority</span></div>
+      <div class="tile"><b>${(w.targets || []).length}</b><span>Targets</span></div></div>
+    ${items.length ? items.join("") : `<p class="empty">No move beats your roster by enough this week.</p>`}</section>`;
+}
+
+function renderWaivers(w, b) {
+  const el = document.getElementById("waivers");
+  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No waiver data in this build.</p></section>`; return; }
+  const t = w.timing || {};
+  const lg = w.league || [];
+  const me = lg.find(x => x.me) || {};
+  const moves = w.plan && typeof w.plan === "object" ? planCard(w.plan, w) : movesFallback(w);
+
+  const tg = w.targets || [];
+  const tgtRow = x => {
+    const s = isNum(x.sleeper_pts) ? ` (Slp ${n1(x.sleeper_pts)})` : "";
+    return `<details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}</span>
+        <span class="meta" style="display:block">${esc(x.pos)} ${esc(x.team)} · for <span class="drop">${esc(x.drop?.name || "?")}</span> · ${n1(x.this_week)}${s} this wk</span>
+        <span class="chips" style="margin:2px 0 0">${avail(x.availability)}</span></span>
+      <span class="pts"><span class="v"><b>${plus(x.gain)}</b><small>/wk · bid ${x.bid ? money(x.bid.suggested) : "–"}</small></span><span class="chev"></span></span></summary>
+      <div class="rowbody">
+        <div class="tiles"><div class="tile"><b>${pct(x.share_l4)}</b><span>Target share L4</span></div><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div>
+          <div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div><div class="tile"><b>${n1(x.playoff_avg)}</b><span>Playoff avg</span></div></div>
+        <div class="meta"><b>Add ${esc(x.name)}, drop ${esc(x.drop?.name || "?")}</b>: ${plus(x.gain)} pts a week rest of season${isNum(x.sleeper_pts) ? ` · Sleeper projects ${n1(x.sleeper_pts)} this week` : ""}</div>
+        ${x.trending_adds ? `<div class="meta"><b>${Number(x.trending_adds).toLocaleString()}</b> Sleeper users added him in the last 24h</div>` : ""}
+        ${x.experts ? `<div class="meta">Experts ${esc(x.experts.weekly || "–")} this week, ${esc(x.experts.ros || "–")} rest of season</div>` : ""}
+        <div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "already taken"} · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}${x.injury ? ` · <b>${esc(x.injury)}</b>` : ""}</div>
+        ${x.availability?.why ? `<div class="meta">${esc(x.availability.why)}</div>` : ""}
+        ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
+        ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
+        ${bidLine(x.bid, x.pos)}
+        ${x.news_url ? `<a class="btn" href="${esc(x.news_url)}" target="_blank" rel="noopener">News for ${esc(x.name)} ↗</a>` : ""}</div></details>`;
+  };
+  const targets = `<section class="card"><div class="ch"><h2>Targets</h2><span class="meta">RB / WR / TE · gain over the drop</span></div>
+    ${tg.length ? `<div class="list">${tg.map(tgtRow).join("")}</div>` : `<p class="empty">No free agent beats your weakest RB/WR/TE by 0.5+ points a week.</p>`}
+    ${about("Ranked by rest-of-season points a week over the player you'd drop (playoff weeks count 1.5×). Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now. Tap a player for his numbers, bye, playoff opponents and bid detail.")}</section>`;
+
+  const dem = w.returns_demoted || [];
+  const demoted = dem.length ? fold("Pushed down by returns", `${dem.length} player${dem.length > 1 ? "s" : ""}`, dem.map(d =>
+    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk rest of season (${n1(d.ros_before_returns)} before the return)</span>
+      <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
+
+  const dc = w.drop_candidates || [];
+  const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", dc.length ? dc.map(d =>
+    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`);
+
+  const kd = (label, k, pos) => {
+    if (!k) return "";
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const advice = (k.advice || []).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
+    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div></td>
+      <td class="num">${n1(c[key])}${key === "this_week" && isNum(c.sleeper_pts) ? `<div class="meta">Slp ${n1(c.sleeper_pts)}</div>` : ""}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
+    const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
+    const act = (k.advice || []).find(a => a.kind !== "hold");
+    const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
+    return fold(label, sum, `${mine}${advice}${rec}
+      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).map(c => row(c, "this_week")).join("")}</table>
+      <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${(k.pivot || []).map(c => row(c, "ros")).join("")}</table>
+      <p class="legend">${pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points." : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers."} Rest of season counts playoff weeks 1.5×.</p>`);
+  };
+
+  const league = fold("League FAAB", `you ${money(w.faab_left)} · avg ${money(w.avg_faab_left)}`, `
+      <div class="tiles"><div class="tile"><b>${money(w.faab_left)}</b><span>Your FAAB of ${money(w.budget)}</span></div>
+        <div class="tile"><b>${money(w.avg_faab_left)}</b><span>League avg left</span></div>
+        <div class="tile"><b>${me.waiver_position ?? "–"}</b><span>Your priority</span></div>
+        <div class="tile"><b>${w.bid_model?.claims ?? "–"}</b><span>Past claims used</span></div></div>
+      <table class="mini"><tr><th>Team</th><th>Left</th><th>Prio</th></tr>${lg.map(x => `<tr class="${x.me ? "me" : ""}"><td>${esc(x.team)}
+        ${(x.recent_adds || []).length ? `<div class="meta">${x.recent_adds.slice(0, 3).map(a => `${esc(a.name)}${a.bid != null ? " $" + esc(a.bid) : " (FA)"}`).join(", ")}</div>` : ""}</td>
+        <td class="num">${money(x.faab_left)}</td><td class="num">${x.waiver_position ?? "–"}</td></tr>`).join("")}</table>
+      <p class="legend">Recent adds are from the last two weeks. ${esc(w.bid_model?.note || "")}</p>`);
+
+  const sched = fold("Waiver schedule", t.next_run_utc ? `next ${short(t.next_run_utc)}` : "", `<div class="big" style="font-size:var(--fs-l)">${when(t.next_run_utc) || "–"} SAST</div>
+      <div class="meta">${t.next_run_utc === t.next_main_run_utc ? "Main weekly run" : `Daily run · main run ${when(t.next_main_run_utc)} SAST`}.
+        Runs ${(t.run_days_pt || []).join(", ")} at 07:00 Pacific. Dropped players wait ${esc(t.clear_days ?? 1)} day on waivers.</div>`);
+
+  el.innerHTML = moves + targets + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
+}
+
+// ---- Wrap --------------------------------------------------------------
+function renderWrap(w) {
+  const el = document.getElementById("wrap");
+  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
+  const L = w.lineup || {};
+  const res = L.result ? `You ${L.result} ${n1(L.started_points)}–${n1(L.opponent_points)}${L.opponent ? " vs " + L.opponent : ""}` : "";
+  const sign = x => x == null ? "" : (x > 0 ? "+" : "") + (+x).toFixed(1);
+  const head = `<section class="card"><div class="ch"><h2>Week ${esc(w.week)} wrap</h2></div><div class="big">${esc(res)}</div>
+    <div class="tiles">
+      <div class="tile"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
+      <div class="tile"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
+      <div class="tile"><b>${n1(L.best_points)}</b><span>Best possible</span></div>
+      <div class="tile"><b>${n1(L.left_on_bench)}</b><span>Left on bench</span></div>
+    </div></section>`;
+  const scen = (w.scenarios || []).length ? `<section class="card"><div class="ch"><h2>Scenarios</h2></div>${w.scenarios.map(x => `<div class="item">${esc(x)}</div>`).join("")}</section>` : "";
+  const players = [...(w.players || [])].sort((a, c) => (c.started - a.started) || ((POS_ORDER[a.pos] ?? 9) - (POS_ORDER[c.pos] ?? 9)));
+  const rows = players.map(p => {
+    const ls = p.lesson || {};
+    const miss = ls.miss;
+    const big = miss != null && Math.abs(miss) >= 3;
+    const lvl = miss == null || !big ? "info" : miss > 0 ? "good" : "medium";
+    return `<details class="row noslot"${big ? " open" : ""}><summary>
+      <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span><span class="badge">${esc(p.pos || "")}</span>${p.started ? '<span class="badge start">STARTED</span>' : ""}</span>
+        <span class="meta" style="display:block">projected ${p.projected == null ? "–" : n1(p.projected)}${big ? ` · ${chip(sign(miss), miss > 0 ? "up" : "down")}` : ""}</span></span>
+      <span class="pts"><span class="v"><b>${n1(p.actual)}</b><small>scored</small></span><span class="chev"></span></span></summary>
+      <div class="rowbody"><div class="flag ${lvl}">${esc(ls.text)}</div>${ls.watch ? `<div class="meta" style="margin-top:4px">Next: ${esc(ls.watch)}</div>` : ""}</div></details>`;
+  }).join("");
+  const acc = Object.entries(w.accuracy || {}).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("");
+  const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
+  const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson?.text)}</div></div>`).join("");
+  const exps = w.experiments || [];
+  const recs = exps.filter(e => e.recommend);
+  const others = exps.filter(e => !e.recommend).slice(0, 5);
+  const f1 = x => x == null ? "–" : (+x).toFixed(1);
+  const sgn2 = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
+  // One window: gain in % of error, ± its standard error (paired, clustered by game) and z; green past 2 SE.
+  const win = (e, k) => {
+    const g = e.gain_pct[k], se = e.se_pct ? e.se_pct[k] : undefined, z = e.z ? e.z[k] : undefined;
+    if (se === undefined) return `${g > 0 ? g + "% more" : Math.abs(g) + "% less"} accurate (${esc(k)})`;
+    const col = z != null && z > 2 ? "color:var(--good);font-weight:600" : z != null && z < -2 ? "color:var(--bad)" : "";
+    return `<span style="${col}">${sgn2(g)}% ± ${se == null ? "?" : (+se).toFixed(2)}% · z ${z == null ? "–" : f1(z)}</span> ${esc(k)}`;
+  };
+  const expRow = e => `<div class="item"><b>${esc(e.change)}</b><div class="meta">${e.se_pct ? "Accuracy change: " : "Would have been "}${Object.keys(e.gain_pct || {}).map(k => win(e, k)).join(e.se_pct ? "<br>" : ", ")}</div>${e.significant && e.valid && !e.recommend ? `<div class="meta">${e.gain_pct["last 4 weeks"] < 0 ? "Clears 2 standard errors over the season but did worse in the last 4 weeks." : "Clears 2 standard errors but the gain is too small to be worth a change."}</div>` : ""}</div>`;
+  const C = w.control;
+  const ctrl = C && C.stats && C.stats["season so far"] ? `<div class="flag ${C.valid ? "info" : "high"}">Control (no change): ${Object.entries(C.stats).map(([k, s]) => `${sgn2(s.gain_pct)}% ± ${s.se_pct == null ? "?" : (+s.se_pct).toFixed(2)}% ${esc(k)}`).join(", ")}${C.valid ? ": the comparison is sound." : ": not zero, so the comparison is broken and nothing is recommended."}</div>` : "";
+  const S = w.scorecard;
+  let card = "";
+  if (S && S.overall) {
+    const O = S.overall;
+    const pm = (b, se) => b == null ? "–" : `${b > 0 ? "+" : b < 0 ? "−" : ""}${Math.abs(b).toFixed(1)} ± ${se == null ? "?" : (+se).toFixed(1)}`;
+    const gap = z => z != null && Math.abs(z) >= 2 ? "color:var(--bad);font-weight:600" : "";
+    const pos = S.positions || {};
+    const hasRange = Object.values(pos).some(p => p.below_p10);
+    const prow = ([ps, p]) => `<tr><td>${esc(ps)}</td><td class="num">${p.n}</td><td class="num" style="${gap(p.bias_z)}">${pm(p.bias, p.bias_se)}</td><td class="num">${f1(p.mae)}</td>${hasRange ? `<td class="num">${p.below_p10 ? Math.round(p.below_p10.share * 100) + "/" + Math.round(p.above_p90.share * 100) + "%" : "–"}</td>` : ""}</tr>`;
+    const warns = S.warnings || [];
+    const warn = warns.length ? warns.map(x => `<div class="flag medium">${esc(x.message)}<div class="meta">${esc(x.revisit)}</div></div>`).join("")
+      : `<p class="meta">${S.weeks_graded >= 3 ? "No gap of 2+ standard errors: projections look calibrated." : "Warnings start once 3 weeks are graded."}</p>`;
+    const B = O.brier;
+    card = fold("Scorecard", `${S.weeks_graded} weeks graded${warns.length ? ` · ${warns.length} warning${warns.length > 1 ? "s" : ""}` : ""}`, `
+      <div class="tiles">
+        <div class="tile"><b>${S.weeks_graded}</b><span>Weeks graded</span></div>
+        <div class="tile"><b>${pm(O.bias, O.bias_se)}</b><span>Actual − projected</span></div>
+        <div class="tile"><b>${f1(O.mae)}</b><span>Error a player</span></div>
+        <div class="tile"><b>${B ? B.model.toFixed(3) : "–"}</b><span>Play/sit Brier${B ? " (all play " + B.everyone_plays.toFixed(3) + ")" : ""}</span></div>
+      </div>
+      ${warn}
+      <table class="mini"><tr><th>Pos</th><th>Players</th><th>Actual − proj</th><th>Error</th>${hasRange ? "<th>Below/above range</th>" : ""}</tr>${Object.entries(pos).map(prow).join("")}</table>
+      <p class="legend">Weeks ${S.weeks && S.weeks.length ? S.weeks[0] + "–" + S.weeks[S.weeks.length - 1] : ""}: what the board would have shown before kickoff (chance of playing × points if he plays) against what each player scored, players who sat counting 0. ± is one standard error, clustered by game; red marks a gap of 2+. Brier scores the chance of playing; lower is better, and "all play" is the score for assuming everyone plays.</p>`, warns.length > 0);
+  }
+  // Champion and challengers (scripts/challengers.py).
+  const CH = w.challengers;
+  let chal = "";
+  if (CH && CH.error) chal = fold("Challengers", "not scored", `<div class="flag medium">Not scored this week (${esc(CH.error)}).</div>`);
+  else if (CH && CH.table) {
+    const R = CH.rule || {};
+    const top = CH.table.filter(x => x.gain_pct != null).sort((a, b) => (b.z ?? -99) - (a.z ?? -99));
+    const shown = top.filter(x => x.eligible || x.watch).concat(top.filter(x => !x.eligible && !x.watch).slice(0, 4));
+    const crow = x => `<tr class="${x.eligible ? "me" : ""}"><td>${esc(x.pos)}</td><td style="overflow-wrap:anywhere">${esc(x.challenger)}${x.eligible ? " <b>promote</b>" : x.watch ? " <i>watch</i>" : ""}</td>
+      <td class="num">${sgn2(x.gain_pct)}% ± ${x.se_pct == null ? "?" : (+x.se_pct).toFixed(2)}</td><td class="num">${f1(x.z)}</td><td class="num">${x.last4_gain_pct == null ? "–" : sgn2(x.last4_gain_pct) + "%"}</td></tr>`;
+    const promos = (CH.promotions || []).map(p => `<div class="flag medium">${esc(p.pos)}: ${esc(p.to)} beats ${esc(p.from)} and qualifies to replace it.</div>`).join("");
+    const nWatch = top.filter(x => x.watch && !x.eligible).length;
+    chal = fold("Challengers", `${(CH.promotions || []).length ? CH.promotions.length + " to promote" : "no promotion"}${nWatch ? ` · ${nWatch} on watch` : ""}`, `
+      <div class="meta">Live designs: ${Object.entries(CH.champions || {}).map(([p, d]) => `${esc(p)} ${esc(d)}`).join(" · ")}</div>
+      ${promos}
+      ${shown.length ? `<table class="mini"><tr><th>Pos</th><th>Challenger</th><th>Season</th><th>z</th><th>Last 4</th></tr>${shown.map(crow).join("")}</table>` : `<p class="empty">No challenger scored yet.</p>`}
+      <p class="legend">Each challenger is the live design plus one group of variables (form against the matchup, usage trends, man/zone coverage, team situation), re-run week by week on exactly the same players. Season = less error than the live design, in % of its error, ± one standard error (paired, clustered by game). <i>Watch</i>: ahead by ${R.watch_se ?? 1}+ standard error. <b>Promote</b>: ahead by more than ${R.se_threshold ?? 2} and ${R.min_gain_pct ?? 0.5}%+, ahead over the last ${R.recent_weeks ?? 4} weeks and without its best week, after ${R.min_weeks ?? 4}+ graded weeks.</p>`, (CH.promotions || []).length > 0);
+  }
+  const ideas = (w.ideas || []).filter(i => i.idea).map(i => `<div class="item"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
+      <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
+  el.innerHTML = head + scen
+    + `<section class="card"><div class="ch"><h2>Your players</h2><span class="meta">big misses open</span></div><div class="list">${rows}</div>
+        <p class="legend">Projections are what the board would have shown before kickoff; actuals are Sleeper's league scoring. Tap a player for the reason.</p></section>`
+    + (misses ? fold("Biggest misses league-wide", `${(w.biggest_misses || []).length} players`, misses) : "")
+    + fold("Accuracy this week", "board vs Sleeper", `<table class="mini"><tr><th>Pos</th><th>Players</th><th>Board error</th><th>Sleeper error</th></tr>${acc}</table>
+        ${reasons ? `<h3>Where the error came from</h3>${reasons}` : ""}<p class="legend">Mean absolute error in points for players who played and were projected 5+.</p>`)
+    + card + chal
+    + fold("Model suggestions", recs.length ? `${recs.length} recommended` : "none recommended", `
+        ${recs.length ? recs.map(expRow).join("") : `<p class="empty">${w.control ? "No change beat the current model by more than 2 standard errors over the season so far without doing worse in the last 4 weeks." : "No change beat the current model by 1%+ in both the last 4 weeks and the season so far."}</p>`}
+        ${others.length ? `<h3>Tested, not recommended</h3>${others.map(expRow).join("")}` : ""}
+        ${ctrl}
+        ${ideas ? `<h3>Ideas the data can't test yet</h3>${ideas}` : ""}
+        <p class="legend">${w.control ? "Accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players. ± is one standard error, paired and clustered by game; z is the change in standard errors, green past 2. Recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks."
+          : "Predicted improvement = how much more accurate the change would have been, re-run week by week on games it hadn't seen. Recommended only when it helps by 1%+ in both windows."}</p>`, recs.length > 0);
+}
+
+// ---- League ------------------------------------------------------------
 function renderLeague(L, Kp) {
   const btn = document.querySelector('nav [data-tab="league"]');
   const el = document.getElementById("league");
@@ -302,270 +828,58 @@ function renderLeague(L, Kp) {
   const keep = Kp && Kp.mine && Kp.mine.length ? keepersCard(Kp) : "";
   if (!odds && !keep) {
     btn.hidden = true; el.innerHTML = "";
-    if (btn.getAttribute("aria-selected") === "true") document.querySelector('nav [data-tab="week"]').click();
+    if (btn.getAttribute("aria-selected") === "true") showTab("week");
     return;
   }
   btn.hidden = false;
   el.innerHTML = odds + keep;
+  try { if ((location.hash.slice(1) || localStorage.getItem("tab")) === "league") showTab("league"); } catch (e) {}
 }
 
-// Keeper values for next season: projected points above replacement minus the pick each one costs.
 function keepersCard(K) {
   const best = new Set(K.best || []);
   const sg = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(0);
   const rows = K.mine.map(x => `<tr class="${best.has(x.id) ? "me" : ""}"><td class="lt">${best.has(x.id) ? "★ " : ""}${esc(x.name)}
-      <div class="meta">${esc(x.pos)}${x.team ? " " + esc(x.team) : ""} · ${x.cost_round ? "costs round " + x.cost_round : "can't be kept"}${x.dynasty ? " · dynasty " + esc(x.dynasty) : ""}</div></td>
+      <div class="meta">${esc(x.pos)}${x.team ? " " + esc(x.team) : ""} · ${x.cost_round ? "costs round " + esc(x.cost_round) : "can't be kept"}${x.dynasty ? " · dynasty " + esc(x.dynasty) : ""}</div></td>
       <td class="num">${n1(x.ppg)}<div class="meta">${x.games ?? 0} g</div></td>
       <td class="num">${x.proj_pts == null ? "–" : Math.round(x.proj_pts)}</td>
       <td class="num"><b>${sg(x.value)}</b>${x.sd != null ? `<div class="meta">±${Math.round(x.sd)}</div>` : ""}</td></tr>`).join("");
-  const why = K.mine.filter(x => best.has(x.id)).map(x => `<div class="swap"><b>${esc(x.name)}</b>
-      <div class="meta">${esc(x.cost_why || "")} · ${Math.round(x.par)} pts above replacement expected vs ${Math.round(x.pick_value)} for that pick</div></div>`).join("");
-  const league = (K.league || []).map(t => `<div class="${t.me ? "change" : "meta"}">${esc(t.team)}: ${t.best.map(b =>
-      `${esc(b.name)} (rd ${b.cost_round}, ${sg(b.value)})`).join(", ") || "–"}</div>`).join("");
-  return `<section class="card"><h2>Keepers for ${esc(K.season)}</h2>
-      <table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table>
-      ${why ? `<h3>Your best ${K.keep || 2}</h3>${why}` : ""}
-      ${league ? `<details class="why"><summary>Every team's best ${K.keep || 2}</summary>${league}</details>` : ""}
-      <p class="legend">Proj = projected Weeks 1–14 points next season from this season's points a game, games and age.
-      Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. ${esc(K.rule || "")}</p></section>`;
+  const why = K.mine.filter(x => best.has(x.id)).map(x => `<div class="item"><b>${esc(x.name)}</b>
+      <div class="meta">${esc(x.cost_why || "")}${isNum(x.par) ? ` · ${Math.round(x.par)} pts above replacement expected vs ${Math.round(x.pick_value ?? 0)} for that pick` : ""}</div></div>`).join("");
+  const league = (K.league || []).map(t => `<div class="${t.me ? "" : "meta"}" style="padding:4px 0">${esc(t.team)}: ${(t.best || []).map(b =>
+      `${esc(b.name)} (rd ${esc(b.cost_round)}, ${sg(b.value)})`).join(", ") || "–"}</div>`).join("");
+  const top = K.mine.filter(x => best.has(x.id)).map(x => esc(abbr(x.name))).join(", ");
+  return `<section class="card"><div class="ch"><h2>Keepers for ${esc(K.season)}</h2><span class="meta">${top ? "keep " + top : ""}</span></div>
+      ${why ? `<h3 style="margin-top:0">Your best ${K.keep || 2}</h3>${why}` : ""}
+      <details class="plain"><summary>All your players</summary>
+      <table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table></details>
+      ${league ? `<details class="plain"><summary>Every team's best ${K.keep || 2}</summary>${league}</details>` : ""}
+      ${about(`Proj = projected Weeks 1–14 points next season from this season's points a game, games and age.
+      Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. ${esc(K.rule || "")}`)}</section>`;
 }
 
 function leagueOdds(L) {
   const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
-  const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rk">${x.rank_now}</span> ${esc(x.team)}
-      <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now)} pts</div></td>
+  const me = L.teams.find(x => x.me);
+  const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rk">${esc(x.rank_now)}</span> ${esc(x.team)}
+      <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now ?? 0)} pts</div></td>
       <td class="num">${n1(x.wins)}</td><td class="num">${p0(x.playoff_prob)}</td><td class="num">${p0(x.bye_prob)}</td><td class="num">${p0(x.title_prob)}</td></tr>`).join("");
   const swing = (L.swing || []).map(s => {
     const d = s.playoff_if_win != null && s.playoff_if_lose != null ? s.playoff_if_win - s.playoff_if_lose : null;
-    return `<div class="swap"><div class="prow"><b>Week ${s.week} vs ${esc(s.opponent_name || "Roster " + s.opponent)}</b><span class="meta" style="white-space:nowrap">${p0(s.win_prob)} to win</span></div>
+    return `<div class="item"><div class="winline"><b>Week ${esc(s.week)} vs ${esc(s.opponent_name || "Roster " + s.opponent)}</b><span class="meta" style="white-space:nowrap">${p0(s.win_prob)} to win</span></div>
       <div class="meta">Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}</div></div>`;
   }).join("");
   const bt = L.backtest;
   const skill = bt && bt.skill_all_weeks ? ` Tested on 2023–2025, scoring each week's odds on how the season ended: ${["playoff", "bye", "title"].map(k => `${k} odds ${bt.skill_all_weeks[k] > 0 ? "+" : ""}${Math.round(bt.skill_all_weeks[k] * 100)}%`).join(", ")} better (Brier) than naive odds.` : "";
-  return `<section class="card"><h2>Playoff odds</h2>
-      <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th></tr>${rows}</table>
-      <p class="legend">Wins = projected final wins, median games included (each week every team also plays the league median). Top ${L.playoff_teams} make the playoffs from Week ${L.playoff_week_start}; ties broken on points for.
-      From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}</p></section>
-    ${swing ? `<section class="card"><h2>Your remaining weeks</h2>${swing}<p class="legend">Your playoff and title odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
-}
-
-// Floor-ceiling bar: 10th to 90th percentile of his points, median marked.
-// `max` puts every bar on one scale so players can be compared at a glance.
-function rangeBar(r, max) {
-  if (!r || r.p10 == null || r.p90 == null) return "";
-  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
-  return `<div class="range"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)} points">
-      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
-    <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
-}
-
-function matchupCard(m, team) {
-  if (!m || m.win_prob == null) return "";
-  const max = Math.max(m.my_p90 || 0, m.their_p90 || 0) * 1.05 || 1;
-  const x = v => Math.max(0, Math.min(100, (v / max) * 100));
-  const row = (who, mean, lo, hi, cls) => `<div class="mrow"><span class="who">${esc(who)}</span>
-      <span class="num"><b>${n1(mean)}</b> <span class="meta">${n1(lo)}–${n1(hi)}</span></span></div>
-    <div class="span ${cls}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i><b style="left:${x(mean)}%"></b></div>`;
-  const win = Math.round(m.win_prob * 100);
-  return `<section class="card"><h2>Matchup vs ${esc(m.opponent || "opponent")}</h2>
-    <div class="winline"><span class="big">${win}% to win</span>
-      ${m.beat_median_prob != null ? `<span class="meta">${pct(m.beat_median_prob)} to beat the league median</span>` : ""}</div>
-    <div class="winbar" role="img" aria-label="${win}% to win"><i style="width:${win}%"></i></div>
-    ${row((team && team.name) || "You", m.my_mean, m.my_p10, m.my_p90, "")}
-    ${row(m.opponent || "Opponent", m.their_mean, m.their_p10, m.their_p90, "them")}
-    <p class="legend">Projected points with the 10th–90th percentile range (8 weeks in 10 land inside), from
-      ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set in Sleeper.
-      Each player's spread is learned from 2020+ results at his projection level; teammates and opponents in the
-      same game move together.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}</p></section>`;
-}
-
-function renderWrap(w) {
-  const el = document.getElementById("wrap");
-  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
-  const L = w.lineup;
-  const res = L.result ? `You ${L.result} ${n1(L.started_points)}–${n1(L.opponent_points)}${L.opponent ? " vs " + esc(L.opponent) : ""}` : "";
-  const sign = x => x == null ? "" : (x > 0 ? "+" : "") + x.toFixed(1);
-  const head = `<section class="card"><h2>Week ${w.week} wrap</h2><div class="big">${esc(res)}</div>
-    <div class="stats" style="margin-top:8px">
-      <div class="stat"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
-      <div class="stat"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
-      <div class="stat"><b>${n1(L.best_points)}</b><span>Best possible</span></div>
-      <div class="stat"><b>${n1(L.left_on_bench)}</b><span>Left on bench</span></div>
-    </div></section>`;
-  const scen = w.scenarios.length ? `<section class="card"><h2>Scenarios</h2>${w.scenarios.map(x => `<div class="swap">${esc(x)}</div>`).join("")}</section>` : "";
-  const order = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
-  const players = [...w.players].sort((a, c) => (c.started - a.started) || (order[a.pos] - order[c.pos]));
-  const cards = players.map(p => {
-    const miss = p.lesson.miss;
-    const lvl = miss == null ? "info" : Math.abs(miss) < 3 ? "info" : miss > 0 ? "good" : "medium";
-    return `<div class="player"><div class="prow"><div class="pname">${esc(p.name)} <span class="badge">${esc(p.pos || "")}</span>${p.started ? '<span class="badge start">STARTED</span>' : ""}</div>
-      <div class="num"><b>${n1(p.actual)}</b> <span class="meta">vs ${p.projected == null ? "–" : n1(p.projected)}${miss != null && Math.abs(miss) >= 3 ? " (" + sign(miss) + ")" : ""}</span></div></div>
-      <div class="flag ${lvl}">${esc(p.lesson.text)}</div>${p.lesson.watch ? `<div class="meta">Next: ${esc(p.lesson.watch)}</div>` : ""}</div>`;
-  }).join("");
-  const acc = Object.entries(w.accuracy).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td><td class="num">${n1(a.sleeper_mae)}</td></tr>`).join("");
-  const reasons = Object.entries(w.error_by_reason_pct).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
-  const misses = w.biggest_misses.map(m => `<div class="swap"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson.text)}</div></div>`).join("");
-  const recs = w.experiments.filter(e => e.recommend);
-  const others = w.experiments.filter(e => !e.recommend).slice(0, 5);
-  const f1 = x => x == null ? "–" : (+x).toFixed(1);
-  const sgn = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
-  // One window: gain in % of error, ± its standard error (paired, clustered by game) and z; green past 2 SE.
-  const win = (e, k) => {
-    const g = e.gain_pct[k], se = e.se_pct ? e.se_pct[k] : undefined, z = e.z ? e.z[k] : undefined;
-    if (se === undefined) return `${g > 0 ? g + "% more" : Math.abs(g) + "% less"} accurate (${esc(k)})`;
-    const col = z != null && z > 2 ? "color:var(--start);font-weight:600" : z != null && z < -2 ? "color:var(--high)" : "";
-    return `<span style="${col}">${sgn(g)}% ± ${se == null ? "?" : (+se).toFixed(2)}% · z ${z == null ? "–" : f1(z)}</span> ${esc(k)}`;
-  };
-  const expRow = e => `<div class="swap"><b>${esc(e.change)}</b><div class="meta">${e.se_pct ? "Accuracy change: " : "Would have been "}${Object.keys(e.gain_pct).map(k => win(e, k)).join(e.se_pct ? "<br>" : ", ")}</div>${e.significant && e.valid && !e.recommend ? `<div class="meta">${e.gain_pct["last 4 weeks"] < 0 ? "Clears 2 standard errors over the season but did worse in the last 4 weeks." : "Clears 2 standard errors but the gain is too small to be worth a change."}</div>` : ""}</div>`;
-  const C = w.control;
-  const ctrl = C && C.stats && C.stats["season so far"] ? `<div class="flag ${C.valid ? "info" : "high"}">Control (no change): ${Object.entries(C.stats).map(([k, s]) => `${sgn(s.gain_pct)}% ± ${s.se_pct == null ? "?" : (+s.se_pct).toFixed(2)}% ${esc(k)}`).join(", ")}${C.valid ? ": the comparison is sound." : ": not zero, so the comparison is broken and nothing is recommended."}</div>` : "";
-  const S = w.scorecard;
-  let card = "";
-  if (S && S.overall) {
-    const O = S.overall;
-    const pm = (b, se) => b == null ? "–" : `${b > 0 ? "+" : b < 0 ? "−" : ""}${Math.abs(b).toFixed(1)} ± ${se == null ? "?" : (+se).toFixed(1)}`;
-    const gap = z => z != null && Math.abs(z) >= 2 ? "color:var(--high);font-weight:600" : "";
-    const hasRange = Object.values(S.positions).some(p => p.below_p10);
-    const prow = ([pos, p]) => `<tr><td>${esc(pos)}</td><td class="num">${p.n}</td><td class="num" style="${gap(p.bias_z)}">${pm(p.bias, p.bias_se)}</td><td class="num">${f1(p.mae)}</td>${hasRange ? `<td class="num">${p.below_p10 ? Math.round(p.below_p10.share * 100) + "/" + Math.round(p.above_p90.share * 100) + "%" : "–"}</td>` : ""}</tr>`;
-    const warn = S.warnings.length ? S.warnings.map(x => `<div class="flag medium">${esc(x.message)}<div class="meta">${esc(x.revisit)}</div></div>`).join("")
-      : `<p class="meta">${S.weeks_graded >= 3 ? "No gap of 2+ standard errors: projections look calibrated." : "Warnings start once 3 weeks are graded."}</p>`;
-    const B = O.brier;
-    card = `<section class="card"><h2>Scorecard</h2>
-      <div class="stats">
-        <div class="stat"><b>${S.weeks_graded}</b><span>Weeks graded</span></div>
-        <div class="stat"><b>${pm(O.bias, O.bias_se)}</b><span>Actual − projected</span></div>
-        <div class="stat"><b>${f1(O.mae)}</b><span>Error a player</span></div>
-        <div class="stat"><b>${B ? B.model.toFixed(3) : "–"}</b><span>Play/sit Brier${B ? " (all play " + B.everyone_plays.toFixed(3) + ")" : ""}</span></div>
-      </div>
-      ${warn}
-      <table class="mini"><tr><th>Pos</th><th>Players</th><th>Actual − proj</th><th>Error</th>${hasRange ? "<th>Below/above range</th>" : ""}</tr>${Object.entries(S.positions).map(prow).join("")}</table>
-      <p class="legend">Weeks ${S.weeks.length ? S.weeks[0] + "–" + S.weeks[S.weeks.length - 1] : ""}: what the board would have shown before kickoff (chance of playing × points if he plays) against what each player scored, players who sat counting 0. ± is one standard error, clustered by game; red marks a gap of 2+. Brier scores the chance of playing; lower is better, and "all play" is the score for assuming everyone plays.</p></section>`;
-  }
-  // Champion and challengers (scripts/challengers.py): the live design per position against
-  // one-change challengers, on identical rows; 1 SE = watch, 2 SE + 0.5% + last 4 weeks = promote.
-  const CH = w.challengers;
-  let chal = "";
-  if (CH && CH.error) chal = `<section class="card"><h2>Challengers</h2><div class="flag medium">Not scored this week (${esc(CH.error)}).</div></section>`;
-  else if (CH && CH.table) {
-    const R = CH.rule || {};
-    const top = CH.table.filter(x => x.gain_pct != null).sort((a, b) => (b.z ?? -99) - (a.z ?? -99));
-    const shown = top.filter(x => x.eligible || x.watch).concat(top.filter(x => !x.eligible && !x.watch).slice(0, 4));
-    const crow = x => `<tr class="${x.eligible ? "me" : ""}"><td>${esc(x.pos)}</td><td>${esc(x.challenger)}${x.eligible ? " <b>promote</b>" : x.watch ? " <i>watch</i>" : ""}</td>
-      <td class="num">${sgn(x.gain_pct)}% ± ${x.se_pct == null ? "?" : (+x.se_pct).toFixed(2)}</td><td class="num">${f1(x.z)}</td><td class="num">${x.last4_gain_pct == null ? "–" : sgn(x.last4_gain_pct) + "%"}</td></tr>`;
-    const promos = (CH.promotions || []).map(p => `<div class="flag medium">${esc(p.pos)}: ${esc(p.to)} beats ${esc(p.from)} and qualifies to replace it.</div>`).join("");
-    chal = `<section class="card"><h2>Challengers</h2>
-      <div class="meta">Live designs: ${Object.entries(CH.champions || {}).map(([p, d]) => `${esc(p)} ${esc(d)}`).join(" · ")}</div>
-      ${promos}
-      ${shown.length ? `<table class="mini"><tr><th>Pos</th><th>Challenger</th><th>Season</th><th>z</th><th>Last 4</th></tr>${shown.map(crow).join("")}</table>` : `<p class="empty">No challenger scored yet.</p>`}
-      <p class="legend">Each challenger is the live design plus one group of variables (form against the matchup, usage trends, man/zone coverage, team situation), re-run week by week on exactly the same players. Season = less error than the live design, in % of its error, ± one standard error (paired, clustered by game). <i>Watch</i>: ahead by ${R.watch_se ?? 1}+ standard error. <b>Promote</b>: ahead by more than ${R.se_threshold ?? 2} and ${R.min_gain_pct ?? 0.5}%+, ahead over the last ${R.recent_weeks ?? 4} weeks and without its best week, after ${R.min_weeks ?? 4}+ graded weeks.</p></section>`;
-  }
-  const ideas = w.ideas.filter(i => i.idea).map(i => `<div class="swap"><b>${esc(i.reason)}</b>: ${i.share_of_error_pct}% of this week's error. ${esc(i.idea)}.
-      <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
-  el.innerHTML = head + scen
-    + `<section class="card"><h2>Your players</h2>${cards}<p class="legend">Projections are what the board would have shown before kickoff; actuals are Sleeper's league scoring.</p></section>`
-    + `<section class="card"><h2>Biggest misses league-wide</h2>${misses}</section>`
-    + `<section class="card"><h2>Accuracy this week</h2><table class="mini"><tr><th>Pos</th><th>Players</th><th>Board error</th><th>Sleeper error</th></tr>${acc}</table>
-        <h3>Where the error came from</h3>${reasons}<p class="legend">Mean absolute error in points for players who played and were projected 5+.</p></section>`
-    + card + chal
-    + `<section class="card"><h2>Model suggestions</h2>
-        ${recs.length ? recs.map(expRow).join("") : `<p class="empty">${w.control ? "No change beat the current model by more than 2 standard errors over the season so far without doing worse in the last 4 weeks." : "No change beat the current model by 1%+ in both the last 4 weeks and the season so far."}</p>`}
-        ${others.length ? `<h3>Tested, not recommended</h3>${others.map(expRow).join("")}` : ""}
-        ${ctrl}
-        ${ideas ? `<h3>Ideas the data can't test yet</h3>${ideas}` : ""}
-        <p class="legend">${w.control ? "Accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players. ± is one standard error, paired and clustered by game; z is the change in standard errors, green past 2. Recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks."
-          : "Predicted improvement = how much more accurate the change would have been, re-run week by week on games it hadn't seen. Recommended only when it helps by 1%+ in both windows."}</p></section>`;
-}
-
-function modelCard(m) {
-  const mx = m && m.matrix;
-  if (!mx || !mx.importance) return "";
-  const groups = Object.entries(mx.importance).map(([pos, g]) => {
-    const fs = Array.isArray(g) ? g : (g.factors || []);
-    const design = Array.isArray(g) ? "" : g.design || "";
-    return `<h3>${esc(pos)}</h3><div class="meta">${esc(design)}${fs.length ? ": " : ""}${fs.slice(0, 5).map(f =>
-      `${esc(f.label)} ${f.points_per_sd > 0 ? "+" : ""}${f.points_per_sd.toFixed(1)}`).join(" · ")}</div>`;
-  }).join("");
-  return `<section class="card"><h2>How players are ranked</h2>
-    <p class="meta">A decision matrix fitted on ${mx.rows.toLocaleString()} player-games since 2020, this season weighted most.
-    Each number is the points a typical (one standard deviation) change in that factor moves a projection.</p>${groups}</section>`;
-}
-
-function avail(a) {
-  return a.status === "free_agent" ? `<span class="badge start">Free agent now</span>`
-    : `<span class="badge">Waivers · clears ${esc(a.clears_sast)}</span>`;
-}
-
-function bidLine(bd, pos) {
-  if (!bd) return "";
-  const comps = bd.comparables.map(c => `${esc(c.name)} (${c.season} W${c.week}, $${c.bid})`).join(", ");
-  return `<div class="bid"><b>Bid $${bd.suggested}</b> · likely winning bid ~$${bd.likely}
-      <span class="meta">(range $${bd.range[0]}–$${bd.range[1]})</span>
-      ${bd.pct_of_past_wins_at_or_below != null ? `<div class="meta">$${bd.suggested} is at or above ${bd.pct_of_past_wins_at_or_below}% of past winning ${esc(pos)} bids in this league · ${bd.outbid_by} other teams have more than $${bd.suggested} left</div>` : ""}
-      ${bd.short_of_likely ? `<div class="flag medium">The likely winning bid is more than you have left</div>` : ""}
-      ${comps ? `<div class="meta">Closest past claims: ${comps}</div>` : ""}</div>`;
-}
-
-function renderWaivers(w) {
-  const el = document.getElementById("waivers");
-  if (!w) { el.innerHTML = `<section class="card"><p class="empty">No waiver data in this build.</p></section>`; return; }
-  const t = w.timing;
-  const me = w.league.find(x => x.me) || {};
-  const head = `<section class="card"><h2>Next waiver run</h2>
-      <div class="big">${when(t.next_run_utc)} SAST</div>
-      <div class="meta">${t.next_run_utc === t.next_main_run_utc ? "Main weekly run" : `Daily run · main run ${when(t.next_main_run_utc)} SAST`}.
-        Runs ${t.run_days_pt.join(", ")} at 07:00 Pacific. Dropped players wait ${t.clear_days} day on waivers.</div>
-      <div class="stats" style="margin-top:8px">
-        <div class="stat"><b>$${w.faab_left}</b><span>Your FAAB of $${w.budget}</span></div>
-        <div class="stat"><b>$${w.avg_faab_left}</b><span>League avg left</span></div>
-        <div class="stat"><b>${me.waiver_position ?? "–"}</b><span>Your priority</span></div>
-        <div class="stat"><b>${w.bid_model.claims}</b><span>Past claims used</span></div>
-      </div></section>`;
-
-  const drops = w.drop_candidates.length ? w.drop_candidates.map(d =>
-    `<div class="swap"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${d.byes.length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
-      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`;
-
-  const targets = w.targets.length ? w.targets.map(x => `<div class="player">
-      <div class="prow"><div class="pname"><a href="${esc(x.news_url)}" target="_blank" rel="noopener">${esc(x.name)}</a>
-        <span class="badge">${esc(x.pos)} ${esc(x.team)}</span></div><div>${avail(x.availability)}</div></div>
-      <div><b>Add ${esc(x.name)}, drop ${esc(x.drop.name)}</b>: +${n1(x.gain)} pts a week rest of season</div>
-      <div class="stats">
-        <div class="stat"><b>${pct(x.share_l4)}</b><span>Tgt share L4</span></div>
-        <div class="stat"><b>${n1(x.this_week)}</b><span>This week</span></div>
-        <div class="stat"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
-        <div class="stat"><b>${n1(x.playoff_avg)}</b><span>Playoff avg</span></div>
-      </div>
-      ${x.trending_adds ? `<div class="meta"><b>${x.trending_adds.toLocaleString()}</b> Sleeper users added him in the last 24h${x.experts ? ` · experts ${x.experts.weekly || ""} this week, ${x.experts.ros || ""} rest of season` : ""}</div>` : x.experts ? `<div class="meta">Experts ${x.experts.weekly || ""} this week, ${x.experts.ros || ""} rest of season</div>` : ""}
-      <div class="meta">Bye ${x.bye ? "W" + x.bye : "already taken"} · playoffs ${x.playoff_opps.map(o => `W${o.week} ${esc(o.opp ?? "BYE")}`).join(", ")}${x.injury ? ` · <b>${esc(x.injury)}</b>` : ""}</div>
-      ${x.notes.map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
-      ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
-      ${bidLine(x.bid, x.pos)}</div>`).join("") : `<p class="empty">No free agent beats your weakest RB/WR/TE by 0.5+ points a week.</p>`;
-
-  const kd = (label, k, pos) => {
-    if (!k) return "";
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
-    const advice = k.advice.map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
-    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability.status === "free_agent" ? "FA now" : "waivers"}</div></td>
-      <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">$${c.bid.suggested}</td></tr>`;
-    const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
-    return `<section class="card"><h2>${label}</h2>${mine}${advice}${rec}
-      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${k.stream.map(c => row(c, "this_week")).join("")}</table>
-      <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${k.pivot.map(c => row(c, "ros")).join("")}</table>
-      <p class="legend">${pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points." : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers."} Rest of season counts playoff weeks 1.5×.</p></section>`;
-  };
-
-  const league = `<section class="card"><h2>League FAAB</h2><table class="mini">
-      <tr><th>Team</th><th>Left</th><th>Prio</th></tr>${w.league.map(x => `<tr class="${x.me ? "me" : ""}"><td>${esc(x.team)}
-        ${x.recent_adds.length ? `<div class="meta">${x.recent_adds.slice(0, 3).map(a => `${esc(a.name)}${a.bid != null ? " $" + a.bid : " (FA)"}`).join(", ")}</div>` : ""}</td>
-        <td class="num">$${x.faab_left}</td><td class="num">${x.waiver_position ?? "–"}</td></tr>`).join("")}</table>
-      <p class="legend">Recent adds are from the last two weeks.</p></section>`;
-
-  el.innerHTML = head
-    + `<section class="card"><h2>Drop candidates</h2>${drops}</section>`
-    + `<section class="card"><h2>RB / WR / TE targets</h2>${targets}
-        <p class="legend">Ranked by rest-of-season points a week over the player you'd drop (playoff weeks count 1.5×). Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now.</p></section>`
-    + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + league;
+  const mine = me ? `<div class="tiles"><div class="tile"><b>${p0(me.playoff_prob)}</b><span>Playoffs</span></div><div class="tile"><b>${p0(me.bye_prob)}</b><span>Bye</span></div>
+      <div class="tile"><b>${p0(me.title_prob)}</b><span>Title</span></div><div class="tile"><b>${n1(me.wins)}</b><span>Projected wins</span></div></div>` : "";
+  return `<section class="card"><div class="ch"><h2>Playoff odds</h2>${me ? `<span class="meta">you are #${esc(me.rank_now)}</span>` : ""}</div>${mine}
+      <details class="plain"${me ? "" : " open"}><summary>Standings and every team's odds</summary>
+      <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th></tr>${rows}</table></details>
+      ${about(`Wins = projected final wins, median games included (each week every team also plays the league median). Top ${esc(L.playoff_teams)} make the playoffs from Week ${esc(L.playoff_week_start)}; ties broken on points for.
+      From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}`)}</section>
+    ${swing ? `<section class="card"><div class="ch"><h2>Your remaining weeks</h2></div>${swing}<p class="legend">Your playoff and title odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
 }
 </script>
 </body>
