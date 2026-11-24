@@ -1,0 +1,137 @@
+{
+ "n": 3232,
+ "brier": {
+  "model": 0.1257,
+  "model_tau0": 0.1269,
+  "record_only": 0.1301,
+  "naive": 0.2461
+ },
+ "by_phase": {
+  "Weeks 2-5": {
+   "model": 0.1791,
+   "model_tau0": 0.1794,
+   "record_only": 0.1938,
+   "naive": 0.2461
+  },
+  "Weeks 6-10": {
+   "model": 0.1364,
+   "model_tau0": 0.1379,
+   "record_only": 0.1422,
+   "naive": 0.2461
+  },
+  "Weeks 11-14": {
+   "model": 0.1159,
+   "model_tau0": 0.1192,
+   "record_only": 0.1139,
+   "naive": 0.2461
+  },
+  "Weeks 15-18": {
+   "model": 0.0661,
+   "model_tau0": 0.066,
+   "record_only": 0.065,
+   "naive": 0.2461
+  }
+ },
+ "deciles": [
+  {
+   "range": "0.00-0.01",
+   "n": 424,
+   "predicted": 0.001,
+   "actual": 0.0
+  },
+  {
+   "range": "0.01-0.05",
+   "n": 227,
+   "predicted": 0.029,
+   "actual": 0.004
+  },
+  {
+   "range": "0.05-0.15",
+   "n": 345,
+   "predicted": 0.098,
+   "actual": 0.13
+  },
+  {
+   "range": "0.15-0.30",
+   "n": 401,
+   "predicted": 0.221,
+   "actual": 0.249
+  },
+  {
+   "range": "0.30-0.50",
+   "n": 446,
+   "predicted": 0.397,
+   "actual": 0.368
+  },
+  {
+   "range": "0.50-0.70",
+   "n": 464,
+   "predicted": 0.602,
+   "actual": 0.614
+  },
+  {
+   "range": "0.70-0.85",
+   "n": 310,
+   "predicted": 0.774,
+   "actual": 0.739
+  },
+  {
+   "range": "0.85-0.95",
+   "n": 235,
+   "predicted": 0.902,
+   "actual": 0.902
+  },
+  {
+   "range": "0.95-0.99",
+   "n": 136,
+   "predicted": 0.972,
+   "actual": 0.985
+  },
+  {
+   "range": "0.99-1.00",
+   "n": 244,
+   "predicted": 0.999,
+   "actual": 1.0
+  }
+ ],
+ "vs_naive": {
+  "model": {
+   "gain": 0.1204,
+   "se": 0.0111,
+   "z": 10.9
+  },
+  "model_tau0": {
+   "gain": 0.1191,
+   "se": 0.0121,
+   "z": 9.8
+  },
+  "record_only": {
+   "gain": 0.1159,
+   "se": 0.0091,
+   "z": 12.8
+  }
+ },
+ "model_vs_record_only": {
+  "gain": 0.0045,
+  "se": 0.0046,
+  "z": 1.0
+ },
+ "division_brier": {
+  "model": 0.1081,
+  "model_tau0": 0.11,
+  "record_only": 0.1161,
+  "naive": 0.1875
+ },
+ "eliminated_flag": {
+  "n": 379,
+  "made_playoffs": 0.0
+ },
+ "clinched_flag": {
+  "n": 221,
+  "missed_playoffs": 0.0
+ },
+ "holdout_rmse_2024_2025": [
+  13.749,
+  14.498
+ ]
+}
