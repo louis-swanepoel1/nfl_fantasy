@@ -36,12 +36,12 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str) -> None:
+    def render(self, board: dict, label: str, expect: dict | None = None) -> None:
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
-            out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label],
+            out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
 
@@ -70,6 +70,24 @@ class Page(unittest.TestCase):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "matrix + wrap")
+
+    def test_matchup_board(self):
+        """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ranged = 0
+        for p in b["players"]:
+            if p.get("exp_pts") is not None and not p.get("bye"):
+                e = p["exp_pts"]
+                p["range"] = {"p10": round(e * 0.35, 1), "p50": round(e * 0.9, 1), "p90": round(e * 1.8, 1)}
+                ranged += 1
+        b["matchup"] = {"opponent": "A Very Long Opponent Team Name That Should Not Overflow", "win_prob": 0.6234,
+                        "my_mean": 118.4, "their_mean": 109.9, "my_p10": 92.1, "my_p90": 146.0,
+                        "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000,
+                        "unprojected": ["999"]}
+        self.assertGreater(ranged, 3)
+        self.render(b, "matchup", {"week": ["Matchup vs"], "count": {"#week .range": ranged, "#week .winbar": 1}})
+        # Without the fields nothing is drawn (and nothing breaks): covered by test_full_board.
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
