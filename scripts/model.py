@@ -80,6 +80,7 @@ class Inputs:
     team_names: dict = field(default_factory=dict) # roster_id -> team name
     matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
+    keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
 
 
 # ---------------------------------------------------------------------------
@@ -913,6 +914,18 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk})
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
+    # Keeper values for next season (scripts/keepers.py).
+    if inp.keeper_inputs and inp.rosters:
+        try:
+            import keepers
+            by_id = {p["id"]: p for p in players}
+            board["keepers"] = keepers.keepers_block(
+                inp.season, inp.rosters, inp.keeper_inputs["picks"], (inp.waiver or {}).get("transactions", []),
+                inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
+                dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
+                         if (x.get("experts") or {}).get("dynasty")})
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
     return board
 
 

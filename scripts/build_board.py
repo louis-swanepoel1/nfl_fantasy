@@ -142,6 +142,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
                                            f.sleeper_cached(f"/league/{league_id}/matchups/{w}", 3600))
                                        for w in range(1, last_reg + 1)}
             inputs.rosters = rosters
+            # Keepers: this season's draft and every finished week's points (cached).
+            import actuals
+            import keepers
+            picks = f.sleeper_cached(f"/draft/{league['draft_id']}/picks", 7 * 86400) if league.get("draft_id") else []
+            inputs.keeper_inputs = {"picks": picks, "season_points": keepers.season_points(
+                {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)},
+                league["scoring_settings"], f.sleeper_players())}
             for r in rosters:
                 u = users.get(r.get("owner_id"), {})
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
