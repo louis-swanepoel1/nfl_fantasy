@@ -198,10 +198,18 @@ class KickerModel:
 
 class DefenseModel:
     """Defense points = a + b*opponent implied points + c*the defense's recent
-    sacks + takeaways per game (last eight games that season)."""
+    sacks + takeaways per game (last eight games that season).
 
-    def __init__(self, ctx: Ctx):
+    `extra` (optional, off by default) adds challenger terms: a callable
+    (season, week, team) -> {name: value} known before that week's kickoff,
+    for the names in `extra_names`. Each becomes one more fitted column. Tested
+    and not adopted (reports/kdef_qb.md): the opposing QB's quality, EPA, new or
+    backup starter, projected sacks and turnovers, and the team being eliminated
+    in Week 13+ (pending confirmation on 2026 Weeks 13-17)."""
+
+    def __init__(self, ctx: Ctx, extra=None, extra_names: tuple = ()):
         self.ctx = ctx
+        self.extra, self.extra_names = (extra, tuple(extra_names)) if extra else (None, ())
         s, cur = ctx.s, ctx.inp.season
         X, y, tags = [], [], []
         for d in ctx.seasons:
@@ -214,11 +222,17 @@ class DefenseModel:
                 if pressure is None:
                     continue
                 opp_row = d.team_rows.get((g["opp"], wk))
-                X.append([1.0, g["total"] / 2 - g["spread"] / 2, pressure])
+                X.append([1.0, g["total"] / 2 - g["spread"] / 2, pressure] + self._extra(d.season, wk, team))
                 y.append(defense_points(row, opp_row, sc[1], s))
                 tags.append((d.season,))
         self.n = len(X)
-        self.coef = wls(X, y, season_weights(tags, cur)) or [12.0, -0.3, 0.5]
+        self.coef = wls(X, y, season_weights(tags, cur)) or [12.0, -0.3, 0.5] + [0.0] * len(self.extra_names)
+
+    def _extra(self, season: int, week: int, team: str) -> list[float]:
+        if not self.extra:
+            return []
+        vals = self.extra(season, week, team) or {}
+        return [float(vals.get(n, 0.0) or 0.0) for n in self.extra_names]
 
     @staticmethod
     def _pressure(d, team: str, before: int) -> float | None:
@@ -240,7 +254,8 @@ class DefenseModel:
         pressure = self._pressure(d, team, min(d.week, week))
         if pressure is None:
             pressure = 3.0
-        return self.coef[0] + self.coef[1] * opp_implied + self.coef[2] * pressure
+        x = [opp_implied, pressure] + self._extra(self.ctx.inp.season, week, team)
+        return self.coef[0] + sum(c * v for c, v in zip(self.coef[1:], x))
 
     def ros(self, team: str, start: int) -> dict:
         weekly = {w: self.project(team, w) for w in range(start, LAST_REG_WEEK + 1)}
@@ -250,4 +265,4 @@ class DefenseModel:
 
     def summary(self) -> dict:
         return {"coef": [round(c, 3) for c in self.coef], "games": self.n,
-                "terms": ["intercept", "opponent implied points", "sacks+takeaways per game"]}
+                "terms": ["intercept", "opponent implied points", "sacks+takeaways per game", *self.extra_names]}

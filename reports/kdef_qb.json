@@ -1,0 +1,524 @@
+{
+ "bar": {
+  "z": 2.0,
+  "pct": 0.5
+ },
+ "2025": {
+  "n": 512,
+  "model_mae": 5.052,
+  "sleeper_mae": 5.124,
+  "model_vs_sleeper": {
+   "gain": 0.0724,
+   "se": 0.0457,
+   "z": 1.58,
+   "pct": 1.41,
+   "passes": false
+  },
+  "variants": {
+   "opp_q": {
+    "gain": -0.0024,
+    "se": 0.0097,
+    "z": -0.24,
+    "pct": -0.05,
+    "passes": false,
+    "coef_last": [
+     -0.53
+    ]
+   },
+   "opp_epa": {
+    "gain": -0.0043,
+    "se": 0.0148,
+    "z": -0.29,
+    "pct": -0.08,
+    "passes": false,
+    "coef_last": [
+     -2.799
+    ]
+   },
+   "opp_new": {
+    "gain": -0.0045,
+    "se": 0.0132,
+    "z": -0.34,
+    "pct": -0.09,
+    "passes": false,
+    "coef_last": [
+     0.32
+    ]
+   },
+   "opp_backup": {
+    "gain": 0.0022,
+    "se": 0.0109,
+    "z": 0.21,
+    "pct": 0.04,
+    "passes": false,
+    "coef_last": [
+     0.063
+    ]
+   },
+   "opp_sacks": {
+    "gain": 0.0069,
+    "se": 0.0156,
+    "z": 0.44,
+    "pct": 0.14,
+    "passes": false,
+    "coef_last": [
+     0.786
+    ]
+   },
+   "opp_to": {
+    "gain": -0.0109,
+    "se": 0.0093,
+    "z": -1.17,
+    "pct": -0.22,
+    "passes": false,
+    "coef_last": [
+     -1.183
+    ]
+   },
+   "opp_qbpts": {
+    "gain": -0.0031,
+    "se": 0.0098,
+    "z": -0.32,
+    "pct": -0.06,
+    "passes": false,
+    "coef_last": [
+     -0.03
+    ]
+   },
+   "elim_late": {
+    "gain": 0.0358,
+    "se": 0.0256,
+    "z": 1.4,
+    "pct": 0.71,
+    "passes": false,
+    "coef_last": [
+     -1.088
+    ]
+   },
+   "opp_q+opp_sacks+opp_to": {
+    "gain": -0.0092,
+    "se": 0.0178,
+    "z": -0.52,
+    "pct": -0.18,
+    "passes": false,
+    "coef_last": [
+     0.118,
+     0.879,
+     -2.045
+    ]
+   },
+   "opp_qbpts+opp_sacks+opp_to": {
+    "gain": -0.0128,
+    "se": 0.0178,
+    "z": -0.72,
+    "pct": -0.25,
+    "passes": false,
+    "coef_last": [
+     -0.008,
+     0.827,
+     -2.199
+    ]
+   },
+   "opp_epa+opp_new": {
+    "gain": -0.0086,
+    "se": 0.0176,
+    "z": -0.49,
+    "pct": -0.17,
+    "passes": false,
+    "coef_last": [
+     -2.519,
+     0.159
+    ]
+   }
+  },
+  "streams": {
+   "model": {
+    "roster_weeks": 190,
+    "streams": 37,
+    "stream_hit_rate": 0.757,
+    "points_per_roster_week": 0.711
+   },
+   "opp_q": {
+    "roster_weeks": 190,
+    "streams": 42,
+    "stream_hit_rate": 0.714,
+    "points_per_roster_week": 0.826,
+    "vs_model": {
+     "gain": 0.116,
+     "se": 0.263
+    }
+   },
+   "opp_epa": {
+    "roster_weeks": 190,
+    "streams": 45,
+    "stream_hit_rate": 0.756,
+    "points_per_roster_week": 1.053,
+    "vs_model": {
+     "gain": 0.342,
+     "se": 0.294
+    }
+   },
+   "opp_new": {
+    "roster_weeks": 190,
+    "streams": 44,
+    "stream_hit_rate": 0.727,
+    "points_per_roster_week": 0.889,
+    "vs_model": {
+     "gain": 0.179,
+     "se": 0.327
+    }
+   },
+   "opp_backup": {
+    "roster_weeks": 190,
+    "streams": 41,
+    "stream_hit_rate": 0.707,
+    "points_per_roster_week": 0.626,
+    "vs_model": {
+     "gain": -0.084,
+     "se": 0.104
+    }
+   },
+   "opp_sacks": {
+    "roster_weeks": 190,
+    "streams": 40,
+    "stream_hit_rate": 0.825,
+    "points_per_roster_week": 1.216,
+    "vs_model": {
+     "gain": 0.505,
+     "se": 0.475
+    }
+   },
+   "opp_to": {
+    "roster_weeks": 190,
+    "streams": 36,
+    "stream_hit_rate": 0.722,
+    "points_per_roster_week": 0.674,
+    "vs_model": {
+     "gain": -0.037,
+     "se": 0.111
+    }
+   },
+   "opp_qbpts": {
+    "roster_weeks": 190,
+    "streams": 41,
+    "stream_hit_rate": 0.732,
+    "points_per_roster_week": 0.811,
+    "vs_model": {
+     "gain": 0.1,
+     "se": 0.261
+    }
+   },
+   "elim_late": {
+    "roster_weeks": 190,
+    "streams": 41,
+    "stream_hit_rate": 0.683,
+    "points_per_roster_week": 0.516,
+    "vs_model": {
+     "gain": -0.195,
+     "se": 0.122
+    }
+   },
+   "opp_q+opp_sacks+opp_to": {
+    "roster_weeks": 190,
+    "streams": 40,
+    "stream_hit_rate": 0.8,
+    "points_per_roster_week": 1.158,
+    "vs_model": {
+     "gain": 0.447,
+     "se": 0.497
+    }
+   },
+   "opp_qbpts+opp_sacks+opp_to": {
+    "roster_weeks": 190,
+    "streams": 42,
+    "stream_hit_rate": 0.81,
+    "points_per_roster_week": 1.205,
+    "vs_model": {
+     "gain": 0.495,
+     "se": 0.493
+    }
+   },
+   "opp_epa+opp_new": {
+    "roster_weeks": 190,
+    "streams": 46,
+    "stream_hit_rate": 0.739,
+    "points_per_roster_week": 1.037,
+    "vs_model": {
+     "gain": 0.326,
+     "se": 0.348
+    }
+   }
+  }
+ },
+ "2025_weeks_13_18": {
+  "n": 188,
+  "model_mae": 4.736,
+  "sleeper_mae": 4.87,
+  "elim_late": {
+   "gain": 0.1045,
+   "se": 0.0691,
+   "z": 1.51,
+   "pct": 2.21,
+   "passes": false,
+   "coef_last": [
+    -1.088
+   ]
+  }
+ },
+ "2026": {
+  "n": 268,
+  "model_mae": 4.609,
+  "sleeper_mae": 4.769,
+  "model_vs_sleeper": {
+   "gain": 0.16,
+   "se": 0.0698,
+   "z": 2.29,
+   "pct": 3.36,
+   "passes": true
+  },
+  "variants": {
+   "opp_q": {
+    "gain": 0.0045,
+    "se": 0.0089,
+    "z": 0.51,
+    "pct": 0.1,
+    "passes": false,
+    "coef_last": [
+     -1.033
+    ]
+   },
+   "opp_epa": {
+    "gain": -0.0064,
+    "se": 0.0085,
+    "z": -0.75,
+    "pct": -0.14,
+    "passes": false,
+    "coef_last": [
+     -2.273
+    ]
+   },
+   "opp_new": {
+    "gain": -0.0321,
+    "se": 0.0155,
+    "z": -2.07,
+    "pct": -0.7,
+    "passes": false,
+    "coef_last": [
+     0.157
+    ]
+   },
+   "opp_backup": {
+    "gain": -0.0165,
+    "se": 0.0107,
+    "z": -1.54,
+    "pct": -0.36,
+    "passes": false,
+    "coef_last": [
+     0.142
+    ]
+   },
+   "opp_sacks": {
+    "gain": 0.0078,
+    "se": 0.0126,
+    "z": 0.62,
+    "pct": 0.17,
+    "passes": false,
+    "coef_last": [
+     0.888
+    ]
+   },
+   "opp_to": {
+    "gain": -0.0057,
+    "se": 0.014,
+    "z": -0.41,
+    "pct": -0.12,
+    "passes": false,
+    "coef_last": [
+     3.006
+    ]
+   },
+   "opp_qbpts": {
+    "gain": -0.0107,
+    "se": 0.0097,
+    "z": -1.1,
+    "pct": -0.23,
+    "passes": false,
+    "coef_last": [
+     -0.029
+    ]
+   },
+   "elim_late": {
+    "gain": -0.0036,
+    "se": 0.0038,
+    "z": -0.95,
+    "pct": -0.08,
+    "passes": false,
+    "coef_last": [
+     -1.067
+    ]
+   },
+   "opp_q+opp_sacks+opp_to": {
+    "gain": -0.0069,
+    "se": 0.0199,
+    "z": -0.35,
+    "pct": -0.15,
+    "passes": false,
+    "coef_last": [
+     -0.17,
+     0.775,
+     2.174
+    ]
+   },
+   "opp_qbpts+opp_sacks+opp_to": {
+    "gain": -0.0293,
+    "se": 0.0207,
+    "z": -1.42,
+    "pct": -0.64,
+    "passes": false,
+    "coef_last": [
+     0.015,
+     0.87,
+     2.344
+    ]
+   },
+   "opp_epa+opp_new": {
+    "gain": -0.0436,
+    "se": 0.0213,
+    "z": -2.05,
+    "pct": -0.95,
+    "passes": false,
+    "coef_last": [
+     -2.213,
+     0.034
+    ]
+   }
+  },
+  "streams": {
+   "model": {
+    "roster_weeks": 108,
+    "streams": 26,
+    "stream_hit_rate": 0.423,
+    "points_per_roster_week": -0.019
+   },
+   "opp_q": {
+    "roster_weeks": 108,
+    "streams": 26,
+    "stream_hit_rate": 0.423,
+    "points_per_roster_week": 0.046,
+    "vs_model": {
+     "gain": 0.065,
+     "se": 0.065
+    }
+   },
+   "opp_epa": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.407,
+    "points_per_roster_week": -0.037,
+    "vs_model": {
+     "gain": -0.019,
+     "se": 0.099
+    }
+   },
+   "opp_new": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.407,
+    "points_per_roster_week": 0.102,
+    "vs_model": {
+     "gain": 0.12,
+     "se": 0.164
+    }
+   },
+   "opp_backup": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.444,
+    "points_per_roster_week": 0.065,
+    "vs_model": {
+     "gain": 0.083,
+     "se": 0.083
+    }
+   },
+   "opp_sacks": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.481,
+    "points_per_roster_week": 0.176,
+    "vs_model": {
+     "gain": 0.194,
+     "se": 0.128
+    }
+   },
+   "opp_to": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.481,
+    "points_per_roster_week": 0.139,
+    "vs_model": {
+     "gain": 0.157,
+     "se": 0.13
+    }
+   },
+   "opp_qbpts": {
+    "roster_weeks": 108,
+    "streams": 26,
+    "stream_hit_rate": 0.423,
+    "points_per_roster_week": -0.046,
+    "vs_model": {
+     "gain": -0.028,
+     "se": 0.039
+    }
+   },
+   "elim_late": {
+    "roster_weeks": 108,
+    "streams": 26,
+    "stream_hit_rate": 0.423,
+    "points_per_roster_week": -0.019,
+    "vs_model": {
+     "gain": 0.0,
+     "se": 0.0
+    }
+   },
+   "opp_q+opp_sacks+opp_to": {
+    "roster_weeks": 108,
+    "streams": 27,
+    "stream_hit_rate": 0.481,
+    "points_per_roster_week": 0.157,
+    "vs_model": {
+     "gain": 0.176,
+     "se": 0.117
+    }
+   },
+   "opp_qbpts+opp_sacks+opp_to": {
+    "roster_weeks": 108,
+    "streams": 28,
+    "stream_hit_rate": 0.464,
+    "points_per_roster_week": 0.102,
+    "vs_model": {
+     "gain": 0.12,
+     "se": 0.138
+    }
+   },
+   "opp_epa+opp_new": {
+    "roster_weeks": 108,
+    "streams": 29,
+    "stream_hit_rate": 0.517,
+    "points_per_roster_week": 0.343,
+    "vs_model": {
+     "gain": 0.361,
+     "se": 0.2
+    }
+   }
+  }
+ },
+ "elim_late_2021_2024_w13_18": {
+  "gain": 0.0279,
+  "se": 0.0271,
+  "z": 1.03,
+  "pct": 0.54,
+  "passes": false,
+  "n": 736
+ },
+ "applied": []
+}

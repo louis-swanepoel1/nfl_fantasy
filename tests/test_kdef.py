@@ -93,5 +93,81 @@ class Availability(unittest.TestCase):
         self.assertEqual(km.p_active(None, "T", 8), round(km.active["incumbent"]["rate"], 3))
 
 
+# ---------------------------------------------------------------------------
+# Defense model: the optional challenger terms (off by default)
+# ---------------------------------------------------------------------------
+def defense_ctx(seed=3, seasons=(2025, 2026), weeks=12, current_week=9, effect=0.0):
+    """A synthetic league of 8 teams. Each defense's sacks follow the opponent's
+    'backup QB' flag (flag = 1 when the opponent's team code sorts first in its game) by `effect`."""
+    import random
+    rnd = random.Random(seed)
+    teams = [f"T{i}" for i in range(8)]
+    data = []
+    for season in seasons:
+        last = current_week if season == seasons[-1] else weeks + 1
+        team_rows, games, score = {}, {}, {}
+        for w in range(1, weeks + 1):
+            order = teams[:]
+            rnd.shuffle(order)
+            for a, b in zip(order[::2], order[1::2]):
+                spread, total = rnd.choice([-6.5, -3, 0, 3, 6.5]), rnd.choice([40, 44, 48])
+                for t, o, sp in ((a, b, spread), (b, a, -spread)):
+                    games[(t, w)] = {"opp": o, "spread": sp, "total": total}
+                if w >= last:
+                    continue
+                for t, o in ((a, b), (b, a)):
+                    flag = 1.0 if o < t else 0.0
+                    team_rows[(t, w)] = {"def_sacks": 2 + effect * flag + rnd.random(), "def_interceptions": rnd.randint(0, 2),
+                                         "fumble_recovery_opp": rnd.randint(0, 1), "def_fumbles_forced": 0,
+                                         "def_tds": 0, "special_teams_tds": 0, "def_safeties": 0, "def_punt_blocks": 0,
+                                         "def_fg_blocks": 0, "passing_yards": 230, "rushing_yards": 110}
+                    score[(t, w)] = (21, rnd.choice([10, 17, 24, 31]))
+        d = SimpleNamespace(season=season, team_rows=team_rows, games=games, score=score, week=last)
+        d.lines = lambda team, week, d=d: (d.games[(team, week)]["spread"], d.games[(team, week)]["total"], False)
+        data.append(d)
+    cur = data[-1]
+    ctx = SimpleNamespace(s={"sack": 1.0, "int": 2.0, "fum_rec": 2.0}, inp=SimpleNamespace(season=seasons[-1]),
+                          seasons=data, cur=cur)
+
+    def backup(season, week, team):
+        d = next(x for x in data if x.season == season)
+        opp = d.games[(team, week)]["opp"]
+        return {"opp_backup": 1.0 if opp < team else 0.0}
+    return ctx, backup
+
+
+class DefenseExtra(unittest.TestCase):
+    def test_off_by_default_is_the_old_model(self):
+        ctx, backup = defense_ctx()
+        dm = kdef.DefenseModel(ctx)
+        self.assertEqual(len(dm.coef), 3)
+        self.assertEqual(dm.summary()["terms"], ["intercept", "opponent implied points", "sacks+takeaways per game"])
+        self.assertIsNotNone(dm.project("T0", 9))
+
+    def test_a_real_extra_term_is_learned_and_used(self):
+        ctx, backup = defense_ctx(effect=3.0)
+        dm = kdef.DefenseModel(ctx, extra=backup, extra_names=("opp_backup",))
+        self.assertEqual(len(dm.coef), 4)
+        self.assertGreater(dm.coef[3], 2.0)   # three extra sacks a game = three points
+        week = 9
+        d = ctx.cur
+        hi = [t for t in sorted({k[0] for k in d.games}) if backup(2026, week, t)["opp_backup"]]
+        lo = [t for t in sorted({k[0] for k in d.games}) if not backup(2026, week, t)["opp_backup"]]
+        self.assertGreater(min(dm.project(t, week) for t in hi) - max(dm.project(t, week) for t in lo), -1.0)
+        self.assertEqual(dm.summary()["terms"][-1], "opp_backup")
+
+    def test_extra_is_asked_only_about_weeks_it_may_know(self):
+        ctx, backup = defense_ctx()
+        asked = []
+
+        def spy(season, week, team):
+            asked.append((season, week))
+            return backup(season, week, team)
+        dm = kdef.DefenseModel(ctx, extra=spy, extra_names=("opp_backup",))
+        dm.project("T1", 9)
+        self.assertTrue(all(s < 2026 or w <= 9 for s, w in asked))
+        self.assertFalse(any(s == 2026 and w > 9 for s, w in asked))
+
+
 if __name__ == "__main__":
     unittest.main()
