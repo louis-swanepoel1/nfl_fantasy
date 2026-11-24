@@ -275,6 +275,25 @@ class Waivers(unittest.TestCase):
         for block in ("kicker", "defense"):
             self.assertTrue(self.w[block]["advice"])
 
+    def test_defense_stream_record(self):
+        """The Defense card carries how streaming has gone in the backtest; a season
+        under 50% or without points gained is flagged weak. Missing report: nothing."""
+        import tempfile
+        rep = {"2025": {"streams": {"model": {"streams": 37, "stream_hit_rate": 0.757, "points_per_roster_week": 0.711}}},
+               "2026": {"streams": {"model": {"streams": 26, "stream_hit_rate": 0.423, "points_per_roster_week": -0.019}}},
+               "bar": {}}
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "kdef_qb.json"
+            f.write_text(json.dumps(rep))
+            r = waivers.stream_record("DEF", path=f)
+            self.assertTrue(r["weak"])
+            self.assertEqual(r["season"], 2026)
+            self.assertIn("42%", r["text"])
+            self.assertIn("76% in 2025", r["text"])
+            self.assertFalse(waivers.stream_record("DEF", 2025, path=f)["weak"])
+            self.assertIsNone(waivers.stream_record("K", path=f))
+            self.assertIsNone(waivers.stream_record("DEF", path=Path(d) / "missing.json"))
+
 
 class Resilience(unittest.TestCase):
     def test_waivers_crash_keeps_board(self):

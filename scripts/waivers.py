@@ -6,10 +6,12 @@ moment, so a late-season $10 and an early-season $40 can be compared.
 """
 from __future__ import annotations
 
+import json
 import math
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from model import (PLAYOFF_WEEKS, SKILL, UNAVAILABLE, Ctx, player_name, recent_team, role,
@@ -28,6 +30,38 @@ LINEUP_MIN = {"RB": 1, "WR": 2, "TE": 1}
 # ---------------------------------------------------------------------------
 # Waiver timing
 # ---------------------------------------------------------------------------
+def stream_record(pos: str, season: int | None = None, path: Path | None = None) -> dict | None:
+    """How streaming at this position has gone in the backtest (reports/kdef_qb.json):
+    streams the rule would have made, share that beat the replaced K/DEF, points per
+    roster-week. Weak (under 50% or not gaining points) seasons get a caution."""
+    if pos != "DEF":
+        return None
+    path = path or Path(__file__).resolve().parent.parent / "reports" / "kdef_qb.json"
+    try:
+        d = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    seasons = sorted((k for k in d if k.isdigit() and (d[k].get("streams") or {}).get("model")), reverse=True)
+    if season is not None:
+        seasons = [k for k in seasons if int(k) <= season]
+    if not seasons:
+        return None
+    cur = d[seasons[0]]["streams"]["model"]
+    prev = d[seasons[1]]["streams"]["model"] if len(seasons) > 1 else None
+    hit, ppw = cur.get("stream_hit_rate"), cur.get("points_per_roster_week")
+    if hit is None or ppw is None:
+        return None
+    weak = hit < 0.5 or ppw <= 0
+    text = (f"Defense streams have been weak in {seasons[0]}: {round(hit * 100)}% of {cur['streams']} backtested streams "
+            f"beat the defense they replaced ({ppw:+.2f} pts per team-week)"
+            + (f", against {round(prev['stream_hit_rate'] * 100)}% in {seasons[1]}" if prev else "")
+            + ". Only stream on a clear edge." if weak else
+            f"Defense streams in {seasons[0]}: {round(hit * 100)}% of {cur['streams']} backtested streams beat the defense "
+            f"they replaced ({ppw:+.2f} pts per team-week).")
+    return {"season": int(seasons[0]), "streams": cur["streams"], "hit_rate": hit, "points_per_week": ppw,
+            "weak": weak, "text": text}
+
+
 def _ts(ms: int) -> datetime:
     return datetime.fromtimestamp(ms / 1000, timezone.utc)
 
@@ -465,6 +499,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if not out["advice"]:
             out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
                                                           f"no free agent is clearly better"})
+        rec = stream_record(pos)
+        if rec:
+            out["stream_record"] = rec  # shown on the Defense card; a weak season is a caution
         for c in stream + pivot:
             c.setdefault("bid", bids.suggest(pos, 0.0, max(c["this_week"] or 0, 0) - my_this,
                                              my_left, avg_left_now, lefts))

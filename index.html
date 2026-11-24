@@ -530,7 +530,8 @@ function renderWaivers(w) {
     const advice = k.advice.map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability.status === "free_agent" ? "FA now" : "waivers"}</div></td>
       <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">$${c.bid.suggested}</td></tr>`;
-    return `<section class="card"><h2>${label}</h2>${mine}${advice}
+    const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
+    return `<section class="card"><h2>${label}</h2>${mine}${advice}${rec}
       <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${k.stream.map(c => row(c, "this_week")).join("")}</table>
       <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${k.pivot.map(c => row(c, "ros")).join("")}</table>
       <p class="legend">${pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points." : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers."} Rest of season counts playoff weeks 1.5×.</p></section>`;
