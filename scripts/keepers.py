@@ -322,7 +322,7 @@ def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, se
                       f"so the trade gains {best['gain']:+.1f}.")
         else:
             lead = players[0]
-            text = (f"Not worth trading for {article(o)} {nxt} {o}: {lead['name']} as {article(o)} {o}-round "
+            text = (f"Not worth trading for {article(str(nxt))} {nxt} {o}: {lead['name']} as {article(o)} {o}-round "
                     f"keeper is {lead['keeper_value']:+.1f} over the pick"
                     + ("" if best else ", not enough to make your best two")
                     + f"; {article(o)} {o} costs about {pc['cost']:.1f} next-season points{price}.")

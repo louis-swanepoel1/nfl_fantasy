@@ -492,7 +492,8 @@ def trades_keeper_pick(b: dict) -> list[dict]:
         if gone:
             why += f"; skip it if you make the trade above, which sends {short(gone[0]['name'])} away"
             pr = 2
-        out.append(item(f"Trade for {an} {q.get('season', '')} {o} to keep {names}".replace("  ", " "),
+        pick = f"a {q['season']} {o}" if q.get("season") else f"{an} {o}"
+        out.append(item(f"Trade for {pick} to keep {names}",
                         why, pr, "keeper_pick"))
     return out[:1]
 
