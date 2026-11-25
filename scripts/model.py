@@ -883,8 +883,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
         if m["p_play"] < 0.95 and m["p_play"] > 0:
+            # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
+            # healthy backup reads low too; others: status x final practice.
+            basis = ("depth chart, status and practice, 2020+" if p["pos"] == "QB"
+                     else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
-                               "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
+                               "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
                                        f"{p['healthy_pts']} if active"})
 
     # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB

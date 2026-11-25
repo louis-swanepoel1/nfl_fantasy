@@ -76,7 +76,7 @@ def load():
     rp = {s: QR.pbp_games(f, s, CURRENT, local_dir=CACHE / "pbp_raw") for s in range(FIRST_SEASON, CURRENT + 1)}
     rm = QR.RushModel(rp, sched, lg["scoring_settings"], starter=lambda tm, s, w: ctx.expected_starter(tm, s, w)[0])
     inj = {s: f.injuries(s, CURRENT) for s in range(FIRST_SEASON, CURRENT + 1)}
-    av = QA.build(ctx, rp, inj, sched)
+    av = QA.build(ctx, QA.games_from_qbproj(pbp), inj, sched)
     rows = {s: [r for r in QE.load_rows(s, range(2, 19)) if r["pos"] == "QB" and r.get("gsis")]
             for s in range(FIRST_SEASON, CURRENT + 1)}
     print(f"loaded in {time.time() - t:.0f}s", flush=True)
@@ -85,12 +85,7 @@ def load():
 
 def as_starter(pj, q, team, s, w, raw=False):
     """qb_proj's projection for q as if he were the expected starter (no backup share)."""
-    old = pj.starter
-    pj.starter = lambda t, ys, yw, _o=old: q if (t == team and ys == s and yw == w) else _o(t, ys, yw)
-    try:
-        return pj.project(q, team, s, w, raw=raw)
-    finally:
-        pj.starter = old
+    return pj.project(q, team, s, w, raw=raw, as_starter=True)
 
 
 def ol_out_table(seasons):
@@ -207,6 +202,9 @@ def attach(f, lg, ctx, pj, rm, av, rows, sched, raw):
             r["_moved"] = a["moved"]
             r["_role"] = a["role"]
             tm = a["team"]
+            cur = pj.project(q, team, s, w)   # qb_own from the current qb_proj (as a rebuild would)
+            if cur:
+                r["qb_own"] = cur["pts"]
             full = as_starter(pj, q, tm, s, w)
             fpts = full["pts"] if full else (r.get("qb_own") or 0.0)
             r["qb_full"] = fpts
@@ -264,11 +262,36 @@ def apply_trade(r):
     return x
 
 
-def walk(rows, season, names, transform=None, design="own"):
+HOOKS = {
+    "A": None,                                       # agent A's hook as merged (qb_proj.own_value)
+    "off": lambda r, v: v,                           # no hook: the design's value for everyone
+    # non-starters by p(start | on) < 0.5 get qb_av as is
+    "av": lambda r, v: max(r["qb_av"], 0.0) if (r.get("pos") == "QB" and r.get("qb_ps", 1.0) < 0.5) else v,
+    # A's hook only when he probably didn't start given he got in (p(start | on) < 0.5); a backup
+    # who more likely than not started (a questionable starter) keeps the design's value ...
+    "A_ps": lambda r, v: _A(r, v) if r.get("qb_ps", 0.0) < 0.5 else v,
+    # ... or gets his full-game projection as the starter (the median of the mix)
+    "A_step": lambda r, v: _A(r, v) if r.get("qb_ps", 0.0) < 0.5 else (
+        max(r["qb_full"], 0.0) if r.get("pos") == "QB" and r.get("qb_start", 1.0) == 0.0 else v),
+}
+
+
+def _A(r, v):
+    return _A_HOOK(r, v)
+
+
+_A_HOOK = QP.own_value
+
+
+def walk(rows, season, names, transform=None, design="own", hook="A"):
     """Predictions for every graded row of `season` (dict id -> value), each week fitted on
-    earlier rows only, with M.FACTORS["QB"] = names."""
+    earlier rows only, with M.FACTORS["QB"] = names. hook: how matrix.Models.predict treats
+    QBs who aren't the expected starter (HOOKS)."""
     saved = M.FACTORS["QB"]
     M.FACTORS["QB"] = list(names)
+    saved_hook = QP.own_value
+    if HOOKS.get(hook) is not None:
+        QP.own_value = HOOKS[hook]
     try:
         tf = transform or (lambda r: r)
         allr = {s: [tf(r) for r in rs] for s, rs in rows.items()}
@@ -283,6 +306,7 @@ def walk(rows, season, names, transform=None, design="own"):
         return out
     finally:
         M.FACTORS["QB"] = saved
+        QP.own_value = saved_hook
 
 
 def rowkey(r):
@@ -496,13 +520,47 @@ def persistence(rm, sched):
     return out
 
 
+# The live QB factors at e722726 (before this change); agent A's backup hook is on by default.
+LIVE_QB = ["recent", "sleeper", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total",
+           "opp_allowed", "rec_out", "qb_own", "qb_start"]
+
+
+def combined(rows, base, sl, base_names, sub):
+    """This change on top of agent A's (qb_proj median backup share + the backup hook in
+    matrix.Models.predict): which combination is best? Each against the live design (A's hook on)."""
+    new = sub(sub(base_names, "qb_own", "qb_av"), "qb_start", "qb_ps")
+    combos = {
+        "live without A's hook": (base_names, None, "off"),
+        "trade + qb_av + qb_ps, with A's hook": (new, apply_trade, "A"),
+        "trade + qb_av + qb_ps, no hook": (new, apply_trade, "off"),
+        "trade + qb_av + qb_ps, hook = qb_av when p(start | on) < 0.5": (new, apply_trade, "av"),
+        "trade fix only, with A's hook": (base_names, apply_trade, "A"),
+        "trade fix, A's hook only when p(start | on) < 0.5": (base_names, apply_trade, "A_ps"),
+        "trade fix, A's hook if p < 0.5, else full game as starter": (base_names, apply_trade, "A_step"),
+        "trade + qb_av + qb_ps, A's hook only when p < 0.5": (new, apply_trade, "A_ps"),
+        "trade + qb_av + qb_ps, A's hook if p < 0.5, else full game": (new, apply_trade, "A_step"),
+    }
+    out = {}
+    for lab, (names, tf, hook) in combos.items():
+        pred = {}
+        for s in SEASONS:
+            pred.update(walk(rows, s, names, tf, hook=hook))
+        c = compare(rows, base, pred, label=lab)
+        c["vs_sleeper"] = compare(rows, sl, pred, label=lab + " vs Sleeper")
+        out[lab] = c
+        print("[combined]", fmt(c), flush=True)
+        vs = c["vs_sleeper"]
+        print(f"     vs Sleeper: pooled {vs['pooled']['pct']:+.2f}% |",
+              "  ".join(f"{k}:{v['pct']:+.1f}%" for k, v in vs["per_season"].items()), flush=True)
+    return out
+
+
 # ---------------------------------------------------------------------------
 def main():
     M.use_numpy()
     f, lg, ctx, pj, rm, av, rows, sched, raw = load()
     attach(f, lg, ctx, pj, rm, av, rows, sched, raw)
-    base_names = list(M.FACTORS["QB"])
-    own = [n for n in base_names if n != "sleeper"]
+    base_names = list(LIVE_QB)
     sub = lambda names, a, b: [b if n == a else n for n in names]  # noqa: E731
     t = time.time()
     base = {}
@@ -513,6 +571,9 @@ def main():
     report = {"protocol": __doc__.split("Variants")[0].strip(), "bar": {"z": BAR_Z, "pct": BAR_PCT, "wins": 4},
               "baseline_vs_sleeper": compare(rows, sl, base, label="own design vs Sleeper (+ = own better)")}
     print(fmt(report["baseline_vs_sleeper"]))
+    print("    per season vs Sleeper:", "  ".join(f"{k}:{v['pct']:+.1f}%" for k, v in
+                                                 report["baseline_vs_sleeper"]["per_season"].items()))
+    report["combined"] = combined(rows, base, sl, base_names, sub)
     report["diagnosis"] = diagnose(rows, base, ctx, lg, f)
     for s, d in report["diagnosis"].items():
         print(s, d["n"], "gap", d["gap"], {k: (v["rows"], v["share_of_gap"]) for k, v in d["slices"].items()})

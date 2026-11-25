@@ -147,7 +147,7 @@ def avail_league(q_rate=0.5, seed=5, move_week=None):
     games, depth, injuries, kickoffs, rp = {}, {}, {}, {}, {}
     sched = []
     for s in (2024, 2025, 2026):
-        depth[s], injuries[s], rp[s] = [], [], {"qb": {}, "team": {}}
+        depth[s], injuries[s], rp[s] = [], [], {"qb": {}, "run": {}, "def": {}}   # qb_proj's aggregate shape
         for w in range(1, 19):
             for t, o in (("AAA", "BBB"), ("CCC", "DDD")):
                 sched.append({"season": str(s), "week": str(w), "home_team": t, "away_team": o, "spread_line": "0"})
@@ -171,14 +171,14 @@ def avail_league(q_rate=0.5, seed=5, move_week=None):
                     if not sits and rnd.random() < 0.1:
                         played[q2] = {"name": q2, "db": 3, "epa": 0.0}
                     games[(s, w, team)] = played
-                    rp[s]["qb"][f"{w}|{team}"] = {q: vec(db=v["db"]) for q, v in played.items()}
+                    rp[s]["qb"][f"{w}|{team}"] = {q: [v["db"]] + [0.0] * 14 for q, v in played.items()}
     if move_week:
         s, w = move_week
         when = kickoffs[(s, w, "CCC")].replace(hour=1).strftime("%Y-%m-%dT%H:%M:%SZ")
         depth[s] = [x for x in depth[s] if not (x[0] == when and x[1] == "AAA" and x[2] == "AAA-2")]
         depth[s].append((when, "CCC", "AAA-2", "AAA-2", 0))
     ctx = C.QBContext(games, depth, injuries, kickoffs)
-    return A.build(ctx, rp, injuries, sched)
+    return A.build(ctx, A.games_from_qbproj(rp), injuries, sched)
 
 
 class Availability(unittest.TestCase):
@@ -229,6 +229,20 @@ class Availability(unittest.TestCase):
         self.assertGreater(st, bk)
         self.assertLessEqual(st, 20.0)
         self.assertGreaterEqual(bk, min(rel, 20.0) - 1e-9)
+
+    def test_as_starter_drops_the_backup_share(self):
+        """qb_proj.project(..., as_starter=True): a full game, the base of qb_av's mix."""
+        import qb_proj
+        import test_qb_proj as TQ
+        pbp, stats, schedule = TQ.league()
+        pj = qb_proj.QBProjector(pbp, stats, schedule, TQ.SCORING,
+                                 starter=lambda t, s, w: "QB-AAA" if t == "AAA" else f"QB-{t}")
+        backup = pj.project("QB-BBB", "AAA", 2026, 12)
+        full = pj.project("QB-BBB", "AAA", 2026, 12, as_starter=True)
+        self.assertEqual((backup["role"], full["role"]), ("backup", "starter"))
+        self.assertGreater(full["pts"], backup["pts"])
+        self.assertEqual(pj.project("QB-AAA", "AAA", 2026, 12, as_starter=True)["pts"],
+                         pj.project("QB-AAA", "AAA", 2026, 12)["pts"])   # a starter is unchanged
 
     def test_probabilities_are_bounded(self):
         av = avail_league()

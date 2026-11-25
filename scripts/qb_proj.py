@@ -349,7 +349,10 @@ class QBProjector:
         return self._by_game.get((s, w, team), [])
 
     # ---- one QB ---------------------------------------------------------------
-    def project(self, q: str, team: str, s: int, w: int, raw: bool = False, _nodrift: bool = False) -> dict | None:
+    def project(self, q: str, team: str, s: int, w: int, raw: bool = False, _nodrift: bool = False,
+                as_starter: bool = False) -> dict | None:
+        """as_starter: project him as his team's starter (a full game, no backup share), e.g.
+        for qb_avail's start-probability mix or a QB who has just moved team."""
         if (s, w, team) not in self.games:
             return None
         opp, sp, tot = self.games[(s, w, team)]
@@ -460,7 +463,7 @@ class QBProjector:
             if DRIFT_K and not _nodrift:
                 dr = self.drift(s, w)
                 stat = {k: v * dr.get(k, 1.0) for k, v in stat.items()}
-            if self.starter and self.starter(team, s, w) not in (None, q):
+            if self.starter and self.starter(team, s, w) not in (None, q) and not as_starter:
                 # Not the expected starter: what backups who get in have scored, as a share.
                 shares = cal["_backup_share"]
                 share = shares.get(self._status_group(self.starter(team, s, w), s, w), shares.get("all", 0.4))
@@ -469,7 +472,7 @@ class QBProjector:
         sd = B400_SD[0] * stat["pass_yd"] + B400_SD[1]
         stat["bonus_pass_yd_400"] = 0.5 * math.erfc((400 - stat["pass_yd"]) / (sd * math.sqrt(2)))
         parts = {k: round(v * self.sc.get(k, 0.0), 3) for k, v in stat.items() if self.sc.get(k)}
-        role = "starter" if not self.starter or self.starter(team, s, w) in (None, q) else "backup"
+        role = "starter" if as_starter or not self.starter or self.starter(team, s, w) in (None, q) else "backup"
         return {"pts": round(sum(parts.values()), 2), "team": team, "opp": opp, "name": self.names.get(q, q),
                 "role": role,
                 "dropbacks": round(dbs, 1), "games": len(games), "stats": {k: round(v, 3) for k, v in stat.items()},
@@ -703,10 +706,11 @@ def projector_for(U) -> QBProjector:
     return _CACHE[id(U)]
 
 
-def qb_value(U, season: int, week: int, gsis: str, team: str) -> dict | None:
+def qb_value(U, season: int, week: int, gsis: str, team: str, as_starter: bool = False) -> dict | None:
     """Our projection for any QB on a team (a backup gets the share of a full game that
-    backups who got into games have scored): the decision matrix's "qb_own" factor."""
-    return projector_for(U).project(gsis, team, season, week)
+    backups who got into games have scored): the decision matrix's "qb_own" factor.
+    as_starter: a full game as his team's starter (qb_avail's "qb_av" mix)."""
+    return projector_for(U).project(gsis, team, season, week, as_starter=as_starter)
 
 
 def qb_projection(U, season: int, week: int) -> dict[str, dict]:
