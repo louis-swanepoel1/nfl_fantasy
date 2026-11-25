@@ -53,9 +53,33 @@ from sources import ROOT, Fetcher  # noqa: E402
 TARGETS = list(range(P.FIRST_SCORED, P.CURRENT + 1))
 MIN_GAMES = 4
 QUANTS = ("vol", "xfp", "recent", "opp_x_imp", "snap4", "snap_x_imp")
-RULES = {f"nw{nw:g}_rr{rr:g}": (nw, rr) for nw in (0.0, 0.25, 0.5, 1.0) for rr in (0.0, 0.9)}
-REF = "nw0_rr0"
-LIVE_RULE = "nw0.5_rr0.9"        # model.NOISE_WEIGHT, model.RANK_RATIO as merged
+# Role rules as patches of model's settings; "rb<b>" also blends a back's carry and target
+# shares with season to date, as model.role does for WR/TE targets (SEASON_SHARE_BLEND).
+RULES = {"live": {},
+         "nw0": {"NOISE_WEIGHT": 0.0}, "nw0.25": {"NOISE_WEIGHT": 0.25}, "nw1": {"NOISE_WEIGHT": 1.0},
+         "rr0": {"RANK_RATIO": 0.0},
+         "ssb0": {"SEASON_SHARE_BLEND": 0.0}, "ssb0.5": {"SEASON_SHARE_BLEND": 0.5}, "ssb1": {"SEASON_SHARE_BLEND": 1.0},
+         "rb0.25": {"rb_blend": 0.25}, "rb0.5": {"rb_blend": 0.5}, "rb0.75": {"rb_blend": 0.75}, "rb1": {"rb_blend": 1.0}}
+FAMILIES = {"rule3": ["nw0", "nw0.25", "nw1", "rr0"], "WR/TE season blend": ["ssb0", "ssb0.5", "ssb1"],
+            "RB season blend": ["rb0.25", "rb0.5", "rb0.75", "rb1"]}
+REF = LIVE_RULE = "live"         # model as merged: NOISE_WEIGHT 0.5, RANK_RATIO 0.9, SEASON_SHARE_BLEND 0.75
+_ROLE = model.role
+
+
+def rb_blend_role(b: float):
+    """model.role, plus the WR/TE season-to-date blend applied to a back's shares."""
+    def role(d, gsis, name, team, before=None, prev=None):
+        r = _ROLE(d, gsis, name, team, before, prev)
+        pos = next((g["row"].get("position") for g in r["games"] if g.get("row")), None)
+        sg = [g for g in r["games"] if g["healthy"] and g["season"] == d.season]
+        if pos != "RB" or not sg or b <= 0:
+            return r
+        sw = [model.NOISE_WEIGHT if g["noise"] else 1.0 for g in sg]
+        tw = sum(sw) or 1
+        cs = sum(w * g["carry_share"] for w, g in zip(sw, sg)) / tw
+        ts = sum(w * g["share"] for w, g in zip(sw, sg)) / tw
+        return dict(r, carry_share=(1 - b) * r["carry_share"] + b * cs, share=(1 - b) * r["share"] + b * ts)
+    return role
 SEASON_VARIANTS = {"std": ("blend", 1.0), "blend25": ("blend", 0.25), "blend50": ("blend", 0.5),
                    "blend75": ("blend", 0.75), "hl2": ("hl", 2.0), "hl4": ("hl", 4.0), "hl8": ("hl", 8.0)}
 
@@ -142,8 +166,11 @@ def features(D: C.Data, log=print) -> dict:
         if r["pos"] in SKILL:
             by_week.setdefault((r["season"], r["week"]), []).append(i)
     t = time.time()
-    for rule, (nw, rr) in RULES.items():
-        with mock.patch.object(model, "NOISE_WEIGHT", nw), mock.patch.object(model, "RANK_RATIO", rr):
+    for rule, patch in RULES.items():
+        attrs = {k: v for k, v in patch.items() if k != "rb_blend"}
+        if "rb_blend" in patch:
+            attrs["role"] = rb_blend_role(patch["rb_blend"])
+        with mock.patch.multiple(model, **attrs) if attrs else mock.patch.object(model, "role", _ROLE):
             unmatched = 0
             for (s, w), idx in sorted(by_week.items()):
                 ctx = Ctx(U.inputs(s, w), cache=U.cache)
@@ -208,7 +235,7 @@ def swap(key: str) -> dict:
     return {q: f"{q}|{key}" for q in QUANTS}
 
 
-def run(D: C.Data, choice: dict, roll: dict, bases=("champion", "all", "own"), log=print) -> dict:
+def run(D: C.Data, choice: dict, roll: dict, bases=("champion", "own"), log=print) -> dict:
     skill = ("RB", "WR", "TE")
     ret_sets = {"back, games missed": ["back", "missed"], "back x volume": ["back", "back_x_vol"],
                 "back x Sleeper": ["back", "back_x_sleeper"],
@@ -273,10 +300,9 @@ def run(D: C.Data, choice: dict, roll: dict, bases=("champion", "all", "own"), l
     for base in bases:
         t = time.time()
         preds = {}
-        for rule in list(RULES) + ["stored"]:
+        for rule in RULES:
             preds[rule] = C.walk_seasons(D, models(base, rule), TARGETS)["m"]
         champ = preds[LIVE_RULE]
-        plain_ref = preds[REF]
         for v in list(SEASON_VARIANTS) + ["+std"]:
             preds[v] = C.walk_seasons(D, models(base, v), TARGETS)["m"]
         for lab, ex in ret_sets.items():
@@ -284,16 +310,14 @@ def run(D: C.Data, choice: dict, roll: dict, bases=("champion", "all", "own"), l
         for v in ("std", "blend50"):
             preds["ret: role " + v] = np.where(D.extra["back"] == 1, preds[v], champ)
         log(f"walks {base} ({time.time() - t:.0f}s)")
-        fam_live = {"rule3 vs live": [r for r in RULES if r != LIVE_RULE] + ["stored"],
+        fam_live = {**FAMILIES,
                     "season role": list(SEASON_VARIANTS) + ["+std"],
                     "returner": [k for k in preds if k.startswith("ret:")]}
         res = verdicts(preds, champ, fam_live)
-        res_old = verdicts({k: preds[k] for k in list(RULES) + ["stored"]}, plain_ref,
-                           {"rule3 vs old": [r for r in RULES if r != REF] + ["stored"]})
         again = C.walk_seasons(D, models(base, LIVE_RULE), TARGETS)["m"]   # the control: refitted from scratch
         ctrl = C.by_season(D, champ, again, D.graded & np.isin(D.pos, skill) & ~np.isnan(champ),
                            TARGETS)
-        out[base] = {"vs_live": res, "vs_old": res_old,
+        out[base] = {"vs_live": res,
                      "control": {Y: (d.get("gain"), d.get("se")) for Y, d in ctrl.items()}}
         if base == "champion":
             out["_preds"] = preds
@@ -319,7 +343,7 @@ def main():
     import select_factors as SF
     t = time.time()
     D = C.Data(C.load_rows(), C.opponents())
-    path = C.CACHE / "role_eval_features_v2.npz"
+    path = C.CACHE / "role_eval_features_v3.npz"
     arr = None
     if path.exists():
         z = np.load(path)
@@ -351,7 +375,7 @@ def summary(res: dict) -> None:
     for base in ("champion", "all", "own"):
         if base not in res:
             continue
-        for kind in ("vs_live", "vs_old"):
+        for kind in ("vs_live",):
             for p, fams in res[base][kind].items():
                 for fam, tab in fams.items():
                     if fam == "returner_bias":

@@ -623,7 +623,7 @@ DESIGN_NOTES = {
     "all": "every factor; RB/WR/TE share one model",
     "split": "every factor; its own model for this position",
     "sleeper": "Sleeper's projection, recalibrated",
-    "helped": "only factors that helped on the selection season",
+    "helped": "only factors that helped on the seasons before",
     "raw_sleeper": "Sleeper's projection as is",
     "raw_model": "our own model as is",
     "own": "our own projection: every factor except Sleeper's",
