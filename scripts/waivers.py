@@ -98,11 +98,26 @@ def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
     }
 
 
+def week_lock(ctx: Ctx, now: datetime) -> datetime | None:
+    """Kickoff of the last game of the latest week whose games have all kicked off:
+    from then until the next waiver run, nobody can be added without a claim."""
+    by_week = defaultdict(list)
+    for (t, w), g in ctx.cur.games.items():
+        if g.get("kickoff"):
+            by_week[w].append(g["kickoff"])
+    done = [max(k) for w, k in by_week.items() if max(k) <= now]
+    return max(done) if done else None
+
+
 def availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict, now: datetime) -> dict:
     """Free agent now, or on waivers until the next run: a player locks to
     waivers once his game kicks off, and a dropped player waits a day."""
     last_run = datetime.fromisoformat(tm["last_run_utc"].replace("Z", "+00:00")) if tm["last_run_utc"] else None
     reason = None
+    lock = week_lock(ctx, now)
+    if lock and (last_run is None or lock > last_run):
+        return {"status": "waivers", "clears_sast": tm["next_run_sast"],
+                "why": "every player is on waivers from the week's last game until the next run"}
     if team and last_run:
         kicked = [g["kickoff"] for (t, w), g in ctx.cur.games.items() if t == team and g["kickoff"] <= now]
         if kicked and max(kicked) > last_run:
@@ -282,6 +297,201 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
 # ---------------------------------------------------------------------------
 # Build the waivers view
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Claim plan: the week's moves as Sleeper claims (rule 8)
+# ---------------------------------------------------------------------------
+STREAM_CHAIN = 3            # stream claims stacked on the same drop
+FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
+PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
+
+
+def kdef_market(tx: list[dict], pos: str, sps: dict) -> dict:
+    """This season's K/DEF claims: what won uncontested and what won a bidding war
+    (two or more teams claimed the same player in the same run)."""
+    claims = defaultdict(list)
+    for t in tx:
+        if t.get("type") != "waiver":
+            continue
+        bid = (t.get("settings") or {}).get("waiver_bid") or 0
+        for pid in (t.get("adds") or {}):
+            ppos = sps.get(pid, {}).get("position") or ("DEF" if pid.isalpha() else None)
+            if ppos == pos:
+                claims[(t.get("leg"), pid)].append((bid, t.get("status")))
+    unc, con = [], []
+    for cl in claims.values():
+        won = [b for b, st in cl if st == "complete"]
+        if not won:
+            continue
+        (con if len(cl) > 1 else unc).append(max(won))
+
+    def q(v, x):
+        v = sorted(v)
+        return v[min(len(v) - 1, int(x * len(v)))] if v else None
+    return {"uncontested": {"n": len(unc), "median": q(unc, 0.5), "max": max(unc) if unc else None},
+            "contested": {"n": len(con), "median": q(con, 0.5), "p75": q(con, 0.75), "max": max(con) if con else None}}
+
+
+def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dict], used_drops: set,
+               free_now: list[dict], run_sast: str | None, faab: float | None = None) -> dict | None:
+    """K/DEF moves as Sleeper claims. Sleeper processes claims from the highest bid
+    down; once a drop player is gone, the remaining claims with that drop fail.
+      1. rest-of-season switch (advice "pivot"): drop the current one, bid to win a
+         bidding war (this season's contested winners), capped at PIVOT_SHARE_CAP of FAAB;
+      2. this week's stream (advice "stream"): up to STREAM_CHAIN claims stacked on one
+         bench drop, bids descending so they're tried in order;
+      3. if every stream claim fails: the best free agent, added after the run."""
+    mine = kd.get("mine") or {}
+    pv = next((a for a in kd.get("advice", []) if a["kind"] == "pivot"), None)
+    st = next((a for a in kd.get("advice", []) if a["kind"] == "stream"), None)
+    if not pv and not st:
+        return None
+    by_id = {c["player_id"]: c for c in kd.get("stream", []) + kd.get("pivot", [])}
+    steps, left = [], int(my_left)
+    uncont = (market.get("uncontested") or {}).get("median") or 1
+    cont = market.get("contested") or {}
+    pivot = by_id.get(pv["player_id"]) if pv else None
+    if pivot:
+        # A rest-of-season switch is worth winning outright: bid over every contested
+        # claim at this position this season, capped at PIVOT_SHARE_CAP of FAAB.
+        want = (cont.get("max") or cont.get("p75") or 2 * uncont) + 1
+        bid = int(max(1, min(want, PIVOT_SHARE_CAP * (faab if faab is not None else my_left), left)))
+        steps.append({"kind": "claim" if pivot["availability"]["status"] != "free_agent" else "now",
+                      "add": {"id": pivot["player_id"], "name": pivot["name"], "pos": pos, "team": pivot["team"]},
+                      "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
+                      "bid": bid if pivot["availability"]["status"] != "free_agent" else None,
+                      "likely": uncont, "contested": cont.get("p75"),
+                      "this_week": pivot["this_week"], "ros": pivot["ros"],
+                      "gain_week": round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                      "gain_ros": round(pivot["ros"] - (mine.get("ros") or 0), 2), "fallback_of": None,
+                      "why": f"Rest of season {pivot['ros']:.1f} a week vs {mine.get('ros', 0):.1f} for {mine.get('name')}"
+                             f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')}). The bid beats every contested {pos} "
+                             f"claim this season (those went for ${cont.get('median')}–${cont.get('max')}; "
+                             f"uncontested ones ${uncont}).",
+                      "if": None})
+        left -= bid if steps[-1]["bid"] else 0
+    stream_drop = next((d for d in drops if d["player_id"] not in used_drops), None)
+    streams = [c for c in kd.get("stream", []) if c["availability"]["status"] != "free_agent"
+               and (not pivot or c["player_id"] != pivot["player_id"])]
+    base_week = max((pivot or {}).get("this_week") or 0, mine.get("this_week") or 0)
+    alternatives = []
+    fa = next((c for c in free_now if c["availability"]["status"] == "free_agent"
+               and (not pivot or c["player_id"] != pivot["player_id"])), None)
+    best_claim = max((c["this_week"] or 0 for c in streams), default=0)
+    if st and stream_drop and fa and fa["this_week"] and fa["this_week"] > base_week \
+            and fa["this_week"] >= best_claim - FA_EDGE:
+        # A free agent nearly as good as the best claim: take him now (no bid, no
+        # bidding war); the claim stack becomes the alternative.
+        steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
+                      "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
+                      "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
+                      "gain_week": round(fa["this_week"] - (mine.get("this_week") or 0), 1), "gain_ros": None,
+                      "fallback_of": None,
+                      "why": f"Free agent now: no bid, no bidding war. This week {fa['this_week']} vs {fa['opp']} "
+                             f"(best claim {best_claim}); rest of season {fa['ros']:.1f} a week, playoffs {fa['playoff_avg']}"
+                             + (f", so with {pivot['name']} you can start the better of the two each week" if pivot else ""),
+                      "if": None})
+        used_drops.add(stream_drop["player_id"])
+        alternatives = [{"add": c["name"], "drop": stream_drop["name"], "bid": max(1, int(min(uncont + 2, left)) - i),
+                         "this_week": c["this_week"], "ros": c["ros"]} for i, c in enumerate(streams[:STREAM_CHAIN])]
+        streams = []
+    if st and stream_drop and streams:
+        first = len(steps) + 1
+        bid0 = int(max(1, min(uncont + 2, left - STREAM_CHAIN)))
+        for i, c in enumerate(streams[:STREAM_CHAIN]):
+            gw = round((c["this_week"] or 0) - base_week, 1)
+            if gw <= 0:
+                break
+            bid = max(1, bid0 - i)
+            steps.append({"kind": "claim", "add": {"id": c["player_id"], "name": c["name"], "pos": pos, "team": c["team"]},
+                          "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
+                          "bid": bid, "likely": uncont, "contested": cont.get("p75"),
+                          "this_week": c["this_week"], "ros": c["ros"],
+                          "gain_week": round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                          "gain_ros": None, "fallback_of": None if i == 0 else first + i - 1,
+                          "why": f"This week {c['this_week']} vs {c['opp']}"
+                                 + (f": {gw:+.1f} over {pivot['name']} if that claim wins" if pivot else ""),
+                          "if": None if i == 0 else "Only if the claims above it with the same drop fail"})
+        if fa and fa["this_week"] and fa["this_week"] > (mine.get("this_week") or 0):
+            steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
+                          "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
+                          "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
+                          "gain_week": round(fa["this_week"] - (mine.get("this_week") or 0), 1), "gain_ros": None,
+                          "fallback_of": first,
+                          "why": f"Free agent: no bid, no waiting. This week {fa['this_week']} vs {fa['opp']}; "
+                                 f"rest of season {fa['ros']:.1f}.",
+                          "if": f"If no stream claim wins, add him after the run ({run_sast}) before his game"})
+        used_drops.add(stream_drop["player_id"])
+    for i, x in enumerate(steps, 1):
+        x["order"] = i
+    return {"steps": steps, "alternatives": alternatives}
+
+
+def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dict) -> dict:
+    """Every suggested move in one list: the best RB/WR/TE target (own drop), then
+    the DEF and K moves. Bids never add up to more than the FAAB left."""
+    my_left = out["faab_left"]
+    steps, used = [], set()
+    top = next((r for r in skill_rows if r["gain"] >= 1.0 and not r.get("stash")), None)
+    if top:
+        b = top["bid"]["suggested"] if top["availability"]["status"] != "free_agent" else None
+        steps.append({"kind": "claim" if b is not None else "now",
+                      "add": {"id": top["player_id"], "name": top["name"], "pos": top["pos"], "team": top["team"]},
+                      "drop": {"id": top["drop"]["player_id"], "name": top["drop"]["name"], "pos": None},
+                      "bid": b, "likely": top["bid"]["likely"], "contested": None,
+                      "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
+                      "fallback_of": None, "why": f"{top['gain']:+.1f} points a week for the rest of the season over "
+                                                  f"{top['drop']['name']}", "if": None})
+        used.add(top["drop"]["player_id"])
+    outcomes, alternatives = [], []
+    for pos, key in (("DEF", "defense"), ("K", "kicker")):
+        kd = out.get(key) or {}
+        p = claim_plan(kd, pos, market.get(pos, {}), my_left - sum(s_["bid"] or 0 for s_ in steps),
+                       drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left)
+        if not p:
+            continue
+        steps.extend(p["steps"])
+        alternatives += [{**x, "pos": pos} for x in p.get("alternatives", [])]
+        if pos == "DEF":
+            outcomes = def_outcomes(kd, p["steps"])
+    for i, x in enumerate(steps, 1):
+        x["order"] = i
+        x["add"]["news_url"] = "https://news.google.com/search?q=" + x["add"]["name"].replace(" ", "+") + "+NFL"
+    # Re-point fallbacks after renumbering (they referred to positions within their block).
+    for x in steps:
+        if x["fallback_of"] is not None:
+            same = [y for y in steps if y["drop"]["id"] == x["drop"]["id"] and y["order"] < x["order"]]
+            x["fallback_of"] = same[-1]["order"] if same else None
+    spend = sum(x["bid"] or 0 for x in steps if x["fallback_of"] is None)
+    return {"run_sast": out["timing"].get("next_run_sast"), "faab_left": my_left, "spend": spend,
+            "left_after": round(my_left - spend), "steps": steps, "outcomes": outcomes,
+            "alternatives": alternatives,
+            "notes": ["Sleeper processes claims from the highest bid down; once a drop player is gone, the remaining "
+                      "claims with that drop fail, so stacked claims are tried in order.",
+                      "Spend counts the first claim of each stack (at most one per stack can win)."]}
+
+
+def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
+    """Which defense starts this week in each way the DEF claims can go."""
+    mine = kd.get("mine") or {}
+    piv = next((s_ for s_ in steps if s_["drop"]["id"] == mine.get("id") and s_["kind"] == "claim"), None)
+    sure = [s_ for s_ in steps if s_ is not piv and s_["kind"] == "now" and s_["fallback_of"] is None]
+    stream = [s_ for s_ in steps if s_ is not piv and s_ not in sure and s_["fallback_of"] is None]
+    out = []
+    for piv_won in ([True, False] if piv else [False]):
+        for st in (stream[:1] + [None]) if stream else [None]:
+            held = [(piv["add"]["name"], piv["this_week"])] if (piv and piv_won) else [(mine.get("name"), mine.get("this_week") or 0)]
+            held += [(x["add"]["name"], x["this_week"]) for x in sure]
+            if st:
+                held.append((st["add"]["name"], st["this_week"]))
+            start = max(held, key=lambda h: h[1] or 0)
+            cond = [f"{piv['add']['name']} {'wins' if piv_won else 'fails'}"] if piv else []
+            if stream:
+                cond.append(f"{st['add']['name']} wins" if st else "no stream claim wins")
+            out.append({"if": ", ".join(cond) or "as planned",
+                        "roster": " + ".join(h[0] for h in held), "start_def": start[0], "week_pts": start[1]})
+    return out
+
+
 def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:
     w = inp.waiver
     now = inp.now or datetime.now(timezone.utc)
@@ -397,10 +607,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if (ros.get("p_back") or {}).get(PLAYOFF_WEEKS[0], 0.0) < STASH_MIN_PLAYOFF:
                 continue
             this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
-        targets.append((pid, sp, prof, ros, this, rnote, bool(own)))
+        targets.append((pid, sp, prof, ros, this, rnote, bool(own), m))
 
     rows, demoted = [], []
-    for pid, sp, prof, ros, this, rnote, stash in targets:
+    for pid, sp, prof, ros, this, rnote, stash, m in targets:
         drop = next((p for p in drops if p["ros"]["value"] < ros["value"]), None)
         gain = ros["value"] - drop["ros"]["value"] if drop else 0.0
         if drop is None or gain < MIN_GAIN:
@@ -433,6 +643,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "injury": sp.get("injury_status"),
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
+            "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": ros["value"], "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,
             "playoff_opps": [{"week": w_, "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])}
@@ -475,6 +686,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 ros = {**ctx.ros(weekly), "weekly": weekly}
             cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
                           "this_week": this and round(this, 1), "ros": ros["value"],
+                          "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
                           "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
                           "availability": availability(ctx, team, pid, tx, tm, now)})
@@ -482,7 +694,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         my_ros = ((mine_p or {}).get("ros") or {}).get("value") or 0.0
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
         pivot = sorted(cands, key=lambda c: -c["ros"])[:5]
-        out = {"mine": mine_p and {"name": mine_p["name"], "this_week": my_this, "ros": my_ros,
+        out = {"mine": mine_p and {"id": mine_p["id"], "name": mine_p["name"], "this_week": my_this, "ros": my_ros,
                                    "playoff_avg": (mine_p.get("ros") or {}).get("playoff_avg"),
                                    "bye": mine_p["bye"]},
                "stream": stream, "pivot": pivot, "advice": []}
@@ -507,7 +719,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                              my_left, avg_left_now, lefts))
         return out
 
-    return {
+    out = {
         "timing": tm,
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
@@ -522,3 +734,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                       "note": "Winning bids since 2023, as a share of the league's average FAAB left at the time; "
                               "nearest claims by role value at the same position, this season weighted most."},
     }
+    try:
+        market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
+        out["kdef_market"] = market
+        out["plan"] = build_plan(out, drop_rows, rows, market)
+    except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
+        out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
+    return out

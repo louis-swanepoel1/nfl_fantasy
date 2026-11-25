@@ -302,6 +302,25 @@ class Waivers(unittest.TestCase):
         late = datetime(2026, 10, 12, 4, 0, tzinfo=timezone.utc)  # after BBB's Week 5 kickoff
         self.assertEqual(waivers.availability(ctx, "BBB", "20", [], tm, late)["status"], "waivers")
 
+    def test_everyone_on_waivers_from_the_weeks_last_game_to_the_next_run(self):
+        """After the last game of a week nobody is free: every add is a claim until
+        the next waiver run, whatever team he plays for."""
+        from types import SimpleNamespace
+        utc = timezone.utc
+        games = {("AAA", 11): {"kickoff": datetime(2026, 11, 19, 1, 15, tzinfo=utc)},   # Thursday
+                 ("BBB", 11): {"kickoff": datetime(2026, 11, 24, 1, 15, tzinfo=utc)},   # Monday night
+                 ("AAA", 12): {"kickoff": datetime(2026, 11, 27, 1, 15, tzinfo=utc)},
+                 ("BBB", 12): {"kickoff": datetime(2026, 11, 30, 18, 0, tzinfo=utc)}}
+        ctx = SimpleNamespace(cur=SimpleNamespace(games=games))
+        tm = {"last_run_utc": "2026-11-22T15:06:00Z", "next_run_sast": "Wed 25 Nov 17:06"}
+        tue = datetime(2026, 11, 24, 22, 0, tzinfo=utc)
+        a = waivers.availability(ctx, "AAA", "20", [], tm, tue)   # his game was last Thursday
+        self.assertEqual(a["status"], "waivers")
+        self.assertIn("last game", a["why"])
+        after = {"last_run_utc": "2026-11-25T15:06:00Z", "next_run_sast": "Thu 26 Nov 17:06"}
+        thu = datetime(2026, 11, 26, 9, 0, tzinfo=utc)          # after the run, before Week 12 starts
+        self.assertEqual(waivers.availability(ctx, "AAA", "20", [], after, thu)["status"], "free_agent")
+
     def test_kdef_blocks_present(self):
         for block in ("kicker", "defense"):
             self.assertTrue(self.w[block]["advice"])
@@ -324,6 +343,108 @@ class Waivers(unittest.TestCase):
             self.assertFalse(waivers.stream_record("DEF", 2025, path=f)["weak"])
             self.assertIsNone(waivers.stream_record("K", path=f))
             self.assertIsNone(waivers.stream_record("DEF", path=Path(d) / "missing.json"))
+
+
+class ClaimPlan(unittest.TestCase):
+    """Rule 8 as a set of Sleeper claims: highest bid processed first, and once a
+    drop player is gone the remaining claims with that drop fail."""
+
+    @staticmethod
+    def cand(pid, name, wk, ros, status="waivers", po=7.0, opp="XXX"):
+        return {"player_id": pid, "name": name, "team": pid, "this_week": wk, "ros": ros, "playoff_avg": po,
+                "opp": opp, "availability": {"status": status}}
+
+    def block(self, fa_week=None):
+        stream = [self.cand("WAS", "Washington", 9.1, 6.6), self.cand("NYG", "Giants", 9.1, 6.4),
+                  self.cand("NYJ", "Jets", 8.6, 5.5)]
+        if fa_week is not None:
+            stream.append(self.cand("CLE", "Cleveland", fa_week, 7.2, status="free_agent", po=7.6))
+        return {"mine": {"id": "KC", "name": "Chiefs", "this_week": 4.7, "ros": 6.4, "playoff_avg": 7.2},
+                "stream": stream, "pivot": [self.cand("TB", "Tampa", 7.8, 7.8)],
+                "advice": [{"kind": "stream", "player_id": "WAS"}, {"kind": "pivot", "player_id": "TB"}]}
+
+    market = {"uncontested": {"n": 20, "median": 1, "max": 10}, "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
+    drops = [{"player_id": "12", "name": "Warren", "pos": "TE"}, {"player_id": "13", "name": "Flournoy", "pos": "WR"}]
+
+    def test_market_splits_contested_from_uncontested(self):
+        sps = {}
+        tx = [{"type": "waiver", "leg": 8, "status": "complete", "adds": {"HOU": 1}, "settings": {"waiver_bid": 17}},
+              {"type": "waiver", "leg": 8, "status": "failed", "adds": {"HOU": 2}, "settings": {"waiver_bid": 11}},
+              {"type": "waiver", "leg": 9, "status": "complete", "adds": {"NO": 3}, "settings": {"waiver_bid": 1}},
+              {"type": "free_agent", "leg": 9, "status": "complete", "adds": {"GB": 3}}]
+        m = waivers.kdef_market(tx, "DEF", sps)
+        self.assertEqual(m["contested"]["max"], 17)
+        self.assertEqual(m["uncontested"]["median"], 1)
+        self.assertEqual((m["contested"]["n"], m["uncontested"]["n"]), (1, 1))
+
+    def test_stack_bids_descend_on_one_drop_and_pivot_bids_to_win(self):
+        used = {"12"}  # Warren already goes in a skill-player claim
+        p = waivers.claim_plan(self.block(), "DEF", self.market, 48, self.drops, used, self.block()["stream"], "Wed")
+        st = p["steps"]
+        self.assertEqual(st[0]["add"]["name"], "Tampa")
+        self.assertEqual(st[0]["drop"]["id"], "KC")
+        self.assertEqual(st[0]["bid"], 19)  # over every contested claim (18), capped at 40% of $48
+        stack = [x for x in st[1:] if x["kind"] == "claim"]
+        self.assertEqual([x["add"]["name"] for x in stack], ["Washington", "Giants", "Jets"])
+        self.assertEqual({x["drop"]["name"] for x in stack}, {"Flournoy"})
+        bids = [x["bid"] for x in stack]
+        self.assertEqual(bids, sorted(bids, reverse=True))
+        self.assertEqual(len(set(bids)), len(bids))          # strictly descending: tried in order
+        self.assertTrue(all(b < st[0]["bid"] for b in bids))
+        self.assertEqual([x["fallback_of"] for x in stack], [None, 2, 3])
+
+    def test_free_agent_close_to_the_best_claim_is_taken_now(self):
+        blk = self.block(fa_week=8.8)
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
+        kinds = [(x["kind"], x["add"]["name"]) for x in p["steps"]]
+        self.assertEqual(kinds, [("claim", "Tampa"), ("now", "Cleveland")])
+        self.assertEqual([a["add"] for a in p["alternatives"]], ["Washington", "Giants", "Jets"])
+        far = self.block(fa_week=8.0)   # 1.1 behind the best claim: the stack stays, Cleveland is the last resort
+        p2 = waivers.claim_plan(far, "DEF", self.market, 48, self.drops, {"12"}, far["stream"], "Wed")
+        self.assertEqual(p2["steps"][-1]["add"]["name"], "Cleveland")
+        self.assertIsNotNone(p2["steps"][-1]["fallback_of"])
+
+    def test_bids_never_exceed_faab(self):
+        p = waivers.claim_plan(self.block(), "DEF", self.market, 5, self.drops, {"12"}, self.block()["stream"], "Wed")
+        self.assertLessEqual(p["steps"][0]["bid"], 2)        # 40% of $5
+        self.assertTrue(all((x["bid"] or 0) <= 5 for x in p["steps"]))
+
+    def test_outcomes_pick_the_better_defense(self):
+        blk = self.block(fa_week=8.8)
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
+        out = waivers.def_outcomes(blk, p["steps"])
+        self.assertEqual({o["start_def"] for o in out}, {"Cleveland"})
+        self.assertEqual(len(out), 2)  # Tampa wins / fails
+
+    def test_board_carries_a_plan(self):
+        w = board()["waivers"]
+        self.assertIn("plan", w)
+        self.assertNotIn("error", w["plan"])
+
+
+class Accuracy(unittest.TestCase):
+    def test_accuracy_block_compares_on_the_same_games(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "design_selection.json").write_text(json.dumps({
+                "confirm_season": 2026, "confirm_weeks": "2-10", "choice": {"WR": "all", "QB": "own"},
+                "confirm": {"all": {"WR": {"n": 10, "mae": 4.96}}, "own": {"WR": {"mae": 5.07}, "QB": {"n": 5, "mae": 8.39}},
+                            "raw_sleeper": {"WR": {"mae": 5.08}, "QB": {"mae": 8.03}}}}))
+            a = model.accuracy_block(2026, root)
+            self.assertEqual(a["weeks"], "2-10")
+            self.assertAlmostEqual(a["positions"]["WR"]["pct_better"], 2.4)
+            self.assertFalse(a["positions"]["QB"]["uses_sleeper"])
+            self.assertLess(a["positions"]["QB"]["pct_better"], 0)   # ours, even when behind, and said so
+            self.assertIsNone(model.accuracy_block(2026, root / "missing"))
+
+    def test_no_position_runs_on_sleepers_number_alone(self):
+        """Our prediction at every position: a Sleeper-only design is never chosen."""
+        sel = json.loads((Path(__file__).resolve().parent.parent / "reports" / "design_selection.json").read_text())
+        self.assertFalse({d.split("+")[0] for d in sel["choice"].values()} & {"raw_sleeper", "sleeper"})
+        import select_design
+        self.assertNotIn("raw_sleeper", select_design.CANDIDATES)
+        self.assertNotIn("sleeper", select_design.CANDIDATES)
 
 
 class Resilience(unittest.TestCase):

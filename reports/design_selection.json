@@ -2,7 +2,7 @@
  "selection_season": 2025,
  "confirm_season": 2026,
  "choice": {
-  "QB": "raw_sleeper",
+  "QB": "own",
   "RB": "helped",
   "WR": "all",
   "TE": "split",
@@ -802,5 +802,7 @@
     "mae": 4.609
    }
   }
- }
+ },
+ "rule": "Sleeper-only designs (raw_sleeper, sleeper) are scored as the benchmark but never chosen.",
+ "confirm_weeks": "2-10"
 }
