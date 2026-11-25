@@ -19,6 +19,11 @@ import matrix as M  # noqa: E402
 from sources import ROOT, Fetcher  # noqa: E402
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+# Every position runs on our own prediction: Sleeper's projection may be one factor
+# among many, but a design that is only Sleeper's number (as is, or recalibrated)
+# is never chosen. They're still scored, as the benchmark.
+SLEEPER_ONLY = {"raw_sleeper", "sleeper"}
+CANDIDATES = [d for d in M.DESIGNS if d not in SLEEPER_ONLY]
 
 
 def main():
@@ -32,7 +37,7 @@ def main():
     # Make "helped" visible to evaluate() before any selection file exists.
     M.SELECTION.write_text(json.dumps({"choice": {}, "helped": helped}))
     s = M.evaluate(U, list(range(2, 18)), season=sel, designs=M.DESIGNS, verbose=False)
-    choice = {pos: min(M.DESIGNS, key=lambda d: s[d][pos]["mae"]) for pos in POSITIONS}
+    choice = {pos: min(CANDIDATES, key=lambda d: s[d][pos]["mae"]) for pos in POSITIONS}
     for pos in POSITIONS:
         print(f"{pos} on {sel}: " + ", ".join(f"{d} {s[d][pos]['mae']}" for d in M.DESIGNS) + f" -> {choice[pos]}")
     c = M.evaluate(U, list(range(2, 11)), season=cur, designs=M.DESIGNS, choice=choice, verbose=False)
@@ -40,7 +45,8 @@ def main():
     for pos in POSITIONS:
         print(f"{pos}: {choice[pos]} {c['chosen'][pos]['mae']} | Sleeper {c['sleeper'][pos]['mae']} | "
               f"old model {c['old'][pos]['mae']} | n {c['chosen'][pos]['n']}")
-    out = {"selection_season": sel, "confirm_season": cur, "choice": choice, "helped": helped,
+    out = {"selection_season": sel, "confirm_season": cur, "confirm_weeks": "2-10", "choice": choice, "helped": helped,
+           "rule": "Sleeper-only designs (raw_sleeper, sleeper) are scored as the benchmark but never chosen.",
            "selection": {d: s[d] for d in s}, "confirm": {d: c[d] for d in c}}
     M.SELECTION.write_text(json.dumps(out, indent=1))
 
