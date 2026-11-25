@@ -615,5 +615,103 @@ class BoardContract(unittest.TestCase):
         self.assertEqual(b["warnings"], [])
 
 
+class BidValue(unittest.TestCase):
+    """How much a pickup is worth to MY lineup (scripts/bid_value.py): a starter is
+    worth far more than a bench player with the same rest of season, an empty
+    lineup slot raises the value, and the bid never exceeds value or FAAB."""
+    market = {"likely": 7, "p25": 3, "p75": 12, "p90": 20}
+    repl = {"RB": 9.0, "WR": 9.0, "TE": 6.0}   # still on waivers in later weeks
+
+    def imp(self, roster, cand=None, faab=48, market=None, drop="b1", **kw):
+        import bid_value
+        return bid_value.importance(roster, cand or fixtures.bid_cand(pts=10.0), drop, fixtures.BID_SLOTS, 12, faab,
+                                    market or self.market, playoff_prob=0.5, replacement=self.repl, **kw)
+
+    def test_starter_worth_far_more_than_bench_player_with_same_ros(self):
+        starter = self.imp(fixtures.bid_roster())            # 10 a week over a 6-7 point flex
+        bench = self.imp(fixtures.bid_roster(deep=True))     # same 10 a week behind 16+ starters
+        self.assertEqual(starter["class"], "starter now")
+        self.assertEqual(starter["start_weeks"], list(range(12, 18)))
+        self.assertEqual(bench["class"], "bench")
+        self.assertEqual(bench["start_weeks"], [])
+        self.assertGreater(starter["value_dollars"], 4 * max(bench["value_dollars"], 1))
+        self.assertLessEqual(bench["suggested"], 1)          # whatever similar players cost
+        self.assertGreater(starter["suggested"], self.market["likely"])
+        self.assertIn("w3", " ".join(starter["replaces_now"]))   # over the lineup player, not the drop
+
+    def test_empty_lineup_slot_raises_value_and_bid(self):
+        normal = self.imp(fixtures.bid_roster(deep=True), drop=None)
+        crisis = self.imp(fixtures.bid_roster(deep=True, rb_out=True), drop=None)   # no RB can play this week or next
+        self.assertTrue(crisis["need"])
+        self.assertEqual(crisis["need_weeks"], [12])        # next week a waiver pickup could fill it
+        self.assertEqual(crisis["pts_over_lineup_week"], 10.0)   # the whole slot over an empty one
+        self.assertGreater(crisis["value_dollars"], normal["value_dollars"] + 5)
+        self.assertGreater(crisis["suggested"], self.market["p75"])   # bid to win a bidding war
+        self.assertLessEqual(crisis["suggested"], crisis["value_dollars"])
+
+    def test_value_and_bid_never_exceed_faab(self):
+        for faab in (0, 3, 48):
+            x = self.imp(fixtures.bid_roster(rb_out=True), faab=faab, market={"likely": 30, "p25": 20, "p75": 60, "p90": 90})
+            self.assertLessEqual(x["value_dollars"], faab)
+            self.assertLessEqual(x["suggested"], faab)
+            self.assertGreaterEqual(x["suggested"], 0)
+
+    def test_below_market_is_a_low_or_skip_suggestion(self):
+        import bid_value
+        sug, verdict, why = bid_value.suggest_bid(3.0, {"likely": 7, "p75": 12, "p90": 20}, 48, "starter now")
+        self.assertLessEqual(sug, 1)
+        self.assertEqual(verdict, "below market")
+        self.assertIn("$7", why)
+        self.assertEqual(bid_value.suggest_bid(0.4, {"likely": 7}, 48, "bench")[:2], (0, "skip"))
+        # Above market: enough to win (over the 75th percentile), capped at value.
+        self.assertEqual(bid_value.suggest_bid(30.0, {"likely": 7, "p75": 12, "p90": 20}, 48, "starter now")[0], 13)
+        self.assertEqual(bid_value.suggest_bid(10.0, {"likely": 7, "p75": 12, "p90": 20}, 48, "starter now")[0], 10)
+
+    def test_money_has_no_value_after_the_season(self):
+        import bid_value
+        w = bid_value.week_weights(1, playoff_prob=1.0)
+        self.assertEqual(max(w), 17)
+        # The owner's baseline: about $15 a starter-week at the start of a season.
+        self.assertAlmostEqual(bid_value.dollars_per_week(250, bid_value.week_weights(1, playoff_prob=2 / 3)), 250 / 17, 0)
+        self.assertGreater(bid_value.dollars_per_week(48, bid_value.week_weights(16)),
+                           bid_value.dollars_per_week(48, bid_value.week_weights(12)))
+        self.assertEqual(bid_value.dollars_per_week(48, {}), 0.0)
+
+    def test_point_in_time(self):
+        import bid_value
+        rows = [{"season": 2026, "leg": 5, "pos": "RB", "value": 10.0, "frac": 0.05},
+                {"season": 2026, "leg": 6, "pos": "RB", "value": 10.0, "frac": 0.50},   # the same run
+                {"season": 2026, "leg": 7, "pos": "RB", "value": 10.0, "frac": 0.90}]   # later
+        m = bid_value.market_before(rows, 2026, 6, "RB", 10.0, 100.0)
+        self.assertEqual(m["n"], 1)
+        self.assertEqual(m["likely"], 5.0)
+        # Past weeks in a roster's weekly values are ignored.
+        r = fixtures.bid_roster()
+        for p in r:
+            p["weekly"][11] = 99.0
+        x = self.imp(r)
+        self.assertEqual([y["week"] for y in x["weeks"]], list(range(12, 18)))
+        self.assertEqual(x["value_dollars"], self.imp(fixtures.bid_roster())["value_dollars"])
+
+    def test_same_answer_every_run(self):
+        self.assertEqual(self.imp(fixtures.bid_roster()), self.imp(fixtures.bid_roster()))
+
+    def test_board_targets_carry_importance_and_bids_follow_it(self):
+        w = board()["waivers"]
+        self.assertIn("bid_value", w)
+        for t in w["targets"]:
+            imp = t["importance"]
+            for key in ("class", "start_weeks", "pts_over_lineup", "value_dollars", "market_likely", "suggested", "why"):
+                self.assertIn(key, imp, key)
+            self.assertIn(imp["class"], ("starter now", "starter soon", "future", "bench"))
+            self.assertLessEqual(imp["value_dollars"], w["faab_left"])
+            self.assertEqual(t["bid"]["suggested"], imp["suggested"])
+            self.assertIn("market_suggested", t["bid"])
+        for s_ in w["plan"]["steps"]:
+            if s_["add"]["pos"] in ("RB", "WR", "TE") and s_.get("importance"):
+                self.assertNotEqual(s_["importance"]["class"], "bench")
+        json.dumps(w)
+
+
 if __name__ == "__main__":
     unittest.main()
