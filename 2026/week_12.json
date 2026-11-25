@@ -77,7 +77,7 @@
     "WR": "all"
    }
   },
-  "published_at": "2026-11-25T01:42:27Z",
+  "published_at": "2026-11-25T02:12:53Z",
   "waiver_targets": [
    {
     "bid": 9,
@@ -117,7 +117,7 @@
    }
   ]
  },
- "last_build": "2026-11-25T01:42:27Z",
+ "last_build": "2026-11-25T02:12:53Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -136,7 +136,7 @@
    "opp": "CHI",
    "p_play": 0.963,
    "pos": "K",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 1.5,
     "p50": 8.1,
@@ -176,7 +176,7 @@
    "opp": "DET",
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 5.8,
     "p50": 23.6,
@@ -216,7 +216,7 @@
    "opp": "ARI",
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 3.8,
     "p50": 20.4,
@@ -256,7 +256,7 @@
    "opp": "DET",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 4.0,
     "p50": 12.7,
@@ -296,7 +296,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 2.9,
     "p50": 10.2,
@@ -330,7 +330,7 @@
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 2.5,
     "p50": 8.8,
@@ -364,7 +364,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 1.5,
     "p50": 7.2,
@@ -385,7 +385,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -425,7 +425,7 @@
    "opp": "DAL",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 4.3,
     "p50": 13.2,
@@ -453,7 +453,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 3.6,
     "p50": 10.1,
@@ -493,7 +493,7 @@
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 4.9,
     "p50": 13.9,
@@ -527,7 +527,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 2.6,
     "p50": 8.8,
@@ -555,7 +555,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": 6.1,
     "p50": 14.6,
@@ -583,7 +583,7 @@
    "opp": "BUF",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-25T01:42:27Z",
+   "published_at": "2026-11-25T02:12:53Z",
    "range": {
     "p10": -1.9,
     "p50": 4.3,
@@ -596,6 +596,6 @@
   }
  },
  "season": 2026,
- "updates": 4,
+ "updates": 5,
  "week": 12
 }
