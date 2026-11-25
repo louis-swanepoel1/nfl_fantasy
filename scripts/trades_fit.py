@@ -275,7 +275,7 @@ def main() -> None:
         since_txt = ("" if not (r["sides"][a]["get"] or r["sides"][b]["get"]) else
                      f"; since, {won}'s side has scored {abs(since_a):.0f} more points over replacement" if won
                      else "; since, about even")
-        if not r["finished"]:
+        if not r["finished"] and since_txt:
             since_txt += " (so far)"
         past.append({"season": r["season"], "week": r["week"], "teams": [r["names"][a], r["names"][b]],
                      "summary": summary, "verdict": then_txt + since_txt,

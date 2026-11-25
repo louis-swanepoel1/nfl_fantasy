@@ -76,6 +76,7 @@ SIM_N = 3000
 FAAB_STEP = 5
 MAX_SIDE = 3
 LATE_HOURS = 3.5       # a game is over about this long after kickoff
+DEFAULT_TARGETS = ("Caleb Douglas",)   # the owner's target; config.json "trade_targets" overrides
 
 
 # ---------------------------------------------------------------------------
@@ -269,6 +270,9 @@ class League:
             for p in active:
                 if p in received or p in lk:
                     continue
+                pos = self.P.get(p, {}).get("pos")
+                if pos not in TRADE_POS and sum(1 for q in roster if self.P.get(q, {}).get("pos") == pos) < 2:
+                    continue      # his only K or DEF (not in the lineup sums, but he has to stay)
                 trial = frozenset(roster - {p})
                 cur = None if current is None else frozenset(current - {p})
                 v = sum(self.team_value(rid, trial, picks, faab, cur))
@@ -439,7 +443,8 @@ def search(L: League, me: int, them: int, chart: dict, must_get: tuple = (), my_
     chosen, seen = [], set()
     plain = next((o for o in ok if not o["_extras"]), None)
     extra_o = next((o for o in ok if o["_extras"]), None)
-    for o in [plain, extra_o] + ok:
+    simple = min(ok, key=lambda o: (_size(o), -o["my_gain"]), default=None)
+    for o in [plain, extra_o, simple] + ok:
         if o is None:
             continue
         key = (tuple(sorted(o["_give"])), tuple(sorted(o["_get"])))
@@ -457,10 +462,13 @@ def _realistic(o: dict) -> bool:
     return o["my_gain"] > 0 and o["their_gain"] >= -o["_tol"] and o["_their_chart"] >= -o["_floor"]
 
 
+def _size(o: dict) -> int:
+    return len(o["_give"]) + len(o["_get"]) + len(o["_picks"][0]) + len(o["_picks"][1]) + (1 if any(o["_faab"]) else 0)
+
+
 def _rank(o: dict) -> float:
     """My gain, with a small preference for simpler offers."""
-    n = len(o["_give"]) + len(o["_get"]) + len(o["_picks"][0]) + len(o["_picks"][1]) + (1 if any(o["_faab"]) else 0)
-    return o["my_gain"] - SIZE_PENALTY * max(0, n - 2)
+    return o["my_gain"] - SIZE_PENALTY * max(0, _size(o) - 2)
 
 
 def _offer(L: League, me, them, give, get, ev, chart, my_picks=(), their_picks=(), my_faab=0, their_faab=0):
@@ -575,6 +583,11 @@ def describe(L: League, me: int, them: int, o: dict, chart: dict, context: dict)
 # ---------------------------------------------------------------------------
 # Building the League from the board's machinery
 # ---------------------------------------------------------------------------
+def _mean(m: dict) -> float:
+    """The matrix's mean (QB/RB/WR/TE headline numbers are medians; sums use the mean)."""
+    return m.get("mean", m["healthy"])
+
+
 def _p_later(status: str | None) -> float:
     return 0.5 if status in LONG_OUT else 1.0
 
@@ -616,8 +629,11 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
         m = mv.get(pid)
         if pid in mine and mine[pid].get("ros") and mine[pid]["ros"].get("weekly"):
             weekly = {int(w): v for w, v in mine[pid]["ros"]["weekly"].items()}
-            if mine[pid].get("exp_pts") is not None and wk in weekly and weekly[wk] is not None:
-                weekly[wk] = mine[pid]["exp_pts"]
+            if wk in weekly and weekly[wk] is not None:
+                if m:
+                    weekly[wk] = _mean(m) * m.get("p_play", 1.0)
+                elif mine[pid].get("exp_pts") is not None:
+                    weekly[wk] = mine[pid]["exp_pts"]
             return weekly, pos, team
         weekly = {}
         if pos in MD.SKILL:
@@ -627,7 +643,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             k = 1.0
             if m:
                 from matrix import scale
-                k = scale(m["base"], m["healthy"])
+                k = scale(m["base"], _mean(m))
             ros = ctx.skill_ros(prof, wk, k)
             if ret is not None:
                 try:
@@ -641,15 +657,15 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             if "p_back" not in ros and status in LONG_OUT:
                 weekly = {w: (None if v is None else v * _p_later(status)) for w, v in weekly.items()}
             if m and weekly.get(wk) is not None:
-                weekly[wk] = m["value"]
+                weekly[wk] = _mean(m) * m.get("p_play", 1.0)
         elif pos == "QB":
-            base = m["healthy"] if m else None
+            base = _mean(m) if m else None
             for w in weeks:
                 g = ctx.cur.games.get((team, w)) if team else None
                 if g is None or base is None:
                     weekly[w] = None
                 else:
-                    weekly[w] = m["value"] if w == wk else base * _p_later(status)
+                    weekly[w] = base * m.get("p_play", 1.0) if w == wk else base * _p_later(status)
         return weekly, pos, team
 
     out_players = {}
@@ -695,7 +711,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
         if pos == "QB":
             m = mv.get(pid)
             if m:
-                fa[pos].append(m["healthy"])
+                fa[pos].append(_mean(m))
             continue
         gsis = ctx.cur.gsis_for(sp)
         if not gsis or not any(w >= recent_cut for w in ctx.cur.rows.get(gsis, {})):
@@ -808,7 +824,7 @@ def contention(inp, ctx, league_odds: dict | None, n: int = SIM_N, seed: int = 1
                 sp = inp.sleeper_players.get(pid, {})
                 pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
                 team = sim.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
-                ps.append({"id": pid, "pos": pos, "team": team, "proj": mv[pid]["healthy"],
+                ps.append({"id": pid, "pos": pos, "team": team, "proj": _mean(mv[pid]),
                            "p_play": mv[pid].get("p_play", 1.0), "status": mv[pid].get("status") or sp.get("injury_status")})
             for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
                 dists.setdefault(w, {})[r["roster_id"]] = LS.team_dist(ps, slots, w, byes, inp.week, params)
@@ -1061,6 +1077,12 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
     """board["trades"] (contract in the docstring at the top of this file and in
     reports/trades.md). universe: a ready collect() result (tests, dev)."""
     u = universe or collect(inp, ctx, players, km, dm, board, trade_inputs)
+    if targets is None:
+        try:   # config.json "trade_targets": names or Sleeper ids (optional)
+            targets = json.loads((ROOT / "config.json").read_text()).get("trade_targets")
+        except (OSError, ValueError):
+            targets = None
+        targets = targets or list(DEFAULT_TARGETS)
     return build(u, targets=targets, write_history=write_history,
                  context_fn=(lambda pid, L: team_context(ctx, inp, pid, L)) if ctx is not None else None,
                  report=load_report())
@@ -1154,7 +1176,13 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
         + ", ".join(f"{L.R[r]['name']} {c:.1f}x" for r, c in sorted(L.c.items(), key=lambda kv: -kv[1])[:3])
         + " lead; " + ", ".join(f"{L.R[r]['name']} {c:.1f}x" for r, c in sorted(L.c.items(), key=lambda kv: kv[1])[:2])
         + " trail.",
-        f"A FAAB dollar is worth about {u['faab_per_dollar']:.2f} points now (this week's waiver targets).",
+        (f"A FAAB dollar is worth about {u['faab_per_dollar']:.2f} points now (the best waiver target's gain over "
+         f"the league's average FAAB left)." if u["faab_per_dollar"] > 0 else
+         "FAAB is worth next to nothing in a trade right now: no free agent beats your roster, and FAAB doesn't carry "
+         "into next season."),
+        "The chart is stored every week (trade_values_history.json, on the ledger branch in CI) and scored as the "
+        "season goes on: rank correlation and error of each week's rest-of-season points a week against what the "
+        "players then scored a game.",
         "K and DEF aren't in offers: they're streamed on waivers.",
     ]
     cal = rep.get("calibration") or {}

@@ -1,16 +1,32 @@
 {
- "built": "2026-11-25T12:11:51Z",
+ "built": "2026-11-25T16:29:53Z",
  "calibration": {
-  "trades": 29,
-  "usable": 29,
-  "implied_delta": 0.292,
-  "median_imbalance_implied": 0.21028483090231834,
-  "median_imbalance_default": 0.21396851809542436,
+  "trades": 30,
+  "usable": 30,
+  "implied_delta": 0.305,
+  "median_imbalance_implied": 0.2223986434741017,
+  "median_imbalance_default": 0.21588015203481414,
   "outcome_calls": 13,
   "outcome_hits": 8,
-  "text": "Calibration on 29 past trades since 2023: the league's trades are fairest when a next-season keeper point is worth 0.29 of a point now (half the trades are within 21% of even at that rate). On finished seasons the side our chart favoured outscored the other afterwards in 8 of 13 trades with a clear call."
+  "text": "Calibration on 30 past trades since 2023: the league's trades are fairest when a next-season keeper point is worth 0.30 of a point now (half the trades are within 22% of even at that rate). On finished seasons the side our chart favoured outscored the other afterwards in 8 of 13 trades with a clear call."
  },
  "past_trades": [
+  {
+   "season": 2026,
+   "week": 12,
+   "teams": [
+    "Brookshank Redemption",
+    "LAW\u2019s Daybreakers"
+   ],
+   "summary": "Brookshank Redemption got Jaxon Smith-Njigba, a 2027 round-4 pick; LAW\u2019s Daybreakers got Drake London, a 2027 round-2 pick.",
+   "verdict": "our chart then favoured Brookshank Redemption by 64; since, about even (so far)",
+   "then": {
+    "Brookshank Redemption": 64.3
+   },
+   "since": {
+    "Brookshank Redemption": 0
+   }
+  },
   {
    "season": 2026,
    "week": 11,
@@ -37,7 +53,7 @@
    "summary": "Brown's Recovery Centre got Blake Corum, a 2027 round-4 pick; Skattle Ranch got Rashee Rice, a 2027 round-9 pick.",
    "verdict": "our chart then favoured Skattle Ranch by 20; since, Brown's Recovery Centre's side has scored 7 more points over replacement (so far)",
    "then": {
-    "Brown's Recovery Centre": -19.7
+    "Brown's Recovery Centre": -19.5
    },
    "since": {
     "Brown's Recovery Centre": 6.9
@@ -69,7 +85,7 @@
    "summary": "Brookshank Redemption got Colston Loveland, Drake London, a 2027 round-9 pick; LAW\u2019s Daybreakers got Kyle Pitts Sr., Garrett Wilson, a 2027 round-5 pick.",
    "verdict": "even by our chart then; since, about even (so far)",
    "then": {
-    "Brookshank Redemption": 1.3
+    "Brookshank Redemption": 1.2
    },
    "since": {
     "Brookshank Redemption": 3.2
@@ -83,7 +99,7 @@
     "Noah Kniggas In Paris"
    ],
    "summary": "Brown's Recovery Centre got a 2026 round-6 pick, a 2027 round-9 pick; Noah Kniggas In Paris got a 2026 round-7 pick, a 2027 round-7 pick.",
-   "verdict": "even by our chart then (so far)",
+   "verdict": "even by our chart then",
    "then": {
     "Brown's Recovery Centre": 2.1
    },
@@ -99,7 +115,7 @@
     "Brown's Recovery Centre"
    ],
    "summary": "Joshank Redemption got a 2026 round-8 pick, a 2026 round-9 pick; Brown's Recovery Centre got a 2026 round-10 pick, a 2026 round-7 pick.",
-   "verdict": "even by our chart then (so far)",
+   "verdict": "even by our chart then",
    "then": {
     "Joshank Redemption": -1.0
    },
@@ -131,9 +147,9 @@
     "Brownnatron"
    ],
    "summary": "Diddy\u2019s Downfall got Amon-Ra St. Brown, a 2026 round-8 pick; Brownnatron got Jordan Addison, a 2026 round-5 pick, a 2026 round-3 pick.",
-   "verdict": "our chart then favoured Diddy\u2019s Downfall by 48; since, Diddy\u2019s Downfall's side has scored 73 more points over replacement",
+   "verdict": "our chart then favoured Diddy\u2019s Downfall by 47; since, Diddy\u2019s Downfall's side has scored 73 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": 47.6
+    "Diddy\u2019s Downfall": 47.0
    },
    "since": {
     "Diddy\u2019s Downfall": 72.5
@@ -149,7 +165,7 @@
    "summary": "Diddy\u2019s Downfall got Saquon Barkley, a 2026 round-7 pick; Wentz upon a time got David Montgomery, a 2026 round-3 pick.",
    "verdict": "our chart then favoured Diddy\u2019s Downfall by 23; since, Diddy\u2019s Downfall's side has scored 35 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": 22.8
+    "Diddy\u2019s Downfall": 22.5
    },
    "since": {
     "Diddy\u2019s Downfall": 35.3
@@ -181,7 +197,7 @@
    "summary": "Diddy\u2019s Downfall got Jahmyr Gibbs, a 2026 round-10 pick; Dicker? I Barely Know Her got Emeka Egbuka, Jacory Croskey-Merritt.",
    "verdict": "our chart then favoured Diddy\u2019s Downfall by 46; since, Diddy\u2019s Downfall's side has scored 106 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": 45.7
+    "Diddy\u2019s Downfall": 45.6
    },
    "since": {
     "Diddy\u2019s Downfall": 106.2
@@ -197,7 +213,7 @@
    "summary": "Tee'z Nuts got Jayden Higgins, a 2026 round-6 pick; Lamar the Merrier got Marvin Harrison Jr., a 2026 round-8 pick.",
    "verdict": "our chart then favoured Lamar the Merrier by 8; since, about even",
    "then": {
-    "Tee'z Nuts": -8.0
+    "Tee'z Nuts": -7.9
    },
    "since": {
     "Tee'z Nuts": 3.1
@@ -213,7 +229,7 @@
    "summary": "Diddy\u2019s Downfall got Tetairoa McMillan, a 2026 round-13 pick, a 2026 round-3 pick; Jeantyfication got Tyler Warren, a 2026 round-12 pick, a 2026 round-8 pick.",
    "verdict": "our chart then favoured Jeantyfication by 24; since, Diddy\u2019s Downfall's side has scored 17 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": -23.5
+    "Diddy\u2019s Downfall": -23.6
    },
    "since": {
     "Diddy\u2019s Downfall": 16.7
@@ -229,7 +245,7 @@
    "summary": "Diddy\u2019s Downfall got Jordan Addison, a 2026 round-10 pick; Too Legette To Quit got Tony Pollard, a 2026 round-7 pick.",
    "verdict": "our chart then favoured Diddy\u2019s Downfall by 10; since, Too Legette To Quit's side has scored 16 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": 10.3
+    "Diddy\u2019s Downfall": 10.5
    },
    "since": {
     "Diddy\u2019s Downfall": -16.0
@@ -245,7 +261,7 @@
    "summary": "Diddy\u2019s Downfall got David Montgomery, a 2026 round-3 pick; Lamar the Merrier got Omarion Hampton.",
    "verdict": "even by our chart then; since, Lamar the Merrier's side has scored 27 more points over replacement",
    "then": {
-    "Diddy\u2019s Downfall": -3.3
+    "Diddy\u2019s Downfall": -2.9
    },
    "since": {
     "Diddy\u2019s Downfall": -26.8
@@ -291,9 +307,9 @@
     "Chase-ing Mahomelessness"
    ],
    "summary": "1.02 Boys \ud83d\udcaf got Tony Pollard, a 2025 round-4 pick; Chase-ing Mahomelessness got Christian McCaffrey, a 2025 round-10 pick.",
-   "verdict": "our chart then favoured Chase-ing Mahomelessness by 33; since, 1.02 Boys \ud83d\udcaf's side has scored 10 more points over replacement",
+   "verdict": "our chart then favoured Chase-ing Mahomelessness by 32; since, 1.02 Boys \ud83d\udcaf's side has scored 10 more points over replacement",
    "then": {
-    "1.02 Boys \ud83d\udcaf": -32.7
+    "1.02 Boys \ud83d\udcaf": -32.5
    },
    "since": {
     "1.02 Boys \ud83d\udcaf": 10.0
@@ -309,7 +325,7 @@
    "summary": "Chase-ing Mahomelessness got Najee Harris, a 2025 round-6 pick; LAW\u2019s Daybreakers got Jonnu Smith, a 2025 round-8 pick.",
    "verdict": "even by our chart then; since, LAW\u2019s Daybreakers's side has scored 56 more points over replacement",
    "then": {
-    "Chase-ing Mahomelessness": 3.1
+    "Chase-ing Mahomelessness": 3.2
    },
    "since": {
     "Chase-ing Mahomelessness": -55.6
@@ -325,7 +341,7 @@
    "summary": "Bad Nabers got Brian Thomas Jr., a 2025 round-12 pick; Chase-ing Mahomelessness got Jerry Jeudy, Rhamondre Stevenson, a 2025 round-9 pick.",
    "verdict": "our chart then favoured Bad Nabers by 22; since, Chase-ing Mahomelessness's side has scored 5 more points over replacement",
    "then": {
-    "Bad Nabers": 21.6
+    "Bad Nabers": 21.8
    },
    "since": {
     "Bad Nabers": -5.5
@@ -357,7 +373,7 @@
    "summary": "LaPorta Potty got a 2025 round-4 pick, a 2025 round-8 pick; Brownnatron got a 2024 round-4 pick, a 2025 round-9 pick.",
    "verdict": "our chart then favoured Brownnatron by 24",
    "then": {
-    "LaPorta Potty": -24.1
+    "LaPorta Potty": -23.8
    },
    "since": {
     "LaPorta Potty": 0
@@ -373,7 +389,7 @@
    "summary": "Hurtz So Good got Diontae Johnson, a 2024 round-12 pick; Bench, Don't Kill My Vibe got David Njoku.",
    "verdict": "even by our chart then; since, Bench, Don't Kill My Vibe's side has scored 59 more points over replacement",
    "then": {
-    "Hurtz So Good": 2.2
+    "Hurtz So Good": 2.3
    },
    "since": {
     "Hurtz So Good": -58.6
@@ -389,7 +405,7 @@
    "summary": "Najee Germany got CeeDee Lamb, a 2024 round-6 pick; Romophobic got Kyler Murray, Michael Pittman Jr., a 2024 round-4 pick.",
    "verdict": "our chart then favoured Najee Germany by 59; since, Najee Germany's side has scored 95 more points over replacement",
    "then": {
-    "Najee Germany": 59.1
+    "Najee Germany": 59.0
    },
    "since": {
     "Najee Germany": 95.5
@@ -403,9 +419,9 @@
     "Bench, Don't Kill My Vibe"
    ],
    "summary": "Stroud Boys got Austin Ekeler, a 2024 round-2 pick; Bench, Don't Kill My Vibe got Ja'Marr Chase.",
-   "verdict": "our chart then favoured Bench, Don't Kill My Vibe by 26; since, Bench, Don't Kill My Vibe's side has scored 12 more points over replacement",
+   "verdict": "our chart then favoured Bench, Don't Kill My Vibe by 25; since, Bench, Don't Kill My Vibe's side has scored 12 more points over replacement",
    "then": {
-    "Stroud Boys": -25.7
+    "Stroud Boys": -25.1
    },
    "since": {
     "Stroud Boys": -11.7
@@ -419,9 +435,9 @@
     "Romophobic"
    ],
    "summary": "Stroud Boys got A.J. Brown; Romophobic got Travis Etienne Jr., a 2024 round-4 pick.",
-   "verdict": "our chart then favoured Romophobic by 31; since, about even",
+   "verdict": "our chart then favoured Romophobic by 32; since, about even",
    "then": {
-    "Stroud Boys": -31.3
+    "Stroud Boys": -31.9
    },
    "since": {
     "Stroud Boys": -1.1
@@ -435,9 +451,9 @@
     "FokLekker"
    ],
    "summary": "Romophobic got a 2024 round-5 pick; FokLekker got Rhamondre Stevenson.",
-   "verdict": "our chart then favoured FokLekker by 8; since, FokLekker's side has scored 35 more points over replacement",
+   "verdict": "our chart then favoured FokLekker by 7; since, FokLekker's side has scored 35 more points over replacement",
    "then": {
-    "Romophobic": -7.7
+    "Romophobic": -7.5
    },
    "since": {
     "Romophobic": -35.1
@@ -453,7 +469,7 @@
    "summary": "Najee Germany got Justin Jefferson, Jonathan Taylor; FokLekker got Amari Cooper, Miles Sanders, a 2024 round-5 pick.",
    "verdict": "our chart then favoured FokLekker by 9; since, FokLekker's side has scored 61 more points over replacement",
    "then": {
-    "Najee Germany": -8.6
+    "Najee Germany": -8.8
    },
    "since": {
     "Najee Germany": -61.0
@@ -1561,6 +1577,44 @@
      ],
      "give": [
       "5012"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 12,
+   "transaction_id": "1431262888479170560",
+   "finished": false,
+   "names": {
+    "1": "Brookshank Redemption",
+    "12": "LAW\u2019s Daybreakers"
+   },
+   "sides": {
+    "1": {
+     "ros": 71.3,
+     "next": -22.9,
+     "gross": 190.3,
+     "since": 0,
+     "kept_after": [],
+     "get": [
+      "9488"
+     ],
+     "give": [
+      "8112"
+     ]
+    },
+    "12": {
+     "ros": -71.3,
+     "next": 22.9,
+     "gross": 190.3,
+     "since": 0,
+     "kept_after": [],
+     "get": [
+      "8112"
+     ],
+     "give": [
+      "9488"
      ]
     }
    }
