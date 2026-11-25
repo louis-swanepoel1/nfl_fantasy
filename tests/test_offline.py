@@ -114,6 +114,35 @@ class DataPolicy(unittest.TestCase):
                 build_board(inp)
             self.assertEqual(seen[-1] is None, expect_none, source)
 
+    def test_rb_role_noise_uses_carries_and_backs(self):
+        """Rule 3 for running backs: a receiver being out doesn't make an RB's game
+        noise (Croskey-Merritt, Week 11 of 2026: back from injury as the lead back);
+        his backfield-mate being out and his carries jumping does."""
+        from types import SimpleNamespace
+        def rows(ab_car, rb2_car, wr_out):
+            out = [{"player_id": "A", "player_display_name": "Back A", "position": "RB", "team": "T", "carries": ab_car, "targets": 1},
+                   {"player_id": "W", "player_display_name": "Wide W", "position": "WR", "team": "T", "carries": 0, "targets": 0 if wr_out else 9}]
+            if rb2_car is not None:
+                out.append({"player_id": "B", "player_display_name": "Back B", "position": "RB", "team": "T", "carries": rb2_car, "targets": 1})
+            return out
+        weeks = {1: rows(14, 14, False), 2: rows(13, 14, False), 3: rows(13, 13, False),
+                 4: rows(14, 14, True),      # receiver out: A's share unchanged -> clean
+                 5: rows(26, None, False)}   # back B out, A's carries jump -> inflated
+        d = SimpleNamespace(team={("T", w): {"tgt": 30, "car": 30} for w in weeks},
+                            by_team_week={("T", w): r for w, r in weeks.items()},
+                            rows={pid: {w: next(x for x in r if x["player_id"] == pid) for w, r in weeks.items()
+                                        if any(x["player_id"] == pid for x in r) and not (pid == "W" and r[1]["targets"] == 0)}
+                                  for pid in ("A", "B", "W")},
+                            snap={}, _core={})
+        a_tgt = {1: 1, 2: 1, 3: 1, 4: 4, 5: 1}   # week 4: 4 targets with the receiver out (old rule: "inflated")
+        games = [{"week": w, "team": "T", "healthy": True, "team_att": 30, "row": {"position": "RB"},
+                  "share": a_tgt[w] / 30, "carry_share": next(x for x in weeks[w] if x["player_id"] == "A")["carries"] / 30}
+                 for w in sorted(weeks, reverse=True)]
+        model._mark_noise(d, games, "A", "T", 6)
+        noise = {g["week"]: g["noise"] for g in games}
+        self.assertEqual(noise[4], [])
+        self.assertTrue(any("Back B" in n for n in noise[5]))
+
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["8"]  # one 2026 game
@@ -364,7 +393,7 @@ class ClaimPlan(unittest.TestCase):
                 "advice": [{"kind": "stream", "player_id": "WAS"}, {"kind": "pivot", "player_id": "TB"}]}
 
     market = {"uncontested": {"n": 20, "median": 1, "max": 10}, "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
-    drops = [{"player_id": "12", "name": "Warren", "pos": "TE"}, {"player_id": "13", "name": "Flournoy", "pos": "WR"}]
+    drops = [{"player_id": "12", "name": "Warren", "pos": "TE", "ros": 7.8}, {"player_id": "13", "name": "Flournoy", "pos": "WR", "ros": 8.2}]
 
     def test_market_splits_contested_from_uncontested(self):
         sps = {}
@@ -403,6 +432,17 @@ class ClaimPlan(unittest.TestCase):
         p2 = waivers.claim_plan(far, "DEF", self.market, 48, self.drops, {"12"}, far["stream"], "Wed")
         self.assertEqual(p2["steps"][-1]["add"]["name"], "Cleveland")
         self.assertIsNotNone(p2["steps"][-1]["fallback_of"])
+
+    def test_stream_never_drops_a_real_contributor(self):
+        """A one-week stream may only drop a bench player worth no more than the best
+        target still on waivers (Etienne, 10.6 a week, is not dropped for a DEF stream)."""
+        drops = [{"player_id": "13", "name": "Etienne", "pos": "RB", "ros": 10.6}]
+        p = waivers.claim_plan(self.block(), "DEF", self.market, 48, drops, set(), self.block()["stream"], "Wed",
+                               replace_ros=10.0)
+        self.assertEqual([x["add"]["name"] for x in p["steps"]], ["Tampa"])
+        ok = waivers.claim_plan(self.block(), "DEF", self.market, 48, drops, set(), self.block()["stream"], "Wed",
+                                replace_ros=11.0)
+        self.assertEqual(len(ok["steps"]), 4)
 
     def test_bids_never_exceed_faab(self):
         p = waivers.claim_plan(self.block(), "DEF", self.market, 5, self.drops, {"12"}, self.block()["stream"], "Wed")

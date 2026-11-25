@@ -249,6 +249,10 @@ def player_games(d: Data, gsis: str | None, name: str, team: str, before: int | 
     return out
 
 
+RB_CORE_SHARE = 0.30      # a back whose absence can inflate another's carries
+RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
+
+
 def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, str]:
     """Teammates with a 15%+ target share in the games they played: their
     absence can inflate someone else's role (rule 3)."""
@@ -286,7 +290,13 @@ def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str 
 
 
 def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before: int) -> None:
-    core = core_receivers(d, team, before)
+    """Rule 3. A running back's role is his carries, so his inflated-role check uses
+    carry share and the team's other backs; a receiver's uses target share and the
+    team's core pass catchers (a receiver being out doesn't make an RB's week noise)."""
+    pos = next((g["row"].get("position") for g in games if g.get("row")), None)
+    rb = pos == "RB"
+    core = core_backs(d, team, before) if rb else core_receivers(d, team, before)
+    key, jump = ("carry_share", RB_INFLATED_JUMP) if rb else ("share", 0.06)
     healthy = [g for g in games if g["healthy"]]
     for g in games:
         g["noise"] = []
@@ -296,11 +306,27 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
             continue
         missing = absent_core(d, g["team"], g["week"], core, gsis)
         if missing:
-            others = [h["share"] for h in healthy if h is not g]
+            others = [h[key] for h in healthy if h is not g]
             if len(others) >= 2:
                 med = statistics.median(others)
-                if g["share"] > 1.5 * med and g["share"] - med >= 0.06:
+                if g[key] > 1.5 * med and g[key] - med >= jump:
                     g["noise"].append(f"role inflated with {', '.join(missing)} out")
+
+
+def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
+    """Running backs with a 30%+ median carry share in the games they played for
+    this team: their absence can inflate another back's role (rule 3)."""
+    before = before or d.week
+    per, names = defaultdict(list), {}
+    for wk in range(1, before):
+        tt = d.team.get((team, wk))
+        if not tt or not tt["car"]:
+            continue
+        for r in d.by_team_week.get((team, wk), []):
+            if r.get("position") == "RB" and num(r["carries"]) > 0:
+                per[r["player_id"]].append(num(r["carries"]) / tt["car"])
+                names[r["player_id"]] = r["player_display_name"]
+    return {g: names[g] for g, v in per.items() if len(v) >= 2 and statistics.median(v) >= RB_CORE_SHARE}
 
 
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,

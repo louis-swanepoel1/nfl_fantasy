@@ -680,9 +680,10 @@ function renderWaivers(w, b) {
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
-  const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", dc.length ? dc.map(d =>
+  const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
     `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
-      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`);
+      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
+    + ((w.held || []).length ? `<h3>Held this week</h3>` + w.held.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
   const kd = (label, k, pos) => {
     if (!k) return "";
@@ -713,7 +714,14 @@ function renderWaivers(w, b) {
       <div class="meta">${t.next_run_utc === t.next_main_run_utc ? "Main weekly run" : `Daily run · main run ${when(t.next_main_run_utc)} SAST`}.
         Runs ${(t.run_days_pt || []).join(", ")} at 07:00 Pacific. Dropped players wait ${esc(t.clear_days ?? 1)} day on waivers.</div>`);
 
-  el.innerHTML = moves + targets + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
+  // Second look: our usage model rates him over the drop, the blended model doesn't (waivers.second_look).
+  const sl = w.second_look || [];
+  const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
+    `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}
+      <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk · Slp ${n1(x.sleeper_pts)} this week${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}${x.trending_adds ? ` · ${x.trending_adds.toLocaleString()} adds in 24h` : ""}</div>
+      <div class="meta">${esc(x.note || "")} If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div></div>`).join("")
+    + `<p class="legend">Players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points; a fix is being tested.</p>`) : "";
+  el.innerHTML = moves + targets + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
 }
 
 // ---- Wrap --------------------------------------------------------------
