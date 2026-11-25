@@ -96,9 +96,12 @@ class Parity(unittest.TestCase):
         reproduces Models.predict exactly, for every design."""
         self.assertTrue(M.CALIBRATE_OWN)
         rows = synth(per_week=90, seed=3)
-        for r in rows:                      # skewed points: the median sits below the mean
+        for k, r in enumerate(rows):        # skewed points: the median sits below the mean
             if r["actual"] is not None:
                 r["actual"] = round(r["actual"] ** 1.3 / 3, 2)
+            if r["pos"] == "QB":            # some backups: qb_proj.own_value's hook
+                r["qb_own"] = r["sleeper"] * 0.9
+                r["qb_start"] = 0.0 if k % 5 == 0 else 1.0
         D = C.Data(rows)
         s, w = 2025, 8
         train = (D.season < s) | ((D.season == s) & (D.week < w))
@@ -113,6 +116,11 @@ class Parity(unittest.TestCase):
                 self.assertAlmostEqual(got[i], want, places=8, msg=design)
                 moved += any(c["factor"] == "calib" for c in contrib)
         self.assertGreater(moved, 20)       # the offsets were really applied
+        got = C.walk(D, s, {"m": C.design_fn("own")}, weeks=[w])["m"]
+        backups = [i for i in np.where(~np.isnan(got))[0] if rows[i]["pos"] == "QB" and rows[i]["qb_start"] == 0.0]
+        self.assertTrue(backups)
+        for i in backups:
+            self.assertAlmostEqual(got[i], rows[i]["qb_own"])
 
 
 @NEEDS_NUMPY

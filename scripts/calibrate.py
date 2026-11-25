@@ -92,6 +92,12 @@ class Data:
                                  for r in rows])
         lvl = np.fmax(np.fmax(np.nan_to_num(self.sleeper), np.nan_to_num(self.base)), np.nan_to_num(self.recent))
         self.graded = self.trainable & (lvl >= 3)
+        # qb_proj.own_value (the "own" QB designs' hook): a QB who isn't the expected
+        # starter (qb_start == 0) gets qb_own as is.
+        self.qb_backup = np.array([r["pos"] == "QB" and r.get("qb_start", 1.0) == 0.0 and r.get("qb_own") is not None
+                                   for r in rows])
+        self.qb_own_raw = np.array([max(float(r["qb_own"]), 0.0) if r.get("qb_own") is not None else np.nan
+                                    for r in rows])
         self._cols: dict[str, np.ndarray] = {}
         self.extra: dict[str, np.ndarray] = {}
 
@@ -236,11 +242,16 @@ def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: fl
                     if key not in offs:
                         offs[key] = median_offsets(D, train, cache[key], positions, season)
                     pred = apply_offsets(D, pred, test, offs[key])
+                    if pos == "QB" and QB_BACKUP_HOOK:
+                        pred = np.where(D.qb_backup[test], D.qb_own_raw[test], pred)
                 out[label][test] = pred
     return out
 
 
 CALIB_EDGES = np.array(M.CALIB_EDGES, float)
+# matrix.Models.predict: inside the "own" designs' calibration step, a QB who isn't the
+# expected starter takes qb_proj.own_value (his backup share of a full game) as is.
+QB_BACKUP_HOOK = True
 
 
 def median_offsets(D: Data, train: np.ndarray, m: dict, positions: tuple, current: int) -> dict:

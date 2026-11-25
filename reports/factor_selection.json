@@ -1,300 +1,3990 @@
 {
- "selection_season": 2025,
+ "protocol": "rolling origin: factors for season Y chosen on seasons before Y (scripts/protocol.py)",
+ "selection_seasons": [
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
  "tolerance": 0.002,
+ "pooling": "equal",
  "factors": {
-  "skill.vol": {
-   "mae_with": 4.8415,
-   "mae_without": 4.838,
-   "helps_by": -0.0035,
-   "keep": false
-  },
-  "skill.sleeper": {
-   "mae_with": 4.8415,
-   "mae_without": 4.9643,
-   "helps_by": 0.1228,
-   "keep": true
-  },
-  "skill.recent": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8478,
-   "helps_by": 0.0063,
-   "keep": true
-  },
-  "skill.xfp": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8387,
-   "helps_by": -0.0028,
-   "keep": false
-  },
-  "skill.rz": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8459,
-   "helps_by": 0.0044,
-   "keep": true
-  },
-  "skill.gl": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8435,
-   "helps_by": 0.002,
-   "keep": false
-  },
-  "skill.implied": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8415,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "skill.coach": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8447,
-   "helps_by": 0.0032,
-   "keep": true
-  },
-  "skill.depth1": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8422,
-   "helps_by": 0.0007,
-   "keep": false
-  },
-  "skill.depth3p": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8451,
-   "helps_by": 0.0036,
-   "keep": true
-  },
-  "skill.short_rest": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8406,
-   "helps_by": -0.0009,
-   "keep": false
-  },
-  "skill.wind": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8397,
-   "helps_by": -0.0018,
-   "keep": false
-  },
-  "skill.cold": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8431,
-   "helps_by": 0.0016,
-   "keep": false
-  },
-  "skill.committee": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8421,
-   "helps_by": 0.0006,
-   "keep": false
-  },
-  "skill.yac": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8412,
-   "helps_by": -0.0003,
-   "keep": false
-  },
-  "skill.broken": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8432,
-   "helps_by": 0.0017,
-   "keep": false
-  },
-  "skill.drops": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8436,
-   "helps_by": 0.0022,
-   "keep": true
-  },
-  "skill.li": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8406,
-   "helps_by": -0.0009,
-   "keep": false
-  },
-  "skill.spread": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8415,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "skill.total": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8415,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "skill.opp_allowed": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8398,
-   "helps_by": -0.0017,
-   "keep": false
-  },
-  "skill.vacated": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8471,
-   "helps_by": 0.0056,
-   "keep": true
-  },
-  "skill.snap4": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8446,
-   "helps_by": 0.0031,
-   "keep": true
-  },
-  "skill.snap_x_imp": {
-   "mae_with": 4.8415,
-   "mae_without": 4.849,
-   "helps_by": 0.0076,
-   "keep": true
-  },
-  "skill.opp_x_imp": {
-   "mae_with": 4.8415,
-   "mae_without": 4.8433,
-   "helps_by": 0.0018,
-   "keep": false
-  },
-  "QB.recent": {
-   "mae_with": 8.097,
-   "mae_without": 8.103,
-   "helps_by": 0.006,
-   "keep": true
-  },
-  "QB.sleeper": {
-   "mae_with": 8.097,
-   "mae_without": 8.235,
-   "helps_by": 0.138,
-   "keep": true
-  },
-  "QB.xfp": {
-   "mae_with": 8.097,
-   "mae_without": 8.111,
-   "helps_by": 0.014,
-   "keep": true
-  },
-  "QB.implied": {
-   "mae_with": 8.097,
-   "mae_without": 8.097,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "QB.coach": {
-   "mae_with": 8.097,
-   "mae_without": 8.089,
-   "helps_by": -0.008,
-   "keep": false
-  },
-  "QB.wind": {
-   "mae_with": 8.097,
-   "mae_without": 8.08,
-   "helps_by": -0.017,
-   "keep": false
-  },
-  "QB.short_rest": {
-   "mae_with": 8.097,
-   "mae_without": 8.096,
-   "helps_by": -0.001,
-   "keep": false
-  },
-  "QB.li": {
-   "mae_with": 8.097,
-   "mae_without": 8.095,
-   "helps_by": -0.002,
-   "keep": false
-  },
-  "QB.spread": {
-   "mae_with": 8.097,
-   "mae_without": 8.097,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "QB.total": {
-   "mae_with": 8.097,
-   "mae_without": 8.097,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "QB.opp_allowed": {
-   "mae_with": 8.097,
-   "mae_without": 8.101,
-   "helps_by": 0.004,
-   "keep": true
-  },
-  "QB.rec_out": {
-   "mae_with": 8.097,
-   "mae_without": 8.101,
-   "helps_by": 0.004,
-   "keep": true
-  },
-  "QB.qb_own": {
-   "mae_with": 8.097,
-   "mae_without": 8.075,
-   "helps_by": -0.022,
-   "keep": false
-  },
-  "QB.qb_start": {
-   "mae_with": 8.097,
-   "mae_without": 8.139,
-   "helps_by": 0.042,
-   "keep": true
-  },
-  "K.model": {
-   "mae_with": 3.761,
-   "mae_without": 3.76,
-   "helps_by": -0.001,
-   "keep": false
-  },
-  "K.sleeper": {
-   "mae_with": 3.761,
-   "mae_without": 3.766,
-   "helps_by": 0.005,
-   "keep": true
-  },
-  "K.implied": {
-   "mae_with": 3.761,
-   "mae_without": 3.761,
-   "helps_by": 0.0,
-   "keep": false
-  },
-  "K.dome": {
-   "mae_with": 3.761,
-   "mae_without": 3.762,
-   "helps_by": 0.001,
-   "keep": false
-  },
-  "K.wind": {
-   "mae_with": 3.761,
-   "mae_without": 3.757,
-   "helps_by": -0.004,
-   "keep": false
-  },
-  "K.cold": {
-   "mae_with": 3.761,
-   "mae_without": 3.781,
-   "helps_by": 0.02,
-   "keep": true
-  },
   "DEF.model": {
-   "mae_with": 5.136,
-   "mae_without": 5.146,
-   "helps_by": 0.01,
-   "keep": true
-  },
-  "DEF.sleeper": {
-   "mae_with": 5.136,
-   "mae_without": 5.157,
-   "helps_by": 0.021,
-   "keep": true
+   "mae_with": 5.0303,
+   "mae_without": 5.031,
+   "helps_by": 0.0007,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0008,
+    "2022": -0.0018,
+    "2023": -0.0049,
+    "2024": 0.0009,
+    "2025": 0.01
+   }
   },
   "DEF.opp_implied": {
-   "mae_with": 5.136,
-   "mae_without": 5.123,
-   "helps_by": -0.013,
-   "keep": false
+   "mae_with": 5.0303,
+   "mae_without": 5.0243,
+   "helps_by": -0.006,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0019,
+    "2022": -0.0009,
+    "2023": 0.0063,
+    "2024": -0.0205,
+    "2025": -0.0129
+   }
+  },
+  "DEF.sleeper": {
+   "mae_with": 5.0303,
+   "mae_without": 5.0419,
+   "helps_by": 0.0116,
+   "keep": true,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": 0.0089,
+    "2022": -0.003,
+    "2023": 0.0153,
+    "2024": 0.0155,
+    "2025": 0.0214
+   }
   },
   "DEF.wind": {
-   "mae_with": 5.136,
-   "mae_without": 5.136,
+   "mae_with": 5.0303,
+   "mae_without": 5.0334,
+   "helps_by": 0.0032,
+   "keep": true,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0147,
+    "2022": 0.0014,
+    "2023": 0.0084,
+    "2024": -0.0083,
+    "2025": -0.0003
+   }
+  },
+  "K.cold": {
+   "mae_with": 3.674,
+   "mae_without": 3.6781,
+   "helps_by": 0.0042,
+   "keep": true,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": -0.0,
+    "2022": -0.0046,
+    "2023": -0.0016,
+    "2024": 0.0071,
+    "2025": 0.0199
+   }
+  },
+  "K.dome": {
+   "mae_with": 3.674,
+   "mae_without": 3.6731,
+   "helps_by": -0.0009,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0027,
+    "2022": 0.0074,
+    "2023": -0.01,
+    "2024": -0.0001,
+    "2025": 0.0011
+   }
+  },
+  "K.implied": {
+   "mae_with": 3.674,
+   "mae_without": 3.675,
+   "helps_by": 0.001,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0064,
+    "2022": -0.0031,
+    "2023": -0.0005,
+    "2024": 0.015,
+    "2025": -0.0001
+   }
+  },
+  "K.model": {
+   "mae_with": 3.674,
+   "mae_without": 3.673,
+   "helps_by": -0.001,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0014,
+    "2022": -0.0036,
+    "2023": -0.003,
+    "2024": 0.0008,
+    "2025": -0.0008
+   }
+  },
+  "K.sleeper": {
+   "mae_with": 3.674,
+   "mae_without": 3.6947,
+   "helps_by": 0.0207,
+   "keep": true,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": 0.0407,
+    "2022": 0.0583,
+    "2023": 0.0188,
+    "2024": -0.0188,
+    "2025": 0.0046
+   }
+  },
+  "K.wind": {
+   "mae_with": 3.674,
+   "mae_without": 3.6752,
+   "helps_by": 0.0012,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0032,
+    "2022": -0.0036,
+    "2023": 0.0151,
+    "2024": 0.0021,
+    "2025": -0.0043
+   }
+  },
+  "QB.coach": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8977,
+   "helps_by": -0.0019,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0074,
+    "2022": -0.0008,
+    "2023": 0.0019,
+    "2024": 0.0035,
+    "2025": -0.0069
+   }
+  },
+  "QB.implied": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8997,
+   "helps_by": -0.0,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": -0.0,
+    "2022": -0.0,
+    "2023": -0.0001,
+    "2024": -0.0,
+    "2025": -0.0
+   }
+  },
+  "QB.li": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8996,
+   "helps_by": -0.0,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0024,
+    "2022": 0.019,
+    "2023": -0.019,
+    "2024": -0.0016,
+    "2025": -0.0009
+   }
+  },
+  "QB.opp_allowed": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8945,
+   "helps_by": -0.0052,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0118,
+    "2022": -0.0087,
+    "2023": -0.0021,
+    "2024": -0.0074,
+    "2025": 0.0041
+   }
+  },
+  "QB.qb_own": {
+   "mae_with": 7.8997,
+   "mae_without": 7.9015,
+   "helps_by": 0.0018,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0467,
+    "2022": 0.0454,
+    "2023": -0.0644,
+    "2024": -0.0019,
+    "2025": -0.0168
+   }
+  },
+  "QB.qb_start": {
+   "mae_with": 7.8997,
+   "mae_without": 7.909,
+   "helps_by": 0.0094,
+   "keep": true,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": -0.0163,
+    "2022": -0.0076,
+    "2023": 0.0209,
+    "2024": 0.0094,
+    "2025": 0.0404
+   }
+  },
+  "QB.rec_out": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8964,
+   "helps_by": -0.0033,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.007,
+    "2022": -0.0101,
+    "2023": -0.0043,
+    "2024": 0.0012,
+    "2025": 0.0039
+   }
+  },
+  "QB.recent": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8942,
+   "helps_by": -0.0055,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0202,
+    "2022": -0.005,
+    "2023": -0.0009,
+    "2024": -0.0087,
+    "2025": 0.0073
+   }
+  },
+  "QB.short_rest": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8903,
+   "helps_by": -0.0094,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0197,
+    "2022": -0.0055,
+    "2023": 0.0012,
+    "2024": -0.025,
+    "2025": 0.0021
+   }
+  },
+  "QB.sleeper": {
+   "mae_with": 7.8997,
+   "mae_without": 8.0749,
+   "helps_by": 0.1752,
+   "keep": true,
+   "seasons_hurt": 0,
+   "by_season": {
+    "2021": 0.2164,
+    "2022": 0.088,
+    "2023": 0.2374,
+    "2024": 0.1803,
+    "2025": 0.1539
+   }
+  },
+  "QB.spread": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8997,
    "helps_by": 0.0,
-   "keep": false
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": 0.0002,
+    "2022": -0.0,
+    "2023": -0.0001,
+    "2024": -0.0,
+    "2025": -0.0
+   }
+  },
+  "QB.total": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8995,
+   "helps_by": -0.0002,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": -0.0009,
+    "2022": -0.0,
+    "2023": -0.0,
+    "2024": -0.0,
+    "2025": 0.0
+   }
+  },
+  "QB.wind": {
+   "mae_with": 7.8997,
+   "mae_without": 7.9054,
+   "helps_by": 0.0057,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0198,
+    "2022": -0.0112,
+    "2023": 0.0616,
+    "2024": -0.0359,
+    "2025": -0.0057
+   }
+  },
+  "QB.xfp": {
+   "mae_with": 7.8997,
+   "mae_without": 7.8971,
+   "helps_by": -0.0026,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0242,
+    "2022": -0.0104,
+    "2023": 0.0136,
+    "2024": -0.0053,
+    "2025": 0.0134
+   }
+  },
+  "skill.broken": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6638,
+   "helps_by": 0.0012,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0029,
+    "2022": -0.0009,
+    "2023": 0.0013,
+    "2024": 0.003,
+    "2025": -0.0003
+   }
+  },
+  "skill.coach": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6624,
+   "helps_by": -0.0002,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0004,
+    "2022": 0.0001,
+    "2023": -0.0003,
+    "2024": -0.0002,
+    "2025": -0.0004
+   }
+  },
+  "skill.cold": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6609,
+   "helps_by": -0.0017,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": -0.0052,
+    "2022": -0.0049,
+    "2023": 0.0009,
+    "2024": 0.0,
+    "2025": 0.0005
+   }
+  },
+  "skill.committee": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6616,
+   "helps_by": -0.0011,
+   "keep": false,
+   "seasons_hurt": 5,
+   "by_season": {
+    "2021": -0.0028,
+    "2022": -0.0005,
+    "2023": -0.0007,
+    "2024": -0.001,
+    "2025": -0.0004
+   }
+  },
+  "skill.depth1": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6628,
+   "helps_by": 0.0002,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0004,
+    "2022": 0.001,
+    "2023": -0.0015,
+    "2024": -0.0002,
+    "2025": 0.0011
+   }
+  },
+  "skill.depth3p": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6635,
+   "helps_by": 0.0009,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0065,
+    "2022": -0.0012,
+    "2023": 0.0029,
+    "2024": -0.0015,
+    "2025": -0.0022
+   }
+  },
+  "skill.drops": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6618,
+   "helps_by": -0.0008,
+   "keep": false,
+   "seasons_hurt": 4,
+   "by_season": {
+    "2021": -0.0017,
+    "2022": -0.0,
+    "2023": -0.0002,
+    "2024": -0.0012,
+    "2025": -0.001
+   }
+  },
+  "skill.gl": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6616,
+   "helps_by": -0.001,
+   "keep": false,
+   "seasons_hurt": 5,
+   "by_season": {
+    "2021": -0.0024,
+    "2022": -0.0003,
+    "2023": -0.0007,
+    "2024": -0.0002,
+    "2025": -0.0015
+   }
+  },
+  "skill.implied": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6626,
+   "helps_by": -0.0,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": -0.0001,
+    "2022": -0.0,
+    "2023": -0.0,
+    "2024": -0.0,
+    "2025": 0.0
+   }
+  },
+  "skill.li": {
+   "mae_with": 4.6626,
+   "mae_without": 4.656,
+   "helps_by": -0.0066,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0121,
+    "2022": -0.0133,
+    "2023": -0.0119,
+    "2024": 0.0001,
+    "2025": 0.004
+   }
+  },
+  "skill.opp_allowed": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6634,
+   "helps_by": 0.0008,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0062,
+    "2022": 0.0012,
+    "2023": -0.0008,
+    "2024": -0.0031,
+    "2025": 0.0004
+   }
+  },
+  "skill.opp_x_imp": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6624,
+   "helps_by": -0.0002,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0022,
+    "2022": -0.002,
+    "2023": 0.0055,
+    "2024": -0.0031,
+    "2025": 0.0007
+   }
+  },
+  "skill.recent": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6621,
+   "helps_by": -0.0005,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0048,
+    "2022": -0.0043,
+    "2023": -0.0042,
+    "2024": -0.0013,
+    "2025": 0.0026
+   }
+  },
+  "skill.rz": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6624,
+   "helps_by": -0.0002,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": -0.0023,
+    "2022": -0.0003,
+    "2023": 0.0007,
+    "2024": 0.0008,
+    "2025": 0.0001
+   }
+  },
+  "skill.short_rest": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6622,
+   "helps_by": -0.0005,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0001,
+    "2022": 0.0008,
+    "2023": 0.0,
+    "2024": -0.0025,
+    "2025": -0.0007
+   }
+  },
+  "skill.sleeper": {
+   "mae_with": 4.6626,
+   "mae_without": 4.9381,
+   "helps_by": 0.2755,
+   "keep": true,
+   "seasons_hurt": 0,
+   "by_season": {
+    "2021": 0.2433,
+    "2022": 0.3812,
+    "2023": 0.3048,
+    "2024": 0.302,
+    "2025": 0.146
+   }
+  },
+  "skill.snap4": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6621,
+   "helps_by": -0.0006,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.004,
+    "2022": 0.0001,
+    "2023": -0.001,
+    "2024": -0.0003,
+    "2025": 0.0023
+   }
+  },
+  "skill.snap_x_imp": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6628,
+   "helps_by": 0.0001,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": -0.0032,
+    "2022": -0.0002,
+    "2023": -0.0004,
+    "2024": 0.0004,
+    "2025": 0.0041
+   }
+  },
+  "skill.spread": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6626,
+   "helps_by": -0.0,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": -0.0001,
+    "2022": -0.0,
+    "2023": -0.0,
+    "2024": -0.0,
+    "2025": 0.0
+   }
+  },
+  "skill.total": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6626,
+   "helps_by": -0.0,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": -0.0001,
+    "2022": -0.0,
+    "2023": -0.0,
+    "2024": 0.0,
+    "2025": 0.0
+   }
+  },
+  "skill.vacated": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6654,
+   "helps_by": 0.0027,
+   "keep": true,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": 0.0044,
+    "2022": -0.002,
+    "2023": 0.0007,
+    "2024": 0.0038,
+    "2025": 0.0068
+   }
+  },
+  "skill.vol": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6632,
+   "helps_by": 0.0006,
+   "keep": false,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": -0.0005,
+    "2022": -0.0011,
+    "2023": 0.0011,
+    "2024": 0.0014,
+    "2025": 0.0019
+   }
+  },
+  "skill.wind": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6622,
+   "helps_by": -0.0004,
+   "keep": false,
+   "seasons_hurt": 3,
+   "by_season": {
+    "2021": 0.0022,
+    "2022": -0.001,
+    "2023": -0.0023,
+    "2024": -0.0038,
+    "2025": 0.003
+   }
+  },
+  "skill.xfp": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6649,
+   "helps_by": 0.0023,
+   "keep": true,
+   "seasons_hurt": 2,
+   "by_season": {
+    "2021": 0.0067,
+    "2022": -0.0001,
+    "2023": 0.004,
+    "2024": -0.0008,
+    "2025": 0.0016
+   }
+  },
+  "skill.yac": {
+   "mae_with": 4.6626,
+   "mae_without": 4.6636,
+   "helps_by": 0.001,
+   "keep": false,
+   "seasons_hurt": 1,
+   "by_season": {
+    "2021": 0.0004,
+    "2022": 0.0021,
+    "2023": -0.001,
+    "2024": 0.0004,
+    "2025": 0.0029
+   }
+  }
+ },
+ "by_season": {
+  "2020": {
+   "skill.vol": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9901,
+    "helps_by": -0.0032,
+    "se": 0.0034,
+    "z": -0.95,
+    "n": 3725
+   },
+   "skill.sleeper": {
+    "mae_with": 4.9932,
+    "mae_without": 5.3704,
+    "helps_by": 0.3771,
+    "se": 0.0294,
+    "z": 12.81,
+    "n": 3725
+   },
+   "skill.recent": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9906,
+    "helps_by": -0.0026,
+    "se": 0.0021,
+    "z": -1.26,
+    "n": 3725
+   },
+   "skill.xfp": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9894,
+    "helps_by": -0.0038,
+    "se": 0.006,
+    "z": -0.65,
+    "n": 3725
+   },
+   "skill.rz": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9939,
+    "helps_by": 0.0006,
+    "se": 0.0025,
+    "z": 0.25,
+    "n": 3725
+   },
+   "skill.gl": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9891,
+    "helps_by": -0.0042,
+    "se": 0.0045,
+    "z": -0.94,
+    "n": 3725
+   },
+   "skill.implied": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9923,
+    "helps_by": -0.001,
+    "se": 0.0004,
+    "z": -2.35,
+    "n": 3725
+   },
+   "skill.coach": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9901,
+    "helps_by": -0.0032,
+    "se": 0.0013,
+    "z": -2.49,
+    "n": 3725
+   },
+   "skill.depth1": {
+    "mae_with": 4.9932,
+    "mae_without": 4.995,
+    "helps_by": 0.0018,
+    "se": 0.004,
+    "z": 0.44,
+    "n": 3725
+   },
+   "skill.depth3p": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9914,
+    "helps_by": -0.0018,
+    "se": 0.0024,
+    "z": -0.76,
+    "n": 3725
+   },
+   "skill.short_rest": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9914,
+    "helps_by": -0.0018,
+    "se": 0.0043,
+    "z": -0.41,
+    "n": 3725
+   },
+   "skill.wind": {
+    "mae_with": 4.9932,
+    "mae_without": 5.0016,
+    "helps_by": 0.0083,
+    "se": 0.0095,
+    "z": 0.87,
+    "n": 3725
+   },
+   "skill.cold": {
+    "mae_with": 4.9932,
+    "mae_without": 4.993,
+    "helps_by": -0.0002,
+    "se": 0.0005,
+    "z": -0.43,
+    "n": 3725
+   },
+   "skill.committee": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9933,
+    "helps_by": 0.0001,
+    "se": 0.0015,
+    "z": 0.05,
+    "n": 3725
+   },
+   "skill.yac": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9884,
+    "helps_by": -0.0049,
+    "se": 0.0091,
+    "z": -0.54,
+    "n": 3725
+   },
+   "skill.broken": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9851,
+    "helps_by": -0.0081,
+    "se": 0.0049,
+    "z": -1.66,
+    "n": 3725
+   },
+   "skill.drops": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9928,
+    "helps_by": -0.0004,
+    "se": 0.0012,
+    "z": -0.36,
+    "n": 3725
+   },
+   "skill.li": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9934,
+    "helps_by": 0.0001,
+    "se": 0.0058,
+    "z": 0.02,
+    "n": 3725
+   },
+   "skill.spread": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9923,
+    "helps_by": -0.001,
+    "se": 0.0004,
+    "z": -2.32,
+    "n": 3725
+   },
+   "skill.total": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9926,
+    "helps_by": -0.0006,
+    "se": 0.0003,
+    "z": -1.99,
+    "n": 3725
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9985,
+    "helps_by": 0.0052,
+    "se": 0.0053,
+    "z": 0.98,
+    "n": 3725
+   },
+   "skill.vacated": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9924,
+    "helps_by": -0.0009,
+    "se": 0.0025,
+    "z": -0.35,
+    "n": 3725
+   },
+   "skill.snap4": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9904,
+    "helps_by": -0.0028,
+    "se": 0.003,
+    "z": -0.93,
+    "n": 3725
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9909,
+    "helps_by": -0.0023,
+    "se": 0.0037,
+    "z": -0.62,
+    "n": 3725
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.9932,
+    "mae_without": 4.9915,
+    "helps_by": -0.0017,
+    "se": 0.0046,
+    "z": -0.37,
+    "n": 3725
+   },
+   "QB.recent": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9016,
+    "helps_by": -0.049,
+    "se": 0.0759,
+    "z": -0.65,
+    "n": 454
+   },
+   "QB.sleeper": {
+    "mae_with": 8.9506,
+    "mae_without": 9.1206,
+    "helps_by": 0.17,
+    "se": 0.0974,
+    "z": 1.74,
+    "n": 454
+   },
+   "QB.xfp": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9048,
+    "helps_by": -0.0458,
+    "se": 0.0247,
+    "z": -1.86,
+    "n": 454
+   },
+   "QB.implied": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9482,
+    "helps_by": -0.0024,
+    "se": 0.0031,
+    "z": -0.78,
+    "n": 454
+   },
+   "QB.coach": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9209,
+    "helps_by": -0.0297,
+    "se": 0.0476,
+    "z": -0.62,
+    "n": 454
+   },
+   "QB.wind": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9756,
+    "helps_by": 0.025,
+    "se": 0.0977,
+    "z": 0.26,
+    "n": 454
+   },
+   "QB.short_rest": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9529,
+    "helps_by": 0.0023,
+    "se": 0.0301,
+    "z": 0.08,
+    "n": 454
+   },
+   "QB.li": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9523,
+    "helps_by": 0.0017,
+    "se": 0.045,
+    "z": 0.04,
+    "n": 454
+   },
+   "QB.spread": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9461,
+    "helps_by": -0.0045,
+    "se": 0.0052,
+    "z": -0.86,
+    "n": 454
+   },
+   "QB.total": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9479,
+    "helps_by": -0.0027,
+    "se": 0.0047,
+    "z": -0.56,
+    "n": 454
+   },
+   "QB.opp_allowed": {
+    "mae_with": 8.9506,
+    "mae_without": 8.939,
+    "helps_by": -0.0116,
+    "se": 0.0342,
+    "z": -0.34,
+    "n": 454
+   },
+   "QB.rec_out": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9351,
+    "helps_by": -0.0155,
+    "se": 0.02,
+    "z": -0.78,
+    "n": 454
+   },
+   "QB.qb_own": {
+    "mae_with": 8.9506,
+    "mae_without": 8.8826,
+    "helps_by": -0.068,
+    "se": 0.1046,
+    "z": -0.65,
+    "n": 454
+   },
+   "QB.qb_start": {
+    "mae_with": 8.9506,
+    "mae_without": 8.9464,
+    "helps_by": -0.0042,
+    "se": 0.1073,
+    "z": -0.04,
+    "n": 454
+   },
+   "K.model": {
+    "mae_with": 3.6853,
+    "mae_without": 3.6856,
+    "helps_by": 0.0003,
+    "se": 0.0072,
+    "z": 0.04,
+    "n": 428
+   },
+   "K.sleeper": {
+    "mae_with": 3.6853,
+    "mae_without": 3.6992,
+    "helps_by": 0.0139,
+    "se": 0.0144,
+    "z": 0.96,
+    "n": 428
+   },
+   "K.implied": {
+    "mae_with": 3.6853,
+    "mae_without": 3.6739,
+    "helps_by": -0.0114,
+    "se": 0.0195,
+    "z": -0.59,
+    "n": 428
+   },
+   "K.dome": {
+    "mae_with": 3.6853,
+    "mae_without": 3.6733,
+    "helps_by": -0.012,
+    "se": 0.0116,
+    "z": -1.04,
+    "n": 428
+   },
+   "K.wind": {
+    "mae_with": 3.6853,
+    "mae_without": 3.676,
+    "helps_by": -0.0093,
+    "se": 0.0299,
+    "z": -0.31,
+    "n": 428
+   },
+   "K.cold": {
+    "mae_with": 3.6853,
+    "mae_without": 3.6804,
+    "helps_by": -0.0049,
+    "se": 0.0049,
+    "z": -1.01,
+    "n": 428
+   },
+   "DEF.model": {
+    "mae_with": 5.116,
+    "mae_without": 5.0051,
+    "helps_by": -0.1109,
+    "se": 0.0594,
+    "z": -1.87,
+    "n": 447
+   },
+   "DEF.sleeper": {
+    "mae_with": 5.116,
+    "mae_without": 5.099,
+    "helps_by": -0.0169,
+    "se": 0.0129,
+    "z": -1.31,
+    "n": 447
+   },
+   "DEF.opp_implied": {
+    "mae_with": 5.116,
+    "mae_without": 5.1023,
+    "helps_by": -0.0136,
+    "se": 0.03,
+    "z": -0.46,
+    "n": 447
+   },
+   "DEF.wind": {
+    "mae_with": 5.116,
+    "mae_without": 5.0976,
+    "helps_by": -0.0183,
+    "se": 0.019,
+    "z": -0.96,
+    "n": 447
+   }
+  },
+  "2021": {
+   "skill.vol": {
+    "mae_with": 4.835,
+    "mae_without": 4.8345,
+    "helps_by": -0.0005,
+    "se": 0.001,
+    "z": -0.53,
+    "n": 4148
+   },
+   "skill.sleeper": {
+    "mae_with": 4.835,
+    "mae_without": 5.0783,
+    "helps_by": 0.2433,
+    "se": 0.0285,
+    "z": 8.53,
+    "n": 4148
+   },
+   "skill.recent": {
+    "mae_with": 4.835,
+    "mae_without": 4.8398,
+    "helps_by": 0.0048,
+    "se": 0.0033,
+    "z": 1.45,
+    "n": 4148
+   },
+   "skill.xfp": {
+    "mae_with": 4.835,
+    "mae_without": 4.8417,
+    "helps_by": 0.0067,
+    "se": 0.0038,
+    "z": 1.75,
+    "n": 4148
+   },
+   "skill.rz": {
+    "mae_with": 4.835,
+    "mae_without": 4.8327,
+    "helps_by": -0.0023,
+    "se": 0.0018,
+    "z": -1.28,
+    "n": 4148
+   },
+   "skill.gl": {
+    "mae_with": 4.835,
+    "mae_without": 4.8326,
+    "helps_by": -0.0024,
+    "se": 0.0011,
+    "z": -2.15,
+    "n": 4148
+   },
+   "skill.implied": {
+    "mae_with": 4.835,
+    "mae_without": 4.8349,
+    "helps_by": -0.0001,
+    "se": 0.0,
+    "z": -6.68,
+    "n": 4148
+   },
+   "skill.coach": {
+    "mae_with": 4.835,
+    "mae_without": 4.8346,
+    "helps_by": -0.0004,
+    "se": 0.0006,
+    "z": -0.72,
+    "n": 4148
+   },
+   "skill.depth1": {
+    "mae_with": 4.835,
+    "mae_without": 4.8354,
+    "helps_by": 0.0004,
+    "se": 0.0009,
+    "z": 0.49,
+    "n": 4148
+   },
+   "skill.depth3p": {
+    "mae_with": 4.835,
+    "mae_without": 4.8415,
+    "helps_by": 0.0065,
+    "se": 0.0027,
+    "z": 2.42,
+    "n": 4148
+   },
+   "skill.short_rest": {
+    "mae_with": 4.835,
+    "mae_without": 4.8351,
+    "helps_by": 0.0001,
+    "se": 0.0012,
+    "z": 0.12,
+    "n": 4148
+   },
+   "skill.wind": {
+    "mae_with": 4.835,
+    "mae_without": 4.8372,
+    "helps_by": 0.0022,
+    "se": 0.0053,
+    "z": 0.41,
+    "n": 4148
+   },
+   "skill.cold": {
+    "mae_with": 4.835,
+    "mae_without": 4.8298,
+    "helps_by": -0.0052,
+    "se": 0.0027,
+    "z": -1.91,
+    "n": 4148
+   },
+   "skill.committee": {
+    "mae_with": 4.835,
+    "mae_without": 4.8322,
+    "helps_by": -0.0028,
+    "se": 0.0009,
+    "z": -3.12,
+    "n": 4148
+   },
+   "skill.yac": {
+    "mae_with": 4.835,
+    "mae_without": 4.8354,
+    "helps_by": 0.0004,
+    "se": 0.0031,
+    "z": 0.12,
+    "n": 4148
+   },
+   "skill.broken": {
+    "mae_with": 4.835,
+    "mae_without": 4.8379,
+    "helps_by": 0.0029,
+    "se": 0.0011,
+    "z": 2.7,
+    "n": 4148
+   },
+   "skill.drops": {
+    "mae_with": 4.835,
+    "mae_without": 4.8333,
+    "helps_by": -0.0017,
+    "se": 0.0006,
+    "z": -2.82,
+    "n": 4148
+   },
+   "skill.li": {
+    "mae_with": 4.835,
+    "mae_without": 4.8229,
+    "helps_by": -0.0121,
+    "se": 0.0024,
+    "z": -5.02,
+    "n": 4148
+   },
+   "skill.spread": {
+    "mae_with": 4.835,
+    "mae_without": 4.8349,
+    "helps_by": -0.0001,
+    "se": 0.0,
+    "z": -6.65,
+    "n": 4148
+   },
+   "skill.total": {
+    "mae_with": 4.835,
+    "mae_without": 4.8349,
+    "helps_by": -0.0001,
+    "se": 0.0,
+    "z": -5.55,
+    "n": 4148
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.835,
+    "mae_without": 4.8412,
+    "helps_by": 0.0062,
+    "se": 0.0047,
+    "z": 1.33,
+    "n": 4148
+   },
+   "skill.vacated": {
+    "mae_with": 4.835,
+    "mae_without": 4.8394,
+    "helps_by": 0.0044,
+    "se": 0.0029,
+    "z": 1.53,
+    "n": 4148
+   },
+   "skill.snap4": {
+    "mae_with": 4.835,
+    "mae_without": 4.831,
+    "helps_by": -0.004,
+    "se": 0.0024,
+    "z": -1.65,
+    "n": 4148
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.835,
+    "mae_without": 4.8318,
+    "helps_by": -0.0032,
+    "se": 0.0031,
+    "z": -1.03,
+    "n": 4148
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.835,
+    "mae_without": 4.8328,
+    "helps_by": -0.0022,
+    "se": 0.0051,
+    "z": -0.43,
+    "n": 4148
+   },
+   "QB.recent": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2616,
+    "helps_by": -0.0202,
+    "se": 0.0109,
+    "z": -1.85,
+    "n": 525
+   },
+   "QB.sleeper": {
+    "mae_with": 8.2818,
+    "mae_without": 8.4983,
+    "helps_by": 0.2164,
+    "se": 0.0768,
+    "z": 2.82,
+    "n": 525
+   },
+   "QB.xfp": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2577,
+    "helps_by": -0.0242,
+    "se": 0.0164,
+    "z": -1.47,
+    "n": 525
+   },
+   "QB.implied": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2818,
+    "helps_by": -0.0,
+    "se": 0.0003,
+    "z": -0.17,
+    "n": 525
+   },
+   "QB.coach": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2744,
+    "helps_by": -0.0074,
+    "se": 0.024,
+    "z": -0.31,
+    "n": 525
+   },
+   "QB.wind": {
+    "mae_with": 8.2818,
+    "mae_without": 8.3016,
+    "helps_by": 0.0198,
+    "se": 0.0371,
+    "z": 0.53,
+    "n": 525
+   },
+   "QB.short_rest": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2622,
+    "helps_by": -0.0197,
+    "se": 0.0118,
+    "z": -1.67,
+    "n": 525
+   },
+   "QB.li": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2842,
+    "helps_by": 0.0024,
+    "se": 0.011,
+    "z": 0.22,
+    "n": 525
+   },
+   "QB.spread": {
+    "mae_with": 8.2818,
+    "mae_without": 8.282,
+    "helps_by": 0.0002,
+    "se": 0.0003,
+    "z": 0.7,
+    "n": 525
+   },
+   "QB.total": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2809,
+    "helps_by": -0.0009,
+    "se": 0.0005,
+    "z": -1.95,
+    "n": 525
+   },
+   "QB.opp_allowed": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2701,
+    "helps_by": -0.0118,
+    "se": 0.0129,
+    "z": -0.91,
+    "n": 525
+   },
+   "QB.rec_out": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2749,
+    "helps_by": -0.007,
+    "se": 0.0194,
+    "z": -0.36,
+    "n": 525
+   },
+   "QB.qb_own": {
+    "mae_with": 8.2818,
+    "mae_without": 8.3285,
+    "helps_by": 0.0467,
+    "se": 0.0331,
+    "z": 1.41,
+    "n": 525
+   },
+   "QB.qb_start": {
+    "mae_with": 8.2818,
+    "mae_without": 8.2655,
+    "helps_by": -0.0163,
+    "se": 0.018,
+    "z": -0.91,
+    "n": 525
+   },
+   "K.model": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6319,
+    "helps_by": 0.0014,
+    "se": 0.0052,
+    "z": 0.27,
+    "n": 457
+   },
+   "K.sleeper": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6711,
+    "helps_by": 0.0407,
+    "se": 0.0267,
+    "z": 1.52,
+    "n": 457
+   },
+   "K.implied": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6241,
+    "helps_by": -0.0064,
+    "se": 0.0086,
+    "z": -0.74,
+    "n": 457
+   },
+   "K.dome": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6277,
+    "helps_by": -0.0027,
+    "se": 0.0091,
+    "z": -0.3,
+    "n": 457
+   },
+   "K.wind": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6273,
+    "helps_by": -0.0032,
+    "se": 0.0113,
+    "z": -0.28,
+    "n": 457
+   },
+   "K.cold": {
+    "mae_with": 3.6304,
+    "mae_without": 3.6304,
+    "helps_by": -0.0,
+    "se": 0.011,
+    "z": -0.0,
+    "n": 457
+   },
+   "DEF.model": {
+    "mae_with": 5.1236,
+    "mae_without": 5.1229,
+    "helps_by": -0.0008,
+    "se": 0.0028,
+    "z": -0.27,
+    "n": 478
+   },
+   "DEF.sleeper": {
+    "mae_with": 5.1236,
+    "mae_without": 5.1325,
+    "helps_by": 0.0089,
+    "se": 0.0055,
+    "z": 1.62,
+    "n": 478
+   },
+   "DEF.opp_implied": {
+    "mae_with": 5.1236,
+    "mae_without": 5.1217,
+    "helps_by": -0.0019,
+    "se": 0.0211,
+    "z": -0.09,
+    "n": 478
+   },
+   "DEF.wind": {
+    "mae_with": 5.1236,
+    "mae_without": 5.1383,
+    "helps_by": 0.0147,
+    "se": 0.0095,
+    "z": 1.54,
+    "n": 478
+   }
+  },
+  "2022": {
+   "skill.vol": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6264,
+    "helps_by": -0.0011,
+    "se": 0.0016,
+    "z": -0.68,
+    "n": 4146
+   },
+   "skill.sleeper": {
+    "mae_with": 4.6275,
+    "mae_without": 5.0087,
+    "helps_by": 0.3812,
+    "se": 0.0285,
+    "z": 13.37,
+    "n": 4146
+   },
+   "skill.recent": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6232,
+    "helps_by": -0.0043,
+    "se": 0.0026,
+    "z": -1.68,
+    "n": 4146
+   },
+   "skill.xfp": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6273,
+    "helps_by": -0.0001,
+    "se": 0.0035,
+    "z": -0.04,
+    "n": 4146
+   },
+   "skill.rz": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6271,
+    "helps_by": -0.0003,
+    "se": 0.0005,
+    "z": -0.68,
+    "n": 4146
+   },
+   "skill.gl": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6271,
+    "helps_by": -0.0003,
+    "se": 0.0005,
+    "z": -0.64,
+    "n": 4146
+   },
+   "skill.implied": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6275,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -11.71,
+    "n": 4146
+   },
+   "skill.coach": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6276,
+    "helps_by": 0.0001,
+    "se": 0.0003,
+    "z": 0.31,
+    "n": 4146
+   },
+   "skill.depth1": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6285,
+    "helps_by": 0.001,
+    "se": 0.0015,
+    "z": 0.7,
+    "n": 4146
+   },
+   "skill.depth3p": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6263,
+    "helps_by": -0.0012,
+    "se": 0.0022,
+    "z": -0.54,
+    "n": 4146
+   },
+   "skill.short_rest": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6283,
+    "helps_by": 0.0008,
+    "se": 0.0013,
+    "z": 0.65,
+    "n": 4146
+   },
+   "skill.wind": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6265,
+    "helps_by": -0.001,
+    "se": 0.0034,
+    "z": -0.29,
+    "n": 4146
+   },
+   "skill.cold": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6226,
+    "helps_by": -0.0049,
+    "se": 0.0027,
+    "z": -1.79,
+    "n": 4146
+   },
+   "skill.committee": {
+    "mae_with": 4.6275,
+    "mae_without": 4.627,
+    "helps_by": -0.0005,
+    "se": 0.0007,
+    "z": -0.68,
+    "n": 4146
+   },
+   "skill.yac": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6296,
+    "helps_by": 0.0021,
+    "se": 0.0022,
+    "z": 0.96,
+    "n": 4146
+   },
+   "skill.broken": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6266,
+    "helps_by": -0.0009,
+    "se": 0.0017,
+    "z": -0.51,
+    "n": 4146
+   },
+   "skill.drops": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6274,
+    "helps_by": -0.0,
+    "se": 0.0007,
+    "z": -0.07,
+    "n": 4146
+   },
+   "skill.li": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6142,
+    "helps_by": -0.0133,
+    "se": 0.0012,
+    "z": -10.68,
+    "n": 4146
+   },
+   "skill.spread": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6274,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -10.72,
+    "n": 4146
+   },
+   "skill.total": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6275,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -9.94,
+    "n": 4146
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6286,
+    "helps_by": 0.0012,
+    "se": 0.0025,
+    "z": 0.45,
+    "n": 4146
+   },
+   "skill.vacated": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6255,
+    "helps_by": -0.002,
+    "se": 0.0027,
+    "z": -0.72,
+    "n": 4146
+   },
+   "skill.snap4": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6276,
+    "helps_by": 0.0001,
+    "se": 0.0016,
+    "z": 0.09,
+    "n": 4146
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6273,
+    "helps_by": -0.0002,
+    "se": 0.0021,
+    "z": -0.09,
+    "n": 4146
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.6275,
+    "mae_without": 4.6255,
+    "helps_by": -0.002,
+    "se": 0.0035,
+    "z": -0.56,
+    "n": 4146
+   },
+   "QB.recent": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4202,
+    "helps_by": -0.005,
+    "se": 0.0102,
+    "z": -0.5,
+    "n": 496
+   },
+   "QB.sleeper": {
+    "mae_with": 7.4252,
+    "mae_without": 7.5132,
+    "helps_by": 0.088,
+    "se": 0.0468,
+    "z": 1.88,
+    "n": 496
+   },
+   "QB.xfp": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4148,
+    "helps_by": -0.0104,
+    "se": 0.0105,
+    "z": -0.99,
+    "n": 496
+   },
+   "QB.implied": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4252,
+    "helps_by": -0.0,
+    "se": 0.0002,
+    "z": -0.24,
+    "n": 496
+   },
+   "QB.coach": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4244,
+    "helps_by": -0.0008,
+    "se": 0.0135,
+    "z": -0.06,
+    "n": 496
+   },
+   "QB.wind": {
+    "mae_with": 7.4252,
+    "mae_without": 7.414,
+    "helps_by": -0.0112,
+    "se": 0.025,
+    "z": -0.45,
+    "n": 496
+   },
+   "QB.short_rest": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4197,
+    "helps_by": -0.0055,
+    "se": 0.0035,
+    "z": -1.56,
+    "n": 496
+   },
+   "QB.li": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4442,
+    "helps_by": 0.019,
+    "se": 0.0296,
+    "z": 0.64,
+    "n": 496
+   },
+   "QB.spread": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4252,
+    "helps_by": -0.0,
+    "se": 0.0002,
+    "z": -0.18,
+    "n": 496
+   },
+   "QB.total": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4252,
+    "helps_by": -0.0,
+    "se": 0.0001,
+    "z": -0.29,
+    "n": 496
+   },
+   "QB.opp_allowed": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4165,
+    "helps_by": -0.0087,
+    "se": 0.0115,
+    "z": -0.76,
+    "n": 496
+   },
+   "QB.rec_out": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4151,
+    "helps_by": -0.0101,
+    "se": 0.0072,
+    "z": -1.39,
+    "n": 496
+   },
+   "QB.qb_own": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4706,
+    "helps_by": 0.0454,
+    "se": 0.0413,
+    "z": 1.1,
+    "n": 496
+   },
+   "QB.qb_start": {
+    "mae_with": 7.4252,
+    "mae_without": 7.4176,
+    "helps_by": -0.0076,
+    "se": 0.0075,
+    "z": -1.02,
+    "n": 496
+   },
+   "K.model": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5316,
+    "helps_by": -0.0036,
+    "se": 0.0018,
+    "z": -2.0,
+    "n": 462
+   },
+   "K.sleeper": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5935,
+    "helps_by": 0.0583,
+    "se": 0.0258,
+    "z": 2.26,
+    "n": 462
+   },
+   "K.implied": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5321,
+    "helps_by": -0.0031,
+    "se": 0.0043,
+    "z": -0.73,
+    "n": 462
+   },
+   "K.dome": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5426,
+    "helps_by": 0.0074,
+    "se": 0.0092,
+    "z": 0.81,
+    "n": 462
+   },
+   "K.wind": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5317,
+    "helps_by": -0.0036,
+    "se": 0.0044,
+    "z": -0.81,
+    "n": 462
+   },
+   "K.cold": {
+    "mae_with": 3.5352,
+    "mae_without": 3.5306,
+    "helps_by": -0.0046,
+    "se": 0.0034,
+    "z": -1.34,
+    "n": 462
+   },
+   "DEF.model": {
+    "mae_with": 4.7372,
+    "mae_without": 4.7354,
+    "helps_by": -0.0018,
+    "se": 0.0011,
+    "z": -1.55,
+    "n": 478
+   },
+   "DEF.sleeper": {
+    "mae_with": 4.7372,
+    "mae_without": 4.7342,
+    "helps_by": -0.003,
+    "se": 0.0115,
+    "z": -0.26,
+    "n": 478
+   },
+   "DEF.opp_implied": {
+    "mae_with": 4.7372,
+    "mae_without": 4.7363,
+    "helps_by": -0.0009,
+    "se": 0.0157,
+    "z": -0.06,
+    "n": 478
+   },
+   "DEF.wind": {
+    "mae_with": 4.7372,
+    "mae_without": 4.7386,
+    "helps_by": 0.0014,
+    "se": 0.0098,
+    "z": 0.14,
+    "n": 478
+   }
+  },
+  "2023": {
+   "skill.vol": {
+    "mae_with": 4.432,
+    "mae_without": 4.4331,
+    "helps_by": 0.0011,
+    "se": 0.0014,
+    "z": 0.79,
+    "n": 4067
+   },
+   "skill.sleeper": {
+    "mae_with": 4.432,
+    "mae_without": 4.7367,
+    "helps_by": 0.3048,
+    "se": 0.0257,
+    "z": 11.87,
+    "n": 4067
+   },
+   "skill.recent": {
+    "mae_with": 4.432,
+    "mae_without": 4.4278,
+    "helps_by": -0.0042,
+    "se": 0.0028,
+    "z": -1.5,
+    "n": 4067
+   },
+   "skill.xfp": {
+    "mae_with": 4.432,
+    "mae_without": 4.436,
+    "helps_by": 0.004,
+    "se": 0.0029,
+    "z": 1.39,
+    "n": 4067
+   },
+   "skill.rz": {
+    "mae_with": 4.432,
+    "mae_without": 4.4327,
+    "helps_by": 0.0007,
+    "se": 0.0005,
+    "z": 1.4,
+    "n": 4067
+   },
+   "skill.gl": {
+    "mae_with": 4.432,
+    "mae_without": 4.4313,
+    "helps_by": -0.0007,
+    "se": 0.0006,
+    "z": -1.13,
+    "n": 4067
+   },
+   "skill.implied": {
+    "mae_with": 4.432,
+    "mae_without": 4.432,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -7.21,
+    "n": 4067
+   },
+   "skill.coach": {
+    "mae_with": 4.432,
+    "mae_without": 4.4317,
+    "helps_by": -0.0003,
+    "se": 0.0004,
+    "z": -0.69,
+    "n": 4067
+   },
+   "skill.depth1": {
+    "mae_with": 4.432,
+    "mae_without": 4.4305,
+    "helps_by": -0.0015,
+    "se": 0.001,
+    "z": -1.55,
+    "n": 4067
+   },
+   "skill.depth3p": {
+    "mae_with": 4.432,
+    "mae_without": 4.4348,
+    "helps_by": 0.0029,
+    "se": 0.0014,
+    "z": 2.05,
+    "n": 4067
+   },
+   "skill.short_rest": {
+    "mae_with": 4.432,
+    "mae_without": 4.432,
+    "helps_by": 0.0,
+    "se": 0.0018,
+    "z": 0.02,
+    "n": 4067
+   },
+   "skill.wind": {
+    "mae_with": 4.432,
+    "mae_without": 4.4296,
+    "helps_by": -0.0023,
+    "se": 0.0027,
+    "z": -0.86,
+    "n": 4067
+   },
+   "skill.cold": {
+    "mae_with": 4.432,
+    "mae_without": 4.4329,
+    "helps_by": 0.0009,
+    "se": 0.0005,
+    "z": 1.84,
+    "n": 4067
+   },
+   "skill.committee": {
+    "mae_with": 4.432,
+    "mae_without": 4.4313,
+    "helps_by": -0.0007,
+    "se": 0.0006,
+    "z": -1.11,
+    "n": 4067
+   },
+   "skill.yac": {
+    "mae_with": 4.432,
+    "mae_without": 4.4309,
+    "helps_by": -0.001,
+    "se": 0.0041,
+    "z": -0.25,
+    "n": 4067
+   },
+   "skill.broken": {
+    "mae_with": 4.432,
+    "mae_without": 4.4332,
+    "helps_by": 0.0013,
+    "se": 0.001,
+    "z": 1.33,
+    "n": 4067
+   },
+   "skill.drops": {
+    "mae_with": 4.432,
+    "mae_without": 4.4317,
+    "helps_by": -0.0002,
+    "se": 0.0014,
+    "z": -0.17,
+    "n": 4067
+   },
+   "skill.li": {
+    "mae_with": 4.432,
+    "mae_without": 4.42,
+    "helps_by": -0.0119,
+    "se": 0.0018,
+    "z": -6.67,
+    "n": 4067
+   },
+   "skill.spread": {
+    "mae_with": 4.432,
+    "mae_without": 4.432,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -5.9,
+    "n": 4067
+   },
+   "skill.total": {
+    "mae_with": 4.432,
+    "mae_without": 4.432,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -7.08,
+    "n": 4067
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.432,
+    "mae_without": 4.4312,
+    "helps_by": -0.0008,
+    "se": 0.0033,
+    "z": -0.24,
+    "n": 4067
+   },
+   "skill.vacated": {
+    "mae_with": 4.432,
+    "mae_without": 4.4326,
+    "helps_by": 0.0007,
+    "se": 0.0022,
+    "z": 0.3,
+    "n": 4067
+   },
+   "skill.snap4": {
+    "mae_with": 4.432,
+    "mae_without": 4.431,
+    "helps_by": -0.001,
+    "se": 0.0006,
+    "z": -1.71,
+    "n": 4067
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.432,
+    "mae_without": 4.4316,
+    "helps_by": -0.0004,
+    "se": 0.0014,
+    "z": -0.27,
+    "n": 4067
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.432,
+    "mae_without": 4.4375,
+    "helps_by": 0.0055,
+    "se": 0.0035,
+    "z": 1.58,
+    "n": 4067
+   },
+   "QB.recent": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7118,
+    "helps_by": -0.0009,
+    "se": 0.0057,
+    "z": -0.16,
+    "n": 533
+   },
+   "QB.sleeper": {
+    "mae_with": 7.7127,
+    "mae_without": 7.9502,
+    "helps_by": 0.2374,
+    "se": 0.0625,
+    "z": 3.8,
+    "n": 533
+   },
+   "QB.xfp": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7264,
+    "helps_by": 0.0136,
+    "se": 0.0139,
+    "z": 0.98,
+    "n": 533
+   },
+   "QB.implied": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7127,
+    "helps_by": -0.0001,
+    "se": 0.0,
+    "z": -1.45,
+    "n": 533
+   },
+   "QB.coach": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7147,
+    "helps_by": 0.0019,
+    "se": 0.0069,
+    "z": 0.28,
+    "n": 533
+   },
+   "QB.wind": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7743,
+    "helps_by": 0.0616,
+    "se": 0.0268,
+    "z": 2.3,
+    "n": 533
+   },
+   "QB.short_rest": {
+    "mae_with": 7.7127,
+    "mae_without": 7.714,
+    "helps_by": 0.0012,
+    "se": 0.0082,
+    "z": 0.15,
+    "n": 533
+   },
+   "QB.li": {
+    "mae_with": 7.7127,
+    "mae_without": 7.6937,
+    "helps_by": -0.019,
+    "se": 0.0194,
+    "z": -0.98,
+    "n": 533
+   },
+   "QB.spread": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7127,
+    "helps_by": -0.0001,
+    "se": 0.0001,
+    "z": -1.28,
+    "n": 533
+   },
+   "QB.total": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7127,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -0.92,
+    "n": 533
+   },
+   "QB.opp_allowed": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7107,
+    "helps_by": -0.0021,
+    "se": 0.0075,
+    "z": -0.28,
+    "n": 533
+   },
+   "QB.rec_out": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7084,
+    "helps_by": -0.0043,
+    "se": 0.0036,
+    "z": -1.22,
+    "n": 533
+   },
+   "QB.qb_own": {
+    "mae_with": 7.7127,
+    "mae_without": 7.6484,
+    "helps_by": -0.0644,
+    "se": 0.0353,
+    "z": -1.82,
+    "n": 533
+   },
+   "QB.qb_start": {
+    "mae_with": 7.7127,
+    "mae_without": 7.7336,
+    "helps_by": 0.0209,
+    "se": 0.0106,
+    "z": 1.98,
+    "n": 533
+   },
+   "K.model": {
+    "mae_with": 3.6245,
+    "mae_without": 3.6215,
+    "helps_by": -0.003,
+    "se": 0.0014,
+    "z": -2.11,
+    "n": 472
+   },
+   "K.sleeper": {
+    "mae_with": 3.6245,
+    "mae_without": 3.6432,
+    "helps_by": 0.0188,
+    "se": 0.018,
+    "z": 1.04,
+    "n": 472
+   },
+   "K.implied": {
+    "mae_with": 3.6245,
+    "mae_without": 3.624,
+    "helps_by": -0.0005,
+    "se": 0.0031,
+    "z": -0.15,
+    "n": 472
+   },
+   "K.dome": {
+    "mae_with": 3.6245,
+    "mae_without": 3.6145,
+    "helps_by": -0.01,
+    "se": 0.0042,
+    "z": -2.39,
+    "n": 472
+   },
+   "K.wind": {
+    "mae_with": 3.6245,
+    "mae_without": 3.6396,
+    "helps_by": 0.0151,
+    "se": 0.0071,
+    "z": 2.14,
+    "n": 472
+   },
+   "K.cold": {
+    "mae_with": 3.6245,
+    "mae_without": 3.6228,
+    "helps_by": -0.0016,
+    "se": 0.0019,
+    "z": -0.85,
+    "n": 472
+   },
+   "DEF.model": {
+    "mae_with": 5.2713,
+    "mae_without": 5.2664,
+    "helps_by": -0.0049,
+    "se": 0.0015,
+    "z": -3.2,
+    "n": 480
+   },
+   "DEF.sleeper": {
+    "mae_with": 5.2713,
+    "mae_without": 5.2865,
+    "helps_by": 0.0153,
+    "se": 0.0116,
+    "z": 1.31,
+    "n": 480
+   },
+   "DEF.opp_implied": {
+    "mae_with": 5.2713,
+    "mae_without": 5.2775,
+    "helps_by": 0.0063,
+    "se": 0.0102,
+    "z": 0.61,
+    "n": 480
+   },
+   "DEF.wind": {
+    "mae_with": 5.2713,
+    "mae_without": 5.2797,
+    "helps_by": 0.0084,
+    "se": 0.0109,
+    "z": 0.77,
+    "n": 480
+   }
+  },
+  "2024": {
+   "skill.vol": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6863,
+    "helps_by": 0.0014,
+    "se": 0.0028,
+    "z": 0.5,
+    "n": 3936
+   },
+   "skill.sleeper": {
+    "mae_with": 4.6849,
+    "mae_without": 4.9869,
+    "helps_by": 0.302,
+    "se": 0.0275,
+    "z": 10.96,
+    "n": 3936
+   },
+   "skill.recent": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6835,
+    "helps_by": -0.0013,
+    "se": 0.0011,
+    "z": -1.19,
+    "n": 3936
+   },
+   "skill.xfp": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6841,
+    "helps_by": -0.0008,
+    "se": 0.0038,
+    "z": -0.22,
+    "n": 3936
+   },
+   "skill.rz": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6856,
+    "helps_by": 0.0008,
+    "se": 0.0015,
+    "z": 0.53,
+    "n": 3936
+   },
+   "skill.gl": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6847,
+    "helps_by": -0.0002,
+    "se": 0.0018,
+    "z": -0.12,
+    "n": 3936
+   },
+   "skill.implied": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6849,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -0.3,
+    "n": 3936
+   },
+   "skill.coach": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6847,
+    "helps_by": -0.0002,
+    "se": 0.0005,
+    "z": -0.33,
+    "n": 3936
+   },
+   "skill.depth1": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6847,
+    "helps_by": -0.0002,
+    "se": 0.0009,
+    "z": -0.18,
+    "n": 3936
+   },
+   "skill.depth3p": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6833,
+    "helps_by": -0.0015,
+    "se": 0.0006,
+    "z": -2.46,
+    "n": 3936
+   },
+   "skill.short_rest": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6824,
+    "helps_by": -0.0025,
+    "se": 0.0021,
+    "z": -1.18,
+    "n": 3936
+   },
+   "skill.wind": {
+    "mae_with": 4.6849,
+    "mae_without": 4.681,
+    "helps_by": -0.0038,
+    "se": 0.0021,
+    "z": -1.87,
+    "n": 3936
+   },
+   "skill.cold": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6849,
+    "helps_by": 0.0,
+    "se": 0.0001,
+    "z": 0.47,
+    "n": 3936
+   },
+   "skill.committee": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6839,
+    "helps_by": -0.001,
+    "se": 0.0006,
+    "z": -1.57,
+    "n": 3936
+   },
+   "skill.yac": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6853,
+    "helps_by": 0.0004,
+    "se": 0.0027,
+    "z": 0.15,
+    "n": 3936
+   },
+   "skill.broken": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6879,
+    "helps_by": 0.003,
+    "se": 0.0014,
+    "z": 2.11,
+    "n": 3936
+   },
+   "skill.drops": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6837,
+    "helps_by": -0.0012,
+    "se": 0.0007,
+    "z": -1.75,
+    "n": 3936
+   },
+   "skill.li": {
+    "mae_with": 4.6849,
+    "mae_without": 4.685,
+    "helps_by": 0.0001,
+    "se": 0.0014,
+    "z": 0.08,
+    "n": 3936
+   },
+   "skill.spread": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6849,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -0.48,
+    "n": 3936
+   },
+   "skill.total": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6849,
+    "helps_by": 0.0,
+    "se": 0.0,
+    "z": 0.01,
+    "n": 3936
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6817,
+    "helps_by": -0.0031,
+    "se": 0.0027,
+    "z": -1.16,
+    "n": 3936
+   },
+   "skill.vacated": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6887,
+    "helps_by": 0.0038,
+    "se": 0.0031,
+    "z": 1.24,
+    "n": 3936
+   },
+   "skill.snap4": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6846,
+    "helps_by": -0.0003,
+    "se": 0.0003,
+    "z": -0.85,
+    "n": 3936
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6852,
+    "helps_by": 0.0004,
+    "se": 0.001,
+    "z": 0.37,
+    "n": 3936
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.6849,
+    "mae_without": 4.6818,
+    "helps_by": -0.0031,
+    "se": 0.0036,
+    "z": -0.86,
+    "n": 3936
+   },
+   "QB.recent": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9702,
+    "helps_by": -0.0087,
+    "se": 0.0061,
+    "z": -1.43,
+    "n": 528
+   },
+   "QB.sleeper": {
+    "mae_with": 7.9789,
+    "mae_without": 8.1592,
+    "helps_by": 0.1803,
+    "se": 0.0614,
+    "z": 2.94,
+    "n": 528
+   },
+   "QB.xfp": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9736,
+    "helps_by": -0.0053,
+    "se": 0.0053,
+    "z": -1.0,
+    "n": 528
+   },
+   "QB.implied": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9789,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -1.46,
+    "n": 528
+   },
+   "QB.coach": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9824,
+    "helps_by": 0.0035,
+    "se": 0.0067,
+    "z": 0.53,
+    "n": 528
+   },
+   "QB.wind": {
+    "mae_with": 7.9789,
+    "mae_without": 7.943,
+    "helps_by": -0.0359,
+    "se": 0.0188,
+    "z": -1.9,
+    "n": 528
+   },
+   "QB.short_rest": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9539,
+    "helps_by": -0.025,
+    "se": 0.0191,
+    "z": -1.31,
+    "n": 528
+   },
+   "QB.li": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9773,
+    "helps_by": -0.0016,
+    "se": 0.0096,
+    "z": -0.17,
+    "n": 528
+   },
+   "QB.spread": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9789,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -1.18,
+    "n": 528
+   },
+   "QB.total": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9789,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -2.03,
+    "n": 528
+   },
+   "QB.opp_allowed": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9715,
+    "helps_by": -0.0074,
+    "se": 0.0091,
+    "z": -0.81,
+    "n": 528
+   },
+   "QB.rec_out": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9801,
+    "helps_by": 0.0012,
+    "se": 0.0083,
+    "z": 0.14,
+    "n": 528
+   },
+   "QB.qb_own": {
+    "mae_with": 7.9789,
+    "mae_without": 7.977,
+    "helps_by": -0.0019,
+    "se": 0.0266,
+    "z": -0.07,
+    "n": 528
+   },
+   "QB.qb_start": {
+    "mae_with": 7.9789,
+    "mae_without": 7.9883,
+    "helps_by": 0.0094,
+    "se": 0.0103,
+    "z": 0.91,
+    "n": 528
+   },
+   "K.model": {
+    "mae_with": 3.8187,
+    "mae_without": 3.8196,
+    "helps_by": 0.0008,
+    "se": 0.0033,
+    "z": 0.26,
+    "n": 458
+   },
+   "K.sleeper": {
+    "mae_with": 3.8187,
+    "mae_without": 3.7999,
+    "helps_by": -0.0188,
+    "se": 0.0139,
+    "z": -1.36,
+    "n": 458
+   },
+   "K.implied": {
+    "mae_with": 3.8187,
+    "mae_without": 3.8338,
+    "helps_by": 0.015,
+    "se": 0.0056,
+    "z": 2.66,
+    "n": 458
+   },
+   "K.dome": {
+    "mae_with": 3.8187,
+    "mae_without": 3.8186,
+    "helps_by": -0.0001,
+    "se": 0.0029,
+    "z": -0.05,
+    "n": 458
+   },
+   "K.wind": {
+    "mae_with": 3.8187,
+    "mae_without": 3.8208,
+    "helps_by": 0.0021,
+    "se": 0.0062,
+    "z": 0.33,
+    "n": 458
+   },
+   "K.cold": {
+    "mae_with": 3.8187,
+    "mae_without": 3.8258,
+    "helps_by": 0.0071,
+    "se": 0.0056,
+    "z": 1.27,
+    "n": 458
+   },
+   "DEF.model": {
+    "mae_with": 4.8831,
+    "mae_without": 4.884,
+    "helps_by": 0.0009,
+    "se": 0.0033,
+    "z": 0.27,
+    "n": 479
+   },
+   "DEF.sleeper": {
+    "mae_with": 4.8831,
+    "mae_without": 4.8986,
+    "helps_by": 0.0155,
+    "se": 0.0071,
+    "z": 2.17,
+    "n": 479
+   },
+   "DEF.opp_implied": {
+    "mae_with": 4.8831,
+    "mae_without": 4.8627,
+    "helps_by": -0.0205,
+    "se": 0.0143,
+    "z": -1.43,
+    "n": 479
+   },
+   "DEF.wind": {
+    "mae_with": 4.8831,
+    "mae_without": 4.8748,
+    "helps_by": -0.0083,
+    "se": 0.0049,
+    "z": -1.7,
+    "n": 479
+   }
+  },
+  "2025": {
+   "skill.vol": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7357,
+    "helps_by": 0.0019,
+    "se": 0.0017,
+    "z": 1.13,
+    "n": 4054
+   },
+   "skill.sleeper": {
+    "mae_with": 4.7338,
+    "mae_without": 4.8798,
+    "helps_by": 0.146,
+    "se": 0.033,
+    "z": 4.43,
+    "n": 4054
+   },
+   "skill.recent": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7364,
+    "helps_by": 0.0026,
+    "se": 0.0018,
+    "z": 1.46,
+    "n": 4054
+   },
+   "skill.xfp": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7354,
+    "helps_by": 0.0016,
+    "se": 0.0029,
+    "z": 0.56,
+    "n": 4054
+   },
+   "skill.rz": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7339,
+    "helps_by": 0.0001,
+    "se": 0.001,
+    "z": 0.09,
+    "n": 4054
+   },
+   "skill.gl": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7323,
+    "helps_by": -0.0015,
+    "se": 0.0018,
+    "z": -0.81,
+    "n": 4054
+   },
+   "skill.implied": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7338,
+    "helps_by": 0.0,
+    "se": 0.0,
+    "z": 2.56,
+    "n": 4054
+   },
+   "skill.coach": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7334,
+    "helps_by": -0.0004,
+    "se": 0.0004,
+    "z": -1.15,
+    "n": 4054
+   },
+   "skill.depth1": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7349,
+    "helps_by": 0.0011,
+    "se": 0.0004,
+    "z": 2.62,
+    "n": 4054
+   },
+   "skill.depth3p": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7316,
+    "helps_by": -0.0022,
+    "se": 0.0005,
+    "z": -4.5,
+    "n": 4054
+   },
+   "skill.short_rest": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7331,
+    "helps_by": -0.0007,
+    "se": 0.001,
+    "z": -0.69,
+    "n": 4054
+   },
+   "skill.wind": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7368,
+    "helps_by": 0.003,
+    "se": 0.0032,
+    "z": 0.91,
+    "n": 4054
+   },
+   "skill.cold": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7343,
+    "helps_by": 0.0005,
+    "se": 0.0004,
+    "z": 1.25,
+    "n": 4054
+   },
+   "skill.committee": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7334,
+    "helps_by": -0.0004,
+    "se": 0.0003,
+    "z": -1.38,
+    "n": 4054
+   },
+   "skill.yac": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7367,
+    "helps_by": 0.0029,
+    "se": 0.0028,
+    "z": 1.04,
+    "n": 4054
+   },
+   "skill.broken": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7335,
+    "helps_by": -0.0003,
+    "se": 0.0014,
+    "z": -0.2,
+    "n": 4054
+   },
+   "skill.drops": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7328,
+    "helps_by": -0.001,
+    "se": 0.0008,
+    "z": -1.24,
+    "n": 4054
+   },
+   "skill.li": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7378,
+    "helps_by": 0.004,
+    "se": 0.0016,
+    "z": 2.42,
+    "n": 4054
+   },
+   "skill.spread": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7338,
+    "helps_by": 0.0,
+    "se": 0.0,
+    "z": 2.1,
+    "n": 4054
+   },
+   "skill.total": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7338,
+    "helps_by": 0.0,
+    "se": 0.0,
+    "z": 2.85,
+    "n": 4054
+   },
+   "skill.opp_allowed": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7342,
+    "helps_by": 0.0004,
+    "se": 0.0021,
+    "z": 0.21,
+    "n": 4054
+   },
+   "skill.vacated": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7406,
+    "helps_by": 0.0068,
+    "se": 0.0025,
+    "z": 2.75,
+    "n": 4054
+   },
+   "skill.snap4": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7361,
+    "helps_by": 0.0023,
+    "se": 0.001,
+    "z": 2.27,
+    "n": 4054
+   },
+   "skill.snap_x_imp": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7379,
+    "helps_by": 0.0041,
+    "se": 0.0017,
+    "z": 2.37,
+    "n": 4054
+   },
+   "skill.opp_x_imp": {
+    "mae_with": 4.7338,
+    "mae_without": 4.7345,
+    "helps_by": 0.0007,
+    "se": 0.0027,
+    "z": 0.27,
+    "n": 4054
+   },
+   "QB.recent": {
+    "mae_with": 8.0997,
+    "mae_without": 8.107,
+    "helps_by": 0.0073,
+    "se": 0.015,
+    "z": 0.49,
+    "n": 526
+   },
+   "QB.sleeper": {
+    "mae_with": 8.0997,
+    "mae_without": 8.2537,
+    "helps_by": 0.1539,
+    "se": 0.051,
+    "z": 3.02,
+    "n": 526
+   },
+   "QB.xfp": {
+    "mae_with": 8.0997,
+    "mae_without": 8.1131,
+    "helps_by": 0.0134,
+    "se": 0.0126,
+    "z": 1.06,
+    "n": 526
+   },
+   "QB.implied": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0997,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -1.23,
+    "n": 526
+   },
+   "QB.coach": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0928,
+    "helps_by": -0.0069,
+    "se": 0.0099,
+    "z": -0.7,
+    "n": 526
+   },
+   "QB.wind": {
+    "mae_with": 8.0997,
+    "mae_without": 8.094,
+    "helps_by": -0.0057,
+    "se": 0.0232,
+    "z": -0.25,
+    "n": 526
+   },
+   "QB.short_rest": {
+    "mae_with": 8.0997,
+    "mae_without": 8.1019,
+    "helps_by": 0.0021,
+    "se": 0.0155,
+    "z": 0.14,
+    "n": 526
+   },
+   "QB.li": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0988,
+    "helps_by": -0.0009,
+    "se": 0.0124,
+    "z": -0.08,
+    "n": 526
+   },
+   "QB.spread": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0997,
+    "helps_by": -0.0,
+    "se": 0.0,
+    "z": -0.98,
+    "n": 526
+   },
+   "QB.total": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0997,
+    "helps_by": 0.0,
+    "se": 0.0,
+    "z": 0.02,
+    "n": 526
+   },
+   "QB.opp_allowed": {
+    "mae_with": 8.0997,
+    "mae_without": 8.1039,
+    "helps_by": 0.0041,
+    "se": 0.0065,
+    "z": 0.64,
+    "n": 526
+   },
+   "QB.rec_out": {
+    "mae_with": 8.0997,
+    "mae_without": 8.1036,
+    "helps_by": 0.0039,
+    "se": 0.0129,
+    "z": 0.31,
+    "n": 526
+   },
+   "QB.qb_own": {
+    "mae_with": 8.0997,
+    "mae_without": 8.0829,
+    "helps_by": -0.0168,
+    "se": 0.0268,
+    "z": -0.63,
+    "n": 526
+   },
+   "QB.qb_start": {
+    "mae_with": 8.0997,
+    "mae_without": 8.1401,
+    "helps_by": 0.0404,
+    "se": 0.0154,
+    "z": 2.63,
+    "n": 526
+   },
+   "K.model": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7602,
+    "helps_by": -0.0008,
+    "se": 0.0039,
+    "z": -0.22,
+    "n": 456
+   },
+   "K.sleeper": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7657,
+    "helps_by": 0.0046,
+    "se": 0.0158,
+    "z": 0.29,
+    "n": 456
+   },
+   "K.implied": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7609,
+    "helps_by": -0.0001,
+    "se": 0.0095,
+    "z": -0.02,
+    "n": 456
+   },
+   "K.dome": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7621,
+    "helps_by": 0.0011,
+    "se": 0.0033,
+    "z": 0.32,
+    "n": 456
+   },
+   "K.wind": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7568,
+    "helps_by": -0.0043,
+    "se": 0.0105,
+    "z": -0.4,
+    "n": 456
+   },
+   "K.cold": {
+    "mae_with": 3.7611,
+    "mae_without": 3.7809,
+    "helps_by": 0.0199,
+    "se": 0.0108,
+    "z": 1.84,
+    "n": 456
+   },
+   "DEF.model": {
+    "mae_with": 5.1361,
+    "mae_without": 5.1461,
+    "helps_by": 0.01,
+    "se": 0.0101,
+    "z": 0.99,
+    "n": 478
+   },
+   "DEF.sleeper": {
+    "mae_with": 5.1361,
+    "mae_without": 5.1575,
+    "helps_by": 0.0214,
+    "se": 0.0115,
+    "z": 1.86,
+    "n": 478
+   },
+   "DEF.opp_implied": {
+    "mae_with": 5.1361,
+    "mae_without": 5.1232,
+    "helps_by": -0.0129,
+    "se": 0.0102,
+    "z": -1.26,
+    "n": 478
+   },
+   "DEF.wind": {
+    "mae_with": 5.1361,
+    "mae_without": 5.1358,
+    "helps_by": -0.0003,
+    "se": 0.0022,
+    "z": -0.15,
+    "n": 478
+   }
+  }
+ },
+ "rolling": {
+  "2021": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": false,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": true,
+   "QB.sleeper": true,
+   "DEF.wind": false,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": true,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2022": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": true,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": true,
+   "K.dome": false,
+   "skill.broken": true,
+   "K.wind": false,
+   "skill.recent": true,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": true,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": true,
+   "skill.cold": false
+  },
+  "2023": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": true,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": true,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": true,
+   "skill.cold": false
+  },
+  "2024": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": true,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2025": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": true,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": false,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2026": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": true,
+   "K.cold": true,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": false,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": true,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": false,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  }
+ },
+ "rolling_policy": {
+  "2021": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": false,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": true,
+   "QB.sleeper": true,
+   "DEF.wind": false,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": true,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2022": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": true,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": true,
+   "K.dome": false,
+   "skill.broken": true,
+   "K.wind": false,
+   "skill.recent": true,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": true,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": true,
+   "skill.cold": false
+  },
+  "2023": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": false,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": false,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": true,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": true,
+   "skill.total": false,
+   "QB.qb_own": true,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": true,
+   "skill.cold": false
+  },
+  "2024": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": true,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": false,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": true,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": false,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2025": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": true,
+   "K.cold": false,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": false,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": true,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": false,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": true,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": false,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  },
+  "2026": {
+   "K.sleeper": true,
+   "skill.snap_x_imp": false,
+   "QB.recent": false,
+   "skill.depth3p": false,
+   "QB.spread": false,
+   "skill.li": false,
+   "skill.opp_x_imp": false,
+   "DEF.sleeper": true,
+   "skill.coach": false,
+   "skill.short_rest": false,
+   "QB.qb_start": true,
+   "K.cold": true,
+   "QB.short_rest": false,
+   "QB.sleeper": true,
+   "DEF.wind": false,
+   "QB.rec_out": false,
+   "skill.depth1": false,
+   "QB.wind": false,
+   "QB.total": false,
+   "DEF.model": false,
+   "skill.yac": false,
+   "skill.rz": false,
+   "skill.drops": false,
+   "QB.coach": false,
+   "QB.opp_allowed": false,
+   "skill.vacated": true,
+   "K.dome": false,
+   "skill.broken": false,
+   "K.wind": false,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "K.implied": false,
+   "skill.implied": false,
+   "QB.implied": false,
+   "K.model": false,
+   "skill.snap4": false,
+   "skill.opp_allowed": false,
+   "skill.total": false,
+   "QB.qb_own": false,
+   "skill.sleeper": true,
+   "QB.xfp": false,
+   "skill.spread": false,
+   "skill.wind": false,
+   "DEF.opp_implied": false,
+   "skill.committee": false,
+   "skill.vol": false,
+   "skill.gl": false,
+   "QB.li": false,
+   "skill.cold": false
+  }
+ },
+ "last_season_only": {
+  "2021": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": false,
+   "skill.short_rest": false,
+   "skill.wind": true,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": false,
+   "skill.broken": false,
+   "skill.drops": false,
+   "skill.li": false,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": true,
+   "skill.vacated": false,
+   "skill.snap4": false,
+   "skill.snap_x_imp": false,
+   "skill.opp_x_imp": false,
+   "QB.recent": false,
+   "QB.sleeper": true,
+   "QB.xfp": false,
+   "QB.implied": false,
+   "QB.coach": false,
+   "QB.wind": true,
+   "QB.short_rest": true,
+   "QB.li": false,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": false,
+   "QB.rec_out": false,
+   "QB.qb_own": false,
+   "QB.qb_start": false,
+   "K.model": false,
+   "K.sleeper": true,
+   "K.implied": false,
+   "K.dome": false,
+   "K.wind": false,
+   "K.cold": false,
+   "DEF.model": false,
+   "DEF.sleeper": false,
+   "DEF.opp_implied": false,
+   "DEF.wind": false
+  },
+  "2022": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": true,
+   "skill.xfp": true,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": true,
+   "skill.short_rest": false,
+   "skill.wind": true,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": false,
+   "skill.broken": true,
+   "skill.drops": false,
+   "skill.li": false,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": true,
+   "skill.vacated": true,
+   "skill.snap4": false,
+   "skill.snap_x_imp": false,
+   "skill.opp_x_imp": false,
+   "QB.recent": false,
+   "QB.sleeper": true,
+   "QB.xfp": false,
+   "QB.implied": false,
+   "QB.coach": false,
+   "QB.wind": true,
+   "QB.short_rest": false,
+   "QB.li": true,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": false,
+   "QB.rec_out": false,
+   "QB.qb_own": true,
+   "QB.qb_start": false,
+   "K.model": false,
+   "K.sleeper": true,
+   "K.implied": false,
+   "K.dome": false,
+   "K.wind": false,
+   "K.cold": false,
+   "DEF.model": false,
+   "DEF.sleeper": true,
+   "DEF.opp_implied": false,
+   "DEF.wind": true
+  },
+  "2023": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": false,
+   "skill.short_rest": false,
+   "skill.wind": false,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": true,
+   "skill.broken": false,
+   "skill.drops": false,
+   "skill.li": false,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": false,
+   "skill.vacated": false,
+   "skill.snap4": false,
+   "skill.snap_x_imp": false,
+   "skill.opp_x_imp": false,
+   "QB.recent": false,
+   "QB.sleeper": true,
+   "QB.xfp": false,
+   "QB.implied": false,
+   "QB.coach": false,
+   "QB.wind": false,
+   "QB.short_rest": false,
+   "QB.li": true,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": false,
+   "QB.rec_out": false,
+   "QB.qb_own": true,
+   "QB.qb_start": false,
+   "K.model": false,
+   "K.sleeper": true,
+   "K.implied": false,
+   "K.dome": true,
+   "K.wind": false,
+   "K.cold": false,
+   "DEF.model": false,
+   "DEF.sleeper": false,
+   "DEF.opp_implied": false,
+   "DEF.wind": false
+  },
+  "2024": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": false,
+   "skill.xfp": true,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": true,
+   "skill.short_rest": false,
+   "skill.wind": false,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": false,
+   "skill.broken": false,
+   "skill.drops": false,
+   "skill.li": false,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": false,
+   "skill.vacated": false,
+   "skill.snap4": false,
+   "skill.snap_x_imp": false,
+   "skill.opp_x_imp": true,
+   "QB.recent": false,
+   "QB.sleeper": true,
+   "QB.xfp": true,
+   "QB.implied": false,
+   "QB.coach": false,
+   "QB.wind": true,
+   "QB.short_rest": false,
+   "QB.li": false,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": false,
+   "QB.rec_out": false,
+   "QB.qb_own": false,
+   "QB.qb_start": true,
+   "K.model": false,
+   "K.sleeper": true,
+   "K.implied": false,
+   "K.dome": false,
+   "K.wind": true,
+   "K.cold": false,
+   "DEF.model": false,
+   "DEF.sleeper": true,
+   "DEF.opp_implied": true,
+   "DEF.wind": true
+  },
+  "2025": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": false,
+   "skill.xfp": false,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": false,
+   "skill.short_rest": false,
+   "skill.wind": false,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": false,
+   "skill.broken": true,
+   "skill.drops": false,
+   "skill.li": false,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": false,
+   "skill.vacated": true,
+   "skill.snap4": false,
+   "skill.snap_x_imp": false,
+   "skill.opp_x_imp": false,
+   "QB.recent": false,
+   "QB.sleeper": true,
+   "QB.xfp": false,
+   "QB.implied": false,
+   "QB.coach": true,
+   "QB.wind": false,
+   "QB.short_rest": false,
+   "QB.li": false,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": false,
+   "QB.rec_out": false,
+   "QB.qb_own": false,
+   "QB.qb_start": true,
+   "K.model": false,
+   "K.sleeper": false,
+   "K.implied": true,
+   "K.dome": false,
+   "K.wind": true,
+   "K.cold": true,
+   "DEF.model": false,
+   "DEF.sleeper": true,
+   "DEF.opp_implied": false,
+   "DEF.wind": false
+  },
+  "2026": {
+   "skill.vol": false,
+   "skill.sleeper": true,
+   "skill.recent": true,
+   "skill.xfp": false,
+   "skill.rz": false,
+   "skill.gl": false,
+   "skill.implied": false,
+   "skill.coach": false,
+   "skill.depth1": false,
+   "skill.depth3p": false,
+   "skill.short_rest": false,
+   "skill.wind": true,
+   "skill.cold": false,
+   "skill.committee": false,
+   "skill.yac": true,
+   "skill.broken": false,
+   "skill.drops": false,
+   "skill.li": true,
+   "skill.spread": false,
+   "skill.total": false,
+   "skill.opp_allowed": false,
+   "skill.vacated": true,
+   "skill.snap4": true,
+   "skill.snap_x_imp": true,
+   "skill.opp_x_imp": false,
+   "QB.recent": true,
+   "QB.sleeper": true,
+   "QB.xfp": true,
+   "QB.implied": false,
+   "QB.coach": false,
+   "QB.wind": false,
+   "QB.short_rest": true,
+   "QB.li": false,
+   "QB.spread": false,
+   "QB.total": false,
+   "QB.opp_allowed": true,
+   "QB.rec_out": true,
+   "QB.qb_own": false,
+   "QB.qb_start": true,
+   "K.model": false,
+   "K.sleeper": true,
+   "K.implied": false,
+   "K.dome": false,
+   "K.wind": false,
+   "K.cold": true,
+   "DEF.model": true,
+   "DEF.sleeper": true,
+   "DEF.opp_implied": false,
+   "DEF.wind": false
   }
  }
 }
