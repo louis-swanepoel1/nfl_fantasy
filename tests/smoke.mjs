@@ -1,7 +1,9 @@
 // Browser smoke test: load index.html with a given board.json at phone width,
 // open every tab, and fail on any JavaScript error, missing section or sideways scroll
 // (also with every collapsed section opened), tab-bar touch targets under 44px, or the
-// tab's decision (lineup vs bench, your waiver moves) starting below the first screen.
+// tab's decision (lineup vs bench, your waiver moves, trade offers) starting below the first screen.
+// The Trades tab must show exactly when board.trades exists; its offer filter, chart search,
+// position filter, sorting and "why" rows are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
 import http from "http";
@@ -44,6 +46,15 @@ try {
     const partial = await page.$$eval("#alerts .flag.high", els => els.map(e => e.textContent));
     for (const t of partial) if (t.includes("failed to draw")) fail.push(`${scheme}: ${t}`);
     if (expect.noLeague && await page.isVisible('nav [data-tab="league"]')) fail.push(`${scheme}: League tab shown without league odds`);
+    // Trades tab: shown exactly when the board has board.trades.
+    const hasTrades = await page.evaluate(() => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
+      .then(b => !!(b.trades && typeof b.trades === "object")));
+    const tradesShown = await page.isVisible('nav [data-tab="trades"]');
+    if (hasTrades !== tradesShown) fail.push(`${scheme}: Trades tab ${tradesShown ? "shown without" : "hidden despite"} board.trades`);
+    const tabs = [...(expect.tabs || [])];
+    if (hasTrades && !tabs.some(([t]) => t === "Trades")) tabs.push(["Trades", []]);
+    for (const t of tabs) if (t[0] === "Trades") t[1] = ["Offers for your targets", "Trade ideas", "Your keepers for next season",
+                                                          "Trade value chart", "Past trades", ...t[1]];
 
     // Tab bar: every visible tab at least 44px tall and wide (Apple HIG 44pt; WCAG 2.5.8 asks 24px).
     const small = await page.$$eval("nav button", els => els.filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), r.width, r.height]; })
@@ -52,7 +63,7 @@ try {
 
     for (const [tab, mustHave] of [["This week", ["Lineup vs bench", "Late swap", ...(expect.week || [])]],
                                    ["Byes", ["Bye clashes", "Weeks"]],
-                                   ["Waivers", []], ["Wrap", []], ...(expect.tabs || [])]) {
+                                   ["Waivers", []], ["Wrap", []], ...tabs]) {
       if (tab === "League") {
         // Only shown when the board has league odds; hidden otherwise.
         const shown = await page.isVisible('nav [data-tab="league"]');
@@ -72,7 +83,43 @@ try {
         } else if (!visible[0].startsWith("Your moves")) fail.push(`${scheme}/Waivers: leads with "${visible[0]}", not "Your moves"`);
       }
       // The decision starts on the first screen.
-      const lead = { "This week": "#compare", "Waivers": "#plan" }[tab];
+      if (tab === "Trades") {
+        // Offer filter: "players only" shows no picks or FAAB, "with picks" only offers with a pick.
+        for (const f of ["players", "picks", "all"]) {
+          await page.click(`#trades [data-tf="${f}"]`);
+          const bad = await page.$$eval("#trades .offer:not([hidden])", (els, f) => els.filter(o =>
+            f === "players" ? o.querySelector("li.pk, li.fa") : f === "picks" ? !o.querySelector("li.pk") : false).length, f);
+          if (bad) fail.push(`${scheme}/Trades: ${bad} offers shown under the "${f}" filter that don't belong`);
+        }
+        // Touch targets on the filters and chart controls.
+        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = true; });
+        const tiny = await page.$$eval("#trades .seg button, #trades .tctl input, #trades .tctl select", els => els
+          .map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim() || e.id, r.width, r.height]; })
+          .filter(([, w, h]) => w < 44 || h < 44));
+        for (const [t, w, h] of tiny) fail.push(`${scheme}/Trades: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        if (await page.$("#tc-q")) {
+          await page.fill("#tc-q", "zzzz-no-such-player");
+          if (!(await page.textContent("#tc-body")).includes("No players match")) fail.push(`${scheme}/Trades: chart search doesn't filter`);
+          await page.fill("#tc-q", "");
+          const posOpts = await page.$$eval("#tc-pos option", os => os.map(o => o.value));
+          if (posOpts.includes("WR")) {
+            await page.selectOption("#tc-pos", "WR");
+            const off = await page.$$eval("#tc-body tr.pr td.lt .meta", ms => ms.filter(m => !m.textContent.startsWith("WR")).length);
+            if (off) fail.push(`${scheme}/Trades: position filter WR still shows ${off} other players`);
+            await page.selectOption("#tc-pos", "ALL");
+          }
+          for (const k of ["ros", "keeper", "value"]) await page.click(`#trades [data-ts="${k}"]`);
+          const first = await page.$("#tc-body tr.pr");
+          if (first) {
+            await first.click();
+            if (!(await page.isVisible("#tc-body tr.whyrow"))) fail.push(`${scheme}/Trades: tapping a chart row doesn't show why`);
+          }
+          const all = await page.$('#trades [data-tm="all"]');
+          if (all) await all.click();
+        }
+        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = false; window.scrollTo(0, 0); });
+      }
+      const lead = { "This week": "#compare", "Waivers": "#plan", "Trades": "#trade-offers" }[tab];
       if (lead && await page.$(lead)) {
         const top = await page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY);
         const vh = await page.evaluate(() => window.innerHeight);

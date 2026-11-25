@@ -551,7 +551,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             k = 1.0
             if m:
                 from matrix import scale
-                k = scale(m["base"], m["healthy"])
+                k = scale(m["base"], m.get("mean", m["healthy"]))
             new, note = returns_adjust(ret, prof, p["ros"], k, p["name"], wk)
             if note:
                 p["ros"] = new
@@ -612,7 +612,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         k = 1.0
         if m:
             from matrix import scale
-            k = scale(m["base"], m["healthy"])
+            k = scale(m["base"], m.get("mean", m["healthy"]))
             this = {**(this or {}), "exp_pts": m["value"]}
         ros = ctx.skill_ros(prof, wk, k)
         ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk)
@@ -715,7 +715,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             m = getattr(ctx, "matrix_values", {}).get(pid)
             if m and this is not None:
                 from matrix import scale
-                k = scale(m["base"], m["healthy"])
+                k = scale(m["base"], m.get("mean", m["healthy"]))
                 this = m["value"]
                 weekly = {w: (None if v is None else v * k) for w, v in ros["weekly"].items()}
                 ros = {**ctx.ros(weekly), "weekly": weekly}

@@ -369,7 +369,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
                 continue
             pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
             team = sim.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
-            players.append({"id": pid, "pos": pos, "team": team, "proj": v["healthy"],
+            players.append({"id": pid, "pos": pos, "team": team, "proj": v.get("mean", v["healthy"]),
                             "p_play": v.get("p_play", 1.0), "status": v.get("status") or sp.get("injury_status")})
         for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
             dists.setdefault(w, {})[r["roster_id"]] = team_dist(players, slots, w, team_byes, week, params,

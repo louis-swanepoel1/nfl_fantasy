@@ -222,6 +222,54 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 .qbm { margin-top: var(--s2); padding: var(--s2) 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .qbm h3 { margin-top: 2px; }
 .qbm ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-s); }
+
+/* ---- Trades ---- */
+.seg { display: flex; gap: 4px; padding: 3px; margin: var(--s2) 0; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.seg button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--muted);
+  font: inherit; font-size: var(--fs-s); font-weight: 600; cursor: pointer; padding: 0 4px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); outline: 1px solid var(--line); }
+.seg button:focus-visible { outline: 2px solid var(--accent); }
+details.tgt { border-top: 1px solid var(--line); }
+.list > details.tgt:first-child { border-top: 0; }
+details.tgt > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 56px; padding: 6px var(--s4); }
+details.tgt[open] > summary { background: var(--surface-2); }
+details.tgt > .tbody { padding: var(--s1) var(--s4) var(--s3); background: var(--surface-2); }
+.offer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px var(--s3); margin: var(--s2) 0 0; }
+.offer:first-child { margin-top: 0; }
+.offer .oh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.offer .oh .meta { min-width: 0; overflow-wrap: anywhere; }
+.swap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 8px 0 6px; }
+.swap > div { min-width: 0; }
+.swap h3 { margin: 0 0 2px; }
+.swap ul { list-style: none; margin: 0; padding: 0; font-size: var(--fs-s); }
+.swap li { padding: 1px 0; overflow-wrap: anywhere; font-weight: 600; }
+.swap li .meta { font-weight: 400; font-size: var(--fs-xs); }
+.swap li.pk::before { content: "◆ "; color: var(--accent); font-size: 10px; }
+.swap li.fa::before { content: "$ "; color: var(--good); }
+.gains { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.gains .tile b { font-size: var(--fs-l); }
+.gains .tile b.pos { color: var(--good); } .gains .tile b.neg { color: var(--bad); }
+.offer .why { font-size: var(--fs-s); color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.tctl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; margin: var(--s2) 0 var(--s1); }
+.tctl input { grid-column: 1 / -1; }
+.tctl input, .tctl select { font: inherit; font-size: 16px; min-height: 44px; min-width: 0; width: 100%; padding: 0 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+table.chart { table-layout: fixed; }
+table.chart th:first-child { width: 46%; }
+table.chart th, table.chart td { padding-left: 3px; padding-right: 3px; }
+table.chart th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; min-width: 32px; cursor: pointer; font-weight: 600; }
+table.chart th button[aria-sort] { color: var(--accent); }
+table.chart td.lt { overflow: hidden; }
+table.chart td.lt .n { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.chart td.lt .meta { font-size: var(--fs-xs); overflow-wrap: anywhere; line-height: 1.3; }
+table.chart tbody tr.pr { cursor: pointer; }
+table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.trend { font-size: var(--fs-xs); white-space: nowrap; }
+.trend.up { color: var(--good); } .trend.down { color: var(--bad); } .trend.flat { color: var(--muted); }
+@media (max-width: 359px) { table.chart .hs { display: none; } table.chart th:first-child { width: 52%; } }
+.kp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.kp .nm { flex-wrap: wrap; }
+.kp .who .meta { white-space: normal; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -238,16 +286,18 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
     <button role="tab" aria-selected="false" data-tab="waivers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h13l-3-3M19 16H6l3 3"/></svg><span>Waivers</span></button>
     <button role="tab" aria-selected="false" data-tab="wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Wrap</span></button>
     <button role="tab" aria-selected="false" data-tab="league" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg><span>League</span></button>
+    <button role="tab" aria-selected="false" data-tab="trades" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H9a5 5 0 0 0-5 5M7 21l-3-3 3-3M4 18h11a5 5 0 0 0 5-5"/></svg><span>Trades</span></button>
   </nav>
   <div id="week" role="tabpanel"></div>
   <div id="byes" role="tabpanel" hidden></div>
   <div id="waivers" role="tabpanel" hidden></div>
   <div id="wrap" role="tabpanel" hidden></div>
   <div id="league" role="tabpanel" hidden></div>
+  <div id="trades" role="tabpanel" hidden></div>
 </main>
 <script>
 const TZ = "Africa/Johannesburg";
-const TABS = ["week", "byes", "waivers", "wrap", "league"];
+const TABS = ["week", "byes", "waivers", "wrap", "league", "trades"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const short = iso => fmt(iso, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -281,7 +331,7 @@ function showTab(tab, scroll) {
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab, true));
 try {
   const h = location.hash.slice(1), t = TABS.includes(h) ? h : localStorage.getItem("tab");
-  if (t && t !== "league") showTab(t);
+  if (t && t !== "league" && t !== "trades") showTab(t);
 } catch (e) {}
 
 fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => render(b)).catch(err => {
@@ -309,6 +359,7 @@ function render(b) {
   safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
+  safely("Trades", () => renderTrades(b.trades, b));
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
 }
@@ -889,6 +940,200 @@ function leagueOdds(L) {
       ${about(`Wins = projected final wins, median games included (each week every team also plays the league median). Top ${esc(L.playoff_teams)} make the playoffs from Week ${esc(L.playoff_week_start)}; ties broken on points for.
       From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}`)}</section>
     ${swing ? `<section class="card"><div class="ch"><h2>Your remaining weeks</h2></div>${swing}<p class="legend">Your playoff and title odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
+}
+
+// ---- Trades (board.trades) ---------------------------------------------
+// Values are points over replacement: rest of this season plus next season's keeper value.
+const UNIT = "points over replacement";
+let tradeFilter = "all";
+try { tradeFilter = localStorage.getItem("tradeFilter") || "all"; } catch (e) {}
+if (!["all", "picks", "players"].includes(tradeFilter)) tradeFilter = "all";
+const tradeChart = { q: "", pos: "ALL", sort: "value", dir: -1, all: false };
+
+function renderTrades(T, b) {
+  const btn = document.querySelector('nav [data-tab="trades"]');
+  const el = document.getElementById("trades");
+  if (!T || typeof T !== "object") {
+    btn.hidden = true; el.innerHTML = "";
+    if (btn.getAttribute("aria-selected") === "true") showTab("week");
+    return;
+  }
+  btn.hidden = false;
+  const me = b && b.team ? b.team.roster_id : null;
+  const targets = (T.targets || []).filter(t => t && t.player);
+  const ideas = (T.ideas || []).filter(Boolean);
+  const nOffers = targets.reduce((a, t) => a + (t.offers || []).length, 0);
+  const near = isNum(T.deadline_week) && isNum(b && b.week) && b.week >= T.deadline_week - 1;
+  const deadline = T.deadline_note || (isNum(T.deadline_week) ? `Trade deadline: Week ${T.deadline_week}.` : "");
+  const lead = deadline ? `<div class="flag ${near ? "medium" : "info"}" style="margin:0 0 var(--s3)">${esc(deadline)}</div>` : "";
+
+  const tgtRows = targets.map((t, i) => {
+    const p = t.player, offers = (t.offers || []).filter(Boolean);
+    const best = offers.reduce((a, o) => (a == null || (+o.my_gain || 0) > (+a.my_gain || 0) ? o : a), null);
+    return `<details class="tgt"${i === 0 ? " open" : ""}><summary>
+        <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${p.pos ? chip(esc(p.pos)) : ""}</span>
+          <span class="meta" style="display:block">${esc(p.team || "")}${p.owner_name ? ` · owned by ${esc(p.owner_name)}` : ""}</span></span>
+        <span class="pts"><span class="v"><b>${offers.length}</b><small>${offers.length === 1 ? "offer" : "offers"}${best && isNum(best.my_gain) ? " · best " + plus(best.my_gain) : ""}</small></span><span class="chev"></span></span></summary>
+      <div class="tbody">${offers.length ? offers.map(o => offerCard(o)).join("") + `<p class="empty" data-none hidden>No offers of this kind for ${esc(abbr(p.name))}.</p>`
+        : `<p class="empty">No offer we'd suggest for ${esc(abbr(p.name))}.</p>`}</div></details>`;
+  }).join("");
+  const seg = `<div class="seg" role="group" aria-label="Show offers">${[["all", "All offers"], ["picks", "With picks"], ["players", "Players only"]]
+    .map(([k, l]) => `<button type="button" data-tf="${k}" aria-pressed="${tradeFilter === k}">${l}</button>`).join("")}</div>`;
+  const offersCard = `<section class="card" id="trade-offers"><div class="ch"><h2>Offers for your targets</h2>
+      <span class="meta">${targets.length} ${targets.length === 1 ? "target" : "targets"} · ${nOffers} ${nOffers === 1 ? "offer" : "offers"}</span></div>
+      ${seg}
+      ${targets.length ? `<div class="list">${tgtRows}</div>` : `<p class="empty">No trade targets yet.</p>`}
+      <p class="legend">Gains are in ${UNIT}: this season's remaining weeks plus next season's keeper value. "Favours" compares both sides' gains. The filter applies to trade ideas too.</p></section>`;
+
+  const ideasCard = `<section class="card" id="trade-ideas"><div class="ch"><h2>Trade ideas</h2><span class="meta">${ideas.length ? ideas.length + (ideas.length === 1 ? " idea" : " ideas") : ""}</span></div>
+      ${ideas.length ? `<div>${ideas.map(o => offerCard(o, true)).join("")}<p class="empty" data-none hidden>No ideas of this kind.</p></div>`
+        : `<p class="empty">No trade ideas this week.</p>`}</section>`;
+
+  const keepers = (T.my_keepers || []).filter(Boolean);
+  const keepCard = `<section class="card" id="trade-keepers"><div class="ch"><h2>Your keepers for next season</h2>${isNum(T.season) ? `<span class="meta">${esc(+T.season + 1)} draft</span>` : ""}</div>
+      ${keepers.length ? keepers.map(k => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(k.name)}</span>${k.pos ? chip(esc(k.pos)) : ""}${
+          k.keepable === false ? chip("Not keepable", "bad") : isNum(k.keep_round) ? chip(`Round ${esc(k.keep_round)}`, "good") : ""}</span>
+          ${k.why ? `<div class="meta">${esc(k.why)}</div>` : ""}</div>
+          <div class="pts"><span class="v"><b>${n1(k.keeper_value)}</b><small>keeper value</small></span></div></div>`).join("")
+        : `<p class="empty">No keeper values yet.</p>`}
+      <p class="legend">Keeper value is next season's ${UNIT} after the cost of the pick he uses up.</p></section>`;
+
+  const chart = (T.chart || []).filter(Boolean);
+  const posList = ["ALL", ...Object.keys(POS_ORDER).filter(ps => chart.some(c => c.pos === ps))];
+  if (!posList.includes(tradeChart.pos)) tradeChart.pos = "ALL";
+  const picks = (T.picks || []).filter(Boolean).slice().sort((a, c) => (+a.round || 99) - (+c.round || 99));
+  const chartCard = fold("Trade value chart", chart.length ? `${chart.length} players` : "",
+    `<div class="tctl"><input type="search" id="tc-q" placeholder="Search player, team or owner" aria-label="Search the chart" value="${esc(tradeChart.q)}" autocomplete="off">
+       <select id="tc-pos" aria-label="Position">${posList.map(ps => `<option value="${ps}"${tradeChart.pos === ps ? " selected" : ""}>${ps === "ALL" ? "All positions" : ps}</option>`).join("")}</select>
+       <select id="tc-sort" aria-label="Sort by">${[["value", "Value"], ["ros", "This season"], ["keeper", "Keeper"], ["trend", "Trend"], ["name", "Name"]]
+         .map(([k, l]) => `<option value="${k}"${tradeChart.sort === k ? " selected" : ""}>Sort: ${l}</option>`).join("")}</select></div>
+     ${chart.length ? `<table class="mini chart"><thead><tr><th>Player</th>${[["value", "Value"], ["ros", "ROS"], ["keeper", "Keep"], ["trend", "Trend"]]
+         .map(([k, l]) => `<th class="${k === "trend" ? "hs" : ""}"><button type="button" data-ts="${k}">${l}</button></th>`).join("")}</tr></thead><tbody id="tc-body"></tbody></table>
+       <p class="meta" id="tc-more"></p>` : `<p class="empty">No chart yet.</p>`}
+     <p class="legend">Value = ROS (rest of this season) + Keep (next season's keeper value), in ${UNIT}. Trend = change since last week's chart. Tap a row for why.</p>
+     ${picks.length ? `<h3>Draft picks (${UNIT})</h3><div class="tiles">${picks.map(pk => `<div class="tile"><b>${n1(pk.value)}</b><span>Round ${esc(pk.round)}</span></div>`).join("")}</div>` : ""}
+     ${isNum(T.faab_value_per_dollar) ? `<p class="meta">FAAB: $1 is worth ${n2(T.faab_value_per_dollar)} ${UNIT} ($10 ≈ ${n1(T.faab_value_per_dollar * 10)}).</p>` : ""}`,
+    false, ' id="trade-chart"');
+
+  const past = (T.past_trades || []).filter(Boolean);
+  const pastCard = fold("Past trades", past.length ? `${past.length} in this league` : "none yet",
+    past.length ? past.map(x => `<div class="item"><div class="winline"><b>${x.season ? esc(x.season) + " " : ""}${isNum(x.week) ? "Week " + esc(x.week) : ""}</b>
+        ${x.verdict ? `<span class="meta">${esc(x.verdict)}</span>` : ""}</div>
+        ${x.teams ? `<div class="meta">${esc(Array.isArray(x.teams) ? x.teams.join(" ↔ ") : x.teams)}</div>` : ""}
+        ${x.summary ? `<div style="font-size:var(--fs-s)">${esc(x.summary)}</div>` : ""}</div>`).join("") : `<p class="empty">No trades in this league's history.</p>`);
+  const rules = T.rules || [], notes = T.notes || [];
+  const rulesCard = rules.length || notes.length ? fold("How trades are valued", rules.length ? `${rules.length} ${rules.length === 1 ? "rule" : "rules"}` : "",
+    `${rules.length ? `<ul class="sources" style="color:var(--ink)">${rules.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+     ${notes.length ? `<h3>Notes</h3><ul class="sources">${notes.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}`) : "";
+
+  el.innerHTML = lead + offersCard + ideasCard + keepCard + chartCard + pastCard + rulesCard;
+
+  // Offer filter: hide, don't re-render, so open targets stay open.
+  const applyFilter = () => {
+    el.querySelectorAll("[data-tf]").forEach(x => x.setAttribute("aria-pressed", x.dataset.tf === tradeFilter));
+    el.querySelectorAll(".offer").forEach(o => {
+      o.hidden = tradeFilter === "picks" ? o.dataset.picks !== "1" : tradeFilter === "players" ? o.dataset.kind !== "players" : false;
+    });
+    el.querySelectorAll("[data-none]").forEach(e => { e.hidden = [...e.parentElement.querySelectorAll(".offer")].some(o => !o.hidden); });
+  };
+  el.querySelectorAll("[data-tf]").forEach(x => x.onclick = () => {
+    tradeFilter = x.dataset.tf;
+    try { localStorage.setItem("tradeFilter", tradeFilter); } catch (e) {}
+    applyFilter();
+  });
+  applyFilter();
+
+  if (chart.length) {
+    const body = el.querySelector("#tc-body"), more = el.querySelector("#tc-more");
+    const KEY = { value: c => +c.value, ros: c => +c.ros_value, keeper: c => +c.keeper_value, trend: c => trendNum(c.trend) };
+    const draw = () => {
+      const q = tradeChart.q.trim().toLowerCase();
+      let rows = chart.filter(c => (tradeChart.pos === "ALL" || c.pos === tradeChart.pos) &&
+        (!q || [c.name, c.team, c.owner_name, c.pos].some(v => String(v ?? "").toLowerCase().includes(q))));
+      rows.sort((a, c) => {
+        if (tradeChart.sort === "name") return String(a.name ?? "").localeCompare(String(c.name ?? "")) * tradeChart.dir;
+        const k = KEY[tradeChart.sort], x = k(a), y = k(c);
+        const xa = isNaN(x) ? -Infinity : x, ya = isNaN(y) ? -Infinity : y;
+        return (xa === ya ? 0 : xa < ya ? -1 : 1) * tradeChart.dir;
+      });
+      const total = rows.length, cap = 40;
+      if (!tradeChart.all) rows = rows.slice(0, cap);
+      body.innerHTML = rows.map(c => {
+        const mine = me != null && c.owner_roster != null && String(c.owner_roster) === String(me);
+        const who = mine ? "you" : c.owner_name || (c.owner_roster == null ? "free agent" : "roster " + c.owner_roster);
+        const kr = c.keepable === false ? "not keepable" : isNum(c.keep_round) ? "keep rd " + c.keep_round : "";
+        return `<tr class="pr${mine ? " me" : ""}" tabindex="0" aria-expanded="false"><td class="lt"><span class="n">${esc(c.name)}</span>
+            <div class="meta">${esc(c.pos || "")}${c.team ? " " + esc(c.team) : ""} · ${esc(who)}${kr ? " · " + esc(kr) : ""}</div></td>
+          <td class="num"><b>${n1(c.value)}</b></td><td class="num">${n1(c.ros_value)}</td><td class="num">${n1(c.keeper_value)}</td><td class="num hs">${trendHtml(c.trend)}</td></tr>
+          <tr class="whyrow" hidden><td colspan="5">${esc(c.why || "No notes for this player.")}</td></tr>`;
+      }).join("") || `<tr><td colspan="5" class="meta">No players match.</td></tr>`;
+      more.innerHTML = total > cap ? (tradeChart.all ? `Showing all ${total}. <button type="button" class="btn" data-tm="less">Show top ${cap}</button>`
+        : `Showing ${cap} of ${total}. <button type="button" class="btn" data-tm="all">Show all ${total}</button>`) : "";
+      const b2 = more.querySelector("[data-tm]");
+      if (b2) b2.onclick = () => { tradeChart.all = b2.dataset.tm === "all"; draw(); };
+      el.querySelectorAll("[data-ts]").forEach(x => {
+        if (x.dataset.ts === tradeChart.sort) x.setAttribute("aria-sort", tradeChart.dir > 0 ? "ascending" : "descending"); else x.removeAttribute("aria-sort");
+      });
+    };
+    const toggle = tr => {
+      const w = tr.nextElementSibling;
+      if (w && w.classList.contains("whyrow")) { w.hidden = !w.hidden; tr.setAttribute("aria-expanded", !w.hidden); }
+    };
+    body.onclick = e => { const tr = e.target.closest("tr.pr"); if (tr) toggle(tr); };
+    body.onkeydown = e => { const tr = e.target.closest("tr.pr"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } };
+    el.querySelector("#tc-q").oninput = e => { tradeChart.q = e.target.value; draw(); };
+    el.querySelector("#tc-sort").onchange = e => { tradeChart.sort = e.target.value; tradeChart.dir = e.target.value === "name" ? 1 : -1; draw(); };
+    el.querySelector("#tc-pos").onchange = e => { tradeChart.pos = e.target.value; draw(); };
+    el.querySelectorAll("[data-ts]").forEach(x => x.onclick = () => {
+      if (tradeChart.sort === x.dataset.ts) tradeChart.dir = -tradeChart.dir; else { tradeChart.sort = x.dataset.ts; tradeChart.dir = -1; }
+      el.querySelector("#tc-sort").value = tradeChart.sort;
+      draw();
+    });
+    draw();
+  }
+  try { if ((location.hash.slice(1) || localStorage.getItem("tab")) === "trades") showTab("trades"); } catch (e) {}
+}
+
+function trendNum(t) {
+  if (isNum(t)) return +t;
+  return { up: 1, down: -1, flat: 0 }[String(t ?? "").toLowerCase()] ?? NaN;
+}
+function trendHtml(t) {
+  const v = trendNum(t);
+  if (isNaN(v)) return '<span class="trend flat">–</span>';
+  const dir = v > 0.05 ? "up" : v < -0.05 ? "down" : "flat";
+  const arrow = { up: "▲", down: "▼", flat: "▸" }[dir];
+  const amt = isNum(t) ? " " + n1(Math.abs(v)) : "";
+  return `<span class="trend ${dir}" aria-label="${{ up: "rising", down: "falling", flat: "steady" }[dir]}${amt}">${arrow}${amt}</span>`;
+}
+
+function tradeItem(x) {
+  if (!x) return "";
+  if (x.kind === "pick") return `<li class="pk">${esc(x.name || `Round ${x.round ?? "?"} pick`)}${x.name && isNum(x.round) && !/round|rd/i.test(x.name) ? ` <span class="meta">rd ${esc(x.round)}</span>` : ""}</li>`;
+  if (x.kind === "faab") return `<li class="fa">${isNum(x.amount) ? Math.round(x.amount) : "?"} FAAB${x.name ? ` <span class="meta">${esc(x.name)}</span>` : ""}</li>`;
+  return `<li>${esc(x.name || "Player")}${x.pos ? ` <span class="meta">${esc(x.pos)}</span>` : ""}</li>`;
+}
+
+// One offer: what changes hands, who it favours, and each side's gain split into this season vs keeper.
+function offerCard(o, idea) {
+  if (!o) return "";
+  const give = (o.give || []).filter(Boolean), get = (o.get || []).filter(Boolean);
+  const all = [...give, ...get];
+  const kind = all.length && all.every(x => (x.kind || "player") === "player") ? "players" : "mixed";
+  const hasPick = all.some(x => x.kind === "pick");
+  const fav = o.favours;
+  const badge = fav === "you" ? chip("Favours you", "good") : fav === "them" ? chip("Favours them", "warn") : fav === "even" ? chip("Even") : "";
+  const cls = x => !isNum(x) ? "" : x > 0.05 ? "pos" : x < -0.05 ? "neg" : "";
+  const split = (r, k) => [isNum(r) ? `this season ${plus(r)}` : "", isNum(k) ? `keeper ${plus(k)}` : ""].filter(Boolean).join(" · ");
+  const partner = idea && o.partner ? (o.partner.name || (o.partner.roster != null ? "Roster " + o.partner.roster : "")) : "";
+  const mine = split(o.my_ros, o.my_keeper), theirs = split(o.their_ros, o.their_keeper);
+  return `<div class="offer" data-kind="${kind}" data-picks="${hasPick ? 1 : 0}">
+      <div class="oh">${partner ? `<b style="overflow-wrap:anywhere">With ${esc(partner)}</b>` : `<span class="meta">${give.length} for ${get.length}</span>`}${badge}</div>
+      <div class="swap"><div><h3>You give</h3><ul>${give.map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div>
+        <div><h3>You get</h3><ul>${get.map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div></div>
+      <div class="gains"><div class="tile"><b class="${cls(o.my_gain)}">${plus(o.my_gain)}</b><span>You${mine ? ": " + mine : ""}</span></div>
+        <div class="tile"><b class="${cls(o.their_gain)}">${plus(o.their_gain)}</b><span>${partner ? esc(partner) : "Them"}${theirs ? ": " + theirs : ""}</span></div></div>
+      ${o.why ? `<p class="why">${esc(o.why)}</p>` : ""}</div>`;
 }
 </script>
 </body>

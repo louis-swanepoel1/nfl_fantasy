@@ -242,7 +242,7 @@ def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: fl
                     if key not in offs:
                         offs[key] = median_offsets(D, train, cache[key], positions, season)
                     pred = apply_offsets(D, pred, test, offs[key])
-                    if pos == "QB" and QB_BACKUP_HOOK:
+                    if pos == "QB" and QB_BACKUP_HOOK and (len(sp) < 5 or sp[4]):
                         pred = np.where(D.qb_backup[test], D.qb_own_raw[test], pred)
                 out[label][test] = pred
     return out
@@ -293,7 +293,8 @@ def design_fn(design: str, helped: dict | None = None, extra: dict | None = None
             return ("raw", sp[1])
         g = M.group_of(pos)
         names = [(swap or {}).get(n, n) for n in sp[2]] + [n for n in (extra or {}).get(g, []) if n not in sp[2]]
-        return (sp[1], tuple(names), None, calib)
+        own = design.split("+")[0] in ("own", "own_split")
+        return (sp[1], tuple(names), None, calib or (M.CALIBRATE_OWN and pos in M.CALIBRATE_POS), own)
     return fn
 
 

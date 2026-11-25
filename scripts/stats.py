@@ -106,6 +106,15 @@ def _summary(rows: list[dict], clusters: list) -> dict:
            "bias": _r(bias["mean"]), "bias_se": _r(bias["se"]), "bias_z": _r(bias["z"]),
            "mae": _r(math.fsum(abs(r["actual"] - r["projection"]) for r in rows) / len(rows)) if rows else None,
            "discounted": sum(1 for r in rows if (r.get("p_play") if r.get("p_play") is not None else 1.0) < 1.0)}
+    # Median projections (matrix.CALIBRATE_POS): the level check is the share of players
+    # who played and scored under the projection, which should be about half.
+    played = [(r, g) for r, g in zip(rows, clusters) if r.get("played", True)]
+    if played:
+        u = cluster_mean([1.0 if r["actual"] < r["projection"] else 0.0 for r, _ in played], [g for _, g in played])
+        n_u = len(played)
+        se = max(u["se"] or 0.0, math.sqrt(0.25 / n_u)) if u["n_clusters"] >= MIN_CLUSTERS else None
+        out["under"] = {"share": _r(u["mean"], 3), "expected": 0.5, "se": _r(se, 3),
+                        "z": _r(None if se is None else (u["mean"] - 0.5) / se)}
     ranged = [(r, g) for r, g in zip(rows, clusters) if r.get("p10") is not None and r.get("p90") is not None]
     if ranged:
         n = len(ranged)
@@ -128,7 +137,7 @@ def _summary(rows: list[dict], clusters: list) -> dict:
     return out
 
 
-def scorecard(rows: list[dict]) -> dict:
+def scorecard(rows: list[dict], median_pos: tuple = ()) -> dict:
     """Calibration of graded player-weeks.
 
     Each row: projection, actual, played, pos, week, optional p_play, p10, p90
@@ -153,15 +162,30 @@ def scorecard(rows: list[dict]) -> dict:
     out = {"weeks_graded": len(weeks), "weeks": [w for _, w in weeks], "n": len(rows),
            "overall": overall, "positions": positions, "warnings": []}
     if len(weeks) >= WARN_MIN_WEEKS:
-        out["warnings"] = _warnings({**positions, "ALL": overall}, len(weeks))
+        out["warnings"] = _warnings({**positions, "ALL": overall}, len(weeks), set(median_pos))
+    out["median_pos"] = list(median_pos)
     return out
 
 
-def _warnings(groups: dict, n_weeks: int) -> list[dict]:
+def _warnings(groups: dict, n_weeks: int, median_pos: set | None = None) -> list[dict]:
     out = []
+    median_pos = median_pos or set()
     for pos, s in groups.items():
         label = "All positions" if pos == "ALL" else pos
-        z = s.get("bias_z")
+        if pos in median_pos or (pos == "ALL" and median_pos):
+            # A median projection sits below the average by design: check that about
+            # half of those who played scored under it instead of the mean bias.
+            u = s.get("under") or {}
+            if u.get("z") is not None and abs(u["z"]) >= WARN_SE:
+                low = u["share"] < 0.5
+                out.append({"pos": pos, "kind": "median", "z": u["z"],
+                            "message": f"{label}: {u['share']:.0%} of players who played scored under their projection "
+                                       f"(expected 50% ± {u['se']:.0%} for a median) over {n_weeks} graded weeks: "
+                                       f"projections run {'low' if low else 'high'}.",
+                            "revisit": f"Revisit {REVISIT.get(pos, 'this position’s model')} and its median offsets."})
+            z = None
+        else:
+            z = s.get("bias_z")
         if z is not None and abs(z) >= WARN_SE:
             low = s["bias"] > 0
             out.append({"pos": pos, "kind": "bias", "z": z,

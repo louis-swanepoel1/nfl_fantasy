@@ -28,6 +28,85 @@ def _browser_ready() -> bool:
     return probe.returncode == 0
 
 
+def trades_block(my_roster: int = 1) -> dict:
+    """A realistic board.trades (the Trades tab): targets with several offers each,
+    picks and FAAB in some of them, ideas, keepers, a 60-player chart."""
+    me = {"owner_roster": my_roster, "owner_name": "Questionable at Best"}
+    sk = {"owner_roster": 4, "owner_name": "Skattle Ranch"}
+    douglas = {"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", **sk}
+    pl = lambda i, n, p: {"kind": "player", "id": i, "name": n, "pos": p}  # noqa: E731
+    pick = lambda r: {"kind": "pick", "round": r, "name": f"2027 round {r}"}  # noqa: E731
+    offer = lambda give, get, mg, mr, mk, tg, tr, tk, fav, why: {  # noqa: E731
+        "give": give, "get": get, "my_gain": mg, "my_ros": mr, "my_keeper": mk,
+        "their_gain": tg, "their_ros": tr, "their_keeper": tk, "favours": fav, "why": why}
+    get_d = [pl("13001", "Caleb Douglas", "WR")]
+    chart = [
+        {"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", **sk, "value": 48.6, "ros_value": 14.2,
+         "keeper_value": 34.4, "keep_round": 10, "keepable": True, "trend": 3.1,
+         "why": "WR2 on his team with a 21% target share over his last four healthy games; keepable in round 10, where picks usually return 6 points over replacement."},
+        {"id": "2", "name": "Deuce Bravo", "pos": "WR", "team": "AAA", **me, "value": 22.4, "ros_value": 18.0,
+         "keeper_value": 4.4, "keep_round": 6, "keepable": True, "trend": -1.4, "why": "Steady target share; costs a round-6 pick to keep."},
+        {"id": "5", "name": "Runner Echo", "pos": "RB", "team": "AAA", **me, "value": 31.0, "ros_value": 26.5,
+         "keeper_value": None, "keep_round": None, "keepable": False, "trend": 0.0, "why": "Kept in 2025 and 2026: not keepable in 2027."},
+        {"id": "CHI", "name": "Chicago Bears", "pos": "DEF", "team": "CHI", "owner_roster": None, "owner_name": None,
+         "value": 3.1, "ros_value": 3.1, "keeper_value": 0.0, "keep_round": 7, "keepable": True, "trend": "up", "why": ""},
+    ]
+    owners = ["Skattle Ranch", "Gridiron Gurus of the Greater Johannesburg Metropolitan Area", "Team Three", "Hail Murray"]
+    for i in range(56):
+        pos = ["QB", "RB", "WR", "TE", "K"][i % 5]
+        chart.append({"id": f"x{i}", "name": f"Christopher Longname-Hyphenated {i}", "pos": pos, "team": "KC",
+                      "owner_roster": 2 + i % 4, "owner_name": owners[i % 4], "value": round(60 - i * 0.9, 1),
+                      "ros_value": round(30 - i * 0.4, 1), "keeper_value": round(30 - i * 0.5, 1), "keep_round": 1 + i % 12,
+                      "keepable": i % 7 != 0, "trend": round(((i * 7) % 11 - 5) / 2, 1), "why": f"Reason {i}."})
+    return {
+        "deadline_week": 12, "season": 2026,
+        "deadline_note": "Trades close at the Week 12 deadline: Wednesday 25 Nov, 17:00 SAST. Offers below must be accepted before then.",
+        "rules": ["Value = rest-of-season points over replacement (playoff Weeks 15-17 count 1.5x) plus next season's keeper value.",
+                  "A kept player costs the round before the one he was drafted or kept in; a waiver pickup costs round 7.",
+                  "An offer must leave both lineups legal and gain the other team at least 0 points this season."],
+        "my_keepers": [
+            {"id": "5", "name": "Runner Echo", "pos": "RB", "keep_round": None, "keepable": False,
+             "why": "Kept in 2025 and 2026: not keepable in 2027.", "keeper_value": None},
+            {"id": "2", "name": "Deuce Bravo", "pos": "WR", "keep_round": 6, "keepable": True,
+             "why": "Drafted in round 7: keep in round 6.", "keeper_value": 4.4},
+            {"id": "8", "name": "Rookie Hotel Jr.", "pos": "WR", "keep_round": 7, "keepable": True,
+             "why": "Waiver pickup: costs round 7.", "keeper_value": 19.8}],
+        "chart": chart,
+        "picks": [{"round": r, "value": round(40 / r, 1)} for r in range(1, 15)],
+        "faab_value_per_dollar": 0.12,
+        "targets": [
+            {"player": douglas, "offers": [
+                offer([pl("2", "Deuce Bravo", "WR")], get_d, 9.6, -3.8, 13.4, 1.2, 4.4, -3.2, "you",
+                      "Douglas is keepable in round 10; Bravo helps Skattle Ranch's WR2 spot more this season."),
+                offer([pl("2", "Deuce Bravo", "WR"), pick(9)], get_d + [pick(11)], 7.1, -3.8, 10.9, 3.3, 4.4, -1.1, "even",
+                      "Swapping your round 9 for their round 11 evens it up."),
+                offer([pl("8", "Rookie Hotel Jr.", "WR"), {"kind": "faab", "amount": 15}], get_d, 4.0, 1.5, 2.5, 2.0, -0.2, 2.2, "even",
+                      "Hotel Jr. plus $15 FAAB; Skattle Ranch has $3 left."),
+                offer([pl("5", "Runner Echo", "RB")], get_d + [pl("x9", "Christopher Longname-Hyphenated 9", "RB")], -2.5, -4.1, 1.6,
+                      8.9, 7.0, 1.9, "them", "Too much for them: Echo is their RB1 for the playoffs."),
+            ]},
+            {"player": {"id": "x2", "name": "Christopher Longname-Hyphenated 2", "pos": "WR", "team": "KC",
+                        "owner_roster": 4, "owner_name": owners[2]}, "offers": [
+                offer([pick(4)], [pl("x2", "Christopher Longname-Hyphenated 2", "WR")], 6.0, 6.0, 0.0, 4.2, -2.0, 6.2, "you",
+                      "A round-4 pick for a rental."),
+            ]},
+        ],
+        "ideas": [
+            {**offer([pl("7", "Late Golf", "RB")], [pl("x4", "Christopher Longname-Hyphenated 4", "K"), pick(8)],
+                     2.2, 0.9, 1.3, 2.0, 2.4, -0.4, "even", "You have RB depth; they need a back for the bye in Week 14."),
+             "partner": {"roster": 3, "name": owners[1]}},
+            {**offer([pl("3", "Trey Charlie", "WR")], [pl("x1", "Christopher Longname-Hyphenated 1", "RB")],
+                     3.5, 3.5, 0.0, 1.1, 1.1, 0.0, "you", "Both teams fill a need."), "partner": {"roster": 2, "name": "Hail Murray"}},
+        ],
+        "past_trades": [
+            {"season": 2025, "week": 9, "teams": ["Skattle Ranch", "Hail Murray"],
+             "summary": "Skattle Ranch got a WR1 for a round-3 pick and a backup RB.", "verdict": "Favoured Skattle Ranch by 11.2"},
+            {"season": 2024, "week": 4, "teams": "Team Three ↔ Questionable at Best", "summary": "Two-for-one RB swap.", "verdict": "Even"}],
+        "notes": ["The chart updates every build: this season's values come from the rest-of-season projections, keeper values from next season's projection.",
+                  "Picks are valued from this league's 2023-26 drafts."],
+    }
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -225,6 +304,35 @@ class Page(unittest.TestCase):
             w.pop(k, None)
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
+
+    def test_trades_board(self):
+        """The Trades tab: offers for each target with the picks filter, ideas, keepers,
+        the value chart (search, sort, position filter) and past trades."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["trades"] = trades_block(b["team"]["roster_id"])
+        self.render(b, "trades", {
+            "tabs": [["Trades", ["How trades are valued"]]],
+            "count": {"#trades .offer": 7, "#trades details.tgt": 2, "#trades .kp": 3, "#trades #tc-body tr.pr": 60,
+                      "#trades #tc-body tr.me": 2, "#trades .offer .chip.good": 3, "#trades .offer .chip.warn": 1,
+                      "#trades #trade-chart .tile": 14},
+            "text": {"#trades": ["Caleb Douglas", "owned by Skattle Ranch", "Favours you", "Favours them", "Even",
+                                 "You give", "You get", "2027 round 9", "15 FAAB", "this season −3.8 · keeper +13.4",
+                                 "points over replacement", "Week 12 deadline", "not keepable in 2027", "Round 6",
+                                 "keep rd 10", "With Hail Murray", "$1 is worth 0.12", "Favoured Skattle Ranch by 11.2"]}})
+
+    def test_trades_sparse_board(self):
+        """A trades block missing optional keys still draws (no chart, keepers, ideas or notes)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["trades"] = {"targets": [{"player": {"name": "Caleb Douglas"},
+                                    "offers": [{"give": [{"kind": "pick"}], "get": [{"name": "Caleb Douglas"}]}, {}]},
+                                   {"player": {"name": "Nobody Offered"}}, {"offers": []}],
+                       "ideas": [{"give": [{"kind": "faab"}], "partner": {"roster": 7}}],
+                       "chart": [{"name": "Caleb Douglas"}, {"name": "No Numbers", "pos": "WR", "trend": None}],
+                       "my_keepers": [{"name": "Kept Twice", "keepable": False}]}
+        self.render(b, "trades sparse", {"count": {"#trades .offer": 3, "#trades #tc-body tr.pr": 2},
+                                         "text": {"#trades": ["Caleb Douglas", "No offer we'd suggest", "With Roster 7"]}})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
