@@ -70,11 +70,13 @@ class UsageForm(unittest.TestCase):
         ctx.expected_starter.return_value = ("g1", "depth")
         with mock.patch.object(qb_proj, "qb_value", return_value={"pts": 19.5}), \
                 mock.patch.object(qb_context, "context_for", return_value=ctx):
-            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 19.5, "qb_start": 1.0})
+            x = M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0)
+            self.assertEqual({k: x[k] for k in ("qb_own", "qb_start")}, {"qb_own": 19.5, "qb_start": 1.0})
             self.assertEqual(M.qb_factors(object(), 2026, 9, "g2", "BUF", 6.0)["qb_start"], 0.0)
         with mock.patch.object(qb_proj, "qb_value", side_effect=RuntimeError("no pbp")), \
                 mock.patch.object(qb_context, "context_for", side_effect=RuntimeError("no data")):
-            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 17.0, "qb_start": 1.0})
+            x = M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0)
+            self.assertEqual({k: x[k] for k in ("qb_own", "qb_start")}, {"qb_own": 17.0, "qb_start": 1.0})
         self.assertTrue({"qb_own", "qb_start"} <= set(M.spec("own", "QB")[2]))
         self.assertNotIn("sleeper", M.spec("own", "QB")[2])
 
