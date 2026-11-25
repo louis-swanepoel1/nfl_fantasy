@@ -38,7 +38,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
