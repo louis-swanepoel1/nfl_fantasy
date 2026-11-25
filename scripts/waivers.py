@@ -758,6 +758,42 @@ def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
     return out
 
 
+def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
+    """A K or DEF beyond the first at his position, as a drop candidate. Keep the one
+    with the better rest of season; the spare's value is what he adds over it each week,
+    max(0, spare - kept), the spare's full value when the kept one is on bye, playoff
+    weeks 1.5x as everywhere (ctx.ros). Two rostered defenses where the kept one is
+    better every week make the spare worth ~0: a bench spot for a player."""
+    out = []
+    for pos in ("K", "DEF"):
+        mine = [p for p in players if p["pos"] == pos and not p.get("on_ir") and (p.get("ros") or {}).get("weekly")]
+        if len(mine) < 2:
+            continue
+        mine.sort(key=lambda p: -p["ros"]["value"])
+        kept = mine[0]
+        kw = {int(w): v for w, v in kept["ros"]["weekly"].items()}
+        for sp_ in mine[1:]:
+            weekly = {}
+            for w, v in sp_["ros"]["weekly"].items():
+                w = int(w)
+                if v is None:
+                    weekly[w] = None
+                    continue
+                k = kw.get(w)
+                weekly[w] = round(max(0.0, v - (k or 0.0)), 2)
+            r = ctx.ros(weekly)
+            add_w = [w for w, v in weekly.items() if v]
+            out.append({**sp_, "ros": {**sp_["ros"], "value": r["value"], "gross": sp_["ros"]["value"],
+                                       "weekly_over_kept": weekly},
+                        "spare_of": kept["name"],
+                        "flags": list(sp_.get("flags") or []) + [{
+                            "code": "spare", "level": "info",
+                            "text": f"spare {pos}: {kept['name']} is better for the rest of the season; "
+                                    f"{sp_['name']} adds {r['value']:.1f} a week over him"
+                                    + (f" (Weeks {', '.join(map(str, add_w))})" if add_w else "")}]})
+    return out
+
+
 def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dict:
     w = inp.waiver
     now = inp.now or datetime.now(timezone.utc)
@@ -839,10 +875,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
              "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
             for p in my_skill if (p.get("qb") or {}).get("new_qb") and not (p.get("qb") or {}).get("starts")]
     held_ids = {h["player_id"] for h in held}
-    drops = sorted([p for p in my_skill if can_drop(p) and p["id"] not in held_ids], key=lambda p: p["ros"]["value"])
+    drops = [p for p in my_skill if can_drop(p) and p["id"] not in held_ids]
+    # A second K or DEF is a spare: worth only what it adds over the one I'd keep
+    # (the better rest of season), week by week, so it can go for a player.
+    drops += spare_kdef(ctx, players, wk)
+    drops.sort(key=lambda p: p["ros"]["value"])
     drop_rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                   "this_week": p["exp_pts"], "byes": p["ros"]["byes"],
-                  "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive", "returns"))}
+                  "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive", "returns", "spare"))}
                  for p in drops[:3]]
 
     # ---- RB/WR/TE targets ----------------------------------------------------
@@ -1010,7 +1050,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
     def kdef_block(pos: str) -> dict:
-        mine_p = next((p for p in players if p["pos"] == pos), None)
+        # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
+        # rest of season; this week compares with the better of them this week.
+        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
+        mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
         cands = []
         for pid, sp in sps.items():
             if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
@@ -1039,7 +1082,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
                           "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
                           "availability": availability(ctx, team, pid, tx, tm, now), "_weekly": ros["weekly"]})
-        my_this = (mine_p or {}).get("exp_pts") or 0.0
+        my_this = max(((p.get("exp_pts") or 0.0) for p in mine_all), default=0.0)
         my_ros = ((mine_p or {}).get("ros") or {}).get("value") or 0.0
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
         pivot = sorted(cands, key=lambda c: -c["ros"])[:5]

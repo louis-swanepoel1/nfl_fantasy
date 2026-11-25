@@ -764,3 +764,37 @@ class BidValue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpareKdef(unittest.TestCase):
+    """Two rostered defenses: the spare is worth only what it adds over the kept one."""
+
+    class _Ctx:
+        ros = model.Ctx.ros
+
+    def _def(self, pid, weekly, slot="BN"):
+        r = model.Ctx.ros(None, weekly)
+        return {"id": pid, "name": pid, "pos": "DEF", "slot": slot, "on_ir": False, "flags": [],
+                "exp_pts": weekly.get(12), "ros": {**r, "weekly": weekly}}
+
+    def test_spare_is_worth_its_edge_over_the_kept_one(self):
+        cle = self._def("CLE", {12: 8.9, 13: 4.7, 14: 6.9, 15: 6.7, 16: 8.0, 17: 8.4}, "DEF")
+        tb = self._def("TB", {12: 7.8, 13: 9.2, 14: 8.4, 15: 8.1, 16: 7.3, 17: 6.5})
+        out = waivers.spare_kdef(self._Ctx(), [cle, tb], 12)
+        self.assertEqual([p["id"] for p in out], ["CLE"])          # TB kept: better rest of season
+        self.assertLess(out[0]["ros"]["value"], 1.0)              # only his edge (Weeks 12, 16, 17)
+        self.assertGreater(out[0]["ros"]["value"], 0.0)
+        self.assertEqual(out[0]["ros"]["gross"], cle["ros"]["value"])
+        self.assertTrue(any(f["code"] == "spare" for f in out[0]["flags"]))
+        self.assertEqual(cle["ros"]["value"], model.Ctx.ros(None, cle["ros"]["weekly"])["value"])  # not mutated
+
+    def test_one_defense_is_never_a_spare(self):
+        tb = self._def("TB", {12: 7.8, 13: 9.2})
+        self.assertEqual(waivers.spare_kdef(self._Ctx(), [tb], 12), [])
+
+    def test_lineup_starts_the_better_rostered_defense(self):
+        a = {"id": "A", "pos": "DEF", "exp_pts": 7.0}
+        b = {"id": "B", "pos": "DEF", "exp_pts": 9.0}
+        self.assertGreater(model._score(b, {"A"}), model._score(a, {"A"}))      # 2 points better: start B
+        b["exp_pts"] = 7.3
+        self.assertGreater(model._score(a, {"A"}), model._score(b, {"A"}))      # within 0.5: keep Sleeper's

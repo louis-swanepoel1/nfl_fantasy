@@ -1181,10 +1181,17 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
     return out
 
 
+KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
+
+
 def _score(p: dict, current: set[str]) -> float:
     if p["pos"] in SKILL or (p["pos"] == "QB" and p.get("matrix")):
         return p["exp_pts"] or 0.0
-    # QB/K/DEF: keep the Sleeper starter (K/DEF changes are waiver moves, rule 8).
+    if p["pos"] in ("K", "DEF"):
+        # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
+        # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
+        return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
+    # QB without the matrix: keep the Sleeper starter.
     return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
 
 
