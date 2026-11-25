@@ -848,6 +848,24 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB context unavailable ({type(e).__name__})")
 
+    # QB vs the defense he faces (scripts/def_absences.py): display only. Defensive
+    # absences, sack interaction and script-dependent rushing were tested and none
+    # beat the bar on 2025 (reports/qb_defense.md).
+    if inp.matrix is not None:
+        try:
+            import def_absences
+            inp.matrix.sleeper_players = inp.sleeper_players
+            for p in players:
+                if p["pos"] != "QB" or p["bye"] or not p.get("team"):
+                    continue
+                gsis = ctx.cur.gsis_for(inp.sleeper_players.get(p["id"], {}))
+                blk = def_absences.qb_matchup(inp.matrix, inp.season, wk, gsis, p["team"]) if gsis else None
+                if blk:
+                    blk["sleeper_pts"] = p.get("sleeper_pts")
+                    p["qb_matchup"] = blk
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB matchup unavailable ({type(e).__name__})")
+
     # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
     # none earned weight (reports/team_state.md); late-season effects are challengers.
     if inp.matrix is not None:

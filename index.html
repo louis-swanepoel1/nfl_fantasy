@@ -491,7 +491,7 @@ function qbMatchup(q) {
     const d = f[k] - 1, cls = Math.abs(d) < 0.02 ? "" : (d > 0) === goodHigh ? "up" : "down";
     return chip(`${label} ${(+f[k]).toFixed(2)}×`, cls);
   };
-  const tiles = [[n1(q.own_pts), "Our QB model"], [n1(q.sleeper_pts), "Sleeper"], [n1(q.dropbacks), "Dropbacks"], [`${n1(q.sacks)} / ${n1(q.rush_yds)}`, "Sacks / rush yds"]];
+  const tiles = [[n1(q.own_pts), "Built from his stats"], [n1(q.sleeper_pts), "Sleeper"], [n1(q.dropbacks), "Dropbacks"], [`${n1(q.sacks)} / ${n1(q.rush_yds)}`, "Sacks / rush yds"]];
   const outs = (q.def_out || []).map(d => `<li><b>${esc(d.name)}</b> ${esc(d.pos || "")}${d.status ? " · " + esc(d.status) : ""}${d.note ? ` <span class="meta">${esc(d.note)}</span>` : ""}</li>`).join("");
   return `<div class="qbm"><h3>vs ${esc(q.opp || "")} defense</h3>
     <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
