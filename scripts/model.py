@@ -250,6 +250,10 @@ def player_games(d: Data, gsis: str | None, name: str, team: str, before: int | 
 
 
 RB_CORE_SHARE = 0.30      # a back whose absence can inflate another's carries
+CORE_MIN_GAMES = 3        # games with the team before a teammate counts as core
+NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left out, as before)
+SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
+RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
 
 
@@ -269,9 +273,17 @@ def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, s
             if num(r["targets"]) > 0:
                 per[r["player_id"]].append(num(r["targets"]) / tt["tgt"])
                 names[r["player_id"]] = r["player_display_name"]
-    out = {g: names[g] for g, s in per.items() if len(s) >= 2 and statistics.mean(s) >= 0.15}
+    out = {g: names[g] for g, s in per.items() if len(s) >= CORE_MIN_GAMES and statistics.mean(s) >= 0.15}
+    usual_share(d)[("tgt", team, before)] = {g: statistics.mean(per[g]) for g in out}
     d._core[(team, before)] = out
     return out
+
+
+def usual_share(d: Data) -> dict:
+    """Usual share of the core teammates (rule 3), by (kind, team, before)."""
+    if not hasattr(d, "_usual"):
+        d._usual = {}
+    return d._usual
 
 
 def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str | None) -> list[str]:
@@ -298,6 +310,11 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
     core = core_backs(d, team, before) if rb else core_receivers(d, team, before)
     key, jump = ("carry_share", RB_INFLATED_JUMP) if rb else ("share", 0.06)
     healthy = [g for g in games if g["healthy"]]
+    # Only a teammate ranked at or above him counts: a WR1 out makes the WR2's week
+    # (Lamb out, Pickens soars); a WR2 or WR3 out barely moves the WR1.
+    usual = usual_share(d).get(("car" if rb else "tgt", team, before), {})
+    mine = statistics.median([h[key] for h in healthy]) if healthy else 0.0
+    core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= RANK_RATIO * mine}
     for g in games:
         g["noise"] = []
         if g["team_att"] >= BIG_PASS_GAME:
@@ -326,7 +343,9 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
             if r.get("position") == "RB" and num(r["carries"]) > 0:
                 per[r["player_id"]].append(num(r["carries"]) / tt["car"])
                 names[r["player_id"]] = r["player_display_name"]
-    return {g: names[g] for g, v in per.items() if len(v) >= 2 and statistics.median(v) >= RB_CORE_SHARE}
+    out = {g: names[g] for g, v in per.items() if len(v) >= CORE_MIN_GAMES and statistics.median(v) >= RB_CORE_SHARE}
+    usual_share(d)[("car", team, before)] = {g: statistics.median(per[g]) for g in out}
+    return out
 
 
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
@@ -338,22 +357,37 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     games = player_games(d, gsis, name, team, before)
     _mark_noise(d, games, gsis, team, before)
     healthy = [g for g in games if g["healthy"]]
-    clean = [g for g in healthy if not g["noise"]]
-    window = clean[:SHARE_WINDOW]
-    if len(window) < 2:  # too little clean data: fall back to noisy healthy games
+    if NOISE_WEIGHT > 0:
+        # Noisy games (45+ passes, an inflated role) stay in the window at a low
+        # weight: they happened, but they shouldn't drive the average (rule 3).
         window = healthy[:SHARE_WINDOW]
-    factors = [1.0] * len(window)
+        factors = [NOISE_WEIGHT if g["noise"] else 1.0 for g in window]
+    else:
+        clean = [g for g in healthy if not g["noise"]]
+        window = clean[:SHARE_WINDOW]
+        if len(window) < 2:  # too little clean data: fall back to noisy healthy games
+            window = healthy[:SHARE_WINDOW]
+        factors = [1.0] * len(window)
     if len(window) < SHARE_WINDOW and prev is not None and gsis:
         pteam = prev.last_team.get(gsis, team)
         pg = player_games(prev, gsis, name, pteam)
         _mark_noise(prev, pg, gsis, pteam, prev.week)
-        fill = [g for g in pg if g["healthy"] and not g["noise"]][:SHARE_WINDOW - len(window)]
+        fill = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])][:SHARE_WINDOW - len(window)]
         window = window + fill
-        factors += [PREV_SEASON_FACTOR] * len(fill)
+        factors += [PREV_SEASON_FACTOR * (NOISE_WEIGHT if g["noise"] else 1.0) for g in fill]
     weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
     wsum = sum(weights) or 1
     share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
     cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
+    # Rule 1 (Nov 2026): a receiver's target share is mostly his own and survives a QB
+    # change, so WR/TE share blends his whole season so far with the recent window.
+    # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
+    pos = next((g["row"].get("position") for g in games if g.get("row")), None)
+    season_games = [g for g in healthy if g["season"] == d.season]
+    if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
+        sw = [NOISE_WEIGHT if g["noise"] else 1.0 for g in season_games]
+        season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
+        share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
     plain = statistics.mean([g["share"] for g in window]) if window else 0.0
     return {
         "games": games, "window": window, "weights": weights, "share": share,
@@ -776,6 +810,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["weighted_share"] = round(r["share"], 3)
             p["window_weeks"] = [x["week"] if x["season"] == inp.season else f"{x['season']} W{x['week']}"
                                  for x in r["window"]]
+            p["window_weights"] = [round(w, 3) for w in r["weights"]]
             p["excluded_games"] = r["excluded"]
             p["recent_pts"] = prof["recent_pts"]
             recent = r["games"][:4]
@@ -848,8 +883,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
         if m["p_play"] < 0.95 and m["p_play"] > 0:
+            # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
+            # healthy backup reads low too; others: status x final practice.
+            basis = ("depth chart, status and practice, 2020+" if p["pos"] == "QB"
+                     else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
-                               "text": f"{round(m['p_play'] * 100)}% chance he plays (status and practice, 2020+ reports): "
+                               "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
                                        f"{p['healthy_pts']} if active"})
 
     # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
@@ -862,6 +901,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 q = qc.get(p["team"] or "")
                 if q and p["pos"] in SKILL + ("QB",):
                     p["qb"] = {"starter": q.get("starter"), "new_qb": bool(q.get("new_qb")),
+                               "starts": q.get("starts_last6"),
                                "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB context unavailable ({type(e).__name__})")

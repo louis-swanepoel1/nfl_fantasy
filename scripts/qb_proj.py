@@ -16,6 +16,9 @@ league's scoring_settings:
                  TDs and 40+ runs a game (TDs scale with implied points)
   fumbles, 2-pt  per game
   400-yard bonus P(passing yards >= 400), normal around the projection
+  backups        anyone but the expected starter: the weighted median share of a
+                 full-game projection that backups who got in scored, by the starter's
+                 status (most only kneel; reports/qb_passing.md)
 
 Every rate is his own (last QB_GAMES games with 10+ dropbacks; last season at
 half weight, two back at a quarter) shrunk toward the rate of QBs with little
@@ -60,6 +63,16 @@ SACK_INTER = 0.0       # extra interaction: x (1 + c log(his sack rate / lg) log
 FAV_TERM = False       # volume regression adds max(spread - 3, 0): big favourites' extra drop-off
 CAL_SCRIPT = ()        # stats whose calibration adds the spread and total (game-script rushing/passing)
 CAL_SCRIPT_MULT = False  # script terms as x(1 + c spread + d (total - 44)) on the calibrated stat
+# Passing options (scripts/qb_pass_eval.py tests each on 2025, confirms on 2026;
+# reports/qb_passing.md). The defaults are the settings that earned their place.
+YDS_IMPLIED_EXP = 0.0  # yards per attempt x (implied points / league implied) ^ this
+K_RATE: dict = {}      # per-stat shrink strengths (attempts) overriding K_ATT, e.g. {"td": 600, "int": 900}
+HALF_LIFE = None       # games: recency decay within his history (None = equal weight in the window)
+B400_SD = (0.3, 25.0)  # sd of passing yards = a x projected yards + b, for the 400-yard bonus
+EPA_EFF = 0.0          # yards and TDs per attempt x exp(EPA_EFF x (his shrunk EPA/dropback - league))
+DRIFT_K = 0.0          # games: this season's level correction per stat, shrunk by this many games (0 = off)
+DRIFT_STATS = ("pass_att", "pass_yd", "pass_td", "pass_int", "pass_sack")
+BACKUP_STAT = "median"  # backup share of a full game: "median" (weighted median ratio; MAE) or "mean" (sum ratio)
 
 # Per-QB game vector layout (pass side, from dropbacks)
 P = ("db", "att", "cmp", "yds", "td", "td40", "td50", "int", "pick6", "sack", "scr", "scr_yds", "scr_td",
@@ -159,6 +172,17 @@ def aggregate(fh) -> dict:
 # ---------------------------------------------------------------------------
 # The model
 # ---------------------------------------------------------------------------
+def _wmedian(pairs) -> float:
+    """Weighted median of [(value, weight)]."""
+    pairs = sorted(pairs)
+    half, run = sum(w for _, w in pairs) / 2, 0.0
+    for v, w in pairs:
+        run += w
+        if run >= half:
+            return v
+    return pairs[-1][0] if pairs else 0.0
+
+
 def _w(gs: int, s: int) -> float:
     back = s - gs
     return SEASON_WEIGHT[back] if 0 <= back < len(SEASON_WEIGHT) else 0.0
@@ -230,9 +254,10 @@ class QBProjector:
 
     @staticmethod
     def _sums(games, s):
+        """Season-weighted sums of his games (newest first), optionally decayed by recency."""
         p, r, n = [0.0] * len(P), [0.0] * len(R), 0.0
-        for gs, _, _, pv, rv in games:
-            k = _w(gs, s)
+        for i, (gs, _, _, pv, rv) in enumerate(games):
+            k = _w(gs, s) * (0.5 ** (i / HALF_LIFE) if HALF_LIFE else 1.0)
             p = [a + k * b for a, b in zip(p, pv)]
             r = [a + k * b for a, b in zip(r, rv)]
             n += k
@@ -324,7 +349,10 @@ class QBProjector:
         return self._by_game.get((s, w, team), [])
 
     # ---- one QB ---------------------------------------------------------------
-    def project(self, q: str, team: str, s: int, w: int, raw: bool = False) -> dict | None:
+    def project(self, q: str, team: str, s: int, w: int, raw: bool = False, _nodrift: bool = False,
+                as_starter: bool = False) -> dict | None:
+        """as_starter: project him as his team's starter (a full game, no backup share), e.g.
+        for qb_avail's start-probability mix or a QB who has just moved team."""
         if (s, w, team) not in self.games:
             return None
         opp, sp, tot = self.games[(s, w, team)]
@@ -338,6 +366,7 @@ class QBProjector:
 
         def rate(num_k, den_k, k=K_ATT):
             """His rate num/den shrunk toward the little-history prior, k units of den."""
+            k = K_RATE.get(num_k, k)
             prior = lo_p[ix[num_k]] / lo_p[ix[den_k]] if lo_p[ix[den_k]] else 0.0
             return (p[ix[num_k]] + k * prior) / (p[ix[den_k]] + k)
 
@@ -389,8 +418,14 @@ class QBProjector:
         scr_r = rate("scr", "db") * opp_factor("scr", "db")
         sacks, scr = dbs * sack_r, dbs * scr_r
         att = max(dbs - sacks - scr, 0.0)
-        ypa = rate("yds", "att") * opp_factor("yds", "att")
-        tdpa = rate("td", "att") * opp_factor("td", "att") * td_env
+        eff = 1.0
+        if EPA_EFF and lg_p[ix["db"]]:
+            lg_epa = lg_p[ix["epa"]] / lg_p[ix["db"]]
+            mine = (p[ix["epa"]] + K_ATT * lg_epa) / (p[ix["db"]] + K_ATT)   # EPA/dropback, shrunk to league
+            eff = math.exp(EPA_EFF * (mine - lg_epa))
+        yds_env = (implied / pr["implied"]) ** YDS_IMPLIED_EXP if pr["implied"] and YDS_IMPLIED_EXP else 1.0
+        ypa = rate("yds", "att") * opp_factor("yds", "att") * yds_env * eff
+        tdpa = rate("td", "att") * opp_factor("td", "att") * td_env * eff
         intpa = rate("int", "att") * opp_factor("int", "att")
         c40 = rate("cmp40", "att")
         yds, tds, ints = att * ypa, att * tdpa, att * intpa
@@ -425,16 +460,19 @@ class QBProjector:
         if not raw:
             cal = self.calibration(s)
             stat = {k: max(self._cal_apply(cal[k], v, sp, tot), 0.0) if k in cal else v for k, v in stat.items()}
-            if self.starter and self.starter(team, s, w) not in (None, q):
+            if DRIFT_K and not _nodrift:
+                dr = self.drift(s, w)
+                stat = {k: v * dr.get(k, 1.0) for k, v in stat.items()}
+            if self.starter and self.starter(team, s, w) not in (None, q) and not as_starter:
                 # Not the expected starter: what backups who get in have scored, as a share.
                 shares = cal["_backup_share"]
                 share = shares.get(self._status_group(self.starter(team, s, w), s, w), shares.get("all", 0.4))
                 stat = {k: v * share for k, v in stat.items()}
         # 400-yard passing bonus: normal with sd ~ 0.3 x mean (+ 25)
-        sd = 0.3 * stat["pass_yd"] + 25
+        sd = B400_SD[0] * stat["pass_yd"] + B400_SD[1]
         stat["bonus_pass_yd_400"] = 0.5 * math.erfc((400 - stat["pass_yd"]) / (sd * math.sqrt(2)))
         parts = {k: round(v * self.sc.get(k, 0.0), 3) for k, v in stat.items() if self.sc.get(k)}
-        role = "starter" if not self.starter or self.starter(team, s, w) in (None, q) else "backup"
+        role = "starter" if as_starter or not self.starter or self.starter(team, s, w) in (None, q) else "backup"
         return {"pts": round(sum(parts.values()), 2), "team": team, "opp": opp, "name": self.names.get(q, q),
                 "role": role,
                 "dropbacks": round(dbs, 1), "games": len(games), "stats": {k: round(v, 3) for k, v in stat.items()},
@@ -518,7 +556,7 @@ class QBProjector:
                         pairs[k].append((v, act[k], wt, gsp or 0.0, (gtot or 44.0) - 44.0))
         # Backups who got into the game: what share of a full-game projection they scored,
         # by the expected starter's injury status (a questionable starter sits more often).
-        num_, den = defaultdict(float), defaultdict(float)
+        num_, den, ratios = defaultdict(float), defaultdict(float), defaultdict(list)
         for gs in range(s - CAL_SEASONS, s):
             wt = SEASON_WEIGHT[min(s - gs - 1, len(SEASON_WEIGHT) - 1)]
             for (ys, yw, team) in [k for k in self.games if k[0] == gs and k[1] >= 2]:
@@ -530,9 +568,14 @@ class QBProjector:
                     if pj and act and pj["pts"] > 0:
                         for grp in ("all", self._status_group(st, ys, yw)):
                             num_[grp] += wt * sum(v * self.sc.get(k, 0.0) for k, v in act.items())
+                            ratios[grp].append((sum(v * self.sc.get(k, 0.0) for k, v in act.items()) / pj["pts"],
+                                                wt * pj["pts"]))
                             den[grp] += wt * pj["pts"]
         overall = num_["all"] / den["all"] if den["all"] else 0.4
         cal = {"_backup_share": {g: (num_[g] + 30 * overall) / (den[g] + 30) for g in den}}
+        if BACKUP_STAT == "median":   # the share that minimises absolute error (weighted median ratio)
+            med = {g: _wmedian(v) for g, v in ratios.items() if len(v) >= 30}
+            cal["_backup_share"] = {g: med.get(g, med.get("all", overall)) for g in den}
         for k, xs in pairs.items():
             sw = sum(x[2] for x in xs)
             if len(xs) < 100 or not sw:
@@ -560,6 +603,41 @@ class QBProjector:
                         cal[k] = tuple(beta)
         self._cal[s] = cal
         return cal
+
+    def drift(self, s: int, w: int) -> dict:
+        """This season's level: per stat, (actual + K x mean) / (projected + K x mean) over the
+        expected starters' earlier games this season (calibrated projections), K = DRIFT_K games.
+        Catches a league-wide shift (e.g. more passing yards) the previous seasons' calibration
+        can't see. Only weeks before w."""
+        key = ("drift", s, w, DRIFT_K)
+        if key in self._prior:
+            return self._prior[key]
+        cache = self.__dict__.setdefault("_calproj", {})
+        act_s, proj_s, n = defaultdict(float), defaultdict(float), 0
+        for (gs, gw, team) in self.games:
+            if gs != s or gw >= w or gw < 2 or not self.starter:
+                continue
+            q = self.starter(team, gs, gw)
+            act = self.actual_line(q, gs, gw, team) if q else None
+            if not act:
+                continue
+            ck = (gs, gw, team, q)
+            if ck not in cache:
+                pj = self.project(q, team, gs, gw, _nodrift=True)
+                cache[ck] = pj["stats"] if pj else None
+            st = cache[ck]
+            if not st:
+                continue
+            n += 1
+            for k in DRIFT_STATS:
+                act_s[k] += act.get(k, 0.0); proj_s[k] += st.get(k, 0.0)
+        out = {}
+        for k in DRIFT_STATS:
+            if n and proj_s[k] > 0:
+                m = proj_s[k] / n
+                out[k] = (act_s[k] + DRIFT_K * m) / (proj_s[k] + DRIFT_K * m)
+        self._prior[key] = out
+        return out
 
     def week(self, s: int, w: int) -> dict[str, dict]:
         out = {}
@@ -591,6 +669,34 @@ def build(U) -> QBProjector:
                        status=lambda q, s, w: ctx.status.get((s, w, q)))
 
 
+# Components of the projection in league points: candidate separate factors for a QB design
+COMPONENTS = ("qb_pass_yd_pts", "qb_pass_td_pts", "qb_turnover_pts", "qb_rush_pts")
+_COMP_KEYS = {"qb_pass_yd_pts": ("pass_yd", "pass_cmp_40p", "bonus_pass_yd_400"),
+              "qb_pass_td_pts": ("pass_td", "pass_td_40p", "pass_td_50p", "pass_2pt"),
+              "qb_turnover_pts": ("pass_int", "pass_int_td", "pass_sack", "fum_lost"),
+              "qb_rush_pts": ("rush_yd", "rush_td", "rush_40p", "rush_td_40p", "rush_td_50p", "rush_2pt")}
+
+
+def component_points(pj: dict | None, recent: float | None = None) -> dict:
+    """{component: league points} from a projection's parts; without one, the whole of
+    `recent` goes to passing yards (so the components still add up to the fallback)."""
+    if not pj:
+        return {c: (recent or 0.0) if c == "qb_pass_yd_pts" else 0.0 for c in COMPONENTS}
+    parts = pj.get("parts") or {}
+    return {c: round(sum(parts.get(k, 0.0) for k in ks), 3) for c, ks in _COMP_KEYS.items()}
+
+
+def own_value(row: dict, design_value: float | None) -> float | None:
+    """Hook for the matrix's QB designs on our own projection ("own", "own_split"): the
+    expected starter (qb_start = 1) keeps the design's value; anyone else gets qb_own as is
+    (his backup share of a full game), because the ridge, fitted mostly on starters, can't
+    take a backup's line down to the near-zero game most backups who get in actually have.
+    scripts/qb_pass_eval.py: +1.4% of error pooled over 2021-2026 (4.3 SE, every season)."""
+    if row.get("pos") != "QB" or row.get("qb_start", 1.0) != 0.0 or row.get("qb_own") is None:
+        return design_value
+    return max(float(row["qb_own"]), 0.0)
+
+
 _CACHE: dict = {}
 
 
@@ -600,10 +706,11 @@ def projector_for(U) -> QBProjector:
     return _CACHE[id(U)]
 
 
-def qb_value(U, season: int, week: int, gsis: str, team: str) -> dict | None:
+def qb_value(U, season: int, week: int, gsis: str, team: str, as_starter: bool = False) -> dict | None:
     """Our projection for any QB on a team (a backup gets the share of a full game that
-    backups who got into games have scored): the decision matrix's "qb_own" factor."""
-    return projector_for(U).project(gsis, team, season, week)
+    backups who got into games have scored): the decision matrix's "qb_own" factor.
+    as_starter: a full game as his team's starter (qb_avail's "qb_av" mix)."""
+    return projector_for(U).project(gsis, team, season, week, as_starter=as_starter)
 
 
 def qb_projection(U, season: int, week: int) -> dict[str, dict]:

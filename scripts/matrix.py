@@ -72,6 +72,7 @@ LABELS.update({
     "qb_own": "Our QB projection (components)", "qb_start": "Expected starter",
     "playoff_prob": "Team playoff odds", "late_cold": "Freezing, Week 14+",
     "elim_late": "Team eliminated, Week 13+", "rookie_late": "Rookie, Week 10+",
+    "qb_ps": "Chance he started, if he plays", "qb_av": "Our QB projection x chance he starts",
 })
 # Challenger variable groups (scripts/challengers.py): not in the champion's
 # factors until one beats it walk-forward by the promotion rule.
@@ -85,6 +86,9 @@ CHALLENGER_GROUPS = {
     "late_cold": {"positions": ("K",), "factors": ["late_cold"]},
     "elim_late": {"positions": ("DEF",), "factors": ["elim_late"]},
     "rookie_late": {"positions": ("WR",), "factors": ["rookie_late"]},
+    # QB starter certainty (scripts/qb_avail.py, reports/qb_rushing.md): +0.8% alone, nothing
+    # measurable on top of qb_proj's backup hook (2021-2026). Tracked weekly.
+    "qb_avail": {"positions": ("QB",), "factors": ["qb_ps", "qb_av"]},
 }
 # "own" designs predict the conditional median (MAE rewards it; fringe players'
 # points are skewed): an offset per projection bin, from training rows only.
@@ -344,7 +348,45 @@ def qb_factors(U: Universe, s: int, w: int, gsis: str, team: str, recent: float 
         start = 1.0 if qb_context.context_for(U).expected_starter(team, s, w)[0] == gsis else 0.0
     except Exception:  # noqa: BLE001
         start = None
-    return {"qb_own": own if own is not None else recent, "qb_start": start if start is not None else 1.0}
+    out = {"qb_own": own if own is not None else recent, "qb_start": start if start is not None else 1.0}
+    out.update(qb_avail_factors(U, s, w, gsis, team, out["qb_own"]))
+    return out
+
+
+def qb_avail_factors(U: Universe, s: int, w: int, gsis: str, team: str, own: float | None) -> dict:
+    """Starter certainty (scripts/qb_avail.py, point-in-time): qb_ps = chance he started given
+    he took a snap; qb_pfield = chance he takes a snap (the QB's p_play); qb_av = qb_ps x his
+    full game as the starter + (1 - qb_ps) x relief points. Challenger factors (CHALLENGER_GROUPS
+    "qb_avail"): on top of qb_proj's backup hook they added nothing (reports/qb_rushing.md)."""
+    try:
+        import qb_avail
+        import qb_proj
+        a = qb_avail.start_prob(U, s, w, gsis, team)
+        full = qb_proj.qb_value(U, s, w, gsis, team, as_starter=True)
+        fpts = full["pts"] if full else (own or 0.0)
+        return {"qb_ps": a["p_start_if_on"], "qb_pfield": a["p_field"],
+                "qb_av": round(qb_avail.expected_if_on(U, s, w, gsis, team, fpts), 3)}
+    except Exception:  # noqa: BLE001  (no play-by-play or depth chart: neutral values)
+        return {"qb_ps": 1.0, "qb_pfield": None, "qb_av": own}
+
+
+def _nflverse_status(U: Universe, s: int, w: int, gsis: str) -> str | None:
+    try:
+        import qb_context
+        return qb_context.context_for(U).status.get((s, w, gsis))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def qb_moved(U: Universe, s: int, w: int, gsis: str, team: str) -> str | None:
+    """The team a QB is expected to START for this week when that isn't his last team: listed
+    first on its depth chart before kickoff (a trade or signing, e.g. Flacco to CIN in 2025 Week 6)."""
+    try:
+        import qb_avail
+        t = qb_avail.starter_team(U, s, w, gsis, team)
+    except Exception:  # noqa: BLE001
+        return None
+    return t if t and t != team else None
 
 
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
@@ -433,13 +475,19 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             recent_players[gsis] = last
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
+        moved_from = None
+        if pos == "QB":
+            # A QB first on another team's pre-kickoff chart starts for that team this week.
+            new = qb_moved(U, s, w, gsis, team)
+            if new and new in games:
+                moved_from, team = team, new
         if team not in games:
             continue
         spid = U.to_sleeper.get(gsis)
         if only is not None and spid not in only:
             continue
         sp = {"player_id": "gsis:" + gsis, "gsis_id": gsis, "full_name": last["player_display_name"],
-              "position": pos, "team": team}
+              "position": pos, "team": moved_from or team}   # his own games: the team he played for
         prof = ctx.profile("gsis:" + gsis, sp)
         if not prof or not prof["role"]["window"]:
             continue
@@ -484,6 +532,18 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             continue
         if pos == "QB":
             row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
+            if moved_from:
+                row["moved_from"] = moved_from
+            # Chance he takes a snap (qb_avail: starter certainty; a healthy backup rarely
+            # plays): Brier 0.04-0.13 against 0.23-0.30 for the status x practice table,
+            # 2021-2026. Out stays 0. A live status from Sleeper the nflverse report doesn't
+            # have yet (qb_avail can't see it) caps it at the status table's value.
+            pf = row.pop("qb_pfield", None)
+            if pf is not None and row["p_play"] > 0:
+                capped = row["status"] == "IR (off report)" or (
+                    live and status and status != _nflverse_status(U, s, w, gsis))
+                row["p_play"] = round(min(pf, row["p_play"]) if capped else pf, 3)
+                row["qb_pfield"] = row["p_play"]
         row = common(team, row)
         if pos in SKILL:
             # Products need the game's implied points and the opponent, set by common().
@@ -563,7 +623,7 @@ DESIGN_NOTES = {
     "all": "every factor; RB/WR/TE share one model",
     "split": "every factor; its own model for this position",
     "sleeper": "Sleeper's projection, recalibrated",
-    "helped": "only factors that helped on the selection season",
+    "helped": "only factors that helped on the seasons before",
     "raw_sleeper": "Sleeper's projection as is",
     "raw_model": "our own model as is",
     "own": "our own projection: every factor except Sleeper's",
@@ -736,6 +796,16 @@ class Models:
                 contrib = contrib + [{"factor": "calib", "label": LABELS["calib"], "value": round(off, 2),
                                       "points": round(max(val + off, 0.0) - val, 2)}]
                 val = max(val + off, 0.0)
+            if r["pos"] == "QB":
+                # Not the expected starter: his backup share of a full game as is (the
+                # ridge, fitted mostly on starters, can't take him near zero).
+                # reports/qb_passing.md: +1.4% pooled 2021-2026, every season.
+                import qb_proj
+                new = qb_proj.own_value(r, val)
+                if new != val:
+                    contrib = contrib + [{"factor": "qb_backup", "label": "Not the expected starter: backup share",
+                                          "value": round(new, 2), "points": round(new - val, 2)}]
+                    val = new
         return val, contrib, round(m["beta"][0], 2)
 
     def importance(self, choice: dict) -> dict:
@@ -880,7 +950,8 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              "depth1", "depth3p", "short_rest", "wind", "cold", "dome", "committee", "model", "depth_rank",
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",
              "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
-             "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start")
+             "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start",
+             "qb_ps", "qb_av", "qb_pfield", "moved_from")
 
 
 def pack(U: Universe, season: int) -> None:

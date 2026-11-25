@@ -42,7 +42,7 @@ from stats import cluster_mean, game_cluster, paired_diff  # noqa: E402
 
 OUT = ROOT / "reports" / "calibration.json"
 CURRENT = 2026
-LAST_WEEK = {2026: 10}            # weeks graded so far this season (complete in the cache)
+LAST_WEEK = {2026: 11}            # weeks graded so far this season (complete in the cache)
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 FLOOR = 0.005                     # a promotion must also gain >= 0.5% of the error
 DRAFT_URL = "https://github.com/nflverse/nflverse-data/releases/download/draft_picks/draft_picks.csv"
@@ -92,6 +92,12 @@ class Data:
                                  for r in rows])
         lvl = np.fmax(np.fmax(np.nan_to_num(self.sleeper), np.nan_to_num(self.base)), np.nan_to_num(self.recent))
         self.graded = self.trainable & (lvl >= 3)
+        # qb_proj.own_value (the "own" QB designs' hook): a QB who isn't the expected
+        # starter (qb_start == 0) gets qb_own as is.
+        self.qb_backup = np.array([r["pos"] == "QB" and r.get("qb_start", 1.0) == 0.0 and r.get("qb_own") is not None
+                                   for r in rows])
+        self.qb_own_raw = np.array([max(float(r["qb_own"]), 0.0) if r.get("qb_own") is not None else np.nan
+                                    for r in rows])
         self._cols: dict[str, np.ndarray] = {}
         self.extra: dict[str, np.ndarray] = {}
 
@@ -204,15 +210,17 @@ GROUP_POS = {g: tuple(p for p, gg in M.GROUPS.items() if gg == g) for g in ("ski
 def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: float = 1.0,
          weeks: list[int] | None = None) -> dict[str, np.ndarray]:
     """Walk-forward predictions for `season`. `models` maps a label to a function
-    pos -> ("raw", field) or (positions, names). Returns label -> array over
-    D's rows (NaN outside the graded rows of this season)."""
+    pos -> ("raw", field) or (positions, names[, ridge[, calibrate]]). Returns
+    label -> array over D's rows (NaN outside the graded rows of this season).
+    calibrate=True adds matrix.CALIBRATE_OWN's median offset per projection bin
+    (the "own" designs), from the training rows only."""
     out = {k: np.full(D.n, np.nan) for k in models}
     for w in weeks or weeks_of(season):
         test_all = D.graded & (D.season == season) & (D.week == w)
         if not test_all.any():
             continue
         train = (D.season < season) | ((D.season == season) & (D.week < w))
-        cache = {}
+        cache, offs = {}, {}
         for label, spec_fn in models.items():
             for pos in POSITIONS:
                 test = test_all & (D.pos == pos)
@@ -225,21 +233,67 @@ def walk(D: Data, season: int, models: dict, scheme: Scheme = DEFAULT, ridge: fl
                     out[label][test] = D.raw(sp[1])[test]
                     continue
                 positions, names = sp[0], sp[1]
-                key = (positions, tuple(names), sp[2] if len(sp) > 2 else ridge)
+                lam = sp[2] if len(sp) > 2 and sp[2] is not None else ridge
+                key = (positions, tuple(names), lam)
                 if key not in cache:
-                    cache[key] = fit_np(D, train, positions, season, list(names), scheme,
-                                        sp[2] if len(sp) > 2 else ridge)
-                out[label][test] = predict_np(D, cache[key], test)
+                    cache[key] = fit_np(D, train, positions, season, list(names), scheme, lam)
+                pred = predict_np(D, cache[key], test)
+                if len(sp) > 3 and sp[3] and cache[key] is not None:
+                    if key not in offs:
+                        offs[key] = median_offsets(D, train, cache[key], positions, season)
+                    pred = apply_offsets(D, pred, test, offs[key])
+                    if pos == "QB" and QB_BACKUP_HOOK:
+                        pred = np.where(D.qb_backup[test], D.qb_own_raw[test], pred)
+                out[label][test] = pred
     return out
 
 
-def design_fn(design: str, helped: dict | None = None):
-    """matrix.spec as a walk() model."""
+CALIB_EDGES = np.array(M.CALIB_EDGES, float)
+# matrix.Models.predict: inside the "own" designs' calibration step, a QB who isn't the
+# expected starter takes qb_proj.own_value (his backup share of a full game) as is.
+QB_BACKUP_HOOK = True
+
+
+def median_offsets(D: Data, train: np.ndarray, m: dict, positions: tuple, current: int) -> dict:
+    """matrix.Models.offsets, vectorised: median(actual - prediction) per (position,
+    projection bin) over training rows of this season and last; bins under 30 rows: none."""
+    idx = train & D.trainable & np.isin(D.pos, positions) & (D.season >= current - 1)
+    if not idx.any():
+        return {}
+    v = predict_np(D, m, idx)
+    res = D.actual[idx] - v
+    b = np.searchsorted(CALIB_EDGES, v, side="right")
+    pos = D.pos[idx]
+    out = {}
+    for p in np.unique(pos):
+        for k in np.unique(b[pos == p]):
+            sel = (pos == p) & (b == k)
+            if sel.sum() >= 30:
+                out[(str(p), int(k))] = float(np.median(res[sel]))
+    return out
+
+
+def apply_offsets(D: Data, pred: np.ndarray, idx: np.ndarray, offs: dict) -> np.ndarray:
+    if not offs:
+        return pred
+    b = np.searchsorted(CALIB_EDGES, pred, side="right")
+    off = np.array([offs.get((str(p), int(k)), 0.0) for p, k in zip(D.pos[idx], b)])
+    return np.where(off != 0, np.maximum(pred + off, 0.0), pred)
+
+
+def design_fn(design: str, helped: dict | None = None, extra: dict | None = None, swap: dict | None = None):
+    """matrix.spec as a walk() model, the "own" designs median-calibrated as
+    matrix.Models does (CALIBRATE_OWN). `extra` adds factors per group and `swap`
+    replaces factor names (both for prototypes: e.g. a role variant of "vol")."""
+    calib = M.CALIBRATE_OWN and design.split("+")[0] in ("own", "own_split")
+
     def fn(pos):
         sp = M.spec(design, pos, helped)
         if sp[0] == "raw":
             return ("raw", sp[1])
-        return (sp[1], tuple(sp[2]))
+        g = M.group_of(pos)
+        names = [(swap or {}).get(n, n) for n in sp[2]] + [n for n in (extra or {}).get(g, []) if n not in sp[2]]
+        return (sp[1], tuple(names), None, calib)
     return fn
 
 
@@ -573,6 +627,114 @@ def weights(D: Data, seasons=range(2021, CURRENT + 1)) -> dict:
             m = D.graded & np.isin(D.season, [x for x in seasons if x >= 2022]) & ~np.isnan(preds[(base, mlabel)])
             res["mae"][f"{mlabel}|{s.name}|2022-{CURRENT}"] = compare(D, preds[(base, mlabel)], preds[(s.name, mlabel)], m)
     return res
+
+
+# ---------------------------------------------------------------------------
+# 5. Rolling-origin protocol (scripts/protocol.py holds the rules)
+# ---------------------------------------------------------------------------
+PROTO_LAST = 17   # fantasy weeks: Week 18 (rested starters) is trained on, never graded
+
+
+def proto_weeks(season: int) -> list[int]:
+    return list(range(2, min(PROTO_LAST, LAST_WEEK.get(season, 18)) + 1))
+
+
+def walk_seasons(D: Data, models, seasons, scheme: Scheme = DEFAULT) -> dict[str, np.ndarray]:
+    """walk() over several seasons, merged. `models` is a walk() model dict, or a
+    function season -> model dict (e.g. "helped" with each season's own factors)."""
+    out = {}
+    for s in seasons:
+        ms = models(s) if callable(models) else models
+        got = walk(D, s, ms, scheme, weeks=proto_weeks(s))
+        for k, v in got.items():
+            arr = out.setdefault(k, np.full(D.n, np.nan))
+            sel = ~np.isnan(v)
+            arr[sel] = v[sel]
+    return out
+
+
+def by_season(D: Data, a: np.ndarray, b: np.ndarray, mask: np.ndarray, seasons) -> dict:
+    """{season: compare(a, b)} (gain + = b better), each on its season's rows of `mask`."""
+    return {s: compare(D, a, b, mask & (D.season == s)) for s in seasons}
+
+
+def group_mask(D: Data, group_or_pos: str) -> np.ndarray:
+    pos = GROUP_POS.get(group_or_pos, (group_or_pos,))
+    return D.graded & np.isin(D.pos, pos)
+
+
+def factor_stage(D: Data, seasons, log=print) -> dict:
+    """Leave-one-out per factor on each season, walk-forward: {season: {"g.n": {...}}}.
+    helps_by = MAE without the factor - MAE with it (+ = the factor helps)."""
+    base = walk_seasons(D, {"all": design_fn("all")}, seasons)["all"]
+    out = {s: {} for s in seasons}
+    for g, names in M.FACTORS.items():
+        pos = GROUP_POS[g]
+        for n in names:
+            t = time.time()
+            keep = tuple(x for x in names if x != n)
+            pr = walk_seasons(D, {"m": lambda p, keep=keep, pos=pos: (pos, keep) if p in pos else None}, seasons)["m"]
+            mask = group_mask(D, g) & ~np.isnan(base)
+            for s, d in by_season(D, pr, base, mask, seasons).items():
+                if d.get("n"):
+                    out[s][f"{g}.{n}"] = {"mae_with": d["mae_b"], "mae_without": d["mae_a"], "helps_by": d["gain"],
+                                          "se": d["se"], "z": d["z"], "n": d["n"]}
+            log(f"factor {g}.{n}: " + ", ".join(f"{s} {out[s].get(f'{g}.{n}', {}).get('helps_by')}" for s in seasons)
+                + f" ({time.time() - t:.0f}s)")
+    return out
+
+
+def helped_for(by_season_res: dict, Y: int, pooling=None) -> dict:
+    """The factors kept for season Y, chosen only on seasons before Y (protocol.keep_factor)."""
+    import protocol as P
+    sel = P.selection_seasons(Y, by_season_res)
+    out = {}
+    for key in {k for s in by_season_res.values() for k in s}:
+        hs = {s: by_season_res[s][key]["helps_by"] for s in sel if key in by_season_res.get(s, {})}
+        out[key] = P.keep_factor(hs, sel, Y, pooling)
+    return out
+
+
+def helped_last_season(by_season_res: dict, Y: int) -> dict:
+    """The old protocol: kept when dropping it cost TOL+ on last season alone."""
+    import protocol as P
+    prev = by_season_res.get(Y - 1, {})
+    return {k: {"keep": v["helps_by"] >= P.TOL, "helps_by": v["helps_by"]} for k, v in prev.items()}
+
+
+def design_tables(D: Data, preds: dict, seasons, designs) -> dict:
+    """Per position: mae[d][s], beats[(a, b)][s] on identical rows (all designs present)."""
+    out = {}
+    for p in POSITIONS:
+        mask = D.graded & (D.pos == p)
+        for d in designs:
+            mask &= ~np.isnan(preds[d])
+        mae = {d: {} for d in designs}
+        n = {}
+        for s in seasons:
+            m = mask & (D.season == s)
+            if not m.any():
+                continue
+            n[s] = int(m.sum())
+            for d in designs:
+                mae[d][s] = float(np.abs(preds[d][m] - D.actual[m]).mean())
+        beats = {}
+        for a in designs:
+            for b in designs:
+                if a != b:
+                    beats[(a, b)] = by_season(D, preds[a], preds[b], mask, [s for s in seasons if s in n])
+        out[p] = {"mae": mae, "beats": beats, "n": n, "mask": mask}
+    return out
+
+
+def splice(D: Data, preds: dict, choice_by_season: dict) -> np.ndarray:
+    """One prediction array: season s, position p from preds[choice_by_season[s][p]]."""
+    out = np.full(D.n, np.nan)
+    for s, ch in choice_by_season.items():
+        for p, d in ch.items():
+            k = (D.season == s) & (D.pos == p)
+            out[k] = preds[d][k]
+    return out
 
 
 # ---------------------------------------------------------------------------

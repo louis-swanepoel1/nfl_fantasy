@@ -70,11 +70,13 @@ class UsageForm(unittest.TestCase):
         ctx.expected_starter.return_value = ("g1", "depth")
         with mock.patch.object(qb_proj, "qb_value", return_value={"pts": 19.5}), \
                 mock.patch.object(qb_context, "context_for", return_value=ctx):
-            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 19.5, "qb_start": 1.0})
+            x = M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0)
+            self.assertEqual({k: x[k] for k in ("qb_own", "qb_start")}, {"qb_own": 19.5, "qb_start": 1.0})
             self.assertEqual(M.qb_factors(object(), 2026, 9, "g2", "BUF", 6.0)["qb_start"], 0.0)
         with mock.patch.object(qb_proj, "qb_value", side_effect=RuntimeError("no pbp")), \
                 mock.patch.object(qb_context, "context_for", side_effect=RuntimeError("no data")):
-            self.assertEqual(M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0), {"qb_own": 17.0, "qb_start": 1.0})
+            x = M.qb_factors(object(), 2026, 9, "g1", "BUF", 17.0)
+            self.assertEqual({k: x[k] for k in ("qb_own", "qb_start")}, {"qb_own": 17.0, "qb_start": 1.0})
         self.assertTrue({"qb_own", "qb_start"} <= set(M.spec("own", "QB")[2]))
         self.assertNotIn("sleeper", M.spec("own", "QB")[2])
 
@@ -159,31 +161,61 @@ def st(z, gain_pct, last4_gain):
     return {"season": {"z": z, "gain_pct": gain_pct, "gain": gain_pct / 100}, "last4": {"gain": last4_gain}}
 
 
+OK = {"adopt": True, "reasons": []}
+
+
+def ev(*ids, verdict=OK):
+    return {i: verdict for i in ids}
+
+
 class Rule(unittest.TestCase):
     def test_promotes_only_when_every_condition_holds(self):
-        best, v = CH.decide({"a": st(2.5, 1.0, 0.1)}, graded_weeks=6)
+        best, v = CH.decide({"a": st(2.5, 1.0, 0.1)}, graded_weeks=6, evidence=ev("a"))
         self.assertEqual(best, "a")
         for stats, weeks in ((st(2.5, 1.0, 0.1), 3),      # too few weeks
                              (st(1.9, 1.0, 0.1), 6),      # not 2 SE
                              (st(2.5, 0.3, 0.1), 6),      # too small to matter
                              (st(2.5, 1.0, -0.01), 6)):   # behind over the last 4 weeks
-            self.assertIsNone(CH.decide({"a": stats}, weeks)[0])
+            self.assertIsNone(CH.decide({"a": stats}, weeks, evidence=ev("a"))[0])
+
+    def test_multi_season_evidence_is_required(self):
+        """Season so far isn't enough: the challenger must also clear protocol.adopt
+        rolling-origin over 2021-2026 (select_design.py writes the verdicts)."""
+        good = st(3.0, 1.5, 0.2)
+        best, v = CH.decide({"a": good}, 8)                       # no evidence at all
+        self.assertIsNone(best)
+        self.assertIn("no multi-season evidence", v[0]["reasons"][0])
+        fail = {"adopt": False, "reasons": ["wins or ties in 3 of 6 seasons (needs 4)"]}
+        best, v = CH.decide({"a": good}, 8, evidence=ev("a", verdict=fail))
+        self.assertIsNone(best)
+        self.assertIn("not confirmed over 2021-2026", v[0]["reasons"][0])
+        self.assertIn("3 of 6", v[0]["reasons"][0])
+        self.assertEqual(CH.decide({"a": good}, 8, evidence=ev("a"))[0], "a")
+
+    def test_evidence_file_and_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "protocol.json"
+            self.assertEqual(CH.load_evidence(path), {})            # not run yet: nothing promotes
+            path.write_text(json.dumps({"challengers": {"verdicts": {"WR|all|all+form": OK}}}))
+            e = CH.load_evidence(path)
+        self.assertEqual(CH.evidence_for(e, "WR", "all", "all+form"), OK)
+        self.assertIsNone(CH.evidence_for(e, "WR", "own", "all+form"))   # another champion: no evidence
 
     def test_one_promotion_per_position_highest_z(self):
-        best, _ = CH.decide({"a": st(2.5, 1.0, 0.1), "b": st(3.4, 0.9, 0.2)}, 8)
+        best, _ = CH.decide({"a": st(2.5, 1.0, 0.1), "b": st(3.4, 0.9, 0.2)}, 8, evidence=ev("a", "b"))
         self.assertEqual(best, "b")
 
     def test_threshold_is_one_constant(self):
         with mock.patch.object(CH, "SE_THRESHOLD", 1.0):
-            self.assertEqual(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6)[0], "a")
-        self.assertIsNone(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6)[0])
+            self.assertEqual(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6, evidence=ev("a"))[0], "a")
+        self.assertIsNone(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6, evidence=ev("a"))[0])
 
     def test_watch_at_one_se_promotion_at_two(self):
         """1 SE puts a challenger on watch (shown, no weight); promotion still needs 2 SE."""
         self.assertTrue(CH.watch({"z": 1.2, "gain_pct": 0.4}))
         self.assertFalse(CH.watch({"z": 0.9, "gain_pct": 0.4}))
         self.assertFalse(CH.watch({"z": None, "gain_pct": None}))
-        self.assertIsNone(CH.decide({"a": st(1.2, 1.0, 0.1)}, 6)[0])
+        self.assertIsNone(CH.decide({"a": st(1.2, 1.0, 0.1)}, 6, evidence=ev("a"))[0])
         self.assertEqual((CH.WATCH_SE, CH.SE_THRESHOLD), (1.0, 2.0))
 
     def records(self, fluke=None, weeks=range(2, 11), seed=9):
@@ -205,20 +237,22 @@ class Rule(unittest.TestCase):
     def test_real_gain_is_promoted_a_one_week_fluke_is_not(self):
         reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form", "kind": "variable",
                                                           "group": "form"}]}}
-        real = CH.score(self.records(), reg, 10)
+        e = {"WR|all|all+form": OK}
+        real = CH.score(self.records(), reg, 10, evidence=e)
         self.assertEqual(real["WR"]["promote"], "x")
+        self.assertIsNone(CH.score(self.records(), reg, 10)["WR"]["promote"])   # no multi-season evidence
         for week in (6, 10):  # a fluke week early (last 4 flat) or inside the last 4
-            fluke = CH.score(self.records(fluke=week), reg, 10)
+            fluke = CH.score(self.records(fluke=week), reg, 10, evidence=e)
             self.assertIsNone(fluke["WR"]["promote"], week)
-        late = next(c for c in CH.score(self.records(fluke=10), reg, 10)["WR"]["challengers"])
+        late = next(c for c in CH.score(self.records(fluke=10), reg, 10, evidence=e)["WR"]["challengers"])
         self.assertIn("the whole gain comes from one week", late["reasons"])
-        early = CH.score(self.records(weeks=range(2, 5)), reg, 4)
+        early = CH.score(self.records(weeks=range(2, 5)), reg, 4, evidence=e)
         self.assertIsNone(early["WR"]["promote"])  # 3 graded weeks
 
     def test_log_is_append_only_and_idempotent(self):
         reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form", "kind": "variable",
                                                           "group": "form"}]}}
-        res = CH.score(self.records(), reg, 10)
+        res = CH.score(self.records(), reg, 10, evidence={"WR|all|all+form": OK})
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "log.json"
             path.write_text(json.dumps([{"season": 2026, "week": 9, "pos": "WR", "decision": "keep"}]))
