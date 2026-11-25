@@ -99,6 +99,10 @@ CHALLENGER_GROUPS = {
 # "own" designs predict the conditional median (MAE rewards it; fringe players'
 # points are skewed): an offset per projection bin, from training rows only.
 CALIBRATE_OWN = True
+# We're scored on mean absolute error, which the median minimises: the live designs at
+# these positions predict the median too (reports/architecture.md: +1.43% of MAE pooled
+# 2021-26, 6 of 6 seasons). Sums (team totals, rest of season) use the mean ("mean").
+CALIBRATE_POS = ("QB", "RB", "WR", "TE")
 CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
 SNAP_DEFAULT = 0.6  # no snap data for the window (name mismatch): a typical skill-player share
 RIDGE = 1.0
@@ -804,13 +808,14 @@ class Models:
         if not m:
             return None, [], 0.0
         val, contrib = self._raw(m, r)
-        if CALIBRATE_OWN and design.split("+")[0] in ("own", "own_split"):
+        own = design.split("+")[0] in ("own", "own_split")
+        if CALIBRATE_OWN and (own or r["pos"] in CALIBRATE_POS):
             off = self.offsets(key, m, positions).get((r["pos"], calib_bin(val)), 0.0)
             if off:
                 contrib = contrib + [{"factor": "calib", "label": LABELS["calib"], "value": round(off, 2),
                                       "points": round(max(val + off, 0.0) - val, 2)}]
                 val = max(val + off, 0.0)
-            if r["pos"] == "QB":
+            if r["pos"] == "QB" and own:
                 # Not the expected starter: his backup share of a full game as is (the
                 # ridge, fitted mostly on starters, can't take him near zero).
                 # reports/qb_passing.md: +1.4% pooled 2021-2026, every season.
@@ -1001,11 +1006,27 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
                                   "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
             v = v * mult
+        # QB downgrade layer (scripts/qb_quality.py, reports/qb_upgrade.md): our board
+        # over-projects RBs and WRs after a QB downgrade (0.90x / 0.94x); upgrades are
+        # already absorbed. Shrunk by its evidence; RB/WR downgrades only.
+        try:
+            import qb_quality
+            qmult, qd = qb_quality.qb_upgrade_adj(r["pos"], v, r)
+            if qmult != 1.0:
+                contrib = contrib + [{"factor": "qb_change", "label": qd["label"], "value": round(qmult, 3),
+                                      "points": qd["points"]}]
+                v = v * qmult
+        except Exception:  # noqa: BLE001  (no QB data: no layer)
+            pass
         # Shown beside our number (ours is the headline): our own projection without
         # Sleeper's input, and Sleeper's own projection.
         own = models.predict(r, "own")[0] if not design.startswith("own") else v
+        # Only the positions moved to the median by CALIBRATE_POS get a separate mean;
+        # K/DEF keep their values exactly as before (DEF's own design was already calibrated).
+        calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in CALIBRATE_POS else 0.0
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
+            "mean": round(max(v - calib_pts, 0.0), 2),   # before the median offset: for sums
             "own": None if own is None else round(own, 2),
             "sleeper": None if r.get("sleeper") is None else round(r["sleeper"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),

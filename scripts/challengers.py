@@ -153,7 +153,7 @@ def records_key(reg: dict, helped: dict) -> str:
     the factors that helped, the fit settings and the code of matrix.py and this file."""
     import hashlib
     h = hashlib.sha1(json.dumps([reg, helped, M.SEASON_RAMP, M.RIDGE,
-                                 M.CALIBRATE_OWN, MIN_PROJ], sort_keys=True, default=str).encode())
+                                 M.CALIBRATE_OWN, M.CALIBRATE_POS, MIN_PROJ], sort_keys=True, default=str).encode())
     for f in (Path(M.__file__), Path(__file__)):
         h.update(f.read_bytes())
     return h.hexdigest()[:12]

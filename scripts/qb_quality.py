@@ -607,9 +607,65 @@ def row_factors(qq: QBQuality, s: int, w: int, row: dict, starter: str | None, b
     et = row.get("exp_targets") or 0.0
     eff = et * p * (now / max(then, 0.5) - 1.0)
     vol = (row.get("share") or 0.0) * TEAM_TGT_SLOPE * (now - then) * p
+    top = max(behind, key=behind.get) if behind else None
     return {"qb_good": round(now - 1.0, 4), "qb_good_delta": round(now - then, 4),
             "qb_good_pts": round(eff, 3), "qb_vol_pts": round(vol, 3),
-            "qb_up": round(max(now - then, 0.0), 4), "qb_up_pts": round(max(eff, 0.0) + max(vol, 0.0), 3)}
+            "qb_up": round(max(now - then, 0.0), 4), "qb_up_pts": round(max(eff, 0.0) + max(vol, 0.0), 3),
+            # names for the board's label (qb_upgrade_adj); not packed
+            "qb_name": qq.names.get(starter, starter) if starter else None,
+            "qb_behind_name": qq.names.get(top, top) if top else None}
+
+
+# ---------------------------------------------------------------------------
+# QB-change layer on the board's projection (like script_adj): reports/qb_upgrade.md
+# ---------------------------------------------------------------------------
+from pathlib import Path  # noqa: E402
+
+UPGRADE_PARAMS = Path(__file__).resolve().parent.parent / "data" / "qb_upgrade_params.json"
+_up_cache: dict | None = None
+
+
+def _upgrade_params() -> dict:
+    global _up_cache
+    if _up_cache is None:
+        try:
+            _up_cache = json.loads(UPGRADE_PARAMS.read_text())
+        except (OSError, ValueError):
+            _up_cache = {}
+    return _up_cache
+
+
+def qb_upgrade_adj(pos: str, value: float | None, row: dict, params: dict | None = None,
+                   force: bool = False) -> tuple[float, dict]:
+    """(multiplier, detail) for the board's projection `value` of an RB/WR/TE whose expected
+    starting QB differs from the QBs behind his recent numbers (row["qb_good_delta"], point-in-time).
+
+    mult = 1 + b x delta when |delta| >= threshold, b per position and side (upgrade/downgrade),
+    fitted against actual points on our own projection and shrunk toward 0 by its evidence
+    (scripts/qb_upgrade_fit.py -> data/qb_upgrade_params.json), capped. A side is applied only
+    where the rolling-origin test cut the bias on those rows without making all-rows MAE worse;
+    force=True shows what an unapplied side would do. Returns (1.0, {}) otherwise."""
+    p = params if params is not None else _upgrade_params()
+    q_pos = (p.get("positions") or {}).get(pos)
+    d = row.get("qb_good_delta")
+    if not q_pos or value is None or d is None:
+        return 1.0, {}
+    t = p.get("threshold", 0.08)
+    side = "up" if d >= t else "down" if d <= -t else None
+    q = q_pos.get(side) if side else None
+    if not q or not (q.get("apply") or force):
+        return 1.0, {}
+    lo, hi = p.get("cap", (0.85, 1.30))
+    m = min(hi, max(lo, 1.0 + q["b"] * d))
+    pct = round(100 * (m - 1.0), 1)
+    who = ""
+    if row.get("qb_name") and row.get("qb_behind_name") and row["qb_name"] != row["qb_behind_name"]:
+        who = f": {row['qb_name']} in for {row['qb_behind_name']}"
+    word = "upgrade" if side == "up" else "downgrade"
+    pct_s = f"{pct:+.0f}%".replace("-", "−")
+    label = f"QB {word} {pct_s}{who}" if abs(pct) >= 0.5 else f"QB {word}{who}"
+    return m, {"side": side, "delta": round(d, 3), "pct": pct, "points": round(value * (m - 1.0), 2),
+               "label": label, "b": q["b"], "n": q.get("n"), "z": q.get("z"), "applied": bool(q.get("apply"))}
 
 
 def factors(U, s: int, w: int, row: dict, window: list[tuple] | None = None,

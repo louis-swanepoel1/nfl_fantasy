@@ -506,7 +506,8 @@ def board_player(p: dict) -> dict | None:
     """A board player as a simulation input (None on a bye or without a projection)."""
     if p.get("bye") or p.get("pos") not in ORDER:
         return None
-    proj = p.get("healthy_pts") if p.get("healthy_pts") is not None else p.get("exp_pts")
+    # The mean (before the median offset): ranges and team totals are fitted on it.
+    proj = next((p[k] for k in ("mean_pts", "healthy_pts", "exp_pts") if p.get(k) is not None), None)
     if proj is None:
         return None
     pp = p.get("p_play")
@@ -558,7 +559,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             if full_schedule and team and team not in team_opp:
                 continue  # on bye: a known zero
             v = values.get(pid)
-            proj = v["healthy"] if v else (fallback or {}).get(pid)
+            proj = v.get("mean", v["healthy"]) if v else (fallback or {}).get(pid)
             pp = v.get("p_play", 1.0) if v else (0.0 if sp.get("injury_status") in UNAVAILABLE else 1.0)
             if pos not in ORDER or proj is None or not team:
                 missing.append(pid)

@@ -4,6 +4,7 @@ Synthetic data only, no network.
     python -m unittest tests.test_qb_quality -v
 """
 import copy
+import json
 import io
 import sys
 import unittest
@@ -160,6 +161,50 @@ class TestFactors(unittest.TestCase):
         w = Q.behind_qbs(qq, [(S, 3, "X")], [8.0])
         self.assertAlmostEqual(w["A"], 6.0)
         self.assertAlmostEqual(w["B"], 2.0)
+
+
+class TestUpgradeLayer(unittest.TestCase):
+    P = {"threshold": 0.08, "cap": [0.85, 1.30], "positions": {
+        "RB": {"up": {"b": 0.5, "apply": True, "n": 300}, "down": {"b": 0.8, "apply": True, "n": 340}},
+        "WR": {"up": {"b": -0.7, "apply": False}, "down": {"b": 0.5, "apply": True}}}}
+
+    def test_multiplier_and_label(self):
+        row = {"qb_good_delta": -0.15, "qb_name": "J.Milton", "qb_behind_name": "J.Hurts"}
+        m, d = Q.qb_upgrade_adj("RB", 10.0, row, self.P)
+        self.assertAlmostEqual(m, 1 - 0.8 * 0.15)
+        self.assertEqual(d["side"], "down")
+        self.assertAlmostEqual(d["points"], -1.2)
+        self.assertEqual(d["label"], "QB downgrade −12%: J.Milton in for J.Hurts")
+        m, d = Q.qb_upgrade_adj("RB", 10.0, {"qb_good_delta": 0.2, "qb_name": "S.Darnold", "qb_behind_name": "G.Smith"}, self.P)
+        self.assertAlmostEqual(m, 1.1)
+        self.assertEqual(d["label"], "QB upgrade +10%: S.Darnold in for G.Smith")
+
+    def test_threshold_apply_cap_missing(self):
+        self.assertEqual(Q.qb_upgrade_adj("RB", 10.0, {"qb_good_delta": 0.05}, self.P), (1.0, {}))
+        self.assertEqual(Q.qb_upgrade_adj("WR", 10.0, {"qb_good_delta": 0.2}, self.P), (1.0, {}))   # side not applied
+        m, d = Q.qb_upgrade_adj("WR", 10.0, {"qb_good_delta": 0.2}, self.P, force=True)
+        self.assertLess(m, 1.0)
+        self.assertFalse(d["applied"])
+        self.assertEqual(Q.qb_upgrade_adj("TE", 10.0, {"qb_good_delta": 0.2}, self.P), (1.0, {}))
+        self.assertEqual(Q.qb_upgrade_adj("RB", 10.0, {}, self.P), (1.0, {}))
+        self.assertEqual(Q.qb_upgrade_adj("RB", None, {"qb_good_delta": 0.2}, self.P), (1.0, {}))
+        m, _ = Q.qb_upgrade_adj("RB", 10.0, {"qb_good_delta": -0.9}, self.P)
+        self.assertEqual(m, 0.85)
+
+    def test_live_params_file(self):
+        p = json.loads(Q.UPGRADE_PARAMS.read_text())
+        self.assertIn("threshold", p)
+        for pos in ("RB", "WR", "TE"):
+            for side in ("up", "down"):
+                q = p["positions"][pos].get(side)
+                if q:
+                    self.assertIn("apply", q)
+                    self.assertLessEqual(abs(q["b"]), abs(q["b_raw"]) + 1e-9)   # shrunk toward 0
+
+    def test_row_factors_names(self):
+        qq = Q.QBQuality(world(), {})
+        f = Q.row_factors(qq, S, 8, {"pos": "WR", "team": "BAD", "exp_targets": 8.0}, ELITE, {BAD: 30.0})
+        self.assertEqual((f["qb_name"], f["qb_behind_name"]), ("Elite", "Bad"))
 
 
 PBP = """season_type,week,posteam,defteam,play_type,fixed_drive,fixed_drive_result,yardline_100,series,series_success,two_point_attempt,aborted_play,qb_dropback,qb_spike,passer_id,passer_player_id,rusher_player_id,passer_player_name,rusher_player_name,sack,pass_attempt,complete_pass,passing_yards,pass_touchdown,interception,qb_epa,epa,success,first_down,touchdown,fumble_lost,yards_gained,air_yards,cpoe,receiver_player_id
