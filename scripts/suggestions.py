@@ -437,8 +437,8 @@ def _fav_why(o: dict, partner: str) -> str:
     bits = [f"{num(o.get('my_gain')) or 0:+.1f} for you"]
     if num(o.get("my_ros")) is not None and num(o.get("my_keeper")) is not None:
         bits[0] += f" ({o['my_ros']:+.1f} this season, {o['my_keeper']:+.1f} keeper)"
-    bits.append(f"{num(o.get('their_gain')) or 0:+.1f} for {partner}")
-    return ", ".join(bits) + (f": {fav}" if fav else "")
+    bits.append(f"{num(o.get('their_gain')) or 0:+.1f} for them")
+    return f"With {partner}: " + ", ".join(bits) + (f"; {fav}" if fav else "")
 
 
 def trades_offers(b: dict) -> list[dict]:
@@ -454,7 +454,7 @@ def trades_offers(b: dict) -> list[dict]:
     if ideas:
         d = max(ideas, key=lambda d: d["my_gain"])
         partner = (d.get("partner") or {}).get("name") or "them"
-        out.append((d["my_gain"], item(f"Offer {partner} {_names(d.get('give'))} for {_names(d.get('get'))}",
+        out.append((d["my_gain"], item(f"Offer {_names(d.get('give'))} for {_names(d.get('get'))}",
                                        _fav_why(d, partner), 1 if d["my_gain"] >= 5 else 2, "trade_idea")))
     out.sort(key=lambda x: -x[0])
     if len(out) > 1:
@@ -475,18 +475,34 @@ def trades_keeper_pick(b: dict) -> list[dict]:
         if not kept:
             continue
         o = _ord(q.get("round"))
+        an = "an" if o.startswith(("8", "11", "18")) else "a"
         names = " and ".join(short(p["name"]) for p in kept)
         offer = next(iter(q.get("offers") or []), None)
-        why = (f"{short(kept[0]['name'])} as a {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick; "
-               f"a {o} costs about {q.get('cost', 0):.1f} ({q.get('holders_text')})"
+        why = (f"{short(kept[0]['name'])} as {an} {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick; "
+               f"{an} {o} costs about {q.get('cost', 0):.1f} ({q.get('holders_text')})"
                + (f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else ""))
         T = b.get("trades") or {}
         open_ = T.get("deadline_week") and b.get("week") is not None and b["week"] <= T["deadline_week"]
+        pr = 1 if open_ else 2
         if not open_:
             why += "; trades reopen after the season, before keepers are due"
-        out.append(item(f"Trade for a {q.get('season', '')} {o} to keep {names}".replace("  ", " "),
-                        why, 1 if open_ else 2, "keeper_pick"))
+        # The best trade suggestion sends him away: then the pick isn't needed.
+        bt = _best_trade(T)
+        gone = [p for p in kept if bt and p.get("name") in {x.get("name") for x in bt.get("give") or []}]
+        if gone:
+            why += f"; skip it if you make the trade above, which sends {short(gone[0]['name'])} away"
+            pr = 2
+        out.append(item(f"Trade for {an} {q.get('season', '')} {o} to keep {names}".replace("  ", " "),
+                        why, pr, "keeper_pick"))
     return out[:1]
+
+
+def _best_trade(T: dict) -> dict | None:
+    """The trade trades_offers leads with (the bigger gain of the best target offer and the best idea)."""
+    cands = [o for t in T.get("targets") or [] for o in t.get("offers") or []]
+    cands += [d for d in T.get("ideas") or [] if not d.get("acquire_pick")]
+    cands = [o for o in cands if (num(o.get("my_gain")) or 0) > 0]
+    return max(cands, key=lambda o: o["my_gain"]) if cands else None
 
 
 # ---------------------------------------------------------------------------

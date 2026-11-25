@@ -225,8 +225,16 @@ class Trades(unittest.TestCase):
         self.assertIn("Brown's Recovery Centre holds two", kp["why"])
         self.assertIn("Daniels to Joshank Redemption", kp["why"])
         idea = next(x for x in out if x["kind"] == "trade_idea")
-        self.assertEqual(idea["text"], "Offer Brown's Recovery Centre Daniels + McConkey for Coleman")
+        self.assertEqual(idea["text"], "Offer Daniels + McConkey for Coleman")
+        self.assertIn("With Brown's Recovery Centre: +22.0 for you", idea["why"])
         self.assertIn("+22.0 for you", idea["why"])
+
+    def test_keeper_pick_yields_to_a_trade_that_sends_him_away(self):
+        b = board()
+        b["trades"]["ideas"][0]["give"] = [{"kind": "player", "name": "Caleb Williams"}]
+        kp = next(x for x in SG.suggestions(b)["trades"] if x["kind"] == "keeper_pick")
+        self.assertEqual(kp["priority"], 2)
+        self.assertIn("sends Williams away", kp["why"])
 
     def test_keeper_pick_only_when_worth_it(self):
         b = board()
