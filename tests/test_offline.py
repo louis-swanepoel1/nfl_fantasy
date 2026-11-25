@@ -200,6 +200,19 @@ class Rules(unittest.TestCase):
         self.assertIn("volume_risk", self.codes("3"))
         self.assertNotIn("volume_risk", self.codes("1"))
 
+    def test_rule1_receiver_share_blends_the_whole_season(self):
+        """A WR/TE target share is 75% his season so far, 25% the recent window
+        (reports/qb_change.md: better in all six seasons 2021-26)."""
+        ctx = Ctx(fixtures.inputs())
+        sp = ctx.inp.sleeper_players["1"]
+        blended = ctx.profile("1", sp)["role"]["share"]
+        with mock.patch.object(model, "SEASON_SHARE_BLEND", 0.0):
+            recent = Ctx(fixtures.inputs()).profile("1", sp)["role"]["share"]
+        games = [g for g in ctx.profile("1", sp)["role"]["games"] if g["healthy"]]
+        w = [model.NOISE_WEIGHT if g["noise"] else 1.0 for g in games]
+        season = sum(x * g["share"] for x, g in zip(w, games)) / sum(w)
+        self.assertAlmostEqual(blended, 0.25 * recent + 0.75 * season, places=6)
+
     def test_rule3_big_pass_game_down_weighted(self):
         """A 45+ pass game stays in the window at NOISE_WEIGHT of a normal game's weight."""
         p = self.p["1"]

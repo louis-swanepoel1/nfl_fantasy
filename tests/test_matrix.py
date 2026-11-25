@@ -162,6 +162,45 @@ class Scripts(unittest.TestCase):
                 self.assertEqual(mains[-1], len(tree.body) - 1, f"{path.name}: entry point is not last")
 
 
+class QBAvailability(unittest.TestCase):
+    """The QB factors from scripts/qb_avail.py (starter certainty) and moved QBs."""
+
+    def test_factors_come_from_start_probability(self):
+        sp = {"p_start_if_on": 0.3, "p_field": 0.2, "p_start": 0.06, "team": "AAA", "moved": False}
+        with mock.patch("qb_avail.start_prob", return_value=sp), \
+                mock.patch("qb_proj.qb_value", return_value={"pts": 20.0}) as qv, \
+                mock.patch("qb_avail.expected_if_on", return_value=7.0):
+            x = M.qb_avail_factors(object(), 2026, 12, "G1", "AAA", 4.0)
+        self.assertEqual(x, {"qb_ps": 0.3, "qb_pfield": 0.2, "qb_av": 7.0})
+        self.assertTrue(qv.call_args.kwargs.get("as_starter"))   # a full game as the starter
+
+    def test_neutral_without_data(self):
+        """No play-by-play or depth chart: the expected-starter defaults, nothing invented."""
+        with mock.patch("qb_avail.start_prob", side_effect=RuntimeError("no pbp")):
+            x = M.qb_avail_factors(object(), 2026, 12, "G1", "AAA", 4.0)
+        self.assertEqual(x, {"qb_ps": 1.0, "qb_pfield": None, "qb_av": 4.0})
+
+    def test_moved_qb(self):
+        with mock.patch("qb_avail.starter_team", return_value="BBB"):
+            self.assertEqual(M.qb_moved(object(), 2026, 10, "G1", "AAA"), "BBB")
+        with mock.patch("qb_avail.starter_team", return_value="AAA"):
+            self.assertIsNone(M.qb_moved(object(), 2026, 10, "G1", "AAA"))
+        with mock.patch("qb_avail.starter_team", return_value=None):
+            self.assertIsNone(M.qb_moved(object(), 2026, 10, "G1", "AAA"))
+        with mock.patch("qb_avail.starter_team", side_effect=KeyError("x")):
+            self.assertIsNone(M.qb_moved(object(), 2026, 10, "G1", "AAA"))
+
+    def test_packed_and_tracked_as_a_challenger(self):
+        for k in ("qb_ps", "qb_av", "qb_pfield", "moved_from"):
+            self.assertIn(k, M.PACK_KEYS)
+        grp = M.CHALLENGER_GROUPS["qb_avail"]
+        self.assertEqual(grp["positions"], ("QB",))
+        names = M.spec("own+qb_avail", "QB")[2]
+        self.assertIn("qb_ps", names)
+        self.assertIn("qb_own", names)          # the champion's factors stay
+        self.assertNotIn("qb_ps", M.FACTORS["QB"])   # not in the champion until it earns it
+
+
 class Board(unittest.TestCase):
     def test_matrix_values_drive_the_board(self):
         """With matrix values present, the board ranks on value x chance of
@@ -179,6 +218,18 @@ class Board(unittest.TestCase):
         self.assertEqual(p["6"]["healthy_pts"], 16.0)
         self.assertIn("p_play", [f["code"] for f in p["6"]["flags"]])
         self.assertTrue(p["1"]["matrix"]["factors"])
+
+    def test_qb_chance_of_playing_flag_names_its_basis(self):
+        """A QB's p_play is starter certainty (qb_avail), and the flag says so."""
+        inp = fixtures.inputs()
+        fake = {"11": {"healthy": 18.0, "p_play": 0.45, "value": 8.1, "base": 17.0, "intercept": 9.0, "factors": []}}
+        inp.matrix = object()
+        with mock.patch("matrix.live", return_value=(fake, {"rows": 1, "importance": {}, "choice": {}})):
+            b = model.build_board(inp)
+        p = {x["id"]: x for x in b["players"]}["11"]
+        self.assertEqual(p["exp_pts"], 8.1)
+        flag = next(f for f in p["flags"] if f["code"] == "p_play")
+        self.assertIn("depth chart", flag["text"])
 
     def test_matrix_failure_falls_back(self):
         inp = fixtures.inputs()

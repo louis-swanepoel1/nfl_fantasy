@@ -1,5 +1,54 @@
 # QB rushing, availability and surroundings (agent B)
 
+## Update: combined with agent A's change (e722726). Read this first.
+
+Agent A's change is two parts:
+- qb_proj's backup share now uses the median.
+- `matrix.Models.predict` gives any QB who isn't the expected starter `qb_own` as is.
+
+With that in place, the availability factors below add nothing measurable. These are the results on the rebuilt rows, rolling origin 2021–26, each row against the live design (A's hook on, moved QBs in):
+
+| Variant | Pooled gain ± SE | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| Live without A's hook | −0.063 ± 0.021 (−0.80%) | −0.120 | +0.011 | −0.046 | −0.033 | −0.088 | −0.138 |
+| `qb_av` + `qb_ps` with A's hook | +0.003 ± 0.009 (+0.04%) | −0.011 | +0.026 | +0.002 | −0.011 | +0.011 | +0.002 |
+| `qb_av` + `qb_ps`, no hook | −0.053 ± 0.027 | −0.157 | +0.031 | −0.015 | +0.023 | −0.098 | −0.145 |
+| A's hook only when p(start \| on) < 0.5 | −0.008 ± 0.005 | +0.014 | −0.009 | −0.007 | −0.025 | −0.015 | −0.006 |
+| The same, plus `qb_av` + `qb_ps` | +0.010 ± 0.013 (+0.13%) | +0.016 | +0.038 | −0.016 | +0.020 | +0.011 | −0.023 |
+| A's hook if p < 0.5, else a full game as the starter | +0.002 ± 0.015 | +0.018 | +0.008 | −0.025 | +0.033 | −0.008 | −0.033 |
+| `qb_av` in the hook when p < 0.5 | −0.086 ± 0.027 | −0.060 | +0.078 | −0.094 | −0.095 | −0.232 | −0.121 |
+
+**What this means:**
+- A's hook does the job `qb_av`/`qb_ps` did, more directly. It is the best combination.
+- `qb_av` and `qb_ps` stay out of the champion. They are registered as the challenger group `qb_avail`.
+- **Trade fix.** It is now in the rows: a QB listed first on another team's chart before kickoff gets that team's row. On the old rows it measured +0.007 ± 0.006 pooled (2026 +0.056); it touches only 3 rows, so it isn't statistically proven. It is kept as a data correction: a QB who starts for CIN is no longer projected as a CLE backup.
+- **Chance of playing.** QB `p_play` is now `p_field`. This doesn't affect MAE, which is graded on played games only.
+
+**Live own QB design against Sleeper** (rebuilt rows, this change in):
+
+| Season | Rows | Sleeper MAE | Our own MAE | Ours vs Sleeper |
+|---|---|---|---|---|
+| 2021 | 564 | 8.767 | 8.261 | +5.8% |
+| 2022 | 532 | 7.722 | 7.505 | +2.8% |
+| 2023 | 569 | 7.492 | 7.832 | −4.5% |
+| 2024 | 568 | 7.884 | 8.150 | −3.4% |
+| 2025 | 564 | 7.945 | 7.891 | +0.7% |
+| 2026 (Weeks 2–10) | 277 | 8.032 | 8.170 | −1.7% |
+| **Pooled** | | | | **+0.20% ± 1.0%** (level) |
+
+**What is integrated:**
+- **`matrix.py`:**
+  - `qb_avail_factors` adds `qb_ps`, `qb_av` and `qb_pfield` to QB rows.
+  - `qb_moved` checks for team changes, and the QB branch of `week_rows` builds the row for the new team, with `moved_from` recorded.
+  - QB `p_play` = `p_field`. It stays 0 when he's Out. It is capped by the status table for "IR (off report)", and for a live Sleeper status the nflverse report doesn't have yet.
+  - The new keys are added to `PACK_KEYS`, plus the challenger group `qb_avail`.
+- **`model.py`:** the QB chance-of-playing flag names its basis.
+- **`qb_proj.py`:** `project(..., as_starter=True)` and `qb_value(..., as_starter=True)`.
+- **`qb_avail.py`:** it now reads qb_proj's cached play-by-play aggregate, so there is no extra download at runtime.
+- **Rows:** rebuilt for 2020–2026 and repacked for 2020–2025.
+
+**Unchanged:** `FACTORS["QB"]` and A's hook.
+
 **Question:** our own QB projection (design "own") trails Sleeper's. How much of that comes from rushing, from who starts, and from the players around him, and what closes it?
 
 **Answer:**

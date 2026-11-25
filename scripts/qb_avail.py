@@ -219,15 +219,27 @@ class Avail:
 # ---------------------------------------------------------------------------
 # From the Universe (matrix.Universe)
 # ---------------------------------------------------------------------------
-def build(ctx, rush_pbp: dict, injuries: dict, schedule: list[dict]) -> Avail:
-    """rush_pbp: {season: qb_rush.aggregate()}; injuries: {season: nflverse injury rows}."""
-    from qb_rush import IV
-    from sources import num
+def games_from_qbproj(pbp: dict) -> dict:
+    """{(s, w, team): {gsis: (dropbacks, plays)}} from qb_proj's play-by-play aggregate
+    (plays = dropbacks + runs, kneel-downs included): who took the QB snaps."""
     games = {}
-    for s, agg in rush_pbp.items():
-        for key, m in agg["qb"].items():
+    for s, agg in pbp.items():
+        for key in set(agg["qb"]) | set(agg["run"]):
             wk, team = key.split("|")
-            games[(s, int(wk), team)] = {q: (v[IV["db"]], v[IV["plays"]]) for q, v in m.items() if v[IV["plays"]] > 0}
+            qb, run = agg["qb"].get(key, {}), agg["run"].get(key, {})
+            m = {}
+            for q in set(qb) | set(run):
+                db = qb[q][0] if q in qb else 0.0
+                plays = db + (run[q][0] if q in run else 0.0)
+                if plays > 0:
+                    m[q] = (db, plays)
+            games[(s, int(wk), team)] = m
+    return games
+
+
+def build(ctx, games: dict, injuries: dict, schedule: list[dict]) -> Avail:
+    """games: games_from_qbproj(qb_proj pbp aggregates); injuries: {season: nflverse injury rows}."""
+    from sources import num
     practice = {}
     for s, rows in injuries.items():
         for r in rows:
@@ -248,14 +260,15 @@ _CACHE: dict = {}
 def avail_for(U) -> Avail:
     if id(U) not in _CACHE:
         import qb_context
-        import qb_rush
+        import qb_proj
         pbp = {}
         for s in U.raw:
             try:
-                pbp[s] = qb_rush.pbp_games(U.f, s, U.current)
+                pbp[s] = qb_proj.pbp_games(U.f, s, U.current)   # the same cached aggregate qb_proj uses
             except Exception:  # noqa: BLE001 - a missing season has no history
                 continue
-        _CACHE[id(U)] = build(qb_context.context_for(U), pbp, {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule)
+        _CACHE[id(U)] = build(qb_context.context_for(U), games_from_qbproj(pbp),
+                              {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule)
     return _CACHE[id(U)]
 
 
