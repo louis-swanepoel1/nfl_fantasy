@@ -2,10 +2,13 @@ name: Build board and deploy Pages
 
 on:
   schedule:
-    # Every 3 hours Thursday to Monday (UTC), plus once a day Tuesday and
-    # Wednesday for injury reports and the odd Wednesday game.
-    - cron: "17 */3 * * 0,1,4,5,6"
-    - cron: "17 6 * * 2,3"
+    # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST). Every 3 hours
+    # Thursday to Monday at :10 past 01, 04, ... 22 UTC, which puts a build about an
+    # hour after each waiver run (16:10 UTC) and one every morning (04:10 UTC =
+    # 06:10 SAST). Tuesday and Wednesday: the morning build and one an hour after
+    # Wednesday's main run. 44 builds a week (was 42).
+    - cron: "10 1-22/3 * * 0,1,4,5,6"
+    - cron: "10 4,16 * * 2,3"
   push:
     branches: [main]
   pull_request:

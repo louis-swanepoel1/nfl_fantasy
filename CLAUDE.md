@@ -84,9 +84,9 @@ Every free signal goes into one matrix per position; its weights come from what 
 - One static page on GitHub Pages, readable on a phone, with two views:
   - **This week:** every rostered player with slot, opponent, kickoff (SAST), injury status, target share (last 4), team spread and total, expected targets and flags. Then a suggested lineup and late-swap notes.
   - **Byes and playoffs:** a Weeks 12–17 grid showing bye clashes and playoff opponents.
-- A Python script builds `data/board.json`. A scheduled GitHub Action runs it every few hours from Thursday to Monday. The page only reads that file.
+- A Python script builds `data/board.json`. A scheduled GitHub Action runs it every 3 hours from Thursday to Monday at :10 past 01, 04, … 22 UTC. That puts a build about an hour after each waiver run (16:10 UTC) and one every morning (04:10 UTC = 06:10 SAST). Tuesday and Wednesday get a morning build plus one an hour after the run: 44 builds a week, within the free Actions minutes. The page only reads that file.
 - `config.json` holds the league ID and my roster ID (11, "Questionable at Best"). No secrets are needed.
-- Some weeks start before Thursday (Week 12 of 2026 opens on Wednesday). The Action also runs once a day on Tuesday and Wednesday.
+- Some weeks start before Thursday (Week 12 of 2026 opens on Wednesday), which the Tuesday/Wednesday builds cover.
 
 ## Acceptance test
 Replay Week 11 of 2026 using data from before kickoff. The board must surface what we missed:
@@ -179,7 +179,12 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - Sleeper's QB files carry timestamps after kickoff, so its edge on surprise starts may include late news.
 - **Own QB projection:** `scripts/qb_proj.py` builds QBs from attempts, efficiency and rushing. It is 4.5–6.8% more accurate than our previous own QB model and still ~4.8% behind Sleeper, so it runs as a challenger.
 - **Known biases (2021–26, `reports/calibration.md`):** Sleeper over-projects the top of the QB range (25+: −2.9 ± 0.9) and TE range (15–20: −2.3 ± 0.7); players projected under 3 average more than projected because the distribution is skewed. Draft capital adds nothing except perhaps a small TE effect (a challenger).
-- **Who can be added now:** from the kickoff of a week's last game until the next waiver run, nobody is a free agent: every add is a claim. Otherwise a player locks to waivers once his game kicks off, and a dropped player waits until the next run.
+- **Who can be added now (daily waivers, Sleeper `daily_waivers` on):**
+  - Nobody is a free agent: every add is a claim processed at the next daily run (07:00 Pacific, 17:06 SAST), until the week's last game.
+  - A claim only helps this week at a run before his game kicks off; the board lists those runs per player.
+  - Exception: on a player's game day, once that day's run has gone through, he's a free add until his kickoff (a Sunday 20:00 SAST player is free after Sunday's 17:06 run).
+  - "Your moves" plans the later runs too. For each next run it lists the claims to repeat if today's fail, the ones that are now too late, and the next-best non-bench players still claimable (`waivers.later_runs`).
+  - Without daily waivers, the old rule applies: nobody is free from the kickoff of the week's last game until the next run; otherwise a player locks once his game kicks off.
 - **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
 
 ## Weekly wrap (`scripts/wrap.py`)

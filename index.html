@@ -677,13 +677,20 @@ function planCard(P, w) {
   const outs = (P.outcomes || []).length ? `<details class="plain"><summary>What you end up with</summary>
       <table class="mini"><tr><th>If</th><th>Start DEF</th><th>Week</th></tr>${P.outcomes.map(o => `<tr><td>${esc(o.if)}<div class="meta">${esc(o.roster || "")}</div></td>
         <td class="num">${esc(o.start_def ?? "–")}</td><td class="num">${n1(o.week_pts)}</td></tr>`).join("")}</table></details>` : "";
+  // Daily waivers: what to claim at the next runs if today's claims fail (waivers.plan.later_runs).
+  const later = (P.later_runs || []).length ? `<details class="plain"${steps.length ? "" : " open"}><summary>If a claim fails</summary>${P.later_runs.map(r => `
+      <div class="item"><b>${esc(r.run_sast || "Next run")}</b>
+        ${(r.retry || []).length ? `<div class="meta">Claim again: ${r.retry.map(x => `${esc(x.name)} ${money(x.bid)}${x.drop ? ` (drop ${esc(x.drop)})` : ""}`).join(", ")}</div>` : ""}
+        ${(r.too_late || []).length ? `<div class="meta">Too late (his game will have started): ${r.too_late.map(esc).join(", ")}</div>` : ""}
+        ${(r.alternatives || []).length ? `<div class="meta">Or instead: ${r.alternatives.map(x => `${esc(x.name)} ${esc(x.pos || "")} ${money(x.bid)} (drop ${esc(x.drop)})`).join(", ")}</div>` : ""}</div>`).join("")}
+      <p class="legend">Daily waivers: every add is a claim at a daily run until the week's last game. On a player's game day, after that day's run, he's a free add until his kickoff.</p></details>` : "";
   const notes = (P.notes || []).length ? about(P.notes.map(esc).join(" "), "How claims are processed") : "";
   return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">claims run ${esc(P.run_sast || (w.timing && w.timing.next_run_sast) || "–")} SAST</span></div>
     <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
     ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : `<p class="empty">No moves this week: nobody available beats your roster by enough.</p>`}
-    ${outs}${notes}</section>`;
+    ${outs}${later}${notes}</section>`;
 }
 
 // Without a backend plan: the best target and K/DEF advice, so the tab still leads with a decision.
