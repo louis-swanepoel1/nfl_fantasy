@@ -143,6 +143,32 @@ class DataPolicy(unittest.TestCase):
         self.assertEqual(noise[4], [])
         self.assertTrue(any("Back B" in n for n in noise[5]))
 
+    def test_only_a_higher_ranked_teammate_inflates_a_role(self):
+        """WR1 out: the WR2's jump is inflated. WR3 out: the WR1's week is a normal week
+        (McConkey, Week 11 of 2026: a fringe receiver out didn't inflate him)."""
+        from types import SimpleNamespace
+        def wk(one, two, three):
+            return [{"player_id": pid, "player_display_name": pid, "position": "WR", "team": "T", "carries": 0, "targets": t}
+                    for pid, t in (("WR1", one), ("WR2", two), ("WR3", three)) if t is not None]
+        weeks = {1: wk(9, 6, 5), 2: wk(9, 6, 5), 3: wk(9, 6, 5), 4: wk(9, 6, 5),
+                 5: wk(12, 7, None),   # WR3 out: WR1 up a little
+                 6: wk(None, 11, 6)}   # WR1 out: WR2 jumps
+        def make():
+            return SimpleNamespace(team={("T", w): {"tgt": 30, "car": 20} for w in weeks},
+                                   by_team_week={("T", w): r for w, r in weeks.items()},
+                                   rows={pid: {w: x for w, r in weeks.items() for x in r if x["player_id"] == pid}
+                                         for pid in ("WR1", "WR2", "WR3")}, snap={}, _core={})
+        def games(pid):
+            return [{"week": w, "team": "T", "healthy": True, "team_att": 30, "row": {"position": "WR"}, "carry_share": 0.0,
+                     "share": next((x["targets"] for x in weeks[w] if x["player_id"] == pid), 0) / 30}
+                    for w in sorted(weeks, reverse=True) if any(x["player_id"] == pid for x in weeks[w])]
+        g1 = games("WR1")
+        model._mark_noise(make(), g1, "WR1", "T", 7)
+        self.assertEqual({g["week"]: g["noise"] for g in g1}[5], [])
+        g2 = games("WR2")
+        model._mark_noise(make(), g2, "WR2", "T", 7)
+        self.assertTrue(any("WR1" in n for n in {g["week"]: g["noise"] for g in g2}[6]))
+
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["8"]  # one 2026 game
@@ -174,9 +200,16 @@ class Rules(unittest.TestCase):
         self.assertIn("volume_risk", self.codes("3"))
         self.assertNotIn("volume_risk", self.codes("1"))
 
-    def test_rule3_big_pass_game_left_out(self):
-        self.assertNotIn(3, self.p["1"]["window_weeks"])
+    def test_rule3_big_pass_game_down_weighted(self):
+        """A 45+ pass game stays in the window at NOISE_WEIGHT of a normal game's weight."""
+        p = self.p["1"]
+        self.assertIn(3, p["window_weeks"])
+        i3, i4 = p["window_weeks"].index(3), p["window_weeks"].index(4)
+        self.assertLess(p["window_weights"][i3], p["window_weights"][i4] * model.NOISE_WEIGHT * 1.6)
         self.assertIn("noise", self.codes("1"))
+        with mock.patch.object(model, "NOISE_WEIGHT", 0.0):      # 0 = left out, as before
+            old = next(x for x in build_board(fixtures.inputs())["players"] if x["id"] == "1")
+        self.assertNotIn(3, old["window_weeks"])
 
     def test_rule4_left_hurt_game_left_out(self):
         # Deuce played 30% in Week 2 and missed Week 3.
