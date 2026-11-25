@@ -571,6 +571,13 @@ class Accuracy(unittest.TestCase):
             self.assertAlmostEqual(a["positions"]["WR"]["pct_better"], 2.4)
             self.assertFalse(a["positions"]["QB"]["uses_sleeper"])
             self.assertLess(a["positions"]["QB"]["pct_better"], 0)   # ours, even when behind, and said so
+            self.assertNotIn("own_model_pct_pooled", a["positions"]["WR"])   # no own_model.json: nothing claimed
+            (root / "own_model.json").write_text(json.dumps({"tables": {"own_model_vs_sleeper": {
+                "WR": {"seasons": {"2026": {"pct": 0.0163}}, "pooled": {"pct": 0.0193, "z": 4.3}}}}}))
+            a = model.accuracy_block(2026, root)
+            self.assertAlmostEqual(a["positions"]["WR"]["own_model_pct"], 1.6)
+            self.assertAlmostEqual(a["positions"]["WR"]["own_model_pct_pooled"], 1.9)
+            self.assertNotIn("own_model_pct", a["positions"]["QB"])
             self.assertIsNone(model.accuracy_block(2026, root / "missing"))
 
     def test_no_position_runs_on_sleepers_number_alone(self):

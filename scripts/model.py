@@ -713,6 +713,20 @@ def accuracy_block(season: int, root: Path | None = None) -> dict | None:
                     "own_mae": own, "own_pct_better": round(100 * (sl - own) / sl, 1) if own and sl else None,
                     "design": M.DESIGN_NOTES.get(design.split("+")[0], design),
                     "uses_sleeper": design.split("+")[0] in ("raw_sleeper", "sleeper")}
+    # Our own projection with no Sleeper input (scripts/own_model.py), rolling origin
+    # 2021-26 against Sleeper's projection on identical rows (reports/own_model.json).
+    try:
+        om = json.loads((root / "own_model.json").read_text())
+        tab = (om.get("tables") or {}).get("own_model_vs_sleeper") or {}
+        for pos, a in out.items():
+            t = tab.get(pos) or {}
+            cur = (t.get("seasons") or {}).get(str(season)) or {}
+            if t.get("pooled"):
+                a["own_model_pct"] = round(100 * cur["pct"], 1) if cur.get("pct") is not None else None
+                a["own_model_pct_pooled"] = round(100 * t["pooled"]["pct"], 1)
+                a["own_model_z_pooled"] = t["pooled"].get("z")
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     return {"season": sel.get("confirm_season") or season, "weeks": sel.get("confirm_weeks", "2-10"),
             "source": "untouched weeks", "positions": out} if out else None
 
