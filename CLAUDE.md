@@ -130,7 +130,11 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - The effect is real and large: a top-5 vs a bottom-5 QB is worth about +2.7 PPR a game to a 25%-share WR (+1.6 from points per target, +1.1 from volume).
   - Case studies: JSN 14.7 → 21.2 PPR a game from Geno Smith to Darnold, of which the QB explains about +1; Smith 1.80 → 0.76 points per target with Milton.
   - It doesn't make projections more accurate across 2021–26: recent numbers and Sleeper's projection already carry it. So it's shown on every receiver's card (the QB's percentile among starters and his points effect) and runs as challenger groups `qb_quality` and `qb_up`, with no weight.
-  - Sleeper under-reacts to QB upgrades (WRs 1.15×, RBs 1.27× its projection after one), but those rows are too rare to move the error.
+  - Sleeper under-reacts to QB upgrades (WRs 1.18×, RBs 1.38× its projection after one); our board doesn't (0.99× WR, 1.10× RB), so upgrades get no adjustment. Applying Sleeper's gap to our board would over-project by ~14%.
+  - **QB downgrade layer** (`qb_quality.qb_upgrade_adj`, `data/qb_upgrade_params.json`, `reports/qb_upgrade.md`): our board over-projects after a downgrade (RB 0.90×, WR 0.94×). So RB and WR projections get mult = 1 + b × QB drop, when the drop is 0.08+ on the QB index.
+    - b is shrunk by its evidence (an estimate at 2 SE keeps 80%) and fitted rolling-origin on actual points; mult is capped at 0.85–1.30.
+    - It cuts the bias on those rows (RB −0.60 → −0.33 pts) without hurting all-rows error. Small and rare (about 1 row in 8).
+    - It shows as "QB downgrade −8%: Milton in for Hurts" among the board's situational adjustments.
   - QBs who take over mid-season don't measurably improve over their first starts (`reports/qb_change.md`).
 - **QBs who aren't the expected starter (Nov 2026, `reports/qb_passing.md`, `reports/qb_rushing.md`):** most of our QB gap to Sleeper is backups and surprise starts, not passing or rushing. Our expected starters on full games were already better than Sleeper's pooled over 2021–26.
   - A non-starter now gets his backup share of a full game: the weighted median of actual ÷ projection, 0.09 with no starter news and 0.68 when the starter is Questionable. That's +1.4% pooled 2021–26, every season.

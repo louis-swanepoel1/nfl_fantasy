@@ -1092,6 +1092,7 @@ ADJ_GROUPS = {
     "Matchup": ("opp_allowed",),
     "Injuries around him": ("vacated", "rec_out"),
     "Weather": ("wind", "cold"),
+    "QB change": ("qb_change",),
 }
 
 
@@ -1122,6 +1123,8 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
             detail = f"opponent allows {vals['opp_allowed']:.2f}x average to the position"
         elif label == "Injuries around him":
             detail = f"{p:+.1f} pts from teammates out"
+        elif label == "QB change":
+            detail = next((f["label"] for f in factors if f["factor"] == "qb_change"), "")
         elif label == "Weather" and "wind" in vals:
             detail = f"wind {vals['wind']:.0f} mph"
         out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail})
