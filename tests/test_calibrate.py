@@ -80,8 +80,7 @@ class Parity(unittest.TestCase):
         s, w = 2025, 7
         train = (self.D.season < s) | ((self.D.season == s) & (self.D.week < w))
         models = M.Models([r for r, k in zip(self.rows, train) if k], s)
-        # calibrate.py fits the uncalibrated "own" design (matrix.CALIBRATE_OWN adds a
-        # median offset per projection bin on top, which calibrate doesn't model).
+        # Without the median calibration (CALIBRATE_OWN off), the plain fits match too.
         mock.patch.object(M, "CALIBRATE_OWN", False).start()
         self.addCleanup(mock.patch.stopall)
         for design in ("all", "own", "sleeper", "raw_sleeper", "raw_model", "split"):
@@ -90,6 +89,38 @@ class Parity(unittest.TestCase):
             self.assertGreater(len(idx), 20)
             for i in idx:
                 self.assertAlmostEqual(got[i], models.predict(self.rows[i], design)[0], places=8)
+
+    def test_own_designs_median_calibration_matches_models_predict(self):
+        """With matrix.CALIBRATE_OWN on (the live setting), the "own" designs add a
+        median offset per (position, projection bin) from the training rows: walk()
+        reproduces Models.predict exactly, for every design."""
+        self.assertTrue(M.CALIBRATE_OWN)
+        rows = synth(per_week=90, seed=3)
+        for k, r in enumerate(rows):        # skewed points: the median sits below the mean
+            if r["actual"] is not None:
+                r["actual"] = round(r["actual"] ** 1.3 / 3, 2)
+            if r["pos"] == "QB":            # some backups: qb_proj.own_value's hook
+                r["qb_own"] = r["sleeper"] * 0.9
+                r["qb_start"] = 0.0 if k % 5 == 0 else 1.0
+        D = C.Data(rows)
+        s, w = 2025, 8
+        train = (D.season < s) | ((D.season == s) & (D.week < w))
+        models = M.Models([r for r, k in zip(rows, train) if k], s)
+        moved = 0
+        for design in ("own", "own_split", "all", "split", "raw_model"):
+            got = C.walk(D, s, {"m": C.design_fn(design)}, weeks=[w])["m"]
+            idx = np.where(~np.isnan(got))[0]
+            self.assertGreater(len(idx), 20)
+            for i in idx:
+                want, contrib, _ = models.predict(rows[i], design)
+                self.assertAlmostEqual(got[i], want, places=8, msg=design)
+                moved += any(c["factor"] == "calib" for c in contrib)
+        self.assertGreater(moved, 20)       # the offsets were really applied
+        got = C.walk(D, s, {"m": C.design_fn("own")}, weeks=[w])["m"]
+        backups = [i for i in np.where(~np.isnan(got))[0] if rows[i]["pos"] == "QB" and rows[i]["qb_start"] == 0.0]
+        self.assertTrue(backups)
+        for i in backups:
+            self.assertAlmostEqual(got[i], rows[i]["qb_own"])
 
 
 @NEEDS_NUMPY

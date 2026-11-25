@@ -572,9 +572,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     # Hold, don't drop, a player whose team starts a new QB this week: wait a game to
     # see what the change does to his role (Warren, Week 12 of 2026: Richardson in).
+    # "New" = his first start for the team in the last six games; a QB with a start
+    # already (Milton, PHI) is judged on the games he's played with him.
     held = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"],
              "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
-            for p in my_skill if (p.get("qb") or {}).get("new_qb")]
+            for p in my_skill if (p.get("qb") or {}).get("new_qb") and not (p.get("qb") or {}).get("starts")]
     held_ids = {h["player_id"] for h in held}
     drops = sorted([p for p in my_skill if can_drop(p) and p["id"] not in held_ids], key=lambda p: p["ros"]["value"])
     drop_rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
@@ -762,7 +764,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
         "held": held,
-        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:8],
+        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:12],
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),
         "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),

@@ -192,5 +192,103 @@ class FromUniverse(unittest.TestCase):
             self.assertEqual(Q.qb_value(U, 2026, 12, "QB-BBB", "BBB")["pts"], out["QB-BBB"]["pts"])
 
 
+class Passing(unittest.TestCase):
+    """Options studied in scripts/qb_pass_eval.py (reports/qb_passing.md)."""
+
+    def setUp(self):
+        self.saved = {k: getattr(Q, k) for k in ("BACKUP_STAT", "DRIFT_K", "YDS_IMPLIED_EXP", "HALF_LIFE")}
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            setattr(Q, k, v)
+
+    def test_weighted_median(self):
+        self.assertEqual(Q._wmedian([(0.0, 1), (1.0, 1), (5.0, 1)]), 1.0)
+        self.assertEqual(Q._wmedian([(0.0, 3), (1.0, 1), (5.0, 1)]), 0.0)
+        self.assertEqual(Q._wmedian([(0.0, 1), (2.0, 10)]), 2.0)
+
+    def _with_backups(self):
+        """Every team has a backup who, in 2023-25, mostly comes in only to kneel and once in
+        a while plays a full game: the typical backup line is near zero."""
+        pbp, stats, schedule = league()
+        rnd = random.Random(3)
+        for s in (2023, 2024, 2025):
+            for key in list(pbp[s]["qb"]):
+                team = key.split("|")[1]
+                if rnd.random() < 0.15:
+                    pbp[s]["qb"][key][f"BK-{team}"] = pvec(db=34, ypa=6.5)
+                else:
+                    pbp[s]["run"][key][f"BK-{team}"] = [2, -2, 0, 0, 0, 0]
+        return Q.QBProjector(pbp, stats, schedule, SCORING, starter=lambda t, s, w: f"QB-{t}")
+
+    def test_median_backup_share_is_below_the_mean_share(self):
+        Q.BACKUP_STAT = "mean"
+        mean = self._with_backups().calibration(2026)["_backup_share"]["all"]
+        Q.BACKUP_STAT = "median"
+        pj = self._with_backups()
+        med = pj.calibration(2026)["_backup_share"]["all"]
+        self.assertLess(med, mean)
+        self.assertLess(med, 0.1)        # most backups who got in only knelt
+        self.assertGreater(mean, 0.05)   # the full games pull the mean share up
+        back = pj.project("BK-BBB", "BBB", 2026, 12)
+        self.assertEqual(back["role"], "backup")
+        self.assertLess(back["pts"], pj.project("QB-BBB", "BBB", 2026, 12)["pts"])
+
+    def test_own_value_hook(self):
+        self.assertEqual(Q.own_value({"pos": "QB", "qb_start": 1.0, "qb_own": 3.0}, 18.0), 18.0)
+        self.assertEqual(Q.own_value({"pos": "QB", "qb_start": 0.0, "qb_own": 3.0}, 9.0), 3.0)
+        self.assertEqual(Q.own_value({"pos": "QB", "qb_start": 0.0, "qb_own": -1.0}, 9.0), 0.0)
+        self.assertEqual(Q.own_value({"pos": "QB", "qb_start": 0.0}, 9.0), 9.0)      # nothing to use
+        self.assertEqual(Q.own_value({"pos": "WR", "qb_start": 0.0, "qb_own": 3.0}, 9.0), 9.0)
+
+    def test_components_add_up(self):
+        p = projector().project("QB-BBB", "BBB", 2026, 12)
+        c = Q.component_points(p)
+        self.assertEqual(set(c), set(Q.COMPONENTS))
+        self.assertAlmostEqual(sum(c.values()), p["pts"], delta=0.05)
+        self.assertEqual(sum(Q.component_points(None, 14.0).values()), 14.0)
+
+    def test_yards_scale_with_implied_points_only_when_on(self):
+        pj = projector()
+        opp = opponent(pj, "BBB")
+        out = {}
+        for e in (0.0, 1.0):
+            Q.YDS_IMPLIED_EXP = e
+            for sp, tot in ((7.0, 50.0), (-7.0, 38.0)):
+                pj.games[(2026, 12, "BBB")] = (opp, sp, tot)
+                p = pj.project("QB-BBB", "BBB", 2026, 12, raw=True)
+                out[(e, sp)] = p["stats"]["pass_yd"] / p["stats"]["pass_att"]
+        self.assertAlmostEqual(out[(0.0, 7.0)], out[(0.0, -7.0)], places=6)
+        self.assertGreater(out[(1.0, 7.0)], out[(1.0, -7.0)] * 1.2)
+
+    def test_season_drift_is_point_in_time(self):
+        Q.DRIFT_K = 16.0
+        before = projector().project("QB-BBB", "BBB", 2026, 12)
+        pbp, stats, schedule = league(with_future=True)
+        for k in list(pbp[2026]["qb"]):
+            if int(k.split("|")[0]) >= 12:
+                pbp[2026]["qb"][k] = {q: pvec(db=60, ypa=12.0, tdr=0.1) for q in pbp[2026]["qb"][k]}
+        later = Q.QBProjector(pbp, stats, schedule, SCORING, starter=lambda t, s, w: f"QB-{t}")
+        self.assertEqual(later.project("QB-BBB", "BBB", 2026, 12)["pts"], before["pts"])
+        dr = later.drift(2026, 12)
+        self.assertTrue(dr and all(0.7 < v < 1.3 for v in dr.values()))   # stationary league: near 1
+
+    def test_recency_decay_weights_recent_games_more(self):
+        pj = projector()
+        Q.HALF_LIFE = None
+        flat = pj.project("QB-BBB", "BBB", 2026, 12, raw=True)["stats"]["pass_yd"]
+        # his latest game was a monster: with a half-life it moves the projection more
+        q = pj.qb["QB-BBB"]
+        last = max(range(len(q)), key=lambda i: (q[i][0], q[i][1]) if (q[i][0], q[i][1]) < (2026, 12) else (0, 0))
+        gs, gw, t, pv, rv = q[last]
+        q[last] = (gs, gw, t, pvec(db=60, ypa=12.0), rv)
+        pj._prior.clear(); pj._vol.clear()
+        flat2 = pj.project("QB-BBB", "BBB", 2026, 12, raw=True)["stats"]["pass_yd"]
+        Q.HALF_LIFE = 4
+        decayed = pj.project("QB-BBB", "BBB", 2026, 12, raw=True)["stats"]["pass_yd"]
+        self.assertGreater(flat2, flat)
+        self.assertGreater(decayed, flat2)
+
+
 if __name__ == "__main__":
     unittest.main()

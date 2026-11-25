@@ -1,54 +1,238 @@
 """Step 2 of choosing the decision matrix: the design per position.
 
-Every design in matrix.DESIGNS is scored walk-forward on the selection
-season (last season). Each position takes the design with the lowest error
-there; the choice is then scored, untouched, on the current season.
+Rolling origin (scripts/protocol.py). Every design in matrix.DESIGNS is
+predicted walk-forward on every season 2020-2026 (each week fitted only on
+earlier weeks; "helped" uses, in each season, the factors select_factors.py
+chose on the seasons before it). For each season Y from 2021, the design per
+position is chosen ONLY on seasons before Y (protocol.choose: lowest error
+pooled, each season equal weight, and not beaten in a majority of them), then
+scored on Y. The live board's design (2026) is chosen on 2021-2025, and a
+change from the design in use must also clear protocol.adopt over 2021-2026.
 
-    python scripts/select_design.py
-Writes reports/design_selection.json, which matrix.live() reads.
+A design that is only Sleeper's number (raw_sleeper, sleeper) is scored as the
+benchmark but never chosen.
+
+    python scripts/select_factors.py && python scripts/select_design.py   # ~15 minutes, numpy
+Writes reports/design_selection.json (matrix.load_selection reads "choice"
+and "helped") and the "designs" and "challengers" sections of reports/protocol.json
+(the multi-season evidence challengers.py needs before any promotion).
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+import time
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import calibrate as C  # noqa: E402
 import matrix as M  # noqa: E402
-from sources import ROOT, Fetcher  # noqa: E402
+import protocol as P  # noqa: E402
+import select_factors as SF  # noqa: E402
+from sources import ROOT  # noqa: E402
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
-# Every position runs on our own prediction: Sleeper's projection may be one factor
-# among many, but a design that is only Sleeper's number (as is, or recalibrated)
-# is never chosen. They're still scored, as the benchmark.
-SLEEPER_ONLY = {"raw_sleeper", "sleeper"}
+SLEEPER_ONLY = P.SLEEPER_ONLY
 CANDIDATES = [d for d in M.DESIGNS if d not in SLEEPER_ONLY]
+SEASONS = list(range(P.FIRST_SEASON, P.CURRENT + 1))
+TARGETS = list(range(P.FIRST_SCORED, P.CURRENT + 1))
+PROTOCOL_OUT = ROOT / "reports" / "protocol.json"
+
+
+def save_section(section: str, data, path: Path = PROTOCOL_OUT) -> None:
+    out = json.loads(path.read_text()) if path.exists() else {}
+    out[section] = data
+    path.write_text(json.dumps(out, indent=1, default=str))
+
+
+def _r(x, k=4):
+    return None if x is None else round(float(x), k)
+
+
+def rolling_choices(tab: dict, pooling: str | None = None) -> dict:
+    """{Y: {pos: choose(...)}}: season Y's design chosen on the seasons before it."""
+    out = {}
+    for Y in TARGETS:
+        out[Y] = {}
+        for p in POSITIONS:
+            sel = P.selection_seasons(Y, tab[p]["n"])
+            out[Y][p] = P.choose(tab[p]["mae"], tab[p]["beats"], sel, CANDIDATES, Y, pooling)
+    return out
+
+
+def old_choices(tab_old: dict) -> dict:
+    """The old protocol: lowest error on last season alone."""
+    out = {}
+    for Y in TARGETS:
+        out[Y] = {}
+        for p in POSITIONS:
+            mae = tab_old[Y][p]["mae"]
+            have = [d for d in CANDIDATES if mae.get(d, {}).get(Y - 1) is not None]
+            out[Y][p] = min(have, key=lambda d: mae[d][Y - 1]) if have else "all"
+    return out
+
+
+def score_protocol(D, pred, bench, mask, label_b="protocol") -> dict:
+    """Per season and position, plus pooled (equal weights over 2021-2026): gain of `pred` over `bench`."""
+    out = {}
+    for p in POSITIONS + ("ALL",):
+        m = mask & ((D.pos == p) if p != "ALL" else True)
+        per = C.by_season(D, bench, pred, m, TARGETS)
+        out[p] = {"seasons": {Y: per[Y] for Y in TARGETS},
+                  "pooled": P.pooled({Y: d for Y, d in per.items() if d.get("n")})}
+    return out
+
+
+def build(D, fsel: dict, previous: dict, challengers: bool = True, log=print) -> dict:
+    t = time.time()
+    fixed = [d for d in M.DESIGNS if d != "helped"]
+    preds = C.walk_seasons(D, {d: C.design_fn(d) for d in fixed}, SEASONS)
+    roll = {**{s: {} for s in SEASONS}, **fsel["rolling"]}
+    roll_pol = {**{s: {} for s in SEASONS}, **fsel["rolling_policy"]}
+    preds["helped"] = C.walk_seasons(D, lambda s: {"helped": C.design_fn("helped", roll[s])}, SEASONS)["helped"]
+    pol = dict(preds)
+    pol["helped"] = C.walk_seasons(D, lambda s: {"helped": C.design_fn("helped", roll_pol[s])}, SEASONS)["helped"]
+    log(f"designs walked ({time.time() - t:.0f}s)")
+    tab = C.design_tables(D, preds, SEASONS, M.DESIGNS)
+    tab_pol = C.design_tables(D, pol, SEASONS, M.DESIGNS)
+    # Old protocol: factors and design chosen on last season alone.
+    tab_old, old_helped = {}, np.full(D.n, np.nan)
+    for Y in TARGETS:
+        h = C.walk_seasons(D, {"h": C.design_fn("helped", fsel["last_season_only"].get(Y, {}))}, [Y - 1, Y])["h"]
+        pr = dict(preds, helped=h)
+        tab_old[Y] = C.design_tables(D, pr, [Y - 1], M.DESIGNS)
+        k = D.season == Y
+        old_helped[k] = h[k]
+    log(f"old protocol walked ({time.time() - t:.0f}s)")
+
+    rc = rolling_choices(tab)
+    rc_pol = rolling_choices(tab_pol, "policy")
+    oc = old_choices(tab_old)
+    proto = C.splice(D, preds, {Y: {p: rc[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS})
+    proto_pol = C.splice(D, pol, {Y: {p: rc_pol[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS})
+    old_preds = dict(preds, helped=old_helped)
+    old = C.splice(D, old_preds, {Y: oc[Y] for Y in TARGETS})
+    sleeper = preds["raw_sleeper"]
+    own_best = C.splice(D, preds, {Y: {p: min(("own", "own_split"),
+                                               key=lambda d: rc[Y][p]["pooled"].get(d, 9e9)) for p in POSITIONS}
+                                   for Y in TARGETS})
+    mask = (D.graded & np.isin(D.season, TARGETS) & ~np.isnan(proto) & ~np.isnan(old) & ~np.isnan(sleeper)
+            & ~np.isnan(proto_pol))
+    scores = {"protocol_vs_sleeper": score_protocol(D, proto, sleeper, mask),
+              "protocol_vs_last_season_only": score_protocol(D, proto, old, mask),
+              "policy_pooling_vs_equal": score_protocol(D, proto_pol, proto, mask),
+              "own_vs_sleeper": score_protocol(D, own_best, sleeper, mask & ~np.isnan(own_best)),
+              "last_season_only_vs_sleeper": score_protocol(D, old, sleeper, mask)}
+
+    # Live: chosen on 2021-2025; a change from the design in use must clear the adoption rule.
+    live = rc[P.CURRENT]
+    choice, adoption = {}, {}
+    for p in POSITIONS:
+        new, prev = live[p]["choice"], previous.get(p)
+        if prev is None or prev == new or prev not in preds:
+            choice[p] = new
+            continue
+        per = {s: d for s, d in tab[p]["beats"][(prev, new)].items() if s in TARGETS}
+        verdict = P.adopt(per)
+        adoption[p] = {"from": prev, "to": new, **verdict}
+        choice[p] = new if verdict["adopt"] else prev
+    log(f"live: selected {({p: live[p]['choice'] for p in POSITIONS})}, in use {choice}")
+
+    # 2026, untouched by its own selection: the board's accuracy note.
+    confirm = {}
+    for p in POSITIONS:
+        m = tab[p]["mask"] & (D.season == P.CURRENT)
+        if not m.any():
+            continue
+        for d in M.DESIGNS:
+            confirm.setdefault(d, {})[p] = {"n": int(m.sum()), "mae": _r(np.abs(preds[d][m] - D.actual[m]).mean(), 3)}
+        confirm.setdefault("chosen", {})[p] = confirm[choice[p]][p]
+        confirm.setdefault("sleeper", {})[p] = confirm["raw_sleeper"][p]
+        confirm.setdefault("old", {})[p] = confirm["raw_model"][p]
+
+    def table(tb):
+        return {p: {"n": {s: tb[p]["n"].get(s) for s in SEASONS},
+                    "mae": {d: {s: _r(v) for s, v in tb[p]["mae"][d].items()} for d in M.DESIGNS},
+                    "vs_sleeper": {d: {s: tb[p]["beats"][("raw_sleeper", d)].get(s) for s in SEASONS}
+                                   for d in M.DESIGNS if d != "raw_sleeper"}}
+                for p in POSITIONS}
+
+    out = {
+        "protocol": ("rolling origin: each season 2021-2026 predicted walk-forward, its factors and designs chosen "
+                     "only on seasons before it (scripts/protocol.py)"),
+        "selection_season": f"{P.selection_seasons(P.CURRENT)[0]}-{P.selection_seasons(P.CURRENT)[-1]}",
+        "selection_seasons": P.selection_seasons(P.CURRENT),
+        "confirm_season": P.CURRENT, "confirm_weeks": f"2-{C.proto_weeks(P.CURRENT)[-1]}",
+        "pooling": P.POOLING,
+        "choice": choice, "selected": {p: live[p]["choice"] for p in POSITIONS}, "previous": previous,
+        "adoption": adoption,
+        "helped": {k: {"keep": v["keep"], "helps_by": v.get("helps_by"), "seasons_hurt": v.get("seasons_hurt")}
+                   for k, v in fsel["factors"].items()},
+        "rule": ("Sleeper-only designs (raw_sleeper, sleeper) are scored as the benchmark but never chosen. "
+                 "Choice for season Y: lowest MAE pooled over the seasons before Y (equal weights), not beaten "
+                 "(by >1 SE) in a majority of them. A change from the design in use must win pooled over 2021-2026 "
+                 "by >2 SE and >=0.5%, win or tie in 4+ of 6 seasons and not be worse on 2026."),
+        "selection": {p: {"pooled_mae": live[p]["pooled"], "beaten_in": live[p]["beaten"]} for p in POSITIONS},
+        "rolling": {Y: {p: rc[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS},
+        "rolling_policy": {Y: {p: rc_pol[Y][p]["choice"] for p in POSITIONS} for Y in TARGETS},
+        "last_season_only": oc,
+        "confirm": confirm,
+        "seasons": table(tab),
+        "scores": scores,
+    }
+    if challengers:
+        out["challengers"] = challenger_evidence(D, choice, roll, log)
+    log(f"done ({time.time() - t:.0f}s)")
+    return out
+
+
+def challenger_evidence(D, choice: dict, roll: dict, log=print) -> dict:
+    """Every challenger of the live champions, scored rolling-origin on 2021-2026
+    against its champion (protocol.adopt). challengers.py promotes only what passes."""
+    import challengers as CH
+    reg = CH.registry(choice)
+    designs = sorted({c["design"] for r in reg.values() for c in r["challengers"]} | set(choice.values()))
+    preds = C.walk_seasons(D, lambda s: {d: C.design_fn(d, roll.get(s, {})) for d in designs}, TARGETS)
+    verdicts = {}
+    for p, r in reg.items():
+        champ = preds[r["champion"]]
+        for c in r["challengers"]:
+            m = D.graded & (D.pos == p) & ~np.isnan(champ) & ~np.isnan(preds[c["design"]])
+            per = C.by_season(D, champ, preds[c["design"]], m, TARGETS)
+            v = P.adopt({Y: d for Y, d in per.items() if d.get("n")})
+            verdicts[f"{p}|{r['champion']}|{c['design']}"] = v
+            log(f"challenger {p} {c['design']} vs {r['champion']}: pooled {v['pooled']['gain']} "
+                f"± {v['pooled']['se']} ({v['wins_or_ties']}/6) -> {'ADOPT' if v['adopt'] else 'no'}")
+    return {"choice": choice, "seasons": TARGETS, "verdicts": verdicts}
 
 
 def main():
-    M.use_numpy()  # offline: same normal equations, solved with numpy when installed
-    cfg = json.loads((ROOT / "config.json").read_text())
-    f = Fetcher()
-    league = f.sleeper(f"/league/{cfg['league_id']}")
-    U = M.Universe(f, int(league["season"]), league)
-    helped = json.loads((ROOT / "reports" / "factor_selection.json").read_text())["factors"]
-    sel, cur = U.current - 1, U.current
-    # Make "helped" visible to evaluate() before any selection file exists.
-    M.SELECTION.write_text(json.dumps({"choice": {}, "helped": helped}))
-    s = M.evaluate(U, list(range(2, 18)), season=sel, designs=M.DESIGNS, verbose=False)
-    choice = {pos: min(CANDIDATES, key=lambda d: s[d][pos]["mae"]) for pos in POSITIONS}
-    for pos in POSITIONS:
-        print(f"{pos} on {sel}: " + ", ".join(f"{d} {s[d][pos]['mae']}" for d in M.DESIGNS) + f" -> {choice[pos]}")
-    c = M.evaluate(U, list(range(2, 11)), season=cur, designs=M.DESIGNS, choice=choice, verbose=False)
-    print(f"\nConfirm on {cur}, weeks 2-10 (never used for selection):")
-    for pos in POSITIONS:
-        print(f"{pos}: {choice[pos]} {c['chosen'][pos]['mae']} | Sleeper {c['sleeper'][pos]['mae']} | "
-              f"old model {c['old'][pos]['mae']} | n {c['chosen'][pos]['n']}")
-    out = {"selection_season": sel, "confirm_season": cur, "confirm_weeks": "2-10", "choice": choice, "helped": helped,
-           "rule": "Sleeper-only designs (raw_sleeper, sleeper) are scored as the benchmark but never chosen.",
-           "selection": {d: s[d] for d in s}, "confirm": {d: c[d] for d in c}}
-    M.SELECTION.write_text(json.dumps(out, indent=1))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-challengers", action="store_true")
+    a = ap.parse_args()
+    t = time.time()
+    D = C.Data(C.load_rows(), C.opponents())
+    print(f"{D.n} rows ({time.time() - t:.0f}s)", flush=True)
+    fsel = SF.load()
+    previous, _ = M.load_selection()
+    previous = {p: previous[p] for p in POSITIONS if p in previous}
+    out = build(D, fsel, previous, challengers=not a.no_challengers, log=lambda m: print(m, flush=True))
+    ch = out.pop("challengers", None)
+    sel = {k: v for k, v in out.items() if k not in ("scores",)}
+    M.SELECTION.write_text(json.dumps(sel, indent=1, default=str))
+    save_section("designs", {k: out[k] for k in ("protocol", "pooling", "choice", "selected", "previous", "adoption",
+                                                 "rolling", "rolling_policy", "last_season_only", "scores")})
+    if ch is not None:
+        save_section("challengers", ch)
+    for p in POSITIONS:
+        sc = out["scores"]["protocol_vs_sleeper"][p]
+        print(f"{p}: in use {out['choice'][p]} (selected {out['selected'][p]}, was {previous.get(p)}) | vs Sleeper "
+              + " ".join(f"{Y}:{(d or {}).get('pct')}" for Y, d in sc["seasons"].items())
+              + f" pooled {sc['pooled']['pct']} z {sc['pooled']['z']}")
 
 
 if __name__ == "__main__":
