@@ -16,6 +16,16 @@ Promotion rule (one place to change it):
     single week left out (no one-week flukes). At most one promotion per
     position per week (the highest z). Every decision is appended to LOG.
 
+Multi-season gate: season so far is one season, and a promotion bar tested
+on 2022-26 promoted changes that 40% of the time didn't help the next season.
+So a challenger also needs the multi-season evidence: scored rolling-origin
+over 2021-2026 against the same champion, it must clear protocol.adopt
+(pooled > 2 SE and >= 0.5%, wins or ties in 4 of 6 seasons, not worse on the
+current season). select_design.py writes that evidence to EVIDENCE (offline,
+numpy); the weekly loop stays season-so-far, because it is what can see a
+change in this season's game, and reads the evidence as a gate. A challenger
+with no evidence for its champion is never promoted.
+
 Grading uses the published projection from the prediction ledger
 (scripts/ledger.py) when a week has one ("published"), and the point-in-time
 recomputation otherwise ("recomputed").
@@ -47,6 +57,7 @@ RECENT_WEEKS = 4     # "last 4 weeks" window: mean gain must be positive
 MIN_PROJ = 3.0       # rows someone projected for 3+ (matrix.evaluate's rule)
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 LOG = ROOT / "reports" / "challenger_log.json"
+EVIDENCE = ROOT / "reports" / "protocol.json"
 
 
 # ---------------------------------------------------------------------------
@@ -176,8 +187,24 @@ def _without_best_week(rows: list[dict], cid: str) -> float | None:
     return sum(rest) / len(rest)
 
 
-def decide(stats_by_challenger: dict, graded_weeks: int, threshold: float = None) -> tuple[str | None, list[dict]]:
-    """(promoted challenger id or None, per-challenger verdicts). Pure: the rule."""
+def load_evidence(path: Path = EVIDENCE) -> dict:
+    """{"pos|champion|design": protocol.adopt verdict} from select_design.py's
+    rolling-origin run; {} when it hasn't been run."""
+    try:
+        return (json.loads(path.read_text()).get("challengers") or {}).get("verdicts") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def evidence_for(evidence: dict | None, pos: str, champion: str, design: str) -> dict | None:
+    return (evidence or {}).get(f"{pos}|{champion}|{design}")
+
+
+def decide(stats_by_challenger: dict, graded_weeks: int, threshold: float = None,
+           evidence: dict | None = None) -> tuple[str | None, list[dict]]:
+    """(promoted challenger id or None, per-challenger verdicts). Pure: the rule.
+    `evidence` maps a challenger id to its multi-season verdict (protocol.adopt);
+    a challenger without a passing one is not promoted."""
     threshold = SE_THRESHOLD if threshold is None else threshold
     verdicts = []
     for cid, st in stats_by_challenger.items():
@@ -193,14 +220,20 @@ def decide(stats_by_challenger: dict, graded_weeks: int, threshold: float = None
             reasons.append("not ahead over the last 4 weeks")
         if st.get("without_best_week") is not None and st["without_best_week"] <= 0:
             reasons.append("the whole gain comes from one week")
+        ev = (evidence or {}).get(cid)
+        if not ev:
+            reasons.append("no multi-season evidence (run scripts/select_design.py)")
+        elif not ev.get("adopt"):
+            reasons.append("not confirmed over 2021-2026: " + "; ".join(ev.get("reasons") or ["fails the adoption rule"]))
         verdicts.append({"id": cid, "eligible": not reasons, "reasons": reasons})
     ok = [v["id"] for v in verdicts if v["eligible"]]
     best = max(ok, key=lambda c: stats_by_challenger[c]["season"]["z"]) if ok else None
     return best, verdicts
 
 
-def score(records: list[dict], reg: dict, through_week: int, threshold: float = None) -> dict:
-    """Pure: tables and decisions from walk() records."""
+def score(records: list[dict], reg: dict, through_week: int, threshold: float = None,
+          evidence: dict | None = None) -> dict:
+    """Pure: tables and decisions from walk() records. `evidence`: load_evidence()."""
     recent = set(range(through_week - RECENT_WEEKS + 1, through_week + 1))
     out = {}
     for pos, info in reg.items():
@@ -212,7 +245,8 @@ def score(records: list[dict], reg: dict, through_week: int, threshold: float = 
             l4 = _stat([r for r in rows if r["week"] in recent], c["id"])
             if s:
                 stats[c["id"]] = {"season": s, "last4": l4, "without_best_week": _without_best_week(rows, c["id"])}
-        best, verdicts = decide(stats, len(weeks), threshold)
+        ev = {c["id"]: evidence_for(evidence, pos, info["champion"], c["design"]) for c in info["challengers"]}
+        best, verdicts = decide(stats, len(weeks), threshold, {k: v for k, v in ev.items() if v})
         src = defaultdict(int)
         for r in rows:
             src[r["source"]] += 1
@@ -243,7 +277,7 @@ def append_log(result: dict, season: int, week: int, path: Path = LOG) -> int:
                     "decision": "promote" if best else "keep", "challenger": top["design"] if top else None,
                     "season_stats": (top or {}).get("season"), "last4_stats": (top or {}).get("last4"),
                     "reasons": (top or {}).get("reasons", []), "graded_weeks": r["graded_weeks"],
-                    "threshold_se": SE_THRESHOLD, "source": r["source"]})
+                    "threshold_se": SE_THRESHOLD, "multi_season_gate": True, "source": r["source"]})
         added += 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(log, indent=1))
@@ -278,7 +312,7 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
     choice, helped = M.load_selection()
     reg = registry(choice)
     records = walk(U, season, list(range(2, through_week + 1)), reg, helped, ledger_dir)
-    result = score(records, reg, through_week)
+    result = score(records, reg, through_week, evidence=load_evidence())
     if log:
         append_log(result, season, through_week, log_path)
     applied = apply_promotions(result, season, through_week) if apply else []
@@ -294,7 +328,8 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
     table.sort(key=lambda x: (POSITIONS.index(x["pos"]), -(x["z"] if x["z"] is not None else -99)))
     return {"season": season, "week": through_week, "rule": {"se_threshold": SE_THRESHOLD, "watch_se": WATCH_SE,
                                                              "min_gain_pct": MIN_GAIN_PCT,
-                                                             "min_weeks": MIN_WEEKS, "recent_weeks": RECENT_WEEKS},
+                                                             "min_weeks": MIN_WEEKS, "recent_weeks": RECENT_WEEKS,
+                                                             "multi_season": "protocol.adopt over 2021-2026"},
             "champions": {p: r["champion"] for p, r in result.items()},
             "graded_weeks": {p: r["graded_weeks"] for p, r in result.items()},
             "promotions": [{"pos": p, "from": r["champion"],
