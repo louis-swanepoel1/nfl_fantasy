@@ -528,9 +528,12 @@ class Accuracy(unittest.TestCase):
         """Our prediction at every position: a Sleeper-only design is never chosen."""
         sel = json.loads((Path(__file__).resolve().parent.parent / "reports" / "design_selection.json").read_text())
         self.assertFalse({d.split("+")[0] for d in sel["choice"].values()} & {"raw_sleeper", "sleeper"})
-        import select_design
-        self.assertNotIn("raw_sleeper", select_design.CANDIDATES)
-        self.assertNotIn("sleeper", select_design.CANDIDATES)
+        import protocol  # stdlib only (select_design itself needs numpy, which CI doesn't install)
+        self.assertEqual(protocol.SLEEPER_ONLY, {"raw_sleeper", "sleeper"})
+        mae = {"raw_sleeper": {2024: 4.0, 2025: 4.0}, "sleeper": {2024: 4.1, 2025: 4.1},
+               "all": {2024: 4.5, 2025: 4.5}, "own": {2024: 4.6, 2025: 4.6}}
+        pick = protocol.choose(mae, {}, [2024, 2025], list(mae), 2026)["choice"]
+        self.assertEqual(pick, "all")   # Sleeper's number is best here, and still never chosen
 
 
 class Resilience(unittest.TestCase):
