@@ -51,6 +51,9 @@ FACTORS = {
     "DEF": ["model", "sleeper", "opp_implied", "wind"],
 }
 LABELS = {
+    "qb_good": "QB rating (his index)", "qb_good_delta": "QB vs the QB behind his recent numbers",
+    "qb_good_pts": "QB quality: points per target effect", "qb_vol_pts": "QB quality: volume effect",
+    "qb_up": "QB upgrade", "qb_up_pts": "QB upgrade: points effect",
     "vol": "Volume model (targets/carries x team plays)", "sleeper": "Sleeper projection",
     "recent": "Last 4 healthy games", "xfp": "Expected fantasy points (usage)", "rz": "Red-zone touches/game",
     "gl": "Goal-line touches/game", "implied": "Team implied points", "coach": "Coach pass lean",
@@ -80,6 +83,9 @@ CHALLENGER_GROUPS = {
     # The user's: recent form against the coming matchup, usage trends, man/zone.
     "form": {"positions": ("RB", "WR", "TE"), "factors": ["form_ratio", "form_x_opp"]},
     "trend": {"positions": ("RB", "WR", "TE"), "factors": ["tgt_slope", "snap_slope", "rz_slope"]},
+    # How good his QB is (reports/qb_quality.md): real effect, but no accuracy gain 2021-26.
+    "qb_quality": {"positions": ("RB", "WR", "TE"), "factors": ["qb_good_pts", "qb_vol_pts"]},
+    "qb_up": {"positions": ("WR",), "factors": ["qb_up", "qb_up_pts"]},
     "coverage": {"positions": ("RB", "WR", "TE"), "factors": ["cov_edge"]},
     # Team situation leads (reports/team_state.md): biased vs our baseline, not yet earned.
     "contender": {"positions": ("QB",), "factors": ["playoff_prob"]},
@@ -528,6 +534,14 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                        exp_targets=x["exp_targets"], share=prof["role"]["share"],
                        **usage_form(U, prof, gsis, s, U.scoring),
                        cov_edge=U.cov.edge(gsis, games[team]["opp"], s, w, x["exp_targets"]))
+            try:  # QB quality for his receivers (scripts/qb_quality.py): a challenger group
+                import qb_quality
+                row.update(qb_quality.factors(
+                    U, s, w, {"pos": pos, "team": team, "exp_targets": x["exp_targets"], "share": prof["role"]["share"]},
+                    window=[(g["season"], g["week"], g["team"]) for g in prof["role"]["window"]],
+                    targets=[g["targets"] for g in prof["role"]["window"]], ppt=prof["ppt"]))
+            except Exception:  # noqa: BLE001  (play-by-play missing: factors left out)
+                pass
         if row["recent"] is None and pos == "QB":
             continue
         if pos == "QB":
@@ -951,7 +965,8 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              "yac", "broken", "drops", "li", "spread", "total", "opp_allowed", "vacated", "rec_out",
              "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
              "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start",
-             "qb_ps", "qb_av", "qb_pfield", "moved_from")
+             "qb_ps", "qb_av", "qb_pfield", "moved_from",
+             "qb_good", "qb_good_delta", "qb_good_pts", "qb_vol_pts", "qb_up", "qb_up_pts")
 
 
 def pack(U: Universe, season: int) -> None:

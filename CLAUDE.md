@@ -124,7 +124,12 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - script-dependent QB rushing (worse on 2026);
   - an extra drop-off for big favourites.
   Defenses missing 30% of their pressure have allowed sacks ×0.95, pressure ×0.89 and touchdowns ×1.05.
-- **QB changes (`reports/qb_change.md`):** a QB's quality changes what a receiver's targets are worth only slightly; the effect is real but too small to weight. QBs who take over mid-season don't measurably improve over their first starts, so neither is modelled.
+- **QB quality for receivers (`scripts/qb_quality.py`, `reports/qb_quality.md`):** "how good" a QB is = a rolling ridge of EPA per dropback and his receivers' points per target with him. It's shrunk (100 dropbacks) toward a backup-level prior by draft round, and it beat 12 other measures in all six seasons.
+  - The effect is real and large: a top-5 vs a bottom-5 QB is worth about +2.7 PPR a game to a 25%-share WR (+1.6 from points per target, +1.1 from volume).
+  - Case studies: JSN 14.7 → 21.2 PPR a game from Geno Smith to Darnold, of which the QB explains about +1; Smith 1.80 → 0.76 points per target with Milton.
+  - It doesn't make projections more accurate across 2021–26: recent numbers and Sleeper's projection already carry it. So it's shown on every receiver's card (the QB's percentile among starters and his points effect) and runs as challenger groups `qb_quality` and `qb_up`, with no weight.
+  - Sleeper under-reacts to QB upgrades (WRs 1.15×, RBs 1.27× its projection after one), but those rows are too rare to move the error.
+  - QBs who take over mid-season don't measurably improve over their first starts (`reports/qb_change.md`).
 - **QBs who aren't the expected starter (Nov 2026, `reports/qb_passing.md`, `reports/qb_rushing.md`):** most of our QB gap to Sleeper is backups and surprise starts, not passing or rushing. Our expected starters on full games were already better than Sleeper's pooled over 2021–26.
   - A non-starter now gets his backup share of a full game: the weighted median of actual ÷ projection, 0.09 with no starter news and 0.68 when the starter is Questionable. That's +1.4% pooled 2021–26, every season.
   - Our own QB projection is now level with Sleeper's over 2021–26 and 2.5% behind on 2026.
@@ -150,7 +155,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - `tests/test_page.py`: renders the page in headless Chromium (`tests/smoke.mjs`) with a full, a degraded and a stale board, and with the live board. Fails on any JS error, missing section or sideways scroll. Needs Node + Playwright; gates every deploy.
   - `tests/test_matrix.py`: the decision matrix and its point-in-time features on synthetic data (no network; gates deploys).
   - `tests/test_week11.py` and `tests/test_waivers.py`: the acceptance replay and waiver checks on live data. They warn in CI without blocking, because real data shifts week to week, and run on pull requests and manual runs only (~10 minutes; private repos get 2,000 free Actions minutes a month, and a scheduled build takes ~8).
-- The deploy gate also runs `tests/test_wrap.py`, `test_stats.py`, `test_kdef.py`, `test_script_adj.py`, `test_sim.py`, `test_qb_context.py`, `test_ledger.py`, `test_team_state.py`, `test_league_sim.py`, `test_qb_proj.py`, `test_returns.py`, `test_keepers.py`, `test_calibrate.py`, `test_challengers.py`, `test_def_absences.py`, `test_qb_rush.py` and `test_protocol.py` (all offline).
+- The deploy gate also runs `tests/test_wrap.py`, `test_stats.py`, `test_kdef.py`, `test_script_adj.py`, `test_sim.py`, `test_qb_context.py`, `test_ledger.py`, `test_team_state.py`, `test_league_sim.py`, `test_qb_proj.py`, `test_returns.py`, `test_keepers.py`, `test_calibrate.py`, `test_challengers.py`, `test_def_absences.py`, `test_qb_rush.py`, `test_protocol.py` and `test_qb_quality.py` (all offline).
 - `.github/workflows/board.yml` runs the offline tests, builds the board, runs the browser test, then deploys to GitHub Pages (Source: GitHub Actions) from `main` only. Pull requests run the same build and tests without deploying. If anything gating fails, nothing deploys and the last good board stays up; the page warns once a board is over 8 hours old.
 - A failing section (kicker/defense models, waivers, an old season's data, snap counts, injury reports, the ID map) doesn't stop the build: the board leaves it out and says so at the top of the page.
 - Live site: https://louis-swanepoel1.github.io/nfl_fantasy/
