@@ -7,8 +7,10 @@ carries the most weight (see SEASON_SHARE).
 """
 from __future__ import annotations
 
+import json
 import statistics
 from collections import defaultdict
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
@@ -626,6 +628,34 @@ class Ctx:
 # ---------------------------------------------------------------------------
 # Board
 # ---------------------------------------------------------------------------
+def accuracy_block(season: int, root: Path | None = None) -> dict | None:
+    """Our projection against Sleeper's, per position, for the small note under every
+    number: the design in use, our own projection without Sleeper's input, and
+    Sleeper's projection as is, all on the same games, on this season's weeks that
+    were never used to choose anything (reports/design_selection.json). None without it."""
+    root = root or Path(__file__).resolve().parent.parent / "reports"
+    try:
+        sel = json.loads((root / "design_selection.json").read_text())
+    except (OSError, ValueError):
+        return None
+    conf, choice = sel.get("confirm") or {}, sel.get("choice") or {}
+    import matrix as M
+    out = {}
+    for pos, design in choice.items():
+        mae = lambda d: (conf.get(d) or {}).get(pos, {}).get("mae")  # noqa: E731
+        ours, sl = mae(design), mae("raw_sleeper")
+        if ours is None or sl is None:
+            continue
+        own = min((m for m in (mae("own"), mae("own_split")) if m is not None), default=None)
+        out[pos] = {"n": (conf.get(design) or {}).get(pos, {}).get("n"), "ours_mae": ours, "sleeper_mae": sl,
+                    "pct_better": round(100 * (sl - ours) / sl, 1) if sl else None,
+                    "own_mae": own, "own_pct_better": round(100 * (sl - own) / sl, 1) if own and sl else None,
+                    "design": M.DESIGN_NOTES.get(design.split("+")[0], design),
+                    "uses_sleeper": design.split("+")[0] in ("raw_sleeper", "sleeper")}
+    return {"season": sel.get("confirm_season") or season, "weeks": sel.get("confirm_weeks", "2-10"),
+            "source": "untouched weeks", "positions": out} if out else None
+
+
 def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
     """Injury status from Sleeper (live) or the nflverse report (replay)."""
     rep = None
@@ -780,6 +810,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
+        p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in SKILL:
             k = M.scale(m["base"], m["healthy"])
@@ -807,6 +839,24 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB context unavailable ({type(e).__name__})")
+
+    # QB vs the defense he faces (scripts/def_absences.py): display only. Defensive
+    # absences, sack interaction and script-dependent rushing were tested and none
+    # beat the bar on 2025 (reports/qb_defense.md).
+    if inp.matrix is not None:
+        try:
+            import def_absences
+            inp.matrix.sleeper_players = inp.sleeper_players
+            for p in players:
+                if p["pos"] != "QB" or p["bye"] or not p.get("team"):
+                    continue
+                gsis = ctx.cur.gsis_for(inp.sleeper_players.get(p["id"], {}))
+                blk = def_absences.qb_matchup(inp.matrix, inp.season, wk, gsis, p["team"]) if gsis else None
+                if blk:
+                    blk["sleeper_pts"] = p.get("sleeper_pts")
+                    p["qb_matchup"] = blk
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB matchup unavailable ({type(e).__name__})")
 
     # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
     # none earned weight (reports/team_state.md); late-season effects are challengers.
@@ -905,6 +955,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             "kicker": km.summary() if km else None, "defense": dm.summary() if dm else None,
             "matrix": getattr(ctx, "matrix_summary", None),
         },
+        "accuracy": accuracy_block(inp.season),
         "players": players,
         "lineup": [{"slot": sl, "player_id": pid} for sl, pid in lineup],
         "late_swap": swaps,

@@ -51,6 +51,15 @@ TEAM_GAMES = 6         # team / opponent games behind the volume regression
 PRIOR_DB = 60          # "little history": fewer prior dropbacks than this
 SEASON_WEIGHT = (1.0, 0.5, 0.25)
 CAL_SEASONS = 3        # seasons behind the per-stat calibration
+# QB-vs-defense options (scripts/qb_defense_eval.py tests each on 2025, confirms on 2026;
+# reports/qb_defense.md). The defaults are the settings that earned their place.
+ABS_EXP = 0.0          # weight on the defensive-absence multipliers (def_absences.py); 0 = off
+SACK_EXP = None        # exponent on the opponent's sack factor (None = DEF_EXP)
+SACK_SOURCE = "sack"   # "sack": opponent sack rate allowed; "pressure": its pressure rate (PFR)
+SACK_INTER = 0.0       # extra interaction: x (1 + c log(his sack rate / lg) log(opp factor))
+FAV_TERM = False       # volume regression adds max(spread - 3, 0): big favourites' extra drop-off
+CAL_SCRIPT = ()        # stats whose calibration adds the spread and total (game-script rushing/passing)
+CAL_SCRIPT_MULT = False  # script terms as x(1 + c spread + d (total - 44)) on the calibrated stat
 
 # Per-QB game vector layout (pass side, from dropbacks)
 P = ("db", "att", "cmp", "yds", "td", "td40", "td50", "int", "pick6", "sack", "scr", "scr_yds", "scr_td",
@@ -166,6 +175,8 @@ class QBProjector:
         self.starter = starter
         self.status = status            # (gsis, s, w) -> that week's report status or None
         self.names = names or {}
+        self.def_adjust = None          # (opp, s, w) -> {"sack", "scr", "yds", "td", "int": x} (def_absences)
+        self.def_prs = {}               # (s, w, defense) -> pressures (PFR), for SACK_SOURCE "pressure"
         self.qb = defaultdict(list)     # gsis -> [(s, w, team, P, R)]
         self.team_db = {}               # (s, w, team) -> total dropbacks
         self.defense = defaultdict(list)  # team -> [(s, w, D)]
@@ -277,8 +288,11 @@ class QBProjector:
             k = sum(_w(gs, s) for gs, _, _ in xs)
             return (sum(_w(gs, s) * v for gs, _, v in xs) + 3 * lg_db) / (k + 3)
         mine = [(gs, gw, pv[0]) for gs, gw, _, pv, _ in self.history(q, s, w)] if q else []
-        return [1.0, shrunk(own), shrunk(allowed), sp if sp is not None else 0.0, tot if tot is not None else 44.0,
-                shrunk(mine)]
+        x = [1.0, shrunk(own), shrunk(allowed), sp if sp is not None else 0.0, tot if tot is not None else 44.0,
+             shrunk(mine)]
+        if FAV_TERM:
+            x.append(max((sp or 0.0) - 3.0, 0.0))
+        return x
 
     def volume_model(self, s: int, w: int) -> list[float]:
         """Starter dropbacks = b . [1, team recent, opponent allowed, spread, total, his own recent], fitted on
@@ -298,7 +312,7 @@ class QBProjector:
                 continue
             X.append(self._vol_features(team, gs, gw, lg_db, top[0])); y.append(top[1]); wt.append(_w(gs, s))
         beta = wls(X, y, wt) if len(X) > 50 else None
-        self._vol[key] = beta or [lg_db, 0.0, 0.0, 0.0, 0.0, 0.0]
+        self._vol[key] = beta or [lg_db] + [0.0] * (len(X[0]) - 1 if X else 5 + bool(FAV_TERM))
         return self._vol[key]
 
     def qb_at(self, s, w, team):
@@ -341,13 +355,24 @@ class QBProjector:
         de = pr["de"]
         di = {k: i for i, k in enumerate(D)}
 
-        def opp_factor(num_k, den_k):
+        adj = self.def_adjust(opp, s, w) if (self.def_adjust is not None and ABS_EXP) else None
+
+        def opp_factor(num_k, den_k, exp=None):
             lg_rate = de[di[num_k]] / de[di[den_k]] if de[di[den_k]] else 0.0
             if not lg_rate:
                 return 1.0
             k = K_DEF * (de[di[den_k]] / de[di["db"]])   # same strength in this denominator's units
             mine = (dv[di[num_k]] + k * lg_rate) / (dv[di[den_k]] + k)
-            return (mine / lg_rate) ** DEF_EXP
+            f = (mine / lg_rate) ** (DEF_EXP if exp is None else exp)
+            if adj:   # who is out of this defense now, against its recent games
+                f *= adj.get(num_k, 1.0) ** ABS_EXP
+            return f
+
+        def sack_factor():
+            e = DEF_EXP if SACK_EXP is None else SACK_EXP
+            if SACK_SOURCE == "pressure" and self.def_prs:
+                return self._pressure_factor(opp, s, w, e) * ((adj or {}).get("sack", 1.0) ** ABS_EXP if adj else 1.0)
+            return opp_factor("sack", "db", e)
 
         beta = self.volume_model(s, w)
         lg_db = lg_p[0] / lg_n
@@ -355,7 +380,12 @@ class QBProjector:
         implied = (tot or 44) / 2 + (sp or 0) / 2
         td_env = (implied / pr["implied"]) ** TD_IMPLIED_EXP if pr["implied"] else 1.0
 
-        sack_r = rate("sack", "db") * opp_factor("sack", "db")
+        sf = sack_factor()
+        sack_r = rate("sack", "db") * sf
+        if SACK_INTER:
+            lg_sack = lg_p[ix["sack"]] / lg_p[ix["db"]] if lg_p[ix["db"]] else 0.0
+            if lg_sack > 0 and rate("sack", "db") > 0 and sf > 0:
+                sack_r *= max(1 + SACK_INTER * math.log(rate("sack", "db") / lg_sack) * math.log(sf), 0.5)
         scr_r = rate("scr", "db") * opp_factor("scr", "db")
         sacks, scr = dbs * sack_r, dbs * scr_r
         att = max(dbs - sacks - scr, 0.0)
@@ -394,7 +424,7 @@ class QBProjector:
                 "rush_40p": r40, "rush_td_40p": rtd40, "rush_td_50p": rtd50, "rush_2pt": rush2, "fum_lost": fum}
         if not raw:
             cal = self.calibration(s)
-            stat = {k: max(cal[k][0] + cal[k][1] * v, 0.0) if k in cal else v for k, v in stat.items()}
+            stat = {k: max(self._cal_apply(cal[k], v, sp, tot), 0.0) if k in cal else v for k, v in stat.items()}
             if self.starter and self.starter(team, s, w) not in (None, q):
                 # Not the expected starter: what backups who get in have scored, as a share.
                 shares = cal["_backup_share"]
@@ -408,9 +438,42 @@ class QBProjector:
         return {"pts": round(sum(parts.values()), 2), "team": team, "opp": opp, "name": self.names.get(q, q),
                 "role": role,
                 "dropbacks": round(dbs, 1), "games": len(games), "stats": {k: round(v, 3) for k, v in stat.items()},
-                "parts": parts, "opp_factor": {k: round(opp_factor(a, b), 3) for k, a, b in
-                                               (("yds", "yds", "att"), ("td", "td", "att"), ("int", "int", "att"),
-                                                ("sack", "sack", "db"))}}
+                "parts": parts, "opp_factor": {**{k: round(opp_factor(a, b), 3) for k, a, b in
+                                                  (("yds", "yds", "att"), ("td", "td", "att"), ("int", "int", "att"))},
+                                               "sack": round(sf, 3)}}
+
+    @staticmethod
+    def _cal_apply(c, v, sp, tot):
+        a, b = c[0], c[1]
+        if len(c) > 4:   # script terms, multiplicative
+            return (a + b * v) * max(1 + c[2] * (sp or 0.0) + c[3] * ((tot or 44.0) - 44.0), 0.5)
+        if len(c) > 2:   # script terms: + c spread + d (total - 44)
+            return a + b * v + c[2] * (sp or 0.0) + c[3] * ((tot or 44.0) - 44.0)
+        return a + b * v
+
+    def _pressure_factor(self, opp, s, w, e):
+        """Opponent's pressure rate per dropback (last DEF_GAMES games, shrunk) vs league, ^e."""
+        di = {k: i for i, k in enumerate(D)}
+        dg = sorted(((gs, gw, v) for gs, gw, v in self.defense.get(opp, [])
+                     if (gs < s or gs == s and gw < w) and gs >= s - 1), reverse=True)[:DEF_GAMES]
+        n = d = 0.0
+        for gs, gw, v in dg:
+            p = self.def_prs.get((gs, gw, opp))
+            if p is None:
+                continue
+            k = _w(gs, s)
+            n += k * p; d += k * v[di["db"]]
+        key = ("prs_lg", s, w)
+        if key not in self._prior:
+            dbs = {(gs, gw, t): v[di["db"]] for t, xs in self.defense.items() for gs, gw, v in xs
+                   if gs == s - 1 or gs == s and gw < w}
+            ln = sum(p for k, p in self.def_prs.items() if k in dbs)
+            ld = sum(v for k, v in dbs.items() if k in self.def_prs)
+            self._prior[key] = ln / ld if ld else 0.0
+        lg = self._prior[key]
+        if not lg:
+            return 1.0
+        return (((n + K_DEF * lg) / (d + K_DEF)) / lg) ** e
 
     def _status_group(self, q, s, w) -> str:
         st = self.status(q, s, w) if self.status and q else None
@@ -449,9 +512,10 @@ class QBProjector:
                 pj = self.project(q, team, ys, yw, raw=True)
                 if not pj:
                     continue
+                _, gsp, gtot = self.games[(ys, yw, team)]
                 for k, v in pj["stats"].items():
                     if k in act:
-                        pairs[k].append((v, act[k], wt))
+                        pairs[k].append((v, act[k], wt, gsp or 0.0, (gtot or 44.0) - 44.0))
         # Backups who got into the game: what share of a full-game projection they scored,
         # by the expected starter's injury status (a questionable starter sits more often).
         num_, den = defaultdict(float), defaultdict(float)
@@ -470,15 +534,30 @@ class QBProjector:
         overall = num_["all"] / den["all"] if den["all"] else 0.4
         cal = {"_backup_share": {g: (num_[g] + 30 * overall) / (den[g] + 30) for g in den}}
         for k, xs in pairs.items():
-            sw = sum(w for _, _, w in xs)
+            sw = sum(x[2] for x in xs)
             if len(xs) < 100 or not sw:
                 continue
-            mx = sum(w * x for x, _, w in xs) / sw
-            my = sum(w * y for _, y, w in xs) / sw
-            vx = sum(w * (x - mx) ** 2 for x, _, w in xs)
-            b = sum(w * (x - mx) * (y - my) for x, y, w in xs) / vx if vx > 1e-9 else 0.0
+            mx = sum(w * x for x, _, w, _, _ in xs) / sw
+            my = sum(w * y for _, y, w, _, _ in xs) / sw
+            vx = sum(w * (x - mx) ** 2 for x, _, w, _, _ in xs)
+            b = sum(w * (x - mx) * (y - my) for x, y, w, _, _ in xs) / vx if vx > 1e-9 else 0.0
             b = min(max(b, 0.0), 2.0)
             cal[k] = (my - b * mx, b)
+            if k in CAL_SCRIPT:
+                from model import wls
+                if CAL_SCRIPT_MULT:
+                    # actual / (a + b raw) = 1 + c spread + d (total - 44), weighted by the fitted value
+                    a0, b0 = cal[k]
+                    fit = [(max(a0 + b0 * x, 1e-6), y, w, sp, tt) for x, y, w, sp, tt in xs]
+                    beta = wls([[sp, tt] for _, _, _, sp, tt in fit], [y / f - 1.0 for f, y, _, _, _ in fit],
+                               [w * f for f, _, w, _, _ in fit])
+                    if beta:
+                        cal[k] = (a0, b0, beta[0], beta[1], "mult")
+                else:
+                    beta = wls([[1.0, x, sp, tt] for x, _, _, sp, tt in xs], [y for _, y, _, _, _ in xs],
+                               [w for _, _, w, _, _ in xs])
+                    if beta and 0.0 <= beta[1] <= 2.0:
+                        cal[k] = tuple(beta)
         self._cal[s] = cal
         return cal
 
