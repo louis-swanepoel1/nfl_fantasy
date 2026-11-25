@@ -638,10 +638,20 @@ function avail(a) {
   return a.status === "free_agent" ? chip("Free agent now", "good") : chip(`Waivers${a.clears_sast ? " · clears " + esc(a.clears_sast) : ""}`);
 }
 
-function bidLine(bd, pos) {
+// How much he'd play for you (waivers importance, scripts/bid_value.py): class, worth, why.
+const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], future: ["Future", ""], bench: ["Bench", "warn"] };
+function impLine(imp) {
+  if (!imp || !imp.class) return "";
+  const [lab, tone] = IMP_LABEL[imp.class] || [imp.class, ""];
+  const weeks = (imp.start_weeks || []).length ? ` · starts W${imp.start_weeks.join(", W")}` : "";
+  return `<div class="meta">${chip(esc(lab), tone)}${imp.need ? chip("Fills an empty slot", "warn") : ""}
+    worth ${money(imp.value_dollars)} to you${isNum(imp.market_likely) ? ` · market ~${money(imp.market_likely)}` : ""}${weeks}${isNum(imp.pts_over_lineup) ? ` · ${plus(imp.pts_over_lineup)} pts over your lineup` : ""}</div>
+    ${imp.why ? `<div class="meta">${esc(imp.why)}</div>` : ""}`;
+}
+function bidLine(bd, pos, imp) {
   if (!bd) return "";
   const comps = (bd.comparables || []).map(c => `${esc(c.name)} (${esc(c.season)} W${esc(c.week)}, $${esc(c.bid)})`).join(", ");
-  return `<div class="item" style="border-top:0"><b>Bid ${money(bd.suggested)}</b> · likely winning bid ~${money(bd.likely)}
+  return `<div class="item" style="border-top:0">${impLine(imp)}<b>Bid ${money(bd.suggested)}</b> · likely winning bid ~${money(bd.likely)}
       ${bd.range ? `<span class="meta">(range ${money(bd.range[0])}–${money(bd.range[1])})</span>` : ""}
       ${bd.pct_of_past_wins_at_or_below != null ? `<div class="meta">${money(bd.suggested)} is at or above ${esc(bd.pct_of_past_wins_at_or_below)}% of past winning ${esc(pos)} bids in this league · ${esc(bd.outbid_by)} other teams have more than ${money(bd.suggested)} left</div>` : ""}
       ${bd.short_of_likely ? `<div class="flag medium">The likely winning bid is more than you have left</div>` : ""}
@@ -661,19 +671,26 @@ function planCard(P, w) {
         <div class="meta">${s.drop ? `drop <span class="drop">${esc(s.drop.name)}</span> ${esc(s.drop.pos || "")}` : "no drop needed"}</div>
         ${gains ? `<div class="meta tn">${gains}</div>` : ""}
         <div class="chips">${s.fallback_of != null ? chip(`Fallback for #${esc(s.fallback_of)}`, "acc") : ""}${s.if ? chip(esc(s.if), "warn") : ""}</div>
-        ${s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}</div>
+        ${s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}${impLine(s.importance)}</div>
       <div class="bidbox">${now ? `<b>Free</b><small>add in Sleeper</small>` : `<b>${money(s.bid)}</b>${isNum(s.likely) ? `<small>likely ${money(s.likely)}</small>` : ""}${isNum(s.contested) ? `<small>contested ${money(s.contested)}</small>` : ""}`}</div></li>`;
   };
   const outs = (P.outcomes || []).length ? `<details class="plain"><summary>What you end up with</summary>
       <table class="mini"><tr><th>If</th><th>Start DEF</th><th>Week</th></tr>${P.outcomes.map(o => `<tr><td>${esc(o.if)}<div class="meta">${esc(o.roster || "")}</div></td>
         <td class="num">${esc(o.start_def ?? "–")}</td><td class="num">${n1(o.week_pts)}</td></tr>`).join("")}</table></details>` : "";
+  // Daily waivers: what to claim at the next runs if today's claims fail (waivers.plan.later_runs).
+  const later = (P.later_runs || []).length ? `<details class="plain"${steps.length ? "" : " open"}><summary>If a claim fails</summary>${P.later_runs.map(r => `
+      <div class="item"><b>${esc(r.run_sast || "Next run")}</b>
+        ${(r.retry || []).length ? `<div class="meta">Claim again: ${r.retry.map(x => `${esc(x.name)} ${money(x.bid)}${x.drop ? ` (drop ${esc(x.drop)})` : ""}`).join(", ")}</div>` : ""}
+        ${(r.too_late || []).length ? `<div class="meta">Too late (his game will have started): ${r.too_late.map(esc).join(", ")}</div>` : ""}
+        ${(r.alternatives || []).length ? `<div class="meta">Or instead: ${r.alternatives.map(x => `${esc(x.name)} ${esc(x.pos || "")} ${money(x.bid)} (drop ${esc(x.drop)})`).join(", ")}</div>` : ""}</div>`).join("")}
+      <p class="legend">Daily waivers: every add is a claim at a daily run until the week's last game. On a player's game day, after that day's run, he's a free add until his kickoff.</p></details>` : "";
   const notes = (P.notes || []).length ? about(P.notes.map(esc).join(" "), "How claims are processed") : "";
   return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">claims run ${esc(P.run_sast || (w.timing && w.timing.next_run_sast) || "–")} SAST</span></div>
     <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
     ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : `<p class="empty">No moves this week: nobody available beats your roster by enough.</p>`}
-    ${outs}${notes}</section>`;
+    ${outs}${later}${notes}</section>`;
 }
 
 // Without a backend plan: the best target and K/DEF advice, so the tab still leads with a decision.
@@ -718,7 +735,7 @@ function renderWaivers(w, b) {
         ${x.availability?.why ? `<div class="meta">${esc(x.availability.why)}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
         ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
-        ${bidLine(x.bid, x.pos)}
+        ${bidLine(x.bid, x.pos, x.importance)}
         ${x.news_url ? `<a class="btn" href="${esc(x.news_url)}" target="_blank" rel="noopener">News for ${esc(x.name)} ↗</a>` : ""}</div></details>`;
   };
   const targets = `<section class="card"><div class="ch"><h2>Targets</h2><span class="meta">RB / WR / TE · gain over the drop</span></div>

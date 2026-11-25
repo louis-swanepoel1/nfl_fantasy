@@ -101,6 +101,7 @@ class Inputs:
     matchups_by_week: dict = field(default_factory=dict)  # week -> Sleeper matchups (regular season)
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
     keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
+    trade_inputs: dict | None = None               # league history for trades.py (drafts, trades, traded picks)
 
 
 # ---------------------------------------------------------------------------
@@ -1082,9 +1083,21 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 inp.season, inp.rosters, inp.keeper_inputs["picks"], (inp.waiver or {}).get("transactions", []),
                 inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
                 dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
-                         if (x.get("experts") or {}).get("dynasty")})
+                         if (x.get("experts") or {}).get("dynasty")},
+                kept=keepers.kept_by_season({y: s_["picks"] for y, s_ in (inp.trade_inputs or {}).get("seasons", {}).items()})
+                or None,
+                traded_picks=(inp.trade_inputs or {}).get("traded_picks"),
+                rounds=(inp.trade_inputs or {}).get("rounds"))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
+    # Trades tab (scripts/trades.py): value chart, keepers, offers. Needs league odds and
+    # waivers on the board already.
+    if inp.trade_inputs is not None and inp.rosters:
+        try:
+            import trades
+            board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
     return board
 
 
