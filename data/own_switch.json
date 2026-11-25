@@ -1,0 +1,4 @@
+{
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. Every position is off until the owner turns one on. Rule and evidence: reports/own_model.md.",
+ "positions": {"QB": false, "RB": false, "WR": false, "TE": false, "K": false, "DEF": false}
+}

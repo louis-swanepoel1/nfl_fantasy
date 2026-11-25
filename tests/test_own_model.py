@@ -1,0 +1,260 @@
+"""Offline tests for scripts/own_model.py: our own projection never reads Sleeper's
+projection, is point-in-time, predicts the median at the scored positions, matches
+its numpy twin (own_model_eval.fit_np), and the switch defaults off. Synthetic data,
+no network.
+    python -m unittest tests.test_own_model -v
+"""
+import copy
+import json
+import random
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import own_model as OM  # noqa: E402
+
+try:  # the evaluation harness is offline (numpy); the runtime stays stdlib
+    import numpy as np
+    import calibrate as C  # noqa: E402
+    import own_model_eval as E  # noqa: E402
+except ImportError:
+    np = C = E = None
+NEEDS_NUMPY = unittest.skipIf(E is None, "numpy not installed")
+
+TEAMS = [f"T{i}" for i in range(8)]
+
+
+def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
+    """Rows for every position; actual depends on our factors only, skewed like
+    fantasy points. Each row also carries a Sleeper projection that is *very*
+    informative (actual + small noise), so any leak would change the fit."""
+    rnd = random.Random(seed)
+    rows = []
+    for s in seasons:
+        for w in weeks:
+            for i in range(96):
+                pos = ("RB", "WR", "TE", "QB", "K", "DEF")[i % 6]
+                vol = rnd.uniform(1, 18)
+                sig = rnd.gauss(0, 1)
+                played = rnd.random() > 0.05
+                act = max(0.0, (0.8 * vol + 2 * sig + rnd.gauss(0, 3))) if played else None
+                if act is not None:
+                    act = round(act ** 1.25 / 2.0, 2)          # skewed: median < mean
+                r = {"season": s, "week": w, "pos": pos, "team": TEAMS[i % 8], "sleeper_id": f"p{i}",
+                     "name": f"P{i}", "vol": vol, "recent": vol + rnd.gauss(0, 2), "xfp": vol + rnd.gauss(0, 2),
+                     "model": vol, "implied": 22 + sig, "opp_implied": 22 - sig, "om_xpts": vol + sig,
+                     "qb_own": vol, "qb_start": 0.0 if i % 30 == 3 else 1.0, "p_play": 1.0,
+                     "played": played, "actual": act,
+                     "sleeper": (act if act is not None else 0.0) + rnd.gauss(0, 0.3)}
+                rows.append(r)
+    return rows
+
+
+def poison(rows, seed=11):
+    """Every Sleeper-projection field replaced with garbage (and a few new ones added)."""
+    rnd = random.Random(seed)
+    out = copy.deepcopy(rows)
+    for r in out:
+        r["sleeper"] = rnd.uniform(-500, 500)
+        r["sleeper_pts"] = rnd.uniform(-500, 500)
+        r["sleeper_proj_raw"] = rnd.uniform(-500, 500)
+    return out
+
+
+class NoSleeper(unittest.TestCase):
+    def test_clean_row_drops_every_sleeper_projection_field(self):
+        r = {"sleeper": 9.0, "sleeper_pts": 9.0, "Sleeper_proj": 1, "sleeper_id": "123", "vol": 4.0}
+        c = OM.clean_row(r)
+        self.assertEqual(c, {"sleeper_id": "123", "vol": 4.0})
+
+    def test_no_input_is_a_sleeper_field(self):
+        for pos, names in OM.FEATURES.items():
+            for n in names:
+                self.assertFalse(OM.is_sleeper_field(n), (pos, n))
+                for alt in OM.FALLBACK.get(n, ()):
+                    self.assertFalse(OM.is_sleeper_field(alt), (pos, n, alt))
+
+    def test_poisoned_sleeper_fields_change_nothing(self):
+        rows = synth()
+        bad = poison(rows)
+        s, w = 2025, 8
+        tr = [r for r in rows if r["season"] < s or r["week"] < w]
+        tb = [r for r in bad if r["season"] < s or r["week"] < w]
+        good, evil = OM.OwnModels(tr, s), OM.OwnModels(tb, s)
+        test = [(a, b) for a, b in zip(rows, bad) if a["season"] == s and a["week"] == w]
+        self.assertGreater(len(test), 50)
+        for a, b in test:
+            va, ca = good.predict(a)
+            vb, cb = evil.predict(b)
+            self.assertEqual(va, vb)
+            self.assertEqual(ca, cb)
+            self.assertFalse(any(OM.is_sleeper_field(c["factor"]) for c in ca))
+
+    def test_missing_input_never_falls_back_to_sleeper(self):
+        r = {"pos": "QB", "sleeper": 30.0}           # no recent, no xfp: our defaults, not Sleeper's 30
+        x = OM.vector(r, ["xfp", "recent", "qb_own"])
+        self.assertEqual(x, [0.0, 0.0, 0.0])
+
+
+class PointInTime(unittest.TestCase):
+    def _hist(self, extra_week=None):
+        pw = []
+        for w in range(1, 9):
+            pw.append({"player_id": "g1", "position": "RB", "season": "2025", "week": str(w), "season_type": "REG",
+                       "team": "T0", "carries": "15", "rushing_yards": "70", "rushing_tds": "1", "targets": "3",
+                       "receptions": "2", "receiving_yards": "15", "receiving_tds": "0",
+                       "fantasy_points_ppr": "16.5", "passing_tds": "0"})
+        if extra_week:
+            pw.append(dict(pw[0], week=str(extra_week), fantasy_points_ppr="60", carries="40"))
+        sched = [{"season": "2025", "week": str(w), "game_type": "REG", "home_team": "T0", "away_team": "T1"}
+                 for w in range(1, 18)]
+        return OM.History({2025: pw}, sched)
+
+    def test_history_uses_only_earlier_weeks(self):
+        a = self._hist().features("g1", 2025, 6, "RB", "T0")
+        b = self._hist(extra_week=6).features("g1", 2025, 6, "RB", "T0")   # week 6's own game, and later
+        c = self._hist(extra_week=10).features("g1", 2025, 6, "RB", "T0")
+        self.assertEqual(a, b)
+        self.assertEqual(a, c)
+        self.assertEqual(a["om_g"], 5.0)
+        self.assertAlmostEqual(a["om_ppg"], 16.5)
+
+    def test_games_missed_in_a_row(self):
+        f = self._hist().features("g1", 2025, 11, "RB", "T0")     # last game week 8: missed 9 and 10
+        self.assertEqual(f["om_miss"], 2.0)
+        self.assertEqual(f["om_back"], 1.0)
+
+    def test_availability_moves_volume_to_those_left(self):
+        h = OM.History({2025: [
+            {"player_id": g, "position": "RB", "season": "2025", "week": str(w), "season_type": "REG", "team": "T0",
+             "carries": c, "rushing_yards": "50", "rushing_tds": "0", "targets": "2", "receptions": "1",
+             "receiving_yards": "5", "receiving_tds": "0", "fantasy_points_ppr": "8", "passing_tds": "0"}
+            for w in range(1, 5) for g, c in (("a", "15"), ("b", "5"))]},
+            [{"season": "2025", "week": str(w), "game_type": "REG", "home_team": "T0", "away_team": "T1"}
+             for w in range(1, 10)])
+
+        def rows(p_a):
+            return [{"season": 2025, "week": 5, "pos": "RB", "team": "T0", "gsis": "a", "p_play": p_a},
+                    {"season": 2025, "week": 5, "pos": "RB", "team": "T0", "gsis": "b", "p_play": 1.0}]
+        healthy = OM.add_fields(rows(1.0), h)
+        out = OM.add_fields(rows(0.0), h)
+        self.assertAlmostEqual(healthy[1]["om_csh"], 0.25)
+        self.assertAlmostEqual(out[1]["om_csh"], 1.0)           # the lead back is out: b takes his carries
+        self.assertAlmostEqual(out[0]["om_csh"], 0.75)          # a's value is "if he plays"
+        self.assertEqual(out[1]["om_lead"], 1.0)
+        for r in out:
+            self.assertNotIn("_f", r)
+
+    def test_ensure_fields_fills_only_missing_weeks(self):
+        h = self._hist()
+        rows = [{"season": 2025, "week": 6, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0},
+                {"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0,
+                 "om_shr": 99.0}]
+        n = OM.ensure_fields(rows, h, lambda r: {"s1": "g1"}.get(r["sleeper_id"]))
+        self.assertEqual(n, 1)
+        self.assertEqual(rows[0]["om_g"], 5.0)
+        self.assertEqual(rows[1]["om_shr"], 99.0)
+
+    def test_fit_uses_only_rows_he_played(self):
+        rows = synth()
+        s = 2025
+        tr = [r for r in rows if r["season"] < s or r["week"] < 6]
+        m1 = OM.fit(tr, "RB", s)
+        changed = copy.deepcopy(tr)
+        for r in changed:
+            if not r["played"]:
+                r["actual"] = 99.0          # never trained on: he didn't play
+        m2 = OM.fit(changed, "RB", s)
+        self.assertEqual(m1["beta"], m2["beta"])
+
+
+class Median(unittest.TestCase):
+    def test_about_half_score_under_at_scored_positions(self):
+        rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        s, w = 2025, 9
+        om = OM.OwnModels([r for r in rows if r["season"] < s or r["week"] < w], s)
+        test = [r for r in rows if r["season"] == s and r["week"] >= w and r["played"]]
+        for pos in ("RB", "WR", "TE"):
+            k = [r for r in test if r["pos"] == pos]
+            under = sum(r["actual"] < om.predict(r)[0] for r in k) / len(k)
+            self.assertGreater(under, 0.35, pos)
+            self.assertLess(under, 0.65, pos)
+            self.assertTrue(om.model(pos)["offsets"], pos)
+        self.assertNotIn("K", OM.CALIB_POS)
+        self.assertEqual(om.model("K")["offsets"], {})
+
+    def test_mean_value_removes_only_the_offset(self):
+        rows = synth()
+        om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
+        r = next(r for r in rows if r["season"] == 2025 and r["week"] == 8 and r["pos"] == "WR")
+        v, contrib = om.predict(r)
+        calib = sum(c["points"] for c in contrib if c["factor"] == "calib")
+        self.assertAlmostEqual(om.mean_value(r), max(v - calib, 0.0))
+
+    def test_qb_backup_share(self):
+        rows = synth()
+        om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
+        r = dict(next(r for r in rows if r["pos"] == "QB"), season=2025, week=8, qb_start=0.0, qb_own=1.7)
+        self.assertEqual(om.predict(r)[0], 1.7)
+
+
+class Switch(unittest.TestCase):
+    def test_defaults_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "own_switch.json"
+            self.assertEqual(OM.load_switch(p), {pos: False for pos in OM.POSITIONS})   # missing file
+            p.write_text("{not json")
+            self.assertEqual(OM.load_switch(p), {pos: False for pos in OM.POSITIONS})   # unreadable
+            p.write_text(json.dumps({"positions": {"RB": "yes", "WR": 1}}))
+            self.assertEqual(OM.load_switch(p), {pos: False for pos in OM.POSITIONS})   # only true booleans
+            p.write_text(json.dumps({"positions": {"TE": True}}))
+            self.assertTrue(OM.use_own("TE", OM.load_switch(p)))
+            self.assertFalse(OM.use_own("RB", OM.load_switch(p)))
+
+    def test_switch_rule(self):
+        def season(gain, se, mae=5.0, n=500):
+            return {"gain": gain, "se": se, "z": gain / se if se else 0.0, "mae_a": mae, "mae_b": mae - gain,
+                    "n": n, "pct": gain / mae}
+        level = {s: season(0.0, 0.0) for s in range(2021, 2027)}
+        self.assertTrue(OM.switch_verdict(level)["switch"])                 # identical: may switch
+        worse = {s: season(-0.15, 0.04) for s in range(2021, 2027)}        # -3% a season, z -3.75
+        v = OM.switch_verdict(worse)
+        self.assertFalse(v["switch"])
+        self.assertEqual(len(v["reasons"]), 4)
+        small = {s: season(-0.01, 0.03) for s in range(2021, 2027)}        # -0.2%, within noise
+        self.assertTrue(OM.switch_verdict(small)["switch"])
+        late = {**small, 2026: season(-0.08, 0.04)}                # this season worse by 2 SE
+        self.assertFalse(OM.switch_verdict(late)["switch"])
+
+    def test_committed_switch_is_off(self):
+        """Nothing changes on the live board until the owner turns a position on."""
+        self.assertEqual(OM.load_switch(), {pos: False for pos in OM.POSITIONS})
+
+
+@NEEDS_NUMPY
+class Parity(unittest.TestCase):
+    """own_model_eval.fit_np is own_model.fit, vectorised."""
+
+    def test_predictions_match(self):
+        import matrix as M
+        M.use_numpy()           # model.wls via numpy: the same normal equations
+        rows = synth(seasons=(2023, 2024, 2025), seed=4)
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        s, w = 2025, 7
+        train = (D.season < s) | ((D.season == s) & (D.week < w))
+        om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
+        for pos in OM.POSITIONS:
+            m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True)
+            test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
+            got = E.predict_np(D, cols, m, test, pos)
+            want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
+            np.testing.assert_allclose(got, want, rtol=1e-7, atol=1e-7, err_msg=pos)
+
+
+if __name__ == "__main__":
+    unittest.main()

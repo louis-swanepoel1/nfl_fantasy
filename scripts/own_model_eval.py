@@ -1,0 +1,335 @@
+"""Rolling-origin evaluation of our own projection (scripts/own_model.py) (offline; numpy).
+
+    python scripts/own_model_eval.py            # ~1 minute: writes reports/own_model.json
+    python scripts/own_model_eval.py --quick    # skip the leave-one-group-out table
+
+Every season 2021-2026 is predicted week by week, each week from a model fitted only
+on earlier weeks (rows of earlier seasons and this season's earlier weeks). The model
+never reads Sleeper's projection: its rows go through own_model.clean_row, and its inputs
+and settings were chosen on 2021-2025 without Sleeper's number anywhere in the fit.
+
+Compared on identical rows (calibrate.Data.graded: played, actual known, someone
+projected 3+), paired and clustered by team-game (stats.paired_diff), with
+protocol.pooled (equal season weights):
+  (a) the live designs, each season the design the protocol chose for it before it
+      started (reports/design_selection.json "rolling"), median offsets as live;
+  (b) Sleeper's projection as is (benchmark only);
+  (c) the existing own designs ("own", "own_split", matrix.py).
+
+Engine. fit_np is own_model.fit vectorised (same ramp weights, standardisation, ridge
+penalty and median offsets); tests/test_own_model.py checks they agree.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gzip
+import json
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import calibrate as C  # noqa: E402
+import matrix as M  # noqa: E402
+import own_model as OM  # noqa: E402
+import protocol as P  # noqa: E402
+from sources import CACHE, ROOT, PLAYER_POSITIONS  # noqa: E402
+
+OUT_JSON = ROOT / "reports" / "own_model.json"
+POSITIONS = OM.POSITIONS
+TARGETS = list(range(P.FIRST_SCORED, P.CURRENT + 1))
+SEASONS = list(range(P.FIRST_SEASON, P.CURRENT + 1))
+
+
+# ---------------------------------------------------------------------------
+# Rows: packed matrix rows + the om_* fields (own_model.add_fields)
+# ---------------------------------------------------------------------------
+def history_from_cache() -> OM.History:
+    keep = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
+            "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
+            "passing_tds")
+    seasons = {}
+    for s in SEASONS:
+        with (CACHE / f"stats_player_week_{s}.csv").open(newline="") as fh:
+            seasons[s] = [{k: r.get(k, "") for k in keep} for r in csv.DictReader(fh)
+                          if r["position"] in PLAYER_POSITIONS]
+    with (CACHE / "games.csv").open(newline="") as fh:
+        sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG" and int(g["season"]) >= P.FIRST_SEASON]
+    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"))
+
+
+def sleeper_to_gsis() -> dict:
+    out = {}
+    with (CACHE / "db_playerids.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r["sleeper_id"] not in ("", "NA") and r["gsis_id"] not in ("", "NA"):
+                out[r["sleeper_id"]] = r["gsis_id"]
+    return out
+
+
+def augmented_rows(log=print) -> list[dict]:
+    path = CACHE / "own_model_rows.json.gz"
+    rows = C.load_rows()
+    sig = f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
+    if path.exists():
+        got = json.loads(gzip.decompress(path.read_bytes()))
+        if got.get("sig") == sig:
+            return got["rows"]
+    t = time.time()
+    hist = history_from_cache()
+    ids = sleeper_to_gsis()
+    by_sw = defaultdict(list)
+    for r in rows:
+        by_sw[(r["season"], r["week"])].append(r)
+    for (s, w), rs in sorted(by_sw.items()):
+        OM.add_fields(rs, hist, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
+    log(f"om_* fields added ({time.time() - t:.0f}s)")
+    path.write_bytes(gzip.compress(json.dumps({"sig": sig, "rows": rows}).encode(), 6))
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Engine: own_model.fit, vectorised
+# ---------------------------------------------------------------------------
+class Cols:
+    def __init__(self, D: C.Data):
+        self.D = D
+        self.cache: dict[str, np.ndarray] = {}
+        self.clean = [OM.clean_row(r) for r in D.rows]
+
+    def col(self, name: str) -> np.ndarray:
+        if name not in self.cache:
+            self.cache[name] = np.array([OM.value(r, name) for r in self.clean], float)
+        return self.cache[name]
+
+    def X(self, names, idx):
+        return np.column_stack([self.col(n)[idx] for n in names])
+
+
+def ramp_weights(D, idx, current):
+    from model import ramp_share
+    seas, wk = D.season[idx], D.week[idx]
+    cur_weeks = len(set(wk[seas == current].tolist()))
+    w = np.zeros(len(seas))
+    for s in np.unique(seas):
+        k = seas == s
+        w[k] = ramp_share(int(s), current, cur_weeks) / k.sum()
+    return w
+
+
+def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True):
+    idx = train & D.trainable & (D.pos == pos)
+    n = int(idx.sum())
+    if n < 30:
+        return None
+    X = cols.X(names, idx)
+    y = D.actual[idx]
+    w = ramp_weights(D, idx, current)
+    tw = w.sum()
+    mu = (w[:, None] * X).sum(0) / tw
+    sd = np.sqrt((w[:, None] * (X - mu) ** 2).sum(0) / tw)
+    sd[sd == 0] = 1.0
+    Z = np.hstack([np.ones((n, 1)), (X - mu) / sd])
+    lam = ridge * tw / n
+    Pm = np.eye(Z.shape[1]) * lam
+    Pm[0, 0] = 0.0
+    beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
+    m = {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}}
+    if calib and pos in OM.CALIB_POS:
+        k = idx & (D.season >= current - 1)
+        if k.any():
+            v = _ridge(cols, m, k)
+            b = np.searchsorted(np.array(OM.CALIB_EDGES, float), v, side="right")
+            res = D.actual[k] - v
+            for bb in np.unique(b):
+                sel = b == bb
+                if sel.sum() >= OM.CALIB_MIN:
+                    m["offsets"][int(bb)] = float(np.median(res[sel]))
+    return m
+
+
+def _ridge(cols, m, idx):
+    X = cols.X(m["names"], idx)
+    return np.maximum(m["beta"][0] + ((X - m["mu"]) / m["sd"]) @ m["beta"][1:], 0.0)
+
+
+def predict_np(D, cols, m, idx, pos):
+    v = _ridge(cols, m, idx)
+    if m["offsets"]:
+        b = np.searchsorted(np.array(OM.CALIB_EDGES, float), v, side="right")
+        off = np.array([m["offsets"].get(int(x), 0.0) for x in b])
+        v = np.where(off != 0, np.maximum(v + off, 0.0), v)
+    if pos == "QB":
+        v = np.where(D.qb_backup[idx], D.qb_own_raw[idx], v)
+    return v
+
+
+def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True) -> np.ndarray:
+    """Walk-forward predictions over `seasons` (NaN outside graded rows)."""
+    out = np.full(D.n, np.nan)
+    for s in seasons:
+        for w in C.proto_weeks(s):
+            test_all = D.graded & (D.season == s) & (D.week == w)
+            if not test_all.any():
+                continue
+            train = (D.season < s) | ((D.season == s) & (D.week < w))
+            for pos in POSITIONS:
+                test = test_all & (D.pos == pos)
+                names = names_fn(pos)
+                if not test.any() or not names:
+                    continue
+                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib)
+                if m is not None:
+                    out[test] = predict_np(D, cols, m, test, pos)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Scoring
+# ---------------------------------------------------------------------------
+def by_pos_season(D, a, b, positions=POSITIONS, mask=None):
+    """gain of b over a (+ = b better), per position and pooled, each season and pooled."""
+    out = {}
+    for p in positions + ("ALL",):
+        m = D.graded & np.isin(D.season, TARGETS) & ~np.isnan(a) & ~np.isnan(b)
+        m &= (D.pos == p) if p != "ALL" else np.isin(D.pos, positions)
+        if mask is not None:
+            m &= mask
+        per = C.by_season(D, a, b, m, TARGETS)
+        out[p] = {"seasons": {Y: per[Y] for Y in TARGETS if per[Y].get("n")},
+                  "pooled": P.pooled({Y: d for Y, d in per.items() if d.get("n")})}
+    return out
+
+
+def fmt(tab, label):
+    lines = [f"--- {label} (% of MAE, + = second better)"]
+    for p, d in tab.items():
+        s = " ".join(f"{Y % 100}:{100 * (v.get('pct') or 0):+5.1f}" for Y, v in d["seasons"].items())
+        pl = d["pooled"]
+        lines.append(f"{p:4s} {s} | pooled {100 * (pl['pct'] or 0):+5.2f}% z {pl['z']}  ({pl['mae_a']} -> {pl['mae_b']})")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Baselines: live designs (rolling), Sleeper as is, the existing own designs
+# ---------------------------------------------------------------------------
+def baselines(D, log=print) -> dict:
+    import select_factors as SF
+    fsel = SF.load()
+    roll = {**{s: {} for s in SEASONS}, **fsel["rolling"]}
+    fixed = ["all", "split", "own", "own_split", "raw_sleeper", "raw_model"]
+    t = time.time()
+    preds = C.walk_seasons(D, {d: C.design_fn(d) for d in fixed}, SEASONS)
+    preds["helped"] = C.walk_seasons(D, lambda s: {"helped": C.design_fn("helped", roll[s])}, SEASONS)["helped"]
+    sel = json.loads(M.SELECTION.read_text())
+    rolling = {int(Y): v for Y, v in sel["rolling"].items()}
+    preds["live"] = C.splice(D, preds, rolling)
+    log(f"baselines walked ({time.time() - t:.0f}s); live designs by season: {rolling}")
+    return {"preds": preds, "rolling": rolling}
+
+
+def slices(D, cols, a, b):
+    """Where our projection wins and loses against `a` (gain + = b better), pooled 2021-26."""
+    out = {}
+    g, back, rook = cols.col("om_g"), cols.col("om_back"), cols.col("om_rookie")
+    defs = {"projected under 6": b < 6, "projected 6-12": (b >= 6) & (b < 12), "projected 12+": b >= 12,
+            "returning from an absence": back == 1, "under 4 games this season": g < 4,
+            "4+ games this season": g >= 4, "rookies": rook == 1, "Weeks 2-4": D.week <= 4}
+    for pos in ("QB", "RB", "WR", "TE"):
+        for name, k in defs.items():
+            m = D.graded & np.isin(D.season, TARGETS) & (D.pos == pos) & ~np.isnan(a) & ~np.isnan(b) & k
+            if m.sum() < 100:
+                continue
+            per = C.by_season(D, a, b, m, TARGETS)
+            pl = P.pooled({Y: d for Y, d in per.items() if d.get("n")})
+            out[f"{pos}|{name}"] = {"n": int(m.sum()), "gain": pl["gain"], "se": pl["se"], "z": pl["z"],
+                                    "pct": pl["pct"]}
+    return out
+
+
+def under_share(D, pred):
+    """Share of graded results under the projection, per position (the median: about 50%)."""
+    out = {}
+    for pos in POSITIONS:
+        m = D.graded & np.isin(D.season, TARGETS) & (D.pos == pos) & ~np.isnan(pred)
+        if m.any():
+            out[pos] = round(float((D.actual[m] < pred[m]).mean()), 3)
+    return out
+
+
+def _clean(o):
+    if isinstance(o, dict):
+        return {str(k): _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (np.floating, np.integer)):
+        return o.item()
+    return o
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--quick", action="store_true", help="skip the leave-one-group-out table")
+    a = ap.parse_args()
+    t = time.time()
+    rows = augmented_rows()
+    D = C.Data(rows, C.opponents())
+    cols = Cols(D)
+    print(f"{D.n} rows ({time.time() - t:.0f}s)", flush=True)
+    base = baselines(D)
+    preds = base["preds"]
+    preds["own_model"] = walk(D, cols, lambda p: OM.FEATURES[p])
+    print(f"own_model walked ({time.time() - t:.0f}s)", flush=True)
+    om = preds["own_model"]
+    tabs = {"own_model_vs_live": by_pos_season(D, preds["live"], om),
+            "own_model_vs_sleeper": by_pos_season(D, preds["raw_sleeper"], om),
+            "own_model_vs_own": by_pos_season(D, preds["own"], om),
+            "own_model_vs_own_split": by_pos_season(D, preds["own_split"], om),
+            "live_vs_sleeper": by_pos_season(D, preds["raw_sleeper"], preds["live"]),
+            "own_vs_sleeper": by_pos_season(D, preds["raw_sleeper"], preds["own"])}
+    for k, v in tabs.items():
+        print(fmt(v, k))
+    verdicts = {}
+    for pos in POSITIONS:
+        verdicts[pos] = OM.switch_verdict(tabs["own_model_vs_live"][pos]["seasons"])
+        print(f"switch {pos}: {'YES' if verdicts[pos]['switch'] else 'no'} {verdicts[pos]['reasons']}")
+    groups = {}
+    if not a.quick:
+        for name, drop in (("history", set(OM._HIST)), ("availability components", set(OM._CTX))):
+            x = walk(D, cols, lambda p, drop=drop: [n for n in OM.FEATURES[p] if n not in drop])
+            groups[name] = by_pos_season(D, x, om, positions=("RB", "WR", "TE"))
+            print(fmt(groups[name], f"value of {name}"))
+    mae = {}
+    keys = ("live", "raw_sleeper", "own", "own_split", "own_model")
+    for pos in POSITIONS:
+        m = D.graded & np.isin(D.season, TARGETS) & (D.pos == pos)
+        for k in keys:
+            m &= ~np.isnan(preds[k])
+        mae[pos] = {k: {Y: round(float(np.abs(preds[k] - D.actual)[m & (D.season == Y)].mean()), 3) for Y in TARGETS}
+                    for k in keys}
+        mae[pos]["n"] = {Y: int((m & (D.season == Y)).sum()) for Y in TARGETS}
+    out = {
+        "protocol": ("rolling origin 2021-2026: each week predicted from a model fitted only on earlier weeks; "
+                     "identical graded rows; paired SEs clustered by team-game; seasons pooled with equal weights"),
+        "model": {"features": OM.FEATURES, "ridge": OM.RIDGE, "calibrated": OM.CALIB_POS,
+                  "calib_edges": OM.CALIB_EDGES, "never_reads": sorted(OM.SLEEPER_FIELDS)},
+        "live_designs": base["rolling"], "mae": mae, "tables": tabs,
+        "switch_rule": {"max_pooled_loss_pct": OM.SWITCH_MAX_LOSS, "min_pooled_z": OM.SWITCH_Z,
+                        "min_seasons": P.MIN_SEASONS, "tie_se": P.TIE_SE},
+        "switch": verdicts,
+        "slices_vs_live": slices(D, cols, preds["live"], om),
+        "slices_vs_sleeper": slices(D, cols, preds["raw_sleeper"], om),
+        "share_under_projection": {k: under_share(D, preds[k]) for k in ("own_model", "live", "raw_sleeper")},
+        "groups": groups,
+    }
+    OUT_JSON.write_text(json.dumps(_clean(out), indent=1))
+    print(f"wrote {OUT_JSON} ({time.time() - t:.0f}s)")
+
+
+if __name__ == "__main__":
+    main()
