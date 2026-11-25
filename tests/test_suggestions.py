@@ -1,5 +1,4 @@
 """Offline tests for the "What I'd do" suggestions (scripts/suggestions.py). No network."""
-import copy
 import json
 import sys
 import unittest

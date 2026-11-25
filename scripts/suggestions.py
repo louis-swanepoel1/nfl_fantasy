@@ -9,16 +9,16 @@ the number behind it, "priority": 1 (act now) / 2 (worth doing) / 3 (good to kno
 "kind": what the rule is}. Most important first. A tab whose section is missing
 gets an empty list, and one failing rule never stops the others.
 
-Hook (end of model.build_board):
+Hook (end of model.build_board, just before `return board`, after the Trades block):
     try:
         import suggestions
         board["suggestions"] = suggestions.suggestions(board)
     except Exception as e:  # noqa: BLE001
-        board.setdefault("warnings", []).append(f"Suggestions unavailable ({type(e).__name__}: {e})")
+        warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 TABS = ("week", "byes", "waivers", "trades", "league", "wrap")
