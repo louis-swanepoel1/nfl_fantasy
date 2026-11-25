@@ -6,12 +6,12 @@
     {
      "kind": "stream",
      "player_id": "WAS",
-     "text": "Stream Washington Commanders this week: 9.1 vs 4.8 projected"
+     "text": "Stream Washington Commanders this week: 9.2 vs 4.8 projected"
     },
     {
      "kind": "pivot",
      "player_id": "TB",
-     "text": "Switch to Tampa Bay Buccaneers for the rest of the season: 7.9 vs 6.5 a week (playoff weeks count 1.5x)"
+     "text": "Switch to Tampa Bay Buccaneers for the rest of the season: 7.9 vs 6.6 a week (playoff weeks count 1.5x)"
     }
    ],
    "kicker": [
@@ -48,7 +48,7 @@
     "slot": "FLEX"
    },
    {
-    "player_id": "11635",
+    "player_id": "7543",
     "slot": "FLEX"
    },
    {
@@ -61,90 +61,63 @@
    }
   ],
   "matchup": {
-   "beat_median_prob": 0.4878,
-   "my_mean": 117.0,
+   "beat_median_prob": 0.5258,
+   "my_mean": 119.8,
    "opponent": "Joshank Redemption",
-   "their_mean": 110.3,
-   "win_prob": 0.5762
+   "their_mean": 112.3,
+   "win_prob": 0.5829
   },
   "model": {
    "choice": {
     "DEF": "own",
     "K": "all",
-    "QB": "own",
+    "QB": "all",
     "RB": "helped",
     "TE": "split",
     "WR": "all"
    }
   },
-  "published_at": "2026-11-25T00:35:42Z",
+  "published_at": "2026-11-25T01:42:27Z",
   "waiver_targets": [
-   {
-    "bid": 7,
-    "drop": "Ryan Flournoy",
-    "gain": 5.2,
-    "likely": 6,
-    "name": "Rhamondre Stevenson",
-    "player_id": "7611",
-    "ros": 13.45
-   },
    {
     "bid": 9,
     "drop": "Ryan Flournoy",
-    "gain": 1.9,
+    "gain": 4.9,
     "likely": 7,
-    "name": "Dylan Sampson",
-    "player_id": "12469",
-    "ros": 10.18
+    "name": "Rhamondre Stevenson",
+    "player_id": "7611",
+    "ros": 13.5
    },
    {
-    "bid": 4,
+    "bid": 6,
     "drop": "Ryan Flournoy",
     "gain": 1.6,
-    "likely": 2,
+    "likely": 5,
+    "name": "Dylan Sampson",
+    "player_id": "12469",
+    "ros": 10.23
+   },
+   {
+    "bid": 5,
+    "drop": "Ryan Flournoy",
+    "gain": 1.0,
+    "likely": 4,
     "name": "Jakobi Meyers",
     "player_id": "5947",
-    "ros": 9.91
+    "ros": 9.64
    },
    {
     "bid": 5,
     "drop": "Ryan Flournoy",
-    "gain": 1.3,
-    "likely": 4,
+    "gain": 1.0,
+    "likely": 3,
     "name": "Tyler Higbee",
     "player_id": "3271",
-    "ros": 9.61
-   },
-   {
-    "bid": 4,
-    "drop": "Ryan Flournoy",
-    "gain": 0.8,
-    "likely": 2,
-    "name": "Kalif Raymond",
-    "player_id": "3634",
-    "ros": 9.12
-   },
-   {
-    "bid": 0,
-    "drop": "Ryan Flournoy",
-    "gain": 0.7,
-    "likely": 0,
-    "name": "Chris Rodriguez Jr.",
-    "player_id": "10219",
-    "ros": 9.01
-   },
-   {
-    "bid": 5,
-    "drop": "Ryan Flournoy",
-    "gain": 0.6,
-    "likely": 4,
-    "name": "DeMario Douglas",
-    "player_id": "9501",
-    "ros": 8.85
+    "ros": 9.59
    }
   ]
  },
- "last_build": "2026-11-25T00:35:42Z",
+ "last_build": "2026-11-25T01:42:27Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -163,7 +136,7 @@
    "opp": "CHI",
    "p_play": 0.963,
    "pos": "K",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
     "p10": 1.5,
     "p50": 8.1,
@@ -179,35 +152,35 @@
     {
      "detail": "shootout, total 55.5, favoured by 2.5",
      "label": "Game script",
-     "pct": 11.8,
-     "points": 2.5
+     "pct": 11.6,
+     "points": 2.6
     },
     {
      "detail": "opponent allows 0.86x average to the position",
      "label": "Matchup",
-     "pct": -0.5,
+     "pct": -0.6,
      "points": -0.1
     },
     {
      "detail": "wind 0 mph",
      "label": "Weather",
-     "pct": 1.9,
-     "points": 0.4
+     "pct": 2.0,
+     "points": 0.5
     }
    ],
-   "exp_pts": 23.6,
+   "exp_pts": 23.7,
    "frozen": false,
-   "healthy_pts": 23.6,
+   "healthy_pts": 24.8,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Caleb Williams",
    "opp": "DET",
-   "p_play": 1.0,
+   "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 10.2,
-    "p50": 22.8,
-    "p90": 39.0
+    "p10": 5.8,
+    "p50": 23.6,
+    "p90": 40.6
    },
    "slot": "BN",
    "suggested": "start",
@@ -217,15 +190,15 @@
   "11566": {
    "adjustments": [
     {
-     "detail": "likely blowout, total 42.5, favoured by 7.5",
+     "detail": "likely blowout, total 41.5, favoured by 7",
      "label": "Game script",
-     "pct": 4.1,
-     "points": 0.7
+     "pct": 2.5,
+     "points": 0.5
     },
     {
      "detail": "opponent allows 1.19x average to the position",
      "label": "Matchup",
-     "pct": 1.0,
+     "pct": 0.9,
      "points": 0.2
     },
     {
@@ -235,19 +208,19 @@
      "points": -0.2
     }
    ],
-   "exp_pts": 18.4,
+   "exp_pts": 20.7,
    "frozen": false,
-   "healthy_pts": 18.4,
+   "healthy_pts": 21.7,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
    "opp": "ARI",
-   "p_play": 1.0,
+   "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 4.9,
-    "p50": 18.3,
-    "p90": 32.9
+    "p10": 3.8,
+    "p50": 20.4,
+    "p90": 36.2
    },
    "slot": "QB",
    "suggested": "bench",
@@ -259,7 +232,7 @@
     {
      "detail": "shootout, total 55.5, favoured by 2.5",
      "label": "Game script",
-     "pct": 1.4,
+     "pct": 1.5,
      "points": 0.2
     },
     {
@@ -275,24 +248,24 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 13.6,
+   "exp_pts": 13.5,
    "frozen": false,
-   "healthy_pts": 13.6,
+   "healthy_pts": 13.5,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Rome Odunze",
    "opp": "DET",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
     "p10": 4.0,
-    "p50": 12.8,
-    "p90": 25.4
+    "p50": 12.7,
+    "p90": 25.2
    },
    "slot": "BN",
    "suggested": "start",
    "team": "CHI",
-   "vol_pts": 12.6
+   "vol_pts": 12.2
   },
   "11635": {
    "adjustments": [
@@ -305,41 +278,41 @@
     {
      "detail": "opponent allows 1.24x average to the position",
      "label": "Matchup",
-     "pct": 1.4,
+     "pct": 1.3,
      "points": 0.1
     },
     {
      "detail": "wind 0 mph",
      "label": "Weather",
-     "pct": 1.4,
+     "pct": 1.3,
      "points": 0.1
     }
    ],
-   "exp_pts": 11.1,
+   "exp_pts": 11.5,
    "frozen": false,
-   "healthy_pts": 11.1,
+   "healthy_pts": 11.5,
    "kickoff_utc": "2026-11-29T21:05:00Z",
    "name": "Ladd McConkey",
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 2.8,
-    "p50": 9.7,
-    "p90": 21.3
+    "p10": 2.9,
+    "p50": 10.2,
+    "p90": 22.0
    },
    "slot": "BN",
-   "suggested": "start",
+   "suggested": "bench",
    "team": "LAC",
-   "vol_pts": 10.0
+   "vol_pts": 13.1
   },
   "11783": {
    "adjustments": [
     {
      "detail": "likely blowout, total 47.5, favoured by 8.5",
      "label": "Game script",
-     "pct": 1.4,
+     "pct": 1.5,
      "points": 0.1
     },
     {
@@ -349,58 +322,58 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 10.0,
+   "exp_pts": 10.4,
    "frozen": false,
-   "healthy_pts": 10.0,
+   "healthy_pts": 10.4,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "Ryan Flournoy",
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 2.1,
-    "p50": 8.4,
-    "p90": 19.7
+    "p10": 2.5,
+    "p50": 8.8,
+    "p90": 20.1
    },
    "slot": "WR",
    "suggested": "bench",
    "team": "DAL",
-   "vol_pts": 6.9
+   "vol_pts": 9.9
   },
   "12518": {
    "adjustments": [
     {
      "detail": "total 41.5, underdog by 6.5",
      "label": "Game script",
-     "pct": -4.6,
+     "pct": -4.4,
      "points": -0.4
     },
     {
      "detail": "opponent allows 0.84x average to the position",
      "label": "Matchup",
-     "pct": -1.4,
+     "pct": -1.3,
      "points": -0.1
     }
    ],
-   "exp_pts": 9.0,
+   "exp_pts": 8.8,
    "frozen": false,
-   "healthy_pts": 9.0,
+   "healthy_pts": 8.8,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Tyler Warren",
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 1.6,
-    "p50": 7.3,
-    "p90": 16.2
+    "p10": 1.5,
+    "p50": 7.2,
+    "p90": 15.9
    },
    "slot": "TE",
    "suggested": "bench",
    "team": "IND",
-   "vol_pts": 6.7
+   "vol_pts": 7.3
   },
   "13417": {
    "adjustments": null,
@@ -412,7 +385,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -444,52 +417,52 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 13.9,
+   "exp_pts": 14.2,
    "frozen": false,
-   "healthy_pts": 13.9,
+   "healthy_pts": 14.2,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "DeVonta Smith",
    "opp": "DAL",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 4.2,
-    "p50": 13.0,
-    "p90": 25.8
+    "p10": 4.3,
+    "p50": 13.2,
+    "p90": 26.3
    },
    "slot": "FLEX",
    "suggested": "start",
    "team": "PHI",
-   "vol_pts": 18.3
+   "vol_pts": 20.5
   },
   "7543": {
    "adjustments": [
     {
-     "detail": "+0.1 pts from teammates out",
+     "detail": "+0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 1.3,
-     "points": 0.1
+     "pct": 1.8,
+     "points": 0.2
     }
    ],
-   "exp_pts": 10.8,
+   "exp_pts": 11.6,
    "frozen": false,
-   "healthy_pts": 10.8,
+   "healthy_pts": 11.6,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Travis Etienne Jr.",
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 3.2,
-    "p50": 9.2,
-    "p90": 20.1
+    "p10": 3.6,
+    "p50": 10.1,
+    "p90": 21.7
    },
    "slot": "BN",
-   "suggested": "bench",
+   "suggested": "start",
    "team": "NO",
-   "vol_pts": 9.3
+   "vol_pts": 9.8
   },
   "8137": {
    "adjustments": [
@@ -502,7 +475,7 @@
     {
      "detail": "+0.1 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 0.8,
+     "pct": 0.9,
      "points": 0.1
     },
     {
@@ -512,31 +485,31 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 14.4,
+   "exp_pts": 15.3,
    "frozen": false,
-   "healthy_pts": 14.4,
+   "healthy_pts": 15.3,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "George Pickens",
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 4.4,
-    "p50": 13.3,
-    "p90": 26.6
+    "p10": 4.9,
+    "p50": 13.9,
+    "p90": 27.9
    },
    "slot": "WR",
    "suggested": "start",
    "team": "DAL",
-   "vol_pts": 19.6
+   "vol_pts": 19.9
   },
   "8210": {
    "adjustments": [
     {
-     "detail": "likely blowout, total 42.5, favoured by 7.5",
+     "detail": "likely blowout, total 41.5, favoured by 7",
      "label": "Game script",
-     "pct": 3.2,
+     "pct": 2.9,
      "points": 0.3
     },
     {
@@ -546,24 +519,24 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 11.4,
+   "exp_pts": 10.9,
    "frozen": false,
-   "healthy_pts": 11.4,
+   "healthy_pts": 10.9,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Chig Okonkwo",
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 2.9,
-    "p50": 9.2,
-    "p90": 19.4
+    "p10": 2.6,
+    "p50": 8.8,
+    "p90": 18.7
    },
    "slot": "FLEX",
    "suggested": "start",
    "team": "WAS",
-   "vol_pts": 9.2
+   "vol_pts": 7.8
   },
   "9224": {
    "adjustments": [
@@ -574,24 +547,24 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 15.8,
+   "exp_pts": 16.0,
    "frozen": false,
-   "healthy_pts": 15.8,
+   "healthy_pts": 16.0,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Chase Brown",
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
-    "p10": 6.0,
-    "p50": 14.4,
+    "p10": 6.1,
+    "p50": 14.6,
     "p90": 26.5
    },
    "slot": "RB",
    "suggested": "start",
    "team": "CIN",
-   "vol_pts": 16.7
+   "vol_pts": 17.0
   },
   "KC": {
    "adjustments": [
@@ -610,7 +583,7 @@
    "opp": "BUF",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-25T00:35:42Z",
+   "published_at": "2026-11-25T01:42:27Z",
    "range": {
     "p10": -1.9,
     "p50": 4.3,
@@ -623,6 +596,6 @@
   }
  },
  "season": 2026,
- "updates": 3,
+ "updates": 4,
  "week": 12
 }
