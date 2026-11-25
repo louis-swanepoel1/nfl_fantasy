@@ -113,7 +113,10 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **QBs who aren't the expected starter (Nov 2026, `reports/qb_passing.md`, `reports/qb_rushing.md`):** most of our QB gap to Sleeper is backups and surprise starts, not passing or rushing. Our expected starters on full games were already better than Sleeper's pooled over 2021–26.
   - A non-starter now gets his backup share of a full game: the weighted median of actual ÷ projection, 0.09 with no starter news and 0.68 when the starter is Questionable. That's +1.4% pooled 2021–26, every season.
   - Our own QB projection is now level with Sleeper's over 2021–26 and 2.5% behind on 2026.
-  - Being integrated: the chance he starts given he plays, a QB moving teams, and QB chance of playing from those (+0.8% pooled, 6 of 6 seasons).
+  - A QB listed first on another team's depth chart before kickoff is projected as that team's starter (Flacco 2025, Cousins and Brissett 2026).
+  - A QB's chance of playing comes from the depth chart, status and practice (`qb_avail.py`). Brier score 0.04–0.13, against 0.23–0.30 for the old status table, which treated healthy backups as near-certain to play. An expected starter with no status is about 0.95.
+  - The chance he starts given he plays (`qb_av`/`qb_ps`) adds nothing on top of the backup share (+0.003 ± 0.009), so it's a challenger group (`qb_avail`), not a factor.
+  - Our own QB projection, rolling origin: level with Sleeper's over 2021–26 (7.95 vs 7.97), 1.7% behind on 2026 (8.17 vs 8.03).
   - Sleeper's QB files carry timestamps after kickoff, so its edge on surprise starts may include late news.
 - **Own QB projection:** `scripts/qb_proj.py` builds QBs from attempts, efficiency and rushing. It is 4.5–6.8% more accurate than our previous own QB model and still ~4.8% behind Sleeper, so it runs as a challenger.
 - **Known biases (2021–26, `reports/calibration.md`):** Sleeper over-projects the top of the QB range (25+: −2.9 ± 0.9) and TE range (15–20: −2.3 ± 0.7); players projected under 3 average more than projected because the distribution is skewed. Draft capital adds nothing except perhaps a small TE effect (a challenger).
