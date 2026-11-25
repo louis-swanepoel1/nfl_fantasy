@@ -905,6 +905,26 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                "quality": round(q.get("qb_quality") or 1.0, 2), "source": q.get("source")}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB context unavailable ({type(e).__name__})")
+        # How good his QB is and what that's worth to him (scripts/qb_quality.py):
+        # display only. Real and large (top-5 vs bottom-5 QB ~ +2.7 PPR a game for a
+        # 25%-share WR), but it didn't improve projections 2021-26 because recent
+        # numbers and Sleeper already carry it (reports/qb_quality.md). A challenger.
+        try:
+            import qb_quality
+            for p in players:
+                if p["pos"] not in SKILL or p["bye"] or not p.get("team") or p["id"] not in role_cache:
+                    continue
+                prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
+                if not prof:
+                    continue
+                r = role_cache[p["id"]]
+                qq = qb_quality.receiver_qb(inp.matrix, inp.season, wk, p["team"], p.get("exp_targets"), prof.get("ppt"),
+                                            window=[(g["season"], g["week"], g["team"]) for g in r["window"]],
+                                            share=r.get("share"))
+                if qq:
+                    p["qb"] = {**(p.get("qb") or {}), **qq}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB quality unavailable ({type(e).__name__})")
 
     # QB vs the defense he faces (scripts/def_absences.py): display only. Defensive
     # absences, sack interaction and script-dependent rushing were tested and none

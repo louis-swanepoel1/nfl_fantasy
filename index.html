@@ -506,7 +506,7 @@ function adjLine(p) {
   const chips = (p.adjustments || []).filter(a => a && a.pct != null).map(a =>
     `<span class="chip ${a.pct > 0 ? "up" : "down"}" title="${esc(a.detail || "")}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${a.detail ? ` <span class="meta">· ${esc(a.detail)}</span>` : ""}</span>`);
   const q = p.qb;
-  const qb = q && q.starter ? `<div class="meta">QB: ${esc(q.starter)}${q.new_qb ? " · new starter" : ""}${q.quality != null ? ` · quality ${Number(q.quality).toFixed(2)}×` : ""}${q.player_delta != null && Math.abs(q.player_delta) >= 0.05 ? ` · ${q.player_delta > 0 ? "+" : "−"}${Math.abs(q.player_delta).toFixed(1)} pts for him` : ""}</div>` : "";
+  const qb = q && q.starter ? `<div class="meta">QB: ${esc(q.starter)}${q.new_qb ? " · new starter" : ""}${q.quality != null ? ` · quality ${Number(q.quality).toFixed(2)}×` : ""}${q.player_delta != null && Math.abs(q.player_delta) >= 0.05 ? ` · ${q.player_delta > 0 ? "+" : "−"}${Math.abs(q.player_delta).toFixed(1)} pts for him` : ""}</div>${isNum(q.good_pct) ? `<div class="meta">QB rating: ${Math.round(q.good_pct)}th percentile of starters${isNum(q.pts_effect) ? ` · worth ${q.pts_effect >= 0 ? "+" : "−"}${Math.abs(q.pts_effect).toFixed(1)} pts a game to him vs an average QB` : ""}${q.basis ? `<br>${esc(q.basis)}` : ""}</div>` : ""}` : "";
   return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb + teamState(p.team_state, p.team);
 }
 
