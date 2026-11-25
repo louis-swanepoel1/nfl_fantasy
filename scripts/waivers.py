@@ -332,7 +332,8 @@ def kdef_market(tx: list[dict], pos: str, sps: dict) -> dict:
 
 
 def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dict], used_drops: set,
-               free_now: list[dict], run_sast: str | None, faab: float | None = None) -> dict | None:
+               free_now: list[dict], run_sast: str | None, faab: float | None = None,
+               replace_ros: float | None = None) -> dict | None:
     """K/DEF moves as Sleeper claims. Sleeper processes claims from the highest bid
     down; once a drop player is gone, the remaining claims with that drop fail.
       1. rest-of-season switch (advice "pivot"): drop the current one, bid to win a
@@ -369,7 +370,10 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                              f"uncontested ones ${uncont}).",
                       "if": None})
         left -= bid if steps[-1]["bid"] else 0
-    stream_drop = next((d for d in drops if d["player_id"] not in used_drops), None)
+    # A one-week stream may only drop a bench player worth no more than what's still
+    # on waivers (replace_ros): never a real contributor for one week of K/DEF.
+    stream_drop = next((d for d in drops if d["player_id"] not in used_drops
+                        and (replace_ros is None or d["ros"] <= replace_ros)), None)
     streams = [c for c in kd.get("stream", []) if c["availability"]["status"] != "free_agent"
                and (not pivot or c["player_id"] != pivot["player_id"])]
     base_week = max((pivot or {}).get("this_week") or 0, mine.get("this_week") or 0)
@@ -446,7 +450,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     for pos, key in (("DEF", "defense"), ("K", "kicker")):
         kd = out.get(key) or {}
         p = claim_plan(kd, pos, market.get(pos, {}), my_left - sum(s_["bid"] or 0 for s_ in steps),
-                       drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left)
+                       drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left,
+                       replace_ros=max((r["ros"] for r in skill_rows if r is not top), default=None))
         if not p:
             continue
         steps.extend(p["steps"])
@@ -565,7 +570,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             cnt[q["pos"]] += 1
         return all(cnt[k] >= v for k, v in LINEUP_MIN.items()) and len(left) >= 5
 
-    drops = sorted([p for p in my_skill if can_drop(p)], key=lambda p: p["ros"]["value"])
+    # Hold, don't drop, a player whose team starts a new QB this week: wait a game to
+    # see what the change does to his role (Warren, Week 12 of 2026: Richardson in).
+    held = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"],
+             "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
+            for p in my_skill if (p.get("qb") or {}).get("new_qb")]
+    held_ids = {h["player_id"] for h in held}
+    drops = sorted([p for p in my_skill if can_drop(p) and p["id"] not in held_ids], key=lambda p: p["ros"]["value"])
     drop_rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                   "this_week": p["exp_pts"], "byes": p["ros"]["byes"],
                   "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive", "returns"))}
@@ -607,12 +618,34 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if (ros.get("p_back") or {}).get(PLAYOFF_WEEKS[0], 0.0) < STASH_MIN_PLAYOFF:
                 continue
             this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
-        targets.append((pid, sp, prof, ros, this, rnote, bool(own), m))
+        usage = ctx.skill_ros(prof, wk, 1.0)["value"] if k != 1.0 else ros["value"]
+        targets.append((pid, sp, prof, ros, this, rnote, bool(own), m, usage))
 
     rows, demoted = [], []
-    for pid, sp, prof, ros, this, rnote, stash, m in targets:
+    second = []
+    for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
         drop = next((p for p in drops if p["ros"]["value"] < ros["value"]), None)
         gain = ros["value"] - drop["ros"]["value"] if drop else 0.0
+        if (drop is None or gain < MIN_GAIN) and drops and not stash \
+                and usage - drops[0]["ros"]["value"] >= MIN_GAIN:
+            # Our usage model rates him over the drop; the blended model doesn't.
+            # Shown with both numbers so the call is visible (e.g. a back who just
+            # returned from injury as the lead back: the blend under-rates returners).
+            g = prof["role"]["games"]
+            back = next((i for i, x in enumerate(g) if not x["played"]), None) == 1 and any(x["played"] for x in g[2:])
+            second.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"], "team": prof["team"],
+                           "usage_ros": round(usage, 1), "blended_ros": round(ros["value"], 1),
+                           "this_week": this and round(this["exp_pts"], 1),
+                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
+                           "carry_share": round(prof["role"]["carry_share"], 2), "share_l4": round(prof["role"]["share_l4"], 3),
+                           "drop": drops[0]["name"], "usage_gain": round(usage - drops[0]["ros"]["value"], 1),
+                           "returned": bool(back), "trending_adds": inp.signals.get("trending", {}).get(pid),
+                           "availability": availability(ctx, prof["team"], pid, tx, tm, now),
+                           "bid": bids.suggest(prof["pos"], volume_value(ctx, ctx.cur, sp, prof["pos"], wk),
+                                               usage - drops[0]["ros"]["value"], my_left, avg_left_now, lefts),
+                           "note": ("Back from injury in his last game. " if back else "")
+                                   + f"Our usage model: {usage:.1f} a week; blended with the other factors "
+                                     f"(Sleeper {m['sleeper'] if m and m.get('sleeper') is not None else '–'}): {ros['value']:.1f}."})
         if drop is None or gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
             before = ros.get("before_returns")
@@ -728,6 +761,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # (scripts/returns.py) takes off the list, with the reason.
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
+        "held": held,
+        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:8],
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),
         "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),
