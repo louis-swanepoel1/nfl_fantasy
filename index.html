@@ -267,6 +267,22 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
 .trend { font-size: var(--fs-xs); white-space: nowrap; }
 .trend.up { color: var(--good); } .trend.down { color: var(--bad); } .trend.flat { color: var(--muted); }
 @media (max-width: 359px) { table.chart .hs { display: none; } table.chart th:first-child { width: 52%; } }
+/* ---- What I'd do (board.suggestions): up to 3 per tab, first thing under the tab ---- */
+.sugg { padding: 6px var(--s4) 0; margin-bottom: var(--s2); }
+.sugg .sg-t { font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 2px; line-height: 1.3; }
+details.sg { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--s4)); }
+.sg-t + details.sg { border-top: 0; }
+details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 8px; align-items: start; min-height: 44px; padding: 5px var(--s4); }
+details.sg > summary b { display: block; font-size: var(--fs-s); line-height: 1.3; overflow-wrap: anywhere; }
+details.sg > summary .meta { display: block; font-size: var(--fs-xs); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details[open].sg > summary .meta { white-space: normal; overflow-wrap: anywhere; }
+details.sg ~ details.sg:not([open]) > summary .meta { display: none; }   /* items 2-3: the why opens on tap */
+details.sg > summary::after { content: ""; }
+.pdot { width: 8px; height: 8px; border-radius: 4px; margin-top: 5px; background: var(--muted); }
+.sg.p1 .pdot { background: var(--accent); }
+.sg.p2 .pdot { background: var(--warn); }
+.sg.p3 .pdot { background: transparent; border: 2px solid var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .kp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .kp .nm { flex-wrap: wrap; }
 .kp .who .meta { white-space: normal; overflow-wrap: anywhere; }
@@ -360,8 +376,32 @@ function render(b) {
   safely("Wrap", () => renderWrap(b.wrap));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
   safely("Trades", () => renderTrades(b.trades, b));
+  safely("What I'd do", () => renderSuggestions(b.suggestions));
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
+}
+
+// ---- What I'd do (board.suggestions, scripts/suggestions.py) ---------------
+// Up to three per tab, most important first: the action in bold, the reason one tap away
+// (first line shown). Dot: filled blue = do now, amber = worth doing, ring = good to know.
+const PRIO = { 1: "Do now", 2: "Worth doing", 3: "Good to know" };
+function suggCard(items, tab) {
+  const xs = (Array.isArray(items) ? items : []).filter(x => x && x.text).slice(0, 3);
+  if (!xs.length) return "";
+  return `<section class="card sugg" id="sugg-${tab}" aria-label="What I'd do"><div class="sg-t">What I'd do</div>${xs.map(x => {
+    const p = PRIO[x.priority] ? x.priority : 3;
+    return `<details class="sg p${p}"><summary><span class="pdot" aria-hidden="true"></span><span style="min-width:0"><span class="sr">${PRIO[p]}: </span><b>${esc(x.text)}</b>${x.why ? `<span class="meta">${esc(x.why)}</span>` : ""}</span></summary></details>`;
+  }).join("")}</section>`;
+}
+function renderSuggestions(S) {
+  if (!S || typeof S !== "object") return;
+  for (const tab of TABS) {
+    const el = document.getElementById(tab);
+    const btn = document.querySelector(`nav [data-tab="${tab}"]`);
+    if (!el || (btn && btn.hidden) || !el.innerHTML.trim()) continue;
+    const html = suggCard(S[tab], tab);
+    if (html) el.insertAdjacentHTML("afterbegin", html);
+  }
 }
 
 // ---- Accuracy: ours vs Sleeper, per position (board.accuracy) -------------

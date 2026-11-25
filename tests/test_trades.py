@@ -65,7 +65,8 @@ def universe():
 
 
 CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks",
-            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes"}
+            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "deadline_utc",
+            "accept_by_utc"}
 CHART_KEYS = {"id", "name", "pos", "team", "owner_roster", "owner_name", "value", "ros_value", "keeper_value",
               "keep_round", "keepable", "trend", "why"}
 OFFER_KEYS = {"give", "get", "my_gain", "my_ros", "my_keeper", "their_gain", "their_ros", "their_keeper",
@@ -152,10 +153,11 @@ class Offers(unittest.TestCase):
                 self.assertEqual(set(it), ITEM_KEYS)
                 self.assertIn(it["kind"], ("player", "pick", "faab"))
         for o in b["ideas"]:
-            self.assertEqual(set(o), OFFER_KEYS | {"partner"})
+            self.assertTrue(set(o) - {"acquire_pick"} == OFFER_KEYS | {"partner"})
             self.assertEqual(set(o["partner"]), {"roster", "name"})
         for k in b["my_keepers"]:
-            self.assertEqual(set(k), {"id", "name", "pos", "keep_round", "keepable", "why", "keeper_value"})
+            self.assertEqual(set(k) - {"needs_pick", "reacquire"},
+                             {"id", "name", "pos", "keep_round", "keepable", "why", "keeper_value"})
         self.assertEqual({p["round"] for p in b["picks"]}, set(range(1, 14)))
         json.dumps(b)
 
@@ -247,6 +249,61 @@ class PointInTime(unittest.TestCase):
         b = TF.then_value("p", S=S2, **kw)
         self.assertEqual(a["ros"], b["ros"])
         self.assertEqual(a["keep"], b["keep"])
+
+
+def no_sixth(par=40.0, ratio=None):
+    """I've traded my 2027 6th to Skattle Ranch (they hold two); My RB1 costs a 6th."""
+    u = universe()
+    u["rosters"][11]["picks"].pop(6)
+    u["rosters"][10]["picks"][6] = 2
+    u["players"]["m_rb1"]["par"] = par
+    if ratio is not None:
+        u["pick_market"] = {"n": 3, "ratio": ratio}
+    return u
+
+
+class Reacquire(unittest.TestCase):
+    def test_keepable_if_i_trade_for_the_pick(self):
+        b = build(no_sixth())
+        q = b["reacquire"][0]
+        self.assertEqual((q["round"], q["picks_needed"], q["keep"]), (6, 1, ["m_rb1"]))
+        # gain = keeper surplus (40 - 10) + the pick's own value (10) - its cost (10)
+        self.assertAlmostEqual(q["cost"], 10.0)
+        self.assertAlmostEqual(q["gain"], 30.0, places=1)
+        self.assertTrue(q["worth"])
+        self.assertIn("Skattle Ranch holds two", q["text"])
+        self.assertTrue(q["text"].startswith("Trade for a 2027 6th"))
+        k = next(x for x in b["my_keepers"] if x["id"] == "m_rb1")
+        self.assertFalse(k["keepable"])            # still not keepable without the pick
+        self.assertEqual(k["needs_pick"], 6)
+        self.assertTrue(k["reacquire"]["worth"])
+        self.assertIn("Needs a 6th: trade for one", k["why"])
+        # Trade ideas that bring a 2027 6th back.
+        pk = [o for o in b["ideas"] if o.get("acquire_pick") == 6]
+        self.assertTrue(pk)
+        for o in pk:
+            self.assertTrue(any(x["kind"] == "pick" and x["round"] == 6 for x in o["get"]))
+            self.assertGreater(o["my_gain"], 0)
+            self.assertIn(o["partner"]["roster"], (10, 3))
+            if all(x["kind"] == "pick" for x in o["give"]):   # pick for pick: about chart value
+                self.assertGreaterEqual(sum(60.0 / x["round"] for x in o["give"]), T.PICK_FAIR * 10.0)
+
+    def test_not_suggested_when_the_pick_costs_more(self):
+        # Keeper surplus 2 (par 12 vs a 10-point pick), but the league pays 1.5x for picks: cost 15.
+        b = build(no_sixth(par=12.0, ratio=1.5))
+        q = b["reacquire"][0]
+        self.assertAlmostEqual(q["cost"], 15.0)
+        self.assertAlmostEqual(q["gain"], 2.0 + 10.0 - 15.0, places=1)
+        self.assertFalse(q["worth"])
+        self.assertTrue(q["text"].startswith("Not worth"))
+        self.assertFalse([o for o in b["ideas"] if o.get("acquire_pick")])
+        self.assertFalse(next(x for x in b["my_keepers"] if x["id"] == "m_rb1")["reacquire"]["worth"])
+
+    def test_nothing_when_picks_held(self):
+        b = build()
+        self.assertEqual(b["reacquire"], [])
+        self.assertFalse(any("needs_pick" in k for k in b["my_keepers"]))
+        self.assertTrue(b["accept_by_utc"] < b["deadline_utc"])
 
 
 class History(unittest.TestCase):
