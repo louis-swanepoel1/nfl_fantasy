@@ -764,7 +764,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
         "held": held,
-        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:8],
+        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:12],
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),
         "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),

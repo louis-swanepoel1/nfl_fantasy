@@ -73,8 +73,9 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 
 ## How v1 applies the rules
 - **Healthy game:** at least 20% of snaps and at least 60% of the player's usual snap share. A low-snap game followed by a missed game or an injury-report listing counts as a game he left hurt, and is left out.
-- **Inflated role:** for receivers, a core teammate (15%+ target share) was out and the player's target share was over 1.5× his usual and at least 6 points higher. For running backs, a back with a 30%+ carry share was out and the player's carry share was over 1.5× his usual and at least 10 points higher; a receiver being out never marks a back's game as noise.
-- **Held, not dropped:** a player whose team starts a new QB this week is never a drop suggestion; wait a game to see what the change does to his role.
+- **Inflated role:** for receivers, a core teammate (15%+ target share over 3+ games) was out and the player's target share was over 1.5× his usual and at least 6 points higher. For running backs, a back with a 30%+ carry share was out and the player's carry share was over 1.5× his usual and at least 10 points higher. Only a teammate used at least about as much as the player counts (90% of his usual share): a WR1 out inflates the WR2 (Lamb out, Pickens soars), but a WR2 or WR3 out barely moves the WR1. A receiver being out never marks a back's game as noise.
+- **Noisy games are down-weighted, not dropped:** a 45+ pass game or an inflated-role game stays in the four-game window at half weight (`model.NOISE_WEIGHT`). It happened, but it shouldn't drive the average. The weight (0, 0.25, 0.5 or 1) is being tested rolling-origin.
+- **Held, not dropped:** a player whose team starts a QB making his first start for them (none in the last six games) is never a drop suggestion; wait a game to see. A QB with a start already (Milton, PHI) isn't new: judge the receiver on the games with him.
 - **Second look (Waivers tab):** free agents our usage model rates over the drop while the blended model doesn't, with both numbers (e.g. a back returning from injury as the lead back).
 - **Streams:** a one-week K/DEF stream may only drop a bench player worth no more than the best target still on waivers.
 - **Pass attempts:** fitted on this season's earlier games, from the team's last five games (45+ pass games left out), the spread and the total.
@@ -108,6 +109,11 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - script-dependent QB rushing (worse on 2026);
   - an extra drop-off for big favourites.
   Defenses missing 30% of their pressure have allowed sacks ×0.95, pressure ×0.89 and touchdowns ×1.05.
+- **QBs who aren't the expected starter (Nov 2026, `reports/qb_passing.md`, `reports/qb_rushing.md`):** most of our QB gap to Sleeper is backups and surprise starts, not passing or rushing. Our expected starters on full games were already better than Sleeper's pooled over 2021–26.
+  - A non-starter now gets his backup share of a full game: the weighted median of actual ÷ projection, 0.09 with no starter news and 0.68 when the starter is Questionable. That's +1.4% pooled 2021–26, every season.
+  - Our own QB projection is now level with Sleeper's over 2021–26 and 2.5% behind on 2026.
+  - Being integrated: the chance he starts given he plays, a QB moving teams, and QB chance of playing from those (+0.8% pooled, 6 of 6 seasons).
+  - Sleeper's QB files carry timestamps after kickoff, so its edge on surprise starts may include late news.
 - **Own QB projection:** `scripts/qb_proj.py` builds QBs from attempts, efficiency and rushing. It is 4.5–6.8% more accurate than our previous own QB model and still ~4.8% behind Sleeper, so it runs as a challenger.
 - **Known biases (2021–26, `reports/calibration.md`):** Sleeper over-projects the top of the QB range (25+: −2.9 ± 0.9) and TE range (15–20: −2.3 ± 0.7); players projected under 3 average more than projected because the distribution is skewed. Draft capital adds nothing except perhaps a small TE effect (a challenger).
 - **Who can be added now:** from the kickoff of a week's last game until the next waiver run, nobody is a free agent: every add is a claim. Otherwise a player locks to waivers once his game kicks off, and a dropped player waits until the next run.

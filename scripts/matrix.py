@@ -736,6 +736,16 @@ class Models:
                 contrib = contrib + [{"factor": "calib", "label": LABELS["calib"], "value": round(off, 2),
                                       "points": round(max(val + off, 0.0) - val, 2)}]
                 val = max(val + off, 0.0)
+            if r["pos"] == "QB":
+                # Not the expected starter: his backup share of a full game as is (the
+                # ridge, fitted mostly on starters, can't take him near zero).
+                # reports/qb_passing.md: +1.4% pooled 2021-2026, every season.
+                import qb_proj
+                new = qb_proj.own_value(r, val)
+                if new != val:
+                    contrib = contrib + [{"factor": "qb_backup", "label": "Not the expected starter: backup share",
+                                          "value": round(new, 2), "points": round(new - val, 2)}]
+                    val = new
         return val, contrib, round(m["beta"][0], 2)
 
     def importance(self, choice: dict) -> dict:
