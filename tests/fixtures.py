@@ -225,3 +225,31 @@ def inputs(week: int = WEEK, with_waivers: bool = True) -> Inputs:
     if with_waivers:
         inp.waiver = waiver_context(now)
     return inp
+
+
+# ---- bid_value: a small roster with weekly projections ---------------------
+BID_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+
+
+def bid_roster(week: int = 12, rb_out: bool = False, deep: bool = False) -> list[dict]:
+    """My roster for bid_value (Weeks week..17): a full lineup with a weak flex
+    (6-7 a week) unless deep (every starter 16+ and 9.5-point backups, so a
+    10-point pickup sits).
+    rb_out: both backs out this week and next (the injury crisis: no legal RB)."""
+    flex = 16.0 if deep else 6.0
+    base = [("q", "QB", 20.0), ("r1", "RB", 14.0 if not deep else 18.0), ("r2", "RB", flex + 1),
+            ("w1", "WR", 15.0 if not deep else 18.0), ("w2", "WR", 15.0 if not deep else 18.0),
+            ("w3", "WR", flex), ("t1", "TE", 9.0), ("k", "K", 8.0), ("d", "DEF", 7.0), ("b1", "WR", 4.0)]
+    if deep:  # and depth behind them
+        base += [("b2", "RB", 9.5), ("b3", "WR", 9.5)]
+    out = []
+    for pid, pos, pts in base:
+        weekly = {w: pts for w in range(week, 18)}
+        if rb_out and pos == "RB":
+            weekly[week] = weekly[week + 1] = 0.0
+        out.append({"id": pid, "pos": pos, "weekly": weekly})
+    return out
+
+
+def bid_cand(pid: str = "c", pos: str = "RB", pts: float = 12.0, week: int = 12) -> dict:
+    return {"id": pid, "pos": pos, "weekly": {w: pts for w in range(week, 18)}}

@@ -133,7 +133,8 @@ def cost_rule_evidence(dr: dict) -> dict:
         for p in dr[s]["picks"]:
             if not p.get("is_keeper"):
                 continue
-            pred, why = K.keeper_cost(p["player_id"], p["roster_id"], dr[s - 1]["picks"], tx)
+            # The rule the league applied through 2026 (a pickup reset the cost to round 7).
+            pred, why = K.keeper_cost(p["player_id"], p["roster_id"], dr[s - 1]["picks"], tx, drop_resets=True)
             rows.append({"season": s, "player": f"{p['metadata'].get('first_name', '')} {p['metadata'].get('last_name', '')}".strip(),
                          "roster_id": p["roster_id"], "round": p["round"], "predicted": pred, "why": why})
     exact = sum(r["round"] == r["predicted"] for r in rows)
