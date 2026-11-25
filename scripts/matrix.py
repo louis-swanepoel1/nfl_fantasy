@@ -1001,6 +1001,18 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
                                   "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
             v = v * mult
+        # QB downgrade layer (scripts/qb_quality.py, reports/qb_upgrade.md): our board
+        # over-projects RBs and WRs after a QB downgrade (0.90x / 0.94x); upgrades are
+        # already absorbed. Shrunk by its evidence; RB/WR downgrades only.
+        try:
+            import qb_quality
+            qmult, qd = qb_quality.qb_upgrade_adj(r["pos"], v, r)
+            if qmult != 1.0:
+                contrib = contrib + [{"factor": "qb_change", "label": qd["label"], "value": round(qmult, 3),
+                                      "points": qd["points"]}]
+                v = v * qmult
+        except Exception:  # noqa: BLE001  (no QB data: no layer)
+            pass
         # Shown beside our number (ours is the headline): our own projection without
         # Sleeper's input, and Sleeper's own projection.
         own = models.predict(r, "own")[0] if not design.startswith("own") else v
