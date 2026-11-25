@@ -915,8 +915,13 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
                                   "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
             v = v * mult
+        # Shown beside our number (ours is the headline): our own projection without
+        # Sleeper's input, and Sleeper's own projection.
+        own = models.predict(r, "own")[0] if not design.startswith("own") else v
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
+            "own": None if own is None else round(own, 2),
+            "sleeper": None if r.get("sleeper") is None else round(r["sleeper"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
             "intercept": intercept, "design": design_note(design), "status": r.get("status"),
             "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
