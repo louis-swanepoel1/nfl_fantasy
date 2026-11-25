@@ -867,6 +867,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             continue
         p["vol_pts"] = p["exp_pts"]
         p["healthy_pts"] = round(m["healthy"], 1)
+        p["mean_pts"] = round(m.get("mean", m["healthy"]), 1)   # for sums: team totals, ranges
         p["p_play"] = m["p_play"]
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
@@ -875,11 +876,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in SKILL:
-            k = M.scale(m["base"], m["healthy"])
+            k = M.scale(m["base"], m.get("mean", m["healthy"]))
             prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
             p["ros"] = ctx.skill_ros(prof, wk, k)
         elif p["ros"] and p["pos"] in ("K", "DEF"):
-            k = M.scale(m["base"], m["healthy"])
+            k = M.scale(m["base"], m.get("mean", m["healthy"]))
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
         if m["p_play"] < 0.95 and m["p_play"] > 0:

@@ -357,7 +357,7 @@ def season_scorecard(records: list[dict], choice: dict, ledger_dir=None) -> dict
                      "p_play": pp, "projection": proj, "source": src,
                      "actual": r["actual"] if (r["played"] and r["actual"] is not None) else 0.0,
                      "cluster": r["cluster"]})
-    card = ST.scorecard(rows)
+    card = ST.scorecard(rows, median_pos=tuple(M.CALIBRATE_POS) if M.CALIBRATE_OWN else ())
     card["source"] = source
     return card
 

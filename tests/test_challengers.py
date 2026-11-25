@@ -120,14 +120,21 @@ class Calibration(unittest.TestCase):
             b = m.predict(dict(r, actual=-50.0), "own")[0]
         self.assertEqual(a, b)
 
-    def test_only_own_designs_are_calibrated(self):
+    def test_median_calibration_where_it_applies(self):
+        """Own designs everywhere, and every design at CALIBRATE_POS (QB/RB/WR/TE);
+        outside those positions a non-own design isn't calibrated."""
         train = self.skewed(seed=4)
+        pos = train[1]["pos"]
         with mock.patch.dict(M.FACTORS, {"skill": ["vol", "sleeper"]}):
             m = M.Models(train, 2026)
-            _, contrib, _ = m.predict(train[1], "all")
             _, own_contrib, _ = m.predict(train[1], "own")
-        self.assertNotIn("calib", [c["factor"] for c in contrib])
+            _, on, _ = m.predict(train[1], "all")
+            with mock.patch.object(M, "CALIBRATE_POS", tuple(p for p in M.CALIBRATE_POS if p != pos)):
+                m2 = M.Models(train, 2026)
+                _, off, _ = m2.predict(train[1], "all")
         self.assertIn("calib", [c["factor"] for c in own_contrib])
+        self.assertIn("calib", [c["factor"] for c in on])
+        self.assertNotIn("calib", [c["factor"] for c in off])
 
 
 class Coverage(unittest.TestCase):

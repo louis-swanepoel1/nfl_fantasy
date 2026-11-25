@@ -157,3 +157,24 @@ class Scorecard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MedianScorecard(unittest.TestCase):
+    def test_median_positions_check_the_share_under_not_the_mean(self):
+        """A median projection runs below the mean by design: no bias warning, but a
+        warning when far more (or fewer) than half score under it."""
+        import random
+        rnd = random.Random(3)
+        rows = []
+        for w in range(1, 7):
+            for g in range(20):
+                for k in range(3):
+                    actual = rnd.expovariate(1 / 10)           # skewed: mean 10, median ~6.9
+                    rows.append({"pos": "WR", "week": w, "projection": 6.93, "actual": actual, "played": True,
+                                 "cluster": f"{w}-{g}"})
+        plain = ST.scorecard(rows)
+        self.assertTrue(any(x["kind"] == "bias" for x in plain["warnings"]))
+        med = ST.scorecard(rows, median_pos=("WR",))
+        self.assertFalse(any(x["kind"] in ("bias", "median") for x in med["warnings"] if x["pos"] == "WR"))
+        low = [dict(r, projection=12.0) for r in rows]   # well above the median: most score under
+        self.assertTrue(any(x["kind"] == "median" for x in ST.scorecard(low, median_pos=("WR",))["warnings"]))
