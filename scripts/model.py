@@ -252,6 +252,7 @@ def player_games(d: Data, gsis: str | None, name: str, team: str, before: int | 
 RB_CORE_SHARE = 0.30      # a back whose absence can inflate another's carries
 CORE_MIN_GAMES = 3        # games with the team before a teammate counts as core
 NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left out, as before)
+SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
 
@@ -378,6 +379,15 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     wsum = sum(weights) or 1
     share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
     cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
+    # Rule 1 (Nov 2026): a receiver's target share is mostly his own and survives a QB
+    # change, so WR/TE share blends his whole season so far with the recent window.
+    # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
+    pos = next((g["row"].get("position") for g in games if g.get("row")), None)
+    season_games = [g for g in healthy if g["season"] == d.season]
+    if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
+        sw = [NOISE_WEIGHT if g["noise"] else 1.0 for g in season_games]
+        season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
+        share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
     plain = statistics.mean([g["share"] for g in window]) if window else 0.0
     return {
         "games": games, "window": window, "weights": weights, "share": share,

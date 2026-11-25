@@ -13,7 +13,7 @@ A phone-first helper for my Sleeper fantasy football league. It reads league and
 ## Decision rules
 These come from Week 11 of 2026. A matchup-first call started Dallas's third receiver (1 target) over the Chargers' top option (8 targets, 2 TDs).
 
-1. **Volume before matchup.** Rank pass catchers by expected targets: recent target share (last four healthy games, weighted to recent) × projected team pass attempts. Matchup only nudges the estimate. Use the last five games for it, never season-long numbers.
+1. **Volume before matchup.** Rank pass catchers by expected targets: target share × projected team pass attempts. A receiver's target share is mostly his own and survives a QB change, so it's 75% his share over this season's healthy games and 25% his last four healthy games, weighted to recent (`model.SEASON_SHARE_BLEND`; `reports/qb_change.md`: +2.8% on targets and +2.0% on points, better in all six seasons 2021–26). Running backs' carries still use the last four games while the blend is tested for them. Matchup only nudges the estimate, using the opponent's last five games, never season-long numbers.
 2. **Game script.** Project pass attempts from the spread and total. Big favourites throw less once they're ahead. Flag a team's third receiver or second tight end as a volume risk when the team is favoured by 7 or more, however soft the matchup.
 3. **One game is noise.** Flag games where the team threw 45+ passes, or where a teammate's absence inflated a player's role. Don't let those games drive the averages.
 4. **Injuries.** Before inactives, rank on value × chance of playing, learned from 2020+ injury reports by status and final practice (e.g. questionable after a missed practice played 45% of the time), and show both numbers. Once a player is confirmed active, rank him on his healthy value and ignore the discount. Keep a re-aggravation note for back and soft-tissue injuries, because an active player can still sit after warmups.
@@ -109,6 +109,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - script-dependent QB rushing (worse on 2026);
   - an extra drop-off for big favourites.
   Defenses missing 30% of their pressure have allowed sacks ×0.95, pressure ×0.89 and touchdowns ×1.05.
+- **QB changes (`reports/qb_change.md`):** a QB's quality changes what a receiver's targets are worth only slightly; the effect is real but too small to weight. QBs who take over mid-season don't measurably improve over their first starts, so neither is modelled.
 - **QBs who aren't the expected starter (Nov 2026, `reports/qb_passing.md`, `reports/qb_rushing.md`):** most of our QB gap to Sleeper is backups and surprise starts, not passing or rushing. Our expected starters on full games were already better than Sleeper's pooled over 2021–26.
   - A non-starter now gets his backup share of a full game: the weighted median of actual ÷ projection, 0.09 with no starter news and 0.68 when the starter is Questionable. That's +1.4% pooled 2021–26, every season.
   - Our own QB projection is now level with Sleeper's over 2021–26 and 2.5% behind on 2026.
