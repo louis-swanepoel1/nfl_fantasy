@@ -1,0 +1,1198 @@
+"""Trades tab: our trade value chart, keeper-aware trade offers and past trades
+(standard library only at runtime).
+
+One currency: projected fantasy points over a waiver pickup, as counted on the
+Waivers tab (rest of season, playoff Weeks 15-17 at 1.5x).
+
+    value to a team = c_team x (its best-lineup points, rest of season)
+                    + delta  x (next season: its picks + its best two keepers)
+                    + c_team x faab_per_dollar x FAAB
+
+- Rest of season: every rostered player's weekly projection from the board's
+  machinery (decision matrix this week, the volume model's later weeks scaled
+  by the matrix, byes, return timelines; QBs at the matrix's value each week
+  they play). A team's points = its best legal lineup each remaining week from
+  its roster, with a waiver pickup (the second-best free agent at the
+  position) filling any hole. So need is built in: a third QB adds nothing, a
+  TE-less team gains a lot from a TE. Games that kick off before a trade could
+  clear Sleeper's review stay with the old team.
+- c_team (contention): how much a point a week moves that team's title odds,
+  from the league simulation (league_sim.py), relative to the league average
+  (bounded 0.1-3). A 2-9 team barely cares about rest-of-season points.
+- delta: a Weeks 1-14 point next season in today's points, from the same
+  simulation run on a fresh season of equal teams (title odds per point next
+  season / title odds per point now, league average).
+- Next season: keepers.py's carryover projection, points above replacement,
+  minus the value of the pick he costs; only keepable players (two seasons in a
+  row at most, a pick held in that round), only a team's best two, plus the
+  value of every pick it holds (keepers.pick_value, middle of the round).
+- FAAB: what a dollar has bought on waivers lately (this week's targets'
+  rest-of-season gain over the likely winning bid).
+
+Chart value = the average gain to the other 11 teams' lineups (c = 1) plus
+delta x keeper value. Offers: packages of 1-3 players a side, optionally a
+pick each way or FAAB, both rosters legal, ranked by my gain while the other
+side loses no more than TOL_MIN points or TOL_PCT of what they give.
+
+    trades.gather_inputs(fetcher, league_id, season)   # in build_board.gather
+    trades.trades_block(inp, ctx, players, km, dm, board, trade_inputs)  # in model.build_board
+"""
+from __future__ import annotations
+
+import itertools
+import json
+import math
+import os
+import statistics
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import keepers as KP
+
+ROOT = Path(__file__).resolve().parent.parent
+REPORT_PATH = ROOT / "reports" / "trades.json"
+HISTORY_NAME = "trade_values_history.json"
+PLAYOFF_WEEKS = (15, 16, 17)
+PLAYOFF_WEIGHT = 1.5
+LAST_WEEK = 17
+TRADE_POS = ("QB", "RB", "WR", "TE")          # K/DEF are streamed, not traded
+SLOT_ELIGIBLE = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"},
+                 "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
+                 "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
+LONG_OUT = {"Out", "Doubtful", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
+TOL_MIN = 3.0          # the other side may lose at most this many points ...
+TOL_PCT = 0.05         # ... or this share of what they give, whichever is larger
+CHART_MIN = 5.0        # ... and on the neutral chart at most this many points ...
+CHART_PCT = 0.25       # ... or this share of what they give
+EVEN_MIN = 3.0         # "even" when the two gains are within this ...
+EVEN_PCT = 0.15        # ... or this share of the larger gain
+C_MIN, C_MAX = 0.3, 3.0  # contention bounds: even a team out of the race plays its season out
+MY_POOL, THEIR_POOL = 12, 8   # candidate players a side (by chart value)
+MAX_PLAYERS = 5        # players in one offer, both sides together
+BALANCE_TOP = 30       # packages tried with picks / FAAB added
+SIZE_PENALTY = 0.5     # ranking only: points per item beyond a 1-for-1
+BOOST = 10.0           # points a week added to one team to measure its title sensitivity
+SIM_N = 3000
+FAAB_STEP = 5
+MAX_SIDE = 3
+LATE_HOURS = 3.5       # a game is over about this long after kickoff
+
+
+# ---------------------------------------------------------------------------
+# Sleeper inputs (network; called from build_board.gather)
+# ---------------------------------------------------------------------------
+def gather_inputs(f, league_id: str, season: int) -> dict:
+    """Everything the tab needs from Sleeper beyond the board's own inputs:
+    every season's draft picks (is_keeper), trades, users and rosters back
+    through previous_league_id, next season's traded picks and draft rounds.
+    Past seasons are cached for 30 days."""
+    out = {"seasons": {}, "traded_picks": [], "rounds": None}
+    lid = league_id
+    while lid and lid != "0":
+        cur = lid == league_id
+        age = 3600 if cur else 30 * 86400
+        info = f.sleeper_cached(f"/league/{lid}", age)
+        yr = int(info["season"])
+        did = info.get("draft_id")
+        picks = f.sleeper_cached(f"/draft/{did}/picks", 7 * 86400 if cur else 30 * 86400) if did else []
+        draft = f.sleeper_cached(f"/draft/{did}", 7 * 86400 if cur else 30 * 86400) if did else {}
+        trades = []
+        for w in range(1, 19):
+            tx = f.sleeper_cached(f"/league/{lid}/transactions/{w}", age)
+            trades += [t for t in tx if t.get("type") == "trade" and t.get("status") == "complete"]
+        users = f.sleeper_cached(f"/league/{lid}/users", age)
+        rosters = f.sleeper_cached(f"/league/{lid}/rosters", age)
+        out["seasons"][yr] = {"league_id": lid, "picks": picks, "trades": trades,
+                              "rounds": int((draft.get("settings") or {}).get("rounds") or 0) or None,
+                              "names": roster_names(rosters, users), "settings": info.get("settings") or {}}
+        if cur:
+            out["traded_picks"] = f.sleeper(f"/league/{lid}/traded_picks")
+            out["rounds"] = out["seasons"][yr]["rounds"]
+        lid = info.get("previous_league_id")
+    return out
+
+
+def roster_names(rosters: list[dict], users: list[dict]) -> dict:
+    by = {u["user_id"]: u for u in users or []}
+    out = {}
+    for r in rosters or []:
+        u = by.get(r.get("owner_id")) or {}
+        out[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name") or f"Roster {r['roster_id']}"
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Lineups
+# ---------------------------------------------------------------------------
+def week_weight(w: int) -> float:
+    return PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
+
+
+def lineup_points(cands: list[tuple[str, float]], slots: list[str], repl: dict) -> float:
+    """Best lineup's points from (pos, points) candidates; any slot can take a
+    waiver pickup at replacement level instead. Fixed slots first."""
+    pool = sorted((c for c in cands if c[1] is not None and c[1] > 0), key=lambda c: -c[1])
+    used = [False] * len(pool)
+    total = 0.0
+    for s in sorted(slots, key=lambda s: len(SLOT_ELIGIBLE.get(s, ()))):
+        ok = SLOT_ELIGIBLE.get(s)
+        if not ok:
+            continue
+        r = max((repl.get(p, 0.0) for p in ok), default=0.0)
+        for i, (pos, pts) in enumerate(pool):
+            if not used[i] and pos in ok:
+                if pts >= r:
+                    used[i] = True
+                    r = pts
+                break
+        total += r
+    return total
+
+
+class League:
+    """Plain-data view of the league for valuing trades (no Ctx needed, so it
+    can be built from synthetic data in tests).
+
+    u = {"week", "weeks": [w...], "slots": [starting slots, K/DEF left out],
+         "active_max", "ir_max", "teams": 12, "rounds", "my_roster",
+         "players": {pid: {"name","pos","team","weekly": {w: pts|None},
+                           "locked": bool (current week's game kicks off before a trade clears),
+                           "ir_ok": bool, "keep_round", "keepable", "keep_why", "par"}},
+         "rosters": {rid: {"name","players": [...], "reserve": [...], "faab", "picks": {round: n}}},
+         "repl": {pos: points a week}, "c": {rid: contention}, "delta", "faab_per_dollar",
+         "pick_value": {round: next-season points}}"""
+
+    def __init__(self, u: dict):
+        self.u = u
+        self.P = u["players"]
+        for x in self.P.values():   # JSON round trips turn int keys into strings
+            if isinstance(x.get("weekly"), dict) and any(isinstance(w, str) for w in x["weekly"]):
+                x["weekly"] = {int(w): v for w, v in x["weekly"].items()}
+        self.R = {int(k): v for k, v in u["rosters"].items()}
+        for r in self.R.values():
+            r["picks"] = {int(k): v for k, v in (r.get("picks") or {}).items()}
+        self.weeks = list(u["weeks"])
+        self.cur = u["week"]
+        self.slots = u["slots"]
+        self.repl = u["repl"]
+        self.delta = u["delta"]
+        self.c = {int(k): v for k, v in u["c"].items()}
+        self.pv = {int(k): v for k, v in u["pick_value"].items()}
+        self._lu: dict = {}
+        self._ns: dict = {}
+
+    # ---- rest of season -------------------------------------------------
+    def lineup_value(self, rid: int, roster: frozenset, current: frozenset | None = None) -> float:
+        """Weighted best-lineup points over the remaining weeks. `current`: the
+        roster that counts for the current week (locked players stay put)."""
+        key = (roster, current)
+        if key in self._lu:
+            return self._lu[key]
+        total = 0.0
+        for w in self.weeks:
+            ros = current if (w == self.cur and current is not None) else roster
+            cands = [(self.P[p]["pos"], (self.P[p]["weekly"].get(w) if isinstance(self.P[p]["weekly"], dict) else None))
+                     for p in ros if p in self.P and self.P[p]["pos"] in TRADE_POS]
+            total += week_weight(w) * lineup_points(cands, self.slots, self.repl)
+        self._lu[key] = total
+        return total
+
+    def _kc(self, pid: str) -> dict | None:
+        """His keeper row if keeping him could ever beat the pick he costs."""
+        if not hasattr(self, "_kcs"):
+            self._kcs = {}
+        if pid in self._kcs:
+            return self._kcs[pid]
+        x = self.P.get(pid)
+        row = None
+        if x and x.get("keepable") and x.get("keep_round"):
+            r = x["keep_round"]
+            row = {"id": pid, "round": r, "value": x["par"] - self.pv.get(r, 0.0),
+                   "value_at": {k: x["par"] - self.pv.get(k, 0.0) for k in (r - 1, r + 1) if k in self.pv}}
+            if max([row["value"]] + list(row["value_at"].values())) <= 0:
+                row = None
+        self._kcs[pid] = row
+        return row
+
+    def _best(self, roster, owned: dict) -> tuple[list[dict], float]:
+        rows = [k for k in (self._kc(p) for p in roster) if k]
+        best = KP.best_pair(rows, owned)
+        used: dict = {}
+        keep_v = 0.0
+        for x in best:
+            rnd = x["round"]
+            if used.get(rnd, 0) >= owned.get(rnd, 0):
+                rnd = min((r for r in owned if abs(r - rnd) == 1 and used.get(r, 0) < owned[r]), default=rnd)
+            used[rnd] = used.get(rnd, 0) + 1
+            keep_v += x["value_at"].get(rnd, x["value"]) if rnd != x["round"] else x["value"]
+        return best, keep_v
+
+    def next_value(self, roster: frozenset, picks: tuple) -> float:
+        """Picks held (middle-of-round value) + best two keepers given the picks."""
+        cands = frozenset(p for p in roster if self._kc(p))
+        key = (cands, picks)
+        if key in self._ns:
+            return self._ns[key]
+        owned = dict(picks)
+        _, keep_v = self._best(cands, owned)
+        v = sum(self.pv.get(r, 0.0) * n for r, n in owned.items()) + keep_v
+        self._ns[key] = v
+        return v
+
+    def keepers_of(self, roster, picks: dict) -> list[str]:
+        return [x["id"] for x in self._best(roster, dict(picks))[0]]
+
+    # ---- a team's whole value -------------------------------------------
+    def team_value(self, rid: int, roster: frozenset, picks: tuple, faab: float,
+                   current: frozenset | None = None) -> tuple[float, float]:
+        c = self.c.get(rid, 1.0)
+        ros = c * (self.lineup_value(rid, roster, current) + self.u["faab_per_dollar"] * faab)
+        return ros, self.delta * self.next_value(roster, picks)
+
+    # ---- legality ------------------------------------------------------
+    def settle(self, rid: int, roster: set, reserve: set, received: list[str], picks: tuple, faab: float,
+               current: frozenset | None):
+        """Fit the roster after a trade: received players go to an empty IR slot
+        if eligible, otherwise to the bench; extra players are dropped (the ones
+        whose loss costs the team least; never one whose game has started).
+        Returns (roster, reserve, drops, current) or None if the fixed starting
+        slots (QB, RB, WR, TE) can no longer be filled from the roster."""
+        reserve = set(reserve)
+        for p in received:
+            if self.P.get(p, {}).get("ir_ok") and len(reserve) < self.u["ir_max"]:
+                reserve.add(p)
+        drops = []
+        lk = self._locked()
+        active = [p for p in roster if p not in reserve]
+        while len(active) > self.u["active_max"]:
+            best = None
+            for p in active:
+                if p in received or p in lk:
+                    continue
+                trial = frozenset(roster - {p})
+                cur = None if current is None else frozenset(current - {p})
+                v = sum(self.team_value(rid, trial, picks, faab, cur))
+                if best is None or v > best[0]:
+                    best = (v, p)
+            if best is None:
+                return None
+            roster = roster - {best[1]}
+            current = None if current is None else frozenset(current - {best[1]})
+            drops.append(best[1])
+            active = [p for p in roster if p not in reserve]
+        need = {"QB": 0, "RB": 0, "WR": 0, "TE": 0}
+        for s in self.slots:
+            if s in need:
+                need[s] += 1
+        before = self.R[rid]["players"]
+        for k in need:
+            have = sum(1 for p in roster if self.P.get(p, {}).get("pos") == k)
+            had = sum(1 for p in before if self.P.get(p, {}).get("pos") == k)
+            if have < min(need[k], had):
+                return None
+        return roster, reserve, drops, current
+
+    def _locked(self) -> set:
+        if not hasattr(self, "_lk"):
+            self._lk = {p for p, x in self.P.items() if x.get("locked")}
+        return self._lk
+
+    def _before(self, rid: int) -> tuple[float, float]:
+        if not hasattr(self, "_bf"):
+            self._bf = {}
+        if rid not in self._bf:
+            r = self.R[rid]
+            b = frozenset(r["players"])
+            self._bf[rid] = self.team_value(rid, b, tuple(sorted(r["picks"].items())), r.get("faab", 0), b)
+        return self._bf[rid]
+
+    # ---- one trade ------------------------------------------------------
+    def evaluate(self, me: int, them: int, give: list[str], get: list[str], my_picks_out: tuple = (),
+                 their_picks_out: tuple = (), my_faab: float = 0.0, their_faab: float = 0.0) -> dict | None:
+        """Both sides' gains (rest of season and next season) for a trade, or
+        None when it isn't legal. my_picks_out / their_picks_out: rounds sent."""
+        out = {}
+        lk = self._locked()
+        for rid, send, recv, p_out, p_in, f_out, f_in in (
+                (me, give, get, my_picks_out, their_picks_out, my_faab, their_faab),
+                (them, get, give, their_picks_out, my_picks_out, their_faab, my_faab)):
+            r = self.R[rid]
+            if any(p not in r["players"] for p in send):
+                return None
+            owned = dict(r["picks"])
+            for rnd in p_out:
+                if owned.get(rnd, 0) < 1:
+                    return None
+                owned[rnd] -= 1
+            for rnd in p_in:
+                owned[rnd] = owned.get(rnd, 0) + 1
+            owned = {k: v for k, v in owned.items() if v > 0}
+            if f_out > r.get("faab", 0):
+                return None
+            before = frozenset(r["players"])
+            after = set(before - set(send)) | set(recv)
+            cur_after = frozenset((before - {p for p in send if p not in lk}) | {p for p in recv if p not in lk})
+            res = set(x for x in r.get("reserve", []) if x not in send)
+            picks = tuple(sorted(owned.items()))
+            faab = r.get("faab", 0) - f_out + f_in
+            settled = self.settle(rid, after, res, list(recv), picks, faab, cur_after)
+            if settled is None:
+                return None
+            after, _, drops, cur_after = settled
+            b_ros, b_next = self._before(rid)
+            a_ros, a_next = self.team_value(rid, frozenset(after), picks, faab, cur_after)
+            out[rid] = {"ros": a_ros - b_ros, "next": a_next - b_next, "drops": drops,
+                        "before": before, "after": frozenset(after), "owned": owned}
+        return out
+
+    def keepers_change(self, ev_side: dict, rid: int) -> tuple[list[str], list[str]]:
+        """(best keepers before, after) for one side of an evaluated trade."""
+        return (self.keepers_of(ev_side["before"], self.R[rid]["picks"]),
+                self.keepers_of(ev_side["after"], ev_side["owned"]))
+
+    # ---- chart ----------------------------------------------------------
+    def ros_value(self, pid: str) -> float:
+        """Average gain to the other teams' lineups (contention 1) if he joined them."""
+        owner = self.owner(pid)
+        gains = []
+        for rid, r in self.R.items():
+            if rid == owner:
+                continue
+            base = frozenset(r["players"])
+            gains.append(self.lineup_value(rid, base | {pid}) - self.lineup_value(rid, base))
+        return statistics.mean(gains) if gains else 0.0
+
+    def keeper_value(self, pid: str) -> float:
+        x = self.P[pid]
+        if not x.get("keepable") or x.get("keep_round") is None:
+            return 0.0
+        return max(0.0, x["par"] - self.pv.get(x["keep_round"], 0.0))
+
+    def owner(self, pid: str) -> int | None:
+        if not hasattr(self, "_own"):
+            self._own = {p: rid for rid, r in self.R.items() for p in r["players"]}
+        return self._own.get(pid)
+
+
+# ---------------------------------------------------------------------------
+# Offers
+# ---------------------------------------------------------------------------
+def tolerance(given_value: float) -> float:
+    """How much the other side may lose, by its own values, for an offer to count as realistic."""
+    return max(TOL_MIN, TOL_PCT * max(given_value, 0.0))
+
+
+def chart_floor(given_value: float) -> float:
+    """...and by the neutral chart (managers look at value charts too, so a team out
+    of the race isn't assumed to give players away)."""
+    return max(CHART_MIN, CHART_PCT * max(given_value, 0.0))
+
+
+def favours(mine: float, theirs: float) -> str:
+    gap = mine - theirs
+    if abs(gap) <= max(EVEN_MIN, EVEN_PCT * max(abs(mine), abs(theirs))):
+        return "even"
+    return "you" if gap > 0 else "them"
+
+
+def _subsets(items: list, lo: int, hi: int):
+    for k in range(lo, hi + 1):
+        yield from itertools.combinations(items, k)
+
+
+def search(L: League, me: int, them: int, chart: dict, must_get: tuple = (), my_pool: list | None = None,
+           their_pool: list | None = None, max_side: int = MAX_SIDE, top: int = 3, picks: bool = True,
+           balance_top: int = BALANCE_TOP) -> list[dict]:
+    """Trade packages with `them`, best for me first, that they'd plausibly accept
+    (see tolerance and chart_floor). must_get: players I must receive. Pools:
+    candidate players each side (default: all their QB/RB/WR/TE)."""
+    mine_all = [p for p in L.R[me]["players"] if L.P.get(p, {}).get("pos") in TRADE_POS and p in chart]
+    theirs_all = [p for p in L.R[them]["players"] if L.P.get(p, {}).get("pos") in TRADE_POS and p in chart]
+    my_pool = sorted(my_pool if my_pool is not None else mine_all, key=lambda p: -chart[p]["value"])[:MY_POOL]
+    extra = [p for p in (their_pool if their_pool is not None else theirs_all) if p not in must_get]
+    extra = sorted(extra, key=lambda p: -chart[p]["value"])[:THEIR_POOL]
+    base = []
+    for k_get in range(0, max_side - len(must_get) + 1):
+        for add in itertools.combinations(extra, k_get):
+            get = list(must_get) + list(add)
+            if not get:
+                continue
+            get_v = sum(chart[p]["value"] for p in get)
+            for give in _subsets(my_pool, 1, max_side):
+                if len(give) + len(get) > MAX_PLAYERS:
+                    continue
+                give_v = sum(chart[p]["value"] for p in give)
+                if abs(give_v - get_v) > 0.5 * max(give_v, get_v) + 10:
+                    continue          # far apart on the chart: not realistic either way
+                ev = L.evaluate(me, them, list(give), get)
+                if ev is not None:
+                    base.append(_offer(L, me, them, list(give), get, ev, chart))
+    offers = list(base)
+    if picks:
+        # Balance the most promising packages with a pick, a pick swap or FAAB.
+        def promise(o):
+            return o["my_gain"] - max(0.0, -(o["their_gain"] + o["_tol"]))
+        for o in sorted([o for o in base if o["my_gain"] > 0], key=promise, reverse=True)[:balance_top]:
+            offers += _balanced(L, me, them, o, chart)
+    ok = [o for o in offers if _realistic(o)]
+    ok.sort(key=lambda o: -_rank(o))
+    chosen, seen = [], set()
+    plain = next((o for o in ok if not o["_extras"]), None)
+    extra_o = next((o for o in ok if o["_extras"]), None)
+    for o in [plain, extra_o] + ok:
+        if o is None:
+            continue
+        key = (tuple(sorted(o["_give"])), tuple(sorted(o["_get"])))
+        if key in seen:
+            continue
+        seen.add(key)
+        chosen.append(o)
+        if len(chosen) >= top:
+            break
+    chosen.sort(key=lambda o: -o["my_gain"])
+    return chosen
+
+
+def _realistic(o: dict) -> bool:
+    return o["my_gain"] > 0 and o["their_gain"] >= -o["_tol"] and o["_their_chart"] >= -o["_floor"]
+
+
+def _rank(o: dict) -> float:
+    """My gain, with a small preference for simpler offers."""
+    n = len(o["_give"]) + len(o["_get"]) + len(o["_picks"][0]) + len(o["_picks"][1]) + (1 if any(o["_faab"]) else 0)
+    return o["my_gain"] - SIZE_PENALTY * max(0, n - 2)
+
+
+def _offer(L: League, me, them, give, get, ev, chart, my_picks=(), their_picks=(), my_faab=0, their_faab=0):
+    mg = ev[me]["ros"] + ev[me]["next"]
+    tg = ev[them]["ros"] + ev[them]["next"]
+    pv = lambda rs: sum(L.delta * L.pv.get(r, 0.0) for r in rs)  # noqa: E731
+    fv = L.u["faab_per_dollar"]
+    get_v = sum(chart[p]["value"] for p in get) + pv(their_picks) + fv * their_faab
+    give_v = sum(chart[p]["value"] for p in give) + pv(my_picks) + fv * my_faab
+    return {"_give": give, "_get": get, "_tol": tolerance(get_v), "_floor": chart_floor(get_v),
+            "_their_chart": give_v - get_v,
+            "_extras": bool(my_picks or their_picks or my_faab or their_faab),
+            "_ev": ev, "_picks": (tuple(my_picks), tuple(their_picks)), "_faab": (my_faab, their_faab),
+            "my_gain": round(mg, 1), "my_ros": round(ev[me]["ros"], 1), "my_keeper": round(ev[me]["next"], 1),
+            "their_gain": round(tg, 1), "their_ros": round(ev[them]["ros"], 1), "their_keeper": round(ev[them]["next"], 1)}
+
+
+def _balanced(L: League, me, them, o: dict, chart) -> list[dict]:
+    """Variants of one package with a pick (either way), a pick swap or FAAB, so the
+    other side comes out within tolerance, or I get a pick back when they have room."""
+    give, get = o["_give"], o["_get"]
+    mine = sorted(L.R[me]["picks"])
+    theirs = sorted(L.R[them]["picks"])
+    trials = []
+    if not _realistic(o):
+        trials += [{"my_picks_out": (r,)} for r in mine]
+        trials += [{"my_picks_out": (r,), "their_picks_out": (r2,)} for r in mine for r2 in theirs if 0 < r2 - r <= 3]
+        per = L.u["faab_per_dollar"] * L.c.get(them, 1.0)
+        short = max(-(o["their_gain"] + o["_tol"]), 0.0)
+        if per > 0 and short > 0:
+            need = int(math.ceil(short / per / FAAB_STEP) * FAAB_STEP)
+            if 0 < need <= L.R[me].get("faab", 0):
+                trials.append({"my_faab": need})
+    else:
+        trials += [{"their_picks_out": (r,)} for r in theirs]
+        trials += [{"my_picks_out": (r,), "their_picks_out": (r2,)} for r in mine for r2 in theirs if 0 < r - r2 <= 3]
+    out = []
+    for kw in trials:
+        e = L.evaluate(me, them, give, get, **kw)
+        if e:
+            v = _offer(L, me, them, give, get, e, chart, my_picks=kw.get("my_picks_out", ()),
+                       their_picks=kw.get("their_picks_out", ()), my_faab=kw.get("my_faab", 0))
+            if _realistic(v) and v["my_gain"] > 0:
+                out.append(v)
+    return sorted(out, key=lambda v: -_rank(v))[:2]
+
+
+# ---------------------------------------------------------------------------
+# Plain-language
+# ---------------------------------------------------------------------------
+def describe(L: League, me: int, them: int, o: dict, chart: dict, context: dict) -> dict:
+    """Contract shape for one offer, with the why."""
+    my_picks, their_picks = o["_picks"]
+    my_faab, their_faab = o["_faab"]
+    nxt = L.u.get("next_season")
+
+    def side(players, picks, faab):
+        rows = [{"kind": "player", "id": p, "name": L.P[p]["name"], "pos": L.P[p]["pos"], "round": None, "amount": None}
+                for p in players]
+        rows += [{"kind": "pick", "id": f"{nxt}-R{r}", "name": f"{nxt} round {r}", "pos": None, "round": r,
+                  "amount": None} for r in picks]
+        if faab:
+            rows.append({"kind": "faab", "id": "faab", "name": f"${faab:g} FAAB", "pos": None, "round": None,
+                         "amount": faab})
+        return rows
+
+    ev = o["_ev"]
+    fav = favours(o["my_gain"], o["their_gain"])
+    bits = []
+    ct = context.get(them, {})
+    c_t = L.c.get(them, 1.0)
+    rec = f"{ct.get('record')}, " if ct.get("record") else ""
+    if c_t <= 0.6:
+        bits.append(f"{L.R[them]['name']} ({rec}{round(100 * (ct.get('playoff_prob') or 0))}% playoff odds) get only "
+                    f"{c_t:.1f}x from a point this season, so next season matters more to them")
+    elif c_t >= 1.4:
+        bits.append(f"{L.R[them]['name']} ({rec}{round(100 * (ct.get('title_prob') or 0))}% title odds) are contending: "
+                    f"a point this season is worth {c_t:.1f}x to them")
+    if o["my_ros"] >= 0.5:
+        bits.append(f"you gain {o['my_ros']:.0f} rest-of-season lineup points")
+    elif o["my_ros"] <= -0.5:
+        bits.append(f"you give up {-o['my_ros']:.0f} rest-of-season lineup points")
+    kb, ka = L.keepers_change(ev[me], me)
+    if abs(o["my_keeper"]) >= 0.5:
+        new = [L.P[p]["name"] for p in ka if p not in kb]
+        bits.append(f"next season {o['my_keeper']:+.0f} for you"
+                    + (f" ({' and '.join(new)} {'join' if len(new) > 1 else 'joins'} your best two keepers)" if new else ""))
+    for p in o["_get"]:
+        x = L.P[p]
+        kv = L.keeper_value(p)
+        if x.get("keepable") and x.get("keep_round") and kv > 0:
+            held = ev[me]["owned"].get(x["keep_round"], 0) > 0
+            bits.append(f"{x['name']} would be a round-{x['keep_round']} keeper for you (+{kv:.0f} over that pick)"
+                        + ("" if held else f", but you'd need a {nxt} round-{x['keep_round']} pick"))
+        elif not x.get("keepable") and x.get("keep_why") and "draft pool" in x["keep_why"]:
+            bits.append(f"{x['name']} isn't keepable ({x['keep_why'].split(':')[0]})")
+    tb, ta = L.keepers_change(ev[them], them)
+    lost = [L.P[p]["name"] for p in o["_give"] if p in ta and p not in tb]
+    if lost:
+        bits.append(f"{' and '.join(lost)} would become one of their best two keepers")
+    for rid, who in ((me, "you"), (them, "they")):
+        if ev[rid]["drops"]:
+            bits.append(f"{who} drop {', '.join(L.P[p]['name'] for p in ev[rid]['drops'])} to make room")
+    why = "; ".join(bits)
+    why = (why[0].upper() + why[1:] + ".") if why else "About even by our values."
+    return {"give": side(o["_give"], my_picks, my_faab), "get": side(o["_get"], their_picks, their_faab),
+            "my_gain": o["my_gain"], "my_ros": o["my_ros"], "my_keeper": o["my_keeper"],
+            "their_gain": o["their_gain"], "their_ros": o["their_ros"], "their_keeper": o["their_keeper"],
+            "favours": fav, "why": why}
+
+
+# ---------------------------------------------------------------------------
+# Building the League from the board's machinery
+# ---------------------------------------------------------------------------
+def _p_later(status: str | None) -> float:
+    return 0.5 if status in LONG_OUT else 1.0
+
+
+def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None = None,
+            trade_inputs: dict | None = None, now: datetime | None = None) -> dict:
+    """The plain-data universe for League(), from the board's inputs and models."""
+    import model as MD
+    from sources import nflverse_team
+    ti = trade_inputs or {}
+    board = board or {}
+    wk = inp.week
+    season = inp.season
+    now = now or inp.now or datetime.now(timezone.utc)
+    st = inp.league.get("settings") or {}
+    review = timedelta(days=float(st.get("trade_review_days") or 0))
+    clears = now + review
+    sps = inp.sleeper_players
+    rosters = inp.rosters or (inp.waiver or {}).get("rosters") or []
+    names = dict(inp.team_names or {})
+    budget = float(st.get("waiver_budget") or 0)
+    mv = getattr(ctx, "matrix_values", {}) or {}
+    mine = {p["id"]: p for p in players}
+    weeks = list(range(wk, LAST_WEEK + 1))
+    ir_ok_status = {"IR"} | {s for s, k in (("Out", "reserve_allow_out"), ("Doubtful", "reserve_allow_doubtful"),
+                                             ("COV", "reserve_allow_cov"), ("Sus", "reserve_allow_sus"),
+                                             ("NA", "reserve_allow_na"), ("DNR", "reserve_allow_dnr")) if st.get(k)}
+    ret = None
+    try:
+        import waivers
+        ret = waivers.returns_context(ctx, inp)
+    except Exception:  # noqa: BLE001 - return timelines only refine the numbers
+        ret = None
+
+    def weekly_for(pid: str, sp: dict) -> tuple[dict, str | None, str | None]:
+        pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+        team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+        status = sp.get("injury_status")
+        m = mv.get(pid)
+        if pid in mine and mine[pid].get("ros") and mine[pid]["ros"].get("weekly"):
+            weekly = {int(w): v for w, v in mine[pid]["ros"]["weekly"].items()}
+            if mine[pid].get("exp_pts") is not None and wk in weekly and weekly[wk] is not None:
+                weekly[wk] = mine[pid]["exp_pts"]
+            return weekly, pos, team
+        weekly = {}
+        if pos in MD.SKILL:
+            prof = ctx.profile(pid, sp)
+            if not prof:
+                return {}, pos, team
+            k = 1.0
+            if m:
+                from matrix import scale
+                k = scale(m["base"], m["healthy"])
+            ros = ctx.skill_ros(prof, wk, k)
+            if ret is not None:
+                try:
+                    import waivers
+                    ros, _ = waivers.returns_adjust(ret, prof, ros, k, sp.get("full_name", pid), wk)
+                except Exception:  # noqa: BLE001
+                    pass
+            weekly = {int(w): v for w, v in ros.get("weekly", {}).items()}
+            # An absent player's weeks already count his chance of being back
+            # (returns.py); without a timeline, long absences count half (league_sim).
+            if "p_back" not in ros and status in LONG_OUT:
+                weekly = {w: (None if v is None else v * _p_later(status)) for w, v in weekly.items()}
+            if m and weekly.get(wk) is not None:
+                weekly[wk] = m["value"]
+        elif pos == "QB":
+            base = m["healthy"] if m else None
+            for w in weeks:
+                g = ctx.cur.games.get((team, w)) if team else None
+                if g is None or base is None:
+                    weekly[w] = None
+                else:
+                    weekly[w] = m["value"] if w == wk else base * _p_later(status)
+        return weekly, pos, team
+
+    out_players = {}
+    owned = set()
+    for r in rosters:
+        owned.update(r.get("players") or [])
+    kept = KP.kept_by_season({yr: s.get("picks") for yr, s in (ti.get("seasons") or {}).items()})
+    if season not in kept and inp.keeper_inputs:
+        kept[season] = {p["player_id"] for p in inp.keeper_inputs.get("picks") or [] if p.get("is_keeper")}
+    rounds = ti.get("rounds") or (ti.get("seasons") or {}).get(season, {}).get("rounds") or 13
+    teams_n = len(rosters) or 12
+    params = KP.load_params()
+    picks_this = (inp.keeper_inputs or {}).get("picks") or []
+    tx = (inp.waiver or {}).get("transactions") or []
+    spts = (inp.keeper_inputs or {}).get("season_points") or {}
+    owned_picks = KP.picks_owned([r["roster_id"] for r in rosters], season + 1, ti.get("traded_picks") or [], rounds)
+    for r in rosters:
+        for pid in (r.get("players") or []):
+            sp = sps.get(pid, {})
+            weekly, pos, team = weekly_for(pid, sp)
+            if pos not in KP.POSITIONS:
+                continue
+            g = ctx.cur.games.get((team, wk)) if team else None
+            stt = KP.keep_status(pid, r["roster_id"], picks_this, tx, season, kept, None)
+            kv = KP.player_value(pid, pos, sp, spts.get(pid), stt["round"] if stt["keepable"] else None,
+                                 season, teams_n, params) if params.get("carryover") else {"par": 0.0}
+            out_players[pid] = {
+                "name": MD.player_name(pid, sp), "pos": pos, "team": team, "weekly": weekly,
+                "locked": bool(g and g["kickoff"] <= clears),
+                "status": sp.get("injury_status"), "ir_ok": sp.get("injury_status") in ir_ok_status,
+                "keep_round": stt["round"], "keepable": stt["keepable"], "keep_why": stt["why"],
+                "par": kv.get("par") or 0.0, "proj_next": kv.get("proj_pts"),
+                "age": kv.get("age"), "ppg": kv.get("ppg"),
+            }
+    # Replacement: the second-best free agent at each position (rest-of-season points a week).
+    repl = {}
+    fa = {"QB": [], "RB": [], "WR": [], "TE": []}
+    recent_cut = wk - 3
+    for pid, sp in sps.items():
+        pos = sp.get("position")
+        if pos not in fa or pid in owned or not sp.get("team") or sp.get("injury_status") in LONG_OUT:
+            continue
+        if pos == "QB":
+            m = mv.get(pid)
+            if m:
+                fa[pos].append(m["healthy"])
+            continue
+        gsis = ctx.cur.gsis_for(sp)
+        if not gsis or not any(w >= recent_cut for w in ctx.cur.rows.get(gsis, {})):
+            continue
+        weekly, _, _ = weekly_for(pid, sp)
+        vals = [v for w, v in weekly.items() if v is not None]
+        if vals:
+            fa[pos].append(sum(vals) / len(vals))
+    for pos, vals in fa.items():
+        vals.sort(reverse=True)
+        repl[pos] = round(vals[1] if len(vals) > 1 else (vals[0] if vals else 0.0), 2)
+    # Contention and next-season exchange rate from the league simulation.
+    sims = contention(inp, ctx, board.get("league_odds"))
+    delta, delta_source = calibrated_delta(load_report(), sims)
+    # FAAB: what a dollar has bought on this week's waiver targets.
+    fpd = faab_value(board.get("waivers"), weeks)
+    slots = [s for s in inp.league["roster_positions"] if s not in ("BN", "IR", "K", "DEF", "TAXI")]
+    active_max = len([s for s in inp.league["roster_positions"] if s not in ("IR", "TAXI")])
+    lo = board.get("league_odds") or {}
+    odds = {t["roster_id"]: t for t in lo.get("teams", [])}
+    out_rosters = {}
+    for r in rosters:
+        rid = r["roster_id"]
+        o = odds.get(rid, {})
+        out_rosters[rid] = {
+            "name": names.get(rid) or f"Roster {rid}",
+            "players": [p for p in (r.get("players") or []) if p in out_players],
+            "reserve": [p for p in (r.get("reserve") or []) if p in out_players],
+            "faab": budget - float((r.get("settings") or {}).get("waiver_budget_used") or 0),
+            "picks": owned_picks.get(rid, {}),
+            "record": (f"{o['wins_now']:g}-{o['losses_now']:g}" if o.get("wins_now") is not None else
+                       f"{(r.get('settings') or {}).get('wins', 0)}-{(r.get('settings') or {}).get('losses', 0)}"),
+            "playoff_prob": o.get("playoff_prob"), "title_prob": o.get("title_prob"),
+        }
+    pick_value = {rnd: round(KP.round_value(rnd, teams_n, params), 2) for rnd in range(1, rounds + 1)} \
+        if params.get("pick_curve") else {rnd: 0.0 for rnd in range(1, rounds + 1)}
+    deadline = int(st.get("trade_deadline") or 0)
+    return {"season": season, "next_season": season + 1, "week": wk, "weeks": weeks, "slots": slots,
+            "active_max": active_max, "ir_max": int(st.get("reserve_slots") or 0), "teams": teams_n,
+            "rounds": rounds, "my_roster": inp.roster_id, "players": out_players, "rosters": out_rosters,
+            "repl": repl, "c": sims["c"], "delta": delta, "delta_source": delta_source, "sims": sims,
+            "faab_per_dollar": fpd,
+            "pick_value": pick_value, "deadline_week": deadline, "review_days": float(st.get("trade_review_days") or 0),
+            "now": now.isoformat(), "clears": clears.isoformat(),
+            "deadline_utc": _deadline(ctx, deadline), "kept_counts": {}}
+
+
+MIN_CAL_TRADES = 10
+
+
+def calibrated_delta(report: dict, sims: dict) -> tuple[float, str]:
+    """The exchange rate for next-season points: how this league has actually
+    traded (reports/trades.json, trades_fit.py) when there are enough trades,
+    else the simulation's title-odds rate."""
+    cal = (report or {}).get("calibration") or {}
+    if cal.get("implied_delta") is not None and (cal.get("usable") or 0) >= MIN_CAL_TRADES:
+        return float(cal["implied_delta"]), f"the league's {cal['usable']} past trades"
+    return float(sims.get("delta") or DEFAULT_DELTA), sims.get("source") or "default"
+
+
+def _deadline(ctx, week: int) -> str | None:
+    kos = [g["kickoff"] for (t, w), g in ctx.cur.games.items() if w == week and g.get("kickoff")]
+    if not kos:
+        return None
+    return (max(kos) + timedelta(hours=LATE_HOURS)).astimezone(timezone.utc).isoformat()
+
+
+def faab_value(wv: dict | None, weeks: list[int]) -> float:
+    """Points a FAAB dollar buys: the best waiver target's rest-of-season gain
+    (chart's weighted points) spread over the league's average FAAB left. FAAB
+    only buys pickups, and every team has plenty for the few that matter, so a
+    marginal dollar is worth little this late."""
+    if not wv:
+        return 0.0
+    span = sum(week_weight(w) for w in weeks)
+    gains = [t["gain"] * span for t in wv.get("targets") or [] if t.get("gain")]
+    left = wv.get("avg_faab_left") or 0
+    if not gains or left <= 0:
+        return 0.0
+    return round(max(gains) / max(left, 25.0), 3)
+
+
+def contention(inp, ctx, league_odds: dict | None, n: int = SIM_N, seed: int = 11) -> dict:
+    """c per team: title odds gained from +BOOST points a week, relative to the
+    league average; delta: the same per Weeks 1-14 point of a fresh, even season
+    over the league average now. Falls back to c = 1, delta from DEFAULT_DELTA."""
+    import league_sim as LS
+    import sim
+    out = {"c": {}, "delta": DEFAULT_DELTA, "source": "default"}
+    try:
+        params = sim.load_params()
+        st = inp.league.get("settings") or {}
+        start = int(st.get("playoff_week_start") or 15)
+        rosters = inp.rosters or []
+        teams = [r["roster_id"] for r in rosters]
+        results, remaining = LS.schedule_from_matchups(inp.matchups_by_week, inp.week, start - 1)
+        if not params.get("marginals") or not remaining or not teams:
+            raise ValueError("no simulation inputs")
+        slots = [s for s in inp.league.get("roster_positions") or [] if s not in ("BN", "IR", "TAXI")]
+        d = ctx.cur
+        tl = {t for (t, w) in d.games}
+        byes = {t: {w for w in range(1, 19) if (t, w) not in d.games} for t in tl}
+        mv = getattr(ctx, "matrix_values", {}) or {}
+        dists = {}
+        for r in rosters:
+            ps = []
+            for pid in (r.get("players") or []):
+                if pid in (r.get("reserve") or []) or pid not in mv:
+                    continue
+                sp = inp.sleeper_players.get(pid, {})
+                pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+                team = sim.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+                ps.append({"id": pid, "pos": pos, "team": team, "proj": mv[pid]["healthy"],
+                           "p_play": mv[pid].get("p_play", 1.0), "status": mv[pid].get("status") or sp.get("injury_status")})
+            for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
+                dists.setdefault(w, {})[r["roster_id"]] = LS.team_dist(ps, slots, w, byes, inp.week, params)
+        base = LS.blend_form(teams, results, dists, LS.BLEND)
+        b0 = LS.simulate(teams, remaining, results, base, st, n=n, seed=seed, blend=0)
+        span = sum(week_weight(w) for w in base)
+        sens = {}
+        for t in teams:
+            boosted = {w: {k: ((mu + BOOST * (1.0 if w < start else 1.0), sd) if k == t else (mu, sd))
+                           for k, (mu, sd) in dd.items()} for w, dd in base.items()}
+            b1 = LS.simulate(teams, remaining, results, boosted, st, n=n, seed=seed, blend=0)
+            sens[t] = max(b1["teams"][t]["title_prob"] - b0["teams"][t]["title_prob"], 0.0) / (BOOST * span)
+        avg = statistics.mean(sens.values()) or 1e-9
+        out["c"] = {t: round(min(C_MAX, max(C_MIN, s / avg)), 3) for t, s in sens.items()}
+        out["title_per_point"] = avg
+        # A fresh season of equal teams: same schedule shape (weeks 1..start-1).
+        mus = [mu for dd in base.values() for mu, _ in dd.values()]
+        sds = [sd for dd in base.values() for _, sd in dd.values()]
+        mu0, sd0 = statistics.mean(mus), statistics.mean(sds)
+        sched, _ = LS.schedule_from_matchups(inp.matchups_by_week, start, start - 1)
+        fresh = [{"week": x["week"], "pairs": x["pairs"]} for x in sched]
+        even = {w: {t: (mu0, sd0) for t in teams} for w in range(1, start + 3)}
+        e0 = LS.simulate(teams, fresh, [], even, st, n=n, seed=seed, blend=0)
+        gains = []
+        for t in teams[:4]:
+            boosted = {w: {k: ((mu + BOOST, sd) if (k == t and w < start) else (mu, sd)) for k, (mu, sd) in dd.items()}
+                       for w, dd in even.items()}
+            e1 = LS.simulate(teams, fresh, [], boosted, st, n=n, seed=seed, blend=0)
+            gains.append((e1["teams"][t]["title_prob"] - e0["teams"][t]["title_prob"]) / (BOOST * (start - 1)))
+        nxt = statistics.mean(gains)
+        out["next_title_per_point"] = nxt
+        out["delta"] = round(min(1.0, max(0.05, nxt / avg)), 3)
+        out["source"] = "league simulation"
+        out["n"] = n
+    except Exception as e:  # noqa: BLE001
+        out["error"] = f"{type(e).__name__}: {e}"
+        out["c"] = {r["roster_id"]: 1.0 for r in (inp.rosters or [])}
+    return out
+
+
+DEFAULT_DELTA = 0.25
+
+
+# ---------------------------------------------------------------------------
+# History: the chart week by week, and how to score it
+# ---------------------------------------------------------------------------
+def history_path() -> Path:
+    d = os.environ.get("LEDGER_DIR")
+    if d and Path(d).is_dir():
+        return Path(d) / HISTORY_NAME
+    return ROOT / "data" / HISTORY_NAME
+
+
+def load_history(path: Path | None = None) -> dict:
+    path = path or history_path()
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {"weeks": {}}
+
+
+def record_history(hist: dict, season: int, week: int, chart: list[dict], built: str) -> dict:
+    """Store this week's values (one entry per season-week, overwritten by later
+    builds the same week): {pid: [value, ros_value, keeper_value, ros points a week]}."""
+    key = f"{season}-{week:02d}"
+    hist.setdefault("weeks", {})[key] = {
+        "built": built, "values": {x["id"]: [x["value"], x["ros_value"], x["keeper_value"], x.get("ros_pw")]
+                                   for x in chart}}
+    return hist
+
+
+def previous_values(hist: dict, season: int, week: int) -> dict:
+    keys = sorted(k for k in hist.get("weeks", {}) if k < f"{season}-{week:02d}")
+    return hist["weeks"][keys[-1]]["values"] if keys else {}
+
+
+def spearman(a: list[float], b: list[float]) -> float | None:
+    if len(a) < 3:
+        return None
+
+    def ranks(x):
+        order = sorted(range(len(x)), key=lambda i: x[i])
+        r = [0.0] * len(x)
+        i = 0
+        while i < len(order):
+            j = i
+            while j + 1 < len(order) and x[order[j + 1]] == x[order[i]]:
+                j += 1
+            for k in range(i, j + 1):
+                r[order[k]] = (i + j) / 2
+            i = j + 1
+        return r
+    ra, rb = ranks(a), ranks(b)
+    ma, mb = statistics.mean(ra), statistics.mean(rb)
+    num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
+    return num / den if den else None
+
+
+def score_history(hist: dict, week_points: dict, season: int) -> list[dict]:
+    """How each stored week's chart held up: rank correlation between its rest-of-
+    season points a week and what players actually scored a game since, and the
+    mean absolute error. week_points: {pid: {week: points}} (games played only)."""
+    out = []
+    for key, snap in sorted(hist.get("weeks", {}).items()):
+        yr, wk = (int(x) for x in key.split("-"))
+        if yr != season:
+            continue
+        pred, act = [], []
+        for pid, vals in snap["values"].items():
+            pw = vals[3] if len(vals) > 3 else None
+            got = [v for w, v in (week_points.get(pid) or {}).items() if int(w) >= wk]
+            if pw is None or not got:
+                continue
+            pred.append(pw)
+            act.append(statistics.mean(got))
+        if len(pred) >= 10:
+            out.append({"week": wk, "players": len(pred), "spearman": round(spearman(pred, act), 3),
+                        "mae": round(statistics.mean(abs(p - a) for p, a in zip(pred, act)), 2)})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Team context for a target's NFL team
+# ---------------------------------------------------------------------------
+def team_context(ctx, inp, pid: str, L: League) -> dict:
+    """What his NFL team looks like for the rest of the season: QB, schedule,
+    lines, matchups and the team's own situation."""
+    x = L.P[pid]
+    team, pos = x["team"], x["pos"]
+    d = ctx.cur
+    sched = []
+    for w in L.weeks:
+        g = d.games.get((team, w))
+        if g is None:
+            sched.append({"week": w, "opp": None, "bye": True})
+            continue
+        spread, total, proxy = d.lines(team, w)
+        sched.append({"week": w, "opp": g["opp"] if g["home"] else "@" + g["opp"], "bye": False,
+                      "implied": round(total / 2 + spread / 2, 1) if spread is not None and total is not None else None,
+                      "lines": "estimated" if proxy else "book",
+                      "matchup": round(ctx.matchups.factor(g["opp"], pos), 2) if pos in ("RB", "WR", "TE") else None,
+                      "proj": x["weekly"].get(w)})
+    out = {"team": team, "schedule": sched}
+    ts = (getattr(ctx, "team_state", None) or {}).get(team)
+    if ts:
+        out["team_state"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in ts.items()
+                             if k in ("playoff_prob", "eliminated", "tank_signal", "form")}
+    try:
+        if inp.matrix is not None:
+            import qb_context
+            q = qb_context.qb_context(inp.matrix, inp.season, inp.week).get(team)
+            if q:
+                out["qb"] = {"starter": q.get("starter"), "new_qb": bool(q.get("new_qb")),
+                             "starts_last6": q.get("starts_last6"), "quality": round(q.get("qb_quality") or 1.0, 2)}
+    except Exception:  # noqa: BLE001
+        pass
+    sp = inp.sleeper_players.get(pid, {})
+    if pos in ("RB", "WR", "TE"):
+        prof = ctx.profile(pid, sp)
+        if prof:
+            r = prof["role"]
+            out["role"] = {"share_l4": round(r["share_l4"], 3), "weighted_share": round(r["share"], 3),
+                           "carry_share": round(r.get("carry_share") or 0, 3), "recent_pts": prof.get("recent_pts")}
+    games = [s for s in sched if not s["bye"]]
+    imp = [s["implied"] for s in games if s.get("implied") is not None]
+    po = [s for s in sched if s["week"] in PLAYOFF_WEEKS]
+    bits = []
+    if out.get("qb"):
+        q = out["qb"]
+        bits.append(f"{team}'s QB is {q['starter']}" + (" (new starter)" if q["new_qb"] else "")
+                    + f", {q['quality']:.2f}x a league-average QB per dropback")
+    if imp:
+        bits.append(f"{team} is implied for {statistics.mean(imp):.1f} points a game over Weeks {L.weeks[0]}–{L.weeks[-1]}")
+    if po:
+        bits.append("playoff weeks " + ", ".join(f"W{s['week']} {'bye' if s['bye'] else s['opp']}" for s in po))
+    ts = out.get("team_state") or {}
+    if ts.get("eliminated"):
+        bits.append(f"{team} is out of the NFL playoff race")
+    elif ts.get("playoff_prob") is not None:
+        bits.append(f"{team} has a {round(100 * ts['playoff_prob'])}% NFL playoff chance")
+    out["summary"] = "; ".join(bits) + "." if bits else ""
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Past trades (offline verdicts in reports/trades.json, from trades_fit.py)
+# ---------------------------------------------------------------------------
+def load_report(path: Path = REPORT_PATH) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+# ---------------------------------------------------------------------------
+# The board block
+# ---------------------------------------------------------------------------
+def chart_rows(L: League, prev: dict, ctx_names: dict) -> list[dict]:
+    rows = []
+    for pid, x in L.P.items():
+        if x["pos"] not in TRADE_POS:
+            continue
+        owner = L.owner(pid)
+        if owner is None:
+            continue
+        ros = L.ros_value(pid)
+        kv = L.keeper_value(pid)
+        val = ros + L.delta * kv
+        ws = [v for w, v in x["weekly"].items() if v is not None] if isinstance(x["weekly"], dict) else []
+        pw = round(statistics.mean(ws), 1) if ws else 0.0
+        p0 = prev.get(pid)
+        why = [f"{pw:.1f} pts a week rest of season, {ros:.0f} over a waiver pickup in an average lineup"]
+        if x.get("keepable") and x.get("keep_round"):
+            why.append(f"keepable as a round-{x['keep_round']} pick: {kv:.0f} next-season points over that pick"
+                       f" (x{L.delta:.2f} = {L.delta * kv:.0f} now)" if kv > 0 else
+                       f"keepable in round {x['keep_round']} but not worth that pick")
+        elif x.get("keep_why"):
+            why.append(f"not keepable: {x['keep_why']}")
+        rows.append({"id": pid, "name": x["name"], "pos": x["pos"], "team": x["team"], "owner_roster": owner,
+                     "owner_name": L.R[owner]["name"], "value": round(val, 1), "ros_value": round(ros, 1),
+                     "keeper_value": round(kv, 1), "keep_round": x.get("keep_round"), "keepable": bool(x.get("keepable")),
+                     "trend": None if p0 is None else round(val - p0[0], 1), "why": "; ".join(why) + ".",
+                     "ros_pw": pw})
+    rows.sort(key=lambda r: -r["value"])
+    return rows
+
+
+def weak_positions(L: League, me: int) -> list[str]:
+    """My positions ranked by how far my starters trail the league's (points a week)."""
+    def starters(rid):
+        ps = [L.P[p] for p in L.R[rid]["players"] if L.P[p]["pos"] in TRADE_POS]
+        out = {}
+        need = {"QB": 1, "RB": 2, "WR": 3, "TE": 1}  # fixed slots plus a share of the flex
+        for pos, k in need.items():
+            vals = sorted([statistics.mean([v for v in p["weekly"].values() if v is not None] or [0.0])
+                           for p in ps if p["pos"] == pos], reverse=True)
+            vals += [L.repl.get(pos, 0.0)] * k
+            out[pos] = sum(vals[:k]) / k
+        return out
+    mine = starters(me)
+    league = {pos: statistics.mean([starters(r)[pos] for r in L.R]) for pos in mine}
+    gap = {pos: mine[pos] - league[pos] for pos in mine}
+    return sorted(gap, key=lambda p: gap[p])
+
+
+def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None = None,
+                 trade_inputs: dict | None = None, targets: list[str] | None = None,
+                 write_history: bool = True, universe: dict | None = None) -> dict:
+    """board["trades"] (contract in the docstring at the top of this file and in
+    reports/trades.md). universe: a ready collect() result (tests, dev)."""
+    u = universe or collect(inp, ctx, players, km, dm, board, trade_inputs)
+    return build(u, targets=targets, write_history=write_history,
+                 context_fn=(lambda pid, L: team_context(ctx, inp, pid, L)) if ctx is not None else None,
+                 report=load_report())
+
+
+def build(u: dict, targets: list[str] | None = None, write_history: bool = False, context_fn=None,
+          report: dict | None = None, hist_path: Path | None = None) -> dict:
+    """The block from a plain universe (see League)."""
+    L = League(u)
+    me = int(u["my_roster"])
+    season, wk = u["season"], u["week"]
+    hp = hist_path or history_path()
+    hist = load_history(hp)
+    chart = chart_rows(L, previous_values(hist, season, wk), {})
+    by = {r["id"]: r for r in chart}
+    if write_history:
+        try:
+            hp.parent.mkdir(parents=True, exist_ok=True)
+            hp.write_text(json.dumps(record_history(hist, season, wk, chart, u.get("now") or ""), separators=(",", ":")))
+        except OSError:
+            pass
+    context = {rid: {"record": r.get("record"), "playoff_prob": r.get("playoff_prob") or 0.0,
+                     "title_prob": r.get("title_prob") or 0.0} for rid, r in L.R.items()}
+    deadline = int(u.get("deadline_week") or 0)
+    open_ = not deadline or wk <= deadline
+    # ---- my keepers --------------------------------------------------------
+    my_owned = L.R[me]["picks"]
+    best = set(L.keepers_of(L.R[me]["players"], my_owned))
+    my_keepers = []
+    for pid in L.R[me]["players"]:
+        x = L.P[pid]
+        if x["pos"] not in KP.POSITIONS:
+            continue
+        keepable = bool(x.get("keepable")) and bool(my_owned.get(x.get("keep_round") or -1))
+        why = x.get("keep_why") or ""
+        if x.get("keepable") and not my_owned.get(x.get("keep_round") or -1):
+            why += f", but you've traded your {u['next_season']} round-{x['keep_round']} pick"
+        my_keepers.append({"id": pid, "name": x["name"], "pos": x["pos"], "keep_round": x.get("keep_round"),
+                           "keepable": keepable, "why": why + (" · one of your best two" if pid in best else ""),
+                           "keeper_value": round(L.keeper_value(pid) if keepable else 0.0, 1)})
+    my_keepers.sort(key=lambda k: (-k["keeper_value"], k["name"]))
+    # ---- offers -------------------------------------------------------------
+    tgt_out = []
+    ideas = []
+    if open_:
+        for t in targets or []:
+            pid = t if t in L.P else next((p for p, x in L.P.items() if x["name"].lower() == str(t).lower()), None)
+            if not pid or pid not in by:
+                continue
+            owner = by[pid]["owner_roster"]
+            if owner == me:
+                continue
+            offers = search(L, me, owner, by, must_get=(pid,))
+            entry = {"player": {k: by[pid][k] for k in ("id", "name", "pos", "team", "owner_roster", "owner_name")},
+                     "offers": [describe(L, me, owner, o, by, context) for o in offers]}
+            if context_fn:
+                try:
+                    entry["context"] = context_fn(pid, L)
+                except Exception as e:  # noqa: BLE001
+                    entry["context"] = {"summary": f"Team context unavailable ({type(e).__name__})"}
+            entry["value"] = {k: by[pid][k] for k in ("value", "ros_value", "keeper_value", "keep_round", "keepable", "why")}
+            tgt_out.append(entry)
+        weak = weak_positions(L, me)[:2]
+        for rid in L.R:
+            if rid == me:
+                continue
+            # Their surplus at my weak positions: players worth more on the chart than to their own lineup.
+            theirs = [p for p in L.R[rid]["players"] if L.P[p]["pos"] in weak and p in by]
+            if not theirs:
+                continue
+            for o in search(L, me, rid, by, their_pool=theirs, max_side=2, top=1, must_get=()):
+                d = describe(L, me, rid, o, by, context)
+                d["partner"] = {"roster": rid, "name": L.R[rid]["name"]}
+                d["_score"] = o["my_gain"]
+                ideas.append(d)
+        ideas.sort(key=lambda d: -d.pop("_score"))
+        ideas = ideas[:6]
+    # ---- the rest --------------------------------------------------------------
+    rep = report or {}
+    past = rep.get("past_trades") or []
+    notes = [
+        f"Values are projected points over a waiver pickup, counted like the Waivers tab (rest of season, "
+        f"Weeks 15–17 at {PLAYOFF_WEIGHT:g}x). A next-season keeper point counts {L.delta:.2f} of a point now "
+        f"(from {u.get('delta_source') or 'default'}"
+        + (f"; title odds alone would say {u['sims']['delta']:.2f}" if (u.get('sims') or {}).get('source') == 'league simulation'
+           and u.get('delta_source', '').startswith("the league") else "") + ").",
+        f"Offers keep the other side within {TOL_MIN:g} points or {round(TOL_PCT * 100)}% of what they give "
+        f"by their own needs and playoff odds, and within {CHART_MIN:g} points or {round(CHART_PCT * 100)}% on the "
+        f"chart, so they're realistic, not lopsided.",
+        "Each team values rest-of-season points by how much they move its title odds: "
+        + ", ".join(f"{L.R[r]['name']} {c:.1f}x" for r, c in sorted(L.c.items(), key=lambda kv: -kv[1])[:3])
+        + " lead; " + ", ".join(f"{L.R[r]['name']} {c:.1f}x" for r, c in sorted(L.c.items(), key=lambda kv: kv[1])[:2])
+        + " trail.",
+        f"A FAAB dollar is worth about {u['faab_per_dollar']:.2f} points now (this week's waiver targets).",
+        "K and DEF aren't in offers: they're streamed on waivers.",
+    ]
+    cal = rep.get("calibration") or {}
+    if cal.get("text"):
+        notes.append(cal["text"])
+    acc = rep.get("accuracy_text")
+    if acc:
+        notes.append(acc)
+    if not open_:
+        notes.insert(0, f"Trades are closed for {season}: the deadline was Week {deadline}.")
+    picks = [{"round": r, "value": round(L.delta * v, 1)} for r, v in sorted(L.pv.items())]
+    return {
+        "deadline_week": deadline, "deadline_note": deadline_note(u), "season": season,
+        "rules": list(KP.RULES) + [
+            f"Trades are allowed through Week {deadline}; Sleeper holds each accepted trade for "
+            f"{u.get('review_days', 0):g} day(s) of review before it processes.",
+            "Draft picks can be traded (and surplus picks for FAAB).",
+        ],
+        "my_keepers": my_keepers,
+        "chart": [{k: v for k, v in r.items() if k != "ros_pw"} for r in chart],
+        "picks": picks, "faab_value_per_dollar": u["faab_per_dollar"],
+        "targets": tgt_out, "ideas": ideas, "past_trades": past, "notes": notes,
+    }
+
+
+def deadline_note(u: dict) -> str:
+    dl = u.get("deadline_week")
+    if not dl:
+        return "This league has no trade deadline."
+    if u["week"] > dl:
+        return f"The Week {dl} trade deadline has passed."
+    end = u.get("deadline_utc")
+    rev = u.get("review_days", 0)
+    if not end:
+        return f"Week {dl} is the last trade week."
+    from sources import sast
+    t = datetime.fromisoformat(end)
+    accept = t - timedelta(days=rev)
+    return (f"Week {dl} is the last trade week: Sleeper locks trades when Week {dl}'s last game ends "
+            f"(about {sast(t)} SAST). With the league's {rev:g}-day review, get a trade accepted by about "
+            f"{sast(accept)} SAST to be safe; in 2023 a trade accepted before the lock still went through after Monday night.")

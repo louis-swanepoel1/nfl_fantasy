@@ -1,0 +1,1569 @@
+{
+ "built": "2026-11-25T12:11:51Z",
+ "calibration": {
+  "trades": 29,
+  "usable": 29,
+  "implied_delta": 0.292,
+  "median_imbalance_implied": 0.21028483090231834,
+  "median_imbalance_default": 0.21396851809542436,
+  "outcome_calls": 13,
+  "outcome_hits": 8,
+  "text": "Calibration on 29 past trades since 2023: the league's trades are fairest when a next-season keeper point is worth 0.29 of a point now (half the trades are within 21% of even at that rate). On finished seasons the side our chart favoured outscored the other afterwards in 8 of 13 trades with a clear call."
+ },
+ "past_trades": [
+  {
+   "season": 2026,
+   "week": 11,
+   "teams": [
+    "Tee'z Nuts",
+    "Questionable at Best"
+   ],
+   "summary": "Tee'z Nuts got Mark Andrews, a 2027 round-11 pick, a 2027 round-9 pick; Questionable at Best got Rome Odunze, Travis Etienne Jr., a 2027 round-10 pick, a 2027 round-12 pick.",
+   "verdict": "even by our chart then; since, about even (so far)",
+   "then": {
+    "Tee'z Nuts": 0.2
+   },
+   "since": {
+    "Tee'z Nuts": 0.0
+   }
+  },
+  {
+   "season": 2026,
+   "week": 9,
+   "teams": [
+    "Brown's Recovery Centre",
+    "Skattle Ranch"
+   ],
+   "summary": "Brown's Recovery Centre got Blake Corum, a 2027 round-4 pick; Skattle Ranch got Rashee Rice, a 2027 round-9 pick.",
+   "verdict": "our chart then favoured Skattle Ranch by 20; since, Brown's Recovery Centre's side has scored 7 more points over replacement (so far)",
+   "then": {
+    "Brown's Recovery Centre": -19.7
+   },
+   "since": {
+    "Brown's Recovery Centre": 6.9
+   }
+  },
+  {
+   "season": 2026,
+   "week": 9,
+   "teams": [
+    "Brown's Recovery Centre",
+    "Questionable at Best"
+   ],
+   "summary": "Brown's Recovery Centre got Germie Bernard, a 2027 round-6 pick; Questionable at Best got Tyler Warren.",
+   "verdict": "our chart then favoured Questionable at Best by 24; since, about even (so far)",
+   "then": {
+    "Brown's Recovery Centre": -24.4
+   },
+   "since": {
+    "Brown's Recovery Centre": 0.0
+   }
+  },
+  {
+   "season": 2026,
+   "week": 8,
+   "teams": [
+    "Brookshank Redemption",
+    "LAW\u2019s Daybreakers"
+   ],
+   "summary": "Brookshank Redemption got Colston Loveland, Drake London, a 2027 round-9 pick; LAW\u2019s Daybreakers got Kyle Pitts Sr., Garrett Wilson, a 2027 round-5 pick.",
+   "verdict": "even by our chart then; since, about even (so far)",
+   "then": {
+    "Brookshank Redemption": 1.3
+   },
+   "since": {
+    "Brookshank Redemption": 3.2
+   }
+  },
+  {
+   "season": 2026,
+   "week": 1,
+   "teams": [
+    "Brown's Recovery Centre",
+    "Noah Kniggas In Paris"
+   ],
+   "summary": "Brown's Recovery Centre got a 2026 round-6 pick, a 2027 round-9 pick; Noah Kniggas In Paris got a 2026 round-7 pick, a 2027 round-7 pick.",
+   "verdict": "even by our chart then (so far)",
+   "then": {
+    "Brown's Recovery Centre": 2.1
+   },
+   "since": {
+    "Brown's Recovery Centre": 0
+   }
+  },
+  {
+   "season": 2026,
+   "week": 1,
+   "teams": [
+    "Joshank Redemption",
+    "Brown's Recovery Centre"
+   ],
+   "summary": "Joshank Redemption got a 2026 round-8 pick, a 2026 round-9 pick; Brown's Recovery Centre got a 2026 round-10 pick, a 2026 round-7 pick.",
+   "verdict": "even by our chart then (so far)",
+   "then": {
+    "Joshank Redemption": -1.0
+   },
+   "since": {
+    "Joshank Redemption": 0
+   }
+  },
+  {
+   "season": 2025,
+   "week": 12,
+   "teams": [
+    "Stroud Boys",
+    "Too Legette To Quit"
+   ],
+   "summary": "Stroud Boys got Parker Washington, a 2026 round-7 pick; Too Legette To Quit got Rashid Shaheed, a 2026 round-8 pick.",
+   "verdict": "even by our chart then; since, Stroud Boys's side has scored 14 more points over replacement",
+   "then": {
+    "Stroud Boys": 0.4
+   },
+   "since": {
+    "Stroud Boys": 14.0
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Brownnatron"
+   ],
+   "summary": "Diddy\u2019s Downfall got Amon-Ra St. Brown, a 2026 round-8 pick; Brownnatron got Jordan Addison, a 2026 round-5 pick, a 2026 round-3 pick.",
+   "verdict": "our chart then favoured Diddy\u2019s Downfall by 48; since, Diddy\u2019s Downfall's side has scored 73 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": 47.6
+   },
+   "since": {
+    "Diddy\u2019s Downfall": 72.5
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Wentz upon a time"
+   ],
+   "summary": "Diddy\u2019s Downfall got Saquon Barkley, a 2026 round-7 pick; Wentz upon a time got David Montgomery, a 2026 round-3 pick.",
+   "verdict": "our chart then favoured Diddy\u2019s Downfall by 23; since, Diddy\u2019s Downfall's side has scored 35 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": 22.8
+   },
+   "since": {
+    "Diddy\u2019s Downfall": 35.3
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Stroud Boys"
+   ],
+   "summary": "Diddy\u2019s Downfall got a 2026 round-6 pick; Stroud Boys got DJ Moore, a 2026 round-10 pick.",
+   "verdict": "even by our chart then; since, Stroud Boys's side has scored 47 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": 1.4
+   },
+   "since": {
+    "Diddy\u2019s Downfall": -47.4
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Dicker? I Barely Know Her"
+   ],
+   "summary": "Diddy\u2019s Downfall got Jahmyr Gibbs, a 2026 round-10 pick; Dicker? I Barely Know Her got Emeka Egbuka, Jacory Croskey-Merritt.",
+   "verdict": "our chart then favoured Diddy\u2019s Downfall by 46; since, Diddy\u2019s Downfall's side has scored 106 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": 45.7
+   },
+   "since": {
+    "Diddy\u2019s Downfall": 106.2
+   }
+  },
+  {
+   "season": 2025,
+   "week": 9,
+   "teams": [
+    "Tee'z Nuts",
+    "Lamar the Merrier"
+   ],
+   "summary": "Tee'z Nuts got Jayden Higgins, a 2026 round-6 pick; Lamar the Merrier got Marvin Harrison Jr., a 2026 round-8 pick.",
+   "verdict": "our chart then favoured Lamar the Merrier by 8; since, about even",
+   "then": {
+    "Tee'z Nuts": -8.0
+   },
+   "since": {
+    "Tee'z Nuts": 3.1
+   }
+  },
+  {
+   "season": 2025,
+   "week": 9,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Jeantyfication"
+   ],
+   "summary": "Diddy\u2019s Downfall got Tetairoa McMillan, a 2026 round-13 pick, a 2026 round-3 pick; Jeantyfication got Tyler Warren, a 2026 round-12 pick, a 2026 round-8 pick.",
+   "verdict": "our chart then favoured Jeantyfication by 24; since, Diddy\u2019s Downfall's side has scored 17 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": -23.5
+   },
+   "since": {
+    "Diddy\u2019s Downfall": 16.7
+   }
+  },
+  {
+   "season": 2025,
+   "week": 7,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Too Legette To Quit"
+   ],
+   "summary": "Diddy\u2019s Downfall got Jordan Addison, a 2026 round-10 pick; Too Legette To Quit got Tony Pollard, a 2026 round-7 pick.",
+   "verdict": "our chart then favoured Diddy\u2019s Downfall by 10; since, Too Legette To Quit's side has scored 16 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": 10.3
+   },
+   "since": {
+    "Diddy\u2019s Downfall": -16.0
+   }
+  },
+  {
+   "season": 2025,
+   "week": 2,
+   "teams": [
+    "Diddy\u2019s Downfall",
+    "Lamar the Merrier"
+   ],
+   "summary": "Diddy\u2019s Downfall got David Montgomery, a 2026 round-3 pick; Lamar the Merrier got Omarion Hampton.",
+   "verdict": "even by our chart then; since, Lamar the Merrier's side has scored 27 more points over replacement",
+   "then": {
+    "Diddy\u2019s Downfall": -3.3
+   },
+   "since": {
+    "Diddy\u2019s Downfall": -26.8
+   }
+  },
+  {
+   "season": 2025,
+   "week": 1,
+   "teams": [
+    "Jeantyfication",
+    "Wentz upon a time"
+   ],
+   "summary": "Jeantyfication got a 2025 round-4 pick, a 2025 round-9 pick; Wentz upon a time got Sam LaPorta, a 2025 round-8 pick.",
+   "verdict": "our chart then favoured Jeantyfication by 21; since, Wentz upon a time's side has scored 32 more points over replacement",
+   "then": {
+    "Jeantyfication": 20.7
+   },
+   "since": {
+    "Jeantyfication": -32.2
+   }
+  },
+  {
+   "season": 2024,
+   "week": 12,
+   "teams": [
+    "Tee'z Nuts",
+    "PurdyGood"
+   ],
+   "summary": "Tee'z Nuts got a 2025 round-7 pick; PurdyGood got Tua Tagovailoa, a 2025 round-9 pick.",
+   "verdict": "even by our chart then; since, PurdyGood's side has scored 31 more points over replacement",
+   "then": {
+    "Tee'z Nuts": -0.4
+   },
+   "since": {
+    "Tee'z Nuts": -31.2
+   }
+  },
+  {
+   "season": 2024,
+   "week": 11,
+   "teams": [
+    "1.02 Boys \ud83d\udcaf",
+    "Chase-ing Mahomelessness"
+   ],
+   "summary": "1.02 Boys \ud83d\udcaf got Tony Pollard, a 2025 round-4 pick; Chase-ing Mahomelessness got Christian McCaffrey, a 2025 round-10 pick.",
+   "verdict": "our chart then favoured Chase-ing Mahomelessness by 33; since, 1.02 Boys \ud83d\udcaf's side has scored 10 more points over replacement",
+   "then": {
+    "1.02 Boys \ud83d\udcaf": -32.7
+   },
+   "since": {
+    "1.02 Boys \ud83d\udcaf": 10.0
+   }
+  },
+  {
+   "season": 2024,
+   "week": 11,
+   "teams": [
+    "Chase-ing Mahomelessness",
+    "LAW\u2019s Daybreakers"
+   ],
+   "summary": "Chase-ing Mahomelessness got Najee Harris, a 2025 round-6 pick; LAW\u2019s Daybreakers got Jonnu Smith, a 2025 round-8 pick.",
+   "verdict": "even by our chart then; since, LAW\u2019s Daybreakers's side has scored 56 more points over replacement",
+   "then": {
+    "Chase-ing Mahomelessness": 3.1
+   },
+   "since": {
+    "Chase-ing Mahomelessness": -55.6
+   }
+  },
+  {
+   "season": 2024,
+   "week": 10,
+   "teams": [
+    "Bad Nabers",
+    "Chase-ing Mahomelessness"
+   ],
+   "summary": "Bad Nabers got Brian Thomas Jr., a 2025 round-12 pick; Chase-ing Mahomelessness got Jerry Jeudy, Rhamondre Stevenson, a 2025 round-9 pick.",
+   "verdict": "our chart then favoured Bad Nabers by 22; since, Chase-ing Mahomelessness's side has scored 5 more points over replacement",
+   "then": {
+    "Bad Nabers": 21.6
+   },
+   "since": {
+    "Bad Nabers": -5.5
+   }
+  },
+  {
+   "season": 2024,
+   "week": 10,
+   "teams": [
+    "Bad Nabers",
+    "Wentz upon a time"
+   ],
+   "summary": "Bad Nabers got Travis Kelce, Zay Flowers, a 2025 round-8 pick; Wentz upon a time got Kyler Murray, CeeDee Lamb, Jake Ferguson, a 2025 round-4 pick.",
+   "verdict": "even by our chart then; since, Wentz upon a time's side has scored 29 more points over replacement",
+   "then": {
+    "Bad Nabers": -0.7
+   },
+   "since": {
+    "Bad Nabers": -28.6
+   }
+  },
+  {
+   "season": 2024,
+   "week": 1,
+   "teams": [
+    "LaPorta Potty",
+    "Brownnatron"
+   ],
+   "summary": "LaPorta Potty got a 2025 round-4 pick, a 2025 round-8 pick; Brownnatron got a 2024 round-4 pick, a 2025 round-9 pick.",
+   "verdict": "our chart then favoured Brownnatron by 24",
+   "then": {
+    "LaPorta Potty": -24.1
+   },
+   "since": {
+    "LaPorta Potty": 0
+   }
+  },
+  {
+   "season": 2023,
+   "week": 12,
+   "teams": [
+    "Hurtz So Good",
+    "Bench, Don't Kill My Vibe"
+   ],
+   "summary": "Hurtz So Good got Diontae Johnson, a 2024 round-12 pick; Bench, Don't Kill My Vibe got David Njoku.",
+   "verdict": "even by our chart then; since, Bench, Don't Kill My Vibe's side has scored 59 more points over replacement",
+   "then": {
+    "Hurtz So Good": 2.2
+   },
+   "since": {
+    "Hurtz So Good": -58.6
+   }
+  },
+  {
+   "season": 2023,
+   "week": 11,
+   "teams": [
+    "Najee Germany",
+    "Romophobic"
+   ],
+   "summary": "Najee Germany got CeeDee Lamb, a 2024 round-6 pick; Romophobic got Kyler Murray, Michael Pittman Jr., a 2024 round-4 pick.",
+   "verdict": "our chart then favoured Najee Germany by 59; since, Najee Germany's side has scored 95 more points over replacement",
+   "then": {
+    "Najee Germany": 59.1
+   },
+   "since": {
+    "Najee Germany": 95.5
+   }
+  },
+  {
+   "season": 2023,
+   "week": 8,
+   "teams": [
+    "Stroud Boys",
+    "Bench, Don't Kill My Vibe"
+   ],
+   "summary": "Stroud Boys got Austin Ekeler, a 2024 round-2 pick; Bench, Don't Kill My Vibe got Ja'Marr Chase.",
+   "verdict": "our chart then favoured Bench, Don't Kill My Vibe by 26; since, Bench, Don't Kill My Vibe's side has scored 12 more points over replacement",
+   "then": {
+    "Stroud Boys": -25.7
+   },
+   "since": {
+    "Stroud Boys": -11.7
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "teams": [
+    "Stroud Boys",
+    "Romophobic"
+   ],
+   "summary": "Stroud Boys got A.J. Brown; Romophobic got Travis Etienne Jr., a 2024 round-4 pick.",
+   "verdict": "our chart then favoured Romophobic by 31; since, about even",
+   "then": {
+    "Stroud Boys": -31.3
+   },
+   "since": {
+    "Stroud Boys": -1.1
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "teams": [
+    "Romophobic",
+    "FokLekker"
+   ],
+   "summary": "Romophobic got a 2024 round-5 pick; FokLekker got Rhamondre Stevenson.",
+   "verdict": "our chart then favoured FokLekker by 8; since, FokLekker's side has scored 35 more points over replacement",
+   "then": {
+    "Romophobic": -7.7
+   },
+   "since": {
+    "Romophobic": -35.1
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "teams": [
+    "Najee Germany",
+    "FokLekker"
+   ],
+   "summary": "Najee Germany got Justin Jefferson, Jonathan Taylor; FokLekker got Amari Cooper, Miles Sanders, a 2024 round-5 pick.",
+   "verdict": "our chart then favoured FokLekker by 9; since, FokLekker's side has scored 61 more points over replacement",
+   "then": {
+    "Najee Germany": -8.6
+   },
+   "since": {
+    "Najee Germany": -61.0
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "teams": [
+    "Najee Germany",
+    "Stroud Boys"
+   ],
+   "summary": "Najee Germany got a 2024 round-9 pick; Stroud Boys got Jerome Ford.",
+   "verdict": "our chart then favoured Stroud Boys by 22; since, Stroud Boys's side has scored 41 more points over replacement",
+   "then": {
+    "Najee Germany": -22.4
+   },
+   "since": {
+    "Najee Germany": -40.9
+   }
+  }
+ ],
+ "rows": [
+  {
+   "season": 2023,
+   "week": 6,
+   "transaction_id": "1018257625563131904",
+   "finished": true,
+   "names": {
+    "2": "Stroud Boys",
+    "4": "Romophobic"
+   },
+   "sides": {
+    "2": {
+     "ros": -18.0,
+     "next": -45.6,
+     "gross": 194.0,
+     "since": -1.1,
+     "kept_after": [],
+     "get": [
+      "5859"
+     ],
+     "give": [
+      "7543"
+     ]
+    },
+    "4": {
+     "ros": 18.0,
+     "next": 45.6,
+     "gross": 194.0,
+     "since": 1.1,
+     "kept_after": [],
+     "get": [
+      "7543"
+     ],
+     "give": [
+      "5859"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "transaction_id": "1018244929136517120",
+   "finished": true,
+   "names": {
+    "4": "Romophobic",
+    "10": "FokLekker"
+   },
+   "sides": {
+    "4": {
+     "ros": -13.0,
+     "next": 18.2,
+     "gross": 31.2,
+     "since": -35.1,
+     "kept_after": [],
+     "get": [],
+     "give": [
+      "7611"
+     ]
+    },
+    "10": {
+     "ros": 13.0,
+     "next": -18.2,
+     "gross": 31.2,
+     "since": 35.1,
+     "kept_after": [],
+     "get": [
+      "7611"
+     ],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "transaction_id": "1018444052297035776",
+   "finished": true,
+   "names": {
+    "1": "Najee Germany",
+    "10": "FokLekker"
+   },
+   "sides": {
+    "1": {
+     "ros": -3.3,
+     "next": -18.2,
+     "gross": 21.5,
+     "since": -61.0,
+     "kept_after": [],
+     "get": [
+      "6794",
+      "6813"
+     ],
+     "give": [
+      "2309",
+      "6151"
+     ]
+    },
+    "10": {
+     "ros": 3.3,
+     "next": 18.2,
+     "gross": 21.5,
+     "since": 61.0,
+     "kept_after": [],
+     "get": [
+      "2309",
+      "6151"
+     ],
+     "give": [
+      "6794",
+      "6813"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 6,
+   "transaction_id": "1019850410368565248",
+   "finished": true,
+   "names": {
+    "1": "Najee Germany",
+    "2": "Stroud Boys"
+   },
+   "sides": {
+    "1": {
+     "ros": -21.7,
+     "next": -2.2,
+     "gross": 45.3,
+     "since": -40.9,
+     "kept_after": [],
+     "get": [],
+     "give": [
+      "8143"
+     ]
+    },
+    "2": {
+     "ros": 21.7,
+     "next": 2.2,
+     "gross": 45.3,
+     "since": 40.9,
+     "kept_after": [],
+     "get": [
+      "8143"
+     ],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 8,
+   "transaction_id": "1024105148932554752",
+   "finished": true,
+   "names": {
+    "2": "Stroud Boys",
+    "9": "Bench, Don't Kill My Vibe"
+   },
+   "sides": {
+    "2": {
+     "ros": -39.2,
+     "next": 46.5,
+     "gross": 177.4,
+     "since": -11.7,
+     "kept_after": [],
+     "get": [
+      "4663"
+     ],
+     "give": [
+      "7564"
+     ]
+    },
+    "9": {
+     "ros": 39.2,
+     "next": -46.5,
+     "gross": 177.4,
+     "since": 11.7,
+     "kept_after": [],
+     "get": [
+      "7564"
+     ],
+     "give": [
+      "4663"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 11,
+   "transaction_id": "1032612706446057472",
+   "finished": true,
+   "names": {
+    "1": "Najee Germany",
+    "4": "Romophobic"
+   },
+   "sides": {
+    "1": {
+     "ros": 61.3,
+     "next": -7.5,
+     "gross": 110.5,
+     "since": 95.5,
+     "kept_after": [
+      "6786"
+     ],
+     "get": [
+      "6786"
+     ],
+     "give": [
+      "5849",
+      "6819"
+     ]
+    },
+    "4": {
+     "ros": -61.3,
+     "next": 7.5,
+     "gross": 110.5,
+     "since": -95.5,
+     "kept_after": [],
+     "get": [
+      "5849",
+      "6819"
+     ],
+     "give": [
+      "6786"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2023,
+   "week": 12,
+   "transaction_id": "1034572292611178496",
+   "finished": true,
+   "names": {
+    "3": "Hurtz So Good",
+    "9": "Bench, Don't Kill My Vibe"
+   },
+   "sides": {
+    "3": {
+     "ros": -0.7,
+     "next": 9.7,
+     "gross": 10.4,
+     "since": -58.6,
+     "kept_after": [],
+     "get": [
+      "5937"
+     ],
+     "give": [
+      "4033"
+     ]
+    },
+    "9": {
+     "ros": 0.7,
+     "next": -9.7,
+     "gross": 10.4,
+     "since": 58.6,
+     "kept_after": [],
+     "get": [
+      "4033"
+     ],
+     "give": [
+      "5937"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 1,
+   "transaction_id": "1133735908693495808",
+   "finished": true,
+   "names": {
+    "4": "LaPorta Potty",
+    "8": "Brownnatron"
+   },
+   "sides": {
+    "4": {
+     "ros": -31.2,
+     "next": 24.4,
+     "gross": 77.0,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    },
+    "8": {
+     "ros": 31.2,
+     "next": -24.4,
+     "gross": 77.0,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 10,
+   "transaction_id": "1162135323783159808",
+   "finished": true,
+   "names": {
+    "1": "Bad Nabers",
+    "10": "Chase-ing Mahomelessness"
+   },
+   "sides": {
+    "1": {
+     "ros": 17.9,
+     "next": 13.0,
+     "gross": 76.8,
+     "since": -5.5,
+     "kept_after": [
+      "11631"
+     ],
+     "get": [
+      "11631"
+     ],
+     "give": [
+      "6783",
+      "7611"
+     ]
+    },
+    "10": {
+     "ros": -17.9,
+     "next": -13.0,
+     "gross": 76.8,
+     "since": 5.5,
+     "kept_after": [],
+     "get": [
+      "6783",
+      "7611"
+     ],
+     "give": [
+      "11631"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 11,
+   "transaction_id": "1162418180199940096",
+   "finished": true,
+   "names": {
+    "2": "1.02 Boys \ud83d\udcaf",
+    "10": "Chase-ing Mahomelessness"
+   },
+   "sides": {
+    "2": {
+     "ros": -38.0,
+     "next": 18.2,
+     "gross": 96.2,
+     "since": 10.0,
+     "kept_after": [],
+     "get": [
+      "5967"
+     ],
+     "give": [
+      "4034"
+     ]
+    },
+    "10": {
+     "ros": 38.0,
+     "next": -18.2,
+     "gross": 96.2,
+     "since": -10.0,
+     "kept_after": [],
+     "get": [
+      "4034"
+     ],
+     "give": [
+      "5967"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 10,
+   "transaction_id": "1162139704293429248",
+   "finished": true,
+   "names": {
+    "1": "Bad Nabers",
+    "6": "Wentz upon a time"
+   },
+   "sides": {
+    "1": {
+     "ros": -0.6,
+     "next": -0.5,
+     "gross": 189.6,
+     "since": -28.6,
+     "kept_after": [],
+     "get": [
+      "1466",
+      "9997"
+     ],
+     "give": [
+      "5849",
+      "6786",
+      "8110"
+     ]
+    },
+    "6": {
+     "ros": 0.6,
+     "next": 0.5,
+     "gross": 189.6,
+     "since": 28.6,
+     "kept_after": [],
+     "get": [
+      "5849",
+      "6786",
+      "8110"
+     ],
+     "give": [
+      "1466",
+      "9997"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 11,
+   "transaction_id": "1164192648014503936",
+   "finished": true,
+   "names": {
+    "10": "Chase-ing Mahomelessness",
+    "12": "LAW\u2019s Daybreakers"
+   },
+   "sides": {
+    "10": {
+     "ros": 2.1,
+     "next": 3.6,
+     "gross": 28.6,
+     "since": -55.6,
+     "kept_after": [],
+     "get": [
+      "7528"
+     ],
+     "give": [
+      "4144"
+     ]
+    },
+    "12": {
+     "ros": -2.1,
+     "next": -3.6,
+     "gross": 28.6,
+     "since": 55.6,
+     "kept_after": [],
+     "get": [
+      "4144"
+     ],
+     "give": [
+      "7528"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2024,
+   "week": 12,
+   "transaction_id": "1166809199398207488",
+   "finished": true,
+   "names": {
+    "5": "Tee'z Nuts",
+    "7": "PurdyGood"
+   },
+   "sides": {
+    "5": {
+     "ros": -1.0,
+     "next": 2.1,
+     "gross": 24.5,
+     "since": -31.2,
+     "kept_after": [],
+     "get": [],
+     "give": [
+      "6768"
+     ]
+    },
+    "7": {
+     "ros": 1.0,
+     "next": -2.1,
+     "gross": 24.5,
+     "since": 31.2,
+     "kept_after": [],
+     "get": [
+      "6768"
+     ],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 1,
+   "transaction_id": "1265287331338801152",
+   "finished": true,
+   "names": {
+    "4": "Jeantyfication",
+    "6": "Wentz upon a time"
+   },
+   "sides": {
+    "4": {
+     "ros": 20.7,
+     "next": 0.0,
+     "gross": 70.0,
+     "since": -32.2,
+     "kept_after": [],
+     "get": [],
+     "give": [
+      "10859"
+     ]
+    },
+    "6": {
+     "ros": -20.7,
+     "next": 0.0,
+     "gross": 70.0,
+     "since": 32.2,
+     "kept_after": [],
+     "get": [
+      "10859"
+     ],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 2,
+   "transaction_id": "1273756048875868160",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "10": "Lamar the Merrier"
+   },
+   "sides": {
+    "1": {
+     "ros": -12.7,
+     "next": 32.3,
+     "gross": 45.1,
+     "since": -26.8,
+     "kept_after": [],
+     "get": [
+      "5892"
+     ],
+     "give": [
+      "12507"
+     ]
+    },
+    "10": {
+     "ros": 12.7,
+     "next": -32.3,
+     "gross": 45.1,
+     "since": 26.8,
+     "kept_after": [],
+     "get": [
+      "12507"
+     ],
+     "give": [
+      "5892"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 7,
+   "transaction_id": "1284787117003653120",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "3": "Too Legette To Quit"
+   },
+   "sides": {
+    "1": {
+     "ros": 6.3,
+     "next": 13.6,
+     "gross": 45.5,
+     "since": -16.0,
+     "kept_after": [],
+     "get": [
+      "9756"
+     ],
+     "give": [
+      "5967"
+     ]
+    },
+    "3": {
+     "ros": -6.3,
+     "next": -13.6,
+     "gross": 45.5,
+     "since": 16.0,
+     "kept_after": [],
+     "get": [
+      "5967"
+     ],
+     "give": [
+      "9756"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 9,
+   "transaction_id": "1290013000069038080",
+   "finished": true,
+   "names": {
+    "5": "Tee'z Nuts",
+    "10": "Lamar the Merrier"
+   },
+   "sides": {
+    "5": {
+     "ros": -9.0,
+     "next": 3.4,
+     "gross": 35.3,
+     "since": 3.1,
+     "kept_after": [],
+     "get": [
+      "12484"
+     ],
+     "give": [
+      "11628"
+     ]
+    },
+    "10": {
+     "ros": 9.0,
+     "next": -3.4,
+     "gross": 35.3,
+     "since": -3.1,
+     "kept_after": [],
+     "get": [
+      "11628"
+     ],
+     "give": [
+      "12484"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 9,
+   "transaction_id": "1291519748147810304",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "4": "Jeantyfication"
+   },
+   "sides": {
+    "1": {
+     "ros": -22.9,
+     "next": -2.0,
+     "gross": 128.3,
+     "since": 16.7,
+     "kept_after": [],
+     "get": [
+      "12526"
+     ],
+     "give": [
+      "12518"
+     ]
+    },
+    "4": {
+     "ros": 22.9,
+     "next": 2.0,
+     "gross": 128.3,
+     "since": -16.7,
+     "kept_after": [
+      "12518"
+     ],
+     "get": [
+      "12518"
+     ],
+     "give": [
+      "12526"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "transaction_id": "1292151613946884096",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "8": "Brownnatron"
+   },
+   "sides": {
+    "1": {
+     "ros": 62.1,
+     "next": -49.7,
+     "gross": 153.7,
+     "since": 72.5,
+     "kept_after": [],
+     "get": [
+      "7547"
+     ],
+     "give": [
+      "9756"
+     ]
+    },
+    "8": {
+     "ros": -62.1,
+     "next": 49.7,
+     "gross": 153.7,
+     "since": -72.5,
+     "kept_after": [],
+     "get": [
+      "9756"
+     ],
+     "give": [
+      "7547"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "transaction_id": "1292153341152874496",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "6": "Wentz upon a time"
+   },
+   "sides": {
+    "1": {
+     "ros": 28.5,
+     "next": -19.6,
+     "gross": 108.2,
+     "since": 35.3,
+     "kept_after": [],
+     "get": [
+      "4866"
+     ],
+     "give": [
+      "5892"
+     ]
+    },
+    "6": {
+     "ros": -28.5,
+     "next": 19.6,
+     "gross": 108.2,
+     "since": -35.3,
+     "kept_after": [],
+     "get": [
+      "5892"
+     ],
+     "give": [
+      "4866"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "transaction_id": "1292574341682167808",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "2": "Stroud Boys"
+   },
+   "sides": {
+    "1": {
+     "ros": 0.0,
+     "next": 4.6,
+     "gross": 25.1,
+     "since": -47.4,
+     "kept_after": [],
+     "get": [],
+     "give": [
+      "4983"
+     ]
+    },
+    "2": {
+     "ros": 0.0,
+     "next": -4.6,
+     "gross": 25.1,
+     "since": 47.4,
+     "kept_after": [],
+     "get": [
+      "4983"
+     ],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 10,
+   "transaction_id": "1292582010576994304",
+   "finished": true,
+   "names": {
+    "1": "Diddy\u2019s Downfall",
+    "7": "Dicker? I Barely Know Her"
+   },
+   "sides": {
+    "1": {
+     "ros": 47.1,
+     "next": -4.8,
+     "gross": 124.2,
+     "since": 106.2,
+     "kept_after": [],
+     "get": [
+      "9221"
+     ],
+     "give": [
+      "12514",
+      "12533"
+     ]
+    },
+    "7": {
+     "ros": -47.1,
+     "next": 4.8,
+     "gross": 124.2,
+     "since": -106.2,
+     "kept_after": [
+      "12514"
+     ],
+     "get": [
+      "12514",
+      "12533"
+     ],
+     "give": [
+      "9221"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2025,
+   "week": 12,
+   "transaction_id": "1297640025692852224",
+   "finished": true,
+   "names": {
+    "2": "Stroud Boys",
+    "3": "Too Legette To Quit"
+   },
+   "sides": {
+    "2": {
+     "ros": 0.0,
+     "next": 1.3,
+     "gross": 24.3,
+     "since": 14.0,
+     "kept_after": [],
+     "get": [
+      "9487"
+     ],
+     "give": [
+      "8676"
+     ]
+    },
+    "3": {
+     "ros": 0.0,
+     "next": -1.3,
+     "gross": 24.3,
+     "since": -14.0,
+     "kept_after": [],
+     "get": [
+      "8676"
+     ],
+     "give": [
+      "9487"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 1,
+   "transaction_id": "1390752359818203136",
+   "finished": false,
+   "names": {
+    "4": "Brown's Recovery Centre",
+    "7": "Noah Kniggas In Paris"
+   },
+   "sides": {
+    "4": {
+     "ros": 2.7,
+     "next": -2.1,
+     "gross": 60.0,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    },
+    "7": {
+     "ros": -2.7,
+     "next": 2.1,
+     "gross": 60.0,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 1,
+   "transaction_id": "1395069755957719040",
+   "finished": false,
+   "names": {
+    "2": "Joshank Redemption",
+    "4": "Brown's Recovery Centre"
+   },
+   "sides": {
+    "2": {
+     "ros": -1.0,
+     "next": 0.0,
+     "gross": 59.7,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    },
+    "4": {
+     "ros": 1.0,
+     "next": 0.0,
+     "gross": 59.7,
+     "since": 0,
+     "kept_after": [],
+     "get": [],
+     "give": []
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 8,
+   "transaction_id": "1422960884631769088",
+   "finished": false,
+   "names": {
+    "1": "Brookshank Redemption",
+    "12": "LAW\u2019s Daybreakers"
+   },
+   "sides": {
+    "1": {
+     "ros": 3.4,
+     "next": -7.5,
+     "gross": 118.9,
+     "since": 3.2,
+     "kept_after": [],
+     "get": [
+      "12517",
+      "8112"
+     ],
+     "give": [
+      "7553",
+      "8146"
+     ]
+    },
+    "12": {
+     "ros": -3.4,
+     "next": 7.5,
+     "gross": 118.9,
+     "since": -3.2,
+     "kept_after": [],
+     "get": [
+      "7553",
+      "8146"
+     ],
+     "give": [
+      "12517",
+      "8112"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 9,
+   "transaction_id": "1423957843026993152",
+   "finished": false,
+   "names": {
+    "4": "Brown's Recovery Centre",
+    "10": "Skattle Ranch"
+   },
+   "sides": {
+    "4": {
+     "ros": -23.5,
+     "next": 12.9,
+     "gross": 57.8,
+     "since": 6.9,
+     "kept_after": [],
+     "get": [
+      "11586"
+     ],
+     "give": [
+      "10229"
+     ]
+    },
+    "10": {
+     "ros": 23.5,
+     "next": -12.9,
+     "gross": 57.8,
+     "since": -6.9,
+     "kept_after": [],
+     "get": [
+      "10229"
+     ],
+     "give": [
+      "11586"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 9,
+   "transaction_id": "1424905682930454528",
+   "finished": false,
+   "names": {
+    "4": "Brown's Recovery Centre",
+    "11": "Questionable at Best"
+   },
+   "sides": {
+    "4": {
+     "ros": -26.0,
+     "next": 5.2,
+     "gross": 50.4,
+     "since": 0.0,
+     "kept_after": [],
+     "get": [
+      "13274"
+     ],
+     "give": [
+      "12518"
+     ]
+    },
+    "11": {
+     "ros": 26.0,
+     "next": -5.2,
+     "gross": 50.4,
+     "since": 0.0,
+     "kept_after": [],
+     "get": [
+      "12518"
+     ],
+     "give": [
+      "13274"
+     ]
+    }
+   }
+  },
+  {
+   "season": 2026,
+   "week": 11,
+   "transaction_id": "1429527518246891520",
+   "finished": false,
+   "names": {
+    "5": "Tee'z Nuts",
+    "11": "Questionable at Best"
+   },
+   "sides": {
+    "5": {
+     "ros": 0.0,
+     "next": 0.7,
+     "gross": 40.5,
+     "since": 0.0,
+     "kept_after": [],
+     "get": [
+      "5012"
+     ],
+     "give": [
+      "11620",
+      "7543"
+     ]
+    },
+    "11": {
+     "ros": 0.0,
+     "next": -0.7,
+     "gross": 40.5,
+     "since": 0.0,
+     "kept_after": [],
+     "get": [
+      "11620",
+      "7543"
+     ],
+     "give": [
+      "5012"
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -42,8 +42,23 @@ class CostRule(unittest.TestCase):
         self.assertIsNone(r)
         self.assertIn("no earlier round", why)
 
-    def test_dropped_and_picked_up_again_costs_fa_round(self):
-        self.assertEqual(K.keeper_cost("d", 11, PICKS, TX)[0], K.FA_ROUND)
+    def test_original_round_survives_a_drop(self):
+        # Drafted in round 3, dropped Week 1, picked up again Week 4: still a round-2 keeper.
+        r, why = K.keeper_cost("d", 11, PICKS, TX)
+        self.assertEqual(r, 2)
+        self.assertIn("draft round still counts", why)
+        # The same holds when another team claims him (Caleb Douglas: drafted round 11 by
+        # roster 11, dropped, claimed by roster 10, traded back): round 10.
+        picks = [{"player_id": "cd", "round": 11, "roster_id": 11, "is_keeper": False}]
+        tx = [{"status": "complete", "type": "waiver", "leg": 3, "adds": {"x": 11}, "drops": {"cd": 11}},
+              {"status": "complete", "type": "waiver", "leg": 7, "adds": {"cd": 10}, "drops": {"y": 10}}]
+        self.assertEqual(K.keeper_cost("cd", 10, picks, tx)[0], 10)
+        tx.append({"status": "complete", "type": "trade", "leg": 12, "adds": {"cd": 11}})
+        self.assertEqual(K.keeper_cost("cd", 11, picks, tx)[0], 10)
+
+    def test_old_rule_reset_a_drop_to_fa_round(self):
+        # Through 2026 (keepers_fit.py reads the history with this rule).
+        self.assertEqual(K.keeper_cost("d", 11, PICKS, TX, drop_resets=True)[0], K.FA_ROUND)
 
     def test_free_agent_and_undrafted(self):
         self.assertEqual(K.keeper_cost("f", 11, PICKS, TX)[0], K.FA_ROUND)
@@ -60,6 +75,60 @@ class CostRule(unittest.TestCase):
     def test_cost_parameters(self):
         self.assertEqual(K.keeper_cost("a", 11, PICKS, TX, minus=0)[0], 6)
         self.assertEqual(K.keeper_cost("f", 11, PICKS, TX, fa_round=9)[0], 9)
+
+
+class Eligibility(unittest.TestCase):
+    KEPT = {2025: {"x", "y"}, 2026: {"x", "z"}, 2024: {"z"}}
+
+    def test_two_consecutive_seasons_limit(self):
+        self.assertEqual(K.kept_seasons("x", self.KEPT, 2026), 2)
+        self.assertEqual(K.kept_seasons("y", self.KEPT, 2026), 0)   # kept 2025, not 2026
+        self.assertEqual(K.kept_seasons("z", self.KEPT, 2026), 1)   # 2024, gap, 2026: the count resets
+        picks = [{"player_id": "x", "round": 6, "roster_id": 4, "is_keeper": True}]
+        st = K.keep_status("x", 4, picks, [], 2026, self.KEPT)
+        self.assertFalse(st["keepable"])
+        self.assertIn("back in the draft pool for 2027", st["why"])
+
+    def test_limit_follows_the_player_across_teams(self):
+        # Kept 2025 by roster 4 and 2026 by roster 7, now on roster 11 after a trade.
+        picks = {2025: [{"player_id": "x", "round": 7, "roster_id": 4, "is_keeper": True}],
+                 2026: [{"player_id": "x", "round": 6, "roster_id": 7, "is_keeper": True}]}
+        kept = K.kept_by_season(picks)
+        tx = [{"status": "complete", "type": "trade", "leg": 9, "adds": {"x": 11}}]
+        st = K.keep_status("x", 11, picks[2026], tx, 2026, kept)
+        self.assertFalse(st["keepable"])
+        st = K.keep_status("z", 11, [{"player_id": "z", "round": 6, "roster_id": 7, "is_keeper": True}], tx, 2026,
+                           {2026: {"z"}})
+        self.assertTrue(st["keepable"])
+        self.assertEqual(st["round"], 5)
+        self.assertIn("last season in a row", st["why"])
+
+    def test_pick_traded_away_means_not_keepable(self):
+        tp = [{"round": 10, "season": "2027", "roster_id": 11, "owner_id": 5, "previous_owner_id": 11},
+              {"round": 12, "season": "2027", "roster_id": 5, "owner_id": 11, "previous_owner_id": 5},
+              {"round": 3, "season": "2026", "roster_id": 11, "owner_id": 5, "previous_owner_id": 11}]
+        own = K.picks_owned([5, 11], 2027, tp, 13)
+        self.assertNotIn(10, own[11])
+        self.assertEqual(own[11][12], 2)
+        self.assertEqual(own[5][10], 2)
+        self.assertEqual(own[11][3], 1)                             # a 2026 trade doesn't touch 2027
+        picks = [{"player_id": "cd", "round": 11, "roster_id": 11, "is_keeper": False}]
+        st = K.keep_status("cd", 11, picks, [], 2026, {}, own[11])
+        self.assertFalse(st["keepable"])
+        self.assertIn("traded away", st["why"])
+        traded = [{"status": "complete", "type": "trade", "leg": 9, "adds": {"cd": 5}}]
+        self.assertTrue(K.keep_status("cd", 5, picks, traded, 2026, {}, own[5])["keepable"])
+
+    def test_best_pair_same_position_and_round(self):
+        rows = [{"id": "a", "pos": "WR", "round": 5, "value": 30.0, "value_at": {4: 25.0, 6: 33.0}},
+                {"id": "b", "pos": "WR", "round": 5, "value": 20.0, "value_at": {4: 15.0, 6: 23.0}},
+                {"id": "c", "pos": "RB", "round": 9, "value": 5.0},
+                {"id": "d", "pos": "RB", "round": 3, "value": 50.0}]
+        # Two WRs may both be kept; round 3 not held rules d out; one round-5 pick: one moves a round.
+        best = K.best_pair(rows, {5: 1, 6: 1, 9: 1})
+        self.assertEqual({x["id"] for x in best}, {"a", "b"})
+        self.assertEqual({x["id"] for x in K.best_pair(rows, {5: 1, 9: 1})}, {"a", "c"})   # no adjacent round held
+        self.assertEqual({x["id"] for x in K.best_pair(rows, None)}, {"d", "a"})
 
 
 class Values(unittest.TestCase):
@@ -99,13 +168,26 @@ class Block(unittest.TestCase):
         mine = {x["id"]: x for x in out["mine"]}
         self.assertIsNone(mine["c"]["value"])                 # first-rounder can't be kept
         self.assertEqual(mine["a"]["dynasty"], "WR10")
-        self.assertEqual(len(out["best"]), 2)
+        self.assertTrue(1 <= len(out["best"]) <= 2)
+        self.assertTrue(all(mine[x]["value"] > 0 for x in out["best"]))   # never keep at a loss
         self.assertEqual(out["best"][0], "a")                 # 18 a game at a round-5 cost
         self.assertNotIn("c", out["best"])
         vals = [x["value"] for x in out["mine"] if x["value"] is not None]
         self.assertEqual(vals, sorted(vals, reverse=True))
         self.assertTrue(next(t for t in out["league"] if t["me"])["best"])
         self.assertIsNone(K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 99, params=PARAMS))
+        # Kept 2025 and 2026: not keepable; round-5 pick traded away: "a" can't be kept either.
+        out2 = K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params=PARAMS,
+                               kept={2025: {"b"}, 2026: {"b"}},
+                               traded_picks=[{"round": 5, "season": "2027", "roster_id": 11, "owner_id": 4}], rounds=13)
+        m2 = {x["id"]: x for x in out2["mine"]}
+        self.assertFalse(m2["b"]["keepable"])
+        self.assertIsNone(m2["b"]["value"])
+        self.assertFalse(m2["a"]["keepable"])
+        self.assertIsNone(m2["a"]["cost_round"])
+        self.assertEqual(m2["a"]["keep_round"], 5)
+        self.assertNotIn("a", out2["best"])
+        self.assertTrue(out2["checked"]["picks"] and out2["checked"]["consecutive"])
         self.assertIsNone(K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params={}))
 
     def test_committed_params(self):
