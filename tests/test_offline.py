@@ -302,6 +302,25 @@ class Waivers(unittest.TestCase):
         late = datetime(2026, 10, 12, 4, 0, tzinfo=timezone.utc)  # after BBB's Week 5 kickoff
         self.assertEqual(waivers.availability(ctx, "BBB", "20", [], tm, late)["status"], "waivers")
 
+    def test_everyone_on_waivers_from_the_weeks_last_game_to_the_next_run(self):
+        """After the last game of a week nobody is free: every add is a claim until
+        the next waiver run, whatever team he plays for."""
+        from types import SimpleNamespace
+        utc = timezone.utc
+        games = {("AAA", 11): {"kickoff": datetime(2026, 11, 19, 1, 15, tzinfo=utc)},   # Thursday
+                 ("BBB", 11): {"kickoff": datetime(2026, 11, 24, 1, 15, tzinfo=utc)},   # Monday night
+                 ("AAA", 12): {"kickoff": datetime(2026, 11, 27, 1, 15, tzinfo=utc)},
+                 ("BBB", 12): {"kickoff": datetime(2026, 11, 30, 18, 0, tzinfo=utc)}}
+        ctx = SimpleNamespace(cur=SimpleNamespace(games=games))
+        tm = {"last_run_utc": "2026-11-22T15:06:00Z", "next_run_sast": "Wed 25 Nov 17:06"}
+        tue = datetime(2026, 11, 24, 22, 0, tzinfo=utc)
+        a = waivers.availability(ctx, "AAA", "20", [], tm, tue)   # his game was last Thursday
+        self.assertEqual(a["status"], "waivers")
+        self.assertIn("last game", a["why"])
+        after = {"last_run_utc": "2026-11-25T15:06:00Z", "next_run_sast": "Thu 26 Nov 17:06"}
+        thu = datetime(2026, 11, 26, 9, 0, tzinfo=utc)          # after the run, before Week 12 starts
+        self.assertEqual(waivers.availability(ctx, "AAA", "20", [], after, thu)["status"], "free_agent")
+
     def test_kdef_blocks_present(self):
         for block in ("kicker", "defense"):
             self.assertTrue(self.w[block]["advice"])
@@ -404,22 +423,28 @@ class ClaimPlan(unittest.TestCase):
 
 
 class Accuracy(unittest.TestCase):
-    def test_accuracy_block_from_reports(self):
+    def test_accuracy_block_compares_on_the_same_games(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "backtest_2026.json").write_text(json.dumps({"weeks": [{"week": 2}, {"week": 11}], "summary": {
-                "accuracy": {"WR": {"n": 10, "ours_mae": 5.22, "sleeper_mae": 5.33},
-                             "QB": {"n": 5, "ours_mae": 8.44, "sleeper_mae": 8.44}}}}))
-            (root / "design_selection.json").write_text(json.dumps({"choice": {"WR": "all", "QB": "raw_sleeper"},
-                "confirm": {"own": {"WR": {"mae": 5.07}, "QB": {"mae": 8.39}},
+            (root / "design_selection.json").write_text(json.dumps({
+                "confirm_season": 2026, "confirm_weeks": "2-10", "choice": {"WR": "all", "QB": "own"},
+                "confirm": {"all": {"WR": {"n": 10, "mae": 4.96}}, "own": {"WR": {"mae": 5.07}, "QB": {"n": 5, "mae": 8.39}},
                             "raw_sleeper": {"WR": {"mae": 5.08}, "QB": {"mae": 8.03}}}}))
             a = model.accuracy_block(2026, root)
-            self.assertEqual(a["weeks"], "2-11")
-            self.assertAlmostEqual(a["positions"]["WR"]["pct_better"], 2.1)
-            self.assertTrue(a["positions"]["QB"]["uses_sleeper"])
-            self.assertLess(a["positions"]["QB"]["own_pct_better"], 0)
+            self.assertEqual(a["weeks"], "2-10")
+            self.assertAlmostEqual(a["positions"]["WR"]["pct_better"], 2.4)
+            self.assertFalse(a["positions"]["QB"]["uses_sleeper"])
+            self.assertLess(a["positions"]["QB"]["pct_better"], 0)   # ours, even when behind, and said so
             self.assertIsNone(model.accuracy_block(2026, root / "missing"))
+
+    def test_no_position_runs_on_sleepers_number_alone(self):
+        """Our prediction at every position: a Sleeper-only design is never chosen."""
+        sel = json.loads((Path(__file__).resolve().parent.parent / "reports" / "design_selection.json").read_text())
+        self.assertFalse({d.split("+")[0] for d in sel["choice"].values()} & {"raw_sleeper", "sleeper"})
+        import select_design
+        self.assertNotIn("raw_sleeper", select_design.CANDIDATES)
+        self.assertNotIn("sleeper", select_design.CANDIDATES)
 
 
 class Resilience(unittest.TestCase):

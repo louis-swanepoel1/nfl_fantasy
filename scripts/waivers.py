@@ -98,11 +98,26 @@ def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
     }
 
 
+def week_lock(ctx: Ctx, now: datetime) -> datetime | None:
+    """Kickoff of the last game of the latest week whose games have all kicked off:
+    from then until the next waiver run, nobody can be added without a claim."""
+    by_week = defaultdict(list)
+    for (t, w), g in ctx.cur.games.items():
+        if g.get("kickoff"):
+            by_week[w].append(g["kickoff"])
+    done = [max(k) for w, k in by_week.items() if max(k) <= now]
+    return max(done) if done else None
+
+
 def availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict, now: datetime) -> dict:
     """Free agent now, or on waivers until the next run: a player locks to
     waivers once his game kicks off, and a dropped player waits a day."""
     last_run = datetime.fromisoformat(tm["last_run_utc"].replace("Z", "+00:00")) if tm["last_run_utc"] else None
     reason = None
+    lock = week_lock(ctx, now)
+    if lock and (last_run is None or lock > last_run):
+        return {"status": "waivers", "clears_sast": tm["next_run_sast"],
+                "why": "every player is on waivers from the week's last game until the next run"}
     if team and last_run:
         kicked = [g["kickoff"] for (t, w), g in ctx.cur.games.items() if t == team and g["kickoff"] <= now]
         if kicked and max(kicked) > last_run:
@@ -317,7 +332,7 @@ def kdef_market(tx: list[dict], pos: str, sps: dict) -> dict:
 
 
 def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dict], used_drops: set,
-               free_now: list[dict], run_sast: str | None) -> dict | None:
+               free_now: list[dict], run_sast: str | None, faab: float | None = None) -> dict | None:
     """K/DEF moves as Sleeper claims. Sleeper processes claims from the highest bid
     down; once a drop player is gone, the remaining claims with that drop fail.
       1. rest-of-season switch (advice "pivot"): drop the current one, bid to win a
@@ -339,7 +354,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         # A rest-of-season switch is worth winning outright: bid over every contested
         # claim at this position this season, capped at PIVOT_SHARE_CAP of FAAB.
         want = (cont.get("max") or cont.get("p75") or 2 * uncont) + 1
-        bid = int(max(1, min(want, PIVOT_SHARE_CAP * my_left, left)))
+        bid = int(max(1, min(want, PIVOT_SHARE_CAP * (faab if faab is not None else my_left), left)))
         steps.append({"kind": "claim" if pivot["availability"]["status"] != "free_agent" else "now",
                       "add": {"id": pivot["player_id"], "name": pivot["name"], "pos": pos, "team": pivot["team"]},
                       "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
@@ -431,7 +446,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     for pos, key in (("DEF", "defense"), ("K", "kicker")):
         kd = out.get(key) or {}
         p = claim_plan(kd, pos, market.get(pos, {}), my_left - sum(s_["bid"] or 0 for s_ in steps),
-                       drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"))
+                       drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left)
         if not p:
             continue
         steps.extend(p["steps"])

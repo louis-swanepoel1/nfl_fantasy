@@ -629,39 +629,31 @@ class Ctx:
 # Board
 # ---------------------------------------------------------------------------
 def accuracy_block(season: int, root: Path | None = None) -> dict | None:
-    """Our projection against Sleeper's this season, per position, for the small
-    note under every number: the backtest (what the board would have shown before
-    kickoff, weeks so far) and, on the selection's confirm weeks, our own
-    projection without Sleeper's input on the same rows. None without reports."""
+    """Our projection against Sleeper's, per position, for the small note under every
+    number: the design in use, our own projection without Sleeper's input, and
+    Sleeper's projection as is, all on the same games, on this season's weeks that
+    were never used to choose anything (reports/design_selection.json). None without it."""
     root = root or Path(__file__).resolve().parent.parent / "reports"
-    try:
-        bt = json.loads((root / f"backtest_{season}.json").read_text())
-    except (OSError, ValueError):
-        return None
-    acc = (bt.get("summary") or {}).get("accuracy") or {}
-    weeks = sorted(w["week"] for w in bt.get("weeks", []) if "week" in w)
     try:
         sel = json.loads((root / "design_selection.json").read_text())
     except (OSError, ValueError):
-        sel = {}
+        return None
     conf, choice = sel.get("confirm") or {}, sel.get("choice") or {}
+    import matrix as M
     out = {}
-    for pos, a in acc.items():
-        ours, sl = a.get("ours_mae"), a.get("sleeper_mae")
+    for pos, design in choice.items():
+        mae = lambda d: (conf.get(d) or {}).get(pos, {}).get("mae")  # noqa: E731
+        ours, sl = mae(design), mae("raw_sleeper")
         if ours is None or sl is None:
             continue
-        design = choice.get(pos, "all")
-        own = min((conf.get(d, {}).get(pos, {}).get("mae") for d in ("own", "own_split")
-                   if conf.get(d, {}).get(pos, {}).get("mae") is not None), default=None)
-        sl_same = conf.get("raw_sleeper", {}).get(pos, {}).get("mae")
-        import matrix as M
-        out[pos] = {"n": a.get("n"), "ours_mae": ours, "sleeper_mae": sl,
+        own = min((m for m in (mae("own"), mae("own_split")) if m is not None), default=None)
+        out[pos] = {"n": (conf.get(design) or {}).get(pos, {}).get("n"), "ours_mae": ours, "sleeper_mae": sl,
                     "pct_better": round(100 * (sl - ours) / sl, 1) if sl else None,
-                    "own_mae": own, "own_pct_better": round(100 * (sl_same - own) / sl_same, 1) if own and sl_same else None,
+                    "own_mae": own, "own_pct_better": round(100 * (sl - own) / sl, 1) if own and sl else None,
                     "design": M.DESIGN_NOTES.get(design.split("+")[0], design),
-                    "uses_sleeper": design.split("+")[0] == "raw_sleeper"}
-    return {"season": season, "weeks": f"{weeks[0]}-{weeks[-1]}" if weeks else None, "source": "backtest",
-            "confirm_season": sel.get("confirm_season"), "positions": out} if out else None
+                    "uses_sleeper": design.split("+")[0] in ("raw_sleeper", "sleeper")}
+    return {"season": sel.get("confirm_season") or season, "weeks": sel.get("confirm_weeks", "2-10"),
+            "source": "untouched weeks", "positions": out} if out else None
 
 
 def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
