@@ -15,6 +15,10 @@ Rules (owner and the commissioner's 2026 survey; history in reports/keepers.md):
 - A team needs a pick in the round the keeper costs: if it traded that pick
   away (and holds no other pick in that round) it can't keep him. Two keepers
   in the same round need two picks there; otherwise one moves a round.
+  Picks can be traded back, so such a player is "keepable if you trade for a
+  pick in that round": reacquire() prices that pick (the chart's pick value,
+  scaled by what this league has paid in pick-only trades, pick_market()) and
+  says whether keeping him on it beats what it costs.
 - Two keepers may be the same position.
 - Through 2026 the league charged a drafted player picked up again as a round-7
   pickup (47 of 51 keepers fit that); keeper_cost(..., drop_resets=True) is that
@@ -53,7 +57,7 @@ RULES = [
     "Traded players carry their keeper cost to the new team.",
     f"A player can be kept at most {MAX_CONSECUTIVE} seasons in a row, and the limit follows him across teams.",
     "A team that has traded away its pick in the round a keeper costs (and holds no other pick in that round) "
-    "can't keep him.",
+    "can't keep him, unless it trades for a pick in that round before keepers are due.",
 ]
 
 
@@ -151,7 +155,9 @@ def keep_status(pid: str, roster_id: int, picks: list[dict], transactions: list[
         return {"round": rnd, "keepable": False, "limit": True,
                 "why": f"kept {yrs}: back in the draft pool for {season + 1} (max {MAX_CONSECUTIVE} seasons in a row)"}
     if owned is not None and not owned.get(rnd):
-        return {"round": rnd, "keepable": False, "why": f"{why}, but that round's {season + 1} pick has been traded away"}
+        return {"round": rnd, "keepable": False, "needs_pick": rnd,
+                "why": f"{why}, but that round's {season + 1} pick has been traded away: keepable only with a "
+                       f"{season + 1} {ordinal(rnd)} traded back"}
     if n == 1:
         why += f"; kept in {season}, so {season + 1} would be his last season in a row"
     return {"round": rnd, "keepable": True, "why": why}
@@ -162,6 +168,11 @@ def best_pair(rows: list[dict], owned: dict | None, keep: int = 2) -> list[dict]
     rows: [{"id", "value", "round", "value_at": {round: value}?}] (value None = not
     keepable). Two keepers on a round where the team holds one pick: the second
     moves to the nearest round held, at most one away (earlier first)."""
+    return best_keepers(rows, owned, keep)[0]
+
+
+def best_keepers(rows: list[dict], owned: dict | None, keep: int = 2) -> tuple[list[dict], float]:
+    """(best_pair(...), their total value)."""
     def rnd_of(x):
         return x.get("round") or x.get("cost_round")
     cand = sorted([x for x in rows if x.get("value") is not None and x["value"] > 0 and rnd_of(x)
@@ -184,7 +195,145 @@ def best_pair(rows: list[dict], owned: dict | None, keep: int = 2) -> list[dict]
                 total += (x.get("value_at") or {}).get(rnd, x["value"])
             if ok and total > best_v + 1e-9:
                 best, best_v = list(combo), total
-    return best
+    return best, best_v
+
+
+def article(word: str) -> str:
+    """'a' or 'an' before an ordinal or a word ("an 11th", "an 8th", "a 6th")."""
+    w = str(word)
+    return "an" if w.startswith(("8", "11", "18")) or w[:1].lower() in "aeiou" else "a"
+
+
+def ordinal(n: int) -> str:
+    n = int(n)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+# ---------------------------------------------------------------------------
+# Trading back a pick for a keeper
+# ---------------------------------------------------------------------------
+MARKET_MIN_TRADES = 2          # pick-only trades needed before the league's price replaces the chart's
+MARKET_BOUNDS = (0.75, 1.5)    # ... and how far it may move it
+
+
+def pick_market(trades: list[dict] | None, teams: int, params: dict | None = None) -> dict:
+    """What this league has paid for picks, from its pick-only trades (no players,
+    no FAAB). In each, the side that got the earliest pick paid `gave / got` on the
+    chart (round_value, middle of the round). {"n", "ratio", "measured", "trades"};
+    the ratio is 1.0 (the chart) with fewer than MARKET_MIN_TRADES trades."""
+    params = params if params is not None else load_params()
+    rows = []
+    for t in trades or []:
+        dp = t.get("draft_picks") or []
+        if not dp or t.get("adds") or t.get("drops") or t.get("waiver_budget"):
+            continue
+        first = min(dp, key=lambda p: int(p["round"]))
+        side = first.get("owner_id")
+        got = [int(p["round"]) for p in dp if p.get("owner_id") == side]
+        gave = [int(p["round"]) for p in dp if p.get("previous_owner_id") == side]
+        v_got = sum(round_value(r, teams, params) for r in got)
+        v_gave = sum(round_value(r, teams, params) for r in gave)
+        if v_got > 0 and v_gave > 0:
+            rows.append({"season": dp[0].get("season"), "week": t.get("leg"), "got": sorted(got),
+                         "gave": sorted(gave), "ratio": round(v_gave / v_got, 3)})
+    n = len(rows)
+    measured = sum(r["ratio"] for r in rows) / n if n else None
+    used = min(max(measured, MARKET_BOUNDS[0]), MARKET_BOUNDS[1]) if n >= MARKET_MIN_TRADES else 1.0
+    return {"n": n, "ratio": round(used, 3), "measured": round(measured, 3) if n else None, "trades": rows}
+
+
+def pick_cost(rnd: int, teams: int, params: dict | None = None, market: dict | None = None) -> dict:
+    """What a pick in round `rnd` costs to trade for, in next-season points above
+    replacement: its chart value (middle of the round) x the league's pick price."""
+    v = round_value(rnd, teams, params)
+    ratio = (market or {}).get("ratio") or 1.0
+    return {"chart": round(v, 1), "cost": round(v * ratio, 1), "ratio": round(ratio, 3),
+            "market_trades": (market or {}).get("n", 0)}
+
+
+def holders_text(holders: list[dict], names: dict | None = None) -> str:
+    """'Team X holds two' / 'Team X holds one' / '9 teams hold one'."""
+    names = names or {}
+
+    def nm(h):
+        return h.get("team") or names.get(h["roster_id"]) or f"Roster {h['roster_id']}"
+    many = [h for h in holders if h["n"] >= 2]
+    if many:
+        word = {2: "two", 3: "three"}.get(many[0]["n"], str(many[0]["n"]))
+        return (f"{nm(many[0])} holds {word}" if len(many) == 1 else
+                " and ".join(nm(h) for h in many[:2]) + " hold extras")
+    if not holders:
+        return "no other team holds one"
+    if len(holders) <= 2:
+        return " and ".join(nm(h) for h in holders) + (" holds one" if len(holders) == 1 else " hold one each")
+    return f"{len(holders)} teams hold one"
+
+
+def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, season: int, teams: int,
+              params: dict, market: dict | None = None, names: dict | None = None, keep: int = 2) -> list[dict]:
+    """Rounds where a player of mine could be kept if I traded for a pick there.
+
+    rows: player_rows(...) for my roster (players with "needs_pick" and "par").
+    For each such round, with k = 1..2 extra picks there:
+        gain = best keepers with them - best keepers now + k x (pick value - cost)
+    The pick's value counts because I'd own it; the cost is what I'd give for it
+    (pick_cost: chart x the league's pick price). Worth it when the gain is
+    positive and he makes my best two. Next-season points above replacement."""
+    nxt = season + 1
+    base_rows = [x for x in rows if x.get("keepable") and x.get("value") is not None]
+    _, base_total = best_keepers(base_rows, owned, keep)
+    by_round: dict = {}
+    for x in rows:
+        if x.get("needs_pick") and x.get("par") is not None:
+            by_round.setdefault(x["needs_pick"], []).append(x)
+    out = []
+    for rnd, xs in sorted(by_round.items()):
+        pv = round_value(rnd, teams, params)
+        pc = pick_cost(rnd, teams, params, market)
+        ids = {x["id"] for x in xs}
+        hyp = [{"id": x["id"], "round": rnd, "value": x["par"] - pv,
+                "value_at": {r: x["par"] - round_value(r, teams, params) for r in (rnd - 1, rnd + 1) if r >= 1}}
+               for x in xs]
+        best = None
+        for k in range(1, min(len(xs), keep) + 1):
+            own2 = {**owned, rnd: owned.get(rnd, 0) + k}
+            combo, total = best_keepers(base_rows + hyp, own2, keep)
+            who = [c["id"] for c in combo if c["id"] in ids]
+            gain = total - base_total + k * (pv - pc["cost"])
+            if len(who) >= k and (best is None or gain > best["gain"] + 1e-9):
+                best = {"k": k, "gain": gain, "who": who, "combo": [c["id"] for c in combo]}
+        holders = sorted(({"roster_id": rid, "team": (names or {}).get(rid), "n": o.get(rnd, 0)}
+                          for rid, o in (owned_all or {}).items() if rid != me and o.get(rnd, 0) > 0),
+                         key=lambda h: (-h["n"], h["roster_id"]))
+        players = sorted(({"id": x["id"], "name": x["name"], "pos": x["pos"], "par": x["par"],
+                           "keeper_value": round(x["par"] - pv, 1)} for x in xs), key=lambda p: -p["keeper_value"])
+        worth = bool(best and best["gain"] > 0)
+        o = ordinal(rnd)
+        ht = holders_text(holders, names)
+        price = ("" if pc["market_trades"] < MARKET_MIN_TRADES else
+                 f" (the league's {pc['market_trades']} pick-only trades went at {pc['ratio']:.2f}x the chart)")
+        if worth:
+            k = best["k"]
+            kept = [p for p in players if p["id"] in best["who"]]
+            text = (f"Trade for {'a' if k == 1 else 'two'} {nxt} {o}{'' if k == 1 else 's'} ({ht}) — worth it: "
+                    + " and ".join(f"{p['name']} as a {o}-round keeper is {p['keeper_value']:+.1f} over the pick"
+                                   for p in kept)
+                    + f"; {article(o)} {o} costs about {pc['cost']:.1f} next-season points{price}, "
+                      f"so the trade gains {best['gain']:+.1f}.")
+        else:
+            lead = players[0]
+            text = (f"Not worth trading for {article(o)} {nxt} {o}: {lead['name']} as {article(o)} {o}-round "
+                    f"keeper is {lead['keeper_value']:+.1f} over the pick"
+                    + ("" if best else ", not enough to make your best two")
+                    + f"; {article(o)} {o} costs about {pc['cost']:.1f} next-season points{price}.")
+        out.append({"round": rnd, "season": nxt, "players": players, "picks_needed": best["k"] if best else 1,
+                    "keep": best["who"] if best else [], "best_with": best["combo"] if best else [],
+                    "pick_value": round(pv, 1), "cost": pc["cost"], "chart": pc["chart"], "ratio": pc["ratio"],
+                    "market_trades": pc["market_trades"],
+                    "gain": round(best["gain"], 1) if best else None, "worth": worth,
+                    "holders": holders, "holders_text": ht, "text": text})
+    out.sort(key=lambda r: -(r["gain"] if r["gain"] is not None else -1e9))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +441,8 @@ def player_rows(season: int, roster: dict, picks: list[dict], transactions: list
         st = keep_status(pid, roster["roster_id"], picks, transactions, season, kept, owned)
         v = player_value(pid, pos, sp, season_pts.get(pid), st["round"] if st["keepable"] else None,
                          season, teams, params)
+        if st.get("needs_pick"):
+            v["needs_pick"] = st["needs_pick"]
         value_at = {}
         if st["keepable"]:
             for r in (st["round"] - 1, st["round"] + 1):
@@ -311,7 +462,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                   season_pts: dict, sleeper_players: dict, my_roster_id: int, names: dict | None = None,
                   dynasty: dict | None = None, params: dict | None = None, teams: int | None = None,
                   keep: int = 2, kept: dict | None = None, traded_picks: list | None = None,
-                  rounds: int | None = None) -> dict | None:
+                  rounds: int | None = None, pick_trades: list | None = None) -> dict | None:
     """board["keepers"]: every rostered player's keeper value for next season.
 
     season: this season. rosters: /league/{id}/rosters. picks: this season's
@@ -320,7 +471,9 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     {Sleeper id: rank text} shown beside (no weight). kept: kept_by_season(...) for
     this season and the one before (the two-in-a-row limit; None = not checked).
     traded_picks: /league/{id}/traded_picks and rounds: next season's draft rounds
-    (a traded-away round can't be used for a keeper; None = not checked)."""
+    (a traded-away round can't be used for a keeper; None = not checked).
+    pick_trades: the league's past trades (any season), for the price of a pick
+    (pick_market; None = the chart's value)."""
     params = params if params is not None else load_params()
     if not params.get("carryover") or not params.get("pick_curve"):
         return None
@@ -330,7 +483,7 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     owned_all = (picks_owned([r["roster_id"] for r in rosters], season + 1, traded_picks, rounds)
                  if traded_picks is not None and rounds else None)
     league = []
-    mine = []
+    mine, my_owned = [], None
     for r in rosters:
         owned = owned_all.get(r["roster_id"]) if owned_all else None
         rows = player_rows(season, r, picks, transactions, season_pts, sleeper_players, params, teams,
@@ -341,9 +494,25 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                        "best": [{"id": x["id"], "name": x["name"], "pos": x["pos"], "cost_round": x["cost_round"],
                                  "value": x["value"]} for x in best]})
         if r["roster_id"] == my_roster_id:
-            mine, my_best = rows, best
+            mine, my_best, my_owned = rows, best, owned
     if not mine:
         return None
-    return {"season": season + 1, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
+    market = pick_market(pick_trades, teams, params) if pick_trades is not None else None
+    re_ = reacquire(mine, my_owned, owned_all, my_roster_id, season, teams, params, market, names, keep) \
+        if my_owned is not None else []
+    by_round = {x["round"]: x for x in re_}
+    for x in mine:
+        rq = by_round.get(x.get("needs_pick"))
+        if rq:
+            pv = next(p for p in rq["players"] if p["id"] == x["id"])
+            x["reacquire"] = {"round": rq["round"], "keeper_value": pv["keeper_value"], "cost": rq["cost"],
+                              "pick_value": rq["pick_value"], "worth": rq["worth"] and x["id"] in rq["keep"],
+                              "gain": rq["gain"] if x["id"] in rq["keep"] else None,
+                              "holders_text": rq["holders_text"]}
+            o = ordinal(rq["round"])
+            x["cost_why"] += (f" ({rq['holders_text']}; {article(o)} {o} costs about {rq['cost']:.1f}, "
+                              f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
+                              f"{' — worth it' if x['reacquire']['worth'] else ''})")
+    return {"season": season + 1, "reacquire": re_, "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
             "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}
