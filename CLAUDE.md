@@ -129,6 +129,13 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - The plan shows which defense starts in each outcome, and its total spend counts one claim per stack.
   - In 2026, uncontested DEF claims won for a median of $1, contested ones for $8–18.
 - **Our number first:** every projection on the page is ours. Sleeper's projection (`sleeper_pts`) and our own without Sleeper's input (`own_pts`) are shown small beside it. A per-position note gives our error against Sleeper's on the same games, on this season's untouched weeks (`board.accuracy`, from `reports/design_selection.json`), and says so plainly where we're behind.
+- **Moves weighed by this week's stakes (`scripts/stakes.py`):** a point this week isn't worth a point in Week 16. Each claim in Your moves is valued in title and playoff odds, week by week:
+  - **Regular-season week:** points gained × the win-probability slope at that week's margin (normal, σ from the simulated score spread) × the title or playoff gap between winning and losing that week (`league_odds.swing`).
+  - **Playoff week:** title chance × slope at an even game ÷ ½.
+  - **Verdict:** a move whose cost this week outweighs what it adds later is "not worth it".
+  - **Timing:** a claim that drops a player who still plays for me this week, for a target who wouldn't start this week, waits for the first run after the drop's game, unless claiming now costs under 15% of the later gain or the target is in demand. Under daily waivers that's the Wednesday run, still before the next week's games.
+  - The board shows the break-even risk: claim now only if he's at least that likely to be taken first.
+  - Week 12 of 2026: Strange for the Browns now is −1.0 pts (−1.1% to win, −0.5% playoff odds) against +0.6% title odds later, so claim him Wednesday 2 Dec (break-even 23%).
 - **Market price:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money.
 - **Bids follow what he's worth to my lineup (`scripts/bid_value.py`, `reports/bid_value.md`):**
   - For each remaining week, my best lineup is filled with and without him. Points count over the player he'd push out of the LINEUP, not over the bench drop.
