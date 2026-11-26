@@ -230,9 +230,14 @@ class Switch(unittest.TestCase):
         late = {**small, 2026: season(-0.08, 0.04)}                # this season worse by 2 SE
         self.assertFalse(OM.switch_verdict(late)["switch"])
 
-    def test_committed_switch_is_off(self):
-        """Nothing changes on the live board until the owner turns a position on."""
-        self.assertEqual(OM.load_switch(), {pos: False for pos in OM.POSITIONS})
+    def test_committed_switch_follows_the_rule(self):
+        """The owner turns positions on; only ones that pass switch_verdict over 2021-26
+        (reports/own_model.json) may be on. QB and DEF since 26 Nov 2026."""
+        on = {p for p, v in OM.load_switch().items() if v}
+        rep = json.loads((Path(__file__).resolve().parent.parent / "reports" / "own_model.json").read_text())
+        passed = {p for p, v in rep["switch"].items() if v.get("switch")}
+        self.assertTrue(on <= passed, f"switched on without passing the rule: {on - passed}")
+        self.assertEqual(on, {"QB", "DEF"})
 
 
 @NEEDS_NUMPY
