@@ -1,0 +1,520 @@
+"""Our own projection: built without Sleeper's projection anywhere (stdlib only).
+
+The owner's goal (Nov 2026): stop depending on Sleeper in model training, so that in
+time the board runs only on our projection. This module never reads Sleeper's
+projection: not as a factor, not in a prior, not in calibration and not in selection
+(`clean_row` strips every field named or derived from it before the model sees a row;
+tests/test_own_model.py poisons those fields to prove it). Sleeper's number stays on
+the board only as a display-only benchmark.
+
+Structure, per position (QB, RB, WR, TE, K, DEF each fitted on its own rows):
+  1. Inputs, all known before kickoff:
+     - the matrix's own factors (volume model, last-4, expected points from usage, red
+       zone and goal line, snaps, implied points, spread/total, opponent allowed,
+       vacated volume, coach lean, depth chart, weather, PFR efficiency, QB components);
+     - history (`History`, nflverse weekly stats): this season's and last season's
+       points a game with their game counts, a shrunk blend of the two, the last two
+       games, non-touchdown points and touchdowns a game, games missed in a row before
+       this week (returners), and draft capital and years in the league (low-history
+       players and rookies);
+     - availability-adjusted components (`team_context`): each back's expected share of
+       his team's RB carries, and each receiver's share of its targets, renormalised
+       over the teammates expected to play (each weighted by his chance of playing), x
+       team volume, x his own points per carry and per target. A teammate listed Out
+       moves volume to those left; a starter coming back takes it back.
+  2. Ridge regression on standardised inputs (the data policy's ramp weights, only
+     games the player played), as matrix.fit.
+  3. The median: an offset per projection bin from training rows of this season and
+     last (MAE is minimised by the median; fantasy points are skewed).
+  4. QB: a QB who isn't the expected starter gets his backup share (qb_proj.own_value).
+
+Value = chance of playing x (ridge + median offset). Every input's points are shown.
+
+    own = OwnModels(training_rows, current)        # rows from matrix.week_rows (+ add_fields)
+    v, contrib = own.predict(row)                 # value if he plays, factor points
+
+Switch (`data/own_switch.json`, every position off by default): when a position is on,
+the board uses this model's value for that position (see `use_own`).
+"""
+from __future__ import annotations
+
+import bisect
+import json
+import math
+import statistics
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SWITCH = ROOT / "data" / "own_switch.json"
+
+# Fields named or derived from Sleeper's projection. clean_row drops all of them, and
+# any key containing "sleeper" other than the id (a key, not a number).
+SLEEPER_FIELDS = {"sleeper", "sleeper_pts", "sleeper_proj", "sl_proj", "proj_sleeper"}
+ID_FIELDS = {"sleeper_id"}
+
+POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+SKILL = ("RB", "WR", "TE")
+
+# --- inputs per position (no Sleeper) ---------------------------------------
+_SKILL_BASE = ["vol", "recent", "xfp", "rz", "gl", "implied", "coach", "depth1", "depth3p", "short_rest",
+               "wind", "cold", "committee", "yac", "broken", "drops", "li", "spread", "total", "opp_allowed",
+               "vacated", "snap4", "snap_x_imp", "opp_x_imp"]
+_HIST = ["om_ppg", "om_g", "om_ppg_prev", "om_shr", "om_l2", "om_ntd", "om_td", "om_miss", "om_back",
+         "om_rookie", "om_pick", "om_yrs"]
+_CTX = ["om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts", "om_xpts_imp", "om_lead"]
+FEATURES = {
+    "RB": _SKILL_BASE + _HIST + _CTX,
+    "WR": _SKILL_BASE + _HIST + _CTX,
+    "TE": _SKILL_BASE + _HIST + _CTX,
+    # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
+    # qb_proj's components already carry it.
+    "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
+           "rec_out", "qb_own", "qb_start"],
+    "K": ["model", "implied", "dome", "wind", "cold"],
+    "DEF": ["model", "opp_implied", "wind"],
+}
+LABELS = {
+    "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
+    "om_shr": "Points a game, this and last season (shrunk)", "om_l2": "Last two games",
+    "om_ntd": "Non-touchdown points a game (last 6)", "om_td": "Touchdowns a game (last 8)",
+    "om_miss": "Games missed in a row", "om_back": "Back from an absence", "om_rookie": "Rookie",
+    "om_pick": "Draft capital (log pick)", "om_yrs": "Years in the league",
+    "om_csh": "Share of RB carries among those expected to play", "om_tsh": "Share of targets among those expected to play",
+    "om_xcar": "Expected carries (availability-adjusted)", "om_xtgt": "Expected targets (availability-adjusted)",
+    "om_xpts": "Component points (carries x pts/carry + targets x pts/target)",
+    "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
+    "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
+}
+# Defaults when a value is missing (never a Sleeper fallback).
+DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0}
+# Fill chains: a missing input takes the first present one (all ours).
+FALLBACK = {"xfp": ("vol", "recent", "om_shr"), "recent": ("vol", "om_shr"), "qb_own": ("recent",),
+            "om_ppg": ("om_shr",), "om_ppg_prev": ("om_shr",), "om_l2": ("recent", "om_shr"),
+            "opp_x_imp": ("om_opp_x_imp",)}
+
+RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
+CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
+CALIB_POS = ("QB", "RB", "WR", "TE", "DEF")   # median offsets (MAE); K: none (see report)
+CALIB_MIN = 30
+
+# History constants
+SHRINK_K = 3.0                 # games of position prior in om_shr
+PREV_W = 0.5                   # last season's games count half
+PRIOR_PPG = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 4.0}
+PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5, "WR": 1.8, "TE": 1.6, "QB": 1.0}
+
+
+# ---------------------------------------------------------------------------
+# No Sleeper
+# ---------------------------------------------------------------------------
+def is_sleeper_field(k: str) -> bool:
+    return k in SLEEPER_FIELDS or ("sleeper" in k.lower() and k not in ID_FIELDS)
+
+
+def clean_row(r: dict) -> dict:
+    """The row as this model may see it: every Sleeper-projection field removed."""
+    return {k: v for k, v in r.items() if not is_sleeper_field(k)}
+
+
+def _num(v, default=0.0) -> float:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return default
+    return default if math.isnan(x) else x
+
+
+# ---------------------------------------------------------------------------
+# History (nflverse weekly stats): point-in-time per (season, week, player)
+# ---------------------------------------------------------------------------
+def _game(r: dict) -> dict:
+    car, tgt = _num(r.get("carries")), _num(r.get("targets"))
+    rush = 0.1 * _num(r.get("rushing_yards")) + 6 * _num(r.get("rushing_tds"))
+    rec = _num(r.get("receptions")) + 0.1 * _num(r.get("receiving_yards")) + 6 * _num(r.get("receiving_tds"))
+    tds = _num(r.get("rushing_tds")) + _num(r.get("receiving_tds"))
+    pts = _num(r.get("fantasy_points_ppr"))
+    return {"team": r.get("team"), "pos": r.get("position"), "pts": pts, "car": car, "tgt": tgt,
+            "rush": rush, "rec": rec, "tds": tds, "ntd": pts - 6 * tds - 4 * _num(r.get("passing_tds"))}
+
+
+class History:
+    """Every player's games, 2020 on, from nflverse weekly player stats (regular season).
+
+    seasons: {season: [player-week rows]} (matrix.Universe.raw[s]["player_weeks"]).
+    schedule: nflverse games (for the team games a player missed).
+    draft: {gsis: (draft_year, overall pick)} (DynastyProcess ID map; optional)."""
+
+    def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None):
+        self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
+        self.team_week = defaultdict(lambda: defaultdict(float))  # (team, s, w) -> totals
+        for s, rows in seasons.items():
+            for r in rows:
+                if r.get("season_type", "REG") != "REG":
+                    continue
+                w = int(r["week"])
+                g = _game(r)
+                self.games[r["player_id"]].append(((int(s), w), g))
+                tw = self.team_week[(g["team"], int(s), w)]
+                if g["pos"] == "RB":
+                    tw["rb_car"] += g["car"]
+                if g["pos"] in SKILL:
+                    tw["tgt"] += g["tgt"]
+                tw["played"] = 1.0
+        for v in self.games.values():
+            v.sort(key=lambda x: x[0])
+        self.keys = {g: [k for k, _ in v] for g, v in self.games.items()}
+        self.team_games = defaultdict(list)  # (team, season) -> sorted weeks with a game
+        for g in schedule or []:
+            if g.get("game_type", "REG") != "REG":
+                continue
+            s, w = int(g["season"]), int(g["week"])
+            for t in (g["home_team"], g["away_team"]):
+                self.team_games[(t, s)].append(w)
+        for v in self.team_games.values():
+            v.sort()
+        self.draft = draft or {}
+
+    def before(self, gsis: str, season: int, week: int) -> list[tuple]:
+        """Games strictly before (season, week), oldest first."""
+        ks = self.keys.get(gsis)
+        if not ks:
+            return []
+        return self.games[gsis][:bisect.bisect_left(ks, (season, week))]
+
+    def team_recent(self, team: str, season: int, week: int, n: int = 4) -> dict:
+        """Team RB carries and RB/WR/TE targets a game over its last n games this season
+        (last season's when it has none yet)."""
+        for s in (season, season - 1):
+            weeks = [w for w in self.team_games.get((team, s), []) if (s < season or w < week)
+                     and self.team_week.get((team, s, w), {}).get("played")]
+            if weeks:
+                ws = weeks[-n:]
+                return {k: statistics.mean(self.team_week[(team, s, w)].get(k, 0.0) for w in ws)
+                        for k in ("rb_car", "tgt")}
+        return {"rb_car": 22.0, "tgt": 33.0}
+
+    def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None) -> dict:
+        prior = PRIOR_PPG.get(pos, 4.0)
+        past = self.before(gsis, season, week) if gsis else []
+        cur = [g for (s, _), g in past if s == season]
+        prev = [g for (s, _), g in past if s == season - 1]
+        sc, sp = sum(g["pts"] for g in cur), sum(g["pts"] for g in prev)
+        shr = (sc + PREV_W * sp + SHRINK_K * prior) / (len(cur) + PREV_W * len(prev) + SHRINK_K)
+        last = [g for _, g in past]
+        l2 = last[-2:]
+        l6, l8 = last[-6:], last[-8:]
+        # Games missed in a row: his team's games this season after his last one.
+        tgames = self.team_games.get((team, season), []) if team else []
+        last_wk = max((w for (s, w), _ in past if s == season), default=0)
+        miss = sum(1 for w in tgames if last_wk < w < week)
+        dy = self.draft.get(gsis) if gsis else None
+        pick = dy[1] if dy and dy[1] else 260
+        out = {
+            "om_g": float(len(cur)), "om_ppg": sc / len(cur) if cur else None,
+            "om_ppg_prev": sp / len(prev) if prev else None, "om_shr": shr,
+            "om_l2": statistics.mean(g["pts"] for g in l2) if l2 else None,
+            "om_ntd": (sum(g["ntd"] for g in l6) + 2 * 0.6 * prior) / (len(l6) + 2),
+            "om_td": (sum(g["tds"] for g in l8) + 2 * 0.25) / (len(l8) + 2),
+            "om_miss": float(min(miss, 8)), "om_back": 1.0 if miss >= 1 and last else 0.0,
+            "om_rookie": 1.0 if dy and dy[0] == season else 0.0,
+            "om_pick": math.log(max(1, min(pick, 260))),
+            "om_yrs": float(min(max(season - dy[0], 0), 12)) if dy and dy[0] else DEFAULTS["om_yrs"],
+        }
+        # Per-game usage and per-touch points (for team_context).
+        u = [g for (s, _), g in past if s == season][-6:] or [g for (s, _), g in past if s == season - 1][-6:]
+        out["_car"] = statistics.mean(g["car"] for g in u) if u else 0.0
+        out["_tgt"] = statistics.mean(g["tgt"] for g in u) if u else 0.0
+        l16 = last[-16:]
+        car, tgt = sum(g["car"] for g in l16), sum(g["tgt"] for g in l16)
+        out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
+        out["_ppt"] = (sum(g["rec"] for g in l16) + PPT_PRIOR.get(pos, 1.5) * 15) / (tgt + 15)
+        return out
+
+
+def load_draft(path: Path) -> dict:
+    """gsis -> (draft year, overall pick) from DynastyProcess's db_playerids.csv."""
+    import csv
+    out = {}
+    if not path.exists():
+        return out
+    with path.open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            g = r.get("gsis_id")
+            if g in (None, "", "NA"):
+                continue
+            try:
+                yr = int(float(r["draft_year"])) if r.get("draft_year") not in (None, "", "NA") else None
+                pk = int(float(r["draft_ovr"])) if r.get("draft_ovr") not in (None, "", "NA") else None
+            except ValueError:
+                continue
+            out[g] = (yr, pk)
+    return out
+
+
+def history_for(U) -> History:
+    """History from a matrix.Universe (cached on it)."""
+    h = getattr(U, "_own_history", None)
+    if h is None:
+        seasons = {s: U.raw[s]["player_weeks"] for s in U.raw}
+        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"))
+        U._own_history = h
+    return h
+
+
+# ---------------------------------------------------------------------------
+# New row fields (call from matrix.week_rows once the week's rows are built)
+# ---------------------------------------------------------------------------
+NEW_FIELDS = tuple(_HIST + _CTX)
+FIELDS_VERSION = 2   # bump when a field's definition changes (offline caches key on it)
+
+
+def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
+    """Adds the om_* history and availability-adjusted component fields to one
+    (season, week)'s rows in place. Point-in-time: history uses only games before the
+    week; availability uses each teammate's pre-kickoff chance of playing (p_play).
+    gsis_of(row) -> gsis (defaults to row["gsis"])."""
+    gsis_of = gsis_of or (lambda r: r.get("gsis"))
+    by_team = defaultdict(list)
+    for r in rows:
+        if r.get("pos") not in SKILL + ("QB",):
+            continue
+        g = gsis_of(r)
+        f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"))
+        r.update({k: v for k, v in f.items() if not k.startswith("_")})
+        r["_f"] = f
+        if r["pos"] in SKILL:
+            by_team[r.get("team")].append(r)
+    for team, mates in by_team.items():
+        s, w = mates[0]["season"], mates[0]["week"]
+        tv = hist.team_recent(team, s, w)
+        rb = [m for m in mates if m["pos"] == "RB"]
+        car_den = sum(m["_f"]["_car"] * _num(m.get("p_play"), 1.0) for m in rb)
+        tgt_den = sum(m["_f"]["_tgt"] * _num(m.get("p_play"), 1.0) for m in mates)
+        best_c = max((m["_f"]["_car"] for m in rb if _num(m.get("p_play"), 1.0) >= 0.5), default=0.0)
+        best_t = defaultdict(float)
+        for m in mates:
+            if _num(m.get("p_play"), 1.0) >= 0.5:
+                best_t[m["pos"]] = max(best_t[m["pos"]], m["_f"]["_tgt"])
+        for m in mates:
+            f = m["_f"]
+            # His share if he plays: his usage over the usage of those expected to play,
+            # himself counted fully (the value is "if he plays").
+            pp = _num(m.get("p_play"), 1.0)
+            cden = car_den - f["_car"] * pp + f["_car"]
+            tden = tgt_den - f["_tgt"] * pp + f["_tgt"]
+            csh = f["_car"] / cden if (m["pos"] == "RB" and cden > 0) else 0.0
+            tsh = f["_tgt"] / tden if tden > 0 else 0.0
+            xc, xt = csh * tv["rb_car"], tsh * tv["tgt"]
+            xp = xc * f["_ppc"] + xt * f["_ppt"]
+            lead = (m["pos"] == "RB" and f["_car"] > 0 and f["_car"] >= best_c) or \
+                   (m["pos"] != "RB" and f["_tgt"] > 0 and f["_tgt"] >= best_t[m["pos"]])
+            imp = _num(m.get("implied"), 22.0)
+            m.update(om_csh=csh, om_tsh=tsh, om_xcar=xc, om_xtgt=xt, om_xpts=xp,
+                     om_xpts_imp=xp * imp / 22.0, om_lead=1.0 if lead else 0.0,
+                     # Only a stand-in for a row without the matrix's opp_x_imp (not an input).
+                     om_opp_x_imp=(xc + xt) / max(tv["rb_car"] + tv["tgt"], 1.0) * imp)
+    for r in rows:
+        r.pop("_f", None)
+    return rows
+
+
+def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
+    """add_fields for every (season, week) whose skill/QB rows lack the om_* fields (e.g.
+    data/training packed before own_model existed). Returns how many weeks it filled.
+    gsis_of: e.g. lambda r: r.get("gsis") or U.id_map.get(r.get("sleeper_id"))."""
+    by_sw = defaultdict(list)
+    for r in rows:
+        by_sw[(r["season"], r["week"])].append(r)
+    n = 0
+    for rs in by_sw.values():
+        if any(r.get("pos") in SKILL + ("QB",) and "om_shr" not in r for r in rs):
+            add_fields(rs, hist, gsis_of)
+            n += 1
+    return n
+
+
+# ---------------------------------------------------------------------------
+# Fitting (stdlib; scripts/own_model_eval.py has the same fit in numpy)
+# ---------------------------------------------------------------------------
+def value(r: dict, name: str) -> float:
+    """One input, never from Sleeper: the field, else its fill chain, else a default."""
+    v = r.get(name)
+    if v is None and name == "snap_x_imp":
+        v = value(r, "snap4") * value(r, "implied")
+    if v is None:
+        for alt in FALLBACK.get(name, ()):
+            if r.get(alt) is not None:
+                v = r[alt]
+                break
+    if v is None:
+        v = DEFAULTS.get(name, 0.0)
+    return _num(v, DEFAULTS.get(name, 0.0))
+
+
+def vector(r: dict, names: list[str]) -> list[float]:
+    r = clean_row(r)
+    return [value(r, n) for n in names]
+
+
+def calib_bin(v: float) -> int:
+    return sum(1 for e in CALIB_EDGES if v >= e)
+
+
+def _shares(rows: list[dict], current: int) -> list[float]:
+    from model import ramp_share
+    count = defaultdict(int)
+    for r in rows:
+        count[r["season"]] += 1
+    cur_weeks = len({r["week"] for r in rows if r["season"] == current})
+    return [ramp_share(r["season"], current, cur_weeks) / count[r["season"]] for r in rows]
+
+
+def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None) -> dict:
+    """Ridge on standardised inputs, rows weighted by the data policy's ramp (as matrix.fit),
+    only games he played. Then median offsets per projection bin (this season and last)."""
+    from model import wls
+    names = list(names or FEATURES[pos])
+    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None]
+    if len(data) < 30:
+        return {}
+    xs = [vector(r, names) for r in data]
+    wts = _shares(data, current)
+    tw = sum(wts)
+    k = len(names)
+    mu = [sum(w * x[i] for x, w in zip(xs, wts)) / tw for i in range(k)]
+    sd = [math.sqrt(sum(w * (x[i] - mu[i]) ** 2 for x, w in zip(xs, wts)) / tw) or 1.0 for i in range(k)]
+    X = [[1.0] + [(x[i] - mu[i]) / sd[i] for i in range(k)] for x in xs]
+    y = [float(r["actual"]) for r in data]
+    lam = RIDGE.get(pos, 1.0) * tw / len(data)
+    ww = list(wts)
+    for i in range(k):
+        row = [0.0] * (k + 1)
+        row[i + 1] = 1.0
+        X.append(row); y.append(0.0); ww.append(lam)
+    beta = wls(X, y, ww)
+    if beta is None:
+        return {}
+    m = {"pos": pos, "names": names, "mu": mu, "sd": sd, "beta": beta, "n": len(data), "offsets": {}}
+    if pos in CALIB_POS:
+        res = defaultdict(list)
+        for r, x in zip(data, xs):
+            if r["season"] >= current - 1:
+                v = _ridge(m, x)
+                res[calib_bin(v)].append(r["actual"] - v)
+        m["offsets"] = {b: statistics.median(v) for b, v in res.items() if len(v) >= CALIB_MIN}
+    return m
+
+
+def _ridge(m: dict, x: list[float]) -> float:
+    v = m["beta"][0] + sum(m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i] for i in range(len(x)))
+    return max(v, 0.0)
+
+
+def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
+    """(value if he plays, each input's points)."""
+    if not m:
+        return None, []
+    x = vector(r, m["names"])
+    contrib, val = [], m["beta"][0]
+    for i, n in enumerate(m["names"]):
+        c = m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i]
+        val += c
+        contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
+    val = max(val, 0.0)
+    off = m["offsets"].get(calib_bin(val), 0.0) if m.get("offsets") else 0.0
+    if off:
+        new = max(val + off, 0.0)
+        contrib.append({"factor": "calib", "label": LABELS["calib"], "value": round(off, 2), "points": round(new - val, 2)})
+        val = new
+    if m["pos"] == "QB" and r.get("qb_start", 1.0) == 0.0 and r.get("qb_own") is not None:
+        new = max(float(r["qb_own"]), 0.0)   # qb_proj.own_value: his backup share of a full game
+        contrib.append({"factor": "qb_backup", "label": LABELS["qb_backup"], "value": round(new, 2),
+                        "points": round(new - val, 2)})
+        val = new
+    return val, contrib
+
+
+class OwnModels:
+    """One fitted model per position, fitted lazily on rows known before the week."""
+
+    def __init__(self, rows: list[dict], current: int):
+        self.rows = [clean_row(r) for r in rows]
+        self.current = current
+        self.fitted: dict[str, dict] = {}
+
+    def model(self, pos: str) -> dict:
+        if pos not in self.fitted:
+            self.fitted[pos] = fit(self.rows, pos, self.current) if pos in FEATURES else {}
+        return self.fitted[pos]
+
+    def predict(self, r: dict) -> tuple[float | None, list[dict]]:
+        return predict(self.model(r.get("pos")), clean_row(r))
+
+    def mean_value(self, r: dict) -> float | None:
+        """Before the median offset (for sums: team totals, rest of season)."""
+        v, contrib = self.predict(r)
+        if v is None:
+            return None
+        return max(v - sum(c["points"] for c in contrib if c["factor"] == "calib"), 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Switch: off for every position until the owner turns one on
+# ---------------------------------------------------------------------------
+SWITCH_DEFAULT = {p: False for p in POSITIONS}
+
+
+def load_switch(path: Path | None = None) -> dict:
+    """{pos: bool}. A missing or unreadable file means every position is off."""
+    path = path or SWITCH
+    out = dict(SWITCH_DEFAULT)
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return out
+    for p in POSITIONS:
+        v = (data.get("positions") or {}).get(p)
+        if isinstance(v, bool):
+            out[p] = v
+    return out
+
+
+def use_own(pos: str, switch: dict | None = None) -> bool:
+    return bool((switch if switch is not None else load_switch()).get(pos))
+
+
+# The switch rule (non-inferiority, the mirror of protocol.adopt): a position may move to
+# our own projection when, scored rolling-origin over 2021-2026 on identical rows against
+# the live design (paired, clustered by team-game, equal season weights):
+#   1. the pooled loss is under SWITCH_MAX_LOSS of the error (the adoption floor: a
+#      difference smaller than this is not worth acting on) and not significant (z >= SWITCH_Z);
+#   2. it wins or ties (within protocol.TIE_SE) in at least protocol.MIN_SEASONS of the 6 seasons;
+#   3. it is within protocol.TIE_SE of the live design on the current season.
+SWITCH_MAX_LOSS = 0.005
+SWITCH_Z = -2.0
+
+
+def switch_verdict(per_season: dict, current: int | None = None) -> dict:
+    """per_season: {season: paired comparison, live design (A) vs own_model (B), gain + = own better}."""
+    import protocol as P
+    current = current or P.CURRENT
+    have = {s: d for s, d in per_season.items() if d and d.get("n") and s in P.ADOPT_SEASONS}
+    p = P.pooled(have)
+    reasons = []
+    if p["pct"] is None or p["pct"] < -SWITCH_MAX_LOSS:
+        reasons.append(f"pooled loss over {100 * SWITCH_MAX_LOSS:g}% of the error "
+                       f"({None if p['pct'] is None else round(100 * p['pct'], 2)}%)")
+    if p["z"] is not None and p["z"] < SWITCH_Z:
+        reasons.append(f"significantly worse pooled (z {p['z']})")
+    k = sum(1 for d in have.values() if P.wins_or_ties(d))
+    if k < P.MIN_SEASONS:
+        reasons.append(f"wins or ties in {k} of {len(P.ADOPT_SEASONS)} seasons (needs {P.MIN_SEASONS})")
+    cur = have.get(current)
+    if not cur:
+        reasons.append(f"no {current} rows")
+    elif not P.wins_or_ties(cur):
+        reasons.append(f"worse on {current} by more than {P.TIE_SE:g} SE (z {P._z(cur)})")
+    return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k,
+            "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": P._z(d), "pct": d.get("pct"), "n": d["n"]}
+                        for s, d in sorted(have.items())}}

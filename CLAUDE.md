@@ -62,6 +62,12 @@ Every free signal goes into one matrix per position; its weights come from what 
     - season-to-date shares for split backfields;
     - a returner adjustment (the earlier under-rating of players back from injury isn't in today's rows);
     - other rule-3 weights (0.5 / 0.9 kept; dropping noisy games is worse for WR).
+- **Our own projection, no Sleeper input (`scripts/own_model.py`, `reports/own_model.md`):** the path to dropping Sleeper's projection entirely. It's kept beside the matrix, not replacing it.
+  - Sleeper fields are stripped from every row before it fits, and no fallback reads one.
+  - One ridge per position (data-policy weights) with median offsets. RB/WR/TE add history (points a game this season and last, last 2, TDs, games missed, returners, rookie and draft pick) and availability-adjusted components (his carry and target share among teammates expected to play × team volume × his points per touch).
+  - Rolling origin 2021–26: +1.0% vs Sleeper pooled (z 3.6; RB −2.0%, WR +1.9%, TE +2.8%, DEF +2.5%), but −0.86% behind the live designs, nearly all at RB.
+  - The board shows it as `own_pts`, and the Model card shows it against Sleeper's projection.
+  - **Switch** (`data/own_switch.json`, every position off): a position moves to it only when the owner turns it on. The rule `own_model.switch_verdict` mirrors adoption: a pooled loss vs live under 0.5% and not significant (z ≥ −2), a win or tie in 4 of 6 seasons, and 2026 within 1 SE. QB and DEF qualify now; TE is next (2026 z −1.8). A switched position skips the TE script and QB-downgrade layers, because it was scored without them.
 - **Live-only signals** (no history to validate, so no weight): FantasyPros consensus ranks (weekly, rest of season, dynasty) and Sleeper trending adds. Shown beside our numbers.
 - **Coach and scheme findings (2020–2026):** a head coach's pass lean carries from season to season (r = 0.45) and follows him to a new team (r = 0.42). An RB committee doesn't follow the coach (r = 0.17); it comes from personnel. Once Sleeper's projection is a factor, coach lean, depth chart, red-zone share and committee add little measurable accuracy, so their weights stay small. That's expected: Sleeper's projections already price them in.
 

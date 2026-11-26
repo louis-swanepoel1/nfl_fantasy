@@ -601,6 +601,13 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                                   "pos": "DEF", "team": team, "model": dm.project(team, w),
                                   "sleeper": score(st_proj, U.scoring) if st_proj else None, "p_play": 1.0}))
 
+    # Our own projection's inputs (scripts/own_model.py): history and availability-adjusted
+    # components, point-in-time. Never Sleeper's projection.
+    try:
+        import own_model
+        own_model.add_fields(rows, own_model.history_for(U))
+    except Exception:  # noqa: BLE001  (no history: own_model falls back to stand-ins)
+        pass
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})
         r["actual"] = score(st, U.scoring) if st else None
@@ -646,6 +653,7 @@ DESIGN_NOTES = {
     "raw_model": "our own model as is",
     "own": "our own projection: every factor except Sleeper's",
     "own_split": "our own projection, a model per position",
+    "own_model": "our own projection with no Sleeper input (scripts/own_model.py)",
 }
 SELECTION = ROOT / "reports" / "design_selection.json"
 
@@ -971,15 +979,26 @@ PACK_KEYS = ("season", "week", "sleeper_id", "pos", "team", "name", "actual", "p
              "snap4", "snap_x_imp", "opp_x_imp", "form_ratio", "form_x_opp", "tgt_slope", "snap_slope",
              "rz_slope", "cov_edge", "playoff_prob", "elim_late", "late_cold", "rookie_late", "qb_own", "qb_start",
              "qb_ps", "qb_av", "qb_pfield", "moved_from",
-             "qb_good", "qb_good_delta", "qb_good_pts", "qb_vol_pts", "qb_up", "qb_up_pts")
+             "qb_good", "qb_good_delta", "qb_good_pts", "qb_vol_pts", "qb_up", "qb_up_pts",
+             # scripts/own_model.py (our projection without Sleeper's input)
+             "om_ppg", "om_g", "om_ppg_prev", "om_shr", "om_l2", "om_ntd", "om_td", "om_miss", "om_back",
+             "om_rookie", "om_pick", "om_yrs", "om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts",
+             "om_xpts_imp", "om_lead")
 
 
 def pack(U: Universe, season: int) -> None:
     """Write a finished season's rows to data/training (committed: past seasons
     never change, so CI doesn't rebuild them every run)."""
     import gzip
+    raw = [r for w in range(2, 19) for r in cached_rows(U, season, w)]
+    try:  # fill own_model's fields on rows cached before it existed
+        import own_model
+        own_model.ensure_fields(raw, own_model.history_for(U),
+                                lambda r: r.get("gsis") or U.id_map.get(r.get("sleeper_id") or ""))
+    except Exception:  # noqa: BLE001
+        pass
     rows = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k in PACK_KEYS and v is not None}
-            for w in range(2, 19) for r in cached_rows(U, season, w)]
+            for r in raw]
     PACKED.mkdir(parents=True, exist_ok=True)
     (PACKED / f"rows_{season}.json.gz").write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode(), 9))
     print(f"packed {season}: {len(rows)} rows")
@@ -989,41 +1008,49 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
     """Matrix values for every projectable player this week, keyed by Sleeper id,
     using the design chosen per position by select_design.py."""
     choice, helped = load_selection()
-    models = Models(training_rows(U, season, week), U.current, helped)
+    train = training_rows(U, season, week)
+    models = Models(train, U.current, helped)
+    # Our own projection with no Sleeper input (scripts/own_model.py). Shown as own_pts;
+    # it replaces the matrix's design only where data/own_switch.json turns a position on.
+    own_models, switch = None, {}
+    try:
+        import own_model
+        switch = own_model.load_switch()
+        own_model.ensure_fields(train, own_model.history_for(U),
+                                lambda r: r.get("gsis") or U.id_map.get(r.get("sleeper_id") or ""))
+        own_models = own_model.OwnModels(train, U.current)
+    except Exception:  # noqa: BLE001  (no history: own_pts falls back to the matrix's own design)
+        own_models, switch = None, {}
     out = {}
     for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True):
         if not r.get("sleeper_id"):
             continue
         design = choice.get(r["pos"], "all")
-        v, contrib, intercept = models.predict(r, design)
+        om_v = None
+        if own_models is not None:
+            try:
+                om_v, om_contrib = own_models.predict(r)
+            except Exception:  # noqa: BLE001
+                om_v = None
+        switched = bool(switch.get(r["pos"])) and om_v is not None
+        if switched:
+            # Scored rolling-origin without the TE script and QB-downgrade layers, so none apply.
+            m_ = own_models.model(r["pos"])
+            v, contrib, intercept = om_v, om_contrib, round(m_["beta"][0], 2) if m_ else 0.0
+            design = "own_model"
+        else:
+            v, contrib, intercept = models.predict(r, design)
         if v is None:
             continue
-        # Game-script layer (scripts/script_adj.py): a multiplier applied only
-        # where it beat the matrix by >2 SE in holdout (currently TEs only).
-        mult, parts = script_adj.adjust(r["pos"], v, r.get("li"), r.get("spread"), r.get("total"),
-                                        r.get("opp_allowed"))
-        if mult != 1.0:
-            contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
-                                  "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
-            v = v * mult
-        # QB downgrade layer (scripts/qb_quality.py, reports/qb_upgrade.md): our board
-        # over-projects RBs and WRs after a QB downgrade (0.90x / 0.94x); upgrades are
-        # already absorbed. Shrunk by its evidence; RB/WR downgrades only.
-        try:
-            import qb_quality
-            qmult, qd = qb_quality.qb_upgrade_adj(r["pos"], v, r)
-            if qmult != 1.0:
-                contrib = contrib + [{"factor": "qb_change", "label": qd["label"], "value": round(qmult, 3),
-                                      "points": qd["points"]}]
-                v = v * qmult
-        except Exception:  # noqa: BLE001  (no QB data: no layer)
-            pass
+        if not switched:
+            v, contrib = _layers(r, v, contrib)
         # Shown beside our number (ours is the headline): our own projection without
         # Sleeper's input, and Sleeper's own projection.
-        own = models.predict(r, "own")[0] if not design.startswith("own") else v
-        # Only the positions moved to the median by CALIBRATE_POS get a separate mean;
+        own = om_v if om_v is not None else (models.predict(r, "own")[0] if not design.startswith("own") else v)
+        # Only the positions moved to the median get a separate mean;
         # K/DEF keep their values exactly as before (DEF's own design was already calibrated).
-        calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in CALIBRATE_POS else 0.0
+        med_pos = CALIBRATE_POS if not switched else ("QB", "RB", "WR", "TE", "DEF")
+        calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in med_pos else 0.0
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
             "mean": round(max(v - calib_pts, 0.0), 2),   # before the median offset: for sums
@@ -1035,7 +1062,33 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             "committee": r.get("committee"), "coach": r.get("coach"),
         }
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
-    return out, {"rows": rows, "importance": models.importance(choice), "choice": choice}
+    return out, {"rows": rows, "importance": models.importance(choice), "choice": choice,
+                 "own_switch": {p: bool(v) for p, v in switch.items()}}
+
+
+def _layers(r: dict, v: float, contrib: list[dict]) -> tuple[float, list[dict]]:
+    """The layers applied on top of the matrix's design (not on own_model's)."""
+    # Game-script layer (scripts/script_adj.py): a multiplier applied only
+    # where it beat the matrix by >2 SE in holdout (currently TEs only).
+    mult, parts = script_adj.adjust(r["pos"], v, r.get("li"), r.get("spread"), r.get("total"),
+                                    r.get("opp_allowed"))
+    if mult != 1.0:
+        contrib = contrib + [{"factor": "script_layer", "label": "Game-script layer (TE)",
+                              "value": round(mult, 3), "points": round(v * (mult - 1), 2)}]
+        v = v * mult
+    # QB downgrade layer (scripts/qb_quality.py, reports/qb_upgrade.md): our board
+    # over-projects RBs and WRs after a QB downgrade (0.90x / 0.94x); upgrades are
+    # already absorbed. Shrunk by its evidence; RB/WR downgrades only.
+    try:
+        import qb_quality
+        qmult, qd = qb_quality.qb_upgrade_adj(r["pos"], v, r)
+        if qmult != 1.0:
+            contrib = contrib + [{"factor": "qb_change", "label": qd["label"], "value": round(qmult, 3),
+                                  "points": qd["points"]}]
+            v = v * qmult
+    except Exception:  # noqa: BLE001  (no QB data: no layer)
+        pass
+    return v, contrib
 
 
 def scale(base: float | None, healthy: float) -> float:
