@@ -131,6 +131,50 @@ class Eligibility(unittest.TestCase):
         self.assertEqual({x["id"] for x in K.best_pair(rows, None)}, {"d", "a"})
 
 
+class Reacquire(unittest.TestCase):
+    def test_pick_market_from_pick_only_trades(self):
+        tr = [{"draft_picks": [{"round": 6, "owner_id": 4, "previous_owner_id": 7, "season": "2026"},
+                               {"round": 9, "owner_id": 4, "previous_owner_id": 7, "season": "2027"},
+                               {"round": 7, "owner_id": 7, "previous_owner_id": 4, "season": "2026"},
+                               {"round": 7, "owner_id": 7, "previous_owner_id": 4, "season": "2027"}], "adds": None},
+              {"draft_picks": [{"round": 3, "owner_id": 1, "previous_owner_id": 2}], "adds": {"x": 2}},   # player trade
+              {"draft_picks": [{"round": 4, "owner_id": 1, "previous_owner_id": 2},
+                               {"round": 5, "owner_id": 2, "previous_owner_id": 1}], "adds": None,
+               "waiver_budget": [{"sender": 1, "receiver": 2, "amount": 5}]}]                           # FAAB
+        m = K.pick_market(tr, 12, PARAMS)
+        self.assertEqual(m["n"], 1)
+        self.assertEqual(m["ratio"], 1.0)              # one trade isn't enough to move off the chart
+        gave = 2 * K.round_value(7, 12, PARAMS)
+        got = K.round_value(6, 12, PARAMS) + K.round_value(9, 12, PARAMS)
+        self.assertAlmostEqual(m["measured"], gave / got, places=3)
+        m2 = K.pick_market(tr[:1] * 3, 12, PARAMS)
+        self.assertAlmostEqual(m2["ratio"], round(gave / got, 3))
+        c = K.pick_cost(6, 12, PARAMS, {"n": 3, "ratio": 1.2})
+        self.assertAlmostEqual(c["cost"], round(K.round_value(6, 12, PARAMS) * 1.2, 1))
+
+    def test_worth_only_when_keeping_beats_the_cost(self):
+        rows = [{"id": "w", "name": "Caleb", "pos": "QB", "keepable": False, "needs_pick": 6, "par": 40.0, "value": None},
+                {"id": "t", "name": "Tyler", "pos": "TE", "keepable": False, "needs_pick": 6, "par": 15.0, "value": None},
+                {"id": "k", "name": "Def", "pos": "DEF", "keepable": True, "value": 2.0, "cost_round": 7, "par": 30.0}]
+        owned = {r: 1 for r in range(1, 14) if r != 6}
+        all_ = {11: owned, 4: {6: 2}, 5: {6: 1}}
+        pv = K.round_value(6, 12, PARAMS)
+        out = K.reacquire(rows, owned, all_, 11, 2026, 12, PARAMS, names={4: "Team Four"})
+        q = out[0]
+        self.assertTrue(q["worth"])
+        self.assertEqual(q["keep"], ["w"])                                 # Caleb only: Tyler is under his pick
+        self.assertAlmostEqual(q["gain"], round(40.0 - pv, 1), places=0)
+        self.assertIn("Team Four holds two", q["text"])
+        self.assertIn("Caleb as a 6th-round keeper is", q["text"])
+        # A dear pick (3x the chart, more than his 40 points): not worth it.
+        dear = K.reacquire(rows, owned, all_, 11, 2026, 12, PARAMS, market={"n": 5, "ratio": 3.0})[0]
+        self.assertFalse(dear["worth"])
+        self.assertTrue(dear["text"].startswith("Not worth"))
+        self.assertEqual(K.ordinal(6), "6th")
+        self.assertEqual(K.ordinal(2), "2nd")
+        self.assertEqual(K.ordinal(11), "11th")
+
+
 class Values(unittest.TestCase):
     def test_projection_rises_with_points_and_falls_with_age(self):
         lo, _ = K.project("WR", 10, 17, 26, PARAMS)
@@ -188,6 +232,18 @@ class Block(unittest.TestCase):
         self.assertEqual(m2["a"]["keep_round"], 5)
         self.assertNotIn("a", out2["best"])
         self.assertTrue(out2["checked"]["picks"] and out2["checked"]["consecutive"])
+        # ... but he's keepable if I trade for a 2027 5th (roster 4 holds two).
+        self.assertEqual(m2["a"]["needs_pick"], 5)
+        q = out2["reacquire"][0]
+        self.assertEqual((q["round"], q["keep"]), (5, ["a"]))
+        self.assertEqual(q["holders"][0], {"roster_id": 4, "team": None, "n": 2})
+        self.assertIn("Roster 4 holds two", q["text"])
+        pv = K.round_value(5, 12, PARAMS)
+        self.assertAlmostEqual(q["cost"], round(pv, 1))                 # no pick trades: the chart's value
+        self.assertAlmostEqual(q["gain"], round(m2["a"]["par"] - pv, 1), places=0)
+        self.assertEqual(q["worth"], q["gain"] > 0)
+        self.assertEqual(m2["a"]["reacquire"]["worth"], q["worth"])
+        self.assertIn("costs about", m2["a"]["cost_why"])
         self.assertIsNone(K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params={}))
 
     def test_committed_params(self):

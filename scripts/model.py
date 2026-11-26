@@ -945,6 +945,20 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     p["qb_matchup"] = blk
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB matchup unavailable ({type(e).__name__})")
+        # Defense built from its components (scripts/def_components.py): expected sacks,
+        # INTs, fumbles, TDs and the points-allowed tier, with the opposing QB's sack and INT
+        # rates and line starters out. Display only: it doesn't beat our DEF model by the
+        # bar over 2021-26 (reports/def_components.md).
+        try:
+            import def_components
+            defs = [p for p in players if p["pos"] == "DEF" and not p["bye"] and p.get("team")]
+            cards = def_components.board_cards(inp.matrix, inp.season, wk, [p["team"] for p in defs],
+                                               inp.sleeper_players)
+            for p in defs:
+                if cards.get(p["team"]):
+                    p["def_card"] = cards[p["team"]]
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Defense components unavailable ({type(e).__name__})")
 
     # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
     # none earned weight (reports/team_state.md); late-season effects are challengers.
@@ -1087,7 +1101,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 kept=keepers.kept_by_season({y: s_["picks"] for y, s_ in (inp.trade_inputs or {}).get("seasons", {}).items()})
                 or None,
                 traded_picks=(inp.trade_inputs or {}).get("traded_picks"),
-                rounds=(inp.trade_inputs or {}).get("rounds"))
+                rounds=(inp.trade_inputs or {}).get("rounds"),
+                pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
+                             for t in s_.get("trades") or []])
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
     # Trades tab (scripts/trades.py): value chart, keepers, offers. Needs league odds and
@@ -1098,6 +1114,13 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
+    # "What I'd do" on each tab (scripts/suggestions.py): at most three short calls per
+    # tab, each with its reason, read from the finished board.
+    try:
+        import suggestions
+        board["suggestions"] = suggestions.suggestions(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
     return board
 
 
@@ -1181,10 +1204,17 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
     return out
 
 
+KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
+
+
 def _score(p: dict, current: set[str]) -> float:
     if p["pos"] in SKILL or (p["pos"] == "QB" and p.get("matrix")):
         return p["exp_pts"] or 0.0
-    # QB/K/DEF: keep the Sleeper starter (K/DEF changes are waiver moves, rule 8).
+    if p["pos"] in ("K", "DEF"):
+        # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
+        # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
+        return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
+    # QB without the matrix: keep the Sleeper starter.
     return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
 
 

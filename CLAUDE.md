@@ -78,15 +78,16 @@ Every free signal goes into one matrix per position; its weights come from what 
 - Each tab leads with the decision; details open in place. On phones the tab bar sits at the bottom, touch targets are at least 44px, and there's a light and a dark theme.
 - **This week:** matchup odds, then **Lineup vs bench**: starters, bench and IR in one list with floor–ceiling bars on a shared scale. Close calls are flagged: a bench player within 10% of the weakest starter he could replace. Tapping a row opens the player card.
 - **Waivers:** **Your moves** first, then compact target rows; returns, K, DEF, drops, league FAAB and the schedule are collapsed with one-line summaries.
+- **What I'd do** (`scripts/suggestions.py`): the first card on every tab, at most three calls, each a short action with its reason one tap away, marked do now, worth doing or good to know. It reads the finished board (lineup close calls, matchup stakes, bye cover, Your moves, trade offers and the deadline, keepers, the wrap's misses) and is hidden when a tab has nothing to say.
 - The page smoke test fails if the lineup comparison or Your moves isn't on the first screen.
 
 ## v1 (ship before Week 12's Thursday games)
 - One static page on GitHub Pages, readable on a phone, with two views:
   - **This week:** every rostered player with slot, opponent, kickoff (SAST), injury status, target share (last 4), team spread and total, expected targets and flags. Then a suggested lineup and late-swap notes.
   - **Byes and playoffs:** a Weeks 12–17 grid showing bye clashes and playoff opponents.
-- A Python script builds `data/board.json`. A scheduled GitHub Action runs it every few hours from Thursday to Monday. The page only reads that file.
+- A Python script builds `data/board.json`. A scheduled GitHub Action runs it every 3 hours from Thursday to Monday at :10 past 01, 04, … 22 UTC. That puts a build about an hour after each waiver run (16:10 UTC) and one every morning (04:10 UTC = 06:10 SAST). Tuesday and Wednesday get a morning build plus one an hour after the run: 44 builds a week, within the free Actions minutes. The page only reads that file.
 - `config.json` holds the league ID and my roster ID (11, "Questionable at Best"). No secrets are needed.
-- Some weeks start before Thursday (Week 12 of 2026 opens on Wednesday). The Action also runs once a day on Tuesday and Wednesday.
+- Some weeks start before Thursday (Week 12 of 2026 opens on Wednesday), which the Tuesday/Wednesday builds cover.
 
 ## Acceptance test
 Replay Week 11 of 2026 using data from before kickoff. The board must surface what we missed:
@@ -104,14 +105,21 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Streams:** a one-week K/DEF stream may only drop a bench player worth no more than the best target still on waivers.
 - **Pass attempts:** fitted on this season's earlier games, from the team's last five games (45+ pass games left out), the spread and the total.
 - **Matchup:** targets the opponent allowed to the position over its last five games, capped at ±10%.
-- **Lineup:** RB/WR/TE and QB ranked by the decision matrix's value (chance of playing × value if he plays). K and DEF are kept as set in Sleeper unless unavailable; switching them is a waiver move (rule 8). Without the matrix, RB/WR/TE fall back to the volume model.
+- **Lineup:** RB/WR/TE and QB ranked by the decision matrix's value (chance of playing × value if he plays). With two rostered at K or DEF, the one we project higher starts; Sleeper's starter stays when they're within 0.5 points. Adding one is a waiver move (rule 8). Without the matrix, RB/WR/TE fall back to the volume model.
 - **Rest of season:** the volume model's later weeks, scaled by how the matrix rates the player this week (bounded to 0.5–1.5×).
 - **Late swap:** covers questionable starters, and questionable bench players within 15% of the weakest starter. The suggested lineup adopts a rearrangement only when it costs 1 projected point or less.
 - **Scoring:** the league's own `scoring_settings`, including return yards (1 point per 15) and 2-point conversions. Return points are shrunk toward zero (two empty games added) because they swing.
 - **Future weeks:** books only post lines a week ahead, so later weeks use each side's points scored and allowed this season.
 - **Kicker:** points = implied team points + dome, plus the kicker's own shrunk residual (accuracy and long-FG leg). Chance of playing comes from whether he kicked his team's latest game (0.96 if so, 0.17 if someone else did; learned from 2020+). That removed a −1.1 point/game bias that came from cut or replaced kickers.
 - **Defense:** points = opponent implied points + the defense's recent sacks and takeaways, scored with the league's points-allowed and yards-allowed tiers.
-- **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
+- **Defense components (display only, `scripts/def_components.py`, `reports/def_components.md`):** each DEF card shows expected sacks, interceptions, fumbles, TDs and the points-allowed tier, the opposing QB's shrunk sack and INT rates, and his line starters out.
+  - Findings 2020–26:
+    - Sacks and INTs are half of an average DEF score, but of what's predictable before kickoff about 70% is the points-allowed tier, 23% sacks and 7% INTs.
+    - Sacks follow the QB, not his line: movers keep their sack rate (r 0.43) and their new line adds nothing. Pressure-to-sack is a QB trait.
+    - INT rate barely repeats (r 0.03).
+    - Each opposing line starter out adds +0.16 ± 0.23 DEF points: too small to measure.
+  - Rolling origin 2021–26: the component sum is no better than our DEF model (−0.47%). Using it as the model input gains +0.22% (z 1.4, 6 of 6 seasons), under the bar, so it's a challenger candidate, not a weight.
+- **Waivers:** a target must have two healthy games and one in his team's last three. Drops keep at least 1 RB, 2 WR, 1 TE and 5 RB/WR/TE. A second K or DEF is a spare and a drop candidate (`waivers.spare_kdef`): it's worth only what it adds over the one with the better rest of season, week by week (max(0, spare − kept), playoff weeks 1.5×), so two defenses free a bench spot for a player. A pickup must add 0.5 points a week. K/DEF: stream at +1.5 this week, switch at +0.75 a week for the rest of the season.
 - **Bid accuracy (2026, 193 winning claims, walk-forward):** the likely-winning-bid estimate is off by about $7.50 on average. It badly underestimates the few injury-driven bidding wars ($20+ claims miss by ~$24). Valuing claims by Sleeper's projection, or pricing injury replacements only against each other, didn't help (`scripts/bid_eval.py`, `reports/bid_eval.json`), so the page flags injury replacements in words instead.
 - **Claim plan ("Your moves", top of the Waivers tab):** every suggested move as Sleeper claims, in the order Sleeper runs them (highest bid first; once a drop player is gone, the remaining claims with that drop fail).
   - The best RB/WR/TE target with its own drop.
@@ -142,6 +150,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - A keeper costs the round before the one he was drafted (or kept) in. That round survives drops and pickups by anyone; the drop-and-re-sign loophole is closed, so Caleb Douglas, drafted in round 11, is a 10th-round keeper whoever holds him.
   - An undrafted pickup costs round 7; trades carry the cost; first-rounders can't be kept.
   - A team without its pick in that round (traded away) can't keep him. Two keepers on one round need two picks there.
+  - **Trading a pick back** (`keepers.reacquire`): a player who needs a pick I've traded away is suggested only when keeping him beats the pick: his value over the pick, less what the pick costs (the pick chart × what this league has paid in pick-only trades, 1.00× in 3 trades since 2023). Caleb Williams needs a 6th: +2.2 next-season points, just worth it. Warren is not (−2.9). Pick-for-pick offers give the other side at least 95% of the chart value they give up.
   - Draft rounds are read from the draft (13); the league's `draft_rounds` setting is stale.
   - The old rule (drops reset the cost) is kept for history: it fits 47 of 51 past keepers.
   - Value = projected next-season points over replacement minus the value of the pick given up.
@@ -151,6 +160,10 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - **Picks and FAAB:** draft picks are valued on the pick curve × 0.30; FAAB is valued by what it can buy on waivers this week.
   - **Chart:** recomputed every build. History is kept in `trade_values_history.json` (ledger dir), and past weeks are graded against the points scored since.
   - **Offers:** for targets (`config.json` `trade_targets`, default Caleb Douglas) and as ideas: 1–3 players a side plus picks or FAAB, with both rosters legal and K/DEF never offered. An offer must gain me points and cost the other team no more than max(3, 5%) by its own values, so it's realistic.
+  - **Trade tools (`scripts/trade_tools.py`, `reports/trade_tools.md`):**
+    - **Suggested trades:** every realistic offer from the search, ranked by my gain and tagged: fills a weak spot, playoff weeks (+3 over Weeks 15–17), buy low / sell high (our ROS positional rank vs FantasyPros', 6+ places; display only), keeper upside, frees a bench spot. The best simple swap and the best of each tag show first; at most 2 per team, 10 in all. "What I'd do" on Trades leads with the top one.
+    - **Search:** every QB/RB/WR/TE on another roster, with his worth to me and to his owner, and the top 3 realistic offers (him alone or with one teammate, for 1–3 of mine, plus a pick or FAAB when it balances), or why there's none. 25-second budget; about 11 s live.
+    - **Analyser (client-side):** for an offer someone sends me. The page runs the same lineup, lock, drop, keeper and contention model in JS on `board.trades.engine` (a rounded universe that the Python also uses). Accept at +1 point or more; decline below −max(8, 25% of what I give); in between, counter with the one change they'd like best that gets me +1 within their tolerance. `tests/test_trade_tools.py` runs the JS under Node against `trade_tools.analyse`.
   - Past trades (30 since 2023) are valued point-in-time and graded afterwards. The side our chart favoured outscored the other in 8 of 13 clear calls, a small sample.
 - **QB context and team state (display only):** each receiver's starting QB, whether he's new, his quality against what the receiver played with; each team's playoff odds, elimination, tank signal and form. None earned a weight: 232 paired team-state tests and the QB-context tests found nothing above the bar, because Sleeper's projection and the lines already price them in. Shown as chips.
 - **QB against the defense (display only, `scripts/def_absences.py`):** each QB card shows the component projection's dropbacks, sacks and rushing, the opposing defense's allowed rates, and its key pass rushers or defensive backs who are out (e.g. Hutchinson, Week 12 of 2026). Tested on 2025 and confirmed on 2026 (`reports/qb_defense.md`); none of these earned a weight:
@@ -179,7 +192,12 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - Sleeper's QB files carry timestamps after kickoff, so its edge on surprise starts may include late news.
 - **Own QB projection:** `scripts/qb_proj.py` builds QBs from attempts, efficiency and rushing. It is 4.5–6.8% more accurate than our previous own QB model and still ~4.8% behind Sleeper, so it runs as a challenger.
 - **Known biases (2021–26, `reports/calibration.md`):** Sleeper over-projects the top of the QB range (25+: −2.9 ± 0.9) and TE range (15–20: −2.3 ± 0.7); players projected under 3 average more than projected because the distribution is skewed. Draft capital adds nothing except perhaps a small TE effect (a challenger).
-- **Who can be added now:** from the kickoff of a week's last game until the next waiver run, nobody is a free agent: every add is a claim. Otherwise a player locks to waivers once his game kicks off, and a dropped player waits until the next run.
+- **Who can be added now (daily waivers, Sleeper `daily_waivers` on):**
+  - Nobody is a free agent: every add is a claim processed at the next daily run (07:00 Pacific, 17:06 SAST), until the week's last game.
+  - A claim only helps this week at a run before his game kicks off; the board lists those runs per player.
+  - Exception: on a player's game day, once that day's run has gone through, he's a free add until his kickoff (a Sunday 20:00 SAST player is free after Sunday's 17:06 run).
+  - "Your moves" plans the later runs too. For each next run it lists the claims to repeat if today's fail, the ones that are now too late, and the next-best non-bench players still claimable (`waivers.later_runs`).
+  - Without daily waivers, the old rule applies: nobody is free from the kickoff of the week's last game until the next run; otherwise a player locks once his game kicks off.
 - **Waiver timing:** learned from when past claims processed. The main run is Wednesday, with daily runs Thursday to Sunday, at 07:00 Pacific (17:06 SAST after US clocks change, 16:06 before). A player locks to waivers once his game kicks off; a dropped player waits a day.
 
 ## Weekly wrap (`scripts/wrap.py`)

@@ -321,6 +321,23 @@ class Page(unittest.TestCase):
                                  "points over replacement", "Week 12 deadline", "not keepable in 2027", "Round 6",
                                  "keep rd 10", "With Hail Murray", "$1 is worth 0.12", "Favoured Skattle Ranch by 11.2"]}})
 
+    def test_trade_tools_board(self):
+        """Suggested trades, the search box and the analyser (board.trades from a real
+        trades.build + trade_tools.tools_block on the synthetic league in test_trade_tools)."""
+        import test_trade_tools as TTT
+        import trade_tools
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        u = TTT.league()
+        blk = TTT.chart_block(u)
+        blk.update(trade_tools.tools_block(u, blk, TTT.experts(u)))
+        self.assertTrue(blk["suggested"])
+        b["trades"] = blk
+        n = min(3, len(blk["suggested"]))
+        self.render(b, "trade tools", {
+            "count": {"#trade-suggest .offer": n, "#trade-tools [data-tt-load]": n},
+            "text": {"#trade-tools": ["Suggested trades", "Find a trade for", "Analyse an offer", "Analyse this trade"]}})
+
     def test_trades_sparse_board(self):
         """A trades block missing optional keys still draws (no chart, keepers, ideas or notes)."""
         b = build_board(fixtures.inputs())
@@ -333,6 +350,37 @@ class Page(unittest.TestCase):
                        "my_keepers": [{"name": "Kept Twice", "keepable": False}]}
         self.render(b, "trades sparse", {"count": {"#trades .offer": 3, "#trades #tc-body tr.pr": 2},
                                          "text": {"#trades": ["Caleb Douglas", "No offer we'd suggest", "With Roster 7"]}})
+
+    def test_suggestions_board(self):
+        """"What I'd do" cards: three long suggestions on every tab, with the matchup card,
+        a waiver plan and the Trades tab's deadline flag, still leave the lineup comparison,
+        Your moves and the trade offers on the first screen; a tab without suggestions has no card."""
+        import suggestions as SG
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["matchup"] = {"opponent": "A Very Long Opponent Team Name That Should Not Overflow", "win_prob": 0.48,
+                        "my_mean": 118.4, "their_mean": 119.9, "my_p10": 92.1, "my_p90": 146.0,
+                        "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000}
+        b["trades"] = trades_block(b["team"]["roster_id"])
+        b["league_odds"] = {"week": 12, "playoff_teams": 6, "playoff_week_start": 15, "n": 1000, "teams": [
+            {"roster_id": i, "team": f"Team {i}", "me": i == b["team"]["roster_id"], "rank_now": i, "wins_now": 12 - i,
+             "losses_now": i, "playoff_prob": 0.3, "bye_prob": 0.0, "title_prob": 0.06, "wins": 12.6} for i in range(1, 13)],
+            "swing": [{"week": 12, "opponent": 2, "opponent_name": "Joshank Redemption", "win_prob": 0.45,
+                       "playoff_if_win": 0.57, "playoff_if_lose": 0.09}]}
+        real = SG.suggestions(b)
+        self.assertTrue(real["league"] and real["trades"])
+        long_why = ("Etienne projects 9.6 vs 9.7 for McConkey at FLEX; McConkey plays later on Sunday night, "
+                    "so check the news before that kickoff and swap if he's limited.")
+        three = [{"text": "Trade for a 2027 6th to keep Caleb Williams-Longname Junior today",
+                  "why": long_why, "priority": p, "kind": "test"} for p in (1, 2, 3)]
+        b["suggestions"] = {t: list(three) for t in ("week", "byes", "waivers", "trades", "league")}
+        b["suggestions"]["wrap"] = []
+        self.render(b, "suggestions", {
+            "tabs": [["League", ["Playoff odds"]]],
+            "count": {".sugg": 5, ".sugg details.sg": 15, ".sugg .sg.p1": 5, "#wrap .sugg": 0},
+            "text": {"#sugg-week": ["What I'd do", "Trade for a 2027 6th", "Do now:"]}})
+        b["suggestions"] = real
+        self.render(b, "suggestions (computed)", {"tabs": [["League", ["Playoff odds"]]]})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

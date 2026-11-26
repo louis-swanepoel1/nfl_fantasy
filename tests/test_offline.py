@@ -396,6 +396,55 @@ class Waivers(unittest.TestCase):
         thu = datetime(2026, 11, 26, 9, 0, tzinfo=utc)          # after the run, before Week 12 starts
         self.assertEqual(waivers.availability(ctx, "AAA", "20", [], after, thu)["status"], "free_agent")
 
+    def test_daily_waivers_no_free_agents_and_runs_before_kickoff(self):
+        """Daily waivers (Sleeper setting): nobody is a free agent; a claim helps this
+        week only at runs before his game kicks off."""
+        from types import SimpleNamespace
+        utc = timezone.utc
+        games = {("AAA", 12): {"kickoff": datetime(2026, 11, 27, 1, 15, tzinfo=utc)},   # Thu night (Fri UTC)
+                 ("BBB", 12): {"kickoff": datetime(2026, 11, 29, 18, 0, tzinfo=utc)}}   # Sunday
+        ctx = SimpleNamespace(cur=SimpleNamespace(games=games))
+        runs = ["2026-11-25T15:06:00Z", "2026-11-26T15:06:00Z", "2026-11-27T15:06:00Z", "2026-11-28T15:06:00Z"]
+        tm = {"daily": True, "runs_utc": runs, "runs_sast": ["Wed", "Thu", "Fri", "Sat"],
+              "last_run_utc": "2026-11-22T15:06:00Z", "next_run_sast": "Wed"}
+        now = datetime(2026, 11, 25, 10, 0, tzinfo=utc)
+        thu = waivers.availability(ctx, "AAA", "1", [], tm, now)
+        sun = waivers.availability(ctx, "BBB", "2", [], tm, now)
+        self.assertEqual((thu["status"], sun["status"]), ("waivers", "waivers"))
+        self.assertEqual(thu["runs_utc"], runs[:2])          # Wed and Thu runs before his Thursday night game
+        self.assertEqual(sun["runs_utc"], runs)              # every run before Sunday
+        # Game day: after that day's run he's a free add until kickoff.
+        tm_sun = {**tm, "runs_utc": runs + ["2026-11-29T15:06:00Z"], "runs_sast": tm["runs_sast"] + ["Sun"]}
+        sun_eve = datetime(2026, 11, 29, 16, 0, tzinfo=utc)
+        free = waivers.availability(ctx, "BBB", "2", [], {**tm_sun, "last_run_utc": "2026-11-29T15:06:00Z",
+                                                           "runs_utc": []}, sun_eve)
+        self.assertEqual(free["status"], "free_agent")
+        before_run = waivers.availability(ctx, "BBB", "2", [], tm_sun, now)
+        self.assertEqual(before_run["status"], "waivers")
+        self.assertIsNotNone(before_run["free_from_sast"])
+        after_ko = waivers.availability(ctx, "AAA", "1", [], {**tm_sun, "last_run_utc": "2026-11-26T15:06:00Z",
+                                                              "runs_utc": []}, datetime(2026, 11, 27, 2, 0, tzinfo=utc))
+        self.assertEqual(after_ko["status"], "waivers")      # his game has started: not a free add
+
+    def test_later_runs_retry_claims_still_in_time_and_list_alternatives(self):
+        runs = ["r1", "r2", "r3"]
+        out = {"timing": {"daily": True, "runs_utc": runs, "runs_sast": ["Wed", "Thu", "Fri"]}, "kicker": {}, "defense": {}}
+        early = {"runs_utc": ["r1"]}
+        late = {"runs_utc": ["r1", "r2", "r3"]}
+        steps = [{"kind": "claim", "add": {"id": "A", "name": "Early"}, "bid": 5, "drop": {"name": "D1"}},
+                 {"kind": "claim", "add": {"id": "B", "name": "Late"}, "bid": 3, "drop": {"name": "D2"}}]
+        rows = [{"player_id": "A", "availability": early}, {"player_id": "B", "availability": late},
+                {"player_id": "C", "name": "Alt", "pos": "WR", "team": "X", "gain": 2.0, "availability": late,
+                 "bid": {"suggested": 2}, "drop": {"name": "D3"}, "importance": {"class": "starter now", "why": "starts"}},
+                {"player_id": "E", "name": "Bench", "pos": "WR", "team": "X", "gain": 3.0, "availability": late,
+                 "bid": {"suggested": 1}, "drop": {"name": "D3"}, "importance": {"class": "bench"}}]
+        lr = waivers.later_runs(out, steps, rows)
+        self.assertEqual(lr[0]["run_sast"], "Thu")
+        self.assertEqual([x["name"] for x in lr[0]["retry"]], ["Late"])
+        self.assertEqual(lr[0]["too_late"], ["Early"])
+        self.assertEqual([x["name"] for x in lr[0]["alternatives"]], ["Alt"])   # bench players aren't offered
+        self.assertEqual(waivers.later_runs({"timing": {"daily": False, "runs_utc": runs}}, steps, rows), [])
+
     def test_kdef_blocks_present(self):
         for block in ("kicker", "defense"):
             self.assertTrue(self.w[block]["advice"])
@@ -715,3 +764,37 @@ class BidValue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpareKdef(unittest.TestCase):
+    """Two rostered defenses: the spare is worth only what it adds over the kept one."""
+
+    class _Ctx:
+        ros = model.Ctx.ros
+
+    def _def(self, pid, weekly, slot="BN"):
+        r = model.Ctx.ros(None, weekly)
+        return {"id": pid, "name": pid, "pos": "DEF", "slot": slot, "on_ir": False, "flags": [],
+                "exp_pts": weekly.get(12), "ros": {**r, "weekly": weekly}}
+
+    def test_spare_is_worth_its_edge_over_the_kept_one(self):
+        cle = self._def("CLE", {12: 8.9, 13: 4.7, 14: 6.9, 15: 6.7, 16: 8.0, 17: 8.4}, "DEF")
+        tb = self._def("TB", {12: 7.8, 13: 9.2, 14: 8.4, 15: 8.1, 16: 7.3, 17: 6.5})
+        out = waivers.spare_kdef(self._Ctx(), [cle, tb], 12)
+        self.assertEqual([p["id"] for p in out], ["CLE"])          # TB kept: better rest of season
+        self.assertLess(out[0]["ros"]["value"], 1.0)              # only his edge (Weeks 12, 16, 17)
+        self.assertGreater(out[0]["ros"]["value"], 0.0)
+        self.assertEqual(out[0]["ros"]["gross"], cle["ros"]["value"])
+        self.assertTrue(any(f["code"] == "spare" for f in out[0]["flags"]))
+        self.assertEqual(cle["ros"]["value"], model.Ctx.ros(None, cle["ros"]["weekly"])["value"])  # not mutated
+
+    def test_one_defense_is_never_a_spare(self):
+        tb = self._def("TB", {12: 7.8, 13: 9.2})
+        self.assertEqual(waivers.spare_kdef(self._Ctx(), [tb], 12), [])
+
+    def test_lineup_starts_the_better_rostered_defense(self):
+        a = {"id": "A", "pos": "DEF", "exp_pts": 7.0}
+        b = {"id": "B", "pos": "DEF", "exp_pts": 9.0}
+        self.assertGreater(model._score(b, {"A"}), model._score(a, {"A"}))      # 2 points better: start B
+        b["exp_pts"] = 7.3
+        self.assertGreater(model._score(a, {"A"}), model._score(b, {"A"}))      # within 0.5: keep Sleeper's
