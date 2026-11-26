@@ -321,6 +321,23 @@ class Page(unittest.TestCase):
                                  "points over replacement", "Week 12 deadline", "not keepable in 2027", "Round 6",
                                  "keep rd 10", "With Hail Murray", "$1 is worth 0.12", "Favoured Skattle Ranch by 11.2"]}})
 
+    def test_trade_tools_board(self):
+        """Suggested trades, the search box and the analyser (board.trades from a real
+        trades.build + trade_tools.tools_block on the synthetic league in test_trade_tools)."""
+        import test_trade_tools as TTT
+        import trade_tools
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        u = TTT.league()
+        blk = TTT.chart_block(u)
+        blk.update(trade_tools.tools_block(u, blk, TTT.experts(u)))
+        self.assertTrue(blk["suggested"])
+        b["trades"] = blk
+        n = min(3, len(blk["suggested"]))
+        self.render(b, "trade tools", {
+            "count": {"#trade-suggest .offer": n, "#trade-tools [data-tt-load]": n},
+            "text": {"#trade-tools": ["Suggested trades", "Find a trade for", "Analyse an offer", "Analyse this trade"]}})
+
     def test_trades_sparse_board(self):
         """A trades block missing optional keys still draws (no chart, keepers, ideas or notes)."""
         b = build_board(fixtures.inputs())
