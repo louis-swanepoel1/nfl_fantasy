@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-26T11:09:28Z",
+ "last_build": "2026-11-26T12:01:03Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -93,7 +93,7 @@
    "opp": "CHI",
    "p_play": 0.963,
    "pos": "K",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 1.5,
     "p50": 8.1,
@@ -109,8 +109,8 @@
     {
      "detail": "shootout, total 55.5, favoured by 1.5",
      "label": "Game script",
-     "pct": 11.9,
-     "points": 2.5
+     "pct": 12.7,
+     "points": 2.6
     },
     {
      "detail": "opponent allows 0.86x average to the position",
@@ -121,23 +121,23 @@
     {
      "detail": "wind 0 mph",
      "label": "Weather",
-     "pct": 2.0,
-     "points": 0.5
+     "pct": 1.8,
+     "points": 0.4
     }
    ],
-   "exp_pts": 22.8,
+   "exp_pts": 22.1,
    "frozen": false,
-   "healthy_pts": 23.9,
+   "healthy_pts": 23.1,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Caleb Williams",
    "opp": "DET",
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
-    "p10": 5.8,
-    "p50": 23.5,
-    "p90": 40.4
+    "p10": 5.5,
+    "p50": 22.3,
+    "p90": 38.3
    },
    "slot": "QB",
    "suggested": "start",
@@ -149,35 +149,35 @@
     {
      "detail": "likely blowout, total 41.5, favoured by 7",
      "label": "Game script",
-     "pct": 2.8,
+     "pct": 3.3,
      "points": 0.6
     },
     {
      "detail": "opponent allows 1.19x average to the position",
      "label": "Matchup",
-     "pct": 1.0,
+     "pct": 1.2,
      "points": 0.2
     },
     {
      "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": -0.9,
+     "pct": -1.0,
      "points": -0.2
     }
    ],
-   "exp_pts": 20.3,
+   "exp_pts": 17.6,
    "frozen": false,
-   "healthy_pts": 20.9,
+   "healthy_pts": 18.1,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
-    "p10": 5.8,
-    "p50": 20.5,
-    "p90": 36.2
+    "p10": 3.3,
+    "p50": 17.7,
+    "p90": 32.8
    },
    "slot": "BN",
    "suggested": "bench",
@@ -213,7 +213,7 @@
    "opp": "DET",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 3.9,
     "p50": 12.7,
@@ -259,7 +259,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 2.8,
     "p50": 9.8,
@@ -333,7 +333,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 1.6,
     "p50": 7.4,
@@ -354,7 +354,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -394,7 +394,7 @@
    "opp": "DAL",
    "p_play": 0.921,
    "pos": "WR",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 0.8,
     "p50": 12.3,
@@ -422,7 +422,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 3.4,
     "p50": 9.8,
@@ -462,7 +462,7 @@
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 5.0,
     "p50": 14.0,
@@ -496,7 +496,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 2.6,
     "p50": 8.8,
@@ -524,7 +524,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
     "p10": 6.0,
     "p50": 14.5,
@@ -536,14 +536,7 @@
    "vol_pts": 16.9
   },
   "CLE": {
-   "adjustments": [
-    {
-     "detail": "wind 10 mph",
-     "label": "Weather",
-     "pct": 0.6,
-     "points": 0.1
-    }
-   ],
+   "adjustments": [],
    "exp_pts": 8.8,
    "frozen": false,
    "healthy_pts": 8.8,
@@ -552,11 +545,11 @@
    "opp": "LV",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
-    "p10": 0.7,
-    "p50": 8.1,
-    "p90": 19.3
+    "p10": 1.2,
+    "p50": 9.2,
+    "p90": 21.6
    },
    "slot": "DEF",
    "suggested": "start",
@@ -601,11 +594,11 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T11:09:28Z",
+   "published_at": "2026-11-26T12:01:03Z",
    "range": {
-    "p10": -0.1,
-    "p50": 7.1,
-    "p90": 17.5
+    "p10": 0.6,
+    "p50": 8.0,
+    "p90": 19.1
    },
    "slot": "BN",
    "suggested": "bench",
@@ -614,6 +607,6 @@
   }
  },
  "season": 2026,
- "updates": 12,
+ "updates": 13,
  "week": 12
 }
