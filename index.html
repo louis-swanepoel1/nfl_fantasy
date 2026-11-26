@@ -566,7 +566,7 @@ function playerDetail(p, A) {
     <div class="meta">${projBits.join(" · ")}</div>
     ${acc ? `<div class="legend" style="margin-top:2px">${acc}</div>` : ""}
     ${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}
-    ${adjLine(p)}${qbMatchup(p.qb_matchup)}
+    ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
     ${(p.flags || []).map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
     ${extra ? `<div class="meta" style="margin-top:6px">${extra}</div>` : ""}
     ${why}
@@ -574,6 +574,22 @@ function playerDetail(p, A) {
 }
 
 // QB against this week's defense (players[].qb_matchup); nothing when absent.
+// Defense built from its components (board player.def_card, scripts/def_components.py): display only.
+function defCard(d) {
+  if (!d || typeof d !== "object") return "";
+  const c = d.components || {}, pts = d.points || {}, q = d.opp_qb || {}, l = d.opp_line || {};
+  const tiles = [[n1(d.total), "Built from components"], [n1(c.sacks), "Sacks"], [n1(c.int), "INTs"],
+    [`${pts.pa >= 0 ? "+" : ""}${n1(pts.pa)}`, "Points-allowed tier"]];
+  const ol = (l.out || []).filter(x => x.p_out > 0).map(x => `<li><b>${esc(x.name)}</b> · ${esc(x.status || "")}</li>`).join("");
+  const rate = x => isNum(x) ? (100 * x).toFixed(1) + "%" : "–";
+  return `<div class="qbm"><h3>vs ${esc(d.opp || "")} offense${q.name ? " · " + esc(q.name) : ""}</h3>
+    <div class="tiles">${tiles.map(([v, k]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join("")}</div>
+    <div class="chips">${chip(`QB sack rate ${rate(q.sack_rate)}${isNum(q.sack_pct) ? ` · ${q.sack_pct}th pct` : ""}`, q.sack_pct >= 60 ? "up" : "")}${chip(`QB INT rate ${rate(q.int_rate)}`, "")}${chip(`Fumbles ${n1(c.fum_rec)}`, "")}</div>
+    ${ol ? `<div class="meta" style="margin-top:4px">Line starters out:</div><ul>${ol}</ul>` : ""}
+    ${(d.notes || []).map(n => `<div class="meta" style="margin-top:4px">${esc(n)}</div>`).join("")}
+    <p class="legend">Display only: tested 2021–26, it doesn't beat our defense model by the bar. Sacks follow the QB more than his line.</p></div>`;
+}
+
 function qbMatchup(q) {
   if (!q || typeof q !== "object") return "";
   const f = q.opp_factor || {};
@@ -797,7 +813,8 @@ function renderWaivers(w, b) {
     if (!k) return "";
     const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const advice = (k.advice || []).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
-    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div></td>
+    const comp = c => c.def_card && c.def_card.components ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
+    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div>${comp(c)}</td>
       <td class="num">${n1(c[key])}${key === "this_week" && isNum(c.sleeper_pts) ? `<div class="meta">Slp ${n1(c.sleeper_pts)}</div>` : ""}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = (k.advice || []).find(a => a.kind !== "hold");

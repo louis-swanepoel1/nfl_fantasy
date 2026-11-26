@@ -1122,6 +1122,16 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                      sps.get(c["player_id"], {}), market_of(c["bid"]), weeks=weeks, repl=repl_pos)
                 if imp:
                     c[key] = clean_importance(imp)
+        if pos == "DEF" and getattr(inp, "matrix", None) is not None:
+            try:  # display only (scripts/def_components.py)
+                import def_components
+                cards = def_components.board_cards(inp.matrix, inp.season, wk, [c["team"] for c in stream + pivot],
+                                                   inp.sleeper_players)
+                for c in stream + pivot:
+                    if cards.get(c["team"]):
+                        c["def_card"] = cards[c["team"]]
+            except Exception as e:  # noqa: BLE001
+                inp.warnings.append(f"Defense components on waivers unavailable ({type(e).__name__})")
         for c in cands:
             c.pop("_weekly", None)
             best = max((c.get(k) for k in ("importance_stream", "importance_pivot") if c.get(k)),

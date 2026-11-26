@@ -945,6 +945,20 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                     p["qb_matchup"] = blk
         except Exception as e:  # noqa: BLE001
             warnings.append(f"QB matchup unavailable ({type(e).__name__})")
+        # Defense built from its components (scripts/def_components.py): expected sacks,
+        # INTs, fumbles, TDs and the points-allowed tier, with the opposing QB's sack and INT
+        # rates and line starters out. Display only: it doesn't beat our DEF model by the
+        # bar over 2021-26 (reports/def_components.md).
+        try:
+            import def_components
+            defs = [p for p in players if p["pos"] == "DEF" and not p["bye"] and p.get("team")]
+            cards = def_components.board_cards(inp.matrix, inp.season, wk, [p["team"] for p in defs],
+                                               inp.sleeper_players)
+            for p in defs:
+                if cards.get(p["team"]):
+                    p["def_card"] = cards[p["team"]]
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Defense components unavailable ({type(e).__name__})")
 
     # Team situation (scripts/team_state.py): display only. 232 tests 2020-2026,
     # none earned weight (reports/team_state.md); late-season effects are challengers.
