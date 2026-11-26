@@ -315,6 +315,7 @@ details.sg > summary::after { content: ""; }
 .tt-why { margin: 8px 0 0; padding-left: 18px; font-size: var(--fs-s); }
 .tt-why li { margin: 2px 0; overflow-wrap: anywhere; }
 #trade-tools details.plain .offer:first-of-type { margin-top: 0; }
+.tt-headv { margin: 0 0 var(--s2); }
 </style>
 </head>
 <body>
@@ -1261,7 +1262,7 @@ function ttEngine(E) {
   }
   // Same fill, with who plays each slot (trade_tools.lineup_assign).
   function lineupAssign(cands) {
-    const pool = cands.filter(c => c[2] != null && c[2] > 0).sort((a, b) => b[2] - a[2]);
+    const pool = cands.filter(c => c[2] != null && c[2] > 0).sort((a, b) => (b[2] - a[2]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));  // ties by id, as in Python
     const used = pool.map(() => false);
     let total = 0;
     const out = [];
@@ -1531,7 +1532,7 @@ function ttEngine(E) {
 // ---- Trade tools: suggested trades, search, analyser (board.trades.engine / suggested / search) ----
 const ttState = { q: "", pick: null, team: null, give: [], get: [], mp: [], tp: [], mf: 0, tf: 0 };
 const TT_CAT = { need: "Fills a weak spot", playoffs: "Playoff weeks", buy_low: "Buy low", sell_high: "Sell high",
-  keeper: "Keeper upside", consolidation: "2-for-1" };
+  keeper: "Keeper upside", consolidation: "Frees a bench spot" };
 
 function renderTradeTools(T, b) {
   const host = document.getElementById("trades");
@@ -1561,8 +1562,8 @@ function renderTradeTools(T, b) {
     const cls = x => !isNum(x) ? "" : x > 0.05 ? "pos" : x < -0.05 ? "neg" : "";
     const cats = (o.cats || []).map(c => chip(esc(TT_CAT[c] || c), "acc")).join("");
     return `<div class="offer" data-kind="${kind}" data-picks="${hasPick ? 1 : 0}"${hideFor(o) ? " hidden" : ""}>
-      <div class="oh">${opts.title ? `<b style="overflow-wrap:anywhere">${esc(opts.title)}</b>` : `<span class="meta">${(o.g || []).length} for ${(o.r || []).length}</span>`}${fav}</div>
-      ${cats ? `<div class="tt-cats">${cats}</div>` : ""}
+      <div class="oh">${opts.title ? `<b style="overflow-wrap:anywhere">${esc(opts.title)}</b>` : `<span class="meta">${(o.g || []).length} for ${(o.r || []).length}</span>`}</div>
+      <div class="tt-cats">${fav}${cats}</div>
       <div class="swap"><div><h3>You give</h3><ul>${items(o.g, o.gp, o.gf).map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div>
         <div><h3>You get</h3><ul>${items(o.r, o.rp, o.rf).map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div></div>
       <div class="gains"><div class="tile"><b class="${cls(o.mg)}">${plus(o.mg)}</b><span>You${isNum(o.mr) ? `: this season ${plus(o.mr)} · keeper ${plus(o.mk)}` : ""}</span></div>
@@ -1601,7 +1602,7 @@ function renderTradeTools(T, b) {
   const anaCard = fold("Analyse an offer", "Someone offered you a trade? Check it", `
     <div class="tt-row"><select id="tt-team" aria-label="Trade partner"><option value="">Trade partner…</option>${others.map(r => `<option value="${r}">${esc(teamName(r))}</option>`).join("")}</select>
       <button type="button" class="tt-btn" id="tt-clear">Clear</button></div>
-    <div id="tt-sides"></div><div id="tt-result" aria-live="polite"></div>
+    <div id="tt-head"></div><div id="tt-sides"></div><div id="tt-result" aria-live="polite"></div>
     <p class="legend">Exact: the page runs the same lineup, keeper and contention model as the board (built ${esc(short(b && b.generated_at) || "")} SAST). Players whose Week ${esc(E.cur)} game kicks off before a trade could clear count for their old team that week.</p>`,
     false, ' id="trade-analyse"');
 
@@ -1654,7 +1655,7 @@ function renderTradeTools(T, b) {
   };
 
   // Analyser behaviour: toggle players and picks on each side, FAAB amounts; the result updates live.
-  const sides = wrap.querySelector("#tt-sides"), result = wrap.querySelector("#tt-result"), teamSel = wrap.querySelector("#tt-team");
+  const sides = wrap.querySelector("#tt-sides"), result = wrap.querySelector("#tt-result"), tHead = wrap.querySelector("#tt-head"), teamSel = wrap.querySelector("#tt-team");
   const tog = (side, kind, id, label, small, on) => `<button type="button" class="tt-tog" data-side="${side}" data-kind="${kind}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}${small ? `<small>${esc(small)}</small>` : ""}</button>`;
   const order = ids => ids.filter(id => P[id]).sort((a, c) => (POS_ORDER[P[a].p] ?? 9) - (POS_ORDER[P[c].p] ?? 9) || ((P[c].v || 0) - (P[a].v || 0)));
   const pickList = rid => Object.entries((E.rosters[String(rid)] || {}).pk || {}).filter(([, n]) => +n > 0).map(([r, n]) => [+r, +n]).sort((a, c) => a[0] - c[0]);
@@ -1675,6 +1676,7 @@ function renderTradeTools(T, b) {
   const lst = ids => ids.map(pName).join(", ");
   const drawResult = () => {
     const s = ttState;
+    tHead.innerHTML = "";
     if (s.team == null) { result.innerHTML = ""; return; }
     if (!(s.give.length + s.get.length + s.mp.length + s.tp.length) && !s.mf && !s.tf) { result.innerHTML = `<p class="empty">Nothing picked yet.</p>`; return; }
     const a = eng.analyse(s.team, s.give, s.get, s.mp, s.tp, s.mf, s.tf);
@@ -1705,6 +1707,8 @@ function renderTradeTools(T, b) {
     if (locked.length) why.push(`${lst(locked)} ${locked.length > 1 ? "play" : "plays"} before the trade could clear: Week ${E.cur} stays with the old team.`);
     if ([...s.give, ...s.get].some(id => !isTP(id))) why.push("K and DEF count nothing here: they're streamed on waivers.");
     why.push(a.favours === "even" ? "About even by both sides' own values." : a.favours === "you" ? `Favours you: they gain ${plus(a.their_gain)} by their own values.` : `Favours ${nm}: they gain ${plus(a.their_gain)}.`);
+    // The verdict also sits above the lists, so it stays in view while players are tapped.
+    tHead.innerHTML = head.replace('<div class="flag ', '<div class="tt-headv flag ');
     result.innerHTML = head + `<div class="gains" style="margin-top:8px"><div class="tile"><b class="${cls(a.my_gain)}">${plus(a.my_gain)}</b><span>You: this season ${plus(a.my_ros)} · keeper ${plus(a.my_keeper)}</span></div>
       <div class="tile"><b class="${cls(a.their_gain)}">${plus(a.their_gain)}</b><span>${esc(nm)}: this season ${plus(a.their_ros)} · keeper ${plus(a.their_keeper)}</span></div></div>
       <ul class="tt-why">${why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>

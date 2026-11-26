@@ -52,7 +52,7 @@ KEEPER_NOTE = 3.0      # keeper points (x delta) for the "keeper" tag
 TIME_BUDGET = 25.0     # seconds: the search stops early (and says so) past this
 CATS = ("need", "playoffs", "buy_low", "sell_high", "keeper", "consolidation")
 CAT_LABEL = {"need": "Fills a weak spot", "playoffs": "Playoff weeks", "buy_low": "Buy low", "sell_high": "Sell high",
-             "keeper": "Keeper upside", "consolidation": "2-for-1"}
+             "keeper": "Keeper upside", "consolidation": "Frees a bench spot"}
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +114,7 @@ def engine(L: T.League, chart: dict) -> dict:
 # ---------------------------------------------------------------------------
 def lineup_assign(cands: list[tuple[str, str, float]], slots: list[str], repl: dict) -> tuple[float, list]:
     """(total, [(slot, pid or None, points)]) from (pid, pos, points) candidates."""
-    pool = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: -c[2])
+    pool = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: (-c[2], c[0]))  # ties by id, as on the page
     used = [False] * len(pool)
     total, out = 0.0, []
     for s in sorted(slots, key=lambda s: len(T.SLOT_ELIGIBLE.get(s, ()))):
@@ -366,7 +366,7 @@ class Searcher:
         for o in ok:
             key = (tuple(sorted(o["_give"])), tuple(sorted(o["_get"])), o["_picks"], o["_faab"])
             base = (tuple(sorted(o["_give"])), tuple(sorted(o["_get"])))
-            if key in seen or base in seen:
+            if key in seen or base in seen or any(_padded(o, c) for c in chosen):
                 continue
             seen.add(key)
             seen.add(base)
@@ -374,6 +374,13 @@ class Searcher:
             if len(chosen) >= TOP_SEARCH:
                 break
         return chosen, allo
+
+
+def _padded(o: dict, c: dict) -> bool:
+    """o is c plus throw-ins (a superset on both sides) that gain me nothing more: not a new offer."""
+    return (set(c["_give"]) <= set(o["_give"]) and set(c["_get"]) <= set(o["_get"])
+            and set(c["_picks"][0]) <= set(o["_picks"][0]) and set(c["_picks"][1]) <= set(o["_picks"][1])
+            and o["my_gain"] <= c["my_gain"] + 1.0)
 
 
 # ---------------------------------------------------------------------------

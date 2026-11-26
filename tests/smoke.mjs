@@ -3,7 +3,8 @@
 // (also with every collapsed section opened), tab-bar touch targets under 44px, or the
 // tab's decision (lineup vs bench, your waiver moves, trade offers) starting below the first screen.
 // The Trades tab must show exactly when board.trades exists; its offer filter, chart search,
-// position filter, sorting and "why" rows are exercised.
+// position filter, sorting and "why" rows are exercised, and with trade tools the search box and analyser
+// (suggested trades then lead the tab).
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
 import http from "http";
@@ -118,6 +119,48 @@ try {
           if (all) await all.click();
         }
         await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = false; window.scrollTo(0, 0); });
+        // Trade tools (board.trades.engine): suggested trades, the search box and the analyser.
+        if (await page.$("#trade-tools")) {
+          const first = await page.evaluate(() => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
+            .then(b => ((b.trades.search || {}).players || []).map(p => p.n)[0] || ""));
+          if (first) {
+            await page.fill("#tt-q", first.slice(0, 3));
+            if (!(await page.$("#tt-sugg [data-pid]"))) fail.push(`${scheme}/Trades: search box suggests no player for "${first.slice(0, 3)}"`);
+            else {
+              await page.click("#tt-sugg [data-pid]");
+              const txt = await page.textContent("#tt-pick");
+              if (!txt.includes("Worth to you")) fail.push(`${scheme}/Trades: picking a searched player shows no values`);
+            }
+          }
+          await page.evaluate(() => { document.querySelector("#trade-analyse").open = true; });
+          const opt = await page.$$eval("#tt-team option", os => os.map(o => o.value).filter(Boolean));
+          if (!opt.length) fail.push(`${scheme}/Trades: analyser has no teams to pick`);
+          else {
+            await page.selectOption("#tt-team", opt[0]);
+            const give = await page.$$('#tt-sides .tt-tog[data-side="give"][data-kind="p"]');
+            const get = await page.$$('#tt-sides .tt-tog[data-side="get"][data-kind="p"]');
+            if (!give.length || !get.length) fail.push(`${scheme}/Trades: analyser lists no players to trade`);
+            else {
+              await give[1 % give.length].click();
+              await get[0].click();
+              const r = await page.textContent("#tt-result");
+              if (!/Accept|Counter|Decline|Not a legal trade/.test(r)) fail.push(`${scheme}/Trades: analyser shows no verdict ("${r.slice(0, 80)}")`);
+            }
+          }
+          const load = await page.$("#trade-tools [data-tt-load]");
+          if (load) {
+            await load.click();
+            const r = await page.textContent("#tt-result");
+            if (!/Accept|Counter|Decline/.test(r)) fail.push(`${scheme}/Trades: "Analyse this trade" shows no verdict`);
+          }
+          const tiny2 = await page.$$eval("#trade-tools .tt-tog, #trade-tools .tt-opt, #trade-tools .tt-btn, #tt-q, #tt-team", els => els
+            .filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 30) || e.id, r.width, r.height]; })
+            .filter(([, w, h]) => w < 44 || h < 44));
+          for (const [t, w, h] of tiny2) fail.push(`${scheme}/Trades: trade tools control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (over > 1) fail.push(`${scheme}/Trades: page scrolls sideways by ${over}px with the analyser open`);
+          await page.evaluate(() => { document.querySelector("#trade-analyse").open = false; window.scrollTo(0, 0); });
+        }
       }
       // "What I'd do" (board.suggestions): first card under the tab, at most 3 items, 44px rows; none when empty.
       const tabId = { "This week": "week", "Byes": "byes", "Waivers": "waivers", "Wrap": "wrap", "League": "league", "Trades": "trades" }[tab];
@@ -133,7 +176,8 @@ try {
         if (c.n !== Math.min(sg, 3)) fail.push(`${scheme}/${tab}: "What I'd do" shows ${c.n} items, expected ${Math.min(sg, 3)}`);
         if (c.small) fail.push(`${scheme}/${tab}: ${c.small} "What I'd do" rows under 44px`);
       }
-      const lead = { "This week": "#compare", "Waivers": "#plan", "Trades": "#trade-offers" }[tab];
+      const lead = { "This week": "#compare", "Waivers": "#plan",
+                     "Trades": (await page.$("#trade-suggest")) ? "#trade-suggest" : "#trade-offers" }[tab];
       if (lead && await page.$(lead)) {
         const top = await page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY);
         const vh = await page.evaluate(() => window.innerHeight);
