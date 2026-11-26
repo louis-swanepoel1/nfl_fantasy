@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-26T12:24:14Z",
+ "last_build": "2026-11-26T15:42:11Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -87,30 +87,30 @@
    ],
    "exp_pts": 8.6,
    "frozen": false,
-   "healthy_pts": 8.9,
+   "healthy_pts": 9.0,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Jake Bates",
    "opp": "CHI",
    "p_play": 0.963,
    "pos": "K",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 1.5,
-    "p50": 8.1,
-    "p90": 15.1
+    "p50": 8.2,
+    "p90": 15.2
    },
    "slot": "K",
    "suggested": "start",
    "team": "DET",
-   "vol_pts": 9.0
+   "vol_pts": 9.1
   },
   "11560": {
    "adjustments": [
     {
-     "detail": "shootout, total 55.5, favoured by 1.5",
+     "detail": "shootout, total 56.5, favoured by 1.5",
      "label": "Game script",
-     "pct": 12.7,
-     "points": 2.6
+     "pct": 13.4,
+     "points": 2.8
     },
     {
      "detail": "opponent allows 0.86x average to the position",
@@ -125,19 +125,19 @@
      "points": 0.4
     }
    ],
-   "exp_pts": 22.1,
+   "exp_pts": 22.4,
    "frozen": false,
-   "healthy_pts": 23.1,
+   "healthy_pts": 23.4,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Caleb Williams",
    "opp": "DET",
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
-    "p10": 5.5,
-    "p50": 22.3,
-    "p90": 38.3
+    "p10": 5.6,
+    "p50": 22.6,
+    "p90": 38.8
    },
    "slot": "QB",
    "suggested": "start",
@@ -147,10 +147,10 @@
   "11566": {
    "adjustments": [
     {
-     "detail": "likely blowout, total 41.5, favoured by 7",
+     "detail": "total 41.5, favoured by 6.5",
      "label": "Game script",
-     "pct": 3.3,
-     "points": 0.6
+     "pct": 2.7,
+     "points": 0.5
     },
     {
      "detail": "opponent allows 1.19x average to the position",
@@ -165,19 +165,19 @@
      "points": -0.2
     }
    ],
-   "exp_pts": 17.6,
+   "exp_pts": 17.5,
    "frozen": false,
-   "healthy_pts": 18.1,
+   "healthy_pts": 18.0,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
-    "p10": 3.3,
-    "p50": 17.7,
-    "p90": 32.8
+    "p10": 3.2,
+    "p50": 17.6,
+    "p90": 32.6
    },
    "slot": "BN",
    "suggested": "bench",
@@ -187,7 +187,7 @@
   "11620": {
    "adjustments": [
     {
-     "detail": "shootout, total 55.5, favoured by 1.5",
+     "detail": "shootout, total 56.5, favoured by 1.5",
      "label": "Game script",
      "pct": 1.7,
      "points": 0.2
@@ -205,31 +205,31 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 12.3,
+   "exp_pts": 12.4,
    "frozen": false,
-   "healthy_pts": 12.3,
+   "healthy_pts": 12.4,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Rome Odunze",
    "opp": "DET",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
-    "p10": 3.9,
+    "p10": 4.0,
     "p50": 12.7,
-    "p90": 25.1
+    "p90": 25.2
    },
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
-   "vol_pts": 12.2
+   "vol_pts": 12.3
   },
   "11635": {
    "adjustments": [
     {
      "detail": "low total, total 35.5, underdog by 1.5",
      "label": "Game script",
-     "pct": -2.1,
+     "pct": -2.2,
      "points": -0.2
     },
     {
@@ -259,7 +259,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 2.8,
     "p50": 9.8,
@@ -333,7 +333,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 2.6,
     "p50": 8.8,
@@ -354,7 +354,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -368,6 +368,12 @@
   "7525": {
    "adjustments": [
     {
+     "detail": "shootout, total 49.5, underdog by 8.5",
+     "label": "Game script",
+     "pct": 0.4,
+     "points": 0.1
+    },
+    {
      "detail": "opponent allows 1.11x average to the position",
      "label": "Matchup",
      "pct": 0.5,
@@ -376,34 +382,34 @@
     {
      "detail": "-0.1 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -0.5,
+     "pct": -0.4,
      "points": -0.1
     },
     {
      "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": -0.5,
+     "pct": -0.4,
      "points": -0.1
     }
    ],
    "exp_pts": 12.2,
    "frozen": false,
-   "healthy_pts": 13.2,
+   "healthy_pts": 13.3,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "DeVonta Smith",
    "opp": "DAL",
    "p_play": 0.921,
    "pos": "WR",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
-    "p10": 0.8,
+    "p10": 0.9,
     "p50": 12.3,
-    "p90": 26.0
+    "p90": 26.1
    },
    "slot": "FLEX",
    "suggested": "start",
    "team": "PHI",
-   "vol_pts": 20.7
+   "vol_pts": 20.8
   },
   "7543": {
    "adjustments": [
@@ -422,7 +428,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 3.4,
     "p50": 9.8,
@@ -436,7 +442,7 @@
   "8137": {
    "adjustments": [
     {
-     "detail": "likely blowout, total 48.5, favoured by 8.5",
+     "detail": "likely blowout, total 49.5, favoured by 8.5",
      "label": "Game script",
      "pct": 1.2,
      "points": 0.2
@@ -454,24 +460,24 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 13.8,
+   "exp_pts": 13.9,
    "frozen": false,
-   "healthy_pts": 13.8,
+   "healthy_pts": 13.9,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "George Pickens",
    "opp": "PHI",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 5.0,
     "p50": 14.0,
-    "p90": 28.1
+    "p90": 28.2
    },
    "slot": "WR",
    "suggested": "start",
    "team": "DAL",
-   "vol_pts": 20.0
+   "vol_pts": 20.2
   },
   "8210": {
    "adjustments": [
@@ -496,7 +502,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 2.1,
     "p50": 8.1,
@@ -524,7 +530,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 6.0,
     "p50": 14.5,
@@ -545,7 +551,7 @@
    "opp": "LV",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 1.2,
     "p50": 9.2,
@@ -594,7 +600,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T12:24:14Z",
+   "published_at": "2026-11-26T15:42:11Z",
    "range": {
     "p10": 0.6,
     "p50": 8.0,
@@ -607,6 +613,6 @@
   }
  },
  "season": 2026,
- "updates": 14,
+ "updates": 15,
  "week": 12
 }
