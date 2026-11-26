@@ -450,8 +450,26 @@ def trades_offers(b: dict) -> list[dict]:
         partner = p.get("owner_name") or "them"
         out.append((o["my_gain"], item(f"Offer {_names(o.get('give'))} for {_names(o.get('get'))}",
                                        _fav_why(o, partner), 1 if o["my_gain"] >= 5 else 2, "target_offer")))
+    # The trade tools' best suggested trade (scripts/trade_tools.py) supersedes the older ideas list.
+    sug = [d for d in T.get("suggested") or [] if (num(d.get("mg")) or 0) > 0]
+    if sug:
+        d = sug[0]
+        eng = T.get("engine") or {}
+        pl = eng.get("players") or {}
+        side = lambda ids, rounds, faab: ([{"name": (pl.get(str(i)) or {}).get("n", str(i))} for i in ids or []]  # noqa: E731
+                                          + [{"kind": "pick", "round": r, "name": f"{eng.get('next_season', '')} round {r}"}
+                                             for r in rounds or []]
+                                          + ([{"kind": "faab", "amount": faab}] if faab else []))
+        partner = ((eng.get("rosters") or {}).get(str(d.get("partner"))) or {}).get("n") or "them"
+        o = {"give": side(d.get("g"), d.get("gp"), d.get("gf")), "get": side(d.get("r"), d.get("rp"), d.get("rf"))}
+        why = d.get("why") or f"You {d['mg']:+.1f}, {partner} {num(d.get('tg')) or 0:+.1f}"
+        # Players in the title (the 12-word cap would cut the far side); picks and FAAB in a word.
+        pl_only = lambda xs: [x for x in xs if not x.get("kind")]  # noqa: E731
+        extra = " (plus picks)" if (d.get("gp") or d.get("rp") or d.get("gf") or d.get("rf")) else ""
+        out.append((d["mg"], item(f"Offer {_names(pl_only(o['give']))} for {_names(pl_only(o['get']))}{extra}", why,
+                                  1 if d["mg"] >= 5 else 2, "suggested_trade")))
     ideas = [d for d in T.get("ideas") or [] if not d.get("acquire_pick") and (num(d.get("my_gain")) or 0) > 0]
-    if ideas:
+    if ideas and not sug:
         d = max(ideas, key=lambda d: d["my_gain"])
         partner = (d.get("partner") or {}).get("name") or "them"
         out.append((d["my_gain"], item(f"Offer {_names(d.get('give'))} for {_names(d.get('get'))}",
