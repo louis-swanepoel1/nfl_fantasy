@@ -1,0 +1,996 @@
+{
+ "week": 12,
+ "players": [
+  {
+   "name": "Caleb Williams",
+   "pos": "QB",
+   "team": "CHI",
+   "board": 23.47,
+   "own": 23.47,
+   "sleeper": 22.04,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 0.954,
+   "status": null,
+   "om_qvol": null,
+   "om_qcr": null,
+   "om_qcar": null,
+   "om_qchg": null,
+   "om_newqb": null,
+   "om_mate_out": null,
+   "om_tsh": null,
+   "om_tsh_c": null,
+   "om_xtgt": null,
+   "om_xtgt_cq": null,
+   "om_xtgt_q": null,
+   "om_xpts": null,
+   "om_xpts_q": null,
+   "om_xpts_cq": null,
+   "vol": null,
+   "qb_good_delta": null,
+   "factors": [
+    {
+     "factor": "qb_own",
+     "label": "Our QB projection (components)",
+     "value": 19.55,
+     "points": 2.41
+    },
+    {
+     "factor": "li",
+     "label": "Team implied vs week average (log)",
+     "value": 0.27,
+     "points": 1.93
+    },
+    {
+     "factor": "short_rest",
+     "label": "Short week",
+     "value": 1.0,
+     "points": 1.28
+    },
+    {
+     "factor": "total",
+     "label": "Game total vs 44",
+     "value": 12.5,
+     "points": 0.85
+    },
+    {
+     "factor": "qb_start",
+     "label": "Expected starter",
+     "value": 1.0,
+     "points": 0.64
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 29.0,
+     "points": 0.47
+    },
+    {
+     "factor": "wind",
+     "label": "Wind (mph)",
+     "value": 0.0,
+     "points": 0.42
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -0.23,
+     "points": -0.23
+    }
+   ]
+  },
+  {
+   "name": "Jayden Daniels",
+   "pos": "QB",
+   "team": "WAS",
+   "board": 18.03,
+   "own": 18.03,
+   "sleeper": 23.71,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 0.97,
+   "status": null,
+   "om_qvol": null,
+   "om_qcr": null,
+   "om_qcar": null,
+   "om_qchg": null,
+   "om_newqb": null,
+   "om_mate_out": null,
+   "om_tsh": null,
+   "om_tsh_c": null,
+   "om_xtgt": null,
+   "om_xtgt_cq": null,
+   "om_xtgt_q": null,
+   "om_xpts": null,
+   "om_xpts_q": null,
+   "om_xpts_cq": null,
+   "vol": null,
+   "qb_good_delta": null,
+   "factors": [
+    {
+     "factor": "qb_own",
+     "label": "Our QB projection (components)",
+     "value": 17.35,
+     "points": 1.28
+    },
+    {
+     "factor": "li",
+     "label": "Team implied vs week average (log)",
+     "value": 0.09,
+     "points": 0.64
+    },
+    {
+     "factor": "qb_start",
+     "label": "Expected starter",
+     "value": 1.0,
+     "points": 0.64
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -0.31,
+     "points": -0.31
+    },
+    {
+     "factor": "total",
+     "label": "Game total vs 44",
+     "value": -2.5,
+     "points": -0.24
+    },
+    {
+     "factor": "opp_allowed",
+     "label": "Opponent's points allowed to position (x avg)",
+     "value": 1.19,
+     "points": 0.22
+    }
+   ]
+  },
+  {
+   "name": "Chase Brown",
+   "pos": "RB",
+   "team": "CIN",
+   "board": 14.69,
+   "own": 17.71,
+   "sleeper": 16.84,
+   "design": "only factors that helped on the seasons before",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 1.0,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.152,
+   "om_tsh_c": 0.152,
+   "om_xtgt": 5.966,
+   "om_xtgt_cq": 5.966,
+   "om_xtgt_q": 5.966,
+   "om_xpts": 15.895,
+   "om_xpts_q": 15.895,
+   "om_xpts_cq": 15.895,
+   "vol": 16.921,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 16.84,
+     "points": 7.87
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.56,
+     "points": -1.56
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 17.77,
+     "points": 1.24
+    }
+   ]
+  },
+  {
+   "name": "George Pickens",
+   "pos": "WR",
+   "team": "DAL",
+   "board": 13.61,
+   "own": 14.16,
+   "sleeper": 13.95,
+   "design": "every factor; RB/WR/TE share one model",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 1.001,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 1.0,
+   "om_tsh": 0.261,
+   "om_tsh_c": 0.261,
+   "om_xtgt": 9.408,
+   "om_xtgt_cq": 9.408,
+   "om_xtgt_q": 9.408,
+   "om_xpts": 16.778,
+   "om_xpts_q": 16.799,
+   "om_xpts_cq": 16.799,
+   "vol": 20.183,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 13.95,
+     "points": 5.16
+    },
+    {
+     "factor": "snap_x_imp",
+     "label": "Snap share x team implied points",
+     "value": 24.65,
+     "points": 2.16
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 27.2,
+     "points": 1.95
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.78,
+     "points": -1.78
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 27.27,
+     "points": -1.33
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.85,
+     "points": -0.89
+    },
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 20.18,
+     "points": 0.81
+    },
+    {
+     "factor": "li",
+     "label": "Team implied vs week average (log)",
+     "value": 0.27,
+     "points": 0.75
+    },
+    {
+     "factor": "opp_x_imp",
+     "label": "Opportunity share x team implied points",
+     "value": 5.91,
+     "points": 0.58
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 29.0,
+     "points": -0.57
+    },
+    {
+     "factor": "spread",
+     "label": "Spread (+ = favoured)",
+     "value": 8.5,
+     "points": -0.39
+    },
+    {
+     "factor": "short_rest",
+     "label": "Short week",
+     "value": 1.0,
+     "points": 0.24
+    }
+   ]
+  },
+  {
+   "name": "DeVonta Smith",
+   "pos": "WR",
+   "team": "PHI",
+   "board": 13.3,
+   "own": 13.39,
+   "sleeper": 14.45,
+   "design": "every factor; RB/WR/TE share one model",
+   "p_play": 0.921,
+   "status": null,
+   "om_qvol": 0.954,
+   "om_qcr": 0.945,
+   "om_qcar": 1.011,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.234,
+   "om_tsh_c": 0.304,
+   "om_xtgt": 6.958,
+   "om_xtgt_cq": 8.627,
+   "om_xtgt_q": 6.636,
+   "om_xpts": 11.428,
+   "om_xpts_q": 10.299,
+   "om_xpts_cq": 13.389,
+   "vol": 20.839,
+   "qb_good_delta": -0.073,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 14.45,
+     "points": 5.53
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.09,
+     "points": -1.09
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 17.5,
+     "points": 0.96
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.84,
+     "points": -0.86
+    },
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 20.84,
+     "points": 0.85
+    },
+    {
+     "factor": "snap_x_imp",
+     "label": "Snap share x team implied points",
+     "value": 17.17,
+     "points": 0.85
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 18.62,
+     "points": -0.74
+    },
+    {
+     "factor": "spread",
+     "label": "Spread (+ = favoured)",
+     "value": -8.5,
+     "points": 0.39
+    },
+    {
+     "factor": "opp_x_imp",
+     "label": "Opportunity share x team implied points",
+     "value": 4.5,
+     "points": 0.35
+    },
+    {
+     "factor": "short_rest",
+     "label": "Short week",
+     "value": 1.0,
+     "points": 0.24
+    }
+   ]
+  },
+  {
+   "name": "Rome Odunze",
+   "pos": "WR",
+   "team": "CHI",
+   "board": 12.37,
+   "own": 11.61,
+   "sleeper": 13.18,
+   "design": "every factor; RB/WR/TE share one model",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 0.995,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.196,
+   "om_tsh_c": 0.196,
+   "om_xtgt": 5.873,
+   "om_xtgt_cq": 5.873,
+   "om_xtgt_q": 5.873,
+   "om_xpts": 9.402,
+   "om_xpts_q": 9.358,
+   "om_xpts_cq": 9.358,
+   "vol": 12.29,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 13.18,
+     "points": 4.6
+    },
+    {
+     "factor": "snap_x_imp",
+     "label": "Snap share x team implied points",
+     "value": 26.1,
+     "points": 2.41
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.09,
+     "points": -1.09
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.9,
+     "points": -1.04
+    },
+    {
+     "factor": "li",
+     "label": "Team implied vs week average (log)",
+     "value": 0.27,
+     "points": 0.75
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 29.0,
+     "points": -0.57
+    },
+    {
+     "factor": "total",
+     "label": "Game total vs 44",
+     "value": 12.5,
+     "points": -0.46
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 12.0,
+     "points": 0.4
+    },
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 12.29,
+     "points": 0.3
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 11.37,
+     "points": -0.25
+    },
+    {
+     "factor": "short_rest",
+     "label": "Short week",
+     "value": 1.0,
+     "points": 0.24
+    }
+   ]
+  },
+  {
+   "name": "Tyler Warren",
+   "pos": "TE",
+   "team": "IND",
+   "board": 9.4,
+   "own": 9.4,
+   "sleeper": 10.85,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 0.922,
+   "om_qcr": 0.875,
+   "om_qcar": 1.016,
+   "om_qchg": 1.0,
+   "om_newqb": 1.0,
+   "om_mate_out": 1.0,
+   "om_tsh": 0.27,
+   "om_tsh_c": 0.24,
+   "om_xtgt": 7.367,
+   "om_xtgt_cq": 6.026,
+   "om_xtgt_q": 6.791,
+   "om_xpts": 9.668,
+   "om_xpts_q": 7.802,
+   "om_xpts_cq": 6.923,
+   "vol": 7.263,
+   "qb_good_delta": 0.017,
+   "factors": [
+    {
+     "factor": "om_xtgt_q",
+     "label": "om_xtgt_q",
+     "value": 6.79,
+     "points": 2.35
+    },
+    {
+     "factor": "om_shr",
+     "label": "Points a game, this and last season (shrunk)",
+     "value": 9.56,
+     "points": 1.98
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.64,
+     "points": -1.64
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.79,
+     "points": -1.03
+    },
+    {
+     "factor": "om_xpts_q",
+     "label": "om_xpts_q",
+     "value": 7.8,
+     "points": -0.99
+    },
+    {
+     "factor": "opp_x_imp",
+     "label": "Opportunity share x team implied points",
+     "value": 2.21,
+     "points": 0.93
+    },
+    {
+     "factor": "om_lead",
+     "label": "Lead back/receiver among those expected to play",
+     "value": 1.0,
+     "points": 0.6
+    },
+    {
+     "factor": "snap_x_imp",
+     "label": "Snap share x team implied points",
+     "value": 14.07,
+     "points": 0.55
+    },
+    {
+     "factor": "om_ppg_prev",
+     "label": "Points a game last season",
+     "value": 11.09,
+     "points": 0.51
+    },
+    {
+     "factor": "om_ntd",
+     "label": "Non-touchdown points a game (last 6)",
+     "value": 6.14,
+     "points": 0.48
+    },
+    {
+     "factor": "om_tsh",
+     "label": "Share of targets among those expected to play",
+     "value": 0.27,
+     "points": 0.47
+    },
+    {
+     "factor": "depth1",
+     "label": "Depth chart: starter",
+     "value": 1.0,
+     "points": 0.28
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 8.97,
+     "points": -0.25
+    },
+    {
+     "factor": "om_pick",
+     "label": "Draft capital (log pick)",
+     "value": 2.64,
+     "points": 0.25
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 17.75,
+     "points": 0.21
+    },
+    {
+     "factor": "om_ppg",
+     "label": "Points a game this season",
+     "value": 9.97,
+     "points": -0.2
+    }
+   ]
+  },
+  {
+   "name": "Ladd McConkey",
+   "pos": "WR",
+   "team": "LAC",
+   "board": 9.39,
+   "own": 9.15,
+   "sleeper": 11.8,
+   "design": "every factor; RB/WR/TE share one model",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 1.0,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.122,
+   "om_tsh_c": 0.122,
+   "om_xtgt": 2.965,
+   "om_xtgt_cq": 2.965,
+   "om_xtgt_q": 2.965,
+   "om_xpts": 6.031,
+   "om_xpts_q": 6.031,
+   "om_xpts_cq": 6.031,
+   "vol": 13.123,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 11.8,
+     "points": 3.6
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.7,
+     "points": -1.7
+    },
+    {
+     "factor": "li",
+     "label": "Team implied vs week average (log)",
+     "value": -0.29,
+     "points": -0.72
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.76,
+     "points": -0.61
+    },
+    {
+     "factor": "implied",
+     "label": "Team implied points",
+     "value": 16.5,
+     "points": 0.52
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 12.8,
+     "points": 0.48
+    },
+    {
+     "factor": "total",
+     "label": "Game total vs 44",
+     "value": -8.5,
+     "points": 0.36
+    },
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 13.12,
+     "points": 0.35
+    }
+   ]
+  },
+  {
+   "name": "Travis Etienne Jr.",
+   "pos": "RB",
+   "team": "NO",
+   "board": 9.29,
+   "own": 7.84,
+   "sleeper": 11.74,
+   "design": "only factors that helped on the seasons before",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 1.056,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.083,
+   "om_tsh_c": 0.083,
+   "om_xtgt": 2.943,
+   "om_xtgt_cq": 2.943,
+   "om_xtgt_q": 2.943,
+   "om_xpts": 7.664,
+   "om_xpts_q": 7.957,
+   "om_xpts_cq": 7.957,
+   "vol": 9.754,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 11.74,
+     "points": 3.85
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.95,
+     "points": -1.95
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 9.75,
+     "points": 0.25
+    }
+   ]
+  },
+  {
+   "name": "Jake Bates",
+   "pos": "K",
+   "team": "DET",
+   "board": 9.1,
+   "own": 9.07,
+   "sleeper": 8.77,
+   "design": "every factor; RB/WR/TE share one model",
+   "p_play": 0.963,
+   "status": null,
+   "om_qvol": null,
+   "om_qcr": null,
+   "om_qcar": null,
+   "om_qchg": null,
+   "om_newqb": null,
+   "om_mate_out": null,
+   "om_tsh": null,
+   "om_tsh_c": null,
+   "om_xtgt": null,
+   "om_xtgt_cq": null,
+   "om_xtgt_q": null,
+   "om_xpts": null,
+   "om_xpts_q": null,
+   "om_xpts_cq": null,
+   "vol": null,
+   "qb_good_delta": null,
+   "factors": [
+    {
+     "factor": "sleeper",
+     "label": "Sleeper projection",
+     "value": 8.77,
+     "points": 0.37
+    },
+    {
+     "factor": "model",
+     "label": "Our K/DEF model",
+     "value": 9.09,
+     "points": 0.28
+    },
+    {
+     "factor": "wind",
+     "label": "Wind (mph)",
+     "value": 0.0,
+     "points": 0.2
+    }
+   ]
+  },
+  {
+   "name": "CLE",
+   "pos": "DEF",
+   "team": "CLE",
+   "board": 8.83,
+   "own": 8.83,
+   "sleeper": 10.19,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": null,
+   "om_qcr": null,
+   "om_qcar": null,
+   "om_qchg": null,
+   "om_newqb": null,
+   "om_mate_out": null,
+   "om_tsh": null,
+   "om_tsh_c": null,
+   "om_xtgt": null,
+   "om_xtgt_cq": null,
+   "om_xtgt_q": null,
+   "om_xpts": null,
+   "om_xpts_q": null,
+   "om_xpts_cq": null,
+   "vol": null,
+   "qb_good_delta": null,
+   "factors": [
+    {
+     "factor": "opp_implied",
+     "label": "Opponent implied points",
+     "value": 18.0,
+     "points": 2.15
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.18,
+     "points": -1.18
+    },
+    {
+     "factor": "model",
+     "label": "Our K/DEF model",
+     "value": 9.62,
+     "points": 0.27
+    }
+   ]
+  },
+  {
+   "name": "Chig Okonkwo",
+   "pos": "TE",
+   "team": "WAS",
+   "board": 8.18,
+   "own": 8.18,
+   "sleeper": 10.63,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": 1.0,
+   "om_qcr": 1.027,
+   "om_qcar": 1.0,
+   "om_qchg": 0.0,
+   "om_newqb": 0.0,
+   "om_mate_out": 0.0,
+   "om_tsh": 0.171,
+   "om_tsh_c": 0.173,
+   "om_xtgt": 5.392,
+   "om_xtgt_cq": 5.446,
+   "om_xtgt_q": 5.392,
+   "om_xpts": 8.431,
+   "om_xpts_q": 8.658,
+   "om_xpts_cq": 8.745,
+   "vol": 7.786,
+   "qb_good_delta": 0.0,
+   "factors": [
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -1.64,
+     "points": -1.64
+    },
+    {
+     "factor": "om_xtgt_q",
+     "label": "om_xtgt_q",
+     "value": 5.39,
+     "points": 1.56
+    },
+    {
+     "factor": "om_xpts_q",
+     "label": "om_xpts_q",
+     "value": 8.66,
+     "points": -1.25
+    },
+    {
+     "factor": "snap_x_imp",
+     "label": "Snap share x team implied points",
+     "value": 16.92,
+     "points": 1.23
+    },
+    {
+     "factor": "opp_x_imp",
+     "label": "Opportunity share x team implied points",
+     "value": 2.5,
+     "points": 1.18
+    },
+    {
+     "factor": "om_shr",
+     "label": "Points a game, this and last season (shrunk)",
+     "value": 6.97,
+     "points": 0.86
+    },
+    {
+     "factor": "om_ntd",
+     "label": "Non-touchdown points a game (last 6)",
+     "value": 7.57,
+     "points": 0.77
+    },
+    {
+     "factor": "snap4",
+     "label": "Snap share (last 4 healthy games)",
+     "value": 0.7,
+     "points": -0.69
+    },
+    {
+     "factor": "om_lead",
+     "label": "Lead back/receiver among those expected to play",
+     "value": 1.0,
+     "points": 0.6
+    },
+    {
+     "factor": "om_xpts_imp_q",
+     "label": "om_xpts_imp_q",
+     "value": 9.45,
+     "points": 0.42
+    },
+    {
+     "factor": "recent",
+     "label": "Last 4 healthy games",
+     "value": 8.0,
+     "points": -0.34
+    },
+    {
+     "factor": "xfp",
+     "label": "Expected fantasy points (usage)",
+     "value": 10.01,
+     "points": -0.32
+    },
+    {
+     "factor": "depth1",
+     "label": "Depth chart: starter",
+     "value": 1.0,
+     "points": 0.28
+    },
+    {
+     "factor": "om_tsh",
+     "label": "Share of targets among those expected to play",
+     "value": 0.17,
+     "points": 0.22
+    },
+    {
+     "factor": "broken",
+     "label": "Broken tackles/game",
+     "value": 0.75,
+     "points": 0.21
+    },
+    {
+     "factor": "vol",
+     "label": "Volume model (targets/carries x team plays)",
+     "value": 7.79,
+     "points": 0.2
+    }
+   ]
+  },
+  {
+   "name": "TB",
+   "pos": "DEF",
+   "team": "TB",
+   "board": 7.84,
+   "own": 7.84,
+   "sleeper": 10.01,
+   "design": "our own projection with no Sleeper input (scripts/own_model.py)",
+   "p_play": 1.0,
+   "status": null,
+   "om_qvol": null,
+   "om_qcr": null,
+   "om_qcar": null,
+   "om_qchg": null,
+   "om_newqb": null,
+   "om_mate_out": null,
+   "om_tsh": null,
+   "om_tsh_c": null,
+   "om_xtgt": null,
+   "om_xtgt_cq": null,
+   "om_xtgt_q": null,
+   "om_xpts": null,
+   "om_xpts_q": null,
+   "om_xpts_cq": null,
+   "vol": null,
+   "qb_good_delta": null,
+   "factors": [
+    {
+     "factor": "opp_implied",
+     "label": "Opponent implied points",
+     "value": 20.25,
+     "points": 1.05
+    },
+    {
+     "factor": "calib",
+     "label": "Median calibration",
+     "value": -0.93,
+     "points": -0.93
+    }
+   ]
+  }
+ ],
+ "own_switch": {
+  "QB": true,
+  "RB": false,
+  "WR": false,
+  "TE": true,
+  "K": false,
+  "DEF": true
+ }
+}

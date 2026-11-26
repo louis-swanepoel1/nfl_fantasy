@@ -24,6 +24,29 @@ The owner asked us to stop depending on Sleeper's projection in model training. 
   - WR: no, only on seasons. Pooled −0.20% (z −0.7) and 2026 −0.2% (z −0.2) now pass, but it wins or ties in 3 of 6 (needs 4). It is the next candidate.
   - RB: no (−2.79%, z −5.3). K: no (3 of 6).
 
+### Week 12 of 2026: Warren vs Okonkwo and our rostered players
+Fresh `week_rows(live=True)` (`scripts/own_week.py --week 12`), own_model's value if he plays.
+
+| Player | Pos | Before (26 Nov) | Part A | Parts A+B | Sleeper |
+|---|---|---|---|---|---|
+| Tyler Warren (IND, Richardson's first start) | TE | 9.23 | 9.16 | **9.40** | 10.85 |
+| Chig Okonkwo (WAS) | TE | 8.34 | 8.13 | **8.18** | 10.63 |
+| Chase Brown | RB | 16.94 | 17.48 | 17.71 | 16.84 |
+| George Pickens | WR | 15.63 | 15.45 | 14.16 | 13.95 |
+| DeVonta Smith | WR | 12.66 | 13.64 | 13.39 | 14.45 |
+| Rome Odunze | WR | 11.63 | 11.85 | 11.61 | 13.18 |
+| Ladd McConkey | WR | 8.54 | 8.63 | 9.15 | 11.80 |
+| Travis Etienne Jr. | RB | 8.45 | 8.52 | 7.84 | 11.74 |
+| Caleb Williams / Jayden Daniels (QB), Bates (K), CLE / TB (DEF) | | unchanged | | | |
+
+- **The call doesn't flip.** TE is switched to own_model, so these are the board's TE values. Warren is 1.2 points ahead (was 0.9). RB and WR still run on the matrix on the board, where only rule 3's `vol` moves them (Pickens 13.75 → 13.61).
+- **Warren:**
+  - Richardson's indices cut his QB-adjusted targets 7.31 → 6.79 and his component points 9.59 → 7.80 (volume ×0.92, TE catch rate ×0.88 overall).
+  - But in the TE ridge, component points carry a negative weight given targets (+2.35 for `om_xtgt_q`, −0.99 for `om_xpts_q`: collinear inputs), so the catch-rate drop is cancelled.
+  - Part B's snap step and the QB layer add little (`qb_good_delta` +0.02: the QB index sees no downgrade).
+  - This is why the QB catch-rate effect, real in the mean, doesn't show in MAE through the ridge.
+- **Okonkwo:** his EW-usage share (0.171 vs 0.19 last-6) takes him down.
+
 ### Part A, each change alone (own_model vs the change; % of MAE, z; subset = the rows it targets)
 | Change | RB | WR | TE | Subset (RB / WR / TE z) | Path |
 |---|---|---|---|---|---|
