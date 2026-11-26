@@ -1,11 +1,14 @@
 {
- "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. The owner turned on QB and DEF on 26 Nov 2026, the two positions that pass own_model.switch_verdict. Rule and evidence: reports/own_model.md.",
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. On: QB and DEF (pass own_model.switch_verdict) and TE (owner override, see owner_overrides). Rule and evidence: reports/own_model.md.",
  "positions": {
   "QB": true,
   "RB": false,
   "WR": false,
-  "TE": false,
+  "TE": true,
   "K": false,
   "DEF": true
+ },
+ "owner_overrides": {
+  "TE": "Owner's call, 26 Nov 2026. TE fails switch_verdict only on 2026 (-2.0% vs the live design, z -1.8); pooled 2021-26 it is +0.35% better (z 0.8), better or level in 4 of 6 seasons."
  }
 }

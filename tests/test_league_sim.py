@@ -88,6 +88,14 @@ class Season(unittest.TestCase):
             self.assertGreater(s["playoff_if_win"], s["playoff_if_lose"])
             self.assertAlmostEqual(s["win_prob"], 0.5, delta=0.05)
 
+    def test_last_place(self):
+        """Last in the regular-season standings: odds add up to 1, and a win lowers mine."""
+        results, schedule, dists = season(8)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=4000, seed=7, my=11)
+        self.assertAlmostEqual(sum(x["last_prob"] for x in r["teams"].values()), 1.0, places=3)
+        for s_ in r["swing"]:
+            self.assertLessEqual(s_["last_if_win"], s_["last_if_lose"])
+
     def test_tau_spreads_outcomes(self):
         """Strength uncertainty pulls a strong team's odds toward the middle."""
         means = {t: 110.0 for t in TEAMS}

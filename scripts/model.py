@@ -1108,6 +1108,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if (board.get("waivers") or {}).get("plan") and board.get("league_odds"):
         try:
             import stakes
+            try:  # the owner's goals (config.json "goals"): playoffs, title, avoid last place
+                board["goals"] = {**stakes.GOALS, **(json.loads((Path(__file__).resolve().parent.parent / "config.json")
+                                                                .read_text()).get("goals") or {})}
+            except (OSError, ValueError):
+                board["goals"] = dict(stakes.GOALS)
             stakes.weigh_plan(board, players, inp.now or datetime.now(timezone.utc),
                               (getattr(inp, "signals", None) or {}).get("trending"), sast)
         except Exception as e:  # noqa: BLE001

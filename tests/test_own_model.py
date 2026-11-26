@@ -234,10 +234,14 @@ class Switch(unittest.TestCase):
         """The owner turns positions on; only ones that pass switch_verdict over 2021-26
         (reports/own_model.json) may be on. QB and DEF since 26 Nov 2026."""
         on = {p for p, v in OM.load_switch().items() if v}
-        rep = json.loads((Path(__file__).resolve().parent.parent / "reports" / "own_model.json").read_text())
+        root = Path(__file__).resolve().parent.parent
+        rep = json.loads((root / "reports" / "own_model.json").read_text())
         passed = {p for p, v in rep["switch"].items() if v.get("switch")}
-        self.assertTrue(on <= passed, f"switched on without passing the rule: {on - passed}")
-        self.assertEqual(on, {"QB", "DEF"})
+        overrides = json.loads((root / "data" / "own_switch.json").read_text()).get("owner_overrides") or {}
+        self.assertTrue(on <= passed | set(overrides),
+                        f"switched on without passing the rule or an owner override: {on - passed - set(overrides)}")
+        self.assertTrue(all(overrides[p].strip() for p in on - passed))   # every override says why
+        self.assertEqual(on, {"QB", "DEF", "TE"})
 
 
 @NEEDS_NUMPY

@@ -606,6 +606,18 @@ function playerDetail(p, A) {
 
 // QB against this week's defense (players[].qb_matchup); nothing when absent.
 // Defense built from its components (board player.def_card, scripts/def_components.py): display only.
+// A waiver move as a decision (scripts/stakes.py): each option scored on the owner's goals
+// (config.json goals: playoffs, title, avoid last), in percentage points of those odds.
+function decisionTable(st) {
+  if (!st || !Array.isArray(st.options) || st.options.length < 2) return "";
+  const best = st.options.reduce((a, o) => (o.utility > a.utility ? o : a), st.options[0]);
+  const lab = o => o.option === "wait" ? `Wait (${esc(o.run_sast || "later run")})` : o.option === "claim now" ? "Claim now" : "Skip";
+  const g = st.goals || {};
+  return `<table class="mini"><tr><th>Option</th><th class="num">Goal value</th></tr>${st.options.map(o =>
+    `<tr><td>${o === best ? "<b>" + lab(o) + "</b>" : lab(o)}</td><td class="num">${(o.utility >= 0 ? "+" : "") + (100 * o.utility).toFixed(2)}%</td></tr>`).join("")}</table>
+    <p class="legend">Goal value = playoff odds × ${g.playoffs ?? 1} + title odds × ${g.title ?? 1} + odds of not finishing last × ${g.avoid_last ?? 0.5}${isNum(st.p_taken) ? `; waiting counts the ${Math.round(100 * st.p_taken)}% chance he's claimed first (this league's claims a run at his position)` : ""}.</p>`;
+}
+
 function defCard(d) {
   if (!d || typeof d !== "object") return "";
   const c = d.components || {}, pts = d.points || {}, q = d.opp_qb || {}, l = d.opp_line || {};
@@ -759,7 +771,7 @@ function planCard(P, w) {
         <div class="meta">${s.drop ? `drop <span class="drop">${esc(s.drop.name)}</span> ${esc(s.drop.pos || "")}` : "no drop needed"}</div>
         ${gains ? `<div class="meta tn">${gains}</div>` : ""}
         <div class="chips">${s.fallback_of != null ? chip(`Fallback for #${esc(s.fallback_of)}`, "acc") : ""}${s.if ? chip(esc(s.if), "warn") : ""}</div>
-        ${s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}${impLine(s.importance)}${s.stakes && s.stakes.text ? `<div class="flag ${s.stakes.when === "after_drop_plays" || s.stakes.verdict === "not worth it" ? "medium" : "info"}">${esc(s.stakes.text)}</div>` : ""}</div>
+        ${s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}${impLine(s.importance)}${s.stakes && s.stakes.text ? `<div class="flag ${s.stakes.when === "after_drop_plays" || s.stakes.verdict === "not worth it" ? "medium" : "info"}">${esc(s.stakes.text)}</div>` : ""}${decisionTable(s.stakes)}</div>
       <div class="bidbox">${now ? `<b>Free</b><small>add in Sleeper</small>` : `<b>${money(s.bid)}</b>${isNum(s.likely) ? `<small>likely ${money(s.likely)}</small>` : ""}${isNum(s.contested) ? `<small>contested ${money(s.contested)}</small>` : ""}`}</div></li>`;
   };
   const outs = (P.outcomes || []).length ? `<details class="plain"><summary>What you end up with</summary>

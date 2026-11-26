@@ -20,16 +20,21 @@ def board(win=0.5, if_win=0.58, if_lose=0.09):
             "league_odds": {"playoff_week_start": 15,
                             "teams": [{"me": True, "title_prob": 0.066}],
                             "swing": [{"week": 12, "win_prob": win, "playoff_if_win": if_win, "playoff_if_lose": if_lose,
-                                       "title_if_win": 0.136, "title_if_lose": 0.009},
+                                       "title_if_win": 0.136, "title_if_lose": 0.009,
+                                       "last_if_win": 0.02, "last_if_lose": 0.08},
                                       {"week": 13, "win_prob": 0.37, "playoff_if_win": 0.58, "playoff_if_lose": 0.14,
                                        "title_if_win": 0.153, "title_if_lose": 0.015},
                                       {"week": 14, "win_prob": 0.42, "playoff_if_win": 0.54, "playoff_if_lose": 0.13,
                                        "title_if_win": 0.139, "title_if_lose": 0.013}]},
-            "waivers": {"timing": {"runs_utc": RUNS}}}
+            "goals": {"playoffs": 1.0, "title": 1.0, "avoid_last": 0.5},
+            "waivers": {"timing": {"runs_utc": RUNS}, "claim_rates": {"TE": 0.205},
+                        "targets": [{"player_id": "T", "pos": "TE", "trending_adds": 62595},
+                                    {"player_id": "H", "pos": "TE", "trending_adds": 170073},
+                                    {"player_id": "S", "pos": "TE", "trending_adds": None}]}}
 
 
 def step(gains, starts_now=False, kind="claim"):
-    return {"kind": kind, "add": {"id": "T", "name": "Brenton Strange"}, "drop": {"id": "CLE", "name": "Cleveland Browns"},
+    return {"kind": kind, "add": {"id": "T", "name": "Brenton Strange", "pos": "TE"}, "drop": {"id": "CLE", "name": "Cleveland Browns"},
             "importance": {"weeks": [{"week": w, "gain": g, "starts": starts_now and w == 12} for w, g in gains.items()]}}
 
 
@@ -61,13 +66,39 @@ class Stakes(unittest.TestCase):
     def test_claim_now_when_he_starts_this_week_or_is_in_demand(self):
         wv = stakes.week_values(board())
         self.assertEqual(stakes.weigh(step(STRANGE, starts_now=True), board(), wv, SUN_KO, NOW)["when"], "now")
-        self.assertEqual(stakes.weigh(step(STRANGE), board(), wv, SUN_KO, NOW, trending=500_000)["when"], "now")
+        nohist = board()
+        del nohist["waivers"]["claim_rates"]       # no league history: in-demand players are claimed now
+        self.assertEqual(stakes.weigh(step(STRANGE), nohist, stakes.week_values(nohist), SUN_KO, NOW,
+                                      trending=500_000)["when"], "now")
         self.assertEqual(stakes.weigh(step({12: 0.5, 13: 1.0}), board(), wv, SUN_KO, NOW)["when"], "now")  # gains now
         self.assertEqual(stakes.weigh(step(STRANGE), board(), wv, None, NOW)["when"], "now")    # drop not playing
 
+    def test_decision_table_and_claim_risk(self):
+        st = stakes.weigh(step(STRANGE), board(), stakes.week_values(board()), SUN_KO, NOW)
+        opts = {o["option"]: o["utility"] for o in st["options"]}
+        self.assertEqual(set(opts), {"claim now", "wait", "skip"})
+        self.assertEqual(max(opts, key=opts.get), "wait")
+        # 4 daily runs before Wednesday at 0.205 TE claims a run, his share of the interest ~26%.
+        self.assertAlmostEqual(st["p_taken"], 1 - (1 - 0.205 * 62595 / (62595 + 170073 + 5000)) ** 4, places=3)
+        hot = board()
+        hot["waivers"]["claim_rates"]["TE"] = 2.0                  # TEs fly off waivers: claim now
+        self.assertEqual(stakes.weigh(step(STRANGE), hot, stakes.week_values(hot), SUN_KO, NOW)["when"], "now")
+
+    def test_avoiding_last_counts_by_the_owners_weight(self):
+        b0 = board()
+        b0["goals"] = {"avoid_last": 0.0}
+        b1 = board()
+        b1["goals"] = {"avoid_last": 2.0}
+        self.assertGreater(stakes.week_values(b1)[12]["utility"], stakes.week_values(b0)[12]["utility"])
+        self.assertGreater(stakes.week_values(board())[12]["last"], 0)
+
     def test_not_worth_it_when_this_week_outweighs_later(self):
-        st = stakes.weigh(step({12: -4.0, 13: 0.2}), board(), stakes.week_values(board()), SUN_KO, NOW)
+        # Nothing to wait for (the drop doesn't play this week): claim now or skip.
+        st = stakes.weigh(step({12: -4.0, 13: 0.2}), board(), stakes.week_values(board()), None, NOW)
         self.assertEqual(st["verdict"], "not worth it")
+        # With a run after the drop's game, the same move just waits.
+        st = stakes.weigh(step({12: -4.0, 13: 0.2}), board(), stakes.week_values(board()), SUN_KO, NOW)
+        self.assertEqual(st["when"], "after_drop_plays")
 
     def test_weigh_plan_annotates_steps_and_skips_without_odds(self):
         b = board()
