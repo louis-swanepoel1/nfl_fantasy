@@ -78,6 +78,7 @@ Every free signal goes into one matrix per position; its weights come from what 
 - Each tab leads with the decision; details open in place. On phones the tab bar sits at the bottom, touch targets are at least 44px, and there's a light and a dark theme.
 - **This week:** matchup odds, then **Lineup vs bench**: starters, bench and IR in one list with floor–ceiling bars on a shared scale. Close calls are flagged: a bench player within 10% of the weakest starter he could replace. Tapping a row opens the player card.
 - **Waivers:** **Your moves** first, then compact target rows; returns, K, DEF, drops, league FAAB and the schedule are collapsed with one-line summaries.
+- **What I'd do** (`scripts/suggestions.py`): the first card on every tab, at most three calls, each a short action with its reason one tap away, marked do now, worth doing or good to know. It reads the finished board (lineup close calls, matchup stakes, bye cover, Your moves, trade offers and the deadline, keepers, the wrap's misses) and is hidden when a tab has nothing to say.
 - The page smoke test fails if the lineup comparison or Your moves isn't on the first screen.
 
 ## v1 (ship before Week 12's Thursday games)
@@ -142,6 +143,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
   - A keeper costs the round before the one he was drafted (or kept) in. That round survives drops and pickups by anyone; the drop-and-re-sign loophole is closed, so Caleb Douglas, drafted in round 11, is a 10th-round keeper whoever holds him.
   - An undrafted pickup costs round 7; trades carry the cost; first-rounders can't be kept.
   - A team without its pick in that round (traded away) can't keep him. Two keepers on one round need two picks there.
+  - **Trading a pick back** (`keepers.reacquire`): a player who needs a pick I've traded away is suggested only when keeping him beats the pick: his value over the pick, less what the pick costs (the pick chart × what this league has paid in pick-only trades, 1.00× in 3 trades since 2023). Caleb Williams needs a 6th: +2.2 next-season points, just worth it. Warren is not (−2.9). Pick-for-pick offers give the other side at least 95% of the chart value they give up.
   - Draft rounds are read from the draft (13); the league's `draft_rounds` setting is stale.
   - The old rule (drops reset the cost) is kept for history: it fits 47 of 51 past keepers.
   - Value = projected next-season points over replacement minus the value of the pick given up.

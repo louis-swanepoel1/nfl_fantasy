@@ -1087,7 +1087,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 kept=keepers.kept_by_season({y: s_["picks"] for y, s_ in (inp.trade_inputs or {}).get("seasons", {}).items()})
                 or None,
                 traded_picks=(inp.trade_inputs or {}).get("traded_picks"),
-                rounds=(inp.trade_inputs or {}).get("rounds"))
+                rounds=(inp.trade_inputs or {}).get("rounds"),
+                pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
+                             for t in s_.get("trades") or []])
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
     # Trades tab (scripts/trades.py): value chart, keepers, offers. Needs league odds and
@@ -1098,6 +1100,13 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
+    # "What I'd do" on each tab (scripts/suggestions.py): at most three short calls per
+    # tab, each with its reason, read from the finished board.
+    try:
+        import suggestions
+        board["suggestions"] = suggestions.suggestions(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
     return board
 
 
