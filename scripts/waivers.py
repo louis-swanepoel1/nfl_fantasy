@@ -67,6 +67,30 @@ def _ts(ms: int) -> datetime:
     return datetime.fromtimestamp(ms / 1000, timezone.utc)
 
 
+def claim_rates(tx: list[dict], sps: dict, tm: dict, weeks_done: int) -> dict:
+    """Adds a daily run at each position this season, other than the main run: waiver claims
+    processed on the other run days plus free adds (game-day adds after a run). This is how
+    likely another team is to take a player between now and a later run (stakes.claim_risk)."""
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    main = names.index(tm.get("main_day_pt") or "Wed")
+    days = [names.index(d) for d in tm.get("run_days_pt") or [] if d in names]
+    others = [d for d in days if d != main]
+    n_runs = len(others) * max(weeks_done, 1)
+    if not n_runs:
+        return {}
+    cnt = defaultdict(int)
+    for t in tx:
+        if t.get("status") != "complete" or t.get("type") not in ("waiver", "free_agent") or not t.get("status_updated"):
+            continue
+        if t["type"] == "waiver" and _ts(t["status_updated"]).astimezone(PT).weekday() == main:
+            continue
+        for pid in (t.get("adds") or {}):
+            pos = (sps.get(pid) or {}).get("position") or ("DEF" if str(pid).isalpha() else None)
+            if pos:
+                cnt[pos] += 1
+    return {pos: round(c / n_runs, 4) for pos, c in cnt.items()}
+
+
 def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
     runs = sorted({_ts(t["status_updated"]).replace(second=0, microsecond=0)
                    for t in tx if t["type"] == "waiver" and t.get("status_updated")})
@@ -1142,6 +1166,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     out = {
         "timing": tm,
+        "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
         "targets": rows[:10],

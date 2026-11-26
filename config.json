@@ -1,4 +1,10 @@
 {
   "league_id": "1313900125680054272",
-  "roster_id": 11
+  "roster_id": 11,
+  "goals": {
+    "playoffs": 1.0,
+    "title": 1.0,
+    "avoid_last": 0.5
+  },
+  "goals_note": "How waiver moves are weighed (scripts/stakes.py): a move's value = playoffs \u00d7 \u0394 playoff odds + title \u00d7 \u0394 title odds + avoid_last \u00d7 \u0394 chance of not finishing last. Raise avoid_last if missing the playoffs and avoiding last matters more."
 }

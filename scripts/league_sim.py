@@ -263,8 +263,9 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     made = [0] * T
     bye = [0] * T
     title = [0] * T
+    last = [0] * T                       # last in the regular-season standings
     seed_sum = [0.0] * T
-    my_made, my_title = [0] * n, [0] * n
+    my_made, my_title, my_last = [0] * n, [0] * n, [0] * n
     for s in range(n):
         order = sorted(teams, key=lambda t: (-wins[idx[t]][s], -pf[idx[t]][s]))
         seeds = order[:n_po]
@@ -277,9 +278,11 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
             if t not in firsts:
                 bye[i] += 1
         title[idx[champ]] += 1
+        last[idx[order[-1]]] += 1
         if my is not None:
             my_made[s] = 1 if my in seeds else 0
             my_title[s] = 1 if champ == my else 0
+            my_last[s] = 1 if order[-1] == my else 0
         if len(cache) > 200000:
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
@@ -289,7 +292,7 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
         i = idx[t]
         out["teams"][t] = {"wins": round(sum(wins[i]) / n, 2), "points_for": round(sum(pf[i]) / n, 1),
                            "playoff_prob": round(made[i] / n, 4), "bye_prob": round(bye[i] / n, 4),
-                           "title_prob": round(title[i] / n, 4),
+                           "title_prob": round(title[i] / n, 4), "last_prob": round(last[i] / n, 4),
                            "wins_now": w0[t], "losses_now": games0[t] - w0[t], "points_for_now": round(pf0[t], 2)}
     if my is not None:
         swing = []
@@ -305,7 +308,8 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
                 return round(k / (nw if want else nl), 4) if (nw if want else nl) else None
             swing.append({"week": wk["week"], "opponent": opp, "win_prob": round(nw / n, 3),
                           "playoff_if_win": cond(my_made, 1.0), "playoff_if_lose": cond(my_made, 0.0),
-                          "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0)})
+                          "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
+                          "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
         out["swing"] = swing
     return out
 

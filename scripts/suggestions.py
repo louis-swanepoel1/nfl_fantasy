@@ -344,7 +344,8 @@ def waivers_plan(b: dict) -> list[dict]:
             out.append(item(f"Claim {short(add)} in {day}'s run, drop {short(drop)} then",
                             f"Dropping {short(drop)} now costs {abs(st['pts_now']):.1f} pts in a must-win week "
                             f"({100 * st['win_now']:+.1f}% to win); {short(add)} wouldn't start until later. "
-                            f"Claim now only if he's {round(100 * st['breakeven_risk'])}%+ likely to go first.",
+                            f"About {round(100 * (st.get('p_taken') or 0))}% he's claimed first, under the "
+                            f"{round(100 * st['breakeven_risk'])}% that would make claiming now better.",
                             1, "claim_later"))
             continue
         if st.get("verdict") == "not worth it":
