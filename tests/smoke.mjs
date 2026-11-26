@@ -119,6 +119,20 @@ try {
         }
         await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = false; window.scrollTo(0, 0); });
       }
+      // "What I'd do" (board.suggestions): first card under the tab, at most 3 items, 44px rows; none when empty.
+      const tabId = { "This week": "week", "Byes": "byes", "Waivers": "waivers", "Wrap": "wrap", "League": "league", "Trades": "trades" }[tab];
+      const sg = await page.evaluate(id => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
+        .then(b => ((b.suggestions || {})[id] || []).filter(x => x && x.text).length), tabId);
+      const card = await page.$$eval(`#${tabId} > #sugg-${tabId}`, els => els.map(e => ({
+        first: e.parentElement.firstElementChild === e, n: e.querySelectorAll("details.sg").length,
+        small: [...e.querySelectorAll("details.sg > summary")].filter(s => s.getBoundingClientRect().height < 44).length })));
+      if (sg && !card.length) fail.push(`${scheme}/${tab}: "What I'd do" card missing`);
+      if (!sg && card.length) fail.push(`${scheme}/${tab}: "What I'd do" card shown with no suggestions`);
+      for (const c of card) {
+        if (!c.first) fail.push(`${scheme}/${tab}: "What I'd do" isn't the first card`);
+        if (c.n !== Math.min(sg, 3)) fail.push(`${scheme}/${tab}: "What I'd do" shows ${c.n} items, expected ${Math.min(sg, 3)}`);
+        if (c.small) fail.push(`${scheme}/${tab}: ${c.small} "What I'd do" rows under 44px`);
+      }
       const lead = { "This week": "#compare", "Waivers": "#plan", "Trades": "#trade-offers" }[tab];
       if (lead && await page.$(lead)) {
         const top = await page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY);

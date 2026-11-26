@@ -1,0 +1,632 @@
+"""What I'd do: up to three short suggestions per tab, from the board alone
+(standard library only; no new modelling, every number is already on the board).
+
+    suggestions.suggestions(board) -> {"week": [...], "byes": [...], "waivers": [...],
+                                       "trades": [...], "league": [...], "wrap": [...]}
+
+Each item: {"text": short imperative (12 words at most), "why": one sentence with
+the number behind it, "priority": 1 (act now) / 2 (worth doing) / 3 (good to know),
+"kind": what the rule is}. Most important first. A tab whose section is missing
+gets an empty list, and one failing rule never stops the others.
+
+Hook (end of model.build_board, just before `return board`, after the Trades block):
+    try:
+        import suggestions
+        board["suggestions"] = suggestions.suggestions(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+TABS = ("week", "byes", "waivers", "trades", "league", "wrap")
+MAX_ITEMS = 3
+MAX_WORDS = 12
+CLOSE = 0.9                      # a bench player within 10% of the starter he'd replace (the page's close call)
+SKILL = ("RB", "WR", "TE")
+ELIG = {"QB": {"QB", "SUPER_FLEX"}, "RB": {"RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"},
+        "WR": {"WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"}, "TE": {"TE", "FLEX", "REC_FLEX", "SUPER_FLEX"},
+        "K": {"K"}, "DEF": {"DEF"}}
+SUFFIX = {"Jr.", "Jr", "Sr.", "II", "III", "IV", "V"}
+SAST = ZoneInfo("Africa/Johannesburg")
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def short(name: str | None) -> str:
+    """Last name ("Travis Etienne Jr." -> "Etienne"; "Tampa Bay Buccaneers" -> "Buccaneers")."""
+    parts = [p for p in str(name or "?").split() if p not in SUFFIX]
+    return parts[-1] if parts else str(name or "?")
+
+
+def poss(name: str) -> str:
+    """Possessive: Pickens' / Brown's."""
+    return f"{name}'" if name.endswith("s") else f"{name}'s"
+
+
+def sast(iso: str | None) -> str | None:
+    if not iso:
+        return None
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(SAST).strftime("%a %d %b %H:%M")
+    except ValueError:
+        return None
+
+
+def pct(x) -> str:
+    if x is None:
+        return "–"
+    if 0.995 <= x < 1:
+        return ">99%"
+    if 0 < x < 0.005:
+        return "<1%"
+    return f"{round(100 * x)}%"
+
+
+def item(text: str, why: str, priority: int, kind: str) -> dict:
+    words = text.split()
+    if len(words) > MAX_WORDS:
+        text = " ".join(words[:MAX_WORDS])
+    why = why.strip()
+    if why and why[-1] not in ".!?":
+        why += "."
+    return {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind}
+
+
+def top(items: list[dict]) -> list[dict]:
+    """Most important first (priority, then the order the rules ran), at most MAX_ITEMS."""
+    seen, out = set(), []
+    for x in sorted((x for x in items if x), key=lambda x: x["priority"]):
+        if x["text"] in seen:
+            continue
+        seen.add(x["text"])
+        out.append(x)
+    return out[:MAX_ITEMS]
+
+
+def _run(rules, board) -> list[dict]:
+    out = []
+    for r in rules:
+        try:
+            got = r(board)
+        except Exception:  # noqa: BLE001 - one broken rule must not hide the others
+            continue
+        out += [g for g in (got if isinstance(got, list) else [got]) if g]
+    return top(out)
+
+
+def num(x) -> float | None:
+    try:
+        return None if x is None else float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------------------
+# This week
+# ---------------------------------------------------------------------------
+def _week_parts(b: dict):
+    players = b.get("players") or []
+    P = {p.get("id"): p for p in players}
+    lineup = [(l.get("slot"), P.get(l.get("player_id"))) for l in b.get("lineup") or []]
+    started = {p["id"] for _, p in lineup if p}
+    current = {p["id"] for p in players if p.get("slot") not in ("BN", "IR", None)}
+    return players, P, lineup, started, current
+
+
+def week_lineup(b: dict) -> list[dict]:
+    """Lineup changes from what's set in Sleeper (the page's 'Start: benched in
+    Sleeper' / 'Sit: starting in Sleeper' chips), paired by position."""
+    players, P, lineup, started, current = _week_parts(b)
+    if not lineup:
+        return []
+    ins = [P[i] for i in started - current if i in P]
+    outs = [P[i] for i in current - started if i in P]
+    ins.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
+    out = []
+    for p in ins:
+        mate = next((q for q in outs if q.get("pos") == p.get("pos")), None) or \
+            next((q for q in outs if ELIG.get(q.get("pos"), set()) & ELIG.get(p.get("pos"), set())), None)
+        a = num(p.get("exp_pts"))
+        if mate:
+            outs.remove(mate)
+            m = num(mate.get("exp_pts"))
+            why = (f"{short(p['name'])} projects {a:.1f} vs {m:.1f} for {short(mate['name'])}; "
+                   f"{'he is out' if (mate.get('injury') or {}).get('status') in ('Out', 'IR', 'Doubtful') else 'set it in Sleeper before his lock'}"
+                   if a is not None and m is not None else "Our lineup starts him; set it in Sleeper")
+            out.append(item(f"Start {short(p['name'])} over {short(mate['name'])}", why, 1, "lineup"))
+        else:
+            out.append(item(f"Start {short(p['name'])}: he's benched in Sleeper",
+                            f"He projects {a:.1f} in our lineup" if a is not None else "Our lineup starts him", 1, "lineup"))
+    for q in outs:
+        out.append(item(f"Bench {short(q['name'])}: our lineup sits him",
+                        f"He's starting in Sleeper but projects {num(q.get('exp_pts')) or 0:.1f}", 1, "lineup"))
+    return out
+
+
+def week_late_swap(b: dict) -> list[dict]:
+    out = []
+    for s in b.get("late_swap") or []:
+        if not s.get("in_suggested_lineup", True):
+            continue
+        bk = s.get("backup") or {}
+        if bk.get("name"):
+            text = f"Questionable {short(s.get('name'))}: {short(bk['name'])} is your late swap"
+            why = (f"{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
+                   f"({s.get('hours_after_first_lock', '?')}h after the first lock); inactives ~{s.get('inactives_sast') or '?'}, "
+                   f"then {short(bk['name'])} ({bk.get('kickoff_sast') or '?'}) can take his {bk.get('slot') or 'slot'}")
+        else:
+            text = f"Questionable {short(s.get('name'))}: no later backup on your bench"
+            why = s.get("text") or "Decide before the first lock"
+        out.append(item(text, why, 1, "late_swap"))
+    return out
+
+
+def week_close_calls(b: dict) -> list[dict]:
+    """A bench player within 10% of the weakest starter he could replace (the page's rule)."""
+    players, P, lineup, started, current = _week_parts(b)
+    starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None]
+    out = []
+    for p in players:
+        e = num(p.get("exp_pts"))
+        if p.get("id") in started or p.get("slot") == "IR" or p.get("on_ir") or e is None or e <= 0:
+            continue
+        pool = [(sl, s) for sl, s in starters if sl in ELIG.get(p.get("pos"), set())]
+        if not pool:
+            continue
+        sl, w = min(pool, key=lambda x: num(x[1]["exp_pts"]))
+        we = num(w["exp_pts"])
+        if we and we > 0 and e >= CLOSE * we:
+            later = None
+            if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
+                later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
+            out.append((we - e, item(
+                f"Close call at {sl}: {short(w['name'])} or {short(p['name'])}",
+                f"{short(w['name'])} {we:.1f} vs {short(p['name'])} {e:.1f} projected ({(e / we - 1) * 100:+.0f}%)"
+                + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
+                   if later else "; check news before the lock"), 2, "close_call")))
+    out.sort(key=lambda x: x[0])
+    return [x[1] for x in out[:1]]
+
+
+def week_risks(b: dict) -> list[dict]:
+    """Starters with a high flag or a real chance of not playing (not already a late swap)."""
+    players, P, lineup, started, current = _week_parts(b)
+    swapped = {s.get("player_id") for s in b.get("late_swap") or []}
+    out = []
+    for sl, p in lineup:
+        if not p or p["id"] in swapped:
+            continue
+        pp = num(p.get("p_play"))
+        st = (p.get("injury") or {}).get("status")
+        high = [f for f in p.get("flags") or [] if f.get("level") == "high" and f.get("code") not in ("injury", "bye")]
+        if high:
+            f = high[0]
+            out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
+                            f.get("text") or "Flagged high on the board", 2, "risk"))
+        elif pp is not None and pp < 0.85:
+            out.append(item(f"Check news on {short(p['name'])} before his lock",
+                            f"{round(pp * 100)}% to play{f' ({st})' if st else ''}; "
+                            f"healthy he projects {num(p.get('healthy_pts')) or 0:.1f}", 2, "risk"))
+    return out[:1]
+
+
+def week_matchup(b: dict) -> list[dict]:
+    m = b.get("matchup") or {}
+    wp = num(m.get("win_prob"))
+    if wp is None:
+        return []
+    opp = m.get("opponent") or "your opponent"
+    sw = next((s for s in (b.get("league_odds") or {}).get("swing") or [] if s.get("week") == b.get("week")), None)
+    stakes = (f"; playoffs {pct(sw.get('playoff_if_win'))} with a win, {pct(sw.get('playoff_if_lose'))} with a loss"
+              if sw and sw.get("playoff_if_win") is not None else "")
+    my, th = num(m.get("my_mean")), num(m.get("their_mean"))
+    proj = f"{my:.1f} vs {th:.1f} projected" if my is not None and th is not None else "projected"
+    if 0.4 <= wp <= 0.6:
+        text = f"Coin flip vs {opp}: {round(wp * 100)}% to win"
+    elif wp > 0.6:
+        text = f"Favoured vs {opp}: {round(wp * 100)}% to win"
+    else:
+        text = f"Underdog vs {opp}: {round(wp * 100)}% to win"
+    pr = 2 if sw and (sw.get("playoff_if_win") or 0) - (sw.get("playoff_if_lose") or 0) >= 0.3 else 3
+    return [item(text, f"{proj}{stakes}", pr, "matchup")]
+
+
+# ---------------------------------------------------------------------------
+# Byes and playoffs
+# ---------------------------------------------------------------------------
+def byes_clashes(b: dict) -> list[dict]:
+    by = b.get("byes") or {}
+    out = []
+    for c in by.get("clashes") or []:
+        names = [short(n) for n in c.get("players") or []]
+        out.append(item(f"Plan Week {c.get('week')}: {' and '.join(names[:3])} share a bye",
+                        f"{len(names)} starters out the same week; line up cover before then on waivers", 1, "bye_clash"))
+    return out
+
+
+def byes_single(b: dict) -> list[dict]:
+    """A single starter's bye in the next three weeks, with the bench player who covers it."""
+    by = b.get("byes") or {}
+    week = b.get("week")
+    if not by.get("rows") or week is None:
+        return []
+    clash_weeks = {c.get("week") for c in by.get("clashes") or []}
+    P = {p.get("id"): p for p in b.get("players") or []}
+    starters = {l.get("player_id") for l in b.get("lineup") or []}
+    out = []
+    for r in by["rows"]:
+        if not r.get("starter") or r.get("pos") in ("K", "DEF"):
+            continue
+        for c in r.get("cells") or []:
+            w = c.get("week")
+            if not c.get("bye") or w in clash_weeks or w is None or not (week < w <= week + 3):
+                continue
+            pos = r.get("pos")
+            cover = []
+            for p in P.values():
+                if p.get("id") in starters or p.get("id") == r.get("player_id") or p.get("slot") == "IR" or p.get("on_ir"):
+                    continue
+                if not (ELIG.get(p.get("pos"), set()) & ELIG.get(pos, set())):
+                    continue
+                v = num(((p.get("ros") or {}).get("weekly") or {}).get(str(w)))
+                if v is not None:
+                    cover.append((v, p))
+            cover.sort(key=lambda x: -x[0])
+            why = (f"{short(cover[0][1]['name'])} projects {cover[0][0]:.1f} that week as the fill-in"
+                   if cover else "No bench player can fill his slot that week: look on waivers")
+            out.append(item(f"Week {w}: cover {poss(short(r.get('name')))} bye", why, 2 if cover else 1, "bye"))
+    return out[:1]
+
+
+def byes_playoffs(b: dict) -> list[dict]:
+    """Starters whose Weeks 15-17 projections run furthest above / below their
+    other remaining weeks (players[].ros.weekly)."""
+    if not (b.get("byes") or {}).get("rows"):
+        return []
+    starters = {l.get("player_id") for l in b.get("lineup") or []}
+    rows = []
+    for p in b.get("players") or []:
+        if p.get("id") not in starters:
+            continue
+        wk = (p.get("ros") or {}).get("weekly") or {}
+        po = [num(v) for w, v in wk.items() if int(w) in (15, 16, 17) and v is not None]
+        reg = [num(v) for w, v in wk.items() if int(w) < 15 and v is not None]
+        if len(po) >= 2 and reg and sum(reg) > 0:
+            rows.append((sum(po) / len(po) / (sum(reg) / len(reg)) - 1, p, sum(po) / len(po), sum(reg) / len(reg)))
+    if len(rows) < 2:
+        return []
+    rows.sort(key=lambda x: -x[0])
+    (g, gp, gv, gr), (bd, bp, bv, br) = rows[0], rows[-1]
+    out = []
+    if g >= 0.05:
+        out.append(item(f"Playoff schedule favours {short(gp['name'])} ({g * 100:+.0f}%)",
+                        f"{gv:.1f} a game projected in Weeks 15–17 vs {gr:.1f} before them", 3, "playoffs"))
+    if bd <= -0.05:
+        out.append(item(f"Playoff schedule hurts {short(bp['name'])} ({bd * 100:+.0f}%)",
+                        f"{bv:.1f} a game projected in Weeks 15–17 vs {br:.1f} before them; "
+                        f"look for a playoff replacement", 2 if bd <= -0.1 else 3, "playoffs"))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Waivers
+# ---------------------------------------------------------------------------
+def waivers_plan(b: dict) -> list[dict]:
+    w = b.get("waivers") or {}
+    plan = w.get("plan") if isinstance(w.get("plan"), dict) else None
+    if plan is None:
+        return []
+    steps = sorted((s for s in plan.get("steps") or [] if s.get("fallback_of") is None),
+                   key=lambda s: s.get("order") or 0)
+    if not steps:
+        skipped = plan.get("skipped") or []
+        hold = [a.get("text") for k in ("kicker", "defense") for a in ((w.get(k) or {}).get("advice") or [])
+                if a.get("kind") == "hold"]
+        why = ("No free agent beats your weakest RB/WR/TE by 0.5+ points a week"
+               + (f"; {skipped[0][0].lower() + skipped[0][1:]}" if skipped else "")
+               + (f"; K and DEF hold: {', '.join(short(h.split(':')[0].replace('Keep ', '')) for h in hold)}" if hold else ""))
+        return [item("Nothing worth claiming this week", why, 3, "waivers_none")]
+    out = []
+    for s in steps[:2]:
+        add = (s.get("add") or {}).get("name")
+        drop = (s.get("drop") or {}).get("name")
+        imp = s.get("importance") or {}
+        now = s.get("kind") == "now"
+        if now:
+            text = f"Add {short(add)} now, drop {short(drop)}" if drop else f"Add {short(add)} now"
+        else:
+            text = (f"Claim {short(add)} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
+                    else f"Claim {short(add)} for ${s.get('bid', 0):g}")
+        bits = []
+        if imp.get("class"):
+            bits.append(f"{imp['class'][0].upper() + imp['class'][1:]}")
+        if num(s.get("gain_week")) is not None:
+            bits.append(f"{s['gain_week']:+.1f} this week")
+        if num(s.get("gain_ros")) is not None:
+            bits.append(f"{s['gain_ros']:+.1f} a week rest of season")
+        if not now and num(s.get("likely")) is not None:
+            bits.append(f"likely winning bid ${s['likely']:g}")
+        out.append(item(text, ", ".join(bits) or (s.get("why") or ""), 1, "claim"))
+    return out
+
+
+def waivers_timing(b: dict) -> list[dict]:
+    t = (b.get("waivers") or {}).get("timing") or {}
+    nxt = t.get("next_run_sast") or sast(t.get("next_run_utc"))
+    if not nxt:
+        return []
+    if t.get("daily"):
+        why = ("Daily runs at 07:00 Pacific; on a player's game day he's a free add after that day's run "
+               "until his kickoff")
+    else:
+        why = (f"Main run {t.get('next_main_run_sast') or '?'} SAST; dropped players wait "
+               f"{t.get('clear_days', 1)} day on waivers")
+    return [item(f"Next waiver run: {nxt} SAST", why, 3, "timing")]
+
+
+def waivers_kdef(b: dict) -> list[dict]:
+    """A K/DEF stream or switch the claim plan doesn't already cover."""
+    w = b.get("waivers") or {}
+    planned = {(s.get("add") or {}).get("id") for s in ((w.get("plan") or {}).get("steps") or [])} \
+        if isinstance(w.get("plan"), dict) else set()
+    out = []
+    for key, lab in (("defense", "DEF"), ("kicker", "K")):
+        for a in (w.get(key) or {}).get("advice") or []:
+            if a.get("kind") in ("stream", "pivot") and a.get("player_id") not in planned:
+                cand = next((c for c in (w.get(key) or {}).get(a["kind"] if a["kind"] == "stream" else "pivot") or []
+                             if c.get("player_id") == a.get("player_id")), {})
+                verb = "Stream" if a["kind"] == "stream" else "Switch to"
+                out.append(item(f"{verb} {short(cand.get('name') or a.get('player_id'))} at {lab}", a.get("text") or "",
+                                2, f"{lab.lower()}_{a['kind']}"))
+    return out[:1]
+
+
+# ---------------------------------------------------------------------------
+# Trades
+# ---------------------------------------------------------------------------
+def _names(side: list[dict]) -> str:
+    out = []
+    for x in side or []:
+        if x.get("kind") == "pick":
+            out.append(f"a {x.get('name', '').split(' round ')[0]} {_ord(x.get('round'))}" if x.get("round") else "a pick")
+        elif x.get("kind") == "faab":
+            out.append(f"${num(x.get('amount')) or 0:g} FAAB")
+        else:
+            out.append(short(x.get("name")))
+    return " + ".join(out) or "nothing"
+
+
+def _ord(n) -> str:
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return "pick"
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def trades_deadline(b: dict) -> list[dict]:
+    T = b.get("trades") or {}
+    dl, wk = T.get("deadline_week"), b.get("week")
+    if not dl or wk is None or wk > dl or wk < dl - 1:
+        return []
+    acc = sast(T.get("accept_by_utc"))
+    lock = sast(T.get("deadline_utc"))
+    if acc:
+        return [item(f"Get trades accepted by {acc} SAST",
+                     f"Week {dl} is the last trade week: Sleeper locks at its last game (~{lock} SAST) after a review",
+                     1, "deadline")]
+    note = (T.get("deadline_note") or "Trades lock after it").split(". ")[0]
+    return [item(f"Week {dl} is the last trade week", note, 1, "deadline")]
+
+
+def _best_offer(T: dict):
+    best = None
+    for t in T.get("targets") or []:
+        for o in t.get("offers") or []:
+            if num(o.get("my_gain")) is not None and (best is None or o["my_gain"] > best[0]["my_gain"]):
+                best = (o, t.get("player") or {})
+    return best
+
+
+def _fav_why(o: dict, partner: str) -> str:
+    fav = {"you": "favours you", "them": f"favours {partner}", "even": "about even"}.get(o.get("favours"), "")
+    bits = [f"{num(o.get('my_gain')) or 0:+.1f} for you"]
+    if num(o.get("my_ros")) is not None and num(o.get("my_keeper")) is not None:
+        bits[0] += f" ({o['my_ros']:+.1f} this season, {o['my_keeper']:+.1f} keeper)"
+    bits.append(f"{num(o.get('their_gain')) or 0:+.1f} for them")
+    return f"With {partner}: " + ", ".join(bits) + (f"; {fav}" if fav else "")
+
+
+def trades_offers(b: dict) -> list[dict]:
+    T = b.get("trades") or {}
+    out = []
+    bo = _best_offer(T)
+    if bo and bo[0]["my_gain"] > 0:
+        o, p = bo
+        partner = p.get("owner_name") or "them"
+        out.append((o["my_gain"], item(f"Offer {_names(o.get('give'))} for {_names(o.get('get'))}",
+                                       _fav_why(o, partner), 1 if o["my_gain"] >= 5 else 2, "target_offer")))
+    ideas = [d for d in T.get("ideas") or [] if not d.get("acquire_pick") and (num(d.get("my_gain")) or 0) > 0]
+    if ideas:
+        d = max(ideas, key=lambda d: d["my_gain"])
+        partner = (d.get("partner") or {}).get("name") or "them"
+        out.append((d["my_gain"], item(f"Offer {_names(d.get('give'))} for {_names(d.get('get'))}",
+                                       _fav_why(d, partner), 1 if d["my_gain"] >= 5 else 2, "trade_idea")))
+    out.sort(key=lambda x: -x[0])
+    if len(out) > 1:
+        out[1][1]["priority"] = 3          # the runner-up only fills a spare slot
+    return [x[1] for x in out]
+
+
+def _reacquire_list(b: dict) -> list[dict]:
+    return (b.get("trades") or {}).get("reacquire") or (b.get("keepers") or {}).get("reacquire") or []
+
+
+def trades_keeper_pick(b: dict) -> list[dict]:
+    out = []
+    for q in _reacquire_list(b):
+        if not q.get("worth"):
+            continue
+        kept = [p for p in q.get("players") or [] if p.get("id") in (q.get("keep") or [])] or (q.get("players") or [])[:1]
+        if not kept:
+            continue
+        o = _ord(q.get("round"))
+        an = "an" if o.startswith(("8", "11", "18")) else "a"
+        names = " and ".join(short(p["name"]) for p in kept)
+        offer = next(iter(q.get("offers") or []), None)
+        why = (f"{short(kept[0]['name'])} as {an} {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick; "
+               f"{an} {o} costs about {q.get('cost', 0):.1f} ({q.get('holders_text')})"
+               + (f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else ""))
+        T = b.get("trades") or {}
+        open_ = T.get("deadline_week") and b.get("week") is not None and b["week"] <= T["deadline_week"]
+        pr = 1 if open_ else 2
+        if not open_:
+            why += "; trades reopen after the season, before keepers are due"
+        # The best trade suggestion sends him away: then the pick isn't needed.
+        bt = _best_trade(T)
+        gone = [p for p in kept if bt and p.get("name") in {x.get("name") for x in bt.get("give") or []}]
+        if gone:
+            why += f"; skip it if you make the trade above, which sends {short(gone[0]['name'])} away"
+            pr = 2
+        pick = f"a {q['season']} {o}" if q.get("season") else f"{an} {o}"
+        out.append(item(f"Trade for {pick} to keep {names}",
+                        why, pr, "keeper_pick"))
+    return out[:1]
+
+
+def _best_trade(T: dict) -> dict | None:
+    """The trade trades_offers leads with (the bigger gain of the best target offer and the best idea)."""
+    cands = [o for t in T.get("targets") or [] for o in t.get("offers") or []]
+    cands += [d for d in T.get("ideas") or [] if not d.get("acquire_pick")]
+    cands = [o for o in cands if (num(o.get("my_gain")) or 0) > 0]
+    return max(cands, key=lambda o: o["my_gain"]) if cands else None
+
+
+# ---------------------------------------------------------------------------
+# League
+# ---------------------------------------------------------------------------
+def league_odds(b: dict) -> list[dict]:
+    L = b.get("league_odds") or {}
+    me = next((t for t in L.get("teams") or [] if t.get("me")), None)
+    if not me:
+        return []
+    sw = sorted(L.get("swing") or [], key=lambda s: s.get("week") or 99)
+    s0 = sw[0] if sw else None
+    if s0 and s0.get("playoff_if_win") is not None and s0.get("playoff_if_lose") is not None:
+        d = s0["playoff_if_win"] - s0["playoff_if_lose"]
+        opp = s0.get("opponent_name") or f"Roster {s0.get('opponent')}"
+        big = max(sw, key=lambda s: (s.get("playoff_if_win") or 0) - (s.get("playoff_if_lose") or 0))
+        text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 else
+                f"Week {s0.get('week')} vs {opp} swings your playoff odds")
+        why = (f"Playoffs {pct(s0['playoff_if_win'])} with a win, {pct(s0['playoff_if_lose'])} with a loss "
+               f"(now {pct(me.get('playoff_prob'))}, #{me.get('rank_now', '?')}; {pct(s0.get('win_prob'))} to win)")
+        if big is not s0 and (big.get("playoff_if_win") or 0) - (big.get("playoff_if_lose") or 0) > d + 0.05:
+            why += f"; Week {big.get('week')} swings it more"
+        return [item(text, why, 1 if d >= 0.3 else 2, "swing")]
+    return [item(f"Playoff odds {pct(me.get('playoff_prob'))}, title {pct(me.get('title_prob'))}",
+                 f"You're #{me.get('rank_now', '?')} with {me.get('wins', 0):.1f} projected wins", 2, "odds")]
+
+
+def league_keepers(b: dict) -> list[dict]:
+    K = b.get("keepers") or {}
+    mine = {x.get("id"): x for x in K.get("mine") or []}
+    best = [mine[i] for i in K.get("best") or [] if i in mine]
+    out = []
+    rq = next((q for q in _reacquire_list(b) if q.get("worth")), None)
+    if best:
+        names = " and ".join(f"{short(x['name'])} (rd {x.get('cost_round')})" for x in best)
+        why = "; ".join(f"{short(x['name'])} {num(x.get('value')) or 0:+.1f} over his pick" for x in best)
+        if len(best) < (K.get("keep") or 2):
+            why += "; no one else beats the pick he'd cost"
+        if rq:
+            why += f"; with a {_ord(rq['round'])} traded back, {short(rq['players'][0]['name'])} too"
+        out.append(item(f"Keepers for {K.get('season', 'next season')}: {names}", why, 2, "keepers"))
+    elif rq:
+        out.append(item(f"Keeper: {short(rq['players'][0]['name'])}, if you trade for a {_ord(rq['round'])}",
+                        rq.get("text") or "", 2, "keepers"))
+    elif K.get("mine"):
+        out.append(item("No keeper beats the pick he'd cost", "Every keepable player is worth less than his pick",
+                        3, "keepers"))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Wrap
+# ---------------------------------------------------------------------------
+def wrap_result(b: dict) -> list[dict]:
+    w = b.get("wrap") or {}
+    L = w.get("lineup") or {}
+    bench = num(L.get("left_on_bench"))
+    if bench is None or L.get("started_points") is None:
+        return []
+    res = (f"{'Won' if L.get('result') == 'won' else 'Lost' if L.get('result') == 'lost' else 'Scored'} "
+           f"{L['started_points']:.1f}–{num(L.get('opponent_points')) or 0:.1f}"
+           + (f" vs {L['opponent']}" if L.get("opponent") else ""))
+    scen = next((s for s in w.get("scenarios") or [] if s.startswith("Starting")), None)
+    if bench >= 5:
+        return [item(f"Week {w.get('week')}: {bench:.1f} points left on your bench",
+                     f"{res}; the best lineup scored {num(L.get('best_points')) or 0:.1f}"
+                     + (f"; {scen[0].lower() + scen[1:].rstrip('.')}" if scen else ""), 2, "wrap_bench")]
+    return [item(f"Week {w.get('week')}: your lineup was close to the best", f"{res}; {bench:.1f} left on the bench",
+                 3, "wrap_bench")]
+
+
+def wrap_lesson(b: dict) -> list[dict]:
+    """The biggest miss among my starters with something to watch, by the size of the miss."""
+    w = b.get("wrap") or {}
+    rows = [p for p in w.get("players") or [] if p.get("started") and (p.get("lesson") or {}).get("watch")
+            and num((p.get("lesson") or {}).get("miss")) is not None]
+    if not rows:
+        return []
+    p = max(rows, key=lambda p: abs(p["lesson"]["miss"]))
+    les = p["lesson"]
+    return [item(f"Lesson: {short(p['name'])} missed by {abs(les['miss']):.1f} ({les.get('reason')})",
+                 f"{les.get('text', '').rstrip('.')}; {les['watch'][0].lower() + les['watch'][1:]}", 2, "wrap_lesson")]
+
+
+def wrap_challengers(b: dict) -> list[dict]:
+    c = (b.get("wrap") or {}).get("challengers") or {}
+    out = []
+    for p in c.get("promotions") or []:
+        out.append(item(f"Promote {p.get('to')} at {p.get('pos')}",
+                        f"It beat {p.get('from')} by more than 2 SE this season: apply with challengers.py --apply",
+                        1, "promote"))
+    watch = [r for r in c.get("table") or [] if r.get("watch") and not r.get("eligible")]
+    if watch:
+        r = max(watch, key=lambda r: num(r.get("gain_pct")) or 0)
+        out.append(item(f"On watch: {r.get('challenger')} at {r.get('pos')}",
+                        f"{num(r.get('gain_pct')) or 0:+.2f}% ± {num(r.get('se_pct')) or 0:.2f}% so far (z {num(r.get('z')) or 0:.1f});"
+                        f" promotion needs 2 SE and 0.5%", 3, "watch"))
+    warn = ((b.get("wrap") or {}).get("scorecard") or {}).get("warnings") or []
+    if warn and not out:
+        x = warn[0]
+        out.append(item(f"Scorecard: {x.get('pos')} projections run off", x.get("message") or "", 3, "scorecard"))
+    return out[:2]
+
+
+RULES = {
+    "week": [week_lineup, week_late_swap, week_close_calls, week_risks, week_matchup],
+    "byes": [byes_clashes, byes_single, byes_playoffs],
+    "waivers": [waivers_plan, waivers_kdef, waivers_timing],
+    "trades": [trades_deadline, trades_offers, trades_keeper_pick],
+    "league": [league_odds, league_keepers],
+    "wrap": [wrap_result, wrap_lesson, wrap_challengers],
+}
+
+
+def suggestions(board: dict) -> dict:
+    """{tab: [up to 3 suggestions]} for every tab (empty when its section is missing)."""
+    board = board or {}
+    return {tab: _run(RULES[tab], board) for tab in TABS}
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    from pathlib import Path
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "data" / "board.json")
+    print(json.dumps(suggestions(json.loads(path.read_text())), indent=1, ensure_ascii=False))

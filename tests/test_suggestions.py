@@ -1,0 +1,305 @@
+"""Offline tests for the "What I'd do" suggestions (scripts/suggestions.py). No network."""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import suggestions as SG  # noqa: E402
+
+
+def pl(pid, name, pos, slot, pts, ko="2026-11-29T18:00:00Z", status=None, p_play=1.0, weekly=None, flags=None):
+    return {"id": pid, "name": name, "pos": pos, "slot": slot, "exp_pts": pts, "healthy_pts": pts, "p_play": p_play,
+            "kickoff_utc": ko, "injury": {"status": status}, "flags": flags or [], "on_ir": slot == "IR",
+            "ros": {"weekly": weekly or {str(w): pts for w in range(12, 18)}}}
+
+
+def board() -> dict:
+    players = [
+        pl("qb", "Caleb Williams", "QB", "QB", 22.8),
+        pl("rb", "Chase Brown", "RB", "RB", 14.7),
+        pl("wr1", "George Pickens", "WR", "WR", 13.5, weekly={"12": 15.1, "13": 13.2, "14": None, "15": 13.5,
+                                                              "16": 14.3, "17": 15.8}),
+        pl("wr2", "Rome Odunze", "WR", "WR", 12.3),
+        pl("te", "Chig Okonkwo", "TE", "TE", 8.8),
+        pl("fx1", "DeVonta Smith", "WR", "FLEX", 12.1),
+        pl("fx2", "Ladd McConkey", "WR", "FLEX", 9.7, ko="2026-11-29T21:05:00Z"),
+        pl("k", "Jake Bates", "K", "K", 8.7),
+        pl("d", "Cleveland Browns", "DEF", "DEF", 8.9, weekly={"12": 8.9, "13": 4.7, "14": 6.9, "15": 6.7, "16": 8.0,
+                                                               "17": 8.4}),
+        pl("bn1", "Travis Etienne Jr.", "RB", "BN", 9.6, weekly={str(w): 11.9 for w in range(12, 18)}),
+        pl("bn2", "Tyler Warren", "TE", "BN", 7.0),
+        pl("ir", "De'Zhaun Stribling", "WR", "IR", 0.0),
+    ]
+    lineup = [{"slot": s, "player_id": i} for s, i in (("QB", "qb"), ("RB", "rb"), ("WR", "wr1"), ("WR", "wr2"),
+                                                        ("TE", "te"), ("FLEX", "fx1"), ("FLEX", "fx2"), ("K", "k"),
+                                                        ("DEF", "d"))]
+    rows = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "starter": p["slot"] not in ("BN", "IR"),
+             "cells": [{"week": w, "bye": (p["id"] == "wr1" and w == 14), "opp": "X"} for w in range(12, 18)]}
+            for p in players]
+    return {
+        "week": 12, "season": 2026, "team": {"name": "Questionable at Best", "roster_id": 11},
+        "players": players, "lineup": lineup, "late_swap": [],
+        "byes": {"weeks": list(range(12, 18)), "rows": rows, "clashes": []},
+        "matchup": {"win_prob": 0.48, "my_mean": 122.8, "their_mean": 123.9, "opponent": "Joshank Redemption"},
+        "league_odds": {"teams": [{"roster_id": 11, "me": True, "playoff_prob": 0.30, "title_prob": 0.06, "rank_now": 9,
+                                   "wins": 12.7}],
+                        "swing": [{"week": 12, "opponent": 2, "opponent_name": "Joshank Redemption", "win_prob": 0.45,
+                                   "playoff_if_win": 0.57, "playoff_if_lose": 0.09},
+                                  {"week": 13, "opponent": 8, "opponent_name": "O-Bijan Kenobi", "win_prob": 0.37,
+                                   "playoff_if_win": 0.58, "playoff_if_lose": 0.14}]},
+        "waivers": {"timing": {"daily": True, "next_run_sast": "Thu 26 Nov 17:06", "next_run_utc": "2026-11-26T15:06:00Z"},
+                    "plan": {"steps": [], "skipped": []},
+                    "kicker": {"advice": [{"kind": "hold", "text": "Keep Jake Bates: no free agent is clearly better"}]},
+                    "defense": {"advice": [{"kind": "hold", "text": "Keep Cleveland Browns: no free agent is clearly better"}]}},
+        "keepers": {"season": 2027, "keep": 2, "best": ["TB"],
+                    "mine": [{"id": "TB", "name": "Tampa Bay Buccaneers", "cost_round": 7, "value": 1.2}]},
+        "trades": {"deadline_week": 12, "deadline_utc": "2026-12-01T04:45:00+00:00",
+                   "accept_by_utc": "2026-11-30T04:45:00+00:00",
+                   "deadline_note": "Week 12 is the last trade week: Sleeper locks trades when Week 12's last game ends.",
+                   "targets": [{"player": {"name": "Caleb Douglas", "owner_name": "Skattle Ranch"}, "offers": [
+                       {"give": [{"kind": "player", "name": "Chase Brown"}, {"kind": "player", "name": "DeVonta Smith"}],
+                        "get": [{"kind": "player", "name": "Caleb Douglas"}], "my_gain": 3.2, "my_ros": 2.2,
+                        "my_keeper": 0.9, "their_gain": -2.7, "favours": "you"}]}],
+                   "ideas": [{"give": [{"kind": "player", "name": "Jayden Daniels"}, {"kind": "player", "name": "Ladd McConkey"}],
+                              "get": [{"kind": "player", "name": "Jonah Coleman"}], "my_gain": 22.0, "my_ros": 10.8,
+                              "my_keeper": 11.2, "their_gain": -0.5, "favours": "you",
+                              "partner": {"roster": 4, "name": "Brown's Recovery Centre"}},
+                             {"give": [{"kind": "player", "name": "Jayden Daniels"}], "acquire_pick": 6,
+                              "get": [{"kind": "pick", "round": 6, "name": "2027 round 6"}], "my_gain": 1.5,
+                              "their_gain": 30.0, "favours": "them", "partner": {"roster": 2, "name": "Joshank Redemption"}}],
+                   "reacquire": [{"round": 6, "season": 2027, "worth": True, "keep": ["qb"], "cost": 14.8, "gain": 2.2,
+                                  "holders_text": "Brown's Recovery Centre holds two",
+                                  "players": [{"id": "qb", "name": "Caleb Williams", "keeper_value": 2.2},
+                                              {"id": "bn2", "name": "Tyler Warren", "keeper_value": -2.9}],
+                                  "offers": [{"partner": "Joshank Redemption", "give": ["Jayden Daniels"], "my_gain": 1.5}]},
+                                 {"round": 11, "season": 2027, "worth": False, "keep": [], "cost": 9.9, "gain": None,
+                                  "players": [{"id": "k", "name": "Jake Bates", "keeper_value": -3.1}]}]},
+        "wrap": {"week": 11, "lineup": {"started_points": 91.46, "best_points": 116.74, "left_on_bench": 25.3,
+                                        "opponent_points": 124.4, "opponent": "Tee'z Nuts", "result": "lost"},
+                 "scenarios": ["Starting Ladd McConkey instead of Ryan Flournoy (WR) would have added 18.6 points."],
+                 "players": [{"name": "Ryan Flournoy", "started": True,
+                              "lesson": {"miss": -9.4, "reason": "role change", "text": "Target share 3% vs 12%.",
+                                         "watch": "His role shrank: check the depth chart."}},
+                             {"name": "Jake Bates", "started": True,
+                              "lesson": {"miss": -1.0, "reason": "close to projection", "text": "Close.", "watch": ""}}],
+                 "challengers": {"promotions": [], "table": [
+                     {"pos": "TE", "challenger": "own_split", "gain_pct": 1.82, "se_pct": 1.83, "z": 1.0, "watch": True,
+                      "eligible": False}]}},
+    }
+
+
+def texts(items):
+    return [x["text"] for x in items]
+
+
+class Contract(unittest.TestCase):
+    def test_shape_and_limits(self):
+        out = SG.suggestions(board())
+        self.assertEqual(set(out), set(SG.TABS))
+        for tab, items in out.items():
+            self.assertLessEqual(len(items), 3, tab)
+            self.assertEqual([x["priority"] for x in items], sorted(x["priority"] for x in items), tab)
+            for x in items:
+                self.assertEqual(set(x), {"text", "why", "priority", "kind"})
+                self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS, x["text"])
+                self.assertIn(x["priority"], (1, 2, 3))
+                self.assertTrue(x["why"].endswith((".", "!", "?")), x["why"])
+        json.dumps(out)
+
+    def test_missing_sections_give_empty_lists(self):
+        out = SG.suggestions({})
+        self.assertEqual(out, {t: [] for t in SG.TABS})
+        self.assertEqual(SG.suggestions(None), {t: [] for t in SG.TABS})
+        b = board()
+        for k in ("byes", "waivers", "trades", "keepers", "league_odds", "wrap", "matchup"):
+            b.pop(k)
+        out = SG.suggestions(b)
+        for t in ("byes", "waivers", "trades", "league", "wrap"):
+            self.assertEqual(out[t], [], t)
+        self.assertTrue(out["week"])            # the lineup still has a close call
+
+    def test_broken_section_does_not_crash(self):
+        b = board()
+        b["players"][0] = {"id": "qb", "exp_pts": "garbage"}
+        b["waivers"]["plan"] = {"steps": [{"order": "x", "add": None}]}
+        b["trades"]["targets"] = [{"offers": [{"my_gain": None}]}]
+        b["wrap"]["lineup"] = {"left_on_bench": "?"}
+        out = SG.suggestions(b)
+        self.assertEqual(set(out), set(SG.TABS))
+
+    def test_at_most_three(self):
+        b = board()
+        b["byes"]["clashes"] = [{"week": w, "players": ["A B", "C D"]} for w in (13, 14, 15, 16)]
+        self.assertEqual(len(SG.suggestions(b)["byes"]), 3)
+
+
+class Week(unittest.TestCase):
+    def test_lineup_change_from_sleeper(self):
+        b = board()
+        # Sleeper has Warren at TE and Okonkwo on the bench; the board starts Okonkwo.
+        P = {p["id"]: p for p in b["players"]}
+        P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
+        out = SG.suggestions(b)["week"]
+        self.assertEqual(out[0]["text"], "Start Okonkwo over Warren")
+        self.assertEqual(out[0]["priority"], 1)
+        self.assertIn("8.8 vs 7.0", out[0]["why"])
+
+    def test_close_call_and_matchup(self):
+        out = SG.suggestions(board())["week"]
+        self.assertIn("Close call at FLEX: McConkey or Etienne", texts(out))
+        cc = next(x for x in out if x["kind"] == "close_call")
+        self.assertIn("McConkey plays later", cc["why"])
+        m = next(x for x in out if x["kind"] == "matchup")
+        self.assertIn("48% to win", m["text"])
+        self.assertIn("57% with a win, 9% with a loss", m["why"])
+        self.assertFalse(any(x["kind"] == "lineup" for x in out))   # nothing to change in Sleeper
+
+    def test_late_swap_first(self):
+        b = board()
+        b["late_swap"] = [{"player_id": "fx2", "name": "Ladd McConkey", "in_suggested_lineup": True,
+                           "kickoff_sast": "Sun 23:05", "hours_after_first_lock": 70.1, "inactives_sast": "Sun 21:35",
+                           "backup": {"name": "Tyler Warren", "slot": "FLEX", "kickoff_sast": "Mon 03:15"}}]
+        out = SG.suggestions(b)["week"]
+        self.assertEqual(out[0]["kind"], "late_swap")
+        self.assertIn("Warren is your late swap", out[0]["text"])
+
+
+class Byes(unittest.TestCase):
+    def test_single_bye_covered_and_playoffs(self):
+        out = SG.suggestions(board())["byes"]
+        bye = next(x for x in out if x["kind"] == "bye")
+        self.assertEqual(bye["text"], "Week 14: cover Pickens' bye")
+        self.assertIn("Etienne projects 11.9", bye["why"])
+        po = [x for x in out if x["kind"] == "playoffs"]
+        self.assertTrue(any("Browns" in x["text"] and "+" in x["text"] for x in po))
+
+    def test_clash_comes_first(self):
+        b = board()
+        b["byes"]["clashes"] = [{"week": 14, "players": ["George Pickens", "Ryan Flournoy"],
+                                 "text": "Week 14: George Pickens, Ryan Flournoy share a bye"}]
+        out = SG.suggestions(b)["byes"]
+        self.assertEqual(out[0]["text"], "Plan Week 14: Pickens and Flournoy share a bye")
+        self.assertEqual(out[0]["priority"], 1)
+        self.assertFalse(any(x["kind"] == "bye" and "14" in x["text"] for x in out))
+
+
+class Waivers(unittest.TestCase):
+    def test_nothing_to_claim_and_timing(self):
+        out = SG.suggestions(board())["waivers"]
+        self.assertEqual(texts(out), ["Nothing worth claiming this week", "Next waiver run: Thu 26 Nov 17:06 SAST"])
+        self.assertIn("free add after that day's run", out[1]["why"])
+        self.assertIn("Bates", out[0]["why"])
+
+    def test_claim_plan_first(self):
+        b = board()
+        b["waivers"]["plan"]["steps"] = [
+            {"order": 1, "kind": "claim", "add": {"id": "TB", "name": "Tampa Bay Buccaneers"},
+             "drop": {"name": "Cleveland Browns"}, "bid": 16, "likely": 6, "gain_week": 3.1, "gain_ros": 1.3,
+             "fallback_of": None, "importance": {"class": "starter now"}},
+            {"order": 2, "kind": "claim", "add": {"name": "Washington Commanders"}, "drop": {"name": "Cleveland Browns"},
+             "bid": 2, "fallback_of": 1}]
+        b["waivers"]["defense"]["advice"] = [{"kind": "pivot", "player_id": "TB", "text": "Switch to Tampa Bay"}]
+        out = SG.suggestions(b)["waivers"]
+        self.assertEqual(out[0]["text"], "Claim Buccaneers for $16, drop Browns")
+        self.assertIn("Starter now", out[0]["why"])
+        self.assertIn("likely winning bid $6", out[0]["why"])
+        self.assertFalse(any("Commanders" in t for t in texts(out)))    # a fallback isn't a separate move
+        self.assertFalse(any(x["kind"].startswith("def_") for x in out))  # the plan already has the switch
+
+
+class Trades(unittest.TestCase):
+    def test_deadline_best_trade_and_keeper_pick(self):
+        out = SG.suggestions(board())["trades"]
+        self.assertEqual(out[0]["text"], "Get trades accepted by Mon 30 Nov 06:45 SAST")
+        self.assertIn("Tue 01 Dec 06:45", out[0]["why"])
+        kinds = [x["kind"] for x in out]
+        self.assertIn("keeper_pick", kinds)
+        self.assertIn("trade_idea", kinds)        # the +22 idea beats the +3.2 target offer
+        self.assertNotIn("target_offer", kinds)
+        kp = next(x for x in out if x["kind"] == "keeper_pick")
+        self.assertEqual(kp["text"], "Trade for a 2027 6th to keep Williams")
+        self.assertIn("+2.2 over the pick", kp["why"])
+        self.assertIn("Brown's Recovery Centre holds two", kp["why"])
+        self.assertIn("Daniels to Joshank Redemption", kp["why"])
+        idea = next(x for x in out if x["kind"] == "trade_idea")
+        self.assertEqual(idea["text"], "Offer Daniels + McConkey for Coleman")
+        self.assertIn("With Brown's Recovery Centre: +22.0 for you", idea["why"])
+        self.assertIn("+22.0 for you", idea["why"])
+
+    def test_keeper_pick_yields_to_a_trade_that_sends_him_away(self):
+        b = board()
+        b["trades"]["ideas"][0]["give"] = [{"kind": "player", "name": "Caleb Williams"}]
+        kp = next(x for x in SG.suggestions(b)["trades"] if x["kind"] == "keeper_pick")
+        self.assertEqual(kp["priority"], 2)
+        self.assertIn("sends Williams away", kp["why"])
+
+    def test_keeper_pick_only_when_worth_it(self):
+        b = board()
+        b["trades"]["reacquire"][0]["worth"] = False
+        self.assertFalse(any(x["kind"] == "keeper_pick" for x in SG.suggestions(b)["trades"]))
+
+    def test_after_the_deadline(self):
+        b = board()
+        b["week"] = 13
+        out = SG.suggestions(b)["trades"]
+        self.assertFalse(any(x["kind"] == "deadline" for x in out))
+        kp = next(x for x in out if x["kind"] == "keeper_pick")
+        self.assertIn("trades reopen after the season", kp["why"])
+
+    def test_keepers_block_fallback(self):
+        b = board()
+        b["keepers"]["reacquire"] = b["trades"].pop("reacquire")
+        self.assertTrue(any(x["kind"] == "keeper_pick" for x in SG.suggestions(b)["trades"]))
+
+
+class League(unittest.TestCase):
+    def test_swing_and_keepers(self):
+        out = SG.suggestions(board())["league"]
+        self.assertEqual(out[0]["text"], "Week 12 vs Joshank Redemption is a must-win")
+        self.assertIn("57% with a win, 9% with a loss", out[0]["why"])
+        k = next(x for x in out if x["kind"] == "keepers")
+        self.assertEqual(k["text"], "Keepers for 2027: Buccaneers (rd 7)")
+        self.assertIn("with a 6th traded back, Williams too", k["why"])
+
+    def test_no_swing(self):
+        b = board()
+        b["league_odds"].pop("swing")
+        out = SG.suggestions(b)["league"]
+        self.assertEqual(out[0]["kind"], "odds")
+        self.assertIn("30%", out[0]["text"])
+
+
+class Wrap(unittest.TestCase):
+    def test_bench_lesson_and_watch(self):
+        out = SG.suggestions(board())["wrap"]
+        self.assertEqual(texts(out)[:2], ["Week 11: 25.3 points left on your bench",
+                                          "Lesson: Flournoy missed by 9.4 (role change)"])
+        self.assertIn("Lost 91.5–124.4 vs Tee'z Nuts", out[0]["why"])
+        self.assertIn("his role shrank", out[1]["why"])
+        self.assertEqual(out[2]["text"], "On watch: own_split at TE")
+
+    def test_promotion_comes_first(self):
+        b = board()
+        b["wrap"]["challengers"]["promotions"] = [{"pos": "TE", "from": "split", "to": "own_split"}]
+        out = SG.suggestions(b)["wrap"]
+        self.assertEqual(out[0]["text"], "Promote own_split at TE")
+        self.assertEqual(out[0]["priority"], 1)
+
+
+class Live(unittest.TestCase):
+    def test_live_board_if_built(self):
+        live = ROOT / "data" / "board.json"
+        if not live.exists():
+            self.skipTest("no data/board.json built")
+        out = SG.suggestions(json.loads(live.read_text()))
+        for items in out.values():
+            self.assertLessEqual(len(items), 3)
+            for x in items:
+                self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS)
+
+
+if __name__ == "__main__":
+    unittest.main()
