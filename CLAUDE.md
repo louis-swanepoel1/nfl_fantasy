@@ -69,7 +69,27 @@ Every free signal goes into one matrix per position; its weights come from what 
   - One ridge per position (data-policy weights) with median offsets. RB/WR/TE add history (points a game this season and last, last 2, TDs, games missed, returners, rookie and draft pick) and availability-adjusted components (his carry and target share among teammates expected to play × team volume × his points per touch).
   - Rolling origin 2021–26: +1.0% vs Sleeper pooled (z 3.6; RB −2.0%, WR +1.9%, TE +2.8%, DEF +2.5%), but −0.86% behind the live designs, nearly all at RB.
   - The board shows it as `own_pts`, and the Model card shows it against Sleeper's projection.
-  - **Switch** (`data/own_switch.json`; QB, DEF and TE on): a position moves to it only when the owner turns it on. It must pass the rule or carry a written owner override; a test enforces both. The rule `own_model.switch_verdict` mirrors adoption: a pooled loss vs live under 0.5% and not significant (z ≥ −2), a win or tie in 4 of 6 seasons, and 2026 within 1 SE. QB and DEF qualify and are switched on (owner, 26 Nov 2026): their board values are our own projection with no Sleeper input. TE is on too, as an owner override (`owner_overrides` in the switch file): it fails the rule only on 2026 (−2.0% vs the live design, z −1.8), while pooled 2021–26 it's +0.35%. A switched position skips the TE script and QB-downgrade layers, because it was scored without them.
+  - **Switch** (`data/own_switch.json`; QB, DEF and TE on): a position moves to it only when the owner turns it on. It must pass the rule or carry a written owner override; a test enforces both. The rule `own_model.switch_verdict` mirrors adoption: a pooled loss vs live under 0.5% and not significant (z ≥ −2), a win or tie in 4 of 6 seasons, and 2026 within 1 SE. QB and DEF qualify and are switched on (owner, 26 Nov 2026): their board values are our own projection with no Sleeper input. TE is on too, as an owner override (`owner_overrides` in the switch file): after the 28 Nov additions it fails the rule only on 2026 (z −1.04 against a −1 bar). WR now passes pooled and 2026 but wins or ties in only 3 of 6 seasons (needs 4): the next candidate. A switched position skips the TE script and QB-downgrade layers, because it was scored without them.
+- **Two adoption paths for own_model** (owner, 27 Nov 2026; `own_model.adopt_verdict`). "If our data makes sense but doesn't approve our rating, it should still be included. It just means we are still missing things."
+  - **2-SE path:** pooled gain over 2 SE and ≥ 0.5% of the error, a win or tie in 4 of 6 seasons, not worse on 2026.
+  - **Sound and not harmful:** a change that models something real and measured is adopted when, rolling origin 2021–26 on identical rows, it isn't worse beyond noise: pooled z ≥ −1, 2026 z ≥ −1, and z ≥ −1 on the rows it targets.
+  - Changes are combined per position, one form per idea. Each is kept only if the set still passes and the step isn't worse beyond noise.
+- **Every evaluation, besides week by week and row by row, also reports** (`scripts/own_views.py`):
+  - **Event subsets:** a QB change (first start for the team, a new starter, or a QB-index shift of 0.08+); a WR1/WR2/TE1/RB1 teammate out; a returner; a new team.
+  - **Player-season view:** the top and bottom 10% of season-long residuals, with bias by game number, games until the residual halves, and the late-season residual.
+  - Case studies (Kenneth Walker, JSN) only suggest hypotheses. Every hypothesis becomes a point-in-time trigger tested on all eligible player-weeks.
+- **Adopted 28 Nov 2026 on the sound path** (`reports/own_model.md`):
+  - conditional shares (RB, WR); QB-quality inputs (RB); usage weighted to recent games, half-life 6 (RB, TE);
+  - the QB-downgrade layer inside own_model, TE included;
+  - QB-specific team volume and catch rate, from each QB's career starts on any team, shrunk by draft group;
+  - rule 3 conditional on the absent teammate's status (RB, WR; `model.NOISE_IF_BACK_ONLY_POS`);
+  - a snap-share step-up trigger (all);
+  - RB usage step-up, efficiency vs his prior, and slow-moving (Kalman) levels of points and opportunities;
+  - WR Kalman opportunities, a new-team acclimation ramp, a team pass-rate shift and hot form.
+  - own_model vs Sleeper is now +1.27% pooled (z 4.6), up from +1.0%.
+  - Tested and not adopted: bell cow emerging, broken tackles and yards after contact, air-yards share, WOPR, cold form, faster adaptive levels, and game script × role.
+  - QB-specific volume is real in the mean (the model misses most of it), but it doesn't lower MAE.
+  - **Open problem:** over-performers stay under-projected by about 5–6 points all season (top 10% of player-seasons). Sleeper is 1.3 points closer on them; we're better on under-performers. Next idea to test: shrink less at the top for players high in both usage and efficiency.
 - **Own-model ideas tested Nov 2026 and not adopted** (rolling origin 2021–26; every variant within ±0.25% of own_model; `reports/own_model.md`, `scripts/own_model_study.py`, `scripts/own_model_exp.py`):
   - **Teammate absences.** A WR1 out moves targets to his teammates, and the bump holds as long as he's out:
     - WR2: +1.56 targets a game (+28%);
