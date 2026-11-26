@@ -70,6 +70,16 @@ Every free signal goes into one matrix per position; its weights come from what 
   - Rolling origin 2021–26: +1.0% vs Sleeper pooled (z 3.6; RB −2.0%, WR +1.9%, TE +2.8%, DEF +2.5%), but −0.86% behind the live designs, nearly all at RB.
   - The board shows it as `own_pts`, and the Model card shows it against Sleeper's projection.
   - **Switch** (`data/own_switch.json`; QB, DEF and TE on): a position moves to it only when the owner turns it on. It must pass the rule or carry a written owner override; a test enforces both. The rule `own_model.switch_verdict` mirrors adoption: a pooled loss vs live under 0.5% and not significant (z ≥ −2), a win or tie in 4 of 6 seasons, and 2026 within 1 SE. QB and DEF qualify and are switched on (owner, 26 Nov 2026): their board values are our own projection with no Sleeper input. TE is on too, as an owner override (`owner_overrides` in the switch file): it fails the rule only on 2026 (−2.0% vs the live design, z −1.8), while pooled 2021–26 it's +0.35%. A switched position skips the TE script and QB-downgrade layers, because it was scored without them.
+- **Own-model ideas tested Nov 2026 and not adopted** (rolling origin 2021–26; every variant within ±0.25% of own_model; `reports/own_model.md`, `scripts/own_model_study.py`, `scripts/own_model_exp.py`):
+  - **Teammate absences.** A WR1 out moves targets to his teammates, and the bump holds as long as he's out:
+    - WR2: +1.56 targets a game (+28%);
+    - TE1: +0.79 (+15%, +1.6 PPR).
+    - Shares from the games played without him (conditional shares) added nothing over own_model's pro-rata reallocation (RB +0.09%, TE −0.07%).
+  - **Rule 3 conditional on the absent teammate's status** (`model.NOISE_IF_BACK_ONLY`, off): logically right but accuracy-neutral.
+  - **Form ("purple patch")** barely persists in points (residual lag-1 autocorrelation 0.03–0.10), but usage does (RB half-life about 2 games).
+    - Exponentially weighted points, targets and carries, last-two deviation and streak counts were all within ±0.1%.
+    - Replacing the season-long level with recent form made WR (−0.23%, z −2.5) and TE worse.
+  - **QB quality inputs and the QB-downgrade layer on switched positions.** They help QB-change rows (+0.9% RB, +0.4% WR, +2.2% TE) but only +0.04% pooled, because those rows are rare.
 - **Live-only signals** (no history to validate, so no weight): FantasyPros consensus ranks (weekly, rest of season, dynasty) and Sleeper trending adds. Shown beside our numbers.
 - **Coach and scheme findings (2020–2026):** a head coach's pass lean carries from season to season (r = 0.45) and follows him to a new team (r = 0.42). An RB committee doesn't follow the coach (r = 0.17); it comes from personnel. Once Sleeper's projection is a factor, coach lean, depth chart, red-zone share and committee add little measurable accuracy, so their weights stay small. That's expected: Sleeper's projections already price them in.
 
