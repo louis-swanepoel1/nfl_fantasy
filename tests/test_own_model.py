@@ -153,7 +153,7 @@ class PointInTime(unittest.TestCase):
         h = self._hist()
         rows = [{"season": 2025, "week": 6, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0},
                 {"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0,
-                 "om_shr": 99.0}]
+                 **{n: 1.0 for n in OM.FEATURES["RB"] if n.startswith("om_")}, "om_shr": 99.0}]
         n = OM.ensure_fields(rows, h, lambda r: {"s1": "g1"}.get(r["sleeper_id"]))
         self.assertEqual(n, 1)
         self.assertEqual(rows[0]["om_g"], 5.0)
@@ -285,6 +285,170 @@ class QBChange(unittest.TestCase):
         a = OM.add_fields(self._rows("qb2"), self._hist())[-1]
         b = OM.add_fields(self._rows("qb2"), self._hist(qb2_starts=(11, 12)))[-1]   # this week's start, and later
         self.assertEqual(a["om_newqb"], b["om_newqb"])
+
+
+class QBVolume(unittest.TestCase):
+    """The Warren case (Week 12 of 2026): Richardson's first start for IND after Jones. The
+    expected starter's own shrunk team volume and catch rate, from his career starts on any team,
+    against the QBs behind the team's recent volume and the player's own recent games."""
+
+    def _hist(self, extra=()):
+        pw = []
+        # 2025: qb2 starts for T1, a low-volume, low-catch-rate passer; T2 is the league's average
+        for w in range(1, 11):
+            pw += [_stat("qb2", "QB", w, att=26, season="2025", team="T1"),
+                   dict(_stat("t1wr", "WR", w, 18, season="2025", team="T1"), receptions=str(18 * 0.45)),
+                   _stat("qb3", "QB", w, att=34, season="2025", team="T2"),
+                   dict(_stat("t2wr", "WR", w, 30, season="2025", team="T2"), receptions=str(30 * 0.65))]
+        # 2026: qb1 starts weeks 1-8 for T0; the TE and WR catch 67%
+        for w in range(1, 9):
+            pw += [_stat("qb1", "QB", w, att=34), _stat("qb3", "QB", w, att=34, team="T2"),
+                   dict(_stat("te", "TE", w, 8), receptions=str(8 * 0.67)),
+                   dict(_stat("wr", "WR", w, 22), receptions=str(22 * 0.65)),
+                   dict(_stat("t2wr", "WR", w, 30, team="T2"), receptions=str(30 * 0.65))]
+        pw += list(extra)
+        sched = _sched(range(1, 14)) + [{"season": "2025", "week": str(w), "game_type": "REG", "home_team": "T1",
+                                          "away_team": "T2"} for w in range(1, 18)]
+        sched += [{"season": "2026", "week": str(w), "game_type": "REG", "home_team": "T2", "away_team": "T3"}
+                  for w in range(1, 14)]
+        return OM.History({2025: [r for r in pw if r["season"] == "2025"], 2026: [r for r in pw if r["season"] == "2026"]},
+                          sched)
+
+    def _rows(self, starter):
+        rows = [{"season": 2026, "week": 9, "pos": "QB", "team": "T0", "gsis": q, "p_play": 1.0,
+                 "qb_start": 1.0 if q == starter else 0.0} for q in ("qb1", "qb2")]
+        return rows + [{"season": 2026, "week": 9, "pos": p, "team": "T0", "gsis": g, "p_play": 1.0}
+                       for g, p in (("te", "TE"), ("wr", "WR"))]
+
+    def test_same_qb_changes_nothing(self):
+        te = {r["gsis"]: r for r in OM.add_fields(self._rows("qb1"), self._hist())}["te"]
+        self.assertEqual(te["om_qvol"], 1.0)
+        self.assertAlmostEqual(te["om_qcr"], 1.0)
+        self.assertEqual(te["om_qchg"], 0.0)
+        self.assertAlmostEqual(te["om_xpts_q"], te["om_xpts"])
+
+    def test_new_low_volume_qb_lowers_targets_and_catches(self):
+        h = self._hist()
+        out = {r["gsis"]: r for r in OM.add_fields(self._rows("qb2"), h)}
+        te = out["te"]
+        self.assertEqual(te["om_qchg"], 1.0)
+        self.assertLess(te["om_qvol"], 1.0)                 # T1 threw less with him
+        self.assertLess(te["om_qcr"], 1.0)                  # and his targets were caught less
+        self.assertAlmostEqual(te["om_xtgt_q"], te["om_xtgt"] * te["om_qvol"])
+        self.assertLess(te["om_xpts_q"], te["om_xpts"] * te["om_qvol"])   # catch rate on top of volume
+        lo, hi = OM.QB_CAP["vol"]
+        self.assertTrue(lo <= te["om_qvol"] <= hi)
+        ix = h.qb_index("qb2", 2026, 9)
+        self.assertEqual(ix["starts"], 10)
+        self.assertLess(ix["cr"], 1.0)
+        # shrunk: ten starts at 0.45 against a league rate near 0.6 lands between the two
+        self.assertGreater(ix["cr"], 0.45 / 0.62)
+
+    def test_qb_volume_is_point_in_time(self):
+        """His start this week (and later ones) never enter his index or the team's window."""
+        a = OM.add_fields(self._rows("qb2"), self._hist())
+        later = [_stat("qb2", "QB", w, att=60) for w in (9, 10)]
+        later += [dict(_stat("te", "TE", w, 20), receptions="20") for w in (9, 10)]
+        b = OM.add_fields(self._rows("qb2"), self._hist(later))
+        for x, y in zip(a, b):
+            self.assertEqual(x, y)
+        h = self._hist(later)
+        self.assertEqual(h.qb_index("qb2", 2026, 9)["starts"], 10)
+        self.assertEqual(h.qb_index("qb2", 2026, 11)["starts"], 12)
+
+    def test_unknown_qb_gets_the_prior(self):
+        ix = self._hist().qb_index("nobody", 2026, 9)
+        self.assertEqual(ix["starts"], 0)
+        self.assertAlmostEqual(ix["tgt"], 1.0)   # no earlier season with 20+ starts in his group: league level
+
+
+class Adoption(unittest.TestCase):
+    """own_model.adopt_verdict: the 2-SE path, and the sound-and-not-harmful path."""
+
+    @staticmethod
+    def season(gain, se, mae=5.0, n=500):
+        return {"gain": gain, "se": se, "z": gain / se if se else 0.0, "mae_a": mae, "mae_b": mae - gain, "n": n,
+                "pct": gain / mae}
+
+    def test_two_se_path(self):
+        big = {s: self.season(0.06, 0.02) for s in range(2021, 2027)}      # +1.2% a season, z 3
+        v = OM.adopt_verdict(big)
+        self.assertTrue(v["adopt"])
+        self.assertEqual(v["path"], "2-SE")
+
+    def test_sound_path_needs_a_reason(self):
+        level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
+        self.assertFalse(OM.adopt_verdict(level)["adopt"])                 # no reason: only the 2-SE path
+        v = OM.adopt_verdict(level, {"n": 300, "gain": 0.01, "se": 0.02, "z": 0.5}, sound="measured effect")
+        self.assertTrue(v["adopt"])
+        self.assertEqual(v["path"], "sound")
+        self.assertTrue(OM.adopt_verdict(level, None, sound="no subset")["adopt"])
+
+    def test_sound_path_refuses_harm_beyond_noise(self):
+        sub = {"n": 300, "gain": 0.0, "se": 0.02, "z": 0.0}
+        worse = {s: self.season(-0.012, 0.01) for s in range(2021, 2027)}  # pooled z about -2.9
+        self.assertFalse(OM.adopt_verdict(worse, sub, sound="x")["adopt"])
+        late = {**{s: self.season(0.002, 0.01) for s in range(2021, 2026)}, 2026: self.season(-0.03, 0.02)}
+        v = OM.adopt_verdict(late, sub, sound="x")
+        self.assertFalse(v["adopt"])                                        # 2026 z -1.5
+        self.assertTrue(any("2026" in r for r in v["reasons"]))
+        level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
+        v = OM.adopt_verdict(level, {"n": 300, "gain": -0.05, "se": 0.03, "z": -1.67}, sound="x")
+        self.assertFalse(v["adopt"])                                        # worse on the rows it targets
+        self.assertTrue(any("targets" in r for r in v["reasons"]))
+        ok = OM.adopt_verdict(level, {"n": 300, "gain": -0.02, "se": 0.03, "z": -0.67}, sound="x")
+        self.assertTrue(ok["adopt"])                                        # within 1 SE: not harmful
+
+
+class Views(unittest.TestCase):
+    """scripts/own_views.py: event subsets and the player-season catch-up view."""
+
+    def test_events(self):
+        import own_views as V
+        r = {"om_newqb": 1.0, "om_mate_out": 0.0, "om_back": 1.0, "om_newteam": 0.0}
+        self.assertEqual(V.events(r), {"qb_change": True, "teammate_out": False, "returner": True, "new_team": False})
+        self.assertTrue(V.events({"qb_good_delta": -0.1})["qb_change"])     # a QB-quality change he hasn't absorbed
+        self.assertFalse(V.events({"qb_good_delta": 0.05})["qb_change"])
+
+    def test_subset_compare(self):
+        import own_views as V
+        rows = [{"season": 2025, "week": w, "team": f"T{i}", "actual": 10.0, "om_back": float(i % 2)}
+                for w in range(2, 12) for i in range(6)]
+        a = [12.0] * len(rows)
+        b = [11.0 if r["om_back"] else 12.0 for r in rows]
+        got = V.subset_compare(rows, a, b, lambda r: V.events(r)["returner"])
+        self.assertEqual(got["n"], 30)
+        self.assertAlmostEqual(got["gain"], 1.0)                            # b better by a point on those rows
+        none = V.subset_compare(rows, a, b, lambda r: not V.events(r)["returner"])
+        self.assertEqual(none["gain"], 0.0)
+
+    def test_halving(self):
+        import own_views as V
+        self.assertEqual(V.halving([6, 6, 6, 6, 3, 1, 0]), 7)              # trailing 3: (6+3+1)/3 > 3, then (3+1+0)/3 <= 3
+        self.assertIsNone(V.halving([6, 6, 6, 6, 6, 6]))
+        self.assertEqual(V.halving([-4, -4, -4, -1, -1, -1]), 5)
+
+    def test_catch_up_rewards_the_faster_model(self):
+        """A breakout: from week 2 he scores 10 more than before. 'slow' never adjusts, 'fast' moves
+        half the gap a game. The view picks him (symmetric selection), and fast halves sooner."""
+        import own_views as V
+        items = []
+        for p in range(20):
+            gap = 10.0 if p == 0 else 0.0
+            fast = 5.0
+            for w in range(1, 15):
+                act = 5.0 + gap + (p % 3 - 1) * 0.1
+                items.append({"key": f"p{p}", "season": 2026, "week": w, "actual": act, "slow": 5.0, "fast": fast})
+                fast += 0.5 * (act - fast)
+        out = V.player_season_view(items, "slow", "fast")
+        self.assertEqual(out["player_seasons"], 20)
+        self.assertIn("p0 2026", out["over"]["examples"][0])
+        self.assertIsNone(out["over"]["slow"]["halves_median"])            # never catches up
+        self.assertLessEqual(out["over"]["fast"]["halves_median"], 5)
+        self.assertGreater(out["over"]["late_gain"], 4)                    # the decile of 20 is p0 (+10) and one near 0
+        track = V.player_track(items, "p0", 2026, ["slow", "fast"])
+        self.assertEqual(len(track), 14)
+        self.assertGreater(track[-1]["cum_slow"], track[-1]["cum_fast"])
 
 
 class Median(unittest.TestCase):

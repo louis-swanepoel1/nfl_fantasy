@@ -173,8 +173,8 @@ class DataPolicy(unittest.TestCase):
         """Rule 3, conditional (Okonkwo, Week 12 of 2026: McLaurin still out): a game inflated by
         a teammate's absence is noise only while he's expected back. Out again this week (out_now,
         or d.out_now), it is the current role and counts fully. Expected back, or unknown, it stays
-        noise. Behind model.NOISE_IF_BACK_ONLY, off as merged (tested level, not adopted): off, the
-        old rule holds whatever out_now says."""
+        noise. Behind model.NOISE_IF_BACK_ONLY, on since 27 Nov 2026 for RB and WR (sound path):
+        off, or for a TE, the old rule holds whatever out_now says."""
         from types import SimpleNamespace
         def wk(one, two):
             return [{"player_id": pid, "player_display_name": pid, "position": "WR", "team": "T", "carries": 0, "targets": t}
@@ -206,7 +206,23 @@ class DataPolicy(unittest.TestCase):
             self.assertEqual(noise(attr={"WR1"})["noise"], [])           # d.out_now works the same
         with mock.patch.object(model, "NOISE_IF_BACK_ONLY", False):
             self.assertTrue(noise(out_now={"WR1"})["noise"])             # the old rule, behind the flag
-        self.assertTrue(noise(out_now={"WR1"})["noise"])                 # as merged: the old rule
+        with mock.patch.object(model, "NOISE_IF_BACK_ONLY_POS", ("RB",)):
+            self.assertTrue(noise(out_now={"WR1"})["noise"])             # a position not switched on
+        self.assertEqual(noise(out_now={"WR1"})["noise"], [])            # as merged: on for WR
+
+    def test_out_now_from_statuses(self):
+        """Rule 3's out_now on the board: Sleeper's Out/IR/PUP/Sus/Doubtful live, the report in a replay."""
+        from types import SimpleNamespace
+        live = SimpleNamespace(injury_source="sleeper", id_map={"1": "g1", "2": "g2", "3": "g3", "4": "g4"},
+                               sleeper_players={"1": {"injury_status": "Out"}, "2": {"injury_status": "Questionable"},
+                                                "3": {"injury_status": "IR"}, "4": {"injury_status": "Doubtful"}},
+                               injuries=[], week=12)
+        self.assertEqual(model.out_now_from_statuses(live, SimpleNamespace()), {"g1", "g3", "g4"})
+        rep = SimpleNamespace(injury_source="nflverse", sleeper_players={}, week=11,
+                              injuries=[{"week": "11", "report_status": "Out", "gsis_id": "a"},
+                                        {"week": "11", "report_status": "Questionable", "gsis_id": "b"},
+                                        {"week": "10", "report_status": "Out", "gsis_id": "c"}])
+        self.assertEqual(model.out_now_from_statuses(rep, SimpleNamespace()), {"a"})
 
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
