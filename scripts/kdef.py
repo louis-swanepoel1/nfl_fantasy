@@ -205,10 +205,16 @@ class DefenseModel:
     for the names in `extra_names`. Each becomes one more fitted column. Tested
     and not adopted (reports/kdef_qb.md): the opposing QB's quality, EPA, new or
     backup starter, projected sacks and turnovers, and the team being eliminated
-    in Week 13+ (pending confirmation on 2026 Weeks 13-17)."""
+    in Week 13+ (pending confirmation on 2026 Weeks 13-17).
 
-    def __init__(self, ctx: Ctx, extra=None, extra_names: tuple = ()):
+    `components` (optional, off by default): a callable (team, week) -> points or None,
+    e.g. the component projection (scripts/def_components.py). When it returns a number,
+    `project` uses it instead of the fitted line; None falls back to the line. Tested
+    rolling-origin 2021-2026 and not adopted (reports/def_components.md)."""
+
+    def __init__(self, ctx: Ctx, extra=None, extra_names: tuple = (), components=None):
         self.ctx = ctx
+        self.components = components
         self.extra, self.extra_names = (extra, tuple(extra_names)) if extra else (None, ())
         s, cur = ctx.s, ctx.inp.season
         X, y, tags = [], [], []
@@ -249,6 +255,10 @@ class DefenseModel:
         d = self.ctx.cur
         if (team, week) not in d.games:
             return None
+        if self.components is not None:
+            v = self.components(team, week)
+            if v is not None:
+                return v
         spread, total, _ = d.lines(team, week)
         opp_implied = (total or 44.0) / 2 - (spread or 0.0) / 2
         pressure = self._pressure(d, team, min(d.week, week))
