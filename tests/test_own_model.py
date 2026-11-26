@@ -159,6 +159,15 @@ class PointInTime(unittest.TestCase):
         self.assertEqual(rows[0]["om_g"], 5.0)
         self.assertEqual(rows[1]["om_shr"], 99.0)
 
+    def test_ensure_fields_refills_rows_without_a_newer_input(self):
+        """If a form / conditional / QB-change field becomes an input, rows packed without it are refilled."""
+        from unittest import mock
+        rows = [{"season": 2025, "week": 7, "pos": "RB", "team": "T0", "sleeper_id": "s1", "p_play": 1.0, "om_shr": 99.0}]
+        with mock.patch.dict(OM.FEATURES, {"RB": OM.FEATURES["RB"] + ["om_ewp2"]}):
+            n = OM.ensure_fields(rows, self._hist(), lambda r: {"s1": "g1"}.get(r["sleeper_id"]))
+        self.assertEqual(n, 1)
+        self.assertIn("om_ewp2", rows[0])
+
     def test_fit_uses_only_rows_he_played(self):
         rows = synth()
         s = 2025
@@ -170,6 +179,112 @@ class PointInTime(unittest.TestCase):
                 r["actual"] = 99.0          # never trained on: he didn't play
         m2 = OM.fit(changed, "RB", s)
         self.assertEqual(m1["beta"], m2["beta"])
+
+
+def _stat(g, pos, w, tgt=0, car=0, ppr=None, att=0, season="2026", team="T0"):
+    return {"player_id": g, "position": pos, "season": season, "week": str(w), "season_type": "REG", "team": team,
+            "carries": str(car), "rushing_yards": str(4 * car), "rushing_tds": "0", "targets": str(tgt),
+            "receptions": str(tgt * 0.6), "receiving_yards": str(8 * tgt), "receiving_tds": "0",
+            "fantasy_points_ppr": str(ppr if ppr is not None else 1.4 * tgt + 0.4 * car), "passing_tds": "0",
+            "attempts": str(att)}
+
+
+def _sched(weeks=range(1, 14), season="2026"):
+    return [{"season": season, "week": str(w), "game_type": "REG", "home_team": "T0", "away_team": "T1"} for w in weeks]
+
+
+class TeammateAbsence(unittest.TestCase):
+    """The Okonkwo case (Week 12 of 2026): McLaurin out since Week 8. With the WR1 out again this
+    week, the TE's share comes from the games he played without him (shrunk toward the pro-rata
+    share by COND_K games); with the WR1 back, it is the plain pro-rata share."""
+
+    def _hist(self, extra=()):
+        pw = []
+        for w in range(1, 8):          # all three play: WR1 10 targets, WR2 6, TE 4
+            pw += [_stat("wr1", "WR", w, 10), _stat("wr2", "WR", w, 6), _stat("te", "TE", w, 4)]
+        for w in range(8, 12):         # WR1 out: the TE gets 7
+            pw += [_stat("wr2", "WR", w, 8), _stat("te", "TE", w, 7)]
+        pw += list(extra)
+        return OM.History({2026: pw}, _sched())
+
+    def _rows(self, p_wr1):
+        return [{"season": 2026, "week": 12, "pos": "WR", "team": "T0", "gsis": "wr1", "p_play": p_wr1},
+                {"season": 2026, "week": 12, "pos": "WR", "team": "T0", "gsis": "wr2", "p_play": 1.0},
+                {"season": 2026, "week": 12, "pos": "TE", "team": "T0", "gsis": "te", "p_play": 1.0}]
+
+    def test_conditional_share_uses_games_without_the_absent_teammate(self):
+        out = {r["gsis"]: r for r in OM.add_fields(self._rows(0.0), self._hist())}
+        te = out["te"]
+        self.assertEqual(te["om_cond_n"], 4.0)                       # weeks 8-11
+        cond = 7 / 15                                                 # his share without the WR1
+        self.assertAlmostEqual(te["om_tsh_c"], (4 * cond + OM.COND_K * te["om_tsh"]) / (4 + OM.COND_K))
+        self.assertGreater(te["om_xtgt_c"], te["om_xtgt"] * 0.99)
+        self.assertAlmostEqual(te["om_cond_dx"], te["om_xpts_c"] - te["om_xpts"])
+        back = {r["gsis"]: r for r in OM.add_fields(self._rows(1.0), self._hist())}["te"]
+        self.assertEqual(back["om_cond_n"], 0.0)                     # WR1 back: no conditional games
+        self.assertEqual(back["om_tsh_c"], back["om_tsh"])
+
+    def test_conditional_share_is_point_in_time(self):
+        a = OM.add_fields(self._rows(0.0), self._hist())
+        b = OM.add_fields(self._rows(0.0), self._hist([_stat("te", "TE", 12, 20), _stat("wr2", "WR", 12, 1),
+                                                        _stat("te", "TE", 13, 20)]))
+        for x, y in zip(a, b):
+            self.assertEqual(x, y)
+
+
+class Form(unittest.TestCase):
+    def _hist(self, extra=()):
+        pts = [5, 5, 5, 5, 5, 5, 20, 20]                   # a purple patch in weeks 7-8
+        pw = [_stat("p", "WR", w + 1, 6, ppr=v) for w, v in enumerate(pts)] + list(extra)
+        return OM.History({2026: pw}, _sched())
+
+    def test_form_inputs_are_point_in_time(self):
+        a = self._hist().features("p", 2026, 9, "WR", "T0")
+        b = self._hist([_stat("p", "WR", 9, 6, ppr=50), _stat("p", "WR", 10, 6, ppr=50)]).features("p", 2026, 9, "WR", "T0")
+        for k in OM._FORM:
+            self.assertIn(k, a)
+            self.assertEqual(a[k], b[k], k)
+
+    def test_short_half_life_follows_the_latest_games(self):
+        f = self._hist().features("p", 2026, 9, "WR", "T0")
+        self.assertGreater(f["om_ewp1"], f["om_ewp2"])
+        self.assertGreater(f["om_ewp2"], f["om_ewp4"])
+        self.assertGreater(f["om_ewp4"], f["om_ppg"])        # season mean 8.75
+        self.assertGreater(f["om_dev2"], 0)
+        self.assertEqual(f["om_hot"], 1.0)                    # 2 of the last 3 above his level, 1 below
+        self.assertAlmostEqual(OM._ew([0, 10], 1), 10 / 1.5)
+
+
+class QBChange(unittest.TestCase):
+    def _hist(self, qb2_starts=()):
+        pw = [_stat("qb1", "QB", w, att=35) for w in range(1, 11)]
+        pw += [_stat("qb2", "QB", w, att=30) for w in qb2_starts]
+        pw += [_stat("wr", "WR", w, 7) for w in range(1, 11)]
+        return OM.History({2026: pw}, _sched())
+
+    def _rows(self, starter, delta=None):
+        rows = [{"season": 2026, "week": 11, "pos": "QB", "team": "T0", "gsis": q, "p_play": 1.0,
+                 "qb_start": 1.0 if q == starter else 0.0} for q in ("qb1", "qb2")]
+        wr = {"season": 2026, "week": 11, "pos": "WR", "team": "T0", "gsis": "wr", "p_play": 1.0}
+        if delta is not None:
+            wr["qb_good_delta"] = delta
+        return rows + [wr]
+
+    def test_new_starter_flag(self):
+        wr = OM.add_fields(self._rows("qb2", -0.2), self._hist())[-1]
+        self.assertEqual(wr["om_newqb"], 1.0)                 # his first start for them
+        self.assertAlmostEqual(wr["om_qbdown"], 0.2)
+        wr = OM.add_fields(self._rows("qb2"), self._hist(qb2_starts=(8,)))[-1]
+        self.assertEqual(wr["om_newqb"], 0.0)                 # started week 8: not new
+        self.assertEqual(wr["om_qbdown"], 0.0)
+        wr = OM.add_fields(self._rows("qb1", 0.1), self._hist())[-1]
+        self.assertEqual(wr["om_newqb"], 0.0)
+        self.assertEqual(wr["om_qbdown"], 0.0)                # an upgrade is not a downgrade
+
+    def test_new_starter_is_point_in_time(self):
+        a = OM.add_fields(self._rows("qb2"), self._hist())[-1]
+        b = OM.add_fields(self._rows("qb2"), self._hist(qb2_starts=(11, 12)))[-1]   # this week's start, and later
+        self.assertEqual(a["om_newqb"], b["om_newqb"])
 
 
 class Median(unittest.TestCase):

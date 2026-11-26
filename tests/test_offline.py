@@ -169,6 +169,45 @@ class DataPolicy(unittest.TestCase):
         model._mark_noise(make(), g2, "WR2", "T", 7)
         self.assertTrue(any("WR1" in n for n in {g["week"]: g["noise"] for g in g2}[6]))
 
+    def test_rule3_inflated_game_counts_when_the_teammate_is_out_again(self):
+        """Rule 3, conditional (Okonkwo, Week 12 of 2026: McLaurin still out): a game inflated by
+        a teammate's absence is noise only while he's expected back. Out again this week (out_now,
+        or d.out_now), it is the current role and counts fully. Expected back, or unknown, it stays
+        noise. Behind model.NOISE_IF_BACK_ONLY, off as merged (tested level, not adopted): off, the
+        old rule holds whatever out_now says."""
+        from types import SimpleNamespace
+        def wk(one, two):
+            return [{"player_id": pid, "player_display_name": pid, "position": "WR", "team": "T", "carries": 0, "targets": t}
+                    for pid, t in (("WR1", one), ("WR2", two)) if t is not None]
+        weeks = {1: wk(9, 6), 2: wk(9, 6), 3: wk(9, 6), 4: wk(9, 6), 5: wk(None, 11)}
+        def make(out_now=None):
+            d = SimpleNamespace(team={("T", w): {"tgt": 30, "car": 20} for w in weeks},
+                                by_team_week={("T", w): r for w, r in weeks.items()},
+                                rows={pid: {w: x for w, r in weeks.items() for x in r if x["player_id"] == pid}
+                                      for pid in ("WR1", "WR2")}, snap={}, _core={})
+            if out_now is not None:
+                d.out_now = out_now
+            return d
+        def games():
+            return [{"week": w, "team": "T", "healthy": True, "team_att": 30, "row": {"position": "WR"}, "carry_share": 0.0,
+                     "share": next(x["targets"] for x in weeks[w] if x["player_id"] == "WR2") / 30}
+                    for w in sorted(weeks, reverse=True)]
+        def noise(**kw):
+            g = games()
+            d = make(kw.pop("attr", None))
+            model._mark_noise(d, g, "WR2", "T", 6, **kw)
+            return {x["week"]: x for x in g}[5]
+        with mock.patch.object(model, "NOISE_IF_BACK_ONLY", True):
+            self.assertTrue(noise()["noise"])                            # nobody known out: noise, as before
+            self.assertTrue(noise(out_now=set())["noise"])               # WR1 expected back: noise
+            again = noise(out_now={"WR1"})
+            self.assertEqual(again["noise"], [])                         # WR1 out again: counts fully
+            self.assertEqual(again["inflated_out_again"], ["WR1"])
+            self.assertEqual(noise(attr={"WR1"})["noise"], [])           # d.out_now works the same
+        with mock.patch.object(model, "NOISE_IF_BACK_ONLY", False):
+            self.assertTrue(noise(out_now={"WR1"})["noise"])             # the old rule, behind the flag
+        self.assertTrue(noise(out_now={"WR1"})["noise"])                 # as merged: the old rule
+
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())
         sp = ctx.inp.sleeper_players["8"]  # one 2026 game

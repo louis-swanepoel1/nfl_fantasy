@@ -52,7 +52,7 @@ SEASONS = list(range(P.FIRST_SEASON, P.CURRENT + 1))
 def history_from_cache() -> OM.History:
     keep = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
             "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
-            "passing_tds")
+            "passing_tds", "attempts")
     seasons = {}
     for s in SEASONS:
         with (CACHE / f"stats_player_week_{s}.csv").open(newline="") as fh:
@@ -169,7 +169,7 @@ def predict_np(D, cols, m, idx, pos):
     return v
 
 
-def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True) -> np.ndarray:
+def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=POSITIONS) -> np.ndarray:
     """Walk-forward predictions over `seasons` (NaN outside graded rows)."""
     out = np.full(D.n, np.nan)
     for s in seasons:
@@ -178,7 +178,7 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True) -> np.ndarr
             if not test_all.any():
                 continue
             train = (D.season < s) | ((D.season == s) & (D.week < w))
-            for pos in POSITIONS:
+            for pos in positions:
                 test = test_all & (D.pos == pos)
                 names = names_fn(pos)
                 if not test.any() or not names:
