@@ -33,12 +33,11 @@ def main():
     league = f.sleeper(f"/league/{cfg['league_id']}")
     U = M.Universe(f, a.season, league)
     players = f.sleeper_players()
-    if a.names:
-        want = {sid for sid, p in players.items() if p.get("full_name") in set(a.names)}
-    else:
-        rosters = f.sleeper(f"/league/{cfg['league_id']}/rosters")
-        mine = next(r for r in rosters if r["roster_id"] == cfg["roster_id"])
-        want = set(mine.get("players") or [])
+    rosters = f.sleeper(f"/league/{cfg['league_id']}/rosters")
+    mine = next(r for r in rosters if r["roster_id"] == cfg["roster_id"])
+    want = set(mine.get("players") or [])
+    if a.names:   # added to my roster's
+        want |= {sid for sid, p in players.items() if p.get("full_name") in set(a.names)}
     rows = {r["sleeper_id"]: r for r in M.week_rows(U, a.season, a.week, sleeper_players=players, live=True)
             if r.get("sleeper_id") in want}
     vals, meta = M.live(U, a.season, a.week, sleeper_players=players)
@@ -47,7 +46,7 @@ def main():
         v, r = vals.get(sid), rows.get(sid, {})
         if not v:
             continue
-        d = {"name": players[sid].get("full_name"), "pos": r.get("pos"), "team": r.get("team"),
+        d = {"name": players[sid].get("full_name") or sid, "pos": r.get("pos"), "team": r.get("team"),
              "board": v["healthy"], "own": v["own"], "sleeper": v["sleeper"], "design": v["design"],
              "p_play": v["p_play"], "status": v.get("status"),
              **{k: (round(r[k], 3) if isinstance(r.get(k), float) else r.get(k))
@@ -55,7 +54,7 @@ def main():
                           "om_xtgt", "om_xtgt_cq", "om_xtgt_q", "om_xpts", "om_xpts_q", "om_xpts_cq", "vol", "qb_good_delta")},
              "factors": [c for c in v["factors"] if abs(c["points"]) >= 0.2]}
         out.append(d)
-        print(f"{d['name']:22s} {d['pos']} {d['team']}  board {d['board']:5.1f}  own {d['own']}  sleeper {d['sleeper']}  "
+        print(f"{d['name']:22s} {d['pos']} {d['team']}  board {d['board']}  own {d['own']}  sleeper {d['sleeper']}  "
               f"qvol {d['om_qvol']} qcr {d['om_qcr']} xpts {d['om_xpts']} -> {d['om_xpts_cq'] or d['om_xpts_q']}")
     if a.out:
         Path(a.out).write_text(json.dumps({"week": a.week, "players": out, "own_switch": meta.get("own_switch")},

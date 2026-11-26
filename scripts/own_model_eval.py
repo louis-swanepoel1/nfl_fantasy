@@ -61,7 +61,14 @@ def history_from_cache() -> OM.History:
                           if r["position"] in PLAYER_POSITIONS]
     with (CACHE / "games.csv").open(newline="") as fh:
         sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG" and int(g["season"]) >= P.FIRST_SEASON]
-    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"))
+    snaps = {}
+    for s in SEASONS:
+        p = CACHE / f"snap_counts_{s}.csv"
+        if p.exists():
+            with p.open(newline="") as fh:
+                snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
+                            for r in csv.DictReader(fh)]
+    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
 
 
 def sleeper_to_gsis() -> dict:

@@ -362,6 +362,56 @@ class QBVolume(unittest.TestCase):
         self.assertAlmostEqual(ix["tgt"], 1.0)   # no earlier season with 20+ starts in his group: league level
 
 
+class Trend(unittest.TestCase):
+    """Part B's in-season inputs (own_model.trend / trend_fields): a breakout in usage and snaps."""
+
+    def _hist(self, extra=(), snaps_extra=()):
+        pw, sn = [], []
+        for w in range(1, 11):
+            t = 4 if w <= 6 else 10            # the breakout: weeks 7-10
+            pw += [dict(_stat("wr", "WR", w, t, ppr=1.5 * t), player_display_name="Wide Out"),
+                   dict(_stat("wr2", "WR", w, 14 - t, ppr=1.5 * (14 - t)), player_display_name="Other Guy")]
+            sn += [{"player": "Wide Out", "team": "T0", "week": str(w), "game_type": "REG",
+                    "offense_pct": "0.5" if w <= 6 else "0.9"}]
+        pw += list(extra)
+        sn += list(snaps_extra)
+        return OM.History({2026: pw}, _sched(), snaps={2026: sn})
+
+    def test_step_ups_follow_the_breakout(self):
+        f = OM.trend(self._hist(), "wr", 2026, 10, "WR", "T0", 6.0)
+        self.assertAlmostEqual(f["b_step"], 10 / 14 - 4 / 14)          # share 0.71 vs 0.29 earlier
+        self.assertAlmostEqual(f["b_snap_step"], 0.9 - 0.5)
+        self.assertGreater(f["b_form"], 0)
+        self.assertGreater(f["b_kalo"], 7.0)                              # opportunities level moved up from 4 ...
+        self.assertLess(f["b_kalo"], 10.0)                                # ... but not all the way
+        self.assertGreaterEqual(f["b_kalo_ad"], f["b_kalo"])              # the change-point boost moves faster
+
+    def test_trend_is_point_in_time(self):
+        a = OM.trend(self._hist(), "wr", 2026, 8, "WR", "T0", 6.0)
+        later = [dict(_stat("wr", "WR", w, 1, ppr=0), player_display_name="Wide Out") for w in (8, 9, 12)]
+        sn = [{"player": "Wide Out", "team": "T0", "week": "8", "game_type": "REG", "offense_pct": "0.1"}]
+        b = OM.trend(self._hist(later, sn), "wr", 2026, 8, "WR", "T0", 6.0)
+        self.assertEqual(a, b)
+
+    def test_kalman_follows_a_level_change(self):
+        slow = OM.kalman([5.0] * 6 + [15.0] * 6, 5.0, 45.0, 45.0, 0.02)
+        fast = OM.kalman([5.0] * 6 + [15.0] * 6, 5.0, 45.0, 45.0, 0.15)
+        boost = OM.kalman([5.0] * 6 + [15.0] * 6, 5.0, 45.0, 45.0, 0.02, adaptive=True)
+        self.assertTrue(5.0 < slow < fast < 15.0)
+        self.assertGreater(boost, slow)
+        self.assertAlmostEqual(OM.kalman([7.0] * 10, 7.0, 45.0, 45.0, 0.05), 7.0)
+
+    def test_trend_fields(self):
+        r = {"season": 2026, "om_shr": 6.0, "om_rookie": 0.0}
+        f = OM.trend_fields({"b_form": 4.0, "b_pr_shift": 0.08, "b_gwt": 2.0, "b_gnfl": 30.0}, r, "WR")
+        self.assertEqual(f["om_t_form_hot"], 1.0)                         # 4 >= max(3, 0.3 x 6)
+        self.assertEqual(f["om_t_form_hot_x"], 4.0)
+        self.assertEqual(f["om_t_pass_rate_x"], 0.08)
+        self.assertGreater(f["om_b_new_ramp"], 0)                         # third game with a new team
+        self.assertEqual(OM.trend_fields({"b_gwt": 2.0, "b_gnfl": 30.0}, {**r, "season": 2020}, "WR")["om_b_new_ramp"], 0.0)
+        self.assertEqual(OM.trend_fields({}, r, "WR")["om_b_step"], 0.0)  # missing: 0, as tested
+
+
 class Adoption(unittest.TestCase):
     """own_model.adopt_verdict: the 2-SE path, and the sound-and-not-harmful path."""
 

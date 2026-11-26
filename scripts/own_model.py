@@ -69,10 +69,17 @@ _CTX = ["om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts", "om_xpts_imp", "om_
 _CTX_CQ = ["om_csh_c", "om_tsh_c", "om_xcar_cq", "om_xtgt_cq", "om_xpts_cq", "om_xpts_imp_cq", "om_lead"]
 _CTX_Q = ["om_csh", "om_tsh", "om_xcar_q", "om_xtgt_q", "om_xpts_q", "om_xpts_imp_q", "om_lead"]
 _QB_IN = ["qb_good", "qb_good_delta", "qb_up", "om_qbdown", "om_newqb"]
+# Part B (27 Nov 2026, sound path, greedy per position; reports/own_model_breakout.json): snap share
+# step-up (all), RB usage step-up, efficiency and Kalman levels of points and opportunities, WR Kalman
+# opportunities, acclimation ramp, team pass-rate shift and hot form (trigger x size).
+_TR_RB = ["om_b_snap_step", "om_b_step", "om_b_kal", "om_b_eff", "om_b_kalo", "om_b_kalo_ad"]
+_TR_WR = ["om_b_snap_step", "om_b_kalo", "om_b_kalo_ad", "om_b_new_ramp", "om_b_rook_ramp",
+          "om_t_pass_rate", "om_t_pass_rate_x", "om_t_form_hot", "om_t_form_hot_x"]
+_TR_TE = ["om_b_snap_step"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"],
-    "WR": _SKILL_BASE + _HIST + _CTX_CQ,
-    "TE": _SKILL_BASE + _HIST + _CTX_Q,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR,
+    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
@@ -187,8 +194,13 @@ class History:
     schedule: nflverse games (for the team games a player missed).
     draft: {gsis: (draft_year, overall pick)} (DynastyProcess ID map; optional)."""
 
-    def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None):
+    def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None,
+                 snaps: dict | None = None):
         self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
+        # (gsis, season, week) -> {"snap": offense share, ...} (snap counts by name, team and week;
+        # own_model_breakout adds PFR broken tackles here for its tests)
+        self.extra: dict = {}
+        names = {}
         self.team_week = defaultdict(lambda: defaultdict(float))  # (team, s, w) -> totals
         self.team_players = defaultdict(set)   # (team, s, w) -> gsis with a stat line for the team
         self.team_qbs = defaultdict(dict)      # (team, s, w) -> {QB gsis: pass attempts}
@@ -199,6 +211,8 @@ class History:
                 w = int(r["week"])
                 g = _game(r)
                 self.games[r["player_id"]].append(((int(s), w), g))
+                if snaps and r.get("player_display_name"):
+                    names[(norm_name(r["player_display_name"]), g["team"], int(s), w)] = r["player_id"]
                 self.team_players[(g["team"], int(s), w)].add(r["player_id"])
                 if g["pos"] == "QB":
                     self.team_qbs[(g["team"], int(s), w)][r["player_id"]] = g["att"]
@@ -218,6 +232,13 @@ class History:
         for v in self.games.values():
             v.sort(key=lambda x: x[0])
         self.keys = {g: [k for k, _ in v] for g, v in self.games.items()}
+        for s, rows in (snaps or {}).items():
+            for r in rows:
+                if r.get("game_type", "REG") != "REG":
+                    continue
+                g = names.get((norm_name(r.get("player")), r.get("team"), int(s), int(r["week"])))
+                if g:
+                    self.extra.setdefault((g, int(s), int(r["week"])), {})["snap"] = _num(r.get("offense_pct"))
         self.team_games = defaultdict(list)  # (team, season) -> sorted weeks with a game
         for g in schedule or []:
             if g.get("game_type", "REG") != "REG":
@@ -466,6 +487,150 @@ class History:
         return out
 
 
+def norm_name(n: str | None) -> str:
+    import re
+    n = re.sub(r"[^a-z ]", "", (n or "").lower())
+    return re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", n).strip()
+
+
+# ---------------------------------------------------------------------------
+# Trend inputs: in-season changes (owner, 27 Nov 2026; reports/own_model_breakout.json)
+# ---------------------------------------------------------------------------
+TREND = {"usage": {"RB": 0.15, "WR": 0.07, "TE": 0.07}, "pass_rate": 0.05, "form": 0.30}
+KAL_RATIOS = (0.02, 0.05, 0.15)   # process / observation variance of the local-level filter
+KAL_SEASON = 4.0      # the off-season adds this many games' worth of process variance
+OBS_VAR = {"RB": 45.0, "WR": 45.0, "TE": 25.0}
+BRK_K = 60.0          # carries of the league rate in a back's broken-tackle rate (tested, not an input)
+
+
+def kalman(vals, prior, var0, r, ratio, seasons=None, adaptive=False):
+    """Filtered local level before the next game (oldest first). seasons: each game's season
+    (a new season adds KAL_SEASON x q). adaptive: when the last 3 innovations share a sign and
+    average over one observation SD, the level's variance is tripled (a change point)."""
+    lvl, P, q = prior, var0, ratio * r
+    innov = []
+    prev_s = None
+    for i, y in enumerate(vals):
+        if seasons is not None and prev_s is not None and seasons[i] != prev_s:
+            P += KAL_SEASON * q
+        prev_s = seasons[i] if seasons is not None else None
+        P += q
+        if adaptive and len(innov) >= 3:
+            last = innov[-3:]
+            if (all(x > 0 for x in last) or all(x < 0 for x in last)) and abs(statistics.mean(last)) > math.sqrt(r):
+                P *= 3.0
+        K = P / (P + r)
+        innov.append(y - lvl)
+        lvl += K * (y - lvl)
+        P *= (1 - K)
+    return lvl
+
+
+def _share(hist, s, w, gm, pos):
+    tw = hist.team_week.get((gm["team"], s, w), {})
+    if pos == "RB":
+        return gm["car"] / tw["rb_car"] if tw.get("rb_car") else 0.0
+    return gm["tgt"] / tw["tgt"] if tw.get("tgt") else 0.0
+
+
+def trend(hist, g, s, w, pos, team, shr) -> dict:
+    """Point-in-time trend inputs (only games strictly before (s, w)), keys b_*:
+      b_step       share of team targets (RB: of RB carries), last 3 games minus his earlier share
+                   (earlier this season + last season at PREV_W);  b_ays_step, b_wopr_step likewise
+      b_snap_step  offensive snap share, last 3 minus earlier;  b_l3_sh, b_l3_ppr, b_form (l3 - shr)
+      b_eff        PPR per opportunity, last 4 against his prior (shrunk), - 1
+      b_brk, b_yaco (RB) broken tackles / yards after contact per carry, last 16 (when hist.extra has PFR)
+      b_pr_shift   team pass rate (dropbacks / plays) over its recent games minus last season's
+      b_kal*       a Kalman local level of points; b_kalo(_ad) of opportunities (targets + carries)
+      b_gwt, b_gnfl games with this team / in the league before this week."""
+    ex = hist.extra
+    past = hist.before(g, s, w) if g else []
+    cur = [(k, gm) for k, gm in past if k[0] == s and gm["team"] == team] or [(k, gm) for k, gm in past if k[0] == s]
+    prev = [(k, gm) for k, gm in past if k[0] == s - 1]
+    out = {}
+    if len(cur) >= 3:
+        l3, early = cur[-3:], cur[:-3]
+        base = early + prev
+        pw = [1.0] * len(early) + [PREV_W] * len(prev)
+        sh3 = statistics.mean(_share(hist, k[0], k[1], gm, pos) for k, gm in l3)
+        if base:
+            pri = sum(wt * _share(hist, k[0], k[1], gm, pos) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+            out["b_step"] = sh3 - pri
+            out["b_prior_sh"] = pri
+            if pos != "RB":
+                pa = sum(wt * gm.get("ays", 0.0) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+                out["b_ays_step"] = statistics.mean(gm.get("ays", 0.0) for _, gm in l3) - pa
+                po = sum(wt * gm.get("wopr", 0.0) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+                out["b_wopr_step"] = statistics.mean(gm.get("wopr", 0.0) for _, gm in l3) - po
+            sn_w = [(wt, ex.get((g, k[0], k[1]), {}).get("snap")) for wt, (k, gm) in zip(pw, base)]
+            sn_w = [(a, b) for a, b in sn_w if b is not None]
+            l3sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k, _ in l3]
+            l3sn = [x for x in l3sn if x is not None]
+            if sn_w and l3sn:
+                out["b_snap_step"] = statistics.mean(l3sn) - sum(a * b for a, b in sn_w) / sum(a for a, _ in sn_w)
+        out["b_l3_sh"] = sh3
+        out["b_l3_ppr"] = statistics.mean(gm["pts"] for _, gm in l3)
+        out["b_form"] = out["b_l3_ppr"] - shr
+    if len(past) >= 6:
+        l4, bef = past[-4:], past[-20:-4]
+        o4 = sum(gm["tgt"] + gm["car"] for _, gm in l4)
+        ob = sum((gm["tgt"] + gm["car"]) * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
+        pb = sum(gm["pts"] * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
+        if o4 >= 15 and ob >= 20:
+            e_prior = (pb + 0.8 * 20) / (ob + 20)
+            out["b_eff"] = (sum(gm["pts"] for _, gm in l4) / o4) / e_prior - 1.0
+    if pos == "RB":
+        l16 = past[-16:]
+        brk = sum(ex.get((g, k[0], k[1]), {}).get("brk", 0.0) for k, _ in l16)
+        car = sum(ex.get((g, k[0], k[1]), {}).get("pcar", 0.0) for k, _ in l16)
+        out["b_brk"] = (brk + BRK_K * 0.075) / (car + BRK_K)
+        yac = sum(ex.get((g, k[0], k[1]), {}).get("yaco", 0.0) for k, _ in l16)
+        out["b_yaco"] = (yac + BRK_K * 1.6) / (car + BRK_K)
+    win = hist.window(team, s, w)
+    if win and win[0][0] == s:
+        def rate(keys):
+            db = sum(hist.team_week.get((team, a, b), {}).get("db", 0.0) for a, b in keys)
+            ru = sum(hist.team_week.get((team, a, b), {}).get("rb_car", 0.0)
+                     + hist.team_week.get((team, a, b), {}).get("qb_car", 0.0) for a, b in keys)
+            return db / (db + ru) if db + ru else None
+        a, b = rate(win), rate([(s - 1, x) for x in hist.team_games.get((team, s - 1), [])])
+        if a is not None and b is not None:
+            out["b_pr_shift"] = a - b
+    r24 = past[-24:]
+    if r24:
+        vals = [gm["pts"] for _, gm in r24]
+        ss = [k[0] for k, _ in r24]
+        prior = PRIOR_PPG.get(pos, 4.0)
+        ov = OBS_VAR.get(pos, 45.0)
+        for ratio in KAL_RATIOS:
+            out[f"b_kal{ratio}"] = kalman(vals, prior, ov, ov, ratio, ss)
+        out["b_kal_ad"] = kalman(vals, prior, ov, ov, 0.05, ss, adaptive=True)
+        opp = [gm["tgt"] + gm["car"] for _, gm in r24]
+        out["b_kalo"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss)
+        out["b_kalo_ad"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss, adaptive=True)
+    out["b_gwt"] = float(sum(1 for _, gm in past if gm["team"] == team))
+    out["b_gnfl"] = float(len(past))
+    return out
+
+
+def trend_fields(f: dict, r: dict, pos: str) -> dict:
+    """The om_* trend inputs from trend()'s b_* values (missing = 0, as the tests scored them)."""
+    v = lambda k: f.get(k) or 0.0  # noqa: E731
+    shr = _num(r.get("om_shr"))
+    hot = v("b_form") >= max(3.0, TREND["form"] * shr)
+    pr = v("b_pr_shift") >= TREND["pass_rate"]
+    ok = r["season"] >= 2021    # history starts in 2020: a new team can't be seen before 2021
+    newt = ok and v("b_gwt") < 8 and v("b_gnfl") > v("b_gwt") + 3
+    rook = ok and r.get("om_rookie") == 1.0 and v("b_gnfl") < 8
+    return {"om_b_step": v("b_step"), "om_b_snap_step": v("b_snap_step"), "om_b_eff": v("b_eff"),
+            "om_b_kal": v("b_kal0.02"), "om_b_kalo": v("b_kalo"), "om_b_kalo_ad": v("b_kalo_ad"),
+            "om_b_form": v("b_form"), "om_b_pr_shift": v("b_pr_shift"),
+            "om_t_form_hot": 1.0 if hot else 0.0, "om_t_form_hot_x": v("b_form") if hot else 0.0,
+            "om_t_pass_rate": 1.0 if pr else 0.0, "om_t_pass_rate_x": v("b_pr_shift") if pr else 0.0,
+            "om_b_new_ramp": math.log1p(8.0) - math.log1p(v("b_gwt")) if newt else 0.0,
+            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0}
+
+
 def load_draft(path: Path) -> dict:
     """gsis -> (draft year, overall pick) from DynastyProcess's db_playerids.csv."""
     import csv
@@ -491,7 +656,8 @@ def history_for(U) -> History:
     h = getattr(U, "_own_history", None)
     if h is None:
         seasons = {s: U.raw[s]["player_weeks"] for s in U.raw}
-        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"))
+        snaps = {s: U.raw[s].get("snaps") or [] for s in U.raw}
+        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"), snaps)
         U._own_history = h
     return h
 
@@ -510,8 +676,12 @@ _QBV = ["om_qvol", "om_qcar", "om_qcr", "om_xtgt_q", "om_xcar_q", "om_xpts_q", "
         "om_xtgt_cq", "om_xcar_cq", "om_xpts_cq", "om_xpts_imp_cq"]
 # Event flags: evaluation subsets only (own_views.events), never inputs
 _EVENTS = ["om_mate_out", "om_newteam"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS)
-FIELDS_VERSION = 5   # bump when a field's definition changes (offline caches key on it)
+# In-season trend inputs (trend_fields)
+_TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
+          "om_b_pr_shift", "om_t_form_hot", "om_t_form_hot_x", "om_t_pass_rate", "om_t_pass_rate_x",
+          "om_b_new_ramp", "om_b_rook_ramp"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND)
+FIELDS_VERSION = 6   # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -528,6 +698,9 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         g = gsis_of(r)
         f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"))
         r.update({k: v for k, v in f.items() if not k.startswith("_")})
+        if r["pos"] in SKILL:
+            r.update(trend_fields(trend(hist, g, r["season"], r["week"], r["pos"], r.get("team"),
+                                        _num(r.get("om_shr"))), r, r["pos"]))
         r["_f"] = f
         r["_g"] = g
         if r["pos"] in SKILL:
@@ -694,7 +867,7 @@ def _missing(r: dict) -> bool:
         return False
     if "om_shr" not in r:
         return True
-    return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH + _QBV)
+    return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH + _QBV + _TREND)
 
 
 # ---------------------------------------------------------------------------
