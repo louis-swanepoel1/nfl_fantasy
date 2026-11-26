@@ -137,7 +137,13 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Our number first:** every projection on the page is ours. Sleeper's projection (`sleeper_pts`) and our own without Sleeper's input (`own_pts`) are shown small beside it. A per-position note gives our error against Sleeper's on the same games, on this season's untouched weeks (`board.accuracy`, from `reports/design_selection.json`), and says so plainly where we're behind.
 - **Decision table for each move (`scripts/stakes.py`):** a point this week isn't worth a point in Week 16, so each claim in Your moves is scored on the owner's goals, week by week.
   - **Goals** (`config.json` `goals`, default playoffs 1, title 1, avoid last 0.5): goal value = playoffs × Δ playoff odds + title × Δ title odds + avoid_last × Δ odds of not finishing last in the regular season. If the playoffs slip away, not finishing last is the next goal.
-  - `league_sim` tracks last place (`last_prob`, and `last_if_win` / `last_if_lose` per week).
+  - **Last place comes from the toilet bowl** (Sleeper `losers_bracket`, checked against 2023–25):
+    - Seeds 7–12 play a mirror of the championship bracket where the loser advances.
+    - Week 15 is 7 v 10 and 8 v 9. Seeds 11 and 12 (the worst records) get byes and play the round-1 losers in Week 16.
+    - The two Week 16 losers meet in Week 17, and that game's loser finishes last.
+    - Sleeper records the game's loser as the bracket's "w".
+    - `league_sim` simulates it: `last_prob`, `last_if_win` / `last_if_lose` for each regular week, and `playoff_swing` for Weeks 15–17 in either bracket.
+    - So playoff-week points count toward avoiding last too.
   - **Regular-season week:** points gained × the win-probability slope at that week's margin (normal, σ from the simulated score spread) × the goal gaps between winning and losing that week.
   - **Playoff week:** title chance × slope at an even game ÷ ½.
   - **Options:**
@@ -149,7 +155,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
     - Multiply by his share of the position's waiver interest (Sleeper trending adds among the targets).
     - Apply that over the runs before the wait run.
   - **Advice:** the best option by goal value.
-  - Week 12 of 2026: Strange for the Browns now is −1.0 pts this week and +4.2 later. About 20% he's claimed before Wednesday against a 23% break-even, so wait for Wednesday 2 Dec.
+  - Week 12 of 2026: Strange for the Browns now costs 1.0 pt this week. About 15% he's claimed before Wednesday, against a much higher break-even, so wait for Wednesday 2 Dec.
 - **Market price:** each past winning bid is turned into a share of the league's average FAAB left at that moment. The 12 nearest claims at the same position by role value (current season weighted most) give the likely winning bid and its 25–75% range in today's money.
 - **Bids follow what he's worth to my lineup (`scripts/bid_value.py`, `reports/bid_value.md`):**
   - For each remaining week, my best lineup is filled with and without him. Points count over the player he'd push out of the LINEUP, not over the bench drop.
@@ -164,7 +170,7 @@ Replay Week 11 of 2026 using data from before kickoff. The board must surface wh
 - **Returning first choices:** waivers rank on rest-of-season value adjusted for an absent first choice coming back (`scripts/returns.py`). The return curve (chance he's back by each coming game) is learned from 2020+ absences by status, games missed, position and body part; the fill-in keeps a learned share of the role afterwards. On untouched 2026 weeks this was 23% more accurate for fill-ins and 42% for the absent players. Targets it pushes down are listed with the reason (Knight behind Love's return).
 - **Defense streams:** the Defense card shows how streaming at the 1.5-point margin has gone in the backtest (`reports/kdef_qb.json`) and flags a season under 50% or not gaining points (2026: 42% of 26 streams, −0.02 a team-week; 2025: 76%).
 - **Floor and ceiling:** each player's 10th, 50th and 90th percentile come from the actual ÷ projection distribution by position and projection level (2020+, point-in-time); not playing is a separate zero from the chance of playing. Matchup win % simulates 20,000 weeks with same-game correlations (QB–WR +0.27, DEF vs the QB it faces −0.55) in `scripts/sim.py`.
-- **League odds (League tab):** playoff, bye and title odds from simulating the rest of the season with every roster's best lineup, the schedule and the median game (`scripts/league_sim.py`). Backtested on 2023–25: Brier skill +27% for playoffs, +21% byes, +5% title.
+- **League odds (League tab):** playoff, bye, title and last-place (toilet bowl) odds from simulating the rest of the season with every roster's best lineup, the schedule and the median game (`scripts/league_sim.py`). Backtested on 2023–25: Brier skill +27% for playoffs, +21% byes, +5% title.
 - **Keepers (rules from 2027, owner and commissioner's 2026 survey; `scripts/keepers.py`):**
   - Two keepers a team; two may play the same position.
   - A player can be kept at most two seasons in a row, and the limit follows the player across teams: kept in 2025 and 2026 means back in the pool for 2027.

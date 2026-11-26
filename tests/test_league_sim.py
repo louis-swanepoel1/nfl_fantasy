@@ -96,6 +96,23 @@ class Season(unittest.TestCase):
         for s_ in r["swing"]:
             self.assertLessEqual(s_["last_if_win"], s_["last_if_lose"])
 
+    def test_toilet_bowl_decides_last(self):
+        """Last isn't the worst record: the bottom six play a bracket where the loser advances.
+        The worst team (byes in the toilet bowl) escapes if it outscores the other side then."""
+        pts = {w: {t: (60.0 if t == 12 else 100.0 + t) for t in TEAMS} for w in range(1, 15)}
+        results, _, dists = season(14, points=pts)
+        base = LS.simulate(TEAMS, [], results, dists, SETTINGS, n=2000, seed=7, tau=0.0, blend=0.0, my=12)
+        hot = {w: {**d, 12: (400.0, 5.0)} for w, d in dists.items()}       # team 12 explodes in Weeks 15-17
+        r = LS.simulate(TEAMS, [], results, hot, SETTINGS, n=2000, seed=7, tau=0.0, blend=0.0, my=12)
+        self.assertGreater(base["teams"][12]["last_prob"], 0.2)
+        self.assertLess(r["teams"][12]["last_prob"], 0.01)                 # wins its toilet games: never last
+        self.assertAlmostEqual(sum(x["last_prob"] for x in r["teams"].values()), 1.0, places=3)
+        sw = {x["week"]: x for x in base["playoff_swing"]}
+        self.assertNotIn(15, sw)                                           # worst seed has a toilet bye
+        self.assertGreater(sw[16]["last_if_lose"], sw[16]["last_if_win"])  # losing there moves toward last
+        old = LS.simulate(TEAMS, [], results, hot, SETTINGS, n=2000, seed=7, tau=0.0, blend=0.0, my=12, toilet=False)
+        self.assertEqual(old["teams"][12]["last_prob"], 1.0)               # without it: worst record is last
+
     def test_tau_spreads_outcomes(self):
         """Strength uncertainty pulls a strong team's odds toward the middle."""
         means = {t: 110.0 for t in TEAMS}

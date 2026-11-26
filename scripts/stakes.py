@@ -9,8 +9,10 @@ of not finishing last, weighted, week by week.
   slope at that week's projected margin (normal approximation: slope = φ(z)/σ with
   z = Φ⁻¹(win chance) and σ from this week's simulated score spread); then × the gaps in
   playoff, title and last-place odds between winning and losing that week (league_sim swing).
-- Playoff week: a knockout game, so a point moves my title odds by about
-  title chance × slope at an even game ÷ ½.
+- Playoff week: either bracket (league_sim playoff_swing). In the championship bracket a
+  win moves my title odds; in the toilet bowl the loser advances and the loser of its final
+  is last, so a point there lowers my last-place odds. Each is weighted by how often I play
+  that week. Without the simulation's playoff swing: title chance × slope at an even game ÷ ½.
 - Options: claim now; wait for the first run after the dropped player's game (when the
   move costs this week and he wouldn't start this week), which keeps this week's points
   but loses him if another team claims him first; or skip. The chance he's claimed first
@@ -94,6 +96,18 @@ def week_values(board: dict) -> dict:
              "playoff": k * (s["playoff_if_win"] - s["playoff_if_lose"]),
              "last": k * ((s.get("last_if_lose") or 0) - (s.get("last_if_win") or 0))}
         v["utility"] = g["playoffs"] * v["playoff"] + g["title"] * v["title"] + g["avoid_last"] * v["last"]
+        out[s["week"]] = v
+    # Playoff weeks: either bracket. In the championship bracket a win moves my title odds; in
+    # the toilet bowl a loss moves me toward last (league_sim playoff_swing).
+    for s in lo.get("playoff_swing") or []:
+        if s.get("p_play") is None or s.get("win_prob") is None:
+            continue
+        k = slope(s["win_prob"], sd) * s["p_play"]
+        v = {"win": k,
+             "title": k * ((s.get("title_if_win") or 0) - (s.get("title_if_lose") or 0)),
+             "playoff": 0.0,
+             "last": k * ((s.get("last_if_lose") or 0) - (s.get("last_if_win") or 0))}
+        v["utility"] = g["title"] * v["title"] + g["avoid_last"] * v["last"]
         out[s["week"]] = v
     k0 = slope(0.5, sd)
     for w in range(lo.get("playoff_week_start") or 15, (lo.get("playoff_week_start") or 15) + 3):

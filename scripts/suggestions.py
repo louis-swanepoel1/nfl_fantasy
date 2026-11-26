@@ -558,6 +558,11 @@ def league_odds(b: dict) -> list[dict]:
                 f"Week {s0.get('week')} vs {opp} swings your playoff odds")
         why = (f"Playoffs {pct(s0['playoff_if_win'])} with a win, {pct(s0['playoff_if_lose'])} with a loss "
                f"(now {pct(me.get('playoff_prob'))}, #{me.get('rank_now', '?')}; {pct(s0.get('win_prob'))} to win)")
+        if s0.get("last_if_win") is not None and s0.get("last_if_lose") is not None \
+                and s0["last_if_lose"] - s0["last_if_win"] >= 0.03:
+            # The toilet bowl: last place is the other thing this game decides.
+            why += (f"; last place {pct(s0['last_if_win'])} with a win, {pct(s0['last_if_lose'])} with a loss "
+                    f"(now {pct(me.get('last_prob'))})")
         if big is not s0 and (big.get("playoff_if_win") or 0) - (big.get("playoff_if_lose") or 0) > d + 0.05:
             why += f"; Week {big.get('week')} swings it more"
         return [item(text, why, 1 if d >= 0.3 else 2, "swing")]

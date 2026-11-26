@@ -1042,22 +1042,22 @@ function leagueOdds(L) {
   const me = L.teams.find(x => x.me);
   const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rk">${esc(x.rank_now)}</span> ${esc(x.team)}
       <div class="meta">${w1(x.wins_now)}–${w1(x.losses_now)} · ${Math.round(x.points_for_now ?? 0)} pts</div></td>
-      <td class="num">${n1(x.wins)}</td><td class="num">${p0(x.playoff_prob)}</td><td class="num">${p0(x.bye_prob)}</td><td class="num">${p0(x.title_prob)}</td></tr>`).join("");
+      <td class="num">${n1(x.wins)}</td><td class="num">${p0(x.playoff_prob)}</td><td class="num">${p0(x.bye_prob)}</td><td class="num">${p0(x.title_prob)}</td><td class="num">${p0(x.last_prob)}</td></tr>`).join("");
   const swing = (L.swing || []).map(s => {
     const d = s.playoff_if_win != null && s.playoff_if_lose != null ? s.playoff_if_win - s.playoff_if_lose : null;
     return `<div class="item"><div class="winline"><b>Week ${esc(s.week)} vs ${esc(s.opponent_name || "Roster " + s.opponent)}</b><span class="meta" style="white-space:nowrap">${p0(s.win_prob)} to win</span></div>
-      <div class="meta">Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}</div></div>`;
+      <div class="meta">Playoffs ${p0(s.playoff_if_win)} with a win, ${p0(s.playoff_if_lose)} with a loss${d != null ? ` (swing ${Math.round(d * 100)} pts)` : ""} · title ${p0(s.title_if_win)} / ${p0(s.title_if_lose)}${s.last_if_win != null ? ` · last ${p0(s.last_if_win)} / ${p0(s.last_if_lose)}` : ""}</div></div>`;
   }).join("");
   const bt = L.backtest;
   const skill = bt && bt.skill_all_weeks ? ` Tested on 2023–2025, scoring each week's odds on how the season ended: ${["playoff", "bye", "title"].map(k => `${k} odds ${bt.skill_all_weeks[k] > 0 ? "+" : ""}${Math.round(bt.skill_all_weeks[k] * 100)}%`).join(", ")} better (Brier) than naive odds.` : "";
   const mine = me ? `<div class="tiles"><div class="tile"><b>${p0(me.playoff_prob)}</b><span>Playoffs</span></div><div class="tile"><b>${p0(me.bye_prob)}</b><span>Bye</span></div>
-      <div class="tile"><b>${p0(me.title_prob)}</b><span>Title</span></div><div class="tile"><b>${n1(me.wins)}</b><span>Projected wins</span></div></div>` : "";
+      <div class="tile"><b>${p0(me.title_prob)}</b><span>Title</span></div><div class="tile"><b>${p0(me.last_prob)}</b><span>Last place</span></div></div>` : "";
   return `<section class="card"><div class="ch"><h2>Playoff odds</h2>${me ? `<span class="meta">you are #${esc(me.rank_now)}</span>` : ""}</div>${mine}
       <details class="plain"${me ? "" : " open"}><summary>Standings and every team's odds</summary>
-      <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th></tr>${rows}</table></details>
-      ${about(`Wins = projected final wins, median games included (each week every team also plays the league median). Top ${esc(L.playoff_teams)} make the playoffs from Week ${esc(L.playoff_week_start)}; ties broken on points for.
+      <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th><th>Last</th></tr>${rows}</table></details>
+      ${about(`Wins = projected final wins, median games included (each week every team also plays the league median). Top ${esc(L.playoff_teams)} make the playoffs from Week ${esc(L.playoff_week_start)}; ties broken on points for. The rest play the toilet bowl: the loser advances, the two worst records get its byes, and the loser of its final finishes last.
       From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}`)}</section>
-    ${swing ? `<section class="card"><div class="ch"><h2>Your remaining weeks</h2></div>${swing}<p class="legend">Your playoff and title odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
+    ${swing ? `<section class="card"><div class="ch"><h2>Your remaining weeks</h2></div>${swing}<p class="legend">Your playoff, title and last-place odds if you win or lose that week's head-to-head game.</p></section>` : ""}`;
 }
 
 // ---- Trades (board.trades) ---------------------------------------------

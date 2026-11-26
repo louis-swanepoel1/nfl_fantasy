@@ -92,6 +92,14 @@ class Stakes(unittest.TestCase):
         self.assertGreater(stakes.week_values(b1)[12]["utility"], stakes.week_values(b0)[12]["utility"])
         self.assertGreater(stakes.week_values(board())[12]["last"], 0)
 
+    def test_toilet_bowl_weeks_count_toward_avoiding_last(self):
+        b = board()
+        b["league_odds"]["playoff_swing"] = [{"week": 16, "p_play": 0.6, "win_prob": 0.5, "title_if_win": 0.05,
+                                              "title_if_lose": 0.0, "last_if_win": 0.0, "last_if_lose": 0.4}]
+        wv = stakes.week_values(b)
+        self.assertGreater(wv[16]["last"], 0)
+        self.assertGreater(wv[16]["utility"], stakes.week_values(board())[16]["utility"])
+
     def test_not_worth_it_when_this_week_outweighs_later(self):
         # Nothing to wait for (the drop doesn't play this week): claim now or skip.
         st = stakes.weigh(step({12: -4.0, 13: 0.2}), board(), stakes.week_values(board()), None, NOW)

@@ -142,8 +142,15 @@ def _fixed_order(size: int) -> list[int]:
     return order
 
 
-def playoffs(seeds: list, scores, s: int, reseed: bool) -> tuple[object, list]:
-    """Champion and who played round 1. scores(round_index, team, s) -> points."""
+def playoffs(seeds: list, scores, s: int, reseed: bool, log: list | None = None) -> tuple[object, list]:
+    """Champion and who played round 1. scores(round_index, team, s) -> points.
+    log: if given, each game is appended as (round_index, a, b, winner)."""
+    def play(rnd, a, b):
+        w = a if scores(rnd, a, s) >= scores(rnd, b, s) else b
+        if log is not None:
+            log.append((rnd, a, b, w))
+        return w
+
     n = len(seeds)
     size = 1
     while size < n:
@@ -162,7 +169,7 @@ def playoffs(seeds: list, scores, s: int, reseed: bool) -> tuple[object, list]:
             if b is None:
                 winners.append(a)
                 continue
-            winners.append(a if scores(rnd, a, s) >= scores(rnd, b, s) else b)
+            winners.append(play(rnd, a, b))
         alive += winners
         rnd += 1
         while len(alive) > 1:
@@ -171,7 +178,7 @@ def playoffs(seeds: list, scores, s: int, reseed: bool) -> tuple[object, list]:
             while alive:
                 a = alive.pop(0)
                 b = alive.pop() if alive else None
-                nxt.append(a if b is None or scores(rnd, a, s) >= scores(rnd, b, s) else b)
+                nxt.append(a if b is None else play(rnd, a, b))
             alive = nxt
             rnd += 1
         return alive[0], first
@@ -184,7 +191,7 @@ def playoffs(seeds: list, scores, s: int, reseed: bool) -> tuple[object, list]:
             if a is None or b is None:
                 nxt.append(a or b)
             else:
-                nxt.append(a if scores(rnd, a, s) >= scores(rnd, b, s) else b)
+                nxt.append(play(rnd, a, b))
         slots = nxt
         rnd += 1
     return slots[0], first
@@ -206,7 +213,8 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
 
 
 def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict, settings: dict,
-             n: int = 10000, seed: int = 7, my=None, tau: float | None = None, blend: float | None = None) -> dict:
+             n: int = 10000, seed: int = 7, my=None, tau: float | None = None, blend: float | None = None,
+             toilet: bool = True) -> dict:
     """teams: roster ids. schedule: remaining regular weeks [{"week", "pairs"}].
     results: finished weeks. dists: {week: {rid: (mean, sd)}} for remaining
     regular weeks and playoff weeks. settings: Sleeper league settings."""
@@ -266,11 +274,24 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     last = [0] * T                       # last in the regular-season standings
     seed_sum = [0.0] * T
     my_made, my_title, my_last = [0] * n, [0] * n, [0] * n
+    my_po = [[None] * n for _ in range(3)]   # my playoff-week games (either bracket): 1 won, 0 lost
     for s in range(n):
         order = sorted(teams, key=lambda t: (-wins[idx[t]][s], -pf[idx[t]][s]))
         seeds = order[:n_po]
-        champ, first = playoffs(seeds, scores, s, reseed)
+        games = [] if my is not None else None
+        champ, first = playoffs(seeds, scores, s, reseed, games)
         firsts = set(first)
+        # Toilet bowl: the rest play a mirror bracket where the LOSER advances (Sleeper's
+        # losers_bracket). The worst records get its byes; the loser of its final is last.
+        bottom = order[n_po:]
+        if toilet and len(bottom) >= 2:
+            tgames = [] if my is not None else None
+            loser, _ = playoffs(list(reversed(bottom)), lambda r, t, s_: -scores(r, t, s_), s, reseed, tgames)
+            if my is not None:
+                # In the toilet a "win" in the log is the lower score: flip to my real result.
+                games += [(r, a, b, b if w == a else a) for r, a, b, w in tgames]
+        else:
+            loser = order[-1]
         for k, t in enumerate(seeds):
             i = idx[t]
             made[i] += 1
@@ -278,11 +299,14 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
             if t not in firsts:
                 bye[i] += 1
         title[idx[champ]] += 1
-        last[idx[order[-1]]] += 1
+        last[idx[loser]] += 1
         if my is not None:
             my_made[s] = 1 if my in seeds else 0
             my_title[s] = 1 if champ == my else 0
-            my_last[s] = 1 if order[-1] == my else 0
+            my_last[s] = 1 if loser == my else 0
+            for r, a, b, w in games:
+                if my in (a, b):
+                    my_po[r][s] = 1.0 if w == my else 0.0
         if len(cache) > 200000:
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
@@ -311,6 +335,21 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
                           "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
                           "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
         out["swing"] = swing
+        # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
+        # title and last-place odds (the toilet bowl's loser advances toward last).
+        po = []
+        for r in range(3):
+            res = my_po[r]
+            idx_w = [k for k, x in enumerate(res) if x == 1.0]
+            idx_l = [k for k, x in enumerate(res) if x == 0.0]
+            if not idx_w and not idx_l:
+                continue
+            c = lambda flags, ids: round(sum(flags[k] for k in ids) / len(ids), 4) if ids else None  # noqa: E731
+            po.append({"week": start + r, "p_play": round((len(idx_w) + len(idx_l)) / n, 4),
+                       "win_prob": round(len(idx_w) / max(len(idx_w) + len(idx_l), 1), 3),
+                       "title_if_win": c(my_title, idx_w), "title_if_lose": c(my_title, idx_l),
+                       "last_if_win": c(my_last, idx_w), "last_if_lose": c(my_last, idx_l)})
+        out["playoff_swing"] = po
     return out
 
 
@@ -388,7 +427,9 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
         x["rank_now"] = i + 1
     for sw in res.get("swing", []):
         sw["opponent_name"] = names.get(sw["opponent"], f"Roster {sw['opponent']}")
-    return {"week": week, "teams": rows, "swing": res.get("swing", []), "n": n, "seed": seed, "tau": res["tau"], "blend": res["blend"],
+    return {"week": week, "teams": rows, "swing": res.get("swing", []), "playoff_swing": res.get("playoff_swing", []),
+            "toilet_bowl": True,
+            "n": n, "seed": seed, "tau": res["tau"], "blend": res["blend"],
             "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,
             "median_game": bool(st.get("league_average_match")), "backtest": backtest_summary()}
 
