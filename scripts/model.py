@@ -1088,6 +1088,16 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk})
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
+    # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
+    # now vs points later, in title and playoff odds, and wait for the run after the drop's
+    # game when the target wouldn't start this week anyway.
+    if (board.get("waivers") or {}).get("plan") and board.get("league_odds"):
+        try:
+            import stakes
+            stakes.weigh_plan(board, players, inp.now or datetime.now(timezone.utc),
+                              (getattr(inp, "signals", None) or {}).get("trending"), sast)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Move stakes unavailable ({type(e).__name__}: {e})")
     # Keeper values for next season (scripts/keepers.py).
     if inp.keeper_inputs and inp.rosters:
         try:

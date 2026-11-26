@@ -336,6 +336,21 @@ def waivers_plan(b: dict) -> list[dict]:
         drop = (s.get("drop") or {}).get("name")
         imp = s.get("importance") or {}
         now = s.get("kind") == "now"
+        st = s.get("stakes") or {}
+        if st.get("when") == "after_drop_plays":
+            # Weighted by this week's stakes (scripts/stakes.py): wait for the run after the drop's game.
+            run = (st.get("run_sast") or "next week's").split(" ")
+            day = " ".join(run[:3]) if len(run) >= 3 else st.get("run_sast")
+            out.append(item(f"Claim {short(add)} in {day}'s run, drop {short(drop)} then",
+                            f"Dropping {short(drop)} now costs {abs(st['pts_now']):.1f} pts in a must-win week "
+                            f"({100 * st['win_now']:+.1f}% to win); {short(add)} wouldn't start until later. "
+                            f"Claim now only if he's {round(100 * st['breakeven_risk'])}%+ likely to go first.",
+                            1, "claim_later"))
+            continue
+        if st.get("verdict") == "not worth it":
+            out.append(item(f"Skip {short(add)}: keep {short(drop)} this week",
+                            st.get("text") or "", 2, "claim_skip"))
+            continue
         if now:
             text = f"Add {short(add)} now, drop {short(drop)}" if drop else f"Add {short(add)} now"
         else:
