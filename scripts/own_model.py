@@ -102,6 +102,7 @@ CALIB_MIN = 30
 SHRINK_K = 3.0                 # games of position prior in om_shr
 PREV_W = 0.5                   # last season's games count half
 PRIOR_PPG = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 4.0}
+FORM_HL = (1, 2, 3, 4)         # half-lives (games) of the exponentially weighted form inputs
 PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5, "WR": 1.8, "TE": 1.6, "QB": 1.0}
 
 
@@ -135,7 +136,19 @@ def _game(r: dict) -> dict:
     tds = _num(r.get("rushing_tds")) + _num(r.get("receiving_tds"))
     pts = _num(r.get("fantasy_points_ppr"))
     return {"team": r.get("team"), "pos": r.get("position"), "pts": pts, "car": car, "tgt": tgt,
-            "rush": rush, "rec": rec, "tds": tds, "ntd": pts - 6 * tds - 4 * _num(r.get("passing_tds"))}
+            "rush": rush, "rec": rec, "tds": tds, "ntd": pts - 6 * tds - 4 * _num(r.get("passing_tds")),
+            "att": _num(r.get("attempts"))}
+
+
+def _ew(vals: list[float], hl: float, wts: list[float] | None = None, prior: float = 0.0, k: float = 0.0) -> float | None:
+    """Exponentially weighted mean of vals (oldest first): the latest game weighs 1, a game
+    n games back 0.5^(n / hl); wts multiply (last season's games count PREV_W). k games of
+    `prior` shrink a short history."""
+    n = len(vals)
+    if not n and not k:
+        return None
+    ws = [0.5 ** ((n - 1 - i) / hl) * (wts[i] if wts else 1.0) for i in range(n)]
+    return (sum(w * v for w, v in zip(ws, vals)) + k * prior) / (sum(ws) + k)
 
 
 class History:
@@ -148,6 +161,8 @@ class History:
     def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None):
         self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
         self.team_week = defaultdict(lambda: defaultdict(float))  # (team, s, w) -> totals
+        self.team_players = defaultdict(set)   # (team, s, w) -> gsis with a stat line for the team
+        self.team_qbs = defaultdict(dict)      # (team, s, w) -> {QB gsis: pass attempts}
         for s, rows in seasons.items():
             for r in rows:
                 if r.get("season_type", "REG") != "REG":
@@ -155,6 +170,9 @@ class History:
                 w = int(r["week"])
                 g = _game(r)
                 self.games[r["player_id"]].append(((int(s), w), g))
+                self.team_players[(g["team"], int(s), w)].add(r["player_id"])
+                if g["pos"] == "QB":
+                    self.team_qbs[(g["team"], int(s), w)][r["player_id"]] = g["att"]
                 tw = self.team_week[(g["team"], int(s), w)]
                 if g["pos"] == "RB":
                     tw["rb_car"] += g["car"]
@@ -174,6 +192,7 @@ class History:
         for v in self.team_games.values():
             v.sort()
         self.draft = draft or {}
+        self.usage_hl = None   # None: usage = last-6 mean; a number: EW usage with that half-life
 
     def before(self, gsis: str, season: int, week: int) -> list[tuple]:
         """Games strictly before (season, week), oldest first."""
@@ -193,6 +212,40 @@ class History:
                 return {k: statistics.mean(self.team_week[(team, s, w)].get(k, 0.0) for w in ws)
                         for k in ("rb_car", "tgt")}
         return {"rb_car": 22.0, "tgt": 33.0}
+
+    def cond_usage(self, gsis: str, team: str, season: int, week: int, without: set, n: int = 16) -> dict:
+        """His games for `team` among his last n before (season, week) in which none of
+        `without` (teammates out this week) played for the team: his targets and carries
+        and the team's RB/WR/TE targets and RB carries in those games (point-in-time)."""
+        out = {"n": 0, "tgt": 0.0, "car": 0.0, "team_tgt": 0.0, "team_car": 0.0}
+        if not without:
+            return out
+        for (s, w), g in self.before(gsis, season, week)[-n:]:
+            if g["team"] != team or s < season - 1:
+                continue
+            if self.team_players.get((team, s, w), set()) & without:
+                continue
+            tw = self.team_week.get((team, s, w), {})
+            wt = 1.0 if s == season else PREV_W
+            out["n"] += wt
+            out["tgt"] += wt * g["tgt"]
+            out["car"] += wt * g["car"]
+            out["team_tgt"] += wt * tw.get("tgt", 0.0)
+            out["team_car"] += wt * tw.get("rb_car", 0.0)
+        return out
+
+    def new_qb(self, qb: str | None, team: str, season: int, week: int, n: int = 6, att: float = 10.0) -> float:
+        """1 when `qb` (the team's expected starter) has no game with `att`+ passes for the team
+        in its last n games before (season, week): his first start for them (CLAUDE.md "Held")."""
+        if not qb:
+            return 0.0
+        weeks = [(season, w) for w in self.team_games.get((team, season), []) if w < week]
+        if len(weeks) < n:
+            weeks = [(season - 1, w) for w in self.team_games.get((team, season - 1), [])] + weeks
+        recent = weeks[-n:]
+        if not recent:
+            return 0.0
+        return 0.0 if any(self.team_qbs.get((team, s, w), {}).get(qb, 0.0) >= att for s, w in recent) else 1.0
 
     def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None) -> dict:
         prior = PRIOR_PPG.get(pos, 4.0)
@@ -221,10 +274,32 @@ class History:
             "om_pick": math.log(max(1, min(pick, 260))),
             "om_yrs": float(min(max(season - dy[0], 0), 12)) if dy and dy[0] else DEFAULTS["om_yrs"],
         }
-        # Per-game usage and per-touch points (for team_context).
+        # Form (the owner's "purple patch"): exponentially weighted points and usage over the
+        # last 16 games (last season's at PREV_W), several half-lives; the last two against
+        # his shrunk level; a streak count over the last three games. Earlier games only.
+        r16 = past[-16:]
+        wts = [1.0 if s == season else PREV_W for (s, _), _g in r16]
+        pts = [g["pts"] for _, g in r16]
+        for hl in FORM_HL:
+            out[f"om_ewp{hl}"] = _ew(pts, hl, wts, prior, 1.0)
+            out[f"om_ewt{hl}"] = _ew([g["tgt"] for _, g in r16], hl, wts, 0.0, 1.0)
+            out[f"om_ewc{hl}"] = _ew([g["car"] for _, g in r16], hl, wts, 0.0, 1.0)
+        out["om_dev2"] = (out["om_l2"] - shr) if out["om_l2"] is not None else 0.0
+        o_all = [g["tgt"] + g["car"] for _, g in r16]
+        o_l2 = statistics.mean(o_all[-2:]) if o_all else 0.0
+        o_lvl = statistics.mean(o_all) if o_all else 0.0
+        out["om_odev2"] = o_l2 - o_lvl
+        out["om_hot"] = float(sum((1 if g["pts"] > shr else -1) for _, g in past[-3:])) if past else 0.0
+        # Per-game usage and per-touch points (for team_context): the last 6 games this season
+        # (last season's when none), or with usage_hl an exponentially weighted mean.
         u = [g for (s, _), g in past if s == season][-6:] or [g for (s, _), g in past if s == season - 1][-6:]
-        out["_car"] = statistics.mean(g["car"] for g in u) if u else 0.0
-        out["_tgt"] = statistics.mean(g["tgt"] for g in u) if u else 0.0
+        if self.usage_hl and u:
+            uu = [g for (s, _), g in past if s == season][-16:] or u
+            out["_car"] = _ew([g["car"] for g in uu], self.usage_hl)
+            out["_tgt"] = _ew([g["tgt"] for g in uu], self.usage_hl)
+        else:
+            out["_car"] = statistics.mean(g["car"] for g in u) if u else 0.0
+            out["_tgt"] = statistics.mean(g["tgt"] for g in u) if u else 0.0
         l16 = last[-16:]
         car, tgt = sum(g["car"] for g in l16), sum(g["tgt"] for g in l16)
         out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
@@ -265,8 +340,14 @@ def history_for(U) -> History:
 # ---------------------------------------------------------------------------
 # New row fields (call from matrix.week_rows once the week's rows are built)
 # ---------------------------------------------------------------------------
-NEW_FIELDS = tuple(_HIST + _CTX)
-FIELDS_VERSION = 2   # bump when a field's definition changes (offline caches key on it)
+COND_K = 3.0          # games of the pro-rata share that a conditional share is shrunk toward
+COND_CORE_TGT = 0.10  # a teammate out counts for conditional shares with 10%+ of team targets ...
+COND_CORE_CAR = 0.30  # ... or, for a back, 30%+ of team RB carries
+_FORM = [f"om_{k}{h}" for k in ("ewp", "ewt", "ewc") for h in FORM_HL] + ["om_dev2", "om_odev2", "om_hot"]
+_COND = ["om_tsh_c", "om_csh_c", "om_xtgt_c", "om_xcar_c", "om_xpts_c", "om_xpts_imp_c", "om_cond_n", "om_cond_dx"]
+_QBCH = ["om_newqb", "om_qbdown"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH)
+FIELDS_VERSION = 3   # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -276,6 +357,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
     gsis_of(row) -> gsis (defaults to row["gsis"])."""
     gsis_of = gsis_of or (lambda r: r.get("gsis"))
     by_team = defaultdict(list)
+    starter = {}
     for r in rows:
         if r.get("pos") not in SKILL + ("QB",):
             continue
@@ -283,8 +365,12 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"))
         r.update({k: v for k, v in f.items() if not k.startswith("_")})
         r["_f"] = f
+        r["_g"] = g
         if r["pos"] in SKILL:
             by_team[r.get("team")].append(r)
+        elif r.get("qb_start") == 1.0 and g:
+            if r.get("team") not in starter or _num(r.get("p_play"), 1.0) > starter[r["team"]][1]:
+                starter[r.get("team")] = (g, _num(r.get("p_play"), 1.0))
     for team, mates in by_team.items():
         s, w = mates[0]["season"], mates[0]["week"]
         tv = hist.team_recent(team, s, w)
@@ -314,8 +400,33 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
                      om_xpts_imp=xp * imp / 22.0, om_lead=1.0 if lead else 0.0,
                      # Only a stand-in for a row without the matrix's opp_x_imp (not an input).
                      om_opp_x_imp=(xc + xt) / max(tv["rb_car"] + tv["tgt"], 1.0) * imp)
+            # Conditional shares: when a core teammate is expected out (p_play < 0.5), his
+            # share in the games he played WITHOUT them, shrunk toward the pro-rata share
+            # above by COND_K games (reports/own_model_study.json: a WR1 out moves +28% of
+            # targets to the WR2 and +15% to the TE1, but slightly fewer to the RB1).
+            out_now = {o["_g"] for o in mates if o is not m and o["_g"] and _num(o.get("p_play"), 1.0) < 0.5
+                       and (o["_f"]["_tgt"] >= COND_CORE_TGT * tv["tgt"]
+                            or (o["pos"] == "RB" and o["_f"]["_car"] >= COND_CORE_CAR * tv["rb_car"]))}
+            cu = hist.cond_usage(m["_g"], team, s, w, out_now) if (out_now and m["_g"]) else {"n": 0}
+            n = cu["n"]
+            tsh_c, csh_c = tsh, csh
+            if n > 0 and cu["team_tgt"] > 0:
+                tsh_c = (cu["tgt"] / cu["team_tgt"] * n + COND_K * tsh) / (n + COND_K)
+            if n > 0 and m["pos"] == "RB" and cu["team_car"] > 0:
+                csh_c = (cu["car"] / cu["team_car"] * n + COND_K * csh) / (n + COND_K)
+            xc_c, xt_c = csh_c * tv["rb_car"], tsh_c * tv["tgt"]
+            xp_c = xc_c * f["_ppc"] + xt_c * f["_ppt"]
+            m.update(om_tsh_c=tsh_c, om_csh_c=csh_c, om_xtgt_c=xt_c, om_xcar_c=xc_c, om_xpts_c=xp_c,
+                     om_xpts_imp_c=xp_c * imp / 22.0, om_cond_n=float(n), om_cond_dx=xp_c - xp)
+            # QB change: the expected starter's first start for the team (none in its last 6
+            # games), and a downgrade (qb_quality's delta, when the row has it).
+            st = starter.get(team)
+            m["om_newqb"] = hist.new_qb(st[0] if st else None, team, s, w)
+            d = m.get("qb_good_delta")
+            m["om_qbdown"] = max(-float(d), 0.0) if d is not None else 0.0
     for r in rows:
         r.pop("_f", None)
+        r.pop("_g", None)
     return rows
 
 
@@ -328,10 +439,21 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
         by_sw[(r["season"], r["week"])].append(r)
     n = 0
     for rs in by_sw.values():
-        if any(r.get("pos") in SKILL + ("QB",) and "om_shr" not in r for r in rs):
+        if any(_missing(r) for r in rs):
             add_fields(rs, hist, gsis_of)
             n += 1
     return n
+
+
+def _missing(r: dict) -> bool:
+    """A skill/QB row without the om_* history, or without a newer field the inputs use
+    (the form, conditional-share and QB-change fields are computed but, as tested, not inputs:
+    rows packed without them need no refill)."""
+    if r.get("pos") not in SKILL + ("QB",):
+        return False
+    if "om_shr" not in r:
+        return True
+    return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH)
 
 
 # ---------------------------------------------------------------------------

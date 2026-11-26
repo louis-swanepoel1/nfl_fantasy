@@ -1,6 +1,143 @@
 # Our own projection, with no Sleeper input (Nov 2026)
 
-The owner asked us to stop depending on Sleeper's projection in model training. This adds a separate projection that never reads it: `scripts/own_model.py` (stdlib, runtime) and `scripts/own_model_eval.py` (numpy, offline). Numbers are in `reports/own_model.json`. The live board is unchanged: every position's switch in `data/own_switch.json` is off.
+The owner asked us to stop depending on Sleeper's projection in model training. This adds a separate projection that never reads it: `scripts/own_model.py` (stdlib, runtime) and `scripts/own_model_eval.py` (numpy, offline). Numbers are in `reports/own_model.json`. Since 26 Nov, QB, DEF and TE run on it (`data/own_switch.json`; TE as an owner override).
+
+## Update, 27 Nov 2026: teammate absences, rule 3, form, QB change
+The owner's direction: own_model is the model we develop. Recent games matter, and players have purple patches. The Week 12 TE call (Warren 9.2 vs Okonkwo 8.3) raised four ideas. Each was tested rolling-origin 2021–26 against the current own_model on identical rows (`scripts/own_model_exp.py`, `reports/own_model_exp.json`). The control against itself scores exactly 0 ± 0.
+
+**Bottom line: none of the four passes the adoption rule.** Every variant is within ±0.25% of the error pooled, and the floor is 0.5% at more than 2 SE. own_model's inputs are unchanged, so the switch verdicts are unchanged. The new fields are computed (`own_model.add_fields`, FIELDS_VERSION 3) but are not inputs.
+
+### 1. What a teammate's absence does (`scripts/own_model_study.py`, `reports/own_model_study.json`)
+nflverse weekly stats and snap counts, 2020–26. Each week, the team's WR1, WR2, TE1 and RB1 are ranked by target share (RB1 by carry share) over the season's earlier games. "Out" means no snap or stat line that week, and no games for another team later that season.
+
+The change is a difference in differences: this week minus his own mean in earlier games with the absent player, net of the same drift in weeks the absent player played. SEs are clustered by team-season.
+
+| Absent | Beneficiary | n | Targets a game | PPR a game | Share of team targets |
+|---|---|---|---|---|---|
+| WR1 | WR2 | 263 | **+1.56 (+28%)** ± 0.28 | +3.0 (+29%) | +5.4 pts |
+| WR1 | TE1 | 306 | **+0.79 (+15%)** ± 0.23 | +1.6 (+18%) | +3.0 pts |
+| WR1 | RB1 | 297 | −0.14 (−4%) ± 0.16 | +0.2 | −0.1 pts |
+| WR2 | WR1 | 369 | +0.57 (+7%) ± 0.23 | +0.3 (+2%) | +3.0 pts |
+| WR2 | TE1 | 370 | +0.18 (+4%) ± 0.15 | −0.3 | +1.2 pts |
+| WR2 | RB1 | 345 | +0.09 ± 0.15 | +0.4 | +0.8 pts |
+| TE1 | WR2 | 298 | +0.66 (+11%) ± 0.24 | +1.4 (+13%) | +2.6 pts |
+| RB1 | TE1 | 379 | +0.50 (+10%) ± 0.21 | +0.7 (+8%) | +1.0 pts |
+| RB1 | WR1 | 378 | −0.24 ± 0.19 | −1.4 (−9%) | −1.1 pts |
+
+- **Persistence:** the bump doesn't fade while he stays out.
+  - WR1 out, WR2: +1.15, +1.11, +1.85 and +2.38 targets in the absence's 1st, 2nd, 3rd and 4th+ games. It grows.
+  - WR1 out, TE1: +0.64, +0.85, +1.25 and +0.76. It holds.
+  - WR2 out, WR1: small throughout (+0.3 to +1.2).
+- **Pro rata gets the receivers roughly right but over-credits backs.** Spreading a WR1's targets evenly over everyone left gives every teammate about +30% (for a 25% share). The data: WR2 +28%, TE1 +15%, RB1 −4%.
+
+### 2. Conditional shares in own_model (idea 1)
+When a core teammate is expected out (p_play < 0.5, with 10%+ of team targets or 30%+ of RB carries), the player's share comes from his games without that teammate (last 16, last season's at half weight). It is shrunk toward the pro-rata share by K games, then × team volume and points per touch (`om_tsh_c`, `om_xtgt_c`, `om_xpts_c` and so on).
+
+| Variant (gain vs own_model, % of MAE, z, wins or ties of 6) | RB | WR | TE |
+|---|---|---|---|
+| Replace the shares (K 3) | +0.09 (1.2, 6) | +0.06 (1.1, 6) | −0.07 (−0.9, 3) |
+| Replace, K 1 / K 6 | −0.03 / +0.11 (1.9) | +0.05 / +0.04 | −0.03 / −0.07 |
+| Replace, core 15% / 40% | +0.05 | +0.00 | −0.01 |
+| Beside the shares (all `_c`, or the difference + games) | −0.05 / −0.06 | +0.03 / −0.04 | −0.12 / −0.07 |
+
+- On the rows it touches (a teammate out, 7,119 graded rows): RB +0.05%, WR −0.03%, TE −0.01%, all with z under 0.3.
+- With 3+ games without him: RB +0.20%, WR −0.16%.
+- **Not adopted.** The pro-rata renormalisation already in `om_tsh` (a teammate listed Out gives his volume to those left) captures what's measurable. The precise redistribution adds nothing out of sample.
+
+### 3. Rule 3 conditional on the teammate's status (idea 2: `model._mark_noise` / `role`)
+- **What changed in `scripts/model.py`:**
+  - `_mark_noise(..., out_now=None)` and `role(..., out_now=None)` take the gsis ids of teammates expected out this week. They default to `d.out_now` when the caller sets it.
+  - With `model.NOISE_IF_BACK_ONLY = True`, a game inflated by an absence that continues this week is not noise. It is marked `inflated_out_again` and listed under `role()["counted"]`.
+  - Last season's fill games keep the old rule.
+  - **The flag is False as merged, so the old rule holds whatever `out_now` says.**
+- **Test:** the volume model was recomputed for every row whose role changed (1,114 of 2020–26; `own_model_study.py rule3`, out = p_play < 0.5 in that week's rows). That's +0.53 points of `vol` on average.
+  - own_model: RB +0.01%, WR +0.00%, TE +0.02% (z 0.7, 0.3, 0.6).
+  - The live designs: +0.01%, −0.01%, −0.01%.
+  - On the changed rows only: RB +0.44% (n 98), WR −0.03% (n 317), TE −0.21% (n 222, z −1.1).
+- **Not adopted.** It is logically right and measurably neutral. Turning it on would cost no accuracy (hook below), but it would not earn any.
+
+### 4. Form, the "purple patch" (idea 3)
+**How long form persists.** Take each player's game residual against his season-to-date mean and look at its autocorrelation by lag (2020–26, players averaging 5+ points with 8+ games).
+
+| | Lag 1 | Lag 2 | Lag 3 | Lag 4 | Implied half-life |
+|---|---|---|---|---|---|
+| Points: QB | 0.10 | 0.05 | 0.03 | 0.00 | about 1 game |
+| Points: RB | 0.09 | 0.09 | 0.00 | 0.05 | 1–2 |
+| Points: WR | 0.03 | 0.02 | 0.02 | 0.01 | (noise) |
+| Points: TE | 0.04 | 0.02 | 0.00 | 0.05 | (noise) |
+| Targets + carries: RB | 0.23 | 0.16 | 0.10 | 0.06 | about 2 |
+| Targets + carries: WR | 0.09 | 0.06 | 0.05 | 0.05 | 3–4 |
+| Targets + carries: TE | 0.09 | 0.01 | 0.02 | 0.05 | about 1 |
+
+Hot and cold streaks in points are almost all noise: a good game says 3–10% about the next one beyond his level. Changes in usage persist more, especially for backs, and own_model already reads usage (last-4 volume, last two games, availability-adjusted shares).
+
+**Tested:**
+- exponentially weighted points, targets and carries at half-lives 1–4 (each alone, in pairs, all of them);
+- the last two games against his level (points and usage);
+- a hot/cold count over the last three games;
+- EW usage behind the shares (half-lives 2, 3, 4 and 6 in place of the last-6 mean);
+- EW points replacing the season-long level (`om_shr`, `om_ppg`).
+
+**Results:**
+- Best: EW usage in the shares, half-life 6: +0.06% (z 1.4, RB/WR/TE +0.07/+0.05/+0.07). Next, all EW inputs at WR: +0.17% (z 1.6), but RB −0.16%.
+- **Replacing the season-long level with recent form is worse:** WR −0.23% (z −2.5), TE −0.21%. The longer view earns its weight.
+- **Not adopted.**
+
+### 5. QB change for RB/WR/TE (idea 4)
+- **Inputs:** `qb_good`, `qb_good_delta`, `qb_up`, a downgrade (`om_qbdown`), and a new-starter flag (`om_newqb`: no 10+ attempt game for the team in its last 6).
+  - Each alone is within ±0.11%. All together: RB +0.11%, WR +0.03%, TE −0.09%.
+- **The QB-downgrade layer on own_model** (`qb_quality.qb_upgrade_adj`, RB and WR sides as live): RB +0.03%, WR +0.02% (z 1.1). With TE's fitted side applied as well: TE +0.10% (z 1.6), all +0.04% (z 1.9), wins or ties in 6 of 6.
+  - On the QB-change rows (1,134): RB +0.9%, WR +0.4%, TE +2.2% (z 1.4); +0.87% together (z 1.9).
+  - Under the 0.5% floor pooled, because such rows are rare.
+  - It does meet the bar the live design's layer was adopted on: it cuts the error on those rows without hurting all-rows MAE. Using it is the owner's call. The hook is below.
+
+### Week 12 of 2026: Warren vs Okonkwo (fresh `week_rows(live=True)`)
+| | own_model | Rule 3 on | Conditional shares | + EW form (hl 2) | + QB inputs | + QB layer (TE side) | Sleeper |
+|---|---|---|---|---|---|---|---|
+| Tyler Warren (IND) | 9.2 | 9.2 | 8.9 | 9.0 | 9.4 | 9.2 | 10.9 |
+| Chig Okonkwo (WAS) | 8.3 | 8.4 | 8.2 | 8.3 | 8.3 | 8.3 | 10.6 |
+
+- **No tested variant flips the call, and Sleeper has Warren ahead too.** It's close: inside a point, well within the floor–ceiling ranges.
+- **Okonkwo:** McLaurin's absence is already in his number. The pro-rata share gives him 19% of WAS targets, and his actual share in the 5 games without McLaurin is about 17%, so the shrunk conditional share (18%) takes him slightly down. Rule 3 lifts his volume model 7.8 → 8.1, and own_model 8.3 → 8.4.
+- **Warren:**
+  - The QB index doesn't see a downgrade. Richardson (index −0.07) is level with the QBs behind Warren's recent games (delta +0.02), so the downgrade layer does nothing. His low last two (2.8) are already in `om_l2` and `recent`.
+  - His season level (`om_shr` 9.6) is what holds him up. Replacing it with recent form is worse out of sample (section 4).
+- **Our other rostered players** move by at most 0.5 under any variant: Chase Brown 16.9, Pickens 15.6, D. Smith 12.7, Odunze 11.6, McConkey 8.5, Etienne 8.4.
+
+### Switch verdicts (re-run 27 Nov, `reports/own_model.json`)
+No input changed, so the verdicts are as before:
+- QB: yes;
+- DEF: yes;
+- TE: no, only 2026 (z −1.77; on as an owner override);
+- WR: no (pooled −0.63%, z −2.15);
+- RB: no (−3.11%, z −5.84);
+- K: no (3 of 6 seasons).
+
+QB's pooled figures moved by 0.004 points of MAE, because the 2026 cached rows were rebuilt (`qb_av`/`p_play` on 392 rows). RB, WR and TE are identical.
+
+### Hooks (not wired; the chief of staff's call)
+1. **Rule 3 conditional** (neutral, so optional). In `matrix.week_rows`, after `recent_players` is built and before the player loop:
+   ```python
+   out_now = set()
+   for g_, last_ in recent_players.items():
+       st_, pr_ = report.get(g_, (None, None))
+       p_ = pplay.p(st_, pr_)
+       if st_ is None:
+           back_ = absent(g_, last_["team"])
+           p_ = back_ if back_ is not None else p_
+       if p_ < 0.5:
+           out_now.add(g_)
+   d.out_now = out_now
+   ```
+   - The board's own `Ctx` (`model.build_board`) needs the same: `ctx.cur.out_now = {gsis of rostered/league players whose Sleeper status is Out, IR, PUP, Sus or Doubtful}`.
+   - Then set `model.NOISE_IF_BACK_ONLY = True`.
+2. **QB-downgrade layer on switched positions** (optional, owner's call). In `matrix.live`'s switched branch, apply only the QB layer from `_layers`:
+   ```python
+   m_, det_ = qb_quality.qb_upgrade_adj(r["pos"], v, r)
+   ```
+   - Then multiply `v` and add a `qb_up` contribution, as `_layers` does.
+   - For TE, also set `positions.TE.down.apply` in `data/qb_upgrade_params.json`.
+3. **Nothing to pack.** `ensure_fields` refills packed rows only when an input they lack is in `FEATURES`. The new fields cost little: `add_fields` took 10 s for all 54,400 rows of 2020–26, so a live week's share is negligible.
 
 ## Bottom line
 - **Overall, our own projection now beats Sleeper's: +1.0% of MAE pooled 2021–26 (z 3.6).** The previous no-Sleeper designs were −1.2% (z −3.8). Against those designs the gain is +2.1% (z 13.9), and it is better in every season.

@@ -256,6 +256,11 @@ NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left 
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
+# Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
+# teammate is expected back this week. When he is out again (his gsis is in `out_now`,
+# or d.out_now set by the caller), that game is the current role and counts fully.
+# False (live) keeps the old rule: every inflated-role game down-weighted. True needs the caller to set d.out_now.
+NOISE_IF_BACK_ONLY = False   # tested Nov 2026: level (reports/own_model.md), not adopted
 
 
 def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, str]:
@@ -302,10 +307,16 @@ def absent_core(d: Data, team: str, wk: int, core: dict[str, str], exclude: str 
     return out
 
 
-def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before: int) -> None:
+def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before: int,
+                out_now: set | None = None) -> None:
     """Rule 3. A running back's role is his carries, so his inflated-role check uses
     carry share and the team's other backs; a receiver's uses target share and the
-    team's core pass catchers (a receiver being out doesn't make an RB's week noise)."""
+    team's core pass catchers (a receiver being out doesn't make an RB's week noise).
+
+    out_now: gsis ids of teammates expected out for the week being projected (Out,
+    Doubtful, or an off-report absence); defaults to d.out_now when the caller set it.
+    With NOISE_IF_BACK_ONLY, a game inflated by absences that all continue this week
+    is not noise (g["inflated_out_again"] names them). None = nobody known out."""
     pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     rb = pos == "RB"
     core = core_backs(d, team, before) if rb else core_receivers(d, team, before)
@@ -316,6 +327,10 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
     usual = usual_share(d).get(("car" if rb else "tgt", team, before), {})
     mine = statistics.median([h[key] for h in healthy]) if healthy else 0.0
     core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= RANK_RATIO * mine}
+    if out_now is None:
+        out_now = getattr(d, "out_now", None)
+    out_now = set(out_now or ()) if NOISE_IF_BACK_ONLY else set()
+    by_name = {n: gid for gid, n in core.items()}
     for g in games:
         g["noise"] = []
         if g["team_att"] >= BIG_PASS_GAME:
@@ -328,7 +343,10 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
             if len(others) >= 2:
                 med = statistics.median(others)
                 if g[key] > 1.5 * med and g[key] - med >= jump:
-                    g["noise"].append(f"role inflated with {', '.join(missing)} out")
+                    if any(by_name.get(n) not in out_now for n in missing):
+                        g["noise"].append(f"role inflated with {', '.join(missing)} out")
+                    else:   # every absent teammate is out again: this is his current role
+                        g["inflated_out_again"] = list(missing)
 
 
 def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
@@ -350,13 +368,14 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
 
 
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
-         prev: Data | None = None) -> dict:
+         prev: Data | None = None, out_now: set | None = None) -> dict:
     """Weighted target and carry shares over the last four healthy, non-noise
     games. Only if this season has fewer than four, last season's games fill
-    the window, at half weight."""
+    the window, at half weight. out_now: teammates (gsis) expected out this week,
+    default d.out_now (rule 3: see _mark_noise)."""
     before = before or d.week
     games = player_games(d, gsis, name, team, before)
-    _mark_noise(d, games, gsis, team, before)
+    _mark_noise(d, games, gsis, team, before, out_now)
     healthy = [g for g in games if g["healthy"]]
     if NOISE_WEIGHT > 0:
         # Noisy games (45+ passes, an inflated role) stay in the window at a low
@@ -372,7 +391,7 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     if len(window) < SHARE_WINDOW and prev is not None and gsis:
         pteam = prev.last_team.get(gsis, team)
         pg = player_games(prev, gsis, name, pteam)
-        _mark_noise(prev, pg, gsis, pteam, prev.week)
+        _mark_noise(prev, pg, gsis, pteam, prev.week, set())   # last season's: always noise, as before
         fill = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])][:SHARE_WINDOW - len(window)]
         window = window + fill
         factors += [PREV_SEASON_FACTOR * (NOISE_WEIGHT if g["noise"] else 1.0) for g in fill]
@@ -396,6 +415,10 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
         "used_prev_season": any(g["season"] != d.season for g in window),
         "excluded": [{"week": g["week"], "reason": "; ".join(g["noise"])}
                      for g in games if g["healthy"] and g["noise"]],
+        # rule 3, conditional: inflated by a teammate who is out again this week (counts fully)
+        "counted": [{"week": g["week"], "reason": f"role with {', '.join(g['inflated_out_again'])} out; "
+                     "out again this week, so it counts fully"}
+                    for g in games if g["healthy"] and g.get("inflated_out_again")],
         "missed": [g["week"] for g in games if not g["played"]],
     }
 
