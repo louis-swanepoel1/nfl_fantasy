@@ -31,6 +31,8 @@ These come from Week 11 of 2026. A matchup-first call started Dallas's third rec
 - A player's role still comes from his last four healthy games (rule 1). Last season's games fill the window only when this season has fewer than four, at half weight, and the board says so.
 
 ## Decision matrix
+**Our own model is the one we develop (owner, 26 Nov 2026).** `scripts/own_model.py` (no Sleeper input) gets every improvement, one tested step at a time. The matrix with Sleeper's input is a benchmark, like Sleeper's projection itself, and each position moves to our own model as soon as it's at least as good. Recent games matter most: players have good and bad spells, and the model should follow a hot or cold patch as far as the data shows it lasts.
+
 **The objective is the fantasy points actually scored.** Every fit, weight, adjustment and test minimises error against actual points (league scoring on Sleeper's stat lines). Sleeper's projection is only a benchmark to beat and one input among many; nothing is tuned to agree with it.
 
 Every free signal goes into one matrix per position; its weights come from what has actually worked, not from judgement.
