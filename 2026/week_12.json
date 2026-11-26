@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-26T15:42:11Z",
+ "last_build": "2026-11-26T22:16:34Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -86,7 +86,7 @@
     }
    ],
    "exp_pts": 8.6,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.0,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Jake Bates",
@@ -126,7 +126,7 @@
     }
    ],
    "exp_pts": 22.4,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 23.4,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Caleb Williams",
@@ -149,7 +149,7 @@
     {
      "detail": "total 41.5, favoured by 6.5",
      "label": "Game script",
-     "pct": 2.7,
+     "pct": 2.9,
      "points": 0.5
     },
     {
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 3.2,
     "p50": 17.6,
@@ -206,7 +206,7 @@
     }
    ],
    "exp_pts": 12.4,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 12.4,
    "kickoff_utc": "2026-11-26T18:00:00Z",
    "name": "Rome Odunze",
@@ -227,9 +227,9 @@
   "11635": {
    "adjustments": [
     {
-     "detail": "low total, total 35.5, underdog by 1.5",
+     "detail": "low total, total 35.5, underdog by 2.5",
      "label": "Game script",
-     "pct": -2.2,
+     "pct": -2.4,
      "points": -0.2
     },
     {
@@ -251,19 +251,19 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 9.5,
+   "exp_pts": 9.4,
    "frozen": false,
-   "healthy_pts": 9.5,
+   "healthy_pts": 9.4,
    "kickoff_utc": "2026-11-29T21:05:00Z",
    "name": "Ladd McConkey",
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 2.8,
-    "p50": 9.8,
-    "p90": 21.5
+    "p50": 9.7,
+    "p90": 21.3
    },
    "slot": "FLEX",
    "suggested": "start",
@@ -333,7 +333,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 2.6,
     "p50": 8.8,
@@ -354,7 +354,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -393,7 +393,7 @@
     }
    ],
    "exp_pts": 12.2,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 13.3,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "DeVonta Smith",
@@ -428,7 +428,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 3.4,
     "p50": 9.8,
@@ -461,7 +461,7 @@
     }
    ],
    "exp_pts": 13.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 13.9,
    "kickoff_utc": "2026-11-26T21:30:00Z",
    "name": "George Pickens",
@@ -502,7 +502,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 2.1,
     "p50": 8.1,
@@ -530,7 +530,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 6.0,
     "p50": 14.5,
@@ -542,20 +542,27 @@
    "vol_pts": 16.9
   },
   "CLE": {
-   "adjustments": [],
-   "exp_pts": 8.8,
+   "adjustments": [
+    {
+     "detail": "wind 14 mph",
+     "label": "Weather",
+     "pct": 1.1,
+     "points": 0.1
+    }
+   ],
+   "exp_pts": 8.9,
    "frozen": false,
-   "healthy_pts": 8.8,
+   "healthy_pts": 8.9,
    "kickoff_utc": "2026-11-30T01:20:00Z",
    "name": "Cleveland Browns",
    "opp": "LV",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
     "p10": 1.2,
-    "p50": 9.2,
-    "p90": 21.6
+    "p50": 9.3,
+    "p90": 21.9
    },
    "slot": "DEF",
    "suggested": "start",
@@ -600,11 +607,11 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-26T15:42:11Z",
+   "published_at": "2026-11-26T22:16:34Z",
    "range": {
-    "p10": 0.6,
-    "p50": 8.0,
-    "p90": 19.1
+    "p10": 0.7,
+    "p50": 8.1,
+    "p90": 19.3
    },
    "slot": "BN",
    "suggested": "bench",
@@ -613,6 +620,6 @@
   }
  },
  "season": 2026,
- "updates": 15,
+ "updates": 16,
  "week": 12
 }
