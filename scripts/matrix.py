@@ -1036,7 +1036,10 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         if switched:
             # Scored rolling-origin without the TE script and QB-downgrade layers, so none apply.
             m_ = own_models.model(r["pos"])
-            v, contrib, intercept = om_v, om_contrib, round(m_["beta"][0], 2) if m_ else 0.0
+            v, intercept = om_v, round(m_["beta"][0], 2) if m_ else 0.0
+            # The board's usual factor labels where own_model reuses a matrix factor.
+            contrib = [{**c, "label": LABELS.get(c["factor"], c.get("label") or c["factor"])}
+                       if c.get("label") in (None, c["factor"]) else c for c in om_contrib]
             design = "own_model"
         else:
             v, contrib, intercept = models.predict(r, design)

@@ -1,4 +1,11 @@
 {
- "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. Every position is off until the owner turns one on. Rule and evidence: reports/own_model.md.",
- "positions": {"QB": false, "RB": false, "WR": false, "TE": false, "K": false, "DEF": false}
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. The owner turned on QB and DEF on 26 Nov 2026, the two positions that pass own_model.switch_verdict. Rule and evidence: reports/own_model.md.",
+ "positions": {
+  "QB": true,
+  "RB": false,
+  "WR": false,
+  "TE": false,
+  "K": false,
+  "DEF": true
+ }
 }
