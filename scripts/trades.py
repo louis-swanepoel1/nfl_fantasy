@@ -1083,9 +1083,15 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
         except (OSError, ValueError):
             targets = None
         targets = targets or list(DEFAULT_TARGETS)
-    return build(u, targets=targets, write_history=write_history,
-                 context_fn=(lambda pid, L: team_context(ctx, inp, pid, L)) if ctx is not None else None,
-                 report=load_report())
+    block = build(u, targets=targets, write_history=write_history,
+                  context_fn=(lambda pid, L: team_context(ctx, inp, pid, L)) if ctx is not None else None,
+                  report=load_report())
+    try:  # suggested trades, search and the analyser's data (scripts/trade_tools.py)
+        import trade_tools
+        block.update(trade_tools.tools_block(u, block, (getattr(inp, "signals", None) or {}).get("experts")))
+    except Exception as e:  # noqa: BLE001 - the rest of the tab still shows
+        block.setdefault("notes", []).append(f"Trade tools unavailable ({type(e).__name__}: {e})")
+    return block
 
 
 def build(u: dict, targets: list[str] | None = None, write_history: bool = False, context_fn=None,

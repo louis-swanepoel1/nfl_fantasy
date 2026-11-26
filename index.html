@@ -270,6 +270,35 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
 .kp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .kp .nm { flex-wrap: wrap; }
 .kp .who .meta { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---- Trade tools ---- */
+.tt-find input, .tt-row select, .tt-faab input { font: inherit; font-size: 16px; min-height: 44px; min-width: 0; width: 100%; padding: 0 10px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+.tt-sugg { display: flex; flex-direction: column; margin-top: 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tt-sugg:empty { display: none; }
+.tt-opt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; min-height: 44px; padding: 6px 10px;
+  border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tt-opt:first-child { border-top: 0; }
+.tt-opt > span { min-width: 0; overflow-wrap: anywhere; }
+.tt-opt .meta { font-size: var(--fs-xs); }
+.tt-player { margin: var(--s3) 0 var(--s1); }
+.tt-player .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; }
+.tt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: var(--s1) 0 var(--s2); }
+.tt-togs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 var(--s2); }
+.tt-tog { min-height: 44px; min-width: 44px; max-width: 100%; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.tt-tog small { color: var(--muted); font-size: var(--fs-xs); margin-left: 4px; }
+.tt-tog[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tt-tog[aria-pressed="true"] small { color: inherit; }
+.tt-tog:focus-visible, .tt-opt:focus-visible, .tt-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tt-faab { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; font-size: var(--fs-s); color: var(--muted); margin: 0 0 var(--s2); }
+.tt-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: 10px; background: var(--accent-weak);
+  color: var(--accent); font: inherit; font-weight: 600; font-size: var(--fs-s); cursor: pointer; }
+.tt-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tt-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tt-why { margin: 8px 0 0; padding-left: 18px; font-size: var(--fs-s); }
+.tt-why li { margin: 2px 0; overflow-wrap: anywhere; }
+#trade-tools details.plain .offer:first-of-type { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -360,6 +389,7 @@ function render(b) {
   safely("Wrap", () => renderWrap(b.wrap));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
   safely("Trades", () => renderTrades(b.trades, b));
+  safely("Trade tools", () => renderTradeTools(b.trades, b));
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
 }
@@ -1145,6 +1175,538 @@ function offerCard(o, idea) {
         <div class="tile"><b class="${cls(o.their_gain)}">${plus(o.their_gain)}</b><span>${partner ? esc(partner) : "Them"}${theirs ? ": " + theirs : ""}</span></div></div>
       ${o.why ? `<p class="why">${esc(o.why)}</p>` : ""}</div>`;
 }
+/* ---- Trade tools engine ---- */
+// Pure functions (no DOM): the trade analyser. Mirrors scripts/trades.py (League.evaluate:
+// lineups, settle, keepers) and scripts/trade_tools.py (analyse, counter) on board.trades.engine.
+// tests/test_trade_tools.py runs this block under Node and checks it against the Python.
+const TT_ELIG = { QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], FLEX: ["RB", "WR", "TE"], WRRB_FLEX: ["RB", "WR"],
+  REC_FLEX: ["WR", "TE"], SUPER_FLEX: ["QB", "RB", "WR", "TE"] };
+const TT_POS = ["QB", "RB", "WR", "TE"];
+function ttEngine(E) {
+  const W = E.weeks, P = E.players, me = +E.me;
+  const R = {};
+  for (const [k, r] of Object.entries(E.rosters)) R[+k] = r;
+  const pv = r => (String(r) in E.pv ? +E.pv[String(r)] : 0);
+  const cOf = rid => (String(rid) in E.c ? +E.c[String(rid)] : 1.0);
+  const wWeight = w => (E.playoff_weeks.includes(w) ? E.playoff_weight : 1.0);
+  const slots = E.slots.map((s, i) => [s, i]).sort((a, b) => ((TT_ELIG[a[0]] || []).length - (TT_ELIG[b[0]] || []).length) || (a[1] - b[1])).map(x => x[0]);
+  const lk = new Set(Object.keys(P).filter(p => P[p].lk));
+  const picksOf = rid => { const o = {}; for (const [k, n] of Object.entries(R[rid].pk || {})) o[+k] = +n; return o; };
+  const key = a => [...a].sort().join(",");
+
+  function lineupPoints(cands) {
+    const pool = cands.filter(c => c[1] != null && c[1] > 0).sort((a, b) => b[1] - a[1]);
+    const used = pool.map(() => false);
+    let total = 0;
+    for (const s of slots) {
+      const ok = TT_ELIG[s];
+      if (!ok) continue;
+      let r = Math.max(...ok.map(p => (p in E.repl ? +E.repl[p] : 0)));
+      for (let i = 0; i < pool.length; i++) {
+        if (!used[i] && ok.includes(pool[i][0])) {
+          if (pool[i][1] >= r) { used[i] = true; r = pool[i][1]; }
+          break;
+        }
+      }
+      total += r;
+    }
+    return total;
+  }
+  // Same fill, with who plays each slot (trade_tools.lineup_assign).
+  function lineupAssign(cands) {
+    const pool = cands.filter(c => c[2] != null && c[2] > 0).sort((a, b) => b[2] - a[2]);
+    const used = pool.map(() => false);
+    let total = 0;
+    const out = [];
+    for (const s of slots) {
+      const ok = TT_ELIG[s];
+      if (!ok) continue;
+      let r = Math.max(...ok.map(p => (p in E.repl ? +E.repl[p] : 0))), who = null;
+      for (let i = 0; i < pool.length; i++) {
+        if (!used[i] && ok.includes(pool[i][1])) {
+          if (pool[i][2] >= r) { used[i] = true; r = pool[i][2]; who = pool[i][0]; }
+          break;
+        }
+      }
+      total += r;
+      out.push([s, who, r]);
+    }
+    return [total, out];
+  }
+  const rosterFor = (w, roster, current) => (w === E.cur && current) ? current : roster;
+  const memoL = new Map();
+  function lineupValue(roster, current) {
+    const k = key(roster) + "|" + (current ? key(current) : "-");
+    if (memoL.has(k)) return memoL.get(k);
+    let total = 0;
+    W.forEach((w, wi) => {
+      const cands = [];
+      for (const p of rosterFor(w, roster, current)) { const x = P[p]; if (x && TT_POS.includes(x.p)) cands.push([x.p, x.w[wi]]); }
+      total += wWeight(w) * lineupPoints(cands);
+    });
+    memoL.set(k, total);
+    return total;
+  }
+  function weekPoints(roster, current) {
+    const out = {};
+    W.forEach((w, wi) => {
+      const cands = [];
+      for (const p of rosterFor(w, roster, current)) { const x = P[p]; if (x && TT_POS.includes(x.p)) cands.push([x.p, x.w[wi]]); }
+      out[w] = lineupPoints(cands);
+    });
+    return out;
+  }
+  function starters(roster, current) {
+    const out = {};
+    W.forEach((w, wi) => {
+      const cands = [];
+      for (const p of rosterFor(w, roster, current)) { const x = P[p]; if (x && TT_POS.includes(x.p)) cands.push([p, x.p, x.w[wi]]); }
+      out[w] = new Set(lineupAssign(cands)[1].map(a => a[1]).filter(Boolean));
+    });
+    return out;
+  }
+  // Keepers (trades.League._kc / _best / next_value, keepers.best_pair).
+  const kcMemo = {};
+  function kc(pid) {
+    if (pid in kcMemo) return kcMemo[pid];
+    const x = P[pid];
+    let row = null;
+    if (x && x.kr) {
+      const r = x.kr, va = {};
+      for (const k of [r - 1, r + 1]) if (String(k) in E.pv) va[k] = x.par - pv(k);
+      row = { id: pid, round: r, value: x.par - pv(r), value_at: va };
+      if (Math.max(row.value, ...Object.values(va)) <= 0) row = null;
+    }
+    kcMemo[pid] = row;
+    return row;
+  }
+  function combos(arr, k, start = 0, acc = [], out = []) {
+    if (acc.length === k) { out.push(acc.slice()); return out; }
+    for (let i = start; i < arr.length; i++) { acc.push(arr[i]); combos(arr, k, i + 1, acc, out); acc.pop(); }
+    return out;
+  }
+  function bestPair(rows, owned, keep = 2) {
+    const cand = rows.filter(x => x.value != null && x.value > 0 && x.round && (owned == null || (owned[x.round] || 0) > 0))
+      .sort((a, b) => b.value - a.value).slice(0, 12);
+    let best = [], bestV = 0;
+    for (let k = 1; k <= keep; k++) {
+      for (const combo of combos(cand, k)) {
+        const used = {};
+        let total = 0, ok = true;
+        for (const x of combo) {
+          let rnd = x.round;
+          if (owned != null && (used[rnd] || 0) >= (owned[rnd] || 0)) {
+            const alt = Object.keys(owned).map(Number).filter(r => (used[r] || 0) < owned[r] && Math.abs(r - rnd) === 1).sort((a, b) => a - b);
+            if (!alt.length) { ok = false; break; }
+            rnd = alt[0];
+          }
+          used[rnd] = (used[rnd] || 0) + 1;
+          total += (rnd in x.value_at) ? x.value_at[rnd] : x.value;
+        }
+        if (ok && total > bestV + 1e-9) { best = combo; bestV = total; }
+      }
+    }
+    return best;
+  }
+  function bestKeepers(roster, owned) {
+    const rows = roster.map(kc).filter(Boolean);
+    const best = bestPair(rows, owned);
+    const used = {};
+    let keepV = 0;
+    for (const x of best) {
+      let rnd = x.round;
+      if ((used[rnd] || 0) >= (owned[rnd] || 0)) {
+        const alt = Object.keys(owned).map(Number).filter(r => Math.abs(r - rnd) === 1 && (used[r] || 0) < owned[r]);
+        if (alt.length) rnd = Math.min(...alt);
+      }
+      used[rnd] = (used[rnd] || 0) + 1;
+      keepV += rnd !== x.round ? ((rnd in x.value_at) ? x.value_at[rnd] : x.value) : x.value;
+    }
+    return [best.map(x => x.id), keepV];
+  }
+  const memoN = new Map();
+  function nextValue(roster, owned) {
+    const cands = roster.filter(kc);
+    const rounds = Object.keys(owned).map(Number).sort((a, b) => a - b);
+    const k = key(cands) + "|" + rounds.map(r => r + ":" + owned[r]).join(",");
+    if (memoN.has(k)) return memoN.get(k);
+    let v = 0;
+    for (const r of rounds) v += pv(r) * owned[r];
+    v += bestKeepers(cands, owned)[1];
+    memoN.set(k, v);
+    return v;
+  }
+  function teamValue(rid, roster, owned, faab, current) {
+    const c = cOf(rid);
+    return [c * (lineupValue(roster, current) + E.fpd * faab), E.delta * nextValue(roster, owned)];
+  }
+  // Fit the roster after a trade (trades.League.settle).
+  function settle(rid, roster, reserve, received, owned, faab, current) {
+    roster = new Set(roster); reserve = new Set(reserve); current = current ? new Set(current) : null;
+    for (const p of received) if (P[p] && P[p].ir && reserve.size < E.ir_max) reserve.add(p);
+    const drops = [];
+    let active = [...roster].filter(p => !reserve.has(p));
+    while (active.length > E.active_max) {
+      let best = null;
+      for (const p of active) {
+        if (received.includes(p) || lk.has(p)) continue;
+        const pos = P[p] ? P[p].p : null;
+        if (!TT_POS.includes(pos) && [...roster].filter(q => (P[q] ? P[q].p : null) === pos).length < 2) continue;
+        const trial = [...roster].filter(q => q !== p);
+        const cur = current ? [...current].filter(q => q !== p) : null;
+        const tv = teamValue(rid, trial, owned, faab, cur);
+        const v = 0 + tv[0] + tv[1];
+        if (best == null || v > best[0]) best = [v, p];
+      }
+      if (best == null) return null;
+      roster.delete(best[1]);
+      if (current) current.delete(best[1]);
+      drops.push(best[1]);
+      active = [...roster].filter(p => !reserve.has(p));
+    }
+    const need = { QB: 0, RB: 0, WR: 0, TE: 0 };
+    for (const s of E.slots) if (s in need) need[s] += 1;
+    const before = R[rid].pl;
+    for (const k of Object.keys(need)) {
+      const have = [...roster].filter(p => P[p] && P[p].p === k).length;
+      const had = before.filter(p => P[p] && P[p].p === k).length;
+      if (have < Math.min(need[k], had)) return null;
+    }
+    return { roster: [...roster], reserve: [...reserve], drops, current: current ? [...current] : null };
+  }
+  const beforeMemo = {};
+  function before(rid) {
+    if (!(rid in beforeMemo)) { const r = R[rid]; beforeMemo[rid] = teamValue(rid, r.pl, picksOf(rid), +r.f || 0, r.pl); }
+    return beforeMemo[rid];
+  }
+  // Both sides' gains, or null when the trade isn't legal (trades.League.evaluate).
+  function evaluate(them, give, get, mp = [], tp = [], mf = 0, tf = 0) {
+    const out = {};
+    for (const [rid, send, recv, pOut, pIn, fOut, fIn] of [[me, give, get, mp, tp, mf, tf], [them, get, give, tp, mp, tf, mf]]) {
+      const r = R[rid];
+      if (!r || send.some(p => !r.pl.includes(p))) return null;
+      const owned = picksOf(rid);
+      for (const rnd of pOut) { if ((owned[rnd] || 0) < 1) return null; owned[rnd] -= 1; }
+      for (const rnd of pIn) owned[rnd] = (owned[rnd] || 0) + 1;
+      for (const k of Object.keys(owned)) if (!(owned[k] > 0)) delete owned[k];
+      if (fOut > (+r.f || 0)) return null;
+      const bef = r.pl;
+      const after = [...new Set([...bef.filter(p => !send.includes(p)), ...recv])];
+      const curAfter = [...new Set([...bef.filter(p => !(send.includes(p) && !lk.has(p))), ...recv.filter(p => !lk.has(p))])];
+      const res = (r.rs || []).filter(x => !send.includes(x));
+      const faab = (+r.f || 0) - fOut + fIn;
+      const st = settle(rid, after, res, recv, owned, faab, curAfter);
+      if (st == null) return null;
+      const [bRos, bNext] = before(rid);
+      const [aRos, aNext] = teamValue(rid, st.roster, owned, faab, st.current);
+      out[rid] = { ros: aRos - bRos, next: aNext - bNext, drops: st.drops, before: bef, after: st.roster, current: st.current, owned };
+    }
+    return out;
+  }
+  const cv = p => (P[p] && P[p].v != null ? +P[p].v : 0);
+  const givenValue = (players, picks, faab) => players.reduce((a, p) => a + cv(p), 0) + picks.reduce((a, r) => a + E.delta * pv(r), 0) + E.fpd * faab;
+  const tolerance = v => Math.max(E.tol_min, E.tol_pct * Math.max(v, 0));
+  const favours = (mine, theirs) => {
+    const gap = mine - theirs;
+    if (Math.abs(gap) <= Math.max(E.even_min, E.even_pct * Math.max(Math.abs(mine), Math.abs(theirs)))) return "even";
+    return gap > 0 ? "you" : "them";
+  };
+  const r2 = x => Math.round(x * 100) / 100;
+  function gains(them, give, get, mp, tp, mf, tf) {
+    const ev = evaluate(them, give, get, mp, tp, mf, tf);
+    return ev ? [ev, ev[me].ros + ev[me].next, ev[them].ros + ev[them].next] : null;
+  }
+  // One change that makes the offer gain me accept_min and stays within their tolerance (trade_tools.counter).
+  function counter(them, give, get, mp, tp, mf, tf) {
+    const trials = [];
+    if (give.length + mp.length + (mf ? 1 : 0) > 1) for (const p of give) trials.push(["drop_give", p, give.filter(q => q !== p), get, mp, tp, mf, tf]);
+    const theirs = R[them].pl.filter(p => !get.includes(p) && P[p] && TT_POS.includes(P[p].p))
+      .sort((a, b) => (cv(b) - cv(a)) || (a < b ? -1 : a > b ? 1 : 0)).slice(0, 6);
+    for (const p of theirs) trials.push(["add_get", p, give, [...get, p], mp, tp, mf, tf]);
+    const held = picksOf(them);
+    for (const r of tp) held[r] = (held[r] || 0) - 1;
+    for (const r of Object.keys(held).map(Number).filter(r => held[r] > 0).sort((a, b) => a - b)) trials.push(["add_pick", r, give, get, mp, [...tp, r], mf, tf]);
+    const base = gains(them, give, get, mp, tp, mf, tf);
+    const per = cOf(me) * E.fpd;
+    if (base && per > 0 && base[1] < E.accept_min) {
+      const need = Math.ceil((E.accept_min - base[1]) / per / E.faab_step - 1e-9) * E.faab_step;
+      const room = (+R[them].f || 0) - tf;
+      if (need > 0 && need <= Math.min(room, E.faab_max_ask)) trials.push(["add_faab", need, give, get, mp, tp, mf, tf + need]);
+    }
+    let best = null;
+    for (const [kind, what, g, r, a, b, f1, f2] of trials) {
+      const res = gains(them, g, r, a, b, f1, f2);
+      if (!res) continue;
+      const [, mg, tg] = res;
+      const tol = tolerance(givenValue(r, b, f2));
+      if (mg >= E.accept_min && tg >= -tol && (best == null || tg > best.their_gain + 1e-9))
+        best = { kind, what, give: g, get: r, my_picks: a, their_picks: b, my_faab: f1, their_faab: f2, my_gain: r2(mg), their_gain: r2(tg) };
+    }
+    return best;
+  }
+  // Gains, verdict and why for one trade (trade_tools.analyse).
+  function analyse(them, give = [], get = [], mp = [], tp = [], mf = 0, tf = 0, withCounter = true) {
+    them = +them;
+    const res = gains(them, give, get, mp, tp, mf, tf);
+    if (!res) return { legal: false, verdict: "decline" };
+    const [ev, mg, tg] = res;
+    const out = { legal: true, my_gain: r2(mg), my_ros: r2(ev[me].ros), my_keeper: r2(ev[me].next),
+      their_gain: r2(tg), their_ros: r2(ev[them].ros), their_keeper: r2(ev[them].next), favours: favours(mg, tg),
+      drops_me: ev[me].drops, drops_them: ev[them].drops };
+    const bef = R[me].pl;
+    const sb = starters(bef, bef), sa = starters(ev[me].after, ev[me].current);
+    const pb = weekPoints(bef, bef), pa = weekPoints(ev[me].after, ev[me].current);
+    const ins = {}, outs = {};
+    for (const w of W) {
+      for (const p of sa[w]) if (!sb[w].has(p)) ins[p] = (ins[p] || 0) + 1;
+      for (const p of sb[w]) if (!sa[w].has(p)) outs[p] = (outs[p] || 0) + 1;
+    }
+    const srt = o => Object.entries(o).sort((a, b) => (b[1] - a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([p, n]) => [p, n]);
+    out.starts_in = srt(ins); out.starts_out = srt(outs);
+    out.weekly = W.map(w => [w, r2(pa[w] - pb[w])]);
+    out.playoffs = r2(W.filter(w => E.playoff_weeks.includes(w)).reduce((a, w) => a + (pa[w] - pb[w]), 0));
+    out.keepers_before = bestKeepers(bef.filter(kc), picksOf(me))[0];
+    out.keepers_after = bestKeepers(ev[me].after.filter(kc), ev[me].owned)[0];
+    const room = Math.max(E.counter_min, E.counter_pct * givenValue(give, mp, mf));
+    out.counter_room = r2(room);
+    let c = null, v;
+    if (mg >= E.accept_min) v = "accept";
+    else if (mg <= -room) v = "decline";
+    else { c = withCounter ? counter(them, give, get, mp, tp, mf, tf) : null; v = c ? "counter" : (mg >= 0 ? "accept" : "decline"); }
+    out.verdict = v;
+    out.counter = c;
+    return out;
+  }
+  return { evaluate, analyse, counter, lineupPoints, lineupAssign, nextValue, bestKeepers, R, P, me };
+}
+/* ---- end Trade tools engine ---- */
+
+// ---- Trade tools: suggested trades, search, analyser (board.trades.engine / suggested / search) ----
+const ttState = { q: "", pick: null, team: null, give: [], get: [], mp: [], tp: [], mf: 0, tf: 0 };
+const TT_CAT = { need: "Fills a weak spot", playoffs: "Playoff weeks", buy_low: "Buy low", sell_high: "Sell high",
+  keeper: "Keeper upside", consolidation: "2-for-1" };
+
+function renderTradeTools(T, b) {
+  const host = document.getElementById("trades");
+  const old = document.getElementById("trade-tools");
+  if (old) old.remove();
+  if (!T || !T.engine || !T.engine.players || !T.engine.rosters) return;
+  const E = T.engine, eng = ttEngine(E), P = E.players, me = +E.me;
+  const teamName = rid => (E.rosters[String(rid)] || {}).n || `Roster ${rid}`;
+  const pName = id => (P[id] ? P[id].n : String(id));
+  const pickName = r => `${E.next_season ? E.next_season + " " : ""}round ${r}`;
+  const isTP = id => P[id] && TT_POS.includes(P[id].p);
+  const items = (ids, picks, faab) => [...(ids || []).map(id => ({ kind: "player", name: pName(id), pos: P[id] ? P[id].p : "" })),
+    ...(picks || []).map(r => ({ kind: "pick", round: r, name: pickName(r) })), ...(faab ? [{ kind: "faab", amount: faab }] : [])];
+  const loads = [];
+  // The Trades tab's offer filter (All / With picks / Players only) applies to these offers too.
+  const hideFor = o => {
+    const hasPick = (o.gp || []).length + (o.rp || []).length > 0, extras = hasPick || !!o.gf || !!o.rf;
+    const f = typeof tradeFilter === "string" ? tradeFilter : "all";
+    return f === "picks" ? !hasPick : f === "players" ? extras : false;
+  };
+  // One compact offer (trade_tools.compact) as a card, with a button that loads it into the analyser.
+  const card = (o, partner, opts = {}) => {
+    const i = loads.push({ team: partner, give: o.g || [], get: o.r || [], mp: o.gp || [], tp: o.rp || [], mf: o.gf || 0, tf: o.rf || 0 }) - 1;
+    const hasPick = (o.gp || []).length + (o.rp || []).length > 0;
+    const kind = hasPick || o.gf || o.rf ? "mixed" : "players";
+    const fav = o.fav === "you" ? chip("Favours you", "good") : o.fav === "them" ? chip("Favours them", "warn") : chip("Even");
+    const cls = x => !isNum(x) ? "" : x > 0.05 ? "pos" : x < -0.05 ? "neg" : "";
+    const cats = (o.cats || []).map(c => chip(esc(TT_CAT[c] || c), "acc")).join("");
+    return `<div class="offer" data-kind="${kind}" data-picks="${hasPick ? 1 : 0}"${hideFor(o) ? " hidden" : ""}>
+      <div class="oh">${opts.title ? `<b style="overflow-wrap:anywhere">${esc(opts.title)}</b>` : `<span class="meta">${(o.g || []).length} for ${(o.r || []).length}</span>`}${fav}</div>
+      ${cats ? `<div class="tt-cats">${cats}</div>` : ""}
+      <div class="swap"><div><h3>You give</h3><ul>${items(o.g, o.gp, o.gf).map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div>
+        <div><h3>You get</h3><ul>${items(o.r, o.rp, o.rf).map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div></div>
+      <div class="gains"><div class="tile"><b class="${cls(o.mg)}">${plus(o.mg)}</b><span>You${isNum(o.mr) ? `: this season ${plus(o.mr)} · keeper ${plus(o.mk)}` : ""}</span></div>
+        <div class="tile"><b class="${cls(o.tg)}">${plus(o.tg)}</b><span>${esc(teamName(partner))}</span></div></div>
+      ${o.why ? `<p class="why">${esc(o.why)}</p>` : ""}
+      <div class="tt-acts"><button type="button" class="tt-btn" data-tt-load="${i}">Analyse this trade</button></div></div>`;
+  };
+
+  // ---- Suggested trades -------------------------------------------------
+  const sug = (T.suggested || []).filter(o => o && o.partner != null);
+  const SHOW = 3;
+  const sugCard = `<section class="card" id="trade-suggest"><div class="ch"><h2>Suggested trades</h2>
+      <span class="meta">${sug.length ? `${sug.length} with ${new Set(sug.map(o => o.partner)).size} teams` : ""}</span></div>
+    ${sug.length ? sug.slice(0, SHOW).map(o => card(o, o.partner, { title: "With " + teamName(o.partner) })).join("")
+      + (sug.length > SHOW ? `<details class="plain"><summary>${sug.length - SHOW} more</summary>${sug.slice(SHOW).map(o => card(o, o.partner, { title: "With " + teamName(o.partner) })).join("")}</details>` : "")
+      + `<p class="empty" data-none hidden>No suggested trades of this kind.</p>`
+      : `<p class="empty">No realistic trade gains you points this week.</p>`}
+    <p class="legend">Ranked by your gain in ${UNIT}. Each would plausibly be accepted: the other team loses no more than ${esc(E.tol_min)} points or ${Math.round(E.tol_pct * 100)}% of what it gives, by its own needs and playoff odds.${T.weak && T.weak.length ? ` Your weakest spots: ${T.weak.map(esc).join(", ")}.` : ""}</p></section>`;
+
+  // ---- Search: who I want -------------------------------------------------
+  const S = (T.search && T.search.players) || [];
+  const byId = {};
+  for (const r of S) if (r && r.id != null) byId[r.id] = r;
+  const pool = Object.entries(P).filter(([id, x]) => TT_POS.includes(x.p)).map(([id, x]) => {
+    const owner = Object.keys(E.rosters).find(k => (E.rosters[k].pl || []).includes(id));
+    return { id, n: x.n, p: x.p, t: x.t, o: owner != null ? +owner : null };
+  }).filter(x => x.o != null);
+  const searchCard = `<section class="card" id="trade-search"><div class="ch"><h2>Find a trade for…</h2><span class="meta">${S.length} players searched</span></div>
+    <div class="tt-find"><input type="search" id="tt-q" placeholder="Player you want" aria-label="Find a player to trade for" autocomplete="off" value="${esc(ttState.q)}">
+      <div class="tt-sugg" id="tt-sugg" role="listbox" aria-label="Matching players"></div></div>
+    <div id="tt-pick"></div>
+    ${T.search && T.search.note ? `<p class="legend">${esc(T.search.note)} Worth to you / to them: rest-of-season and keeper points each team gains or loses with him, by its own lineup, needs and playoff odds.</p>` : ""}</section>`;
+
+  // ---- Analyser -------------------------------------------------------------
+  const others = Object.keys(E.rosters).map(Number).filter(r => r !== me).sort((a, c) => teamName(a).localeCompare(teamName(c)));
+  const anaCard = fold("Analyse an offer", "Someone offered you a trade? Check it", `
+    <div class="tt-row"><select id="tt-team" aria-label="Trade partner"><option value="">Trade partner…</option>${others.map(r => `<option value="${r}">${esc(teamName(r))}</option>`).join("")}</select>
+      <button type="button" class="tt-btn" id="tt-clear">Clear</button></div>
+    <div id="tt-sides"></div><div id="tt-result" aria-live="polite"></div>
+    <p class="legend">Exact: the page runs the same lineup, keeper and contention model as the board (built ${esc(short(b && b.generated_at) || "")} SAST). Players whose Week ${esc(E.cur)} game kicks off before a trade could clear count for their old team that week.</p>`,
+    false, ' id="trade-analyse"');
+
+  const wrap = document.createElement("div");
+  wrap.id = "trade-tools";
+  wrap.innerHTML = sugCard + searchCard + anaCard;
+  const lead = [...host.children].find(c => c.classList && c.classList.contains("flag"));
+  if (lead) lead.after(wrap); else host.prepend(wrap);
+
+  // Search behaviour: suggestions as you type, then the chosen player's values and offers.
+  const q = wrap.querySelector("#tt-q"), sugBox = wrap.querySelector("#tt-sugg"), pickBox = wrap.querySelector("#tt-pick");
+  const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, "");
+  const showSugg = () => {
+    const t = norm(ttState.q).trim();
+    if (!t) { sugBox.innerHTML = ""; return; }
+    const hits = pool.filter(x => norm(x.n).includes(t) || norm(x.t) === t || norm(teamName(x.o)).includes(t))
+      .sort((a, c) => (norm(a.n).startsWith(t) ? 0 : 1) - (norm(c.n).startsWith(t) ? 0 : 1) || ((P[c.id].v || 0) - (P[a.id].v || 0))).slice(0, 8);
+    sugBox.innerHTML = hits.map(x => `<button type="button" class="tt-opt" role="option" data-pid="${esc(x.id)}"><span>${esc(x.n)}</span>
+      <span class="meta">${esc(x.p)}${x.t ? " · " + esc(x.t) : ""} · ${x.o === me ? "yours" : esc(teamName(x.o))}</span></button>`).join("")
+      || `<p class="empty" style="padding:8px 10px;margin:0">No rostered player matches.</p>`;
+  };
+  const showPick = () => {
+    const id = ttState.pick;
+    if (!id || !P[id]) { pickBox.innerHTML = ""; return; }
+    const x = P[id], r = byId[id];
+    const owner = pool.find(p => p.id === id);
+    const head = `<div class="tt-player"><span class="nm"><span class="n">${esc(x.n)}</span>${chip(esc(x.p))}</span>
+      <div class="meta">${esc(x.t || "")}${owner ? ` · ${owner.o === me ? "on your roster" : "owned by " + esc(teamName(owner.o))}` : ""}</div></div>`;
+    if (!r) {
+      pickBox.innerHTML = head + `<p class="empty">${owner && owner.o === me ? "He's on your roster." : "Not searched (K and DEF aren't traded)."}${isNum(x.v) ? ` Chart value ${n1(x.v)}.` : ""}</p>`;
+      return;
+    }
+    const tiles = `<div class="tiles t3"><div class="tile"><b>${n1(r.vm)}</b><span>Worth to you</span></div>
+      <div class="tile"><b>${n1(r.vt)}</b><span>Worth to ${esc(teamName(r.o))}</span></div><div class="tile"><b>${n1(r.v)}</b><span>Chart value</span></div></div>
+      ${r.rk || r.fp ? `<p class="meta">Rest-of-season rank: ours ${esc(r.rk || "–")} · FantasyPros ${esc(r.fp || "–")}</p>` : ""}`;
+    const offers = (r.offers || []).filter(Boolean);
+    let body = offers.map((o, i) => card(o, r.o, { title: i === 0 ? "Best offer" : `Offer ${i + 1}` })).join("");
+    if (offers.length) body += `<p class="empty" data-none hidden>No offers of this kind for ${esc(abbr(x.n))}.</p>`;
+    else body = `<div class="flag info">${esc(r.none || "No realistic offer.")}</div>` + (r.best ? card(r.best, r.o, { title: "Closest package (they'd likely say no)" }) : "");
+    pickBox.innerHTML = head + tiles + body;
+  };
+  q.oninput = () => { ttState.q = q.value; showSugg(); };
+  q.onkeydown = e => { if (e.key === "Enter") { const f = sugBox.querySelector("[data-pid]"); if (f) { e.preventDefault(); f.click(); } } };
+  sugBox.onclick = e => {
+    const o = e.target.closest("[data-pid]");
+    if (!o) return;
+    ttState.pick = o.dataset.pid; ttState.q = q.value = pName(o.dataset.pid);
+    sugBox.innerHTML = "";
+    showPick();
+  };
+
+  // Analyser behaviour: toggle players and picks on each side, FAAB amounts; the result updates live.
+  const sides = wrap.querySelector("#tt-sides"), result = wrap.querySelector("#tt-result"), teamSel = wrap.querySelector("#tt-team");
+  const tog = (side, kind, id, label, small, on) => `<button type="button" class="tt-tog" data-side="${side}" data-kind="${kind}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}${small ? `<small>${esc(small)}</small>` : ""}</button>`;
+  const order = ids => ids.filter(id => P[id]).sort((a, c) => (POS_ORDER[P[a].p] ?? 9) - (POS_ORDER[P[c].p] ?? 9) || ((P[c].v || 0) - (P[a].v || 0)));
+  const pickList = rid => Object.entries((E.rosters[String(rid)] || {}).pk || {}).filter(([, n]) => +n > 0).map(([r, n]) => [+r, +n]).sort((a, c) => a[0] - c[0]);
+  const sideHtml = (side, rid) => {
+    const r = E.rosters[String(rid)] || { pl: [] };
+    const sel = side === "give" ? ttState.give : ttState.get, ps = side === "give" ? ttState.mp : ttState.tp;
+    const f = side === "give" ? ttState.mf : ttState.tf;
+    return `<h3>${side === "give" ? "You give" : `You get from ${esc(teamName(rid))}`}</h3>
+      <div class="tt-togs">${order(r.pl).map(id => tog(side, "p", id, P[id].n, `${P[id].p}${isNum(P[id].v) ? " " + n1(P[id].v) : ""}`, sel.includes(id))).join("")}</div>
+      ${pickList(rid).length ? `<div class="tt-togs">${pickList(rid).map(([rd, n]) => tog(side, "k", rd, `R${rd}`, n > 1 ? `×${n}` : "", ps.includes(rd))).join("")}</div>` : ""}
+      <label class="tt-faab"><span>FAAB ${side === "give" ? "you send" : "they send"} (of $${esc(Math.round(+r.f || 0))})</span>
+        <input type="number" inputmode="numeric" min="0" max="${esc(Math.floor(+r.f || 0))}" step="1" data-faab="${side}" value="${f || ""}" placeholder="0"></label>`;
+  };
+  const drawSides = () => {
+    if (ttState.team == null) { sides.innerHTML = `<p class="empty">Pick the team that offered, then tap what each side sends.</p>`; return; }
+    sides.innerHTML = sideHtml("give", me) + sideHtml("get", ttState.team);
+  };
+  const lst = ids => ids.map(pName).join(", ");
+  const drawResult = () => {
+    const s = ttState;
+    if (s.team == null) { result.innerHTML = ""; return; }
+    if (!(s.give.length + s.get.length + s.mp.length + s.tp.length) && !s.mf && !s.tf) { result.innerHTML = `<p class="empty">Nothing picked yet.</p>`; return; }
+    const a = eng.analyse(s.team, s.give, s.get, s.mp, s.tp, s.mf, s.tf);
+    if (!a.legal) {
+      result.innerHTML = `<div class="flag high"><b>Not a legal trade.</b> A roster couldn't fill its starting QB, RB, WR and TE slots, or a pick or FAAB isn't there to send.</div>`;
+      return;
+    }
+    const nm = teamName(s.team);
+    const cls = x => x > 0.05 ? "pos" : x < -0.05 ? "neg" : "";
+    const counterText = c => c.kind === "drop_give" ? `keep ${pName(c.what)}` : c.kind === "add_get" ? `ask for ${pName(c.what)} too`
+      : c.kind === "add_pick" ? `ask for their ${pickName(c.what)} pick` : `ask for $${c.what} FAAB`;
+    const head = a.verdict === "accept" ? `<div class="flag good"><b>Accept.</b> You gain ${plus(a.my_gain)} ${a.my_gain < E.accept_min ? "(about even: nothing better they'd likely take)" : ""}</div>`
+      : a.verdict === "counter" ? `<div class="flag medium"><b>Counter:</b> ${esc(counterText(a.counter))}. Then you ${plus(a.counter.my_gain)} and ${esc(nm)} ${plus(a.counter.their_gain)}, within what they'd likely accept.</div>`
+      : `<div class="flag high"><b>Decline.</b> You lose ${n1(-a.my_gain)}${a.my_gain > -a.counter_room ? " and no single change fixes it that they'd likely accept" : ""}.</div>`;
+    const why = [];
+    const weeks = E.weeks.length;
+    if (a.starts_in.length || a.starts_out.length) {
+      why.push(`Lineup: ${[...a.starts_in.map(([p, n]) => `${pName(p)} starts ${n} of ${weeks} weeks`), ...a.starts_out.map(([p, n]) => `${pName(p)} loses ${n} ${n === 1 ? "start" : "starts"}`)].join("; ")}.`);
+    } else why.push("No change to your starting lineup in any remaining week.");
+    if (Math.abs(a.playoffs) >= 0.05) why.push(`Weeks 15–17 (playoffs): ${plus(a.playoffs)} lineup points over the three weeks.`);
+    why.push(`By week: ${a.weekly.map(([w, d]) => `W${w} ${plus(d)}`).join(" · ")}.`);
+    const kb = a.keepers_before.map(pName).join(", ") || "none", ka = a.keepers_after.map(pName).join(", ") || "none";
+    why.push(kb === ka ? `Keepers: your best two stay ${esc(kb)}${Math.abs(a.my_keeper) >= 0.05 ? ` (next season ${plus(a.my_keeper)}, picks included)` : ""}.`
+      : `Keepers: your best two go from ${esc(kb)} to ${esc(ka)} (next season ${plus(a.my_keeper)}).`);
+    if (a.drops_me.length) why.push(`You'd drop ${lst(a.drops_me)} to make room.`);
+    if (a.drops_them.length) why.push(`${nm} would drop ${lst(a.drops_them)}.`);
+    const locked = [...s.give, ...s.get].filter(id => P[id] && P[id].lk);
+    if (locked.length) why.push(`${lst(locked)} ${locked.length > 1 ? "play" : "plays"} before the trade could clear: Week ${E.cur} stays with the old team.`);
+    if ([...s.give, ...s.get].some(id => !isTP(id))) why.push("K and DEF count nothing here: they're streamed on waivers.");
+    why.push(a.favours === "even" ? "About even by both sides' own values." : a.favours === "you" ? `Favours you: they gain ${plus(a.their_gain)} by their own values.` : `Favours ${nm}: they gain ${plus(a.their_gain)}.`);
+    result.innerHTML = head + `<div class="gains" style="margin-top:8px"><div class="tile"><b class="${cls(a.my_gain)}">${plus(a.my_gain)}</b><span>You: this season ${plus(a.my_ros)} · keeper ${plus(a.my_keeper)}</span></div>
+      <div class="tile"><b class="${cls(a.their_gain)}">${plus(a.their_gain)}</b><span>${esc(nm)}: this season ${plus(a.their_ros)} · keeper ${plus(a.their_keeper)}</span></div></div>
+      <ul class="tt-why">${why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>
+      ${a.verdict === "counter" ? `<div class="tt-acts"><button type="button" class="tt-btn" id="tt-apply">Load the counter</button></div>` : ""}`;
+    const ap = result.querySelector("#tt-apply");
+    if (ap) ap.onclick = () => {
+      const c = a.counter;
+      Object.assign(ttState, { give: [...c.give], get: [...c.get], mp: [...c.my_picks], tp: [...c.their_picks], mf: c.my_faab, tf: c.their_faab });
+      drawSides(); drawResult();
+    };
+  };
+  const reset = () => Object.assign(ttState, { give: [], get: [], mp: [], tp: [], mf: 0, tf: 0 });
+  teamSel.onchange = () => { ttState.team = teamSel.value === "" ? null : +teamSel.value; reset(); drawSides(); drawResult(); };
+  wrap.querySelector("#tt-clear").onclick = () => { reset(); drawSides(); drawResult(); };
+  sides.onclick = e => {
+    const t = e.target.closest(".tt-tog");
+    if (!t) return;
+    const give = t.dataset.side === "give";
+    const arr = t.dataset.kind === "p" ? (give ? ttState.give : ttState.get) : (give ? ttState.mp : ttState.tp);
+    const id = t.dataset.kind === "p" ? t.dataset.id : +t.dataset.id;
+    const i = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1); else arr.push(id);
+    t.setAttribute("aria-pressed", i < 0);
+    drawResult();
+  };
+  sides.oninput = e => {
+    const f = e.target.closest("[data-faab]");
+    if (!f) return;
+    const v = Math.max(0, Math.min(+f.max || 0, Math.floor(+f.value || 0)));
+    if (f.dataset.faab === "give") ttState.mf = v; else ttState.tf = v;
+    drawResult();
+  };
+  wrap.onclick = e => {
+    const l = e.target.closest("[data-tt-load]");
+    if (!l) return;
+    const x = loads[+l.dataset.ttLoad];
+    Object.assign(ttState, { team: +x.team, give: [...x.give], get: [...x.get], mp: [...x.mp], tp: [...x.tp], mf: x.mf, tf: x.tf });
+    teamSel.value = String(x.team);
+    drawSides(); drawResult();
+    const d = wrap.querySelector("#trade-analyse");
+    d.open = true;
+    d.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  if (ttState.team != null && !others.includes(ttState.team)) ttState.team = null;
+  if (ttState.team != null) teamSel.value = String(ttState.team);
+  drawSides(); drawResult();
+  if (ttState.pick) showPick();
+}
+/* ---- end Trade tools ---- */
 </script>
 </body>
 </html>
