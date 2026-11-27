@@ -1,0 +1,63 @@
+# Backlog (owner's requests, in order received)
+
+Work through these in order. Tick an item off only when it's merged. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
+
+## 1. UI/UX redo (owner, 27 Nov 2026)
+The owner's message, verbatim:
+
+> Ui: change what id do to suggestions.
+> Remove the how this work. Make that an option since that's similarly repeated. We need like a menu function instead of too many tabs.
+>
+> You need not show sleeper values.
+>
+> We can remove the byes tab. Not something i would use daily. We can have a future looking segment or section for what is needed per position based on byes.
+>
+> Waivers tab sucks. Top it with concise ranking based get's. Also show player/s who could have a big spike like "trending" in coming week/s because of most recent gameweek relevant events/stats/news. If a player waiver is suggested, selecting him show show player names suggested to be dropped. Wrap tab needs improvement. Maybe we need a tab for player review almost like you have in wrapped below player. What we predicted vs what they did in each major stat grouping like yards per touch etc. league tab info is quite nice. Your keepers are wack though. Tampa should definitely not be kept. Not keeping anyone can be a recommendation. I believe keeping stribling is good. Good prospect, firing offense. Could be wr1/2.
+>
+> Trade: find trade player at the top. Take out all the caleb douglass stuff. It was an example ,could change any day.
+> Suggested trades can stay. More concise there. Only 3. Less sleeper info. I have the app. When searching for a player to trade for and a draft sopt is neede therefor, mention it.
+>
+> All suggested trades should be fair, but if close it can favour me/user. Future idea for a time i have many tokens left and not enough time to soend before each individual reset, is that any user can use it.
+>
+> Also be a bit more creative with the ui/ux. redo it. Incorporate feedback given
+
+Broken into tasks:
+- [ ] **Navigation:** a menu instead of so many tabs. Rename "What I'd do" to **Suggestions**.
+- [ ] **"How this works" text:** move it behind one option (an info toggle or a menu item) instead of repeating it in every card.
+- [ ] **Sleeper's numbers:** stop showing them everywhere (`sleeper_pts`, "Slp" columns, Sleeper notes). The owner has the Sleeper app. Keep them only in the accuracy benchmark.
+- [ ] **Byes tab:** remove it. Replace it with a forward-looking section: what each position needs in the coming weeks because of byes, plus the playoff schedule (Weeks 15–17).
+- [ ] **Waivers:**
+  - [ ] Lead with a short ranked list of the best adds.
+  - [ ] Add a **"could spike"** list: players likely to break out in the coming week or weeks because of last week's events, stats or news (a teammate hurt, a QB change, snap or usage step-ups, Sleeper trending adds). Use the breakout triggers from `reports/own_model.md`.
+  - [ ] Tapping a suggested add shows who to drop.
+- [ ] **Wrap:** improve it. Add a **player review** view: for each player, what we predicted vs what he did, by stat group (targets, carries, yards per touch, catch rate, TDs, snaps), with the reason for the miss.
+- [ ] **Keepers:** the current advice is wrong.
+  - [ ] Never recommend a DEF or K as a keeper (Tampa Bay was recommended).
+  - [ ] "Keep nobody" must be a possible recommendation when no one beats his pick cost.
+  - [ ] Re-check De'Zhaun Stribling. The owner rates him: a good prospect in a high-scoring offense, a possible WR1/WR2. Value rookies and young WRs on prospect upside (draft capital, team offense, role trend), not just this season's points. He shows 0.0 projected now: check why (injury? no games?).
+- [ ] **Trades:**
+  - [ ] Put **find a trade player** (the search) at the top.
+  - [ ] Remove the Caleb Douglas defaults: no fixed `trade_targets` example.
+  - [ ] Show 3 suggested trades only, more concisely.
+  - [ ] Less Sleeper info.
+  - [ ] When a search result needs a draft pick to make the trade work, say so.
+  - [ ] Every suggested trade must be fair. When it's close, it can lean towards the owner.
+- [ ] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
+
+## 2. Token savings (agreed 27 Nov 2026)
+- [ ] Trim CLAUDE.md to the rules and current numbers, and move evidence and history to `reports/`.
+- [ ] Turn `own_model_exp.py` variants into config, so each run outputs a short result table.
+  - Add a **full check** at a cadence set by how likely the quick check is to be wrong. A full check rebuilds rows from raw data and covers every view: week by week, event subsets, player-season catch-up, and a live replay. Run it:
+    - before adopting anything that changes inputs or rows;
+    - whenever a quick result lands within 1 SE of a bar;
+    - for each adopted change after 4 graded weeks and again at season end;
+    - for everything monthly in season and once in the off-season.
+- [ ] Weekly research queue: ideas collect below, and one agent runs them each Tuesday after the games.
+
+## 3. Research queue (run weekly)
+- [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
+- [ ] Rookie and young-player prospect value, for keepers, and for the draft in the off-season.
+- [ ] Draft functionality (off-season).
+
+## 4. Future
+- [ ] **Multi-user:** let any league member (any user) use the app. The owner suggests this as a project for when he has tokens left over before a reset.

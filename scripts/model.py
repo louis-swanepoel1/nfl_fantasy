@@ -259,8 +259,32 @@ RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
 # teammate is expected back this week. When he is out again (his gsis is in `out_now`,
 # or d.out_now set by the caller), that game is the current role and counts fully.
-# False (live) keeps the old rule: every inflated-role game down-weighted. True needs the caller to set d.out_now.
-NOISE_IF_BACK_ONLY = False   # tested Nov 2026: level (reports/own_model.md), not adopted
+# False keeps the old rule: every inflated-role game down-weighted. True needs the caller to set
+# d.out_now (matrix.week_rows: p_play < 0.5; build_board: Sleeper's Out/IR/PUP/Sus/Doubtful).
+# On since 27 Nov 2026 for RB and WR, on the sound-and-not-harmful path (reports/own_model_exp2.json:
+# level pooled, not worse on the rows it changes); TE stays on the old rule (with the other
+# adopted TE changes it was worse, z -2.4).
+NOISE_IF_BACK_ONLY = True
+NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
+OUT_STATUSES = {"Out", "IR", "PUP", "Sus", "Doubtful"}
+
+
+def out_now_from_statuses(inp, d: "Data") -> set:
+    """Rule 3's out_now for the board: gsis ids of players listed Out, IR, PUP, Sus or Doubtful this
+    week (Sleeper's statuses live; the nflverse report in a replay)."""
+    out = set()
+    if getattr(inp, "injury_source", None) == "sleeper":
+        idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
+        for sid, sp in (inp.sleeper_players or {}).items():
+            if sp.get("injury_status") in OUT_STATUSES:
+                g = idm.get(sid) or sp.get("gsis_id")
+                if g:
+                    out.add(g)
+    else:
+        for r in inp.injuries or []:
+            if int(r.get("week") or 0) == inp.week and (r.get("report_status") or "") in OUT_STATUSES and r.get("gsis_id"):
+                out.add(r["gsis_id"])
+    return out
 
 
 def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, str]:
@@ -329,7 +353,7 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
     core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= RANK_RATIO * mine}
     if out_now is None:
         out_now = getattr(d, "out_now", None)
-    out_now = set(out_now or ()) if NOISE_IF_BACK_ONLY else set()
+    out_now = set(out_now or ()) if (NOISE_IF_BACK_ONLY and pos in NOISE_IF_BACK_ONLY_POS) else set()
     by_name = {n: gid for gid, n in core.items()}
     for g in games:
         g["noise"] = []
@@ -794,6 +818,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     ctx = ctx or Ctx(inp)
     d = ctx.cur
     wk = inp.week
+    if getattr(d, "out_now", None) is None:   # rule 3: teammates out this week (before any profile)
+        try:
+            d.out_now = out_now_from_statuses(inp, d)
+        except Exception:  # noqa: BLE001  (no statuses: the old rule)
+            d.out_now = None
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
     warnings = list(inp.warnings)
     try:

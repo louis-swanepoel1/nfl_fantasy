@@ -2,6 +2,198 @@
 
 The owner asked us to stop depending on Sleeper's projection in model training. This adds a separate projection that never reads it: `scripts/own_model.py` (stdlib, runtime) and `scripts/own_model_eval.py` (numpy, offline). Numbers are in `reports/own_model.json`. Since 26 Nov, QB, DEF and TE run on it (`data/own_switch.json`; TE as an owner override).
 
+## Update, 28 Nov 2026: two adoption paths, QB-specific volume, in-season changes
+**Changelog**
+- New adoption path for own_model (owner): a sound change (it models something real and measured) is adopted when it isn't worse beyond noise, rolling-origin 2021–26 on identical rows: pooled z ≥ −1, 2026 z ≥ −1, and z ≥ −1 on the rows it targets (`own_model.adopt_verdict`). The 2-SE path stays for everything else.
+- Every evaluation now adds event subsets (QB change, a WR1/WR2/TE1/RB1 teammate out, returner, new team) and a player-season view (`scripts/own_views.py`).
+- **Part A** adopted (sound path, greedy per position, `scripts/own_model_exp2.py`, `reports/own_model_exp2.json`):
+  - RB: conditional shares, QB-quality inputs, EW usage (half-life 6), QB-specific volume and ratios, QB-downgrade layer, rule 3 conditional;
+  - WR: conditional shares, QB layer, QB-specific volume (overall catch rate), rule 3;
+  - TE: QB layer (TE side applied), EW usage, QB-specific volume (overall catch rate).
+- **Part B** adopted (sound path, `scripts/own_model_breakout.py`, `reports/own_model_breakout.json`):
+  - all three: snap-share step-up;
+  - RB: usage step-up, efficiency vs prior, Kalman levels of points and of opportunities;
+  - WR: Kalman opportunities, acclimation ramp, team pass-rate shift (trigger × size), hot form (trigger × size).
+- Rule 3 conditional (`model.NOISE_IF_BACK_ONLY`) is on for RB and WR. `out_now` is wired in `matrix.week_rows` (p_play < 0.5) and in `build_board` (Sleeper's Out/IR/PUP/Sus/Doubtful). data/training's `vol`/`vacated` were updated once (`data/training/repack.json`).
+- **Result, own_model vs Sleeper pooled 2021–26:** +1.00% → **+1.27% (z 4.6)**.
+  - vs the live designs: RB −3.11% → −2.79%, WR −0.63% → −0.20%, TE +0.35% → +0.71%; QB, K, DEF unchanged.
+  - None of it clears 2 SE and 0.5% on its own. It is all on the sound path.
+- **Switch verdicts (re-run 28 Nov, `reports/own_model.json`):**
+  - QB and DEF: yes (unchanged inputs).
+  - TE: still no, only on 2026 (−1.3%, z −1.04 against a −1 bar; was z −1.77); pooled +0.71%, 5 of 6 seasons. It stays on as an owner override.
+  - WR: no, only on seasons. Pooled −0.20% (z −0.7) and 2026 −0.2% (z −0.2) now pass, but it wins or ties in 3 of 6 (needs 4). It is the next candidate.
+  - RB: no (−2.79%, z −5.3). K: no (3 of 6).
+
+### Week 12 of 2026: Warren vs Okonkwo and our rostered players
+Fresh `week_rows(live=True)` (`scripts/own_week.py --week 12`), own_model's value if he plays.
+
+| Player | Pos | Before (26 Nov) | Part A | Parts A+B | Sleeper |
+|---|---|---|---|---|---|
+| Tyler Warren (IND, Richardson's first start) | TE | 9.23 | 9.16 | **9.40** | 10.85 |
+| Chig Okonkwo (WAS) | TE | 8.34 | 8.13 | **8.18** | 10.63 |
+| Chase Brown | RB | 16.94 | 17.48 | 17.71 | 16.84 |
+| George Pickens | WR | 15.63 | 15.45 | 14.16 | 13.95 |
+| DeVonta Smith | WR | 12.66 | 13.64 | 13.39 | 14.45 |
+| Rome Odunze | WR | 11.63 | 11.85 | 11.61 | 13.18 |
+| Ladd McConkey | WR | 8.54 | 8.63 | 9.15 | 11.80 |
+| Travis Etienne Jr. | RB | 8.45 | 8.52 | 7.84 | 11.74 |
+| Caleb Williams / Jayden Daniels (QB), Bates (K), CLE / TB (DEF) | | unchanged | | | |
+
+- **The call doesn't flip.** TE is switched to own_model, so these are the board's TE values. Warren is 1.2 points ahead (was 0.9). RB and WR still run on the matrix on the board, where only rule 3's `vol` moves them (Pickens 13.75 → 13.61).
+- **Warren:**
+  - Richardson's indices cut his QB-adjusted targets 7.31 → 6.79 and his component points 9.59 → 7.80 (volume ×0.92, TE catch rate ×0.88 overall).
+  - But in the TE ridge, component points carry a negative weight given targets (+2.35 for `om_xtgt_q`, −0.99 for `om_xpts_q`: collinear inputs), so the catch-rate drop is cancelled.
+  - Part B's snap step and the QB layer add little (`qb_good_delta` +0.02: the QB index sees no downgrade).
+  - This is why the QB catch-rate effect, real in the mean, doesn't show in MAE through the ridge.
+- **Okonkwo:** his EW-usage share (0.171 vs 0.19 last-6) takes him down.
+
+### Part A, each change alone (own_model vs the change; % of MAE, z; subset = the rows it targets)
+| Change | RB | WR | TE | Subset (RB / WR / TE z) | Path |
+|---|---|---|---|---|---|
+| Conditional shares (K 3) | +0.09 (1.2) | +0.06 (1.1) | −0.07 (−0.9) | teammate out: 0.2 / 0.5 / −0.1 | sound RB, WR; TE fails 2026 (z −1.8) |
+| QB-quality inputs | +0.11 (1.1) | +0.03 (0.4) | −0.09 (−0.7) | QB change: 0.3 / 1.3 / 0.0 | sound (alone) |
+| EW usage, half-life 6 | +0.07 (0.9) | +0.05 (0.9) | +0.07 (0.7) | – | sound (alone) |
+| QB-downgrade layer + TE side | +0.03 (0.7) | +0.02 (1.1) | +0.10 (1.6) | QB change: 0.8 / 0.7 / 1.7 | sound |
+| Rule 3 conditional | +0.01 (0.7) | +0.00 (0.3) | +0.02 (0.6) | rows it changes: 1.1 / −0.1 / −0.2 | sound |
+| QB volume + catch rate by position | +0.02 (0.5) | +0.02 (0.8) | −0.12 (−1.5) | QB change: 0.7 / 0.9 / −1.4 | sound RB, WR; TE fails |
+| QB volume + overall catch rate | 0.00 (0.0) | +0.01 (0.5) | −0.05 (−1.0) | QB change: −0.1 / 1.2 / −1.0 | sound (TE narrowly) |
+| QB volume as a layer (b fitted walk-forward) | +0.01 (0.1) | +0.03 (0.8) | −0.08 (−1.4) | QB change: −1.4 / −0.1 / −0.7 | not adopted |
+
+**Greedy per position.** Candidates go in order of their own gain. Each is kept only if the running set still passes against the control and the step isn't worse beyond noise:
+- RB +0.14% (z 1.0; 2026 z 2.3);
+- WR +0.05% (z 0.9): EW usage and QB inputs were dropped (2026 z −1.3 / −1.5 in combination);
+- TE +0.19% (z 1.5; QB-change rows +2.1%, z 2.0): rule 3 and QB inputs were dropped (step z −2.4 / −1.0).
+
+**QB-specific volume and catch rate (new, `History.qb_index`):**
+- **Indices.** For each QB, from his clean starts (10+ attempts, 80%+ of the team's) on any team: team RB/WR/TE targets, RB carries and dropbacks a game against that week's league mean, and the catch rate on his targets against the league rate (overall and by position).
+  - Last season's starts count 0.75, older ones less.
+  - Shrunk toward what QBs did in their first 8 starts, by draft group (8 starts for volume, about 185 targets for catch rate, 40 expected catches toward his overall rate for the by-position rate).
+  - Point-in-time: only starts before the week.
+- **What it says about the Colts:** Richardson has targets ×0.91, catch rate ×0.86 and TE catch rate ×0.77 against the league. Jones has 0.98, 0.99 and 0.96. So at IND, Richardson means volume ×0.92 and, for Warren, catch rate ×0.80 by position (×0.88 overall).
+- **The effect is real in the mean, not in the median.** Regressing the control's residual on (ratio − 1) × projection over all rows: WR volume b +1.02 ± 0.36, RB volume +0.86 ± 0.40, TE catch rate +0.78 ± 0.40 (+1.66 ± 0.83 on QB-change rows). In other words, the model misses most of the multiplicative effect on average.
+- **But as MAE it is level** in every form tried (replace the components, add the ratios, a fitted layer). TE's by-position catch rate is worse (−0.12%, z −1.5).
+  - QB changes are rare (2,096 graded RB/WR/TE rows in six seasons).
+  - The effect moves the mean of a skewed outcome more than its median.
+- **The volume model's team pass attempts** (`model.TeamModel`) are unchanged. Changing them would move every design's `vol`; the own_model test says the gain is level.
+
+### Event subsets: Parts A and B against the model of 27 Nov
+| Rows | RB | WR | TE |
+|---|---|---|---|
+| QB change (n 697 / 1,019 / 380) | Part A −0.36% (z −0.4) | +0.32% (z 1.0) | **+2.10% (z 2.0)** |
+| Teammate out (1,937 / 3,222 / 1,489) | +0.03% | +0.06% | −0.27% (z −1.4) |
+| Returner (696 / 1,188 / 729) | +0.28% | −0.41% (z −1.9) | −0.02% |
+| New team (360 / 636 / 237) | −0.14% | +0.35% (z 1.5) | −0.09% |
+
+Part B on top of Part A: QB change +0.53% RB / +0.54% WR / −0.06% TE; new team +0.7% / +1.25% (z 1.7) / +0.9% (z 1.5); returner +0.1% / +0.3% / +0.3%.
+
+### Part B: in-season changes, tested as hypotheses
+**The case studies are where the hypotheses came from. They are not the test.**
+- **Kenneth Walker, KC 2026:**
+  - What changed: a new team. He went from 13 carries a game in SEA's 2025 committee to 18–24 as the clear RB1 from Week 1, at 5+ yards a carry.
+  - Early signals: a carry-share and snap-share step-up, bell-cow work, efficiency above his prior.
+- **Jaxon Smith-Njigba, SEA 2025:**
+  - What changed: Metcalf and Lockett gone, Darnold in. His target share went from 0.24 in 2024 to 0.33–0.59 from Week 1, and his air-yards share to 0.4–0.9.
+  - His late-2024 surge (Weeks 9–16, share 0.3+) was an earlier sign.
+  - Early signals: target-share, air-yards-share and WOPR step-ups, a teammate leaving, a new QB.
+
+**How each hypothesis was tested.** Each signal became a point-in-time rule (`own_model.trend`, only games before the week), run on every RB/WR/TE player-week 2021–26:
+- **Fires:** player-seasons where it first fires.
+- **Beats prior:** over his next 4 games, the share where he out-scores his prior level (`om_shr`), and by how much.
+- **Model residual after:** the control's mean residual on those games. The all-rows figure is about +1.4 RB, +1.3 WR, +1.0 TE, because a median projection sits under the mean.
+- **Lasts:** median games until his trailing 3-game average falls back under the prior.
+- **MAE:** rolling-origin vs the control, as a continuous signal and as trigger + trigger × size. * = passes the sound path alone.
+
+| Hypothesis | Pos | Fires | Beats prior (next 4) | by | Model resid after / all | Lasts | MAE: signal | MAE: trigger | Verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| Usage step-up (share, last 3 vs earlier) | RB | 238 | 65% | +2.8 | 1.29 / 1.39 | 4 | +0.09% (1.1)* | −0.08% (−1.5) | **adopted** (signal) |
+| | WR | 360 | 58% | +1.6 | 1.12 / 1.34 | 3 | −0.01% (−0.3)* | −0.04% (−1.1) | no (dropped in combination) |
+| | TE | 121 | 64% | +1.5 | 1.17 / 0.97 | 3 | −0.19% (−2.1) | −0.19% (−1.9) | no |
+| Usage step-down | RB | 228 | 39% | −0.3 | 1.11 / 1.39 | 3 | (as above) | +0.08% (0.8)* | no (same signal) |
+| | WR | 294 | 47% | +0.5 | 1.48 / 1.34 | 4 | | −0.05% (−1.4) | no |
+| | TE | 81 | 51% | +0.8 | 1.56 / 0.97 | 4 | | −0.18% (−2.3) | no |
+| Air-yards share step-up | WR | 415 | 56% | +1.4 | 1.21 / 1.34 | 3 | −0.04% (−1.2) | −0.08% (−2.0) | no |
+| | TE | 91 | 64% | +1.7 | 1.55 / 0.97 | 3 | −0.11% (−1.3) | −0.11% (−1.0)* | no |
+| WOPR step-up | WR | 425 | 55% | +1.3 | 0.99 / 1.34 | 3 | −0.03% (−0.8)* | −0.04% (−1.3) | no |
+| | TE | 139 | 64% | +1.9 | 1.68 / 0.97 | 3 | −0.10% (−1.4) | −0.27% (−1.9) | no |
+| Efficiency 25%+ over prior (4 games) | RB | 311 | 59% | +1.5 | 1.03 / 1.39 | 3 | +0.08% (1.5)* | −0.08% (−1.2) | **adopted** (signal) |
+| | WR | 503 | 58% | +1.4 | 1.19 / 1.34 | 3 | −0.02% (−0.3) | −0.06% (−1.3) | no |
+| | TE | 193 | 60% | +1.1 | 1.12 / 0.97 | 3 | −0.06% (−0.8)* | −0.25% (−2.3) | no |
+| Snap share step-up (+15 pts) | RB | 223 | 70% | +3.2 | 1.77 / 1.39 | 4 | **+0.15% (1.4)*** | +0.05% (0.7)* | **adopted** (signal) |
+| | WR | 373 | 55% | +1.2 | 1.41 / 1.34 | 3 | **+0.13% (1.8)*** | −0.03% (−0.9)* | **adopted** (signal) |
+| | TE | 173 | 59% | +1.1 | 1.39 / 0.97 | 3 | +0.09% (0.6)* | +0.07% (0.5)* | **adopted** (signal) |
+| New role after a change (step-up + new team / new QB / teammate out) | RB | 145 | 66% | +3.0 | 1.32 / 1.39 | 4 | | +0.01% (0.1)* | no (same signal) |
+| | WR | 184 | 65% | +2.4 | 1.79 / 1.34 | 3 | | +0.03% (0.8) | no (subset z −1.3) |
+| | TE | 57 | 72% | +2.3 | 1.61 / 0.97 | 3 | | −0.14% (−1.3) | no |
+| Bell cow emerges (60%+ of RB carries, under 50% before) | RB | 87 | 74% | +3.4 | 0.85 / 1.39 | 5 | +0.08% (1.2) | −0.07% (−0.9) | no (subset z −1.7) |
+| Broken tackles + yards after contact per carry (talent) | RB | 195 | 62% | +2.6 | 1.99 / 1.39 | 3 | −0.03% (−0.4) | 0.00% (−0.1)* | no (no gain) |
+| Team pass-rate shift ≥ +5 pts (play caller) | WR | 685 | 52% | +0.7 | 1.19 / 1.34 | 4 | −0.04% (−1.8) | +0.03% (0.6)* | **adopted** (trigger) |
+| | TE | 298 | 43% | 0.0 | 0.94 / 0.97 | 3 | 0.00% (0.0)* | −0.07% (−0.8)* | no (no gain) |
+| Hot form (last 3 ≥ level + 30%) | RB | 301 | 70% | +3.1 | 1.52 / 1.39 | 4 | −0.03% (−0.6) | −0.07% (−1.0)* | no |
+| | WR | 495 | 62% | +1.8 | 1.38 / 1.34 | 3 | 0.00% (0.1)* | +0.02% (0.3)* | **adopted** (trigger) |
+| | TE | 206 | 56% | +1.2 | 1.17 / 0.97 | 3 | −0.13% (−2.0) | −0.07% (−0.7)* | no |
+| Cold form | RB/WR/TE | 204 / 344 / 116 | 41% / 42% / 47% | −0.4 / −0.2 / +0.4 | 1.38 / 1.07 / 1.22 | 3 | | 0.00 / −0.11% (−2.2) / −0.10% | no |
+
+**What the table says:**
+- **Most step-ups persist for 3–4 games, but the model already follows most of them.**
+  - After a usage step-up its residual is the all-rows level (RB 1.29 vs 1.39).
+  - After a bell-cow emergence it's lower (0.85): it catches up.
+- **The signals it misses are snap share and RB talent.**
+  - After a snap-share step-up an RB beats the model by 1.77 (vs 1.39). After a broken-tackle season, by 1.99. A TE after a WOPR or air-yards jump, by 1.7 (vs 0.97).
+  - Of these, only snap share lowers MAE. Broken tackles move the mean, not the median.
+- **Down-steps are the model's over-reaction.** After a usage step-down a TE beats it by 1.56 (vs 0.97), and after a WR one by 1.48. As an input this was worse (TE −0.18%), so the model can't use it.
+- **Play caller:** no free source names offensive coordinators, so this uses the team's pass rate (dropbacks / plays) over its recent games vs last season. Head-coach PROE is already the `coach` input. The shift fires often (685 WR seasons) and barely persists (52% beat the prior).
+- **Game script × role** (lead back × spread, bell cow × spread, lead receiver × total, step-up × total): all within ±0.04%, except TE step-up × total −0.12% (z −2.0). Not adopted.
+
+**Adaptive levels (Kalman local level, variance by position, a season break adds 4 games of process variance):**
+
+| Variant | RB | WR | TE |
+|---|---|---|---|
+| + level of points, q/r 0.02 | +0.09 (1.0)* | +0.01 | −0.08 (−0.7)* |
+| + level, q/r 0.05 / 0.15 | −0.08 / −0.04 | −0.04 / −0.04 | −0.18 / −0.20 |
+| + level with a change-point boost (3 same-sign innovations > 1 SD: variance ×3) | 0.00* | −0.04* | −0.12 |
+| om_shr replaced by the level (0.05; with boost) | −0.01 / +0.08 | **−0.31 (−3.2) / −0.27** | −0.24 / −0.31 |
+| + level of opportunities (and with boost) | +0.06 (0.6)* | +0.08 (1.1)* | −0.21 (−1.6) |
+
+- The slow level helps RB a little.
+- Faster levels are worse everywhere.
+- Replacing the season-long level is clearly worse at WR and TE, as found on 27 Nov.
+
+**Acclimation:**
+- New-team veterans' volume ramps up over their first games, but their efficiency doesn't:
+
+  | Games with the new team | WR targets a game | WR catch % | WR pts/target | TE targets a game | RB targets a game |
+  |---|---|---|---|---|---|
+  | 1–2 | 2.7 | 61.5% | 1.65 | 2.1 | 1.3 |
+  | 3–4 | 3.1 | 60.4% | 1.59 | 2.3 | 1.6 |
+  | 5–8 | 3.4 | 60.4% | 1.63 | 2.5 | 1.8 |
+  | 9–16 | 3.6 | 62.5% | 1.69 | 2.9 | 2.0 |
+
+  Part of this is survivorship: players who keep playing get more.
+- The model's residual by game number shows no early under-projection for rookies or new-team players (it's at or under the all-rows level in Games 1–2).
+- A ramp input, log games with the team (and in the league for rookies), passes for WR (+0.04%) and is kept there. It's level elsewhere.
+
+**Part B combined (greedy, one encoding per idea):** RB +0.25% (z 1.6), WR +0.34% (z 2.6), TE +0.09% (z 0.6), all +0.27% (z 3.2). Every season is positive except 2021 (−0.5). WR is over 2 SE but under the 0.5% floor, so it's on the sound path.
+
+### Player-season view (decile over- and under-performers; selection symmetric between the two models)
+| | Over-performers (158): bias in games 1–4 / 13+ | late residual | Under-performers (158): bias 1–4 / 13+ | late residual |
+|---|---|---|---|---|
+| own_model (27 Nov) vs live | 5.2 / 6.0 vs 5.1 / 6.0 | 5.67 vs 5.52 | −1.4 / −2.1 vs −1.6 / −1.4 | −1.86 vs −1.69 |
+| own_model vs Sleeper | 5.2 / 6.0 vs 4.1 / 4.7 | **5.53 vs 4.22 (Sleeper closer, z 7.9)** | −1.2 / −2.2 vs −3.0 / −3.2 | **−1.85 vs −3.25 (ours closer, z 8.3)** |
+| Parts A+B vs own_model | 5.24 / 5.78 vs 5.23 / 5.80 | 5.74 vs 5.75 | −1.59 / −2.17 vs −1.64 / −2.26 | **−1.78 vs −1.85 (z 3.5)** |
+
+- **We don't catch up with breakouts.** The decile who beat us by most are under-projected by about 5 points in their first 4 games and still by about 6 in games 13+. The median residual halves in about 5 games only because single games are noisy.
+- Sleeper is 1.3 points closer on them, and 1.4 points further off on the under-performers. It is more reactive and more optimistic about stars.
+- Part B helps the under-performers (z 3.5), not the over-performers.
+- The open problem is the top of the range. A median projection with shrunk levels sits well under a star's mean. The next thing to test is a level that shrinks less for players whose usage and efficiency are both high, which is the top of the projection bins.
+
+**Case studies** (projection before each game; cumulative bias after it):
+- **Walker, KC 2026:** actuals 23.8, 21.3, 31.9, 27.9, 9.7, 12.4, 36.3.
+  - own_model 19.2–22.0 early; Parts A+B +0.2 to +1.2 in Weeks 3–6.
+  - Cumulative bias +4.6 → +4.3 by Week 9 (Sleeper +2.4).
+- **JSN, SEA 2025:** own_model 16–17 through Week 6 while he scored 19–33; 20–22 from Week 9.
+  - Cumulative bias +6.9 by Week 7, then +4.2 by Week 17 (Sleeper +1.8).
+  - Parts A+B are 0.5–1 point lower than own_model mid-season. His Kalman level and step-up inputs don't outweigh the QB layer and share inputs.
+
 ## Update, 27 Nov 2026: teammate absences, rule 3, form, QB change
 The owner's direction: own_model is the model we develop. Recent games matter, and players have purple patches. The Week 12 TE call (Warren 9.2 vs Okonkwo 8.3) raised four ideas. Each was tested rolling-origin 2021–26 against the current own_model on identical rows (`scripts/own_model_exp.py`, `reports/own_model_exp.json`). The control against itself scores exactly 0 ± 0.
 

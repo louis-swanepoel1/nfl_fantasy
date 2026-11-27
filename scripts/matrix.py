@@ -483,6 +483,18 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         last = by_wk[max(by_wk)]
         if last["position"] in SKILL + ("QB",):
             recent_players[gsis] = last
+    # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week (p_play
+    # < 0.5: Out, Doubtful, IR or an off-report absence), set before any role is computed.
+    d.out_now = set()
+    for g_, last_ in recent_players.items():
+        st_, pr_ = report.get(g_, (None, None))
+        if pplay.p(st_, pr_) < 0.5:
+            d.out_now.add(g_)
+    for g_, last_ in recent_players.items():
+        if g_ not in d.out_now and report.get(g_, (None, None))[0] is None:
+            back_ = absent(g_, last_["team"])
+            if back_ is not None and back_ < 0.5:
+                d.out_now.add(g_)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
@@ -1034,7 +1046,8 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
                 om_v = None
         switched = bool(switch.get(r["pos"])) and om_v is not None
         if switched:
-            # Scored rolling-origin without the TE script and QB-downgrade layers, so none apply.
+            # Scored rolling-origin without the TE script layer, so it doesn't apply. The QB-downgrade
+            # layer (TE's side too) is inside own_model.predict for RB/WR/TE (own_model.QB_LAYER_POS).
             m_ = own_models.model(r["pos"])
             v, intercept = om_v, round(m_["beta"][0], 2) if m_ else 0.0
             # The board's usual factor labels where own_model reuses a matrix factor.
@@ -1054,9 +1067,12 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         # K/DEF keep their values exactly as before (DEF's own design was already calibrated).
         med_pos = CALIBRATE_POS if not switched else ("QB", "RB", "WR", "TE", "DEF")
         calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in med_pos else 0.0
+        mean_v = max(v - calib_pts, 0.0)
+        if switched and r["pos"] in med_pos:
+            mean_v = own_model.mean_of(v, contrib)   # the QB layer's multiplier kept
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
-            "mean": round(max(v - calib_pts, 0.0), 2),   # before the median offset: for sums
+            "mean": round(mean_v, 2),   # before the median offset: for sums
             "own": None if own is None else round(own, 2),
             "sleeper": None if r.get("sleeper") is None else round(r["sleeper"], 2),
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),

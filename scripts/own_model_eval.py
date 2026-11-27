@@ -52,7 +52,8 @@ SEASONS = list(range(P.FIRST_SEASON, P.CURRENT + 1))
 def history_from_cache() -> OM.History:
     keep = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
             "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
-            "passing_tds", "attempts")
+            "passing_tds", "attempts", "completions", "sacks_suffered", "air_yards_share", "wopr",
+            "player_display_name")
     seasons = {}
     for s in SEASONS:
         with (CACHE / f"stats_player_week_{s}.csv").open(newline="") as fh:
@@ -60,7 +61,14 @@ def history_from_cache() -> OM.History:
                           if r["position"] in PLAYER_POSITIONS]
     with (CACHE / "games.csv").open(newline="") as fh:
         sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG" and int(g["season"]) >= P.FIRST_SEASON]
-    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"))
+    snaps = {}
+    for s in SEASONS:
+        p = CACHE / f"snap_counts_{s}.csv"
+        if p.exists():
+            with p.open(newline="") as fh:
+                snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
+                            for r in csv.DictReader(fh)]
+    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
 
 
 def sleeper_to_gsis() -> dict:
@@ -164,9 +172,17 @@ def predict_np(D, cols, m, idx, pos):
         b = np.searchsorted(np.array(OM.CALIB_EDGES, float), v, side="right")
         off = np.array([m["offsets"].get(int(x), 0.0) for x in b])
         v = np.where(off != 0, np.maximum(v + off, 0.0), v)
+    if LAYER and pos in OM.QB_LAYER_POS:   # own_model.predict's QB-downgrade layer
+        import qb_quality as Q
+        prm = OM.layer_params()
+        for j, i in enumerate(np.where(idx)[0]):
+            v[j] *= Q.qb_upgrade_adj(pos, float(v[j]), D.rows[i], prm)[0]
     if pos == "QB":
         v = np.where(D.qb_backup[idx], D.qb_own_raw[idx], v)
     return v
+
+
+LAYER = True   # False: own_model without its QB layer (the Part A experiments' control)
 
 
 def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=POSITIONS) -> np.ndarray:

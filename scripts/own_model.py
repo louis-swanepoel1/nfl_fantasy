@@ -63,10 +63,23 @@ _SKILL_BASE = ["vol", "recent", "xfp", "rz", "gl", "implied", "coach", "depth1",
 _HIST = ["om_ppg", "om_g", "om_ppg_prev", "om_shr", "om_l2", "om_ntd", "om_td", "om_miss", "om_back",
          "om_rookie", "om_pick", "om_yrs"]
 _CTX = ["om_csh", "om_tsh", "om_xcar", "om_xtgt", "om_xpts", "om_xpts_imp", "om_lead"]
+# Adopted 27 Nov 2026 on the sound-and-not-harmful path (reports/own_model_exp2.json, greedy per
+# position): conditional shares when a core teammate is out (_c), QB-specific team volume and catch
+# rate (_q; both: _cq), QB-quality inputs at RB.
+_CTX_CQ = ["om_csh_c", "om_tsh_c", "om_xcar_cq", "om_xtgt_cq", "om_xpts_cq", "om_xpts_imp_cq", "om_lead"]
+_CTX_Q = ["om_csh", "om_tsh", "om_xcar_q", "om_xtgt_q", "om_xpts_q", "om_xpts_imp_q", "om_lead"]
+_QB_IN = ["qb_good", "qb_good_delta", "qb_up", "om_qbdown", "om_newqb"]
+# Part B (27 Nov 2026, sound path, greedy per position; reports/own_model_breakout.json): snap share
+# step-up (all), RB usage step-up, efficiency and Kalman levels of points and opportunities, WR Kalman
+# opportunities, acclimation ramp, team pass-rate shift and hot form (trigger x size).
+_TR_RB = ["om_b_snap_step", "om_b_step", "om_b_kal", "om_b_eff", "om_b_kalo", "om_b_kalo_ad"]
+_TR_WR = ["om_b_snap_step", "om_b_kalo", "om_b_kalo_ad", "om_b_new_ramp", "om_b_rook_ramp",
+          "om_t_pass_rate", "om_t_pass_rate_x", "om_t_form_hot", "om_t_form_hot_x"]
+_TR_TE = ["om_b_snap_step"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX,
-    "WR": _SKILL_BASE + _HIST + _CTX,
-    "TE": _SKILL_BASE + _HIST + _CTX,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR,
+    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
@@ -105,6 +118,27 @@ PRIOR_PPG = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 4.0}
 FORM_HL = (1, 2, 3, 4)         # half-lives (games) of the exponentially weighted form inputs
 PPC_PRIOR, PPT_PRIOR = {"RB": 0.6, "WR": 0.7, "TE": 0.6, "QB": 0.6}, {"RB": 1.5, "WR": 1.8, "TE": 1.6, "QB": 1.0}
 
+# QB-specific team volume and catch rate (History.qb_index): who throws changes how much the
+# team throws and how often his targets are caught (Richardson's IND: 27 passes a game, TEs
+# caught 45%; Jones's: 32 and 67%).
+QB_MIN_ATT = 10          # a start: 10+ attempts ...
+QB_START_SHARE = 0.8     # ... and 80%+ of the team's attempts (as qb_quality.START_SHARE)
+QB_K = 8.0               # starts of the prior in his volume indices
+QB_K_CR = 120.0          # expected catches of the prior in his catch-rate index (~185 targets)
+# Expected catches of his overall rate in his rate by position. Adopted (27 Nov 2026, sound path):
+# RB by position; WR and TE on his overall rate (TE's own rate was worse: own_model_exp2.json).
+QB_K_POS = {"RB": 40.0, "WR": 1e9, "TE": 1e9}
+QB_DECAY = 0.75          # weight of a start a season earlier
+QB_MAX_STARTS = 50
+QB_PRIOR_STARTS = 8      # the prior: what QBs did in their first 8 starts, by draft group
+QB_CAP = {"vol": (0.75, 1.30), "cr": (0.75, 1.25)}
+# Usage behind the availability-adjusted shares: exponentially weighted with this half-life
+# (games), else the last-6 mean. Adopted 27 Nov 2026 for RB and TE (sound path; WR's 2026 was worse).
+USAGE_HL = {"RB": 6, "TE": 6}
+# The QB-downgrade layer (qb_quality.qb_upgrade_adj, TE's fitted side applied too) on our
+# projection: adopted 27 Nov 2026 for RB, WR and TE (sound path; own_model_exp2.json).
+QB_LAYER_POS = ("RB", "WR", "TE")
+
 
 # ---------------------------------------------------------------------------
 # No Sleeper
@@ -137,7 +171,9 @@ def _game(r: dict) -> dict:
     pts = _num(r.get("fantasy_points_ppr"))
     return {"team": r.get("team"), "pos": r.get("position"), "pts": pts, "car": car, "tgt": tgt,
             "rush": rush, "rec": rec, "tds": tds, "ntd": pts - 6 * tds - 4 * _num(r.get("passing_tds")),
-            "att": _num(r.get("attempts"))}
+            "att": _num(r.get("attempts")), "cmp": _num(r.get("completions")),
+            "sk": _num(r.get("sacks_suffered", r.get("sacks"))), "recs": _num(r.get("receptions")),
+            "ays": _num(r.get("air_yards_share")), "wopr": _num(r.get("wopr"))}
 
 
 def _ew(vals: list[float], hl: float, wts: list[float] | None = None, prior: float = 0.0, k: float = 0.0) -> float | None:
@@ -158,8 +194,13 @@ class History:
     schedule: nflverse games (for the team games a player missed).
     draft: {gsis: (draft_year, overall pick)} (DynastyProcess ID map; optional)."""
 
-    def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None):
+    def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None,
+                 snaps: dict | None = None):
         self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
+        # (gsis, season, week) -> {"snap": offense share, ...} (snap counts by name, team and week;
+        # own_model_breakout adds PFR broken tackles here for its tests)
+        self.extra: dict = {}
+        names = {}
         self.team_week = defaultdict(lambda: defaultdict(float))  # (team, s, w) -> totals
         self.team_players = defaultdict(set)   # (team, s, w) -> gsis with a stat line for the team
         self.team_qbs = defaultdict(dict)      # (team, s, w) -> {QB gsis: pass attempts}
@@ -170,6 +211,8 @@ class History:
                 w = int(r["week"])
                 g = _game(r)
                 self.games[r["player_id"]].append(((int(s), w), g))
+                if snaps and r.get("player_display_name"):
+                    names[(norm_name(r["player_display_name"]), g["team"], int(s), w)] = r["player_id"]
                 self.team_players[(g["team"], int(s), w)].add(r["player_id"])
                 if g["pos"] == "QB":
                     self.team_qbs[(g["team"], int(s), w)][r["player_id"]] = g["att"]
@@ -178,10 +221,24 @@ class History:
                     tw["rb_car"] += g["car"]
                 if g["pos"] in SKILL:
                     tw["tgt"] += g["tgt"]
+                    # by position: targets, catches and receiving points (the QB x position catch rate)
+                    tw["tgt_" + g["pos"]] += g["tgt"]
+                    tw["recs_" + g["pos"]] += g["recs"]
+                    tw["recs"] += g["recs"]
+                if g["pos"] == "QB":
+                    tw["db"] += g["att"] + g["sk"]       # dropbacks (attempts + sacks), all QBs
+                    tw["qb_car"] += g["car"]
                 tw["played"] = 1.0
         for v in self.games.values():
             v.sort(key=lambda x: x[0])
         self.keys = {g: [k for k, _ in v] for g, v in self.games.items()}
+        for s, rows in (snaps or {}).items():
+            for r in rows:
+                if r.get("game_type", "REG") != "REG":
+                    continue
+                g = names.get((norm_name(r.get("player")), r.get("team"), int(s), int(r["week"])))
+                if g:
+                    self.extra.setdefault((g, int(s), int(r["week"])), {})["snap"] = _num(r.get("offense_pct"))
         self.team_games = defaultdict(list)  # (team, season) -> sorted weeks with a game
         for g in schedule or []:
             if g.get("game_type", "REG") != "REG":
@@ -192,7 +249,10 @@ class History:
         for v in self.team_games.values():
             v.sort()
         self.draft = draft or {}
-        self.usage_hl = None   # None: usage = last-6 mean; a number: EW usage with that half-life
+        self.usage_hl = None   # None: USAGE_HL by position; a number: EW usage with that half-life for all
+        self._qbi: dict = {}
+        self._qprior: dict = {}
+        self._starts = None
 
     def before(self, gsis: str, season: int, week: int) -> list[tuple]:
         """Games strictly before (season, week), oldest first."""
@@ -247,6 +307,125 @@ class History:
             return 0.0
         return 0.0 if any(self.team_qbs.get((team, s, w), {}).get(qb, 0.0) >= att for s, w in recent) else 1.0
 
+    # -- QB-specific team volume and catch rate ---------------------------------------
+    def starter_of(self, team: str, season: int, week: int) -> str | None:
+        """The QB with the most pass attempts for `team` in that (played) game."""
+        q = self.team_qbs.get((team, season, week))
+        if not q:
+            return None
+        g, a = max(q.items(), key=lambda x: (x[1], x[0]))
+        return g if a > 0 else None
+
+    def window(self, team: str, season: int, week: int, n: int = 4) -> list[tuple]:
+        """The team games behind team_recent: its last n played games this season before
+        `week` (last season's when it has none yet), as (season, week)."""
+        for s in (season, season - 1):
+            weeks = [w for w in self.team_games.get((team, s), []) if (s < season or w < week)
+                     and self.team_week.get((team, s, w), {}).get("played")]
+            if weeks:
+                return [(s, w) for w in weeks[-n:]]
+        return []
+
+    def _all_starts(self):
+        """Every clean start (QB_START_SHARE+ of the team's attempts, QB_MIN_ATT+ attempts):
+        {qb: [((season, week), team, ratios)]}, ratios against that week's league means."""
+        if self._starts is not None:
+            return self._starts
+        lg = defaultdict(lambda: defaultdict(float))
+        for (t, s, w), tw in self.team_week.items():
+            if not tw.get("played") or not self.team_qbs.get((t, s, w)):
+                continue
+            L = lg[(s, w)]
+            L["n"] += 1
+            for k in ("tgt", "rb_car", "db", "recs", "tgt_RB", "tgt_WR", "tgt_TE", "recs_RB", "recs_WR", "recs_TE"):
+                L[k] += tw.get(k, 0.0)
+        out = defaultdict(list)
+        for (t, s, w), q in self.team_qbs.items():
+            tot = sum(q.values())
+            g = self.starter_of(t, s, w)
+            if not g or q[g] < QB_MIN_ATT or q[g] < QB_START_SHARE * tot:
+                continue
+            tw, L = self.team_week[(t, s, w)], lg[(s, w)]
+            if not L["n"] or not L["tgt"]:
+                continue
+            n = L["n"]
+            x = {"tgt": tw.get("tgt", 0.0) / (L["tgt"] / n), "rb_car": tw.get("rb_car", 0.0) / max(L["rb_car"] / n, 1.0),
+                 "db": tw.get("db", 0.0) / max(L["db"] / n, 1.0), "qb_car": tw.get("qb_car", 0.0)}
+            # catch rate: his receptions against the league rate on his targets (expected catches)
+            x["recs"], x["exp"] = tw.get("recs", 0.0), tw.get("tgt", 0.0) * L["recs"] / L["tgt"]
+            for p in SKILL:
+                lt = L["tgt_" + p]
+                x["recs_" + p] = tw.get("recs_" + p, 0.0)
+                x["exp_" + p] = tw.get("tgt_" + p, 0.0) * (L["recs_" + p] / lt if lt else 0.0)
+            out[g].append(((s, w), t, x))
+        for v in out.values():
+            v.sort(key=lambda z: z[0])
+        self._starts = out
+        self._skeys = {g: [k for k, _, _ in v] for g, v in out.items()}
+        return out
+
+    def qb_group(self, g: str | None) -> str:
+        """Draft group for the prior (as qb_quality): r1, r23, late (later or undrafted)."""
+        d = self.draft.get(g or "")
+        pick = d[1] if d and d[1] else 999
+        return "r1" if pick <= 32 else "r23" if pick <= 100 else "late"
+
+    def qb_prior(self, g: str | None, season: int) -> dict:
+        """What a QB with little history did, by draft group: the mean of the start ratios of
+        QBs with under QB_PRIOR_STARTS earlier starts, over seasons before `season` (point-in-time;
+        league average, 1.0, when there is none)."""
+        grp = self.qb_group(g)
+        key = (grp, season)
+        if key not in self._qprior:
+            acc = defaultdict(float)
+            for q, v in self._all_starts().items():
+                if self.qb_group(q) != grp:
+                    continue
+                for i, ((s, _w), _t, x) in enumerate(v):
+                    if s >= season or i >= QB_PRIOR_STARTS:
+                        break
+                    acc["n"] += 1
+                    for k in ("tgt", "rb_car", "db"):
+                        acc[k] += x[k]
+                    acc["recs"] += x["recs"]
+                    acc["exp"] += x["exp"]
+            n = acc["n"]
+            pr = {k: (acc[k] / n if n >= 20 else 1.0) for k in ("tgt", "rb_car", "db")}
+            pr["cr"] = acc["recs"] / acc["exp"] if (n >= 20 and acc["exp"]) else 1.0
+            self._qprior[key] = pr
+        return self._qprior[key]
+
+    def qb_index(self, g: str | None, season: int, week: int) -> dict:
+        """His shrunk indices from his starts strictly before (season, week), on any team (last
+        season's at QB_DECAY, older at QB_DECAY^years): team RB/WR/TE targets, RB carries and
+        dropbacks a game against the league that week, and the catch rate of his targets (overall
+        and by position, against the league's rate). Shrunk toward qb_prior by QB_K starts (catch
+        rate: QB_K_CR expected catches; by position toward his overall by QB_K_POS)."""
+        key = (g, season, week)
+        if key in self._qbi:
+            return self._qbi[key]
+        pr = self.qb_prior(g, season)
+        starts = self._all_starts().get(g or "", [])
+        ks = self._skeys.get(g or "", [])
+        past = starts[:bisect.bisect_left(ks, (season, week))] if g else []
+        acc = defaultdict(float)
+        for (s, _w), _t, x in past[-QB_MAX_STARTS:]:
+            wt = QB_DECAY ** max(season - s, 0)
+            acc["w"] += wt
+            for k in ("tgt", "rb_car", "db", "qb_car"):
+                acc[k] += wt * x[k]
+            for k in ("recs", "exp") + tuple(f"{a}_{p}" for a in ("recs", "exp") for p in SKILL):
+                acc[k] += wt * x[k]
+        out = {k: (acc[k] + QB_K * pr[k]) / (acc["w"] + QB_K) for k in ("tgt", "rb_car", "db")}
+        out["cr"] = (acc["recs"] + QB_K_CR * pr["cr"]) / (acc["exp"] + QB_K_CR)
+        for p in SKILL:
+            kp = QB_K_POS.get(p, 40.0) if isinstance(QB_K_POS, dict) else QB_K_POS
+            out["cr_" + p] = (acc["recs_" + p] + kp * out["cr"]) / (acc["exp_" + p] + kp)
+        out["qb_car"] = acc["qb_car"] / acc["w"] if acc["w"] else None
+        out["starts"] = len(past)
+        self._qbi[key] = out
+        return out
+
     def features(self, gsis: str | None, season: int, week: int, pos: str, team: str | None) -> dict:
         prior = PRIOR_PPG.get(pos, 4.0)
         past = self.before(gsis, season, week) if gsis else []
@@ -293,10 +472,11 @@ class History:
         # Per-game usage and per-touch points (for team_context): the last 6 games this season
         # (last season's when none), or with usage_hl an exponentially weighted mean.
         u = [g for (s, _), g in past if s == season][-6:] or [g for (s, _), g in past if s == season - 1][-6:]
-        if self.usage_hl and u:
+        hl = self.usage_hl if self.usage_hl is not None else USAGE_HL.get(pos)
+        if hl and u:
             uu = [g for (s, _), g in past if s == season][-16:] or u
-            out["_car"] = _ew([g["car"] for g in uu], self.usage_hl)
-            out["_tgt"] = _ew([g["tgt"] for g in uu], self.usage_hl)
+            out["_car"] = _ew([g["car"] for g in uu], hl)
+            out["_tgt"] = _ew([g["tgt"] for g in uu], hl)
         else:
             out["_car"] = statistics.mean(g["car"] for g in u) if u else 0.0
             out["_tgt"] = statistics.mean(g["tgt"] for g in u) if u else 0.0
@@ -305,6 +485,150 @@ class History:
         out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
         out["_ppt"] = (sum(g["rec"] for g in l16) + PPT_PRIOR.get(pos, 1.5) * 15) / (tgt + 15)
         return out
+
+
+def norm_name(n: str | None) -> str:
+    import re
+    n = re.sub(r"[^a-z ]", "", (n or "").lower())
+    return re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", n).strip()
+
+
+# ---------------------------------------------------------------------------
+# Trend inputs: in-season changes (owner, 27 Nov 2026; reports/own_model_breakout.json)
+# ---------------------------------------------------------------------------
+TREND = {"usage": {"RB": 0.15, "WR": 0.07, "TE": 0.07}, "pass_rate": 0.05, "form": 0.30}
+KAL_RATIOS = (0.02, 0.05, 0.15)   # process / observation variance of the local-level filter
+KAL_SEASON = 4.0      # the off-season adds this many games' worth of process variance
+OBS_VAR = {"RB": 45.0, "WR": 45.0, "TE": 25.0}
+BRK_K = 60.0          # carries of the league rate in a back's broken-tackle rate (tested, not an input)
+
+
+def kalman(vals, prior, var0, r, ratio, seasons=None, adaptive=False):
+    """Filtered local level before the next game (oldest first). seasons: each game's season
+    (a new season adds KAL_SEASON x q). adaptive: when the last 3 innovations share a sign and
+    average over one observation SD, the level's variance is tripled (a change point)."""
+    lvl, P, q = prior, var0, ratio * r
+    innov = []
+    prev_s = None
+    for i, y in enumerate(vals):
+        if seasons is not None and prev_s is not None and seasons[i] != prev_s:
+            P += KAL_SEASON * q
+        prev_s = seasons[i] if seasons is not None else None
+        P += q
+        if adaptive and len(innov) >= 3:
+            last = innov[-3:]
+            if (all(x > 0 for x in last) or all(x < 0 for x in last)) and abs(statistics.mean(last)) > math.sqrt(r):
+                P *= 3.0
+        K = P / (P + r)
+        innov.append(y - lvl)
+        lvl += K * (y - lvl)
+        P *= (1 - K)
+    return lvl
+
+
+def _share(hist, s, w, gm, pos):
+    tw = hist.team_week.get((gm["team"], s, w), {})
+    if pos == "RB":
+        return gm["car"] / tw["rb_car"] if tw.get("rb_car") else 0.0
+    return gm["tgt"] / tw["tgt"] if tw.get("tgt") else 0.0
+
+
+def trend(hist, g, s, w, pos, team, shr) -> dict:
+    """Point-in-time trend inputs (only games strictly before (s, w)), keys b_*:
+      b_step       share of team targets (RB: of RB carries), last 3 games minus his earlier share
+                   (earlier this season + last season at PREV_W);  b_ays_step, b_wopr_step likewise
+      b_snap_step  offensive snap share, last 3 minus earlier;  b_l3_sh, b_l3_ppr, b_form (l3 - shr)
+      b_eff        PPR per opportunity, last 4 against his prior (shrunk), - 1
+      b_brk, b_yaco (RB) broken tackles / yards after contact per carry, last 16 (when hist.extra has PFR)
+      b_pr_shift   team pass rate (dropbacks / plays) over its recent games minus last season's
+      b_kal*       a Kalman local level of points; b_kalo(_ad) of opportunities (targets + carries)
+      b_gwt, b_gnfl games with this team / in the league before this week."""
+    ex = hist.extra
+    past = hist.before(g, s, w) if g else []
+    cur = [(k, gm) for k, gm in past if k[0] == s and gm["team"] == team] or [(k, gm) for k, gm in past if k[0] == s]
+    prev = [(k, gm) for k, gm in past if k[0] == s - 1]
+    out = {}
+    if len(cur) >= 3:
+        l3, early = cur[-3:], cur[:-3]
+        base = early + prev
+        pw = [1.0] * len(early) + [PREV_W] * len(prev)
+        sh3 = statistics.mean(_share(hist, k[0], k[1], gm, pos) for k, gm in l3)
+        if base:
+            pri = sum(wt * _share(hist, k[0], k[1], gm, pos) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+            out["b_step"] = sh3 - pri
+            out["b_prior_sh"] = pri
+            if pos != "RB":
+                pa = sum(wt * gm.get("ays", 0.0) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+                out["b_ays_step"] = statistics.mean(gm.get("ays", 0.0) for _, gm in l3) - pa
+                po = sum(wt * gm.get("wopr", 0.0) for wt, (k, gm) in zip(pw, base)) / sum(pw)
+                out["b_wopr_step"] = statistics.mean(gm.get("wopr", 0.0) for _, gm in l3) - po
+            sn_w = [(wt, ex.get((g, k[0], k[1]), {}).get("snap")) for wt, (k, gm) in zip(pw, base)]
+            sn_w = [(a, b) for a, b in sn_w if b is not None]
+            l3sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k, _ in l3]
+            l3sn = [x for x in l3sn if x is not None]
+            if sn_w and l3sn:
+                out["b_snap_step"] = statistics.mean(l3sn) - sum(a * b for a, b in sn_w) / sum(a for a, _ in sn_w)
+        out["b_l3_sh"] = sh3
+        out["b_l3_ppr"] = statistics.mean(gm["pts"] for _, gm in l3)
+        out["b_form"] = out["b_l3_ppr"] - shr
+    if len(past) >= 6:
+        l4, bef = past[-4:], past[-20:-4]
+        o4 = sum(gm["tgt"] + gm["car"] for _, gm in l4)
+        ob = sum((gm["tgt"] + gm["car"]) * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
+        pb = sum(gm["pts"] * (1.0 if k[0] == s else PREV_W) for k, gm in bef)
+        if o4 >= 15 and ob >= 20:
+            e_prior = (pb + 0.8 * 20) / (ob + 20)
+            out["b_eff"] = (sum(gm["pts"] for _, gm in l4) / o4) / e_prior - 1.0
+    if pos == "RB":
+        l16 = past[-16:]
+        brk = sum(ex.get((g, k[0], k[1]), {}).get("brk", 0.0) for k, _ in l16)
+        car = sum(ex.get((g, k[0], k[1]), {}).get("pcar", 0.0) for k, _ in l16)
+        out["b_brk"] = (brk + BRK_K * 0.075) / (car + BRK_K)
+        yac = sum(ex.get((g, k[0], k[1]), {}).get("yaco", 0.0) for k, _ in l16)
+        out["b_yaco"] = (yac + BRK_K * 1.6) / (car + BRK_K)
+    win = hist.window(team, s, w)
+    if win and win[0][0] == s:
+        def rate(keys):
+            db = sum(hist.team_week.get((team, a, b), {}).get("db", 0.0) for a, b in keys)
+            ru = sum(hist.team_week.get((team, a, b), {}).get("rb_car", 0.0)
+                     + hist.team_week.get((team, a, b), {}).get("qb_car", 0.0) for a, b in keys)
+            return db / (db + ru) if db + ru else None
+        a, b = rate(win), rate([(s - 1, x) for x in hist.team_games.get((team, s - 1), [])])
+        if a is not None and b is not None:
+            out["b_pr_shift"] = a - b
+    r24 = past[-24:]
+    if r24:
+        vals = [gm["pts"] for _, gm in r24]
+        ss = [k[0] for k, _ in r24]
+        prior = PRIOR_PPG.get(pos, 4.0)
+        ov = OBS_VAR.get(pos, 45.0)
+        for ratio in KAL_RATIOS:
+            out[f"b_kal{ratio}"] = kalman(vals, prior, ov, ov, ratio, ss)
+        out["b_kal_ad"] = kalman(vals, prior, ov, ov, 0.05, ss, adaptive=True)
+        opp = [gm["tgt"] + gm["car"] for _, gm in r24]
+        out["b_kalo"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss)
+        out["b_kalo_ad"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss, adaptive=True)
+    out["b_gwt"] = float(sum(1 for _, gm in past if gm["team"] == team))
+    out["b_gnfl"] = float(len(past))
+    return out
+
+
+def trend_fields(f: dict, r: dict, pos: str) -> dict:
+    """The om_* trend inputs from trend()'s b_* values (missing = 0, as the tests scored them)."""
+    v = lambda k: f.get(k) or 0.0  # noqa: E731
+    shr = _num(r.get("om_shr"))
+    hot = v("b_form") >= max(3.0, TREND["form"] * shr)
+    pr = v("b_pr_shift") >= TREND["pass_rate"]
+    ok = r["season"] >= 2021    # history starts in 2020: a new team can't be seen before 2021
+    newt = ok and v("b_gwt") < 8 and v("b_gnfl") > v("b_gwt") + 3
+    rook = ok and r.get("om_rookie") == 1.0 and v("b_gnfl") < 8
+    return {"om_b_step": v("b_step"), "om_b_snap_step": v("b_snap_step"), "om_b_eff": v("b_eff"),
+            "om_b_kal": v("b_kal0.02"), "om_b_kalo": v("b_kalo"), "om_b_kalo_ad": v("b_kalo_ad"),
+            "om_b_form": v("b_form"), "om_b_pr_shift": v("b_pr_shift"),
+            "om_t_form_hot": 1.0 if hot else 0.0, "om_t_form_hot_x": v("b_form") if hot else 0.0,
+            "om_t_pass_rate": 1.0 if pr else 0.0, "om_t_pass_rate_x": v("b_pr_shift") if pr else 0.0,
+            "om_b_new_ramp": math.log1p(8.0) - math.log1p(v("b_gwt")) if newt else 0.0,
+            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0}
 
 
 def load_draft(path: Path) -> dict:
@@ -332,7 +656,8 @@ def history_for(U) -> History:
     h = getattr(U, "_own_history", None)
     if h is None:
         seasons = {s: U.raw[s]["player_weeks"] for s in U.raw}
-        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"))
+        snaps = {s: U.raw[s].get("snaps") or [] for s in U.raw}
+        h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"), snaps)
         U._own_history = h
     return h
 
@@ -346,8 +671,17 @@ COND_CORE_CAR = 0.30  # ... or, for a back, 30%+ of team RB carries
 _FORM = [f"om_{k}{h}" for k in ("ewp", "ewt", "ewc") for h in FORM_HL] + ["om_dev2", "om_odev2", "om_hot"]
 _COND = ["om_tsh_c", "om_csh_c", "om_xtgt_c", "om_xcar_c", "om_xpts_c", "om_xpts_imp_c", "om_cond_n", "om_cond_dx"]
 _QBCH = ["om_newqb", "om_qbdown"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH)
-FIELDS_VERSION = 3   # bump when a field's definition changes (offline caches key on it)
+# QB-specific team volume and catch rate (inputs where adopted; see FEATURES)
+_QBV = ["om_qvol", "om_qcar", "om_qcr", "om_xtgt_q", "om_xcar_q", "om_xpts_q", "om_xpts_imp_q", "om_qchg", "om_qstarts",
+        "om_xtgt_cq", "om_xcar_cq", "om_xpts_cq", "om_xpts_imp_cq"]
+# Event flags: evaluation subsets only (own_views.events), never inputs
+_EVENTS = ["om_mate_out", "om_newteam"]
+# In-season trend inputs (trend_fields)
+_TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
+          "om_b_pr_shift", "om_t_form_hot", "om_t_form_hot_x", "om_t_pass_rate", "om_t_pass_rate_x",
+          "om_b_new_ramp", "om_b_rook_ramp"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND)
+FIELDS_VERSION = 6   # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -364,6 +698,9 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         g = gsis_of(r)
         f = hist.features(g, r["season"], r["week"], r["pos"], r.get("team"))
         r.update({k: v for k, v in f.items() if not k.startswith("_")})
+        if r["pos"] in SKILL:
+            r.update(trend_fields(trend(hist, g, r["season"], r["week"], r["pos"], r.get("team"),
+                                        _num(r.get("om_shr"))), r, r["pos"]))
         r["_f"] = f
         r["_g"] = g
         if r["pos"] in SKILL:
@@ -371,9 +708,11 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         elif r.get("qb_start") == 1.0 and g:
             if r.get("team") not in starter or _num(r.get("p_play"), 1.0) > starter[r["team"]][1]:
                 starter[r.get("team")] = (g, _num(r.get("p_play"), 1.0))
+    qctx = {}
     for team, mates in by_team.items():
         s, w = mates[0]["season"], mates[0]["week"]
         tv = hist.team_recent(team, s, w)
+        core = _core_roles(mates)
         rb = [m for m in mates if m["pos"] == "RB"]
         car_den = sum(m["_f"]["_car"] * _num(m.get("p_play"), 1.0) for m in rb)
         tgt_den = sum(m["_f"]["_tgt"] * _num(m.get("p_play"), 1.0) for m in mates)
@@ -424,10 +763,85 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
             m["om_newqb"] = hist.new_qb(st[0] if st else None, team, s, w)
             d = m.get("qb_good_delta")
             m["om_qbdown"] = max(-float(d), 0.0) if d is not None else 0.0
+            # QB-specific team volume and catch rate: the expected starter's shrunk indices
+            # against the QBs behind the team's recent volume (targets, RB carries) and behind
+            # his own points per target (his last 16 games). 1.0 when it's the same QB.
+            q = qctx.get(team)
+            if q is None:
+                q = qctx[team] = _team_qb(hist, team, s, w, st[0] if st else None)
+            cr = _cr_ratio(hist, m["_g"], m["pos"], s, w, q["idx"]) if q["idx"] else 1.0
+            qv, qc = q["vol"], q["car"]
+            xt_q, xc_q = xt * qv, (xc * qc if m["pos"] == "RB" else xc)
+            xp_q = xc_q * f["_ppc"] + xt_q * f["_ppt"] * cr
+            # ... and with the conditional shares (a teammate out and a QB change together)
+            xt_cq, xc_cq = xt_c * qv, (xc_c * qc if m["pos"] == "RB" else xc_c)
+            xp_cq = xc_cq * f["_ppc"] + xt_cq * f["_ppt"] * cr
+            m.update(om_qvol=qv, om_qcar=qc, om_qcr=cr, om_qchg=q["chg"], om_xtgt_q=xt_q, om_xcar_q=xc_q,
+                     om_xpts_q=xp_q, om_xpts_imp_q=xp_q * imp / 22.0, om_qstarts=float(q["starts"]),
+                     om_xtgt_cq=xt_cq, om_xcar_cq=xc_cq, om_xpts_cq=xp_cq, om_xpts_imp_cq=xp_cq * imp / 22.0)
+            # Event flags (evaluation subsets, never inputs): a WR1/WR2/TE1/RB1 teammate expected
+            # out, and a new team (a trade or signing: under 3 of his last 16 games for this team,
+            # some for another).
+            m["om_mate_out"] = 1.0 if any(o is not None and o is not m and _num(o.get("p_play"), 1.0) < 0.5
+                                          for o in core.values()) else 0.0
+            m["om_newteam"] = _new_team(hist, m["_g"], team, s, w)
     for r in rows:
         r.pop("_f", None)
         r.pop("_g", None)
     return rows
+
+
+def _cap(x: float, k: str) -> float:
+    lo, hi = QB_CAP[k]
+    return min(hi, max(lo, x))
+
+
+def _team_qb(hist: History, team: str, s: int, w: int, starter: str | None) -> dict:
+    """The expected starter against the starters of the team's recent games (the games behind
+    team_recent). Without a known starter, the latest one (no change)."""
+    win = hist.window(team, s, w)
+    behind = [hist.starter_of(team, a, b) for a, b in win]
+    behind = [g for g in behind if g]
+    st = starter or (behind[-1] if behind else None)
+    if not st or not behind:
+        return {"vol": 1.0, "car": 1.0, "chg": 0.0, "idx": None, "starts": 0}
+    me = hist.qb_index(st, s, w)
+    them = [hist.qb_index(g, s, w) for g in behind]
+    mt = sum(x["tgt"] for x in them) / len(them)
+    mc = sum(x["rb_car"] for x in them) / len(them)
+    return {"vol": _cap(me["tgt"] / mt, "vol") if mt else 1.0, "car": _cap(me["rb_car"] / mc, "vol") if mc else 1.0,
+            "chg": 0.0 if st in behind else 1.0, "idx": me, "qb": st, "starts": me["starts"]}
+
+
+def _cr_ratio(hist: History, g: str | None, pos: str, s: int, w: int, me: dict) -> float:
+    """The expected starter's catch rate for this position against the starters behind this
+    player's own last 16 games (each weighted by his targets in that game)."""
+    if not g:
+        return 1.0
+    k = "cr_" + pos if pos in SKILL else "cr"
+    num = den = 0.0
+    for (gs, gw), gm in hist.before(g, s, w)[-16:]:
+        q = hist.starter_of(gm["team"], gs, gw)
+        if not q or gm["tgt"] <= 0:
+            continue
+        num += gm["tgt"] * hist.qb_index(q, s, w)[k]
+        den += gm["tgt"]
+    return _cap(me[k] / (num / den), "cr") if den and num else 1.0
+
+
+def _core_roles(mates: list[dict]) -> dict:
+    """WR1, WR2, TE1 (by usual targets) and RB1 (by usual carries) among the team's rows."""
+    def top(pos, key, i):
+        xs = sorted((m for m in mates if m["pos"] == pos and m["_f"][key] > 0), key=lambda m: -m["_f"][key])
+        return xs[i] if len(xs) > i else None
+    return {"WR1": top("WR", "_tgt", 0), "WR2": top("WR", "_tgt", 1), "TE1": top("TE", "_tgt", 0),
+            "RB1": top("RB", "_car", 0)}
+
+
+def _new_team(hist: History, g: str | None, team: str, s: int, w: int) -> float:
+    past = hist.before(g, s, w)[-16:] if g else []
+    mine = sum(1 for _, gm in past if gm["team"] == team)
+    return 1.0 if past and mine < 3 and any(gm["team"] != team for _, gm in past) else 0.0
 
 
 def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
@@ -453,7 +867,7 @@ def _missing(r: dict) -> bool:
         return False
     if "om_shr" not in r:
         return True
-    return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH)
+    return any(n not in r for n in FEATURES.get(r["pos"], ()) if n in _FORM + _COND + _QBCH + _QBV + _TREND)
 
 
 # ---------------------------------------------------------------------------
@@ -528,6 +942,37 @@ def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None
     return m
 
 
+_LAYER_PARAMS = None
+
+
+def layer_params() -> dict:
+    """qb_quality's downgrade-layer parameters with TE's fitted downgrade side applied (the matrix's
+    own TE layer keeps data/qb_upgrade_params.json as is)."""
+    global _LAYER_PARAMS
+    if _LAYER_PARAMS is None:
+        import copy
+        try:
+            import qb_quality
+            prm = copy.deepcopy(qb_quality._upgrade_params())
+        except Exception:  # noqa: BLE001
+            prm = {}
+        te = ((prm.get("positions") or {}).get("TE") or {}).get("down")
+        if te:
+            te["apply"] = True
+        _LAYER_PARAMS = prm
+    return _LAYER_PARAMS
+
+
+def qb_layer(pos: str, v: float, r: dict) -> tuple[float, str]:
+    """(multiplier, label) of the QB-downgrade layer for our projection v (1.0 when none)."""
+    prm = layer_params()
+    if not prm or v is None:
+        return 1.0, ""
+    import qb_quality
+    mult, det = qb_quality.qb_upgrade_adj(pos, v, r, prm)
+    return mult, det.get("label", "QB change") if det else ""
+
+
 def _ridge(m: dict, x: list[float]) -> float:
     v = m["beta"][0] + sum(m["beta"][i + 1] * (x[i] - m["mu"][i]) / m["sd"][i] for i in range(len(x)))
     return max(v, 0.0)
@@ -549,6 +994,12 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
         new = max(val + off, 0.0)
         contrib.append({"factor": "calib", "label": LABELS["calib"], "value": round(off, 2), "points": round(new - val, 2)})
         val = new
+    if m["pos"] in QB_LAYER_POS:
+        mult, lab = qb_layer(m["pos"], val, r)
+        if mult != 1.0:
+            contrib.append({"factor": "qb_change", "label": lab, "value": round(mult, 4),
+                            "points": round(val * (mult - 1.0), 2)})
+            val = val * mult
     if m["pos"] == "QB" and r.get("qb_start", 1.0) == 0.0 and r.get("qb_own") is not None:
         new = max(float(r["qb_own"]), 0.0)   # qb_proj.own_value: his backup share of a full game
         contrib.append({"factor": "qb_backup", "label": LABELS["qb_backup"], "value": round(new, 2),
@@ -574,11 +1025,19 @@ class OwnModels:
         return predict(self.model(r.get("pos")), clean_row(r))
 
     def mean_value(self, r: dict) -> float | None:
-        """Before the median offset (for sums: team totals, rest of season)."""
+        """Before the median offset (for sums: team totals, rest of season); the QB layer's
+        multiplier applies to it as well."""
         v, contrib = self.predict(r)
         if v is None:
             return None
-        return max(v - sum(c["points"] for c in contrib if c["factor"] == "calib"), 0.0)
+        return mean_of(v, contrib)
+
+
+def mean_of(v: float, contrib: list[dict]) -> float:
+    """A prediction without its median offset (the QB layer's multiplier kept)."""
+    mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0) or 1.0
+    calib = sum(c["points"] for c in contrib if c["factor"] == "calib")
+    return max((v / mult - calib) * mult, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -640,3 +1099,52 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
     return {"switch": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k,
             "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": P._z(d), "pct": d.get("pct"), "n": d["n"]}
                         for s, d in sorted(have.items())}}
+
+
+# ---------------------------------------------------------------------------
+# Adopting a change to own_model: two paths (owner, 27 Nov 2026)
+# ---------------------------------------------------------------------------
+# 1. "2-SE" (protocol.adopt): pooled gain > 2 SE and >= 0.5% of the error, wins or ties in
+#    4 of 6 seasons, not worse on the current season.
+# 2. "sound and not harmful": a change that models something real and measured (the caller
+#    names it: `sound` is the reason, with the measurement) is adopted when, rolling-origin
+#    2021-26 on identical rows, it is not worse beyond noise:
+#      pooled z >= SOUND_Z, the current season z >= SOUND_Z, and on the event subset it targets
+#      z >= SOUND_Z. "If our data makes sense but doesn't approve our rating, it should still
+#      be included. It just means we are still missing things."
+SOUND_Z = -1.0
+
+
+def adopt_verdict(per_season: dict, subset: dict | None = None, sound: str | None = None,
+                  current: int | None = None) -> dict:
+    """per_season: {season: paired comparison, own_model (A) vs the change (B), gain + = B better}.
+    subset: the same comparison pooled over the rows the change targets ({gain, se, z, n}).
+    sound: why the change is logically right (None: only the 2-SE path is open).
+    Returns {"adopt", "path" ("2-SE" / "sound" / None), "reasons", "two_se", "pooled", ...}."""
+    import protocol as P
+    current = current or P.CURRENT
+    two = P.adopt(per_season, current)
+    out = {"adopt": two["adopt"], "path": "2-SE" if two["adopt"] else None, "two_se": two["reasons"],
+           "pooled": two["pooled"], "wins_or_ties": two["wins_or_ties"], "seasons": two["seasons"],
+           "subset": subset, "sound": sound, "reasons": []}
+    if two["adopt"]:
+        return out
+    reasons = []
+    if not sound:
+        reasons.append("no sound-path reason given")
+    pz = two["pooled"].get("z")
+    if pz is None or pz < SOUND_Z:
+        reasons.append(f"pooled worse beyond noise (z {pz})")
+    cz = P._z(per_season.get(current))
+    if cz is None or cz < SOUND_Z:
+        reasons.append(f"{current} worse beyond noise (z {cz})")
+    if subset is not None and subset.get("n"):
+        sz = subset.get("z")
+        if sz is None or sz < SOUND_Z:
+            reasons.append(f"worse on the rows it targets (z {sz}, n {subset['n']})")
+    elif subset is not None and sound:
+        reasons.append("no rows in the subset it targets")
+    out["reasons"] = reasons
+    if not reasons:
+        out.update(adopt=True, path="sound")
+    return out

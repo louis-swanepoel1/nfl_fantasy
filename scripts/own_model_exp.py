@@ -143,7 +143,7 @@ def refields(R: Runner, **settings) -> dict:
     finally:
         for k, v in saved.items():
             setattr(OM, k, v)
-    names = OM._CTX + OM._COND
+    names = OM._CTX + OM._COND + OM._QBV
     clean = [OM.clean_row(r) for r in rows]
     return {n: np.array([OM.value(r, n) for r in clean], float) for n in names}
 
