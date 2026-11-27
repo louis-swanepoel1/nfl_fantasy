@@ -126,7 +126,7 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
             "why": lead["text"] + (f"; {len(trig) - 1} more sign{'s' if len(trig) > 2 else ''}" if len(trig) > 1 else ""),
             "history": (f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
-            "ros": c.get("ros"), "this_week": c.get("this_week"), "trending": c.get("trending"),
+            "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": c.get("this_week"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
         })
     rows.sort(key=lambda r: (-r["score"], -(r["ros"] or 0.0)))

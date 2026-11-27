@@ -99,7 +99,7 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
                         + (f" and {int(num(box.get('rushing_tds')))} rushing TD" if num(box.get("rushing_tds")) else ""))
         reason = "touchdowns" if ptd >= 3 and err > 0 or ptd == 0 and err < 0 else "efficiency"
         out.update(reason=reason, text=f"{', '.join(bits)}: {'above' if err > 0 else 'below'} projection by {abs(err):.1f}.",
-                   watch="QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup.")
+                   watch="QB weeks swing on touchdowns; judge him on volume, rushing and the matchup.")
         return out
     if pos in ("K", "DEF"):
         out.update(reason="variance", text=f"{'Above' if err > 0 else 'Below'} projection by {abs(err):.1f}: "
@@ -140,7 +140,7 @@ def review(row: dict | None, box: dict | None, prior: list[dict], snap: float | 
                     "act": None if act is None else round(act, 3 if fmt == "pct" else 1), "fmt": fmt, "gap": gap})
 
     row = row or {}
-    if snap is not None or row.get("snap4") is not None:
+    if pos != "QB" and (snap is not None or row.get("snap4") is not None):
         add("Snaps", row.get("snap4"), snap, "pct", 0.1)
     if pos == "QB":
         add("Pass yards", _ratio(tot("passing_yards"), n), num(box.get("passing_yards")), "int", 40)

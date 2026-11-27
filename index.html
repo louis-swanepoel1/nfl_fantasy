@@ -169,7 +169,7 @@ details[open].plain > summary::after { content: "▴"; }
 .flag.info { background: var(--info-bg); color: var(--info); }
 .flag.good { background: var(--good-bg); color: var(--good); }
 #alerts .flag { margin: 0 0 var(--s2); }
-#alerts details.flag > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
+#alerts details.flag > summary, details.flag.dl > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
 #alerts details.flag > div { padding: 2px 0 4px; font-size: var(--fs-xs); }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: var(--s2) 0; }
 .tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -264,11 +264,11 @@ table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .sugg .sg-t svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 details.sg { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--s4)); }
 .sg-t + details.sg { border-top: 0; }
-details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 10px; align-items: start; min-height: 44px; padding: 7px var(--s4); }
+details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 10px; align-items: center; min-height: 44px; padding: 7px var(--s4); }
 details.sg > summary b { display: block; font-size: var(--fs-s); line-height: 1.35; overflow-wrap: anywhere; }
 details.sg > summary .meta { display: none; font-size: var(--fs-xs); line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
 details[open].sg > summary .meta { display: block; }
-.pdot { width: 8px; height: 8px; border-radius: 4px; margin-top: 5px; background: var(--muted); }
+.pdot { width: 8px; height: 8px; border-radius: 4px; align-self: center; background: var(--muted); }
 .sg.p1 .pdot { background: var(--accent); }
 .sg.p2 .pdot { background: var(--warn); }
 .sg.p3 .pdot { background: transparent; border: 2px solid var(--muted); }
@@ -506,7 +506,7 @@ function showView(v, scroll) {
   if (!inBar) moreBtn.setAttribute("aria-current", "page"); else moreBtn.removeAttribute("aria-current");
   document.getElementById("infobtn").setAttribute("aria-pressed", v === "about");
   try { localStorage.setItem("view", v); } catch (e) {}
-  if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
+  if (hashView() !== v) history.replaceState(null, "", "#/" + v);
   openSheet(false);
   if (scroll) window.scrollTo(0, 0);
 }
@@ -514,7 +514,10 @@ document.querySelectorAll("nav [data-view]").forEach(b => b.onclick = () => show
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showView(b.dataset.go, true));
 document.getElementById("infobtn").onclick = () => showView(document.getElementById("about").hidden ? "about" : "week", true);
 document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); showView(g.dataset.goto, true); } });
-window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
+// The view lives in the hash as "#/waivers" (no element has that id, so the browser never jumps to an anchor);
+// a plain "#waivers" still works.
+const hashView = () => location.hash.replace(/^#\/?/, "");
+window.addEventListener("hashchange", () => showView(hashView(), true));
 
 fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => render(b)).catch(err => {
   document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
@@ -548,8 +551,8 @@ function render(b) {
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
   let v = "week";
-  try { const h = location.hash.slice(1); v = VIEWS.includes(h) ? h : (localStorage.getItem("view") || "week"); } catch (e) {}
-  showView(v);
+  try { const h = hashView(); v = VIEWS.includes(h) ? h : (localStorage.getItem("view") || "week"); } catch (e) {}
+  showView(v, true);
 }
 
 // ---- Suggestions (board.suggestions, scripts/suggestions.py) ---------------
@@ -647,7 +650,7 @@ function matchupHero(m, team, week) {
   note("Matchup odds", `Projected points with the 10th–90th percentile range as the bar (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
   return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(them)}">
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
-      <div style="min-width:0"><div class="eyebrow">Week ${esc(week ?? "")} · vs ${esc(them)}</div>
+      <div style="min-width:0"><div class="eyebrow">This week vs ${esc(them)}</div>
         <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
         <div class="meta">${win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
       <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;
@@ -715,7 +718,7 @@ function renderWeek(b) {
   const swapCard = ls.length ? `<section class="card"><div class="ch"><h2>Late swap</h2><span class="meta">${ls.length} to watch</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
   const C = b.coming;
-  const ahead = C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#coming" data-goto="coming">Open ›</a></div>
+  const ahead = C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
   document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week) + compare + swapCard + ahead;
@@ -954,7 +957,7 @@ function spikesCard(w) {
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}</span>
         <span class="meta">${esc(x.team || "")} · ${esc(x.why || "")}</span></span>
-      <span class="pts"><span class="v"><b>${(x.score || 0) >= 0.85 ? "Strong" : (x.score || 0) >= 0.6 ? "Good" : "Watch"}</b><small>${(x.codes || []).filter(c => c !== "trending").length || 1} sign${((x.codes || []).filter(c => c !== "trending").length || 1) > 1 ? "s" : ""}</small></span><span class="chev"></span></span></summary>
+      <span class="pts"><span class="v"><b>${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"}</b><small>${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</small></span><span class="chev"></span></span></summary>
       <div class="rowbody"><ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
@@ -1084,7 +1087,7 @@ function renderWrap(w) {
   const mx = Math.max(1, L.started_points || 0, L.opponent_points || 0, L.best_points || 0) * 1.05;
   const bar = (who, v, cls) => `<div class="hbar ${cls}"><span class="who">${esc(who)}</span><div class="span"><i style="left:0;width:${Math.max(1, Math.min(100, 100 * (v || 0) / mx))}%"></i></div><b class="num">${n1(v)}</b></div>`;
   const head = `<section class="card hero" id="wrap-head">
-      <div class="ring" role="img" aria-label="${esc(L.result || "result")}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg" cx="38" cy="38" r="30" stroke-dasharray="${won ? 188.5 : lost ? 0 : 94} 188.5"/></svg><b>${won ? "W" : lost ? "L" : L.result ? "T" : "–"}</b></div>
+      <div class="ring" role="img" aria-label="${esc(L.result || "result")}"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/>${lost || !L.result ? "" : `<circle class="fg" cx="38" cy="38" r="30" stroke-dasharray="${won ? 188.5 : 94} 188.5"/>`}</svg><b>${won ? "W" : lost ? "L" : L.result ? "T" : "–"}</b></div>
       <div style="min-width:0"><div class="eyebrow">Week ${esc(w.week)} wrap${L.opponent ? " · vs " + esc(L.opponent) : ""}</div>
         <h2 class="score">${n1(L.started_points)}${L.opponent_points != null ? ` <small>– ${n1(L.opponent_points)}</small>` : ""}</h2>
         <div class="meta">${L.result ? `You ${esc(L.result)}` : "Final"} · ${n1(L.left_on_bench)} left on the bench</div></div>
@@ -1305,7 +1308,10 @@ function renderTrades(T, b) {
   const closed = isNum(T.deadline_week) && isNum(b && b.week) && b.week > T.deadline_week;
   const deadline = closed ? `Trades are closed for the season (Week ${T.deadline_week} was the last trade week).`
     : T.deadline_note || (isNum(T.deadline_week) ? `Trade deadline: Week ${T.deadline_week}.` : "");
-  const lead = deadline ? `<div class="flag ${near ? "medium" : "info"}" style="margin:0 0 var(--s3)">${esc(deadline)}</div>` : "";
+  // Concise: one line, the full lock-time note one tap away.
+  const head1 = closed ? deadline : isNum(T.deadline_week) ? (b.week >= T.deadline_week ? `Last trade week (Week ${T.deadline_week})` : `Trade deadline: Week ${T.deadline_week}`) : "Trade deadline";
+  const lead = deadline ? (closed || !T.deadline_note ? `<div class="flag ${near ? "medium" : "info"}" style="margin:0 0 var(--s3)">${esc(head1)}</div>`
+    : `<details class="flag ${near ? "medium" : "info"} dl" style="margin:0 0 var(--s3)"><summary>${esc(head1)} · when it locks</summary>${esc(T.deadline_note)}</details>`) : "";
 
   // A watch list only when config.json names players (trade_targets); no fixed example.
   const tgtRows = targets.map((t, i) => {
