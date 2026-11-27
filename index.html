@@ -541,7 +541,7 @@ function render(b) {
 
   safely("This week", () => renderWeek(b));
   safely("Waivers", () => renderWaivers(b.waivers, b));
-  safely("Wrap", () => renderWrap(b.wrap));
+  safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
   safely("Coming weeks", () => renderComing(b.coming, b.byes));
   safely("Trades", () => renderTrades(b.trades, b));
@@ -598,6 +598,10 @@ function accNote(pos, A) {
 
 // Big number = our projection (chance he plays × points if he does).
 function projCell(p) {
+  // Game played or in progress: what he scored (Sleeper), with our projection small.
+  if (p.locked && isNum(p.actual_pts)) {
+    return `<span class="v"><b>${n1(p.actual_pts)}</b><small>${p.game_state === "final" ? "final" : "live"} · proj ${n1(p.exp_pts)}</small></span>`;
+  }
   const v = p.exp_pts;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% plays</small>` : ""}</span>`;
 }
@@ -681,8 +685,9 @@ function renderWeek(b) {
   const row = (slot, p, kind) => {
     const t = target[p.id];
     const chips = [statusChip(p), flagChips(p)];
-    if (kind === "start" && !cur.has(p.id)) chips.push(chip("Start: benched in Sleeper", "acc"));
-    if (kind === "bench" && cur.has(p.id)) chips.push(chip("Sit: starting in Sleeper", "acc"));
+    if (p.locked) chips.push(chip(p.game_state === "final" ? "Played" : "Playing", "good"));
+    if (kind === "start" && !cur.has(p.id) && !p.locked) chips.push(chip("Start: benched in Sleeper", "acc"));
+    if (kind === "bench" && cur.has(p.id) && !p.locked) chips.push(chip("Sit: starting in Sleeper", "acc"));
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)} over ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
     const game = p.opp ? `${esc(p.team ?? "")} ${p.home ? "v" : "@"} ${esc(p.opp)}` : `${esc(p.team ?? "")} bye`;
@@ -701,7 +706,9 @@ function renderWeek(b) {
     .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
   const nClose = Object.values(target).filter(t => t.close).length;
-  const sumStart = lineup.reduce((s, l) => s + (+P[l.player_id]?.exp_pts || 0), 0);
+  // Played games count what they scored; the rest count our projection.
+  const ptsOf = q => q && q.locked && isNum(q.actual_pts) && q.game_state === "final" ? +q.actual_pts : (+q?.exp_pts || 0);
+  const sumStart = lineup.reduce((s, l) => s + ptsOf(P[l.player_id]), 0);
   note("Lineup", "Big number = our projection: points if he plays × chance he plays. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Lineup vs bench</h2>
@@ -1084,9 +1091,27 @@ function reviewTable(rv) {
     return `<tr><td>${esc(s.k)}</td><td>${f(s.exp)}</td><td class="${s.gap || ""}">${f(s.act)}${s.gap === "up" ? " ▲" : s.gap === "down" ? " ▼" : ""}</td></tr>`;
   }).join("")}</table>`;
 }
-function renderWrap(w) {
+// This week so far: my players whose games have kicked off, what they scored against what we projected.
+function weekSoFar(b) {
+  const ps = ((b && b.players) || []).filter(p => p.locked && isNum(p.actual_pts));
+  if (!ps.length) return "";
+  const started = new Set(((b && b.lineup) || []).map(l => l.player_id));
+  const rows = ps.sort((x, y) => (started.has(y.id) - started.has(x.id)) || (y.actual_pts - x.actual_pts)).map(p => {
+    const d = p.actual_pts - (+p.exp_pts || 0);
+    return `<tr><td>${esc(p.name)}<div class="meta">${esc(p.pos)} · ${started.has(p.id) ? "started" : "bench"} · ${p.game_state === "final" ? "final" : "live"}</div></td>
+      <td class="num">${n1(p.exp_pts)}</td><td class="num"><b>${n1(p.actual_pts)}</b></td><td class="num">${d >= 0 ? "+" : ""}${n1(d)}</td></tr>`;
+  }).join("");
+  const done = ps.filter(p => started.has(p.id) && p.game_state === "final");
+  const pts = done.reduce((t, p) => t + p.actual_pts, 0), proj = done.reduce((t, p) => t + (+p.exp_pts || 0), 0);
+  return `<section class="card" id="wrap-sofar"><div class="ch"><h2>Week ${esc(b.week)} so far</h2>
+      <span class="meta">${done.length} starter${done.length === 1 ? "" : "s"} done: ${n1(pts)} pts vs ${n1(proj)} projected</span></div>
+    <table class="mini"><tr><th>Player</th><th class="num">Proj</th><th class="num">Scored</th><th class="num">±</th></tr>${rows}</table></section>`;
+}
+
+function renderWrap(w, b) {
   const el = document.getElementById("wrap");
-  if (!w) { el.innerHTML = `<section class="card"><h2>Weekly wrap</h2><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
+  const soFar = weekSoFar(b);
+  if (!w) { el.innerHTML = soFar + `<section class="card"><h2>Weekly wrap</h2><p class="empty">No wrap yet: it appears once a week's last game is over.</p></section>`; return; }
   const L = w.lineup || {};
   const won = L.result === "won", lost = L.result === "lost";
   const opp = L.opponent || "your opponent";
@@ -1178,7 +1203,7 @@ function renderWrap(w) {
       <div class="meta">Up to ~${i.ceiling_pct}% better if half of it were fixed (a ceiling, not a measurement).</div></div>`).join("");
   note("Wrap", w.control ? "Model suggestions: accuracy change = how much less error (% of the current model's) the change would have had, re-run week by week on games it hadn't seen, on exactly the same players; recommended only when better by more than 2 standard errors (and 0.5%+) over the season so far and not worse over the last 4 weeks." : "");
   const errs = Object.entries(w.accuracy || {}).map(([pos, a]) => `<tr><td>${esc(pos)}</td><td class="num">${a.n}</td><td class="num">${n1(a.board_mae)}</td></tr>`).join("");
-  el.innerHTML = head + review + tiles
+  el.innerHTML = soFar + head + review + tiles
     + `<div class="sec">Model check</div>`
     + (misses ? fold("Biggest misses league-wide", `${(w.biggest_misses || []).length} players`, misses) : "")
     + fold("Error this week", reasons ? "by cause" : "", `${errs ? `<table class="mini"><tr><th>Pos</th><th>Players</th><th>Error a player</th></tr>${errs}</table>` : ""}${reasons ? `<h3>Where the error came from</h3>${reasons}` : ""}`)

@@ -426,7 +426,12 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     for t, lu in enumerate(teams):
         for k, p in enumerate(lu):
             key = p.get("id") or ("anon", t, k)
-            if key not in index:
+            if key not in index and p.get("actual") is not None:
+                # A finished game: his score is known, no spread and no chance of a zero.
+                index[key] = len(var)
+                var.append({**p, "table": [float(p["actual"])] * ZN, "pp": 1.0})
+                var_teams.append([])
+            elif key not in index:
                 m = _marginal(p.get("pos"), params)
                 if m is None or p.get("proj") is None:
                     continue
@@ -513,12 +518,16 @@ def board_player(p: dict) -> dict | None:
     pp = p.get("p_play")
     if pp is None:
         pp = 0.0 if ((p.get("injury") or {}).get("status") in UNAVAILABLE) else 1.0
-    return {"id": p["id"], "pos": p["pos"], "team": p.get("team"), "opp": p.get("opp"), "proj": proj, "p_play": pp}
+    out = {"id": p["id"], "pos": p["pos"], "team": p.get("team"), "opp": p.get("opp"), "proj": proj, "p_play": pp}
+    if p.get("game_state") == "final" and p.get("actual_pts") is not None:
+        out["actual"] = float(p["actual_pts"])        # his game is over: a known score
+    return out
 
 
 def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_players: dict,
                   team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
-                  params: dict | None = None, n: int = 20000, seed: int = 7) -> dict | None:
+                  params: dict | None = None, n: int = 20000, seed: int = 7,
+                  done_teams: set | None = None) -> dict | None:
     """Fill players[].range in `board` and return the "matchup" block.
 
     matchups: Sleeper /league/{id}/matchups/{week} (every roster's starters, matchup_id).
@@ -564,7 +573,10 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             if pos not in ORDER or proj is None or not team:
                 missing.append(pid)
                 continue
-            out.append({"id": pid, "pos": pos, "team": team, "opp": team_opp.get(team), "proj": proj, "p_play": pp})
+            row = {"id": pid, "pos": pos, "team": team, "opp": team_opp.get(team), "proj": proj, "p_play": pp}
+            if done_teams and team in done_teams and pid in (m.get("players_points") or {}):
+                row["actual"] = float(m["players_points"][pid] or 0.0)   # his game is over
+            out.append(row)
         return out, count
 
     me_m = next((m for m in matchups if m.get("roster_id") == my_rid), None)

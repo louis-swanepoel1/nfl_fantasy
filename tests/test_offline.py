@@ -985,3 +985,24 @@ class Coming(unittest.TestCase):
         c = b.get("coming")
         self.assertTrue(c and c["weeks"] and c["summary"])
         self.assertIsNone(__import__("coming").coming_block({"byes": {}}))
+
+
+class PlayedGames(unittest.TestCase):
+    """Players whose game has kicked off are locked where I set them, with Sleeper's points."""
+
+    def test_locked_starter_stays_and_known_score_is_fixed(self):
+        a = {"id": "A", "pos": "WR", "exp_pts": 5.0, "injury": {"status": None}, "on_ir": False, "bye": False, "slot": "WR"}
+        b = {"id": "B", "pos": "WR", "exp_pts": 15.0, "injury": {"status": None}, "on_ir": False, "bye": False, "slot": "BN"}
+        lu = model._fill([a, b], ["WR"], {"A"}, fixed={0: "A"}, exclude=set())
+        self.assertEqual(lu, [("WR", "A")])                 # locked in: B can't replace him
+        lu = model._fill([a, b], ["WR"], {"A"}, fixed={}, exclude={"B"})
+        self.assertEqual(lu, [("WR", "A")])                 # B locked on the bench
+
+    def test_sim_uses_final_scores(self):
+        import sim
+        p = sim.board_player({"id": "A", "pos": "WR", "exp_pts": 10.0, "mean_pts": 11.0, "p_play": 1.0,
+                              "game_state": "final", "actual_pts": 24.5, "team": "CHI", "opp": "DET"})
+        self.assertEqual(p["actual"], 24.5)
+        live = sim.board_player({"id": "A", "pos": "WR", "exp_pts": 10.0, "p_play": 1.0,
+                                 "game_state": "live", "actual_pts": 3.0, "team": "CHI", "opp": "DET"})
+        self.assertNotIn("actual", live)                    # still playing: keep the projection
