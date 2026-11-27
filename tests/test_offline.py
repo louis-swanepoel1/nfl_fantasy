@@ -860,3 +860,128 @@ class SpareKdef(unittest.TestCase):
         self.assertGreater(model._score(b, {"A"}), model._score(a, {"A"}))      # 2 points better: start B
         b["exp_pts"] = 7.3
         self.assertGreater(model._score(a, {"A"}), model._score(b, {"A"}))      # within 0.5: keep Sleeper's
+
+
+class Spikes(unittest.TestCase):
+    """Could spike (scripts/spikes.py): free agents whose role just changed, with a reason each."""
+
+    @staticmethod
+    def g(snap, share=0.1, carry=0.0, played=True, healthy=True):
+        return {"played": played, "healthy": healthy, "snap": snap, "share": share, "carry_share": carry}
+
+    def cand(self, **kw):
+        c = {"id": "1", "name": "Free Agent", "pos": "WR", "team": "LV", "ros": 6.0, "this_week": 6.5,
+             "games": [self.g(0.55, 0.12), self.g(0.52, 0.11), self.g(0.50, 0.12), self.g(0.51, 0.10)],
+             "mates_out": [], "new_qb": None, "trending": None}
+        c.update(kw)
+        return c
+
+    def test_quiet_player_is_not_listed(self):
+        import spikes
+        self.assertEqual(spikes.rank([self.cand()]), [])
+        self.assertEqual(spikes.rank([self.cand(pos="K")]), [])
+
+    def test_each_trigger_with_its_reason(self):
+        import spikes
+        snap = self.cand(id="s", games=[self.g(0.74, 0.12)] + [self.g(0.50, 0.12)] * 3)
+        usage = self.cand(id="u", pos="RB", games=[self.g(0.6, 0.05, 0.45), self.g(0.6, 0.05, 0.40)] + [self.g(0.6, 0.05, 0.20)] * 3)
+        mate = self.cand(id="m", mates_out=[{"name": "Brock Bowers", "share": 0.24, "status": "out"},
+                                            {"name": "Small Role", "share": 0.05, "status": "out"}])
+        qb = self.cand(id="q", new_qb="Geno Smith")
+        rows = {r["player_id"]: r for r in spikes.rank([snap, usage, mate, qb])}
+        self.assertIn("Snap share 74% last game, up from 50%", rows["s"]["reasons"])
+        self.assertIn("carries", rows["u"]["why"])
+        self.assertIn("Brock Bowers (24% of the targets) is out", rows["m"]["why"])
+        self.assertNotIn("Small Role", " ".join(rows["m"]["reasons"]))   # under 15% of the targets: not a core role
+        self.assertIn("New QB: Geno Smith starts", rows["q"]["reasons"])
+        self.assertIn("55%", rows["s"]["history"])                        # WR snap step-up (reports/own_model.md)
+        self.assertIn("65%", rows["u"]["history"])                        # RB usage step-up
+        for r in rows.values():
+            self.assertTrue(r["why"] and r["history"])
+
+    def test_ranking_and_trending(self):
+        import spikes
+        both = self.cand(id="b", games=[self.g(0.80, 0.30), self.g(0.75, 0.28)] + [self.g(0.50, 0.12)] * 3)
+        one = self.cand(id="o", games=[self.g(0.74, 0.12)] + [self.g(0.50, 0.12)] * 3)
+        buzz = self.cand(id="t", trending=1500)          # a little market buzz alone isn't a reason
+        hot = self.cand(id="h", trending=9000)           # a lot is, ranked last among real signs
+        rows = spikes.rank([one, buzz, hot, both])
+        ids = [r["player_id"] for r in rows]
+        self.assertEqual(ids[0], "b")                    # two signs beat one
+        self.assertNotIn("t", ids)
+        self.assertIn("h", ids)
+        self.assertEqual(ids[-1], "h")
+        self.assertLessEqual(len(spikes.rank([both] * 20)), spikes.MAX_ROWS)
+        # An unhealthy last game (left hurt) doesn't count as a snap step-up.
+        hurt = self.cand(id="x", games=[self.g(0.9, 0.3, healthy=False)] + [self.g(0.50, 0.12)] * 3)
+        self.assertEqual(spikes.rank([hurt]), [])
+
+    def test_mates_out_from_team_shares(self):
+        import spikes
+
+        class D:
+            team = {("LV", w): {"tgt": 30.0, "car": 25.0} for w in range(1, 12)}
+            by_team_week = {("LV", w): [{"player_id": "g1", "targets": 8, "carries": 0}, {"player_id": "g2", "targets": 2, "carries": 0},
+                                        {"player_id": "g3", "targets": 1, "carries": 15}] for w in range(1, 12)}
+
+            @staticmethod
+            def gsis_for(sp):
+                return sp.get("gsis")
+        sps = {"p1": {"full_name": "Brock Bowers", "team": "LV", "position": "TE", "injury_status": "Out", "gsis": "g1"},
+               "p2": {"full_name": "Depth Guy", "team": "LV", "position": "WR", "injury_status": "IR", "gsis": "g2"},
+               "p3": {"full_name": "Lead Back", "team": "LV", "position": "RB", "injury_status": "Questionable", "gsis": "g3"}}
+        cache = {}
+        rec = spikes.mates_out(D, sps, "LV", "WR", 12, "me", lambda t: t, cache)
+        self.assertEqual({m["name"] for m in rec}, {"Brock Bowers", "Depth Guy"})
+        self.assertAlmostEqual(next(m for m in rec if m["name"] == "Brock Bowers")["share"], 8 / 30, places=2)
+        self.assertEqual(spikes.mates_out(D, sps, "LV", "RB", 12, "me", lambda t: t, cache), [])   # questionable isn't out
+
+    def test_on_the_board(self):
+        w = build_board(fixtures.inputs())["waivers"]
+        self.assertIn("spikes", w)
+        self.assertIsInstance(w["spikes"], list)
+        json.dumps(w["spikes"])
+
+
+class Coming(unittest.TestCase):
+    """Coming weeks (scripts/coming.py): what each position needs week by week from byes and injuries."""
+
+    def board(self):
+        cells = lambda bye: [{"week": w, "bye": w == bye, "opp": None if w == bye else "KC"} for w in range(13, 18)]  # noqa: E731
+        rows = [("q1", "QB", True, 14), ("r1", "RB", True, 15), ("r2", "RB", False, 0), ("w1", "WR", True, 14),
+                ("w2", "WR", True, 16), ("w3", "WR", True, 0), ("t1", "TE", True, 0), ("k1", "K", True, 0),
+                ("d1", "DEF", True, 0), ("w4", "WR", False, 0), ("ir", "WR", False, 0)]
+        players = [{"id": pid, "pos": pos, "slot": "IR" if pid == "ir" else "BN", "injury": {"status": "Out"} if pid == "w3" else
+                    {"status": "IR"} if pid == "ir" else {}} for pid, pos, _, _ in rows]
+        return {"week": 13, "players": players,
+                "lineup": [{"slot": s} for s in ("QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF")],
+                "byes": {"weeks": list(range(13, 18)), "rows": [{"player_id": pid, "name": pid.upper(), "pos": pos, "starter": st,
+                                                                  "cells": cells(bye)} for pid, pos, st, bye in rows]}}
+
+    def test_needs_by_week(self):
+        import coming
+        c = coming.coming_block(self.board())
+        wk = {w["week"]: w for w in c["weeks"]}
+        pos = lambda w, p: next(x for x in wk[w]["positions"] if x["pos"] == p)  # noqa: E731
+        self.assertEqual(pos(14, "QB")["state"], "short")                 # the only QB on bye
+        self.assertEqual(pos(14, "QB")["out"], ["Q1"])
+        self.assertTrue(wk[14]["short"])
+        self.assertIn("Need 1 QB", wk[14]["text"])
+        self.assertEqual(pos(13, "WR")["have"], 3)                         # w3 Out this week, IR player never counts
+        self.assertEqual(pos(15, "WR")["have"], 4)                         # w3 back next week
+        self.assertEqual(pos(15, "RB")["have"], 1)                         # r1 on bye
+        self.assertFalse(wk[16]["short"])
+        self.assertTrue(wk[15]["playoff"])
+        self.assertTrue(c["summary"].startswith("Week 14"))
+        # Flex: RB+WR+TE left after the base slots.
+        self.assertEqual(pos(13, "FLEX")["have"], 1 + 1)                   # r2 and one spare WR
+        self.assertEqual(pos(13, "FLEX")["state"], "thin")
+        po = {r["name"]: r for r in c["playoffs"]}
+        self.assertEqual([o["opp"] for o in po["W2"]["opps"]], ["KC", None, "KC"])
+        self.assertTrue(c["playoffs"][0]["starter"])
+
+    def test_on_the_board(self):
+        b = build_board(fixtures.inputs())
+        c = b.get("coming")
+        self.assertTrue(c and c["weeks"] and c["summary"])
+        self.assertIsNone(__import__("coming").coming_block({"byes": {}}))

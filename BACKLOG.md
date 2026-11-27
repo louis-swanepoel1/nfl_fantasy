@@ -22,27 +22,27 @@ The owner's message, verbatim:
 > Also be a bit more creative with the ui/ux. redo it. Incorporate feedback given
 
 Broken into tasks:
-- [ ] **Navigation:** a menu instead of so many tabs. Rename "What I'd do" to **Suggestions**.
-- [ ] **"How this works" text:** move it behind one option (an info toggle or a menu item) instead of repeating it in every card.
-- [ ] **Sleeper's numbers:** stop showing them everywhere (`sleeper_pts`, "Slp" columns, Sleeper notes). The owner has the Sleeper app. Keep them only in the accuracy benchmark.
-- [ ] **Byes tab:** remove it. Replace it with a forward-looking section: what each position needs in the coming weeks because of byes, plus the playoff schedule (Weeks 15–17).
-- [ ] **Waivers:**
-  - [ ] Lead with a short ranked list of the best adds.
-  - [ ] Add a **"could spike"** list: players likely to break out in the coming week or weeks because of last week's events, stats or news (a teammate hurt, a QB change, snap or usage step-ups, Sleeper trending adds). Use the breakout triggers from `reports/own_model.md`.
-  - [ ] Tapping a suggested add shows who to drop.
-- [ ] **Wrap:** improve it. Add a **player review** view: for each player, what we predicted vs what he did, by stat group (targets, carries, yards per touch, catch rate, TDs, snaps), with the reason for the miss.
-- [ ] **Keepers:** the current advice is wrong.
-  - [ ] Never recommend a DEF or K as a keeper (Tampa Bay was recommended).
-  - [ ] "Keep nobody" must be a possible recommendation when no one beats his pick cost.
-  - [ ] Re-check De'Zhaun Stribling. The owner rates him: a good prospect in a high-scoring offense, a possible WR1/WR2. Value rookies and young WRs on prospect upside (draft capital, team offense, role trend), not just this season's points. He shows 0.0 projected now: check why (injury? no games?).
-- [ ] **Trades:**
-  - [ ] Put **find a trade player** (the search) at the top.
-  - [ ] Remove the Caleb Douglas defaults: no fixed `trade_targets` example.
-  - [ ] Show 3 suggested trades only, more concisely.
-  - [ ] Less Sleeper info.
-  - [ ] When a search result needs a draft pick to make the trade work, say so.
-  - [ ] Every suggested trade must be fair. When it's close, it can lean towards the owner.
-- [ ] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
+- [x] **Navigation:** a menu instead of so many tabs. Rename "What I'd do" to **Suggestions**.
+- [x] **"How this works" text:** move it behind one option (an info toggle or a menu item) instead of repeating it in every card.
+- [x] **Sleeper's numbers:** stop showing them everywhere (`sleeper_pts`, "Slp" columns, Sleeper notes). The owner has the Sleeper app. Keep them only in the accuracy benchmark.
+- [x] **Byes tab:** remove it. Replace it with a forward-looking section: what each position needs in the coming weeks because of byes, plus the playoff schedule (Weeks 15–17).
+- [x] **Waivers:**
+  - [x] Lead with a short ranked list of the best adds.
+  - [x] Add a **"could spike"** list: players likely to break out in the coming week or weeks because of last week's events, stats or news (a teammate hurt, a QB change, snap or usage step-ups, Sleeper trending adds). Use the breakout triggers from `reports/own_model.md`.
+  - [x] Tapping a suggested add shows who to drop.
+- [x] **Wrap:** improve it. Add a **player review** view: for each player, what we predicted vs what he did, by stat group (targets, carries, yards per touch, catch rate, TDs, snaps), with the reason for the miss.
+- [x] **Keepers:** the current advice is wrong.
+  - [x] Never recommend a DEF or K as a keeper (Tampa Bay was recommended).
+  - [x] "Keep nobody" must be a possible recommendation when no one beats his pick cost.
+  - [x] Re-check De'Zhaun Stribling. The owner rates him: a good prospect in a high-scoring offense, a possible WR1/WR2. Value rookies and young WRs on prospect upside (draft capital, team offense, role trend), not just this season's points. He shows 0.0 projected now: check why (injury? no games?).
+- [x] **Trades:**
+  - [x] Put **find a trade player** (the search) at the top.
+  - [x] Remove the Caleb Douglas defaults: no fixed `trade_targets` example.
+  - [x] Show 3 suggested trades only, more concisely.
+  - [x] Less Sleeper info.
+  - [x] When a search result needs a draft pick to make the trade work, say so.
+  - [x] Every suggested trade must be fair. When it's close, it can lean towards the owner.
+- [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.

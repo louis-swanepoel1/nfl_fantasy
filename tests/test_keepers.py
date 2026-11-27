@@ -246,6 +246,63 @@ class Block(unittest.TestCase):
         self.assertIn("costs about", m2["a"]["cost_why"])
         self.assertIsNone(K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, params={}))
 
+    def test_never_kicker_or_defense(self):
+        """Owner, Nov 2026: a K or DEF is never a keeper, however cheap (Tampa Bay was suggested)."""
+        sp = {"TB": {"position": "DEF", "full_name": "Tampa Bay Buccaneers", "team": "TB"},
+              "k1": {"position": "K", "full_name": "Kicker One", "team": "KC"},
+              "w1": {"position": "WR", "full_name": "Weak Receiver", "team": "KC", "birth_date": "1995-01-01"}}
+        pts = {"TB": {"ppg": 14.0, "games": 10}, "k1": {"ppg": 12.0, "games": 10}, "w1": {"ppg": 3.0, "games": 10}}
+        big = {**PARAMS, "carryover": {**PARAMS["carryover"],
+                                       "DEF": {"alpha": 200.0, "beta": 10.0, "gamma_age": 0.0, "delta_games": 0.0, "sd": 10.0, "n": 99},
+                                       "K": {"alpha": 200.0, "beta": 10.0, "gamma_age": 0.0, "delta_games": 0.0, "sd": 10.0, "n": 99}}}
+        rosters = [{"roster_id": 11, "players": ["TB", "k1", "w1"]}]
+        out = K.keepers_block(2026, rosters, [], [], pts, sp, 11, params=big)
+        mine = {x["id"]: x for x in out["mine"]}
+        for pid in ("TB", "k1"):
+            self.assertFalse(mine[pid]["keepable"])
+            self.assertIsNone(mine[pid]["value"])
+            self.assertIn("stream", mine[pid]["cost_why"])
+        self.assertNotIn("TB", out["best"])
+        self.assertNotIn("k1", out["best"])
+        self.assertEqual(K.keep_status("TB", 11, [], [], 2026, pos="DEF")["keepable"], False)
+        # Deliberately breaking the rule fails: without pos the DEF would be keepable at round 7.
+        self.assertTrue(K.keep_status("TB", 11, [], [], 2026)["keepable"])
+
+    def test_keep_nobody(self):
+        """When nobody beats the pick he'd cost, keeping nobody is the recommendation."""
+        sp = {p: {"position": "WR", "full_name": f"Bench {p}", "team": "KC", "birth_date": "1994-01-01"} for p in "xy"}
+        pts = {"x": {"ppg": 4.0, "games": 10}, "y": {"ppg": 2.0, "games": 6}}
+        out = K.keepers_block(2026, [{"roster_id": 11, "players": ["x", "y"]}], [], [], pts, sp, 11, params=PARAMS)
+        self.assertEqual(out["best"], [])
+        self.assertTrue(out["verdict"].startswith("Keep nobody"), out["verdict"])
+        self.assertIn("Keep nobody", K.verdict([], out["mine"]))
+        self.assertTrue(K.verdict([{"name": "A"}], [], 2).startswith("Keep A;"))
+
+    def test_prospect_model(self):
+        """A rookie's keeper projection comes from the prospect model (draft capital, team scoring,
+        role trend) where it's adopted, not from one game's points (Stribling: 1 game, 0 points)."""
+        P = {**PARAMS, "prospect": {"WR": {"coef": {"intercept": 60.0, "ppg": 5.0, "games": 2.0, "capital": -10.0,
+                                                     "rookie": -1.0, "team_off": 0.7, "trend": 0.6}, "sd": 43.0, "n": 400}}}
+        sp = {"team": "SF", "birth_date": "2002-12-18"}
+        try:
+            K.set_prospect_inputs({"r1": (2026, 33), "r9": (2026, 220), "vet": (2019, 10)}, {"SF": 8.0, "NYJ": -6.0})
+            hi = K.player_value("r1", "WR", sp, {"ppg": 0.0, "games": 1, "last4": 0.0}, 8, 2026, 12, P)
+            lo = K.player_value("r9", "WR", {**sp, "team": "NYJ"}, {"ppg": 0.0, "games": 1, "last4": 0.0}, 8, 2026, 12, P)
+            old = K.player_value("vet", "WR", {**sp, "birth_date": "1996-01-01"}, {"ppg": 0.0, "games": 1}, 8, 2026, 12, P)
+            self.assertIn("Prospect model", hi["basis"])
+            self.assertIn("pick 33", hi["basis"])
+            self.assertGreater(hi["proj_pts"], lo["proj_pts"])         # draft capital and a high-scoring offense
+            self.assertGreater(hi["proj_pts"], 20)
+            self.assertNotIn("basis", old)                             # veterans keep the carryover
+            # Rising role: last four games over his season average add to the projection.
+            up = K.player_value("r1", "WR", sp, {"ppg": 8.0, "games": 8, "last4": 13.0}, 8, 2026, 12, P)
+            flat = K.player_value("r1", "WR", sp, {"ppg": 8.0, "games": 8, "last4": 8.0}, 8, 2026, 12, P)
+            self.assertGreater(up["proj_pts"], flat["proj_pts"])
+            # Not adopted at a position: the carryover stays.
+            self.assertNotIn("basis", K.player_value("r1", "RB", sp, {"ppg": 0.0, "games": 1}, 8, 2026, 12, P))
+        finally:
+            K.set_prospect_inputs(None, None)
+
     def test_committed_params(self):
         p = K.load_params()
         if not p:

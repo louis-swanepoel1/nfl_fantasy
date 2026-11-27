@@ -44,7 +44,7 @@ RIDE_ALONG = 4         # their other players who can join a target (top by chart
 EVAL_CAP = 36          # packages evaluated per set of players I get (closest on the chart first)
 BAL_TOP = 2            # packages per target tried with a pick or FAAB added
 TOP_SEARCH = 3         # offers per searched player
-SUGGEST_N = 10         # suggested trades shown
+SUGGEST_N = 3          # suggested trades shown (owner, Nov 2026: only 3, concise)
 PER_TEAM = 2           # ... at most this many with one team
 RANK_GAP = 6           # positional places between our rank and FantasyPros' for buy-low / sell-high
 PLAYOFF_NOTE = 3.0     # playoff-week lineup points for the "playoffs" tag
@@ -376,6 +376,29 @@ class Searcher:
         return chosen, allo
 
 
+def fair(my_gain: float, their_gain: float) -> bool:
+    """A suggested trade is fair when neither side is favoured beyond the "even" band
+    (trades.favours): a close one may lean to me, a lopsided one isn't suggested."""
+    return T.favours(my_gain, their_gain) == "even"
+
+
+def pick_note(chosen: list[dict], season=None) -> str | None:
+    """For a searched player: say when getting him needs one of my draft picks."""
+    if not chosen:
+        return None
+    yr = f"{int(season) + 1} " if season else ""
+    mine = [o for o in chosen if (o.get("_picks") or ((), ()))[0]]
+    if not mine:
+        return None
+    rounds = sorted({r for o in mine for r in o["_picks"][0]})
+    which = ", ".join(f"round {r}" for r in rounds)
+    if len(mine) == len(chosen):
+        return f"Needs a draft pick: every realistic offer includes your {yr}{which} pick."
+    if mine[0] is chosen[0]:
+        return f"The best offer includes your {yr}{which} pick; there's an offer without one."
+    return None
+
+
 def _padded(o: dict, c: dict) -> bool:
     """o is c plus throw-ins (a superset on both sides) that gain me nothing more: not a new offer."""
     return (set(c["_give"]) <= set(o["_give"]) and set(c["_get"]) <= set(o["_get"])
@@ -520,6 +543,9 @@ def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float
             continue
         chosen, allo = S.for_player(pid)
         row["offers"] = [compact(o) for o in chosen]
+        note = pick_note(chosen, ur.get("season"))
+        if note:
+            row["pick_note"] = note
         if not chosen:
             gain = [o for o in allo if o["my_gain"] > 0]
             if not gain:
@@ -550,6 +576,9 @@ def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float
         a = analyse(L, me, them, o["_give"], o["_get"], mp, tp, mf, tf, chart, with_counter=False)
         cats, why = tags(L, me, o, a, weak, ranks, experts)
         tagged.append((them, o, a, cats, why))
+    # Fair only (owner, Nov 2026): both sides' gains within the "even" band, so a close
+    # call may lean to me but nothing lopsided either way is suggested.
+    tagged = [t for t in tagged if fair(t[1]["my_gain"], t[1]["their_gain"])]
     picked, per, mains = [], {}, set()
 
     def take(item) -> bool:
