@@ -594,5 +594,85 @@ class Parity(unittest.TestCase):
             np.testing.assert_allclose(got, want, rtol=1e-7, atol=1e-7, err_msg=pos)
 
 
+class Experiments(unittest.TestCase):
+    """scripts/own_experiments.py: config parsing, the verdict and table, the full-check log (no numpy)."""
+
+    @staticmethod
+    def seasons(gain, se, n=500):
+        return {s: Adoption.season(gain, se, n=n) for s in range(2021, 2027)}
+
+    def test_shipped_config_parses(self):
+        import own_experiments as XP
+        vs = XP.load_config()
+        self.assertTrue(vs)
+        self.assertEqual(len({v["name"] for v in vs}), len(vs))
+
+    def test_config_validation(self):
+        import own_experiments as XP
+        ok = {"variants": [{"name": "a", "change": {"add": ["om_x"]}, "target": "qb_change"}]}
+        v = XP.parse_config(ok)[0]
+        self.assertEqual((v["positions"], v["status"]), (("RB", "WR", "TE"), "pending"))
+        for bad in ({"variants": [{"name": "a", "change": {}}]},
+                    {"variants": [{"name": "a", "change": {"nope": 1}}]},
+                    {"variants": [{"name": "a", "change": {"add": ["x"]}, "target": "weather"}]},
+                    {"variants": [{"name": "a", "change": {"add": ["x"]}, "target": "changed"}]},
+                    {"variants": [{"name": "a", "change": {"add": ["x"]}, "positions": ["QB"]}]},
+                    {"variants": [{"name": "a", "change": {"add": ["x"]}}, {"name": "a", "change": {"add": ["y"]}}]},
+                    {"variants": [{"name": "a", "change": {"add": ["zz"]}}]}):
+            with self.assertRaises(ValueError):
+                XP.parse_config(bad, known_inputs={"x", "y"})
+
+    def test_names_fn_and_select(self):
+        import own_experiments as XP
+        first = OM.FEATURES["WR"][0]
+        v = XP.parse_config({"variants": [{"name": "a", "positions": ["WR"],
+                                           "change": {"remove": [OM.FEATURES["WR"][1]], "replace": {first: "zz"},
+                                                      "add": ["new1"]}},
+                                          {"name": "b", "status": "done", "change": {"add": ["q"]}}]})
+        got = XP.names_fn(v[0])
+        self.assertEqual(got("WR")[0], "zz")
+        self.assertNotIn(OM.FEATURES["WR"][1], got("WR"))
+        self.assertEqual(got("WR")[-1], "new1")
+        self.assertEqual(got("RB"), OM.FEATURES["RB"])           # other positions untouched
+        self.assertEqual([x["name"] for x in XP.select(v, None)], ["a"])   # only pending
+        self.assertEqual([x["name"] for x in XP.select(v, ["b"])], ["b"])
+
+    def test_verdict_paths_and_full_check_flag(self):
+        import own_experiments as XP
+        v = XP.parse_config({"variants": [{"name": "a", "change": {"add": ["x"]}}]})[0]
+        big = XP.judge_position(self.seasons(0.06, 0.02), None, None, v)          # z 3 every season
+        self.assertTrue(big["adopt"])
+        self.assertEqual(big["path"], "2-SE")
+        self.assertTrue(big["full_check"])                                        # adopts + changes inputs
+        level = XP.judge_position(self.seasons(0.002, 0.01), {"n": 300, "gain": 0.0, "se": 0.02, "z": 0.0}, "why", v)
+        self.assertEqual(level["path"], "sound")
+        no = XP.judge_position(self.seasons(0.002, 0.01), None, None, v)
+        self.assertFalse(no["adopt"])
+        clear = XP.judge_position(self.seasons(-0.05, 0.01), None, None, v)        # z about -12: nowhere near a bar
+        self.assertFalse(clear["adopt"] or clear["full_check"])
+        near = XP.judge_position({s: Adoption.season(0.008, 0.01) for s in range(2021, 2027)}, None, None, v)
+        self.assertTrue(near["full_check"])                                       # pooled z within 1 of 2 or -1
+
+    def test_table_and_log(self):
+        import own_experiments as XP
+        v = XP.parse_config({"variants": [{"name": "a", "change": {"add": ["x"]}}]})[0]
+        r = XP.judge_position(self.seasons(0.06, 0.02), {"n": 40, "gain": 0.1, "se": 0.05, "z": 2.0, "pct": 0.02}, None, v)
+        t = XP.render_all({"alpha": {"positions": {"WR": r}}})
+        self.assertIn("[WR]", t)
+        self.assertNotIn("[RB]", t)
+        self.assertEqual(len(t.splitlines()), 4)                                  # header, rule, one row
+        self.assertIn("2-SE", t)
+        self.assertIn("full check needed", t)
+        self.assertIn("n40", t)
+        entry = {"name": "alpha", "pooled": "p", "cur": "c", "sub": "s", "views": "v", "result": "no"}
+        text = "## 2. X\n- [ ] item\n\n## 3. Y\n"
+        once = XP.log_full_check(text, [entry], "2026-11-27")
+        self.assertLess(once.index("#### Full checks"), once.index("## 3."))
+        twice = XP.log_full_check(once, [dict(entry, name="beta")], "2026-12-01")
+        self.assertEqual(twice.count("#### Full checks"), 1)
+        self.assertLess(twice.index("| alpha"), twice.index("| beta"))
+        self.assertLess(twice.index("| beta"), twice.index("## 3."))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,8 @@
 
     python scripts/own_model_exp.py              # every family, ~10 minutes
     python scripts/own_model_exp.py --only cond  # one family
+    python scripts/own_model_exp.py run [names]  # config-driven (data/experiments.json): one table per position
+    python scripts/own_model_exp.py full [names] # full check, logged in BACKLOG.md section 2
 
 Each variant is own_model (scripts/own_model.py, no Sleeper input) with one change, walked
 week by week exactly as own_model_eval.walk (each week fitted only on earlier weeks), and
@@ -263,6 +265,14 @@ def _clean(o):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("run", "full"):   # config-driven: data/experiments.json
+        import own_experiments as XP
+        names = [a for a in sys.argv[2:] if not a.startswith("--")]
+        if sys.argv[1] == "run":
+            XP.run_variants(names or None)
+        else:
+            XP.full_check(names or None, keep_cache="--keep-cache" in sys.argv)
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", default=None)
     a = ap.parse_args()

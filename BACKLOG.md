@@ -46,7 +46,7 @@ Broken into tasks:
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
-- [ ] Turn `own_model_exp.py` variants into config, so each run outputs a short result table.
+- [x] Turn `own_model_exp.py` variants into config (`data/experiments.json`), so each run outputs a short result table: `own_model_exp.py run [names]`, and `full [names]` for the full check (logged below).
   - Add a **full check** at a cadence set by how likely the quick check is to be wrong. A full check rebuilds rows from raw data and covers every view: week by week, event subsets, player-season catch-up, and a live replay. Run it:
     - before adopting anything that changes inputs or rows;
     - whenever a quick result lands within 1 SE of a bar;
