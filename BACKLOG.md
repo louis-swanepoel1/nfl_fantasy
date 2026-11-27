@@ -57,6 +57,15 @@ Broken into tasks:
   - missing usage such as route share.
 
   Decide whether the fix applies to every position and test it on the rolling-origin harness.
+- [ ] **Readability pass (owner, 27 Nov):**
+  - Line spacing is cramped and hard to read. Fix the text sizes and the separation between segments.
+  - Research what the best sports and fantasy apps do; Sleeper does it well (spacing, type scale, sections).
+  - Make clear where the bench starts and where IR starts on This week (section headers or dividers).
+- [ ] **Titles:**
+  - "Lineup vs bench" isn't an accurate title; rename it (e.g. "Your lineup").
+  - "Could spike" on Waivers also needs a clearer name (e.g. "Rising").
+- [ ] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
+
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
