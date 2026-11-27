@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-27T16:29:11Z",
+ "last_build": "2026-11-27T19:26:56Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 3.2,
     "p50": 17.6,
@@ -259,7 +259,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 2.8,
     "p50": 9.7,
@@ -333,7 +333,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 2.7,
     "p50": 8.9,
@@ -354,7 +354,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -428,7 +428,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 3.4,
     "p50": 9.8,
@@ -496,7 +496,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 2.0,
     "p50": 7.9,
@@ -524,7 +524,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 6.0,
     "p50": 14.5,
@@ -538,21 +538,21 @@
   "CLE": {
    "adjustments": [
     {
-     "detail": "wind 10 mph",
+     "detail": "wind 13 mph",
      "label": "Weather",
-     "pct": 0.6,
+     "pct": 0.9,
      "points": 0.1
     }
    ],
-   "exp_pts": 9.1,
+   "exp_pts": 9.2,
    "frozen": false,
-   "healthy_pts": 9.1,
+   "healthy_pts": 9.2,
    "kickoff_utc": "2026-11-30T01:20:00Z",
    "name": "Cleveland Browns",
    "opp": "LV",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 1.2,
     "p50": 9.5,
@@ -601,7 +601,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-27T16:29:11Z",
+   "published_at": "2026-11-27T19:26:56Z",
    "range": {
     "p10": 0.6,
     "p50": 8.0,
@@ -614,6 +614,6 @@
   }
  },
  "season": 2026,
- "updates": 21,
+ "updates": 22,
  "week": 12
 }
