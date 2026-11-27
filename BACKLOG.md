@@ -45,14 +45,14 @@ Broken into tasks:
 - [ ] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 2. Token savings (agreed 27 Nov 2026)
-- [ ] Trim CLAUDE.md to the rules and current numbers, and move evidence and history to `reports/`.
+- [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
 - [ ] Turn `own_model_exp.py` variants into config, so each run outputs a short result table.
   - Add a **full check** at a cadence set by how likely the quick check is to be wrong. A full check rebuilds rows from raw data and covers every view: week by week, event subsets, player-season catch-up, and a live replay. Run it:
     - before adopting anything that changes inputs or rows;
     - whenever a quick result lands within 1 SE of a bar;
     - for each adopted change after 4 graded weeks and again at season end;
     - for everything monthly in season and once in the off-season.
-- [ ] Weekly research queue: ideas collect below, and one agent runs them each Tuesday after the games.
+- [x] Weekly research queue: ideas collect in §3, and one agent runs them each Tuesday after the games.
 
 ## 3. Research queue (run weekly)
 - [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
