@@ -56,6 +56,13 @@ Broken into tasks:
 
 ## 3. Research queue (run weekly)
 - [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
+- [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
+  - college production: dominator rating, breakout age, yards per route run;
+  - athletic testing: nflverse combine data;
+  - landing spot: vacated targets, QB, offensive pace;
+  - early-season usage: rookie snap and route share in Weeks 1–4;
+  - preseason and camp reports, where free.
+  Grade on past late-round hits and misses (2020–25 rookie classes), not just pooled error.
 - [ ] Rookie and young-player prospect value, for keepers, and for the draft in the off-season.
 - [ ] Draft functionality (off-season).
 

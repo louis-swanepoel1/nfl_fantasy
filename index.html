@@ -737,12 +737,18 @@ function playerDetail(p) {
   if (isNum(p.own_pts)) projBits.push(`own model ${n1(p.own_pts)}`);
   const extra = [skill && p.ros ? `Rest of season ${n1(p.ros.value)}/wk, playoffs ${n1(p.ros.playoff_avg)}` : "",
     p.experts ? `Experts: ${[p.experts.weekly && "this week " + esc(p.experts.weekly), p.experts.ros && "ROS " + esc(p.experts.ros), p.experts.dynasty && "dynasty " + esc(p.experts.dynasty)].filter(Boolean).join(", ")}` : ""].filter(Boolean).join(" · ");
-  const fs = p.matrix && Array.isArray(p.matrix.factors) ? p.matrix.factors.filter(f => Math.abs(f.points) >= 0.05) : [];
+  // Sleeper's projection is never listed (owner, 27 Nov 2026); where a design still uses it, its
+  // points go into "Other inputs" so the rows still add up.
+  const isSl = f => /sleeper/i.test(f.factor || "") || /sleeper/i.test(f.label || "");
+  const fsAll = p.matrix && Array.isArray(p.matrix.factors) ? p.matrix.factors : [];
+  const hidden = fsAll.filter(isSl).reduce((t, f) => t + (+f.points || 0), 0);
+  const fs = fsAll.filter(f => !isSl(f) && Math.abs(f.points) >= 0.05);
   const why = p.matrix && Array.isArray(p.matrix.factors) ? `<details class="plain"><summary>Why ${n1(p.exp_pts)} pts</summary>
       <table class="mini"><tr><th>Factor</th><th>Value</th><th>Points</th></tr>
       <tr><td>Average ${esc(p.pos)} who plays</td><td></td><td class="num">${n1(p.matrix.intercept)}</td></tr>
       ${fs.map(f => `<tr><td>${esc(f.label)}</td>
-        <td class="num">${/sleeper/i.test(f.factor || f.label || "") ? "–" : esc(f.value)}</td><td class="num">${f.points > 0 ? "+" : ""}${n1(f.points)}</td></tr>`).join("")}
+        <td class="num">${esc(f.value)}</td><td class="num">${f.points > 0 ? "+" : ""}${n1(f.points)}</td></tr>`).join("")}
+      ${Math.abs(hidden) >= 0.05 ? `<tr><td>Other inputs</td><td></td><td class="num">${hidden > 0 ? "+" : ""}${n1(hidden)}</td></tr>` : ""}
       <tr><td><b>If he plays</b></td><td></td><td class="num"><b>${n1(p.healthy_pts)}</b></td></tr>
       ${isNum(p.p_play) && p.p_play < 1 ? `<tr><td>× chance he plays</td><td class="num">${Math.round(p.p_play * 100)}%</td><td class="num"><b>${n1(p.exp_pts)}</b></td></tr>` : ""}
       </table></details>` : "";
