@@ -23,6 +23,8 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - His cost is the round before the one he was drafted (or kept) in. That round survives drops and pickups.
   - Undrafted players cost round 7. First-rounders can't be kept.
   - Without his round's pick (traded away), he can't be kept, unless I trade back for that pick.
+  - K and DEF are never keepers. "Keep nobody" is a valid verdict when nobody beats his pick cost.
+  - Young WR and TE are valued on a prospect model (`keepers_fit.py prospect`, `reports/keepers_prospect.md`): draft capital, team scoring and role trend. It's adopted on error in points above replacement, the unit keeper value uses.
 - **Config:** `config.json` holds the league id, my roster id (11, "Questionable at Best") and my `goals` weights.
 
 ## The objective and the model
@@ -51,7 +53,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - It counts fully when that teammate is out again this week (RB, WR).
 4. **Injuries.** Rank on value × chance of playing, and show both. Add a re-aggravation note for back and soft-tissue injuries.
 5. **Late swap.** For each questionable starter, show his kickoff against the first lock and a later-game replacement.
-6. **Byes and playoffs.** Flag weeks where 2+ starters share a bye. Show Weeks 15–17 opponents.
+6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Show when each source was refreshed and link each player's news.
 8. **Waivers.**
    - Rank by rest-of-season points over the player I'd drop, with Weeks 15–17 counting 1.5×.
@@ -88,10 +90,45 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Times:** store kickoffs in UTC, show them in SAST (Africa/Johannesburg).
 
 ## Page (one static `index.html` reading `data/board.json` on GitHub Pages)
-- **Phone first:** 44px touch targets, light and dark themes, no sideways scroll.
-- **Decision first:** each view leads with the decision; details open in place.
-- **Redo in progress:** see `BACKLOG.md` §1 (menu navigation, Suggestions, waivers, player review, keepers, trades).
-- **Smoke test:** `tests/test_page.py` / `tests/smoke.mjs` fails on any JS error, a missing key section, or a sideways scroll.
+- **Phone first:**
+  - 44px touch targets and no sideways scroll.
+  - Light and dark themes follow the phone, with Auto/Light/Dark in the menu.
+- **Navigation:**
+  - A bottom bar: This week, Waivers, Trades (when `board.trades` exists) and Wrap.
+  - More opens a sheet with League, Coming weeks, How this works and the theme.
+  - The ⓘ button opens How this works, and the current view sits in the URL hash.
+- **Decision first:**
+  - Each view leads with its decision; details open in place.
+  - **Suggestions** (`board.suggestions`) sit under each view's hero: at most 3 a view, the why one tap away.
+- **How this works:**
+  - It holds every explanation, the model card and the data refresh times.
+  - It also holds the only Sleeper numbers on the page (the accuracy benchmark). No other view shows Sleeper values.
+- **This week:**
+  - A matchup hero: win %, projected scores, floor–ceiling bars.
+  - Lineup vs bench with close calls, then late swap and a one-line Coming weeks summary.
+- **Waivers:**
+  - **Best adds** comes first, ranked, one line each. Tapping one shows the drop(s) and the decision: claim now, wait or skip (`stakes`).
+  - Then Your moves and **Could spike** (`waivers.spikes`, `scripts/spikes.py`): free agents with a snap or usage step-up, a core teammate out, a new QB, or heavy trending adds. Each comes with its reasons and the trigger's hit rate.
+  - K, DEF and the rest are folded.
+- **Trades:**
+  - **Find a trade player** comes first. The search says when an offer needs one of my draft picks.
+  - Then 3 suggested trades (fair only, `trade_tools.fair`), the analyser, the value chart and past trades.
+  - There's no default target. A watch list appears only when `config.json` `trade_targets` names players.
+- **Wrap:**
+  - Result hero, then **Player review** (`wrap.review`): per player, expected vs actual for snaps, targets, receptions, catch rate, carries, yards per touch or target, TDs and points, with the reason for the miss.
+  - Then lineup calls, scenarios and the model-check folds.
+- **League (More):** playoff, title and last-place odds; week swings; keepers, verdict first.
+- **Coming weeks (More)** (`board.coming`, `scripts/coming.py`):
+  - Replaces the Byes tab.
+  - For each week to Week 17: have vs need at each position from byes, IR and Out/Doubtful, flex included.
+  - Weeks 15–17 opponents.
+- **Smoke test** (`tests/test_page.py`, `tests/smoke.mjs`) fails on:
+  - any JS error;
+  - a missing key section;
+  - a sideways scroll;
+  - a control under 44px;
+  - Sleeper numbers outside How this works;
+  - the lineup comparison, the ranked adds or the trade search starting below the first screen.
 
 ## Build and deploy
 - **Build:** `python scripts/build_board.py` (`--week N`, `--replay N`).
