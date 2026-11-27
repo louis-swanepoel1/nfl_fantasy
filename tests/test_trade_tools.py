@@ -144,6 +144,31 @@ class Suggestions(unittest.TestCase):
         for s in tools["suggested"]:
             self.assertEqual("consolidation" in s["cats"], len(s["g"]) > len(s["r"]))
 
+    def test_only_three_and_all_fair(self):
+        """Owner, Nov 2026: 3 suggestions, every one fair (within the "even" band; a close one may lean to me)."""
+        u, blk, tools, L, chart = Shared.get()
+        self.assertEqual(TT.SUGGEST_N, 3)
+        self.assertLessEqual(len(tools["suggested"]), 3)
+        for s in tools["suggested"]:
+            self.assertEqual(T.favours(s["mg"], s["tg"]), "even", s)
+            self.assertTrue(TT.fair(s["mg"], s["tg"]))
+        self.assertTrue(TT.fair(5.0, 3.0))             # close, leaning to me: fair
+        self.assertFalse(TT.fair(20.0, 1.0))           # lopsided to me: not suggested
+        self.assertFalse(TT.fair(1.0, 20.0))           # lopsided to them
+
+    def test_pick_note(self):
+        """A searched player whose offers need one of my draft picks says so."""
+        pk = lambda mine: {"_picks": (tuple(mine), ()), "_faab": (0, 0)}  # noqa: E731
+        self.assertIn("Needs a draft pick", TT.pick_note([pk([4]), pk([4, 6])], 2026))
+        self.assertIn("2027 round 4, round 6", TT.pick_note([pk([4]), pk([4, 6])], 2026))
+        self.assertIn("there's an offer without one", TT.pick_note([pk([5]), pk([])], 2026))
+        self.assertIsNone(TT.pick_note([pk([]), pk([5])], 2026))
+        self.assertIsNone(TT.pick_note([], 2026))
+        u, blk, tools, L, chart = Shared.get()
+        for r in tools["search"]["players"]:
+            if r.get("offers") and all(o.get("gp") for o in r["offers"]):
+                self.assertIn("Needs a draft pick", r.get("pick_note", ""))
+
     def test_closed_after_deadline(self):
         u = league()
         u["week"], u["weeks"] = 13, WEEKS[1:]

@@ -1195,8 +1195,15 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
-    # "What I'd do" on each tab (scripts/suggestions.py): at most three short calls per
-    # tab, each with its reason, read from the finished board.
+    # Coming weeks (scripts/coming.py): what each position needs week by week from byes
+    # and injuries, plus the Weeks 15-17 opponents.
+    try:
+        import coming
+        board["coming"] = coming.coming_block(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+    # Suggestions on each view (scripts/suggestions.py): at most three short calls per
+    # view, each with its reason, read from the finished board.
     try:
         import suggestions
         board["suggestions"] = suggestions.suggestions(board)

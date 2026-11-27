@@ -1,10 +1,9 @@
-// Browser smoke test: load index.html with a given board.json at phone width,
-// open every tab, and fail on any JavaScript error, missing section or sideways scroll
-// (also with every collapsed section opened), tab-bar touch targets under 44px, or the
-// tab's decision (lineup vs bench, your waiver moves, trade offers) starting below the first screen.
-// The Trades tab must show exactly when board.trades exists; its offer filter, chart search,
-// position filter, sorting and "why" rows are exercised, and with trade tools the search box and analyser
-// (suggested trades then lead the tab).
+// Browser smoke test: load index.html with a given board.json at phone width (iPhone 13, light and
+// dark), open every view from the bottom bar and the More sheet, and fail on any JavaScript error,
+// missing section, sideways scroll (also with every collapsed section opened), touch targets under
+// 44px (bar, sheet, suggestions, trade controls), Sleeper's numbers outside How this works, or a view's
+// decision (lineup vs bench, the ranked waiver adds, the trade search) starting below the first screen.
+// The Trades tab shows exactly when board.trades exists; its search box, analyser and chart are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
 import http from "http";
@@ -15,8 +14,9 @@ const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 // Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches},
-//   "tabs": [["League", [headings]]], "noLeague": true (the League tab must stay hidden),
-//   "text": {"css selector": ["substring", ...]} (text the element must contain)}
+//   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
+//   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
+//   "shots": "dir" (save a full-page phone screenshot of each view, light and dark)}
 const expect = JSON.parse(expectJson);
 
 const types = { ".html": "text/html", ".json": "application/json" };
@@ -30,10 +30,12 @@ const srv = http.createServer((req, res) => {
   });
 });
 
+const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?\d/;
 const fail = [];
 await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
+const board = JSON.parse(fs.readFileSync(path.join(root, "data", "board.json"), "utf8"));
 try {
   for (const scheme of ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme });
@@ -46,58 +48,79 @@ try {
     if (sub.includes("Couldn't load")) fail.push(`${scheme}: ${sub}`);
     const partial = await page.$$eval("#alerts .flag.high", els => els.map(e => e.textContent));
     for (const t of partial) if (t.includes("failed to draw")) fail.push(`${scheme}: ${t}`);
-    if (expect.noLeague && await page.isVisible('nav [data-tab="league"]')) fail.push(`${scheme}: League tab shown without league odds`);
-    // Trades tab: shown exactly when the board has board.trades.
-    const hasTrades = await page.evaluate(() => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
-      .then(b => !!(b.trades && typeof b.trades === "object")));
-    const tradesShown = await page.isVisible('nav [data-tab="trades"]');
+
+    const hasTrades = !!(board.trades && typeof board.trades === "object");
+    const tradesShown = await page.isVisible('nav [data-view="trades"]');
     if (hasTrades !== tradesShown) fail.push(`${scheme}: Trades tab ${tradesShown ? "shown without" : "hidden despite"} board.trades`);
-    const tabs = [...(expect.tabs || [])];
-    if (hasTrades && !tabs.some(([t]) => t === "Trades")) tabs.push(["Trades", []]);
-    for (const t of tabs) if (t[0] === "Trades") t[1] = ["Offers for your targets", "Trade ideas", "Your keepers for next season",
-                                                          "Trade value chart", "Past trades", ...t[1]];
+    const tabs = (await page.$$eval("nav button", els => els.filter(e => !e.hidden).map(e => e.textContent.trim())));
+    if (tabs.length > 5) fail.push(`${scheme}: ${tabs.length} buttons in the bottom bar (at most 5)`);
+    if (!tabs.includes("More")) fail.push(`${scheme}: no More button in the bottom bar`);
 
-    // Tab bar: every visible tab at least 44px tall and wide (Apple HIG 44pt; WCAG 2.5.8 asks 24px).
-    const small = await page.$$eval("nav button", els => els.filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), r.width, r.height]; })
+    // Bottom bar and More sheet: every visible control at least 44px (Apple HIG 44pt; WCAG 2.5.8 asks 24px).
+    const small = await page.$$eval("nav button, #infobtn", els => els.filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim() || e.id, r.width, r.height]; })
       .filter(([, w, h]) => w < 44 || h < 44));
-    for (const [t, w, h] of small) fail.push(`${scheme}: tab "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+    for (const [t, w, h] of small) fail.push(`${scheme}: bar button "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+    await page.click("#morebtn");
+    if (!(await page.isVisible("#sheet"))) fail.push(`${scheme}: More doesn't open the menu`);
+    const tinySheet = await page.$$eval("#sheet button", els => els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 20), r.width, r.height]; })
+      .filter(([, w, h]) => w < 44 || h < 44));
+    for (const [t, w, h] of tinySheet) fail.push(`${scheme}: menu item "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+    const leagueShown = await page.isVisible('#sheet [data-go="league"]');
+    const hasLeague = !!((board.league_odds && (board.league_odds.teams || []).length) || (board.keepers && (board.keepers.mine || []).length));
+    if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds or keepers`);
+    if (expect.noLeague && leagueShown) fail.push(`${scheme}: League in the menu without league odds`);
+    // Theme switch: Dark then Auto.
+    await page.click('#sheet [data-theme-pick="dark"]');
+    if ((await page.getAttribute("html", "data-theme")) !== "dark") fail.push(`${scheme}: the Dark theme button doesn't switch`);
+    await page.click('#sheet [data-theme-pick="auto"]');
+    if (await page.getAttribute("html", "data-theme")) fail.push(`${scheme}: Auto doesn't follow the phone`);
+    await page.click("#scrim");
+    if (await page.isVisible("#sheet")) fail.push(`${scheme}: tapping outside doesn't close the menu`);
 
-    for (const [tab, mustHave] of [["This week", ["Lineup vs bench", "Late swap", ...(expect.week || [])]],
-                                   ["Byes", ["Bye clashes", "Weeks"]],
-                                   ["Waivers", []], ["Wrap", []], ...tabs]) {
-      if (tab === "League") {
-        // Only shown when the board has league odds; hidden otherwise.
-        const shown = await page.isVisible('nav [data-tab="league"]');
-        if (!shown) { fail.push(`${scheme}: League tab hidden although expected`); continue; }
-      }
-      await page.click(`nav >> text=${tab}`);
-      const visible = await page.$$eval("main > div:not([hidden]) h2", els => els.map(e => e.textContent));
-      for (const h of mustHave) if (!visible.some(v => v.startsWith(h))) fail.push(`${scheme}/${tab}: missing "${h}"`);
-      if (tab === "Wrap" && visible.length === 0) {
-        const empty = await page.textContent("#wrap");
-        if (!empty.includes("No wrap yet")) fail.push(`${scheme}/Wrap: blank tab`);
-      }
-      if (tab === "Waivers") {
-        if (visible.length === 0) {
-          const empty = await page.textContent("#waivers");
-          if (!empty.includes("No waiver data")) fail.push(`${scheme}/Waivers: blank tab`);
-        } else if (!visible[0].startsWith("Your moves")) fail.push(`${scheme}/Waivers: leads with "${visible[0]}", not "Your moves"`);
-      }
-      // The decision starts on the first screen.
-      if (tab === "Trades") {
-        // Offer filter: "players only" shows no picks or FAAB, "with picks" only offers with a pick.
-        for (const f of ["players", "picks", "all"]) {
-          await page.click(`#trades [data-tf="${f}"]`);
-          const bad = await page.$$eval("#trades .offer:not([hidden])", (els, f) => els.filter(o =>
-            f === "players" ? o.querySelector("li.pk, li.fa") : f === "picks" ? !o.querySelector("li.pk") : false).length, f);
-          if (bad) fail.push(`${scheme}/Trades: ${bad} offers shown under the "${f}" filter that don't belong`);
+    const go = async v => {
+      if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);
+      else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
+      await page.waitForFunction(id => !document.getElementById(id).hidden, v);
+    };
+    const views = [["week", ["Lineup vs bench", "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
+    if (hasLeague) views.push(["league", []]);
+    if (hasTrades) views.push(["trades", []]);
+    for (const [v, hs] of expect.views || []) {
+      const x = views.find(y => y[0] === v);
+      if (x) x[1] = x[1].concat(hs); else views.push([v, hs]);
+    }
+    for (const [view, mustHave] of views) {
+      await go(view);
+      const visible = await page.$$eval("main > .view:not([hidden]) h2", els => els.map(e => e.textContent.trim()));
+      for (const h of mustHave) if (!visible.some(x => x.startsWith(h))) fail.push(`${scheme}/${view}: missing "${h}"`);
+      const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
+      if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
+      if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      if (view === "waivers") {
+        if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
+        else {
+          if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
+          if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
+          if (!visible.some(x => x.startsWith("Could spike"))) fail.push(`${scheme}/waivers: no "Could spike"`);
+          // Tapping an add shows the drop and the decision.
+          const add = await page.$("#adds details.row > summary");
+          if (add) {
+            await add.click();
+            const body = await page.$eval("#adds details.row[open] .rowbody", e => e.textContent);
+            if (!/Drop|No drop needed/.test(body)) fail.push(`${scheme}/waivers: an add opens without a drop`);
+            if (!(await page.$("#adds details.row[open] .verdict"))) fail.push(`${scheme}/waivers: an add opens without a decision`);
+            await add.click();
+          }
         }
-        // Touch targets on the filters and chart controls.
-        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = true; });
-        const tiny = await page.$$eval("#trades .seg button, #trades .tctl input, #trades .tctl select", els => els
-          .map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim() || e.id, r.width, r.height]; })
-          .filter(([, w, h]) => w < 44 || h < 44));
+      }
+      if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith("Player review"))) fail.push(`${scheme}/wrap: no "Player review"`);
+      if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
+
+      if (view === "trades") {
+        const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
+          .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
         for (const [t, w, h] of tiny) fail.push(`${scheme}/Trades: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d && d.tagName === "DETAILS") d.open = true; });
         if (await page.$("#tc-q")) {
           await page.fill("#tc-q", "zzzz-no-such-player");
           if (!(await page.textContent("#tc-body")).includes("No players match")) fail.push(`${scheme}/Trades: chart search doesn't filter`);
@@ -118,18 +141,19 @@ try {
           const all = await page.$('#trades [data-tm="all"]');
           if (all) await all.click();
         }
-        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d) d.open = false; window.scrollTo(0, 0); });
-        // Trade tools (board.trades.engine): suggested trades, the search box and the analyser.
+        await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d && d.tagName === "DETAILS") d.open = false; window.scrollTo(0, 0); });
         if (await page.$("#trade-tools")) {
-          const first = await page.evaluate(() => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
-            .then(b => ((b.trades.search || {}).players || []).map(p => p.n)[0] || ""));
-          if (first) {
-            await page.fill("#tt-q", first.slice(0, 3));
-            if (!(await page.$("#tt-sugg [data-pid]"))) fail.push(`${scheme}/Trades: search box suggests no player for "${first.slice(0, 3)}"`);
+          const sugN = (board.trades.suggested || []).filter(o => o && o.partner != null).length;
+          const shown = await page.$$eval("#trade-suggest .offer", els => els.length);
+          if (shown !== Math.min(3, sugN)) fail.push(`${scheme}/Trades: ${shown} suggested trades shown, expected ${Math.min(3, sugN)}`);
+          const firstName = ((board.trades.search || {}).players || []).map(p => p.n)[0] || "";
+          if (firstName) {
+            await page.fill("#tt-q", firstName.slice(0, 3));
+            if (!(await page.$("#tt-sugg [data-pid]"))) fail.push(`${scheme}/Trades: search box suggests no player for "${firstName.slice(0, 3)}"`);
             else {
               await page.click("#tt-sugg [data-pid]");
-              const txt = await page.textContent("#tt-pick");
-              if (!txt.includes("Worth to you")) fail.push(`${scheme}/Trades: picking a searched player shows no values`);
+              const t2 = await page.textContent("#tt-pick");
+              if (!t2.includes("Worth to you")) fail.push(`${scheme}/Trades: picking a searched player shows no values`);
             }
           }
           await page.evaluate(() => { document.querySelector("#trade-analyse").open = true; });
@@ -157,39 +181,38 @@ try {
             .filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 30) || e.id, r.width, r.height]; })
             .filter(([, w, h]) => w < 44 || h < 44));
           for (const [t, w, h] of tiny2) fail.push(`${scheme}/Trades: trade tools control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
-          const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-          if (over > 1) fail.push(`${scheme}/Trades: page scrolls sideways by ${over}px with the analyser open`);
           await page.evaluate(() => { document.querySelector("#trade-analyse").open = false; window.scrollTo(0, 0); });
+          await page.fill("#tt-q", "");
         }
       }
-      // "What I'd do" (board.suggestions): first card under the tab, at most 3 items, 44px rows; none when empty.
-      const tabId = { "This week": "week", "Byes": "byes", "Waivers": "waivers", "Wrap": "wrap", "League": "league", "Trades": "trades" }[tab];
-      const sg = await page.evaluate(id => fetch("data/board.json", { cache: "no-store" }).then(r => r.json())
-        .then(b => ((b.suggestions || {})[id] || []).filter(x => x && x.text).length), tabId);
-      const card = await page.$$eval(`#${tabId} > #sugg-${tabId}`, els => els.map(e => ({
-        first: e.parentElement.firstElementChild === e, n: e.querySelectorAll("details.sg").length,
+      // Suggestions (board.suggestions): at most 3, 44px rows, none when empty.
+      const key = view;
+      const sg = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || []).filter(x => x && x.text).length;
+      const card = await page.$$eval(`#${view} > #sugg-${view}`, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
         small: [...e.querySelectorAll("details.sg > summary")].filter(s => s.getBoundingClientRect().height < 44).length })));
-      if (sg && !card.length) fail.push(`${scheme}/${tab}: "What I'd do" card missing`);
-      if (!sg && card.length) fail.push(`${scheme}/${tab}: "What I'd do" card shown with no suggestions`);
-      for (const c of card) {
-        if (!c.first) fail.push(`${scheme}/${tab}: "What I'd do" isn't the first card`);
-        if (c.n !== Math.min(sg, 3)) fail.push(`${scheme}/${tab}: "What I'd do" shows ${c.n} items, expected ${Math.min(sg, 3)}`);
-        if (c.small) fail.push(`${scheme}/${tab}: ${c.small} "What I'd do" rows under 44px`);
+      if (["week", "waivers", "trades", "wrap", "league", "coming"].includes(view)) {
+        if (sg && !card.length) fail.push(`${scheme}/${view}: Suggestions card missing`);
+        if (!sg && card.length) fail.push(`${scheme}/${view}: Suggestions card shown with no suggestions`);
       }
-      const lead = { "This week": "#compare", "Waivers": "#plan",
-                     "Trades": (await page.$("#trade-suggest")) ? "#trade-suggest" : "#trade-offers" }[tab];
+      for (const c of card) {
+        if (c.n !== Math.min(sg, 3)) fail.push(`${scheme}/${view}: Suggestions shows ${c.n} items, expected ${Math.min(sg, 3)}`);
+        if (c.small) fail.push(`${scheme}/${view}: ${c.small} suggestion rows under 44px`);
+      }
+      // The decision starts on the first screen.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const lead = { week: "#compare", waivers: "#adds", trades: (await page.$("#trade-search")) ? "#trade-search" : "#trade-chart" }[view];
       if (lead && await page.$(lead)) {
         const top = await page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY);
         const vh = await page.evaluate(() => window.innerHeight);
-        if (top > vh * 0.75) fail.push(`${scheme}/${tab}: ${lead} starts ${Math.round(top)}px down, below the first screen (${vh}px)`);
+        if (top > vh * 0.75) fail.push(`${scheme}/${view}: ${lead} starts ${Math.round(top)}px down, below the first screen (${vh}px)`);
       }
       let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if (overflow > 1) fail.push(`${scheme}/${tab}: page scrolls sideways by ${overflow}px`);
-      // Open every collapsed section in this tab: still no sideways scroll.
-      await page.evaluate(() => document.querySelectorAll("main > div:not([hidden]) details").forEach(d => { d.open = true; }));
+      if (overflow > 1) fail.push(`${scheme}/${view}: page scrolls sideways by ${overflow}px`);
+      if (expect.shots) await page.screenshot({ path: path.join(expect.shots, `${view}_${scheme}.png`), fullPage: false });
+      await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = true; }));
       overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if (overflow > 1) fail.push(`${scheme}/${tab}: page scrolls sideways by ${overflow}px with every section open`);
-      await page.evaluate(() => document.querySelectorAll("main > div:not([hidden]) details").forEach(d => { d.open = false; }));
+      if (overflow > 1) fail.push(`${scheme}/${view}: page scrolls sideways by ${overflow}px with every section open`);
+      await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = false; }));
     }
     for (const [sel, min] of Object.entries(expect.count || {})) {
       const got = await page.$$eval(sel, els => els.length);
@@ -198,6 +221,10 @@ try {
     for (const [sel, subs] of Object.entries(expect.text || {})) {
       const txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
       for (const s of subs) if (!txt.includes(s)) fail.push(`${scheme}: "${sel}" lacks "${s}"`);
+    }
+    for (const [sel, subs] of Object.entries(expect.notext || {})) {
+      const txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
+      for (const s of subs) if (txt.includes(s)) fail.push(`${scheme}: "${sel}" shows "${s}"`);
     }
     await ctx.close();
   }

@@ -150,6 +150,10 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.keeper_inputs = {"picks": picks, "season_points": keepers.season_points(
                 {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)},
                 league["scoring_settings"], f.sleeper_players())}
+            # Prospect inputs for rookies and second-year players (keepers.prospect_project):
+            # draft capital and this season's team scoring.
+            keepers.set_prospect_inputs(keepers.draft_by_sleeper(f.cache_dir / "db_playerids.csv"),
+                                        keepers.team_offense(f.cache_dir / "games.csv", season))
             for r in rosters:
                 u = users.get(r.get("owner_id"), {})
                 inputs.team_names[r["roster_id"]] = (u.get("metadata") or {}).get("team_name") or u.get("display_name")
