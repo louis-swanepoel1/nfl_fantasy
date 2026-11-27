@@ -1078,9 +1078,25 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["flags"].append({"code": "reaggravation", "level": "medium",
                                "text": f"{body} injury: can still sit after warmups even if active"})
 
+    # ---- games already played: lock, show what they scored ----------------------
+    # A player whose game has kicked off is locked in Sleeper: he stays where I set him,
+    # and his points (live, then final) come from Sleeper's matchup for my roster.
+    now_ = inp.now or datetime.now(timezone.utc)
+    mine_m = next((m for m in (inp.matchups or []) if m.get("roster_id") == inp.roster_id), {}) or {}
+    live_pts = mine_m.get("players_points") or {}
+    for p in players:
+        ko = p.get("_ko")
+        if ko and ko <= now_:
+            p["locked"] = True
+            p["game_state"] = "final" if now_ >= ko + GAME_LENGTH else "live"
+            if p["id"] in live_pts:
+                p["actual_pts"] = round(float(live_pts[p["id"]] or 0.0), 2)
     # ---- lineup ---------------------------------------------------------------
     by_id = {p["id"]: p for p in players}
-    lineup = _fill(players, slots, set(inp.starters))
+    locked_ids = {p["id"] for p in players if p.get("locked")}
+    fixed = {i: pid for i, pid in enumerate(inp.starters or []) if i < len(slots) and pid in locked_ids}
+    exclude = {pid for pid in locked_ids if pid not in set(fixed.values())}   # locked on my bench: stays there
+    lineup = _fill(players, slots, set(inp.starters), fixed=fixed, exclude=exclude)
     swaps = _late_swaps(players, slots, lineup, inp.starters, first_lock)
     for sw in swaps:  # rule 5: adopt a free (or near-free) rearrangement
         if sw.get("apply"):
@@ -1139,7 +1155,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             import sim
             board["matchup"] = sim.matchup_block(
                 board, inp.matchups, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
-                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names)
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
+                done_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
+                            and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH})
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
     # Fantasy league playoff, bye and title odds (scripts/league_sim.py).
@@ -1292,6 +1310,7 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
     return out
 
 
+GAME_LENGTH = timedelta(hours=3, minutes=30)   # kickoff to final, for "live" vs "final"
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
 
 
@@ -1341,7 +1360,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock) -> list[dict]:
     weakest = min((by_id[x]["exp_pts"] or 0 for x in started if by_id[x]["pos"] in SKILL), default=0)
     out = []
     for q in players:
-        if q["injury"]["status"] != "Questionable" or not q["_ko"] or not _available(q):
+        if q["injury"]["status"] != "Questionable" or not q["_ko"] or not _available(q) or q.get("locked"):
             continue
         is_starter = q["id"] in started
         # A late swap plans for the case where he IS active, so compare his
