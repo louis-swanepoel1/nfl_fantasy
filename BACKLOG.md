@@ -63,7 +63,7 @@ Broken into tasks:
   - Make clear where the bench starts and where IR starts on This week (section headers or dividers).
 - [ ] **Titles:**
   - "Lineup vs bench" isn't an accurate title; rename it (e.g. "Your lineup").
-  - "Could spike" on Waivers also needs a clearer name (e.g. "Rising").
+  - "Could spike" on Waivers becomes something like "Players to gamble on" (owner: not "Rising").
 - [ ] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
 
 
