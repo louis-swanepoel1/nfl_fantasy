@@ -66,6 +66,15 @@ Broken into tasks:
   - "Could spike" on Waivers becomes something like "Players to gamble on" (owner: not "Rising").
 - [ ] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
 
+- [ ] **QB-change audit (Steelers, Week 12):** check whether the board picked up Pittsburgh's QB change, how soon (depth chart, Sleeper status, news), and whether it reached:
+  - the QB-specific volume and catch rate;
+  - the QB-downgrade layer;
+  - the "held, don't drop" rule;
+  - Players to gamble on;
+  - waiver rankings.
+
+  Add a league-wide alert whenever any team's expected starting QB changes, with who's affected on my roster and on waivers. In a different week this could have been a big swing.
+
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
