@@ -44,6 +44,20 @@ Broken into tasks:
   - [x] Every suggested trade must be fair. When it's close, it can lean towards the owner.
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
+## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
+- [ ] **Played players: no stale advice.**
+  - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
+  - Injuries are a forward-looking thing only, so show them only for games still to come.
+- [ ] **Cleaner played rows:** drop the small "final · proj x" line under a played player's score. Show just the score. Check the whole site for similar clutter.
+- [ ] **Top of page:** under "Week 12", drop the lock sentence. Show only when the board was last built, in local time (SAST).
+- [ ] **Warren vs Okonkwo:** Sleeper ranks Warren much higher than we do. Find what makes our TE totals wrong. Leads:
+  - how the median offset is applied;
+  - the TE regression's negative weight on the points component;
+  - the TE-only QB catch-rate adjustment;
+  - missing usage such as route share.
+
+  Decide whether the fix applies to every position and test it on the rolling-origin harness.
+
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
 - [x] Turn `own_model_exp.py` variants into config (`data/experiments.json`), so each run outputs a short result table: `own_model_exp.py run [names]`, and `full [names]` for the full check (logged below).
