@@ -1,7 +1,7 @@
-"""What I'd do: up to three short suggestions per tab, from the board alone
+"""Suggestions: up to three short calls per view, from the board alone
 (standard library only; no new modelling, every number is already on the board).
 
-    suggestions.suggestions(board) -> {"week": [...], "byes": [...], "waivers": [...],
+    suggestions.suggestions(board) -> {"week": [...], "coming": [...], "waivers": [...],
                                        "trades": [...], "league": [...], "wrap": [...]}
 
 Each item: {"text": short imperative (12 words at most), "why": one sentence with
@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-TABS = ("week", "byes", "waivers", "trades", "league", "wrap")
+TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
 MAX_ITEMS = 3
 MAX_WORDS = 12
 CLOSE = 0.9                      # a bench player within 10% of the starter he'd replace (the page's close call)
@@ -588,7 +588,7 @@ def league_keepers(b: dict) -> list[dict]:
         out.append(item(f"Keeper: {short(rq['players'][0]['name'])}, if you trade for a {_ord(rq['round'])}",
                         rq.get("text") or "", 2, "keepers"))
     elif K.get("mine"):
-        out.append(item("No keeper beats the pick he'd cost", "Every keepable player is worth less than his pick",
+        out.append(item("Keep nobody: no one beats his pick cost", "Every keepable player is worth less than the pick he would cost",
                         3, "keepers"))
     return out
 
@@ -649,7 +649,7 @@ def wrap_challengers(b: dict) -> list[dict]:
 
 RULES = {
     "week": [week_lineup, week_late_swap, week_close_calls, week_risks, week_matchup],
-    "byes": [byes_clashes, byes_single, byes_playoffs],
+    "coming": [byes_clashes, byes_single, byes_playoffs],
     "waivers": [waivers_plan, waivers_kdef, waivers_timing],
     "trades": [trades_deadline, trades_offers, trades_keeper_pick],
     "league": [league_odds, league_keepers],

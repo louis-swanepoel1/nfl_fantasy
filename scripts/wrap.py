@@ -23,7 +23,7 @@ import matrix as M
 import stats as ST
 from actuals import played, score, week_stats
 from model import SKILL, SLOT_ELIGIBLE, Ctx, player_name
-from sources import nflverse_team, num
+from sources import nflverse_team, norm_name, num
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 
@@ -99,7 +99,7 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
                         + (f" and {int(num(box.get('rushing_tds')))} rushing TD" if num(box.get("rushing_tds")) else ""))
         reason = "touchdowns" if ptd >= 3 and err > 0 or ptd == 0 and err < 0 else "efficiency"
         out.update(reason=reason, text=f"{', '.join(bits)}: {'above' if err > 0 else 'below'} projection by {abs(err):.1f}.",
-                   watch="QB weeks swing on touchdowns; keep ranking on Sleeper's projection and the matchup.")
+                   watch="QB weeks swing on touchdowns; judge him on volume, rushing and the matchup.")
         return out
     if pos in ("K", "DEF"):
         out.update(reason="variance", text=f"{'Above' if err > 0 else 'Below'} projection by {abs(err):.1f}: "
@@ -107,6 +107,69 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
                    watch="Judge on matchup and implied points, not last week.")
         return out
     out.update(reason="variance", text=f"{'Beat' if err > 0 else 'Missed'} projection by {abs(err):.1f}.")
+    return out
+
+
+def _ratio(a: float, b: float) -> float | None:
+    return a / b if b else None
+
+
+def review(row: dict | None, box: dict | None, prior: list[dict], snap: float | None, pos: str | None,
+           projected: float | None, actual: float | None) -> list[dict]:
+    """Player review (owner, Nov 2026): what we expected against what he did, by stat
+    group. Expected = known before kickoff: the board's volume (expected targets and
+    carries, last-4 snap share) and his own rates over this season's earlier games
+    (catch rate, yards per touch, touchdowns a game). Each item: {"k", "exp", "act",
+    "fmt": "n1"|"pct"|"int", "gap": "up"|"down"|None}."""
+    if pos not in ("QB", "RB", "WR", "TE") or not box:
+        return []
+    g = [b for b in prior if b]
+    tot = lambda k: sum(num(b.get(k)) for b in g)  # noqa: E731
+    n = len(g)
+    out = []
+
+    def add(k, exp, act, fmt="n1", tol=None):
+        if exp is None and act is None:
+            return
+        gap = None
+        if exp is not None and act is not None:
+            d = act - exp
+            t = tol if tol is not None else max(1.0, 0.25 * abs(exp))
+            gap = "up" if d >= t else "down" if d <= -t else None
+        out.append({"k": k, "exp": None if exp is None else round(exp, 3 if fmt == "pct" else 1),
+                    "act": None if act is None else round(act, 3 if fmt == "pct" else 1), "fmt": fmt, "gap": gap})
+
+    row = row or {}
+    if pos != "QB" and (snap is not None or row.get("snap4") is not None):
+        add("Snaps", row.get("snap4"), snap, "pct", 0.1)
+    if pos == "QB":
+        add("Pass yards", _ratio(tot("passing_yards"), n), num(box.get("passing_yards")), "int", 40)
+        add("Pass TDs", _ratio(tot("passing_tds"), n), num(box.get("passing_tds")), "n1", 1)
+        add("INTs", _ratio(tot("passing_interceptions"), n), num(box.get("passing_interceptions")), "n1", 1)
+        add("Rush yards", _ratio(tot("rushing_yards"), n), num(box.get("rushing_yards")), "int", 15)
+    else:
+        tg, rec, car = num(box.get("targets")), num(box.get("receptions")), num(box.get("carries"))
+        catch = _ratio(tot("receptions"), tot("targets"))
+        xt = row.get("exp_targets")
+        add("Targets", xt, tg, "n1", max(2.0, 0.3 * (xt or 0)))
+        add("Receptions", None if xt is None or catch is None else xt * catch, rec, "n1", max(2.0, 0.3 * (xt or 0)))
+        if tg or (catch is not None and tot("targets") >= 5):
+            add("Catch rate", catch, _ratio(rec, tg), "pct", 0.15)
+        xc = row.get("om_xcar")
+        if pos == "RB" or car or (xc or 0) >= 1:
+            add("Carries", xc, car, "n1", max(3.0, 0.3 * (xc or 0)))
+        touches = tot("targets") + tot("carries") if pos == "RB" else tot("targets")
+        yds = tot("receiving_yards") + (tot("rushing_yards") if pos == "RB" else 0)
+        now_t = (tg + car) if pos == "RB" else tg
+        now_y = num(box.get("receiving_yards")) + (num(box.get("rushing_yards")) if pos == "RB" else 0)
+        label = "Yards per touch" if pos == "RB" else "Yards per target"
+        add(label, _ratio(yds, touches), _ratio(now_y, now_t), "n1", 2.0)
+        tds_exp = row.get("om_td")
+        if tds_exp is None and n:
+            tds_exp = (tot("receiving_tds") + tot("rushing_tds")) / n
+        add("TDs", tds_exp, num(box.get("receiving_tds")) + num(box.get("rushing_tds")), "n1", 1)
+    if projected is not None or actual is not None:
+        add("Points", projected, actual, "n1", 3)
     return out
 
 
@@ -404,6 +467,13 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     names = {p: player_name(p, sleeper_players.get(p, {})) for p in mine["players"]}
     proj = {}
     players = []
+    # Player review: his earlier games this season and this week's snap shares.
+    prior_box = defaultdict(list)
+    for r_ in U.raw[season]["player_weeks"]:
+        if int(r_["week"]) < week:
+            prior_box[r_["player_id"]].append(r_)
+    snap_now = {(norm_name(r_["player"]), r_["team"]): num(r_["offense_pct"])
+                for r_ in U.raw[season].get("snaps") or [] if int(r_["week"]) == week}
     for p in mine["players"]:
         r = by_sid.get(p)
         v, contrib = proj_of(r) if r else (None, [])
@@ -419,10 +489,17 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
             if healthy is not None else {"miss": None, "reason": "bye" if team and (team, week) not in ctx.cur.games else "no projection",
                                          "text": "Bye week." if team and (team, week) not in ctx.cur.games
                                          else "No projection: no recent games (injured or inactive).", "watch": ""}
+        bx = box.get(r.get("gsis")) if r else None
+        try:
+            rv = review(r, bx, prior_box.get(r.get("gsis"), []) if r else [],
+                        snap_now.get((norm_name(names[p]), team)) if team else None, pos.get(p),
+                        round(value, 1) if value is not None else None, round(a, 1))
+        except Exception:  # noqa: BLE001  (display only)
+            rv = []
         players.append({"id": p, "name": names[p], "pos": pos.get(p), "started": p in (mine["starters"] or []),
                         "projected": round(value, 1) if value is not None else None,
                         "if_active": round(healthy, 1) if healthy is not None else None,
-                        "actual": round(a, 1), "lesson": les,
+                        "actual": round(a, 1), "lesson": les, "review": rv,
                         "top_factors": [c for c in contrib[:3]]})
     started = [p for p in (mine["starters"] or []) if p and p != "0"]
     bench = [p for p in mine["players"] if p not in started]

@@ -76,7 +76,7 @@ SIM_N = 3000
 FAAB_STEP = 5
 MAX_SIDE = 3
 LATE_HOURS = 3.5       # a game is over about this long after kickoff
-DEFAULT_TARGETS = ("Caleb Douglas",)   # the owner's target; config.json "trade_targets" overrides
+DEFAULT_TARGETS: tuple = ()   # no fixed target: config.json "trade_targets" (optional) adds a watch list
 
 
 # ---------------------------------------------------------------------------
@@ -689,7 +689,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             if pos not in KP.POSITIONS:
                 continue
             g = ctx.cur.games.get((team, wk)) if team else None
-            stt = KP.keep_status(pid, r["roster_id"], picks_this, tx, season, kept, None)
+            stt = KP.keep_status(pid, r["roster_id"], picks_this, tx, season, kept, None, pos)
             kv = KP.player_value(pid, pos, sp, spts.get(pid), stt["round"] if stt["keepable"] else None,
                                  season, teams_n, params) if params.get("carryover") else {"par": 0.0}
             out_players[pid] = {

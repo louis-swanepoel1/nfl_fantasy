@@ -401,5 +401,226 @@ def write_report(params: dict, rule: dict, held: dict, repl: dict, pr: list) -> 
     print(f"wrote {REPORT.relative_to(ROOT)}")
 
 
+# ---------------------------------------------------------------------------
+# 4. Prospects: rookies and second-year players (owner, Nov 2026)
+# ---------------------------------------------------------------------------
+# The carryover above is fitted on players with 4+ games and a fantasy-relevant
+# points a game, so it has never seen a rookie with one game (De'Zhaun Stribling:
+# drafted 2026, on IR after Week 1, projected 1.7 points for 2027). This fits a
+# separate model on first- and second-year players with any games, adding draft
+# capital, the team's scoring, the role trend and rookie status, and adopts it
+# for young players only where it beats the carryover on held-out seasons.
+def _raw_rows(season: int, week: int) -> list[dict]:
+    week_stats(season, week)   # make sure it's cached
+    for f in (CACHE / f"sleeper_root_stats_nfl_{season}_{week}_season_type_regular.json",
+              CACHE / f"sim_stats_{season}_{week}.json"):
+        if f.exists():
+            return json.loads(f.read_text())
+    return []
+
+
+def young_tables(seasons, scoring: dict, players: dict, last_week: dict) -> dict:
+    """{season: {sid: {pos, team, games, ppg, last4, pts14}}} for RB/WR/TE (every player with a game)."""
+    out = {}
+    for s in seasons:
+        t = defaultdict(lambda: {"pts": [], "teams": defaultdict(int), "pts14": 0.0})
+        for w in range(1, last_week[s] + 1):
+            for r in _raw_rows(s, w):
+                pid = r.get("player_id")
+                pos = (players.get(pid) or {}).get("position")
+                if pos not in K.PROSPECT_POS:
+                    continue
+                st = r.get("stats") or {}
+                if not played(st):
+                    continue
+                pts = score(st, scoring)
+                x = t[pid]
+                x["pos"] = pos
+                x["pts"].append(pts)
+                x["teams"][r.get("team")] += 1
+                if w <= 14:
+                    x["pts14"] += pts
+        out[s] = {pid: {"pos": x["pos"], "team": max(x["teams"], key=x["teams"].get), "games": len(x["pts"]),
+                        "ppg": sum(x["pts"]) / len(x["pts"]),
+                        "last4": sum(x["pts"][-4:]) / len(x["pts"][-4:]), "pts14": x["pts14"]}
+                  for pid, x in t.items() if x["pts"]}
+    return out
+
+
+def team_ppg(games_csv: Path) -> dict:
+    """{season: {team: points a game (regular season)}} from nflverse's games.csv."""
+    import csv
+    from sources import nflverse_team
+    pts = defaultdict(lambda: defaultdict(list))
+    with games_csv.open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("game_type") != "REG" or r.get("home_score") in (None, "", "NA"):
+                continue
+            s = int(r["season"])
+            pts[s][nflverse_team(r["home_team"])].append(float(r["home_score"]))
+            pts[s][nflverse_team(r["away_team"])].append(float(r["away_score"]))
+    return {s: {t: sum(v) / len(v) for t, v in d.items()} for s, d in pts.items()}
+
+
+def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict) -> list[dict]:
+    """(s -> s+1) rows for players in their first or second season in s."""
+    from sources import nflverse_team
+    out = []
+    for s, tab in tables.items():
+        nxt = tables.get(s + 1)
+        if nxt is None:
+            continue
+        lg = tppg.get(s) or {}
+        avg = sum(lg.values()) / len(lg) if lg else 22.0
+        for pid, x in tab.items():
+            yr, ovr = draft.get(pid, (None, None))
+            if yr is None:
+                continue
+            if s - yr not in (0, 1):
+                continue
+            out.append({"season": s, "target": s + 1, "pid": pid, "pos": x["pos"],
+                        **K.prospect_features(x["ppg"], x["games"], x["last4"], ovr, s == yr,
+                                              lg.get(nflverse_team(x["team"]), avg) - avg),
+                        "ppg": x["ppg"], "games": x["games"], "age": age_at(players, pid, s + 1),
+                        "y": nxt.get(pid, {}).get("pts14", 0.0)})
+    return out
+
+
+def fit_prospect(rows: list[dict], target_before: int) -> dict:
+    out = {}
+    for pos in K.PROSPECT_POS:
+        rs = [r for r in rows if r["pos"] == pos and r["target"] < target_before]
+        if len(rs) < 40:
+            continue
+        latest = max(r["target"] for r in rs)
+        cnt = defaultdict(int)
+        for r in rs:
+            cnt[r["target"]] += 1
+        w = np.array([K.season_share(r["target"], latest + 1) / cnt[r["target"]] for r in rs])
+        X = np.array([[1.0] + [r[k] for k in K.PROSPECT_FEATURES] for r in rs])
+        y = np.array([r["y"] for r in rs])
+        sd_x = X[:, 1:].std(axis=0) + 1e-9
+        lam = np.diag([0.0] + list(sd_x ** 2)) * w.sum() * 0.5   # ridge on standardised features
+        A = X.T @ (X * w[:, None]) + lam
+        beta = np.linalg.solve(A, X.T @ (w * y))
+        res = y - X @ beta
+        out[pos] = {"coef": {k: round(float(b), 4) for k, b in zip(["intercept"] + K.PROSPECT_FEATURES, beta)},
+                    "sd": round(float(np.sqrt(np.sum(w * res ** 2) / w.sum())), 2), "n": len(rs)}
+    return out
+
+
+def evaluate_prospect(prows: list[dict], crows: list[dict], targets: list[int]) -> dict:
+    """Held-out: the prospect model vs the carryover, on the same young players."""
+    out = {}
+    for t in targets:
+        pm, cm = fit_prospect(prows, t), fit_carryover(crows, t)
+        test = [r for r in prows if r["target"] == t and r["pos"] in pm and r["pos"] in cm]
+        repl = K.load_params().get("replacement") or {}
+        for r in test:
+            p, psd = K.prospect_project(r["pos"], r, {"prospect": pm})
+            c, csd = K.project(r["pos"], r["ppg"], r["games"], r["age"], {"carryover": cm})
+            rp = repl.get(r["pos"], 0.0)
+            ypar = max(r["y"] - rp, 0.0)
+            for key in (r["pos"], "all"):
+                e = out.setdefault(key, {"n": 0, "prospect": 0.0, "carryover": 0.0, "few_n": 0, "few_p": 0.0, "few_c": 0.0,
+                                         "by_target": {}, "sq_p": 0.0, "sq_c": 0.0, "par_p": 0.0, "par_c": 0.0})
+                e["n"] += 1
+                e["prospect"] += abs(p - r["y"])
+                e["carryover"] += abs(c - r["y"])
+                e["sq_p"] += (p - r["y"]) ** 2
+                e["sq_c"] += (c - r["y"]) ** 2
+                e["par_p"] += abs(K.expected_par(p - rp, psd) - ypar)
+                e["par_c"] += abs(K.expected_par(c - rp, csd) - ypar)
+                bt = e["by_target"].setdefault(str(t), [0, 0.0, 0.0])
+                bt[0] += 1   # per season: error in points above replacement (what keeper value uses)
+                bt[1] += abs(K.expected_par(p - rp, psd) - ypar)
+                bt[2] += abs(K.expected_par(c - rp, csd) - ypar)
+                if r["games"] < 4:
+                    e["few_n"] += 1
+                    e["few_p"] += abs(p - r["y"])
+                    e["few_c"] += abs(c - r["y"])
+    for e in out.values():
+        n = max(e["n"], 1)
+        e["prospect"], e["carryover"] = round(e["prospect"] / n, 1), round(e["carryover"] / n, 1)
+        e["rmse_p"], e["rmse_c"] = round(math.sqrt(e.pop("sq_p") / n), 1), round(math.sqrt(e.pop("sq_c") / n), 1)
+        e["par_p"], e["par_c"] = round(e["par_p"] / n, 2), round(e["par_c"] / n, 2)
+        fn = max(e["few_n"], 1)
+        e["few_p"], e["few_c"] = round(e["few_p"] / fn, 1), round(e["few_c"] / fn, 1)
+        e["by_target"] = {k: {"n": v[0], "prospect": round(v[1] / v[0], 2), "carryover": round(v[2] / v[0], 2)}
+                          for k, v in e["by_target"].items()}
+    return out
+
+
+def prospect_main():
+    """python scripts/keepers_fit.py prospect: fits and tests the prospect model and adds it
+    to data/keepers_params.json (key "prospect", only the positions where it won), plus a
+    section in reports/keepers_prospect.md. The rest of the parameters are left as they are."""
+    from own_model import load_draft
+    scoring = SF.sim_scoring()
+    players = SF.sleeper_players()
+    ids = {}
+    import csv
+    with (CACHE / "db_playerids.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("sleeper_id") not in (None, "", "NA"):
+                ids[r["sleeper_id"]] = r.get("gsis_id")
+    dg = load_draft(CACHE / "db_playerids.csv")
+    draft = {sid: dg[g] for sid, g in ids.items() if g in dg}
+    last = {s: (17 if s < 2021 else 18) for s in SEASONS}
+    last[2026] = 11
+    tables = young_tables(SEASONS, scoring, players, last)
+    tppg = team_ppg(CACHE / "games.csv")
+    prows = prospect_rows(tables, players, draft, tppg)
+    full = {}
+    for s in SEASONS:
+        full[s] = season_table(s, last[s], scoring, players)
+    crows = pairs(full, players)
+    held = evaluate_prospect(prows, crows, [2023, 2024, 2025])
+    fitted = fit_prospect(prows, 2026)
+    won = {pos: m for pos, m in fitted.items()
+           if pos in held and held[pos]["par_p"] < held[pos]["par_c"]
+           and sum(1 for v in held[pos]["by_target"].values() if v["prospect"] <= v["carryover"]) >= 2}
+    params = json.loads(K.PARAMS_PATH.read_text())
+    params["prospect"] = {**won, "_meta": {"built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                           "rows": len(prows), "held_out": held, "features": K.PROSPECT_FEATURES}}
+    K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
+    L = ["# Keepers: prospects (rookies and second-year players)\n",
+         f"Built by `python scripts/keepers_fit.py prospect` ({time.strftime('%Y-%m-%d', time.gmtime())}). "
+         "Why: the carryover model is fitted on players with 4+ games and fantasy-relevant points, so a rookie "
+         "with one game (De'Zhaun Stribling, 2026) got next season's points from one zero-point game.\n",
+         "Rows: RB/WR/TE in their first or second NFL season with at least one game, season s → Weeks 1–14 "
+         f"points in s+1 ({len(prows)} rows, 2020–2025 → 2021–2026). Features: "
+         + ", ".join(K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES)
+         + ". Ridge on standardised features, data-policy weights on the target season.\n",
+         "## Held out (each target season predicted from earlier ones)\n",
+         "Keeper value is expected points above replacement, E[max(X − replacement, 0)], so the model is adopted on "
+         "its error in that quantity (points above replacement). Raw-points error is shown too: the prospect model "
+         "is a mean, worse on raw points (a skewed target with many zeros), but better at telling who will clear "
+         "replacement, which is what a keeper is for.\n",
+         "| Pos | Rows | Above-replacement error: prospect | carryover | Raw points MAE: prospect | carryover | RMSE: prospect | carryover | Seasons won (above repl.) |",
+         "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for pos in list(K.PROSPECT_POS) + ["all"]:
+        e = held.get(pos)
+        if not e:
+            continue
+        sw = sum(1 for v in e["by_target"].values() if v["prospect"] <= v["carryover"])
+        L.append(f"| {pos} | {e['n']} | {e['par_p']} | {e['par_c']} | {e['prospect']} | {e['carryover']} | "
+                 f"{e['rmse_p']} | {e['rmse_c']} | {sw} of {len(e['by_target'])} |")
+    L.append("\nAdopted for: " + (", ".join(won) if won else "none") + " (smaller above-replacement error pooled "
+             "and in at least 2 of 3 held-out seasons). Elsewhere the carryover stays.\n")
+    L.append("## Coefficients (all seasons)\n")
+    L.append("| Pos | " + " | ".join(["Intercept"] + [K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES]) + " | SD | n |")
+    L.append("|---|" + "---:|" * (len(K.PROSPECT_FEATURES) + 3))
+    for pos, m in fitted.items():
+        L.append(f"| {pos} | " + " | ".join(f"{m['coef'][k]:.2f}" for k in ["intercept"] + K.PROSPECT_FEATURES)
+                 + f" | {m['sd']:.0f} | {m['n']} |")
+    (ROOT / "reports" / "keepers_prospect.md").write_text("\n".join(L) + "\n")
+    print(json.dumps({"won": list(won), "held": {k: {x: v[x] for x in ("n", "prospect", "carryover", "few_n", "few_p",
+                                                                     "few_c", "rmse_p", "rmse_c", "par_p", "par_c")} for k, v in held.items()}}, indent=1))
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["prospect"]:
+        prospect_main()
+    else:
+        main()

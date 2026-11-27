@@ -1,0 +1,235 @@
+{
+ "cond_shares": {
+  "positions": {
+   "RB": {
+    "adopt": true,
+    "path": "sound",
+    "reasons": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "wins_or_ties": 6,
+    "pooled": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "cur": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "sub": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 1931
+    },
+    "full_check": true,
+    "full_check_why": [
+     "changes inputs/rows",
+     "z within 1 of a bar: pooled, 2026, targeted"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2022": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2023": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2024": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2025": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2026": {
+      "pct": 0.0,
+      "z": 0.0
+     }
+    }
+   },
+   "WR": {
+    "adopt": true,
+    "path": "sound",
+    "reasons": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "wins_or_ties": 6,
+    "pooled": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "cur": {
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "sub": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 3222
+    },
+    "full_check": true,
+    "full_check_why": [
+     "changes inputs/rows",
+     "z within 1 of a bar: pooled, 2026, targeted"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2022": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2023": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2024": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2025": {
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "2026": {
+      "pct": 0.0,
+      "z": 0.0
+     }
+    }
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "reasons": [
+     "pooled worse beyond noise (z -1.85)",
+     "2026 worse beyond noise (z -1.93)"
+    ],
+    "wins_or_ties": 2,
+    "pooled": {
+     "pct": -0.0014,
+     "z": -1.85
+    },
+    "cur": {
+     "pct": -0.0045,
+     "z": -1.93
+    },
+    "sub": {
+     "pct": 0.0003,
+     "z": 0.25,
+     "n": 1488
+    },
+    "full_check": true,
+    "full_check_why": [
+     "z within 1 of a bar: pooled, 2026"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": 0.0024,
+      "z": 1.36
+     },
+     "2022": {
+      "pct": -0.0018,
+      "z": -1.17
+     },
+     "2023": {
+      "pct": -0.0025,
+      "z": -1.68
+     },
+     "2024": {
+      "pct": -0.0038,
+      "z": -2.24
+     },
+     "2025": {
+      "pct": 0.0019,
+      "z": 0.96
+     },
+     "2026": {
+      "pct": -0.0045,
+      "z": -1.93
+     }
+    }
+   }
+  },
+  "all": {
+   "adopt": false,
+   "path": null,
+   "reasons": [
+    "pooled worse beyond noise (z -1.84)",
+    "2026 worse beyond noise (z -1.92)"
+   ],
+   "wins_or_ties": 2,
+   "pooled": {
+    "pct": -0.0003,
+    "z": -1.84
+   },
+   "cur": {
+    "pct": -0.0009,
+    "z": -1.92
+   },
+   "sub": {
+    "pct": 0.0001,
+    "z": 0.25,
+    "n": 6641
+   },
+   "full_check": true,
+   "full_check_why": [
+    "z within 1 of a bar: pooled, 2026"
+   ],
+   "seasons": {
+    "2021": {
+     "pct": 0.0004,
+     "z": 1.36
+    },
+    "2022": {
+     "pct": -0.0003,
+     "z": -1.17
+    },
+    "2023": {
+     "pct": -0.0004,
+     "z": -1.69
+    },
+    "2024": {
+     "pct": -0.0007,
+     "z": -2.24
+    },
+    "2025": {
+     "pct": 0.0003,
+     "z": 0.96
+    },
+    "2026": {
+     "pct": -0.0009,
+     "z": -1.92
+    }
+   }
+  },
+  "change": {
+   "add": [],
+   "remove": [],
+   "replace": {
+    "om_tsh": "om_tsh_c",
+    "om_csh": "om_csh_c",
+    "om_xtgt": "om_xtgt_c",
+    "om_xcar": "om_xcar_c",
+    "om_xpts": "om_xpts_c",
+    "om_xpts_imp": "om_xpts_imp_c"
+   },
+   "settings": {},
+   "override": null,
+   "post": null
+  },
+  "hypothesis": "shares from games played without the teammates out this week",
+  "target": "teammate_out",
+  "kind": "quick",
+  "date": "2026-11-27"
+ }
+}

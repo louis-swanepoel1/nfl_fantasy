@@ -117,7 +117,7 @@ class Contract(unittest.TestCase):
         for k in ("byes", "waivers", "trades", "keepers", "league_odds", "wrap", "matchup"):
             b.pop(k)
         out = SG.suggestions(b)
-        for t in ("byes", "waivers", "trades", "league", "wrap"):
+        for t in ("coming", "waivers", "trades", "league", "wrap"):
             self.assertEqual(out[t], [], t)
         self.assertTrue(out["week"])            # the lineup still has a close call
 
@@ -133,7 +133,7 @@ class Contract(unittest.TestCase):
     def test_at_most_three(self):
         b = board()
         b["byes"]["clashes"] = [{"week": w, "players": ["A B", "C D"]} for w in (13, 14, 15, 16)]
-        self.assertEqual(len(SG.suggestions(b)["byes"]), 3)
+        self.assertEqual(len(SG.suggestions(b)["coming"]), 3)
 
 
 class Week(unittest.TestCase):
@@ -169,7 +169,7 @@ class Week(unittest.TestCase):
 
 class Byes(unittest.TestCase):
     def test_single_bye_covered_and_playoffs(self):
-        out = SG.suggestions(board())["byes"]
+        out = SG.suggestions(board())["coming"]
         bye = next(x for x in out if x["kind"] == "bye")
         self.assertEqual(bye["text"], "Week 14: cover Pickens' bye")
         self.assertIn("Etienne projects 11.9", bye["why"])
@@ -180,7 +180,7 @@ class Byes(unittest.TestCase):
         b = board()
         b["byes"]["clashes"] = [{"week": 14, "players": ["George Pickens", "Ryan Flournoy"],
                                  "text": "Week 14: George Pickens, Ryan Flournoy share a bye"}]
-        out = SG.suggestions(b)["byes"]
+        out = SG.suggestions(b)["coming"]
         self.assertEqual(out[0]["text"], "Plan Week 14: Pickens and Flournoy share a bye")
         self.assertEqual(out[0]["priority"], 1)
         self.assertFalse(any(x["kind"] == "bye" and "14" in x["text"] for x in out))

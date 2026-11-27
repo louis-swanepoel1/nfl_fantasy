@@ -1164,8 +1164,36 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 c["importance"] = best
         return out
 
+    # ---- could spike: free agents whose role just changed (scripts/spikes.py) ----
+    spike_rows = []
+    try:
+        import spikes
+        qbc = {}
+        if getattr(inp, "matrix", None) is not None:
+            try:
+                import qb_context
+                qbc = qb_context.qb_context(inp.matrix, inp.season, wk)
+            except Exception:  # noqa: BLE001  (the new-QB sign is optional)
+                qbc = {}
+        tids = {r["player_id"] for r in rows[:10]}
+        mate_cache, cands = {}, []
+        for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
+            if stash or prof["pos"] not in SKILL:
+                continue
+            q = qbc.get(prof["team"] or "") or {}
+            mates = spikes.mates_out(ctx.cur, inp.sleeper_players, prof["team"], prof["pos"], wk, pid,
+                                     nflverse_team, mate_cache)
+            cands.append(spikes.candidate(pid, player_name(pid, sp), prof, ros, this,
+                                          inp.signals.get("trending", {}).get(pid), mates,
+                                          q.get("starter") if q.get("new_qb") else None, pid in tids,
+                                          availability(ctx, prof["team"], pid, tx, tm, now)))
+        spike_rows = spikes.rank(cands)
+    except Exception as e:  # noqa: BLE001  (display only)
+        inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
+
     out = {
         "timing": tm,
+        "spikes": spike_rows,
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,

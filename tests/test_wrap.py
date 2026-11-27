@@ -63,6 +63,47 @@ class Lessons(unittest.TestCase):
         self.assertEqual(wrap.lesson(self.row(pos="K"), 9, 2, None, None, None)["reason"], "variance")
 
 
+class Review(unittest.TestCase):
+    """Player review (owner, Nov 2026): expected vs actual by stat group, expected known before kickoff."""
+    PRIOR = [{"targets": 8, "receptions": 6, "receiving_yards": 80, "receiving_tds": 1, "carries": 0, "rushing_yards": 0, "rushing_tds": 0},
+             {"targets": 6, "receptions": 4, "receiving_yards": 40, "receiving_tds": 0, "carries": 1, "rushing_yards": 5, "rushing_tds": 0}]
+
+    def test_receiver(self):
+        row = {"exp_targets": 7.0, "snap4": 0.85, "om_td": 0.5}
+        box = {"targets": 11, "receptions": 9, "receiving_yards": 150, "receiving_tds": 2, "carries": 0}
+        rv = {x["k"]: x for x in wrap.review(row, box, self.PRIOR, 0.9, "WR", 12.0, 36.0)}
+        self.assertEqual(rv["Targets"]["exp"], 7.0)
+        self.assertEqual(rv["Targets"]["act"], 11)
+        self.assertEqual(rv["Targets"]["gap"], "up")
+        self.assertAlmostEqual(rv["Receptions"]["exp"], 7.0 * 10 / 14, places=1)   # expected targets x his catch rate so far
+        self.assertAlmostEqual(rv["Catch rate"]["exp"], 10 / 14, places=3)
+        self.assertAlmostEqual(rv["Yards per target"]["exp"], 120 / 14, places=1)
+        self.assertEqual(rv["TDs"]["exp"], 0.5)
+        self.assertEqual(rv["TDs"]["act"], 2)
+        self.assertEqual(rv["Snaps"]["fmt"], "pct")
+        self.assertIsNone(rv["Snaps"]["gap"])                    # 85% vs 90%: within 10 points
+        self.assertEqual(rv["Points"]["gap"], "up")
+        self.assertNotIn("Carries", rv)                          # a receiver without carries
+
+    def test_back_gets_carries_and_yards_per_touch(self):
+        prior = [{"targets": 3, "receptions": 2, "receiving_yards": 10, "carries": 17, "rushing_yards": 70,
+                  "receiving_tds": 0, "rushing_tds": 1}]
+        rv = {x["k"]: x for x in wrap.review({"exp_targets": 3.0, "om_xcar": 16.0}, {"targets": 2, "receptions": 2,
+              "receiving_yards": 12, "carries": 8, "rushing_yards": 20, "rushing_tds": 0}, prior, None, "RB", 14.0, 5.2)}
+        self.assertEqual((rv["Carries"]["exp"], rv["Carries"]["act"], rv["Carries"]["gap"]), (16.0, 8, "down"))
+        self.assertAlmostEqual(rv["Yards per touch"]["exp"], 80 / 20, places=1)
+        self.assertAlmostEqual(rv["Yards per touch"]["act"], 32 / 10, places=1)
+        self.assertNotIn("Snaps", rv)
+
+    def test_quarterback_and_kicker(self):
+        rv = wrap.review({}, {"passing_yards": 310, "passing_tds": 3, "passing_interceptions": 0, "rushing_yards": 4},
+                         [{"passing_yards": 220, "passing_tds": 1, "passing_interceptions": 1, "rushing_yards": 20}], None, "QB", 18.0, 27.0)
+        self.assertEqual([x["k"] for x in rv], ["Pass yards", "Pass TDs", "INTs", "Rush yards", "Points"])
+        self.assertEqual(rv[0]["gap"], "up")
+        self.assertEqual(wrap.review({}, {"fgm": 2}, [], None, "K", 8.0, 9.0), [])
+        self.assertEqual(wrap.review({}, None, [], None, "WR", 8.0, 0.0), [])    # inactive: no box score
+
+
 class Scenarios(unittest.TestCase):
     def test_swaps_find_the_best_bench_option_per_starter(self):
         slots = ["WR", "FLEX"]

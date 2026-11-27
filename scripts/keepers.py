@@ -39,6 +39,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS_PATH = ROOT / "data" / "keepers_params.json"
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+NO_KEEP = ("K", "DEF")   # never kept: a kicker or defense is streamed on waivers (owner, Nov 2026)
+NO_KEEP_WHY = "kickers and defenses aren't kept: stream them on waivers instead"
 FA_ROUND = 7
 MINUS = 1
 MAX_CONSECUTIVE = 2      # seasons in a row a player may be kept (the count follows him across teams)
@@ -141,11 +143,14 @@ def picks_owned(roster_ids, season: int, traded_picks: list[dict], rounds: int) 
 
 
 def keep_status(pid: str, roster_id: int, picks: list[dict], transactions: list[dict], season: int,
-                kept: dict | None = None, owned: dict | None = None) -> dict:
+                kept: dict | None = None, owned: dict | None = None, pos: str | None = None) -> dict:
     """{"round", "keepable", "why"} for keeping him next season on `roster_id`.
     kept: kept_by_season(...) for this season and earlier. owned: that roster's
     {round: picks held} next season (None = not checked). "round" is what he'd
-    cost even when he can't be kept (a trade partner may still hold that pick)."""
+    cost even when he can't be kept (a trade partner may still hold that pick).
+    pos: a K or DEF is never keepable (NO_KEEP)."""
+    if pos in NO_KEEP:
+        return {"round": None, "keepable": False, "why": NO_KEEP_WHY}
     rnd, why = keeper_cost(pid, roster_id, picks, transactions)
     if rnd is None:
         return {"round": None, "keepable": False, "why": why}
@@ -350,6 +355,34 @@ def project(pos: str, ppg: float, games: int, age: float | None, params: dict | 
     return max(mean, 0.0), m["sd"]
 
 
+# Prospects: first- and second-year RB/WR/TE (keepers_fit.py prospect; reports/keepers_prospect.md).
+PROSPECT_POS = ("RB", "WR", "TE")
+PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend"]
+PROSPECT_LABEL = {"ppg": "points a game", "games": "share of games played", "capital": "draft capital (log overall pick)",
+                  "rookie": "rookie season", "team_off": "team points a game vs league average",
+                  "trend": "last 4 games vs his season (role trend)"}
+UNDRAFTED_PICK = 260
+
+
+def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | None, rookie: bool,
+                      team_off: float | None) -> dict:
+    return {"ppg": ppg, "games": min(games, 17) / 17,
+            "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
+            "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0}
+
+
+def prospect_project(pos: str, feats: dict, params: dict | None = None) -> tuple[float, float] | None:
+    """Next season's Weeks 1-14 points for a young player from the prospect model, or None
+    where it isn't adopted for his position."""
+    params = params if params is not None else load_params()
+    m = (params.get("prospect") or {}).get(pos)
+    if not m or not isinstance(m, dict) or "coef" not in m:
+        return None
+    c = m["coef"]
+    mean = c["intercept"] + sum(c[k] * feats.get(k, 0.0) for k in PROSPECT_FEATURES)
+    return max(mean, 0.0), m["sd"]
+
+
 def pick_value(pick: float, params: dict | None = None) -> tuple[float, float, float]:
     """(value, 2.5%, 97.5%) points above replacement of the player taken at an overall pick."""
     params = params if params is not None else load_params()
@@ -401,10 +434,70 @@ def season_points(stats_by_week: dict, scoring: dict, sleeper_players: dict) -> 
             on = played(st) or (pos in ("DEF", "K") and (st.get("gp") or st.get("fga") or st.get("xpa")))
             if not on:
                 continue
-            x = out.setdefault(pid, {"pts": 0.0, "games": 0})
-            x["pts"] += score(st, scoring)
+            x = out.setdefault(pid, {"pts": 0.0, "games": 0, "w": []})
+            v = score(st, scoring)
+            x["pts"] += v
             x["games"] += 1
-    return {pid: {"ppg": x["pts"] / x["games"], "games": x["games"]} for pid, x in out.items() if x["games"]}
+            x["w"].append(v)
+    return {pid: {"ppg": x["pts"] / x["games"], "games": x["games"], "last4": sum(x["w"][-4:]) / len(x["w"][-4:])}
+            for pid, x in out.items() if x["games"]}
+
+
+# Prospect inputs (draft capital, team scoring), set once per build by build_board so the
+# keeper values on the League tab, the trade chart and waiver bids all use them.
+_PROSPECT: dict = {}
+
+
+def set_prospect_inputs(draft: dict | None, team_off: dict | None) -> None:
+    """draft: {Sleeper id: (draft year, overall pick)}; team_off: {nflverse team: points a game
+    this season minus the league average}."""
+    _PROSPECT.clear()
+    _PROSPECT.update({"draft": draft or {}, "team_off": team_off or {}})
+
+
+def draft_by_sleeper(db_playerids: Path) -> dict:
+    """{Sleeper id: (draft year, overall pick or None)} from DynastyProcess's db_playerids.csv."""
+    import csv
+    out = {}
+    if not db_playerids.exists():
+        return out
+    with db_playerids.open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            sid = r.get("sleeper_id")
+            if sid in (None, "", "NA") or r.get("draft_year") in (None, "", "NA"):
+                continue
+            try:
+                ovr = r.get("draft_ovr")
+                out[sid] = (int(float(r["draft_year"])), int(float(ovr)) if ovr not in (None, "", "NA") else None)
+            except ValueError:
+                continue
+    return out
+
+
+def team_ppg(games_csv: Path) -> dict:
+    """{season: {nflverse team: points a game}}, regular season, from nflverse's games.csv."""
+    import csv
+    from sources import nflverse_team
+    pts: dict = {}
+    if not games_csv.exists():
+        return {}
+    with games_csv.open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("game_type") != "REG" or r.get("home_score") in (None, "", "NA"):
+                continue
+            d = pts.setdefault(int(r["season"]), {})
+            d.setdefault(nflverse_team(r["home_team"]), []).append(float(r["home_score"]))
+            d.setdefault(nflverse_team(r["away_team"]), []).append(float(r["away_score"]))
+    return {s: {t: sum(v) / len(v) for t, v in d.items()} for s, d in pts.items()}
+
+
+def team_offense(games_csv: Path, season: int) -> dict:
+    """{team: points a game minus the league average} this season."""
+    tp = team_ppg(games_csv).get(season) or {}
+    if not tp:
+        return {}
+    avg = sum(tp.values()) / len(tp)
+    return {t: v - avg for t, v in tp.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -415,10 +508,23 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     ppg, games = (pts or {}).get("ppg", 0.0), (pts or {}).get("games", 0)
     age = age_next(sp, season + 1)
     proj, sd = project(pos, ppg, games, age, params)
+    basis = None
+    yr, ovr = (_PROSPECT.get("draft") or {}).get(pid, (None, None))
+    if pos in PROSPECT_POS and yr is not None and season - yr in (0, 1):
+        from sources import nflverse_team
+        toff = (_PROSPECT.get("team_off") or {}).get(nflverse_team(sp.get("team")))
+        pp = prospect_project(pos, prospect_features(ppg, games, (pts or {}).get("last4"), ovr, season == yr, toff),
+                              params)
+        if pp is not None:
+            proj, sd = pp
+            bits = ["rookie" if season == yr else "second season", f"pick {ovr}" if ovr else "undrafted"]
+            if toff is not None and abs(toff) >= 1:
+                bits.append(f"{sp.get('team') or 'his team'} scores {toff:+.1f} a game vs average")
+            basis = "Prospect model (" + ", ".join(bits) + ")"
     repl = (params.get("replacement") or {}).get(pos, 0.0)
     par = expected_par(proj - repl, sd)
     out = {"proj_pts": round(proj, 1), "par": round(par, 1), "ppg": round(ppg, 1), "games": games,
-           "age": round(age, 1) if age else None}
+           "age": round(age, 1) if age else None, **({"basis": basis} if basis else {})}
     if cost is None:
         return {**out, "value": None, "sd": None, "pick": None, "pick_value": None}
     pick = (cost - 1) * teams + (teams + 1) / 2
@@ -438,7 +544,7 @@ def player_rows(season: int, roster: dict, picks: list[dict], transactions: list
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         if pos not in POSITIONS:
             continue
-        st = keep_status(pid, roster["roster_id"], picks, transactions, season, kept, owned)
+        st = keep_status(pid, roster["roster_id"], picks, transactions, season, kept, owned, pos)
         v = player_value(pid, pos, sp, season_pts.get(pid), st["round"] if st["keepable"] else None,
                          season, teams, params)
         if st.get("needs_pick"):
@@ -456,6 +562,17 @@ def player_rows(season: int, roster: dict, picks: list[dict], transactions: list
                      **({"dynasty": dynasty[pid]} if dynasty and pid in dynasty else {})})
     rows.sort(key=lambda x: -(x["value"] if x["value"] is not None else -1e9))
     return rows
+
+
+def verdict(best: list[dict], rows: list[dict], keep: int = 2) -> str:
+    """One line: whom to keep, or "keep nobody" when no one beats the pick he costs."""
+    if not best:
+        top = max((x for x in rows if x.get("value") is not None), key=lambda x: x["value"], default=None)
+        return ("Keep nobody: no player is worth more than the pick he'd cost"
+                + (f" (closest: {top['name']}, {top['value']:+.0f})" if top else "") + ".")
+    names = " and ".join(x["name"] for x in best)
+    tail = "" if len(best) == keep else f"; nobody else beats his pick cost, so keep only {len(best)}"
+    return f"Keep {names}{tail}."
 
 
 def keepers_block(season: int, rosters: list[dict], picks: list[dict], transactions: list[dict],
@@ -513,6 +630,6 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
             x["cost_why"] += (f" ({rq['holders_text']}; {article(o)} {o} costs about {rq['cost']:.1f}, "
                               f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
                               f"{' — worth it' if x['reacquire']['worth'] else ''})")
-    return {"season": season + 1, "reacquire": re_, "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
+    return {"season": season + 1, "verdict": verdict(my_best, mine, keep), "reacquire": re_, "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
             "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}

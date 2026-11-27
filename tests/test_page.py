@@ -127,7 +127,7 @@ class Page(unittest.TestCase):
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "full", {"noLeague": True})
+        self.render(b, "full", {"noLeague": True, "views": [["coming", ["What you need", "Week by week", "Playoff opponents"]]]})
 
     def test_matrix_board(self):
         """A board built with the decision matrix: factor tables, chance of
@@ -145,6 +145,15 @@ class Page(unittest.TestCase):
         inp.matrix = object()
         inp.signals = {"experts": {"1": {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}}, "trending": {"20": 4100}}
         inp.wrap = json.loads((ROOT / "tests" / "data" / "wrap_week10.json").read_text())
+        # Player review (wrap.review): expected vs actual by stat group on a receiver.
+        inp.wrap["players"][3]["review"] = [
+            {"k": "Snaps", "exp": 0.81, "act": 0.64, "fmt": "pct", "gap": "down"},
+            {"k": "Targets", "exp": 7.4, "act": 11, "fmt": "n1", "gap": "up"},
+            {"k": "Receptions", "exp": 4.9, "act": 8, "fmt": "n1", "gap": "up"},
+            {"k": "Catch rate", "exp": 0.66, "act": 0.73, "fmt": "pct", "gap": None},
+            {"k": "Yards per target", "exp": 8.1, "act": 10.2, "fmt": "n1", "gap": "up"},
+            {"k": "TDs", "exp": 0.4, "act": 0, "fmt": "n1", "gap": None},
+            {"k": "Points", "exp": 12.0, "act": 19.2, "fmt": "n1", "gap": "up"}]
         inp.wrap["challengers"] = {
             "season": 2026, "week": 10, "rule": {"se_threshold": 2.0, "watch_se": 1.0, "min_gain_pct": 0.5,
                                                  "min_weeks": 4, "recent_weeks": 4},
@@ -159,7 +168,10 @@ class Page(unittest.TestCase):
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "matrix + wrap", {"tabs": [["Wrap", ["Scorecard", "Challengers", "Model suggestions"]]]})
+        self.render(b, "matrix + wrap", {"views": [["wrap", ["Player review", "Scorecard", "Challengers", "Model suggestions"]]],
+                                         "text": {"#wrap #review": ["Player review", "Targets", "Yards per target", "Catch rate"],
+                                                  "#about": ["How players are ranked", "Accuracy against Sleeper"]},
+                                         "notext": {"#wrap": ["Sleeper error"]}})
 
     def test_matchup_board(self):
         """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""
@@ -215,8 +227,8 @@ class Page(unittest.TestCase):
                                     "best": [{"id": "x", "name": "Jaxon Smith-Njigba", "pos": "WR", "cost_round": 6,
                                               "value": 108.7}]} for r in range(1, 13)]}
         self.render(b, "matchup + league", {
-            "week": ["Matchup vs"], "tabs": [["League", ["Playoff odds", "Your remaining weeks", "Keepers for"]]],
-            "count": {"#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 3, "#league table.keep tr.me": 2,
+            "views": [["league", ["Playoff odds", "Your remaining weeks", "Keepers for"]]],
+            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 3, "#league table.keep tr.me": 2,
                       "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
         html = (ROOT / "index.html").read_text()
@@ -278,14 +290,31 @@ class Page(unittest.TestCase):
                                               "start_def": "WAS", "week_pts": 9.1}],
                                 "notes": ["Sleeper processes claims from the highest bid down; once the drop player is gone, "
                                           "the remaining claims with that drop fail."]}
-        priced = sum(1 for p in b["players"] if p.get("sleeper_pts") is not None)
+        b["waivers"]["spikes"] = [
+            {"player_id": "31", "name": "Jack Bech", "pos": "WR", "team": "LV", "score": 0.91, "codes": ["snap", "mate_out", "trending"],
+             "reasons": ["Snap share 72% last game, up from 51%", "Brock Bowers (24% of the targets) is out", "4,100 Sleeper adds in 24h"],
+             "why": "Snap share 72% last game, up from 51%; 2 more signs",
+             "history": "Players with this sign beat their level over the next 4 games 70% of the time",
+             "ros": 8.4, "this_week": 9.1, "trending": 4100, "is_target": False,
+             "availability": {"status": "waivers", "clears_sast": "Wed 25 Nov 17:06"}},
+            {"player_id": "32", "name": "A Very Long Name Indeed-Hyphenated", "pos": "RB", "team": "NYG", "score": 0.66,
+             "codes": ["usage"], "reasons": ["41% of the carries in his last two games, up from 22%"],
+             "why": "41% of the carries in his last two games, up from 22%",
+             "history": "Players with this sign beat their level over the next 4 games 65% of the time", "ros": 6.1,
+             "this_week": 7.0, "trending": None, "is_target": True, "availability": {"status": "free_agent"}}]
         self.render(b, "plan + qb + accuracy", {
-            "tabs": [["Waivers", ["Your moves", "Targets"]]],
+            "views": [["waivers", ["Best adds", "Your moves", "Could spike"]]],
             "count": {"#waivers .plan-step": 3, "#waivers .plan-step.fallback": 1, "#week .qbm": 1,
                       "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
-                      "#week #compare .pts small": priced, "#week #compare .span u": 1},
-            "text": {"#week #compare": ["Lineup vs bench", "Close call", "WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
-                                        "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far", "Slp "],
+                      "#week #compare .span u": 1, "#waivers #adds details.row": 2, "#waivers #spikes details.row": 2,
+                      "#waivers #adds .verdict": 2},
+            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp"]},
+            "text": {"#week #compare": ["Lineup vs bench", "Close call"],
+                     "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
+                                           "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
+                     "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
+                     "#waivers #spikes": ["Could spike", "Jack Bech", "Snap share 72% last game, up from 51%",
+                                          "beat their level over the next 4 games 70% of the time"],
                      "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
@@ -306,20 +335,22 @@ class Page(unittest.TestCase):
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
 
     def test_trades_board(self):
-        """The Trades tab: offers for each target with the picks filter, ideas, keepers,
-        the value chart (search, sort, position filter) and past trades."""
+        """The Trades tab without the trade tools: the chart search leads ("Find a trade player"), up to 3
+        suggested trades, a watch list (config trade_targets; top 3 offers each), the chart and past trades."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         b["trades"] = trades_block(b["team"]["roster_id"])
         self.render(b, "trades", {
-            "tabs": [["Trades", ["How trades are valued"]]],
-            "count": {"#trades .offer": 7, "#trades details.tgt": 2, "#trades .kp": 3, "#trades #tc-body tr.pr": 60,
-                      "#trades #tc-body tr.me": 2, "#trades .offer .chip.good": 3, "#trades .offer .chip.warn": 1,
-                      "#trades #trade-chart .tile": 14},
-            "text": {"#trades": ["Caleb Douglas", "owned by Skattle Ranch", "Favours you", "Favours them", "Even",
-                                 "You give", "You get", "2027 round 9", "15 FAAB", "this season −3.8 · keeper +13.4",
-                                 "points over replacement", "Week 12 deadline", "not keepable in 2027", "Round 6",
-                                 "keep rd 10", "With Hail Murray", "$1 is worth 0.12", "Favoured Skattle Ranch by 11.2"]}})
+            "views": [["trades", ["Find a trade player", "Suggested trades", "Your watch list", "Past trades"]]],
+            "count": {"#trades .offer": 6, "#trades details.tgt": 2, "#trades #tc-body tr.pr": 60,
+                      "#trades #tc-body tr.me": 2, "#trades .offer .chip.good": 2,
+                      "#trades #trade-chart .tile": 14, "#trades #trade-ideas .offer": 2},
+            "text": {"#trades": ["Caleb Douglas", "owned by Skattle Ranch", "Leans to you", "Fair",
+                                 "You give", "You get", "2027 round 9", "15 FAAB", "Needs a pick", "deadline",
+                                 "not keepable in 2027", "keep rd 10", "With Hail Murray", "$1 is worth 0.12",
+                                 "Favoured Skattle Ranch by 11.2"],
+                     "#about": ["Value = rest-of-season points over replacement"]},
+            "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them"]}})
 
     def test_trade_tools_board(self):
         """Suggested trades, the search box and the analyser (board.trades from a real
@@ -336,7 +367,9 @@ class Page(unittest.TestCase):
         n = min(3, len(blk["suggested"]))
         self.render(b, "trade tools", {
             "count": {"#trade-suggest .offer": n, "#trade-tools [data-tt-load]": n},
-            "text": {"#trade-tools": ["Suggested trades", "Find a trade for", "Analyse an offer", "Analyse this trade"]}})
+            "text": {"#trade-tools": ["Suggested trades", "Find a trade player", "Analyse an offer", "Analyse this trade"]}})
+        # Suggested trades are fair (trade_tools.fair): every one is "even" by both sides' gains.
+        self.assertTrue(all(o["fav"] == "even" for o in blk["suggested"]), blk["suggested"])
 
     def test_trades_sparse_board(self):
         """A trades block missing optional keys still draws (no chart, keepers, ideas or notes)."""
@@ -352,9 +385,9 @@ class Page(unittest.TestCase):
                                          "text": {"#trades": ["Caleb Douglas", "No offer we'd suggest", "With Roster 7"]}})
 
     def test_suggestions_board(self):
-        """"What I'd do" cards: three long suggestions on every tab, with the matchup card,
+        """Suggestions cards: three long suggestions on every view, with the matchup card,
         a waiver plan and the Trades tab's deadline flag, still leave the lineup comparison,
-        Your moves and the trade offers on the first screen; a tab without suggestions has no card."""
+        the ranked adds and the trade search on the first screen; a view without suggestions has no card."""
         import suggestions as SG
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -373,14 +406,15 @@ class Page(unittest.TestCase):
                     "so check the news before that kickoff and swap if he's limited.")
         three = [{"text": "Trade for a 2027 6th to keep Caleb Williams-Longname Junior today",
                   "why": long_why, "priority": p, "kind": "test"} for p in (1, 2, 3)]
-        b["suggestions"] = {t: list(three) for t in ("week", "byes", "waivers", "trades", "league")}
+        b["suggestions"] = {t: list(three) for t in ("week", "coming", "waivers", "trades", "league")}
         b["suggestions"]["wrap"] = []
         self.render(b, "suggestions", {
-            "tabs": [["League", ["Playoff odds"]]],
+            "views": [["league", ["Playoff odds"]]],
             "count": {".sugg": 5, ".sugg details.sg": 15, ".sugg .sg.p1": 5, "#wrap .sugg": 0},
-            "text": {"#sugg-week": ["What I'd do", "Trade for a 2027 6th", "Do now:"]}})
+            "text": {"#sugg-week": ["Suggestions", "Trade for a 2027 6th", "Do now:"]},
+            "notext": {"body": ["What I'd do"]}})
         b["suggestions"] = real
-        self.render(b, "suggestions (computed)", {"tabs": [["League", ["Playoff odds"]]]})
+        self.render(b, "suggestions (computed)", {"views": [["league", ["Playoff odds"]]]})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
