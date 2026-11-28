@@ -104,6 +104,11 @@ Broken into tasks:
 - [x] Weekly research queue: ideas collect in §3, and one agent runs them each Tuesday after the games.
 
 ## 3. Research queue (run weekly)
+- [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
+  - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
+  - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
+  - To test: tier the opposing new starter by prior quality using draft capital and college production (and the qb_quality prior by draft round): high pick or prospect, mid, career backup or late pick. Test DEF points, sacks and INTs by tier, rolling origin, on every new-starter game 2020–26, under both adoption paths.
+  - Apply it generally to every defense and every QB change, not to named players.
 - [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
 - [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
   - college production: dominator rating, breakout age, yards per route run;

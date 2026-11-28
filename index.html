@@ -753,6 +753,14 @@ function renderWeek(b) {
   const sumStart = lineup.reduce((s, l) => s + ptsOf(P[l.player_id]), 0);
   note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
+  // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
+  // the ones that touch my players first.
+  const qcs = (b.qb_changes || []).filter(c => c && !c.played)
+    .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
+  const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
+    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${esc(c.old || "?")} → <b>${esc(c.new || "?")}</b>
+      ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
+      ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
@@ -773,7 +781,7 @@ function renderWeek(b) {
   const ahead = C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
-  document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week) + compare + swapCard + ahead;
+  document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week) + compare + qbAlert + swapCard + ahead;
 }
 
 function playerDetail(p) {
@@ -1012,12 +1020,7 @@ function addsCard(w) {
     ${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
 }
 
-// Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
-function spikesCard(w) {
-  const S = (w.spikes || []).filter(Boolean);
-  if (!S.length) return fold("Players to gamble on", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
-  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
-  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.map(x => `
+const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}</span>
         <span class="meta">${esc(x.team || "")} · ${esc(x.why || "")}</span></span>
@@ -1025,7 +1028,13 @@ function spikesCard(w) {
       <div class="rowbody"><ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
-          <div class="tile"><b>${x.availability && x.availability.status === "free_agent" ? "Free" : esc(runShort((x.availability || {}).clears_sast || "–"))}</b><span>Claimable</span></div></div></div></details>`).join("")}</div></section>`;
+          <div class="tile"><b>${x.availability && x.availability.status === "free_agent" ? "Free" : esc(runShort((x.availability || {}).clears_sast || "–"))}</b><span>Claimable</span></div></div></div></details>`;
+// Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
+function spikesCard(w) {
+  const S = (w.spikes || []).filter(Boolean);
+  if (!S.length) return fold("Players to gamble on", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
+  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
+  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
 }
 
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
