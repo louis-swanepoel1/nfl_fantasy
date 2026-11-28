@@ -1044,7 +1044,7 @@ function decidedLine(P, w) {
   const head = P.decided === "won" ? "No moves needed this week: you've as good as won"
     : P.decided === "lost" ? "No moves can save this week" : "Some moves left out";
   const fut = (P.steps || []).length ? " Moves below are for later weeks." : "";
-  return `<div class="flag info"><b>${head}.</b>${nn.length ? ` Left out: ${nn.map(s => esc((s.add || {}).name || "?")).join(", ")} (${esc(nn[0].not_needed || "")}).` : ""}${fut}</div>`;
+  return `<div class="flag info"><b>${head}.</b>${nn.length ? ` Skipped: ${nn.map(s => esc((s.add || {}).name || "?")).join(", ")} (${esc(nn[0].not_needed || "")}).` : ""}${fut}</div>`;
 }
 
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.

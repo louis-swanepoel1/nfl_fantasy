@@ -617,6 +617,25 @@ def league_odds(b: dict) -> list[dict]:
     if s0 and s0.get("playoff_if_win") is not None and s0.get("playoff_if_lose") is not None:
         d = s0["playoff_if_win"] - s0["playoff_if_lose"]
         opp = s0.get("opponent_name") or f"Roster {s0.get('opponent')}"
+        m = b.get("matchup") or {}
+        wp = s0.get("win_prob")
+        if s0.get("week") == b.get("week") and m.get("win_prob") is not None:
+            wp = m["win_prob"]          # this week's live odds, not the season simulation's
+            s0 = {**s0, "win_prob": wp}
+        if wp is not None and (wp >= 0.98 or wp <= 0.02):
+            # Decided (stakes.decided): say so, and point at the next week that matters.
+            won = wp >= 0.5
+            then = s0["playoff_if_win"] if won else s0["playoff_if_lose"]
+            nxt = next((x for x in sw[1:] if x.get("playoff_if_win") is not None
+                        and x["playoff_if_win"] - (x.get("playoff_if_lose") or 0) >= 0.15), None)
+            why = (f"{pct(wp)} to win: playoffs about {pct(then)} after it ({pct(me.get('playoff_prob'))} before it, "
+                   f"#{me.get('rank_now', '?')})")
+            if nxt:
+                why += (f". Next big one: Week {nxt.get('week')} vs "
+                        f"{nxt.get('opponent_name') or 'Roster ' + str(nxt.get('opponent'))} "
+                        f"(playoffs {pct(nxt['playoff_if_win'])} with a win, {pct(nxt['playoff_if_lose'])} with a loss)")
+            return [item(f"Week {s0.get('week')} vs {opp}: {'as good as won' if won else 'as good as lost'}",
+                         why, 2, "swing")]
         big = max(sw, key=lambda s: (s.get("playoff_if_win") or 0) - (s.get("playoff_if_lose") or 0))
         text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 else
                 f"Week {s0.get('week')} vs {opp} swings your playoff odds")

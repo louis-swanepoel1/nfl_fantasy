@@ -323,6 +323,16 @@ class League(unittest.TestCase):
         self.assertEqual(k["text"], "Keepers for 2027: Buccaneers (rd 7)")
         self.assertIn("with a 6th traded back, Williams too", k["why"])
 
+    def test_decided_week_is_not_a_must_win(self):
+        """Owner, 28 Nov: This week said 100% to win while League said 'must-win, 46% to win'.
+        The current week uses the live matchup odds, and a decided week says so (won or lost)."""
+        for wp, word in ((0.999, "as good as won"), (0.01, "as good as lost")):
+            b = board()
+            b["matchup"]["win_prob"] = wp
+            out = SG.suggestions(b)["league"]
+            self.assertEqual(out[0]["text"], f"Week 12 vs Joshank Redemption: {word}")
+            self.assertNotIn("must-win", " ".join(x["text"] for x in out))
+
     def test_no_swing(self):
         b = board()
         b["league_odds"].pop("swing")

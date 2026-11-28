@@ -296,8 +296,8 @@ def prune_plan(board: dict) -> None:
         if future_value(s, week) or abs(week_help(board, pts or 0.0)) >= MIN_HELP:
             keep.append(s)
         else:
-            s["not_needed"] = (f"Only helps this week ({(pts or 0):+.1f} pts), and this week is decided: "
-                               f"{round(100 * (m.get('win_prob') or 0))}% to win"
+            s["not_needed"] = (f"{(pts or 0):+.1f} pts, this week only: "
+                               f"{round(100 * (m.get('win_prob') or 0))}% to win either way"
                                + (f", {round(100 * m['beat_median_prob'])}% to top the median"
                                   if m.get("beat_median_prob") is not None else ""))
             gone.append(s)
