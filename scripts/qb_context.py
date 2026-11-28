@@ -395,6 +395,54 @@ def context_for(U) -> QBContext:
     return _CACHE[key]
 
 
+SEVERITY = {"Questionable": 1, "Doubtful": 2, "Out": 3, "IR": 3, "PUP": 3, "Sus": 3, "Suspended": 3}
+
+
+def sleeper_status(st: str | None) -> str | None:
+    """Sleeper's injury status in the report's terms ("Out (Coach's Decision)" -> "Out", "NA" -> None)."""
+    if not st:
+        return None
+    st = st.split(" (")[0].strip()
+    return st if st in SEVERITY else None
+
+
+def apply_live_status(ctx: QBContext, season: int, week: int, statuses: dict[str, str | None]) -> list[dict]:
+    """Live boards: Sleeper's current QB statuses ({gsis: status}) merged into the week's
+    report statuses. The nflverse report lags (out Wednesday to Friday) and game-day news and
+    inactives reach Sleeper first, so the more serious of the two counts. The expected starter,
+    and everything built on it (his receivers' QB volume and catch rate in own_model, the
+    QB-downgrade layer, qb_avail's chance of playing), follows on the same build.
+    Returns [{"gsis", "report", "sleeper"}] for statuses Sleeper made more serious."""
+    changed = []
+    for g, st in statuses.items():
+        new = sleeper_status(st)
+        old = ctx.status.get((season, week, g))
+        if new and SEVERITY[new] > SEVERITY.get(old, 0):
+            ctx.status[(season, week, g)] = new
+            changed.append({"gsis": g, "report": old, "sleeper": new})
+    if changed:
+        for k in [k for k in ctx._starter if k[1] == season and k[2] == week]:
+            del ctx._starter[k]
+    return changed
+
+
+def apply_live(U, season: int, week: int, sleeper_players: dict) -> list[dict]:
+    """apply_live_status from Sleeper's player table (QBs only, mapped to gsis ids)."""
+    from sources import nflverse_team
+    sts, meta = {}, {}
+    for sid, sp in (sleeper_players or {}).items():
+        if sp.get("position") == "QB" and sp.get("team"):
+            g = U.id_map.get(sid)
+            if g:
+                sts[g] = sp.get("injury_status")
+                meta[g] = {"team": nflverse_team(sp["team"]), "name": sp.get("full_name") or g}
+    out = [{**c, **meta.get(c["gsis"], {})} for c in apply_live_status(context_for(U), season, week, sts)]
+    seen = getattr(U, "qb_live_changes", {})
+    seen[(season, week)] = seen.get((season, week), []) + out   # applying twice adds nothing
+    U.qb_live_changes = seen
+    return out
+
+
 def qb_context(U, season: int, week: int) -> dict[str, dict]:
     """Expected QB situation for every team playing in (season, week), keyed by nflverse team."""
     ctx = context_for(U)

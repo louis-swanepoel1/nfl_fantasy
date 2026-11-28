@@ -289,10 +289,10 @@ def game_weather(game: dict, live: bool) -> dict:
     return {"wind": 8.0, "temp_f": 55.0, "rain_mm": 0.0, "source": "default"}
 
 
-def sleeper_week_proj(f: Fetcher, season: int, week: int) -> dict[str, dict]:
+def sleeper_week_proj(f: Fetcher, season: int, week: int, live: bool = False) -> dict[str, dict]:
     from actuals import week_projections
     try:
-        return week_projections(f, season, week)
+        return week_projections(f, season, week, live=live)
     except Exception:  # noqa: BLE001
         return {}
 

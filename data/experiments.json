@@ -16,6 +16,14 @@
     {"name": "form_drop_ppg", "hypothesis": "removal example: season points a game adds nothing beyond the shares", "status": "done",
      "change": {"remove": ["om_ppg", "om_ppg_prev"]}},
     {"name": "form_ewp3", "hypothesis": "exponentially weighted points (half-life 3) beside the level", "status": "done",
-     "change": {"add": ["om_ewp3"]}}
+     "change": {"add": ["om_ewp3"]}},
+    {"name": "te_plain_components", "positions": ["TE"], "hypothesis": "Warren vs Okonkwo (28 Nov 2026): TE's QB-specific team volume and catch rate (_q components, the TE-only QB catch-rate adjustment) mis-rate TEs; use the plain availability-adjusted components", "target": "qb_change", "status": "dropped",
+     "change": {"replace": {"om_xtgt_q": "om_xtgt", "om_xcar_q": "om_xcar", "om_xpts_q": "om_xpts", "om_xpts_imp_q": "om_xpts_imp"}}},
+    {"name": "te_no_xpts", "positions": ["TE"], "hypothesis": "TE's ridge puts a negative weight on component points (om_xpts_q) against a large positive one on expected targets: collinear; drop the points components", "status": "dropped",
+     "change": {"remove": ["om_xpts_q", "om_xpts_imp_q"]}},
+    {"name": "te_no_xtgt", "positions": ["TE"], "hypothesis": "the same collinearity, the other way: keep component points, drop expected targets", "status": "dropped",
+     "change": {"remove": ["om_xtgt_q"]}},
+    {"name": "te_cq_components", "positions": ["TE"], "hypothesis": "TE on the conditional shares with the QB adjustment, as WR and RB (_cq): a teammate out and a QB change together", "status": "dropped",
+     "change": {"replace": {"om_csh": "om_csh_c", "om_tsh": "om_tsh_c", "om_xtgt_q": "om_xtgt_cq", "om_xcar_q": "om_xcar_cq", "om_xpts_q": "om_xpts_cq", "om_xpts_imp_q": "om_xpts_imp_cq"}}}
   ]
 }

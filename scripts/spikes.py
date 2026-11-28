@@ -41,6 +41,14 @@ RATE = {
     "new_qb": {"RB": 0.50, "WR": 0.52, "TE": 0.50},
 }
 MAX_ROWS = 6
+# A key teammate out (his share of the targets / carries over the last four team games)
+# always surfaces up to KEY_PER_MATE free agents who gain, beyond MAX_ROWS (at most
+# MAX_KEY_ROWS more, the biggest roles out first). A WR1 out moves +28% targets to the WR2 and +15% to the TE1
+# (reports/own_model.md), but who is "WR2" among free agents isn't clear, so it is the ones
+# our projection this week rates best.
+KEY_SHARE = {"WR": 0.20, "TE": 0.20, "RB": 0.40}
+KEY_PER_MATE = 3
+MAX_KEY_ROWS = 12
 
 
 def _healthy(games: list[dict]) -> list[dict]:
@@ -107,9 +115,23 @@ def score(trig: list[dict], trending: int | None) -> float:
     return round(s, 3)
 
 
+def key_mates(c: dict) -> list[dict]:
+    """His teammates out who held a key role (KEY_SHARE of the targets or carries)."""
+    pos = c.get("pos")
+    if pos not in KEY_SHARE:
+        return []
+    return [m for m in c.get("mates_out") or [] if (m.get("share") or 0) >= KEY_SHARE[pos]]
+
+
 def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
     """Ranked "could spike" rows: only candidates with at least one trigger beyond
-    trending alone (unless trending is all there is), best first."""
+    trending alone (unless trending is all there is), best first.
+
+    A key teammate out always surfaces the players who gain: for each teammate with
+    KEY_SHARE+ of the role listed out, the KEY_PER_MATE free agents at his position group
+    with the best projection this week (which already carries his vacated targets or
+    carries) are kept even when stacked signs rank others higher (Week 12 of 2026: a WR1 out,
+    and his free-agent teammates were cut by the six-row limit)."""
     rows = []
     for c in cands or []:
         trig = triggers(c)
@@ -128,9 +150,33 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
                         if lead.get("rate") else "No history to test market interest alone"),
             "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": c.get("this_week"), "trending": c.get("trending"),
             "is_target": bool(c.get("is_target")), "availability": c.get("availability"),
+            "key_mate_out": None,
         })
     rows.sort(key=lambda r: (-r["score"], -(r["ros"] or 0.0)))
-    return rows[:n]
+    # Key teammate out: the beneficiaries, best projection this week first, per (team, teammate).
+    by_id = {r["player_id"]: r for r in rows}
+    groups: dict = {}
+    for c in cands or []:
+        for m in key_mates(c):
+            grp = "RB" if c["pos"] == "RB" else "REC"
+            groups.setdefault((c.get("team"), m["name"], grp), (m["share"], []))[1].append(c)
+    keep = []
+    # The biggest roles out first (a 55% back before a 25% receiver), then team and name.
+    for (team, mate, _), (_, cs) in sorted(groups.items(), key=lambda kv: (-kv[1][0], kv[0][0] or "", kv[0][1])):
+        cs.sort(key=lambda c: -((c.get("this_week") or 0.0) + 1e-3 * (c.get("ros") or 0.0)))
+        for c in cs[:KEY_PER_MATE]:
+            r = by_id.get(c.get("id"))
+            if r is None:
+                continue
+            m = next(x for x in key_mates(c) if x["name"] == mate)
+            r["key_mate_out"] = {"name": mate, "share": m["share"], "status": m.get("status")}
+            if r not in keep:
+                keep.append(r)
+    out = rows[:n]
+    for r in keep:
+        if r not in out and len(out) < n + MAX_KEY_ROWS:
+            out.append(r)
+    return out
 
 
 def team_shares(d, team: str, week: int) -> dict:

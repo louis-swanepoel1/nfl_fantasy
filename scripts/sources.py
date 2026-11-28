@@ -69,6 +69,10 @@ class Fetcher:
         self.cache_dir = cache_dir
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.refreshed: dict[str, dict] = {}
+        # {Sleeper id: {"injury_status", "injury_body_part"}} fresher than /players/nfl (fetched
+        # once a day): live builds fill it from this week's projection files
+        # (actuals.live_statuses), so team news and inactives reach the next build.
+        self.status_overlay: dict[str, dict] = {}
 
     # ---- Sleeper -------------------------------------------------------
     def sleeper(self, path: str):
@@ -91,7 +95,11 @@ class Fetcher:
             path.write_bytes(body)
             fetched = _now()
         self.refreshed["Sleeper players"] = {"fetched_at": iso(fetched)}
-        return json.loads(path.read_text())
+        players = json.loads(path.read_text())
+        for pid, st in self.status_overlay.items():
+            if pid in players:
+                players[pid].update(st)
+        return players
 
     def sleeper_root_cached(self, path: str, max_age: float):
         """Sleeper endpoints outside /v1 (weekly stats and projections)."""

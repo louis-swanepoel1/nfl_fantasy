@@ -2,17 +2,61 @@ name: Build board and deploy Pages
 
 on:
   schedule:
-    # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST). Every 3 hours
-    # Thursday to Monday at :10 past 01, 04, ... 22 UTC, which puts a build about an
-    # hour after each waiver run (16:10 UTC) and one every morning (04:10 UTC =
-    # 06:10 SAST). Tuesday and Wednesday: the morning build and one an hour after
-    # Wednesday's main run. 44 builds a week (was 42).
-    - cron: "10 1-22/3 * * 0,1,4,5,6"
-    - cron: "10 4,16 * * 2,3"
+    # All times UTC (cron days are UTC days). US daylight time has ended, so ET + 5h.
+    # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST).
+    #
+    # Regular builds (minute 10), where news lands rather than every 3 hours, to fit the
+    # free Actions minutes (private repo: 2,000 a month):
+    #   04:10 every day       morning build (06:10 SAST)
+    #   16:10 Mon-Sat         an hour after each waiver run (Sunday's comes with the early window)
+    #   01:10 Thu, Sat, Sun   the previous US evening's practice reports and final statuses
+    #   22:10 Thu, Fri, Sat   that day's practice report (Friday: final game statuses)
+    #
+    # Team-news windows (any minute but 10; the gate job decides, scripts/ci_gate.py).
+    # Inactives come out ~90 minutes before kickoff; a build must start after them and
+    # finish before kickoff. Measured Nov 2026: a scheduled build job takes 4-7.5 minutes
+    # (21-32 when the weekly wrap rebuilds, which the fast path skips), deploy ~0.5; GitHub
+    # started scheduled runs 5-160 minutes late (median ~60) and ran only 5 of 18. So each
+    # window has a cron every 15 minutes from inactives + 8 to kickoff - 22: the first that
+    # runs in time builds on the fast path, the rest stop in the gate (~1 billed minute).
+    #   Sun early 18:00              inactives 16:30         crons 16:38 ... 17:38
+    #   Sun late 21:05 and 21:25     inactives 19:35, 19:55  crons 20:08 ... 21:08
+    #   Sun night 01:20 Mon          inactives 23:50         crons 23:58, 00:08 ... 00:53
+    #   Mon / Thu night 01:15        inactives 23:45         crons 23:53, 00:08 ... 00:53
+    #   2026 specials: Sat 19 Dec (22:00, 01:20) and Fri 25 Dec (18:00, 21:30, 01:15)
+    # A week: 19 regular builds (~7 billed minutes each, plus ~2 wrap rebuilds of ~20) and
+    # 5 windows (~8 for the build + ~4 gate stops): ~250 minutes if every cron ran (~1,080 a
+    # month, against ~1,900 for the old 44 builds), leaving ~900 for pushes and pull requests.
+    - cron: "10 4 * * *"
+    - cron: "10 16 * * 1-6"
+    - cron: "10 1 * * 0,4,6"
+    - cron: "10 22 * * 4,5,6"
+    - cron: "38,53 16 * * 0"
+    - cron: "8,23,38 17 * * 0"
+    - cron: "8,23,38,53 20 * * 0"
+    - cron: "8 21 * * 0"
+    - cron: "58 23 * * 0"
+    - cron: "53 23 * * 1,4"
+    - cron: "8,23,38,53 0 * * 1,2,5"
+    - cron: "38,53 20 19 12 *"
+    - cron: "8,23,38 21 19 12 *"
+    - cron: "58 23 19 12 *"
+    - cron: "8,23,38,53 0 20 12 *"
+    - cron: "38,53 16 25 12 *"
+    - cron: "8,23,38 17 25 12 *"
+    - cron: "8,23,38,53 20 25 12 *"
+    - cron: "8 21 25 12 *"
+    - cron: "53 23 25 12 *"
+    - cron: "8,23,38,53 0 26 12 *"
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      fast:
+        description: "Fast path (weekly wrap from the cache), e.g. for a team-news build"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,8 +68,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  # Team-news crons only (minute other than 10): build only inside a window that no other
+  # build has covered yet (scripts/ci_gate.py). Everything else skips this job.
+  gate:
+    if: github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 ')
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+      fast: ${{ steps.gate.outputs.fast }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_gate.py
+
+  build:
+    needs: gate
+    if: ${{ !cancelled() && (needs.gate.result == 'skipped' || needs.gate.outputs.build == 'true') }}
+    runs-on: ubuntu-latest
+    env:
+      # Fast path (team-news windows): the weekly wrap comes from the cache whatever its age.
+      FAST_BUILD: ${{ (needs.gate.outputs.fast == 'true' || inputs.fast) && '1' || '0' }}
     permissions:
       contents: write   # the prediction ledger is pushed to the "ledger" branch
       pages: write
@@ -41,7 +110,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model tests.test_team_news -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -117,7 +186,8 @@ jobs:
 
   deploy:
     # Only main deploys; pull requests run the same build and tests.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # (Explicit result check: a skipped gate job would otherwise skip this one too.)
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
     environment:
