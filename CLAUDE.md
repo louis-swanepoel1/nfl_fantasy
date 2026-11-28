@@ -24,7 +24,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - Undrafted players cost round 7. First-rounders can't be kept.
   - Without his round's pick (traded away), he can't be kept, unless I trade back for that pick.
   - K and DEF are never keepers. "Keep nobody" is a valid verdict when nobody beats his pick cost.
-  - Young WR and TE are valued on a prospect model (`keepers_fit.py prospect`, `reports/keepers_prospect.md`): draft capital, team scoring and role trend. It's adopted on error in points above replacement, the unit keeper value uses.
+  - Young WR and TE are valued on a prospect model (`keepers_fit.py prospect`, `reports/keepers_prospect.md`): draft capital, team scoring, role trend and opportunity share (targets + carries of the team's, season and last 4; added 28 Nov 2026, `reports/research_2026_11_28.md`). It's adopted on error in points above replacement, the unit keeper value uses.
 - **Config:** `config.json` holds the league id, my roster id (11, "Questionable at Best") and my `goals` weights.
 
 ## The objective and the model
@@ -34,6 +34,8 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - A position moves to our own model when it passes `own_model.switch_verdict`, or on a written owner override in `data/own_switch.json`.
   - Today QB and DEF are switched by the rule and TE by override. RB, WR and K stay on the matrix; WR is the next candidate.
   - Where Sleeper's projection is 3+ points above ours, only ~36–41% score under our median at TE, WR and RB alike (`reports/te_totals.md`): an input gap at every position, not a TE one. TE-only component changes tested worse.
+  - It isn't shrinkage (28 Nov 2026, `reports/research_2026_11_28.md`): our median is calibrated at the top of the range, high-usage players included. Weaker shrinkage, tiered or top-range offsets and level inputs (13 variants) were dropped. The gap is information we lack (news, roles, preseason expectations).
+  - **DEF vs a new starter:** a career backup or late pick (under 16 starts, pick 101+ or undrafted) making his first start for the opponent adds about +1.8 DEF points (`def_nq_late`, own_model DEF input; ex post +1.9, INTs z 3.1). High picks and veterans add nothing.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.

@@ -287,6 +287,65 @@ class QBChange(unittest.TestCase):
         self.assertEqual(a["om_newqb"], b["om_newqb"])
 
 
+class DefenseNewQB(unittest.TestCase):
+    """Research 28 Nov 2026: a defense facing a new starter who is a career backup or late pick
+    (under 16 career starts, pick 101+ or undrafted) gets def_nq_late, an own_model DEF input."""
+
+    def _hist(self, backup_starts=(), draft=None):
+        pw = [_stat("qb1", "QB", w, att=35, team="T1") for w in range(1, 11) if w not in backup_starts]
+        pw += [_stat("qb2", "QB", w, att=30, team="T1") for w in backup_starts]
+        return OM.History({2026: pw}, _sched(), draft or {})
+
+    def _rows(self, starter, opp_qb=None):
+        rows = [{"season": 2026, "week": 11, "pos": "QB", "team": "T1", "gsis": q, "p_play": 1.0,
+                 "qb_start": 1.0 if q == starter else 0.0} for q in ("qb1", "qb2")]
+        d = {"season": 2026, "week": 11, "pos": "DEF", "team": "T0", "p_play": 1.0}
+        if opp_qb:
+            d["opp_qb"] = opp_qb
+        return rows + [d]
+
+    def test_input_and_tiers(self):
+        self.assertIn("def_nq_late", OM.FEATURES["DEF"])
+        self.assertEqual(OM.qb_tier(None, 0), "late")
+        self.assertEqual(OM.qb_tier(150, 3), "late")
+        self.assertEqual(OM.qb_tier(80, 3), "mid")
+        self.assertEqual(OM.qb_tier(4, 0), "r1")            # a high-pick rookie isn't a career backup
+        self.assertEqual(OM.qb_tier(250, 40), "vet")        # nor is a veteran with 16+ starts
+
+    def test_career_backup_first_start(self):
+        d = OM.add_fields(self._rows("qb2"), self._hist())[-1]
+        self.assertEqual((d["def_nq"], d["def_nq_late"], d["def_nq_r1"]), (1.0, 1.0, 0.0))
+        # a high pick: new, but not the backup tier
+        d = OM.add_fields(self._rows("qb2"), self._hist(draft={"qb2": (2026, 3)}))[-1]
+        self.assertEqual((d["def_nq"], d["def_nq_late"], d["def_nq_r1"]), (1.0, 0.0, 1.0))
+        # the usual starter: nothing
+        d = OM.add_fields(self._rows("qb1"), self._hist())[-1]
+        self.assertEqual((d["def_nq"], d["def_nq_late"]), (0.0, 0.0))
+        # he started one of the last six games: not new
+        d = OM.add_fields(self._rows("qb2"), self._hist(backup_starts=(9,)))[-1]
+        self.assertEqual(d["def_nq_late"], 0.0)
+
+    def test_live_starter_and_point_in_time(self):
+        # qb_context's expected starter on the DEF row (live) beats the QB rows' flag
+        d = OM.add_fields(self._rows("qb1", opp_qb="qb2"), self._hist())[-1]
+        self.assertEqual(d["def_nq_late"], 1.0)
+        # his start this week (and later) doesn't change the field
+        a = OM.add_fields(self._rows("qb2"), self._hist())[-1]
+        b = OM.add_fields(self._rows("qb2"), self._hist(backup_starts=(11, 12)))[-1]
+        self.assertEqual(a["def_nq_late"], b["def_nq_late"])
+        # no known starter or opponent: zeros
+        d = OM.add_fields([{"season": 2026, "week": 11, "pos": "DEF", "team": "T0"}], self._hist())[-1]
+        self.assertEqual(d["def_nq_late"], 0.0)
+        d = OM.add_fields([{"season": 2026, "week": 13, "pos": "DEF", "team": "T5", "opp_qb": "qb2"}], self._hist())[-1]
+        self.assertEqual(d["def_nq_late"], 0.0)
+
+    def test_training_rows_refilled(self):
+        r = {"season": 2026, "week": 11, "pos": "DEF", "team": "T0"}
+        self.assertTrue(OM._missing(r))
+        OM.add_fields([r], self._hist())
+        self.assertFalse(OM._missing(r))
+
+
 class QBVolume(unittest.TestCase):
     """The Warren case (Week 12 of 2026): Richardson's first start for IND after Jones. The
     expected starter's own shrunk team volume and catch rate, from his career starts on any team,
@@ -621,6 +680,35 @@ class Experiments(unittest.TestCase):
                     {"variants": [{"name": "a", "change": {"add": ["zz"]}}]}):
             with self.assertRaises(ValueError):
                 XP.parse_config(bad, known_inputs={"x", "y"})
+
+    def test_fit_options_and_sleeper_gap_target(self):
+        import own_experiments as XP
+        v = XP.parse_config({"variants": [{"name": "a", "target": "sleeper_gap",
+                                           "change": {"fit": {"calib_tier": "om_hiue", "calib_max": 15}}}]})[0]
+        self.assertEqual(v["change"]["fit"], {"calib_tier": "om_hiue", "calib_max": 15})
+        self.assertTrue(XP.changes_inputs(v))
+        with self.assertRaises(ValueError):
+            XP.parse_config({"variants": [{"name": "a", "change": {"fit": {"lambda": 3}}}]})
+
+    @NEEDS_NUMPY
+    def test_fit_np_options(self):
+        """No options = own_model.fit; calib_tier gives offsets per bin and tier; calib_max drops them."""
+        rows = synth()
+        for r in rows:
+            r["om_hiue"] = 1.0 if r["vol"] > 12 else 0.0
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        train = D.season == 2024
+        test = (D.season == 2025) & (D.pos == "WR")
+        names = ["vol", "recent"]
+        a = E.predict_np(D, cols, E.fit_np(D, cols, train, "WR", 2025, names), test, "WR")
+        b = E.predict_np(D, cols, E.fit_np(D, cols, train, "WR", 2025, names, opts={}), test, "WR")
+        self.assertTrue(np.allclose(a, b))
+        m = E.fit_np(D, cols, train, "WR", 2025, names, opts={"calib_tier": "om_hiue"})
+        self.assertTrue(any(isinstance(k, tuple) for k in m["offsets"]))
+        top = E.predict_np(D, cols, E.fit_np(D, cols, train, "WR", 2025, names, opts={"calib_max": 0.0}), test, "WR")
+        raw = E.predict_np(D, cols, E.fit_np(D, cols, train, "WR", 2025, names, calib=False), test, "WR")
+        self.assertTrue(np.allclose(top, raw))                       # no offset at or above 0: none at all
 
     def test_names_fn_and_select(self):
         import own_experiments as XP

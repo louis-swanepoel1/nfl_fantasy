@@ -23,12 +23,16 @@ CONFIG = ROOT / "data" / "experiments.json"
 LATEST = ROOT / "reports" / "experiments_latest.json"
 BACKLOG = ROOT / "BACKLOG.md"
 SKILL = ("RB", "WR", "TE")
-TARGETS_OK = {None, "qb_change", "teammate_out", "returner", "new_team", "changed"}
-CHANGE_KEYS = {"add", "remove", "replace", "settings", "override", "post"}
+TARGETS_OK = {None, "qb_change", "teammate_out", "returner", "new_team", "changed", "sleeper_gap"}
+CHANGE_KEYS = {"add", "remove", "replace", "settings", "override", "post", "fit"}
+# fit options (own_model_eval.fit_np): calibration edges, offsets by a 0/1 tier column, seasons of
+# offset rows, no offset above a projection, a ridge multiplier
+FIT_KEYS = {"calib_edges", "calib_tier", "calib_back", "calib_max", "ridge_mult"}
+SLEEPER_GAP = 3.0   # target "sleeper_gap": rows where Sleeper is 3+ above the control (grading only)
 VARIANT_KEYS = {"name", "positions", "hypothesis", "sound", "target", "status", "change"}
 OVERRIDES = {"rule3"}
 POSTS = {"qb_layer", "qb_layer_te"}
-INPUT_CHANGES = ("add", "remove", "replace", "settings", "override")   # change what the model reads
+INPUT_CHANGES = ("add", "remove", "replace", "settings", "override", "fit")   # change what the model reads
 BAR_Z = (2.0, OM.SOUND_Z)      # the 2-SE bar and the sound-path bar
 
 
@@ -58,6 +62,9 @@ def parse_config(obj: dict, known_inputs=None) -> list[dict]:
             raise ValueError(f"{name}: unknown override {ch['override']}")
         if ch.get("post") and ch["post"] not in POSTS:
             raise ValueError(f"{name}: unknown post {ch['post']}")
+        badf = set(ch.get("fit") or {}) - FIT_KEYS
+        if badf:
+            raise ValueError(f"{name}: unknown fit options {sorted(badf)}")
         pos = tuple(v.get("positions") or SKILL)
         if not set(pos) <= set(SKILL):
             raise ValueError(f"{name}: positions must be within {SKILL}")
@@ -74,7 +81,8 @@ def parse_config(obj: dict, known_inputs=None) -> list[dict]:
                     "target": v.get("target"), "status": v.get("status", "pending"),
                     "change": {"add": list(ch.get("add", [])), "remove": list(ch.get("remove", [])),
                                "replace": dict(ch.get("replace") or {}), "settings": dict(ch.get("settings") or {}),
-                               "override": ch.get("override"), "post": ch.get("post")}})
+                               "override": ch.get("override"), "post": ch.get("post"),
+                               "fit": dict(ch.get("fit") or {})}})
     return out
 
 
@@ -220,10 +228,13 @@ def evaluate(lab, v: dict, with_views: bool = False) -> dict:
         ov.update(o3)
         mask = changed
     post = X2.layer_post(lab, force_te=(ch["post"] == "qb_layer_te")) if ch["post"] else None
-    pred = lab.walk(names_fn(v), override=ov or None, post=post, positions=v["positions"])
+    pred = lab.walk(names_fn(v), override=ov or None, post=post, positions=v["positions"], opts=ch["fit"] or None)
+    a = lab.R.base
     if v["target"] in lab.ev:
         mask = lab.ev[v["target"]]
-    a = lab.R.base
+    elif v["target"] == "sleeper_gap":   # Sleeper's projection only selects rows to grade; never fitted
+        import numpy as np
+        mask = np.nan_to_num(lab.D.sleeper - a, nan=-99.0) >= SLEEPER_GAP
     tab = lab.tab(a, pred, positions=SKILL)
     out = {}
     for p in SKILL + ("ALL",):

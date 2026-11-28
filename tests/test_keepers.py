@@ -303,6 +303,43 @@ class Block(unittest.TestCase):
         finally:
             K.set_prospect_inputs(None, None)
 
+    def test_prospect_opportunity_share(self):
+        """Research 28 Nov 2026: a young player's opportunity share (targets + carries of the team's)
+        is a prospect input; it comes from nflverse weekly stats, season and last 4 games."""
+        import own_model as OM
+
+        def st(g, pos, w, tgt=0, car=0):
+            return {"player_id": g, "position": pos, "season": "2026", "week": str(w), "season_type": "REG",
+                    "team": "T0", "carries": str(car), "targets": str(tgt), "fantasy_points_ppr": str(tgt)}
+        pw = [st("me", "WR", w, 2 if w <= 4 else 8) for w in range(1, 9)] + \
+             [st("mate", "WR", w, 8 if w <= 4 else 2) for w in range(1, 9)] + [st("rb", "RB", w, 0, 10) for w in range(1, 9)]
+        h = OM.History({2026: pw}, [{"season": "2026", "week": str(w), "game_type": "REG", "home_team": "T0",
+                                     "away_team": "T1"} for w in range(1, 10)])
+        u = K.opportunity_share(h, "me", 2026)
+        self.assertAlmostEqual(u["osh_s"], 40 / 160)            # 40 of the team's 80 targets + 80 RB carries
+        self.assertAlmostEqual(u["osh_l4"], 32 / 80)            # his last 4: 32 of 80
+        self.assertEqual(K.opportunity_share(h, "nobody", 2026), {"osh_s": 0.0, "osh_l4": 0.0})
+        self.assertEqual(K.opportunity_share(h, "me", 2025), {"osh_s": 0.0, "osh_l4": 0.0})   # no games that season
+        # A bigger role raises the projection when the fitted model weighs it; old params without the
+        # osh coefficients still work (they read 0).
+        coef = {"intercept": 30.0, "ppg": 3.0, "games": 1.0, "capital": -6.0, "rookie": -0.7, "team_off": 1.0,
+                "trend": 0.0, "osh_s": 190.0, "osh_l4": 200.0}
+        P = {**PARAMS, "prospect": {"WR": {"coef": coef, "sd": 42.0, "n": 400}}}
+        sp = {"team": "SF", "birth_date": "2002-12-18"}
+        try:
+            K.set_prospect_inputs({"me": (2026, 177)}, {"SF": 0.0})
+            K.set_prospect_usage(h, {"me": "me"}, 2026)
+            self.assertAlmostEqual(K._PROSPECT["usage"]["me"]["osh_l4"], 0.4)
+            big = K.player_value("me", "WR", sp, {"ppg": 8.0, "games": 8, "last4": 9.0}, 8, 2026, 12, P)
+            K.set_prospect_inputs({"me": (2026, 177)}, {"SF": 0.0})          # no usage known: 0, as in training
+            small = K.player_value("me", "WR", sp, {"ppg": 8.0, "games": 8, "last4": 9.0}, 8, 2026, 12, P)
+            self.assertGreater(big["proj_pts"], small["proj_pts"] + 50)
+            old = {k: v for k, v in coef.items() if not k.startswith("osh")}
+            P_old = {**PARAMS, "prospect": {"WR": {"coef": old, "sd": 42.0, "n": 400}}}
+            self.assertIsNotNone(K.player_value("me", "WR", sp, {"ppg": 8.0, "games": 8}, 8, 2026, 12, P_old)["proj_pts"])
+        finally:
+            K.set_prospect_inputs(None, None)
+
     def test_committed_params(self):
         p = K.load_params()
         if not p:

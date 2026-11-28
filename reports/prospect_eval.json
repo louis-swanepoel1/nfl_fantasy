@@ -1,0 +1,2723 @@
+{
+ "rows": 1084,
+ "groups": {
+  "usage": [
+   "snap_w14",
+   "snap_s",
+   "snap_l4",
+   "osh_s",
+   "osh_l4"
+  ],
+  "eff": [
+   "ppo"
+  ],
+  "combine": [
+   "speed",
+   "height",
+   "no_combine"
+  ],
+  "landing": [
+   "team_db"
+  ]
+ },
+ "results": {
+  "current": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.266,
+     "par_err_current": 6.266,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 29,
+     "auc": 0.911,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": 0.0,
+       "z": null
+      },
+      "2023": {
+       "n": 55,
+       "gain": 0.0,
+       "z": null
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.0,
+       "z": null
+      },
+      "2025": {
+       "n": 54,
+       "gain": 0.0,
+       "z": null
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.653,
+     "par_err_current": 4.653,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 44,
+     "auc": 0.928,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.0,
+       "z": null
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.0,
+       "z": null
+      },
+      "2024": {
+       "n": 80,
+       "gain": 0.0,
+       "z": null
+      },
+      "2025": {
+       "n": 84,
+       "gain": 0.0,
+       "z": null
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.151,
+     "par_err_current": 1.151,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 9,
+     "auc": 0.92,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": 0.0,
+       "z": null
+      },
+      "2023": {
+       "n": 40,
+       "gain": 0.0,
+       "z": null
+      },
+      "2024": {
+       "n": 44,
+       "gain": 0.0,
+       "z": null
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.0,
+       "z": null
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.336,
+     "par_err_current": 4.336,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 82,
+     "auc": 0.918
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.243,
+     "par_err_current": 2.243,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 9,
+     "auc": 0.835
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.705,
+     "par_err_current": 1.705,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 11,
+     "auc": 0.965
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.352,
+     "par_err_current": 0.352,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 3,
+     "auc": 0.935
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.547,
+     "par_err_current": 1.547,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 23,
+     "auc": 0.909
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.042,
+     "par_err_current": 5.042,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.636,
+     "par_err_current": 3.636,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.748,
+     "par_err_current": 2.748,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.882,
+     "par_err_current": 3.882,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": null,
+     "pct": 0.0,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+usage": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.575,
+     "par_err_current": 6.266,
+     "gain": -0.309,
+     "se": 0.203,
+     "z": -1.53,
+     "pct": -0.0493,
+     "hits": 29,
+     "auc": 0.912,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -1.081,
+       "z": -1.75
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.041,
+       "z": -0.34
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.149,
+       "z": 0.46
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.244,
+       "z": -0.69
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.473,
+     "par_err_current": 4.653,
+     "gain": 0.18,
+     "se": 0.216,
+     "z": 0.83,
+     "pct": 0.0387,
+     "hits": 44,
+     "auc": 0.925,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.291,
+       "z": 0.69
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.962,
+       "z": 1.94
+      },
+      "2024": {
+       "n": 80,
+       "gain": -0.295,
+       "z": -0.68
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.207,
+       "z": -0.56
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.185,
+     "par_err_current": 1.151,
+     "gain": -0.034,
+     "se": 0.048,
+     "z": -0.71,
+     "pct": -0.0296,
+     "hits": 9,
+     "auc": 0.917,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.011,
+       "z": -1.36
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.058,
+       "z": -1.43
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.13,
+       "z": -1.33
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.065,
+       "z": 0.41
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.358,
+     "par_err_current": 4.336,
+     "gain": -0.023,
+     "se": 0.117,
+     "z": -0.19,
+     "pct": -0.0052,
+     "hits": 82,
+     "auc": 0.918
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.319,
+     "par_err_current": 2.243,
+     "gain": -0.076,
+     "se": 0.103,
+     "z": -0.74,
+     "pct": -0.034,
+     "hits": 9,
+     "auc": 0.839
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.712,
+     "par_err_current": 1.705,
+     "gain": -0.007,
+     "se": 0.172,
+     "z": -0.04,
+     "pct": -0.0041,
+     "hits": 11,
+     "auc": 0.946
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.352,
+     "par_err_current": 0.352,
+     "gain": 0.0,
+     "se": 0.005,
+     "z": 0.02,
+     "pct": 0.0002,
+     "hits": 3,
+     "auc": 0.943
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.576,
+     "par_err_current": 1.547,
+     "gain": -0.029,
+     "se": 0.077,
+     "z": -0.38,
+     "pct": -0.0188,
+     "hits": 23,
+     "auc": 0.91
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.162,
+     "par_err_current": 5.042,
+     "gain": -0.121,
+     "se": 0.484,
+     "z": -0.25,
+     "pct": -0.024,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.638,
+     "par_err_current": 3.636,
+     "gain": -0.002,
+     "se": 0.115,
+     "z": -0.02,
+     "pct": -0.0006,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.58,
+     "par_err_current": 2.748,
+     "gain": 0.168,
+     "se": 0.283,
+     "z": 0.59,
+     "pct": 0.0612,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.885,
+     "par_err_current": 3.882,
+     "gain": -0.002,
+     "se": 0.171,
+     "z": -0.01,
+     "pct": -0.0006,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+eff": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.279,
+     "par_err_current": 6.266,
+     "gain": -0.013,
+     "se": 0.021,
+     "z": -0.63,
+     "pct": -0.0021,
+     "hits": 29,
+     "auc": 0.91,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -0.038,
+       "z": -1.27
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.002,
+       "z": -1.01
+      },
+      "2024": {
+       "n": 58,
+       "gain": -0.086,
+       "z": -1.98
+      },
+      "2025": {
+       "n": 54,
+       "gain": 0.08,
+       "z": 1.22
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.663,
+     "par_err_current": 4.653,
+     "gain": -0.01,
+     "se": 0.019,
+     "z": -0.55,
+     "pct": -0.0022,
+     "hits": 44,
+     "auc": 0.928,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.011,
+       "z": 0.43
+      },
+      "2023": {
+       "n": 78,
+       "gain": -0.046,
+       "z": -1.08
+      },
+      "2024": {
+       "n": 80,
+       "gain": 0.01,
+       "z": 0.33
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.019,
+       "z": -0.41
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.153,
+     "par_err_current": 1.151,
+     "gain": -0.001,
+     "se": 0.003,
+     "z": -0.44,
+     "pct": -0.0012,
+     "hits": 9,
+     "auc": 0.922,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": 0.0,
+       "z": 0.66
+      },
+      "2023": {
+       "n": 40,
+       "gain": 0.002,
+       "z": 1.02
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.001,
+       "z": -1.03
+      },
+      "2025": {
+       "n": 42,
+       "gain": -0.007,
+       "z": -0.55
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.345,
+     "par_err_current": 4.336,
+     "gain": -0.009,
+     "se": 0.011,
+     "z": -0.85,
+     "pct": -0.0021,
+     "hits": 82,
+     "auc": 0.918
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.251,
+     "par_err_current": 2.243,
+     "gain": -0.008,
+     "se": 0.005,
+     "z": -1.65,
+     "pct": -0.0034,
+     "hits": 9,
+     "auc": 0.832
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.706,
+     "par_err_current": 1.705,
+     "gain": -0.0,
+     "se": 0.005,
+     "z": -0.08,
+     "pct": -0.0002,
+     "hits": 11,
+     "auc": 0.965
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.353,
+     "par_err_current": 0.352,
+     "gain": -0.0,
+     "se": 0.0,
+     "z": -2.12,
+     "pct": -0.0012,
+     "hits": 3,
+     "auc": 0.943
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.55,
+     "par_err_current": 1.547,
+     "gain": -0.003,
+     "se": 0.003,
+     "z": -1.08,
+     "pct": -0.0019,
+     "hits": 23,
+     "auc": 0.91
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.1,
+     "par_err_current": 5.042,
+     "gain": -0.059,
+     "se": 0.059,
+     "z": -0.99,
+     "pct": -0.0116,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.652,
+     "par_err_current": 3.636,
+     "gain": -0.015,
+     "se": 0.017,
+     "z": -0.93,
+     "pct": -0.0042,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.729,
+     "par_err_current": 2.748,
+     "gain": 0.019,
+     "se": 0.043,
+     "z": 0.44,
+     "pct": 0.0069,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.904,
+     "par_err_current": 3.882,
+     "gain": -0.021,
+     "se": 0.022,
+     "z": -0.96,
+     "pct": -0.0055,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+combine": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.287,
+     "par_err_current": 6.266,
+     "gain": -0.022,
+     "se": 0.097,
+     "z": -0.22,
+     "pct": -0.0034,
+     "hits": 29,
+     "auc": 0.914,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -0.25,
+       "z": -0.8
+      },
+      "2023": {
+       "n": 55,
+       "gain": 0.203,
+       "z": 1.9
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.053,
+       "z": 0.39
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.086,
+       "z": -0.64
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.703,
+     "par_err_current": 4.653,
+     "gain": -0.05,
+     "se": 0.04,
+     "z": -1.25,
+     "pct": -0.0108,
+     "hits": 44,
+     "auc": 0.925,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": -0.2,
+       "z": -1.48
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.0,
+       "z": 0.01
+      },
+      "2024": {
+       "n": 80,
+       "gain": 0.009,
+       "z": 0.23
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.001,
+       "z": -0.02
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.167,
+     "par_err_current": 1.151,
+     "gain": -0.016,
+     "se": 0.019,
+     "z": -0.82,
+     "pct": -0.0136,
+     "hits": 9,
+     "auc": 0.918,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.074,
+       "z": -1.01
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.002,
+       "z": -0.69
+      },
+      "2024": {
+       "n": 44,
+       "gain": 0.003,
+       "z": 0.84
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.011,
+       "z": 0.64
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.369,
+     "par_err_current": 4.336,
+     "gain": -0.033,
+     "se": 0.036,
+     "z": -0.93,
+     "pct": -0.0077,
+     "hits": 82,
+     "auc": 0.917
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.277,
+     "par_err_current": 2.243,
+     "gain": -0.034,
+     "se": 0.028,
+     "z": -1.18,
+     "pct": -0.015,
+     "hits": 9,
+     "auc": 0.833
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.718,
+     "par_err_current": 1.705,
+     "gain": -0.013,
+     "se": 0.011,
+     "z": -1.14,
+     "pct": -0.0077,
+     "hits": 11,
+     "auc": 0.957
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.352,
+     "par_err_current": 0.352,
+     "gain": -0.0,
+     "se": 0.0,
+     "z": -0.14,
+     "pct": -0.0001,
+     "hits": 3,
+     "auc": 0.933
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.564,
+     "par_err_current": 1.547,
+     "gain": -0.017,
+     "se": 0.011,
+     "z": -1.56,
+     "pct": -0.0109,
+     "hits": 23,
+     "auc": 0.904
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.229,
+     "par_err_current": 5.042,
+     "gain": -0.187,
+     "se": 0.197,
+     "z": -0.95,
+     "pct": -0.0372,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.601,
+     "par_err_current": 3.636,
+     "gain": 0.035,
+     "se": 0.033,
+     "z": 1.05,
+     "pct": 0.0096,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.78,
+     "par_err_current": 2.748,
+     "gain": -0.032,
+     "se": 0.066,
+     "z": -0.49,
+     "pct": -0.0118,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.932,
+     "par_err_current": 3.882,
+     "gain": -0.05,
+     "se": 0.065,
+     "z": -0.76,
+     "pct": -0.0128,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+landing": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.278,
+     "par_err_current": 6.266,
+     "gain": -0.012,
+     "se": 0.013,
+     "z": -0.95,
+     "pct": -0.0019,
+     "hits": 29,
+     "auc": 0.91,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -0.001,
+       "z": -0.11
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.013,
+       "z": -2.29
+      },
+      "2024": {
+       "n": 58,
+       "gain": -0.029,
+       "z": -0.66
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.004,
+       "z": -0.2
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.663,
+     "par_err_current": 4.653,
+     "gain": -0.01,
+     "se": 0.02,
+     "z": -0.48,
+     "pct": -0.0021,
+     "hits": 44,
+     "auc": 0.927,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": -0.008,
+       "z": -0.12
+      },
+      "2023": {
+       "n": 78,
+       "gain": -0.032,
+       "z": -0.79
+      },
+      "2024": {
+       "n": 80,
+       "gain": 0.0,
+       "z": 1.25
+      },
+      "2025": {
+       "n": 84,
+       "gain": 0.0,
+       "z": 0.46
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.154,
+     "par_err_current": 1.151,
+     "gain": -0.003,
+     "se": 0.003,
+     "z": -0.81,
+     "pct": -0.0022,
+     "hits": 9,
+     "auc": 0.922,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.001,
+       "z": -0.13
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.001,
+       "z": -0.82
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.0,
+       "z": -1.0
+      },
+      "2025": {
+       "n": 42,
+       "gain": -0.008,
+       "z": -0.83
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.345,
+     "par_err_current": 4.336,
+     "gain": -0.009,
+     "se": 0.01,
+     "z": -0.87,
+     "pct": -0.002,
+     "hits": 82,
+     "auc": 0.917
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.244,
+     "par_err_current": 2.243,
+     "gain": -0.001,
+     "se": 0.005,
+     "z": -0.16,
+     "pct": -0.0003,
+     "hits": 9,
+     "auc": 0.836
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.708,
+     "par_err_current": 1.705,
+     "gain": -0.002,
+     "se": 0.007,
+     "z": -0.35,
+     "pct": -0.0013,
+     "hits": 11,
+     "auc": 0.964
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.352,
+     "par_err_current": 0.352,
+     "gain": 0.0,
+     "se": 0.0,
+     "z": 1.52,
+     "pct": 0.0004,
+     "hits": 3,
+     "auc": 0.941
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.548,
+     "par_err_current": 1.547,
+     "gain": -0.001,
+     "se": 0.003,
+     "z": -0.37,
+     "pct": -0.0007,
+     "hits": 23,
+     "auc": 0.91
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.066,
+     "par_err_current": 5.042,
+     "gain": -0.024,
+     "se": 0.02,
+     "z": -1.21,
+     "pct": -0.0049,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.66,
+     "par_err_current": 3.636,
+     "gain": -0.024,
+     "se": 0.014,
+     "z": -1.67,
+     "pct": -0.0066,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.744,
+     "par_err_current": 2.748,
+     "gain": 0.003,
+     "se": 0.006,
+     "z": 0.53,
+     "pct": 0.0011,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.901,
+     "par_err_current": 3.882,
+     "gain": -0.018,
+     "se": 0.009,
+     "z": -1.95,
+     "pct": -0.0047,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+usage+eff": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.552,
+     "par_err_current": 6.266,
+     "gain": -0.286,
+     "se": 0.198,
+     "z": -1.44,
+     "pct": -0.0456,
+     "hits": 29,
+     "auc": 0.911,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -1.123,
+       "z": -1.8
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.034,
+       "z": -0.29
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.144,
+       "z": 0.44
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.105,
+       "z": -0.36
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.482,
+     "par_err_current": 4.653,
+     "gain": 0.17,
+     "se": 0.216,
+     "z": 0.79,
+     "pct": 0.0366,
+     "hits": 44,
+     "auc": 0.927,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.351,
+       "z": 0.8
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.914,
+       "z": 1.86
+      },
+      "2024": {
+       "n": 80,
+       "gain": -0.297,
+       "z": -0.69
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.259,
+       "z": -0.72
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.183,
+     "par_err_current": 1.151,
+     "gain": -0.032,
+     "se": 0.048,
+     "z": -0.66,
+     "pct": -0.0276,
+     "hits": 9,
+     "auc": 0.925,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.009,
+       "z": -1.0
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.042,
+       "z": -1.52
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.131,
+       "z": -1.33
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.058,
+       "z": 0.36
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.355,
+     "par_err_current": 4.336,
+     "gain": -0.019,
+     "se": 0.116,
+     "z": -0.16,
+     "pct": -0.0044,
+     "hits": 82,
+     "auc": 0.919
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.312,
+     "par_err_current": 2.243,
+     "gain": -0.069,
+     "se": 0.1,
+     "z": -0.69,
+     "pct": -0.0307,
+     "hits": 9,
+     "auc": 0.834
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.711,
+     "par_err_current": 1.705,
+     "gain": -0.006,
+     "se": 0.163,
+     "z": -0.04,
+     "pct": -0.0036,
+     "hits": 11,
+     "auc": 0.952
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.353,
+     "par_err_current": 0.352,
+     "gain": -0.001,
+     "se": 0.004,
+     "z": -0.21,
+     "pct": -0.0024,
+     "hits": 3,
+     "auc": 0.959
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.573,
+     "par_err_current": 1.547,
+     "gain": -0.026,
+     "se": 0.074,
+     "z": -0.36,
+     "pct": -0.0171,
+     "hits": 23,
+     "auc": 0.912
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.227,
+     "par_err_current": 5.042,
+     "gain": -0.186,
+     "se": 0.452,
+     "z": -0.41,
+     "pct": -0.0368,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.633,
+     "par_err_current": 3.636,
+     "gain": 0.003,
+     "se": 0.111,
+     "z": 0.03,
+     "pct": 0.0008,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.552,
+     "par_err_current": 2.748,
+     "gain": 0.196,
+     "se": 0.295,
+     "z": 0.66,
+     "pct": 0.0712,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.896,
+     "par_err_current": 3.882,
+     "gain": -0.014,
+     "se": 0.163,
+     "z": -0.09,
+     "pct": -0.0036,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+all": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.513,
+     "par_err_current": 6.266,
+     "gain": -0.247,
+     "se": 0.278,
+     "z": -0.89,
+     "pct": -0.0395,
+     "hits": 29,
+     "auc": 0.913,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -1.019,
+       "z": -1.1
+      },
+      "2023": {
+       "n": 55,
+       "gain": 0.136,
+       "z": 1.46
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.063,
+       "z": 0.15
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.142,
+       "z": -0.38
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.535,
+     "par_err_current": 4.653,
+     "gain": 0.118,
+     "se": 0.215,
+     "z": 0.55,
+     "pct": 0.0254,
+     "hits": 44,
+     "auc": 0.926,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.143,
+       "z": 0.33
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.887,
+       "z": 1.89
+      },
+      "2024": {
+       "n": 80,
+       "gain": -0.301,
+       "z": -0.7
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.222,
+       "z": -0.59
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.195,
+     "par_err_current": 1.151,
+     "gain": -0.044,
+     "se": 0.059,
+     "z": -0.74,
+     "pct": -0.0378,
+     "hits": 9,
+     "auc": 0.923,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.067,
+       "z": -0.95
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.04,
+       "z": -1.5
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.143,
+       "z": -1.31
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.081,
+       "z": 0.41
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.37,
+     "par_err_current": 4.336,
+     "gain": -0.034,
+     "se": 0.131,
+     "z": -0.26,
+     "pct": -0.0078,
+     "hits": 82,
+     "auc": 0.92
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.398,
+     "par_err_current": 2.243,
+     "gain": -0.155,
+     "se": 0.122,
+     "z": -1.26,
+     "pct": -0.0689,
+     "hits": 9,
+     "auc": 0.834
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.736,
+     "par_err_current": 1.705,
+     "gain": -0.031,
+     "se": 0.172,
+     "z": -0.18,
+     "pct": -0.0179,
+     "hits": 11,
+     "auc": 0.95
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.353,
+     "par_err_current": 0.352,
+     "gain": -0.001,
+     "se": 0.005,
+     "z": -0.17,
+     "pct": -0.0023,
+     "hits": 3,
+     "auc": 0.953
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.612,
+     "par_err_current": 1.547,
+     "gain": -0.066,
+     "se": 0.081,
+     "z": -0.82,
+     "pct": -0.0425,
+     "hits": 23,
+     "auc": 0.91
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.379,
+     "par_err_current": 5.042,
+     "gain": -0.337,
+     "se": 0.371,
+     "z": -0.91,
+     "pct": -0.0668,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.599,
+     "par_err_current": 3.636,
+     "gain": 0.037,
+     "se": 0.123,
+     "z": 0.3,
+     "pct": 0.0101,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.631,
+     "par_err_current": 2.748,
+     "gain": 0.117,
+     "se": 0.35,
+     "z": 0.33,
+     "pct": 0.0426,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.945,
+     "par_err_current": 3.882,
+     "gain": -0.063,
+     "se": 0.15,
+     "z": -0.42,
+     "pct": -0.0162,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+snap_w14": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.451,
+     "par_err_current": 6.266,
+     "gain": -0.185,
+     "se": 0.115,
+     "z": -1.6,
+     "pct": -0.0295,
+     "hits": 29,
+     "auc": 0.902,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -0.685,
+       "z": -1.62
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.116,
+       "z": -1.38
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.045,
+       "z": 0.68
+      },
+      "2025": {
+       "n": 54,
+       "gain": 0.034,
+       "z": 0.37
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.586,
+     "par_err_current": 4.653,
+     "gain": 0.067,
+     "se": 0.12,
+     "z": 0.56,
+     "pct": 0.0144,
+     "hits": 44,
+     "auc": 0.928,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.189,
+       "z": 0.6
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.201,
+       "z": 0.93
+      },
+      "2024": {
+       "n": 80,
+       "gain": 0.031,
+       "z": 0.13
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.148,
+       "z": -0.87
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.231,
+     "par_err_current": 1.151,
+     "gain": -0.08,
+     "se": 0.046,
+     "z": -1.74,
+     "pct": -0.0695,
+     "hits": 9,
+     "auc": 0.914,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": -0.08,
+       "z": -0.91
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.019,
+       "z": -1.29
+      },
+      "2024": {
+       "n": 44,
+       "gain": -0.176,
+       "z": -1.31
+      },
+      "2025": {
+       "n": 42,
+       "gain": -0.037,
+       "z": -0.46
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.382,
+     "par_err_current": 4.336,
+     "gain": -0.046,
+     "se": 0.066,
+     "z": -0.69,
+     "pct": -0.0106,
+     "hits": 82,
+     "auc": 0.914
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.282,
+     "par_err_current": 2.243,
+     "gain": -0.039,
+     "se": 0.014,
+     "z": -2.79,
+     "pct": -0.0175,
+     "hits": 9,
+     "auc": 0.826
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.732,
+     "par_err_current": 1.705,
+     "gain": -0.026,
+     "se": 0.072,
+     "z": -0.37,
+     "pct": -0.0155,
+     "hits": 11,
+     "auc": 0.961
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.353,
+     "par_err_current": 0.352,
+     "gain": -0.0,
+     "se": 0.001,
+     "z": -0.19,
+     "pct": -0.0007,
+     "hits": 3,
+     "auc": 0.956
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.571,
+     "par_err_current": 1.547,
+     "gain": -0.024,
+     "se": 0.029,
+     "z": -0.83,
+     "pct": -0.0156,
+     "hits": 23,
+     "auc": 0.912
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.146,
+     "par_err_current": 5.042,
+     "gain": -0.105,
+     "se": 0.165,
+     "z": -0.63,
+     "pct": -0.0207,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.704,
+     "par_err_current": 3.636,
+     "gain": -0.068,
+     "se": 0.076,
+     "z": -0.89,
+     "pct": -0.0186,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.628,
+     "par_err_current": 2.748,
+     "gain": 0.12,
+     "se": 0.124,
+     "z": 0.96,
+     "pct": 0.0435,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.921,
+     "par_err_current": 3.882,
+     "gain": -0.038,
+     "se": 0.068,
+     "z": -0.56,
+     "pct": -0.0098,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  },
+  "+osh": {
+   "all": {
+    "RB": {
+     "n": 225,
+     "par_err": 6.429,
+     "par_err_current": 6.266,
+     "gain": -0.164,
+     "se": 0.115,
+     "z": -1.42,
+     "pct": -0.0261,
+     "hits": 29,
+     "auc": 0.915,
+     "by_target": {
+      "2022": {
+       "n": 58,
+       "gain": -0.399,
+       "z": -1.44
+      },
+      "2023": {
+       "n": 55,
+       "gain": -0.04,
+       "z": -0.39
+      },
+      "2024": {
+       "n": 58,
+       "gain": 0.023,
+       "z": 0.1
+      },
+      "2025": {
+       "n": 54,
+       "gain": -0.237,
+       "z": -0.93
+      }
+     }
+    },
+    "WR": {
+     "n": 328,
+     "par_err": 4.54,
+     "par_err_current": 4.653,
+     "gain": 0.113,
+     "se": 0.158,
+     "z": 0.71,
+     "pct": 0.0242,
+     "hits": 44,
+     "auc": 0.925,
+     "by_target": {
+      "2022": {
+       "n": 86,
+       "gain": 0.137,
+       "z": 0.53
+      },
+      "2023": {
+       "n": 78,
+       "gain": 0.821,
+       "z": 2.15
+      },
+      "2024": {
+       "n": 80,
+       "gain": -0.296,
+       "z": -1.08
+      },
+      "2025": {
+       "n": 84,
+       "gain": -0.18,
+       "z": -0.53
+      }
+     }
+    },
+    "TE": {
+     "n": 169,
+     "par_err": 1.125,
+     "par_err_current": 1.151,
+     "gain": 0.026,
+     "se": 0.036,
+     "z": 0.73,
+     "pct": 0.0226,
+     "hits": 9,
+     "auc": 0.917,
+     "by_target": {
+      "2022": {
+       "n": 43,
+       "gain": 0.0,
+       "z": 0.08
+      },
+      "2023": {
+       "n": 40,
+       "gain": -0.025,
+       "z": -1.55
+      },
+      "2024": {
+       "n": 44,
+       "gain": 0.008,
+       "z": 0.51
+      },
+      "2025": {
+       "n": 42,
+       "gain": 0.12,
+       "z": 0.84
+      }
+     }
+    },
+    "ALL": {
+     "n": 722,
+     "par_err": 4.33,
+     "par_err_current": 4.336,
+     "gain": 0.006,
+     "se": 0.081,
+     "z": 0.08,
+     "pct": 0.0015,
+     "hits": 82,
+     "auc": 0.919
+    }
+   },
+   "late": {
+    "RB": {
+     "n": 179,
+     "par_err": 2.319,
+     "par_err_current": 2.243,
+     "gain": -0.076,
+     "se": 0.065,
+     "z": -1.16,
+     "pct": -0.0337,
+     "hits": 9,
+     "auc": 0.843
+    },
+    "WR": {
+     "n": 208,
+     "par_err": 1.651,
+     "par_err_current": 1.705,
+     "gain": 0.054,
+     "se": 0.114,
+     "z": 0.48,
+     "pct": 0.0319,
+     "hits": 11,
+     "auc": 0.952
+    },
+    "TE": {
+     "n": 132,
+     "par_err": 0.355,
+     "par_err_current": 0.352,
+     "gain": -0.002,
+     "se": 0.003,
+     "z": -0.74,
+     "pct": -0.0062,
+     "hits": 3,
+     "auc": 0.925
+    },
+    "ALL": {
+     "n": 519,
+     "par_err": 1.552,
+     "par_err_current": 1.547,
+     "gain": -0.005,
+     "se": 0.051,
+     "z": -0.1,
+     "pct": -0.0031,
+     "hits": 23,
+     "auc": 0.909
+    }
+   },
+   "2026 (partial)": {
+    "RB": {
+     "n": 53,
+     "par_err": 5.157,
+     "par_err_current": 5.042,
+     "gain": -0.116,
+     "se": 0.377,
+     "z": -0.31,
+     "pct": -0.023,
+     "hits": 5,
+     "auc": null
+    },
+    "WR": {
+     "n": 79,
+     "par_err": 3.563,
+     "par_err_current": 3.636,
+     "gain": 0.073,
+     "se": 0.081,
+     "z": 0.9,
+     "pct": 0.0202,
+     "hits": 7,
+     "auc": null
+    },
+    "TE": {
+     "n": 37,
+     "par_err": 2.644,
+     "par_err_current": 2.748,
+     "gain": 0.104,
+     "se": 0.217,
+     "z": 0.48,
+     "pct": 0.0378,
+     "hits": 3,
+     "auc": null
+    },
+    "ALL": {
+     "n": 169,
+     "par_err": 3.862,
+     "par_err_current": 3.882,
+     "gain": 0.021,
+     "se": 0.132,
+     "z": 0.16,
+     "pct": 0.0053,
+     "hits": 15,
+     "auc": null
+    }
+   }
+  }
+ },
+ "verdicts": {
+  "current": {
+   "RB": {
+    "adopt": false,
+    "path": null
+   },
+   "WR": {
+    "adopt": false,
+    "path": null
+   },
+   "TE": {
+    "adopt": false,
+    "path": null
+   }
+  },
+  "+usage": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "WR": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 4
+   },
+   "TE": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 1
+   }
+  },
+  "+eff": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 1
+   },
+   "WR": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   }
+  },
+  "+combine": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 4
+   },
+   "WR": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   }
+  },
+  "+landing": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "WR": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 4
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 4
+   }
+  },
+  "+usage+eff": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "WR": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 4
+   },
+   "TE": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 2
+   }
+  },
+  "+all": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "WR": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 4
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 2
+   }
+  },
+  "+snap_w14": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 2
+   },
+   "WR": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 4
+   },
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 2
+   }
+  },
+  "+osh": {
+   "RB": {
+    "adopt": false,
+    "path": null,
+    "wins_or_ties": 3
+   },
+   "WR": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 3
+   },
+   "TE": {
+    "adopt": true,
+    "path": "sound",
+    "wins_or_ties": 3
+   }
+  }
+ },
+ "late_hits": [
+  {
+   "model": "+osh",
+   "name": "Amon-Ra St. Brown",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 112,
+   "y": 218.7,
+   "current": 103.4,
+   "new": 122.6,
+   "rank_current": 17,
+   "rank_new": 12,
+   "class": 86,
+   "snap_w14": 0.6,
+   "osh_s": 0.142
+  },
+  {
+   "model": "+osh",
+   "name": "Donovan Peoples-Jones",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 187,
+   "y": 153.2,
+   "current": 70.7,
+   "new": 77.1,
+   "rank_current": 28,
+   "rank_new": 27,
+   "class": 86,
+   "snap_w14": 0.11,
+   "osh_s": 0.086
+  },
+  {
+   "model": "+osh",
+   "name": "Gabriel Davis",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 128,
+   "y": 150.6,
+   "current": 84.8,
+   "new": 96.2,
+   "rank_current": 24,
+   "rank_new": 21,
+   "class": 86,
+   "snap_w14": 0.0,
+   "osh_s": 0.076
+  },
+  {
+   "model": "+osh",
+   "name": "Rhamondre Stevenson",
+   "pos": "RB",
+   "season": 2021,
+   "pick": 120,
+   "y": 202.7,
+   "current": 68.3,
+   "new": 80.5,
+   "rank_current": 13,
+   "rank_new": 11,
+   "class": 58,
+   "snap_w14": 0.02,
+   "osh_s": 0.231
+  },
+  {
+   "model": "+osh",
+   "name": "Kyren Williams",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 164,
+   "y": 191.9,
+   "current": 31.3,
+   "new": 33.5,
+   "rank_current": 33,
+   "rank_new": 26,
+   "class": 55,
+   "snap_w14": 0.0,
+   "osh_s": 0.127
+  },
+  {
+   "model": "+osh",
+   "name": "Amon-Ra St. Brown",
+   "pos": "WR",
+   "season": 2022,
+   "pick": 112,
+   "y": 229.6,
+   "current": 123.2,
+   "new": 146.5,
+   "rank_current": 7,
+   "rank_new": 5,
+   "class": 78,
+   "snap_w14": 0.6,
+   "osh_s": 0.168
+  },
+  {
+   "model": "+osh",
+   "name": "Jake Ferguson",
+   "pos": "TE",
+   "season": 2022,
+   "pick": 129,
+   "y": 139.0,
+   "current": 38.7,
+   "new": 35.0,
+   "rank_current": 14,
+   "rank_new": 15,
+   "class": 40,
+   "snap_w14": 0.28,
+   "osh_s": 0.034
+  },
+  {
+   "model": "+osh",
+   "name": "Isiah Pacheco",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 251,
+   "y": 175.8,
+   "current": 64.1,
+   "new": 69.6,
+   "rank_current": 14,
+   "rank_new": 13,
+   "class": 55,
+   "snap_w14": 0.15,
+   "osh_s": 0.196
+  },
+  {
+   "model": "+osh",
+   "name": "Rhamondre Stevenson",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 120,
+   "y": 148.7,
+   "current": 95.8,
+   "new": 105.8,
+   "rank_current": 5,
+   "rank_new": 5,
+   "class": 55,
+   "snap_w14": 0.02,
+   "osh_s": 0.344
+  },
+  {
+   "model": "+osh",
+   "name": "Jerome Ford",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 156,
+   "y": 167.5,
+   "current": 42.3,
+   "new": 31.3,
+   "rank_current": 24,
+   "rank_new": 30,
+   "class": 55,
+   "snap_w14": 0.0,
+   "osh_s": 0.011
+  },
+  {
+   "model": "+osh",
+   "name": "Jaylen Warren",
+   "pos": "RB",
+   "season": 2022,
+   "pick": null,
+   "y": 149.4,
+   "current": 51.3,
+   "new": 54.7,
+   "rank_current": 19,
+   "rank_new": 17,
+   "class": 55,
+   "snap_w14": 0.28,
+   "osh_s": 0.13
+  },
+  {
+   "model": "+osh",
+   "name": "Romeo Doubs",
+   "pos": "WR",
+   "season": 2022,
+   "pick": 132,
+   "y": 144.7,
+   "current": 69.6,
+   "new": 76.8,
+   "rank_current": 25,
+   "rank_new": 20,
+   "class": 78,
+   "snap_w14": 0.7,
+   "osh_s": 0.093
+  },
+  {
+   "model": "+osh",
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "season": 2022,
+   "pick": null,
+   "y": 159.8,
+   "current": 82.7,
+   "new": 84.1,
+   "rank_current": 15,
+   "rank_new": 17,
+   "class": 78,
+   "snap_w14": 0.0,
+   "osh_s": 0.069
+  },
+  {
+   "model": "+osh",
+   "name": "Cade Otton",
+   "pos": "TE",
+   "season": 2023,
+   "pick": 106,
+   "y": 137.2,
+   "current": 47.3,
+   "new": 48.1,
+   "rank_current": 10,
+   "rank_new": 10,
+   "class": 44,
+   "snap_w14": 0.41,
+   "osh_s": 0.074
+  },
+  {
+   "model": "+osh",
+   "name": "Kyren Williams",
+   "pos": "RB",
+   "season": 2023,
+   "pick": 164,
+   "y": 223.6,
+   "current": 113.4,
+   "new": 128.7,
+   "rank_current": 7,
+   "rank_new": 7,
+   "class": 58,
+   "snap_w14": 0.0,
+   "osh_s": 0.385
+  },
+  {
+   "model": "+osh",
+   "name": "KaVontae Turpin",
+   "pos": "WR",
+   "season": 2023,
+   "pick": null,
+   "y": 150.0,
+   "current": 56.0,
+   "new": 47.5,
+   "rank_current": 37,
+   "rank_new": 44,
+   "class": 80,
+   "snap_w14": 0.08,
+   "osh_s": 0.032
+  },
+  {
+   "model": "+osh",
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "season": 2023,
+   "pick": 177,
+   "y": 152.3,
+   "current": 134.1,
+   "new": 161.2,
+   "rank_current": 3,
+   "rank_new": 1,
+   "class": 80,
+   "snap_w14": 0.89,
+   "osh_s": 0.178
+  },
+  {
+   "model": "+osh",
+   "name": "Khalil Shakir",
+   "pos": "WR",
+   "season": 2023,
+   "pick": 148,
+   "y": 160.9,
+   "current": 76.4,
+   "new": 73.9,
+   "rank_current": 24,
+   "rank_new": 27,
+   "class": 80,
+   "snap_w14": 0.15,
+   "osh_s": 0.053
+  },
+  {
+   "model": "+osh",
+   "name": "Chase Brown",
+   "pos": "RB",
+   "season": 2023,
+   "pick": 163,
+   "y": 215.1,
+   "current": 55.8,
+   "new": 55.6,
+   "rank_current": 23,
+   "rank_new": 23,
+   "class": 58,
+   "snap_w14": 0.01,
+   "osh_s": 0.09
+  },
+  {
+   "model": "+osh",
+   "name": "Theo Johnson",
+   "pos": "TE",
+   "season": 2024,
+   "pick": 107,
+   "y": 119.6,
+   "current": 52.2,
+   "new": 62.3,
+   "rank_current": 6,
+   "rank_new": 6,
+   "class": 42,
+   "snap_w14": 0.59,
+   "osh_s": 0.076
+  },
+  {
+   "model": "+osh",
+   "name": "Chase Brown",
+   "pos": "RB",
+   "season": 2024,
+   "pick": 163,
+   "y": 185.6,
+   "current": 115.1,
+   "new": 127.5,
+   "rank_current": 6,
+   "rank_new": 5,
+   "class": 54,
+   "snap_w14": 0.01,
+   "osh_s": 0.33
+  },
+  {
+   "model": "+osh",
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "season": 2024,
+   "pick": 177,
+   "y": 260.9,
+   "current": 121.5,
+   "new": 156.1,
+   "rank_current": 8,
+   "rank_new": 4,
+   "class": 84,
+   "snap_w14": 0.89,
+   "osh_s": 0.19
+  },
+  {
+   "model": "+osh",
+   "name": "Malik Washington",
+   "pos": "WR",
+   "season": 2024,
+   "pick": 184,
+   "y": 156.3,
+   "current": 64.4,
+   "new": 64.9,
+   "rank_current": 33,
+   "rank_new": 31,
+   "class": 84,
+   "snap_w14": 0.06,
+   "osh_s": 0.054
+  },
+  {
+   "model": "+usage",
+   "name": "Amon-Ra St. Brown",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 112,
+   "y": 218.7,
+   "current": 103.4,
+   "new": 127.4,
+   "rank_current": 17,
+   "rank_new": 13,
+   "class": 86,
+   "snap_w14": 0.6,
+   "osh_s": 0.142
+  },
+  {
+   "model": "+usage",
+   "name": "Donovan Peoples-Jones",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 187,
+   "y": 153.2,
+   "current": 70.7,
+   "new": 83.4,
+   "rank_current": 28,
+   "rank_new": 27,
+   "class": 86,
+   "snap_w14": 0.11,
+   "osh_s": 0.086
+  },
+  {
+   "model": "+usage",
+   "name": "Gabriel Davis",
+   "pos": "WR",
+   "season": 2021,
+   "pick": 128,
+   "y": 150.6,
+   "current": 84.8,
+   "new": 83.5,
+   "rank_current": 24,
+   "rank_new": 26,
+   "class": 86,
+   "snap_w14": 0.0,
+   "osh_s": 0.076
+  },
+  {
+   "model": "+usage",
+   "name": "Rhamondre Stevenson",
+   "pos": "RB",
+   "season": 2021,
+   "pick": 120,
+   "y": 202.7,
+   "current": 68.3,
+   "new": 74.5,
+   "rank_current": 13,
+   "rank_new": 12,
+   "class": 58,
+   "snap_w14": 0.02,
+   "osh_s": 0.231
+  },
+  {
+   "model": "+usage",
+   "name": "Kyren Williams",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 164,
+   "y": 191.9,
+   "current": 31.3,
+   "new": 34.3,
+   "rank_current": 33,
+   "rank_new": 26,
+   "class": 55,
+   "snap_w14": 0.0,
+   "osh_s": 0.127
+  },
+  {
+   "model": "+usage",
+   "name": "Amon-Ra St. Brown",
+   "pos": "WR",
+   "season": 2022,
+   "pick": 112,
+   "y": 229.6,
+   "current": 123.2,
+   "new": 153.5,
+   "rank_current": 7,
+   "rank_new": 5,
+   "class": 78,
+   "snap_w14": 0.6,
+   "osh_s": 0.168
+  },
+  {
+   "model": "+usage",
+   "name": "Jake Ferguson",
+   "pos": "TE",
+   "season": 2022,
+   "pick": 129,
+   "y": 139.0,
+   "current": 38.7,
+   "new": 38.5,
+   "rank_current": 14,
+   "rank_new": 14,
+   "class": 40,
+   "snap_w14": 0.28,
+   "osh_s": 0.034
+  },
+  {
+   "model": "+usage",
+   "name": "Isiah Pacheco",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 251,
+   "y": 175.8,
+   "current": 64.1,
+   "new": 69.9,
+   "rank_current": 14,
+   "rank_new": 13,
+   "class": 55,
+   "snap_w14": 0.15,
+   "osh_s": 0.196
+  },
+  {
+   "model": "+usage",
+   "name": "Rhamondre Stevenson",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 120,
+   "y": 148.7,
+   "current": 95.8,
+   "new": 108.6,
+   "rank_current": 5,
+   "rank_new": 5,
+   "class": 55,
+   "snap_w14": 0.02,
+   "osh_s": 0.344
+  },
+  {
+   "model": "+usage",
+   "name": "Jerome Ford",
+   "pos": "RB",
+   "season": 2022,
+   "pick": 156,
+   "y": 167.5,
+   "current": 42.3,
+   "new": 28.8,
+   "rank_current": 24,
+   "rank_new": 33,
+   "class": 55,
+   "snap_w14": 0.0,
+   "osh_s": 0.011
+  },
+  {
+   "model": "+usage",
+   "name": "Jaylen Warren",
+   "pos": "RB",
+   "season": 2022,
+   "pick": null,
+   "y": 149.4,
+   "current": 51.3,
+   "new": 56.8,
+   "rank_current": 19,
+   "rank_new": 16,
+   "class": 55,
+   "snap_w14": 0.28,
+   "osh_s": 0.13
+  },
+  {
+   "model": "+usage",
+   "name": "Romeo Doubs",
+   "pos": "WR",
+   "season": 2022,
+   "pick": 132,
+   "y": 144.7,
+   "current": 69.6,
+   "new": 89.5,
+   "rank_current": 25,
+   "rank_new": 15,
+   "class": 78,
+   "snap_w14": 0.7,
+   "osh_s": 0.093
+  },
+  {
+   "model": "+usage",
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "season": 2022,
+   "pick": null,
+   "y": 159.8,
+   "current": 82.7,
+   "new": 79.3,
+   "rank_current": 15,
+   "rank_new": 21,
+   "class": 78,
+   "snap_w14": 0.0,
+   "osh_s": 0.069
+  },
+  {
+   "model": "+usage",
+   "name": "Cade Otton",
+   "pos": "TE",
+   "season": 2023,
+   "pick": 106,
+   "y": 137.2,
+   "current": 47.3,
+   "new": 59.9,
+   "rank_current": 10,
+   "rank_new": 8,
+   "class": 44,
+   "snap_w14": 0.41,
+   "osh_s": 0.074
+  },
+  {
+   "model": "+usage",
+   "name": "Kyren Williams",
+   "pos": "RB",
+   "season": 2023,
+   "pick": 164,
+   "y": 223.6,
+   "current": 113.4,
+   "new": 143.1,
+   "rank_current": 7,
+   "rank_new": 4,
+   "class": 58,
+   "snap_w14": 0.0,
+   "osh_s": 0.385
+  },
+  {
+   "model": "+usage",
+   "name": "KaVontae Turpin",
+   "pos": "WR",
+   "season": 2023,
+   "pick": null,
+   "y": 150.0,
+   "current": 56.0,
+   "new": 45.3,
+   "rank_current": 37,
+   "rank_new": 44,
+   "class": 80,
+   "snap_w14": 0.08,
+   "osh_s": 0.032
+  },
+  {
+   "model": "+usage",
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "season": 2023,
+   "pick": 177,
+   "y": 152.3,
+   "current": 134.1,
+   "new": 175.7,
+   "rank_current": 3,
+   "rank_new": 1,
+   "class": 80,
+   "snap_w14": 0.89,
+   "osh_s": 0.178
+  },
+  {
+   "model": "+usage",
+   "name": "Khalil Shakir",
+   "pos": "WR",
+   "season": 2023,
+   "pick": 148,
+   "y": 160.9,
+   "current": 76.4,
+   "new": 75.9,
+   "rank_current": 24,
+   "rank_new": 26,
+   "class": 80,
+   "snap_w14": 0.15,
+   "osh_s": 0.053
+  },
+  {
+   "model": "+usage",
+   "name": "Chase Brown",
+   "pos": "RB",
+   "season": 2023,
+   "pick": 163,
+   "y": 215.1,
+   "current": 55.8,
+   "new": 53.2,
+   "rank_current": 23,
+   "rank_new": 27,
+   "class": 58,
+   "snap_w14": 0.01,
+   "osh_s": 0.09
+  },
+  {
+   "model": "+usage",
+   "name": "Theo Johnson",
+   "pos": "TE",
+   "season": 2024,
+   "pick": 107,
+   "y": 119.6,
+   "current": 52.2,
+   "new": 72.5,
+   "rank_current": 6,
+   "rank_new": 4,
+   "class": 42,
+   "snap_w14": 0.59,
+   "osh_s": 0.076
+  },
+  {
+   "model": "+usage",
+   "name": "Chase Brown",
+   "pos": "RB",
+   "season": 2024,
+   "pick": 163,
+   "y": 185.6,
+   "current": 115.1,
+   "new": 136.1,
+   "rank_current": 6,
+   "rank_new": 4,
+   "class": 54,
+   "snap_w14": 0.01,
+   "osh_s": 0.33
+  },
+  {
+   "model": "+usage",
+   "name": "Puka Nacua",
+   "pos": "WR",
+   "season": 2024,
+   "pick": 177,
+   "y": 260.9,
+   "current": 121.5,
+   "new": 161.8,
+   "rank_current": 8,
+   "rank_new": 3,
+   "class": 84,
+   "snap_w14": 0.89,
+   "osh_s": 0.19
+  },
+  {
+   "model": "+usage",
+   "name": "Malik Washington",
+   "pos": "WR",
+   "season": 2024,
+   "pick": 184,
+   "y": 156.3,
+   "current": 64.4,
+   "new": 64.2,
+   "rank_current": 33,
+   "rank_new": 32,
+   "class": 84,
+   "snap_w14": 0.06,
+   "osh_s": 0.054
+  }
+ ]
+}
