@@ -93,7 +93,7 @@ Broken into tasks:
   Fit this inside the free Actions minutes; trim off-peak builds if needed.
 
 - [x] **Teammate gone for good (owner, 28 Nov):** Etienne's game with Miller out was down-weighted as an inflated role, rightly at the time. Miller has since gone to the Cowboys and won't be back, so that game is now his real role and should count fully. Fix it generally: a teammate traded, released or otherwise off the team counts as permanently out under rule 3, for every team and player.
-- [ ] **Scheduled fallback for team-news builds (owner approved, 28 Nov):** GitHub can drop every cron in a window. Add exact-time scheduled tasks that start the workflow (manual run, fast) in each team-news window. The workflow's gate makes it a no-op if a cron already built that window.
+- [x] **Scheduled fallback for team-news builds (owner approved, 28 Nov):** GitHub can drop every cron in a window. Add exact-time scheduled tasks that start the workflow (manual run, fast) in each team-news window. The workflow's gate makes it a no-op if a cron already built that window.
 
 
 ## 2. Token savings (agreed 27 Nov 2026)
@@ -112,7 +112,7 @@ Broken into tasks:
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
   - To test: tier the opposing new starter by prior quality using draft capital and college production (and the qb_quality prior by draft round): high pick or prospect, mid, career backup or late pick. Test DEF points, sacks and INTs by tier, rolling origin, on every new-starter game 2020–26, under both adoption paths.
   - Apply it generally to every defense and every QB change, not to named players.
-- [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
+- [ ] **Same gap seen from Sleeper's side** (`reports/te_totals.md`): when Sleeper is 3+ points above us, we run low at every position (only 35–41% score under our median). Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
 - [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
   - college production: dominator rating, breakout age, yards per route run;
   - athletic testing: nflverse combine data;
