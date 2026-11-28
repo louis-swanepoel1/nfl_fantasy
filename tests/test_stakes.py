@@ -133,5 +133,91 @@ class Stakes(unittest.TestCase):
         self.assertIn("drop Browns then", items[0]["text"])
 
 
+def stream(order, name, gain_week, fallback_of=None, pos="DEF"):
+    return {"kind": "claim", "order": order, "fallback_of": fallback_of, "bid": 1, "gain_week": gain_week,
+            "gain_ros": None, "add": {"id": name, "name": name, "pos": pos}, "drop": {"id": "OK", "name": "Chig Okonkwo"}}
+
+
+class Decided(unittest.TestCase):
+    """Owner, 28 Nov: 'I'm 100% likely to win: why claim the Patriots?' A move for this week must
+    move this week's result (matchup or median); a decided week, won or lost, gets none."""
+
+    def plan_board(self, win, median=None):
+        b = board(win=win)
+        if median is not None:
+            b["matchup"]["beat_median_prob"] = median
+        ros = step(STRANGE)
+        ros["order"], ros["fallback_of"], ros["bid"] = 3, None, 5
+        b["waivers"]["plan"] = {"faab_left": 24, "spend": 3, "left_after": 21,
+                                "steps": [stream(1, "New England Patriots", 1.9),
+                                          stream(2, "Cleveland Browns", 1.7, fallback_of=1), ros],
+                                "outcomes": [{"if": "Patriots win"}],
+                                "later_runs": [{"retry": [{"name": "New England Patriots"}], "too_late": [],
+                                                "alternatives": []}]}
+        b["waivers"]["defense"] = {"advice": [{"kind": "stream", "player_id": "NE", "text": "Stream NE"}]}
+        return b
+
+    def test_won_week_drops_this_week_only_moves(self):
+        b = self.plan_board(0.999, median=0.995)
+        stakes.prune_plan(b)
+        P = b["waivers"]["plan"]
+        self.assertEqual(P["decided"], "won")
+        self.assertEqual([s["add"]["name"] for s in P["steps"]], ["Brenton Strange"])   # future value stays
+        self.assertEqual({s["add"]["name"] for s in P["not_needed"]}, {"New England Patriots", "Cleveland Browns"})
+        self.assertEqual(P["outcomes"], [])
+        self.assertEqual(P["later_runs"], [])
+        self.assertEqual(P["spend"], 5)
+        self.assertEqual(b["waivers"]["defense"]["advice"][0]["kind"], "hold")
+
+    def test_lost_week_is_decided_too(self):
+        b = self.plan_board(0.001, median=0.004)
+        stakes.prune_plan(b)
+        self.assertEqual(b["waivers"]["plan"]["decided"], "lost")
+        self.assertEqual(len(b["waivers"]["plan"]["steps"]), 1)
+
+    def test_close_week_or_open_median_keeps_the_stream(self):
+        for win, med in ((0.6, None), (0.999, 0.5)):
+            b = self.plan_board(win, median=med)
+            stakes.prune_plan(b)
+            self.assertNotIn("decided", b["waivers"]["plan"], (win, med))
+            self.assertEqual(len(b["waivers"]["plan"]["steps"]), 3, (win, med))
+
+    def test_suggestion_says_no_moves_needed(self):
+        import suggestions
+        b = self.plan_board(0.999, median=0.995)
+        b["waivers"]["plan"]["steps"] = b["waivers"]["plan"]["steps"][:2]     # no future move either
+        stakes.prune_plan(b)
+        it = suggestions.waivers_plan(b)
+        self.assertEqual(it[0]["text"], "No moves needed this week")
+        self.assertIn("100% to win", it[0]["why"])
+        b = self.plan_board(0.001)
+        b["waivers"]["plan"]["steps"] = b["waivers"]["plan"]["steps"][:2]
+        stakes.prune_plan(b)
+        self.assertEqual(suggestions.waivers_plan(b)[0]["text"], "No pickup can save this week")
+        self.assertEqual(suggestions.waivers_kdef(b), [])           # the stream became a hold
+
+
+class RecentDrops(unittest.TestCase):
+    """Owner, 28 Nov: the plan said drop the Browns for Strange; I did, and it then suggested claiming
+    the Browns back. A player I dropped this week is never suggested as an add."""
+
+    def test_dropped_this_week_unless_readded(self):
+        import waivers
+        now = datetime(2026, 11, 28, 20, 0, tzinfo=UTC)
+        ms = lambda d: int(d.timestamp() * 1000)  # noqa: E731
+        tx = [{"status": "complete", "leg": 12, "status_updated": ms(datetime(2026, 11, 26, 15, 6, tzinfo=UTC)),
+               "adds": {"STR": 11}, "drops": {"CLE": 11}},
+              {"status": "complete", "leg": 12, "status_updated": ms(datetime(2026, 11, 27, 15, 6, tzinfo=UTC)),
+               "adds": {"X": 3}, "drops": {"Y": 3}},                                   # another team's drop
+              {"status": "complete", "leg": 10, "status_updated": ms(datetime(2026, 11, 10, tzinfo=UTC)),
+               "adds": None, "drops": {"OLD": 11}},                                    # weeks ago
+              {"status": "complete", "leg": 12, "status_updated": ms(datetime(2026, 11, 26, tzinfo=UTC)),
+               "adds": None, "drops": {"BACK": 11}},
+              {"status": "complete", "leg": 12, "status_updated": ms(datetime(2026, 11, 27, tzinfo=UTC)),
+               "adds": {"BACK": 11}, "drops": None},                                   # re-added since
+              {"status": "failed", "leg": 12, "status_updated": ms(now), "adds": {"Z": 11}, "drops": {"W": 11}}]
+        self.assertEqual(waivers.recent_drops(tx, 11, 12, now), {"CLE"})
+
+
 if __name__ == "__main__":
     unittest.main()

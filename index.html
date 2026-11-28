@@ -1037,6 +1037,16 @@ function spikesCard(w) {
   return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.slice(0, 6).map(spikeRow).join("")}</div>${S.length > 6 ? `<details class="plain"><summary>${S.length - 6} more with a teammate out or a new QB</summary><div class="list">${S.slice(6).map(spikeRow).join("")}</div></details>` : ""}</section>`;
 }
 
+// This week decided (stakes.prune_plan): moves that only help this week are left out.
+function decidedLine(P, w) {
+  if (!P.decided && !(P.not_needed || []).length) return "";
+  const nn = (P.not_needed || []).filter(s => s.fallback_of == null);
+  const head = P.decided === "won" ? "No moves needed this week: you've as good as won"
+    : P.decided === "lost" ? "No moves can save this week" : "Some moves left out";
+  const fut = (P.steps || []).length ? " Moves below are for later weeks." : "";
+  return `<div class="flag info"><b>${head}.</b>${nn.length ? ` Skipped: ${nn.map(s => esc((s.add || {}).name || "?")).join(", ")} (${esc(nn[0].not_needed || "")}).` : ""}${fut}</div>`;
+}
+
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
 function planCard(P, w) {
   const steps = (P.steps || []).slice().sort((a, c) => (a.order ?? 0) - (c.order ?? 0));
@@ -1065,7 +1075,8 @@ function planCard(P, w) {
     <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
-    ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : `<p class="empty">No moves this week: nobody available beats your roster by enough.</p>`}
+    ${decidedLine(P, w)}
+    ${steps.length ? `<ol class="plan">${steps.map(li).join("")}</ol>` : (P.decided ? "" : `<p class="empty">No moves this week: nobody available beats your roster by enough.</p>`)}
     ${outs}${later}</section>`;
 }
 
@@ -1185,7 +1196,7 @@ function renderWrap(w, b) {
         <h2 class="score">${n1(L.started_points)}${L.opponent_points != null ? ` <small>– ${n1(L.opponent_points)}</small>` : ""}</h2>
         <div class="meta">${L.result ? `You ${esc(L.result)}` : "Final"} · ${n1(L.left_on_bench)} left on the bench</div></div>
       <div class="hbars">${bar("You", L.started_points, "")}${L.opponent_points != null ? bar(opp, L.opponent_points, "them") : ""}${bar("Best possible", L.best_points, "them")}</div></section>`;
-  const tiles = `<section class="card"><div class="ch"><h2>Lineup calls</h2></div><div class="tiles t3">
+  const tiles = `<section class="card"><div class="ch"><h2>Week ${esc(w.week)} lineup calls</h2></div><div class="tiles t3">
       <div class="tile"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
       <div class="tile"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
       <div class="tile"><b>${n1(L.best_points)}</b><span>Best possible</span></div></div>
@@ -1203,7 +1214,7 @@ function renderWrap(w, b) {
       <div class="rowbody">${reviewTable(p.review)}<div class="flag ${lvl}">${esc(ls.text)}</div>${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
   }).join("");
   note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). ▲/▼ mark a clear gap.");
-  const review = `<section class="card" id="review"><div class="ch"><h2>Player review</h2><span class="meta">expected vs actual</span></div><div class="list">${rows}</div></section>`;
+  const review = `<section class="card" id="review"><div class="ch"><h2>Week ${esc(w.week)} player review</h2><span class="meta">projected vs scored</span></div><div class="list">${rows}</div></section>`;
   const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
   const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson?.text)}</div></div>`).join("");
   const exps = w.experiments || [];

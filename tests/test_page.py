@@ -169,7 +169,7 @@ class Page(unittest.TestCase):
             b = build_board(inp)
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "matrix + wrap", {"views": [["wrap", ["Player review", "Scorecard", "Challengers", "Model suggestions"]]],
-                                         "text": {"#wrap #review": ["Player review", "Targets", "Yards per target", "Catch rate"],
+                                         "text": {"#wrap #review": ["player review", "Targets", "Yards per target", "Catch rate"],
                                                   "#about": ["How players are ranked", "Accuracy against Sleeper"]},
                                          "notext": {"#wrap": ["Sleeper error"]}})
 

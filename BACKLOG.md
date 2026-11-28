@@ -95,6 +95,13 @@ Broken into tasks:
 - [x] **Teammate gone for good (owner, 28 Nov):** Etienne's game with Miller out was down-weighted as an inflated role, rightly at the time. Miller has since gone to the Cowboys and won't be back, so that game is now his real role and should count fully. Fix it generally: a teammate traded, released or otherwise off the team counts as permanently out under rule 3, for every team and player.
 - [x] **Scheduled fallback for team-news builds (owner approved, 28 Nov):** GitHub can drop every cron in a window. Add exact-time scheduled tasks that start the workflow (manual run, fast) in each team-news window. The workflow's gate makes it a no-op if a cron already built that window.
 
+- [x] **Screenshot feedback (owner, 28 Nov, before the research job):**
+  - **Player review is ambiguous.** It's last week's review, so say so: "Week 11 review", not under a "Week 12" header with no week.
+  - **This week's moves only when they help this week.** "Best adds: Patriots" when I'm ~100% to win: why? A move for the current week must raise my chance of winning the matchup (or of beating the median). When the week is decided, suggest moves for next week and the future, or say "No moves needed this week".
+  - **A decided week works both ways (owner, 28 Nov):** won or lost, this-week-only moves are left out. The League line uses the live odds, so a decided week is never called a must-win.
+  - **No flip-flopping.** The plan suggested dropping the Browns for Strange, I did it, and now it suggests claiming the Browns again (fallback stack). Never suggest re-adding a player I dropped this week, and keep suggestions consistent with each other.
+  - **Lineup advice must read clearly.** "Start Etienne over Warren" and "Start Strange over McConkey" pair players of different positions, and "Close call at TE: Strange or Warren" then contradicts it. Say it directly and concisely: which players to start, which to bench, and the slot when it matters.
+- [ ] **Research: the stats behind big seasons (owner: yes, after the feedback above).** Dated FantasyPros ranks (DynastyProcess archive 2020–24 weekly, preseason to 2025) as a factor; Next Gen Stats (separation, air-yard share, YAC over expected) as challengers; route share from participation 2021–25 (live only once 2026 is published); save the live ranks and trending adds in the ledger every build; try the Wayback Machine for 2026 preseason ranks.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
