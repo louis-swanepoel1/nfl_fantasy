@@ -46,11 +46,11 @@ Broken into tasks:
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
-- [ ] **Played players: no stale advice.**
+- [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
   - Injuries are a forward-looking thing only, so show them only for games still to come.
-- [ ] **Cleaner played rows:** drop the small "final · proj x" line under a played player's score. Show just the score. Check the whole site for similar clutter.
-- [ ] **Top of page:** under "Week 12", drop the lock sentence. Show only when the board was last built, in local time (SAST).
+- [x] **Cleaner played rows:** drop the small "final · proj x" line under a played player's score. Show just the score. Check the whole site for similar clutter.
+- [x] **Top of page:** under "Week 12", drop the lock sentence. Show only when the board was last built, in local time (SAST).
 - [ ] **Warren vs Okonkwo:** Sleeper ranks Warren much higher than we do. Find what makes our TE totals wrong. Leads:
   - how the median offset is applied;
   - the TE regression's negative weight on the points component;
@@ -58,14 +58,14 @@ Broken into tasks:
   - missing usage such as route share.
 
   Decide whether the fix applies to every position and test it on the rolling-origin harness.
-- [ ] **Readability pass (owner, 27 Nov):**
+- [x] **Readability pass (owner, 27 Nov):**
   - Line spacing is cramped and hard to read. Fix the text sizes and the separation between segments.
   - Research what the best sports and fantasy apps do; Sleeper does it well (spacing, type scale, sections).
   - Make clear where the bench starts and where IR starts on This week (section headers or dividers).
-- [ ] **Titles:**
+- [x] **Titles:**
   - "Lineup vs bench" isn't an accurate title; rename it (e.g. "Your lineup").
   - "Could spike" on Waivers becomes something like "Players to gamble on" (owner: not "Rising").
-- [ ] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
+- [x] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
 
 - [ ] **QB-change audit (Steelers, Week 12):** check whether the board picked up Pittsburgh's QB change, how soon (depth chart, Sleeper status, news), and whether it reached:
   - the QB-specific volume and catch rate;
