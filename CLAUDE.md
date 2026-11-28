@@ -154,6 +154,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 ## Working agreement
 - **Standard library only** at runtime; numpy offline only. Small, explainable models: the page shows every factor's contribution.
 - **Build in small slices** and run each against live data before calling it done. Propose a plan before any large change.
+- **Examples expose bugs; fixes are general** (owner, 28 Nov 2026). When a specific player shows a problem (Herbert → McConkey, the Steelers QB change, BTJ with Parker Washington out, Warren vs Okonkwo), fix the general mechanism for every team and player. Test it on synthetic cases, and use the named players only to check the live result. Never add player-specific code or special cases.
 - **When a rule changes,** update this file briefly and put the evidence in `reports/`.
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.
