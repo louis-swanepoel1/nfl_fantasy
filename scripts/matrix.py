@@ -625,9 +625,15 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if only is not None and spid not in only:
             continue
         st_proj = sl_proj.get(spid)
+        try:   # the opponent's expected starter (qb_context: depth chart + Sleeper's live status)
+            import qb_context
+            opp_qb = qb_context.context_for(U).expected_starter(games[team]["opp"], s, w)[0]
+        except Exception:  # noqa: BLE001  (own_model.add_fields falls back to the QB rows)
+            opp_qb = None
         rows.append(common(team, {"season": s, "week": w, "gsis": None, "sleeper_id": spid, "name": f"{team} DEF",
                                   "pos": "DEF", "team": team, "model": dm.project(team, w),
-                                  "sleeper": score(st_proj, U.scoring) if st_proj else None, "p_play": 1.0}))
+                                  "sleeper": score(st_proj, U.scoring) if st_proj else None, "p_play": 1.0,
+                                  "opp_qb": opp_qb}))
 
     # Our own projection's inputs (scripts/own_model.py): history and availability-adjusted
     # components, point-in-time. Never Sleeper's projection.

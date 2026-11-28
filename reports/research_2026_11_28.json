@@ -1,0 +1,43 @@
+{
+ "date": "2026-11-28",
+ "protocol": "rolling origin 2021-26, identical rows, paired SEs clustered by team-game (weekly) or by player (keeper rows); control 0 +- 0",
+ "items": {
+  "big_seasons": {
+   "verdict": "dropped (13 variants)",
+   "finding": "median calibrated at the top of the range incl. high-usage players; the Sleeper-gap rows are mid-range players projected under their own usage inputs: missing information, not shrinkage",
+   "sleeper_gap_3plus": {"RB": {"n": 1191, "pred": 8.34, "ppg": 10.52, "recent": 11.87, "xfp": 12.03, "actual": 12.15},
+                         "WR": {"n": 2251, "pred": 7.25, "ppg": 9.51, "recent": 10.19, "xfp": 10.13, "actual": 10.15},
+                         "TE": {"n": 685, "pred": 5.13, "ppg": 7.65, "recent": 8.23, "xfp": 7.97, "actual": 7.92}},
+   "variants": "reports/experiments_latest.json (big_*); data/experiments.json",
+   "full_check": {"big_calib_max15": {"over_late_resid": [5.777, 5.474], "over_z": 6.65, "under_z": -3.07, "RB_pooled_pct": -0.35, "RB_pooled_z": -2.87},
+                  "big_pl": {"events_z": {"returner": -2.82, "new_team": -2.08}}},
+   "live": {"JSN": {"actual": 27.2, "own": 21.5, "sleeper": 23.6}, "Puka Nacua": {"actual": 27.0, "own": 21.2, "sleeper": 22.5},
+            "Bijan Robinson": {"actual": 19.5, "own": 19.7, "sleeper": 23.4}}
+  },
+  "def_new_qb": {
+   "verdict": "adopted def_nq_late (own_model DEF input), sound path",
+   "effects_ex_post_vs_not_new": {"vet": -0.47, "r1": -1.84, "mid": -0.15, "late": 1.93, "late_resid_se": 0.71,
+                                  "late_ints": 0.278, "late_ints_z": 3.13, "late_sacks": 0.222, "late_sacks_z": 1.28},
+   "pre_kickoff_caught": [65, 179],
+   "adopted": {"pooled_pct": 0.0008, "pooled_z": 1.04, "2026_pct": 0.0051, "2026_z": 1.89, "targeted_pct": -0.0168, "targeted_z": -0.94,
+               "seasons_pct": {"2021": 0.0021, "2022": -0.003, "2023": 0.0008, "2024": 0.0004, "2025": -0.0005, "2026": 0.0051},
+               "weight_pts": 1.77},
+   "details": "reports/def_newqb.json",
+   "live_week12": [{"defense": "NE", "opp": "LAC", "qb": "DJ Uiagalelei", "tier": "late", "bump": 1.77},
+                   {"defense": "DEN", "opp": "PIT", "qb": "Mason Rudolph", "tier": "mid", "bump": 0},
+                   {"defense": "NYG", "opp": "IND", "qb": "Anthony Richardson", "tier": "r1", "bump": 0},
+                   {"defense": "SEA", "opp": "SF", "qb": "Mac Jones", "tier": "vet", "bump": 0}],
+   "college": "no free player-level source reachable (CFBD needs a key, host blocked; cfbfastR pbp CSVs ~450 MB/season unaggregated)"
+  },
+  "prospects": {
+   "verdict": "adopted osh_s, osh_l4 (opportunity share) for WR and TE, sound path; combine, efficiency, landing spot, rookie W1-4 snaps dropped",
+   "osh": {"WR": {"pct": 0.024, "z": 0.71, "late_pct": 0.032, "late_z": 0.48, "partial_2026_pct": 0.02, "partial_2026_z": 0.9,
+                  "by_target_z": {"2022": 0.53, "2023": 2.15, "2024": -1.08, "2025": -0.53}},
+           "TE": {"pct": 0.023, "z": 0.73, "late_pct": -0.006, "late_z": -0.74, "partial_2026_pct": 0.038, "partial_2026_z": 0.48}},
+   "refit_held_out_par_error": {"WR": [4.55, 4.45], "TE": [1.42, 1.39], "WR_carryover": 5.46, "TE_carryover": 2.2},
+   "details": "reports/prospect_eval.json, reports/keepers_prospect.md",
+   "live": {"De'Zhaun Stribling": {"before": 28.5, "after": 18.3, "par": [0.0, 0.0]}, "Matthew Golden": [120.0, 138.7],
+            "Emeka Egbuka": [81.7, 105.8], "Caleb Douglas": [63.9, 90.7], "Tyler Warren": [72.4, 91.8], "Max Hurleman": [113.6, 91.3]}
+  }
+ }
+}

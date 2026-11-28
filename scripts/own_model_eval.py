@@ -130,7 +130,22 @@ def ramp_weights(D, idx, current):
     return w
 
 
-def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True):
+def _tier(cols, opts, idx):
+    """Calibration tier of each row (fit option calib_tier: a 0/1 input column), else zeros."""
+    t = (opts or {}).get("calib_tier")
+    return (cols.col(t)[idx] > 0.5).astype(int) if t else np.zeros(int(idx.sum()), int)
+
+
+def _edges(opts):
+    return np.array((opts or {}).get("calib_edges") or OM.CALIB_EDGES, float)
+
+
+def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opts=None):
+    """opts (experiments only; None = own_model.fit exactly): calib_edges [..], calib_tier (a 0/1
+    column: offsets per projection bin and tier), calib_back (seasons of offset rows, default 1),
+    calib_max (no offset at or above this projection), ridge_mult."""
+    opts = opts or {}
+    ridge = ridge * opts.get("ridge_mult", 1.0)
     idx = train & D.trainable & (D.pos == pos)
     n = int(idx.sum())
     if n < 30:
@@ -147,17 +162,22 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True):
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
-    m = {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}}
+    m = {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}, "opts": opts}
     if calib and pos in OM.CALIB_POS:
-        k = idx & (D.season >= current - 1)
+        k = idx & (D.season >= current - opts.get("calib_back", 1))
         if k.any():
             v = _ridge(cols, m, k)
-            b = np.searchsorted(np.array(OM.CALIB_EDGES, float), v, side="right")
+            b = np.searchsorted(_edges(opts), v, side="right")
+            t = _tier(cols, opts, k)
             res = D.actual[k] - v
             for bb in np.unique(b):
                 sel = b == bb
                 if sel.sum() >= OM.CALIB_MIN:
                     m["offsets"][int(bb)] = float(np.median(res[sel]))
+                for tt in (np.unique(t[sel]) if opts.get("calib_tier") else ()):
+                    st = sel & (t == tt)
+                    if st.sum() >= OM.CALIB_MIN:
+                        m["offsets"][(int(bb), int(tt))] = float(np.median(res[st]))
     return m
 
 
@@ -169,8 +189,12 @@ def _ridge(cols, m, idx):
 def predict_np(D, cols, m, idx, pos):
     v = _ridge(cols, m, idx)
     if m["offsets"]:
-        b = np.searchsorted(np.array(OM.CALIB_EDGES, float), v, side="right")
-        off = np.array([m["offsets"].get(int(x), 0.0) for x in b])
+        opts = m.get("opts") or {}
+        b = np.searchsorted(_edges(opts), v, side="right")
+        t = _tier(cols, opts, idx)
+        off = np.array([m["offsets"].get((int(x), int(y)), m["offsets"].get(int(x), 0.0)) for x, y in zip(b, t)])
+        if opts.get("calib_max") is not None:
+            off = np.where(v >= opts["calib_max"], 0.0, off)
         v = np.where(off != 0, np.maximum(v + off, 0.0), v)
     if LAYER and pos in OM.QB_LAYER_POS:   # own_model.predict's QB-downgrade layer
         import qb_quality as Q
@@ -185,8 +209,8 @@ def predict_np(D, cols, m, idx, pos):
 LAYER = True   # False: own_model without its QB layer (the Part A experiments' control)
 
 
-def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=POSITIONS) -> np.ndarray:
-    """Walk-forward predictions over `seasons` (NaN outside graded rows)."""
+def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=POSITIONS, opts=None) -> np.ndarray:
+    """Walk-forward predictions over `seasons` (NaN outside graded rows). opts: fit_np's options."""
     out = np.full(D.n, np.nan)
     for s in seasons:
         for w in C.proto_weeks(s):
@@ -199,7 +223,7 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                 names = names_fn(pos)
                 if not test.any() or not names:
                     continue
-                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib)
+                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
                 if m is not None:
                     out[test] = predict_np(D, cols, m, test, pos)
     return out

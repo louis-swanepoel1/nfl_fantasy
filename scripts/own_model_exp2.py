@@ -115,7 +115,7 @@ class Lab:
         return f"{name:34s} " + " | ".join(s) + " || " + late
 
     # -- running a variant (own_model_exp.Runner.run without its verdicts) ----------
-    def walk(self, names_fn=None, override=None, post=None, positions=SKILL):
+    def walk(self, names_fn=None, override=None, post=None, positions=SKILL, opts=None):
         R = self.R
         cols = R.cols
         if override:
@@ -124,7 +124,7 @@ class Lab:
             cols.cache.update(override)
         fn = names_fn or (lambda p: OM.FEATURES[p])
         pred = R.base.copy()
-        got = E.walk(self.D, cols, fn, positions=positions)
+        got = E.walk(self.D, cols, fn, positions=positions, opts=opts)
         k = np.isin(self.D.pos, positions) & ~np.isnan(got)
         pred[k] = got[k]
         return post(pred) if post is not None else pred

@@ -93,7 +93,7 @@ Broken into tasks:
   Fit this inside the free Actions minutes; trim off-peak builds if needed.
 
 - [x] **Teammate gone for good (owner, 28 Nov):** Etienne's game with Miller out was down-weighted as an inflated role, rightly at the time. Miller has since gone to the Cowboys and won't be back, so that game is now his real role and should count fully. Fix it generally: a teammate traded, released or otherwise off the team counts as permanently out under rule 3, for every team and player.
-- [ ] **Scheduled fallback for team-news builds (owner approved, 28 Nov):** GitHub can drop every cron in a window. Add exact-time scheduled tasks that start the workflow (manual run, fast) in each team-news window. The workflow's gate makes it a no-op if a cron already built that window.
+- [x] **Scheduled fallback for team-news builds (owner approved, 28 Nov):** GitHub can drop every cron in a window. Add exact-time scheduled tasks that start the workflow (manual run, fast) in each team-news window. The workflow's gate makes it a no-op if a cron already built that window.
 
 
 ## 2. Token savings (agreed 27 Nov 2026)
@@ -106,13 +106,27 @@ Broken into tasks:
     - for everything monthly in season and once in the off-season.
 - [x] Weekly research queue: ideas collect in §3, and one agent runs them each Tuesday after the games.
 
+#### Full checks (`own_model_exp.py full`)
+
+| date | variant | pooled | 2026 | targeted | views | result |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | big_pl | RB -0.07% (-1.1) / WR +0.03% (+0.5) / TE -0.29% (-1.7) | RB +0.19% (+1.3) / WR +0.15% (+1.2) / TE -0.11% (-0.2) | RB -0.08% (-0.6) / WR +0.18% (+1.2) / TE -0.64% (-0.9) | weeks 10; events z: qb_change -0.72 teammate_out 0.32 returner -2.82 new_team -2.08; late over 0.72 under 0.56 | adopt WR |
+| 2026-11-28 | big_career | RB -0.12% (-1.4) / WR -0.01% (-0.2) / TE -0.10% (-0.7) | RB -0.20% (-1.1) / WR -0.04% (-0.3) / TE -0.20% (-0.4) | RB -0.06% (-0.3) / WR +0.28% (+2.2) / TE +0.01% (+0.0) | weeks 10; events z: qb_change -1.31 teammate_out -1.06 returner 0.37 new_team -1.8; late over 0.37 under -1.05 | adopt WR,TE |
+| 2026-11-28 | big_top | RB -0.04% (-0.5) / WR -0.03% (-0.7) / TE -0.05% (-0.6) | RB -0.08% (-0.4) / WR +0.11% (+0.8) / TE -0.34% (-1.1) | RB -0.01% (-0.1) / WR +0.12% (+1.1) / TE -0.13% (-0.7) | weeks 10; events z: qb_change 0.45 teammate_out -0.05 returner -0.04 new_team -0.26; late over 1.05 under 1.35 | adopt RB,WR |
+| 2026-11-28 | big_calib_max15 | RB -0.35% (-2.9) / WR -0.18% (-1.9) / TE -0.01% (-0.4) | RB -0.54% (-1.4) / WR +0.01% (+0.0) / TE +0.00% (+0.0) | RB +0.14% (+0.6) / WR +0.14% (+0.6) / TE -0.03% (-0.4) | weeks 10; events z: qb_change 0.25 teammate_out -1.5 returner 0.32 new_team -0.69; late over 6.65 under -3.07 | no |
+| 2026-11-28 | big_tier_offsets | RB -0.20% (-3.0) / WR -0.11% (-1.7) / TE -0.27% (-1.9) | RB -0.20% (-1.3) / WR -0.05% (-0.2) / TE -0.29% (-0.7) | RB -0.22% (-1.6) / WR -0.01% (-0.1) / TE -0.08% (-0.3) | weeks 10; events z: qb_change -1.5 teammate_out -2.92 returner -1.01 new_team -0.59; late over 0.04 under 0.19 | no |
+
 ## 3. Research queue (run weekly)
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
   - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
   - To test: tier the opposing new starter by prior quality using draft capital and college production (and the qb_quality prior by draft round): high pick or prospect, mid, career backup or late pick. Test DEF points, sacks and INTs by tier, rolling origin, on every new-starter game 2020–26, under both adoption paths.
   - Apply it generally to every defense and every QB change, not to named players.
-- [ ] Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
+  - **Run 28 Nov 2026** (`reports/research_2026_11_28.md`): a career backup's first start adds about +1.9 DEF points ex post (INTs z 3.1). High picks and veterans add nothing. `def_nq_late` was adopted as an own_model DEF input on the sound path.
+  - Follow-up: before kickoff we catch only 65 of 179 new starters. Test an earlier expected-starter signal, such as a practice-report QB1 out or a Sleeper depth-chart change.
+- [ ] **Same gap seen from Sleeper's side** (`reports/te_totals.md`): when Sleeper is 3+ points above us, we run low at every position (only 35–41% score under our median). Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
+  - **Run 28 Nov 2026:** it isn't shrinkage. Our median is calibrated at the top, high-usage players included. All 13 variants were dropped.
+  - The gap is information we lack. Next: a dated free source for roles and news (FantasyPros weekly ECR history, if one exists), and route share once it's published point-in-time.
 - [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
   - college production: dominator rating, breakout age, yards per route run;
   - athletic testing: nflverse combine data;
@@ -120,6 +134,10 @@ Broken into tasks:
   - early-season usage: rookie snap and route share in Weeks 1–4;
   - preseason and camp reports, where free.
   Grade on past late-round hits and misses (2020–25 rookie classes), not just pooled error.
+  - **Run 28 Nov 2026:** opportunity share (season and last 4) was adopted for WR and TE on the sound path. It moves Puka 2024→25 from 8th to 4th of his class, and draft capital's weight falls from −10.8 to −6.3.
+  - Combine data, efficiency, landing spot and rookie Weeks 1–4 snaps were dropped.
+  - No free player-level college source is reachable. Route share isn't point-in-time.
+  - The pre-NFL miss (Puka at the 2023 rookie draft) belongs to the off-season draft item.
 - [ ] Rookie and young-player prospect value, for keepers, and for the draft in the off-season.
 - [ ] Draft functionality (off-season).
 

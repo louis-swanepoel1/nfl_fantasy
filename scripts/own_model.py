@@ -85,7 +85,7 @@ FEATURES = {
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
            "rec_out", "qb_own", "qb_start"],
     "K": ["model", "implied", "dome", "wind", "cold"],
-    "DEF": ["model", "opp_implied", "wind"],
+    "DEF": ["model", "opp_implied", "wind", "def_nq_late"],
 }
 LABELS = {
     "om_ppg": "Points a game this season", "om_g": "Games this season", "om_ppg_prev": "Points a game last season",
@@ -98,6 +98,7 @@ LABELS = {
     "om_xpts": "Component points (carries x pts/carry + targets x pts/target)",
     "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
+    "def_nq_late": "Opponent's new starter is a career backup",
 }
 # Defaults when a value is missing (never a Sleeper fallback).
 DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0}
@@ -240,12 +241,15 @@ class History:
                 if g:
                     self.extra.setdefault((g, int(s), int(r["week"])), {})["snap"] = _num(r.get("offense_pct"))
         self.team_games = defaultdict(list)  # (team, season) -> sorted weeks with a game
+        self.opp: dict = {}                  # (team, season, week) -> opponent
         for g in schedule or []:
             if g.get("game_type", "REG") != "REG":
                 continue
             s, w = int(g["season"]), int(g["week"])
             for t in (g["home_team"], g["away_team"]):
                 self.team_games[(t, s)].append(w)
+            self.opp[(g["home_team"], s, w)] = g["away_team"]
+            self.opp[(g["away_team"], s, w)] = g["home_team"]
         for v in self.team_games.values():
             v.sort()
         self.draft = draft or {}
@@ -325,6 +329,14 @@ class History:
             if weeks:
                 return [(s, w) for w in weeks[-n:]]
         return []
+
+    def new_starter(self, qb: str | None, team: str, season: int, week: int, n: int = 6) -> bool:
+        """True when `qb` started (most pass attempts) none of the team's last n played games
+        before (season, week): his first start for them, a relief appearance included."""
+        if not qb:
+            return False
+        prev = {self.starter_of(team, a, b) for a, b in self.window(team, season, week, n)}
+        return bool(prev) and qb not in prev
 
     def _all_starts(self):
         """Every clean start (QB_START_SHARE+ of the team's attempts, QB_MIN_ATT+ attempts):
@@ -469,6 +481,7 @@ class History:
         o_lvl = statistics.mean(o_all) if o_all else 0.0
         out["om_odev2"] = o_l2 - o_lvl
         out["om_hot"] = float(sum((1 if g["pts"] > shr else -1) for _, g in past[-3:])) if past else 0.0
+        out.update(level_fields(past, season, pos))
         # Per-game usage and per-touch points (for team_context): the last 6 games this season
         # (last season's when none), or with usage_hl an exponentially weighted mean.
         u = [g for (s, _), g in past if s == season][-6:] or [g for (s, _), g in past if s == season - 1][-6:]
@@ -485,6 +498,44 @@ class History:
         out["_ppc"] = (sum(g["rush"] for g in l16) + PPC_PRIOR.get(pos, 0.6) * 20) / (car + 20)
         out["_ppt"] = (sum(g["rec"] for g in l16) + PPT_PRIOR.get(pos, 1.5) * 15) / (tgt + 15)
         return out
+
+
+# Level fields (research 28 Nov 2026, reports/research_2026_11_28.md): tested as inputs and
+# calibration tiers for the big-season problem; computed, not inputs (none passed).
+LEVEL_K = 1.0                                        # games of prior in the proven level
+LEVEL_PPO_PRIOR = {"RB": 0.8, "WR": 1.7, "TE": 1.5}  # points per opportunity, 10 opportunities
+HIUE = {"RB": (14.6, 0.79), "WR": (6.25, 1.67), "TE": (4.6, 1.68)}   # opp a game (P70), pts/opp (P50)
+LEVEL_TOP = {"RB": 11.9, "WR": 11.2, "TE": 8.3}      # P80 of om_shr (graded rows 2021-26)
+
+
+def level_fields(past: list, season: int, pos: str) -> dict:
+    """The proven level and its reliability, from games strictly before the week:
+      om_pl     points a game over his last 16 (last season's at PREV_W), LEVEL_K games of prior
+      om_car    career level: his last 40 games, each season back at half weight, 2 games of prior
+      om_o16    opportunities (targets + carries) a game over the same 16; om_ppo points per opportunity
+      om_rel    reliability: effective games / (+4) x usage stability (last 4 against the 16)
+      om_pl_rel om_pl x om_rel;  om_top  max(0, om_pl - LEVEL_TOP)
+      om_hiue   1 when both usage (om_o16) and efficiency (om_ppo) are high (HIUE), 4+ games."""
+    prior = PRIOR_PPG.get(pos, 4.0)
+    r16 = past[-16:]
+    wts = [1.0 if k[0] == season else PREV_W for k, _ in r16]
+    ne = sum(wts)
+    pts = sum(wt * g["pts"] for wt, (_, g) in zip(wts, r16))
+    opp = sum(wt * (g["tgt"] + g["car"]) for wt, (_, g) in zip(wts, r16))
+    o16 = opp / ne if ne else 0.0
+    l4 = past[-4:]
+    o4 = statistics.mean(g["tgt"] + g["car"] for _, g in l4) if l4 else 0.0
+    ppo = (pts + 10 * LEVEL_PPO_PRIOR.get(pos, 1.5)) / (opp + 10)
+    r40 = past[-40:]
+    cw = [0.5 ** max(season - k[0], 0) for k, _ in r40]
+    pl = (pts + LEVEL_K * prior) / (ne + LEVEL_K)
+    stab = max(0.0, 1.0 - abs(o4 / o16 - 1.0)) if o16 > 0 else 0.0
+    rel = ne / (ne + 4.0) * stab
+    u, e = HIUE.get(pos, (99.0, 99.0))
+    return {"om_pl": pl, "om_car": (sum(w * g["pts"] for w, (_, g) in zip(cw, r40)) + 2 * prior) / (sum(cw) + 2),
+            "om_o16": o16, "om_ppo": ppo, "om_rel": rel, "om_pl_rel": pl * rel,
+            "om_top": max(0.0, pl - LEVEL_TOP.get(pos, 99.0)),
+            "om_hiue": 1.0 if (o16 >= u and ppo >= e and ne >= 4) else 0.0}
 
 
 def norm_name(n: str | None) -> str:
@@ -680,8 +731,10 @@ _EVENTS = ["om_mate_out", "om_newteam"]
 _TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
           "om_b_pr_shift", "om_t_form_hot", "om_t_form_hot_x", "om_t_pass_rate", "om_t_pass_rate_x",
           "om_b_new_ramp", "om_b_rook_ramp"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND)
-FIELDS_VERSION = 6   # bump when a field's definition changes (offline caches key on it)
+_LEVEL = ["om_pl", "om_car", "om_o16", "om_ppo", "om_rel", "om_pl_rel", "om_top", "om_hiue"]
+_DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (def_fields)
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB)
+FIELDS_VERSION = 8   # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -786,9 +839,49 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
                                           for o in core.values()) else 0.0
             m["om_newteam"] = _new_team(hist, m["_g"], team, s, w)
     for r in rows:
+        if r.get("pos") == "DEF" and r.get("team"):
+            # the opponent's expected starter: qb_context's (live rows carry it), else its QB row with qb_start
+            o = hist.opp.get((r["team"], r["season"], r["week"]))
+            st = r.get("opp_qb") or (starter.get(o) or (None,))[0]
+            r.update(def_fields(hist, r["team"], r["season"], r["week"], st))
+    for r in rows:
         r.pop("_f", None)
         r.pop("_g", None)
     return rows
+
+
+# Defense vs a new starting QB, by tier (research 28 Nov 2026, reports/research_2026_11_28.md,
+# reports/def_newqb.json). The opponent's expected starter (the QB row with qb_start = 1) is new when
+# he started none of its last 6 games; his tier is his prior quality known before kickoff.
+NQ_VET_STARTS = 16      # career starts (any team) of a veteran
+
+
+def qb_tier(pick: int | None, starts: int) -> str:
+    """vet (16+ career starts), r1 (pick 1-32), mid (33-100), late (101+ or undrafted)."""
+    if starts >= NQ_VET_STARTS:
+        return "vet"
+    if pick is not None and pick <= 32:
+        return "r1"
+    if pick is not None and pick <= 100:
+        return "mid"
+    return "late"
+
+
+def def_fields(hist: History, team: str, s: int, w: int, starter: str | None) -> dict:
+    """DEF row fields about the opposing expected starter (point-in-time; zeros when unknown).
+    def_nq_late is an input (adopted 28 Nov 2026, sound path): a career backup or late pick making
+    his first start for the opponent; defenses facing one scored +1.9 pts over projection ex post."""
+    out = {k: 0.0 for k in _DEFQB}
+    o = hist.opp.get((team, s, w))
+    if not o or not starter:
+        return out
+    starts = int(hist.qb_index(starter, s, w)["starts"])
+    out["def_opp_starts"] = math.log1p(starts)
+    if hist.new_starter(starter, o, s, w):
+        d = hist.draft.get(starter)
+        t = qb_tier(d[1] if d and d[1] else None, starts)
+        out.update(def_nq=1.0, def_nq_late=1.0 if t == "late" else 0.0, def_nq_r1=1.0 if t == "r1" else 0.0)
+    return out
 
 
 def _cap(x: float, k: str) -> float:
@@ -863,6 +956,8 @@ def _missing(r: dict) -> bool:
     """A skill/QB row without the om_* history, or without a newer field the inputs use
     (the form, conditional-share and QB-change fields are computed but, as tested, not inputs:
     rows packed without them need no refill)."""
+    if r.get("pos") == "DEF":
+        return any(n not in r for n in FEATURES["DEF"] if n in _DEFQB)
     if r.get("pos") not in SKILL + ("QB",):
         return False
     if "om_shr" not in r:

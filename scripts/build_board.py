@@ -178,6 +178,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         inputs.matrix = matrix.Universe(f, season, league)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Decision matrix data unavailable ({type(e).__name__}); using the volume model alone")
+    if inputs.matrix is not None and inputs.keeper_inputs:
+        try:   # prospects' opportunity share (keepers.prospect_features), from nflverse weekly stats
+            import keepers
+            import own_model
+            keepers.set_prospect_usage(own_model.history_for(inputs.matrix), inputs.matrix.id_map, season)
+        except Exception as e:  # noqa: BLE001  (the prospect model then reads 0, as for a player without games)
+            warnings.append(f"Prospect usage unavailable ({type(e).__name__})")
     # Weekly wrap for the last finished week (cached a day; experiments take ~2 minutes).
     done = last_finished_week(schedule, now)
     if not replay and inputs.matrix is not None and done and done >= 2:

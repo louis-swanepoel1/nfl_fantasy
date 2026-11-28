@@ -357,18 +357,40 @@ def project(pos: str, ppg: float, games: int, age: float | None, params: dict | 
 
 # Prospects: first- and second-year RB/WR/TE (keepers_fit.py prospect; reports/keepers_prospect.md).
 PROSPECT_POS = ("RB", "WR", "TE")
-PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend"]
+# osh_s / osh_l4 (opportunity share) added 28 Nov 2026 on the sound path (reports/research_2026_11_28.md,
+# reports/prospect_eval.json): a young player's role, beside his points, predicts next season.
+PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend", "osh_s", "osh_l4"]
 PROSPECT_LABEL = {"ppg": "points a game", "games": "share of games played", "capital": "draft capital (log overall pick)",
                   "rookie": "rookie season", "team_off": "team points a game vs league average",
-                  "trend": "last 4 games vs his season (role trend)"}
+                  "trend": "last 4 games vs his season (role trend)",
+                  "osh_s": "opportunity share (targets + carries of the team's), season",
+                  "osh_l4": "opportunity share, last 4 games"}
 UNDRAFTED_PICK = 260
 
 
 def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | None, rookie: bool,
-                      team_off: float | None) -> dict:
+                      team_off: float | None, usage: dict | None = None) -> dict:
+    """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training)."""
+    u = usage or {}
     return {"ppg": ppg, "games": min(games, 17) / 17,
             "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
-            "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0}
+            "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0,
+            "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0)}
+
+
+def opportunity_share(hist, gsis: str | None, season: int) -> dict:
+    """His targets + carries over his team's RB/WR/TE targets + RB carries in his games of `season`,
+    and over his last 4 of them (own_model.History; nflverse weekly stats). Zeros without games."""
+    games = [(k, g) for k, g in (hist.games.get(gsis or "") or []) if k[0] == season]
+
+    def share(rows):
+        me = sum(g["tgt"] + g["car"] for _, g in rows)
+        tm = sum((hist.team_week.get((g["team"], k[0], k[1])) or {}).get("tgt", 0.0)
+                 + (hist.team_week.get((g["team"], k[0], k[1])) or {}).get("rb_car", 0.0) for k, g in rows)
+        return me / tm if tm else 0.0
+    if not games:
+        return {"osh_s": 0.0, "osh_l4": 0.0}
+    return {"osh_s": share(games), "osh_l4": share(games[-4:])}
 
 
 def prospect_project(pos: str, feats: dict, params: dict | None = None) -> tuple[float, float] | None:
@@ -379,7 +401,7 @@ def prospect_project(pos: str, feats: dict, params: dict | None = None) -> tuple
     if not m or not isinstance(m, dict) or "coef" not in m:
         return None
     c = m["coef"]
-    mean = c["intercept"] + sum(c[k] * feats.get(k, 0.0) for k in PROSPECT_FEATURES)
+    mean = c["intercept"] + sum(c.get(k, 0.0) * feats.get(k, 0.0) for k in PROSPECT_FEATURES)
     return max(mean, 0.0), m["sd"]
 
 
@@ -455,6 +477,16 @@ def set_prospect_inputs(draft: dict | None, team_off: dict | None) -> None:
     _PROSPECT.update({"draft": draft or {}, "team_off": team_off or {}})
 
 
+def set_prospect_usage(hist, id_map: dict, season: int) -> None:
+    """Opportunity shares this season for the young players in the draft inputs (Sleeper id ->
+    opportunity_share), from own_model.History and the Sleeper -> gsis id map."""
+    use = {}
+    for pid, (yr, _ovr) in (_PROSPECT.get("draft") or {}).items():
+        if yr is not None and season - yr in (0, 1) and id_map.get(pid):
+            use[pid] = opportunity_share(hist, id_map[pid], season)
+    _PROSPECT["usage"] = use
+
+
 def draft_by_sleeper(db_playerids: Path) -> dict:
     """{Sleeper id: (draft year, overall pick or None)} from DynastyProcess's db_playerids.csv."""
     import csv
@@ -513,8 +545,8 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     if pos in PROSPECT_POS and yr is not None and season - yr in (0, 1):
         from sources import nflverse_team
         toff = (_PROSPECT.get("team_off") or {}).get(nflverse_team(sp.get("team")))
-        pp = prospect_project(pos, prospect_features(ppg, games, (pts or {}).get("last4"), ovr, season == yr, toff),
-                              params)
+        pp = prospect_project(pos, prospect_features(ppg, games, (pts or {}).get("last4"), ovr, season == yr, toff,
+                                                     (_PROSPECT.get("usage") or {}).get(pid)), params)
         if pp is not None:
             proj, sd = pp
             bits = ["rookie" if season == yr else "second season", f"pick {ovr}" if ovr else "undrafted"]

@@ -1,8 +1,8 @@
 # Keepers: prospects (rookies and second-year players)
 
-Built by `python scripts/keepers_fit.py prospect` (2026-11-27). Why: the carryover model is fitted on players with 4+ games and fantasy-relevant points, so a rookie with one game (De'Zhaun Stribling, 2026) got next season's points from one zero-point game.
+Built by `python scripts/keepers_fit.py prospect` (2026-11-28). Why: the carryover model is fitted on players with 4+ games and fantasy-relevant points, so a rookie with one game (De'Zhaun Stribling, 2026) got next season's points from one zero-point game.
 
-Rows: RB/WR/TE in their first or second NFL season with at least one game, season s → Weeks 1–14 points in s+1 (1084 rows, 2020–2025 → 2021–2026). Features: points a game, share of games played, draft capital (log overall pick), rookie season, team points a game vs league average, last 4 games vs his season (role trend). Ridge on standardised features, data-policy weights on the target season.
+Rows: RB/WR/TE in their first or second NFL season with at least one game, season s → Weeks 1–14 points in s+1 (1084 rows, 2020–2025 → 2021–2026). Features: points a game, share of games played, draft capital (log overall pick), rookie season, team points a game vs league average, last 4 games vs his season (role trend), opportunity share (targets + carries of the team's), season, opportunity share, last 4 games. Ridge on standardised features, data-policy weights on the target season.
 
 ## Held out (each target season predicted from earlier ones)
 
@@ -10,17 +10,17 @@ Keeper value is expected points above replacement, E[max(X − replacement, 0)],
 
 | Pos | Rows | Above-replacement error: prospect | carryover | Raw points MAE: prospect | carryover | RMSE: prospect | carryover | Seasons won (above repl.) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| RB | 167 | 7.56 | 7.15 | 35.0 | 31.2 | 48.4 | 47.7 | 1 of 3 |
-| WR | 242 | 4.55 | 5.46 | 30.8 | 27.7 | 41.0 | 41.2 | 2 of 3 |
-| TE | 126 | 1.42 | 2.2 | 19.5 | 17.8 | 28.1 | 28.6 | 3 of 3 |
-| all | 535 | 4.75 | 5.22 | 29.4 | 26.4 | 40.9 | 40.9 | 3 of 3 |
+| RB | 167 | 7.64 | 7.15 | 34.3 | 31.2 | 48.1 | 47.7 | 1 of 3 |
+| WR | 242 | 4.45 | 5.46 | 29.1 | 27.7 | 39.5 | 41.2 | 3 of 3 |
+| TE | 126 | 1.39 | 2.2 | 18.9 | 17.8 | 27.5 | 28.6 | 3 of 3 |
+| all | 535 | 4.72 | 5.22 | 28.3 | 26.4 | 40.1 | 40.9 | 3 of 3 |
 
 Adopted for: WR, TE (smaller above-replacement error pooled and in at least 2 of 3 held-out seasons). Elsewhere the carryover stays.
 
 ## Coefficients (all seasons)
 
-| Pos | Intercept | points a game | share of games played | draft capital (log overall pick) | rookie season | team points a game vs league average | last 4 games vs his season (role trend) | SD | n |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| RB | 133.14 | 5.03 | 1.82 | -24.99 | -0.39 | 0.88 | 0.87 | 43 | 287 |
-| WR | 61.48 | 4.99 | 1.69 | -10.80 | -1.22 | 0.69 | 0.63 | 43 | 416 |
-| TE | 56.50 | 5.11 | 1.09 | -10.85 | -0.23 | 0.02 | 1.37 | 25 | 212 |
+| Pos | Intercept | points a game | share of games played | draft capital (log overall pick) | rookie season | team points a game vs league average | last 4 games vs his season (role trend) | opportunity share (targets + carries of the team's), season | opportunity share, last 4 games | SD | n |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| RB | 106.58 | 3.59 | 1.52 | -21.19 | 0.84 | 1.05 | 0.35 | 83.26 | 59.94 | 43 | 287 |
+| WR | 32.16 | 3.00 | 1.30 | -6.28 | -0.71 | 1.02 | -0.18 | 187.86 | 205.35 | 42 | 416 |
+| TE | 30.55 | 3.03 | 0.87 | -6.74 | -0.52 | 0.17 | 0.70 | 185.29 | 198.05 | 25 | 212 |

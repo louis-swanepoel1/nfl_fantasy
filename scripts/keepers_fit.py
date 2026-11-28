@@ -462,8 +462,9 @@ def team_ppg(games_csv: Path) -> dict:
     return {s: {t: sum(v) / len(v) for t, v in d.items()} for s, d in pts.items()}
 
 
-def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict) -> list[dict]:
-    """(s -> s+1) rows for players in their first or second season in s."""
+def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict, usage=None) -> list[dict]:
+    """(s -> s+1) rows for players in their first or second season in s. usage(pid, s) ->
+    keepers.opportunity_share's fields (zeros when None)."""
     from sources import nflverse_team
     out = []
     for s, tab in tables.items():
@@ -480,7 +481,8 @@ def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict) -> list[
                 continue
             out.append({"season": s, "target": s + 1, "pid": pid, "pos": x["pos"],
                         **K.prospect_features(x["ppg"], x["games"], x["last4"], ovr, s == yr,
-                                              lg.get(nflverse_team(x["team"]), avg) - avg),
+                                              lg.get(nflverse_team(x["team"]), avg) - avg,
+                                              usage(pid, s) if usage else None),
                         "ppg": x["ppg"], "games": x["games"], "age": age_at(players, pid, s + 1),
                         "y": nxt.get(pid, {}).get("pts14", 0.0)})
     return out
@@ -570,7 +572,9 @@ def prospect_main():
     last[2026] = 11
     tables = young_tables(SEASONS, scoring, players, last)
     tppg = team_ppg(CACHE / "games.csv")
-    prows = prospect_rows(tables, players, draft, tppg)
+    import own_model_eval as E
+    hist = E.history_from_cache()
+    prows = prospect_rows(tables, players, draft, tppg, lambda pid, s: K.opportunity_share(hist, ids.get(pid), s))
     full = {}
     for s in SEASONS:
         full[s] = season_table(s, last[s], scoring, players)
