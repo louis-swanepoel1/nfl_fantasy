@@ -45,6 +45,7 @@ Broken into tasks:
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
+**Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [ ] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
   - Injuries are a forward-looking thing only, so show them only for games still to come.
@@ -74,6 +75,13 @@ Broken into tasks:
   - waiver rankings.
 
   Add a league-wide alert whenever any team's expected starting QB changes, with who's affected on my roster and on waivers. In a different week this could have been a big swing.
+
+- [ ] **Teammate-out pickups missing (Week 12):** Parker Washington (JAX) is out, so Brian Thomas Jr. (BTJ) should show in Players to gamble on, or among the waiver adds if he's a free agent.
+  - Check: is BTJ rostered?
+  - Did `spikes.py` see Washington's status (Sleeper statuses before the nflverse report)?
+  - Did the teammate-out trigger fire?
+  - Is the core-teammate threshold too strict?
+  - Fix it so a key teammate out always surfaces the players who benefit.
 
 
 ## 2. Token savings (agreed 27 Nov 2026)
