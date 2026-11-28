@@ -1,0 +1,302 @@
+"""Offline tests for team news reaching the board on the next build: team-news build
+windows (CI gate and crons), Sleeper's live statuses, QB changes and the league-wide alert.
+
+Synthetic data only, no network.
+    python -m unittest tests.test_team_news -v
+"""
+import re
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import ci_gate  # noqa: E402
+import qb_changes as QC  # noqa: E402
+import qb_context as Q  # noqa: E402
+import spikes  # noqa: E402
+import wrap  # noqa: E402
+from sources import Fetcher  # noqa: E402
+
+UTC = timezone.utc
+
+
+# ---------------------------------------------------------------------------
+# Crons and the gate
+# ---------------------------------------------------------------------------
+def _crons() -> list[str]:
+    text = (ROOT / ".github" / "workflows" / "board.yml").read_text()
+    return re.findall(r'^\s*- cron: "([^"]+)"', text, re.M)
+
+
+def _field(f: str, lo: int, hi: int) -> set[int]:
+    out = set()
+    for part in f.split(","):
+        rng, step = (part.split("/") + ["1"])[:2]
+        if rng == "*":
+            a, b = lo, hi
+        elif "-" in rng:
+            a, b = map(int, rng.split("-"))
+        else:
+            a = b = int(rng)
+        out |= set(range(a, b + 1, int(step)))
+    return out
+
+
+def _fires(cron: str, t: datetime) -> bool:
+    mi, h, dom, mon, dow = cron.split()
+    cron_dow = (t.weekday() + 1) % 7   # cron: 0 = Sunday
+    day_ok = ((dom == "*" or t.day in _field(dom, 1, 31)) and (dow == "*" or cron_dow in _field(dow, 0, 6)))
+    return (t.minute in _field(mi, 0, 59) and t.hour in _field(h, 0, 23) and day_ok
+            and (mon == "*" or t.month in _field(mon, 1, 12)))
+
+
+def _times(start: datetime, end: datetime, window_only: bool | None = None) -> list[datetime]:
+    cr = [c for c in _crons() if window_only is None or (not c.startswith("10 ")) == window_only]
+    out, t = [], start
+    while t < end:
+        if any(_fires(c, t) for c in cr):
+            out.append(t)
+        t += timedelta(minutes=1)
+    return out
+
+
+# 2026 kickoffs (UTC; US daylight time over): a normal week and the special ones.
+KICKOFFS = [
+    datetime(2026, 12, 4, 1, 15, tzinfo=UTC),    # Thursday night
+    datetime(2026, 12, 6, 18, 0, tzinfo=UTC),    # Sunday early
+    datetime(2026, 12, 6, 21, 5, tzinfo=UTC),    # Sunday late
+    datetime(2026, 12, 6, 21, 25, tzinfo=UTC),
+    datetime(2026, 12, 7, 1, 20, tzinfo=UTC),    # Sunday night
+    datetime(2026, 12, 8, 1, 15, tzinfo=UTC),    # Monday night
+    datetime(2026, 12, 19, 22, 0, tzinfo=UTC),   # Saturday, Week 15
+    datetime(2026, 12, 20, 1, 20, tzinfo=UTC),
+    datetime(2026, 12, 25, 18, 0, tzinfo=UTC),   # Christmas Day, Week 16
+    datetime(2026, 12, 25, 21, 30, tzinfo=UTC),
+    datetime(2026, 12, 26, 1, 15, tzinfo=UTC),
+]
+
+
+class TeamNewsCrons(unittest.TestCase):
+    def test_every_kickoff_has_window_crons_after_inactives_in_time(self):
+        for k in KICKOFFS:
+            lo = k - timedelta(minutes=ci_gate.INACTIVES_MIN - ci_gate.SLACK_MIN)
+            hi = k - timedelta(minutes=ci_gate.LAST_START_MIN)
+            ts = _times(lo, hi + timedelta(minutes=1), window_only=True)
+            self.assertGreaterEqual(len(ts), 3, f"kickoff {k}: window crons {ts}")
+            # ... and the gate would let the first of them build.
+            self.assertTrue(ci_gate.decide([k], ts[0], [])[0], k)
+
+    def test_no_window_cron_fires_before_inactives(self):
+        # Sunday 6 Dec: every window cron is inside some kickoff's window, so no build
+        # starts before the inactives it is for (the gate skips the rest anyway).
+        day = [k for k in KICKOFFS if k.date() in (datetime(2026, 12, 6).date(), datetime(2026, 12, 7).date())]
+        for t in _times(datetime(2026, 12, 6, 6, tzinfo=UTC), datetime(2026, 12, 7, 6, tzinfo=UTC), window_only=True):
+            self.assertTrue(ci_gate.open_slots(day, t), t)
+
+    def test_weekly_regular_builds_fit_the_minutes(self):
+        week = _times(datetime(2026, 11, 30, tzinfo=UTC), datetime(2026, 12, 7, tzinfo=UTC), window_only=False)
+        self.assertEqual(len(week), 19)
+        win = _times(datetime(2026, 11, 30, tzinfo=UTC), datetime(2026, 12, 7, tzinfo=UTC), window_only=True)
+        # ~7 billed minutes a regular build, one ~8-minute build + 1-minute gate stops a window.
+        minutes = 7 * len(week) + 5 * 8 + (len(win) - 5)
+        self.assertLess(minutes * 4.35, 1300, (len(week), len(win)))
+
+
+class Gate(unittest.TestCase):
+    K = datetime(2026, 11, 29, 18, 0, tzinfo=UTC)
+
+    def test_before_inactives_and_too_late_skip(self):
+        self.assertFalse(ci_gate.decide([self.K], self.K - timedelta(minutes=100), [])[0])
+        self.assertFalse(ci_gate.decide([self.K], self.K - timedelta(minutes=10), [])[0])
+        self.assertTrue(ci_gate.decide([self.K], self.K - timedelta(minutes=60), [])[0])
+
+    def test_one_build_per_window(self):
+        now = self.K - timedelta(minutes=50)
+        covered = [self.K - timedelta(minutes=80)]          # started after inactives
+        self.assertFalse(ci_gate.decide([self.K], now, covered)[0])
+        before = [self.K - timedelta(minutes=120)]          # the 16:10 build, before inactives
+        self.assertTrue(ci_gate.decide([self.K], now, before)[0])
+
+    def test_late_window_needs_a_build_after_the_later_inactives(self):
+        a, b = datetime(2026, 11, 29, 21, 5, tzinfo=UTC), datetime(2026, 11, 29, 21, 25, tzinfo=UTC)
+        now = datetime(2026, 11, 29, 20, 8, tzinfo=UTC)
+        self.assertTrue(ci_gate.decide([a, b], now, [datetime(2026, 11, 29, 19, 45, tzinfo=UTC)])[0])
+        self.assertFalse(ci_gate.decide([a, b], now, [datetime(2026, 11, 29, 20, 0, tzinfo=UTC)])[0])
+
+
+class WrapCache(unittest.TestCase):
+    def test_settled_wrap_is_kept_and_fast_path_keeps_any(self):
+        now, day = 1_000_000.0, 86400
+        self.assertTrue(wrap.wrap_cache_fresh(now - 3600, now))
+        self.assertFalse(wrap.wrap_cache_fresh(now - 2 * day, now))
+        self.assertTrue(wrap.wrap_cache_fresh(now - 2 * day, now, settled_after=now - 3 * day))
+        self.assertTrue(wrap.wrap_cache_fresh(now - 9 * day, now, any_age=True))
+
+
+# ---------------------------------------------------------------------------
+# Live Sleeper statuses
+# ---------------------------------------------------------------------------
+class LiveStatusOverlay(unittest.TestCase):
+    def test_overlay_reaches_every_sleeper_players_call(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = Fetcher(Path(d))
+            (Path(d) / "sleeper_players.json").write_text(json.dumps(
+                {"1": {"full_name": "QB One", "injury_status": "Questionable"}, "2": {"full_name": "WR", "injury_status": "Out"}}))
+            f.status_overlay = {"1": {"injury_status": "Out", "injury_body_part": "Concussion"},
+                                "2": {"injury_status": None, "injury_body_part": None}}
+            sp = f.sleeper_players()
+            self.assertEqual(sp["1"]["injury_status"], "Out")
+            self.assertIsNone(sp["2"]["injury_status"])     # cleared since this morning's file
+
+
+class LiveReportMerge(unittest.TestCase):
+    def test_game_day_status_beats_fridays_report_for_every_player(self):
+        import matrix as M
+        report = {"g1": ("Questionable", "Limited Participation in Practice"), "g2": ("Out", "DNP"), "g3": ("Questionable", None)}
+        sp = {"s1": {"injury_status": "Out"}, "s2": {"injury_status": "Questionable"}, "s3": {"injury_status": None},
+              "s4": {"injury_status": "IR"}, "s5": {"injury_status": "NA"}}
+        ids = {f"s{i}": f"g{i}" for i in range(1, 6)}
+        M.merge_live_report(report, sp, ids)
+        self.assertEqual(report["g1"], ("Out", "Limited Participation in Practice"))   # inactive on game day
+        self.assertEqual(report["g2"], ("Out", "DNP"))                                  # report more serious: kept
+        self.assertEqual(report["g3"], ("Questionable", None))                          # no Sleeper status: report stands
+        self.assertEqual(report["g4"], ("Out", None))                                   # not on the report: Sleeper's
+        self.assertEqual(report["g5"], ("NA", None))
+
+
+S, W = 2026, 12
+KO ={w: datetime(2026, 9, 6, 17, 0, tzinfo=UTC) + timedelta(weeks=w - 1) for w in range(1, 18)}
+STAR, BACKUP = "00-STAR", "00-BACK"
+
+
+def _ctx():
+    games = {}
+    for w in range(1, W):
+        games[(S, w, "AAA")] = {STAR: {"name": "Star", "db": 38, "epa": 4.0, "pts": 18.0, "fpts": 20.0}}
+        games[(S, w, "BBB")] = {"00-BBB": {"name": "Bee", "db": 35, "epa": 0.0, "pts": 14.0, "fpts": 15.0}}
+    depth = {S: [("2026-11-20T07:00:00Z", "AAA", STAR, "Star", 1), ("2026-11-20T07:00:00Z", "AAA", BACKUP, "Back", 2)]}
+    kos = {(S, w, t): KO[w] for w in range(1, 18) for t in ("AAA", "BBB")}
+    return Q.QBContext(games, depth, {}, kos, {STAR: "Star", BACKUP: "Back"})
+
+
+class QBNewsMovesTheStarter(unittest.TestCase):
+    def test_sleeper_out_before_the_report_changes_the_expected_starter(self):
+        ctx = _ctx()
+        self.assertEqual(ctx.expected_starter("AAA", S, W)[0], STAR)   # cached before the news
+        ch = Q.apply_live_status(ctx, S, W, {STAR: "Out", BACKUP: None})
+        self.assertEqual([c["sleeper"] for c in ch], ["Out"])
+        self.assertEqual(ctx.expected_starter("AAA", S, W), (BACKUP, "injury report"))
+        tw = ctx.team_week("AAA", S, W)
+        self.assertEqual((tw["starter"], tw["prev_starter"], tw["new_qb"]), ("Back", "Star", 1))
+        self.assertEqual(ctx.expected_starter("BBB", S, W)[1], "last game")          # other teams as they were
+
+    def test_any_ruled_out_status_benches_and_questionable_does_not(self):
+        for st in ("Out", "Doubtful", "IR", "PUP", "Sus", "Out (Coach's Decision)"):
+            ctx = _ctx()
+            Q.apply_live_status(ctx, S, W, {STAR: st})
+            self.assertEqual(ctx.expected_starter("AAA", S, W)[0], BACKUP, st)
+        ctx = _ctx()
+        Q.apply_live_status(ctx, S, W, {STAR: "Questionable"})
+        self.assertEqual(ctx.expected_starter("AAA", S, W)[0], STAR)
+
+    def test_more_serious_status_wins(self):
+        ctx = _ctx()
+        ctx.status[(S, W, STAR)] = "Out"                     # the report
+        self.assertEqual(Q.apply_live_status(ctx, S, W, {STAR: "Questionable"}), [])
+        self.assertEqual(ctx.status[(S, W, STAR)], "Out")
+
+    def test_other_weeks_untouched(self):
+        ctx = _ctx()
+        Q.apply_live_status(ctx, S, W, {STAR: "Out"})
+        self.assertEqual(ctx.expected_starter("AAA", S, W - 1)[0], STAR)
+
+    def test_apply_live_maps_sleeper_ids_for_every_team(self):
+        class U:
+            id_map = {"s1": STAR, "s2": BACKUP}
+        ctx = _ctx()
+        Q._CACHE[id(U)] = ctx
+        try:
+            out = Q.apply_live(U, S, W, {"s1": {"position": "QB", "team": "AAA", "injury_status": "Doubtful", "full_name": "Star"},
+                                         "s9": {"position": "WR", "team": "AAA", "injury_status": "Out"}})
+        finally:
+            Q._CACHE.pop(id(U), None)
+        self.assertEqual([(c["name"], c["team"], c["sleeper"]) for c in out], [("Star", "AAA", "Doubtful")])
+        self.assertEqual(ctx.expected_starter("AAA", S, W)[0], BACKUP)
+
+
+class KeyTeammateOut(unittest.TestCase):
+    @staticmethod
+    def g(snap, share=0.1):
+        return {"played": True, "healthy": True, "snap": snap, "share": share, "carry_share": 0.0}
+
+    def cand(self, i, team="ZZZ", mates=(), this=6.0, games=None, pos="WR"):
+        return {"id": i, "name": i, "pos": pos, "team": team, "ros": 6.0, "this_week": this,
+                "games": games or [self.g(0.55, 0.12)] * 4, "mates_out": list(mates), "new_qb": None, "trending": None}
+
+    def test_every_key_teammate_out_surfaces_its_beneficiaries(self):
+        stacked = [self.cand(f"s{i}", games=[self.g(0.80, 0.30), self.g(0.75, 0.28)] + [self.g(0.50, 0.12)] * 3,
+                             mates=[{"name": "Minor", "share": 0.16, "status": "out"}]) for i in range(8)]
+        wr1 = {"name": "Wide One", "share": 0.285, "status": "out"}
+        rb1 = {"name": "Back One", "share": 0.55, "status": "on IR"}
+        aaa = [self.cand("a1", "AAA", [wr1], this=8.1), self.cand("a2", "AAA", [wr1], this=6.0),
+               self.cand("a3", "AAA", [wr1], this=9.0, pos="TE"), self.cand("a4", "AAA", [wr1], this=3.0)]
+        bbb = [self.cand("b1", "BBB", [rb1], this=7.0, pos="RB"), self.cand("b2", "BBB", [rb1], this=4.0, pos="RB")]
+        ccc = [self.cand(f"c{i}", "CCC", [{"name": "Tight One", "share": 0.22, "status": "out"}], this=5.0 - i) for i in range(3)]
+        rows = spikes.rank(stacked + aaa + bbb + ccc)
+        ids = [r["player_id"] for r in rows]
+        self.assertEqual(ids[:spikes.MAX_ROWS], [f"s{i}" for i in range(spikes.MAX_ROWS)])
+        for want in ("a3", "a1", "b1", "b2", "c0"):
+            self.assertIn(want, ids, want)
+        self.assertNotIn("a4", ids)                                   # beyond the best per teammate
+        self.assertLess(ids.index("b1"), ids.index("a3"))            # a 55% back before a 28.5% receiver
+        a1 = next(r for r in rows if r["player_id"] == "a1")
+        self.assertEqual(a1["key_mate_out"]["name"], "Wide One")
+        # A small role out (16%) isn't key: no extra rows.
+        self.assertEqual(len(spikes.rank(stacked)), spikes.MAX_ROWS)
+
+
+class QBChangeAlert(unittest.TestCase):
+    QBC = {"AAA": {"starter": "Back Up", "prev_starter": "Star Arm", "source": "injury report", "starts_last6": 0,
+                   "quality_delta": -0.2},
+           "BBB": {"starter": "Bee Qb", "prev_starter": "Bee Qb", "source": "depth chart", "starts_last6": 6},
+           "CCC": {"starter": "New Guy", "prev_starter": "Old Guy", "source": "depth chart", "starts_last6": 0}}
+
+    def test_rows_name_old_new_source_and_affected(self):
+        mine = [{"id": "m1", "name": "My Receiver", "pos": "WR", "team": "AAA"},
+                {"id": "m2", "name": "My QB", "pos": "QB", "team": "AAA"},
+                {"id": "m3", "name": "Other", "pos": "WR", "team": "BBB"}]
+        fas = [{"player_id": "f1", "name": "AAA TE", "pos": "TE", "team": "AAA", "ros": 6.0},
+               {"player_id": "f2", "name": "CCC WR", "pos": "WR", "team": "CCC", "ros": 4.0}]
+        live = {"AAA": [{"name": "Third Stringer", "sleeper": "IR", "report": None},
+                        {"name": "Star Arm", "sleeper": "Out", "report": None}]}
+        rows = QC.rows(self.QBC, mine, fas, live_changes=live,
+                       kickoffs={"AAA": "2026-11-29T21:05:00Z", "CCC": "2026-11-27T20:00:00Z"},
+                       now_iso="2026-11-28T12:00:00Z")
+        self.assertEqual([r["team"] for r in rows], ["AAA", "CCC"])        # BBB unchanged; mine first
+        a = rows[0]
+        self.assertEqual((a["old"], a["new"], a["kind"]), ("Star Arm", "Back Up", "first start"))
+        self.assertEqual(a["source"], "Star Arm Out on Sleeper (not on the report yet)")   # not the third stringer
+        self.assertEqual([m["name"] for m in a["mine"]], ["My Receiver", "My QB"])
+        self.assertEqual([f["name"] for f in a["free_agents"]], ["AAA TE"])
+        self.assertTrue(rows[1]["played"])
+        self.assertEqual(rows[1]["source"], "nflverse depth chart")
+
+    def test_sleeper_depth_disagreement_says_check_news_but_not_for_a_suffix(self):
+        rows = QC.rows({"BBB": self.QBC["BBB"]}, [], [], sleeper_qb1={"BBB": "Rookie Arm"})
+        self.assertEqual(rows[0]["kind"], "check news")
+        self.assertEqual(QC.rows({"BBB": self.QBC["BBB"]}, [], [], sleeper_qb1={"BBB": "Bee Qb Jr."}), [])
+
+    def test_sleeper_qb1(self):
+        sp = {"1": {"position": "QB", "team": "JAC", "depth_chart_order": 2, "full_name": "B"},
+              "2": {"position": "QB", "team": "JAC", "depth_chart_order": 1, "full_name": "A"},
+              "3": {"position": "WR", "team": "JAC", "depth_chart_order": 1, "full_name": "W"}}
+        self.assertEqual(QC.sleeper_qb1(sp, lambda t: {"JAC": "JAX"}.get(t, t)), {"JAX": "A"})
+
+
+if __name__ == "__main__":
+    unittest.main()
