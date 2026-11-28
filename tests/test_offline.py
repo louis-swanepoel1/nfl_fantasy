@@ -223,6 +223,14 @@ class DataPolicy(unittest.TestCase):
                                         {"week": "11", "report_status": "Questionable", "gsis_id": "b"},
                                         {"week": "10", "report_status": "Out", "gsis_id": "c"}])
         self.assertEqual(model.out_now_from_statuses(rep, SimpleNamespace()), {"a"})
+        # Gone for good: a teammate now on another team (traded) or none (released) counts as out,
+        # one still on his team doesn't (synthetic teams and players).
+        bt = {("AAA", 9): [{"player_id": "t1"}, {"player_id": "t2"}, {"player_id": "t3"}],
+              ("AAA", 10): [{"player_id": "t1"}]}
+        moved = SimpleNamespace(injury_source="sleeper", id_map={"1": "t1", "2": "t2", "3": "t3"},
+                                sleeper_players={"1": {"team": "AAA"}, "2": {"team": "BBB"}, "3": {"team": None}},
+                                injuries=[], week=12)
+        self.assertEqual(model.out_now_from_statuses(moved, SimpleNamespace(by_team_week=bt)), {"t2", "t3"})
 
     def test_previous_season_fills_thin_window_at_half_weight(self):
         ctx = Ctx(fixtures.inputs())

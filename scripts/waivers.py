@@ -947,6 +947,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
         usage = ctx.skill_ros(prof, wk, 1.0)["value"] if k != 1.0 else ros["value"]
         targets.append((pid, sp, prof, ros, this, rnote, bool(own), m, usage))
+    # The whole free-agent pool, compact, for the league-wide QB-change alert (model pops it).
+    fa_pool = [{"player_id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "team": t[2]["team"],
+                "ros": round(t[3]["value"], 1)} for t in targets]
 
     # ---- importance: would he start for me, and what is that worth -------------
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
@@ -1194,6 +1197,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     out = {
         "timing": tm,
         "spikes": spike_rows,
+        "_fa_pool": fa_pool,
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,

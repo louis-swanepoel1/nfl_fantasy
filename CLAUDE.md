@@ -33,6 +33,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - The decision matrix that uses Sleeper's projection (`scripts/matrix.py`) is a benchmark, like Sleeper's projection itself.
   - A position moves to our own model when it passes `own_model.switch_verdict`, or on a written owner override in `data/own_switch.json`.
   - Today QB and DEF are switched by the rule and TE by override. RB, WR and K stay on the matrix; WR is the next candidate.
+  - Where Sleeper's projection is 3+ points above ours, only ~36–41% score under our median at TE, WR and RB alike (`reports/te_totals.md`): an input gap at every position, not a TE one. TE-only component changes tested worse.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.
@@ -48,9 +49,12 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - The share blends 75% season (healthy games) and 25% last 4 games.
    - Matchup only nudges, using the opponent's last 5 games, capped at ±10%.
    - Team volume and catch rate follow the expected starting QB's own career starts.
+   - **QB news moves his receivers on the next build.** The expected starter (`qb_context`) skips a QB ruled out by the nflverse report or by Sleeper's current status, whichever is more serious (Sleeper is first with news and inactives). Everything built on it follows: own_model's QB volume and catch rate, the QB-downgrade layer, the QB's chance of playing, "held, don't drop" and the new-QB sign.
+   - **League-wide QB-change alert** (`board.qb_changes`, `scripts/qb_changes.py`): every team whose expected starter isn't its last game's starter, with old → new, the source, my affected players and the free agents on that team. A Sleeper depth chart whose QB1 differs from ours says "check news".
 2. **Game script.** Pass attempts come from the spread and total. Flag a third WR or second TE on a team favoured by 7+.
 3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
    - It counts fully when that teammate is out again this week (RB, WR).
+   - A teammate traded or released this season is gone for good and counts as out, so games his absence inflated count fully (`model.out_now_from_statuses`).
 4. **Injuries.** Rank on value × chance of playing, and show both. Add a re-aggravation note for back and soft-tissue injuries.
 5. **Late swap.** For each questionable starter, show his kickoff against the first lock and a later-game replacement.
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
@@ -84,6 +88,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 
 ## Data (all free)
 - **Sleeper API** (`/v1`, read-only, no key): league, rosters, users, matchups, transactions, brackets, players (at most once a day), trending adds. Also its unofficial projections and stat lines.
+  - Every live build refetches the coming week's projection files (news moves them) and takes Sleeper's current injury statuses from the player objects inside (`actuals.live_statuses`, `Fetcher.status_overlay`), so news and inactives don't wait for the daily player file. For every player, the more serious of the nflverse report and Sleeper's status counts (`matrix.merge_live_report`: Questionable on Friday, inactive on Sunday).
 - **nflverse:** weekly player and team stats, snap counts, injury reports, depth charts, schedules and lines, play-by-play.
 - **Others:** PFR advanced stats, ffopportunity expected points, DynastyProcess ID map and FantasyPros ranks, Open-Meteo weather.
 - **Point-in-time or nothing.** A feature that can't be dated isn't fitted. Expert ranks and trending adds are display only.
@@ -114,6 +119,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Waivers:**
   - **Best adds** comes first, ranked, one line each. Tapping one shows the drop(s) and the decision: claim now, wait or skip (`stakes`).
   - Then Your moves and **Players to gamble on** (`waivers.spikes`, `scripts/spikes.py`): free agents with a snap or usage step-up, a core teammate out, a new QB, or heavy trending adds. Each comes with its reasons and the trigger's hit rate.
+    - A key teammate out (20%+ of the targets, 40%+ of the carries) always surfaces the up-to-3 free agents in his group our projection rates best this week, beyond the six rows (`key_mate_out`).
   - K, DEF and the rest are folded.
 - **Trades:**
   - **Find a trade player** comes first. The search says when an offer needs one of my draft picks.
@@ -140,7 +146,10 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **CI** (`.github/workflows/board.yml`): offline tests → build → browser smoke test → deploy from `main`.
   - Live-data tests warn only.
   - A failing section is left out and named at the top of the page.
-- **Schedule:** Thu–Mon every 3 h at :10 past 01, 04, … 22 UTC. That gives a build an hour after each waiver run and one every morning. Tue/Wed get a morning build plus one after the run: 44 builds a week.
+- **Schedule** (UTC; times in `board.yml`): 19 regular builds a week at :10 (04:10 daily, 16:10 Mon–Sat after the waiver run, 01:10 Thu/Sat/Sun, 22:10 Thu/Fri/Sat).
+  - **Team-news builds** start after inactives (kickoff − 90 min) and finish before kickoff. GitHub starts scheduled runs 5–160 minutes late and skips many, so each window (Sun 18:00, 21:05/21:25, SNF, MNF, TNF, and 2026's Saturday and Christmas games) has a cron every 15 minutes; a gate job (`scripts/ci_gate.py`) lets the first in time build and stops the rest.
+  - Those builds take the fast path (`FAST_BUILD=1`: the weekly wrap from the cache): a 4–7.5-minute job. The wrap is rebuilt at most daily until 3 days after the week's last game, then kept.
+  - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000).
 - **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
@@ -154,6 +163,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 ## Working agreement
 - **Standard library only** at runtime; numpy offline only. Small, explainable models: the page shows every factor's contribution.
 - **Build in small slices** and run each against live data before calling it done. Propose a plan before any large change.
+- **Examples expose bugs; fixes are general** (owner, 28 Nov 2026). When a specific player shows a problem (Herbert → McConkey, the Steelers QB change, BTJ with Parker Washington out, Warren vs Okonkwo), fix the general mechanism for every team and player. Test it on synthetic cases, and use the named players only to check the live result. Never add player-specific code or special cases.
 - **When a rule changes,** update this file briefly and put the evidence in `reports/`.
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.

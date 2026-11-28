@@ -399,6 +399,27 @@ def qb_moved(U: Universe, s: int, w: int, gsis: str, team: str) -> str | None:
     return t if t and t != team else None
 
 
+def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict:
+    """Live boards: {gsis: (report status, practice)} with Sleeper's current statuses merged in
+    (in place). The nflverse report isn't out until Thursday/Friday, and game-day downgrades and
+    inactives reach Sleeper first, so Sleeper's status counts for anyone the report doesn't list,
+    or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept."""
+    from qb_context import SEVERITY, sleeper_status
+    for sid, sp in sleeper_players.items():
+        g = id_map.get(sid)
+        raw = sp.get("injury_status")
+        st = sleeper_status(raw)
+        if g and raw and not st and g not in report:
+            report[g] = (raw, None)   # any other Sleeper status, as before
+        if not (g and st):
+            continue
+        st = {"IR": "Out", "PUP": "Out", "Sus": "Out", "Suspended": "Out"}.get(st, st)
+        old, prac = report.get(g, (None, None))
+        if SEVERITY[st] > SEVERITY.get(old or "", 0):
+            report[g] = (st, prac)
+    return report
+
+
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
               only: set[str] | None = None, live: bool = False) -> list[dict]:
     """One row per projectable player for (season, week): factors + actual."""
@@ -410,7 +431,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     games = {k[0]: g for k, g in d.games.items() if k[1] == w}
     if not games:
         return []
-    sl_proj = F.sleeper_week_proj(U.f, s, w)
+    # A live board refetches this week's file (news moves it); a replay (no Sleeper statuses) keeps the cache.
+    sl_proj = F.sleeper_week_proj(U.f, s, w, live=live and bool(sleeper_players))
     stats = {} if live else week_stats(U.f, s, w, final=s < U.current)
     lean = F.coach_lean(U.pbp, U.schedule, s, w, U.current)
     depth = U.depth(s)
@@ -426,13 +448,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if int(r["week"]) == w:
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
     if live and sleeper_players:
-        # The nflverse report for this week isn't out until Thursday/Friday: live
-        # boards use Sleeper's current statuses for anyone the report doesn't list.
-        for sid, sp in sleeper_players.items():
-            g = U.id_map.get(sid)
-            st = sp.get("injury_status")
-            if g and st and g not in report:
-                report[g] = ({"IR": "Out", "PUP": "Out", "Sus": "Out"}.get(st, st), None)
+        merge_live_report(report, sleeper_players, U.id_map)
     prev_xfp = U.xfp.get(s - 1)
     try:  # team situation before this week (scripts/team_state.py); neutral if unavailable
         import team_state as TS
@@ -1020,6 +1036,11 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
     """Matrix values for every projectable player this week, keyed by Sleeper id,
     using the design chosen per position by select_design.py."""
     choice, helped = load_selection()
+    try:  # Sleeper's QB statuses now, before the nflverse report has them (scripts/qb_context.py)
+        import qb_context
+        qb_context.apply_live(U, season, week, sleeper_players)
+    except Exception:  # noqa: BLE001  (the report's statuses stand)
+        pass
     train = training_rows(U, season, week)
     models = Models(train, U.current, helped)
     # Our own projection with no Sleeper input (scripts/own_model.py). Shown as own_pts;

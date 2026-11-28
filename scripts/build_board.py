@@ -115,6 +115,15 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
                            "snaps": optional(f.snaps, yr, season), "injuries": optional(f.injuries, yr, season)}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"{yr} history skipped: {type(e).__name__}")
+    if not replay:
+        # Sleeper's injury statuses as of now (team news, game-day inactives): /players/nfl is
+        # fetched once a day, this week's projection files on every build.
+        try:
+            import actuals
+            f.status_overlay = actuals.live_statuses(f, season, wk)
+            f.refreshed["Sleeper injury statuses"] = {"fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Live Sleeper statuses unavailable ({type(e).__name__}); using the daily player file")
     snaps = optional(f.snaps, season, warnings=warnings, label="nflverse snap counts")
     injuries = optional(f.injuries, season, warnings=warnings, label="nflverse injury reports")
     inputs = Inputs(
@@ -178,8 +187,11 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             # what was published, and challenger decisions are logged there.
             ledger_dir = os.environ.get("LEDGER_DIR")
             ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
+            last_ko = max(kickoff_utc(g) for g in schedule if int(g["week"]) == done)
             inputs.wrap = wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
-                                     league["scoring_settings"], season, done, ledger_dir=ledger_dir)
+                                     league["scoring_settings"], season, done, ledger_dir=ledger_dir,
+                                     settled_after=(last_ko + timedelta(days=wrap.SETTLED_DAYS)).timestamp(),
+                                     any_age=os.environ.get("FAST_BUILD") == "1")
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Weekly wrap unavailable ({type(e).__name__}: {e})")
     inputs.refreshed = f.refreshed

@@ -436,10 +436,23 @@ def experiments(U: M.Universe, season: int, done: int, ledger_dir=None) -> tuple
 # ---------------------------------------------------------------------------
 # The wrap
 # ---------------------------------------------------------------------------
+SETTLED_DAYS = 3   # stat corrections land by about Thursday
+
+
+def wrap_cache_fresh(mtime: float, now: float, settled_after: float | None = None, any_age: bool = False) -> bool:
+    """Reuse a cached wrap: always on the fast path, for good once built after the week settled,
+    otherwise for a day."""
+    return any_age or (settled_after is not None and mtime >= settled_after) or now - mtime < 24 * 3600
+
+
 def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dict, scoring: dict,
-          season: int, week: int, run_experiments: bool = True, ledger_dir=None) -> dict:
+          season: int, week: int, run_experiments: bool = True, ledger_dir=None,
+          settled_after: float | None = None, any_age: bool = False) -> dict:
+    """Cached a day while stat corrections can still land; a wrap built after `settled_after`
+    (epoch seconds: the week's last kickoff + SETTLED_DAYS) is kept for good. any_age: the fast
+    path for team-news builds keeps whatever is cached (the wrap takes ~15-25 minutes on CI)."""
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
-    if cache.exists() and time.time() - cache.stat().st_mtime < 24 * 3600:
+    if cache.exists() and wrap_cache_fresh(cache.stat().st_mtime, time.time(), settled_after, any_age):
         return json.loads(cache.read_text())
 
     choice, helped = M.load_selection()

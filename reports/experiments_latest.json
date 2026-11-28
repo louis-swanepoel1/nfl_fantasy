@@ -231,5 +231,502 @@
   "target": "teammate_out",
   "kind": "quick",
   "date": "2026-11-27"
+ },
+ "te_plain_components": {
+  "positions": {
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "reasons": [
+     "no sound-path reason given",
+     "pooled worse beyond noise (z -1.07)",
+     "2026 worse beyond noise (z -1.01)"
+    ],
+    "wins_or_ties": 4,
+    "pooled": {
+     "pct": -0.0008,
+     "z": -1.07
+    },
+    "cur": {
+     "pct": -0.0021,
+     "z": -1.01
+    },
+    "sub": {
+     "pct": 0.0009,
+     "z": 0.31,
+     "n": 380
+    },
+    "full_check": true,
+    "full_check_why": [
+     "z within 1 of a bar: pooled, 2026"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": 0.0015,
+      "z": 0.91
+     },
+     "2022": {
+      "pct": -0.0009,
+      "z": -0.46
+     },
+     "2023": {
+      "pct": -0.0014,
+      "z": -0.99
+     },
+     "2024": {
+      "pct": 0.0011,
+      "z": 1.09
+     },
+     "2025": {
+      "pct": -0.0027,
+      "z": -1.18
+     },
+     "2026": {
+      "pct": -0.0021,
+      "z": -1.01
+     }
+    }
+   }
+  },
+  "all": {
+   "adopt": false,
+   "path": null,
+   "reasons": [
+    "no sound-path reason given",
+    "pooled worse beyond noise (z -1.09)",
+    "2026 worse beyond noise (z -1.01)"
+   ],
+   "wins_or_ties": 4,
+   "pooled": {
+    "pct": -0.0001,
+    "z": -1.09
+   },
+   "cur": {
+    "pct": -0.0004,
+    "z": -1.01
+   },
+   "sub": {
+    "pct": 0.0001,
+    "z": 0.31,
+    "n": 2097
+   },
+   "full_check": true,
+   "full_check_why": [
+    "z within 1 of a bar: pooled, 2026"
+   ],
+   "seasons": {
+    "2021": {
+     "pct": 0.0003,
+     "z": 0.91
+    },
+    "2022": {
+     "pct": -0.0002,
+     "z": -0.46
+    },
+    "2023": {
+     "pct": -0.0003,
+     "z": -0.99
+    },
+    "2024": {
+     "pct": 0.0002,
+     "z": 1.09
+    },
+    "2025": {
+     "pct": -0.0005,
+     "z": -1.18
+    },
+    "2026": {
+     "pct": -0.0004,
+     "z": -1.01
+    }
+   }
+  },
+  "change": {
+   "add": [],
+   "remove": [],
+   "replace": {
+    "om_xtgt_q": "om_xtgt",
+    "om_xcar_q": "om_xcar",
+    "om_xpts_q": "om_xpts",
+    "om_xpts_imp_q": "om_xpts_imp"
+   },
+   "settings": {},
+   "override": null,
+   "post": null
+  },
+  "hypothesis": "Warren vs Okonkwo (28 Nov 2026): TE's QB-specific team volume and catch rate (_q components, the TE-only QB catch-rate adjustment) mis-rate TEs; use the plain availability-adjusted components",
+  "target": "qb_change",
+  "kind": "quick",
+  "date": "2026-11-28"
+ },
+ "te_no_xpts": {
+  "positions": {
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "reasons": [
+     "no sound-path reason given",
+     "2026 worse beyond noise (z -1.42)"
+    ],
+    "wins_or_ties": 5,
+    "pooled": {
+     "pct": -0.001,
+     "z": -0.73
+    },
+    "cur": {
+     "pct": -0.005,
+     "z": -1.42
+    },
+    "sub": {
+     "pct": null,
+     "z": null,
+     "n": null
+    },
+    "full_check": true,
+    "full_check_why": [
+     "z within 1 of a bar: pooled, 2026"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": -0.0009,
+      "z": -0.26
+     },
+     "2022": {
+      "pct": -0.0003,
+      "z": -0.09
+     },
+     "2023": {
+      "pct": 0.0016,
+      "z": 0.6
+     },
+     "2024": {
+      "pct": -0.0022,
+      "z": -0.87
+     },
+     "2025": {
+      "pct": 0.0012,
+      "z": 0.29
+     },
+     "2026": {
+      "pct": -0.005,
+      "z": -1.42
+     }
+    }
+   }
+  },
+  "all": {
+   "adopt": false,
+   "path": null,
+   "reasons": [
+    "no sound-path reason given",
+    "2026 worse beyond noise (z -1.42)"
+   ],
+   "wins_or_ties": 5,
+   "pooled": {
+    "pct": -0.0002,
+    "z": -0.74
+   },
+   "cur": {
+    "pct": -0.001,
+    "z": -1.42
+   },
+   "sub": {
+    "pct": null,
+    "z": null,
+    "n": null
+   },
+   "full_check": true,
+   "full_check_why": [
+    "z within 1 of a bar: pooled, 2026"
+   ],
+   "seasons": {
+    "2021": {
+     "pct": -0.0002,
+     "z": -0.27
+    },
+    "2022": {
+     "pct": -0.0,
+     "z": -0.09
+    },
+    "2023": {
+     "pct": 0.0003,
+     "z": 0.6
+    },
+    "2024": {
+     "pct": -0.0004,
+     "z": -0.87
+    },
+    "2025": {
+     "pct": 0.0002,
+     "z": 0.29
+    },
+    "2026": {
+     "pct": -0.001,
+     "z": -1.42
+    }
+   }
+  },
+  "change": {
+   "add": [],
+   "remove": [
+    "om_xpts_q",
+    "om_xpts_imp_q"
+   ],
+   "replace": {},
+   "settings": {},
+   "override": null,
+   "post": null
+  },
+  "hypothesis": "TE's ridge puts a negative weight on component points (om_xpts_q) against a large positive one on expected targets: collinear; drop the points components",
+  "target": null,
+  "kind": "quick",
+  "date": "2026-11-28"
+ },
+ "te_no_xtgt": {
+  "positions": {
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "reasons": [
+     "no sound-path reason given",
+     "2026 worse beyond noise (z -1.56)"
+    ],
+    "wins_or_ties": 5,
+    "pooled": {
+     "pct": -0.0005,
+     "z": -0.39
+    },
+    "cur": {
+     "pct": -0.0058,
+     "z": -1.56
+    },
+    "sub": {
+     "pct": null,
+     "z": null,
+     "n": null
+    },
+    "full_check": true,
+    "full_check_why": [
+     "z within 1 of a bar: pooled, 2026"
+    ],
+    "seasons": {
+     "2021": {
+      "pct": 0.0002,
+      "z": 0.06
+     },
+     "2022": {
+      "pct": 0.0002,
+      "z": 0.06
+     },
+     "2023": {
+      "pct": -0.0004,
+      "z": -0.19
+     },
+     "2024": {
+      "pct": -0.0001,
+      "z": -0.03
+     },
+     "2025": {
+      "pct": 0.0033,
+      "z": 0.78
+     },
+     "2026": {
+      "pct": -0.0058,
+      "z": -1.56
+     }
+    }
+   }
+  },
+  "all": {
+   "adopt": false,
+   "path": null,
+   "reasons": [
+    "no sound-path reason given",
+    "2026 worse beyond noise (z -1.56)"
+   ],
+   "wins_or_ties": 5,
+   "pooled": {
+    "pct": -0.0001,
+    "z": -0.42
+   },
+   "cur": {
+    "pct": -0.0011,
+    "z": -1.56
+   },
+   "sub": {
+    "pct": null,
+    "z": null,
+    "n": null
+   },
+   "full_check": true,
+   "full_check_why": [
+    "z within 1 of a bar: pooled, 2026"
+   ],
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.06
+    },
+    "2022": {
+     "pct": 0.0,
+     "z": 0.06
+    },
+    "2023": {
+     "pct": -0.0001,
+     "z": -0.19
+    },
+    "2024": {
+     "pct": -0.0,
+     "z": -0.03
+    },
+    "2025": {
+     "pct": 0.0006,
+     "z": 0.78
+    },
+    "2026": {
+     "pct": -0.0011,
+     "z": -1.56
+    }
+   }
+  },
+  "change": {
+   "add": [],
+   "remove": [
+    "om_xtgt_q"
+   ],
+   "replace": {},
+   "settings": {},
+   "override": null,
+   "post": null
+  },
+  "hypothesis": "the same collinearity, the other way: keep component points, drop expected targets",
+  "target": null,
+  "kind": "quick",
+  "date": "2026-11-28"
+ },
+ "te_cq_components": {
+  "positions": {
+   "TE": {
+    "adopt": false,
+    "path": null,
+    "reasons": [
+     "no sound-path reason given",
+     "pooled worse beyond noise (z -2.97)",
+     "2026 worse beyond noise (z -2.39)"
+    ],
+    "wins_or_ties": 3,
+    "pooled": {
+     "pct": -0.0025,
+     "z": -2.97
+    },
+    "cur": {
+     "pct": -0.0073,
+     "z": -2.39
+    },
+    "sub": {
+     "pct": null,
+     "z": null,
+     "n": null
+    },
+    "full_check": false,
+    "full_check_why": [],
+    "seasons": {
+     "2021": {
+      "pct": -0.0003,
+      "z": -0.16
+     },
+     "2022": {
+      "pct": -0.0015,
+      "z": -0.96
+     },
+     "2023": {
+      "pct": -0.003,
+      "z": -1.91
+     },
+     "2024": {
+      "pct": -0.0024,
+      "z": -1.47
+     },
+     "2025": {
+      "pct": -0.0003,
+      "z": -0.13
+     },
+     "2026": {
+      "pct": -0.0073,
+      "z": -2.39
+     }
+    }
+   }
+  },
+  "all": {
+   "adopt": false,
+   "path": null,
+   "reasons": [
+    "no sound-path reason given",
+    "pooled worse beyond noise (z -2.92)",
+    "2026 worse beyond noise (z -2.38)"
+   ],
+   "wins_or_ties": 3,
+   "pooled": {
+    "pct": -0.0005,
+    "z": -2.92
+   },
+   "cur": {
+    "pct": -0.0014,
+    "z": -2.38
+   },
+   "sub": {
+    "pct": null,
+    "z": null,
+    "n": null
+   },
+   "full_check": false,
+   "full_check_why": [],
+   "seasons": {
+    "2021": {
+     "pct": -0.0,
+     "z": -0.16
+    },
+    "2022": {
+     "pct": -0.0003,
+     "z": -0.96
+    },
+    "2023": {
+     "pct": -0.0005,
+     "z": -1.91
+    },
+    "2024": {
+     "pct": -0.0004,
+     "z": -1.47
+    },
+    "2025": {
+     "pct": -0.0001,
+     "z": -0.13
+    },
+    "2026": {
+     "pct": -0.0014,
+     "z": -2.38
+    }
+   }
+  },
+  "change": {
+   "add": [],
+   "remove": [],
+   "replace": {
+    "om_csh": "om_csh_c",
+    "om_tsh": "om_tsh_c",
+    "om_xtgt_q": "om_xtgt_cq",
+    "om_xcar_q": "om_xcar_cq",
+    "om_xpts_q": "om_xpts_cq",
+    "om_xpts_imp_q": "om_xpts_imp_cq"
+   },
+   "settings": {},
+   "override": null,
+   "post": null
+  },
+  "hypothesis": "TE on the conditional shares with the QB adjustment, as WR and RB (_cq): a teammate out and a QB change together",
+  "target": null,
+  "kind": "quick",
+  "date": "2026-11-28"
  }
 }

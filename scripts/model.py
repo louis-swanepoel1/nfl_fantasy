@@ -271,14 +271,29 @@ OUT_STATUSES = {"Out", "IR", "PUP", "Sus", "Doubtful"}
 
 def out_now_from_statuses(inp, d: "Data") -> set:
     """Rule 3's out_now for the board: gsis ids of players listed Out, IR, PUP, Sus or Doubtful this
-    week (Sleeper's statuses live; the nflverse report in a replay)."""
+    week (Sleeper's statuses live; the nflverse report in a replay), plus, live, players no longer
+    on the team they last played for this season (traded or released: gone for good)."""
     out = set()
     if getattr(inp, "injury_source", None) == "sleeper":
         idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
+        # Last team each player played for this season: a teammate now on another team, or on
+        # none (traded, released), is gone for good, so games his absence inflated are now the
+        # player's real role (rule 3), like a teammate who is out again.
+        last = {}
+        for (team, wk), rows in getattr(d, "by_team_week", {}).items():
+            for r in rows:
+                gid = r.get("player_id")
+                if gid and wk >= last.get(gid, (0, None))[0]:
+                    last[gid] = (wk, team)
         for sid, sp in (inp.sleeper_players or {}).items():
+            g = idm.get(sid) or sp.get("gsis_id")
+            if not g:
+                continue
             if sp.get("injury_status") in OUT_STATUSES:
-                g = idm.get(sid) or sp.get("gsis_id")
-                if g:
+                out.add(g)
+            elif g in last:
+                now_team = nflverse_team(sp.get("team")) if sp.get("team") else None
+                if now_team != last[g][1]:
                     out.add(g)
     else:
         for r in inp.injuries or []:
@@ -961,9 +976,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
     # factor beat the matrix by 2 SE out of sample (reports/qb_context.md).
+    qc = {}
     if inp.matrix is not None:
         try:
             import qb_context
+            if inp.injury_source == "sleeper":   # live: Sleeper's QB statuses now (no-op if the matrix applied them)
+                qb_context.apply_live(inp.matrix, inp.season, wk, inp.sleeper_players)
             qc = qb_context.qb_context(inp.matrix, inp.season, wk)
             for p in players:
                 q = qc.get(p["team"] or "")
@@ -1119,6 +1137,23 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     elif inp.waiver:
         warnings.append("Waivers view unavailable: kicker/defense models failed")
 
+    # League-wide QB changes (scripts/qb_changes.py): any team whose expected starter this
+    # week isn't its last game's starter, with my players and free agents it touches.
+    qb_changes = []
+    if qc:
+        try:
+            import qb_changes as QC
+            live_ch = {}
+            for c in (getattr(inp.matrix, "qb_live_changes", {}) or {}).get((inp.season, wk), []):
+                live_ch.setdefault(c.get("team"), []).append(c)
+            kos = {t: iso(g["kickoff"]) for (t, w_), g in d.games.items() if w_ == wk and g.get("kickoff")}
+            qb_changes = QC.rows(qc, players, (wv or {}).get("_fa_pool") or [],
+                                 sleeper_qb1=QC.sleeper_qb1(inp.sleeper_players, nflverse_team) if inp.injury_source == "sleeper" else None,
+                                 live_changes=live_ch, kickoffs=kos, now_iso=iso(inp.now or datetime.now(timezone.utc)))
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"QB-change alert unavailable ({type(e).__name__}: {e})")
+    if wv:
+        wv.pop("_fa_pool", None)
     for p in players:
         p.pop("_ko", None)
     for sw in swaps:
@@ -1145,6 +1180,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         "late_swap": swaps,
         "byes": byes,
         "waivers": wv,
+        "qb_changes": qb_changes,
         "wrap": inp.wrap,
         "warnings": warnings,
     }
