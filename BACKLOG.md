@@ -83,6 +83,15 @@ Broken into tasks:
   - Is the core-teammate threshold too strict?
   - Fix it so a key teammate out always surfaces the players who benefit.
 
+- [ ] **QB news moves his receivers at once (Week 12):** Justin Herbert has a small chance of missing the game with an injury. If the news says he's out, McConkey's projection must update straight away (QB-specific volume and catch rate, the downgrade layer, chance of playing). Check that a QB's status change flows to all his receivers on the next build.
+- [ ] **Build after each team-news window:** besides the 3-hourly schedule, Sunday builds go about 10–15 minutes after each wave of inactives and actives (published about 90 minutes before kickoff):
+  - early games (18:00 UTC kickoff): build at about 16:40 UTC;
+  - late games (21:05/21:25 UTC): build at about 19:50 UTC;
+  - SNF (01:20 UTC Monday): build at about 23:55 UTC Sunday;
+  - MNF and TNF: about 90 minutes before kickoff, plus 10 minutes.
+
+  Fit this inside the free Actions minutes; trim off-peak builds if needed.
+
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
