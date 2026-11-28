@@ -103,7 +103,8 @@ class Contract(unittest.TestCase):
             self.assertLessEqual(len(items), 3, tab)
             self.assertEqual([x["priority"] for x in items], sorted(x["priority"] for x in items), tab)
             for x in items:
-                self.assertEqual(set(x), {"text", "why", "priority", "kind"})
+                self.assertLessEqual({"text", "why", "priority", "kind"}, set(x))
+                self.assertLessEqual(set(x), {"text", "why", "priority", "kind", "players"})
                 self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS, x["text"])
                 self.assertIn(x["priority"], (1, 2, 3))
                 self.assertTrue(x["why"].endswith((".", "!", "?")), x["why"])
@@ -165,6 +166,47 @@ class Week(unittest.TestCase):
         out = SG.suggestions(b)["week"]
         self.assertEqual(out[0]["kind"], "late_swap")
         self.assertIn("Warren is your late swap", out[0]["text"])
+
+    def test_played_players_get_no_advice(self):
+        """Williams played (Thanksgiving) but still showed "Close call at QB: Williams or Daniels" and
+        "Check news on Williams before his lock" (Week 12 of 2026). Once a game kicks off, nothing names him."""
+        b = board()
+        daniels = pl("bn3", "Jayden Daniels", "QB", "BN", 22.0, ko="2026-11-29T21:25:00Z")
+        b["players"].append(daniels)
+        qb = next(p for p in b["players"] if p["id"] == "qb")
+        qb.update({"injury": {"status": "Questionable"}, "p_play": 0.72, "exp_pts": 21.0, "healthy_pts": 29.0})
+        before = SG.suggestions(b)["week"]
+        self.assertTrue(any("Williams" in x["text"] for x in before), texts(before))   # advice while he's still to play
+        cc = next(x for x in before if x["kind"] == "close_call")
+        self.assertEqual(set(cc["players"]), {"qb", "bn3"})
+        for state in ({"locked": True, "game_state": "final", "actual_pts": 27.3}, {"game_state": "live"},
+                      {"kickoff_utc": "2026-11-26T21:30:00Z"}):
+            bb = json.loads(json.dumps(b))
+            bb["generated_at"] = "2026-11-27T15:48:35Z"
+            next(p for p in bb["players"] if p["id"] == "qb").update(state)
+            # a late swap built for him before kickoff is gone too
+            bb["late_swap"] = [{"player_id": "qb", "name": "Caleb Williams", "in_suggested_lineup": True,
+                                "kickoff_utc": "2026-11-26T21:30:00Z",
+                                "backup": {"player_id": "bn3", "name": "Jayden Daniels", "slot": "QB"}}]
+            out = SG.suggestions(bb)["week"]
+            self.assertFalse([x for x in out if "Williams" in x["text"] or "Williams" in x["why"]], (state, texts(out)))
+
+    def test_played_player_not_a_lineup_change(self):
+        b = board()
+        P = {p["id"]: p for p in b["players"]}
+        P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
+        P["bn2"].update({"locked": True, "game_state": "final"})     # Warren played on my Sleeper lineup
+        out = SG.suggestions(b)["week"]
+        self.assertFalse([x for x in out if x["kind"] == "lineup" and "Warren" in x["text"]], texts(out))
+
+    def test_late_swap_gone_once_backup_kicked_off(self):
+        b = board()
+        P = {p["id"]: p for p in b["players"]}
+        P["bn2"].update({"locked": True, "game_state": "live"})
+        b["late_swap"] = [{"player_id": "fx2", "name": "Ladd McConkey", "in_suggested_lineup": True,
+                           "kickoff_sast": "Sun 23:05", "hours_after_first_lock": 70.1, "inactives_sast": "Sun 21:35",
+                           "backup": {"player_id": "bn2", "name": "Tyler Warren", "slot": "FLEX", "kickoff_sast": "Mon 03:15"}}]
+        self.assertFalse([x for x in SG.suggestions(b)["week"] if x["kind"] == "late_swap"])
 
 
 class Byes(unittest.TestCase):

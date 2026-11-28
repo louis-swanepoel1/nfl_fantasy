@@ -44,6 +44,55 @@ Broken into tasks:
   - [x] Every suggested trade must be fair. When it's close, it can lean towards the owner.
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
+## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
+**Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
+- [x] **Played players: no stale advice.**
+  - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
+  - Injuries are a forward-looking thing only, so show them only for games still to come.
+- [x] **Cleaner played rows:** drop the small "final · proj x" line under a played player's score. Show just the score. Check the whole site for similar clutter.
+- [x] **Top of page:** under "Week 12", drop the lock sentence. Show only when the board was last built, in local time (SAST).
+- [ ] **Warren vs Okonkwo:** Sleeper ranks Warren much higher than we do. Find what makes our TE totals wrong. Leads:
+  - how the median offset is applied;
+  - the TE regression's negative weight on the points component;
+  - the TE-only QB catch-rate adjustment;
+  - missing usage such as route share.
+
+  Decide whether the fix applies to every position and test it on the rolling-origin harness.
+- [x] **Readability pass (owner, 27 Nov):**
+  - Line spacing is cramped and hard to read. Fix the text sizes and the separation between segments.
+  - Research what the best sports and fantasy apps do; Sleeper does it well (spacing, type scale, sections).
+  - Make clear where the bench starts and where IR starts on This week (section headers or dividers).
+- [x] **Titles:**
+  - "Lineup vs bench" isn't an accurate title; rename it (e.g. "Your lineup").
+  - "Could spike" on Waivers becomes something like "Players to gamble on" (owner: not "Rising").
+- [x] **Player rows put the projection first.** The position, matchup and kickoff line underneath takes attention away from the projection, which is what the app is about. Show it compact or on tap. Rework how players are grouped by position.
+
+- [ ] **QB-change audit (Steelers, Week 12):** check whether the board picked up Pittsburgh's QB change, how soon (depth chart, Sleeper status, news), and whether it reached:
+  - the QB-specific volume and catch rate;
+  - the QB-downgrade layer;
+  - the "held, don't drop" rule;
+  - Players to gamble on;
+  - waiver rankings.
+
+  Add a league-wide alert whenever any team's expected starting QB changes, with who's affected on my roster and on waivers. In a different week this could have been a big swing.
+
+- [ ] **Teammate-out pickups missing (Week 12):** Parker Washington (JAX) is out, so Brian Thomas Jr. (BTJ) should show in Players to gamble on, or among the waiver adds if he's a free agent.
+  - Check: is BTJ rostered?
+  - Did `spikes.py` see Washington's status (Sleeper statuses before the nflverse report)?
+  - Did the teammate-out trigger fire?
+  - Is the core-teammate threshold too strict?
+  - Fix it so a key teammate out always surfaces the players who benefit.
+
+- [ ] **QB news moves his receivers at once (Week 12):** Justin Herbert has a small chance of missing the game with an injury. If the news says he's out, McConkey's projection must update straight away (QB-specific volume and catch rate, the downgrade layer, chance of playing). Check that a QB's status change flows to all his receivers on the next build.
+- [ ] **Build after each team-news window:** besides the 3-hourly schedule, Sunday builds go about 10–15 minutes after each wave of inactives and actives (published about 90 minutes before kickoff):
+  - early games (18:00 UTC kickoff): build at about 16:40 UTC;
+  - late games (21:05/21:25 UTC): build at about 19:50 UTC;
+  - SNF (01:20 UTC Monday): build at about 23:55 UTC Sunday;
+  - MNF and TNF: about 90 minutes before kickoff, plus 10 minutes.
+
+  Fit this inside the free Actions minutes; trim off-peak builds if needed.
+
+
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
 - [x] Turn `own_model_exp.py` variants into config (`data/experiments.json`), so each run outputs a short result table: `own_model_exp.py run [names]`, and `full [names]` for the full check (logged below).

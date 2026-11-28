@@ -103,12 +103,17 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **How this works:**
   - It holds every explanation, the model card and the data refresh times.
   - It also holds the only Sleeper numbers on the page (the accuracy benchmark). No other view shows Sleeper values.
-- **This week:**
-  - A matchup hero: win %, projected scores, floor–ceiling bars.
-  - Lineup vs bench with close calls, then late swap and a one-line Coming weeks summary.
+- **Header:**
+  - "Week N" and "Updated <build time>" in the viewer's local time.
+  - A warning once the board is over 8 hours old.
+- **Type scale:** 12/13/16/18/20px; line-height 1.5, 1.4 for secondary text.
+- **This week:** matchup odds, then **Your lineup**: Starters, Bench and IR as labelled bands.
+  - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
+  - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged.
+  - **After kickoff:** the row shows only what he scored. No injury chip, close call, start/sit, late swap or "check news" mentions him (`suggestions.played`).
 - **Waivers:**
   - **Best adds** comes first, ranked, one line each. Tapping one shows the drop(s) and the decision: claim now, wait or skip (`stakes`).
-  - Then Your moves and **Could spike** (`waivers.spikes`, `scripts/spikes.py`): free agents with a snap or usage step-up, a core teammate out, a new QB, or heavy trending adds. Each comes with its reasons and the trigger's hit rate.
+  - Then Your moves and **Players to gamble on** (`waivers.spikes`, `scripts/spikes.py`): free agents with a snap or usage step-up, a core teammate out, a new QB, or heavy trending adds. Each comes with its reasons and the trigger's hit rate.
   - K, DEF and the rest are folded.
 - **Trades:**
   - **Find a trade player** comes first. The search says when an offer needs one of my draft picks.

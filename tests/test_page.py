@@ -303,17 +303,17 @@ class Page(unittest.TestCase):
              "history": "Players with this sign beat their level over the next 4 games 65% of the time", "ros": 6.1,
              "this_week": 7.0, "trending": None, "is_target": True, "availability": {"status": "free_agent"}}]
         self.render(b, "plan + qb + accuracy", {
-            "views": [["waivers", ["Best adds", "Your moves", "Could spike"]]],
+            "views": [["waivers", ["Best adds", "Your moves", "Players to gamble on"]]],
             "count": {"#waivers .plan-step": 3, "#waivers .plan-step.fallback": 1, "#week .qbm": 1,
                       "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
                       "#week #compare .span u": 1, "#waivers #adds details.row": 2, "#waivers #spikes details.row": 2,
                       "#waivers #adds .verdict": 2},
             "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp"]},
-            "text": {"#week #compare": ["Lineup vs bench", "Close call"],
+            "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call"],
                      "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
                                            "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
-                     "#waivers #spikes": ["Could spike", "Jack Bech", "Snap share 72% last game, up from 51%",
+                     "#waivers #spikes": ["Players to gamble on", "Jack Bech", "Snap share 72% last game, up from 51%",
                                           "beat their level over the next 4 games 70% of the time"],
                      "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
@@ -420,6 +420,41 @@ class Page(unittest.TestCase):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
             b = build_board(fixtures.inputs())
         self.render(b, "no-waivers")
+
+    def test_played_board(self):
+        """Week 12 of 2026: Williams played on Thursday but still showed a Q chip, "Close call at QB" and
+        "Check news on Williams before his lock". Played rows show just the score; a game that kicks off
+        after the build counts as played too; the header shows only when the board was built."""
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=2))
+        by_id = {p["id"]: p for p in b["players"]}
+        starters = [by_id[l["player_id"]] for l in b["lineup"] if by_id.get(l["player_id"])]
+        skill = [p for p in starters if p["pos"] in ("RB", "WR", "TE") and p.get("exp_pts")]
+        done, since = skill[0], skill[1]
+        done.update({"locked": True, "game_state": "final", "actual_pts": 27.3, "p_play": 0.72,
+                     "injury": {"status": "Questionable", "body_part": "Ankle", "practice": None},
+                     "flags": [{"code": "injury", "level": "high", "text": "Questionable (Ankle): check inactives"},
+                               {"code": "volume_risk", "level": "high", "text": "Third receiver on a big favourite"}]})
+        # Kicked off an hour ago, after the build: the page treats him as played.
+        since.update({"kickoff_utc": iso(now - timedelta(hours=1)), "injury": {"status": "Doubtful"}, "p_play": 0.3})
+        bench = [p for p in b["players"] if p["id"] not in {s["id"] for s in starters} and p["slot"] != "IR"
+                 and p["pos"] in ("RB", "WR", "TE") and p.get("exp_pts")]
+        bench[0]["exp_pts"] = round(done["exp_pts"] * 0.98, 1)     # would be a close call if done hadn't played
+        b["late_swap"] = [{"player_id": since["id"], "name": since["name"], "kickoff_utc": since["kickoff_utc"],
+                           "hours_after_first_lock": 3, "in_suggested_lineup": True,
+                           "text": f"Start {since['name']}; if he's inactive swap in a later player."}]
+        last = lambda p: p["name"].split()[-1]  # noqa: E731
+        b["suggestions"] = {"week": [
+            {"text": f"Check news on {last(since)} before his lock", "why": "30% to play.", "priority": 2, "kind": "risk",
+             "players": [since["id"]]},
+            {"text": "Coin flip vs Rivals: 50% to win", "why": "Even.", "priority": 3, "kind": "matchup"}]}
+        self.render(b, "played", {
+            "count": {"#week #compare details.row.played": 2, "#sugg-week details.sg": 1, "#compare #grp-bench": 1},
+            "text": {"#subtitle": ["Updated "], "#week #compare": ["27.3", "Final"]},
+            "notext": {"#subtitle": ["lock", "SAST"], "#week #compare": ["final ·", "proj ", "Questionable"],
+                       "#week": ["Check news on", f"Start {since['name']}"]}})
 
     def test_stale_board(self):
         b = build_board(fixtures.inputs())

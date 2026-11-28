@@ -6,8 +6,15 @@
 
 Each item: {"text": short imperative (12 words at most), "why": one sentence with
 the number behind it, "priority": 1 (act now) / 2 (worth doing) / 3 (good to know),
-"kind": what the rule is}. Most important first. A tab whose section is missing
-gets an empty list, and one failing rule never stops the others.
+"kind": what the rule is}, plus "players" (the ids it is about) on This week's items,
+so the page can drop one whose player kicks off after the build. Most important first.
+A tab whose section is missing gets an empty list, and one failing rule never stops
+the others.
+
+Played players get no advice: once a player's game has kicked off (board players[]
+`locked`, `game_state` live/final, or a kickoff at or before the build), no lineup
+change, close call, late swap or "check news" item names him. Injuries only matter for
+games still to come.
 
 Hook (end of model.build_board, just before `return board`, after the Trades block):
     try:
@@ -66,14 +73,35 @@ def pct(x) -> str:
     return f"{round(100 * x)}%"
 
 
-def item(text: str, why: str, priority: int, kind: str) -> dict:
+def item(text: str, why: str, priority: int, kind: str, players=None) -> dict:
     words = text.split()
     if len(words) > MAX_WORDS:
         text = " ".join(words[:MAX_WORDS])
     why = why.strip()
     if why and why[-1] not in ".!?":
         why += "."
-    return {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind}
+    out = {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind}
+    ids = [str(i) for i in (players or []) if i is not None]
+    if ids:
+        out["players"] = ids
+    return out
+
+
+def _ts(iso) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def played(p: dict | None, b: dict | None = None) -> bool:
+    """His game has kicked off (live or final): nothing about this week can change for him."""
+    if not p:
+        return False
+    if p.get("locked") or p.get("game_state") in ("live", "final"):
+        return True
+    ko, built = _ts(p.get("kickoff_utc")), _ts((b or {}).get("generated_at"))
+    return bool(ko and built and ko <= built)
 
 
 def top(items: list[dict]) -> list[dict]:
@@ -117,14 +145,20 @@ def _week_parts(b: dict):
     return players, P, lineup, started, current
 
 
+def _gone(b: dict) -> set:
+    """Ids of players whose game has kicked off."""
+    return {p.get("id") for p in b.get("players") or [] if played(p, b)}
+
+
 def week_lineup(b: dict) -> list[dict]:
     """Lineup changes from what's set in Sleeper (the page's 'Start: benched in
     Sleeper' / 'Sit: starting in Sleeper' chips), paired by position."""
     players, P, lineup, started, current = _week_parts(b)
     if not lineup:
         return []
-    ins = [P[i] for i in started - current if i in P]
-    outs = [P[i] for i in current - started if i in P]
+    gone = _gone(b)
+    ins = [P[i] for i in started - current if i in P and i not in gone]
+    outs = [P[i] for i in current - started if i in P and i not in gone]
     ins.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
     out = []
     for p in ins:
@@ -137,22 +171,29 @@ def week_lineup(b: dict) -> list[dict]:
             why = (f"{short(p['name'])} projects {a:.1f} vs {m:.1f} for {short(mate['name'])}; "
                    f"{'he is out' if (mate.get('injury') or {}).get('status') in ('Out', 'IR', 'Doubtful') else 'set it in Sleeper before his lock'}"
                    if a is not None and m is not None else "Our lineup starts him; set it in Sleeper")
-            out.append(item(f"Start {short(p['name'])} over {short(mate['name'])}", why, 1, "lineup"))
+            out.append(item(f"Start {short(p['name'])} over {short(mate['name'])}", why, 1, "lineup",
+                            [p["id"], mate["id"]]))
         else:
             out.append(item(f"Start {short(p['name'])}: he's benched in Sleeper",
-                            f"He projects {a:.1f} in our lineup" if a is not None else "Our lineup starts him", 1, "lineup"))
+                            f"He projects {a:.1f} in our lineup" if a is not None else "Our lineup starts him", 1, "lineup",
+                            [p["id"]]))
     for q in outs:
         out.append(item(f"Bench {short(q['name'])}: our lineup sits him",
-                        f"He's starting in Sleeper but projects {num(q.get('exp_pts')) or 0:.1f}", 1, "lineup"))
+                        f"He's starting in Sleeper but projects {num(q.get('exp_pts')) or 0:.1f}", 1, "lineup", [q["id"]]))
     return out
 
 
 def week_late_swap(b: dict) -> list[dict]:
     out = []
+    P = {p.get("id"): p for p in b.get("players") or []}
     for s in b.get("late_swap") or []:
         if not s.get("in_suggested_lineup", True):
             continue
         bk = s.get("backup") or {}
+        # Once he (or the backup) has kicked off, the swap can't be made.
+        if played(P.get(s.get("player_id")) or {"kickoff_utc": s.get("kickoff_utc")}, b) or \
+                (bk.get("player_id") and played(P.get(bk["player_id"]), b)):
+            continue
         if bk.get("name"):
             text = f"Questionable {short(s.get('name'))}: {short(bk['name'])} is your late swap"
             why = (f"{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
@@ -161,18 +202,19 @@ def week_late_swap(b: dict) -> list[dict]:
         else:
             text = f"Questionable {short(s.get('name'))}: no later backup on your bench"
             why = s.get("text") or "Decide before the first lock"
-        out.append(item(text, why, 1, "late_swap"))
+        out.append(item(text, why, 1, "late_swap", [s.get("player_id"), bk.get("player_id")]))
     return out
 
 
 def week_close_calls(b: dict) -> list[dict]:
     """A bench player within 10% of the weakest starter he could replace (the page's rule)."""
     players, P, lineup, started, current = _week_parts(b)
-    starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None]
+    gone = _gone(b)
+    starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None and p["id"] not in gone]
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
-        if p.get("id") in started or p.get("slot") == "IR" or p.get("on_ir") or e is None or e <= 0:
+        if p.get("id") in started or p.get("id") in gone or p.get("slot") == "IR" or p.get("on_ir") or e is None or e <= 0:
             continue
         pool = [(sl, s) for sl, s in starters if sl in ELIG.get(p.get("pos"), set())]
         if not pool:
@@ -187,7 +229,7 @@ def week_close_calls(b: dict) -> list[dict]:
                 f"Close call at {sl}: {short(w['name'])} or {short(p['name'])}",
                 f"{short(w['name'])} {we:.1f} vs {short(p['name'])} {e:.1f} projected ({(e / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
-                   if later else "; check news before the lock"), 2, "close_call")))
+                   if later else "; check news before the lock"), 2, "close_call", [w["id"], p["id"]])))
     out.sort(key=lambda x: x[0])
     return [x[1] for x in out[:1]]
 
@@ -196,9 +238,10 @@ def week_risks(b: dict) -> list[dict]:
     """Starters with a high flag or a real chance of not playing (not already a late swap)."""
     players, P, lineup, started, current = _week_parts(b)
     swapped = {s.get("player_id") for s in b.get("late_swap") or []}
+    gone = _gone(b)
     out = []
     for sl, p in lineup:
-        if not p or p["id"] in swapped:
+        if not p or p["id"] in swapped or p["id"] in gone:
             continue
         pp = num(p.get("p_play"))
         st = (p.get("injury") or {}).get("status")
@@ -206,11 +249,11 @@ def week_risks(b: dict) -> list[dict]:
         if high:
             f = high[0]
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
-                            f.get("text") or "Flagged high on the board", 2, "risk"))
+                            f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif pp is not None and pp < 0.85:
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             f"{round(pp * 100)}% to play{f' ({st})' if st else ''}; "
-                            f"healthy he projects {num(p.get('healthy_pts')) or 0:.1f}", 2, "risk"))
+                            f"healthy he projects {num(p.get('healthy_pts')) or 0:.1f}", 2, "risk", [p["id"]]))
     return out[:1]
 
 

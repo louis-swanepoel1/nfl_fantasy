@@ -8,7 +8,9 @@
 <style>
 /* ---- Design tokens ------------------------------------------------------
    Colours meet WCAG 2.2 AA (4.5:1 for text) on --surface and --surface-2 in both themes.
-   Spacing: 4/8/12/16/24. Type: 12/13/15/17/22. Touch targets: 44px+ (Apple HIG 44pt).
+   Spacing: 4/8/12/16/24. Type scale (Nov 2026 readability pass, after Sleeper's roster lists): 12 labels,
+   13 secondary text, 16 body and player names, 18 card titles, 20 the projection, 22+ hero numbers;
+   body line-height 1.5, secondary 1.4. Touch targets: 44px+ (Apple HIG 44pt).
    Theme: follows the phone unless the viewer picks one in the menu (data-theme on <html>). */
 :root {
   --bg: #eef1f5; --surface: #ffffff; --surface-2: #f5f7fa; --ink: #0f172a; --muted: #4f5b6b; --line: #e1e6ed;
@@ -19,7 +21,7 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 1px rgba(16, 24, 40, .03);
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --r: 16px; --r-sm: 10px;
-  --fs-xs: 12px; --fs-s: 13px; --fs-m: 15px; --fs-l: 17px; --fs-xl: 22px;
+  --fs-xs: 12px; --fs-s: 13px; --fs-m: 16px; --fs-l: 18px; --fs-pts: 20px; --fs-xl: 22px;
   --nav-h: 60px;
 }
 @media (prefers-color-scheme: dark) {
@@ -43,14 +45,14 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink);
-  font: var(--fs-m)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  font: var(--fs-m)/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 main { max-width: 720px; margin: 0 auto; padding: 0 var(--s4) calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--s5)); }
 a { color: var(--accent); }
 h1 { font-size: 20px; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
-h2 { font-size: var(--fs-l); margin: 0; line-height: 1.3; }
-h3 { font-size: var(--fs-xs); margin: var(--s3) 0 var(--s1); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+h2 { font-size: var(--fs-l); margin: 0; line-height: 1.3; font-weight: 750; letter-spacing: -.01em; }
+h3 { font-size: var(--fs-xs); margin: var(--s4) 0 var(--s2); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 p { margin: 0 0 var(--s2); }
-.sub, .meta { color: var(--muted); font-size: var(--fs-s); }
+.sub, .meta { color: var(--muted); font-size: var(--fs-s); line-height: 1.4; }
 .num, .tn { font-variant-numeric: tabular-nums; }
 .num { text-align: right; white-space: nowrap; }
 .empty { color: var(--muted); font-size: var(--fs-s); margin: var(--s2) 0 0; }
@@ -110,15 +112,15 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
 .sheet .mi[hidden] { display: none; }
 
 /* ---- Cards and folds (progressive disclosure) ---- */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4);
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4);
   margin: 0 0 var(--s3); box-shadow: var(--shadow); }
-.ch { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s2); margin-bottom: var(--s2); }
+.ch { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s2); margin-bottom: var(--s3); }
 .ch h2 { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .ch .meta { text-align: right; margin-left: auto; }
 details > summary { cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
 details > summary::-webkit-details-marker { display: none; }
 details.fold { padding: 0; }
-details.fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 52px; padding: var(--s2) var(--s4); }
+details.fold > summary { display: flex; align-items: center; gap: var(--s2); min-height: 56px; padding: var(--s3) var(--s4); }
 details.fold > summary h2 { flex: 0 1 auto; font-size: var(--fs-m); }
 details.fold > summary .fsum { flex: 1 1 auto; min-width: 0; text-align: right; color: var(--muted); font-size: var(--fs-s);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,14 +128,14 @@ details.fold > summary::after, details.row > summary .chev::after {
   content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
   transform: rotate(45deg); margin: -4px 2px 0 var(--s1); transition: transform .15s; }
 details[open].fold > summary::after, details[open].row > summary .chev::after { transform: rotate(-135deg); margin-top: 4px; }
-details.fold > .fbody { padding: 0 var(--s4) var(--s3); }
+details.fold > .fbody { padding: 0 var(--s4) var(--s4); }
 details.plain > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: var(--fs-s); font-weight: 600; }
 details.plain > summary::after { content: "▾"; margin-left: 6px; font-size: 11px; }
 details[open].plain > summary::after { content: "▴"; }
-.sec { font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: var(--s4) 2px var(--s2); }
+.sec { font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: var(--s5) 2px var(--s3); }
 
 /* ---- Hero: the decision of the view ---- */
-.hero { background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-ink); border: 0; display: grid;
+.hero { background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-ink); border: 0; display: grid; padding: var(--s3) var(--s4);
   grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: center; }
 .hero .meta, .hero .legend { color: var(--hero-muted); }
 .hero .eyebrow { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--hero-muted);
@@ -156,14 +158,14 @@ details[open].plain > summary::after { content: "▴"; }
 
 /* ---- Chips, flags, tiles ---- */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
-.chip { display: inline-block; font-size: var(--fs-xs); line-height: 1.5; font-weight: 650; border-radius: 6px; padding: 0 6px;
+.chip { display: inline-block; font-size: var(--fs-xs); line-height: 1.5; font-weight: 650; border-radius: 6px; padding: 1px 7px;
   background: var(--info-bg); color: var(--info); max-width: 100%; overflow-wrap: anywhere; }
 .chip.up, .chip.good { background: var(--good-bg); color: var(--good); }
 .chip.down, .chip.warn { background: var(--warn-bg); color: var(--warn); }
 .chip.bad { background: var(--bad-bg); color: var(--bad); }
 .chip.acc { background: var(--accent-weak); color: var(--accent); }
 .chip .meta { font-size: var(--fs-xs); color: inherit; opacity: .85; font-weight: 400; }
-.flag { font-size: var(--fs-s); border-radius: var(--r-sm); padding: 6px 10px; margin-top: 6px; overflow-wrap: anywhere; }
+.flag { font-size: var(--fs-s); line-height: 1.45; border-radius: var(--r-sm); padding: 8px 12px; margin-top: 8px; overflow-wrap: anywhere; }
 .flag.high { background: var(--bad-bg); color: var(--bad); }
 .flag.medium { background: var(--warn-bg); color: var(--warn); }
 .flag.info { background: var(--info-bg); color: var(--info); }
@@ -171,12 +173,12 @@ details[open].plain > summary::after { content: "▴"; }
 #alerts .flag { margin: 0 0 var(--s2); }
 #alerts details.flag > summary, details.flag.dl > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
 #alerts details.flag > div { padding: 2px 0 4px; font-size: var(--fs-xs); }
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: var(--s2) 0; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: var(--s3) 0; }
 .tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tiles.t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tile { background: var(--surface-2); border-radius: var(--r-sm); padding: 6px 8px; min-width: 0; }
+.tile { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 10px; min-width: 0; }
 .tile b { display: block; font-size: var(--fs-m); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.tile span { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.25; }
+.tile span { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; margin-top: 2px; }
 .big { font-size: var(--fs-xl); font-weight: 750; letter-spacing: -.01em; }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 5px; line-height: 1.6;
   border: 1px solid var(--line); color: var(--muted); vertical-align: 1px; }
@@ -193,43 +195,57 @@ details[open].plain > summary::after { content: "▴"; }
 
 /* ---- Compact rows with expandable detail ---- */
 .list { margin: 0 calc(-1 * var(--s4)); }
-.grp { display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s4) 2px; font-size: var(--fs-xs); font-weight: 700;
-  text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-top: 1px solid var(--line); }
-.list > .grp:first-child { border-top: 0; padding-top: 0; }
+/* Section bands inside a list (Starters / Bench / IR): full-bleed, so it's plain where each starts. */
+.grp { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px var(--s4);
+  font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  background: var(--surface-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.grp .tn { font-size: var(--fs-s); font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.list > .grp:first-child { border-top: 0; }
+.list > .grp:not(:first-child) { margin-top: var(--s3); }
 details.row { border-top: 1px solid var(--line); }
 .list > details.row:first-child { border-top: 0; }
 .grp + details.row, .grp + .row { border-top: 0; }
-details.row > summary, .row.static { display: grid; grid-template-columns: 38px minmax(0, 1fr) 62px; gap: 0 10px; align-items: center;
-  min-height: 56px; padding: 6px var(--s4); }
+details.row > summary, .row.static { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(64px, auto); gap: 0 12px; align-items: center;
+  min-height: 60px; padding: 10px var(--s4); }
 details.row.noslot > summary { grid-template-columns: minmax(0, 1fr) auto; }
 details.row.rank > summary { grid-template-columns: 28px minmax(0, 1fr) auto; }
 details.row[open] > summary { background: var(--surface-2); }
-.slot { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+/* Slot badge: the lineup slot (or position on the bench), coloured by position; a FLEX shows his position under it. */
+.slot { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; min-height: 30px; padding: 2px 0;
+  border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11px; font-weight: 800; color: var(--muted);
+  letter-spacing: .02em; line-height: 1.15; }
+.slot i { font-style: normal; font-size: 10px; font-weight: 700; opacity: .8; }
+.slot.QB { color: #b42318; } .slot.RB { color: #0f766e; } .slot.WR { color: #1d4ed8; } .slot.TE { color: #8a4b00; }
+:root[data-theme="dark"] .slot.QB { color: #ff9b91; } :root[data-theme="dark"] .slot.RB { color: #5eead4; } :root[data-theme="dark"] .slot.WR { color: #8ab0ff; } :root[data-theme="dark"] .slot.TE { color: #f2b84b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .slot.QB { color: #ff9b91; } :root:not([data-theme="light"]) .slot.RB { color: #5eead4; }
+  :root:not([data-theme="light"]) .slot.WR { color: #8ab0ff; } :root:not([data-theme="light"]) .slot.TE { color: #f2b84b; } }
 .rk { width: 26px; height: 26px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-s);
   font-weight: 800; background: var(--accent-weak); color: var(--accent); }
 .row.close-call > summary { box-shadow: inset 3px 0 0 var(--warn); }
 .row.ir { opacity: .78; }
 .who { min-width: 0; }
-.nm { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.nm { font-weight: 650; font-size: var(--fs-m); line-height: 1.3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .nm > .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .nm .chip { font-size: 11px; }
-.who .meta { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.pts { text-align: right; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.who .meta { font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; margin-top: 2px; }
+.pts { text-align: right; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .pts .v { display: block; }
-.pts b { display: block; font-size: var(--fs-l); line-height: 1.15; }
+.pts b { display: block; font-size: var(--fs-pts); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; }
+.pts b.done { color: var(--good); }
 .pts b.pos-g { color: var(--good); } .pts b.neg { color: var(--bad); }
-.pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; margin-top: 2px; }
 .chev { display: inline-flex; align-items: center; }
-.rowbody { padding: var(--s1) var(--s4) var(--s3); background: var(--surface-2); }
+.rowbody { padding: var(--s2) var(--s4) var(--s4); background: var(--surface-2); }
+.rowbody > .meta { margin-top: var(--s2); }
 .rowbody .tile { background: var(--surface); }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; font-size: var(--fs-s); margin: 6px 0; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Floor-ceiling bars: 10th-90th percentile on one shared scale, median ticked, dashed = the starter to beat */
-.lrange { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; margin-top: 4px; }
+.lrange { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: center; margin-top: 8px; }
 .lrange .meta { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.span { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.span { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
 .span i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--bar); }
 .span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
 .span u { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--warn); margin-left: -1px; }
@@ -241,7 +257,7 @@ details.row[open] > summary { background: var(--surface-2); }
 table.mini { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
 .mini th { font-size: var(--fs-xs); color: var(--muted); text-align: right; font-weight: 600; padding: 4px; }
 .mini th:first-child { text-align: left; }
-.mini td { border-top: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
+.mini td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-align: top; line-height: 1.4; }
 .mini td.num { font-variant-numeric: tabular-nums; }
 .mini tr.me td { color: var(--accent); font-weight: 600; }
 .mini tr.me td .meta { font-weight: 400; }
@@ -255,18 +271,19 @@ table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .bar { background: var(--line); border-radius: 4px; height: 8px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); }
 .sources { font-size: var(--fs-s); color: var(--muted); margin: 6px 0 0; padding-left: 18px; }
-.item { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.item { padding: var(--s3) 0; border-top: 1px solid var(--line); line-height: 1.45; }
+.item > .meta, .item > div { margin-top: 2px; }
 .item:first-child { border-top: 0; }
 
 /* ---- Suggestions (board.suggestions): up to 3 per view, the why one tap away ---- */
 .sugg { padding: 8px var(--s4) 2px; }
-.sugg .sg-t { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 0 0 2px; }
+.sugg .sg-t { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 0 0 4px; }
 .sugg .sg-t svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 details.sg { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--s4)); }
 .sg-t + details.sg { border-top: 0; }
-details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 10px; align-items: center; min-height: 44px; padding: 7px var(--s4); }
-details.sg > summary b { display: block; font-size: var(--fs-s); line-height: 1.35; overflow-wrap: anywhere; }
-details.sg > summary .meta { display: none; font-size: var(--fs-xs); line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
+details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 12px; align-items: center; min-height: 44px; padding: 8px var(--s4); }
+details.sg > summary b { display: block; font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+details.sg > summary .meta { display: none; font-size: var(--fs-s); line-height: 1.4; margin-top: 4px; overflow-wrap: anywhere; }
 details[open].sg > summary .meta { display: block; }
 .pdot { width: 8px; height: 8px; border-radius: 4px; align-self: center; background: var(--muted); }
 .sg.p1 .pdot { background: var(--accent); }
@@ -529,15 +546,30 @@ const broken = [];
 function safely(name, fn) {
   try { fn(); } catch (err) { broken.push(`${name}: ${err.message}`); console.error(err); }
 }
-const agoText = h => !isFinite(h) ? "age unknown" : h < 1 ? "built under an hour ago" : `built ${Math.round(h)}h ago`;
+// When the board was built, in the viewer's own time zone (SAST for the owner).
+const localWhen = iso => {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return "";
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return `${parts.weekday} ${parts.day} ${parts.month} ${parts.hour}:${parts.minute}`;
+};
+
+// A player whose game has kicked off (live or final) gets no advice: no injury chip, close call,
+// start/sit, late swap or "check news". The build marks him `locked`; a game that kicked off after the
+// build (the page can be hours old) counts too.
+let BUILT = NaN;
+const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
+  || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 
 function render(b) {
+  BUILT = Date.parse(b.generated_at);
   document.getElementById("eyebrow").textContent = b.team?.name || "Fantasy Coach";
   document.getElementById("title").textContent = `Week ${b.week ?? "?"}`;
   const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
-  document.getElementById("subtitle").textContent = `First lock ${when(b.first_lock_utc) || "–"} SAST · ${agoText(ageH)}`;
+  document.getElementById("subtitle").textContent = `Updated ${localWhen(b.generated_at) || "–"}`;
   const alerts = (b.warnings || []).length ? [`<details class="flag medium"><summary>${(b.warnings || []).length} part${b.warnings.length > 1 ? "s" : ""} of this build had a problem (tap)</summary>${b.warnings.map(w => `<div>${esc(w)}</div>`).join("")}</details>`] : [];
-  if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">This board is ${isFinite(ageH) ? Math.round(ageH) + " hours" : "of unknown age and may be"} old. The scheduled update may have failed: check the Actions tab on GitHub.</div>`);
+  if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
 
   safely("This week", () => renderWeek(b));
   safely("Waivers", () => renderWaivers(b.waivers, b));
@@ -546,7 +578,7 @@ function render(b) {
   safely("Coming weeks", () => renderComing(b.coming, b.byes));
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
-  safely("Suggestions", () => renderSuggestions(b.suggestions));
+  safely("Suggestions", () => renderSuggestions(b.suggestions, b));
   safely("How this works", () => renderAbout(b));
   if (broken.length) alerts.unshift(`<div class="flag high">Part of the page failed to draw: ${esc(broken.join("; "))}</div>`);
   document.getElementById("alerts").innerHTML = alerts.join("");
@@ -568,12 +600,15 @@ function suggCard(items, view) {
     return `<details class="sg p${p}"><summary><span class="pdot" aria-hidden="true"></span><span style="min-width:0"><span class="sr">${PRIO[p]}: </span><b>${esc(x.text)}</b>${x.why ? `<span class="meta">${esc(x.why)}</span>` : ""}</span></summary></details>`;
   }).join("")}</section>`;
 }
-function renderSuggestions(S) {
+function renderSuggestions(S, b) {
   if (!S || typeof S !== "object") return;
+  // An item about a player whose game has kicked off since the build is stale: drop it.
+  const P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
+  const fresh = x => !(Array.isArray(x.players) && x.players.some(id => playedP(P[String(id)])));
   for (const [view, key] of Object.entries(SUGG_KEY)) {
     const el = document.getElementById(view);
     if (!el || el.dataset.off === "1" || !el.innerHTML.trim()) continue;
-    const html = suggCard(S[key] || (key === "coming" ? S.byes : null), view);
+    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).filter(x => x && fresh(x)), view);
     if (!html) continue;
     // Right under the view's hero (the matchup, the wrap result) when it has one, else first.
     const hero = el.querySelector(":scope > .hero");
@@ -598,11 +633,10 @@ function accNote(pos, A) {
 
 // Big number = our projection (chance he plays × points if he does).
 function projCell(p) {
-  // Game played or in progress: what he scored (Sleeper), with our projection small.
-  if (p.locked && isNum(p.actual_pts)) {
-    return `<span class="v"><b>${n1(p.actual_pts)}</b><small>${p.game_state === "final" ? "final" : "live"} · proj ${n1(p.exp_pts)}</small></span>`;
-  }
+  // Game played or in progress: just what he scored (the projection is in his detail).
+  if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
+  if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% plays</small>` : ""}</span>`;
 }
 
@@ -612,8 +646,7 @@ function spanMini(r, max, mark) {
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
   if (!(r.p90 > 0)) return "";
   return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${isNum(mark) ? `, starter to beat ${n1(mark)}` : ""}">
-      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div>
-    <span class="meta">${n1(r.p10)}–${n1(r.p90)}</span></div>`;
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div></div>`;
 }
 function rangeBar(r, max) {
   if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
@@ -625,11 +658,12 @@ function rangeBar(r, max) {
 
 function statusChip(p) {
   const s = p.injury && p.injury.status;
-  if (!s) return "";
+  if (!s || playedP(p)) return "";   // injuries are for games still to come
   const shortS = { Questionable: "Q", Doubtful: "D" }[s] || s;
   return chip(esc(shortS), /^(Out|IR|Doubtful|PUP|Sus)/.test(s) ? "bad" : "warn");
 }
 function flagChips(p) {
+  if (playedP(p)) return "";         // advice about a game already under way is stale
   const seen = new Set();
   return (p.flags || []).filter(f => (f.level === "high" || f.level === "medium") && f.code !== "injury" && f.code !== "p_play").map(f => {
     const label = FLAG_LABEL[f.code] || String(f.code || "Check").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
@@ -669,10 +703,11 @@ function renderWeek(b) {
   const max = Math.max(1, ...players.map(p => (p.range && isNum(p.range.p90) ? +p.range.p90 : 0)), ...players.map(p => +p.exp_pts || 0));
 
   // Close calls: each bench player against the weakest starter in a slot he could fill.
-  const starters = lineup.map(l => ({ slot: l.slot, p: P[l.player_id] })).filter(s => s.p);
+  // Played games are out of it: a starter who has played can't be swapped, a bench player who has can't come in.
+  const starters = lineup.map(l => ({ slot: l.slot, p: P[l.player_id] })).filter(s => s.p && !playedP(s.p));
   const target = {}, closeTo = {};
   for (const p of players) {
-    if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0) continue;
+    if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0 || playedP(p)) continue;
     const slots = ELIG[p.pos] || [];
     const pool = starters.filter(s => slots.includes(s.slot) && isNum(s.p.exp_pts));
     if (!pool.length) continue;
@@ -682,26 +717,33 @@ function renderWeek(b) {
     if (close) closeTo[w.p.id] = (closeTo[w.p.id] || []).concat(p);
   }
 
+  // A row is the name and the big number (projection, or the score once he's played); slot badge on the
+  // left; matchup, kickoff and the rest are one tap away in the detail.
+  const SLOT_LABEL = { SUPER_FLEX: "SFLX", WRRB_FLEX: "FLEX", REC_FLEX: "FLEX" };
+  const badge = (slot, p) => {
+    const lab = SLOT_LABEL[slot] || slot;
+    return `<span class="slot ${esc(p ? p.pos : "")}">${esc(lab)}${p && lab !== p.pos ? `<i>${esc(p.pos)}</i>` : ""}</span>`;
+  };
   const row = (slot, p, kind) => {
     const t = target[p.id];
+    const done = playedP(p);
     const chips = [statusChip(p), flagChips(p)];
-    if (p.locked) chips.push(chip(p.game_state === "final" ? "Played" : "Playing", "good"));
-    if (kind === "start" && !cur.has(p.id) && !p.locked) chips.push(chip("Start: benched in Sleeper", "acc"));
-    if (kind === "bench" && cur.has(p.id) && !p.locked) chips.push(chip("Sit: starting in Sleeper", "acc"));
+    if (done) chips.push(chip(p.game_state === "final" ? "Final" : "Live", "good"));
+    if (kind === "start" && !cur.has(p.id) && !done) chips.push(chip("Start: on your Sleeper bench", "acc"));
+    if (kind === "bench" && cur.has(p.id) && !done) chips.push(chip("Sit: in your Sleeper lineup", "acc"));
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)} over ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
-    const game = p.opp ? `${esc(p.team ?? "")} ${p.home ? "v" : "@"} ${esc(p.opp)}` : `${esc(p.team ?? "")} bye`;
-    const cls = ["row", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : ""].join(" ");
-    return `<details class="${cls}" data-pid="${esc(p.id)}"><summary><span class="slot">${esc(slot)}</span>
-      <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${chips.join("")}</span>
-        <span class="meta">${esc(p.pos)} · ${game}${p.kickoff_utc ? " · " + short(p.kickoff_utc) : ""}</span>
-        ${spanMini(p.range, max, kind === "bench" && t ? t.p.exp_pts : null)}</span>
+    const cls = ["row", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : "", done ? "played" : ""].join(" ");
+    const ch = chips.filter(Boolean).join("");
+    return `<details class="${cls}" data-pid="${esc(p.id)}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
+      <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span></span>${ch ? `<span class="chips">${ch}</span>` : ""}
+        ${done ? "" : spanMini(p.range, max, kind === "bench" && t ? t.p.exp_pts : null)}</span>
       <span class="pts">${projCell(p)}<span class="chev"></span></span></summary>
       <div class="rowbody">${playerDetail(p)}</div></details>`;
   };
 
   const startRows = lineup.map(l => P[l.player_id] ? row(l.slot, P[l.player_id], "start")
-    : `<div class="row static"><span class="slot">${esc(l.slot)}</span><span class="empty">No eligible player</span><span></span></div>`).join("");
+    : `<div class="row static">${badge(l.slot, null)}<span class="empty">No eligible player</span><span></span></div>`).join("");
   const benchPl = players.filter(p => !started.has(p.id) && p.slot !== "IR" && !p.on_ir)
     .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
@@ -709,19 +751,22 @@ function renderWeek(b) {
   // Played games count what they scored; the rest count our projection.
   const ptsOf = q => q && q.locked && isNum(q.actual_pts) && q.game_state === "final" ? +q.actual_pts : (+q?.exp_pts || 0);
   const sumStart = lineup.reduce((s, l) => s + ptsOf(P[l.player_id]), 0);
-  note("Lineup", "Big number = our projection: points if he plays × chance he plays. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
-  const compare = `<section class="card" id="compare"><div class="ch"><h2>Lineup vs bench</h2>
-      <span class="meta">${sumStart ? `${n1(sumStart)} pts` : ""}${nClose ? ` · ${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
+  const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
+      <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
-      <div class="grp"><span>Suggested lineup</span><span>Pts</span></div>${startRows}
-      ${benchPl.length ? `<div class="grp"><span>Bench</span><span>Bar = floor–ceiling</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
-      ${irPl.length ? `<div class="grp"><span>IR</span><span></span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
+      <div class="grp" id="grp-start"><span>Starters</span>${sumStart ? `<span class="tn">${n1(sumStart)} pts</span>` : ""}</div>${startRows}
+      ${benchPl.length ? `<div class="grp" id="grp-bench"><span>Bench</span><span>${benchPl.length}</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
+      ${irPl.length ? `<div class="grp" id="grp-ir"><span>IR</span><span>${irPl.length}</span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
     </div></section>`;
 
-  const ls = b.late_swap || [];
-  const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b> <span class="meta">kicks off ${when(s.kickoff_utc)} SAST, ${esc(s.hours_after_first_lock)}h after first lock</span>
-      <div>${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters this week.</p>`;
+  // A late swap is only useful while both he and his backup are still to play.
+  const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
+    && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id])));
+  const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>
+      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST, ${esc(s.hours_after_first_lock)}h after the first lock</div>
+      <div>${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
   const swapCard = ls.length ? `<section class="card"><div class="ch"><h2>Late swap</h2><span class="meta">${ls.length} to watch</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
   const C = b.coming;
@@ -733,14 +778,18 @@ function renderWeek(b) {
 
 function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
+  const done = playedP(p);
   const inj = p.injury || {};
-  const injTxt = inj.status ? `<b>${esc(inj.status)}</b>${inj.body_part ? " (" + esc(inj.body_part) + ")" : ""}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
-  const opp = p.opp ? (p.home ? "vs " : "@ ") + esc(p.opp) : "Bye";
+  // Injury news is for games still to come.
+  const injTxt = inj.status && !done ? `<b>${esc(inj.status)}</b>${inj.body_part ? " (" + esc(inj.body_part) + ")" : ""}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  const opp = p.opp ? `${esc(p.pos)} · ${esc(p.team ?? "")} ${p.home ? "vs" : "@"} ${esc(p.opp)}` : `${esc(p.pos)} · ${esc(p.team ?? "")} on bye`;
+  const kick = done ? (p.game_state === "final" ? "Final" : "Under way") + (isNum(p.actual_pts) ? `: scored <b>${n1(p.actual_pts)}</b> (projected ${n1(p.exp_pts)})` : "")
+    : p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game";
   const tiles = skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], [n1(p.healthy_pts), "Pts if he plays"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"]]
     : p.pos === "QB" ? [[n1(p.recent_pts), "Avg pts L4"], [n1(p.healthy_pts), "Pts if he plays"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"], [p.implied ?? "–", "Team implied"]]
     : [[n1(p.exp_pts), "This week"], [n1(p.ros?.value), "Rest of season/wk"], [n1(p.ros?.playoff_avg), "Playoff avg"], [`${sgn(p.spread)} / ${p.total ?? "–"}`, "Spread / total"]];
   const projBits = [`Ours <b>${n1(p.exp_pts)}</b>`];
-  if (isNum(p.p_play) && p.p_play < 1) projBits.push(`${Math.round(p.p_play * 100)}% to play, ${n1(p.healthy_pts)} if he does`);
+  if (isNum(p.p_play) && p.p_play < 1 && !done) projBits.push(`${Math.round(p.p_play * 100)}% to play, ${n1(p.healthy_pts)} if he does`);
   if (isNum(p.own_pts)) projBits.push(`own model ${n1(p.own_pts)}`);
   const extra = [skill && p.ros ? `Rest of season ${n1(p.ros.value)}/wk, playoffs ${n1(p.ros.playoff_avg)}` : "",
     p.experts ? `Experts: ${[p.experts.weekly && "this week " + esc(p.experts.weekly), p.experts.ros && "ROS " + esc(p.experts.ros), p.experts.dynasty && "dynasty " + esc(p.experts.dynasty)].filter(Boolean).join(", ")}` : ""].filter(Boolean).join(" · ");
@@ -759,12 +808,14 @@ function playerDetail(p) {
       <tr><td><b>If he plays</b></td><td></td><td class="num"><b>${n1(p.healthy_pts)}</b></td></tr>
       ${isNum(p.p_play) && p.p_play < 1 ? `<tr><td>× chance he plays</td><td class="num">${Math.round(p.p_play * 100)}%</td><td class="num"><b>${n1(p.exp_pts)}</b></td></tr>` : ""}
       </table></details>` : "";
-  return `<div class="meta" style="margin-top:6px">${opp} · ${p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game"}${injTxt ? " · " + injTxt : ""}</div>
+  // Played: the game's result and the projection; flags and injury notes are stale, so they go.
+  const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text));
+  return `<div class="meta">${opp} · ${kick}${injTxt ? " · " + injTxt : ""}</div>
     <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     <div class="meta">${projBits.join(" · ")}</div>
     ${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}
     ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
-    ${(p.flags || []).filter(f => noSleeper(f.text)).map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
+    ${flags.map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
     ${extra ? `<div class="meta" style="margin-top:6px">${extra}</div>` : ""}
     ${why}
     ${p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(p.name)} ↗</a></div>` : ""}`;
@@ -961,12 +1012,12 @@ function addsCard(w) {
     ${rows.length ? `<div class="list">${body}</div>` : `<p class="empty">No free agent beats your roster by enough this week.</p>`}</section>`;
 }
 
-// Could spike (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
+// Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
 function spikesCard(w) {
   const S = (w.spikes || []).filter(Boolean);
-  if (!S.length) return fold("Could spike", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
-  note("Could spike", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
-  return `<section class="card" id="spikes"><div class="ch"><h2>Could spike</h2><span class="meta">last week's events</span></div><div class="list">${S.map(x => `
+  if (!S.length) return fold("Players to gamble on", "nobody this week", `<p class="empty">No free agent with a fresh role change, teammate absence, new QB or market buzz this week.</p>`, false, ' id="spikes"');
+  note("Players to gamble on", "Free agents whose role just changed, from the breakout study (reports/own_model.md): a snap-share jump of 15+ points (the one sign our model doesn't already follow), a usage step-up over the last two games, a teammate with a core role listed out, a new starting QB, and 1,000+ Sleeper adds in a day. Each shows how often players with that sign beat their level over the next four games. Display only: it ranks, it doesn't change projections.");
+  return `<section class="card" id="spikes"><div class="ch"><h2>Players to gamble on</h2><span class="meta">role just changed</span></div><div class="list">${S.map(x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}</span>
         <span class="meta">${esc(x.team || "")} · ${esc(x.why || "")}</span></span>
@@ -1098,7 +1149,9 @@ function weekSoFar(b) {
   const started = new Set(((b && b.lineup) || []).map(l => l.player_id));
   const rows = ps.sort((x, y) => (started.has(y.id) - started.has(x.id)) || (y.actual_pts - x.actual_pts)).map(p => {
     const d = p.actual_pts - (+p.exp_pts || 0);
-    return `<tr><td>${esc(p.name)}<div class="meta">${esc(p.pos)} · ${started.has(p.id) ? "started" : "bench"} · ${p.game_state === "final" ? "final" : "live"}</div></td>
+    // Only what isn't obvious: bench (starters are the default) and a game still under way.
+    const tags = [started.has(p.id) ? "" : chip("Bench"), p.game_state === "final" ? "" : chip("Live", "good")].join("");
+    return `<tr><td>${posTag(p.pos)} ${esc(p.name)}${tags ? " " + tags : ""}</td>
       <td class="num">${n1(p.exp_pts)}</td><td class="num"><b>${n1(p.actual_pts)}</b></td><td class="num">${d >= 0 ? "+" : ""}${n1(d)}</td></tr>`;
   }).join("");
   const done = ps.filter(p => started.has(p.id) && p.game_state === "final");
@@ -1123,7 +1176,7 @@ function renderWrap(w, b) {
         <h2 class="score">${n1(L.started_points)}${L.opponent_points != null ? ` <small>– ${n1(L.opponent_points)}</small>` : ""}</h2>
         <div class="meta">${L.result ? `You ${esc(L.result)}` : "Final"} · ${n1(L.left_on_bench)} left on the bench</div></div>
       <div class="hbars">${bar("You", L.started_points, "")}${L.opponent_points != null ? bar(opp, L.opponent_points, "them") : ""}${bar("Best possible", L.best_points, "them")}</div></section>`;
-  const tiles = `<section class="card"><div class="ch"><h2>Lineup calls</h2><span class="meta">${n1(L.left_on_bench)} left on the bench</span></div><div class="tiles t3">
+  const tiles = `<section class="card"><div class="ch"><h2>Lineup calls</h2></div><div class="tiles t3">
       <div class="tile"><b>${n1(L.started_points)}</b><span>Your lineup (proj ${n1(L.started_projected)})</span></div>
       <div class="tile"><b>${n1(L.board_points)}</b><span>Board's lineup (proj ${n1(L.board_projected)})</span></div>
       <div class="tile"><b>${n1(L.best_points)}</b><span>Best possible</span></div></div>
@@ -1137,11 +1190,11 @@ function renderWrap(w, b) {
     return `<details class="row noslot"><summary>
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${posTag(p.pos)}${p.started ? '<span class="badge start">STARTED</span>' : ""}</span>
         <span class="meta">${esc(ls.reason || "")}${p.projected != null ? ` · projected ${n1(p.projected)}` : ""}</span></span>
-      <span class="pts"><span class="v"><b>${n1(p.actual)}</b>${miss != null ? `<small><span class="delta ${big ? (miss > 0 ? "up" : "down") : ""}">${miss > 0 ? "+" : miss < 0 ? "−" : ""}${Math.abs(miss).toFixed(1)}</span></small>` : "<small>scored</small>"}</span><span class="chev"></span></span></summary>
+      <span class="pts"><span class="v"><b>${n1(p.actual)}</b>${miss != null ? `<small><span class="delta ${big ? (miss > 0 ? "up" : "down") : ""}">${miss > 0 ? "+" : miss < 0 ? "−" : ""}${Math.abs(miss).toFixed(1)}</span></small>` : ""}</span><span class="chev"></span></span></summary>
       <div class="rowbody">${reviewTable(p.review)}<div class="flag ${lvl}">${esc(ls.text)}</div>${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
   }).join("");
   note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). ▲/▼ mark a clear gap.");
-  const review = `<section class="card" id="review"><div class="ch"><h2>Player review</h2><span class="meta">expected vs actual · tap a player</span></div><div class="list">${rows}</div></section>`;
+  const review = `<section class="card" id="review"><div class="ch"><h2>Player review</h2><span class="meta">expected vs actual</span></div><div class="list">${rows}</div></section>`;
   const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
   const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson?.text)}</div></div>`).join("");
   const exps = w.experiments || [];
@@ -1308,7 +1361,7 @@ function renderAbout(b) {
   if ((T.rules || []).length) note("Trades", "<ul>" + T.rules.map(r => `<li>${esc(r)}</li>`).join("") + "</ul>");
   if ((T.notes || []).length) note("Trades", (T.notes || []).map(esc).join(" "));
   if (T.engine) note("Trades", `Suggested trades are fair: both sides' gains (rest of season plus keeper value, in points over replacement) within the "even" band, so a close one may lean to you. Each would plausibly be accepted: the other team loses no more than ${esc(T.engine.tol_min)} points or ${Math.round((T.engine.tol_pct || 0) * 100)}% of what it gives, by its own needs and playoff odds.`);
-  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Could spike", "Coming weeks", "Wrap", "League odds", "Keepers", "Trades"];
+  const order = ["Lineup", "Matchup odds", "QB vs defense", "Defense", "Kickers", "Waivers", "Players to gamble on", "Coming weeks", "Wrap", "League odds", "Keepers", "Trades"];
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
