@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-28T13:01:13Z",
+ "last_build": "2026-11-28T19:44:00Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
     "p10": 3.3,
     "p50": 17.7,
@@ -227,10 +227,10 @@
   "11635": {
    "adjustments": [
     {
-     "detail": "low total, total 34.5, underdog by 3",
+     "detail": "low total, total 35.5, underdog by 3",
      "label": "Game script",
-     "pct": -2.7,
-     "points": -0.3
+     "pct": -2.4,
+     "points": -0.2
     },
     {
      "detail": "opponent allows 1.24x average to the position",
@@ -251,24 +251,24 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 9.6,
+   "exp_pts": 9.7,
    "frozen": false,
-   "healthy_pts": 9.6,
+   "healthy_pts": 9.7,
    "kickoff_utc": "2026-11-29T21:05:00Z",
    "name": "Ladd McConkey",
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
-    "p10": 2.8,
-    "p50": 9.9,
-    "p90": 21.6
+    "p10": 2.9,
+    "p50": 10.0,
+    "p90": 21.8
    },
    "slot": "FLEX",
-   "suggested": "start",
+   "suggested": "bench",
    "team": "LAC",
-   "vol_pts": 13.0
+   "vol_pts": 13.1
   },
   "11783": {
    "adjustments": [
@@ -327,14 +327,14 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
     "p10": 3.0,
     "p50": 9.4,
     "p90": 19.7
    },
    "slot": "TE",
-   "suggested": "start",
+   "suggested": "bench",
    "team": "IND",
    "vol_pts": 7.3
   },
@@ -348,7 +348,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -407,24 +407,24 @@
   },
   "7543": {
    "adjustments": [],
-   "exp_pts": 9.4,
+   "exp_pts": 10.9,
    "frozen": false,
-   "healthy_pts": 9.4,
+   "healthy_pts": 10.9,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Travis Etienne Jr.",
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
-    "p10": 3.4,
-    "p50": 9.8,
-    "p90": 21.1
+    "p10": 4.0,
+    "p50": 10.8,
+    "p90": 22.9
    },
    "slot": "BN",
-   "suggested": "bench",
+   "suggested": "start",
    "team": "NO",
-   "vol_pts": 9.8
+   "vol_pts": 9.7
   },
   "8137": {
    "adjustments": [
@@ -489,7 +489,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
     "p10": 2.0,
     "p50": 7.9,
@@ -505,28 +505,68 @@
     {
      "detail": "-0.1 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -0.4,
+     "pct": -0.5,
      "points": -0.1
     }
    ],
-   "exp_pts": 14.4,
+   "exp_pts": 12.9,
    "frozen": false,
-   "healthy_pts": 14.4,
+   "healthy_pts": 12.9,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Chase Brown",
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
-    "p10": 6.0,
-    "p50": 14.5,
-    "p90": 26.5
+    "p10": 5.1,
+    "p50": 13.0,
+    "p90": 25.8
    },
    "slot": "RB",
    "suggested": "start",
    "team": "CIN",
    "vol_pts": 16.8
+  },
+  "9480": {
+   "adjustments": [
+    {
+     "detail": "likely blowout, total 48.5, favoured by 14",
+     "label": "Game script",
+     "pct": -1.9,
+     "points": -0.2
+    },
+    {
+     "detail": "opponent allows 1.11x average to the position",
+     "label": "Matchup",
+     "pct": 0.8,
+     "points": 0.1
+    },
+    {
+     "detail": "+1.2 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": 13.1,
+     "points": 1.2
+    }
+   ],
+   "exp_pts": 10.3,
+   "frozen": false,
+   "healthy_pts": 10.3,
+   "kickoff_utc": "2026-11-29T18:00:00Z",
+   "name": "Brenton Strange",
+   "opp": "TEN",
+   "p_play": 1.0,
+   "pos": "TE",
+   "published_at": "2026-11-28T19:44:00Z",
+   "range": {
+    "p10": 3.2,
+    "p50": 9.7,
+    "p90": 20.1
+   },
+   "slot": "BN",
+   "suggested": "start",
+   "team": "JAX",
+   "vol_pts": 9.0
   },
   "CLE": {
    "adjustments": [
@@ -594,19 +634,19 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-28T13:01:13Z",
+   "published_at": "2026-11-28T19:44:00Z",
    "range": {
     "p10": 0.7,
     "p50": 8.1,
     "p90": 19.3
    },
-   "slot": "BN",
-   "suggested": "bench",
+   "slot": "DEF",
+   "suggested": "start",
    "team": "TB",
    "vol_pts": 8.4
   }
  },
  "season": 2026,
- "updates": 25,
+ "updates": 26,
  "week": 12
 }
