@@ -2,7 +2,9 @@
 // dark), open every view from the bottom bar and the More sheet, and fail on any JavaScript error,
 // missing section, sideways scroll (also with every collapsed section opened), touch targets under
 // 44px (bar, sheet, suggestions, trade controls), Sleeper's numbers outside How this works, or a view's
-// decision (lineup vs bench, the ranked waiver adds, the trade search) starting below the first screen.
+// decision (your lineup, the ranked waiver adds, the trade search) starting below the first screen, a lineup
+// without Starters/Bench/IR headers, and stale advice on a played player (injury chip, close call, start/sit,
+// late swap, "check news", or a small line under his score). The header shows only "Updated <time>".
 // The Trades tab shows exactly when board.trades exists; its search box, analyser and chart are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
@@ -36,9 +38,15 @@ await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
 const board = JSON.parse(fs.readFileSync(path.join(root, "data", "board.json"), "utf8"));
+// A player whose game has kicked off (the page's rule): locked/live/final at the build, or kicked off since.
+const BUILT = Date.parse(board.generated_at);
+const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]));
+const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
+  || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
+const playedIds = (board.players || []).filter(played).map(p => String(p.id));
 try {
   for (const scheme of ["light", "dark"]) {
-    const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme });
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));
     page.on("console", m => { if (m.type() === "error") fail.push(`${scheme}: console error: ${m.text()}`); });
@@ -46,6 +54,8 @@ try {
     await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
     const sub = await page.textContent("#subtitle");
     if (sub.includes("Couldn't load")) fail.push(`${scheme}: ${sub}`);
+    // Header: "Week N" then only when the board was built (no lock sentence).
+    else if (!/^Updated \S/.test(sub) || /lock/i.test(sub)) fail.push(`${scheme}: subtitle "${sub}" isn't "Updated <time>"`);
     const partial = await page.$$eval("#alerts .flag.high", els => els.map(e => e.textContent));
     for (const t of partial) if (t.includes("failed to draw")) fail.push(`${scheme}: ${t}`);
 
@@ -82,7 +92,7 @@ try {
       else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
       await page.waitForFunction(id => !document.getElementById(id).hidden, v);
     };
-    const views = [["week", ["Lineup vs bench", "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
+    const views = [["week", ["Your lineup", "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
     if (hasTrades) views.push(["trades", []]);
     for (const [v, hs] of expect.views || []) {
@@ -101,7 +111,7 @@ try {
         else {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
-          if (!visible.some(x => x.startsWith("Could spike"))) fail.push(`${scheme}/waivers: no "Could spike"`);
+          if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
           // Tapping an add shows the drop and the decision.
           const add = await page.$("#adds details.row > summary");
           if (add) {
@@ -112,6 +122,29 @@ try {
             await add.click();
           }
         }
+      }
+      if (view === "week" && await page.$("#compare")) {
+        // Starters / Bench / IR are labelled segments.
+        if (!(await page.$("#compare #grp-start"))) fail.push(`${scheme}/week: no "Starters" header`);
+        const inLineup = new Set((board.lineup || []).map(l => String(l.player_id)));
+        const hasBench = (board.players || []).some(p => !inLineup.has(String(p.id)) && p.slot !== "IR" && !p.on_ir);
+        if (hasBench && !(await page.$("#compare #grp-bench"))) fail.push(`${scheme}/week: no "Bench" header`);
+        if ((board.players || []).some(p => p.slot === "IR" || p.on_ir) && !(await page.$("#compare #grp-ir"))) fail.push(`${scheme}/week: no "IR" header`);
+        // Rows lead with the name and the number: no position · matchup · kickoff line.
+        const metaLines = await page.$$eval("#compare details.row > summary .who > .meta", els => els.length);
+        if (metaLines) fail.push(`${scheme}/week: ${metaLines} lineup rows still have a matchup line under the name`);
+        // Played players: just the score, and no injury chip, close call, start/sit or "check news".
+        const bad = await page.$$eval("#compare details.row", (els, ids) => els.filter(e => ids.includes(e.dataset.pid)).map(e => {
+          const s = e.querySelector(":scope > summary");
+          const chips = [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()).filter(t => !/^(Final|Live)$/.test(t));
+          return { name: e.querySelector(".n").textContent, chips, small: s.querySelectorAll(".pts small").length,
+            closeCall: e.classList.contains("close-call") };
+        }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);
+        for (const x of bad) fail.push(`${scheme}/week: played ${x.name} still shows ${x.chips.join(", ") || (x.small ? "a small line under his score" : "a close call")}`);
+        const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
+        const adv = await page.$$eval("#week #sugg-week details.sg, #week .item", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
+        for (const t of adv) for (const n of names) if (new RegExp(`\\b${n}\\b`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
+          fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith("Player review"))) fail.push(`${scheme}/wrap: no "Player review"`);
       if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
@@ -187,7 +220,8 @@ try {
       }
       // Suggestions (board.suggestions): at most 3, 44px rows, none when empty.
       const key = view;
-      const sg = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || []).filter(x => x && x.text).length;
+      const sg = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || [])
+        .filter(x => x && x.text && !(x.players || []).some(id => played(PL[String(id)]))).length;
       const card = await page.$$eval(`#${view} > #sugg-${view}`, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
         small: [...e.querySelectorAll("details.sg > summary")].filter(s => s.getBoundingClientRect().height < 44).length })));
       if (["week", "waivers", "trades", "wrap", "league", "coming"].includes(view)) {
