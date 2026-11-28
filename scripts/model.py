@@ -271,14 +271,29 @@ OUT_STATUSES = {"Out", "IR", "PUP", "Sus", "Doubtful"}
 
 def out_now_from_statuses(inp, d: "Data") -> set:
     """Rule 3's out_now for the board: gsis ids of players listed Out, IR, PUP, Sus or Doubtful this
-    week (Sleeper's statuses live; the nflverse report in a replay)."""
+    week (Sleeper's statuses live; the nflverse report in a replay), plus, live, players no longer
+    on the team they last played for this season (traded or released: gone for good)."""
     out = set()
     if getattr(inp, "injury_source", None) == "sleeper":
         idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
+        # Last team each player played for this season: a teammate now on another team, or on
+        # none (traded, released), is gone for good, so games his absence inflated are now the
+        # player's real role (rule 3), like a teammate who is out again.
+        last = {}
+        for (team, wk), rows in getattr(d, "by_team_week", {}).items():
+            for r in rows:
+                gid = r.get("player_id")
+                if gid and wk >= last.get(gid, (0, None))[0]:
+                    last[gid] = (wk, team)
         for sid, sp in (inp.sleeper_players or {}).items():
+            g = idm.get(sid) or sp.get("gsis_id")
+            if not g:
+                continue
             if sp.get("injury_status") in OUT_STATUSES:
-                g = idm.get(sid) or sp.get("gsis_id")
-                if g:
+                out.add(g)
+            elif g in last:
+                now_team = nflverse_team(sp.get("team")) if sp.get("team") else None
+                if now_team != last[g][1]:
                     out.add(g)
     else:
         for r in inp.injuries or []:

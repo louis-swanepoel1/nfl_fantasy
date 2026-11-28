@@ -57,6 +57,10 @@ on:
         description: "Fast path (weekly wrap from the cache), e.g. for a team-news build"
         type: boolean
         default: false
+      fallback:
+        description: "Team-news fallback (an exact-time scheduled task): build only if the gate says no cron covered this window yet"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,7 +75,7 @@ jobs:
   # Team-news crons only (minute other than 10): build only inside a window that no other
   # build has covered yet (scripts/ci_gate.py). Everything else skips this job.
   gate:
-    if: github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 ')
+    if: (github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 ')) || (github.event_name == 'workflow_dispatch' && inputs.fallback)
     runs-on: ubuntu-latest
     permissions:
       actions: read

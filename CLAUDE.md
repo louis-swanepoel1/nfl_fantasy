@@ -54,6 +54,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 2. **Game script.** Pass attempts come from the spread and total. Flag a third WR or second TE on a team favoured by 7+.
 3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
    - It counts fully when that teammate is out again this week (RB, WR).
+   - A teammate traded or released this season is gone for good and counts as out, so games his absence inflated count fully (`model.out_now_from_statuses`).
 4. **Injuries.** Rank on value × chance of playing, and show both. Add a re-aggravation note for back and soft-tissue injuries.
 5. **Late swap.** For each questionable starter, show his kickoff against the first lock and a later-game replacement.
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
