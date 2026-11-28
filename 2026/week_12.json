@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-28T22:10:20Z",
+ "last_build": "2026-11-28T22:54:16Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 3.3,
     "p50": 17.7,
@@ -229,7 +229,7 @@
     {
      "detail": "low total, total 35.5, underdog by 3",
      "label": "Game script",
-     "pct": -2.4,
+     "pct": -2.3,
      "points": -0.2
     },
     {
@@ -259,7 +259,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 2.9,
     "p50": 10.0,
@@ -327,7 +327,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 3.0,
     "p50": 9.4,
@@ -348,7 +348,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -415,7 +415,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 4.0,
     "p50": 10.8,
@@ -489,7 +489,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 2.0,
     "p50": 7.9,
@@ -517,7 +517,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 5.1,
     "p50": 13.0,
@@ -557,7 +557,7 @@
    "opp": "TEN",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 3.2,
     "p50": 9.7,
@@ -634,7 +634,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-28T22:10:20Z",
+   "published_at": "2026-11-28T22:54:16Z",
    "range": {
     "p10": 0.6,
     "p50": 8.0,
@@ -647,6 +647,6 @@
   }
  },
  "season": 2026,
- "updates": 27,
+ "updates": 28,
  "week": 12
 }
