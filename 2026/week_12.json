@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-27T19:26:56Z",
+ "last_build": "2026-11-28T03:52:08Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -149,7 +149,7 @@
     {
      "detail": "total 41.5, favoured by 6.5",
      "label": "Game script",
-     "pct": 2.9,
+     "pct": 3.1,
      "points": 0.5
     },
     {
@@ -167,17 +167,17 @@
    ],
    "exp_pts": 17.5,
    "frozen": false,
-   "healthy_pts": 18.0,
+   "healthy_pts": 18.1,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
-    "p10": 3.2,
-    "p50": 17.6,
-    "p90": 32.6
+    "p10": 3.3,
+    "p50": 17.7,
+    "p90": 32.7
    },
    "slot": "BN",
    "suggested": "bench",
@@ -227,10 +227,10 @@
   "11635": {
    "adjustments": [
     {
-     "detail": "low total, total 35.5, underdog by 2.5",
+     "detail": "low total, total 34.5, underdog by 3",
      "label": "Game script",
-     "pct": -2.4,
-     "points": -0.2
+     "pct": -2.9,
+     "points": -0.3
     },
     {
      "detail": "opponent allows 1.24x average to the position",
@@ -251,24 +251,24 @@
      "points": 0.1
     }
    ],
-   "exp_pts": 9.4,
+   "exp_pts": 9.3,
    "frozen": false,
-   "healthy_pts": 9.4,
+   "healthy_pts": 9.3,
    "kickoff_utc": "2026-11-29T21:05:00Z",
    "name": "Ladd McConkey",
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
-    "p10": 2.8,
-    "p50": 9.7,
-    "p90": 21.3
+    "p10": 2.7,
+    "p50": 9.5,
+    "p90": 21.1
    },
    "slot": "FLEX",
    "suggested": "start",
    "team": "LAC",
-   "vol_pts": 13.1
+   "vol_pts": 13.0
   },
   "11783": {
    "adjustments": [
@@ -307,7 +307,7 @@
   "12518": {
    "adjustments": [
     {
-     "detail": "total 41.5, underdog by 6",
+     "detail": "total 41.5, underdog by 5.5",
      "label": "Game script",
      "pct": 1.3,
      "points": 0.1
@@ -325,21 +325,21 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 9.3,
+   "exp_pts": 9.4,
    "frozen": false,
-   "healthy_pts": 9.3,
+   "healthy_pts": 9.4,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Tyler Warren",
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
-    "p10": 2.7,
+    "p10": 2.8,
     "p50": 8.9,
-    "p90": 18.9
+    "p90": 19.0
    },
-   "slot": "BN",
+   "slot": "TE",
    "suggested": "start",
    "team": "IND",
    "vol_pts": 7.3
@@ -354,7 +354,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -428,7 +428,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 3.4,
     "p50": 9.8,
@@ -482,6 +482,12 @@
   "8210": {
    "adjustments": [
     {
+     "detail": "total 41.5, favoured by 6.5",
+     "label": "Game script",
+     "pct": 0.6,
+     "points": 0.1
+    },
+    {
      "detail": "opponent allows 1.08x average to the position",
      "label": "Matchup",
      "pct": 0.7,
@@ -496,13 +502,13 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 2.0,
     "p50": 7.9,
     "p90": 17.3
    },
-   "slot": "TE",
+   "slot": "BN",
    "suggested": "bench",
    "team": "WAS",
    "vol_pts": 7.8
@@ -524,7 +530,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 6.0,
     "p50": 14.5,
@@ -533,14 +539,14 @@
    "slot": "RB",
    "suggested": "start",
    "team": "CIN",
-   "vol_pts": 16.9
+   "vol_pts": 16.8
   },
   "CLE": {
    "adjustments": [
     {
-     "detail": "wind 13 mph",
+     "detail": "wind 14 mph",
      "label": "Weather",
-     "pct": 0.9,
+     "pct": 1.0,
      "points": 0.1
     }
    ],
@@ -552,7 +558,7 @@
    "opp": "LV",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 1.2,
     "p50": 9.5,
@@ -601,7 +607,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-27T19:26:56Z",
+   "published_at": "2026-11-28T03:52:08Z",
    "range": {
     "p10": 0.6,
     "p50": 8.0,
@@ -614,6 +620,6 @@
   }
  },
  "season": 2026,
- "updates": 22,
+ "updates": 23,
  "week": 12
 }
