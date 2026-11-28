@@ -70,6 +70,8 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
      - Options are scored on my goals: playoffs × Δ playoff odds + title × Δ title odds + avoid_last × Δ odds of not finishing last.
      - Points are converted week by week through the matchup's win-probability slope and `league_sim` swings, playoff and toilet-bowl weeks included.
      - Waiting counts the chance another team claims him first (this league's claims per run at his position).
+   - **This week's moves must move this week's result** (`stakes.prune_plan`). A move that only helps this week (a K/DEF stream and its fallbacks) is left out unless it adds 0.5+ points of chance to win the matchup or beat the median. When no 3-point swing can do that, the week is decided, won or lost: the page says "No moves needed this week" or "No pickup can save this week", and only moves for later weeks stay.
+   - **No flip-flopping:** a player I dropped this week (and haven't re-added) is never suggested as an add (`waivers.recent_drops`).
 9. **Weekly wrap.** Once a week's games are done, compare what the board projected with what each player scored, explain each miss, and list scenarios.
    - Suggest a model change only with a measured improvement (see below).
 
@@ -107,6 +109,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Decision first:**
   - Each view leads with its decision; details open in place.
   - **Suggestions** (`board.suggestions`) sit under each view's hero: at most 3 a view, the why one tap away.
+  - Advice is direct and never contradicts itself. Lineup changes are one line, "Start Strange at TE and Etienne at FLEX; bench Warren and McConkey", never pairs across positions. A close swap folds into that line instead of a separate close call.
 - **How this works:**
   - It holds every explanation, the model card and the data refresh times.
   - It also holds the only Sleeper numbers on the page (the accuracy benchmark). No other view shows Sleeper values.
@@ -128,7 +131,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Then 3 suggested trades (fair only, `trade_tools.fair`), the analyser, the value chart and past trades.
   - There's no default target. A watch list appears only when `config.json` `trade_targets` names players.
 - **Wrap:**
-  - Result hero, then **Player review** (`wrap.review`): per player, expected vs actual for snaps, targets, receptions, catch rate, carries, yards per touch or target, TDs and points, with the reason for the miss.
+  - Result hero, then **Week N player review** (`wrap.review`; N is the reviewed week, since the header shows the current one): per player, expected vs actual for snaps, targets, receptions, catch rate, carries, yards per touch or target, TDs and points, with the reason for the miss.
   - Then lineup calls, scenarios and the model-check folds.
 - **League (More):** playoff, title and last-place odds; week swings; keepers, verdict first.
 - **Coming weeks (More)** (`board.coming`, `scripts/coming.py`):

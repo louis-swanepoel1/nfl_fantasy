@@ -91,6 +91,27 @@ def claim_rates(tx: list[dict], sps: dict, tm: dict, weeks_done: int) -> dict:
     return {pos: round(c / n_runs, 4) for pos, c in cnt.items()}
 
 
+def recent_drops(tx: list[dict], roster_id: int, wk: int, now: datetime, days: int = 7) -> set[str]:
+    """Players I dropped this week (or in the last `days`) and haven't re-added. They are never
+    suggested as adds: the plan told me to drop them, so re-adding one is flip-flopping."""
+    dropped: dict[str, int] = {}
+    readded: dict[str, int] = {}
+    cut = (now.timestamp() - days * 86400) * 1000
+    for t in tx or []:
+        if t.get("status") != "complete":
+            continue
+        ts = t.get("status_updated") or t.get("created") or 0
+        if (t.get("leg") or 0) < wk and ts < cut:
+            continue
+        for pid, rid in (t.get("drops") or {}).items():
+            if rid == roster_id:
+                dropped[pid] = max(dropped.get(pid, 0), ts)
+        for pid, rid in (t.get("adds") or {}).items():
+            if rid == roster_id:
+                readded[pid] = max(readded.get(pid, 0), ts)
+    return {pid for pid, ts in dropped.items() if readded.get(pid, -1) < ts}
+
+
 def timing(tx: list[dict], settings: dict, now: datetime) -> dict:
     runs = sorted({_ts(t["status_updated"]).replace(second=0, microsecond=0)
                    for t in tx if t["type"] == "waiver" and t.get("status_updated")})
@@ -833,6 +854,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         owned.update(r.get("players") or [])
         owned.update(r.get("reserve") or [])
         owned.update(r.get("taxi") or [])
+    dropped = recent_drops(tx, inp.roster_id, wk, now)
+    owned |= dropped
     names = {u["user_id"]: (u.get("metadata") or {}).get("team_name") or u.get("display_name") for u in w["users"]}
     lefts = {}
     league = []
@@ -1206,6 +1229,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # (scripts/returns.py) takes off the list, with the reason.
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
+        "recent_drops": sorted(player_name(pid, sps.get(pid, {})) for pid in dropped),
         "held": held,
         "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:12],
         "kicker": kdef_block("K"),

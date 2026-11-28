@@ -240,8 +240,106 @@ def text(st: dict, step: dict) -> str:
     return head + " Worth it now."
 
 
+MIN_HELP = 0.005   # a move for this week must add 0.5 points of win (or beat-the-median) chance
+
+
+def week_help(board: dict, pts: float) -> float:
+    """Change in this week's chance of winning the matchup, plus of beating the league median
+    when the league plays one, from `pts` more projected points (normal approximation)."""
+    m = board.get("matchup") or {}
+    help_ = 0.0
+    if m.get("win_prob") is not None:
+        help_ += pts * slope(m["win_prob"], margin_sd(m))
+    med = (board.get("league_odds") or {}).get("median_game")
+    if m.get("beat_median_prob") is not None and med is not False:
+        try:
+            sd = (m["my_p90"] - m["my_p10"]) / (2 * Z90)
+        except (KeyError, TypeError):
+            sd = 0.0
+        help_ += pts * slope(m["beat_median_prob"], sd if sd > 1 else 25.0)
+    return help_
+
+
+def decided(board: dict) -> str | None:
+    """'won' / 'lost' when nothing this week can move the result by MIN_HELP (a 3-point swing
+    moves neither the matchup nor the median by that much), else None."""
+    m = board.get("matchup") or {}
+    if m.get("win_prob") is None or abs(week_help(board, 3.0)) >= MIN_HELP:
+        return None
+    return "won" if m["win_prob"] >= 0.5 else "lost"
+
+
+def future_value(step: dict, week: int | None) -> bool:
+    """Does the move add anything after this week (rest of season, or a later week's start)?"""
+    later = sum(g for w, g in weekly_gains(step, week).items() if w != week and g > 0)
+    return later >= 0.5 or (step.get("gain_ros") or 0.0) > 0.05
+
+
+def prune_plan(board: dict) -> None:
+    """Moves whose only value is this week, when they can't move this week's result, leave the
+    plan (owner, 28 Nov: 'I'm 100% likely to win: why claim the Patriots?'). They go to
+    plan.not_needed with the reason, and their fallbacks with them."""
+    plan = ((board.get("waivers") or {}).get("plan") or {})
+    steps = plan.get("steps") or []
+    if not steps:
+        return
+    week = board.get("week")
+    m = board.get("matchup") or {}
+    keep, gone = [], []
+    for s in steps:
+        if s.get("fallback_of") is not None:
+            keep.append(s)
+            continue
+        pts = s.get("gain_week")
+        if pts is None:
+            pts = weekly_gains(s, week).get(week, 0.0)
+        if future_value(s, week) or abs(week_help(board, pts or 0.0)) >= MIN_HELP:
+            keep.append(s)
+        else:
+            s["not_needed"] = (f"Only helps this week ({(pts or 0):+.1f} pts), and this week is decided: "
+                               f"{round(100 * (m.get('win_prob') or 0))}% to win"
+                               + (f", {round(100 * m['beat_median_prob'])}% to top the median"
+                                  if m.get("beat_median_prob") is not None else ""))
+            gone.append(s)
+    changed = True
+    while changed:              # fallbacks (and fallbacks of fallbacks) go with their move
+        changed = False
+        gone_orders = {s.get("order") for s in gone}
+        for s in list(keep):
+            if s.get("fallback_of") is not None and s["fallback_of"] in gone_orders:
+                s["not_needed"] = "Fallback for a move that isn't needed"
+                keep.remove(s)
+                gone.append(s)
+                changed = True
+    if gone:
+        names = {(s.get("add") or {}).get("name") for s in gone}
+        plan["steps"] = keep
+        plan["not_needed"] = gone
+        if any((s.get("add") or {}).get("pos") == "DEF" for s in gone):
+            plan["outcomes"] = []
+        for r in plan.get("later_runs") or []:
+            r["retry"] = [x for x in r.get("retry") or [] if x.get("name") not in names]
+            r["too_late"] = [x for x in r.get("too_late") or [] if x not in names]
+        plan["later_runs"] = [r for r in plan.get("later_runs") or []
+                              if r.get("retry") or r.get("too_late") or r.get("alternatives")]
+        plan["spend"] = sum(s.get("bid") or 0 for s in keep if s.get("fallback_of") is None)
+        if plan.get("faab_left") is not None:
+            plan["left_after"] = plan["faab_left"] - plan["spend"]
+    d = decided(board)
+    if d:
+        plan["decided"] = d
+        # This week's K/DEF streams can't change the result either.
+        for key in ("kicker", "defense"):
+            for a in ((board.get("waivers") or {}).get(key) or {}).get("advice") or []:
+                if a.get("kind") == "stream":
+                    a.update(kind="hold", streamed=a.get("player_id"),
+                             text="No stream needed: this week is decided. " + (a.get("text") or ""))
+
+
 def weigh_plan(board: dict, players: list[dict], now: datetime, trending: dict | None = None, sast=None) -> None:
-    """Annotates board.waivers.plan steps with their stakes and timing (in place)."""
+    """Annotates board.waivers.plan steps with their stakes and timing (in place), after
+    dropping this-week-only moves that can't change this week's result (prune_plan)."""
+    prune_plan(board)
     plan = ((board.get("waivers") or {}).get("plan") or {})
     steps = plan.get("steps") or []
     if not steps or not board.get("league_odds"):

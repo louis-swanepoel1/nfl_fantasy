@@ -102,7 +102,9 @@ try {
     for (const [view, mustHave] of views) {
       await go(view);
       const visible = await page.$$eval("main > .view:not([hidden]) h2", els => els.map(e => e.textContent.trim()));
-      for (const h of mustHave) if (!visible.some(x => x.startsWith(h))) fail.push(`${scheme}/${view}: missing "${h}"`);
+      // A heading may lead with its week ("Week 11 player review").
+      const bare = x => x.replace(/^Week \d+ /, "").toLowerCase();
+      for (const h of mustHave) if (!visible.some(x => x.startsWith(h) || bare(x).startsWith(h.toLowerCase()))) fail.push(`${scheme}/${view}: missing "${h}"`);
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
@@ -146,7 +148,8 @@ try {
         for (const t of adv) for (const n of names) if (new RegExp(`\\b${n}\\b`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
-      if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith("Player review"))) fail.push(`${scheme}/wrap: no "Player review"`);
+      // The review is last week's: its heading must say which week (owner, 28 Nov).
+      if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith(`Week ${board.wrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${board.wrap.week} player review"`);
       if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
 
       if (view === "trades") {
