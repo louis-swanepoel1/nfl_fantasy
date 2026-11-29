@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-28T22:54:16Z",
+ "last_build": "2026-11-29T03:00:08Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 3.3,
     "p50": 17.7,
@@ -259,13 +259,13 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 2.9,
     "p50": 10.0,
     "p90": 21.8
    },
-   "slot": "BN",
+   "slot": "FLEX",
    "suggested": "bench",
    "team": "LAC",
    "vol_pts": 13.1
@@ -327,7 +327,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 3.0,
     "p50": 9.4,
@@ -348,7 +348,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -407,21 +407,21 @@
   },
   "7543": {
    "adjustments": [],
-   "exp_pts": 10.9,
+   "exp_pts": 10.8,
    "frozen": false,
-   "healthy_pts": 10.9,
+   "healthy_pts": 10.8,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Travis Etienne Jr.",
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 4.0,
     "p50": 10.8,
     "p90": 22.9
    },
-   "slot": "FLEX",
+   "slot": "BN",
    "suggested": "start",
    "team": "NO",
    "vol_pts": 9.7
@@ -489,13 +489,13 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 2.0,
     "p50": 7.9,
     "p90": 17.3
    },
-   "slot": "BN",
+   "slot": "TE",
    "suggested": "bench",
    "team": "WAS",
    "vol_pts": 7.8
@@ -517,7 +517,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 5.1,
     "p50": 13.0,
@@ -557,13 +557,13 @@
    "opp": "TEN",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
     "p10": 3.2,
     "p50": 9.7,
     "p90": 20.1
    },
-   "slot": "TE",
+   "slot": "BN",
    "suggested": "start",
    "team": "JAX",
    "vol_pts": 9.0
@@ -634,11 +634,11 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-28T22:54:16Z",
+   "published_at": "2026-11-29T03:00:08Z",
    "range": {
-    "p10": 0.6,
-    "p50": 8.0,
-    "p90": 19.1
+    "p10": 0.7,
+    "p50": 8.1,
+    "p90": 19.3
    },
    "slot": "DEF",
    "suggested": "start",
@@ -647,6 +647,6 @@
   }
  },
  "season": 2026,
- "updates": 28,
+ "updates": 29,
  "week": 12
 }
