@@ -352,6 +352,22 @@ class Page(unittest.TestCase):
                      "#about": ["Value = rest-of-season points over replacement"]},
             "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them"]}})
 
+    def test_pick_hunt_board(self):
+        """Get a pick (owner, 29 Nov): a round selector over every round of next season's draft, opening
+        on the round a keeper needs; each holder with its cheapest fair offers (trades.build on the
+        synthetic league in test_trades)."""
+        import test_trades as TTR
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["trades"] = TTR.build(TTR.no_sixth())
+        six = b["trades"]["pick_hunt"]["rounds"]["6"]
+        self.render(b, "pick hunt", {
+            "views": [["trades", ["Get a pick"]]],
+            "count": {"#pick-hunt #ph-body details.row": len(six["teams"]),
+                      "#pick-hunt #ph-round option": 14},
+            "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
+                                    "Skattle Ranch", "holds 2", "FAAB", "You give", "You get", "2027 round 6"]}})
+
     def test_trade_tools_board(self):
         """Suggested trades, the search box and the analyser (board.trades from a real
         trades.build + trade_tools.tools_block on the synthetic league in test_trade_tools)."""

@@ -134,6 +134,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - K, DEF and the rest are folded.
 - **Trades:**
   - **Find a trade player** comes first. The search says when an offer needs one of my draft picks.
+  - **Get a pick** (`trades.pick_hunt`) sits under the search: choose any round of next season's draft (it opens on the round one of my keepers needs). Each team holding it shows the cheapest fair way to get it, per currency: the smallest FAAB amount (FAAB is worthless after the season), a pick swap at chart value, or a player. Cheapest for me first, then the likelier yes.
   - Then 3 suggested trades (fair only, `trade_tools.fair`), the analyser, the value chart and past trades.
   - There's no default target. A watch list appears only when `config.json` `trade_targets` names players.
 - **Wrap:**

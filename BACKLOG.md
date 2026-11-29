@@ -108,6 +108,8 @@ Broken into tasks:
   - Next Gen Stats added nothing. Route share is dormant until 2026 participation is published.
   - The ledger now records the live ranks and trending adds. The Wayback Machine is blocked here and wasn't needed.
 - [x] **Switch WR to our own model (owner, 29 Nov):** "Yes, switch to our own model". WR passes `switch_verdict` since the expert ranks; `data/own_switch.json` WR on.
+- [x] **Get a pick (owner, 29 Nov):** "I want to get a sixth for keeping either Caleb or Warren. Can we add a segment to assist in determining trades where the priority is actually a pick instead of a player?" Then: "Any pick should be selectable. Don't hardcode the example used." Trades tab, under the search: a round selector over every round of next season's draft (default: the round a keeper needs), each holder with its cheapest fair offer by FAAB, pick swap or player.
+- [x] **Why isn't RB on our model? (owner, 29 Nov):** answered: −1.2% vs the matrix pooled (z −2.5), 2 of 6 seasons; +1.5% on 2026. RB gap goes to the Tuesday research queue (depth-chart moves, starter designations, returning-teammate shares).
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
@@ -132,6 +134,7 @@ Broken into tasks:
 | 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 
 ## 3. Research queue (run weekly)
+- [ ] **RB on our own model (owner asked, 29 Nov).** Our RB model is −1.2% vs the matrix pooled (z −2.5, 2 of 6 seasons; +1.5% on 2026). Leads: depth-chart moves within the week, listed starters, carry and goal-line shares when a teammate returns. Bring the switch back to the owner once RB passes `switch_verdict`.
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
   - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
