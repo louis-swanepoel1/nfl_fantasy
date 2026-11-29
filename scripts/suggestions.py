@@ -182,13 +182,17 @@ def week_lineup(b: dict) -> list[dict]:
     why = ("Projected: " + ", ".join(pts(p) for p in ins)
            + (" vs " + ", ".join(pts(q) for q in outs) if outs else "")
            + (f"; {_and(hurt)} {'is' if len(hurt) == 1 else 'are'} out" if hurt else ""))
-    close = []
+    # Each starter in takes one benched player's place: same position first, then a shared flex.
+    left, close = list(outs), []
     for p in ins:
-        for q in outs:
-            a_, b_ = num(p.get("exp_pts")), num(q.get("exp_pts"))
-            if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and \
-                    ELIG.get(p.get("pos"), set()) & ELIG.get(q.get("pos"), set()):
-                close.append(f"{short(p['name'])} over {short(q['name'])}")
+        q = next((x for x in left if x.get("pos") == p.get("pos")), None) or \
+            next((x for x in left if ELIG.get(x.get("pos"), set()) & ELIG.get(p.get("pos"), set())), None)
+        if q is None:
+            continue
+        left.remove(q)
+        a_, b_ = num(p.get("exp_pts")), num(q.get("exp_pts"))
+        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_:
+            close.append(f"{short(p['name'])} over {short(q['name'])}")
     why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
         ". Set it in Sleeper before their locks."
     return [item(text, why, 1, "lineup", [p["id"] for p in ins + outs])]

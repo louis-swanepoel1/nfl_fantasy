@@ -162,6 +162,8 @@ class Week(unittest.TestCase):
         ln = next(x for x in out if x["kind"] == "lineup")
         self.assertRegex(ln["text"], r"^Start \w+ at (TE|FLEX) and \w+ at (TE|FLEX); bench \w+ and \w+$")
         self.assertNotIn(" over ", ln["text"])
+        self.assertIn("Close: Etienne over McConkey,", ln["why"])          # paired within FLEX
+        self.assertNotIn("Okonkwo over McConkey", ln["why"])               # never across positions
         self.assertFalse(any(x["kind"] == "close_call" and ("Etienne" in x["text"] or "McConkey" in x["text"])
                              for x in out))
 
