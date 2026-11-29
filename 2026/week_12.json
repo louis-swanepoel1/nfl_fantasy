@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-29T03:00:08Z",
+ "last_build": "2026-11-29T06:22:48Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -149,8 +149,8 @@
     {
      "detail": "total 41.5, favoured by 6.5",
      "label": "Game script",
-     "pct": 3.1,
-     "points": 0.5
+     "pct": 3.2,
+     "points": 0.6
     },
     {
      "detail": "opponent allows 1.19x average to the position",
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 3.3,
     "p50": 17.7,
@@ -259,7 +259,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 2.9,
     "p50": 10.0,
@@ -307,31 +307,31 @@
   "12518": {
    "adjustments": [
     {
-     "detail": "total 41.5, underdog by 5.5",
+     "detail": "total 41.5, underdog by 4.5",
      "label": "Game script",
-     "pct": 1.2,
+     "pct": 1.3,
      "points": 0.1
     },
     {
      "detail": "opponent allows 0.84x average to the position",
      "label": "Matchup",
-     "pct": -1.3,
+     "pct": -1.2,
      "points": -0.1
     }
    ],
-   "exp_pts": 9.9,
+   "exp_pts": 9.5,
    "frozen": false,
-   "healthy_pts": 9.9,
+   "healthy_pts": 9.5,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Tyler Warren",
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
-    "p10": 3.0,
-    "p50": 9.4,
-    "p90": 19.7
+    "p10": 2.9,
+    "p50": 9.2,
+    "p90": 19.4
    },
    "slot": "BN",
    "suggested": "bench",
@@ -348,7 +348,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -415,11 +415,11 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
-    "p10": 4.0,
-    "p50": 10.8,
-    "p90": 22.9
+    "p10": 3.9,
+    "p50": 10.7,
+    "p90": 22.7
    },
    "slot": "BN",
    "suggested": "start",
@@ -469,31 +469,31 @@
   "8210": {
    "adjustments": [
     {
-     "detail": "total 41.5, favoured by 6.5",
-     "label": "Game script",
+     "detail": "opponent allows 1.08x average to the position",
+     "label": "Matchup",
      "pct": 0.6,
      "points": 0.1
     },
     {
-     "detail": "opponent allows 1.08x average to the position",
-     "label": "Matchup",
-     "pct": 0.7,
-     "points": 0.1
+     "detail": "-0.1 pts from teammates out",
+     "label": "Injuries around him",
+     "pct": -0.6,
+     "points": -0.1
     }
    ],
-   "exp_pts": 8.2,
+   "exp_pts": 8.7,
    "frozen": false,
-   "healthy_pts": 8.2,
+   "healthy_pts": 8.7,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Chig Okonkwo",
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
-    "p10": 2.0,
-    "p50": 7.9,
-    "p90": 17.3
+    "p10": 2.5,
+    "p50": 8.5,
+    "p90": 18.3
    },
    "slot": "TE",
    "suggested": "bench",
@@ -517,7 +517,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 5.1,
     "p50": 13.0,
@@ -531,7 +531,7 @@
   "9480": {
    "adjustments": [
     {
-     "detail": "likely blowout, total 48.5, favoured by 14",
+     "detail": "likely blowout, total 48.5, favoured by 13.5",
      "label": "Game script",
      "pct": -1.9,
      "points": -0.2
@@ -539,25 +539,25 @@
     {
      "detail": "opponent allows 1.11x average to the position",
      "label": "Matchup",
-     "pct": 0.8,
+     "pct": 0.7,
      "points": 0.1
     },
     {
-     "detail": "+1.2 pts from teammates out",
+     "detail": "+1.3 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 13.1,
-     "points": 1.2
+     "pct": 14.9,
+     "points": 1.3
     }
    ],
-   "exp_pts": 10.3,
+   "exp_pts": 10.1,
    "frozen": false,
-   "healthy_pts": 10.3,
+   "healthy_pts": 10.1,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Brenton Strange",
    "opp": "TEN",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 3.2,
     "p50": 9.7,
@@ -626,15 +626,15 @@
   },
   "TB": {
    "adjustments": [],
-   "exp_pts": 7.8,
+   "exp_pts": 7.7,
    "frozen": false,
-   "healthy_pts": 7.8,
+   "healthy_pts": 7.7,
    "kickoff_utc": "2026-12-01T01:15:00Z",
    "name": "Tampa Bay Buccaneers",
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-29T03:00:08Z",
+   "published_at": "2026-11-29T06:22:48Z",
    "range": {
     "p10": 0.7,
     "p50": 8.1,
@@ -647,6 +647,6 @@
   }
  },
  "season": 2026,
- "updates": 29,
+ "updates": 30,
  "week": 12
 }
