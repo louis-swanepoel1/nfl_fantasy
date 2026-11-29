@@ -1211,7 +1211,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
     # now vs points later, in title and playoff odds, and wait for the run after the drop's
     # game when the target wouldn't start this week anyway.
-    if (board.get("waivers") or {}).get("plan") and board.get("league_odds"):
+    if (board.get("waivers") or {}).get("plan"):
         try:
             import stakes
             try:  # the owner's goals (config.json "goals"): playoffs, title, avoid last place

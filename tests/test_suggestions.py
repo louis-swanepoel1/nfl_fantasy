@@ -144,13 +144,30 @@ class Week(unittest.TestCase):
         P = {p["id"]: p for p in b["players"]}
         P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
         out = SG.suggestions(b)["week"]
-        self.assertEqual(out[0]["text"], "Start Okonkwo over Warren")
+        self.assertEqual(out[0]["text"], "Start Okonkwo at TE; bench Warren")
         self.assertEqual(out[0]["priority"], 1)
-        self.assertIn("8.8 vs 7.0", out[0]["why"])
+        self.assertIn("Okonkwo 8.8 vs Warren 7.0", out[0]["why"])
+
+    def test_lineup_line_names_slots_not_pairs(self):
+        """Owner, 28 Nov: 'Start Etienne over Warren' paired a RB with a TE. One line: who starts
+        where, who sits; a close swap folds into it instead of a contradicting close call."""
+        b = board()
+        P = {p["id"]: p for p in b["players"]}
+        # Sleeper: Warren at TE, McConkey at FLEX; the board: Okonkwo at TE, Etienne at FLEX.
+        P["te"]["slot"], P["bn2"]["slot"] = "BN", "TE"
+        fx = next(l for l in b["lineup"] if l["player_id"] == "fx2")
+        fx["player_id"] = "bn1"
+        P["bn1"]["slot"], P["fx2"]["slot"] = "BN", "FLEX"
+        out = SG.suggestions(b)["week"]
+        ln = next(x for x in out if x["kind"] == "lineup")
+        self.assertRegex(ln["text"], r"^Start \w+ at (TE|FLEX) and \w+ at (TE|FLEX); bench \w+ and \w+$")
+        self.assertNotIn(" over ", ln["text"])
+        self.assertFalse(any(x["kind"] == "close_call" and ("Etienne" in x["text"] or "McConkey" in x["text"])
+                             for x in out))
 
     def test_close_call_and_matchup(self):
         out = SG.suggestions(board())["week"]
-        self.assertIn("Close call at FLEX: McConkey or Etienne", texts(out))
+        self.assertIn("Close call at FLEX: start McConkey, Etienne is next", texts(out))
         cc = next(x for x in out if x["kind"] == "close_call")
         self.assertIn("McConkey plays later", cc["why"])
         m = next(x for x in out if x["kind"] == "matchup")
@@ -305,6 +322,16 @@ class League(unittest.TestCase):
         k = next(x for x in out if x["kind"] == "keepers")
         self.assertEqual(k["text"], "Keepers for 2027: Buccaneers (rd 7)")
         self.assertIn("with a 6th traded back, Williams too", k["why"])
+
+    def test_decided_week_is_not_a_must_win(self):
+        """Owner, 28 Nov: This week said 100% to win while League said 'must-win, 46% to win'.
+        The current week uses the live matchup odds, and a decided week says so (won or lost)."""
+        for wp, word in ((0.999, "as good as won"), (0.01, "as good as lost")):
+            b = board()
+            b["matchup"]["win_prob"] = wp
+            out = SG.suggestions(b)["league"]
+            self.assertEqual(out[0]["text"], f"Week 12 vs Joshank Redemption: {word}")
+            self.assertNotIn("must-win", " ".join(x["text"] for x in out))
 
     def test_no_swing(self):
         b = board()

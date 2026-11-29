@@ -150,37 +150,48 @@ def _gone(b: dict) -> set:
     return {p.get("id") for p in b.get("players") or [] if played(p, b)}
 
 
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
 def week_lineup(b: dict) -> list[dict]:
-    """Lineup changes from what's set in Sleeper (the page's 'Start: benched in
-    Sleeper' / 'Sit: starting in Sleeper' chips), paired by position."""
+    """Lineup changes from what's set in Sleeper, as one direct line: who to start (at which slot)
+    and who to bench (owner, 28 Nov: 'Start Etienne over Warren' paired a RB with a TE and read
+    as a riddle)."""
     players, P, lineup, started, current = _week_parts(b)
     if not lineup:
         return []
     gone = _gone(b)
+    slot_of = {p["id"]: sl for sl, p in lineup if p}
     ins = [P[i] for i in started - current if i in P and i not in gone]
     outs = [P[i] for i in current - started if i in P and i not in gone]
+    if not ins and not outs:
+        return []
     ins.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
-    out = []
+    outs.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
+    start = [f"{short(p['name'])} at {slot_of.get(p['id'], p.get('pos'))}" for p in ins]
+    bench = [short(q["name"]) for q in outs]
+    if start and bench:
+        text = f"Start {_and(start)}; bench {_and(bench)}"
+    elif start:
+        text = f"Start {_and(start)}"
+    else:
+        text = f"Bench {_and(bench)}"
+    pts = lambda p: f"{short(p['name'])} {num(p.get('exp_pts')) or 0:.1f}"  # noqa: E731
+    hurt = [short(q["name"]) for q in outs if (q.get("injury") or {}).get("status") in ("Out", "IR", "Doubtful")]
+    why = ("Projected: " + ", ".join(pts(p) for p in ins)
+           + (" vs " + ", ".join(pts(q) for q in outs) if outs else "")
+           + (f"; {_and(hurt)} {'is' if len(hurt) == 1 else 'are'} out" if hurt else ""))
+    close = []
     for p in ins:
-        mate = next((q for q in outs if q.get("pos") == p.get("pos")), None) or \
-            next((q for q in outs if ELIG.get(q.get("pos"), set()) & ELIG.get(p.get("pos"), set())), None)
-        a = num(p.get("exp_pts"))
-        if mate:
-            outs.remove(mate)
-            m = num(mate.get("exp_pts"))
-            why = (f"{short(p['name'])} projects {a:.1f} vs {m:.1f} for {short(mate['name'])}; "
-                   f"{'he is out' if (mate.get('injury') or {}).get('status') in ('Out', 'IR', 'Doubtful') else 'set it in Sleeper before his lock'}"
-                   if a is not None and m is not None else "Our lineup starts him; set it in Sleeper")
-            out.append(item(f"Start {short(p['name'])} over {short(mate['name'])}", why, 1, "lineup",
-                            [p["id"], mate["id"]]))
-        else:
-            out.append(item(f"Start {short(p['name'])}: he's benched in Sleeper",
-                            f"He projects {a:.1f} in our lineup" if a is not None else "Our lineup starts him", 1, "lineup",
-                            [p["id"]]))
-    for q in outs:
-        out.append(item(f"Bench {short(q['name'])}: our lineup sits him",
-                        f"He's starting in Sleeper but projects {num(q.get('exp_pts')) or 0:.1f}", 1, "lineup", [q["id"]]))
-    return out
+        for q in outs:
+            a_, b_ = num(p.get("exp_pts")), num(q.get("exp_pts"))
+            if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and \
+                    ELIG.get(p.get("pos"), set()) & ELIG.get(q.get("pos"), set()):
+                close.append(f"{short(p['name'])} over {short(q['name'])}")
+    why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
+        ". Set it in Sleeper before their locks."
+    return [item(text, why, 1, "lineup", [p["id"] for p in ins + outs])]
 
 
 def week_late_swap(b: dict) -> list[dict]:
@@ -211,6 +222,7 @@ def week_close_calls(b: dict) -> list[dict]:
     players, P, lineup, started, current = _week_parts(b)
     gone = _gone(b)
     starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None and p["id"] not in gone]
+    changed = started ^ current      # covered by the lineup line (week_lineup)
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
@@ -220,13 +232,15 @@ def week_close_calls(b: dict) -> list[dict]:
         if not pool:
             continue
         sl, w = min(pool, key=lambda x: num(x[1]["exp_pts"]))
+        if w["id"] in changed or p.get("id") in changed:
+            continue
         we = num(w["exp_pts"])
         if we and we > 0 and e >= CLOSE * we:
             later = None
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
                 later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
             out.append((we - e, item(
-                f"Close call at {sl}: {short(w['name'])} or {short(p['name'])}",
+                f"Close call at {sl}: start {short(w['name'])}, {short(p['name'])} is next",
                 f"{short(w['name'])} {we:.1f} vs {short(p['name'])} {e:.1f} projected ({(e / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
                    if later else "; check news before the lock"), 2, "close_call", [w["id"], p["id"]])))
@@ -365,6 +379,13 @@ def waivers_plan(b: dict) -> list[dict]:
         return []
     steps = sorted((s for s in plan.get("steps") or [] if s.get("fallback_of") is None),
                    key=lambda s: s.get("order") or 0)
+    m = b.get("matchup") or {}
+    if plan.get("decided") and not steps:
+        won = plan["decided"] == "won"
+        why = (f"{round(100 * (m.get('win_prob') or 0))}% to win"
+               + (f" and {round(100 * m['beat_median_prob'])}% to top the median" if m.get("beat_median_prob") is not None else "")
+               + ": no pickup changes this week's result, and none adds enough for later weeks")
+        return [item("No moves needed this week" if won else "No pickup can save this week", why, 2, "waivers_none")]
     if not steps:
         skipped = plan.get("skipped") or []
         hold = [a.get("text") for k in ("kicker", "defense") for a in ((w.get(k) or {}).get("advice") or [])
@@ -596,6 +617,25 @@ def league_odds(b: dict) -> list[dict]:
     if s0 and s0.get("playoff_if_win") is not None and s0.get("playoff_if_lose") is not None:
         d = s0["playoff_if_win"] - s0["playoff_if_lose"]
         opp = s0.get("opponent_name") or f"Roster {s0.get('opponent')}"
+        m = b.get("matchup") or {}
+        wp = s0.get("win_prob")
+        if s0.get("week") == b.get("week") and m.get("win_prob") is not None:
+            wp = m["win_prob"]          # this week's live odds, not the season simulation's
+            s0 = {**s0, "win_prob": wp}
+        if wp is not None and (wp >= 0.98 or wp <= 0.02):
+            # Decided (stakes.decided): say so, and point at the next week that matters.
+            won = wp >= 0.5
+            then = s0["playoff_if_win"] if won else s0["playoff_if_lose"]
+            nxt = next((x for x in sw[1:] if x.get("playoff_if_win") is not None
+                        and x["playoff_if_win"] - (x.get("playoff_if_lose") or 0) >= 0.15), None)
+            why = (f"{pct(wp)} to win: playoffs about {pct(then)} after it ({pct(me.get('playoff_prob'))} before it, "
+                   f"#{me.get('rank_now', '?')})")
+            if nxt:
+                why += (f". Next big one: Week {nxt.get('week')} vs "
+                        f"{nxt.get('opponent_name') or 'Roster ' + str(nxt.get('opponent'))} "
+                        f"(playoffs {pct(nxt['playoff_if_win'])} with a win, {pct(nxt['playoff_if_lose'])} with a loss)")
+            return [item(f"Week {s0.get('week')} vs {opp}: {'as good as won' if won else 'as good as lost'}",
+                         why, 2, "swing")]
         big = max(sw, key=lambda s: (s.get("playoff_if_win") or 0) - (s.get("playoff_if_lose") or 0))
         text = (f"Week {s0.get('week')} vs {opp} is a must-win" if d >= 0.3 else
                 f"Week {s0.get('week')} vs {opp} swings your playoff odds")
