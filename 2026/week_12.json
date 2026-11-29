@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-29T16:47:27Z",
+ "last_build": "2026-11-29T20:14:25Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -147,10 +147,10 @@
   "11566": {
    "adjustments": [
     {
-     "detail": "total 41.5, favoured by 6.5",
+     "detail": "total 42.5, favoured by 6.5",
      "label": "Game script",
-     "pct": 3.2,
-     "points": 0.6
+     "pct": 4.4,
+     "points": 0.8
     },
     {
      "detail": "opponent allows 1.19x average to the position",
@@ -165,19 +165,19 @@
      "points": -0.2
     }
    ],
-   "exp_pts": 17.5,
+   "exp_pts": 17.9,
    "frozen": false,
-   "healthy_pts": 18.1,
+   "healthy_pts": 18.4,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-29T16:47:27Z",
+   "published_at": "2026-11-29T20:14:25Z",
    "range": {
     "p10": 3.3,
-    "p50": 17.7,
-    "p90": 32.7
+    "p50": 17.8,
+    "p90": 32.9
    },
    "slot": "BN",
    "suggested": "bench",
@@ -253,14 +253,14 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-29T16:47:27Z",
+   "published_at": "2026-11-29T20:14:25Z",
    "range": {
     "p10": 3.2,
     "p50": 10.9,
     "p90": 23.0
    },
    "slot": "FLEX",
-   "suggested": "bench",
+   "suggested": "start",
    "team": "LAC",
    "vol_pts": 13.2
   },
@@ -314,7 +314,7 @@
     }
    ],
    "exp_pts": 9.5,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 9.5,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Tyler Warren",
@@ -342,7 +342,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-29T16:47:27Z",
+   "published_at": "2026-11-29T20:14:25Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -402,7 +402,7 @@
   "7543": {
    "adjustments": [],
    "exp_pts": 10.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.9,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Travis Etienne Jr.",
@@ -475,22 +475,22 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 8.7,
+   "exp_pts": 8.8,
    "frozen": false,
-   "healthy_pts": 8.7,
+   "healthy_pts": 8.8,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Chig Okonkwo",
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T16:47:27Z",
+   "published_at": "2026-11-29T20:14:25Z",
    "range": {
     "p10": 2.5,
-    "p50": 8.5,
-    "p90": 18.3
+    "p50": 8.6,
+    "p90": 18.5
    },
    "slot": "TE",
-   "suggested": "bench",
+   "suggested": "start",
    "team": "WAS",
    "vol_pts": 7.8
   },
@@ -504,7 +504,7 @@
     }
    ],
    "exp_pts": 13.3,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 13.3,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Chase Brown",
@@ -544,7 +544,7 @@
     }
    ],
    "exp_pts": 10.0,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.0,
    "kickoff_utc": "2026-11-29T18:00:00Z",
    "name": "Brenton Strange",
@@ -628,11 +628,11 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-29T16:47:27Z",
+   "published_at": "2026-11-29T20:14:25Z",
    "range": {
-    "p10": 0.7,
-    "p50": 8.1,
-    "p90": 19.3
+    "p10": 0.6,
+    "p50": 8.0,
+    "p90": 19.1
    },
    "slot": "DEF",
    "suggested": "start",
@@ -641,6 +641,6 @@
   }
  },
  "season": 2026,
- "updates": 35,
+ "updates": 36,
  "week": 12
 }
