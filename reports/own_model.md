@@ -2,6 +2,15 @@
 
 The owner asked us to stop depending on Sleeper's projection in model training. This adds a separate projection that never reads it: `scripts/own_model.py` (stdlib, runtime) and `scripts/own_model_eval.py` (numpy, offline). Numbers are in `reports/own_model.json`. Since 26 Nov, QB, DEF and TE run on it (`data/own_switch.json`; TE as an owner override).
 
+## Update, 29 Nov 2026: dated expert ranks (`reports/research_2026_11_29.md`)
+- **What was added:** FantasyPros weekly, rest-of-season and preseason ranks within position, from the latest scrape dated before the game (`scripts/ecr_hist.py`). RB and WR use all three, TE weekly. The set was chosen rolling-origin and adopted on the 2-SE path.
+- **Gain over 2021–26:** RB +1.53% (z 5.0), WR +1.29% (z 5.7), TE +0.94% (z 3.6), level or better in every season.
+- **Rows with no usable scrape** run on the model without the ranks (`NEEDS`, also in `own_model_eval.walk`).
+- **vs Sleeper's projection**, pooled: +1.27% → **+2.17%** (z 8.3). RB −0.10%, WR +3.60%, TE +4.10%.
+- **vs the live designs:** RB −2.79% → −1.21%, WR −0.20% → **+1.10%** (z 3.5), TE +0.71% → **+1.64%** (z 3.6).
+- **Switch verdicts:** QB, WR, TE and DEF yes; RB and K no. WR stays on the matrix until the owner turns it on.
+- **Not adopted:** QB, K and DEF gained nothing from ranks. Next Gen Stats added nothing on top. Route share is dormant until 2026 participation is published.
+
 ## Update, 28 Nov 2026: two adoption paths, QB-specific volume, in-season changes
 **Changelog**
 - New adoption path for own_model (owner): a sound change (it models something real and measured) is adopted when it isn't worse beyond noise, rolling-origin 2021–26 on identical rows: pooled z ≥ −1, 2026 z ≥ −1, and z ≥ −1 on the rows it targets (`own_model.adopt_verdict`). The 2-SE path stays for everything else.

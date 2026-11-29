@@ -5,6 +5,7 @@ no network.
     python -m unittest tests.test_own_model -v
 """
 import copy
+import math
 import json
 import random
 import sys
@@ -33,6 +34,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
     fantasy points. Each row also carries a Sleeper projection that is *very*
     informative (actual + small noise), so any leak would change the fit."""
     rnd = random.Random(seed)
+    ernd = random.Random(seed + 1000)
     rows = []
     for s in seasons:
         for w in weeks:
@@ -50,6 +52,13 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                      "qb_own": vol, "qb_start": 0.0 if i % 30 == 3 else 1.0, "p_play": 1.0,
                      "played": played, "actual": act,
                      "sleeper": (act if act is not None else 0.0) + rnd.gauss(0, 0.3)}
+                if pos in OM.SKILL:      # expert ranks (own_model.NEEDS), from their own stream
+                    rk = max(1, int(70 - 3.5 * vol + ernd.gauss(0, 8)))
+                    lr = math.log(min(rk, 90))
+                    for kind in ("wk", "ros"):
+                        r.update({f"ecr_{kind}_l": lr, f"ecr_{kind}_l2": lr * lr,
+                                  f"ecr_{kind}_inv": math.exp(-lr), f"ecr_{kind}_na": 0.0})
+                    r.update({"ecr_pre_l": lr, "ecr_pre_na": 0.0, "ecr_pre_fade": lr / (1 + w / 4)})
                 rows.append(r)
     return rows
 
@@ -760,6 +769,145 @@ class Experiments(unittest.TestCase):
         self.assertEqual(twice.count("#### Full checks"), 1)
         self.assertLess(twice.index("| alpha"), twice.index("| beta"))
         self.assertLess(twice.index("| beta"), twice.index("## 3."))
+
+
+class ExpertRanks(unittest.TestCase):
+    """FantasyPros ranks (scripts/ecr_hist.py): dated, point-in-time, and optional (NEEDS)."""
+
+    def packed(self):
+        import ecr_hist as EH
+        rows = [  # weekly WR page scraped Friday 2026-11-20 and Sunday 2026-11-29 (game day)
+            {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "a", "ecr": "1.5", "scrape_date": "2026-11-20"},
+            {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "b", "ecr": "3.0", "scrape_date": "2026-11-20"},
+            {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "b", "ecr": "1.0", "scrape_date": "2026-11-29"},
+            {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "a", "ecr": "2.0", "scrape_date": "2026-11-29"},
+            {"fp_page": "/nfl/rankings/ppr-cheatsheets.php", "id": "a", "pos": "WR", "ecr": "4", "scrape_date": "2026-09-04"},
+            {"fp_page": "/nfl/rankings/ppr-cheatsheets.php", "id": "c", "pos": "WR", "ecr": "2", "scrape_date": "2026-09-04"},
+            {"fp_page": "/nfl/rankings/ppr-cheatsheets.php", "id": "c", "pos": "WR", "ecr": "1", "scrape_date": "2026-09-12"},
+        ]
+        return EH.pack_rows(rows, {2026: "2026-09-10"}), {"a": "sa", "b": "sb", "c": "sc"}
+
+    def test_latest_scrape_strictly_before_the_game(self):
+        import ecr_hist as EH
+        p, ids = self.packed()
+        e = EH.ECR(p, ids)
+        f = e.features("sa", "WR", 2026, "2026-11-29")          # Sunday's own scrape is not before kickoff
+        self.assertAlmostEqual(f["ecr_wk_l"], math.log(1))      # Friday's: a ranked 1st of 2
+        self.assertEqual(f["ecr_wk_na"], 0.0)
+        self.assertAlmostEqual(f["ecr_wk_l2"], f["ecr_wk_l"] ** 2)
+        self.assertAlmostEqual(f["ecr_wk_inv"], 1.0)
+        g = e.features("sa", "WR", 2026, "2026-11-30")          # Monday: Sunday's scrape counts (b first)
+        self.assertAlmostEqual(g["ecr_wk_l"], math.log(2))
+        self.assertIsNone(e.features("sa", "WR", 2026, "2026-12-20")["ecr_wk_l"])   # older than MAX_AGE: missing
+        u = e.features("zz", "WR", 2026, "2026-11-22")          # on no page: unranked (the cap), flagged
+        self.assertAlmostEqual(u["ecr_wk_l"], math.log(EH.CAP["WR"]))
+        self.assertEqual(u["ecr_wk_na"], 1.0)
+        self.assertIsNone(e.features("sa", "WR", 2026, "2026-11-01")["ecr_wk_l"])   # before any scrape
+
+    def test_preseason_is_the_last_cheatsheet_before_the_first_kickoff(self):
+        import ecr_hist as EH
+        p, ids = self.packed()
+        self.assertEqual(p["pre"]["2026"]["date"], "2026-09-04")   # 09-12 is after the 09-10 kickoff
+        e = EH.ECR(p, ids)
+        f = e.features("sc", "WR", 2026, "2026-11-22", games=8)
+        self.assertAlmostEqual(f["ecr_pre_l"], math.log(1))          # c ahead of a on 09-04
+        self.assertAlmostEqual(f["ecr_pre_fade"], f["ecr_pre_l"] / 3.0)
+        self.assertIsNone(e.features("sc", "WR", 2025, "2025-11-22")["ecr_pre_l"])
+
+    def test_published_versions_count_from_their_publish_date(self):
+        import ecr_hist as EH
+        body = "fp_page,id,ecr,scrape_date\n/nfl/rankings/ppr-wr.php,a,1,2026-11-20\n"
+        with tempfile.TemporaryDirectory() as d:
+            b, c = Path(d) / "batch", Path(d) / "versions"
+            b.write_bytes(("abc blob %d\n%s\n" % (len(body), body)).encode())
+            c.write_text("abc 2026-11-22T02:00:00+00:00\n")
+            rows = list(EH.version_rows(b, c))
+        self.assertEqual(rows[0]["scrape_date"], "2026-11-22")      # published two days after the scrape
+
+    def test_sleeper_keyed_scrapes_and_add_ecr(self):
+        import ecr_hist as EH
+        p, ids = self.packed()
+        e = EH.ECR(p, ids)
+        e.add("wk", "2026-12-04", "WR", {"sa": 5.0, "sb": 9.0, "sd": 1.0})
+        self.assertAlmostEqual(e.features("sa", "WR", 2026, "2026-12-06")["ecr_wk_l"], math.log(2))
+        hist = OM.History({}, [{"season": "2026", "week": "14", "game_type": "REG", "home_team": "T0",
+                                "away_team": "T1", "gameday": "2026-12-06"}])
+        rows = [{"season": 2026, "week": 14, "pos": "WR", "team": "T0", "sleeper_id": "sa"},
+                {"season": 2026, "week": 14, "pos": "WR", "team": "T9", "sleeper_id": "sa"},   # no game date
+                {"season": 2026, "week": 14, "pos": "K", "team": "T0", "sleeper_id": "k"}]
+        self.assertEqual(OM.add_ecr(rows, hist, e), 1)
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2))
+        self.assertIsNone(rows[1]["ecr_wk_l"])
+        self.assertNotIn("ecr_wk_l", rows[2])
+
+    def test_rows_without_ranks_use_the_model_without_them(self):
+        rows = synth(seasons=(2024, 2025))
+        tr = [r for r in rows if r["season"] < 2025 or r["week"] < 8]
+        om = OM.OwnModels(tr, 2025)
+        r = next(x for x in rows if x["season"] == 2025 and x["week"] == 8 and x["pos"] == "WR")
+        bare = {k: v for k, v in r.items() if not k.startswith("ecr_")}
+        v1, c1 = om.predict(r)
+        v0, c0 = om.predict(bare)
+        self.assertTrue(any(c["factor"].startswith("ecr_") for c in c1))
+        self.assertFalse(any(c["factor"].startswith("ecr_") for c in c0))
+        self.assertEqual(v0, OM.predict(om.model("WR", without_needs=True), OM.clean_row(bare))[0])
+        # Rows lacking ranks never train the model with them.
+        noisy = copy.deepcopy(tr)
+        for x in noisy[::7]:
+            if x["pos"] == "WR":
+                for k in [k for k in x if k.startswith("ecr_")]:
+                    x[k] = None
+                x["actual"] = 99.0 if x.get("actual") is not None else None
+        kept = [x for x in noisy if not (x["pos"] == "WR" and x.get("ecr_wk_l") is None)]
+        self.assertEqual(OM.fit(noisy, "WR", 2025)["beta"], OM.fit(kept, "WR", 2025)["beta"])
+
+    @NEEDS_NUMPY
+    def test_numpy_walk_follows_needs(self):
+        rows = synth(seasons=(2024, 2025))
+        for r in rows[::5]:
+            if r["pos"] == "WR":
+                for k in [k for k in r if k.startswith("ecr_")]:
+                    r[k] = None
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        pred = E.walk(D, cols, lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR",))
+        s, w = 2025, 6
+        tr = [r for r in rows if r["season"] < s or (r["season"] == s and r["week"] < w)]
+        om = OM.OwnModels(tr, s)
+        n = 0
+        for i, r in enumerate(rows):
+            if r["season"] == s and r["week"] == w and r["pos"] == "WR" and not np.isnan(pred[i]):
+                self.assertAlmostEqual(pred[i], om.predict(r)[0], places=3)
+                n += 1
+        self.assertGreater(n, 5)
+
+
+class TestedSources(unittest.TestCase):
+    """Next Gen Stats and route share (tested 29 Nov 2026, not inputs): earlier weeks only; route
+    share is dormant until nflverse publishes the season's participation."""
+
+    def test_ngs_uses_only_earlier_weeks(self):
+        import ngs
+        rec = [{"season": "2026", "season_type": "REG", "week": str(w), "player_gsis_id": "g", "targets": "8",
+                "avg_separation": str(sep), "avg_cushion": "6", "avg_intended_air_yards": "9",
+                "percent_share_of_intended_air_yards": "30", "avg_yac_above_expectation": "1"}
+               for w, sep in ((1, 2.0), (2, 4.0), (3, 9.0))]
+        rec += [{"season": "2025", "season_type": "REG", "week": "5", "player_gsis_id": "h", "targets": "8",
+                 "avg_separation": "3", "avg_cushion": "6", "avg_intended_air_yards": "9",
+                 "percent_share_of_intended_air_yards": "20", "avg_yac_above_expectation": "0"}]
+        n = ngs.NGS(ngs.pack_rows(rec, []))
+        f3 = n.features("g", 2026, 3)
+        prior = 3.0                      # 2025's league mean
+        want = (ngs.K_REC * prior + 8 * 2.0 + 8 * 4.0) / (ngs.K_REC + 16)
+        self.assertAlmostEqual(f3["ngs_sep"], want)          # week 3's own 9.0 is not known before it
+        self.assertAlmostEqual(n.features("zz", 2026, 3)["ngs_sep"], prior)
+
+    def test_route_share_is_dormant_without_the_season(self):
+        import route_share as RS
+        rs = RS.RouteShare({"2025": {"g": {"1": ["T0", 30, 40], "2": ["T0", 20, 40]}}})
+        self.assertTrue(all(v is None for v in rs.features("g", 2026, 3, "WR").values()))
+        f = rs.features("g", 2025, 3, "WR")
+        self.assertAlmostEqual(f["rs_l4"], (0.75 + 0.5) / 2)
 
 
 if __name__ == "__main__":

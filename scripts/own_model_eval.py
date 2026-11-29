@@ -118,6 +118,13 @@ class Cols:
     def X(self, names, idx):
         return np.column_stack([self.col(n)[idx] for n in names])
 
+    def present(self, names) -> np.ndarray:
+        """Rows where every one of `names` is in the row (not None): own_model.NEEDS."""
+        key = ("__present",) + tuple(names)
+        if key not in self.cache:
+            self.cache[key] = np.array([all(r.get(n) is not None for n in names) for r in self.clean], bool)
+        return self.cache[key]
+
 
 def ramp_weights(D, idx, current):
     from model import ramp_share
@@ -223,9 +230,21 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                 names = names_fn(pos)
                 if not test.any() or not names:
                     continue
-                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
-                if m is not None:
-                    out[test] = predict_np(D, cols, m, test, pos)
+                need = [n for n in names if n in OM.NEEDS]
+                have = cols.present(need) if need else None
+                # own_model.OwnModels: rows with every NEEDS input fit and use the model with them;
+                # the others (and all rows, if it can't be fitted) the model without them
+                m = fit_np(D, cols, train if have is None else train & have, pos, s, names,
+                           (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                t_in = test if have is None else test & have
+                if m is not None and t_in.any():
+                    out[t_in] = predict_np(D, cols, m, t_in, pos)
+                rest = test & np.isnan(out)
+                if need and rest.any():
+                    m0 = fit_np(D, cols, train, pos, s, [n for n in names if n not in OM.NEEDS],
+                                (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                    if m0 is not None:
+                        out[rest] = predict_np(D, cols, m0, rest, pos)
     return out
 
 

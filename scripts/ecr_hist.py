@@ -45,7 +45,13 @@ CAP = {"QB": 40, "RB": 90, "WR": 130, "TE": 50, "K": 32, "DEF": 32}
 MAX_AGE = {"wk": 10, "ros": 14}          # days a scrape stays usable
 TEAM_FIX = {"JAC": "JAX", "LAR": "LA", "LVR": "LV", "OAK": "LV", "WSH": "WAS", "SFO": "SF", "KCC": "KC",
             "NEP": "NE", "NOS": "NO", "TBB": "TB", "GBP": "GB"}
-FIELDS = ("ecr_wk_l", "ecr_wk_na", "ecr_ros_l", "ecr_ros_na", "ecr_pre_l", "ecr_pre_na", "ecr_pre_fade")
+# Row fields: log rank (capped), its square, 1/rank (the shape: points fall steeply at the top of a
+# position), and "not on the page" for weekly and ROS; the preseason log rank, its flag, and the
+# preseason rank faded by games played. None = no usable scrape (the model then runs without them).
+FIELDS = ("ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na", "ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na",
+          "ecr_pre_l", "ecr_pre_na", "ecr_pre_fade")
+TRAINING = ROOT / "data" / "training" / "ecr_hist.json.gz"   # committed copy of PACKED (CI)
+SLEEPER_DEF = {"LAR": "LA"}   # Sleeper defense ids -> nflverse team codes (the ECR class keys DEF by nflverse)
 
 
 def page_key(fp_page: str) -> str:
@@ -191,6 +197,7 @@ class ECR:
                     self.ranks[kind].setdefault(pos, {})[d] = self._ids(ordinal(ecr), pos, fp2sl)
         self.dates = {kind: {pos: sorted(v) for pos, v in by.items()} for kind, by in self.ranks.items()}
         self.pre = {}
+        self.sources: list[str] = []
         for s, rec in (packed.get("pre") or {}).items():
             self.pre[int(s)] = {"date": rec["date"],
                                 **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}}
@@ -218,6 +225,29 @@ class ECR:
             return None, None
         return self.ranks[kind][pos][d].get(key), d
 
+    def add(self, kind: str, d: str, pos: str, ecr_by_id: dict) -> None:
+        """One more scrape, keyed by Sleeper id (the live file, the ledger's recorded scrapes)."""
+        if pos == "DEF":
+            ecr_by_id = {SLEEPER_DEF.get(k, k): v for k, v in ecr_by_id.items()}
+        if d in self.ranks[kind].get(pos, {}):
+            return
+        self.ranks[kind].setdefault(pos, {})[d] = ordinal(ecr_by_id)
+        self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
+
+    def add_packed(self, packed: dict, fp2sl: dict) -> None:
+        for kind in ("wk", "ros"):
+            for d, by_pos in (packed.get(kind) or {}).items():
+                for pos, ecr in by_pos.items():
+                    if d not in self.ranks[kind].get(pos, {}):
+                        self.ranks[kind].setdefault(pos, {})[d] = self._ids(ordinal(ecr), pos, fp2sl)
+                        self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
+        for s, rec in (packed.get("pre") or {}).items():
+            self.pre.setdefault(int(s), {"date": rec["date"],
+                                         **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}})
+
+    def last_scrape(self) -> str | None:
+        return max((ds[-1] for by in self.dates.values() for ds in by.values() if ds), default=None)
+
     def features(self, key: str | None, pos: str, season: int, before: str, games: float = 0.0) -> dict:
         """Fields for one row. None = no scrape at all (season not covered): the factor is missing,
         not "unranked". games: his games this season (the preseason rank fades with them)."""
@@ -226,8 +256,9 @@ class ECR:
         for kind in ("wk", "ros"):
             r, d = self.rank(kind, pos, key, before) if key else (None, self.scrape(kind, pos, before))
             if d:
-                out[f"ecr_{kind}_l"] = math.log(min(r or cap, cap))
-                out[f"ecr_{kind}_na"] = 0.0 if r else 1.0
+                lr = math.log(min(r or cap, cap))
+                out.update({f"ecr_{kind}_l": lr, f"ecr_{kind}_l2": lr * lr, f"ecr_{kind}_inv": math.exp(-lr),
+                            f"ecr_{kind}_na": 0.0 if r else 1.0})
         pre = self.pre.get(season)
         if pre and pre["date"] < before and pos in pre:
             r = pre[pos].get(key) if key else None
@@ -235,6 +266,48 @@ class ECR:
             out["ecr_pre_na"] = 0.0 if r else 1.0
             out["ecr_pre_fade"] = out["ecr_pre_l"] / (1.0 + games / 4.0)
         return out
+
+
+def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, schedule: list[dict] | None = None):
+    """The ECR lookups a build uses: the committed history (data/training/ecr_hist.json.gz, else the
+    local pack), plus every scrape the prediction ledger recorded since (signals_week_*.json, dated
+    by the later of the scrape date and when a build first saw it), plus the live file in the cache
+    (its own scrape date). None when no history is available (the model then runs without ranks)."""
+    import os
+    cache_dir = Path(cache_dir or CACHE)
+    packed = load(TRAINING) if TRAINING.exists() else load(PACKED)
+    if not packed:
+        return None
+    ids = cache_dir / "db_playerids.csv"
+    fp2sl = {}
+    if ids.exists():
+        with ids.open(newline="") as fh:
+            fp2sl = fp_to_sleeper(csv.DictReader(fh))
+    e = ECR(packed, fp2sl)
+    e.sources.append("history")
+    ledger_dir = ledger_dir or (Path(os.environ["LEDGER_DIR"]) if os.environ.get("LEDGER_DIR") else None)
+    if ledger_dir and Path(ledger_dir).exists():
+        for f in sorted(Path(ledger_dir).glob("*/signals_week_*.json")):
+            try:
+                rec = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            for d, sc in (rec.get("ecr") or {}).items():
+                avail = max(d, (sc.get("first_seen") or d)[:10])
+                by = {}
+                for pid, (pos, wk, ros) in (sc.get("ranks") or {}).items():
+                    for kind, v in (("wk", wk), ("ros", ros)):
+                        if v is not None and pos:
+                            by.setdefault((kind, pos), {})[pid] = v
+                for (kind, pos), v in by.items():
+                    e.add(kind, avail, pos, v)
+                e.sources.append(f"ledger {d}")
+    live = cache_dir / "db_fpecr_latest.csv"
+    if live.exists() and fp2sl:
+        fk = first_kickoffs(schedule) if schedule else {}
+        e.add_packed(pack_rows(live_rows(live), fk), fp2sl)
+        e.sources.append("live file")
+    return e
 
 
 def live_rows(path: Path) -> list[dict]:

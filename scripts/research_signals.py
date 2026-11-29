@@ -331,7 +331,7 @@ def fam_ecr(lab, quick=False):
     print("big-season profile", lab.results["ecr_big_season_profile"], flush=True)
     sound = ("experts' consensus ranks carry pre-game information our inputs lack (roles, depth-chart "
              "moves, news); measured: given our projection, a better weekly rank goes with a higher "
-             "residual (partial r -0.13 to -0.15 at QB/RB/WR/TE, ecr_residual_link)")
+             "residual (partial r -0.12 to -0.14 at QB/RB/WR/TE, ecr_residual_link)")
     S4 = S5 = list(E.TARGETS)   # 2021-26: the archive plus the latest file's git history cover every season
     WK = ["ecr_wk_l", "ecr_wk_na"]
     WKS = ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na"]
@@ -357,6 +357,27 @@ def fam_ecr(lab, quick=False):
         pred = walk(lab, add(names, ALLPOS), ALLPOS, S4, ov, need=need)
         judge(lab, name, pred, ALLPOS, S4, sound, "sleeper_gap")
         lab.preds[name] = pred
+    # Choosing among the shaped sets is itself a selection: per position, each season takes the
+    # candidate with the lowest MAE pooled over the seasons before it (2021: the simplest).
+    cands = ["ecr_wk_shape", "ecr_wk_shape_ros", "ecr_shape_all"]
+    D = lab.D
+    pred = lab.R.base.copy()
+    chosen = {}
+    for p in SKILL:
+        for Y in S4:
+            prior = [s for s in S4 if s < Y]
+            if prior:
+                def mae(c):
+                    return np.mean([np.nanmean(np.abs(lab.preds[c] - D.actual)[D.graded & (D.pos == p) & (D.season == s)])
+                                    for s in prior])
+                c = min(cands, key=mae)
+            else:
+                c = cands[0]
+            chosen[f"{p}|{Y}"] = c
+            k = (D.pos == p) & (D.season == Y)
+            pred[k] = lab.preds[c][k]
+    lab.results["ecr_selected_choice"] = chosen
+    judge(lab, "ecr_selected", pred, SKILL, S4, sound, "sleeper_gap")
 
 
 def fam_ngs(lab, quick=False):
@@ -401,15 +422,52 @@ def fam_route(lab, quick=False):
         judge(lab, name, pred, SKILL, S5, sound, "sleeper_gap")
 
 
-FAMILIES = {"ecr": fam_ecr, "ngs": fam_ngs, "route": fam_route}
+def fam_wired(lab, quick=False):
+    """Full check of the adopted inputs through the code the build runs: rows rebuilt from raw
+    (own_model.add_fields -> add_ecr at FIELDS_VERSION 9), own_model_eval.walk with NEEDS (rows
+    without a dated scrape use the model without ranks), against own_model before the ranks."""
+    pred = lab.R.base.copy()
+    got = E.walk(lab.D, lab.cols, lambda p: ADOPTED[p], positions=SKILL)
+    k = np.isin(lab.D.pos, SKILL) & ~np.isnan(got)
+    pred[k] = got[k]
+    D = lab.D
+    have = lab.cols.present(["ecr_wk_l"])
+    lab.results["wired_coverage"] = {int(s): round(float(have[D.graded & np.isin(D.pos, SKILL) & (D.season == s)].mean()), 3)
+                                     for s in E.SEASONS}
+    sound = "expert ranks carry pre-game news and roles (ecr_residual_link)"
+    judge(lab, "wired_ecr (adopted, rows rebuilt)", pred, SKILL, list(E.TARGETS), sound, "sleeper_gap")
+    ev, _ = lab.views(lab.R.base, pred)
+    lab.results["wired_events"] = {k: {p: {kk: v.get(kk) for kk in ("n", "pct", "z")} for p, v in d.items()}
+                                   for k, d in ev.items()}
+    print("events", lab.results["wired_events"], flush=True)
+    # The 28 Nov live check: big seasons of 2026, means over graded weeks (actual / before / after / Sleeper).
+    out = {}
+    for nm in ("Jaxon Smith-Njigba", "Puka Nacua", "Bijan Robinson", "Ja'Marr Chase", "Trey McBride",
+               "George Pickens", "Chase Brown", "Ladd McConkey", "Tyler Warren"):
+        k = D.graded & (D.season == P.CURRENT) & np.array([r.get("name") == nm for r in D.rows])
+        if k.any():
+            out[nm] = {"n": int(k.sum()), "actual": round(float(D.actual[k].mean()), 1),
+                       "before": round(float(lab.R.base[k].mean()), 1), "after": round(float(pred[k].mean()), 1),
+                       "sleeper": round(float(np.nanmean(D.sleeper[k])), 1)}
+    lab.results["wired_players_2026"] = out
+    print("players", out, flush=True)
+
+
+FAMILIES = {"ecr": fam_ecr, "ngs": fam_ngs, "route": fam_route, "wired": fam_wired}
+ADOPTED = dict(OM.FEATURES)   # own_model as adopted (with the expert ranks)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--on-adopted", action="store_true", help="control = own_model with the ranks (second pass)")
     a = ap.parse_args()
     import own_model_exp2 as X2
+    # The control is own_model before this research (no expert ranks): every family is measured
+    # against it, and "wired" puts the adopted inputs back through the build's code path.
+    if not a.on_adopted:
+        OM.FEATURES = {p: [n for n in v if n not in OM.NEEDS] for p, v in ADOPTED.items()}
     t = time.time()
     lab = X2.Lab(lambda *x: None)
     lab.preds = {}
@@ -417,7 +475,11 @@ def main():
     for name, fn in FAMILIES.items():
         if a.only and name not in a.only:
             continue
+        n0 = set(lab.results)
         fn(lab, a.quick)
+        if a.on_adopted:   # second pass: keep both
+            for k in set(lab.results) - n0:
+                lab.results[f"on_adopted|{k}"] = lab.results.pop(k)
         print(f"-- {name} done ({time.time() - t:.0f}s)", flush=True)
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     old.update(E._clean(lab.results))

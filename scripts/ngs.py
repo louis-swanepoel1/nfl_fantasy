@@ -102,6 +102,8 @@ class NGS:
 
     def _prior(self, kind: str, season: int) -> list[float]:
         m = self.mean[kind]
+        if not m:
+            return [0.0] * len(REC if kind == "rec" else RUSH)
         s = max((y for y in m if y < season), default=None)   # last finished season: point-in-time
         return m[s] if s is not None else m[min(m)]
 
