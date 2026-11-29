@@ -1,0 +1,189 @@
+"""Future weeks: the lineup I'd set and what to do about each coming week (standard library only).
+
+Owner, 29 Nov 2026: "For a time like now where all games are not done, I would like to look at
+the future weeks lineup and the data suggestions. That will obviously update when the latest
+week's data is pulled into our calcs, but add a future view."
+
+For every week after the current one, to the end of the fantasy season:
+- each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly,
+  the model the page already uses), else the trade model's weekly value (trades.engine, QBs), 0 on a bye
+  or a long absence (IR, PUP, suspended);
+- the best legal lineup from those numbers (the most restrictive slots first, then the flex);
+- the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
+  win or a loss; playoff weeks from playoff_swing);
+- up to three suggestions: an unfillable slot (and a free agent who'd start), lineup changes from this
+  week's lineup, a close call, a must-win week.
+
+It reads only what the board already holds, so it updates on every build, and properly once the current
+week's games are in the stats.
+
+    future.future_block(board) -> board["future"]
+"""
+from __future__ import annotations
+
+ELIG = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
+        "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
+        "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
+DEFAULT_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+LONG_OUT = ("IR", "PUP", "Sus", "Suspended", "NFI")
+LAST_WEEK = 17
+CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
+MUST_WIN = 0.3       # playoff odds swing (win vs loss) that makes a week a must-win
+
+
+def short(name: str | None) -> str:
+    parts = [w for w in str(name or "").split() if w.rstrip(".") not in ("Jr", "Sr", "II", "III", "IV", "V")]
+    return parts[-1] if parts else str(name or "")
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _num(x) -> float | None:
+    try:
+        return None if x is None else float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
+    """(points, why he's out or None) for player p in week w."""
+    ros = p.get("ros") or {}
+    st = (p.get("injury") or {}).get("status")
+    if st in LONG_OUT or p.get("slot") == "IR" or p.get("on_ir"):
+        return 0.0, {"Sus": "suspended", "Suspended": "suspended"}.get(st, st if st in LONG_OUT else "IR")
+    if w in (ros.get("byes") or []):
+        return 0.0, "bye"
+    v = _num((ros.get("weekly") or {}).get(str(w)))
+    if v is None and engine:
+        e = (engine.get("players") or {}).get(p.get("id")) or {}
+        weeks = engine.get("weeks") or []
+        if w in weeks and len(e.get("w") or []) > weeks.index(w):
+            v = _num(e["w"][weeks.index(w)])
+    if v is None and "weekly" in ros and str(w) in ros["weekly"]:
+        return 0.0, "bye"                                   # listed with no value: no game that week
+    return (v or 0.0), None if v is not None else "no projection"
+
+
+def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Greedy best lineup: the most restrictive slots first, each the best eligible player left."""
+    order = sorted(range(len(slots)), key=lambda i: (len(ELIG.get(slots[i], ())), i))
+    used, filled = set(), {}
+    for i in order:
+        ok = ELIG.get(slots[i], {slots[i]})
+        cand = [q for q in pool if q["pos"] in ok and q["id"] not in used and q["proj"] > 0]
+        best = max(cand, key=lambda q: q["proj"], default=None)
+        if best:
+            used.add(best["id"])
+        filled[i] = best
+    lineup = [{"slot": slots[i], **(filled[i] or {"id": None, "name": None, "pos": None, "proj": 0.0})}
+              for i in range(len(slots))]
+    bench = sorted((q for q in pool if q["id"] not in used), key=lambda q: -q["proj"])
+    return lineup, bench
+
+
+def _matchup(board: dict, w: int) -> dict | None:
+    lo = board.get("league_odds") or {}
+    s = next((x for x in lo.get("swing") or [] if x.get("week") == w), None)
+    if s:
+        return {"opponent": s.get("opponent_name"), "win_prob": s.get("win_prob"),
+                "playoff_if_win": s.get("playoff_if_win"), "playoff_if_lose": s.get("playoff_if_lose"),
+                "last_if_win": s.get("last_if_win"), "last_if_lose": s.get("last_if_lose"), "playoff": False}
+    s = next((x for x in lo.get("playoff_swing") or [] if x.get("week") == w), None)
+    if s:
+        return {"opponent": None, "win_prob": s.get("win_prob"), "p_play": s.get("p_play"),
+                "title_if_win": s.get("title_if_win"), "title_if_lose": s.get("title_if_lose"), "playoff": True}
+    return None
+
+
+def _pct(x) -> str:
+    return "–" if x is None else f"{round(100 * x)}%"
+
+
+def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu: dict | None,
+                targets: list[dict]) -> list[dict]:
+    out = []
+    # 1. A slot nobody can fill: say who's missing and who on waivers would start that week.
+    for l in lineup:
+        if l["id"] is None:
+            ok = ELIG.get(l["slot"], {l["slot"]})
+            gone = [q for q in bench if q["pos"] in ok and q.get("out")]
+            fa = next((t for t in targets if t.get("pos") in ok and any(
+                x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
+            why = (f"{_and([short(q['name']) + ' (' + q['out'] + ')' for q in gone])} can't play" if gone
+                   else "Nobody on your roster can play it")
+            out.append({"text": f"No {l['slot']} for Week {w}" + (f": claim {short(fa['name'])}" if fa else ": look on waivers"),
+                        "why": why + (f"; {fa['name']} would start for you that week" if fa else ""), "priority": 1,
+                        "kind": "hole"})
+    # 2. Changes from this week's lineup.
+    ins = [l for l in lineup if l["id"] and l["id"] not in now_ids]
+    outs = [q for q in bench if q["id"] in now_ids]
+    if ins or outs:
+        start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
+        sit = [short(q["name"]) + (f" ({q['out']})" if q.get("out") else "") for q in outs]
+        text = ("Start " + _and(start) if start else "") + ("; " if start and sit else "") + \
+               (("bench " if start else "Bench ") + _and(sit) if sit else "")
+        why = ("Projected: " + ", ".join(f"{short(l['name'])} {l['proj']:.1f}" for l in ins)
+               + (" vs " + ", ".join(f"{short(q['name'])} {q['proj']:.1f}" for q in outs if not q.get("out")) if
+                  any(not q.get("out") for q in outs) else ""))
+        out.append({"text": text, "why": why + ". Changes from this week's lineup.", "priority": 2, "kind": "lineup"})
+    # 3. A close call (a bench player within 10% of the weakest starter he could replace).
+    best = None
+    for q in bench:
+        if q.get("out") or q["proj"] <= 0:
+            continue
+        pool = [l for l in lineup if l["id"] and q["pos"] in ELIG.get(l["slot"], {l["slot"]})]
+        if not pool:
+            continue
+        weak = min(pool, key=lambda l: l["proj"])
+        if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (best is None or weak["proj"] - q["proj"] < best[0]):
+            best = (weak["proj"] - q["proj"], weak, q)
+    if best:
+        _, weak, q = best
+        out.append({"text": f"Close call at {weak['slot']}: start {short(weak['name'])}, {short(q['name'])} is next",
+                    "why": f"{short(weak['name'])} {weak['proj']:.1f} vs {short(q['name'])} {q['proj']:.1f} projected",
+                    "priority": 3, "kind": "close_call"})
+    # 4. What the week is worth.
+    if mu and not mu.get("playoff") and mu.get("playoff_if_win") is not None and mu.get("playoff_if_lose") is not None:
+        d = mu["playoff_if_win"] - mu["playoff_if_lose"]
+        if d >= MUST_WIN:
+            out.append({"text": f"Week {w} vs {mu.get('opponent') or 'your opponent'} is a must-win",
+                        "why": f"{_pct(mu.get('win_prob'))} to win; playoffs {_pct(mu['playoff_if_win'])} with a win, "
+                               f"{_pct(mu['playoff_if_lose'])} with a loss", "priority": 2, "kind": "swing"})
+    out.sort(key=lambda x: x["priority"])
+    return out[:3]
+
+
+def future_block(board: dict) -> dict | None:
+    now = board.get("week")
+    players = [p for p in board.get("players") or [] if p.get("id")]
+    if not now or not players:
+        return None
+    slots = [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")] or list(DEFAULT_SLOTS)
+    now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
+    engine = (board.get("trades") or {}).get("engine") or {}
+    targets = (board.get("waivers") or {}).get("targets") or []
+    opp = {}
+    for r in (board.get("byes") or {}).get("rows") or []:
+        for c in r.get("cells") or []:
+            opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
+    last = max([LAST_WEEK] + [int(k) for p in players for k in ((p.get("ros") or {}).get("weekly") or {})])
+    weeks = []
+    for w in range(now + 1, last + 1):
+        pool = []
+        for p in players:
+            pts, out = week_projection(p, w, engine)
+            pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
+                         "proj": round(pts, 1), "out": out, "opp": opp.get((p["id"], w))})
+        lineup, bench = best_lineup(slots, pool)
+        mu = _matchup(board, w)
+        weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
+                      "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bench,
+                      "matchup": mu, "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
+    if not weeks:
+        return None
+    return {"from_week": now, "weeks": weeks,
+            "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
+                     "Projections are each player's rest-of-season weekly value (QBs: the trade model's), "
+                     "0 on a bye or a long absence.")}

@@ -325,6 +325,20 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 .qbm h3 { margin-top: 2px; }
 .qbm ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-s); }
 
+/* ---- Future lineups ---- */
+.fw-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.fw-tab { flex: 0 0 auto; min-width: 52px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; }
+.fw-tab small { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.fw-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.fw-tab[aria-selected="true"] small { color: inherit; }
+.fw-list { margin-top: var(--s2); }
+.fw-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
+.fw-row .slot { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); letter-spacing: .04em; }
+.fw-row .who { display: flex; flex-direction: column; min-width: 0; }
+.fw-row .who .n { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-row .num { font-size: var(--fs-l); font-variant-numeric: tabular-nums; }
+.fw-row.bn .n, .fw-row.bn .num { color: var(--muted); font-weight: 500; }
+
 /* ---- Coming weeks grid ---- */
 .cw { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .cw .hd, .cw .rw { display: grid; grid-template-columns: 46px repeat(var(--n), minmax(0, 1fr)); gap: 4px; align-items: center; }
@@ -454,7 +468,7 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="More" hidden>
   <div class="grab" aria-hidden="true"></div>
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds and keepers</span></span><span class="meta">›</span></button>
-  <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Coming weeks</b><span class="meta" id="mi-coming">Byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
+  <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Coming weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="about"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span><b>How this works</b><span class="meta">Model, accuracy, data sources</span></span><span class="meta">›</span></button>
   <div class="sec" style="margin-top:var(--s3)">Theme</div>
   <div class="seg" role="group" aria-label="Theme" id="themeseg">
@@ -575,7 +589,7 @@ function render(b) {
   safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
-  safely("Coming weeks", () => renderComing(b.coming, b.byes));
+  safely("Coming weeks", () => renderComing(b.coming, b.byes, b.future));
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
   safely("Suggestions", () => renderSuggestions(b.suggestions, b));
@@ -755,7 +769,8 @@ function renderWeek(b) {
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
-  const qcs = (b.qb_changes || []).filter(c => c && !c.played)
+  // A team whose game has kicked off since the build is played too (no stale advice).
+  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
     <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${esc(c.old || "?")} → <b>${esc(c.new || "?")}</b>
@@ -778,7 +793,12 @@ function renderWeek(b) {
   const swapCard = ls.length ? `<section class="card"><div class="ch"><h2>Late swap</h2><span class="meta">${ls.length} to watch</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
   const C = b.coming;
-  const ahead = C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
+  const nw = ((b.future && b.future.weeks) || [])[0];
+  const nwS = nw ? ((nw.suggestions || [])[0] || null) : null;
+  const ahead = nw ? `<section class="card" id="next-week"><div class="ch"><h2>Week ${esc(nw.week)} lineup</h2><a class="meta" href="#/coming" data-goto="coming">Future weeks ›</a></div>
+      <div class="meta">${nw.matchup && nw.matchup.opponent ? "vs " + esc(nw.matchup.opponent) + " · " : ""}${nw.matchup && isNum(nw.matchup.win_prob) ? pct(nw.matchup.win_prob) + " to win · " : ""}${n1(nw.total)} projected</div>
+      ${nwS ? `<div class="flag info">${esc(nwS.text)}</div>` : ""}</section>`
+    : C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
   document.getElementById("week").innerHTML = matchupHero(b.matchup, b.team, b.week) + compare + qbAlert + swapCard + ahead;
@@ -896,11 +916,52 @@ function teamState(t, team) {
     `<span class="chip ${lvl === "good" ? "up" : lvl === "medium" ? "down" : ""}">${esc(txt)}</span>`).join("")}</div>` : "";
 }
 
+// ---- Future weeks (board.future, scripts/future.py) ----------------------
+// Owner, 29 Nov: while this week's games are still on, look at the coming weeks' lineups and advice.
+const futureState = { week: null };
+function futureCard(F) {
+  const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
+  if (!W.length) return "";
+  if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
+  const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
+  return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
+    ${chips}<div id="fw-body">${futureBody(W.find(w => w.week === futureState.week))}</div>
+    ${F.note ? `<p class="meta" style="margin-top:var(--s3)">${esc(F.note)}</p>` : ""}</section>`;
+}
+function futureBody(w) {
+  if (!w) return "";
+  const m = w.matchup || {};
+  const head = w.playoff ? `Week ${esc(w.week)} · playoffs${isNum(m.p_play) ? ` (you play ${pct(m.p_play)})` : ""}`
+    : `Week ${esc(w.week)}${m.opponent ? " vs " + esc(m.opponent) : ""}`;
+  const odds = isNum(m.win_prob) ? `${pct(m.win_prob)} to win` : "";
+  const sg = (w.suggestions || []).filter(Boolean).map(x => `<details class="sg p${esc(x.priority)}"><summary><span class="pdot"></span><span><b>${esc(x.text)}</b><span class="meta">${esc(x.why || "")}</span></span></summary></details>`).join("");
+  const row = (l, bench) => `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
+      <span class="who"><span class="n">${esc(l.name || "Empty")}</span><span class="meta">${l.out ? esc(l.out) : esc(l.opp || "")}${bench || l.slot === l.pos || !l.pos ? "" : " · " + esc(l.pos)}</span></span>
+      <b class="num">${l.out ? "–" : n1(l.proj)}</b></div>`;
+  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
+    ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
+    <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
+    <details class="plain"><summary>Bench (${(w.bench || []).length})</summary><div class="fw-list">${(w.bench || []).map(l => row(l, true)).join("")}</div></details>`;
+}
+function wireFuture(root, F) {
+  const tabs = root.querySelector("#future .fw-tabs");
+  if (!tabs) return;
+  tabs.onclick = e => {
+    const t = e.target.closest("[data-fw]");
+    if (!t) return;
+    futureState.week = +t.dataset.fw;
+    tabs.querySelectorAll("[data-fw]").forEach(x => x.setAttribute("aria-selected", +x.dataset.fw === futureState.week));
+    root.querySelector("#fw-body").innerHTML = futureBody((F.weeks || []).find(w => w.week === futureState.week));
+  };
+}
+
 // ---- Coming weeks (board.coming, scripts/coming.py) ----------------------
-function renderComing(C, by) {
+function renderComing(C, by, F) {
   const el = document.getElementById("coming");
+  const fut = futureCard(F);
   if (!C || !Array.isArray(C.weeks) || !C.weeks.length) {
-    el.innerHTML = `<section class="card"><h2>Coming weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
+    el.innerHTML = fut + `<section class="card"><h2>Coming weeks</h2><p class="empty">No schedule data in this build.</p></section>`;
+    wireFuture(el, F);
     return;
   }
   const W = C.weeks, n = W.length;
@@ -921,11 +982,12 @@ function renderComing(C, by) {
       `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${esc(o ? o.opp : "–")}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
   note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not Out or Doubtful this week) against the slots it needs, flex included. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
-  el.innerHTML = `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
+  el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}
       <p class="legend">Green covered · amber no spare · red short · blue underline = playoff week</p></section>
     <section class="card"><div class="ch"><h2>Week by week</h2></div>${list}</section>
     <section class="card"><div class="ch"><h2>Playoff opponents</h2><span class="meta">Weeks 15–17</span></div>${poTable}</section>`;
+  wireFuture(el, F);
 }
 
 // ---- Waivers -------------------------------------------------------------
