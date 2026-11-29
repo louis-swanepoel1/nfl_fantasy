@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-29T20:14:25Z",
+ "last_build": "2026-11-29T23:47:36Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -166,7 +166,7 @@
     }
    ],
    "exp_pts": 17.9,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 18.4,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Jayden Daniels",
@@ -246,7 +246,7 @@
     }
    ],
    "exp_pts": 10.6,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 10.6,
    "kickoff_utc": "2026-11-29T21:05:00Z",
    "name": "Ladd McConkey",
@@ -335,7 +335,7 @@
   "13417": {
    "adjustments": null,
    "exp_pts": 0.0,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": null,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "De'Zhaun Stribling",
@@ -476,7 +476,7 @@
     }
    ],
    "exp_pts": 8.8,
-   "frozen": false,
+   "frozen": true,
    "healthy_pts": 8.8,
    "kickoff_utc": "2026-11-29T21:25:00Z",
    "name": "Chig Okonkwo",
@@ -628,7 +628,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-29T20:14:25Z",
+   "published_at": "2026-11-29T23:47:36Z",
    "range": {
     "p10": 0.6,
     "p50": 8.0,
@@ -641,6 +641,6 @@
   }
  },
  "season": 2026,
- "updates": 36,
+ "updates": 37,
  "week": 12
 }
