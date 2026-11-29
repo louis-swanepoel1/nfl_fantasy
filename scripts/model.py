@@ -1256,6 +1256,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["coming"] = coming.coming_block(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+    # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
+    try:
+        import future
+        board["future"] = future.future_block(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Future weeks unavailable ({type(e).__name__}: {e})")
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:

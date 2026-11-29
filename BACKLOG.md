@@ -110,6 +110,7 @@ Broken into tasks:
 - [x] **Switch WR to our own model (owner, 29 Nov):** "Yes, switch to our own model". WR passes `switch_verdict` since the expert ranks; `data/own_switch.json` WR on.
 - [x] **Get a pick (owner, 29 Nov):** "I want to get a sixth for keeping either Caleb or Warren. Can we add a segment to assist in determining trades where the priority is actually a pick instead of a player?" Then: "Any pick should be selectable. Don't hardcode the example used." Trades tab, under the search: a round selector over every round of next season's draft (default: the round a keeper needs), each holder with its cheapest fair offer by FAAB, pick swap or player.
 - [x] **Why isn't RB on our model? (owner, 29 Nov):** answered: −1.2% vs the matrix pooled (z −2.5), 2 of 6 seasons; +1.5% on 2026. RB gap goes to the Tuesday research queue (depth-chart moves, starter designations, returning-teammate shares).
+- [x] **Future view (owner, 29 Nov):** "For a time like now where all games are not done, I would like to look at the future weeks lineup and the data suggestions. That will obviously update when the latest week's data is pulled into our calcs, but add a future view." Future lineups (week tabs) on Coming weeks; a next-week teaser on This week. Also fixed: QB-change alerts dropped once that team's game kicks off.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.

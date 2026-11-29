@@ -466,11 +466,19 @@ class Page(unittest.TestCase):
             {"text": f"Check news on {last(since)} before his lock", "why": "30% to play.", "priority": 2, "kind": "risk",
              "players": [since["id"]]},
             {"text": "Coin flip vs Rivals: 50% to win", "why": "Even.", "priority": 3, "kind": "matchup"}]}
+        # QB changes: a team whose game kicked off since the build drops out of the alert (29 Nov: Warren,
+        # McConkey and Stribling still listed under QB changes after their games had started).
+        b["qb_changes"] = [{"team": "LAC", "old": "Justin Herbert", "new": "DJ Uiagalelei", "played": False,
+                            "kickoff_utc": iso(now - timedelta(hours=1)), "mine": [{"name": since["name"]}],
+                            "free_agents": [{"name": "Tre' Harris"}]},
+                           {"team": "SEA", "old": "Drew Lock", "new": "Sam Darnold", "played": False,
+                            "kickoff_utc": iso(now + timedelta(hours=3)), "mine": [], "free_agents": [{"name": "Rashid Shaheed"}]}]
         self.render(b, "played", {
-            "count": {"#week #compare details.row.played": 2, "#sugg-week details.sg": 1, "#compare #grp-bench": 1},
+            "count": {"#week #compare details.row.played": 2, "#sugg-week details.sg": 1, "#compare #grp-bench": 1,
+                      "#week #qb-changes .item": 1},
             "text": {"#subtitle": ["Updated "], "#week #compare": ["27.3", "Final"]},
             "notext": {"#subtitle": ["lock", "SAST"], "#week #compare": ["final ·", "proj ", "Questionable"],
-                       "#week": ["Check news on", f"Start {since['name']}"]}})
+                       "#week": ["Check news on", f"Start {since['name']}", "DJ Uiagalelei"]}})
 
     def test_stale_board(self):
         b = build_board(fixtures.inputs())

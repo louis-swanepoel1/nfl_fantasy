@@ -152,6 +152,19 @@ try {
       // The review is last week's: its heading must say which week (owner, 28 Nov).
       if (view === "wrap" && board.wrap && !visible.some(x => x.startsWith(`Week ${board.wrap.week} player review`))) fail.push(`${scheme}/wrap: no "Week ${board.wrap.week} player review"`);
       if (view === "coming" && board.coming && !visible.some(x => x.startsWith("What you need"))) fail.push(`${scheme}/coming: no "What you need"`);
+      // Future lineups (owner, 29 Nov): a tab per coming week; each shows that week's lineup.
+      const fw = ((board.future || {}).weeks || []).filter(w => w && (w.lineup || []).length);
+      if (view === "coming" && fw.length) {
+        if (!visible.includes("Future lineups")) fail.push(`${scheme}/coming: no "Future lineups"`);
+        const tabs = await page.$$eval("#future [data-fw]", els => els.length);
+        if (tabs !== fw.length) fail.push(`${scheme}/coming: ${tabs} future week tabs, not ${fw.length}`);
+        const last = fw[fw.length - 1];
+        await page.click(`#future [data-fw="${last.week}"]`);
+        const rows = await page.$$eval("#fw-body > .fw-list .fw-row", els => els.length);
+        if (rows !== last.lineup.length) fail.push(`${scheme}/coming: Week ${last.week} shows ${rows} lineup rows, not ${last.lineup.length}`);
+        await page.click(`#future [data-fw="${fw[0].week}"]`);
+      }
+      if (view === "week" && fw.length && !visible.some(x => x === `Week ${fw[0].week} lineup`)) fail.push(`${scheme}/week: no "Week ${fw[0].week} lineup" teaser`);
 
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
