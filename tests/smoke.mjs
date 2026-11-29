@@ -157,6 +157,20 @@ try {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
           .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
         for (const [t, w, h] of tiny) fail.push(`${scheme}/Trades: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        // Get a pick (owner, 29 Nov): any round can be chosen, each shows the teams holding it.
+        const ph = (board.trades || {}).pick_hunt;
+        const phRounds = Object.values((ph && ph.rounds) || {}).filter(r => r && (r.teams || []).length);
+        if (phRounds.length) {
+          if (!(await page.$("#pick-hunt #ph-round"))) fail.push(`${scheme}/Trades: no "Get a pick" round selector`);
+          else {
+            for (const r of [phRounds[0], phRounds[phRounds.length - 1]]) {
+              await page.selectOption("#ph-round", String(r.round));
+              const n = await page.$$eval("#ph-body details.row", els => els.length);
+              if (n !== r.teams.length) fail.push(`${scheme}/Trades: Get a pick round ${r.round} shows ${n} teams, not ${r.teams.length}`);
+            }
+            if (ph.default != null) await page.selectOption("#ph-round", String(ph.default));
+          }
+        }
         await page.evaluate(() => { const d = document.querySelector("#trade-chart"); if (d && d.tagName === "DETAILS") d.open = true; });
         if (await page.$("#tc-q")) {
           await page.fill("#tc-q", "zzzz-no-such-player");

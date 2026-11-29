@@ -1188,15 +1188,22 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
         ideas.sort(key=lambda d: -d.pop("_score"))
         ideas = ideas[:6]
         # Offers that bring back a pick a keeper of mine needs (only when keeping him on it pays).
+        hunts = pick_hunts(L, me, reacq, by, context, open_)
         for q in reacq:
             if not q["worth"]:
                 continue
             q["offers"] = []
-            for d in pick_offers(L, me, q["round"], by, context):
+            # The best option from each of the three teams that cost me least (pick_hunt's order).
+            h = hunts["rounds"].get(str(q["round"])) or {"teams": []}
+            for t in [t for t in h["teams"] if t["options"]][:3]:
+                d = dict(t["options"][0])
+                d.pop("kind", None)
                 d["acquire_pick"] = q["round"]
                 ideas.append(d)
                 q["offers"].append({"partner": d["partner"]["name"], "give": [x["name"] for x in d["give"]],
                                     "my_gain": d["my_gain"], "their_gain": d["their_gain"]})
+    if not open_:                   # trades closed: who holds each pick, for the off-season
+        hunts = pick_hunts(L, me, reacq, by, context, open_)
     # ---- the rest --------------------------------------------------------------
     rep = report or {}
     past = rep.get("past_trades") or []
@@ -1242,7 +1249,7 @@ def build(u: dict, targets: list[str] | None = None, write_history: bool = False
         "chart": [{k: v for k, v in r.items() if k != "ros_pw"} for r in chart],
         "picks": picks, "faab_value_per_dollar": u["faab_per_dollar"],
         "targets": tgt_out, "ideas": ideas, "past_trades": past, "notes": notes,
-        "reacquire": reacq, "deadline_utc": u.get("deadline_utc"), "accept_by_utc": accept_by(u),
+        "reacquire": reacq, "pick_hunt": hunts, "deadline_utc": u.get("deadline_utc"), "accept_by_utc": accept_by(u),
     }
 
 
@@ -1324,49 +1331,146 @@ def reacquire_rounds(L: League, me: int, u: dict, keep: int = 2) -> list[dict]:
 PICK_FAIR = 0.95   # a pick-only offer must give them at least this share of the chart value they give up
 
 
-def pick_offers(L: League, me: int, rnd: int, chart: dict, context: dict, top: int = 3) -> list[dict]:
-    """Offers where I get a pick in round `rnd` (next season), best for me first,
-    one per team holding one: my picks (one or two) or one of my players for it.
-    Pick-for-pick offers must give them PICK_FAIR of the chart value they give up
-    (the league trades picks at about chart value); player offers use the usual
-    tolerance and chart floor (_realistic)."""
+def _pick_options(L: League, me: int, rid: int, rnd: int, chart: dict) -> dict:
+    """The best way to get team `rid`'s pick in round `rnd` (next season), per currency:
+    {"faab": o, "picks": o, "player": o} (each only when one passes).
+    - FAAB: the smallest amount (in FAAB_STEP) they'd accept. FAAB is worth nothing to me once
+      the season ends, so it's the cheapest currency for a keeper pick.
+    - Picks: one or two of mine, giving them PICK_FAIR of the chart value they give up
+      (the league trades picks at about chart value).
+    - Player: one of mine (the usual tolerance and chart floor, _realistic)."""
     mine = [k for k, n in sorted(L.R[me]["picks"].items()) for _ in range(n)]
     pairs = sorted(set(itertools.combinations(mine, 2)))
     singles = sorted(set((k,) for k in mine))
     my_pool = sorted([p for p in L.R[me]["players"] if L.P.get(p, {}).get("pos") in TRADE_POS and p in chart],
                      key=lambda p: -chart[p]["value"])[:MY_POOL]
+    best: dict = {}
+
+    def keep(kind, o):
+        if kind not in best or _rank(o) > _rank(best[kind]):
+            best[kind] = o
+
+    for my_picks in singles + pairs:
+        if rnd in my_picks:
+            continue
+        ev = L.evaluate(me, rid, [], [], my_picks_out=tuple(my_picks), their_picks_out=(rnd,))
+        if ev is None:
+            continue
+        o = _offer(L, me, rid, [], [], ev, chart, my_picks=tuple(my_picks), their_picks=(rnd,))
+        if sum(L.pv.get(k, 0.0) for k in my_picks) >= PICK_FAIR * L.pv.get(rnd, 0.0) and \
+                o["my_gain"] > 0 and o["their_gain"] >= -o["_tol"]:
+            keep("picks", o)
+    for p in my_pool:
+        ev = L.evaluate(me, rid, [p], [], their_picks_out=(rnd,))
+        if ev is None:
+            continue
+        o = _offer(L, me, rid, [p], [], ev, chart, their_picks=(rnd,))
+        if _realistic(o):
+            keep("player", o)
+    have = float(L.R[me].get("faab", 0) or 0)
+    amt = FAAB_STEP
+    while amt <= have + 1e-9:
+        ev = L.evaluate(me, rid, [], [], their_picks_out=(rnd,), my_faab=amt)
+        if ev is not None:
+            o = _offer(L, me, rid, [], [], ev, chart, their_picks=(rnd,), my_faab=amt)
+            if o["my_gain"] > 0 and o["their_gain"] >= -o["_tol"]:
+                best["faab"] = o          # the smallest amount that works
+                break
+            if o["my_gain"] <= 0:
+                break                     # paying more only makes it worse for me
+        amt += FAAB_STEP
+    return best
+
+
+def pick_offers(L: League, me: int, rnd: int, chart: dict, context: dict, top: int = 3) -> list[dict]:
+    """Offers where I get a pick in round `rnd` (next season), best for me first,
+    one per team holding one (the best of _pick_options)."""
     found = []
     for rid, r in L.R.items():
         if rid == me or r["picks"].get(rnd, 0) < 1:
             continue
-        best = None
-        trials = [([], s) for s in singles + pairs] + [([p], ()) for p in my_pool]
-        for give, my_picks in trials:
-            if rnd in my_picks:
-                continue
-            ev = L.evaluate(me, rid, list(give), [], my_picks_out=tuple(my_picks), their_picks_out=(rnd,))
-            if ev is None:
-                continue
-            o = _offer(L, me, rid, list(give), [], ev, chart, my_picks=tuple(my_picks), their_picks=(rnd,))
-            if not give:
-                if sum(L.pv.get(k, 0.0) for k in my_picks) < PICK_FAIR * L.pv.get(rnd, 0.0):
-                    continue
-                if not (o["my_gain"] > 0 and o["their_gain"] >= -o["_tol"]):
-                    continue
-            elif not _realistic(o):
-                continue
-            if best is None or _rank(o) > _rank(best):
-                best = o
-        if best:
-            d = describe(L, me, rid, best, chart, context)
-            d["partner"] = {"roster": rid, "name": r["name"]}
-            # Ties on my gain: a team holding a spare pick there, then the side that gains more (likelier to say yes).
-            d["_score"] = (best["my_gain"], r["picks"].get(rnd, 0), best["their_gain"])
-            found.append(d)
+        opts = _pick_options(L, me, rid, rnd, chart)
+        if not opts:
+            continue
+        best = max(opts.values(), key=_rank)
+        d = describe(L, me, rid, best, chart, context)
+        d["partner"] = {"roster": rid, "name": r["name"]}
+        # Ties on my gain: a team holding a spare pick there, then the side that gains more (likelier to say yes).
+        d["_score"] = (best["my_gain"], r["picks"].get(rnd, 0), best["their_gain"])
+        found.append(d)
     found.sort(key=lambda d: tuple(-x for x in d["_score"]))
     for d in found:
         d.pop("_score")
     return found[:top]
+
+
+KIND_LABEL = {"faab": "FAAB", "picks": "a pick swap", "player": "a player"}
+
+
+def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: bool,
+              q: dict | None = None) -> dict:
+    """The Trades tab's "Get a pick" segment for one round of next season's draft (owner, 29 Nov:
+    "trades where the priority is a pick, not a player"; any round can be chosen): every team
+    holding that pick, with the cheapest fair way to get it from each (FAAB, a pick swap, a
+    player), cheapest for me first. `q` (reacquire_rounds) adds which keeper of mine needs it."""
+    nxt = L.u.get("next_season")
+    teams = []
+    for rid, r in sorted(L.R.items()):
+        if rid == me or r["picks"].get(rnd, 0) < 1:
+            continue
+        ct = context.get(rid, {})
+        row = {"roster": rid, "name": r["name"], "n": r["picks"].get(rnd, 0), "record": ct.get("record"),
+               "playoff_prob": round(ct.get("playoff_prob") or 0.0, 3), "options": []}
+        if open_:
+            opts = _pick_options(L, me, rid, rnd, chart)
+            for kind in ("faab", "picks", "player"):
+                if kind in opts:
+                    d = describe(L, me, rid, opts[kind], chart, context)
+                    d["kind"] = kind
+                    d["partner"] = {"roster": rid, "name": r["name"]}
+                    row["options"].append(d)
+            # Cheapest for me first: the most I keep (my gain), then the likelier yes (their gain).
+            row["options"].sort(key=lambda d: (-d["my_gain"], -d["their_gain"]))
+        teams.append(row)
+    teams.sort(key=lambda t: (not t["options"], -(t["options"][0]["my_gain"] if t["options"] else 0),
+                              -(t["options"][0]["their_gain"] if t["options"] else 0), -t["n"]))
+    o = KP.ordinal(rnd)
+    who = sorted((q or {}).get("players") or [], key=lambda p: -p["keeper_value"])
+    lines = [f"{p['name']} as {KP.article(o)} {o}-round keeper: {p['keeper_value']:+.1f} over the pick"
+             + (" (worth it)" if p["id"] in ((q or {}).get("keep") or []) and q.get("worth") else " (not worth it)")
+             for p in who]
+    best = next((t for t in teams if t["options"]), None)
+    held = sum(t["n"] for t in teams)
+    if not teams:
+        head = f"No other team holds a {nxt} {o}."
+    elif not open_:
+        head = (f"Trades are closed until the off-season; {held} {nxt} {o}{'s are' if held > 1 else ' is'} held by "
+                f"other teams. Sleeper reopens trading after the season, before keepers are due.")
+    elif best:
+        b0 = best["options"][0]
+        give = " + ".join(x["name"] for x in b0["give"]) or "nothing"
+        head = f"Cheapest: {give} to {best['name']} (you {b0['my_gain']:+.1f}, them {b0['their_gain']:+.1f})."
+    else:
+        head = f"No fair offer for a {nxt} {o} from what you have."
+    return {"round": rnd, "season": nxt, "label": f"{nxt} {o}", "pick_value": round(L.pv.get(rnd, 0.0), 1),
+            "worth": (q or {}).get("worth"), "keep": (q or {}).get("keep") or [], "players": who,
+            "cost": (q or {}).get("cost"), "lines": lines, "head": head, "teams": teams, "open": open_}
+
+
+def pick_hunts(L: League, me: int, reacq: list[dict], chart: dict, context: dict, open_: bool) -> dict:
+    """Every round of next season's draft another team holds; the default is the round a keeper
+    of mine needs (the worth-it one first), else none."""
+    rounds = sorted({rnd for rid, r in L.R.items() if rid != me for rnd, n in r["picks"].items() if n > 0})
+    by_q = {q["round"]: q for q in reacq}
+    out = {str(rnd): pick_hunt(L, me, rnd, chart, context, open_, by_q.get(rnd)) for rnd in rounds}
+    need = [q["round"] for q in sorted(reacq, key=lambda q: not q["worth"])]
+    notes = []
+    if (L.u.get("faab_per_dollar") or 0) <= 0:
+        notes.append("FAAB is worth about nothing to other teams this late by our values (no waiver pickup beats a "
+                     "roster by enough), so no FAAB offer clears their side; the offers use players.")
+    notes.append("A pick swap must give them about chart value (the league trades picks near the chart); two of your "
+                 "later picks usually cost you more than the one you get.")
+    return {"rounds": out, "default": need[0] if need else None, "need": need, "notes": notes}
 
 
 def deadline_note(u: dict) -> str:

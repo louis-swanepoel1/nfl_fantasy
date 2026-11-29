@@ -1394,6 +1394,40 @@ function renderAbout(b) {
 // Values are points over replacement: rest of this season plus next season's keeper value.
 const UNIT = "points over replacement";
 const tradeChart = { q: "", pos: "ALL", sort: "value", dir: -1, all: false };
+const pickHunt = { round: null };
+
+// "Get a pick" (board.trades.pick_hunt, trades.pick_hunt): choose any round of next season's draft;
+// each team holding it with the cheapest fair way to get it (FAAB, a pick swap, a player).
+const PH_KIND = { faab: "FAAB", picks: "Pick swap", player: "Player" };
+function pickHuntCard(H) {
+  const rounds = Object.values((H && H.rounds) || {}).filter(r => r && isNum(r.round)).sort((a, c) => a.round - c.round);
+  if (!rounds.length) return "";
+  const need = new Set((H.need || []).map(Number));
+  if (!rounds.some(r => r.round === pickHunt.round)) pickHunt.round = isNum(H.default) && rounds.some(r => r.round === H.default) ? H.default : null;
+  const opts = `<option value=""${pickHunt.round == null ? " selected" : ""}>Choose a round…</option>` + rounds.map(r =>
+    `<option value="${r.round}"${r.round === pickHunt.round ? " selected" : ""}>${esc(r.label || "Round " + r.round)}${need.has(r.round) ? " · a keeper needs it" : ""} (${r.teams.length} team${r.teams.length === 1 ? "" : "s"})</option>`).join("");
+  return `<section class="card" id="pick-hunt"><div class="ch"><h2>Get a pick</h2><span class="meta">${need.size ? "a keeper needs one" : "next season's draft"}</span></div>
+    <div class="tctl"><select id="ph-round" aria-label="Draft round">${opts}</select></div><div id="ph-body">${pickHuntBody(H)}</div>
+    ${(H.notes || []).length ? `<details class="plain"><summary>Why only these offers</summary>${H.notes.map(n => `<p class="meta">${esc(n)}</p>`).join("")}</details>` : ""}</section>`;
+}
+function pickHuntBody(H) {
+  const r = pickHunt.round == null ? null : (H.rounds || {})[String(pickHunt.round)];
+  if (!r) return `<p class="empty">Pick a round to see who holds it and what it would cost you.</p>`;
+  const lines = (r.lines || []).map(l => `<div class="meta">${esc(l)}</div>`).join("");
+  const rows = (r.teams || []).map((t, i) => {
+    const o = (t.options || [])[0];
+    const short = o ? (o.give || []).map(x => x.name).join(" + ") : "";
+    return `<details class="row noslot"><summary>
+        <span class="who"><span class="nm"><span class="n">${esc(t.name)}</span>${t.n > 1 ? chip(`holds ${t.n}`, "acc") : ""}</span>
+          <span class="meta">${t.record ? esc(t.record) + " · " : ""}${pct(t.playoff_prob)} playoffs${o ? ` · cheapest: ${esc(short)}` : ""}</span></span>
+        <span class="pts"><span class="v"><b class="${o ? gcls(o.my_gain) : ""}">${o ? plus(o.my_gain) : "–"}</b><small>${o ? "you · them " + plus(o.their_gain) : r.open ? "no fair offer" : "closed"}</small></span><span class="chev"></span></span></summary>
+      <div class="rowbody">${(t.options || []).map(x => `<h3>${esc(PH_KIND[x.kind] || "Offer")}</h3>${offerCard(x, false, true)}`).join("") || `<p class="empty">${r.open ? "Nothing you have makes a fair offer for it." : "Ask after the season, when trading reopens."}</p>`}</div></details>`;
+  }).join("");
+  const all = (r.teams || []).length, cut = 4;
+  const list = rows ? (all > cut ? rows.split("</details>").slice(0, cut).join("</details>") + "</details>"
+      + `<details class="plain"><summary>${all - cut} more team${all - cut === 1 ? "" : "s"}</summary><div class="list">${rows.split("</details>").slice(cut).join("</details>")}</div></details>` : rows) : "";
+  return `${lines}<div class="flag ${r.open ? "info" : "medium"}">${esc(r.head || "")}</div><div class="list">${list || `<p class="empty">No other team holds this pick.</p>`}</div>`;
+}
 const favChip = f => f === "you" ? chip("Leans to you", "good") : f === "them" ? chip("Leans to them", "warn") : f === "even" ? chip("Fair") : "";
 const gcls = x => !isNum(x) ? "" : x > 0.05 ? "pos-g" : x < -0.05 ? "neg" : "";
 
@@ -1458,7 +1492,13 @@ function renderTrades(T, b) {
         ${x.teams ? `<div class="meta">${esc(Array.isArray(x.teams) ? x.teams.join(" ↔ ") : x.teams)}</div>` : ""}
         ${x.summary ? `<div style="font-size:var(--fs-s)">${esc(x.summary)}</div>` : ""}</div>`).join("") : `<p class="empty">No trades in this league's history.</p>`);
 
-  el.innerHTML = lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
+  // Get a pick sits right under the search ("Find a trade player" leads the tab).
+  el.innerHTML = lead + `<div id="trade-tools-slot"></div>` + (T.engine ? "" : chartCard) + pickHuntCard(T.pick_hunt) + ideasCard + watch + (T.engine ? chartCard : "") + pastCard;
+  const phSel = el.querySelector("#ph-round");
+  if (phSel) phSel.onchange = () => {
+    pickHunt.round = phSel.value === "" ? null : +phSel.value;
+    el.querySelector("#ph-body").innerHTML = pickHuntBody(T.pick_hunt);
+  };
 
   if (chart.length) {
     const body = el.querySelector("#tc-body"), more = el.querySelector("#tc-more");
@@ -1531,7 +1571,7 @@ function tradeItem(x) {
 }
 
 // One offer (trades.py format): what changes hands, both sides' gains, who it leans to.
-function offerCard(o, idea) {
+function offerCard(o, idea, pickHunt) {
   if (!o) return "";
   const give = (o.give || []).filter(Boolean), get = (o.get || []).filter(Boolean);
   const hasPick = [...give, ...get].some(x => x.kind === "pick");
@@ -1540,7 +1580,7 @@ function offerCard(o, idea) {
       <div class="oh">${partner ? `<b style="overflow-wrap:anywhere">With ${esc(partner)}</b>` : `<span class="meta">${give.length} for ${get.length}</span>`}${favChip(o.favours)}</div>
       <div class="swap"><div><h3>You give</h3><ul>${give.map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div>
         <div><h3>You get</h3><ul>${get.map(tradeItem).join("") || '<li class="meta">nothing</li>'}</ul></div></div>
-      <div class="gline"><span>You <b class="${gcls(o.my_gain)}">${plus(o.my_gain)}</b></span><span>${partner ? esc(partner) : "Them"} <b class="${gcls(o.their_gain)}">${plus(o.their_gain)}</b></span>${hasPick ? chip("Needs a pick", "acc") : ""}</div>
+      <div class="gline"><span>You <b class="${gcls(o.my_gain)}">${plus(o.my_gain)}</b></span><span>${partner ? esc(partner) : "Them"} <b class="${gcls(o.their_gain)}">${plus(o.their_gain)}</b></span>${hasPick && !pickHunt ? chip("Needs a pick", "acc") : ""}</div>
       ${o.why ? `<p class="why">${esc(o.why)}</p>` : ""}</div>`;
 }
 
@@ -1917,6 +1957,8 @@ function renderTradeTools(T, b) {
   const wrap = document.createElement("div");
   wrap.id = "trade-tools";
   wrap.innerHTML = searchCard + sugCard + anaCard;
+  const ph = document.getElementById("pick-hunt");          // Get a pick: under the search
+  if (ph) wrap.querySelector("#trade-suggest").before(ph);
   host.replaceWith(wrap);
 
   // Search behaviour: suggestions as you type, then the chosen player's values and offers.

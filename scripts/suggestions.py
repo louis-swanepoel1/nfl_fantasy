@@ -582,7 +582,8 @@ def trades_keeper_pick(b: dict) -> list[dict]:
         offer = next(iter(q.get("offers") or []), None)
         why = (f"{short(kept[0]['name'])} as {an} {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick; "
                f"{an} {o} costs about {q.get('cost', 0):.1f} ({q.get('holders_text')})"
-               + (f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else ""))
+               + (f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else "")
+               + ("; every team's options are under Get a pick" if (b.get("trades") or {}).get("pick_hunt") else ""))
         T = b.get("trades") or {}
         open_ = T.get("deadline_week") and b.get("week") is not None and b["week"] <= T["deadline_week"]
         pr = 1 if open_ else 2

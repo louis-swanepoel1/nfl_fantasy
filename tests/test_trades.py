@@ -65,8 +65,8 @@ def universe():
 
 
 CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks",
-            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "deadline_utc",
-            "accept_by_utc"}
+            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt",
+            "deadline_utc", "accept_by_utc"}
 CHART_KEYS = {"id", "name", "pos", "team", "owner_roster", "owner_name", "value", "ros_value", "keeper_value",
               "keep_round", "keepable", "trend", "why"}
 OFFER_KEYS = {"give", "get", "my_gain", "my_ros", "my_keeper", "their_gain", "their_ros", "their_keeper",
@@ -287,6 +287,44 @@ class Reacquire(unittest.TestCase):
             self.assertIn(o["partner"]["roster"], (10, 3))
             if all(x["kind"] == "pick" for x in o["give"]):   # pick for pick: about chart value
                 self.assertGreaterEqual(sum(60.0 / x["round"] for x in o["give"]), T.PICK_FAIR * 10.0)
+
+    def test_pick_hunt_any_round(self):
+        """Owner, 29 Nov: a segment for trades where the priority is a pick, and any pick can be chosen.
+        Every round another team holds is there; the default is the round my keeper needs; each
+        holder gets its cheapest fair offer per currency (FAAB, picks, a player)."""
+        b = build(no_sixth())
+        h = b["pick_hunt"]
+        self.assertEqual(h["default"], 6)
+        self.assertEqual(set(h["rounds"]), {str(r) for r in range(1, 14)})     # not just the needed one
+        six = h["rounds"]["6"]
+        self.assertEqual({t["name"] for t in six["teams"]}, {"Skattle Ranch", "Contender"})
+        self.assertIn("My RB1 as a 6th-round keeper", six["lines"][0])
+        for t in six["teams"]:
+            kinds = [o["kind"] for o in t["options"]]
+            self.assertEqual(len(kinds), len(set(kinds)))                     # one per currency
+            gains = [o["my_gain"] for o in t["options"]]
+            self.assertEqual(gains, sorted(gains, reverse=True))              # cheapest for me first
+            for o in t["options"]:
+                self.assertTrue(any(x["kind"] == "pick" and x["round"] == 6 for x in o["get"]))
+                self.assertGreater(o["my_gain"], 0)
+                if o["kind"] == "faab":
+                    self.assertTrue(all(x["kind"] == "faab" for x in o["give"]))
+                    self.assertEqual(o["give"][0]["amount"] % T.FAAB_STEP, 0)
+        self.assertTrue(six["head"].startswith("Cheapest:"))
+        # A round nobody needs is still there, with no keeper lines.
+        self.assertEqual(h["rounds"]["3"]["lines"], [])
+        self.assertTrue(h["rounds"]["3"]["teams"])
+        # No keeper needs a pick: still every round, no default.
+        self.assertIsNone(build()["pick_hunt"]["default"])
+
+    def test_pick_hunt_after_the_deadline(self):
+        u = no_sixth()
+        u["week"] = 13
+        b = build(u)
+        six = b["pick_hunt"]["rounds"]["6"]
+        self.assertFalse(six["open"])
+        self.assertTrue(all(not t["options"] for t in six["teams"]))
+        self.assertIn("off-season", six["head"])
 
     def test_not_suggested_when_the_pick_costs_more(self):
         # Keeper surplus 2 (par 12 vs a 10-point pick), but the league pays 1.5x for picks: cost 15.
