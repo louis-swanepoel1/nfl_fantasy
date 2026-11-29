@@ -1,9 +1,9 @@
 {
- "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. On: QB and DEF (pass own_model.switch_verdict) and TE (owner override, see owner_overrides). Rule and evidence: reports/own_model.md.",
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. On: QB and DEF (pass own_model.switch_verdict), TE (owner override, 26 Nov; passes the rule too since the expert ranks) and WR (passes the rule since the expert ranks, +1.1% vs the matrix, z 3.5; owner turned it on 29 Nov 2026). Rule and evidence: reports/own_model.md.",
  "positions": {
   "QB": true,
   "RB": false,
-  "WR": false,
+  "WR": true,
   "TE": true,
   "K": false,
   "DEF": true

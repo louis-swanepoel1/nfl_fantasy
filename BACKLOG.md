@@ -107,6 +107,7 @@ Broken into tasks:
   - Big seasons moved only a little: the over-performers' late residual fell 5.8 → 5.5, and JSN and Puka didn't move up.
   - Next Gen Stats added nothing. Route share is dormant until 2026 participation is published.
   - The ledger now records the live ranks and trending adds. The Wayback Machine is blocked here and wasn't needed.
+- [x] **Switch WR to our own model (owner, 29 Nov):** "Yes, switch to our own model". WR passes `switch_verdict` since the expert ranks; `data/own_switch.json` WR on.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
