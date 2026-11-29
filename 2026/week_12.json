@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-29T08:23:59Z",
+ "last_build": "2026-11-29T08:40:10Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -173,7 +173,7 @@
    "opp": "ARI",
    "p_play": 0.97,
    "pos": "QB",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 3.3,
     "p50": 17.7,
@@ -253,7 +253,7 @@
    "opp": "NE",
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 3.2,
     "p50": 10.9,
@@ -321,7 +321,7 @@
    "opp": "NYG",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 2.9,
     "p50": 9.2,
@@ -342,7 +342,7 @@
    "opp": "SEA",
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -409,7 +409,7 @@
    "opp": "CIN",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 3.9,
     "p50": 10.7,
@@ -483,7 +483,7 @@
    "opp": "ARI",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 2.5,
     "p50": 8.5,
@@ -511,7 +511,7 @@
    "opp": "NO",
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 5.1,
     "p50": 13.0,
@@ -551,7 +551,7 @@
    "opp": "TEN",
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 3.2,
     "p50": 9.7,
@@ -628,7 +628,7 @@
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-29T08:23:59Z",
+   "published_at": "2026-11-29T08:40:10Z",
    "range": {
     "p10": 0.7,
     "p50": 8.1,
@@ -641,6 +641,6 @@
   }
  },
  "season": 2026,
- "updates": 32,
+ "updates": 33,
  "week": 12
 }
