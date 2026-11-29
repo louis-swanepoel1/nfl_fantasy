@@ -205,16 +205,29 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     return inputs
 
 
+def write_signals(path: Path, board: dict, signals: dict | None) -> None:
+    """data/signals.json: this build's live ECR and trending adds (git-ignored; the ledger step reads it)."""
+    s = signals or {}
+    if not (s.get("ecr") or s.get("trending")):
+        return
+    keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at")
+    path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
+                                **{k: s.get(k) for k in keep}}, separators=(",", ":")))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", type=int)
     ap.add_argument("--replay", type=int, help="replay a past week with pre-kickoff data")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    board = build_board(gather(week=args.week, replay=args.replay))
+    inputs = gather(week=args.week, replay=args.replay)
+    board = build_board(inputs)
     out = args.out or ROOT / "data" / ("board.json" if not args.replay else f"replay_week{args.replay}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(board, indent=1))
+    if not args.replay:   # live-only signals for the prediction ledger (ledger.update_signals)
+        write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: "
           f"Week {board['week']}, {len(board['players'])} players")
 

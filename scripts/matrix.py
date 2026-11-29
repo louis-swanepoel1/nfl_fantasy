@@ -1075,7 +1075,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         if switched:
             # Scored rolling-origin without the TE script layer, so it doesn't apply. The QB-downgrade
             # layer (TE's side too) is inside own_model.predict for RB/WR/TE (own_model.QB_LAYER_POS).
-            m_ = own_models.model(r["pos"])
+            m_ = own_models.model_for(r)
             v, intercept = om_v, round(m_["beta"][0], 2) if m_ else 0.0
             # The board's usual factor labels where own_model reuses a matrix factor.
             contrib = [{**c, "label": LABELS.get(c["factor"], c.get("label") or c["factor"])}

@@ -101,7 +101,12 @@ Broken into tasks:
   - **A decided week works both ways (owner, 28 Nov):** won or lost, this-week-only moves are left out. The League line uses the live odds, so a decided week is never called a must-win.
   - **No flip-flopping.** The plan suggested dropping the Browns for Strange, I did it, and now it suggests claiming the Browns again (fallback stack). Never suggest re-adding a player I dropped this week, and keep suggestions consistent with each other.
   - **Lineup advice must read clearly.** "Start Etienne over Warren" and "Start Strange over McConkey" pair players of different positions, and "Close call at TE: Strange or Warren" then contradicts it. Say it directly and concisely: which players to start, which to bench, and the slot when it matters.
-- [ ] **Research: the stats behind big seasons (owner: yes, after the feedback above).** Dated FantasyPros ranks (DynastyProcess archive 2020–24 weekly, preseason to 2025) as a factor; Next Gen Stats (separation, air-yard share, YAC over expected) as challengers; route share from participation 2021–25 (live only once 2026 is published); save the live ranks and trending adds in the ledger every build; try the Wayback Machine for 2026 preseason ranks.
+- [x] **Research: the stats behind big seasons (owner: yes, after the feedback above).** Done 29 Nov (`reports/research_2026_11_29.md`).
+  - Dated FantasyPros ranks were adopted at RB/WR/TE: +1.5% / +1.3% / +0.9%, on the 2-SE path. DynastyProcess's archive plus its live file's git history cover 2020–26.
+  - Our model vs Sleeper went from +1.3% to +2.2%. WR and TE now pass the switch rule.
+  - Big seasons moved only a little: the over-performers' late residual fell 5.8 → 5.5, and JSN and Puka didn't move up.
+  - Next Gen Stats added nothing. Route share is dormant until 2026 participation is published.
+  - The ledger now records the live ranks and trending adds. The Wayback Machine is blocked here and wasn't needed.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
@@ -122,6 +127,8 @@ Broken into tasks:
 | 2026-11-28 | big_top | RB -0.04% (-0.5) / WR -0.03% (-0.7) / TE -0.05% (-0.6) | RB -0.08% (-0.4) / WR +0.11% (+0.8) / TE -0.34% (-1.1) | RB -0.01% (-0.1) / WR +0.12% (+1.1) / TE -0.13% (-0.7) | weeks 10; events z: qb_change 0.45 teammate_out -0.05 returner -0.04 new_team -0.26; late over 1.05 under 1.35 | adopt RB,WR |
 | 2026-11-28 | big_calib_max15 | RB -0.35% (-2.9) / WR -0.18% (-1.9) / TE -0.01% (-0.4) | RB -0.54% (-1.4) / WR +0.01% (+0.0) / TE +0.00% (+0.0) | RB +0.14% (+0.6) / WR +0.14% (+0.6) / TE -0.03% (-0.4) | weeks 10; events z: qb_change 0.25 teammate_out -1.5 returner 0.32 new_team -0.69; late over 6.65 under -3.07 | no |
 | 2026-11-28 | big_tier_offsets | RB -0.20% (-3.0) / WR -0.11% (-1.7) / TE -0.27% (-1.9) | RB -0.20% (-1.3) / WR -0.05% (-0.2) / TE -0.29% (-0.7) | RB -0.22% (-1.6) / WR -0.01% (-0.1) / TE -0.08% (-0.3) | weeks 10; events z: qb_change -1.5 teammate_out -2.92 returner -1.01 new_team -0.59; late over 0.04 under 0.19 | no |
+| 2026-11-29 | ecr_remove | RB -1.55% (-5.0) / WR -1.31% (-5.7) / TE -0.95% (-3.6) | RB -1.70% (-2.2) / WR -0.50% (-0.9) / TE -1.04% (-1.3) | RB -1.37% (-1.9) / WR -0.67% (-1.1) / TE +0.64% (+0.9) | weeks 10; events z: qb_change -2.87 teammate_out -4.57 returner -1.67 new_team -5.11; late over -2.94 under 0.55 | no |
+| 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 
 ## 3. Research queue (run weekly)
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
@@ -134,6 +141,14 @@ Broken into tasks:
 - [ ] **Same gap seen from Sleeper's side** (`reports/te_totals.md`): when Sleeper is 3+ points above us, we run low at every position (only 35–41% score under our median). Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
   - **Run 28 Nov 2026:** it isn't shrinkage. Our median is calibrated at the top, high-usage players included. All 13 variants were dropped.
   - The gap is information we lack. Next: a dated free source for roles and news (FantasyPros weekly ECR history, if one exists), and route share once it's published point-in-time.
+  - **Run 29 Nov 2026:** dated expert ranks were adopted (RB/WR/TE). Sleeper-gap rows gained RB +3.4%, WR +2.7% and TE +0.9%. The over-performers' late residual fell only 5.8 → 5.5, and the stars at the very top (JSN, Puka) didn't move. What's left is the information about how high a star can go; no free dated source for it is known.
+  - Follow-ups:
+    - The owner decides whether WR switches to our model: it passes `switch_verdict` now, +1.1% vs the matrix.
+    - Test the ranks in the matrix's own designs too (the benchmark).
+    - TE YAC over expected (NGS, +0.32%, z 2.1 on top of the ranks) is a challenger candidate.
+    - Re-test route share when nflverse publishes 2026 participation (`route_share.py available`).
+    - Test trending adds once a season is recorded in the ledger.
+    - Each off-season, refresh `data/training/ecr_hist.json.gz` from the archive and the live file's git history (`ecr_hist.py pack`).
 - [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
   - college production: dominator rating, breakout age, yards per route run;
   - athletic testing: nflverse combine data;

@@ -1,4 +1,5 @@
 """Offline tests for the prediction ledger (scripts/ledger.py)."""
+import math
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,54 @@ class Ledger(unittest.TestCase):
             self.assertTrue(rec["decisions"]["frozen"])
             # The lineup published before the first lock stands; post-lock builds can't change it.
             self.assertEqual(rec["decisions"]["lineup"], [{"slot": "WR", "player_id": "a"}])
+
+    def test_signals_record_each_scrape_once_with_when_we_saw_it(self):
+        sig = {"season": 2026, "week": 13, "experts_date": "2026-11-27", "experts_fetched_at": "2026-11-27T09:00:00Z",
+               "ecr": {"a": {"pos": "WR", "wk": 3.5, "ros": 6.0}, "DAL": {"pos": "DEF", "wk": 2.0}},
+               "trending": {"a": 120}, "trending_fetched_at": "2026-11-27T09:01:00Z"}
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update_signals(sig, Path(d), now=at("2026-11-27T09:10:00Z"))
+            later = dict(sig, ecr={"a": {"pos": "WR", "wk": 99.0, "ros": 99.0}}, trending={"a": 300},
+                         trending_fetched_at="2026-11-28T09:01:00Z")
+            rec = ledger.update_signals(later, Path(d), now=at("2026-11-28T09:10:00Z"))
+            ledger.update_signals(later, Path(d), now=at("2026-11-28T12:10:00Z"))   # same fetch: no new snapshot
+            rec = ledger.load_signals(Path(d), 2026, 13)
+            s = rec["ecr"]["2026-11-27"]
+            self.assertEqual(s["first_seen"], "2026-11-27T09:10:00Z")    # the first copy stands
+            self.assertEqual(s["ranks"]["a"], ["WR", 3.5, 6.0])
+            self.assertEqual([t["adds"]["a"] for t in rec["trending"]], [120, 300])
+            self.assertEqual(rec["updates"], 3)
+            # Usable only for games after the scrape's date and after we first saw it.
+            self.assertEqual(ledger.ecr_before(rec, "2026-11-30T18:00:00Z")["a"], ["WR", 3.5, 6.0])
+            self.assertEqual(ledger.ecr_before(rec, "2026-11-27T01:00:00Z"), {})   # Thanksgiving: too early
+
+    def test_main_records_signals_next_to_the_board(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            b = Path(d) / "board.json"
+            b.write_text(json.dumps(board(10.0, 12.0)))
+            (Path(d) / ledger.SIGNALS_FILE).write_text(json.dumps(
+                {"season": 2026, "week": 12, "experts_date": "2026-11-20", "ecr": {"a": {"pos": "WR", "wk": 1.0}}}))
+            argv = sys.argv
+            sys.argv = ["ledger.py", "update", str(b), str(Path(d) / "led")]
+            try:
+                ledger.main()
+            finally:
+                sys.argv = argv
+            self.assertIn("2026-11-20", ledger.load_signals(Path(d) / "led", 2026, 12)["ecr"])
+
+    def test_provider_reads_recorded_scrapes(self):
+        import ecr_hist
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update_signals({"season": 2026, "week": 14, "experts_date": "2026-12-04",
+                                   "ecr": {"x1": {"pos": "WR", "wk": 2.0}, "x2": {"pos": "WR", "wk": 1.0}}},
+                                  Path(d), now=at("2026-12-04T09:00:00Z"))
+            e = ecr_hist.provider(cache_dir=Path(d) / "nocache", ledger_dir=Path(d))
+            if e is None:
+                self.skipTest("no committed ECR history")
+            f = e.features("x1", "WR", 2026, "2026-12-06")
+            self.assertAlmostEqual(f["ecr_wk_l"], math.log(2))
+            self.assertIn("ledger 2026-12-04", e.sources)
 
     def test_missing_week_is_none(self):
         with tempfile.TemporaryDirectory() as d:

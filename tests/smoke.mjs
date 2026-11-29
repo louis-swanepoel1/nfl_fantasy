@@ -143,9 +143,10 @@ try {
             closeCall: e.classList.contains("close-call") };
         }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);
         for (const x of bad) fail.push(`${scheme}/week: played ${x.name} still shows ${x.chips.join(", ") || (x.small ? "a small line under his score" : "a close call")}`);
+        // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
         const adv = await page.$$eval("#week #sugg-week details.sg, #week .item", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
-        for (const t of adv) for (const n of names) if (new RegExp(`\\b${n}\\b`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
+        for (const t of adv) for (const n of names) if (new RegExp(`(?<![\\w'-])${n}(?![\\w'-])`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       // The review is last week's: its heading must say which week (owner, 28 Nov).

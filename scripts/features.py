@@ -22,7 +22,7 @@ import json
 import statistics
 import time
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sources import NFLVERSE, Fetcher, _get, kickoff_utc, num
 
@@ -183,19 +183,32 @@ def live_signals(f: Fetcher) -> dict:
     weeks and get no weight in the matrix. Shown next to our numbers:
       - FantasyPros consensus ranks (weekly, rest of season, dynasty) via DynastyProcess
       - Sleeper trending adds: how many Sleeper users added a player in the last 24 hours
+    Both are also recorded each build in the prediction ledger (`ecr`: numeric weekly and ROS
+    ranks of every ranked player, with the scrape date and fetch time; trending with its fetch
+    time), so later seasons can test them point-in-time (scripts/ledger.py update_signals).
     """
-    out = {"experts": {}, "trending": {}, "experts_date": None}
+    out = {"experts": {}, "trending": {}, "experts_date": None, "ecr": {}, "experts_fetched_at": None,
+           "trending_fetched_at": None}
     try:
         ids = f._csv(None, "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv",
                      max_age=24 * 3600, keep=("fantasypros_id", "sleeper_id"))
         fp_to_sleeper = {r["fantasypros_id"]: r["sleeper_id"] for r in ids
                          if r["fantasypros_id"] not in ("", "NA") and r["sleeper_id"] not in ("", "NA")}
-        rows = f._csv("FantasyPros consensus ranks (DynastyProcess)", ECR_URL, max_age=12 * 3600,
-                      keep=("page_type", "id", "pos", "ecr", "scrape_date"))
+        label = "FantasyPros consensus ranks (DynastyProcess)"
+        rows = f._csv(label, ECR_URL, max_age=12 * 3600,
+                      keep=("page_type", "id", "pos", "ecr", "scrape_date", "team"))
+        out["experts_fetched_at"] = (f.refreshed.get(label) or {}).get("fetched_at")
         for r in rows:
-            sid = fp_to_sleeper.get(r["id"])
             kind = r["page_type"].split("-")[0]
-            if not sid or kind not in ("weekly", "redraft", "dynasty") or r["page_type"].endswith(("overall", "op", "idp")):
+            if kind not in ("weekly", "redraft", "dynasty") or r["page_type"].endswith(("overall", "op", "idp")):
+                continue
+            # The numeric record (weekly and ROS, defenses by team) for the ledger.
+            pid = (ecr_team(r.get("team")) if r["pos"] in ("DST", "DEF") else fp_to_sleeper.get(r["id"]))
+            if pid and kind in ("weekly", "redraft") and num(r["ecr"], None) is not None:
+                e = out["ecr"].setdefault(pid, {"pos": "DEF" if r["pos"] == "DST" else r["pos"]})
+                e["wk" if kind == "weekly" else "ros"] = num(r["ecr"])
+            sid = fp_to_sleeper.get(r["id"])
+            if not sid:
                 continue
             out["experts"].setdefault(sid, {})[{"redraft": "ros"}.get(kind, kind)] = f"{r['pos']}{round(num(r['ecr']))}"
             out["experts_date"] = r["scrape_date"]
@@ -204,9 +217,19 @@ def live_signals(f: Fetcher) -> dict:
     try:
         for r in f.sleeper("/players/nfl/trending/add?lookback_hours=24&limit=300"):
             out["trending"][r["player_id"]] = r["count"]
+        out["trending_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except Exception:  # noqa: BLE001
         pass
     return out
+
+
+# FantasyPros team codes -> Sleeper's defense ids
+_FP_TEAM = {"JAC": "JAX", "LA": "LAR", "WSH": "WAS", "OAK": "LV", "LVR": "LV"}
+
+
+def ecr_team(t: str | None) -> str | None:
+    t = (t or "").upper()
+    return _FP_TEAM.get(t, t) or None
 
 
 def rest_days(game: dict, home: bool) -> float | None:

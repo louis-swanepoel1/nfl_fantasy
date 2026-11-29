@@ -76,10 +76,18 @@ _TR_RB = ["om_b_snap_step", "om_b_step", "om_b_kal", "om_b_eff", "om_b_kalo", "o
 _TR_WR = ["om_b_snap_step", "om_b_kalo", "om_b_kalo_ad", "om_b_new_ramp", "om_b_rook_ramp",
           "om_t_pass_rate", "om_t_pass_rate_x", "om_t_form_hot", "om_t_form_hot_x"]
 _TR_TE = ["om_b_snap_step"]
+# FantasyPros expert ranks, dated (research 29 Nov 2026, reports/research_2026_11_29.md; scripts/ecr_hist.py):
+# weekly (log rank, its square, 1/rank, unranked), rest of season (the same) and preseason (log rank,
+# unranked, faded by games played). Adopted on the 2-SE path, the set per position chosen rolling-origin:
+# RB/WR all three, TE weekly. A row without a usable scrape runs on the model without them (NEEDS).
+_ECR_WK = ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na"]
+_ECR_ROS = ["ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na"]
+_ECR_PRE = ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade"]
+_ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB,
-    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR,
-    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR,
+    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE + _ECR_WK,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
@@ -99,7 +107,16 @@ LABELS = {
     "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
     "def_nq_late": "Opponent's new starter is a career backup",
+    "ecr_wk_l": "Expert rank this week (log)", "ecr_wk_l2": "Expert rank this week (log, squared)",
+    "ecr_wk_inv": "Expert rank this week (1/rank)", "ecr_wk_na": "Not in this week's expert ranks",
+    "ecr_ros_l": "Expert rest-of-season rank (log)", "ecr_ros_l2": "Expert rest-of-season rank (log, squared)",
+    "ecr_ros_inv": "Expert rest-of-season rank (1/rank)", "ecr_ros_na": "Not in the rest-of-season ranks",
+    "ecr_pre_l": "Preseason expert rank (log)", "ecr_pre_na": "Not in the preseason ranks",
+    "ecr_pre_fade": "Preseason expert rank, fading with games",
 }
+# Inputs a row must have for the model that uses them; without them (no dated scrape) the row is
+# predicted by the same model fitted without those inputs, and never trains the one with them.
+NEEDS = frozenset(_ECR)
 # Defaults when a value is missing (never a Sleeper fallback).
 DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0}
 # Fill chains: a missing input takes the first present one (all ours).
@@ -242,6 +259,7 @@ class History:
                     self.extra.setdefault((g, int(s), int(r["week"])), {})["snap"] = _num(r.get("offense_pct"))
         self.team_games = defaultdict(list)  # (team, season) -> sorted weeks with a game
         self.opp: dict = {}                  # (team, season, week) -> opponent
+        self.gameday: dict = {}              # (team, season, week) -> game date (ET, YYYY-MM-DD)
         for g in schedule or []:
             if g.get("game_type", "REG") != "REG":
                 continue
@@ -250,6 +268,8 @@ class History:
                 self.team_games[(t, s)].append(w)
             self.opp[(g["home_team"], s, w)] = g["away_team"]
             self.opp[(g["away_team"], s, w)] = g["home_team"]
+            if g.get("gameday"):
+                self.gameday[(g["home_team"], s, w)] = self.gameday[(g["away_team"], s, w)] = g["gameday"]
         for v in self.team_games.values():
             v.sort()
         self.draft = draft or {}
@@ -733,8 +753,8 @@ _TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "o
           "om_b_new_ramp", "om_b_rook_ramp"]
 _LEVEL = ["om_pl", "om_car", "om_o16", "om_ppo", "om_rel", "om_pl_rel", "om_top", "om_hiue"]
 _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (def_fields)
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB)
-FIELDS_VERSION = 8   # bump when a field's definition changes (offline caches key on it)
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR)
+FIELDS_VERSION = 9   # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -847,7 +867,49 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
     for r in rows:
         r.pop("_f", None)
         r.pop("_g", None)
+    add_ecr(rows, hist)
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Expert ranks (scripts/ecr_hist.py): point-in-time, the latest scrape dated before his game's date
+# ---------------------------------------------------------------------------
+_ECR_SRC = None
+
+
+def ecr_source():
+    """The build's ECR lookups (ecr_hist.provider: committed history + ledger + live file), loaded
+    once; False when unavailable (the rows then carry no ranks and the model runs without them)."""
+    global _ECR_SRC
+    if _ECR_SRC is None:
+        try:
+            import ecr_hist
+            _ECR_SRC = ecr_hist.provider() or False
+        except Exception:  # noqa: BLE001
+            _ECR_SRC = False
+    return _ECR_SRC
+
+
+def set_ecr_source(src) -> None:
+    """Tests and offline tools: use these lookups (None reloads, False disables)."""
+    global _ECR_SRC
+    _ECR_SRC = src
+
+
+def add_ecr(rows: list[dict], hist: "History | None" = None, src=None) -> int:
+    """ECR fields on RB/WR/TE rows (None when no usable scrape). Returns the rows given ranks."""
+    src = src if src is not None else ecr_source()
+    n = 0
+    for r in rows:
+        if r.get("pos") not in SKILL:
+            continue
+        day = (hist.gameday.get((r.get("team"), r["season"], r["week"])) if hist is not None else None) \
+            or r.get("gameday")
+        f = src.features(r.get("sleeper_id"), r["pos"], r["season"], day, _num(r.get("om_g"))) \
+            if (src and day) else dict.fromkeys(_ECR)
+        r.update({k: f.get(k) for k in _ECR})
+        n += f.get("ecr_wk_l") is not None
+    return n
 
 
 # Defense vs a new starting QB, by tier (research 28 Nov 2026, reports/research_2026_11_28.md,
@@ -949,6 +1011,8 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
         if any(_missing(r) for r in rs):
             add_fields(rs, hist, gsis_of)
             n += 1
+        elif any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
+            add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
     return n
 
 
@@ -1006,7 +1070,9 @@ def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None
     only games he played. Then median offsets per projection bin (this season and last)."""
     from model import wls
     names = list(names or FEATURES[pos])
-    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None]
+    need = [n for n in names if n in NEEDS]
+    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None
+            and all(r.get(n) is not None for n in need)]
     if len(data) < 30:
         return {}
     xs = [vector(r, names) for r in data]
@@ -1111,13 +1177,23 @@ class OwnModels:
         self.current = current
         self.fitted: dict[str, dict] = {}
 
-    def model(self, pos: str) -> dict:
-        if pos not in self.fitted:
-            self.fitted[pos] = fit(self.rows, pos, self.current) if pos in FEATURES else {}
-        return self.fitted[pos]
+    def model(self, pos: str, without_needs: bool = False) -> dict:
+        key = (pos, without_needs)
+        if key not in self.fitted:
+            names = [n for n in FEATURES.get(pos, []) if not (without_needs and n in NEEDS)]
+            self.fitted[key] = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
+        return self.fitted[key]
+
+    def model_for(self, r: dict) -> dict:
+        """The model a row runs on: without the NEEDS inputs when the row lacks one (no dated expert
+        ranks), or when the model with them couldn't be fitted (no ranked training rows)."""
+        pos = r.get("pos")
+        lacks = any(r.get(n) is None for n in FEATURES.get(pos, []) if n in NEEDS)
+        m = {} if lacks else self.model(pos)
+        return m or self.model(pos, without_needs=True)
 
     def predict(self, r: dict) -> tuple[float | None, list[dict]]:
-        return predict(self.model(r.get("pos")), clean_row(r))
+        return predict(self.model_for(r), clean_row(r))
 
     def mean_value(self, r: dict) -> float | None:
         """Before the median offset (for sums: team totals, rest of season); the QB layer's

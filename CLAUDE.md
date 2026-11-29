@@ -32,9 +32,14 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 - **Our own model is the one we develop:** `scripts/own_model.py`, no Sleeper input.
   - The decision matrix that uses Sleeper's projection (`scripts/matrix.py`) is a benchmark, like Sleeper's projection itself.
   - A position moves to our own model when it passes `own_model.switch_verdict`, or on a written owner override in `data/own_switch.json`.
-  - Today QB and DEF are switched by the rule and TE by override. RB, WR and K stay on the matrix; WR is the next candidate.
+  - Today QB and DEF are switched by the rule and TE by override. RB, WR and K stay on the matrix. Since the expert ranks (29 Nov), WR and TE pass the rule too (WR +1.1% vs the matrix, z 3.5); WR moves only when the owner turns it on. RB is −1.2% behind.
   - Where Sleeper's projection is 3+ points above ours, only ~36–41% score under our median at TE, WR and RB alike (`reports/te_totals.md`): an input gap at every position, not a TE one. TE-only component changes tested worse.
   - It isn't shrinkage (28 Nov 2026, `reports/research_2026_11_28.md`): our median is calibrated at the top of the range, high-usage players included. Weaker shrinkage, tiered or top-range offsets and level inputs (13 variants) were dropped. The gap is information we lack (news, roles, preseason expectations).
+  - **Expert ranks are an input** (29 Nov 2026, `reports/research_2026_11_29.md`, `scripts/ecr_hist.py`): FantasyPros weekly, rest-of-season and preseason rank within position, from the latest scrape dated before his game's date. Weekly is the one that counts; the week's-first-kickoff version is much weaker, so freshness matters.
+    - RB and WR use all three, TE weekly (chosen rolling-origin). Gain over 2021–26: RB +1.5%, WR +1.3%, TE +0.9% (z 3.6–5.7, 2-SE path, every season level or better). Our model vs Sleeper went from +1.3% to +2.2%.
+    - QB, K and DEF gained nothing; no ranks there. A row with no usable scrape runs on the model without them (`own_model.NEEDS`).
+    - Big seasons: the over-performers' late residual falls only 5.8 → 5.5. JSN and Puka don't move up. Most of that gap is still unexplained.
+    - Next Gen Stats (separation, air-yard share, YAC over expected, rush yards over expected) and route share (participation, 2021–25) added nothing on top. Route share is dormant until nflverse publishes 2026 participation (`route_share.py available`).
   - **DEF vs a new starter:** a career backup or late pick (under 16 starts, pick 101+ or undrafted) making his first start for the opponent adds about +1.8 DEF points (`def_nq_late`, own_model DEF input; ex post +1.9, INTs z 3.1). High picks and veterans add nothing.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
@@ -94,8 +99,9 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Sleeper API** (`/v1`, read-only, no key): league, rosters, users, matchups, transactions, brackets, players (at most once a day), trending adds. Also its unofficial projections and stat lines.
   - Every live build refetches the coming week's projection files (news moves them) and takes Sleeper's current injury statuses from the player objects inside (`actuals.live_statuses`, `Fetcher.status_overlay`), so news and inactives don't wait for the daily player file. For every player, the more serious of the nflverse report and Sleeper's status counts (`matrix.merge_live_report`: Questionable on Friday, inactive on Sunday).
 - **nflverse:** weekly player and team stats, snap counts, injury reports, depth charts, schedules and lines, play-by-play.
-- **Others:** PFR advanced stats, ffopportunity expected points, DynastyProcess ID map and FantasyPros ranks, Open-Meteo weather.
-- **Point-in-time or nothing.** A feature that can't be dated isn't fitted. Expert ranks and trending adds are display only.
+- **Others:** PFR advanced stats, ffopportunity expected points, DynastyProcess ID map and FantasyPros ranks, Open-Meteo weather, nflverse Next Gen Stats and participation (tested, not inputs).
+  - **FantasyPros rank history:** DynastyProcess's archive (`db_fpecr.csv.gz`, to Aug 2025) plus the git history of its `db_fpecr_latest.csv` (each weekly version dated by the later of its scrape and its commit) cover 2020–26. Packed in `data/training/ecr_hist.json.gz`; refresh it each season with `ecr_hist.py pack`. Live builds add the scrapes the ledger recorded and the current file.
+- **Point-in-time or nothing.** A feature that can't be dated isn't fitted. Expert ranks are dated by scrape (strictly before the game's date); trending adds are display only and recorded in the ledger until they can be tested.
 - **Times:** store kickoffs in UTC, show them in SAST (Africa/Johannesburg).
 
 ## Page (one static `index.html` reading `data/board.json` on GitHub Pages)
@@ -155,7 +161,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - **Team-news builds** start after inactives (kickoff − 90 min) and finish before kickoff. GitHub starts scheduled runs 5–160 minutes late and skips many, so each window (Sun 18:00, 21:05/21:25, SNF, MNF, TNF, and 2026's Saturday and Christmas games) has a cron every 15 minutes; a gate job (`scripts/ci_gate.py`) lets the first in time build and stops the rest.
   - Those builds take the fast path (`FAST_BUILD=1`: the weekly wrap from the cache): a 4–7.5-minute job. The wrap is rebuilt at most daily until 3 days after the week's last game, then kept.
   - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000).
-- **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading.
+- **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
 

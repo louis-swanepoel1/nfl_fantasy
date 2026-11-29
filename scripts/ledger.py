@@ -11,6 +11,12 @@ Files: <ledger_dir>/<season>/week_<WW>.json. In CI the ledger lives on the
 without adding commits to main.
 
     python scripts/ledger.py update data/board.json ledger
+
+Live signals (research 29 Nov 2026): each build also records the live-only inputs that have no
+dated history yet, so later seasons can test them point-in-time: FantasyPros expert ranks (weekly
+and rest of season, every ranked player, with the scrape date and when we first saw that scrape)
+and Sleeper trending adds (each fetch with its time). The build writes them to signals.json next
+to the board; `update` records them in <ledger_dir>/<season>/signals_week_<WW>.json.
 """
 from __future__ import annotations
 
@@ -80,6 +86,57 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
     return rec
 
 
+SIGNALS_FILE = "signals.json"
+MAX_TRENDING = 80     # trending snapshots kept a week (44 builds a week)
+
+
+def signals_path(ledger_dir: Path, season: int, week: int) -> Path:
+    return Path(ledger_dir) / str(season) / f"signals_week_{week:02d}.json"
+
+
+def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
+    """Record one build's live signals. sig: {"season", "week", "experts_date", "experts_fetched_at",
+    "ecr": {player id: {"pos", "wk", "ros"}}, "trending": {player id: adds}, "trending_fetched_at"}.
+    A scrape is stored once, with the first time we saw it (`first_seen`): a rank is usable for a
+    game only if its scrape date is before the game's date and first_seen is before kickoff."""
+    now = now or datetime.now(timezone.utc)
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    path = signals_path(ledger_dir, sig["season"], sig["week"])
+    rec = json.loads(path.read_text()) if path.exists() else {
+        "season": sig["season"], "week": sig["week"], "ecr": {}, "trending": [], "updates": 0}
+    d = sig.get("experts_date")
+    if d and sig.get("ecr") and d not in rec["ecr"]:
+        rec["ecr"][d] = {"first_seen": stamp, "fetched_at": sig.get("experts_fetched_at"),
+                         "ranks": {pid: [v.get("pos"), v.get("wk"), v.get("ros")] for pid, v in sig["ecr"].items()}}
+    tr = sig.get("trending")
+    if tr:
+        at = sig.get("trending_fetched_at") or stamp
+        if not rec["trending"] or rec["trending"][-1]["fetched_at"] != at:
+            rec["trending"].append({"fetched_at": at, "adds": tr})
+            rec["trending"] = rec["trending"][-MAX_TRENDING:]
+    rec["updates"] = rec.get("updates", 0) + 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec, separators=(",", ":"), sort_keys=True))
+    return rec
+
+
+def ecr_before(rec: dict | None, kickoff_utc: str) -> dict:
+    """{player id: [pos, weekly ecr, ros ecr]} from the latest recorded scrape usable for a game
+    kicking off at kickoff_utc: scraped on an earlier date (ET; the UTC date is never earlier)
+    and first seen by a build before kickoff."""
+    ko = _ts(kickoff_utc)
+    best = None
+    for d, s in sorted(((rec or {}).get("ecr") or {}).items()):
+        if d < kickoff_utc[:10] and _ts(s["first_seen"]) < ko:
+            best = s
+    return dict(best["ranks"]) if best else {}
+
+
+def load_signals(ledger_dir: Path, season: int, week: int) -> dict | None:
+    path = signals_path(ledger_dir, season, week)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def load(ledger_dir: Path, season: int, week: int) -> dict | None:
     path = path_for(ledger_dir, season, week)
     return json.loads(path.read_text()) if path.exists() else None
@@ -96,6 +153,12 @@ def main() -> None:
         raise SystemExit("usage: python scripts/ledger.py update <board.json> <ledger_dir>")
     board = json.loads(Path(sys.argv[2]).read_text())
     rec = update(board, Path(sys.argv[3]))
+    sig_path = Path(sys.argv[2]).parent / SIGNALS_FILE
+    if sig_path.exists():
+        sig = json.loads(sig_path.read_text())
+        if sig.get("season") == rec["season"] and sig.get("week") == rec["week"]:
+            srec = update_signals(sig, Path(sys.argv[3]))
+            print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
     print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen, "
           f"update #{rec['updates']}")
