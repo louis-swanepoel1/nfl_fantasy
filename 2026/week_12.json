@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-30T15:25:04Z",
+ "last_build": "2026-11-30T17:40:55Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -624,18 +624,53 @@
    "frozen": false,
    "healthy_pts": 7.8,
    "kickoff_utc": "2026-12-01T01:15:00Z",
-   "mean_pts": 8.9,
+   "matrix": {
+    "factors": [
+     {
+      "factor": "opp_implied",
+      "label": "Opponent implied points",
+      "points": 1.17,
+      "value": 20.0
+     },
+     {
+      "factor": "calib",
+      "label": "Median calibration",
+      "points": -1.01,
+      "value": -1.01
+     },
+     {
+      "factor": "model",
+      "label": "Our K/DEF model",
+      "points": 0.14,
+      "value": 8.53
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.03,
+      "value": 3.3
+     },
+     {
+      "factor": "def_nq_late",
+      "label": "Opponent's new starter is a career backup",
+      "points": -0.01,
+      "value": 0.0
+     }
+    ],
+    "intercept": 7.56
+   },
+   "mean_pts": 8.8,
    "name": "Tampa Bay Buccaneers",
    "opp": "CAR",
    "own_model": true,
    "own_pts": 7.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-30T15:25:04Z",
+   "published_at": "2026-11-30T17:40:55Z",
    "range": {
     "p10": 0.7,
-    "p50": 8.2,
-    "p90": 19.5
+    "p50": 8.1,
+    "p90": 19.3
    },
    "sleeper_pts": 9.7,
    "slot": "DEF",
@@ -645,6 +680,6 @@
   }
  },
  "season": 2026,
- "updates": 48,
+ "updates": 49,
  "week": 12
 }
