@@ -45,6 +45,7 @@ Broken into tasks:
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
+- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league. Agent job running.
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
@@ -113,10 +114,10 @@ Broken into tasks:
 - [x] **Future view (owner, 29 Nov):** "For a time like now where all games are not done, I would like to look at the future weeks lineup and the data suggestions. That will obviously update when the latest week's data is pulled into our calcs, but add a future view." Future lineups (week tabs) on Coming weeks; a next-week teaser on This week. Also fixed: QB-change alerts dropped once that team's game kicks off.
 - [x] **QB weeks ignore the opponent (owner, 30 Nov):** "Surely Daniels is the better QB choice in 13? Against the Titans where Williams has the Jags who are good." The future view held each QB at this week's level. Now `model.qb_ros`: the live level × the QB component model's week ratio (opponent, lines). Week 13: Williams 21.9 (JAX, −7%) vs Daniels 20.8 (@TEN, +14%), a close call; the component model alone has Daniels 19.7 vs Williams 18.2.
 - [x] **Everything on our own model, always (owner, 30 Nov):** "Everything should use our own model. Always. Remember it. Our goal is to have the best model possible." RB and K switched on by the owner's rule (`data/own_switch.json` all on); recorded as a standing rule in CLAUDE.md.
-- [ ] **Matchups are nearly flat (owner, 30 Nov):** "Titans give up much more than Jags; there is a set or sets of data we are missing. This week you projected Daniels too high too." TEN allow 27.4 QB pts a game over the last 5 (most), JAX 14.2; Daniels' 1.19x matchup moved him +1.2% (17.9 projected, 6.1 scored). Research job running: why the opponent signal is weak, missing defensive data (EPA/dropback, success rate, pressure, explosive plays allowed), Daniels' Week 12, the QB week ratio, and the RB/K gaps.
+- [x] **Matchups are nearly flat (owner, 30 Nov):** "Titans give up much more than Jags; there is a set or sets of data we are missing. This week you projected Daniels too high too." TEN allow 27.4 QB pts a game over the last 5 (most), JAX 14.2; Daniels' 1.19x matchup moved him +1.2% (17.9 projected, 6.1 scored). Done (`reports/research_2026_11_30.md`): the lines already price the matchup; 207 defensive-data tests, none adopted; the QB week ratio passes; next week now runs our model directly.
 - [x] **Every week a must-win? (owner, 30 Nov):** "How can every week be a must win with a 56% chance of playoff if winning this week, and 60 the next? It's confusing. Rather something like, 3 win points over the next 6 likely goes to playoffs or something in that line. Other matchups obviously matters for the top and bottom six, but your percentages are wack." League shows "Your path to the playoffs" (win points needed, from the simulation); must-win labels removed; the season odds now use this week's scored points (Week 12 was a 46% coin flip there vs 99.9% live).
 - [x] **Daniels vs Williams makes no sense (owner, 30 Nov):** "Tennessee is one of the easiest QB matchups. How can it be close?" Season: Williams 20.2 a game, Daniels 18.3 (about 10%); our model had 30% because this week's 56.5-total shootout boost was carried into later weeks. Next week now runs our model on that week's own game: Week 13 Daniels 21.6, Williams 19.5, "Start Daniels at QB; bench Williams".
-- [ ] **News for workload (owner: "Yes, look at it", 30 Nov):** free, dated sources of injury and role news (returning starters, backup workloads), the biggest piece of the RB gap. Research job running.
+- [x] **News for workload (owner: "Yes, look at it", 30 Nov):** free, dated sources of injury and role news (returning starters, backup workloads), the biggest piece of the RB gap. Done (`reports/research_2026_12_01.md`): injury-returner inputs adopted at RB/WR; text news is blocked here; Sleeper's news fields now recorded in the ledger.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
@@ -207,4 +208,4 @@ Broken into tasks:
 - [ ] Draft functionality (off-season).
 
 ## 4. Future
-- [ ] **Multi-user:** let any league member (any user) use the app. The owner suggests this as a project for when he has tokens left over before a reset.
+- [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
