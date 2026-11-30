@@ -4,3 +4,5 @@ data/replay_*.json
 data/board.json
 data/signals.json
 .claude/worktrees/
+data/boards/
+data/teams.json

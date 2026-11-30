@@ -235,14 +235,55 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
     return {w: {t: (mu + shift.get(t, 0.0), sd) for t, (mu, sd) in d.items()} for w, d in dists.items()}
 
 
+def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: list, my_last: list,
+            my_po: list, my_wins: list, w_now: float, n: int, start: int, median: bool) -> dict:
+    """One team's view of a simulation: its win path, what each remaining week's game does to
+    its playoff, title and last-place odds, and the same for its playoff-week games."""
+    out = {"path": win_path(my_wins, w_now, my_made, my_last, len(schedule) * (2 if median else 1))}
+    swing = []
+    for wk in schedule:
+        if wk["week"] not in my_week:
+            continue
+        opp, res = my_week[wk["week"]]
+        nw = sum(res)
+        nl = n - nw
+
+        def cond(flags, want):
+            k = sum(f for f, r in zip(flags, res) if r == want)
+            return round(k / (nw if want else nl), 4) if (nw if want else nl) else None
+        swing.append({"week": wk["week"], "opponent": opp, "win_prob": round(nw / n, 3),
+                      "playoff_if_win": cond(my_made, 1.0), "playoff_if_lose": cond(my_made, 0.0),
+                      "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
+                      "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
+    out["swing"] = swing
+    # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
+    # title and last-place odds (the toilet bowl's loser advances toward last).
+    po = []
+    for r in range(3):
+        res = my_po[r]
+        idx_w = [k for k, x in enumerate(res) if x == 1.0]
+        idx_l = [k for k, x in enumerate(res) if x == 0.0]
+        if not idx_w and not idx_l:
+            continue
+        c = lambda flags, ids: round(sum(flags[k] for k in ids) / len(ids), 4) if ids else None  # noqa: E731
+        po.append({"week": start + r, "p_play": round((len(idx_w) + len(idx_l)) / n, 4),
+                   "win_prob": round(len(idx_w) / max(len(idx_w) + len(idx_l), 1), 3),
+                   "title_if_win": c(my_title, idx_w), "title_if_lose": c(my_title, idx_l),
+                   "last_if_win": c(my_last, idx_w), "last_if_lose": c(my_last, idx_l)})
+    out["playoff_swing"] = po
+    return out
+
+
 def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict, settings: dict,
              n: int = 10000, seed: int = 7, my=None, tau: float | None = None, blend: float | None = None,
-             toilet: bool = True, live: dict | None = None) -> dict:
+             toilet: bool = True, live: dict | None = None, views: list | None = None) -> dict:
     """teams: roster ids. schedule: remaining regular weeks [{"week", "pairs"}].
     results: finished weeks. dists: {week: {rid: (mean, sd)}} for remaining
     regular weeks and playoff weeks. settings: Sleeper league settings.
     live: {week: {rid: (mean, sd)}} for a week already under way (live_dist): drawn as is, with no
-    form blend and no team-strength offset, since part of it is already scored."""
+    form blend and no team-strength offset, since part of it is already scored.
+    views: more roster ids that get my-style extras (path, swing, playoff_swing) in out["views"]
+    (one simulation for every team's board; the draws don't depend on who is "my")."""
     tau = TAU if tau is None else tau
     blend = BLEND if blend is None else blend
     dists = blend_form(teams, results, dists, blend)
@@ -257,7 +298,8 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     offset = [[rng.gauss(0.0, tau) for _ in range(n)] for _ in teams] if tau > 0 else [[0.0] * n for _ in teams]
     wins = [[w0[t]] * n for t in teams]
     pf = [[pf0[t]] * n for t in teams]
-    my_week = {}  # week -> list of my head-to-head result per sim
+    mys = list(dict.fromkeys(([my] if my is not None else []) + [t for t in (views or []) if t in idx]))
+    my_week = {t: {} for t in mys}  # team -> week -> (opponent, head-to-head result per sim)
     for wk in schedule:
         d = dists.get(wk["week"], {})
         sc = []
@@ -277,8 +319,9 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
             res = [1.0 if x > y else 0.0 for x, y in zip(sc[ia], sc[ib])]
             wins[ia] = [w + r for w, r in zip(wins[ia], res)]
             wins[ib] = [w + 1.0 - r for w, r in zip(wins[ib], res)]
-            if my in (a, b):
-                my_week[wk["week"]] = (b if my == a else a, res if my == a else [1.0 - r for r in res])
+            for m_ in mys:
+                if m_ in (a, b):
+                    my_week[m_][wk["week"]] = (b if m_ == a else a, res if m_ == a else [1.0 - r for r in res])
         if median:
             lo, hi = (T - 1) // 2, T // 2
             for s in range(n):
@@ -303,21 +346,23 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     title = [0] * T
     last = [0] * T                       # last in the regular-season standings
     seed_sum = [0.0] * T
-    my_made, my_title, my_last = [0] * n, [0] * n, [0] * n
-    my_po = [[None] * n for _ in range(3)]   # my playoff-week games (either bracket): 1 won, 0 lost
+    my_made = {t: [0] * n for t in mys}
+    my_title = {t: [0] * n for t in mys}
+    my_last = {t: [0] * n for t in mys}
+    my_po = {t: [[None] * n for _ in range(3)] for t in mys}   # playoff-week games (either bracket): 1 won, 0 lost
     for s in range(n):
         order = sorted(teams, key=lambda t: (-wins[idx[t]][s], -pf[idx[t]][s]))
         seeds = order[:n_po]
-        games = [] if my is not None else None
+        games = [] if mys else None
         champ, first = playoffs(seeds, scores, s, reseed, games)
         firsts = set(first)
         # Toilet bowl: the rest play a mirror bracket where the LOSER advances (Sleeper's
         # losers_bracket). The worst records get its byes; the loser of its final is last.
         bottom = order[n_po:]
         if toilet and len(bottom) >= 2:
-            tgames = [] if my is not None else None
+            tgames = [] if mys else None
             loser, _ = playoffs(list(reversed(bottom)), lambda r, t, s_: -scores(r, t, s_), s, reseed, tgames)
-            if my is not None:
+            if mys:
                 # In the toilet a "win" in the log is the lower score: flip to my real result.
                 games += [(r, a, b, b if w == a else a) for r, a, b, w in tgames]
         else:
@@ -330,18 +375,25 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
                 bye[i] += 1
         title[idx[champ]] += 1
         last[idx[loser]] += 1
-        if my is not None:
-            my_made[s] = 1 if my in seeds else 0
-            my_title[s] = 1 if champ == my else 0
-            my_last[s] = 1 if loser == my else 0
+        for m_ in mys:
+            my_made[m_][s] = 1 if m_ in seeds else 0
+            my_title[m_][s] = 1 if champ == m_ else 0
+            my_last[m_][s] = 1 if loser == m_ else 0
+        if mys:
             for r, a, b, w in games:
-                if my in (a, b):
-                    my_po[r][s] = 1.0 if w == my else 0.0
+                if a in my_po:
+                    my_po[a][r][s] = 1.0 if w == a else 0.0
+                if b in my_po:
+                    my_po[b][r][s] = 1.0 if w == b else 0.0
         if len(cache) > 200000:
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
+    extras = {t: _extras(t, schedule, my_week[t], my_made[t], my_title[t], my_last[t], my_po[t], wins[idx[t]],
+                         w0[t], n, start, median) for t in mys}
     if my is not None:
-        out["path"] = win_path(wins[idx[my]], w0[my], my_made, my_last, len(schedule) * (2 if median else 1))
+        out.update(extras[my])
+    if views:
+        out["views"] = extras
     games0 = {t: sum((1 if any(t in p for p in wk["pairs"]) else 0) + (1 if median and wk["points"] else 0)
                      for wk in results) for t in teams}
     for t in teams:
@@ -350,38 +402,6 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
                            "playoff_prob": round(made[i] / n, 4), "bye_prob": round(bye[i] / n, 4),
                            "title_prob": round(title[i] / n, 4), "last_prob": round(last[i] / n, 4),
                            "wins_now": w0[t], "losses_now": games0[t] - w0[t], "points_for_now": round(pf0[t], 2)}
-    if my is not None:
-        swing = []
-        for wk in schedule:
-            if wk["week"] not in my_week:
-                continue
-            opp, res = my_week[wk["week"]]
-            nw = sum(res)
-            nl = n - nw
-
-            def cond(flags, want):
-                k = sum(f for f, r in zip(flags, res) if r == want)
-                return round(k / (nw if want else nl), 4) if (nw if want else nl) else None
-            swing.append({"week": wk["week"], "opponent": opp, "win_prob": round(nw / n, 3),
-                          "playoff_if_win": cond(my_made, 1.0), "playoff_if_lose": cond(my_made, 0.0),
-                          "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
-                          "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
-        out["swing"] = swing
-        # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
-        # title and last-place odds (the toilet bowl's loser advances toward last).
-        po = []
-        for r in range(3):
-            res = my_po[r]
-            idx_w = [k for k, x in enumerate(res) if x == 1.0]
-            idx_l = [k for k, x in enumerate(res) if x == 0.0]
-            if not idx_w and not idx_l:
-                continue
-            c = lambda flags, ids: round(sum(flags[k] for k in ids) / len(ids), 4) if ids else None  # noqa: E731
-            po.append({"week": start + r, "p_play": round((len(idx_w) + len(idx_l)) / n, 4),
-                       "win_prob": round(len(idx_w) / max(len(idx_w) + len(idx_l), 1), 3),
-                       "title_if_win": c(my_title, idx_w), "title_if_lose": c(my_title, idx_l),
-                       "last_if_win": c(my_last, idx_w), "last_if_lose": c(my_last, idx_l)})
-        out["playoff_swing"] = po
     return out
 
 
@@ -457,7 +477,7 @@ def schedule_from_matchups(by_week: dict, current: int, last_regular: int) -> tu
 def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_players: dict, team_byes: dict,
                  week: int, my_roster_id, rosters: list[dict], names: dict | None = None,
                  team_opp: dict | None = None, params: dict | None = None, n: int = 10000,
-                 seed: int = 7, played_teams: set | None = None) -> dict | None:
+                 seed: int = 7, played_teams: set | None = None, all_views: bool = False) -> dict | None:
     """board["league_odds"]: standings now, projected wins and playoff/bye/title
     odds per team, and my team's swing for each remaining week.
 
@@ -465,7 +485,9 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     1..playoff_week_start-1 (finished weeks give results, later ones the schedule).
     values: matrix values by Sleeper id ({"healthy", "p_play", "status"}). sleeper_players:
     /players/nfl. team_byes: {nflverse team: {bye weeks}}. rosters: /league/{id}/rosters.
-    team_opp: {team: opponent} this week (for same-game covariance)."""
+    team_opp: {team: opponent} this week (for same-game covariance).
+    all_views: also every other team's swing and path (block["views"], read by league_view): the
+    same simulation, so every team's board comes from one run."""
     params = params if params is not None else sim.load_params()
     if not params.get("marginals"):
         return None
@@ -501,7 +523,8 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
             ld = live_dist(mine_m, {p["id"]: p for p in players}, played_teams, params)
             if ld:
                 live.setdefault(week, {})[r["roster_id"]] = ld
-    res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id, live=live)
+    res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id, live=live,
+                   views=teams if all_views else None)
     names = names or {}
     rows = []
     for t, x in res["teams"].items():
@@ -509,14 +532,28 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     rows.sort(key=lambda x: (-x["wins_now"], -x["points_for_now"]))
     for i, x in enumerate(rows):
         x["rank_now"] = i + 1
-    for sw in res.get("swing", []):
-        sw["opponent_name"] = names.get(sw["opponent"], f"Roster {sw['opponent']}")
+    for v in [res] + list((res.get("views") or {}).values()):
+        for sw in v.get("swing", []):
+            sw["opponent_name"] = names.get(sw["opponent"], f"Roster {sw['opponent']}")
     return {"week": week, "teams": rows, "swing": res.get("swing", []), "playoff_swing": res.get("playoff_swing", []),
             "path": res.get("path"),
             "toilet_bowl": True,
             "n": n, "seed": seed, "tau": res["tau"], "blend": res["blend"],
             "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,
-            "median_game": bool(st.get("league_average_match")), "backtest": backtest_summary()}
+            "median_game": bool(st.get("league_average_match")), "backtest": backtest_summary(),
+            **({"views": res["views"]} if all_views else {})}
+
+
+def league_view(block: dict | None, roster_id) -> dict | None:
+    """One team's league odds from a block built with all_views: the same standings and odds,
+    with "me", swing, playoff_swing and path for that team."""
+    if not block:
+        return block
+    out = {k: v for k, v in block.items() if k != "views"}
+    out["teams"] = [{**t, "me": t["roster_id"] == roster_id} for t in block["teams"]]
+    v = (block.get("views") or {}).get(roster_id) or {}
+    out["swing"], out["playoff_swing"], out["path"] = v.get("swing", []), v.get("playoff_swing", []), v.get("path")
+    return out
 
 
 BACKTEST_PATH = sim.ROOT / "data" / "league_backtest.json"

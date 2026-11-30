@@ -724,7 +724,9 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
         vals.sort(reverse=True)
         repl[pos] = round(vals[1] if len(vals) > 1 else (vals[0] if vals else 0.0), 2)
     # Contention and next-season exchange rate from the league simulation.
-    sims = contention(inp, ctx, board.get("league_odds"))
+    # League-wide (every team's sensitivity): computed once per build when boards share a Ctx.
+    sims = MD.shared(ctx, "contention", lambda: contention(inp, ctx, board.get("league_odds"))) \
+        if ctx is not None else contention(inp, ctx, board.get("league_odds"))
     delta, delta_source = calibrated_delta(load_report(), sims)
     # FAAB: what a dollar has bought on this week's waiver targets.
     fpd = faab_value(board.get("waivers"), weeks)
@@ -1075,7 +1077,8 @@ def weak_positions(L: League, me: int) -> list[str]:
 
 def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None = None,
                  trade_inputs: dict | None = None, targets: list[str] | None = None,
-                 write_history: bool = True, universe: dict | None = None) -> dict:
+                 write_history: bool = True, universe: dict | None = None,
+                 tools_budget: float | None = None) -> dict:
     """board["trades"] (contract in the docstring at the top of this file and in
     reports/trades.md). universe: a ready collect() result (tests, dev)."""
     u = universe or collect(inp, ctx, players, km, dm, board, trade_inputs)
@@ -1090,7 +1093,8 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
                   report=load_report())
     try:  # suggested trades, search and the analyser's data (scripts/trade_tools.py)
         import trade_tools
-        block.update(trade_tools.tools_block(u, block, (getattr(inp, "signals", None) or {}).get("experts")))
+        block.update(trade_tools.tools_block(u, block, (getattr(inp, "signals", None) or {}).get("experts"),
+                                             **({"budget": tools_budget} if tools_budget is not None else {})))
     except Exception as e:  # noqa: BLE001 - the rest of the tab still shows
         block.setdefault("notes", []).append(f"Trade tools unavailable ({type(e).__name__}: {e})")
     return block
