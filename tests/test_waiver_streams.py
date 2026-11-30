@@ -233,5 +233,119 @@ class SameMethodForMineAndFreeAgents(unittest.TestCase):
         self.assertEqual(fa_k["weekly"][wk + 1], 11.0)
 
 
+class SwitchWaitsForMyGame(unittest.TestCase):
+    """A rest-of-season switch who can't play for me this week replaces mine only from next week:
+    the claim waits until mine's game this week is over, so mine's points this week aren't
+    thrown away, and the plan never leaves me without a defense this week. Live case, Mon 30 Nov:
+    my DEF plays Monday night; the switch played Sunday."""
+
+    market = {"uncontested": {"n": 20, "median": 1, "max": 10},
+              "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
+    runs = ["2026-11-30T15:06:00Z", "2026-12-02T15:06:00Z", "2026-12-03T15:06:00Z"]
+    tm = {"daily": True, "runs_utc": runs, "runs_sast": ["Mon 17:06", "Wed 17:06", "Thu 17:06"],
+          "next_run_utc": runs[0], "next_run_sast": "Mon 17:06"}
+
+    def block(self, mine_ko="2026-12-01T01:15:00Z", this_week=None, from_week=13):
+        ko = datetime.fromisoformat(mine_ko.replace("Z", "+00:00")) if mine_ko else None
+        mine = {"id": "TB", "name": "Bucs", "this_week": 7.5, "ros": 6.0, "playoff_avg": 6.2, "bye": None,
+                "locked": False, "game_utc": mine_ko,
+                "game_over_utc": (ko + waivers.GAME_LENGTH).isoformat().replace("+00:00", "Z") if ko else None}
+        ne = {"player_id": "NE", "name": "Patriots", "team": "NE", "this_week": this_week, "ros": 8.5,
+              "my_ros": 6.0, "ros_from_week": from_week, "playoff_avg": 8.0, "opp": "X",
+              "availability": {"status": "waivers", "runs_utc": [] if this_week is None else self.runs[:1]}}
+        return {"mine": mine, "stream": [] if this_week is None else [ne], "pivot": [ne],
+                "advice": [{"kind": "pivot", "player_id": "NE"}]}
+
+    def plan(self, blk, tm=None):
+        return waivers.claim_plan(blk, "DEF", self.market, 48, [], set(), blk["stream"], "Mon 17:06", faab=48,
+                                  tm=self.tm if tm is None else tm)
+
+    def test_claim_waits_for_the_first_run_after_my_game(self):
+        blk = self.block()
+        p = self.plan(blk)
+        (st,) = p["steps"]
+        self.assertEqual((st["add"]["id"], st["drop"]["id"]), ("NE", "TB"))
+        self.assertEqual(st["run_utc"], self.runs[1])             # Wednesday: after Monday night, not Monday 17:06
+        self.assertEqual(st["run_sast"], "Wed 17:06")
+        self.assertIn("after Bucs's game", st["if"])
+        self.assertEqual(st["gain_week"], 0.0)                     # never -7.5: mine still plays this week
+        self.assertEqual(st["from_week"], 13)
+        # Whatever happens to the claim, mine starts this week.
+        outs = waivers.def_outcomes(blk, p["steps"])
+        self.assertEqual({o["start_def"] for o in outs}, {"Bucs"})
+        self.assertEqual({o["week_pts"] for o in outs}, {7.5})
+        won = next(o for o in outs if "Patriots wins" in o["if"])
+        self.assertIn("Patriots replaces Bucs from Week 13", won["roster"])
+
+    def test_no_wait_once_my_game_is_over_or_on_bye(self):
+        # Mine played Sunday: Monday's run is after his game, so claim at the next run.
+        st = self.plan(self.block(mine_ko="2026-11-29T18:00:00Z"))["steps"][0]
+        self.assertIsNone(st["run_utc"])
+        self.assertIsNone(st["if"])
+        self.assertEqual(st["gain_week"], 0.0)
+        # Mine on bye (no game this week): nothing to wait for.
+        st = self.plan(self.block(mine_ko=None))["steps"][0]
+        self.assertIsNone(st["run_utc"])
+        self.assertIsNone(st["if"])
+
+    def test_no_run_after_my_game_listed_still_waits(self):
+        tm = {**self.tm, "runs_utc": self.runs[:1], "runs_sast": ["Mon 17:06"]}
+        st = self.plan(self.block(), tm=tm)["steps"][0]
+        self.assertIsNone(st["run_utc"])
+        self.assertIn("Claim at the first run, after Bucs's game", st["if"])
+        self.assertEqual(st["gain_week"], 0.0)
+
+    def test_switch_who_plays_this_week_claims_now(self):
+        """He replaces mine this week too: no wait, and this week's gain is counted as before."""
+        st = self.plan(self.block(this_week=9.0, from_week=12))["steps"][0]
+        self.assertIsNone(st["run_utc"])
+        self.assertIsNone(st["if"])
+        self.assertEqual(st["gain_week"], 1.5)
+
+    def test_build_board_records_my_game_end(self):
+        inp = fixtures.inputs()
+        wk = inp.week
+        _move_game(inp, wk, "DDD", "2026-10-08", "Thursday", "20:15")
+        ctx = Ctx(inp)
+        b = build_board(inp, ctx)
+        mine = b["waivers"]["defense"]["mine"]
+        ko = ctx.cur.games[("AAA", wk)]["kickoff"]
+        self.assertEqual(mine["game_over_utc"], waivers.iso(ko + waivers.GAME_LENGTH))
+        # No plan step drops my DEF for a switch who can't play this week before mine's game is over.
+        for s in b["waivers"]["plan"].get("steps", []):
+            if s["drop"]["id"] == "AAA" and s["this_week"] is None and s.get("run_utc"):
+                self.assertGreaterEqual(s["run_utc"], mine["game_over_utc"])
+
+
+class LaterRunsTellTooLateFromNextWeek(unittest.TestCase):
+    """At a later run, only a one-week stream is too late; a rest-of-season claim whose game this
+    week has gone is repeated (now helping from next week), and a claim planned for a later run
+    isn't repeated before that run."""
+
+    runs = SwitchWaitsForMyGame.runs
+
+    def test_later_runs(self):
+        tm = {"daily": True, "runs_utc": self.runs, "runs_sast": ["Mon", "Wed", "Thu"]}
+        piv = {"kind": "claim", "add": {"id": "NE", "name": "Patriots"}, "drop": {"name": "Bucs"}, "bid": 19,
+               "gain_ros": 2.5, "this_week_only": False, "run_utc": self.runs[1]}
+        top = {"kind": "claim", "add": {"id": "50", "name": "Target"}, "drop": {"name": "Warren"}, "bid": 3,
+               "gain_ros": 2.0, "this_week_only": False}
+        stream = {"kind": "claim", "add": {"id": "WAS", "name": "Washington"}, "drop": {"name": "Spare"}, "bid": 2,
+                  "gain_ros": None, "this_week_only": True}
+        out = {"timing": tm, "defense": {"pivot": [{"player_id": "NE", "availability": {"runs_utc": []}}],
+                                         "stream": [{"player_id": "WAS", "availability": {"runs_utc": self.runs[:1]}}]}}
+        rows = [{"player_id": "50", "availability": {"runs_utc": []}, "importance": {"class": "starter now"},
+                 "gain": 2.0, "name": "Target", "pos": "RB", "team": "CLE", "bid": {"suggested": 3},
+                 "drop": {"name": "Warren"}}]
+        res = waivers.later_runs(out, [piv, top, stream], rows)
+        wed, thu = res
+        self.assertEqual(wed["too_late"], ["Washington"])               # a one-week stream: too late
+        self.assertEqual([x["name"] for x in wed["retry"]], ["Target"])  # Patriots is first claimed at this run
+        self.assertTrue(wed["retry"][0]["from_next_week"])
+        self.assertEqual([x["name"] for x in thu["retry"]], ["Patriots", "Target"])
+        self.assertTrue(all(x["from_next_week"] for x in thu["retry"]))
+        self.assertNotIn("Patriots", thu["too_late"])
+
+
 if __name__ == "__main__":
     unittest.main()

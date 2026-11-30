@@ -561,6 +561,28 @@ def apply_importance(row: dict, imp: dict) -> None:
 STREAM_CHAIN = 3            # stream claims stacked on the same drop
 FA_EDGE = 0.5               # a free agent within this of the best claim this week is taken instead (certain, free)
 PIVOT_SHARE_CAP = 0.4       # a rest-of-season K/DEF bid never uses more than this share of FAAB left
+GAME_LENGTH = timedelta(hours=4)   # a game is over this long after kickoff (as the Wrap's "4+ hours old")
+
+
+def _utc(x: str | None) -> datetime | None:
+    return datetime.fromisoformat(x.replace("Z", "+00:00")) if x else None
+
+
+def switch_run(mine: dict, tm: dict | None) -> dict | None:
+    """When a rest-of-season switch can't play for me this week, dropping mine before his own
+    game this week is over throws away his points this week for nothing. Then the claim waits
+    for the first run after mine's game (kickoff + GAME_LENGTH); None when the next run is
+    already after it, or mine has no game left this week (bye, or a lock long over)."""
+    over = _utc(mine.get("game_over_utc"))
+    tm = tm or {}
+    runs = [_utc(r) for r in tm.get("runs_utc") or []]
+    nxt = _utc(tm.get("next_run_utc")) or (runs[0] if runs else None)
+    if over is None or (nxt is not None and nxt >= over):
+        return None
+    i = next((i for i, r in enumerate(runs) if r >= over), None)
+    return {"run_utc": iso(runs[i]) if i is not None else None,
+            "run_sast": ((tm.get("runs_sast") or [None] * len(runs))[i]) if i is not None else None,
+            "after_sast": sast(over - GAME_LENGTH)}
 
 
 def kdef_market(tx: list[dict], pos: str, sps: dict) -> dict:
@@ -591,14 +613,17 @@ def kdef_market(tx: list[dict], pos: str, sps: dict) -> dict:
 
 def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dict], used_drops: set,
                free_now: list[dict], run_sast: str | None, faab: float | None = None,
-               replace_ros: float | None = None) -> dict | None:
+               replace_ros: float | None = None, tm: dict | None = None) -> dict | None:
     """K/DEF moves as Sleeper claims. Sleeper processes claims from the highest bid
     down; once a drop player is gone, the remaining claims with that drop fail.
       1. rest-of-season switch (advice "pivot"): drop the current one, bid to win a
          bidding war (this season's contested winners), capped at PIVOT_SHARE_CAP of FAAB;
       2. this week's stream (advice "stream"): up to STREAM_CHAIN claims stacked on one
          bench drop, bids descending so they're tried in order;
-      3. if every stream claim fails: the best free agent, added after the run."""
+      3. if every stream claim fails: the best free agent, added after the run.
+    A switch who can't play for me this week (this_week None) replaces mine only from next week,
+    so mine still plays this week: the claim waits for the first run after mine's game this week
+    (switch_run) and its gain this week is 0, never mine's points thrown away."""
     mine = kd.get("mine") or {}
     pv = next((a for a in kd.get("advice", []) if a["kind"] == "pivot"), None)
     st = next((a for a in kd.get("advice", []) if a["kind"] == "stream"), None)
@@ -624,16 +649,28 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         want = (cont.get("max") or cont.get("p75") or 2 * uncont) + 1
         cap_v = math.floor(piv_imp["value_dollars"]) if piv_imp else math.inf
         bid = int(max(1, min(want, PIVOT_SHARE_CAP * (faab if faab is not None else my_left), left, cap_v)))
+        later = pivot["this_week"] is None          # he plays for me only from a later week
+        wait = switch_run(mine, tm) if later else None
+        frm = pivot.get("ros_from_week")
+        if wait:
+            when = (f"Claim at the {wait['run_sast']} run" if wait["run_utc"] else "Claim at the first run")
+            wait_if = (f"{when}, after {mine.get('name')}'s game this week ({wait['after_sast']}): {pivot['name']} "
+                       f"can't play for you until Week {frm}, and dropping {mine.get('name')} sooner throws away "
+                       f"his {mine.get('this_week') or 0:.1f} points this week")
         steps.append({"kind": "claim" if pivot["availability"]["status"] != "free_agent" else "now",
                       "add": {"id": pivot["player_id"], "name": pivot["name"], "pos": pos, "team": pivot["team"]},
                       "drop": {"id": mine.get("id"), "name": mine.get("name"), "pos": pos},
                       "bid": bid if pivot["availability"]["status"] != "free_agent" else None,
                       "likely": uncont, "contested": cont.get("p75"),
                       "this_week": pivot["this_week"], "ros": pivot["ros"],
-                      "gain_week": round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                      # Mine still plays this week when the switch can't (the claim waits for his game).
+                      "gain_week": 0.0 if later else round((pivot["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
+                      "from_week": frm, "this_week_only": False,
+                      "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
                       "why": f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
-                             f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')}). "
+                             + (f" from Week {frm}" if later and frm else "")
+                             + f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')}). "
                              + (f"The bid beats every contested {pos} claim this season (those went for "
                                 f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})."
                                 if bid >= want else
@@ -642,7 +679,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                                 f"ones ${uncont}): it wins an uncontested claim, maybe not a bidding war."
                                 if piv_imp and bid >= cap_v else
                                 f"Capped at {round(PIVOT_SHARE_CAP * 100)}% of your FAAB."),
-                      "importance": piv_imp, "if": None})
+                      "importance": piv_imp, "if": wait_if if wait else None})
         left -= bid if steps[-1]["bid"] else 0
     # A one-week stream may only drop a bench player worth no more than what's still on
     # waivers: never a starter or a real contributor for one week of K/DEF. `drops` are the
@@ -691,6 +728,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                           "this_week": c["this_week"], "ros": c["ros"],
                           "gain_week": round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                           "gain_ros": None, "fallback_of": None if i == 0 else first + i - 1,
+                          "this_week_only": True,
                           "why": f"This week {c['this_week']} vs {c['opp']}"
                                  + (f": {gw:+.1f} over {pivot['name']} if that claim wins" if pivot else "")
                                  + (f". A one-week starter worth ${si['value_dollars']:.0f} to your lineup" if si else ""),
@@ -750,6 +788,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "drop": {"id": top["drop"]["player_id"], "name": top["drop"]["name"], "pos": None},
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
                       "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
+                      "from_week": top.get("ros_from_week"), "this_week_only": False,
                       "fallback_of": None, "why": f"{top['gain']:+.1f} points a week for the rest of the season over "
                                                   f"{top['drop']['name']}"
                                                   + (f". {top['importance']['why']}" if top.get("importance") else ""),
@@ -769,7 +808,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     for pos, key in (("DEF", "defense"), ("K", "kicker")):
         kd = out.get(key) or {}
         p = claim_plan(kd, pos, market.get(pos, {}), my_left - sum(s_["bid"] or 0 for s_ in steps),
-                       stream_drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left)
+                       stream_drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left,
+                       tm=out.get("timing"))
         if not p:
             continue
         steps.extend(p["steps"])
@@ -799,7 +839,10 @@ def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3)
     """Daily waivers: what to claim at each later run this week if the first run's
     claims fail. A claim only helps this week before his game kicks off, so each run
     lists the claims to repeat, the ones that are now too late, and the next-best
-    players still claimable then (lineup importance first, then rest-of-season gain)."""
+    players still claimable then (lineup importance first, then rest-of-season gain).
+    Only a one-week stream is ever too late: a rest-of-season claim (a switch, the top target)
+    whose game this week has gone is still worth repeating, now from next week
+    ("from_next_week"), and a claim planned for a later run (switch_run) isn't repeated before it."""
     tm = out.get("timing") or {}
     runs = tm.get("runs_utc") or []
     if not tm.get("daily") or len(runs) < 2:
@@ -816,9 +859,12 @@ def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3)
     res = []
     for i, run in enumerate(runs[1:n + 1], 1):
         ok = lambda pid: run in (avail.get(pid) or {}).get("runs_utc", [])  # noqa: E731
-        retry = [{"name": x["add"]["name"], "bid": x["bid"], "drop": (x.get("drop") or {}).get("name")}
-                 for x in steps if x["kind"] == "claim" and ok(x["add"]["id"])]
-        late = [x["add"]["name"] for x in steps if x["kind"] == "claim" and not ok(x["add"]["id"])]
+        due = [x for x in steps if x["kind"] == "claim" and (not x.get("run_utc") or _utc(run) > _utc(x["run_utc"]))]
+        one_week = lambda x: x.get("this_week_only", x.get("gain_ros") is None)  # noqa: E731
+        retry = [{"name": x["add"]["name"], "bid": x["bid"], "drop": (x.get("drop") or {}).get("name"),
+                  "from_next_week": not ok(x["add"]["id"])}
+                 for x in due if ok(x["add"]["id"]) or not one_week(x)]
+        late = [x["add"]["name"] for x in due if one_week(x) and not ok(x["add"]["id"])]
         alts = [{"name": r["name"], "pos": r["pos"], "team": r["team"], "bid": r["bid"]["suggested"],
                  "drop": r["drop"]["name"], "why": (r.get("importance") or {}).get("why") or
                  f"{r['gain']:+.1f} a week over {r['drop']['name']}"} for r in pool if ok(r["player_id"])][:2]
@@ -830,7 +876,8 @@ def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3)
 
 
 def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
-    """Which defense starts this week in each way the DEF claims can go."""
+    """Which defense starts this week in each way the DEF claims can go. A switch who can't
+    play for me this week (this_week None) joins only after mine's game, so mine starts this week."""
     mine = kd.get("mine") or {}
     piv = next((s_ for s_ in steps if s_["drop"]["id"] == mine.get("id") and s_["kind"] == "claim"), None)
     sure = [s_ for s_ in steps if s_ is not piv and s_["kind"] == "now" and s_["fallback_of"] is None]
@@ -838,7 +885,10 @@ def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
     out = []
     for piv_won in ([True, False] if piv else [False]):
         for st in (stream[:1] + [None]) if stream else [None]:
-            held = [(piv["add"]["name"], piv["this_week"])] if (piv and piv_won) else [(mine.get("name"), mine.get("this_week") or 0)]
+            if piv and piv_won and piv["this_week"] is not None:
+                held = [(piv["add"]["name"], piv["this_week"])]
+            else:
+                held = [(mine.get("name"), mine.get("this_week") or 0)]
             held += [(x["add"]["name"], x["this_week"]) for x in sure]
             if st:
                 held.append((st["add"]["name"], st["this_week"]))
@@ -846,8 +896,11 @@ def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
             cond = [f"{piv['add']['name']} {'wins' if piv_won else 'fails'}"] if piv else []
             if stream:
                 cond.append(f"{st['add']['name']} wins" if st else "no stream claim wins")
+            roster = " + ".join(h[0] for h in held)
+            if piv and piv_won and piv["this_week"] is None:
+                roster += f"; {piv['add']['name']} replaces {mine.get('name')} from Week {piv.get('from_week') or 'next'}"
             out.append({"if": ", ".join(cond) or "as planned",
-                        "roster": " + ".join(h[0] for h in held), "start_def": start[0], "week_pts": start[1]})
+                        "roster": roster, "start_def": start[0], "week_pts": start[1]})
     return out
 
 
@@ -1264,9 +1317,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
         # Switches rank by what they add over mine from the first week they can play for me.
         pivot = sorted(cands, key=lambda c: -(c["ros"] - c["my_ros"]))[:5]
+        # Mine's game this week: a switch who can't play this week waits until it's over (switch_run).
+        my_ko = ((ctx.cur.games.get((mine_p.get("team"), wk)) or {}).get("kickoff")
+                 if mine_p and mine_p.get("team") else None)
         out = {"mine": mine_p and {"id": mine_p["id"], "name": mine_p["name"], "this_week": my_this, "ros": my_ros,
                                    "playoff_avg": (mine_ros or {}).get("playoff_avg"),
-                                   "bye": mine_p["bye"], "locked": locked},
+                                   "bye": mine_p["bye"], "locked": locked,
+                                   "game_utc": iso(my_ko) if my_ko else None,
+                                   "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
                "stream": stream, "pivot": pivot, "advice": []}
         if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
             c = stream[0]
