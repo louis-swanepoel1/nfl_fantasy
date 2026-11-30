@@ -532,6 +532,72 @@ class Waivers(unittest.TestCase):
             self.assertIsNone(waivers.stream_record("DEF", path=Path(d) / "missing.json"))
 
 
+class LikeForLike(unittest.TestCase):
+    """A waiver target and the drop he'd replace are valued the same way (owner, 1 Dec 2026: "drop
+    Etienne for Sampson makes no sense"). Etienne's weeks came from our own model (next week run on
+    that game); Sampson's, as a free agent, from the volume model's weeks x k (matrix.scale, clipped
+    0.5-1.5), the method tested worst for later weeks (reports/research_later_weeks.md): 12.0 a week
+    for a back our model has at 9.8 this week. Both now go through model.Ctx.skill_ros_live."""
+
+    @staticmethod
+    def fake_values(week, wk):
+        """Our model: the rostered WR "3" at 9 a week, free agent WR "20" at 7 (lower), everyone else 14.
+        "20"'s base (the volume model's number in his row) is far under his volume model's weeks, as
+        Sampson's was, so the old path's k clips at 1.5 and lifts his weeks over the drop's."""
+        out = {}
+        for pid, (_, pos, _) in fixtures.PLAYERS.items():
+            if pos not in ("RB", "WR", "TE"):
+                continue
+            v = {"3": 9.0, "20": 7.0}.get(pid, 14.0)
+            out[pid] = {"healthy": v, "mean": v, "p_play": 1.0, "value": v, "own": v, "sleeper": v,
+                        "neutral": v if week == wk else None, "base": 2.0 if pid == "20" else v,
+                        "intercept": 0.0, "design": "own model", "factors": []}
+        return out
+
+    def test_target_and_drop_valued_alike(self):
+        inp = fixtures.inputs()
+        inp.matrix = object()
+        wk = inp.week
+        ctx = Ctx(inp)
+        with mock.patch("matrix.live", side_effect=lambda U, s, w, sp=None: (self.fake_values(w, wk), {})):
+            b = build_board(inp, ctx)
+        # The free agent our model has lower is never a pickup over him.
+        w = b["waivers"]
+        self.assertIn("3", [d["player_id"] for d in w["drop_candidates"]])
+        self.assertNotIn("20", [t["player_id"] for t in w["targets"]],
+                         [(t["name"], t["ros"], t["drop"]["name"], t["drop"]["ros"]) for t in w["targets"]])
+        me = next(p for p in b["players"] if p["id"] == "3")
+        self.assertEqual(me["ros"].get("later"), "own_neutral")
+        # Same numbers from our model, same weeks: rostered or free.
+        a = ctx.skill_ros_live(ctx.profile("3", inp.sleeper_players["3"]), "3", wk)["weekly"]
+        f = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", wk)["weekly"]
+        self.assertTrue(all(v == 9.0 for v in a.values() if v is not None), a)
+        self.assertTrue(all(v == 7.0 for v in f.values() if v is not None), f)
+
+    def test_game_over_counts_from_next_week(self):
+        """A claim only helps this week if it lands before his game (rule 8). Sampson "started for you
+        this week" on the Monday after his Week 12 game: once his game has kicked off, he and the drop
+        are compared from next week, and this week is no start."""
+        late = datetime(2026, 10, 12, 4, 0, tzinfo=timezone.utc)   # BBB played Sunday; CCC plays Monday
+        inp = fixtures.inputs()
+        inp.now = late
+        b = build_board(inp)
+        wk = b["week"]
+        rows = {t["team"]: t for t in b["waivers"]["targets"]}
+        lima = rows["BBB"]
+        self.assertEqual(lima["ros_from_week"], wk + 1)
+        self.assertNotIn(wk, lima["importance"]["start_weeks"])
+        self.assertTrue(any("compared from Week" in n for n in lima["notes"]))
+        self.assertEqual(rows["CCC"]["ros_from_week"], wk)            # free add before Monday's kickoff
+        ctx = Ctx(fixtures.inputs())
+        tm = {"runs_utc": ["2026-10-14T14:06:00Z"]}
+        self.assertFalse(waivers.helps_this_week(ctx, "BBB", wk, {"status": "free_agent"}, tm, late))
+        self.assertTrue(waivers.helps_this_week(ctx, "CCC", wk, {"status": "free_agent"}, tm, late))
+        self.assertFalse(waivers.helps_this_week(ctx, "CCC", wk, {"status": "waivers"}, tm, late))   # run after his game
+        self.assertTrue(waivers.helps_this_week(ctx, "CCC", wk, {"status": "waivers"},
+                                                {"runs_utc": ["2026-10-12T14:06:00Z"]}, late))
+
+
 class ClaimPlan(unittest.TestCase):
     """Rule 8 as a set of Sleeper claims: highest bid processed first, and once a
     drop player is gone the remaining claims with that drop fail."""
