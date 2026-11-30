@@ -360,22 +360,147 @@ PROSPECT_POS = ("RB", "WR", "TE")
 # osh_s / osh_l4 (opportunity share) added 28 Nov 2026 on the sound path (reports/research_2026_11_28.md,
 # reports/prospect_eval.json): a young player's role, beside his points, predicts next season.
 PROSPECT_FEATURES = ["ppg", "games", "capital", "rookie", "team_off", "trend", "osh_s", "osh_l4"]
+# Per-position extras (research Dec 2026, reports/research_prospects_2026_12.md, 2-SE path at WR):
+# his FantasyPros dynasty rank within position (log rank capped at DYN_CAP, a not-ranked flag) and the
+# off-season context: the share of his team's targets held by players gone by next season's Week 1
+# (vac), same-position rookies his team drafts in the top 100 (comp, exp(-pick/64) each) and a team
+# change (moved). An input the build doesn't know (no dynasty file; next season's rosters before the
+# off-season) reads its training mean (`fill` in the params).
+PROSPECT_EXTRA = {"WR": ["dyn_l", "dyn_na", "vac", "comp", "moved"]}
 PROSPECT_LABEL = {"ppg": "points a game", "games": "share of games played", "capital": "draft capital (log overall pick)",
                   "rookie": "rookie season", "team_off": "team points a game vs league average",
                   "trend": "last 4 games vs his season (role trend)",
                   "osh_s": "opportunity share (targets + carries of the team's), season",
-                  "osh_l4": "opportunity share, last 4 games"}
+                  "osh_l4": "opportunity share, last 4 games",
+                  "dyn_l": "dynasty rank within position (log)", "dyn_na": "not in the dynasty ranks",
+                  "vac": "team targets vacated by next season", "comp": "same-position rookies drafted (top 100)",
+                  "moved": "changed teams"}
 UNDRAFTED_PICK = 260
+DYN_CAP = {"RB": 100, "WR": 140, "TE": 50}
+DYN_PAGES = {"dynasty-rb": "RB", "dynasty-wr": "WR", "dynasty-te": "TE"}
+DYN_MAX_AGE = 45          # days a dynasty scrape stays usable
+ROOKIE_COMP_PICK = 100    # drafted competition: picks up to here, weighted exp(-pick / 64)
+
+
+def prospect_feature_list(pos: str) -> list[str]:
+    return PROSPECT_FEATURES + PROSPECT_EXTRA.get(pos, [])
 
 
 def prospect_features(ppg: float, games: int, last4: float | None, ovr: int | None, rookie: bool,
-                      team_off: float | None, usage: dict | None = None) -> dict:
-    """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training)."""
+                      team_off: float | None, usage: dict | None = None, extra: dict | None = None) -> dict:
+    """usage: opportunity_share's {"osh_s", "osh_l4"} (0 when unknown, as in training). extra: the
+    PROSPECT_EXTRA inputs (dynasty_features, offseason_inputs); None or missing reads the fill."""
     u = usage or {}
     return {"ppg": ppg, "games": min(games, 17) / 17,
             "capital": math.log(ovr if ovr and ovr > 0 else UNDRAFTED_PICK), "rookie": 1.0 if rookie else 0.0,
             "team_off": team_off or 0.0, "trend": (last4 - ppg) if (last4 is not None and games >= 5) else 0.0,
-            "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0)}
+            "osh_s": float(u.get("osh_s") or 0.0), "osh_l4": float(u.get("osh_l4") or 0.0),
+            **{k: v for k, v in (extra or {}).items() if v is not None}}
+
+
+def dynasty_features(rank: int | None, pos: str, known: bool = True) -> dict:
+    """His dynasty rank within position as inputs: log rank capped at DYN_CAP, and "not ranked"
+    (the cap). known=False (no usable scrape): both None, so the model reads the fill."""
+    if not known or pos not in DYN_CAP:
+        return {"dyn_l": None, "dyn_na": None}
+    cap = DYN_CAP[pos]
+    return {"dyn_l": math.log(min(rank, cap)) if rank else math.log(cap), "dyn_na": 0.0 if rank else 1.0}
+
+
+def dynasty_ranks(rows, fp2sl: dict) -> dict:
+    """{"date": scrape date, "ranks": {pos: {Sleeper id: ordinal rank}}} from FantasyPros dynasty
+    position pages (DynastyProcess's db_fpecr rows: fp_page, id, ecr, scrape_date)."""
+    by = {}
+    dates = []
+    for r in rows:
+        page = (r.get("fp_page") or "").replace("/nfl/rankings/", "").replace(".php", "").strip("/")
+        pos = DYN_PAGES.get(page)
+        if not pos:
+            continue
+        try:
+            e = float(r.get("ecr"))
+        except (TypeError, ValueError):
+            continue
+        by.setdefault(pos, []).append((e, r.get("id")))
+        if r.get("scrape_date"):
+            dates.append(r["scrape_date"])
+    ranks = {}
+    for pos, v in by.items():
+        v.sort(key=lambda x: x[0])
+        ranks[pos] = {fp2sl[fp]: i for i, (_e, fp) in enumerate(v, 1) if fp2sl.get(fp)}
+    return {"date": max(dates) if dates else None, "ranks": ranks}
+
+
+def load_dynasty(cache_dir: Path | None = None, today: date | None = None) -> dict | None:
+    """Today's dynasty ranks from the live DynastyProcess file the build fetches (db_fpecr_latest.csv),
+    or None when it's missing or its scrape is over DYN_MAX_AGE days old."""
+    import csv
+    cache_dir = cache_dir or ROOT / ".cache"
+    live, ids = cache_dir / "db_fpecr_latest.csv", cache_dir / "db_playerids.csv"
+    if not live.exists() or not ids.exists():
+        return None
+    with ids.open(newline="") as fh:
+        fp2sl = {r["fantasypros_id"]: r["sleeper_id"] for r in csv.DictReader(fh)
+                 if r.get("fantasypros_id") not in (None, "", "NA") and r.get("sleeper_id") not in (None, "", "NA")}
+    with live.open(newline="") as fh:
+        d = dynasty_ranks(csv.DictReader(fh), fp2sl)
+    if not d["date"] or not d["ranks"]:
+        return None
+    today = today or date.today()
+    if (today - date.fromisoformat(d["date"][:10])).days > DYN_MAX_AGE:
+        return None
+    return d
+
+
+def team_opportunities(hist, season: int) -> dict:
+    """{(team, "tgt" | "rb"): {gsis: n}}: each RB/WR/TE's targets (and an RB's targets + carries)
+    for each team in `season` (own_model.History)."""
+    out: dict = {}
+    for g, gm in hist.games.items():
+        for (s, _w), x in gm:
+            if s != season or x.get("pos") not in PROSPECT_POS:
+                continue
+            d = out.setdefault((x["team"], "tgt"), {})
+            d[g] = d.get(g, 0.0) + x["tgt"]
+            if x["pos"] == "RB":
+                d = out.setdefault((x["team"], "rb"), {})
+                d[g] = d.get(g, 0.0) + x["tgt"] + x["car"]
+    return out
+
+
+def offseason_inputs(opps: dict, gsis: str, last_team: str | None, pos: str, next_team: dict,
+                     drafted: dict) -> dict:
+    """Next season's context for a young player once rosters are known (off-season): vac, the share of
+    his next team's targets this season (an RB's targets + carries among the backs) held by players
+    not on it now; comp, same-position rookies it drafted (exp(-pick / 64) each, picks <= 100); moved.
+    next_team: {gsis: team next season} (final cuts / Week 1); drafted: {(team, pos): weight}."""
+    nt = next_team.get(gsis)
+    t = nt or last_team
+    kind = "rb" if pos == "RB" else "tgt"
+    pool = opps.get((t, kind)) or {}
+    tot = sum(pool.values())
+    gone = sum(v for q, v in pool.items() if q != gsis and next_team.get(q) != t)
+    return {"vac": gone / tot if tot else 0.0, "comp": float(drafted.get((t, pos), 0.0)),
+            "moved": 1.0 if (nt and last_team and nt != last_team) else 0.0}
+
+
+def rookie_competition(rows, season: int) -> dict:
+    """{(team, pos): weight} for rookies drafted in `season` (nflverse weekly roster rows:
+    team, position, entry_year, draft_number), top-ROOKIE_COMP_PICK picks, exp(-pick / 64) each."""
+    out: dict = {}
+    seen = set()
+    for r in rows:
+        if str(r.get("entry_year")) != str(season) or r.get("gsis_id") in seen:
+            continue
+        try:
+            pk = float(r.get("draft_number"))
+        except (TypeError, ValueError):
+            continue
+        if pk <= ROOKIE_COMP_PICK:
+            seen.add(r.get("gsis_id"))
+            k = (r.get("team"), r.get("position"))
+            out[k] = out.get(k, 0.0) + math.exp(-pk / 64)
+    return out
 
 
 def opportunity_share(hist, gsis: str | None, season: int) -> dict:
@@ -400,8 +525,12 @@ def prospect_project(pos: str, feats: dict, params: dict | None = None) -> tuple
     m = (params.get("prospect") or {}).get(pos)
     if not m or not isinstance(m, dict) or "coef" not in m:
         return None
-    c = m["coef"]
-    mean = c["intercept"] + sum(c.get(k, 0.0) * feats.get(k, 0.0) for k in PROSPECT_FEATURES)
+    c, fill = m["coef"], m.get("fill") or {}
+
+    def val(k):
+        v = feats.get(k)
+        return v if v is not None else fill.get(k, 0.0)
+    mean = c["intercept"] + sum(b * val(k) for k, b in c.items() if k != "intercept")
     return max(mean, 0.0), m["sd"]
 
 
@@ -477,14 +606,47 @@ def set_prospect_inputs(draft: dict | None, team_off: dict | None) -> None:
     _PROSPECT.update({"draft": draft or {}, "team_off": team_off or {}})
 
 
-def set_prospect_usage(hist, id_map: dict, season: int) -> None:
+_LOAD = object()
+
+
+def set_prospect_usage(hist, id_map: dict, season: int, dynasty=_LOAD) -> None:
     """Opportunity shares this season for the young players in the draft inputs (Sleeper id ->
-    opportunity_share), from own_model.History and the Sleeper -> gsis id map."""
+    opportunity_share), from own_model.History and the Sleeper -> gsis id map; and today's dynasty
+    ranks (load_dynasty from the build's cache unless given; None = unknown, the fill)."""
     use = {}
     for pid, (yr, _ovr) in (_PROSPECT.get("draft") or {}).items():
         if yr is not None and season - yr in (0, 1) and id_map.get(pid):
             use[pid] = opportunity_share(hist, id_map[pid], season)
     _PROSPECT["usage"] = use
+    if dynasty is _LOAD:
+        try:
+            dynasty = load_dynasty()
+        except (OSError, ValueError, KeyError):
+            dynasty = None
+    _PROSPECT["dynasty"] = dynasty
+
+
+def set_prospect_offseason(hist, id_map: dict, season: int, next_team: dict, drafted: dict) -> None:
+    """Off-season (next season's rosters and rookie class known): offseason_inputs for the young
+    players in the draft inputs. Until this is called the model reads the fill (training mean)."""
+    opps = team_opportunities(hist, season)
+    out = {}
+    for pid, (yr, _ovr) in (_PROSPECT.get("draft") or {}).items():
+        g = id_map.get(pid)
+        if yr is None or season - yr not in (0, 1) or not g:
+            continue
+        gm = [x for k, x in (hist.games.get(g) or []) if k[0] == season]
+        if gm:
+            out[pid] = offseason_inputs(opps, g, gm[-1]["team"], gm[-1]["pos"], next_team, drafted)
+    _PROSPECT["offseason"] = out
+
+
+def prospect_extra(pid: str, pos: str) -> dict:
+    """The PROSPECT_EXTRA inputs the build knows for a player (dynasty rank, off-season context)."""
+    d = _PROSPECT.get("dynasty")
+    out = dynasty_features((d["ranks"].get(pos) or {}).get(pid), pos) if d else dynasty_features(None, pos, False)
+    out.update((_PROSPECT.get("offseason") or {}).get(pid) or {})
+    return out
 
 
 def draft_by_sleeper(db_playerids: Path) -> dict:
@@ -546,12 +708,16 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
         from sources import nflverse_team
         toff = (_PROSPECT.get("team_off") or {}).get(nflverse_team(sp.get("team")))
         pp = prospect_project(pos, prospect_features(ppg, games, (pts or {}).get("last4"), ovr, season == yr, toff,
-                                                     (_PROSPECT.get("usage") or {}).get(pid)), params)
+                                                     (_PROSPECT.get("usage") or {}).get(pid),
+                                                     prospect_extra(pid, pos)), params)
         if pp is not None:
             proj, sd = pp
             bits = ["rookie" if season == yr else "second season", f"pick {ovr}" if ovr else "undrafted"]
             if toff is not None and abs(toff) >= 1:
                 bits.append(f"{sp.get('team') or 'his team'} scores {toff:+.1f} a game vs average")
+            dr = ((_PROSPECT.get("dynasty") or {}).get("ranks") or {}).get(pos, {}).get(pid)
+            if dr and "dyn_l" in PROSPECT_EXTRA.get(pos, []):
+                bits.append(f"dynasty {pos}{dr}")
             basis = "Prospect model (" + ", ".join(bits) + ")"
     repl = (params.get("replacement") or {}).get(pos, 0.0)
     par = expected_par(proj - repl, sd)
