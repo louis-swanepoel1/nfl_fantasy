@@ -550,11 +550,65 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         warn = []
         with mock.patch.object(WV, "returns_context", lambda *_: None):
             u = T.collect(_inp(sps, 11, warn), ctx, [], board={}, trade_inputs={})
-            T.collect(_inp(sps, 3, warn), ctx, [], board={}, trade_inputs={})
+            other = T.collect(_inp(sps, 3, warn), ctx, [], board={}, trade_inputs={})
         self.assertEqual(u["players"]["rbB"]["weekly"], {})
         self.assertEqual(u["players"]["rbA"]["weekly"][14], 14.0)
-        self.assertEqual(len(warn), 1)                            # said once a build
-        self.assertIn("rbB", warn[0])
+        # The failure travels in the universe, on every board built on the same Ctx (the values
+        # are league-wide and computed once): the other team's offers count him 0 as well.
+        self.assertEqual(len(u["unvalued"]), 1)
+        self.assertIn("rbB", u["unvalued"][0])
+        self.assertIn("KeyError", u["unvalued"][0])
+        self.assertEqual(other["unvalued"], u["unvalued"])
+        # Never inp.warnings: build_board copied that list before trades ran, so it reaches no board.
+        self.assertEqual(warn, [])
+        note = T.unvalued_note(u)
+        self.assertIn("rbB", note)
+        self.assertIn("count 0", note)
+        # Everyone valued: nothing to say.
+        clean, _ = _collect()
+        self.assertEqual(clean["unvalued"], [])
+        self.assertIsNone(T.unvalued_note(clean))
+        many = {"unvalued": [f"P{i} (KeyError)" for i in range(8)]}
+        self.assertIn("P4 (KeyError) and 3 more", T.unvalued_note(many))
+        self.assertNotIn("P5", T.unvalued_note(many))
+
+    def test_an_unvalued_player_is_on_every_boards_warnings_and_trade_notes(self):
+        """The whole path through model.build_board (code review 30 Nov 2026): the line was appended
+        to inp.warnings, which build_board had already copied, so no board showed it and a rostered
+        player silently counted 0 in the chart, the offers and Future lineups."""
+        sys.path.insert(0, str(ROOT / "tests"))
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        real = Ctx.ros_live
+
+        def broken(ctx, pid, sp=None, wk=None):
+            if pid == "21":                                       # the other roster's back
+                raise KeyError("malformed row")
+            return real(ctx, pid, sp, wk)
+
+        def boards(patched):
+            inp = fixtures.league_inputs()
+            inp.trade_inputs = {}
+            ctx = Ctx(inp)
+            rival = next(r for r in inp.rosters if r["roster_id"] == 2)
+            with tempfile.TemporaryDirectory() as d, \
+                    mock.patch.object(T, "history_path", lambda: Path(d) / "h.json"), \
+                    mock.patch.object(Ctx, "ros_live", broken if patched else real):
+                mine = build_board(inp, ctx)
+                theirs = build_board(LB.team_inputs(inp, rival, {u["user_id"]: u for u in inp.users}, [], None), ctx)
+            return mine, theirs
+
+        said = lambda b: [w for w in b["warnings"] if w.startswith("Trades: no rest-of-season value")]  # noqa: E731
+        for b in boards(patched=True):
+            self.assertEqual(len(said(b)), 1, b["warnings"])
+            self.assertIn("Free Mike (KeyError)", said(b)[0])
+            self.assertEqual(b["trades"]["notes"][0], said(b)[0] + ".")
+            row = next(r for r in b["trades"]["chart"] if r["id"] == "21")
+            self.assertEqual(row["ros_value"], 0.0)               # what the line warns about
+        for b in boards(patched=False):                           # the control: a clean build says nothing
+            self.assertEqual(said(b), [])
+            self.assertFalse([n for n in b["trades"]["notes"] if "no rest-of-season value" in n])
 
     def test_real_ctx_two_owners(self):
         """The synthetic league through model.build_board: every player's weeks in the trade

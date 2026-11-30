@@ -877,7 +877,9 @@ def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
     """True for a QB who is ruled out or doubtful this week (qb_context.SOFT_OUT: the report, or
     Sleeper's live status) but is his team's starter when healthy. Either:
       (a) with his own status left out he is this week's expected starter (qb_context: the depth
-          chart's first man who isn't ruled out, else the last game's starter), or
+          chart's first man who isn't ruled out, else the last game's starter), and not only
+          because a man ahead of him is ruled out too (source "injury report": with the starter
+          and his backup both out, the backup passed this test and got a starter's level), or
       (b) he was the expected starter, and not as an injury fill-in, for the team's last game he
           wasn't ruled out for (the last qb_context.WINDOW team games): a dated depth chart can drop
           an injured starter down the order while he is out.
@@ -891,10 +893,10 @@ def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
             return False
         held = qc.status.pop(key)
         try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
-            healthy = qc._expected_starter(team, season, wk)[0]
+            healthy, source = qc._expected_starter(team, season, wk)
         finally:
             qc.status[key] = held
-        if healthy == gsis:
+        if healthy == gsis and source != "injury report":
             return True
         for s, w in qc.team_history(team, season, wk, QC.WINDOW):
             if qc.status.get((s, w, gsis)) in QC.SOFT_OUT:
@@ -954,7 +956,7 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
         if first is not None:
             anchor, healthy_anchor = (first, comp[first]), True
     weekly = qb_weekly(mean(m) if m else None, comp, wk, byes, anchor)
-    if wk not in byes and (this or m):
+    if wk in comp and wk not in byes and (this or m):   # wk in comp: no week after the fantasy season
         weekly[wk] = mean(this or m)
     out = ctx.ros(weekly)
     if healthy_anchor:

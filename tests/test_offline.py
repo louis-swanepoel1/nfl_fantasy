@@ -1727,6 +1727,21 @@ class AbsentStarterQB(unittest.TestCase):
         self.assertFalse(self.is_out_starter(qc, B))
         self.assertFalse(self.is_out_starter(qc, T))
 
+    def test_starter_and_backup_both_out_only_the_starter_is_one(self):
+        # With his own status left out the backup is this week's expected starter, but only because
+        # the man ahead of him is ruled out too: he is not his team's starter when healthy.
+        S, B, T = self.S, self.B, self.T
+        qc = self.context({1: [S, B, T]}, {w: S for w in range(7, 13)}, out=[(13, S, "Out"), (13, B, "Out")])
+        self.assertEqual(qc.expected_starter("AAA", 2026, 13), (T, "injury report"))
+        self.assertTrue(self.is_out_starter(qc, S))
+        self.assertFalse(self.is_out_starter(qc, B))
+        self.assertFalse(self.is_out_starter(qc, T))                          # the third man is healthy
+        # No depth chart at all (the last game's starter, then most dropbacks there): the same.
+        qc = self.context({}, {w: S for w in range(7, 13)}, out=[(13, S, "Out"), (13, B, "Out")],
+                          snaps={12: {S: 30.0, B: 5.0}})
+        self.assertTrue(self.is_out_starter(qc, S))
+        self.assertFalse(self.is_out_starter(qc, B))
+
     def test_chart_dropped_the_injured_starter_down_the_order(self):
         # Out in Week 12 (the backup started) and again now; the chart lists the fill-in first since.
         S, B, T = self.S, self.B, self.T
@@ -1795,6 +1810,13 @@ class AbsentStarterQB(unittest.TestCase):
         # Before the availability rule: the same weeks as the healthy starter's component level.
         self.assertEqual({w: v for w, v in r["weekly"].items() if w > 14},
                          {w: v for w, v in r["component"].items() if w > 14})
+
+    def test_no_week_after_the_fantasy_season(self):
+        # Week 18: nothing left to value, as for every other position (it gave {18: this week's mean}).
+        r = self.ros(18, self.value(23.6), None, out_starter=False)
+        self.assertEqual((r["weekly"], r["value"], r["byes"]), ({}, 0.0, []))
+        # ...and Week 17 is still this week's mean.
+        self.assertEqual(self.ros(17, self.value(23.6), None, out_starter=False)["weekly"], {17: 23.6})
 
     def test_the_anchor_is_his_teams_next_game_not_this_one(self):
         # This week's game is far easier on paper than the rest: later weeks stand on next week's

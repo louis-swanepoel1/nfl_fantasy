@@ -638,5 +638,226 @@ class KDefByeKeepsItsScale(unittest.TestCase):
             self.assertEqual(w[15], 9.0)
 
 
+class ImportanceIsBounded(unittest.TestCase):
+    """waivers.build runs the full bid_value.importance (300 simulated lineups a week left, about
+    0.09 s) on a bounded number of RB/WR/TE rows (code review 30 Nov 2026: an Out player became the
+    cheapest drop at half his value, 92 free agents beat him where 30 had, and the owner's board
+    took 6 s longer; a reserve-list player on the bench, worth 0, would make nearly every free
+    agent a row). Over waivers.IMPORTANCE_ROWS, a short simulation (QUICK_SIMS) ranks the rows and
+    only the best get the full one; the rows the page shows and the plan's claim always have it."""
+
+    # Nine more free agents beside the fixture's "20" and "21": eleven rows that beat my cheapest drop.
+    POOL = {str(30 + i): (f"Pool P{i}", ("WR", "RB", "TE")[i % 3], ("BBB", "CCC", "DDD")[i % 3]) for i in range(9)}
+    USAGE = {pid: [(1, 6 + int(pid) - 30, .4, 0) if pos == "RB" else (3 + (int(pid) - 30) % 5, 0, .5, 0)] * 4
+             for pid, (_, pos, _) in POOL.items()}
+
+    @classmethod
+    def build(cls, cap=None, shown=None, importance=None, second_look=None, inp=None, pool=False, short=None):
+        """The fixture board's waivers: (waivers block, every bid_value.importance call, every row
+        build_plan was given)."""
+        import bid_value
+        calls, rows, real, real_plan = [], [], bid_value.importance, waivers.build_plan
+
+        def spy(roster, cand, drop_id, slots, current, faab_left, market, **kw):
+            fn = importance or real
+            calls.append({"id": cand["id"], "sims": kw.get("sims"), "weeks": kw.get("weeks"),
+                          "again": lambda sims: real(roster, cand, drop_id, slots, current, faab_left, market,
+                                                     **{**kw, "sims": sims})})
+            return fn(roster, cand, drop_id, slots, current, faab_left, market, **kw)
+
+        def plan(out, drops, skill_rows, market):
+            rows.extend(skill_rows)
+            return real_plan(out, drops, skill_rows, market)
+
+        more = cls.POOL if pool else {}
+        with mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
+                mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
+                mock.patch.object(bid_value, "importance", spy), mock.patch.object(waivers, "build_plan", plan), \
+                mock.patch.object(waivers, "IMPORTANCE_ROWS", cap or waivers.IMPORTANCE_ROWS), \
+                mock.patch.object(waivers, "QUICK_ROWS", short or waivers.QUICK_ROWS), \
+                mock.patch.object(waivers, "TARGET_ROWS", shown or waivers.TARGET_ROWS), \
+                mock.patch.object(waivers, "SECOND_LOOK", waivers.SECOND_LOOK if second_look is None else second_look):
+            inp = inp or fixtures.inputs()
+            w = build_board(inp)["waivers"]
+        # importance_for swallows its errors into a warning: none of these builds may raise one.
+        assert not [x for x in inp.warnings if "Bid importance unavailable" in x], inp.warnings
+        return w, calls, rows
+
+    @staticmethod
+    def runs(calls, sims):
+        """The RB/WR/TE rows bid_value.importance ran for at this many draws, in order."""
+        return [c["id"] for c in calls if c["id"] not in ("22", "DDD") and c["sims"] == sims]
+
+    def test_a_pool_within_the_cap_is_simulated_in_full(self):
+        import bid_value
+        self.assertGreaterEqual(waivers.IMPORTANCE_ROWS, waivers.TARGET_ROWS)
+        # The bound itself: at most 2 x IMPORTANCE_ROWS full simulations a board (about 0.09 s each).
+        self.assertLessEqual(waivers.IMPORTANCE_ROWS, 3 * waivers.TARGET_ROWS)
+        self.assertLessEqual(waivers.QUICK_ROWS * waivers.QUICK_SIMS, waivers.IMPORTANCE_ROWS * bid_value.N_SIMS)
+        self.assertGreater(waivers.QUICK_ROWS, waivers.IMPORTANCE_ROWS)
+        self.assertLess(waivers.QUICK_SIMS, bid_value.N_SIMS)
+        w, calls, rows = self.build()
+        self.assertEqual([t["player_id"] for t in w["targets"]], ["20", "21"])
+        self.assertEqual(w["targets"], rows)
+        for t in w["targets"]:
+            self.assertNotIn("quick", t["importance"])
+        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21"])   # once each...
+        self.assertEqual(self.runs(calls, waivers.QUICK_SIMS), [])           # ...and no ranking pass
+
+    def test_over_the_cap_what_the_page_shows_does_not_change(self):
+        """Eleven rows, four simulated in full up front, three shown: the rows shown, their
+        importance blocks and the plan are those of the build that simulates all eleven."""
+        import bid_value
+        full, all_calls, all_rows = self.build(pool=True)
+        self.assertEqual(len(all_rows), 11)
+        self.assertEqual(sorted(self.runs(all_calls, bid_value.N_SIMS)), sorted(r["player_id"] for r in all_rows))
+        w, calls, rows = self.build(pool=True, cap=4, shown=3)
+        self.assertEqual(w["targets"], full["targets"][:3])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        self.assertEqual([r["player_id"] for r in rows[:3]], [r["player_id"] for r in all_rows[:3]])
+        # The cost: every row ranked on the short simulation, at most 4 + 4 on the full one.
+        self.assertEqual(sorted(self.runs(calls, waivers.QUICK_SIMS)), sorted(r["player_id"] for r in all_rows))
+        sims = self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(len(sims), len(set(sims)))                           # nobody twice
+        self.assertGreaterEqual(len(sims), 4)
+        self.assertLess(len(sims), 8)
+        # A row left on the short simulation says so, and carries the same block for the page.
+        quick = [r for r in rows if r["importance"].get("quick")]
+        self.assertEqual(len(quick), 11 - len(sims))
+        self.assertEqual({r["player_id"] for r in quick}, {r["player_id"] for r in rows} - set(sims))
+        by = {r["player_id"]: r for r in all_rows}
+        for r in quick:
+            sim = by[r["player_id"]]["importance"]
+            self.assertEqual(set(r["importance"]), set(sim) | {"quick"})
+            # This week is today's projections in both: exact.
+            self.assertEqual(r["importance"]["pts_over_lineup_week"], sim["pts_over_lineup_week"])
+            self.assertEqual(r["importance"]["start_weeks"], sim["start_weeks"])
+            self.assertEqual(r["bid"]["suggested"], r["importance"]["suggested"])
+        for r in rows[:3]:
+            self.assertNotIn("quick", r["importance"])
+
+    def test_a_very_long_list_is_cut_at_todays_projections_first(self):
+        """Eleven rows, six on the short simulation, three on the full one, two shown."""
+        import bid_value
+        full, _, all_rows = self.build(pool=True)
+        w, calls, rows = self.build(pool=True, short=6, cap=3, shown=2)
+        self.assertEqual(len(self.runs(calls, 0)), 11)                        # everyone, almost free
+        short, sims = self.runs(calls, waivers.QUICK_SIMS), self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(len(short), 6)
+        self.assertLessEqual(set(sims[:3]), set(short))                       # the full one: the short one's best
+        self.assertLessEqual(len(sims), 3 + 3)
+        self.assertEqual(w["targets"], full["targets"][:2])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        self.assertEqual(len(rows), 11)                                       # every row still has its block
+        self.assertTrue(all(r["importance"].get("quick") for r in rows if r["player_id"] not in sims))
+        self.assertTrue(all("quick" not in r["importance"] for r in rows if r["player_id"] in sims))
+        # Everyone who would start as things stand is kept by the first cut, whatever his gain.
+        starts = {r["player_id"] for r in all_rows if r["importance"]["start_weeks"]}
+        self.assertTrue(starts)
+        self.assertLessEqual(starts, set(short))
+
+    def test_a_quick_row_among_those_shown_gets_the_full_simulation(self):
+        """The short simulation only sets the order to simulate in: a row it rated too low still
+        ranks by its value, and once it is among the rows the page shows it is simulated in full."""
+        import bid_value
+        real = bid_value.importance
+
+        def short_pass_is_wrong(roster, cand, *a, **kw):
+            """On the short simulation three bench players look like the best rows on the board."""
+            out = real(roster, cand, *a, **kw)
+            if kw.get("sims") != waivers.QUICK_SIMS or cand["id"] not in ("36", "37", "38"):
+                return out
+            return {**out, "value_dollars": 90.0 + int(cand["id"]) / 100}
+
+        full, _, all_rows = self.build(pool=True)
+        self.assertEqual([r["player_id"] for r in all_rows[:2]], ["20", "21"])
+        w, calls, rows = self.build(pool=True, cap=3, shown=2, importance=short_pass_is_wrong)
+        sims = self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(sims[:3], ["38", "37", "36"])                        # the short pass's best three...
+        self.assertEqual(sorted(sims[3:]), ["20", "21"])                      # ...then the two that rank first after all
+        self.assertEqual(w["targets"], full["targets"][:2])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        for r in rows[:2]:
+            self.assertNotIn("quick", r["importance"])
+        self.assertTrue(all(r["importance"].get("quick") for r in rows if r["player_id"] not in sims))
+
+    def test_the_extra_simulations_are_bounded_too(self):
+        import bid_value
+        real = bid_value.importance
+
+        def never_settles(roster, cand, *a, **kw):
+            """In full, a row is worth nothing; on the short simulation it would lead the page."""
+            out = real(roster, cand, *a, **kw)
+            if kw.get("sims") == waivers.QUICK_SIMS:
+                return {**out, "value_dollars": 50.0}
+            return {**out, "class": "bench", "value_dollars": 0.0}
+
+        w, calls, rows = self.build(pool=True, cap=2, shown=2, importance=never_settles)
+        self.assertEqual(len(rows), 11)
+        self.assertEqual(len(self.runs(calls, bid_value.N_SIMS)), 2 + 2)      # the cap, and as many again
+        self.assertEqual(len(self.runs(calls, waivers.QUICK_SIMS)), 11)
+
+    def test_the_plans_claim_always_has_the_full_simulation(self):
+        import bid_value
+        real = bid_value.importance
+
+        def lima_sits(roster, cand, *a, **kw):
+            """In full, "20" is worth $3 but only as a bench player (no claim); on the short
+            simulation "21" starts later and is worth $2: he would be the plan's claim."""
+            out = real(roster, cand, *a, **kw)
+            if cand["id"] == "20" and kw.get("sims") == bid_value.N_SIMS:
+                return {**out, "class": "bench", "value_dollars": 3.0, "pts_over_lineup": 0.0, "suggested": 0}
+            if cand["id"] == "21" and kw.get("sims") == waivers.QUICK_SIMS:
+                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0}
+            return out
+
+        w, calls, rows = self.build(cap=1, shown=1, importance=lima_sits)     # "21" is not the row shown
+        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21"])
+        step = w["plan"]["steps"][0]
+        self.assertEqual(step["add"]["id"], "21")
+        self.assertNotIn("quick", step["importance"])                         # the claim is on the full simulation
+        t = next(r for r in rows if r["player_id"] == "21")
+        self.assertEqual(t["bid"]["suggested"], t["importance"]["suggested"])
+        self.assertIsNotNone(t["bid"]["market_suggested"])                    # applied once, not on top of itself
+        self.assertEqual(step["importance"], t["importance"])
+
+    def test_a_claim_for_this_week_only_is_never_simulated_and_is_unchanged(self):
+        import bid_value
+        w, calls, _ = self.build()
+        streams = [c for c in calls if c["weeks"] == [5]]
+        self.assertTrue(streams)
+        for c in streams:
+            self.assertEqual(c["sims"], 0)
+            self.assertEqual(c["again"](0), c["again"](bid_value.N_SIMS))     # this week has no simulated part
+        switches = [c for c in calls if c["id"] in ("22", "DDD") and c["weeks"] != [5]]
+        self.assertTrue(switches)
+        self.assertEqual({c["sims"] for c in switches}, {bid_value.N_SIMS})   # later weeks: simulated as before
+
+    def second_look_inputs(self):
+        """A free-agent back our own model rates far under the volume model: a second-look row."""
+        inp = fixtures.inputs()
+        inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS), f=SimpleNamespace(cache_dir=None))
+        row = {"healthy": 2.0, "mean": 2.0, "p_play": 1.0, "value": 2.0, "own": 2.0, "sleeper": None, "base": 10.0,
+               "neutral": None, "intercept": 0.0, "design": "own model", "factors": []}
+        return inp, lambda U, season, wk, sleeper_players=None, only=None: (
+            {"21": dict(row)}, {"rows": 1, "importance": {}, "choice": {}})
+
+    def test_second_look_importance_only_for_the_rows_shown(self):
+        import bid_value
+        inp, live = self.second_look_inputs()
+        with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
+            w, calls, _ = self.build(inp=inp)
+            self.assertEqual([r["player_id"] for r in w["second_look"]], ["21"])
+            row = w["second_look"][0]
+            self.assertNotIn("quick", row["importance"])                      # the bid shown: the full simulation
+            self.assertEqual(row["bid"]["suggested"], row["importance"]["suggested"])
+            self.assertIs(row["importance_usage"]["quick"], True)             # the summary nobody reads: the short one
+            self.assertEqual([c["sims"] for c in calls if c["id"] == "21"], [bid_value.N_SIMS, waivers.QUICK_SIMS])
+            inp, live = self.second_look_inputs()
+            w, calls, _ = self.build(inp=inp, second_look=0)                  # none shown: none computed
+            self.assertEqual(w["second_look"], [])
+            self.assertEqual([c for c in calls if c["id"] == "21"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

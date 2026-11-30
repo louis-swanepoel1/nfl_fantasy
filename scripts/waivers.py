@@ -463,6 +463,11 @@ def as_drop(ctx: Ctx, p: dict, wk: int) -> dict:
 
 
 RISING = 1.15            # later weeks this much over the next two: a rising projection ("future")
+TARGET_ROWS = 10         # RB/WR/TE targets the page shows
+IMPORTANCE_ROWS = 20     # rows that get the full lineup simulation up front: twice those shown
+QUICK_SIMS = 50          # draws a week that rank a longer list first (bid_value.N_SIMS for the full one)
+QUICK_ROWS = 60          # rows that get that short simulation: three times IMPORTANCE_ROWS
+SECOND_LOOK = 12         # second-look rows the page shows
 KEEPERS = 2              # keepers a team keeps each season
 REPL_RANK = 4            # the 4th-best free agent at a position: still there next week
 
@@ -1182,7 +1187,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if vals:
             repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
 
-    def importance_for(pid, pos, this_week, weekly, drop_id, sp, market, weeks=None, repl=None):
+    def importance_for(pid, pos, this_week, weekly, drop_id, sp, market, weeks=None, repl=None, sims=None):
+        """sims: simulated lineups a later week (bid_value.N_SIMS when left out). A claim that only
+        counts this week needs none: this week is today's projections, never simulated, so 0 gives
+        the same block without drawing 300 weeks for every player first."""
+        if sims is None:
+            sims = 0 if weeks is not None and all(w <= wk for w in weeks) else bid_value.N_SIMS
         try:
             fut = keeper_points(kc, inp, pid, pos, sp) if pos in SKILL + ("QB",) else 0.0
             sig = sp.get("years_exp") == 0 or rising(weekly, wk)
@@ -1192,7 +1202,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig,
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
-                replacement=repl or repl_levels)
+                replacement=repl or repl_levels, sims=sims)
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None
@@ -1206,7 +1216,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         return ctx.ros(later)["value"] if later else r["value"]
 
     rows, demoted = [], []
-    second = []
+    second, second_jobs, jobs = [], [], []   # importance comes after the loop, for the rows that can use it
     for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
         # A claim only helps this week if it lands before his game kicks off (rule 8): when it
         # can't (his game is over, or no run before it), he and the drop are compared from next week.
@@ -1236,17 +1246,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            "note": ("Back from injury in his last game. " if back else "")
                                    + f"Our usage model: {usage:.1f} a week; blended with the other factors "
                                      f"(Sleeper {m['sleeper'] if m and m.get('sleeper') is not None else '–'}): {ros['value']:.1f}."})
-            sl = second[-1]
-            imp = importance_for(pid, prof["pos"], this and this["exp_pts"], ros["weekly"], drops[0]["id"], sp,
-                                 market_of(sl["bid"]))
-            if imp:
-                apply_importance(sl, imp)
-                # The same on our usage model's numbers (the reason he's here).
-                use_w = ctx.skill_ros(prof, wk, 1.0)["weekly"]
-                iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops[0]["id"], sp, market_of(sl["bid"]))
-                if iu:
-                    sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",
-                                                                 "value_dollars", "suggested", "verdict")}
+            second_jobs.append((second[-1], pid, sp, prof, ros, this))
         if drop is None or gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
             before = ros.get("before_returns")
@@ -1294,14 +1294,79 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "experts": inp.signals.get("experts", {}).get(pid),
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })
-        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], ros["weekly"], drop["id"], sp,
-                             market_of(rows[-1]["bid"]),
-                             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))
+        jobs.append((rows[-1], dict(
+            pid=pid, pos=prof["pos"], this_week=this and this["exp_pts"], weekly=ros["weekly"], drop_id=drop["id"],
+            sp=sp, market=market_of(rows[-1]["bid"]),
+            weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))))
+    # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
+    # rows there are follows my cheapest drop (an Out player at half, a reserve-list player on the
+    # bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
+    # 30 Nov 2026: 92 rows where 30 were, the owner's board 6 s slower, and the same on every
+    # other team's board with such a player). A longer list is cut down in two steps, each row
+    # keeping the last block it got, marked quick: True, unless it goes on to the next:
+    #   over QUICK_ROWS       today's projections alone (sims=0, almost free) keep the best
+    #                         QUICK_ROWS: everyone who would start as things stand, then by gain
+    #   over IMPORTANCE_ROWS  a short simulation (QUICK_SIMS draws, a sixth of the cost) keeps the
+    #                         best IMPORTANCE_ROWS, who get the full one
+    # How far down a ranking a row of the full top ten can sit sets the numbers. On the short
+    # simulation: 18th on the owner's Week 12 lineup with 58 rows (22nd on 30 draws), 16th at
+    # worst on 12 synthetic leagues of 90 rows. At today's projections: 24th on those leagues
+    # (a bench player is worth 0 until someone is hurt, which is what the ranking is about).
+    imps, args, best = {}, {r["player_id"]: a for r, a in jobs}, list(jobs)
+    for keep, sims in ((QUICK_ROWS, 0), (IMPORTANCE_ROWS, QUICK_SIMS)):
+        if len(best) <= keep:
+            continue
+        for r, a in best:
+            q = importance_for(**a, sims=sims)
+            imps[r["player_id"]] = q and {**q, "quick": True}
+        best = sorted(best, key=lambda j: (-((imps[j[0]["player_id"]] or {}).get("value_dollars") or 0.0),
+                                           -j[0]["gain"]))[:keep]
+    for r, a in best:
+        imps[r["player_id"]] = importance_for(**a)
+
+    def rank(r: dict) -> tuple:
+        """Most valuable to my lineup first (bench players sink however good their rest of season
+        looks), then rest-of-season gain over the drop."""
+        return -((imps.get(r["player_id"]) or {}).get("value_dollars") or 0.0), -r["gain"]
+
+    # What the page acts on always has the full simulation: a quick row that ranks among the
+    # TARGET_ROWS shown, or that would be the plan's claim (build_plan: the first row plan_target
+    # passes), gets it and the order is taken again, for at most IMPORTANCE_ROWS more rows.
+    spare = IMPORTANCE_ROWS
+    while spare > 0:
+        order = sorted(rows, key=rank)
+        top = next((r for r in order if plan_target({**r, "importance": imps.get(r["player_id"])})), None)
+        used = [r for r in order[:TARGET_ROWS] + ([top] if top and top not in order[:TARGET_ROWS] else [])
+                if (imps.get(r["player_id"]) or {}).get("quick")]
+        if not used:
+            break
+        for r in used[:spare]:
+            imps[r["player_id"]] = importance_for(**args[r["player_id"]])
+            spare -= 1
+    for r in rows:
+        if imps.get(r["player_id"]):
+            apply_importance(r, imps[r["player_id"]])
+    rows.sort(key=rank)
+    # Second look: only the rows the page shows get the two importance blocks (they were worked
+    # out for every row, then all but SECOND_LOOK thrown away).
+    second = sorted(second, key=lambda r: -r["usage_gain"])[:SECOND_LOOK]
+    shown = {id(sl) for sl in second}
+    for sl, pid, sp, prof, ros, this in second_jobs:
+        if id(sl) not in shown:
+            continue
+        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], ros["weekly"], drops[0]["id"], sp,
+                             market_of(sl["bid"]))
         if imp:
-            apply_importance(rows[-1], imp)
-    # Most valuable to my lineup first (bench players sink however good their rest of
-    # season looks), then rest-of-season gain over the drop.
-    rows.sort(key=lambda r: (-((r.get("importance") or {}).get("value_dollars") or 0.0), -r["gain"]))
+            apply_importance(sl, imp)
+            # The same on our usage model's numbers (the reason he's here). The row's bid comes from
+            # the block above; this one is a summary nothing on the page reads, so the short
+            # simulation does (quick: True).
+            use_w = ctx.skill_ros(prof, wk, 1.0)["weekly"]
+            iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops[0]["id"], sp, market_of(sl["bid"]),
+                                sims=QUICK_SIMS)
+            if iu:
+                sl["importance_usage"] = {k: iu[k] for k in ("class", "start_weeks", "pts_over_lineup",
+                                                             "value_dollars", "suggested", "verdict")} | {"quick": True}
 
     # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
     def kdef_block(pos: str) -> dict:
@@ -1441,7 +1506,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 qbc = qb_context.qb_context(inp.matrix, inp.season, wk)
             except Exception:  # noqa: BLE001  (the new-QB sign is optional)
                 qbc = {}
-        tids = {r["player_id"] for r in rows[:10]}
+        tids = {r["player_id"] for r in rows[:TARGET_ROWS]}
         mate_cache, cands = {}, []
         for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
             if stash or prof["pos"] not in SKILL:
@@ -1464,14 +1529,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         "claim_rates": claim_rates(tx, sps, tm, wk - 1),
         "faab_left": my_left, "budget": budget, "avg_faab_left": round(avg_left_now, 1),
         "league": league,
-        "targets": rows[:10],
+        "targets": rows[:TARGET_ROWS],
         # Targets on the old rest-of-season value that a returning first choice
         # (scripts/returns.py) takes off the list, with the reason.
         "returns_demoted": sorted(demoted, key=lambda r: -r["ros_before_returns"])[:5],
         "drop_candidates": drop_rows,
         "recent_drops": sorted(player_name(pid, sps.get(pid, {})) for pid in dropped),
         "held": held,
-        "second_look": sorted(second, key=lambda r: -r["usage_gain"])[:12],
+        "second_look": second,
         "kicker": kdef_block("K"),
         "defense": kdef_block("DEF"),
         "bid_model": {"claims": bids.n, "seasons": sorted({r["season"] for r in bids.rows}),

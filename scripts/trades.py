@@ -665,8 +665,8 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
         if pid not in cache:
             try:
                 cache[pid] = ros_weekly(ctx, inp, pid, sp, ret) if pos in KP.POSITIONS else {}
-            except Exception as e:  # noqa: BLE001 - one player never stops the tab; said on the page
-                cache[pid] = {}
+            except Exception as e:  # noqa: BLE001 - one player never stops the tab; said on every
+                cache[pid] = {}     # board built on this Ctx (u["unvalued"], trades_block)
                 failed.append(f"{MD.player_name(pid, sp)} ({type(e).__name__})")
         return dict(cache[pid]), pos, team
 
@@ -725,10 +725,6 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     for pos, vals in fa.items():
         vals.sort(reverse=True)
         repl[pos] = round(vals[1] if len(vals) > 1 else (vals[0] if vals else 0.0), 2)
-    if failed and hasattr(inp, "warnings"):
-        inp.warnings.append(f"Trades: no rest-of-season value for {', '.join(failed[:5])}"
-                            + (f" and {len(failed) - 5} more" if len(failed) > 5 else ""))
-        failed.clear()   # said once a build, on the first board (the owner's)
     # Contention and next-season exchange rate from the league simulation.
     # League-wide (every team's sensitivity): computed once per build when boards share a Ctx.
     sims = MD.shared(ctx, "contention", lambda: contention(inp, ctx, board.get("league_odds"))) \
@@ -765,8 +761,24 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             "pick_value": pick_value, "deadline_week": deadline, "review_days": float(st.get("trade_review_days") or 0),
             "now": now.isoformat(), "clears": clears.isoformat(),
             "deadline_utc": _deadline(ctx, deadline), "kept_counts": {},
+            # Players whose rest of season raised an error: they count 0 in every value below. Kept
+            # with the league-wide values (every board built on this Ctx gets the same list) and
+            # said on the page by trades_block (unvalued_note).
+            "unvalued": list(failed),
             "pick_market": KP.pick_market([t for s in (ti.get("seasons") or {}).values() for t in s.get("trades") or []],
                                           teams_n, params) if params.get("pick_curve") else None}
+
+
+def unvalued_note(u: dict) -> str | None:
+    """The line the page shows when collect() could not value a player (u["unvalued"]): he counts 0
+    in the chart, in every offer and in Future lineups (future.py reads the trade engine's weeks),
+    so it is never silent. None when everyone was valued."""
+    failed = u.get("unvalued") or []
+    if not failed:
+        return None
+    return (f"Trades: no rest-of-season value for {', '.join(failed[:5])}"
+            + (f" and {len(failed) - 5} more" if len(failed) > 5 else "")
+            + ". They count 0 in trade values, offers and Future lineups")
 
 
 MIN_CAL_TRADES = 10
@@ -1103,6 +1115,14 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
                                              **({"budget": tools_budget} if tools_budget is not None else {})))
     except Exception as e:  # noqa: BLE001 - the rest of the tab still shows
         block.setdefault("notes", []).append(f"Trade tools unavailable ({type(e).__name__}: {e})")
+    # A player collect() could not value: on this board's warnings (the top of the page) and in the
+    # tab's notes. Not inp.warnings: model.build_board copied that list before any of this ran, so
+    # nothing appended to it now reaches a board (code review 30 Nov 2026).
+    note = unvalued_note(u)
+    if note:
+        block.setdefault("notes", []).insert(0, note + ".")
+        if isinstance(board, dict):
+            board.setdefault("warnings", []).append(note)
     return block
 
 
