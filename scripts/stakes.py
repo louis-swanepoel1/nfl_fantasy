@@ -91,10 +91,12 @@ def week_values(board: dict) -> dict:
         if wp is None or s.get("playoff_if_win") is None:
             continue
         k = slope(wp, sd)
+        # A decided week has no "if you lose" (or "if you win") case: no swing then.
+        gap = lambda a, b: 0.0 if s.get(a) is None or s.get(b) is None else s[a] - s[b]  # noqa: E731
         v = {"win": k,
-             "title": k * ((s.get("title_if_win") or 0) - (s.get("title_if_lose") or 0)),
-             "playoff": k * (s["playoff_if_win"] - s["playoff_if_lose"]),
-             "last": k * ((s.get("last_if_lose") or 0) - (s.get("last_if_win") or 0))}
+             "title": k * gap("title_if_win", "title_if_lose"),
+             "playoff": k * gap("playoff_if_win", "playoff_if_lose"),
+             "last": k * gap("last_if_lose", "last_if_win")}
         v["utility"] = g["playoffs"] * v["playoff"] + g["title"] * v["title"] + g["avoid_last"] * v["last"]
         out[s["week"]] = v
     # Playoff weeks: either bracket. In the championship bracket a win moves my title odds; in

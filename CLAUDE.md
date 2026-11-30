@@ -29,10 +29,9 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 
 ## The objective and the model
 - **The objective is the fantasy points actually scored** (league scoring on Sleeper's stat lines). Every fit and test minimises error against them.
-- **Our own model is the one we develop:** `scripts/own_model.py`, no Sleeper input.
-  - The decision matrix that uses Sleeper's projection (`scripts/matrix.py`) is a benchmark, like Sleeper's projection itself.
-  - A position moves to our own model when it passes `own_model.switch_verdict`, or on a written owner override in `data/own_switch.json`.
-  - Today QB, DEF and WR are switched by the rule (WR turned on by the owner 29 Nov: +1.1% vs the matrix, z 3.5, since the expert ranks) and TE by override (it passes the rule too now). RB and K stay on the matrix; RB is −1.2% behind.
+- **Everything uses our own model, always (owner's standing rule, 30 Nov 2026).** Every position, every view, every number on the page comes from `scripts/own_model.py` (no Sleeper input). The goal is the best model possible: where ours trails, the fix is to improve ours, never to fall back to Sleeper's.
+  - The decision matrix that uses Sleeper's projection (`scripts/matrix.py`) and Sleeper's projection itself are benchmarks only.
+  - `data/own_switch.json` has every position on. QB, WR, TE and DEF pass `own_model.switch_verdict`; RB (−1.2% vs the matrix pooled, +1.5% on 2026) and K (−0.35%) are on by the owner's rule while research closes the gap.
   - Where Sleeper's projection is 3+ points above ours, only ~36–41% score under our median at TE, WR and RB alike (`reports/te_totals.md`): an input gap at every position, not a TE one. TE-only component changes tested worse.
   - It isn't shrinkage (28 Nov 2026, `reports/research_2026_11_28.md`): our median is calibrated at the top of the range, high-usage players included. Weaker shrinkage, tiered or top-range offsets and level inputs (13 variants) were dropped. The gap is information we lack (news, roles, preseason expectations).
   - **Expert ranks are an input** (29 Nov 2026, `reports/research_2026_11_29.md`, `scripts/ecr_hist.py`): FantasyPros weekly, rest-of-season and preseason rank within position, from the latest scrape dated before his game's date. Weekly is the one that counts; the week's-first-kickoff version is much weaker, so freshness matters.
@@ -40,6 +39,10 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
     - QB, K and DEF gained nothing; no ranks there. A row with no usable scrape runs on the model without them (`own_model.NEEDS`).
     - Big seasons: the over-performers' late residual falls only 5.8 → 5.5. JSN and Puka don't move up. Most of that gap is still unexplained.
     - Next Gen Stats (separation, air-yard share, YAC over expected, rush yards over expected) and route share (participation, 2021–25) added nothing on top. Route share is dormant until nflverse publishes 2026 participation (`route_share.py available`).
+  - **Matchups are priced by the lines** (30 Nov 2026, `reports/research_2026_11_30.md`).
+    - Before game information, a defense's effect on a QB has a true SD of 2.1 points. The implied total and spread take it to 1.1, and our inputs to 0.6 (QB residual SD 10.2). On top of the lines, the opponent inputs gain 0.00%.
+    - Play-by-play defensive rates (`scripts/def_rates.py`: EPA, success, YPA, explosives, TD/INT, pressure, rushing, targets by position, red zone), allowed-over-projection, multiplicative forms, defensive absences and weaker shrinkage in `qb_proj`: 207 tests, best +0.16% (z 1.4). None adopted.
+    - The RB gap to the matrix sits in returners, backups and teammate-out rows: role news. Depth-chart moves and shares with a returning back didn't close it.
   - **DEF vs a new starter:** a career backup or late pick (under 16 starts, pick 101+ or undrafted) making his first start for the opponent adds about +1.8 DEF points (`def_nq_late`, own_model DEF input; ex post +1.9, INTs z 3.1). High picks and veterans add nothing.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
@@ -132,7 +135,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Then Your moves and **Players to gamble on** (`waivers.spikes`, `scripts/spikes.py`): free agents with a snap or usage step-up, a core teammate out, a new QB, or heavy trending adds. Each comes with its reasons and the trigger's hit rate.
     - A key teammate out (20%+ of the targets, 40%+ of the carries) always surfaces the up-to-3 free agents in his group our projection rates best this week, beyond the six rows (`key_mate_out`).
   - K, DEF and the rest are folded.
-- **Future lineups** (`scripts/future.py`, `board.future`): while this week's games are still on, a tab per coming week (to Week 17) with the lineup I'd set, the bench and up to 3 suggestions (an unfillable slot, changes from this week's lineup, close calls one per slot), and a Must-win label. Projections are each player's rest-of-season weekly value with that week's opponent and game, 0 on a bye or a long absence; they update once the week's games are in. QBs (`model.qb_ros`): the live level now × how the QB component model (`qb_proj`) rates that week against this one, clipped 0.75–1.30 (owner, 30 Nov: Daniels @TEN vs Williams v JAX). The ratio is sound but not yet tested rolling-origin (research queue). It leads Coming weeks; This week ends with a "Week N lineup" teaser.
+- **Future lineups** (`scripts/future.py`, `board.future`): while this week's games are still on, a tab per coming week (to Week 17) with the lineup I'd set, the bench and up to 3 suggestions (an unfillable slot, changes from this week's lineup, close calls one per slot), and a Must-win label. Projections are each player's rest-of-season weekly value with that week's opponent and game, 0 on a bye or a long absence; they update once the week's games are in. QBs (`model.qb_ros`): the live level now × how the QB component model (`qb_proj`) rates that week against this one, clipped 0.75–1.30 (owner, 30 Nov: Daniels @TEN vs Williams v JAX). Tested rolling origin 2021–26 (`scripts/research_qbros.py`, `QBProjector.as_of`): +0.94% vs holding the level (z 2.6, 5 of 6 seasons), +2.0% a week ahead (every season). Damped ratios, the component model alone and an opponent factor are no better. It leads Coming weeks; This week ends with a "Week N lineup" teaser.
 - **Trades:**
   - **Find a trade player** comes first. The search says when an offer needs one of my draft picks.
   - **Get a pick** (`trades.pick_hunt`) sits under the search: choose any round of next season's draft (it opens on the round one of my keepers needs). Each team holding it shows the cheapest fair way to get it, per currency: the smallest FAAB amount (FAAB is worthless after the season), a pick swap at chart value, or a player. Cheapest for me first, then the likelier yes.
@@ -141,7 +144,9 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Wrap:**
   - Result hero, then **Week N player review** (`wrap.review`; N is the reviewed week, since the header shows the current one): per player, expected vs actual for snaps, targets, receptions, catch rate, carries, yards per touch or target, TDs and points, with the reason for the miss.
   - Then lineup calls, scenarios and the model-check folds.
-- **League (More):** playoff, title and last-place odds; week swings; keepers, verdict first.
+- **League (More):** playoff, title and last-place odds; **Your path to the playoffs**; keepers, verdict first.
+  - **Path, not must-wins (owner, 30 Nov):** per-week "58% with a win, 14% with a loss" made every close week look like a must-win. The page leads with how many of my remaining win points (head-to-head and median each count one) get me in, from the season simulation (`league_sim.win_path`, `path_text`), e.g. "2 win points in hand this week; 3 of the 4 left gets you in about 77% of the time". Per-week odds stay folded under "Each week on its own".
+  - **A week under way is drawn from what's scored** (`league_sim.live_dist`): starters whose game is final count their points, the rest are projected, with no form blend or team-strength offset. Week 12 had been a 46% coin flip in the season odds while the live matchup was 99.9%.
 - **Coming weeks (More)** (`board.coming`, `scripts/coming.py`):
   - Replaces the Byes tab.
   - For each week to Week 17: have vs need at each position from byes, IR and Out/Doubtful, flex included.

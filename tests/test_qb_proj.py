@@ -160,6 +160,33 @@ class Projection(unittest.TestCase):
         self.assertEqual(later.project("QB-BBB", "BBB", 2026, 12)["pts"], before["pts"])
 
 
+class AsOf(unittest.TestCase):
+    """QBProjector.as_of: later weeks projected with only what was known at the origin week."""
+
+    def test_as_of_ignores_games_after_the_origin(self):
+        pbp, stats, schedule = league(with_future=True)
+        for k in list(pbp[2026]["qb"]):
+            if int(k.split("|")[0]) >= 10:   # weeks 10+ played as monster games
+                pbp[2026]["qb"][k] = {q: pvec(db=60, ypa=12.0, tdr=0.1) for q in pbp[2026]["qb"][k]}
+        full = Q.QBProjector(pbp, stats, schedule, SCORING, starter=lambda t, s, w: f"QB-{t}")
+        v = full.as_of(2026, 10)
+        clean = projector()   # the same league, weeks 12+ unplayed, weeks 10-11 normal
+        # as of week 10 a week-12 projection knows neither week 10's nor week 11's monster games
+        self.assertLess(v.project("QB-BBB", "BBB", 2026, 12)["pts"], full.project("QB-BBB", "BBB", 2026, 12)["pts"])
+        # and week 10 itself is what the full projector says for week 10 (games before it only)
+        self.assertAlmostEqual(v.project("QB-BBB", "BBB", 2026, 10)["pts"], full.project("QB-BBB", "BBB", 2026, 10)["pts"])
+        self.assertTrue(clean.project("QB-BBB", "BBB", 2026, 10))
+
+    def test_as_of_lines(self):
+        pj = projector(with_future=True)
+        v = pj.as_of(2026, 10)
+        team = "AAA"
+        self.assertIsNotNone(v.games[(2026, 11, team)][1])     # next week keeps its line
+        self.assertIsNone(v.games[(2026, 12, team)][1])        # two weeks out: neutral
+        self.assertIsNotNone(pj.games[(2026, 12, team)][1])    # the original is untouched
+        self.assertEqual(len(pj.qb["QB-AAA"]), len(projector(with_future=True).qb["QB-AAA"]))
+
+
 class FromUniverse(unittest.TestCase):
     def test_qb_projection_api_offline(self):
         import qb_context

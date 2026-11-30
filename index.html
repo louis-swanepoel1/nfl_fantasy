@@ -925,6 +925,7 @@ function futureCard(F) {
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
   const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
   return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
+    ${F.path ? `<div class="flag info" style="margin-top:0">${esc(F.path[0].toUpperCase() + F.path.slice(1))}.</div>` : ""}
     ${chips}<div id="fw-body">${futureBody(W.find(w => w.week === futureState.week))}</div>
     ${F.note ? `<p class="meta" style="margin-top:var(--s3)">${esc(F.note)}</p>` : ""}</section>`;
 }
@@ -938,8 +939,7 @@ function futureBody(w) {
   const row = (l, bench) => `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
       <span class="who"><span class="n">${esc(l.name || "Empty")}</span><span class="meta">${l.out ? esc(l.out) : esc(l.opp || "")}${bench || l.slot === l.pos || !l.pos ? "" : " · " + esc(l.pos)}</span></span>
       <b class="num">${l.out ? "–" : n1(l.proj)}</b></div>`;
-  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}${w.must_win ? " " + chip("Must-win", "warn") : ""}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
-    ${w.must_win ? `<p class="meta" style="margin:0 0 var(--s2)">${esc(w.must_win)}</p>` : ""}
+  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
     ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
     <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
     <details class="plain"><summary>Bench (${(w.bench || []).length})</summary><div class="fw-list">${(w.bench || []).map(l => row(l, true)).join("")}</div></details>`;
@@ -1413,10 +1413,20 @@ function leagueOdds(L) {
   note("League odds", `Wins = projected final wins, median games included (each week every team also plays the league median). Top ${esc(L.playoff_teams)} make the playoffs from Week ${esc(L.playoff_week_start)}; ties broken on points for. The rest play the toilet bowl. From ${(L.n || 0).toLocaleString()} simulated seasons: each team's best lineup each week from its current roster, byes included.${skill}`);
   const mine = me ? `<div class="tiles"><div class="tile"><b>${p0(me.playoff_prob)}</b><span>Playoffs</span></div><div class="tile"><b>${p0(me.bye_prob)}</b><span>Bye</span></div>
       <div class="tile"><b>${p0(me.title_prob)}</b><span>Title</span></div><div class="tile"><b>${p0(me.last_prob)}</b><span>Last place</span></div></div>` : "";
+  // Owner, 30 Nov: not "every week is a must-win" but how many of the win points left get you in.
+  const P = L.path;
+  const pr = P && (P.rows || []).length ? P.rows.filter(r => r.p >= 0.005) : [];
+  const bk = (P && P.banked) || 0, left = P ? P.most - bk : 0;
+  const pathCard = pr.length ? `<section class="card" id="path"><div class="ch"><h2>Your path to the playoffs</h2><span class="meta">${esc(left)} win points left</span></div>
+      ${bk ? `<p class="meta" style="margin-top:0">${esc(bk)} win point${bk === 1 ? "" : "s"} already in hand this week.</p>` : ""}
+      ${P.likely != null ? `<div class="flag good" style="margin-top:0">Aim for <b>${esc(P.likely - bk)}</b> of the ${esc(left)}: that gets you in about ${p0((pr.find(r => r.points === P.likely) || {}).playoffs)} of the time.</div>` : `<div class="flag medium" style="margin-top:0">Even every win point left gets you in only ${p0(pr[pr.length - 1].playoffs)} of the time.</div>`}
+      <table class="mini path"><tr><th>Win points</th><th>Chance</th><th>Playoffs</th>${pr.some(r => r.last >= 0.01) ? "<th>Last</th>" : ""}</tr>${pr.map(r => `<tr class="${r.points === P.likely ? "me" : ""}"><td>${esc(r.points - bk)} of ${esc(left)}</td><td class="num">${p0(r.p)}</td><td class="num">${p0(r.playoffs)}</td>${pr.some(x => x.last >= 0.01) ? `<td class="num">${p0(r.last)}</td>` : ""}</tr>`).join("")}</table>
+      <p class="meta">${L.median_game ? "Each week has 2: a head-to-head win and a win over the league median. " : ""}The other teams' results are in each row, so no total is a sure thing.</p></section>` : "";
   return `<section class="card"><div class="ch"><h2>Playoff odds</h2>${me ? `<span class="meta">you are #${esc(me.rank_now)}</span>` : ""}</div>${mine}
       <details class="plain"${me ? "" : " open"}><summary>Standings and every team's odds</summary>
       <table class="mini league"><tr><th>Team</th><th>Wins</th><th>Playoffs</th><th>Bye</th><th>Title</th><th>Last</th></tr>${rows}</table></details></section>
-    ${swing ? `<section class="card"><div class="ch"><h2>Your remaining weeks</h2></div>${swing}</section>` : ""}`;
+    ${pathCard}
+    ${swing ? fold("Each week on its own", "if you win or lose it, the rest open", swing) : ""}`;
 }
 
 // ---- How this works (one place for every explanation; Sleeper's numbers only here, as the benchmark) ----

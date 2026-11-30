@@ -13,7 +13,8 @@ For every week after the current one, to the end of the fantasy season:
 - the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
   win or a loss; playoff weeks from playoff_swing);
 - up to three suggestions: an unfillable slot (and a free agent who'd start), lineup changes from this
-  week's lineup, close calls (one per slot); a must-win week is a label on the week (must_win).
+  week's lineup, close calls (one per slot). No per-week "must-win": the block carries the playoff path
+  instead (league_sim.path_text: how many of my remaining win points get me in).
 
 It reads only what the board already holds, so it updates on every build, and properly once the current
 week's games are in the stats.
@@ -29,7 +30,6 @@ DEFAULT_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
 LONG_OUT = ("IR", "PUP", "Sus", "Suspended", "NFI")
 LAST_WEEK = 17
 CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
-MUST_WIN = 0.3       # playoff odds swing (win vs loss) that makes a week a must-win
 
 
 def short(name: str | None) -> str:
@@ -102,15 +102,6 @@ def _pct(x) -> str:
     return "–" if x is None else f"{round(100 * x)}%"
 
 
-def must_win(mu: dict | None) -> str | None:
-    """Why the week is a must-win (a playoff odds swing of MUST_WIN or more), else None."""
-    if not mu or mu.get("playoff") or mu.get("playoff_if_win") is None or mu.get("playoff_if_lose") is None:
-        return None
-    if mu["playoff_if_win"] - mu["playoff_if_lose"] < MUST_WIN:
-        return None
-    return f"Playoffs {_pct(mu['playoff_if_win'])} with a win, {_pct(mu['playoff_if_lose'])} with a loss"
-
-
 def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu: dict | None,
                 targets: list[dict]) -> list[dict]:
     out = []
@@ -140,7 +131,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
         out.append({"text": text, "why": why + ". Changes from this week's lineup.", "priority": 2, "kind": "lineup"})
     # 3. Close calls (a bench player within 10% of the weakest starter he could replace), closest
     #    first, one per slot (owner, 30 Nov: Williams or Daniels in Week 13 was hidden behind a
-    #    closer TE call). A must-win week is a label on the week, not a suggestion (must_win).
+    #    closer TE call).
     calls = {}
     for q in bench:
         if q.get("out") or q["proj"] <= 0:
@@ -187,11 +178,17 @@ def future_block(board: dict) -> dict | None:
         mu = _matchup(board, w)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
                       "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bench,
-                      "matchup": mu, "must_win": must_win(mu),
+                      "matchup": mu,
                       "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:
         return None
-    return {"from_week": now, "weeks": weeks,
+    L = board.get("league_odds") or {}
+    try:
+        import league_sim
+        path = league_sim.path_text(L.get("path"), L.get("median_game", True))
+    except Exception:  # noqa: BLE001
+        path = None
+    return {"from_week": now, "weeks": weeks, "path": path,
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
                      "(QBs too: model.qb_ros), 0 on a bye or a long absence.")}

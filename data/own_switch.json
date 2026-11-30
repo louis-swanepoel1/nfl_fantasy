@@ -1,14 +1,16 @@
 {
- "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. On: QB and DEF (pass own_model.switch_verdict), TE (owner override, 26 Nov; passes the rule too since the expert ranks) and WR (passes the rule since the expert ranks, +1.1% vs the matrix, z 3.5; owner turned it on 29 Nov 2026). Rule and evidence: reports/own_model.md.",
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. Owner's standing rule, 30 Nov 2026: every position, always, on our own model. QB, WR, TE and DEF pass own_model.switch_verdict; RB and K are on by that rule (owner_overrides) while they still trail the matrix. Rule and evidence: reports/own_model.md.",
  "positions": {
   "QB": true,
-  "RB": false,
+  "RB": true,
   "WR": true,
   "TE": true,
-  "K": false,
+  "K": true,
   "DEF": true
  },
  "owner_overrides": {
-  "TE": "Owner's call, 26 Nov 2026. TE fails switch_verdict only on 2026 (-2.0% vs the live design, z -1.8); pooled 2021-26 it is +0.35% better (z 0.8), better or level in 4 of 6 seasons."
+  "TE": "Owner's call, 26 Nov 2026. TE fails switch_verdict only on 2026 (-2.0% vs the live design, z -1.8); pooled 2021-26 it is +0.35% better (z 0.8), better or level in 4 of 6 seasons.",
+  "RB": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' RB trails the matrix (-1.21% pooled 2021-26, z -2.5; +1.5% on 2026); closing it is research-queue work.",
+  "K": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' K trails the matrix by -0.35% pooled 2021-26."
  }
 }

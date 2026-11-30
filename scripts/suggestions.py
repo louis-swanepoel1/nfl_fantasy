@@ -275,6 +275,19 @@ def week_risks(b: dict) -> list[dict]:
     return out[:1]
 
 
+def _path(b: dict) -> str | None:
+    """The playoff path (league_sim.path_text): how many of my remaining win points get me in.
+    Owner, 30 Nov: per-week "must-win, 58% with a win" lines made every week look must-win."""
+    L = b.get("league_odds") or {}
+    if not L.get("path"):
+        return None
+    try:
+        import league_sim
+        return league_sim.path_text(L["path"], L.get("median_game", True))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def week_matchup(b: dict) -> list[dict]:
     m = b.get("matchup") or {}
     wp = num(m.get("win_prob"))
@@ -282,8 +295,8 @@ def week_matchup(b: dict) -> list[dict]:
         return []
     opp = m.get("opponent") or "your opponent"
     sw = next((s for s in (b.get("league_odds") or {}).get("swing") or [] if s.get("week") == b.get("week")), None)
-    stakes = (f"; playoffs {pct(sw.get('playoff_if_win'))} with a win, {pct(sw.get('playoff_if_lose'))} with a loss"
-              if sw and sw.get("playoff_if_win") is not None else "")
+    stakes = _path(b)
+    stakes = f"; {stakes}" if stakes else ""
     my, th = num(m.get("my_mean")), num(m.get("their_mean"))
     proj = f"{my:.1f} vs {th:.1f} projected" if my is not None and th is not None else "projected"
     if 0.4 <= wp <= 0.6:
@@ -410,7 +423,7 @@ def waivers_plan(b: dict) -> list[dict]:
             run = (st.get("run_sast") or "next week's").split(" ")
             day = " ".join(run[:3]) if len(run) >= 3 else st.get("run_sast")
             out.append(item(f"Claim {short(add)} in {day}'s run, drop {short(drop)} then",
-                            f"Dropping {short(drop)} now costs {abs(st['pts_now']):.1f} pts in a must-win week "
+                            f"Dropping {short(drop)} now costs {abs(st['pts_now']):.1f} pts this week "
                             f"({100 * st['win_now']:+.1f}% to win); {short(add)} wouldn't start until later. "
                             f"About {round(100 * (st.get('p_taken') or 0))}% he's claimed first, under the "
                             f"{round(100 * st['breakeven_risk'])}% that would make claiming now better.",
@@ -617,6 +630,15 @@ def league_odds(b: dict) -> list[dict]:
     me = next((t for t in L.get("teams") or [] if t.get("me")), None)
     if not me:
         return []
+    path = _path(b)
+    if path:
+        P = L.get("path") or {}
+        k, most, bk = P.get("likely"), P.get("most"), P.get("banked") or 0
+        text = (f"Playoffs: aim for {k - bk} of your {most - bk} win points left" if k is not None
+                else f"Playoffs are a long shot: {pct(me.get('playoff_prob'))}")
+        why = (path[0].upper() + path[1:] + f". Now {pct(me.get('playoff_prob'))} to make it (#{me.get('rank_now', '?')})"
+               + (f"; last place {pct(me.get('last_prob'))}" if (me.get("last_prob") or 0) >= 0.03 else "") + ".")
+        return [item(text, why, 1, "path")]
     sw = sorted(L.get("swing") or [], key=lambda s: s.get("week") or 99)
     s0 = sw[0] if sw else None
     if s0 and s0.get("playoff_if_win") is not None and s0.get("playoff_if_lose") is not None:
