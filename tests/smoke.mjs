@@ -18,7 +18,10 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 // Optional extras: {"week": [more headings on This week], "count": {"css selector": minimum matches},
 //   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
-//   "shots": "dir" (save a full-page phone screenshot of each view, light and dark)}
+//   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
+//   "url": "?team=4" (open the page with this query; default the plain page),
+//   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
+//   "multi": {...} (the team picker flow; see multiFlow below)}
 const expect = JSON.parse(expectJson);
 
 const types = { ".html": "text/html", ".json": "application/json" };
@@ -37,21 +40,135 @@ const fail = [];
 await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
-const board = JSON.parse(fs.readFileSync(path.join(root, "data", "board.json"), "utf8"));
+const board = JSON.parse(fs.readFileSync(path.join(root, "data", expect.board || "board.json"), "utf8"));
 // A player whose game has kicked off (the page's rule): locked/live/final at the build, or kicked off since.
 const BUILT = Date.parse(board.generated_at);
 const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]));
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
+
+// The team picker (multi-user; data/teams.json + data/boards/{roster_id}.json). M = {n: teams,
+//   owner/other: {id, name, starter}, stale: {id, name, days}, missing: {id, name}, records: bool, shots: dir}.
+// Default = the owner's board with no picker; More → Switch team (first, "Now: <team>"); switching shows
+// that team's name and lineup and is remembered; a stale board's notice; a missing board's message and
+// the list; ?pick lists every team and picking the owner's team clears the choice.
+async function multiFlow(scheme, M) {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
+  const page = await ctx.newPage();
+  const tag = `${scheme}/teams`;
+  const missingUrl = `/data/boards/${M.missing.id}.json`;   // its 404 is expected
+  page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+  page.on("console", m => { if (m.type() === "error" && !String((m.location() || {}).url || "").endsWith(missingUrl)) fail.push(`${tag}: console error: ${m.text()}`); });
+  const base = `http://127.0.0.1:${port}/`;
+  const ready = () => page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+  const shot = async name => { if (M.shots) await page.screenshot({ path: path.join(M.shots, `${name}_${scheme}.png`) }); };
+  const sideways = async where => {
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (o > 1) fail.push(`${tag}/${where}: page scrolls sideways by ${o}px`);
+  };
+  const small = async where => {
+    const t = await page.$$eval("#teams a.tm, #backbtn", els => els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24) || e.id, r.width, r.height]; })
+      .filter(([, w, h]) => w < 44 || h < 44));
+    for (const [x, w, h] of t) fail.push(`${tag}/${where}: "${x}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+  };
+  const title = () => page.textContent("#title");
+  const compare = () => page.$eval("#compare", e => e.textContent).catch(() => "");
+  const stored = () => page.evaluate(() => { try { return localStorage.getItem("team"); } catch (e) { return "?"; } });
+  const navShown = () => page.isVisible("nav");
+
+  // 1. Default: the owner's board, no picker, and only board.json fetched (teams.json is lazy).
+  const fetched = [];
+  const onReq = r => fetched.push(new URL(r.url()).pathname);
+  page.on("request", onReq);
+  await page.goto(base); await ready();
+  await page.waitForTimeout(300);
+  page.off("request", onReq);
+  const data = fetched.filter(u => u.startsWith("/data/"));
+  if (data.join() !== "/data/board.json") fail.push(`${tag}: the owner's default load fetched ${data.join(", ") || "nothing"}, not just data/board.json`);
+  if ((await title()) !== M.owner.name) fail.push(`${tag}: default title "${await title()}", not the owner's team`);
+  if (await page.isVisible("#teams")) fail.push(`${tag}: the default page shows the team list`);
+  if (!(await compare()).includes(M.owner.starter)) fail.push(`${tag}: the default lineup lacks ${M.owner.starter}`);
+  await shot("week_owner");
+  // 2. More: "Switch team" first with "Now: <team>"; the list marks the current team.
+  await page.click("#morebtn");
+  if ((await page.$eval("#sheet .mi:not([hidden])", e => e.id)) !== "mi-switch") fail.push(`${tag}: "Switch team" isn't first in More`);
+  const now = (await page.textContent("#mi-switch")).replace(/\s+/g, " ");
+  if (!now.includes(`Now: ${M.owner.name}`)) fail.push(`${tag}: Switch team says "${now.trim()}"`);
+  await shot("more");
+  await page.click("#mi-switch");
+  await page.waitForSelector("#teams a.tm");
+  const rows = await page.$$eval("#teams a.tm", els => els.length);
+  if (rows !== M.n) fail.push(`${tag}: the switch list has ${rows} teams, not ${M.n}`);
+  const cur = await page.$$eval('#teams a.tm[aria-current="true"]', els => els.map(e => e.textContent));
+  if (cur.length !== 1 || !cur[0].includes(M.owner.name) || !cur[0].includes("Current")) fail.push(`${tag}: the switch list doesn't mark ${M.owner.name} as current`);
+  if ((await title()) !== "Switch team") fail.push(`${tag}: the switch screen's title is "${await title()}"`);
+  if (M.records && !(await page.$("#teams [data-rec]:not(:empty)"))) fail.push(`${tag}: the switch list shows no records`);
+  await small("switch"); await sideways("switch"); await shot("switch");
+  await page.click("#backbtn");
+  if (await page.isVisible("#teams")) fail.push(`${tag}: Back doesn't leave the switch screen`);
+  if ((await title()) !== M.owner.name) fail.push(`${tag}: after Back the title is "${await title()}"`);
+  // 3. Switch to another team: its name and lineup, remembered on this device.
+  await page.click("#morebtn"); await page.click("#mi-switch");
+  await page.waitForSelector(`#teams a.tm[data-team="${M.other.id}"]`);
+  await Promise.all([page.waitForNavigation(), page.click(`#teams a.tm[data-team="${M.other.id}"]`)]);
+  await ready();
+  if ((await title()) !== M.other.name) fail.push(`${tag}: after switching the title is "${await title()}", not ${M.other.name}`);
+  const c2 = await compare();
+  if (!c2.includes(M.other.starter) || c2.split(M.other.starter).join("").includes(M.owner.starter)) fail.push(`${tag}: after switching the lineup isn't ${M.other.name}'s`);
+  if (String(await stored()) !== String(M.other.id)) fail.push(`${tag}: the choice isn't remembered (${await stored()})`);
+  if ((await page.$eval("header", e => e.textContent)).includes(M.owner.name)) fail.push(`${tag}: ${M.other.name}'s header names the owner's team`);
+  if (await page.isVisible("#stale")) fail.push(`${tag}: a fresh board shows the stale notice`);
+  await page.click("#morebtn");
+  if (!(await page.textContent("#mi-switch")).includes(M.other.name)) fail.push(`${tag}: More doesn't say "Now: ${M.other.name}"`);
+  await page.click("#scrim", { position: { x: 20, y: 20 } });
+  await sideways("other");
+  await page.goto(base); await ready();
+  if ((await title()) !== M.other.name) fail.push(`${tag}: the plain link doesn't open the remembered team`);
+  // 4. A stale board: the notice, and "· N days ago" in the header.
+  await page.goto(`${base}?team=${M.stale.id}`); await ready();
+  if ((await title()) !== M.stale.name) fail.push(`${tag}: ?team=${M.stale.id} shows "${await title()}"`);
+  const st = await page.textContent("#stale").catch(() => "");
+  if (!st.includes(`This board is ${M.stale.days} days old`) || !st.includes("Check Sleeper before you lock")) fail.push(`${tag}: stale notice "${st}"`);
+  if (!(await page.textContent("#subtitle")).endsWith(`${M.stale.days} days ago`)) fail.push(`${tag}: the stale header doesn't say how old`);
+  const top = await page.$eval("#compare", e => e.getBoundingClientRect().top + window.scrollY).catch(() => 1e9);
+  if (top > (await page.evaluate(() => window.innerHeight)) * 0.75) fail.push(`${tag}: with the stale notice the lineup starts ${Math.round(top)}px down`);
+  await sideways("stale"); await shot("week_stale");
+  // 5. A team without a board: the message and the list, never the owner's board.
+  await page.goto(`${base}?team=${M.missing.id}`); await page.waitForSelector("#noboard");
+  if (!(await page.textContent("#noboard")).includes(M.missing.name)) fail.push(`${tag}: the missing-board message doesn't name ${M.missing.name}`);
+  if ((await page.$$eval("#teams a.tm", els => els.length)) !== M.n) fail.push(`${tag}: the missing-board page doesn't list the teams`);
+  if (await page.$("#compare")) fail.push(`${tag}: a missing board shows a lineup`);
+  if (await navShown()) fail.push(`${tag}: a missing board shows the bottom bar`);
+  if (M.records) await page.waitForSelector("#teams [data-rec]:not(:empty)", { timeout: 5000 }).catch(() => fail.push(`${tag}: the missing-board list shows no records`));
+  await small("missing"); await sideways("missing"); await shot("missing");
+  // 6. ?pick: the first-visit list; picking the owner's team opens his board and clears the choice.
+  await page.goto(`${base}?pick`); await page.waitForSelector("#teams a.tm");
+  if ((await title()) !== "Which team is yours?") fail.push(`${tag}: ?pick title "${await title()}"`);
+  if (await navShown()) fail.push(`${tag}: the first-visit list shows the bottom bar`);
+  if ((await page.$$eval("#teams a.tm", els => els.length)) !== M.n) fail.push(`${tag}: ?pick doesn't list ${M.n} teams`);
+  if (!(await page.textContent("#teams")).includes("switch team later from More")) fail.push(`${tag}: ?pick lacks the switch-later note`);
+  if (M.records) await page.waitForSelector("#teams [data-rec]:not(:empty)", { timeout: 5000 }).catch(() => fail.push(`${tag}: ?pick shows no records`));
+  await small("pick"); await sideways("pick"); await shot("pick");
+  await Promise.all([page.waitForNavigation(), page.click(`#teams a.tm[data-team="${M.owner.id}"]`)]);
+  await ready();
+  if ((await title()) !== M.owner.name) fail.push(`${tag}: picking the owner's team shows "${await title()}"`);
+  if ((await stored()) !== null) fail.push(`${tag}: picking the owner's team leaves a stored choice (${await stored()})`);
+  await ctx.close();
+}
 try {
   for (const scheme of ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));
     page.on("console", m => { if (m.type() === "error") fail.push(`${scheme}: console error: ${m.text()}`); });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(`http://127.0.0.1:${port}/${expect.url || ""}`);
     await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    // Header (owner-reviewed mockup): "Week N" small above, the board's team as the title; no picker.
+    const head = [await page.textContent("#eyebrow"), await page.textContent("#title")];
+    if (head[0] !== `Week ${board.week}`) fail.push(`${scheme}: eyebrow "${head[0]}" isn't "Week ${board.week}"`);
+    if (board.team && board.team.name && head[1] !== board.team.name) fail.push(`${scheme}: title "${head[1]}" isn't the team "${board.team.name}"`);
+    if (await page.isVisible("#teams")) fail.push(`${scheme}: the team list shows on a board page`);
     const sub = await page.textContent("#subtitle");
     if (sub.includes("Couldn't load")) fail.push(`${scheme}: ${sub}`);
     // Header: "Week N" then only when the board was built (no lock sentence).
@@ -84,7 +201,7 @@ try {
     if ((await page.getAttribute("html", "data-theme")) !== "dark") fail.push(`${scheme}: the Dark theme button doesn't switch`);
     await page.click('#sheet [data-theme-pick="auto"]');
     if (await page.getAttribute("html", "data-theme")) fail.push(`${scheme}: Auto doesn't follow the phone`);
-    await page.click("#scrim");
+    await page.click("#scrim", { position: { x: 20, y: 20 } });
     if (await page.isVisible("#sheet")) fail.push(`${scheme}: tapping outside doesn't close the menu`);
 
     const go = async v => {
@@ -292,6 +409,7 @@ try {
       for (const s of subs) if (txt.includes(s)) fail.push(`${scheme}: "${sel}" shows "${s}"`);
     }
     await ctx.close();
+    if (expect.multi) await multiFlow(scheme, expect.multi);
   }
 } finally {
   await browser.close();

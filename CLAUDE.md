@@ -137,8 +137,14 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Light and dark themes follow the phone, with Auto/Light/Dark in the menu.
 - **Navigation:**
   - A bottom bar: This week, Waivers, Trades (when `board.trades` exists) and Wrap.
-  - More opens a sheet with League, Coming weeks, How this works and the theme.
+  - More opens a sheet with Switch team ("Now: <team>"), League, Coming weeks, How this works and the theme.
   - The ⓘ button opens How this works, and the current view sits in the URL hash.
+- **Every league member's board (multi-user page, owner-reviewed mockups, 30 Nov):**
+  - Which board: `?pick` shows "Which team is yours?" (team, manager, record); `?team=<roster id>` opens `data/boards/{id}.json`; otherwise the team this device remembers (localStorage, works without it); otherwise the owner's `data/board.json`. So the owner's link never shows the picker; share `?pick` with the league. Picking the owner's team clears the choice.
+  - `data/teams.json` is fetched only for another team, `?pick` or Switch team, never on the owner's default load. Records come from any board's league odds.
+  - Header, matchup, lineup and suggestions all read from the chosen board; no text names the owner's team on another team's page.
+  - Another team's board over 30 hours old (they're rebuilt once a day) shows "This board is N days old", the reason from `teams.json` in words, and "Check Sleeper before you lock"; the owner's 8-hour warning doesn't apply to them.
+  - A team with no board (or one that fails to load) gets a clear message and the team list, never the owner's board in its place.
 - **Decision first:**
   - Each view leads with its decision; details open in place.
   - **Suggestions** (`board.suggestions`) sit under each view's hero: at most 3 a view, the why one tap away.
@@ -147,8 +153,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - It holds every explanation, the model card and the data refresh times.
   - It also holds the only Sleeper numbers on the page (the accuracy benchmark). No other view shows Sleeper values.
 - **Header:**
-  - "Week N" and "Updated <build time>" in the viewer's local time.
-  - A warning once the board is over 8 hours old.
+  - The team's name as the title, "Week N" small above it and "Updated <build time>" in the viewer's local time.
+  - A warning once the owner's board is over 8 hours old.
 - **Type scale:** 12/13/16/18/20px; line-height 1.5, 1.4 for secondary text.
 - **This week:** matchup odds, then **Your lineup**: Starters, Bench and IR as labelled bands.
   - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
@@ -181,7 +187,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a sideways scroll;
   - a control under 44px;
   - Sleeper numbers outside How this works;
-  - the lineup comparison, the ranked adds or the trade search starting below the first screen.
+  - the lineup comparison, the ranked adds or the trade search starting below the first screen;
+  - the team picker flow (`teams.json` and two boards): the owner's board by default with no picker, `?team=`, Switch team, the remembered choice, the stale notice, a missing board's message and `?pick`.
 
 ## Build and deploy
 - **Build:** `python scripts/build_board.py` (`--week N`, `--replay N`).
