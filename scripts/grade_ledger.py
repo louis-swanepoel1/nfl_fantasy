@@ -1,0 +1,594 @@
+"""Grade what the site published (the prediction ledger) against what happened.
+
+The ledger (scripts/ledger.py, branch `ledger`, <season>/week_WW.json) holds each rostered player's
+projection as published before his kickoff, his 10-90% range and chance of playing, and the
+decisions frozen at the first lock. This script scores them on actual points (league scoring on
+Sleeper's weekly stat lines, scripts/actuals.py):
+
+  * accuracy per position, per week and overall: MAE, bias (actual - projected) +- SE clustered by
+    team-game, the share who played and scored under the projection (a median: about 50% at
+    QB/RB/WR/TE), 10-90% range coverage (80%), chance-of-playing Brier against "everyone plays";
+  * the same rows against Sleeper's projection (the benchmark): the ledger's own `sleeper_pts`
+    where it holds one (recorded from 1 Dec 2026), otherwise Sleeper's projection file as fetched
+    now, which is NOT point-in-time (Sleeper edits it after the games, e.g. a player ruled out
+    later drops to no projection) and is labelled so;
+  * before and after each position moved to our own model (own_model.py): the ledger's `own_model`
+    flag where recorded, otherwise the time the switch reached main (SWITCHES);
+  * the published number just before and just after each switch for the same player, from the
+    ledger's git history (--git-ref): the level shift the switch itself introduced;
+  * decisions: the lineup the owner started, the board's calls at each lock, the best possible;
+    late swaps; waiver targets' points; K/DEF hold/stream advice against the free agents.
+
+    python scripts/grade_ledger.py --git-ref origin/ledger          # reads the branch, writes reports/
+    python scripts/grade_ledger.py --ledger ../ledger               # a checked-out ledger
+
+Standard library only. Games not yet final are listed as pending and left out.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import stats as ST  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+MEDIAN_POS = ("QB", "RB", "WR", "TE")
+FINAL_AFTER = timedelta(hours=4)     # a game is graded once it kicked off this long ago
+SLOT_ELIGIBLE = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
+                 "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
+                 "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
+
+# When each position's own_model switch (data/own_switch.json) reached main, UTC. A build
+# published after this time ran on our own model at that position. From 1 Dec 2026 the ledger
+# records the flag per player (`own_model`), which takes precedence.
+SWITCHES = {"QB": "2026-11-26T11:59:58Z", "DEF": "2026-11-26T11:59:58Z", "TE": "2026-11-26T12:22:36Z",
+            "WR": "2026-11-29T06:37:09Z", "RB": "2026-11-30T01:50:39Z", "K": "2026-11-30T01:50:39Z"}
+
+
+def ts(s: str | None) -> datetime | None:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+def on_own_model(entry: dict) -> bool | None:
+    """Was this published number from our own model? The ledger's flag, else the switch time."""
+    if entry.get("own_model") is not None:
+        return bool(entry["own_model"])
+    sw, pub = ts(SWITCHES.get(entry.get("pos"))), ts(entry.get("published_at"))
+    return None if not (sw and pub) else pub >= sw
+
+
+# ---------------------------------------------------------------------------
+# Reading the ledger
+# ---------------------------------------------------------------------------
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+
+
+def load_weeks(season: int, ledger_dir: Path | None = None, git_ref: str | None = None) -> dict[int, dict]:
+    """{week: ledger record} for every week the ledger holds."""
+    out = {}
+    if ledger_dir:
+        for p in sorted((Path(ledger_dir) / str(season)).glob("week_*.json")):
+            out[int(p.stem.split("_")[1])] = json.loads(p.read_text())
+    elif git_ref:
+        for name in _git("ls-tree", "--name-only", f"{git_ref}:{season}").split():
+            if name.startswith("week_") and name.endswith(".json"):
+                out[int(name[5:7])] = json.loads(_git("show", f"{git_ref}:{season}/{name}"))
+    return out
+
+
+def history(season: int, week: int, git_ref: str) -> list[dict]:
+    """Every committed version of a week's ledger, oldest first (the builds between kickoffs)."""
+    path = f"{season}/week_{week:02d}.json"
+    shas = _git("log", "--reverse", "--format=%H", git_ref, "--", path).split()
+    return [json.loads(_git("show", f"{sha}:{path}")) for sha in shas]
+
+
+# ---------------------------------------------------------------------------
+# Grading rows (pure)
+# ---------------------------------------------------------------------------
+def _score(stats: dict, scoring: dict) -> float:
+    return round(sum(v * scoring[k] for k, v in stats.items() if k in scoring and isinstance(v, (int, float))), 2)
+
+
+def _played(stats: dict | None, pos: str) -> bool:
+    if not stats:
+        return False
+    if pos == "DEF":
+        return True
+    return bool(stats.get("gp") or stats.get("off_snp"))
+
+
+def sleeper_projection(proj_stats: dict | None, scoring: dict) -> float | None:
+    """Sleeper's projection in league scoring; None when the file holds no projection for him."""
+    if not proj_stats or not any(k in proj_stats for k in ("pts_ppr", "pts_std", "pts_half_ppr")):
+        return None
+    return _score(proj_stats, scoring)
+
+
+def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, now: datetime,
+                sleeper_file: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(graded rows, pending rows) for one ledger week. stats: {Sleeper id: stat line} (Sleeper's
+    weekly file); sleeper_file: {Sleeper id: projected stat line} (Sleeper's projection file,
+    fallback benchmark when the ledger has no sleeper_pts)."""
+    rows, pending = [], []
+    for pid, e in sorted((rec.get("players") or {}).items()):
+        if e.get("exp_pts") is None or e.get("pos") not in POSITIONS:
+            continue
+        ko = ts(e.get("kickoff_utc"))
+        pub = ts(e.get("published_at"))
+        if e.get("slot") == "IR" and not e.get("p_play"):
+            continue                       # on IR, published as 0 with no chance of playing
+        base = {"season": season, "week": week, "id": pid, "name": e.get("name"), "pos": e["pos"],
+                "team": e.get("team"), "opp": e.get("opp"), "kickoff_utc": e.get("kickoff_utc")}
+        if ko is None or now < ko + FINAL_AFTER:
+            pending.append({**base, "projection": e["exp_pts"], "why": "game not final"})
+            continue
+        if pub and ko and pub > ko:
+            pending.append({**base, "projection": e["exp_pts"], "why": "published after kickoff"})
+            continue
+        st = stats.get(pid)
+        played = _played(st, e["pos"])
+        actual = _score(st, scoring) if (st and played) else 0.0
+        rng = e.get("range") or {}
+        if e.get("sleeper_pts") is not None:
+            slp, slp_src = e["sleeper_pts"], "ledger"
+        else:
+            slp = sleeper_projection((sleeper_file or {}).get(pid), scoring)
+            slp_src = None if slp is None else "file_after_kickoff"
+        rows.append({**base, "projection": e["exp_pts"], "actual": actual, "played": played,
+                     "p_play": e.get("p_play"), "p10": rng.get("p10"), "p90": rng.get("p90"),
+                     "healthy_pts": e.get("healthy_pts"), "sleeper": slp, "sleeper_src": slp_src,
+                     "own_pts": e.get("own_pts"), "mean_pts": e.get("mean_pts"),
+                     "own_model": on_own_model(e), "published_at": e.get("published_at"),
+                     "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
+                     # Not frozen after kickoff: he had left the board (dropped) before his game.
+                     "left_roster": not e.get("frozen"),
+                     "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp"))})
+    return rows, pending
+
+
+def summarize(rows: list[dict]) -> dict:
+    """Our accuracy and calibration on these rows, with Sleeper's on the same rows."""
+    if not rows:
+        return {"n": 0}
+    s = ST._summary(rows, [r["cluster"] for r in rows])
+    out = {"n": s["n"], "n_clusters": s["n_clusters"], "mae": s["mae"], "bias": s["bias"], "bias_se": s["bias_se"],
+           "bias_z": s["bias_z"], "under": (s.get("under") or {}).get("share"),
+           "under_se": (s.get("under") or {}).get("se")}
+    if s.get("ranged_n"):
+        lo, hi = s["below_p10"]["share"], s["above_p90"]["share"]
+        out.update(coverage=round(1 - lo - hi, 3), below_p10=lo, above_p90=hi)
+    if s.get("brier"):
+        out["brier"] = s["brier"]["model"]
+        out["brier_everyone_plays"] = s["brier"]["everyone_plays"]
+    paired = [r for r in rows if r.get("sleeper") is not None]
+    if paired:
+        ours = [r["projection"] - r["actual"] for r in paired]
+        slp = [r["sleeper"] - r["actual"] for r in paired]
+        d = ST.paired_diff(slp, ours, [r["cluster"] for r in paired])       # + = ours more accurate
+        played = [r for r in paired if r["played"]]
+        out["sleeper"] = {
+            "n": len(paired), "mae_ours": round(d["loss_b"], 2), "mae_sleeper": round(d["loss_a"], 2),
+            "gain": round(d["mean"], 2), "gain_pct": round(100 * d["mean"] / d["loss_a"], 1) if d["loss_a"] else None,
+            "se": None if d["se"] is None else round(d["se"], 2), "z": None if d["z"] is None else round(d["z"], 2),
+            "bias_sleeper": round(-sum(slp) / len(slp), 2),
+            "under_sleeper": round(sum(r["actual"] < r["sleeper"] for r in played) / len(played), 3) if played else None,
+            "source": sorted({r["sleeper_src"] for r in paired})}
+    return out
+
+
+def grade(rows: list[dict]) -> dict:
+    """Overall, per position, per week, per position x model (matrix / own_model)."""
+    by = lambda key: {k: summarize([r for r in rows if key(r) == k])  # noqa: E731
+                      for k in sorted({key(r) for r in rows}, key=str)}
+    pos_order = lambda d: {p: d[p] for p in POSITIONS if p in d}  # noqa: E731
+    model = {}
+    for pos in POSITIONS:
+        sub = [r for r in rows if r["pos"] == pos]
+        if sub:
+            model[pos] = {lab: summarize([r for r in sub if r["own_model"] is flag])
+                          for lab, flag in (("matrix", False), ("own_model", True))
+                          if any(r["own_model"] is flag for r in sub)}
+    return {"overall": summarize(rows), "positions": pos_order(by(lambda r: r["pos"])),
+            "weeks": by(lambda r: r["week"]), "by_model": model,
+            "median_positions": summarize([r for r in rows if r["pos"] in MEDIAN_POS]),
+            "weeks_graded": sorted({r["week"] for r in rows})}
+
+
+# ---------------------------------------------------------------------------
+# The switch's own level shift: the same player just before and after it
+# ---------------------------------------------------------------------------
+def switch_jumps(versions: list[dict], switches: dict = SWITCHES) -> list[dict]:
+    """For each player and each switch at his position: his last published number before the
+    switch reached main and his first after it, both before his kickoff. versions: the week's
+    ledger records oldest first (history())."""
+    out = []
+    series: dict[str, list[tuple[datetime, dict]]] = {}
+    for v in versions:
+        for pid, e in (v.get("players") or {}).items():
+            pub, ko = ts(e.get("published_at")), ts(e.get("kickoff_utc"))
+            if pub is None or e.get("exp_pts") is None or (ko and pub > ko):
+                continue
+            s = series.setdefault(pid, [])
+            if not s or s[-1][0] != pub:
+                s.append((pub, e))
+    for pid, s in series.items():
+        pos = s[-1][1].get("pos")
+        sw = ts(switches.get(pos))
+        if not sw:
+            continue
+        before = [x for x in s if x[0] < sw]
+        after = [x for x in s if x[0] >= sw]
+        if not before or not after:
+            continue
+        (tb, eb), (ta, ea) = before[-1], after[0]
+        hb, ha = eb.get("healthy_pts") or eb["exp_pts"], ea.get("healthy_pts") or ea["exp_pts"]
+        if not hb:
+            continue                       # nothing published (IR): no level to compare
+        out.append({"id": pid, "name": ea.get("name"), "pos": pos, "before": eb["exp_pts"], "after": ea["exp_pts"],
+                    "healthy_before": hb, "healthy_after": ha,
+                    "pct": round(100 * (ha / hb - 1), 1),
+                    "hours_apart": round((ta - tb).total_seconds() / 3600, 1),
+                    "published_before": eb.get("published_at"), "published_after": ea.get("published_at")})
+    return sorted(out, key=lambda j: (POSITIONS.index(j["pos"]), j["name"] or ""))
+
+
+# ---------------------------------------------------------------------------
+# Decisions
+# ---------------------------------------------------------------------------
+def _feasible(players: list[tuple[str, str]], slots: list[str]) -> bool:
+    """Can these (id, pos) all start in these slots? Bipartite matching (tiny)."""
+    match: dict[int, str] = {}
+
+    def place(pid, pos, seen):
+        for i, s in enumerate(slots):
+            if i in seen or pos not in SLOT_ELIGIBLE.get(s, {s}):
+                continue
+            seen.add(i)
+            if i not in match or place(match[i], pos_of[match[i]], seen):
+                match[i] = pid
+                return True
+        return False
+
+    pos_of = dict(players)
+    return all(place(pid, pos, set()) for pid, pos in players)
+
+
+def best_lineup(pool: dict[str, tuple[str, float]], slots: list[str]) -> list[str]:
+    """Highest-scoring legal lineup: greedy by points with a feasibility check, which is optimal
+    because the sets of players that fit the slots form a (transversal) matroid."""
+    chosen: list[tuple[str, str]] = []
+    for pid, (pos, pts) in sorted(pool.items(), key=lambda kv: -kv[1][1]):
+        if _feasible(chosen + [(pid, pos)], slots):
+            chosen.append((pid, pos))
+    return [pid for pid, _ in chosen]
+
+
+def board_followed(entries: dict[str, dict], slots: list[str]) -> list[str]:
+    """The lineup had the owner followed the board at every lock: players in kickoff order, each
+    started if his last pre-kickoff suggestion was "start" and a slot is still free. (A later
+    "start" can be conditional on the owner having ignored an earlier call; it then finds no room.)"""
+    chosen: list[tuple[str, str]] = []
+    for pid, e in sorted(entries.items(), key=lambda kv: (kv[1].get("kickoff_utc") or "", kv[0])):
+        if e.get("suggested") == "start" and e.get("pos") in POSITIONS and \
+                _feasible(chosen + [(pid, e["pos"])], slots):
+            chosen.append((pid, e["pos"]))
+    return [pid for pid, _ in chosen]
+
+
+def lineup_grade(rec: dict, actual: dict[str, float], pending: set, my_matchup: dict | None,
+                 slots: list[str]) -> dict:
+    """Owner's lineup (Sleeper), the board followed at each lock, the board's pre-lock lineup and
+    the best possible from the week's roster. actual: {id: points} (0 if he didn't play)."""
+    entries = {pid: e for pid, e in (rec.get("players") or {}).items()}
+    starting = [s for s in slots if s not in ("BN", "IR")]
+    roster = set((my_matchup or {}).get("players") or entries)
+    pool = {pid: (entries[pid]["pos"], actual.get(pid, 0.0)) for pid in roster
+            if pid in entries and entries[pid].get("slot") != "IR" and entries[pid].get("pos") in POSITIONS}
+    total = lambda ids: round(sum(actual.get(i, 0.0) for i in ids if i), 2)  # noqa: E731
+    owner = [s for s in ((my_matchup or {}).get("starters") or []) if s and s != "0"]
+    follow = board_followed({p: entries[p] for p in pool}, starting)
+    best = best_lineup(pool, starting)
+    prelock = [x["player_id"] for x in ((rec.get("decisions") or {}).get("lineup") or [])]
+    name = lambda i: (entries.get(i) or {}).get("name") or i  # noqa: E731
+    calls = []
+    for pid in sorted(set(follow) ^ set(owner), key=lambda i: (entries.get(i, {}).get("kickoff_utc") or "", i)):
+        calls.append({"id": pid, "name": name(pid), "board": "start" if pid in follow else "bench",
+                      "owner": "start" if pid in owner else "bench", "points": actual.get(pid, 0.0),
+                      "pending": pid in pending})
+    return {"owner": {"ids": owner, "points": total(owner)},
+            "board_followed": {"ids": follow, "points": total(follow)},
+            "board_prelock": {"ids": prelock, "points": total(prelock),
+                              "published_at": (rec.get("decisions") or {}).get("published_at")},
+            "best": {"ids": best, "points": total(best)},
+            "disagreements": calls, "pending": sorted(name(p) for p in pending if p in roster),
+            "sleeper_points": (my_matchup or {}).get("points")}
+
+
+def rostered_at(rosters: list[dict], transactions: list[dict], when: datetime) -> set[str]:
+    """Every player on a roster at `when`: today's rosters with later completed moves undone."""
+    on = {p for r in rosters for p in (r.get("players") or [])}
+    later = [t for t in transactions if t.get("status") == "complete"
+             and (t.get("status_updated") or t.get("created") or 0) / 1000 > when.timestamp()]
+    for t in sorted(later, key=lambda t: -(t.get("status_updated") or t.get("created") or 0)):
+        on -= set(t.get("adds") or {})
+        on |= set(t.get("drops") or {})
+    return on
+
+
+def kdef_grade(rec: dict, actual_all: dict[str, tuple[str, float]], rostered: set[str]) -> list[dict]:
+    """The frozen K/DEF advice against how the free agents at the position actually scored.
+    actual_all: {id: (pos, points, name)} for every K and DEF who played this week."""
+    out = []
+    adv = (rec.get("decisions") or {}).get("kdef_advice") or {}
+    lineup = {x["slot"]: x["player_id"] for x in ((rec.get("decisions") or {}).get("lineup") or [])}
+    for key, pos in (("kicker", "K"), ("defense", "DEF")):
+        kept = lineup.get(pos)
+        fa = sorted(((nm, v) for p, (ps, v, nm) in actual_all.items() if ps == pos and p not in rostered),
+                    key=lambda kv: -kv[1])
+        if kept is None or kept not in actual_all:
+            continue
+        kept_pts = actual_all[kept][1]
+        beat = sum(1 for _, v in fa if v > kept_pts)
+        out.append({"pos": pos, "advice": [a.get("kind") for a in (adv.get(key) or [])],
+                    "text": [a.get("text") for a in (adv.get(key) or [])], "kept": kept, "kept_points": kept_pts,
+                    "free_agents": len(fa), "fa_beat_kept": beat,
+                    "fa_median": round(sorted(v for _, v in fa)[len(fa) // 2], 1) if fa else None,
+                    "fa_best": fa[0] if fa else None})
+    return out
+
+
+def waiver_grade(rec: dict, actual: dict[str, float]) -> list[dict]:
+    out = []
+    for t in ((rec.get("decisions") or {}).get("waiver_targets") or []):
+        pid = t.get("player_id")
+        out.append({"name": t.get("name"), "pos": t.get("pos"), "this_week": t.get("this_week"),
+                    "points": actual.get(pid), "gain": t.get("gain"), "bid": t.get("bid"), "drop": t.get("drop")})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Report
+# ---------------------------------------------------------------------------
+def _f(x, k=1, sign=False):
+    if x is None:
+        return "–"
+    return f"{x:+.{k}f}" if sign else f"{x:.{k}f}"
+
+
+def _pm(m, se, k=1):
+    return f"{_f(m, k, True)} ± {_f(se, k)}" if se is not None else f"{_f(m, k, True)} (SE n/a)"
+
+
+def _pct(x):
+    return "–" if x is None else f"{100 * x:.0f}%"
+
+
+def table(groups: dict, label: str) -> list[str]:
+    lines = [f"| {label} | n | MAE | bias ± SE | under | 10–90% coverage | MAE ours / Sleeper (paired n) | ours vs Sleeper |",
+             "|---|---|---|---|---|---|---|---|"]
+    for k, s in groups.items():
+        if not s.get("n"):
+            continue
+        sl = s.get("sleeper") or {}
+        vs = "–" if not sl else (f"{_f(sl['gain'], 2, True)} pts ({_f(sl['gain_pct'], 1, True)}%)"
+                                 + (f", z {_f(sl['z'], 1)}" if sl.get("z") is not None else ""))
+        lines.append(f"| {k} | {s['n']} | {_f(s['mae'])} | {_pm(s['bias'], s['bias_se'])} | {_pct(s.get('under'))} | "
+                     f"{_pct(s.get('coverage'))} | {_f(sl.get('mae_ours'))} / {_f(sl.get('mae_sleeper'))} ({sl.get('n', 0)}) | {vs} |")
+    return lines
+
+
+def markdown(res: dict) -> str:
+    g = res["grade"]
+    L = [f"# Scorecard {res['season']}: what the site published, graded",
+         "",
+         f"Built {res['built_at']} by `scripts/grade_ledger.py` from the prediction ledger ({res['ledger_source']}). "
+         "Actual points: league scoring on Sleeper's weekly stat lines. Bias = actual − published (positive: we ran low). "
+         "Under = share of those who played who scored under the projection (median target 50% at QB/RB/WR/TE). "
+         "Coverage = share inside the published 10–90% range (target 80%). SEs are clustered by team-game and "
+         f"withheld with fewer than {ST.MIN_CLUSTERS} games.",
+         "",
+         "## How much evidence there is",
+         ""]
+    L += [f"- {x}" for x in res["evidence"]]
+    L += ["", "## Accuracy by position", ""] + table(g["positions"], "Position") + ["", "Overall:", ""] + \
+        table({"All": g["overall"], "QB/RB/WR/TE": g["median_positions"]}, "") + [""]
+    if g["overall"].get("brier") is not None:
+        o = g["overall"]
+        L += [f"Chance of playing: Brier {o['brier']:.3f} against {o['brier_everyone_plays']:.3f} for \"everyone plays\".", ""]
+    L += ["## By week", ""] + table(g["weeks"], "Week") + [""]
+    L += ["## Before and after the switch to our own model", "",
+          "Rows split by which model published the frozen number (the switch reached main: "
+          + ", ".join(f"{p} {SWITCHES[p][5:16].replace('T', ' ')} UTC" for p in POSITIONS) + ").", ""]
+    rows = []
+    for pos, d in g["by_model"].items():
+        for lab, s in d.items():
+            rows.append((f"{pos} · {lab}", s))
+    L += table(dict(rows), "Position · model") + [""]
+    if res.get("jumps"):
+        L += ["### The switch's own level shift (same player, same week)", "",
+              "Last number published before the switch reached main against the first after it, both before his kickoff "
+              "(value if he plays). Other inputs moved too in between (news, lines), so this is an upper bound on "
+              "what the switch alone did.", "",
+              "| Player | Pos | before | after | change | hours apart |", "|---|---|---|---|---|---|"]
+        for j in res["jumps"]:
+            L.append(f"| {j['name']} | {j['pos']} | {_f(j['healthy_before'])} | {_f(j['healthy_after'])} | "
+                     f"{_f(j['pct'], 0, True)}% | {_f(j['hours_apart'])} |")
+        L.append("")
+    L += ["## Players", "", "| Week | Player | Pos | model | published | range | p(play) | actual | Sleeper* |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for r in sorted(res["rows"], key=lambda r: (r["week"], POSITIONS.index(r["pos"]), r["name"] or "")):
+        L.append(f"| {r['week']} | {r['name']} | {r['pos']} | {'own' if r['own_model'] else 'matrix'} | "
+                 f"{_f(r['projection'])}{' (dropped before kickoff)' if r.get('left_roster') else ''} | "
+                 f"{_f(r['p10'])}–{_f(r['p90'])} | {_f(r['p_play'], 2)} | {_f(r['actual'])}"
+                 f"{'' if r['played'] else ' (DNP)'} | {_f(r['sleeper'])} |")
+    L += ["", "*Sleeper: " + res["sleeper_note"], ""]
+    if res["pending"]:
+        L += ["Not graded: " + "; ".join(f"{p['name']} (week {p['week']}, {p['why']})" for p in res["pending"]), ""]
+    L += ["## Decisions", ""]
+    for w, d in sorted(res["decisions"].items()):
+        lg = d["lineup"]
+        L += [f"### Week {w}", "",
+              f"- **Lineup:** owner started {_f(lg['owner']['points'])} (Sleeper: {_f(lg['sleeper_points'], 2)}); "
+              f"the board followed at every lock {_f(lg['board_followed']['points'])}; the board's lineup at the first lock "
+              f"({lg['board_prelock']['published_at']}) {_f(lg['board_prelock']['points'])}; best possible "
+              f"{_f(lg['best']['points'])}."
+              + (f" Pending: {', '.join(lg['pending'])}." if lg["pending"] else "")]
+        for c in lg["disagreements"]:
+            L.append(f"  - {c['name']}: board {c['board']}, owner {c['owner']}, scored {_f(c['points'])}"
+                     + (" (pending)" if c["pending"] else ""))
+        L.append(f"- **Late swaps:** {len(d['late_swap'])} published." + ("" if not d["late_swap"] else " "
+                 + "; ".join(s.get("text") or s.get("name") or "" for s in d["late_swap"])))
+        if d["waivers"]:
+            L.append("- **Waiver targets:** " + "; ".join(
+                f"{t['name']} ({t['pos'] or ''}) scored {_f(t['points'])}" + (f" vs {_f(t['this_week'])} projected" if t.get('this_week') is not None else "")
+                for t in d["waivers"]))
+        else:
+            L.append("- **Waiver targets:** none published at the first lock.")
+        for k in d["kdef"]:
+            best = k["fa_best"]
+            L.append(f"- **{k['pos']} advice ({', '.join(k['advice']) or 'none'}):** kept scored {_f(k['kept_points'])}; "
+                     f"{k['fa_beat_kept']} of {k['free_agents']} free agents scored more (median {_f(k['fa_median'])}, "
+                     f"best {best[0] if best else '–'} {_f(best[1] if best else None)}).")
+        m = d.get("matchup") or {}
+        if m:
+            L.append(f"- **Matchup:** published win chance {_pct(m.get('win_prob'))}, my mean {_f(m.get('my_mean'))} vs "
+                     f"{_f(m.get('their_mean'))}; result {m.get('result')} {_f(m.get('my_points'), 2)}–{_f(m.get('their_points'), 2)}"
+                     + (" (my side has games pending)" if m.get("partial") else "") + ".")
+        L.append("")
+    L += ["## Findings", ""] + [f"- {x}" for x in res["findings"]] + [""]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------------------
+# Main (network: Sleeper's stats, projections, league)
+# ---------------------------------------------------------------------------
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--season", type=int, default=2026)
+    ap.add_argument("--ledger", default=None, help="a checked-out ledger directory")
+    ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (e.g. origin/ledger)")
+    ap.add_argument("--out", default=str(ROOT / "reports" / "scorecard_{season}"))
+    a = ap.parse_args()
+    if not a.ledger and not a.git_ref:
+        a.git_ref = "origin/ledger"
+    from actuals import _proj_files, week_projections, week_stats
+    from sources import Fetcher
+    now = datetime.now(timezone.utc)
+    cfg = json.loads((ROOT / "config.json").read_text())
+    f = Fetcher()
+    league = f.sleeper(f"/league/{cfg['league_id']}")
+    scoring, slots = league["scoring_settings"], league["roster_positions"]
+    weeks = load_weeks(a.season, Path(a.ledger) if a.ledger else None, a.git_ref)
+    rosters = f.sleeper(f"/league/{cfg['league_id']}/rosters")
+    all_rows, all_pending, decisions, jumps = [], [], {}, []
+    for w, rec in sorted(weeks.items()):
+        st = week_stats(f, a.season, w, final=False)
+        proj = week_projections(f, a.season, w)
+        rows, pending = player_rows(a.season, w, rec, st, scoring, now, proj)
+        all_rows += rows
+        all_pending += pending
+        if a.git_ref:
+            jumps += [dict(j, week=w) for j in switch_jumps(history(a.season, w, a.git_ref))]
+        actual = {r["id"]: r["actual"] for r in rows}
+        matchups = f.sleeper(f"/league/{cfg['league_id']}/matchups/{w}") or []
+        mine = next((m for m in matchups if m.get("roster_id") == cfg["roster_id"]), None)
+        theirs = next((m for m in matchups if mine and m.get("matchup_id") == mine.get("matchup_id")
+                       and m.get("roster_id") != cfg["roster_id"]), None)
+        pend_ids = {p["id"] for p in pending}
+        dec = rec.get("decisions") or {}
+        tx = []
+        for tw in (w, w + 1):
+            tx += f.sleeper(f"/league/{cfg['league_id']}/transactions/{tw}") or []
+        when = ts(dec.get("published_at")) or now
+        kd_actual = {}
+        for r in _proj_files(f, a.season, w, 30 * 86400):
+            pl = r.get("player") or {}
+            pid, pos = r.get("player_id"), pl.get("position")
+            if pos in ("K", "DEF") and _played(st.get(pid), pos):
+                nm = pid if pos == "DEF" else f"{pl.get('first_name', '')} {pl.get('last_name', '')}".strip()
+                kd_actual[pid] = (pos, _score(st[pid], scoring), nm)
+        m_out = None
+        if mine and dec.get("matchup"):
+            mm = dec["matchup"]
+            mine_pending = any(p in pend_ids for p in (mine.get("starters") or []))
+            res = "win" if (mine.get("points") or 0) > (theirs or {}).get("points", 0) else "loss"
+            m_out = {**mm, "my_points": mine.get("points"), "their_points": (theirs or {}).get("points"),
+                     "result": res, "partial": mine_pending}
+        decisions[w] = {"lineup": lineup_grade(rec, actual, pend_ids, mine, slots),
+                        "late_swap": dec.get("late_swap") or [], "waivers": waiver_grade(rec, actual),
+                        "kdef": kdef_grade(rec, kd_actual, rostered_at(rosters, tx, when)), "matchup": m_out}
+    g = grade(all_rows)
+    n_own = sum(1 for r in all_rows if r["own_model"])
+    first = min(weeks) if weeks else None
+    evidence = [f"The ledger covers week(s) {', '.join(map(str, sorted(weeks))) or 'none'} of {a.season}"
+                + (f": it started recording in Week {first}, so earlier weeks have no published record." if first and first > 1
+                   else "."),
+                f"It holds only the rostered players on the board: {len(all_rows)} graded player-weeks "
+                f"({n_own} published by our own model), {len(all_pending)} not graded.",
+                "With one week the warnings' bar (2+ SE over 3+ graded weeks) cannot be reached; no SE exists below "
+                f"{ST.MIN_CLUSTERS} team-games in a group. Read every number below as a description, not a test."]
+    sl_src = sorted({r["sleeper_src"] for r in all_rows if r.get("sleeper_src")})
+    sleeper_note = ("the ledger's sleeper_pts (published beside ours)" if sl_src == ["ledger"] else
+                    "Sleeper's projection file as fetched after the games, not point-in-time (Sleeper edits it after "
+                    "kickoff: a player later ruled out loses his projection and is left out of the comparison). "
+                    "The ledger records Sleeper's published number from 1 Dec 2026.")
+    res = {"season": a.season, "built_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "ledger_source": a.ledger or f"git {a.git_ref}", "grade": g, "rows": all_rows, "pending": all_pending,
+           "jumps": jumps, "decisions": decisions, "evidence": evidence, "sleeper_note": sleeper_note,
+           "findings": findings(g, jumps, decisions)}
+    out = Path(a.out.format(season=a.season))
+    out.with_suffix(".json").write_text(json.dumps(res, indent=1, default=str))
+    out.with_suffix(".md").write_text(markdown(res))
+    print(markdown(res))
+
+
+def findings(g: dict, jumps: list[dict], decisions: dict) -> list[str]:
+    """Plain-English findings the numbers support (and no more)."""
+    out = []
+    o = g["overall"]
+    if o.get("n"):
+        out.append(f"Overall bias {_pm(o['bias'], o['bias_se'])} over {o['n']} player-weeks; "
+                   f"{_pct(o.get('under'))} of those who played scored under our number.")
+    for pos, s in g["positions"].items():
+        z = s.get("bias_z")
+        if z is not None and abs(z) >= ST.WARN_SE and len(g["weeks_graded"]) >= ST.WARN_MIN_WEEKS:
+            out.append(f"{pos}: bias {_pm(s['bias'], s['bias_se'])}, past the 2 SE bar over 3+ weeks: investigate.")
+    m = g.get("median_positions") or {}
+    if m.get("n"):
+        out.append(f"QB/RB/WR/TE (median projections): {_pct(m.get('under'))} of {m['n']} scored under (target 50%); "
+                   f"10–90% coverage {_pct(m.get('coverage'))} (target 80%).")
+    sl = o.get("sleeper") or {}
+    if sl:
+        out.append(f"Against Sleeper on the same {sl['n']} rows: MAE {_f(sl['mae_ours'])} vs {_f(sl['mae_sleeper'])} "
+                   f"({_f(sl['gain_pct'], 1, True)}%" + (f", z {_f(sl['z'], 1)}" if sl.get('z') is not None else "")
+                   + ("; Sleeper's file was fetched after the games" if "file_after_kickoff" in sl["source"] else "")
+                   + ").")
+    own = {p: d.get("own_model", {}).get("n", 0) for p, d in g["by_model"].items()}
+    out.append("Rows published by our own model, per position: " + ", ".join(
+        f"{p} {own.get(p, 0)}" for p in POSITIONS) + ". Too few to judge the switch on outcomes.")
+    if jumps:
+        by_pos = {}
+        for j in jumps:
+            by_pos.setdefault(j["pos"], []).append(j["pct"])
+        out.append("Level shift at the switch (same player): " + "; ".join(
+            f"{p} {', '.join(f'{x:+.0f}%' for x in v)}" for p, v in by_pos.items()) + ".")
+    for w, d in sorted(decisions.items()):
+        lg = d["lineup"]
+        out.append(f"Week {w} lineup: following the board at each lock would have scored "
+                   f"{_f(lg['board_followed']['points'] - lg['owner']['points'], 1, True)} vs the owner's lineup; "
+                   f"best possible was {_f(lg['best']['points'] - lg['owner']['points'], 1, True)}.")
+    return out
+
+
+if __name__ == "__main__":
+    main()
