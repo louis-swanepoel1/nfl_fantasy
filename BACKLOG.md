@@ -45,7 +45,9 @@ Broken into tasks:
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
-- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league. Agent job running.
+- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league.
+  - [x] **Build side (30 Nov):** every team's board in `data/boards/{roster_id}.json` plus `data/teams.json`; league-wide work once (`scripts/league_boards.py`, `model.shared`); the owner's board first and never held up by the others (owner, 30 Nov); deployed by `board.yml`.
+  - [ ] **Page:** team picker (list on first visit, remembered per device, `?team=`, "Switch team" in More), header and text from the chosen team's board, stale boards flagged.
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".

@@ -10,12 +10,14 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from model import Inputs, build_board  # noqa: E402
+import league_boards as LB  # noqa: E402
+from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
 
 
@@ -133,6 +135,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         snaps=snaps, injuries=injuries, schedule=schedule_all,
         injury_source=injury_source, now=now, history=history, warnings=warnings,
         id_map=optional(f.id_map, warnings=warnings, label="player ID map") or {},
+        users=list(users.values()),
     )
     if not replay:
         try:
@@ -195,10 +198,16 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             ledger_dir = os.environ.get("LEDGER_DIR")
             ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
             last_ko = max(kickoff_utc(g) for g in schedule if int(g["week"]) == done)
+            wrap_args = dict(ledger_dir=ledger_dir,
+                             settled_after=(last_ko + timedelta(days=wrap.SETTLED_DAYS)).timestamp(),
+                             any_age=os.environ.get("FAST_BUILD") == "1")
             inputs.wrap = wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
-                                     league["scoring_settings"], season, done, ledger_dir=ledger_dir,
-                                     settled_after=(last_ko + timedelta(days=wrap.SETTLED_DAYS)).timestamp(),
-                                     any_age=os.environ.get("FAST_BUILD") == "1")
+                                     league["scoring_settings"], season, done, **wrap_args)
+            # Every other team's part of the wrap: added after the owner's board is written
+            # (scripts/league_boards.py), from the same cache.
+            inputs.wrap_fn = lambda: wrap.build(inputs.matrix, f, league_id, roster_id, inputs.sleeper_players,
+                                                league["scoring_settings"], season, done,
+                                                all_rosters=[r["roster_id"] for r in rosters], **wrap_args)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Weekly wrap unavailable ({type(e).__name__}: {e})")
     inputs.refreshed = f.refreshed
@@ -221,16 +230,47 @@ def main() -> None:
     ap.add_argument("--week", type=int)
     ap.add_argument("--replay", type=int, help="replay a past week with pre-kickoff data")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--others-budget", type=float,
+                    help="seconds for the other teams' boards (default: OTHER_TEAMS_BUDGET, else "
+                         "league_boards.FULL_BUDGET, or 0 on FAST_BUILD); 0 builds the owner's only")
     args = ap.parse_args()
+    t0 = time.monotonic()
     inputs = gather(week=args.week, replay=args.replay)
-    board = build_board(inputs)
+    t_gather = time.monotonic() - t0
     out = args.out or ROOT / "data" / ("board.json" if not args.replay else f"replay_week{args.replay}.json")
+    others = 0.0 if args.replay else (args.others_budget if args.others_budget is not None else LB.budget())
+    others = others if LB.rosters_of(inputs) else 0.0
+    # 1. The owner's board, first and complete (owner, 30 Nov). With other teams to follow, the
+    #    league odds simulation also keeps every team's swing (same draws, same owner numbers).
+    base_warnings = list(inputs.warnings)
+    inputs.all_teams = others > 0
+    ctx = Ctx(inputs)
+    board = build_board(inputs, ctx)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(board, indent=1))
-    if not args.replay:   # live-only signals for the prediction ledger (ledger.update_signals)
-        write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))
+    t_owner = time.monotonic() - t0
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: "
-          f"Week {board['week']}, {len(board['players'])} players")
+          f"Week {board['week']}, {len(board['players'])} players "
+          f"(data {t_gather:.0f}s, owner's board {t_owner - t_gather:.0f}s)")
+    if args.replay:
+        return
+    write_signals(out.parent / "signals.json", board, getattr(inputs, "signals", None))   # for the ledger
+    boards_dir = out.parent / "boards"
+    # 2. Every other league member's board: best effort, never fails the build.
+    status = {}
+    try:
+        LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
+        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others)
+    except Exception as e:  # noqa: BLE001
+        print(f"other teams' boards skipped: {type(e).__name__}: {e}")
+    try:
+        idx = LB.teams_index(inputs, inputs.roster_id, status, boards_dir)
+        (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
+        built = sum(1 for s in status.values() if s.get("built"))
+        print(f"other teams: {built} of {len(idx['teams']) - 1} built in {time.monotonic() - t0 - t_owner:.0f}s "
+              f"(budget {others:.0f}s); {sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
+    except Exception as e:  # noqa: BLE001
+        print(f"teams.json not written: {type(e).__name__}: {e}")
 
 
 if __name__ == "__main__":

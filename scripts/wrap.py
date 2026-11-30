@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import statistics
 import time
 from collections import defaultdict
@@ -205,7 +206,7 @@ def swaps(slots, starters, bench, actual, pos, names) -> list[dict]:
         el = SLOT_ELIGIBLE.get(slots[i], set())
         for b in bench:
             if pos.get(b) in el and actual.get(b, 0) > actual.get(s, 0) + 0.05:
-                out.append({"start": names[b], "instead_of": names[s], "slot": slots[i],
+                out.append({"start": names[b], "instead_of": names.get(s) or "an empty slot", "slot": slots[i],
                             "gain": round(actual.get(b, 0) - actual.get(s, 0), 1)})
     best = {}
     for x in sorted(out, key=lambda x: -x["gain"]):
@@ -447,13 +448,26 @@ def wrap_cache_fresh(mtime: float, now: float, settled_after: float | None = Non
 
 def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dict, scoring: dict,
           season: int, week: int, run_experiments: bool = True, ledger_dir=None,
-          settled_after: float | None = None, any_age: bool = False) -> dict:
+          settled_after: float | None = None, any_age: bool = False, all_rosters: list | None = None,
+          use_cache: bool = True) -> dict:
     """Cached a day while stat corrections can still land; a wrap built after `settled_after`
     (epoch seconds: the week's last kickoff + SETTLED_DAYS) is kept for good. any_age: the fast
-    path for team-news builds keeps whatever is cached (the wrap takes ~15-25 minutes on CI)."""
+    path for team-news builds keeps whatever is cached (the wrap takes ~15-25 minutes on CI).
+    all_rosters: every roster id in the league: each other team's matchup, lineup and player review
+    go in out["by_roster"] (read with for_roster). A fresh cache without them gets them added
+    without re-running the experiments (not on the fast path, which keeps the cache as is)."""
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
-    if cache.exists() and wrap_cache_fresh(cache.stat().st_mtime, time.time(), settled_after, any_age):
-        return json.loads(cache.read_text())
+    if use_cache and cache.exists() and wrap_cache_fresh(cache.stat().st_mtime, time.time(), settled_after, any_age):
+        cached = json.loads(cache.read_text())
+        if any_age or all_rosters is None or "by_roster" in cached:
+            return cached
+        extra = build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
+                      all_rosters=all_rosters, use_cache=False)
+        cached["by_roster"] = extra.get("by_roster") or {}
+        mtime = cache.stat().st_mtime   # keep the cache's age: it says when the week was graded
+        cache.write_text(json.dumps(cached))
+        os.utime(cache, (mtime, mtime))
+        return cached
 
     choice, helped = M.load_selection()
     models = M.Models(M.training_rows(U, season, week), U.current, helped)
@@ -470,86 +484,99 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         v, contrib, _ = models.predict(r, choice.get(r["pos"], "all"))
         return v, contrib
 
-    # ---- my matchup -----------------------------------------------------------
+    # ---- each team's matchup (roster_id: the board's owner; all_rosters: every team, for
+    # the league's own boards) ------------------------------------------------------
     mus = f.sleeper(f"/league/{league_id}/matchups/{week}")
-    mine = next(m for m in mus if m["roster_id"] == roster_id)
-    opp = next((m for m in mus if m.get("matchup_id") == mine.get("matchup_id") and m["roster_id"] != roster_id), None)
-    pts = mine.get("players_points") or {}
-    slots = [x for x in U.league["roster_positions"] if x not in ("BN", "IR")]
-    pos = {p: (sleeper_players.get(p, {}).get("position") or ("DEF" if p.isalpha() else None)) for p in mine["players"]}
-    names = {p: player_name(p, sleeper_players.get(p, {})) for p in mine["players"]}
-    proj = {}
-    players = []
-    # Player review: his earlier games this season and this week's snap shares.
-    prior_box = defaultdict(list)
-    for r_ in U.raw[season]["player_weeks"]:
-        if int(r_["week"]) < week:
-            prior_box[r_["player_id"]].append(r_)
-    snap_now = {(norm_name(r_["player"]), r_["team"]): num(r_["offense_pct"])
-                for r_ in U.raw[season].get("snaps") or [] if int(r_["week"]) == week}
-    for p in mine["players"]:
-        r = by_sid.get(p)
-        v, contrib = proj_of(r) if r else (None, [])
-        healthy = v
-        value = v * r["p_play"] if (r and v is not None) else None
-        proj[p] = value or 0.0
-        a = pts.get(p, actual_all.get(p, 0.0))
-        team = nflverse_team(sleeper_players.get(p, {}).get("team") or (p if p.isalpha() else None))
-        tp = ctx.tm.project(team, week).get("att") if team else None
-        les = lesson({**(r or {"pos": pos.get(p), "played": played(stats.get(p, {}))}),
-                      "played": played(stats.get(p, {}))},
-                     healthy or 0.0, a, box.get(r.get("gsis")) if r else None, team_box.get(team), tp) \
-            if healthy is not None else {"miss": None, "reason": "bye" if team and (team, week) not in ctx.cur.games else "no projection",
-                                         "text": "Bye week." if team and (team, week) not in ctx.cur.games
-                                         else "No projection: no recent games (injured or inactive).", "watch": ""}
-        bx = box.get(r.get("gsis")) if r else None
-        try:
-            rv = review(r, bx, prior_box.get(r.get("gsis"), []) if r else [],
-                        snap_now.get((norm_name(names[p]), team)) if team else None, pos.get(p),
-                        round(value, 1) if value is not None else None, round(a, 1))
-        except Exception:  # noqa: BLE001  (display only)
-            rv = []
-        players.append({"id": p, "name": names[p], "pos": pos.get(p), "started": p in (mine["starters"] or []),
-                        "projected": round(value, 1) if value is not None else None,
-                        "if_active": round(healthy, 1) if healthy is not None else None,
-                        "actual": round(a, 1), "lesson": les, "review": rv,
-                        "top_factors": [c for c in contrib[:3]]})
-    started = [p for p in (mine["starters"] or []) if p and p != "0"]
-    bench = [p for p in mine["players"] if p not in started]
-    board_lu = [p for p in best_lineup(slots, mine["players"], proj, pos) if p]
-    best_lu = [p for p in best_lineup(slots, mine["players"], pts, pos) if p]
-    my_pts = round(sum(pts.get(p, 0) for p in started), 2)
-    opp_pts = round(opp.get("points") or 0, 2) if opp else None
-    board_pts = round(sum(pts.get(p, 0) for p in board_lu), 2)
-    best_pts = round(sum(pts.get(p, 0) for p in best_lu), 2)
-    lineup = {
-        "started_points": my_pts, "started_projected": round(sum(proj.get(p, 0) for p in started), 1),
-        "board_points": board_pts, "board_projected": round(sum(proj.get(p, 0) for p in board_lu), 1),
-        "best_points": best_pts, "left_on_bench": round(best_pts - my_pts, 1),
-        "board_lineup": [names[p] for p in board_lu], "best_lineup": [names[p] for p in best_lu],
-        "opponent_points": opp_pts,
-        "opponent": None,
-        "result": None if opp_pts is None else ("won" if my_pts > opp_pts else "lost" if my_pts < opp_pts else "tied"),
-    }
-    if opp:
-        users = {u["user_id"]: u for u in f.sleeper(f"/league/{league_id}/users")}
-        rosters = {r["roster_id"]: r for r in f.sleeper(f"/league/{league_id}/rosters")}
-        o = users.get(rosters.get(opp["roster_id"], {}).get("owner_id"), {})
-        lineup["opponent"] = (o.get("metadata") or {}).get("team_name") or o.get("display_name")
-    scen = []
-    for s in swaps(slots, [mine["starters"][i] if i < len(mine["starters"] or []) else None for i in range(len(slots))],
-                   bench, pts, pos, names)[:4]:
-        scen.append(f"Starting {s['start']} instead of {s['instead_of']} ({s['slot']}) would have added {s['gain']} points.")
-    if opp_pts is not None:
-        if lineup["result"] == "lost" and best_pts > opp_pts:
-            scen.append(f"The best lineup from your roster ({best_pts}) would have beaten {lineup['opponent']} ({opp_pts}).")
-        if lineup["result"] == "lost" and board_pts > opp_pts:
-            scen.append(f"The board's lineup ({board_pts}) would have won the matchup.")
-        if lineup["result"] == "won" and board_pts < opp_pts:
-            scen.append(f"The board's lineup ({board_pts}) would have lost; your call won it.")
-    for p in players:
-        if p["started"] and p["lesson"]["reason"] == "inactive":
-            scen.append(f"{p['name']} was inactive in your lineup: a later-kickoff backup in that slot would have saved the week.")
+    league_users = league_rosters = None
+
+    def roster_part(roster_id):
+        nonlocal league_users, league_rosters
+        mine = next(m for m in mus if m["roster_id"] == roster_id)
+        opp = next((m for m in mus if m.get("matchup_id") == mine.get("matchup_id") and m["roster_id"] != roster_id), None)
+        pts = mine.get("players_points") or {}
+        slots = [x for x in U.league["roster_positions"] if x not in ("BN", "IR")]
+        pos = {p: (sleeper_players.get(p, {}).get("position") or ("DEF" if p.isalpha() else None)) for p in mine["players"]}
+        names = {p: player_name(p, sleeper_players.get(p, {})) for p in mine["players"]}
+        proj = {}
+        players = []
+        # Player review: his earlier games this season and this week's snap shares.
+        prior_box = defaultdict(list)
+        for r_ in U.raw[season]["player_weeks"]:
+            if int(r_["week"]) < week:
+                prior_box[r_["player_id"]].append(r_)
+        snap_now = {(norm_name(r_["player"]), r_["team"]): num(r_["offense_pct"])
+                    for r_ in U.raw[season].get("snaps") or [] if int(r_["week"]) == week}
+        for p in mine["players"]:
+            r = by_sid.get(p)
+            v, contrib = proj_of(r) if r else (None, [])
+            healthy = v
+            value = v * r["p_play"] if (r and v is not None) else None
+            proj[p] = value or 0.0
+            a = pts.get(p, actual_all.get(p, 0.0))
+            team = nflverse_team(sleeper_players.get(p, {}).get("team") or (p if p.isalpha() else None))
+            tp = ctx.tm.project(team, week).get("att") if team else None
+            les = lesson({**(r or {"pos": pos.get(p), "played": played(stats.get(p, {}))}),
+                          "played": played(stats.get(p, {}))},
+                         healthy or 0.0, a, box.get(r.get("gsis")) if r else None, team_box.get(team), tp) \
+                if healthy is not None else {"miss": None, "reason": "bye" if team and (team, week) not in ctx.cur.games else "no projection",
+                                             "text": "Bye week." if team and (team, week) not in ctx.cur.games
+                                             else "No projection: no recent games (injured or inactive).", "watch": ""}
+            bx = box.get(r.get("gsis")) if r else None
+            try:
+                rv = review(r, bx, prior_box.get(r.get("gsis"), []) if r else [],
+                            snap_now.get((norm_name(names[p]), team)) if team else None, pos.get(p),
+                            round(value, 1) if value is not None else None, round(a, 1))
+            except Exception:  # noqa: BLE001  (display only)
+                rv = []
+            players.append({"id": p, "name": names[p], "pos": pos.get(p), "started": p in (mine["starters"] or []),
+                            "projected": round(value, 1) if value is not None else None,
+                            "if_active": round(healthy, 1) if healthy is not None else None,
+                            "actual": round(a, 1), "lesson": les, "review": rv,
+                            "top_factors": [c for c in contrib[:3]]})
+        started = [p for p in (mine["starters"] or []) if p and p != "0"]
+        bench = [p for p in mine["players"] if p not in started]
+        board_lu = [p for p in best_lineup(slots, mine["players"], proj, pos) if p]
+        best_lu = [p for p in best_lineup(slots, mine["players"], pts, pos) if p]
+        my_pts = round(sum(pts.get(p, 0) for p in started), 2)
+        opp_pts = round(opp.get("points") or 0, 2) if opp else None
+        board_pts = round(sum(pts.get(p, 0) for p in board_lu), 2)
+        best_pts = round(sum(pts.get(p, 0) for p in best_lu), 2)
+        lineup = {
+            "started_points": my_pts, "started_projected": round(sum(proj.get(p, 0) for p in started), 1),
+            "board_points": board_pts, "board_projected": round(sum(proj.get(p, 0) for p in board_lu), 1),
+            "best_points": best_pts, "left_on_bench": round(best_pts - my_pts, 1),
+            "board_lineup": [names[p] for p in board_lu], "best_lineup": [names[p] for p in best_lu],
+            "opponent_points": opp_pts,
+            "opponent": None,
+            "result": None if opp_pts is None else ("won" if my_pts > opp_pts else "lost" if my_pts < opp_pts else "tied"),
+        }
+        if opp:
+            if league_users is None:
+                league_users = {u["user_id"]: u for u in f.sleeper(f"/league/{league_id}/users")}
+                league_rosters = {r["roster_id"]: r for r in f.sleeper(f"/league/{league_id}/rosters")}
+            o = league_users.get(league_rosters.get(opp["roster_id"], {}).get("owner_id"), {})
+            lineup["opponent"] = (o.get("metadata") or {}).get("team_name") or o.get("display_name")
+        scen = []
+        for s in swaps(slots, [mine["starters"][i] if i < len(mine["starters"] or []) else None for i in range(len(slots))],
+                       bench, pts, pos, names)[:4]:
+            scen.append(f"Starting {s['start']} instead of {s['instead_of']} ({s['slot']}) would have added {s['gain']} points.")
+        if opp_pts is not None:
+            if lineup["result"] == "lost" and best_pts > opp_pts:
+                scen.append(f"The best lineup from your roster ({best_pts}) would have beaten {lineup['opponent']} ({opp_pts}).")
+            if lineup["result"] == "lost" and board_pts > opp_pts:
+                scen.append(f"The board's lineup ({board_pts}) would have won the matchup.")
+            if lineup["result"] == "won" and board_pts < opp_pts:
+                scen.append(f"The board's lineup ({board_pts}) would have lost; your call won it.")
+        for p in players:
+            if p["started"] and p["lesson"]["reason"] == "inactive":
+                scen.append(f"{p['name']} was inactive in your lineup: a later-kickoff backup in that slot would have saved the week.")
+        return lineup, players, scen
+
+    lineup, players, scen = roster_part(roster_id)
+    others = {}
+    for rid in all_rosters or []:
+        if rid != roster_id and any(m.get("roster_id") == rid for m in mus):
+            others[rid] = roster_part(rid)
 
     # ---- the whole league: biggest misses and accuracy ---------------------------
     league_rows = []
@@ -587,9 +614,11 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     owned = {p for m in mus for p in (m.get("players") or [])}
     fas = sorted([(actual_all.get(r["sleeper_id"], 0), r) for r in rows if r.get("sleeper_id") and r["sleeper_id"] not in owned
                   and r["pos"] in SKILL], key=lambda x: -x[0])[:3]
+    fa_lines = []
     for a, r in fas:
         v, _ = proj_of(r)
-        scen.append(f"Free agent {r['name']} ({r['pos']} {r['team']}) scored {a}; we projected {v:.1f}.")
+        fa_lines.append(f"Free agent {r['name']} ({r['pos']} {r['team']}) scored {a}; we projected {v:.1f}.")
+    scen += fa_lines
 
     # ---- suggestions -------------------------------------------------------------
     upper = []
@@ -616,5 +645,26 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     out = {"season": season, "week": week, "lineup": lineup, "players": players, "scenarios": scen,
            "accuracy": accuracy, "biggest_misses": biggest, "error_by_reason_pct": share,
            "experiments": exp, "control": control, "scorecard": card, "challengers": champions, "ideas": upper}
-    cache.write_text(json.dumps(out))
+    if all_rosters is not None:   # every other team's matchup, lineup and player review
+        out["by_roster"] = {str(rid): {"lineup": lu, "players": ps, "scenarios": sc + fa_lines}
+                            for rid, (lu, ps, sc) in others.items()}
+    if use_cache:
+        cache.write_text(json.dumps(out))
+    return out
+
+
+def for_roster(wrap: dict | None, roster_id: int, owner_id: int) -> dict | None:
+    """One team's wrap from the league's (build with all_rosters): its own matchup, lineup, player
+    review and scenarios; the league-wide parts (accuracy, misses, experiments) are shared. The
+    owner's is the wrap as built. A team missing from an older cache gets the league parts only."""
+    if not wrap:
+        return wrap
+    out = {k: v for k, v in wrap.items() if k != "by_roster"}
+    if roster_id == owner_id:
+        return out
+    mine = (wrap.get("by_roster") or {}).get(str(roster_id))
+    if mine:
+        out.update(mine)
+    else:
+        out.update({"lineup": None, "players": [], "scenarios": []})
     return out

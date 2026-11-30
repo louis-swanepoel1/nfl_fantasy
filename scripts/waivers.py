@@ -435,23 +435,23 @@ def rising(weekly: dict, wk: int) -> bool:
 def my_playoff_prob(ctx: Ctx, inp) -> float | None:
     """My chance of making the playoffs (scripts/league_sim.py), or None without
     the league's matchups (bid_value then counts playoff weeks at one half)."""
-    if "_my_playoff_prob" in ctx.__dict__:
-        return ctx.__dict__["_my_playoff_prob"]
-    p = None
-    if inp.matchups_by_week and inp.rosters:
-        try:
-            import league_sim
-            teams = {t for (t, w) in ctx.cur.games}
-            blk = league_sim.league_block(
-                inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
-                team_byes={t: {w for w in range(1, 19) if (t, w) not in ctx.cur.games} for t in teams},
-                week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000)
-            me = next((t for t in (blk or {}).get("teams", []) if t["me"]), None)
-            p = me and me["playoff_prob"]
-        except Exception as e:  # noqa: BLE001
-            inp.warnings.append(f"Bid values without playoff odds ({type(e).__name__})")
-    ctx.__dict__["_my_playoff_prob"] = p
-    return p
+    # The simulation is league-wide (every team's odds): run once per Ctx, read per roster.
+    odds = ctx.__dict__.get("_playoff_odds")
+    if odds is None:
+        odds = {}
+        if inp.matchups_by_week and inp.rosters:
+            try:
+                import league_sim
+                teams = {t for (t, w) in ctx.cur.games}
+                blk = league_sim.league_block(
+                    inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                    team_byes={t: {w for w in range(1, 19) if (t, w) not in ctx.cur.games} for t in teams},
+                    week=inp.week, my_roster_id=inp.roster_id, rosters=inp.rosters, n=2000)
+                odds = {t["roster_id"]: t["playoff_prob"] for t in (blk or {}).get("teams", [])}
+            except Exception as e:  # noqa: BLE001
+                inp.warnings.append(f"Bid values without playoff odds ({type(e).__name__})")
+        ctx.__dict__["_playoff_odds"] = odds
+    return odds.get(inp.roster_id)
 
 
 def keeper_context(inp, players: list[dict], teams: int) -> dict | None:
