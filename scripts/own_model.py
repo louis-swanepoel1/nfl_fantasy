@@ -88,15 +88,20 @@ _ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
 # whose absence was an injury (nflverse injury reports and weekly rosters say so) and that x his level.
 # Adopted at RB and WR on the sound path (RB +0.08%, WR +0.15% z 2.8; returners +2.5% / +1.6%); TE level.
 _NEWS_IN = ["nw_r_inj", "nw_r_inj_shr"]
+# The backfield (research Dec 2026, reports/research_rb_2026_12.md; scripts/research_rb.py): the experts'
+# view of the team's backs this week (his share of the backs' 1/weekly rank) and last game's snap jump
+# (0 for a returner). RB's gap to the matrix is in ranking the backups, not their level.
+_RB_IN = ["om_rb_esh", "om_b_snap_jump"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN + _RB_IN,
     "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR + _NEWS_IN,
     "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE + _ECR_WK,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
            "rec_out", "qb_own", "qb_start"],
-    "K": ["model", "implied", "dome", "wind", "cold"],
+    # K: + expected points a field-goal try and implied squared (research Dec 2026, sound path; add_k)
+    "K": ["model", "implied", "dome", "wind", "cold", "om_k_imp2", "om_k_ppa"],   # om_k_*: _K_IN
     "DEF": ["model", "opp_implied", "wind", "def_nq_late"],
 }
 LABELS = {
@@ -119,12 +124,17 @@ LABELS = {
     "ecr_pre_fade": "Preseason expert rank, fading with games",
     "nw_r_inj": "Back from an injury absence (report or reserve list)",
     "nw_r_inj_shr": "Back from injury x his level",
+    "om_k_ppa": "Expected points a field-goal try (distance mix x his accuracy)",
+    "om_k_imp2": "Team implied points, squared",
+    "om_rb_esh": "Experts' share of the backfield (1/weekly rank among his team's backs)",
+    "om_b_snap_jump": "Snap share last game minus the 3 before",
 }
 # Inputs a row must have for the model that uses them; without them (no dated scrape) the row is
 # predicted by the same model fitted without those inputs, and never trains the one with them.
-NEEDS = frozenset(_ECR)
+NEEDS = frozenset(_ECR + ["om_rb_esh"])
 # Defaults when a value is missing (never a Sleeper fallback).
-DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0}
+DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0,
+            "om_k_ppa": 2.97}   # om_k_ppa: the league's mean points a try, 2021-26 (no kick history)
 # Fill chains: a missing input takes the first present one (all ours).
 FALLBACK = {"xfp": ("vol", "recent", "om_shr"), "recent": ("vol", "om_shr"), "qb_own": ("recent",),
             "om_ppg": ("om_shr",), "om_ppg_prev": ("om_shr",), "om_l2": ("recent", "om_shr"),
@@ -221,6 +231,8 @@ class History:
     def __init__(self, seasons: dict, schedule: list[dict] | None = None, draft: dict | None = None,
                  snaps: dict | None = None):
         self.games = defaultdict(list)       # gsis -> [((season, week), game)] sorted
+        self.kicks = KickIndex(seasons)      # field-goal tries by distance (K inputs, add_k)
+        self.k_scoring = None                # the league's scoring_settings (history_for); K_PTS without
         # (gsis, season, week) -> {"snap": offense share, ...} (snap counts by name, team and week;
         # own_model_breakout adds PFR broken tackles here for its tests)
         self.extra: dict = {}
@@ -686,6 +698,14 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
         opp = [gm["tgt"] + gm["car"] for _, gm in r24]
         out["b_kalo"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss)
         out["b_kalo_ad"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss, adaptive=True)
+    # last game's offensive snap share minus his mean over the (up to) 3 games before it, this
+    # season and last (research Dec 2026, reports/research_rb_2026_12.md)
+    l4 = [k for k, _ in past if k[0] >= s - 1][-4:]
+    if l4:
+        sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k in l4]
+        pri = [x for x in sn[:-1] if x is not None]
+        if sn[-1] is not None and pri:
+            out["b_snap_jump"] = sn[-1] - statistics.mean(pri)
     out["b_gwt"] = float(sum(1 for _, gm in past if gm["team"] == team))
     out["b_gnfl"] = float(len(past))
     return out
@@ -706,7 +726,9 @@ def trend_fields(f: dict, r: dict, pos: str) -> dict:
             "om_t_form_hot": 1.0 if hot else 0.0, "om_t_form_hot_x": v("b_form") if hot else 0.0,
             "om_t_pass_rate": 1.0 if pr else 0.0, "om_t_pass_rate_x": v("b_pr_shift") if pr else 0.0,
             "om_b_new_ramp": math.log1p(8.0) - math.log1p(v("b_gwt")) if newt else 0.0,
-            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0}
+            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0,
+            # a returner's last game is before his absence (often the one he got hurt in): no jump
+            "om_b_snap_jump": 0.0 if r.get("om_back") == 1.0 else v("b_snap_jump")}
 
 
 def load_draft(path: Path) -> dict:
@@ -742,6 +764,7 @@ def history_for(U) -> History:
                                             {s: U.raw[s].get("injuries") or [] for s in U.raw})
         except Exception:  # noqa: BLE001
             h.news = None
+        h.k_scoring = getattr(U, "scoring", None)   # the league's kicker points (add_k)
         U._own_history = h
     return h
 
@@ -761,7 +784,7 @@ _QBV = ["om_qvol", "om_qcar", "om_qcr", "om_xtgt_q", "om_xcar_q", "om_xpts_q", "
 # Event flags: evaluation subsets only (own_views.events), never inputs
 _EVENTS = ["om_mate_out", "om_newteam"]
 # In-season trend inputs (trend_fields)
-_TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
+_TREND = ["om_b_snap_jump", "om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
           "om_b_pr_shift", "om_t_form_hot", "om_t_form_hot_x", "om_t_pass_rate", "om_t_pass_rate_x",
           "om_b_new_ramp", "om_b_rook_ramp"]
 _LEVEL = ["om_pl", "om_car", "om_o16", "om_ppo", "om_rel", "om_pl_rel", "om_top", "om_hiue"]
@@ -769,8 +792,12 @@ _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (
 # Dated news (research 1 Dec 2026, reports/research_2026_12_01.md; scripts/news.py): a returner whose
 # absence was an injury (the report or a reserve list says so), and that x his level
 _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS)
-FIELDS_VERSION = 10  # bump when a field's definition changes (offline caches key on it)
+_K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
+_BACKFIELD = ["om_rb_esh"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS
+                   + _K_IN
+                   + _BACKFIELD)
+FIELDS_VERSION = 12  # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -885,6 +912,7 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         r.pop("_g", None)
     add_ecr(rows, hist)
     add_news(rows, hist, gsis_of)
+    add_k(rows, hist, gsis_of)
     return rows
 
 
@@ -949,7 +977,26 @@ def add_ecr(rows: list[dict], hist: "History | None" = None, src=None) -> int:
             if (src and day) else dict.fromkeys(_ECR)
         r.update({k: f.get(k) for k in _ECR})
         n += f.get("ecr_wk_l") is not None
+    add_backfield(rows)
     return n
+
+
+def add_backfield(rows: list[dict]) -> None:
+    """om_rb_esh on one week's RB rows: his share of the 1/weekly expert rank of his team's backs
+    (unranked backs count 0). None without a dated scrape (the row then uses the model without the
+    ranks, as the other ECR inputs: NEEDS)."""
+    teams = defaultdict(list)
+    for r in rows:
+        if r.get("pos") == "RB":
+            if r.get("ecr_wk_l") is None:
+                r["om_rb_esh"] = None
+            else:
+                teams[(r["season"], r["week"], r.get("team"))].append(r)
+    for mates in teams.values():
+        inv = [_num(m.get("ecr_wk_inv")) * (1.0 - _num(m.get("ecr_wk_na"))) for m in mates]
+        tot = sum(inv)
+        for m, x in zip(mates, inv):
+            m["om_rb_esh"] = x / tot if tot > 0 else 0.0
 
 
 # Defense vs a new starting QB, by tier (research 28 Nov 2026, reports/research_2026_11_28.md,
@@ -1039,6 +1086,177 @@ def _new_team(hist: History, g: str | None, team: str, s: int, w: int) -> float:
     return 1.0 if past and mine < 3 and any(gm["team"] != team for _, gm in past) else 0.0
 
 
+# ---------------------------------------------------------------------------
+# Kicker inputs (research Dec 2026, reports/research_k_2026_12.md; scripts/research_k.py)
+# ---------------------------------------------------------------------------
+# League kicker scoring pays by distance (3 to 39 yards, 4 for 40-49, 5 for 50+, a miss -1), so a
+# try is worth more the longer it is and the better the kicker. om_k_ppa = expected points a try:
+# the team's distance mix (its 40-49 and 50+ shares, the 50+ share half his own: the leg the coach
+# trusts) x his make chance at each distance (the league's logistic make curve + his skill in
+# log-odds, shrunk) x the league's points. om_k_imp2 = implied points squared: kicker points bend
+# with the team's scoring. Adopted on the sound path: +0.44% pooled (z 2.5), wins or ties every
+# season; own_model K vs the matrix -0.35% -> +0.09%.
+K_SEASONS = 3              # seasons of his kicks before this one (and this season's earlier weeks)
+K_DECAY = 0.7              # weight of a kick a season earlier
+K_SKILL_K = 20.0           # attempts of league-average evidence in his skill (x 0.15 logit information)
+K_LONG_PRIOR = (2.0, 0.15)  # attempts at a 15% 50+ share in his own long share
+K_TEAM_GAMES = 16          # the team's last 16 games (last season's at PREV_W)
+K_TEAM_PRIOR = 8.0         # attempts of the league's mix in the team's mix
+K_BUCKET_D = (32.0, 44.5, 53.0)   # a typical try in each scoring bucket (yards)
+K_PTS = {"fgm_30_39": 3.0, "fgm_40_49": 4.0, "fgm_50p": 5.0, "fgmiss": -1.0}   # league default
+
+
+def _dists(v) -> list[int]:
+    out = []
+    for x in str(v or "").replace(",", ";").split(";"):
+        x = x.strip()
+        if x:
+            try:
+                out.append(int(float(x)))
+            except ValueError:
+                pass
+    return out
+
+
+def _k_bucket(d: float) -> int:
+    return 0 if d < 40 else 1 if d < 50 else 2
+
+
+def k_logit(att: list[tuple[float, int]], iters: int = 25) -> tuple[float, float]:
+    """make ~ logistic(a + b (dist - 40)) by Newton steps (stdlib)."""
+    a, b = 2.0, -0.1
+    for _ in range(iters):
+        ga = gb = haa = hab = hbb = 0.0
+        for d, m in att:
+            x = d - 40.0
+            p = 1.0 / (1.0 + math.exp(-(a + b * x)))
+            ga += m - p
+            gb += (m - p) * x
+            q = p * (1 - p)
+            haa += q
+            hab += q * x
+            hbb += q * x * x
+        det = haa * hbb - hab * hab
+        if det <= 1e-12:
+            break
+        da, db = (hbb * ga - hab * gb) / det, (haa * gb - hab * ga) / det
+        a, b = a + da, b + db
+        if abs(da) < 1e-7 and abs(db) < 1e-9:
+            break
+    return a, b
+
+
+def k_make(a: float, b: float, d: float, skill: float = 0.0) -> float:
+    return 1.0 / (1.0 + math.exp(-(a + b * (d - 40.0) + skill)))
+
+
+class KickIndex:
+    """Field-goal tries by distance from nflverse weekly stats (fg_made_list / fg_missed_list /
+    fg_blocked_list), regular season: per kicker and per team-game. Point-in-time lookups."""
+
+    def __init__(self, seasons: dict):
+        self.kicker = defaultdict(list)   # gsis -> [((s, w), team, [(dist, made)])]
+        team = defaultdict(lambda: [0, 0, 0])
+        for s, rows in (seasons or {}).items():
+            for r in rows:
+                if r.get("position") != "K" or r.get("season_type", "REG") != "REG":
+                    continue
+                w = int(r["week"])
+                tries = [(d, 1) for d in _dists(r.get("fg_made_list"))] + \
+                        [(d, 0) for d in _dists(r.get("fg_missed_list")) + _dists(r.get("fg_blocked_list"))]
+                self.kicker[r["player_id"]].append(((int(s), w), r.get("team"), tries))
+                t = team[(r.get("team"), int(s), w)]
+                for d, _ in tries:
+                    t[_k_bucket(d)] += 1
+        self.tries = sum(len(tr) for v in self.kicker.values() for _, _, tr in v)   # 0: no distance lists
+        self.team = defaultdict(list)     # team -> [((s, w), [n0, n1, n2])]
+        for (t, s, w), v in team.items():
+            self.team[t].append(((s, w), v))
+        for d in (self.kicker, self.team):
+            for v in d.values():
+                v.sort(key=lambda x: x[0])
+        self._curve: dict = {}
+
+    def curve(self, s: int) -> tuple[float, float, list[float]]:
+        """The league's make curve and distance mix from the K_SEASONS seasons before s."""
+        if s not in self._curve:
+            att = [(d, m) for v in self.kicker.values() for (ys, _), _, tr in v if s - K_SEASONS <= ys < s
+                   for d, m in tr]
+            n = [0, 0, 0]
+            for d, _ in att:
+                n[_k_bucket(d)] += 1
+            tot = sum(n)
+            a, b = k_logit(att) if len(att) > 200 else (2.4, -0.11)
+            self._curve[s] = (a, b, [x / tot for x in n] if tot else [0.55, 0.28, 0.17])
+        return self._curve[s]
+
+    def team_mix(self, team: str, s: int, w: int) -> list[float]:
+        """Shares of the team's tries under 40, 40-49 and 50+ over its last K_TEAM_GAMES games
+        (this season's first, last season's at PREV_W), shrunk toward the league's mix."""
+        lg = self.curve(s)[2]
+        games = [x for x in self.team.get(team, []) if x[0][0] == s and x[0][1] < w][::-1]
+        prev = [x for x in self.team.get(team, []) if x[0][0] == s - 1][::-1]
+        n = [0.0, 0.0, 0.0]
+        for (ys, _), v in games[:K_TEAM_GAMES] + prev[:max(0, K_TEAM_GAMES - len(games))]:
+            wt = 1.0 if ys == s else PREV_W
+            for i in range(3):
+                n[i] += wt * v[i]
+        tot = sum(n)
+        return [(n[i] + K_TEAM_PRIOR * lg[i]) / (tot + K_TEAM_PRIOR) for i in range(3)]
+
+    def skill(self, gsis: str | None, s: int, w: int) -> dict:
+        """His make skill over the league's curve (log-odds, shrunk) and his own 50+ share."""
+        a, b, _ = self.curve(s)
+        res = info = n = long_ = 0.0
+        for (ys, yw), _, tries in self.kicker.get(gsis or "", []):
+            if not ((ys == s and yw < w) or s - K_SEASONS <= ys < s):
+                continue
+            wt = K_DECAY ** (s - ys)
+            for d, m in tries:
+                p = k_make(a, b, d)
+                res += wt * (m - p)
+                info += wt * p * (1 - p)
+                n += wt
+                long_ += wt * (d >= 50)
+        k, p0 = K_LONG_PRIOR
+        return {"skill": res / (info + K_SKILL_K * 0.15), "sh50": (long_ + k * p0) / (n + k), "n": n}
+
+
+def k_fields(kicks: KickIndex, gsis: str | None, team: str, s: int, w: int, implied: float,
+             scoring: dict | None = None) -> dict:
+    """om_k_ppa (expected points a field-goal try) and om_k_imp2 for one K row, point-in-time."""
+    sc = {**K_PTS, **{k: v for k, v in (scoring or {}).items() if k in K_PTS}}
+    a, b, _ = kicks.curve(s)
+    mix = kicks.team_mix(team, s, w)
+    me = kicks.skill(gsis, s, w)
+    sh2 = 0.5 * mix[2] + 0.5 * me["sh50"]
+    shares = (max(1.0 - mix[1] - sh2, 0.0), mix[1], sh2)
+    pts = (sc["fgm_30_39"], sc["fgm_40_49"], sc["fgm_50p"])
+    ppa = 0.0
+    for sh, pt, d in zip(shares, pts, K_BUCKET_D):
+        p = k_make(a, b, d, me["skill"])
+        ppa += sh * (p * pt + (1 - p) * sc["fgmiss"])
+    return {"om_k_ppa": ppa, "om_k_imp2": implied * implied}
+
+
+def add_k(rows: list[dict], hist: "History | None", gsis_of=None) -> int:
+    """The kicker inputs (_K_IN) on K rows. Without kick history the inputs are None (the model's
+    defaults). Returns the rows filled."""
+    kicks = getattr(hist, "kicks", None) if hist is not None else None
+    gsis_of = gsis_of or (lambda r: r.get("gsis"))
+    n = 0
+    for r in rows:
+        if r.get("pos") != "K":
+            continue
+        if not kicks or not kicks.tries:
+            r.update(dict.fromkeys(_K_IN))
+            continue
+        r.update(k_fields(kicks, gsis_of(r), r.get("team"), r["season"], r["week"], _num(r.get("implied"), 22.0),
+                          getattr(hist, "k_scoring", None)))
+        n += 1
+    return n
+
+
 def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
     """add_fields for every (season, week) whose skill/QB rows lack the om_* fields (e.g.
     data/training packed before own_model existed). Returns how many weeks it filled.
@@ -1054,8 +1272,12 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
         else:
             if any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
                 add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
+            elif any(r.get("pos") == "RB" and "om_rb_esh" not in r for r in rs):
+                add_backfield(rs)          # cheap: rows packed before the backfield share existed
             if any(r.get("pos") in SKILL and "nw_r_inj" not in r for r in rs):
                 add_news(rs, hist, gsis_of)   # cheap: rows packed before the news inputs existed
+            if any(r.get("pos") == "K" and "om_k_ppa" not in r for r in rs):
+                add_k(rs, hist, gsis_of)      # cheap: rows packed before the kicker inputs existed
     return n
 
 
@@ -1080,6 +1302,8 @@ def value(r: dict, name: str) -> float:
     v = r.get(name)
     if v is None and name == "snap_x_imp":
         v = value(r, "snap4") * value(r, "implied")
+    if v is None and name == "om_k_imp2":
+        v = value(r, "implied") ** 2
     if v is None:
         for alt in FALLBACK.get(name, ()):
             if r.get(alt) is not None:

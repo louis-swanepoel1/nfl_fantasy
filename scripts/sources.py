@@ -207,6 +207,7 @@ PLAYER_COLS = (
     "kickoff_return_yards", "special_teams_tds", "fantasy_points_ppr",
     "fg_att", "fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59",
     "fg_made_60_", "fg_missed", "pat_made", "pat_missed",
+    "fg_made_list", "fg_missed_list", "fg_blocked_list",   # tries by distance (own_model.KickIndex)
 )
 TEAM_COLS = (
     "season", "week", "team", "season_type", "opponent_team", "attempts", "targets", "carries",

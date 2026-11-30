@@ -60,6 +60,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                                   f"ecr_{kind}_inv": math.exp(-lr), f"ecr_{kind}_na": 0.0})
                     r.update({"ecr_pre_l": lr, "ecr_pre_na": 0.0, "ecr_pre_fade": lr / (1 + w / 4)})
                 rows.append(r)
+    OM.add_backfield(rows)   # the experts' share of each team's backs (from the same ranks)
     return rows
 
 
@@ -353,6 +354,109 @@ class DefenseNewQB(unittest.TestCase):
         self.assertTrue(OM._missing(r))
         OM.add_fields([r], self._hist())
         self.assertFalse(OM._missing(r))
+
+
+def _kick(g, w, made=(), missed=(), team="T0", season="2026"):
+    return {"player_id": g, "position": "K", "season": season, "week": str(w), "season_type": "REG", "team": team,
+            "fg_made_list": ";".join(str(d) for d in made), "fg_missed_list": ";".join(str(d) for d in missed),
+            "fg_blocked_list": ""}
+
+
+class KickerInputs(unittest.TestCase):
+    """Research Dec 2026 (reports/research_k_2026_12.md): om_k_ppa, expected points a field-goal try
+    (the team's distance mix x his make chance at each distance x the league's 3/4/5 and -1 a miss),
+    and om_k_imp2 (implied points squared), from nflverse weekly stats' distance lists."""
+
+    def _hist(self, extra=(), weeks=range(1, 11)):
+        pw = []
+        for w in weeks:
+            pw.append(_kick("good", w, made=(33, 45, 52, 55), team="T0"))            # long tries, all made
+            pw.append(_kick("poor", w, made=(25, 33), missed=(44, 51), team="T1"))   # short makes, long misses
+        return OM.History({2026: pw + list(extra)}, _sched(range(1, 14)))
+
+    def _row(self, g, team, w=11, implied=24.0):
+        return {"season": 2026, "week": w, "pos": "K", "team": team, "gsis": g, "implied": implied, "p_play": 1.0}
+
+    def test_inputs_wired(self):
+        self.assertIn("om_k_ppa", OM.FEATURES["K"])
+        self.assertIn("om_k_imp2", OM.FEATURES["K"])
+        self.assertTrue(set(OM._K_IN) <= set(OM.NEW_FIELDS))
+
+    def test_accuracy_and_distance_mix_move_points_a_try(self):
+        h = self._hist()
+        good, poor = (OM.add_fields([self._row(g, t)], h)[0] for g, t in (("good", "T0"), ("poor", "T1")))
+        self.assertGreater(good["om_k_ppa"], poor["om_k_ppa"] + 0.3)
+        self.assertAlmostEqual(good["om_k_imp2"], 24.0 ** 2)
+        sk = h.kicks.skill("good", 2026, 11)
+        self.assertGreater(sk["skill"], 0.3)
+        self.assertGreater(sk["sh50"], 0.4)
+        self.assertLess(h.kicks.skill("poor", 2026, 11)["skill"], -0.3)
+        # a new kicker for T0: the team's mix, league-average skill
+        new = OM.add_fields([self._row("rookie", "T0")], h)[0]
+        self.assertGreater(good["om_k_ppa"], new["om_k_ppa"])
+        self.assertEqual(h.kicks.skill("rookie", 2026, 11)["skill"], 0.0)
+
+    def test_make_curve_falls_with_distance(self):
+        a, b, mix = self._hist().kicks.curve(2026)
+        self.assertLess(OM.k_make(a, b, 55), OM.k_make(a, b, 45) < OM.k_make(a, b, 30))
+        self.assertAlmostEqual(sum(mix), 1.0)
+        att = [(d, 1 if random.Random(d * 7 + i).random() < 1 / (1 + math.exp(-(2.5 - 0.12 * (d - 40)))) else 0)
+               for d in range(20, 60) for i in range(40)]
+        a, b = OM.k_logit(att)
+        self.assertAlmostEqual(b, -0.12, delta=0.04)
+
+    def test_league_scoring_is_read(self):
+        h = self._hist()
+        base = OM.k_fields(h.kicks, "good", "T0", 2026, 11, 24.0)
+        flat = OM.k_fields(h.kicks, "good", "T0", 2026, 11, 24.0, {"fgm_40_49": 3.0, "fgm_50p": 3.0})
+        self.assertGreater(base["om_k_ppa"], flat["om_k_ppa"])
+
+    def test_point_in_time(self):
+        a = OM.add_fields([self._row("good", "T0")], self._hist())[0]
+        later = [_kick("good", w, missed=(52, 55, 57), team="T0") for w in (11, 12)]   # his week and after
+        b = OM.add_fields([self._row("good", "T0")], self._hist(extra=later))[0]
+        self.assertEqual(a["om_k_ppa"], b["om_k_ppa"])
+        c = OM.add_fields([self._row("good", "T0", w=13)], self._hist(extra=later))[0]
+        self.assertLess(c["om_k_ppa"], a["om_k_ppa"])
+
+    def test_no_distance_lists_and_refill(self):
+        bare = [{k: v for k, v in _kick("good", w).items() if not k.endswith("_list")} for w in range(1, 11)]
+        r = OM.add_fields([self._row("good", "T0")], OM.History({2026: bare}, _sched()))[0]
+        self.assertIsNone(r["om_k_ppa"])
+        self.assertEqual(OM.value(r, "om_k_ppa"), OM.DEFAULTS["om_k_ppa"])
+        self.assertEqual(OM.value(r, "om_k_imp2"), 24.0 ** 2)
+        # packed training rows without the kicker inputs are refilled; other weeks are left alone
+        rows = [self._row("good", "T0"), self._row("poor", "T1")]
+        OM.ensure_fields(rows, self._hist())
+        self.assertTrue(all(x.get("om_k_ppa") is not None for x in rows))
+
+    def test_play_by_play_research_inputs(self):
+        """scripts/k_pbp.py (research only: drives that stall in range, tries by distance)."""
+        import io
+        import k_pbp as KP
+        head = ["game_id", "season_type", "week", "posteam", "defteam", "play_type", "fixed_drive",
+                "fixed_drive_result", "yardline_100", "down", "field_goal_attempt", "field_goal_result",
+                "kick_distance", "kicker_player_id", "extra_point_attempt", "extra_point_result", "two_point_attempt"]
+        plays = [  # drive 1: reaches the 30, 4th down, a 48-yard try made; drive 2: TD from the 10 + XP
+            ["g1", "REG", "3", "T0", "T1", "run", "1", "Field goal", "45", "1", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "pass", "1", "Field goal", "30", "3", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "field_goal", "1", "Field goal", "30", "4", "1", "made", "48", "k1", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "pass", "2", "Touchdown", "10", "1", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "extra_point", "2", "Touchdown", "15", "", "0", "", "33", "k1", "1", "good", "0"],
+            ["g1", "REG", "3", "T1", "T0", "punt", "1", "Punt", "60", "4", "0", "", "", "", "0", "", "0"],
+        ]
+        fh = io.StringIO("\n".join(",".join(r) for r in [head] + plays) + "\n")
+        agg = KP.aggregate(fh)
+        v = agg["g"]["3|T0|T1"]
+        get = lambda k: v[KP.KI[k]]  # noqa: E731
+        self.assertEqual((get("dr"), get("r40"), get("r40_fg"), get("r40_td"), get("r20"), get("td")), (2, 2, 1, 1, 1, 1))
+        self.assertEqual((get("fga"), get("fgm"), get("fga1"), get("fgm1"), get("xpa"), get("xpm")), (1, 1, 1, 1, 1, 1))
+        self.assertEqual(get("f4_fg"), 1)
+        self.assertEqual(agg["k"]["k1"]["3|T0"], [[48, 1]])
+        self.assertEqual((KP.bucket(39), KP.bucket(40), KP.bucket(50)), (0, 1, 2))
+        kr = KP.KRates({2026: agg})
+        self.assertEqual(kr.kicker("k1", 2026, 3)["games"], 0)    # point-in-time: not his week-3 kicks
+        self.assertEqual(kr.kicker("k1", 2026, 4)["games"], 1)
 
 
 class QBVolume(unittest.TestCase):
@@ -699,6 +803,9 @@ class Experiments(unittest.TestCase):
         self.assertTrue(XP.changes_inputs(v))
         with self.assertRaises(ValueError):
             XP.parse_config({"variants": [{"name": "a", "change": {"fit": {"lambda": 3}}}]})
+        b = XP.parse_config({"variants": [{"name": "b", "positions": ["RB"], "target": "backup",
+                                           "change": {"add": ["om_rb_esh"]}}]})[0]
+        self.assertEqual(b["target"], "backup")
 
     @NEEDS_NUMPY
     def test_fit_np_options(self):
@@ -770,6 +877,68 @@ class Experiments(unittest.TestCase):
         self.assertEqual(twice.count("#### Full checks"), 1)
         self.assertLess(twice.index("| alpha"), twice.index("| beta"))
         self.assertLess(twice.index("| beta"), twice.index("## 3."))
+
+
+class Backfield(unittest.TestCase):
+    """RB on our own model (research Dec 2026, reports/research_rb_2026_12.md): the experts' share of
+    the backfield and last game's snap jump, point-in-time; no jump for a returner."""
+
+    def _hist(self, extra=(), snaps_extra=()):
+        pw, sn = [], []
+        for w in range(1, 6):
+            pw += [dict(_stat("rb2", "RB", w, 1, car=4), player_display_name="Back Up")]
+            sn += [{"player": "Back Up", "team": "T0", "week": str(w), "game_type": "REG",
+                    "offense_pct": "0.2" if w < 5 else "0.6"}]          # the jump: week 5
+        pw += list(extra)
+        sn += list(snaps_extra)
+        return OM.History({2026: pw}, _sched(), snaps={2026: sn})
+
+    def test_snap_jump_is_last_game_against_the_three_before(self):
+        f = OM.trend(self._hist(), "rb2", 2026, 6, "RB", "T0", 4.0)
+        self.assertAlmostEqual(f["b_snap_jump"], 0.6 - 0.2)
+        self.assertNotIn("b_snap_jump", OM.trend(self._hist(), "rb2", 2026, 2, "RB", "T0", 4.0))   # one game: none
+        # point-in-time: later games change nothing
+        later = [dict(_stat("rb2", "RB", 6, 1, car=20), player_display_name="Back Up")]
+        sn = [{"player": "Back Up", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.9"}]
+        self.assertEqual(OM.trend(self._hist(later, sn), "rb2", 2026, 6, "RB", "T0", 4.0)["b_snap_jump"],
+                         f["b_snap_jump"])
+
+    def test_no_jump_for_a_returner(self):
+        r = {"season": 2026, "om_shr": 4.0, "om_rookie": 0.0, "om_back": 0.0}
+        self.assertAlmostEqual(OM.trend_fields({"b_snap_jump": 0.4}, r, "RB")["om_b_snap_jump"], 0.4)
+        self.assertEqual(OM.trend_fields({"b_snap_jump": 0.4}, {**r, "om_back": 1.0}, "RB")["om_b_snap_jump"], 0.0)
+        self.assertEqual(OM.trend_fields({}, r, "RB")["om_b_snap_jump"], 0.0)
+
+    def test_backfield_share(self):
+        def rk(n):   # a weekly rank n (None: unranked)
+            lr = math.log(n or 60)
+            return {"ecr_wk_l": lr, "ecr_wk_inv": math.exp(-lr), "ecr_wk_na": 0.0 if n else 1.0}
+        rows = [{"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(1)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(4)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(None)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T1", **rk(30)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T2", "ecr_wk_l": None},   # no scrape
+                {"season": 2026, "week": 12, "pos": "WR", "team": "T0", **rk(2)}]
+        OM.add_backfield(rows)
+        self.assertAlmostEqual(rows[0]["om_rb_esh"], 0.8)          # 1 / (1 + 1/4)
+        self.assertAlmostEqual(rows[1]["om_rb_esh"], 0.2)
+        self.assertEqual(rows[2]["om_rb_esh"], 0.0)                 # unranked counts 0
+        self.assertAlmostEqual(rows[3]["om_rb_esh"], 1.0)           # the only ranked back on his team
+        self.assertIsNone(rows[4]["om_rb_esh"])                     # missing, as the ranks: NEEDS
+        self.assertNotIn("om_rb_esh", rows[5])
+
+    def test_inputs_and_refill(self):
+        self.assertIn("om_rb_esh", OM.FEATURES["RB"])
+        self.assertIn("om_b_snap_jump", OM.FEATURES["RB"])
+        self.assertIn("om_rb_esh", OM.NEEDS)
+        self.assertNotIn("om_rb_esh", OM.FEATURES["WR"])
+        self.assertIn("om_rb_esh", OM.NEW_FIELDS)
+        rows = [r for r in synth(seasons=(2025,), weeks=(3,)) if r["pos"] in OM.SKILL]
+        for r in rows:
+            r.pop("om_rb_esh", None)
+            r.update({k: 0.0 for k in OM._FORM + OM._COND + OM._QBCH + OM._QBV + OM._TREND + ["om_shr"]})
+        OM.ensure_fields(rows, OM.History({}, []))                  # packed before the share: refilled cheaply
+        self.assertTrue(all("om_rb_esh" in r for r in rows if r["pos"] == "RB"))
 
 
 class ExpertRanks(unittest.TestCase):

@@ -45,8 +45,10 @@ Broken into tasks:
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
-- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league. Agent job running.
+- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league.
   - **Owner first (owner, 30 Nov):** "My profile must be prioritised in GitHub builds if user count affects whether or not the build finishes. I am the one paying and the main user. For them this is a gift." The owner's board is always built first and complete; other teams are best-effort within a time budget, never fail or delay the build, keep their last good board when skipped, and get fewer builds before the owner does.
+  - [x] **Build side (30 Nov):** every team's board in `data/boards/{roster_id}.json` plus `data/teams.json`; league-wide work once (`scripts/league_boards.py`, `model.shared`); the owner's board first and never held up by the others (owner, 30 Nov); deployed by `board.yml`.
+  - [ ] **Page:** team picker (list on first visit, remembered per device, `?team=`, "Switch team" in More), header and text from the chosen team's board, stale boards flagged.
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
@@ -121,6 +123,7 @@ Broken into tasks:
 - [x] **News for workload (owner: "Yes, look at it", 30 Nov):** free, dated sources of injury and role news (returning starters, backup workloads), the biggest piece of the RB gap. Done (`reports/research_2026_12_01.md`): injury-returner inputs adopted at RB/WR; text news is blocked here; Sleeper's news fields now recorded in the ledger.
 - [x] **Small jobs, fresh agents (owner, 30 Nov):** "Don't overuse a single agent. Limited work per agent and redeploying a new agent will achieve better results… This must always be done in the building of this app." Recorded in CLAUDE.md (Working agreement); multi-user split into a build phase and a page phase.
 - [ ] **Wire the adopted later-weeks rule (after multi-user merges):** `scripts/later_weeks.py` (RB/WR/TE weeks after next = (next week + neutral game)/2, +0.91% vs live, z 6.3, all six seasons; `reports/research_later_weeks.md` has the exact hooks for `matrix.live`, `model.build_board` and `waivers.py`). A fresh agent does it once the multi-user build changes are on main.
+- [ ] **Drop Etienne for Sampson makes no sense (owner, 1 Dec):** "Etienne looks like the lead back with a solid floor and goal-line work. Sampson is in a committee. Review how you got to this suggestion, find the error and rectify." Then: "Remember Etienne was out, and workload has been increasing since he's been back… he will continue improving into full fitness. That might be something the model is missing." Debug agent running (trace, root cause, general fix; return-to-fitness ramp test).
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
@@ -144,6 +147,10 @@ Broken into tasks:
 | 2026-11-29 | ecr_remove | RB -1.55% (-5.0) / WR -1.31% (-5.7) / TE -0.95% (-3.6) | RB -1.70% (-2.2) / WR -0.50% (-0.9) / TE -1.04% (-1.3) | RB -1.37% (-1.9) / WR -0.67% (-1.1) / TE +0.64% (+0.9) | weeks 10; events z: qb_change -2.87 teammate_out -4.57 returner -1.67 new_team -5.11; late over -2.94 under 0.55 | no |
 | 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 | 2026-11-30 | news_inj_level | RB +0.08% (+0.7) / WR +0.15% (+2.8) / TE -0.00% (-0.0) | RB +0.12% (+0.5) / WR +0.38% (+2.1) / TE +0.05% (+0.1) | RB +2.45% (+1.9) / WR +1.60% (+2.9) / TE +0.37% (+0.6) | weeks 10; events z: qb_change 1.65 teammate_out 0.74 returner 3.21 new_team 0.82; late over -1.42 under 1.32 | adopt RB,WR,TE |
+| 2026-11-30 | k_ppa_imp2 (`research_k.py --only full`; K isn't in the config harness) | K +0.44% (+2.5) | K +1.05% (+2.0) | — | rows rebuilt from raw (FIELDS_VERSION 11); weeks 10 (9 better); vs the matrix −0.35% → +0.10% (+0.35); switch_verdict yes | adopt K (sound) |
+| 2026-11-30 | rb_backfield | RB +0.48% (+3.2) | RB +0.71% (+1.5) | RB +0.68% (+3.2) | weeks 10; events z: qb_change 1.62 teammate_out 0.98 returner 1.4 new_team -1.39; late over -0.72 under 0.1 | adopt RB |
+| 2026-11-30 | rb_esh | RB +0.23% (+2.1) | RB +0.29% (+0.9) | RB +0.36% (+2.3) | weeks 10; events z: qb_change 0.6 teammate_out 0.63 returner 1.28 new_team -0.92; late over -0.69 under -1.55 | passes; in rb_backfield (the pair is adopted) |
+| 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
 
 ## 3. Research queue (run weekly)
 - [x] **Grade what the site published, now that every position runs on our own model (30 Nov).** `scripts/grade_ledger.py` scores the prediction ledger on actual points: MAE, bias ± SE (team-game clusters), share under, 10–90% coverage, chance-of-playing Brier, Sleeper on the same rows, before/after each position's switch, the same player's number either side of the switch (ledger history), lineup / late swap / waiver / K-DEF calls. Report: `reports/scorecard_2026.md` (+ .json). Re-run after each week: `python scripts/grade_ledger.py --git-ref origin/ledger`.
@@ -176,6 +183,11 @@ Broken into tasks:
   - Adopted: the injury-returner inputs `nw_r_inj` and `nw_r_inj_shr` (RB, WR).
   - Dropped: depth-chart moves, depth rank, goal-line and red-zone shares, a returning RB1, and the practice and reserve paths.
   - What's left is backups' workload, which only text news carries. No free dated source is reachable.
+  - **Dec 2026: the backups** (`reports/research_rb_2026_12.md`, `scripts/research_rb.py`):
+    - The backup gap is ranking, not level. Our backups are calibrated in every role (median error ~0, ~50% under); an ex-post offset per role closes 0% (MAE 3.855 → 3.854 vs the matrix's 3.758). Rank correlation 0.552 vs 0.576. Concentrated in change-of-pace backs (47% of the gap), backups to a bell cow (team RB1 share 70%+: 78%) and RB1-Questionable weeks.
+    - Adopted (sound path; full check +0.48%, z 3.2, every season, 2026 +0.71%, backups +0.68%): `om_rb_esh` (experts' share of the backfield) and `om_b_snap_jump` (last game's snap jump, 0 for a returner). RB vs the matrix −1.13% → −0.63% (2026 +2.2%). Worse: new-team backs −1.1% (z −1.4).
+    - Dropped: role offsets and tiers, RB1 status × shares, team/coach RB1 share, volatility, pass-down role and third-down share, separate fits (−1.2%), two-stage (−2.5%), and on top of the pair: opportunity jump, ROS share, rank gaps, RB1's weekly vs ROS rank. K: nothing quick.
+    - RB's `switch_verdict` now fails only on the pooled loss (0.63% > 0.5%; wins or ties in 4 of 6 seasons, 2026 a win).
 - [x] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). Done 28 Nov (`reports/research_2026_11_28.md` §2).
   - A career backup's first start is worth about +1.9 DEF points (INTs z 3.1). High picks and veterans add nothing.
   - `def_nq_late` is adopted as an own_model DEF input (sound path).
@@ -192,17 +204,33 @@ Broken into tasks:
     - Dropped: usage trend (sound, not chosen), healthy-game target share, efficiency (YPTPA), the rookie-page rank, QB context and the dynasty rank move.
     - RB with the dynasty rank is only level with the carryover (z 0.1), and TE is worse; both are unchanged.
   - Puka's pre-NFL miss (the rookie draft) is the off-season draft item.
+- [x] **K on our own model: close the gap to the matrix** (chief of staff, Dec 2026). own_model K was −0.35% vs the matrix (our K model + Sleeper's projection). Decompose the error; test a team drive model (drives × stall rate in range), the distance mix (kicker leg, coach 4th downs), weather × distance, kicker accuracy by distance, XP volume, the opponent's red zone as a stall model, dome × distance, new kickers.
+  - **Run Dec 2026** (`reports/research_k_2026_12.md`, `scripts/research_k.py`, `scripts/k_pbp.py`):
+    - The gap was accuracy and scoring shape, not volume. Low-skill kickers held 99% of it (own over-projected weak kickers, under-projected good ones); Sleeper's extra information loaded on kicker skill (r 0.22) and points a try (r 0.20).
+    - Adopted (sound path): `om_k_ppa` (expected points a try: distance mix × make chance × 3/4/5/−1) and `om_k_imp2` (implied squared; kicker points flatten at high totals). +0.44% (z 2.5), wins or ties every season. K vs the matrix: −0.35% → +0.10%; it now passes `switch_verdict`.
+    - Level or worse, alone and on top: play-by-play drive and stall-rate models, team and opponent; 4th-down go rates; weather and dome × distance; XP volume and two-point rate; games kicked and new to the team (first game for a team −0.12%, z −2.3).
+    - Follow-ups: K's 2022 is still −1.1% vs the matrix. A kicker's first game for a new team is −3.0% (n 105), so test dated signing news when a source exists.
 - [ ] **Follow-ups from the 28 Nov–1 Dec research** (open):
   - **Prospect off-season context:** call `keepers.set_prospect_offseason(hist, id_map, season, next_team, drafted)` in the build once next season's rosters and rookie class exist (after the NFL draft). Until then those WR inputs read their training mean. Owner of `build_board.py`.
   - **Each off-season, refresh the history files:**
     - `data/training/dyn_ranks.json.gz`: `keepers_fit.py dynasty <db_fpecr.csv.gz> <versions dir>`, using DynastyProcess's archive plus its live file's committed versions;
     - `data/training/ecr_hist.json.gz`: `ecr_hist.py pack`.
   - **DEF vs a new QB:** before kickoff we catch only 65 of 179 new starters. Test an earlier expected-starter signal (a practice-report QB1 out, a Sleeper depth-chart change).
+  - **RB backups:** what's left (−0.63% vs the matrix) is RB1-Questionable weeks (who actually sits) and new-team backs (−1.1% with the backfield inputs). A dated text source of workload news would be the lever.
   - **Expert ranks in the matrix's own designs** (the benchmark): not yet tested.
   - **TE YAC over expected** (NGS, +0.32%, z 2.1 on top of the ranks): a challenger candidate, not yet added.
   - **Data once it exists:**
     - re-test route share when nflverse publishes 2026 participation (`route_share.py available`);
     - test trending adds and Sleeper's news fields once a season is recorded in the ledger.
+- [ ] **Written news for expected workload** (owner unlocked ESPN, RotoWire, NBC/Rotoworld, CBS, NFL.com, Reddit and the archive on 30 Nov). Aim: RB backups, returners and role changes announced in the week.
+  - **Run 1 Dec 2026** (`reports/research_news_text.md`, `scripts/news_text.py`, `tests/test_news_text.py`):
+    - No usable dated history. ESPN's player feed keeps the latest 25–48 items a player (about a season), and the rest keep only the latest. Terms bar automated collection at RotoWire, NBC, NFL.com and ESPN/Disney; Reddit disallows robots; the archive is unreachable. Nothing tested, nothing adopted.
+    - Built and offline-tested: a collector on Sleeper's player news feed (latest 10, polled when `news_updated` moves), phrase rules per clause, and the ledger record (`news_text`, signals only, with first-seen times) with point-in-time features.
+    - Live snapshot, 566 players: 18% of RB backups carry a role signal in a week. Availability rules were right in 20 of 21 hand-checked items, role rules in about 16 of 28.
+  - **Open:**
+    - Wire the build hook (`news_text.live` in `features.live_signals`; `"news_text"` in `build_board.write_signals`).
+    - Test at the end of 2027: about 24 recorded weeks, on the sound path, on RB backups, returners and all RB/WR/TE.
+    - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 

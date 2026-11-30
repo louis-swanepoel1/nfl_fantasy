@@ -103,6 +103,13 @@ class Inputs:
     rosters: list | None = None                    # Sleeper /rosters (records, points for)
     keeper_inputs: dict | None = None              # draft picks + season points for keepers.py
     trade_inputs: dict | None = None               # league history for trades.py (drafts, trades, traded picks)
+    # Every league member's board (scripts/league_boards.py): the owner's is the primary one (the
+    # ledger, the trade chart's history); all_teams shares league-wide work across boards.
+    primary: bool = True
+    all_teams: bool = False
+    trade_budget: float | None = None              # seconds for the trade search (None: trade_tools' default)
+    users: list | None = None                      # Sleeper /users (team and owner names for every board)
+    wrap_fn: object | None = None                  # () -> the wrap with every team's part (league_boards)
 
 
 # ---------------------------------------------------------------------------
@@ -881,6 +888,16 @@ def player_name(pid: str, sp: dict) -> str:
     return sp.get("full_name") or pid
 
 
+def shared(ctx: Ctx, key, fn):
+    """League-wide work (models, matrix values, league odds, ...) computed once per build and
+    reused by every team's board built on the same Ctx (scripts/league_boards.py). A failure
+    isn't cached: the next board tries again."""
+    sh = ctx.__dict__.setdefault("_shared", {})
+    if key not in sh:
+        sh[key] = fn()
+    return sh[key]
+
+
 def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
@@ -896,7 +913,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
     warnings = list(inp.warnings)
     try:
-        km, dm = kdef.KickerModel(ctx), kdef.DefenseModel(ctx)
+        km, dm = shared(ctx, "kdef", lambda: (kdef.KickerModel(ctx), kdef.DefenseModel(ctx)))
     except Exception as e:  # noqa: BLE001 - one section must not take the board down
         km = dm = None
         warnings.append(f"Kicker and defense projections unavailable: {type(e).__name__}: {e}")
@@ -993,8 +1010,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         try:
             # Sleeper's statuses are today's: only a live board may use them. A replay
             # of a past week reads that week's nflverse report (point-in-time).
-            ctx.matrix_values, msum = M.live(inp.matrix, inp.season, wk,
-                                             inp.sleeper_players if inp.injury_source == "sleeper" else None)
+            ctx.matrix_values, msum = shared(ctx, ("live", wk), lambda: M.live(
+                inp.matrix, inp.season, wk, inp.sleeper_players if inp.injury_source == "sleeper" else None))
             ctx.matrix_summary = msum
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
@@ -1004,8 +1021,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     ctx.next_values = {}
     if inp.matrix is not None and wk < LAST_REG_WEEK and os.environ.get("FAST_BUILD") != "1":
         try:
-            ctx.next_values, _ = M.live(inp.matrix, inp.season, wk + 1,
-                                        inp.sleeper_players if inp.injury_source == "sleeper" else None)
+            ctx.next_values, _ = shared(ctx, ("live", wk + 1), lambda: M.live(
+                inp.matrix, inp.season, wk + 1, inp.sleeper_players if inp.injury_source == "sleeper" else None))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Next week's projections unavailable ({type(e).__name__}: {e})")
     for p in players:
@@ -1056,9 +1073,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None:
         try:
             import qb_context
-            if inp.injury_source == "sleeper":   # live: Sleeper's QB statuses now (no-op if the matrix applied them)
-                qb_context.apply_live(inp.matrix, inp.season, wk, inp.sleeper_players)
-            qc = qb_context.qb_context(inp.matrix, inp.season, wk)
+
+            def _qc():
+                if inp.injury_source == "sleeper":   # live: Sleeper's QB statuses now (no-op if the matrix applied them)
+                    qb_context.apply_live(inp.matrix, inp.season, wk, inp.sleeper_players)
+                return qb_context.qb_context(inp.matrix, inp.season, wk)
+            qc = shared(ctx, "qb_context", _qc)
             for p in players:
                 q = qc.get(p["team"] or "")
                 if q and p["pos"] in SKILL + ("QB",):
@@ -1125,7 +1145,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None:
         try:
             import team_state
-            ts = team_state.team_state(inp.matrix, inp.season, wk)
+            ts = shared(ctx, "team_state", lambda: team_state.team_state(inp.matrix, inp.season, wk))
             ctx.team_state = ts
             for p in players:
                 t = ts.get(p["team"] or "")
@@ -1277,13 +1297,20 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         try:
             import league_sim
             teams = {t for (t, w) in d.games}
-            board["league_odds"] = league_sim.league_block(
-                inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
-                team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
-                week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
-                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
-                played_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
-                              and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH})
+
+            def _odds():
+                return league_sim.league_block(
+                    inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                    team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
+                    week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
+                    team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
+                    played_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
+                                  and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH},
+                    all_views=inp.all_teams)
+            if inp.all_teams:   # one simulation for every team's board, each with its own swing and path
+                board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
+            else:
+                board["league_odds"] = _odds()
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
     # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
@@ -1324,7 +1351,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.trade_inputs is not None and inp.rosters:
         try:
             import trades
-            board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs)
+            board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs,
+                                                  write_history=inp.primary, tools_budget=inp.trade_budget)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
     # Coming weeks (scripts/coming.py): what each position needs week by week from byes

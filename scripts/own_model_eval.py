@@ -53,7 +53,7 @@ def history_from_cache() -> OM.History:
     keep = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
             "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
             "passing_tds", "attempts", "completions", "sacks_suffered", "air_yards_share", "wopr",
-            "player_display_name")
+            "player_display_name", "fg_made_list", "fg_missed_list", "fg_blocked_list")
     seasons = {}
     for s in SEASONS:
         with (CACHE / f"stats_player_week_{s}.csv").open(newline="") as fh:

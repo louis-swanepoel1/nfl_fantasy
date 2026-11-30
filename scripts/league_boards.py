@@ -1,0 +1,200 @@
+"""Every league member's board (BACKLOG §0, owner 30 Nov 2026: "other users can use the app").
+
+The site serves one board per roster: data/boards/{roster_id}.json, plus data/teams.json (the
+team picker's index). data/board.json stays the owner's (config.json roster_id) for the ledger
+and old links.
+
+Owner first, always (owner, 30 Nov: "My profile must be prioritised ... I am the one paying and
+the main user"):
+- The owner's board is built and written, complete, before any other team's work starts.
+- Other teams' boards are best effort, within a time budget (OTHER_TEAMS_BUDGET seconds; 0 on the
+  fast team-news builds unless set). A failure or timeout never fails the build: that team keeps
+  its last good board (.cache/boards, kept between CI runs) and teams.json marks it stale.
+
+League-wide work (data, model fits, matrix values for every player, next week, league odds, the
+trade universe's contention, kicker/defense models) is computed once on the shared Ctx during the
+owner's board (model.shared) and reused; each other team adds only its own lineup, matchup, late
+swaps, waivers plan and bids, trades, keepers, future, wrap part and suggestions.
+"""
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+import shutil
+import signal
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from model import Ctx, Inputs, build_board  # noqa: E402
+from sources import CACHE, iso  # noqa: E402
+
+FULL_BUDGET = 900.0     # seconds for the other teams on a regular build (~11 boards at ~20-40 s each)
+FAST_BUDGET = 0.0       # team-news builds (FAST_BUILD=1) must finish before kickoff: owner only
+PER_TEAM_MAX = 180.0    # one team's board may not take longer than this
+OTHER_TRADE_BUDGET = 8.0   # seconds of trade search per other team (the owner's keeps trade_tools' default)
+STORE = CACHE / "boards"   # last good board per roster (the Actions cache keeps .cache between runs)
+
+
+def budget(fast: bool | None = None) -> float:
+    """Seconds for the other teams' boards: OTHER_TEAMS_BUDGET if set, else by build type."""
+    env = os.environ.get("OTHER_TEAMS_BUDGET")
+    if env not in (None, ""):
+        try:
+            return max(float(env), 0.0)
+        except ValueError:
+            pass
+    fast = os.environ.get("FAST_BUILD") == "1" if fast is None else fast
+    return FAST_BUDGET if fast else FULL_BUDGET
+
+
+def team_name(roster: dict, users: dict) -> str:
+    u = users.get(roster.get("owner_id"), {})
+    return (u.get("metadata") or {}).get("team_name") or u.get("display_name") or f"Roster {roster['roster_id']}"
+
+
+def owner_name(roster: dict, users: dict) -> str | None:
+    return users.get(roster.get("owner_id"), {}).get("display_name")
+
+
+def rosters_of(inp: Inputs) -> list[dict]:
+    return list(inp.rosters or (inp.waiver or {}).get("rosters") or [])
+
+
+def team_inputs(inp: Inputs, roster: dict, users: dict, base_warnings: list, wrap: dict | None) -> Inputs:
+    """Another team's inputs: the same league-wide data (shared by reference), its own roster."""
+    players = roster.get("players") or []
+    reserve = roster.get("reserve") or []
+    return dataclasses.replace(
+        inp, roster_id=roster["roster_id"], roster_name=team_name(roster, users),
+        roster_players=list(dict.fromkeys(players + reserve)), starters=list(roster.get("starters") or []),
+        reserve=list(reserve), warnings=list(base_warnings), wrap=wrap, primary=False, all_teams=True,
+        trade_budget=OTHER_TRADE_BUDGET)
+
+
+class _Timeout(BaseException):   # not Exception: build_board's own section guards must not swallow it
+    pass
+
+
+def _alarm(seconds: float):
+    """A hard limit on one team's board (main thread, Unix); a no-op elsewhere."""
+    if seconds <= 0 or not hasattr(signal, "setitimer"):
+        return None
+    try:
+        def on_alarm(signum, frame):  # noqa: ARG001
+            raise _Timeout()
+        old = signal.signal(signal.SIGALRM, on_alarm)
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        return old
+    except ValueError:      # not the main thread
+        return None
+
+
+def _clear(old) -> None:
+    if old is None:
+        return
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    signal.signal(signal.SIGALRM, old)
+
+
+def write_board(board: dict, rid: int, out_dir: Path, store: Path | None) -> None:
+    """data/boards/{rid}.json (compact), and the last-good copy in the store."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(board, separators=(",", ":"))
+    (out_dir / f"{rid}.json").write_text(text)
+    if store is not None:
+        try:
+            store.mkdir(parents=True, exist_ok=True)
+            (store / f"{rid}.json").write_text(text)
+        except OSError:
+            pass
+
+
+def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
+    """Keep a team's last good board: copy it from the store if the site dir lacks it. Returns
+    when it was built, or None if there is none."""
+    path = out_dir / f"{rid}.json"
+    src = store / f"{rid}.json" if store is not None else None
+    if not path.exists() and src is not None and src.exists():
+        out_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, path)
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text()).get("generated_at")
+    except (OSError, ValueError):
+        return None
+
+
+def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warnings: list,
+                 seconds: float, store: Path | None = STORE, build=build_board, clock=time.monotonic,
+                 per_team: float = PER_TEAM_MAX, log=print) -> dict[int, dict]:
+    """Every other team's board, best effort within `seconds` (the owner's is already written).
+    Returns {roster_id: status} for teams.json. Never raises."""
+    t0 = clock()
+    status: dict[int, dict] = {}
+    try:
+        users = {u["user_id"]: u for u in (inp.users or (inp.waiver or {}).get("users") or [])}
+        others = [r for r in rosters_of(inp) if r["roster_id"] != owner_id]
+    except Exception as e:  # noqa: BLE001
+        log(f"other teams skipped: {type(e).__name__}: {e}")
+        return status
+    league_wrap = None
+    if seconds > 0 and others and inp.wrap_fn is not None:
+        old = _alarm(min(per_team, seconds))
+        try:
+            league_wrap = inp.wrap_fn()
+        except (Exception, _Timeout) as e:  # noqa: BLE001  (others then get the league part of the wrap)
+            log(f"wrap for other teams unavailable: {type(e).__name__}: {e}")
+        finally:
+            _clear(old)
+    for r in others:
+        rid = r["roster_id"]
+        left = seconds - (clock() - t0)
+        if left <= 0:
+            status[rid] = {"built": False, "reason": "skipped: time budget" if seconds > 0 else "skipped: owner-only build"}
+            continue
+        t1 = clock()
+        old = _alarm(min(per_team, left))
+        try:
+            import wrap as W
+            w = W.for_roster(league_wrap if league_wrap is not None else inp.wrap, rid, owner_id) \
+                if (league_wrap or inp.wrap) else None
+            board = build(team_inputs(inp, r, users, base_warnings, w), ctx)
+            _clear(old)
+            old = None
+            write_board(board, rid, out_dir, store)
+            status[rid] = {"built": True, "seconds": round(clock() - t1, 1)}
+        except (Exception, _Timeout) as e:  # noqa: BLE001 - another team's board never fails the build
+            status[rid] = {"built": False, "reason": f"{'timed out' if isinstance(e, _Timeout) else 'failed'}: "
+                                                     f"{type(e).__name__}"}
+            log(f"board for roster {rid} not built ({type(e).__name__}: {e})")
+        finally:
+            _clear(old)
+    return status
+
+
+def teams_index(inp: Inputs, owner_id: int, status: dict[int, dict], out_dir: Path,
+                store: Path | None = STORE, now: datetime | None = None) -> dict:
+    """data/teams.json: the picker's list. A team without a fresh board keeps its last good one
+    ("stale": true, with when it was built); one with none at all has "board": false."""
+    users = {u["user_id"]: u for u in (inp.users or (inp.waiver or {}).get("users") or [])}
+    teams = []
+    for r in sorted(rosters_of(inp), key=lambda r: r["roster_id"]):
+        rid = r["roster_id"]
+        st = status.get(rid) or {}
+        row = {"roster_id": rid, "team": team_name(r, users), "owner": owner_name(r, users)}
+        if rid == owner_id or st.get("built"):
+            row.update(board=True, stale=False)
+        else:
+            built = last_good(rid, out_dir, store)
+            row.update(board=built is not None, stale=True, built_at=built, reason=st.get("reason"))
+        teams.append(row)
+    if not teams:   # no league rosters (a replay): the owner alone
+        teams = [{"roster_id": owner_id, "team": inp.roster_name, "owner": None, "board": True, "stale": False}]
+    return {"league": (inp.league or {}).get("name"), "season": inp.season, "week": inp.week,
+            "owner_roster_id": owner_id, "generated_at": iso(now or datetime.now(timezone.utc)), "teams": teams}

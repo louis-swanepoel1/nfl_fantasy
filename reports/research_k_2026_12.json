@@ -1,0 +1,8722 @@
+{
+ "control": {
+  "K": {
+   "pct": 0.0,
+   "z": 0.0
+  }
+ },
+ "decomp": {
+  "total": {
+   "n": 2565,
+   "mae_a": 3.7003,
+   "mae_b": 3.7119,
+   "gain": -0.0116,
+   "se": 0.0088,
+   "z": -1.31,
+   "pct": -0.0031
+  },
+  "slices": {
+   "implied": {
+    "low (cut 20.50/24.00)": {
+     "n": 876,
+     "mae_a": 3.7802,
+     "mae_b": 3.7909,
+     "gain": -0.0107,
+     "se": 0.0144,
+     "z": -0.74,
+     "pct": -0.0028,
+     "share_of_gap": 0.316,
+     "bias_own": -0.048,
+     "bias_live": -0.051
+    },
+    "mid": {
+     "n": 841,
+     "mae_a": 3.7434,
+     "mae_b": 3.7485,
+     "gain": -0.0051,
+     "se": 0.0146,
+     "z": -0.35,
+     "pct": -0.0014,
+     "share_of_gap": 0.144,
+     "bias_own": -0.146,
+     "bias_live": -0.113
+    },
+    "high": {
+     "n": 848,
+     "mae_a": 3.5749,
+     "mae_b": 3.5939,
+     "gain": -0.019,
+     "se": 0.0178,
+     "z": -1.07,
+     "pct": -0.0053,
+     "share_of_gap": 0.54,
+     "bias_own": -0.153,
+     "bias_live": -0.083
+    }
+   },
+   "total": {
+    "low (cut -1.17/2.50)": {
+     "n": 855,
+     "mae_a": 3.7216,
+     "mae_b": 3.734,
+     "gain": -0.0124,
+     "se": 0.0129,
+     "z": -0.96,
+     "pct": -0.0033,
+     "share_of_gap": 0.357,
+     "bias_own": -0.382,
+     "bias_live": -0.358
+    },
+    "mid": {
+     "n": 922,
+     "mae_a": 3.7325,
+     "mae_b": 3.7229,
+     "gain": 0.0096,
+     "se": 0.014,
+     "z": 0.69,
+     "pct": 0.0026,
+     "share_of_gap": -0.297,
+     "bias_own": -0.164,
+     "bias_live": -0.121
+    },
+    "high": {
+     "n": 788,
+     "mae_a": 3.6394,
+     "mae_b": 3.6749,
+     "gain": -0.0355,
+     "se": 0.0191,
+     "z": -1.86,
+     "pct": -0.0098,
+     "share_of_gap": 0.939,
+     "bias_own": 0.232,
+     "bias_live": 0.264
+    }
+   },
+   "kicker skill": {
+    "low (cut -0.03/0.22)": {
+     "n": 855,
+     "mae_a": 3.5876,
+     "mae_b": 3.6222,
+     "gain": -0.0346,
+     "se": 0.0182,
+     "z": -1.9,
+     "pct": -0.0096,
+     "share_of_gap": 0.994,
+     "bias_own": 0.166,
+     "bias_live": 0.114
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.744,
+     "mae_b": 3.7488,
+     "gain": -0.0048,
+     "se": 0.014,
+     "z": -0.34,
+     "pct": -0.0013,
+     "share_of_gap": 0.138,
+     "bias_own": -0.028,
+     "bias_live": -0.018
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7692,
+     "mae_b": 3.7646,
+     "gain": 0.0046,
+     "se": 0.0137,
+     "z": 0.33,
+     "pct": 0.0012,
+     "share_of_gap": -0.132,
+     "bias_own": -0.483,
+     "bias_live": -0.342
+    }
+   },
+   "kicker 50+ share (leg)": {
+    "low (cut 0.17/0.24)": {
+     "n": 855,
+     "mae_a": 3.6373,
+     "mae_b": 3.6609,
+     "gain": -0.0236,
+     "se": 0.0202,
+     "z": -1.17,
+     "pct": -0.0065,
+     "share_of_gap": 0.676,
+     "bias_own": 0.086,
+     "bias_live": 0.048
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6633,
+     "mae_b": 3.6793,
+     "gain": -0.016,
+     "se": 0.0138,
+     "z": -1.16,
+     "pct": -0.0044,
+     "share_of_gap": 0.46,
+     "bias_own": -0.084,
+     "bias_live": -0.01
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.8002,
+     "mae_b": 3.7955,
+     "gain": 0.0048,
+     "se": 0.0117,
+     "z": 0.41,
+     "pct": 0.0013,
+     "share_of_gap": -0.137,
+     "bias_own": -0.347,
+     "bias_live": -0.283
+    }
+   },
+   "team 50+ share": {
+    "low (cut 0.19/0.25)": {
+     "n": 855,
+     "mae_a": 3.6082,
+     "mae_b": 3.6205,
+     "gain": -0.0124,
+     "se": 0.0186,
+     "z": -0.67,
+     "pct": -0.0034,
+     "share_of_gap": 0.355,
+     "bias_own": 0.173,
+     "bias_live": 0.169
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.589,
+     "mae_b": 3.5991,
+     "gain": -0.0101,
+     "se": 0.0157,
+     "z": -0.65,
+     "pct": -0.0028,
+     "share_of_gap": 0.291,
+     "bias_own": -0.202,
+     "bias_live": -0.165
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.9037,
+     "mae_b": 3.916,
+     "gain": -0.0123,
+     "se": 0.0118,
+     "z": -1.04,
+     "pct": -0.0032,
+     "share_of_gap": 0.354,
+     "bias_own": -0.316,
+     "bias_live": -0.251
+    }
+   },
+   "team stall rate (FG/drive in range)": {
+    "low (cut 0.35/0.39)": {
+     "n": 855,
+     "mae_a": 3.6733,
+     "mae_b": 3.7112,
+     "gain": -0.038,
+     "se": 0.0185,
+     "z": -2.05,
+     "pct": -0.0103,
+     "share_of_gap": 1.09,
+     "bias_own": -0.061,
+     "bias_live": -0.087
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6452,
+     "mae_b": 3.6339,
+     "gain": 0.0113,
+     "se": 0.0137,
+     "z": 0.83,
+     "pct": 0.0031,
+     "share_of_gap": -0.326,
+     "bias_own": -0.285,
+     "bias_live": -0.199
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7823,
+     "mae_b": 3.7905,
+     "gain": -0.0082,
+     "se": 0.0143,
+     "z": -0.57,
+     "pct": -0.0022,
+     "share_of_gap": 0.235,
+     "bias_own": 0.001,
+     "bias_live": 0.041
+    }
+   },
+   "team TD rate in range": {
+    "low (cut 0.39/0.44)": {
+     "n": 855,
+     "mae_a": 3.786,
+     "mae_b": 3.8015,
+     "gain": -0.0155,
+     "se": 0.0133,
+     "z": -1.16,
+     "pct": -0.0041,
+     "share_of_gap": 0.445,
+     "bias_own": -0.045,
+     "bias_live": -0.032
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6325,
+     "mae_b": 3.6479,
+     "gain": -0.0155,
+     "se": 0.0164,
+     "z": -0.94,
+     "pct": -0.0043,
+     "share_of_gap": 0.444,
+     "bias_own": -0.143,
+     "bias_live": -0.098
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.6824,
+     "mae_b": 3.6863,
+     "gain": -0.0039,
+     "se": 0.0166,
+     "z": -0.23,
+     "pct": -0.001,
+     "share_of_gap": 0.111,
+     "bias_own": -0.156,
+     "bias_live": -0.116
+    }
+   },
+   "team drives in range/g": {
+    "low (cut 5.11/5.52)": {
+     "n": 856,
+     "mae_a": 3.7932,
+     "mae_b": 3.7994,
+     "gain": -0.0063,
+     "se": 0.013,
+     "z": -0.48,
+     "pct": -0.0017,
+     "share_of_gap": 0.18,
+     "bias_own": -0.298,
+     "bias_live": -0.32
+    },
+    "mid": {
+     "n": 854,
+     "mae_a": 3.7602,
+     "mae_b": 3.7714,
+     "gain": -0.0111,
+     "se": 0.0144,
+     "z": -0.77,
+     "pct": -0.003,
+     "share_of_gap": 0.319,
+     "bias_own": -0.073,
+     "bias_live": -0.017
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.5474,
+     "mae_b": 3.5648,
+     "gain": -0.0174,
+     "se": 0.0188,
+     "z": -0.93,
+     "pct": -0.0049,
+     "share_of_gap": 0.5,
+     "bias_own": 0.025,
+     "bias_live": 0.092
+    }
+   },
+   "opp stall rate allowed": {
+    "low (cut 0.34/0.38)": {
+     "n": 855,
+     "mae_a": 3.5498,
+     "mae_b": 3.5612,
+     "gain": -0.0114,
+     "se": 0.0185,
+     "z": -0.62,
+     "pct": -0.0032,
+     "share_of_gap": 0.328,
+     "bias_own": -0.03,
+     "bias_live": 0.011
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.8288,
+     "mae_b": 3.8443,
+     "gain": -0.0155,
+     "se": 0.0154,
+     "z": -1.01,
+     "pct": -0.004,
+     "share_of_gap": 0.445,
+     "bias_own": -0.139,
+     "bias_live": -0.114
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7222,
+     "mae_b": 3.7302,
+     "gain": -0.0079,
+     "se": 0.0121,
+     "z": -0.65,
+     "pct": -0.0021,
+     "share_of_gap": 0.227,
+     "bias_own": -0.177,
+     "bias_live": -0.142
+    }
+   },
+   "opp drives in range allowed/g": {
+    "low (cut 5.14/5.47)": {
+     "n": 856,
+     "mae_a": 3.7573,
+     "mae_b": 3.7596,
+     "gain": -0.0023,
+     "se": 0.0155,
+     "z": -0.15,
+     "pct": -0.0006,
+     "share_of_gap": 0.066,
+     "bias_own": -0.084,
+     "bias_live": -0.065
+    },
+    "mid": {
+     "n": 854,
+     "mae_a": 3.7217,
+     "mae_b": 3.7248,
+     "gain": -0.0031,
+     "se": 0.0144,
+     "z": -0.22,
+     "pct": -0.0008,
+     "share_of_gap": 0.089,
+     "bias_own": -0.044,
+     "bias_live": 0.001
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.6217,
+     "mae_b": 3.6512,
+     "gain": -0.0294,
+     "se": 0.0172,
+     "z": -1.71,
+     "pct": -0.0081,
+     "share_of_gap": 0.845,
+     "bias_own": -0.217,
+     "bias_live": -0.182
+    }
+   },
+   "own projection": {
+    "low (cut 7.45/8.08)": {
+     "n": 855,
+     "mae_a": 3.6791,
+     "mae_b": 3.6828,
+     "gain": -0.0037,
+     "se": 0.0164,
+     "z": -0.22,
+     "pct": -0.001,
+     "share_of_gap": 0.105,
+     "bias_own": -0.163,
+     "bias_live": -0.147
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6873,
+     "mae_b": 3.7208,
+     "gain": -0.0335,
+     "se": 0.0153,
+     "z": -2.19,
+     "pct": -0.0091,
+     "share_of_gap": 0.961,
+     "bias_own": -0.087,
+     "bias_live": -0.065
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7343,
+     "mae_b": 3.732,
+     "gain": 0.0023,
+     "se": 0.0143,
+     "z": 0.16,
+     "pct": 0.0006,
+     "share_of_gap": -0.066,
+     "bias_own": -0.095,
+     "bias_live": -0.033
+    }
+   },
+   "live - own": {
+    "low (cut -0.08/0.17)": {
+     "n": 855,
+     "mae_a": 3.5813,
+     "mae_b": 3.6509,
+     "gain": -0.0696,
+     "se": 0.0206,
+     "z": -3.38,
+     "pct": -0.0194,
+     "share_of_gap": 1.999,
+     "bias_own": 0.077,
+     "bias_live": -0.303
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.7829,
+     "mae_b": 3.784,
+     "gain": -0.001,
+     "se": 0.003,
+     "z": -0.35,
+     "pct": -0.0003,
+     "share_of_gap": 0.03,
+     "bias_own": -0.18,
+     "bias_live": -0.136
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7365,
+     "mae_b": 3.7007,
+     "gain": 0.0358,
+     "se": 0.0162,
+     "z": 2.21,
+     "pct": 0.0096,
+     "share_of_gap": -1.029,
+     "bias_own": -0.243,
+     "bias_live": 0.194
+    }
+   },
+   "dome": {
+    "dome": {
+     "n": 798,
+     "mae_a": 3.9421,
+     "mae_b": 3.953,
+     "gain": -0.011,
+     "se": 0.0156,
+     "z": -0.7,
+     "pct": -0.0028,
+     "share_of_gap": 0.294,
+     "bias_own": -0.047,
+     "bias_live": 0.005
+    },
+    "outdoor": {
+     "n": 1767,
+     "mae_a": 3.5911,
+     "mae_b": 3.603,
+     "gain": -0.0119,
+     "se": 0.0107,
+     "z": -1.11,
+     "pct": -0.0033,
+     "share_of_gap": 0.706,
+     "bias_own": -0.146,
+     "bias_live": -0.121
+    }
+   },
+   "weather": {
+    "wind 15+": {
+     "n": 140,
+     "mae_a": 3.4066,
+     "mae_b": 3.346,
+     "gain": 0.0606,
+     "se": 0.0424,
+     "z": 1.43,
+     "pct": 0.0178,
+     "share_of_gap": -0.285,
+     "bias_own": -0.251,
+     "bias_live": -0.086
+    },
+    "wind 10-14": {
+     "n": 324,
+     "mae_a": 3.78,
+     "mae_b": 3.7641,
+     "gain": 0.0159,
+     "se": 0.0264,
+     "z": 0.6,
+     "pct": 0.0042,
+     "share_of_gap": -0.173,
+     "bias_own": -0.03,
+     "bias_live": 0.066
+    },
+    "wind < 10": {
+     "n": 2101,
+     "mae_a": 3.7075,
+     "mae_b": 3.7282,
+     "gain": -0.0207,
+     "se": 0.0096,
+     "z": -2.16,
+     "pct": -0.0056,
+     "share_of_gap": 1.458,
+     "bias_own": -0.119,
+     "bias_live": -0.104
+    },
+    "freezing": {
+     "n": 76,
+     "mae_a": 3.272,
+     "mae_b": 3.3197,
+     "gain": -0.0477,
+     "se": 0.0685,
+     "z": -0.7,
+     "pct": -0.0146,
+     "share_of_gap": 0.122,
+     "bias_own": 0.599,
+     "bias_live": 0.817
+    }
+   },
+   "script": {
+    "underdog by 7+": {
+     "n": 357,
+     "mae_a": 3.9935,
+     "mae_b": 3.97,
+     "gain": 0.0234,
+     "se": 0.0265,
+     "z": 0.89,
+     "pct": 0.0059,
+     "share_of_gap": -0.281,
+     "bias_own": 0.456,
+     "bias_live": 0.473
+    },
+    "underdog by 0.5-6.5": {
+     "n": 920,
+     "mae_a": 3.6722,
+     "mae_b": 3.6997,
+     "gain": -0.0275,
+     "se": 0.014,
+     "z": -1.97,
+     "pct": -0.0075,
+     "share_of_gap": 0.85,
+     "bias_own": -0.136,
+     "bias_live": -0.134
+    },
+    "favoured or pick": {
+     "n": 1288,
+     "mae_a": 3.639,
+     "mae_b": 3.649,
+     "gain": -0.01,
+     "se": 0.013,
+     "z": -0.77,
+     "pct": -0.0027,
+     "share_of_gap": 0.431,
+     "bias_own": -0.258,
+     "bias_live": -0.199
+    }
+   },
+   "kicker": {
+    "first game for his team": {
+     "n": 105,
+     "mae_a": 3.5646,
+     "mae_b": 3.6491,
+     "gain": -0.0845,
+     "se": 0.0856,
+     "z": -0.99,
+     "pct": -0.0237,
+     "share_of_gap": 0.298,
+     "bias_own": -0.089,
+     "bias_live": -0.391
+    },
+    "< 8 games kicked (3 seasons)": {
+     "n": 205,
+     "mae_a": 3.6653,
+     "mae_b": 3.6833,
+     "gain": -0.018,
+     "se": 0.0404,
+     "z": -0.45,
+     "pct": -0.0049,
+     "share_of_gap": 0.124,
+     "bias_own": 0.379,
+     "bias_live": 0.163
+    },
+    "8+ games kicked": {
+     "n": 2360,
+     "mae_a": 3.7033,
+     "mae_b": 3.7144,
+     "gain": -0.0111,
+     "se": 0.0089,
+     "z": -1.25,
+     "pct": -0.003,
+     "share_of_gap": 0.876,
+     "bias_own": -0.158,
+     "bias_live": -0.103
+    }
+   },
+   "week": {
+    "weeks 2-4": {
+     "n": 550,
+     "mae_a": 3.7198,
+     "mae_b": 3.7362,
+     "gain": -0.0164,
+     "se": 0.0169,
+     "z": -0.97,
+     "pct": -0.0044,
+     "share_of_gap": 0.303,
+     "bias_own": -0.271,
+     "bias_live": -0.23
+    },
+    "weeks 5-9": {
+     "n": 822,
+     "mae_a": 3.7123,
+     "mae_b": 3.7212,
+     "gain": -0.0089,
+     "se": 0.0162,
+     "z": -0.55,
+     "pct": -0.0024,
+     "share_of_gap": 0.247,
+     "bias_own": 0.06,
+     "bias_live": 0.072
+    },
+    "weeks 10-14": {
+     "n": 735,
+     "mae_a": 3.7408,
+     "mae_b": 3.7534,
+     "gain": -0.0126,
+     "se": 0.0169,
+     "z": -0.74,
+     "pct": -0.0034,
+     "share_of_gap": 0.31,
+     "bias_own": -0.078,
+     "bias_live": -0.058
+    },
+    "weeks 15-18": {
+     "n": 458,
+     "mae_a": 3.5902,
+     "mae_b": 3.5993,
+     "gain": -0.0091,
+     "se": 0.0215,
+     "z": -0.43,
+     "pct": -0.0025,
+     "share_of_gap": 0.14,
+     "bias_own": -0.301,
+     "bias_live": -0.218
+    }
+   },
+   "season": {
+    "2021": {
+     "n": 457,
+     "mae_a": 3.6886,
+     "mae_b": 3.6711,
+     "gain": 0.0175,
+     "se": 0.0288,
+     "z": 0.61,
+     "pct": 0.0047,
+     "share_of_gap": -0.268,
+     "bias_own": -0.133,
+     "bias_live": 0.049
+    },
+    "2022": {
+     "n": 462,
+     "mae_a": 3.5352,
+     "mae_b": 3.5935,
+     "gain": -0.0583,
+     "se": 0.0258,
+     "z": -2.26,
+     "pct": -0.0165,
+     "share_of_gap": 0.905,
+     "bias_own": -0.149,
+     "bias_live": -0.19
+    },
+    "2023": {
+     "n": 472,
+     "mae_a": 3.6245,
+     "mae_b": 3.6432,
+     "gain": -0.0188,
+     "se": 0.018,
+     "z": -1.04,
+     "pct": -0.0052,
+     "share_of_gap": 0.298,
+     "bias_own": -0.038,
+     "bias_live": -0.043
+    },
+    "2024": {
+     "n": 458,
+     "mae_a": 3.8187,
+     "mae_b": 3.7999,
+     "gain": 0.0188,
+     "se": 0.0139,
+     "z": 1.36,
+     "pct": 0.0049,
+     "share_of_gap": -0.289,
+     "bias_own": -0.042,
+     "bias_live": -0.054
+    },
+    "2025": {
+     "n": 456,
+     "mae_a": 3.7611,
+     "mae_b": 3.7657,
+     "gain": -0.0046,
+     "se": 0.0158,
+     "z": -0.29,
+     "pct": -0.0012,
+     "share_of_gap": 0.071,
+     "bias_own": -0.159,
+     "bias_live": -0.035
+    },
+    "2026": {
+     "n": 260,
+     "mae_a": 3.8364,
+     "mae_b": 3.8689,
+     "gain": -0.0325,
+     "se": 0.0216,
+     "z": -1.5,
+     "pct": -0.0085,
+     "share_of_gap": 0.284,
+     "bias_own": -0.215,
+     "bias_live": -0.322
+    }
+   }
+  },
+  "assoc": {
+   "implied": {
+    "r_gap": 0.06,
+    "r_resid_own": 0.011,
+    "r_resid_live": 0.005
+   },
+   "total": {
+    "r_gap": 0.015,
+    "r_resid_own": -0.045,
+    "r_resid_live": -0.047
+   },
+   "spread": {
+    "r_gap": 0.063,
+    "r_resid_own": 0.045,
+    "r_resid_live": 0.039
+   },
+   "dome": {
+    "r_gap": 0.027,
+    "r_resid_own": -0.01,
+    "r_resid_live": -0.013
+   },
+   "wind": {
+    "r_gap": 0.054,
+    "r_resid_own": 0.015,
+    "r_resid_live": 0.009
+   },
+   "cold": {
+    "r_gap": 0.068,
+    "r_resid_own": -0.027,
+    "r_resid_live": -0.034
+   },
+   "k_cold_sh50": {
+    "r_gap": 0.063,
+    "r_resid_own": -0.02,
+    "r_resid_live": -0.026
+   },
+   "k_dist": {
+    "r_gap": 0.041,
+    "r_resid_own": 0.023,
+    "r_resid_live": 0.019
+   },
+   "k_dome_sh50": {
+    "r_gap": 0.038,
+    "r_resid_own": 0.001,
+    "r_resid_live": -0.002
+   },
+   "k_fga_g": {
+    "r_gap": 0.147,
+    "r_resid_own": -0.022,
+    "r_resid_live": -0.037
+   },
+   "k_fgl": {
+    "r_gap": 0.059,
+    "r_resid_own": 0.021,
+    "r_resid_live": 0.015
+   },
+   "k_games": {
+    "r_gap": 0.161,
+    "r_resid_own": 0.039,
+    "r_resid_live": 0.022
+   },
+   "k_go": {
+    "r_gap": -0.103,
+    "r_resid_own": 0.006,
+    "r_resid_live": 0.017
+   },
+   "k_gol": {
+    "r_gap": -0.098,
+    "r_resid_own": -0.007,
+    "r_resid_live": 0.003
+   },
+   "k_imp2": {
+    "r_gap": 0.06,
+    "r_resid_own": 0.006,
+    "r_resid_live": -0.0
+   },
+   "k_ksh50": {
+    "r_gap": 0.101,
+    "r_resid_own": 0.037,
+    "r_resid_live": 0.027
+   },
+   "k_new": {
+    "r_gap": -0.025,
+    "r_resid_own": -0.004,
+    "r_resid_live": -0.001
+   },
+   "k_ofga_g": {
+    "r_gap": -0.03,
+    "r_resid_own": 0.009,
+    "r_resid_live": 0.012
+   },
+   "k_or40": {
+    "r_gap": 0.011,
+    "r_resid_own": 0.009,
+    "r_resid_live": 0.008
+   },
+   "k_ostall": {
+    "r_gap": -0.03,
+    "r_resid_own": 0.001,
+    "r_resid_live": 0.004
+   },
+   "k_otdr": {
+    "r_gap": 0.012,
+    "r_resid_own": 0.005,
+    "r_resid_live": 0.004
+   },
+   "k_ppa": {
+    "r_gap": 0.2,
+    "r_resid_own": 0.053,
+    "r_resid_live": 0.033
+   },
+   "k_ppa_noskill": {
+    "r_gap": -0.046,
+    "r_resid_own": 0.001,
+    "r_resid_live": 0.006
+   },
+   "k_r40": {
+    "r_gap": 0.099,
+    "r_resid_own": -0.037,
+    "r_resid_live": -0.048
+   },
+   "k_sh40": {
+    "r_gap": -0.045,
+    "r_resid_own": -0.026,
+    "r_resid_live": -0.021
+   },
+   "k_sh50": {
+    "r_gap": 0.055,
+    "r_resid_own": 0.032,
+    "r_resid_live": 0.026
+   },
+   "k_skill": {
+    "r_gap": 0.224,
+    "r_resid_own": 0.058,
+    "r_resid_live": 0.035
+   },
+   "k_skill_n": {
+    "r_gap": 0.209,
+    "r_resid_own": 0.029,
+    "r_resid_live": 0.008
+   },
+   "k_stall": {
+    "r_gap": 0.07,
+    "r_resid_own": -0.007,
+    "r_resid_live": -0.014
+   },
+   "k_tdr": {
+    "r_gap": 0.012,
+    "r_resid_own": 0.004,
+    "r_resid_live": 0.003
+   },
+   "k_two": {
+    "r_gap": -0.073,
+    "r_resid_own": -0.008,
+    "r_resid_live": -0.001
+   },
+   "k_wind2": {
+    "r_gap": 0.087,
+    "r_resid_own": 0.007,
+    "r_resid_live": -0.002
+   },
+   "k_wind_ksh50": {
+    "r_gap": 0.073,
+    "r_resid_own": 0.017,
+    "r_resid_live": 0.009
+   },
+   "k_wind_ppa": {
+    "r_gap": 0.065,
+    "r_resid_own": 0.015,
+    "r_resid_live": 0.008
+   },
+   "k_wind_sh50": {
+    "r_gap": 0.056,
+    "r_resid_own": 0.02,
+    "r_resid_live": 0.014
+   },
+   "k_xfga": {
+    "r_gap": 0.082,
+    "r_resid_own": -0.012,
+    "r_resid_live": -0.02
+   },
+   "k_xfga_t": {
+    "r_gap": 0.138,
+    "r_resid_own": -0.029,
+    "r_resid_live": -0.043
+   },
+   "k_xfgpts": {
+    "r_gap": 0.127,
+    "r_resid_own": 0.004,
+    "r_resid_live": -0.009
+   },
+   "k_xfgpts_t": {
+    "r_gap": 0.188,
+    "r_resid_own": -0.006,
+    "r_resid_live": -0.025
+   },
+   "k_xp": {
+    "r_gap": 0.145,
+    "r_resid_own": 0.039,
+    "r_resid_live": 0.024
+   },
+   "k_xpts": {
+    "r_gap": 0.155,
+    "r_resid_own": 0.004,
+    "r_resid_live": -0.011
+   },
+   "k_xpts_imp": {
+    "r_gap": 0.13,
+    "r_resid_own": 0.01,
+    "r_resid_live": -0.003
+   },
+   "k_xpts_t": {
+    "r_gap": 0.226,
+    "r_resid_own": -0.01,
+    "r_resid_live": -0.033
+   },
+   "k_xr40": {
+    "r_gap": 0.06,
+    "r_resid_own": -0.022,
+    "r_resid_live": -0.028
+   },
+   "k_xstall": {
+    "r_gap": 0.049,
+    "r_resid_own": -0.0,
+    "r_resid_live": -0.005
+   },
+   "k_xxp": {
+    "r_gap": 0.068,
+    "r_resid_own": 0.002,
+    "r_resid_live": -0.005
+   }
+  },
+  "level": {
+   "mean_gap": 0.033,
+   "sd_gap": 0.476,
+   "rows_1pt_apart": 71,
+   "live_closer_when_apart": 0.507,
+   "mae_own": 3.7119,
+   "mae_live": 3.7003,
+   "under_own": 0.527,
+   "under_live": 0.531
+  }
+ },
+ "tests": {
+  "drive: team drives in range + stall": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": 0.0002,
+     "z": 0.18,
+     "season_z": {
+      "2021": -0.19,
+      "2022": -0.42,
+      "2023": -0.12,
+      "2024": -0.3,
+      "2025": -1.2,
+      "2026": 1.7
+     },
+     "season_pct": {
+      "2021": -0.0004,
+      "2022": -0.0012,
+      "2023": -0.0004,
+      "2024": -0.001,
+      "2025": -0.003,
+      "2026": 0.007
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0002,
+     "z": 0.18,
+     "season_z": {
+      "2021": -0.19,
+      "2022": -0.42,
+      "2023": -0.12,
+      "2024": -0.3,
+      "2025": -1.2,
+      "2026": 1.7
+     },
+     "season_pct": {
+      "2021": -0.0004,
+      "2022": -0.0012,
+      "2023": -0.0004,
+      "2024": -0.001,
+      "2025": -0.003,
+      "2026": 0.007
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0033,
+    "z": -1.21,
+    "season_pct": {
+     "2021": 0.0043,
+     "2022": -0.0177,
+     "2023": -0.0056,
+     "2024": 0.0039,
+     "2025": -0.0042,
+     "2026": -0.0014
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_r40",
+    "k_stall"
+   ]
+  },
+  "drive: team expected tries (drives x stall)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0004,
+     "z": -0.59,
+     "season_z": {
+      "2021": -0.35,
+      "2022": -0.14,
+      "2023": -0.07,
+      "2024": 0.16,
+      "2025": -1.89,
+      "2026": 0.07
+     },
+     "season_pct": {
+      "2021": -0.0006,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": 0.0003,
+      "2025": -0.0019,
+      "2026": 0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0004,
+     "z": -0.59,
+     "season_z": {
+      "2021": -0.35,
+      "2022": -0.14,
+      "2023": -0.07,
+      "2024": 0.16,
+      "2025": -1.89,
+      "2026": 0.07
+     },
+     "season_pct": {
+      "2021": -0.0006,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": 0.0003,
+      "2025": -0.0019,
+      "2026": 0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0039,
+    "z": -1.59,
+    "season_pct": {
+     "2021": 0.0041,
+     "2022": -0.0166,
+     "2023": -0.0053,
+     "2024": 0.0052,
+     "2025": -0.0031,
+     "2026": -0.0083
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xfga_t"
+   ]
+  },
+  "drive: expected tries, team x opponent": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0007,
+     "z": -0.67,
+     "season_z": {
+      "2021": 0.27,
+      "2022": -0.62,
+      "2023": -0.67,
+      "2024": -0.56,
+      "2025": -1.12,
+      "2026": -0.84
+     },
+     "season_pct": {
+      "2021": 0.001,
+      "2022": -0.0024,
+      "2023": -0.0014,
+      "2024": -0.0004,
+      "2025": -0.0004,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0007,
+     "z": -0.67,
+     "season_z": {
+      "2021": 0.27,
+      "2022": -0.62,
+      "2023": -0.67,
+      "2024": -0.56,
+      "2025": -1.12,
+      "2026": -0.84
+     },
+     "season_pct": {
+      "2021": 0.001,
+      "2022": -0.0024,
+      "2023": -0.0014,
+      "2024": -0.0004,
+      "2025": -0.0004,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0042,
+    "z": -1.62,
+    "season_pct": {
+     "2021": 0.0058,
+     "2022": -0.0189,
+     "2023": -0.0066,
+     "2024": 0.0046,
+     "2025": -0.0016,
+     "2026": -0.009
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xfga"
+   ]
+  },
+  "drive: expected tries + TD rate": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0016,
+     "z": -1.28,
+     "season_z": {
+      "2021": -0.44,
+      "2022": -0.73,
+      "2023": -1.49,
+      "2024": 0.08,
+      "2025": 0.41,
+      "2026": -0.93
+     },
+     "season_pct": {
+      "2021": -0.0022,
+      "2022": -0.0032,
+      "2023": -0.0043,
+      "2024": 0.0001,
+      "2025": 0.0008,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0016,
+     "z": -1.28,
+     "season_z": {
+      "2021": -0.44,
+      "2022": -0.73,
+      "2023": -1.49,
+      "2024": 0.08,
+      "2025": 0.41,
+      "2026": -0.93
+     },
+     "season_pct": {
+      "2021": -0.0022,
+      "2022": -0.0032,
+      "2023": -0.0043,
+      "2024": 0.0001,
+      "2025": 0.0008,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0051,
+    "z": -1.91,
+    "season_pct": {
+     "2021": 0.0026,
+     "2022": -0.0198,
+     "2023": -0.0096,
+     "2024": 0.005,
+     "2025": -0.0004,
+     "2026": -0.0096
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xfga",
+    "k_tdr"
+   ]
+  },
+  "drive: drives, stall, TD rate (team + opp)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0028,
+     "z": -1.31,
+     "season_z": {
+      "2021": -0.58,
+      "2022": -1.17,
+      "2023": -0.91,
+      "2024": -0.3,
+      "2025": -1.25,
+      "2026": 0.93
+     },
+     "season_pct": {
+      "2021": -0.004,
+      "2022": -0.0067,
+      "2023": -0.005,
+      "2024": -0.0013,
+      "2025": -0.0041,
+      "2026": 0.0041
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0028,
+     "z": -1.31,
+     "season_z": {
+      "2021": -0.58,
+      "2022": -1.17,
+      "2023": -0.91,
+      "2024": -0.3,
+      "2025": -1.25,
+      "2026": 0.93
+     },
+     "season_pct": {
+      "2021": -0.004,
+      "2022": -0.0067,
+      "2023": -0.005,
+      "2024": -0.0013,
+      "2025": -0.0041,
+      "2026": 0.0041
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0063,
+    "z": -1.96,
+    "season_pct": {
+     "2021": 0.0008,
+     "2022": -0.0233,
+     "2023": -0.0102,
+     "2024": 0.0036,
+     "2025": -0.0053,
+     "2026": -0.0043
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_r40",
+    "k_stall",
+    "k_tdr",
+    "k_or40",
+    "k_ostall"
+   ]
+  },
+  "drive: field-goal tries a game (16, k4)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -1.06,
+     "season_z": {
+      "2021": -0.6,
+      "2022": -0.6,
+      "2023": -0.3,
+      "2024": -0.26,
+      "2025": -1.56,
+      "2026": -0.15
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": -0.0004,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.001,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -1.06,
+     "season_z": {
+      "2021": -0.6,
+      "2022": -0.6,
+      "2023": -0.3,
+      "2024": -0.26,
+      "2025": -1.56,
+      "2026": -0.15
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": -0.0004,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.001,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0041,
+    "z": -1.68,
+    "season_pct": {
+     "2021": 0.0038,
+     "2022": -0.0169,
+     "2023": -0.0055,
+     "2024": 0.0045,
+     "2025": -0.0022,
+     "2026": -0.0087
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_fga_g"
+   ]
+  },
+  "mix: team 50+ share": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0001,
+     "z": 0.08,
+     "season_z": {
+      "2021": 0.36,
+      "2022": -1.62,
+      "2023": 0.37,
+      "2024": 0.08,
+      "2025": -0.4,
+      "2026": 0.31
+     },
+     "season_pct": {
+      "2021": 0.0007,
+      "2022": -0.0009,
+      "2023": 0.0002,
+      "2024": 0.0001,
+      "2025": -0.0009,
+      "2026": 0.001
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0001,
+     "z": 0.08,
+     "season_z": {
+      "2021": 0.36,
+      "2022": -1.62,
+      "2023": 0.37,
+      "2024": 0.08,
+      "2025": -0.4,
+      "2026": 0.31
+     },
+     "season_pct": {
+      "2021": 0.0007,
+      "2022": -0.0009,
+      "2023": 0.0002,
+      "2024": 0.0001,
+      "2025": -0.0009,
+      "2026": 0.001
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0034,
+    "z": -1.41,
+    "season_pct": {
+     "2021": 0.0054,
+     "2022": -0.0174,
+     "2023": -0.0049,
+     "2024": 0.0051,
+     "2025": -0.0021,
+     "2026": -0.0074
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_sh50"
+   ]
+  },
+  "mix: team 40-49 + 50+ shares": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.57,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -1.33,
+      "2023": -1.04,
+      "2024": -0.06,
+      "2025": -0.6,
+      "2026": 0.71
+     },
+     "season_pct": {
+      "2021": -0.0017,
+      "2022": -0.0025,
+      "2023": -0.001,
+      "2024": -0.0001,
+      "2025": -0.0013,
+      "2026": 0.0027
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.57,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -1.33,
+      "2023": -1.04,
+      "2024": -0.06,
+      "2025": -0.6,
+      "2026": 0.71
+     },
+     "season_pct": {
+      "2021": -0.0017,
+      "2022": -0.0025,
+      "2023": -0.001,
+      "2024": -0.0001,
+      "2025": -0.0013,
+      "2026": 0.0027
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0041,
+    "z": -1.62,
+    "season_pct": {
+     "2021": 0.003,
+     "2022": -0.0191,
+     "2023": -0.0062,
+     "2024": 0.0048,
+     "2025": -0.0025,
+     "2026": -0.0058
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_sh40",
+    "k_sh50"
+   ]
+  },
+  "mix: kicker 50+ share (leg)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0003,
+     "z": 0.44,
+     "season_z": {
+      "2021": -0.54,
+      "2022": -0.33,
+      "2023": -0.45,
+      "2024": -0.81,
+      "2025": 0.59,
+      "2026": 0.73
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0001,
+      "2023": -0.0002,
+      "2024": -0.0007,
+      "2025": 0.0012,
+      "2026": 0.0025
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0003,
+     "z": 0.44,
+     "season_z": {
+      "2021": -0.54,
+      "2022": -0.33,
+      "2023": -0.45,
+      "2024": -0.81,
+      "2025": 0.59,
+      "2026": 0.73
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0001,
+      "2023": -0.0002,
+      "2024": -0.0007,
+      "2025": 0.0012,
+      "2026": 0.0025
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0032,
+    "z": -1.31,
+    "season_pct": {
+     "2021": 0.0039,
+     "2022": -0.0166,
+     "2023": -0.0053,
+     "2024": 0.0042,
+     "2025": -0.0,
+     "2026": -0.0059
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ksh50"
+   ]
+  },
+  "mix: 4th-down go rate in range": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0003,
+     "z": -0.28,
+     "season_z": {
+      "2021": 0.48,
+      "2022": -0.03,
+      "2023": -2.16,
+      "2024": -1.58,
+      "2025": 0.03,
+      "2026": 0.32
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": -0.0001,
+      "2023": -0.0027,
+      "2024": -0.0014,
+      "2025": 0.0001,
+      "2026": 0.0008
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0003,
+     "z": -0.28,
+     "season_z": {
+      "2021": 0.48,
+      "2022": -0.03,
+      "2023": -2.16,
+      "2024": -1.58,
+      "2025": 0.03,
+      "2026": 0.32
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": -0.0001,
+      "2023": -0.0027,
+      "2024": -0.0014,
+      "2025": 0.0001,
+      "2026": 0.0008
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0038,
+    "z": -1.51,
+    "season_pct": {
+     "2021": 0.0064,
+     "2022": -0.0166,
+     "2023": -0.0079,
+     "2024": 0.0036,
+     "2025": -0.0012,
+     "2026": -0.0076
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_go",
+    "k_gol"
+   ]
+  },
+  "mix: long-zone FG rate (coach)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 0.06,
+     "season_z": {
+      "2021": 1.24,
+      "2022": -1.02,
+      "2023": -2.13,
+      "2024": -0.4,
+      "2025": -0.44,
+      "2026": 0.3
+     },
+     "season_pct": {
+      "2021": 0.0038,
+      "2022": -0.0016,
+      "2023": -0.0017,
+      "2024": -0.0004,
+      "2025": -0.0009,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.06,
+     "season_z": {
+      "2021": 1.24,
+      "2022": -1.02,
+      "2023": -2.13,
+      "2024": -0.4,
+      "2025": -0.44,
+      "2026": 0.3
+     },
+     "season_pct": {
+      "2021": 0.0038,
+      "2022": -0.0016,
+      "2023": -0.0017,
+      "2024": -0.0004,
+      "2025": -0.0009,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.4,
+    "season_pct": {
+     "2021": 0.0086,
+     "2022": -0.0181,
+     "2023": -0.0069,
+     "2024": 0.0046,
+     "2025": -0.0021,
+     "2026": -0.0075
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_fgl"
+   ]
+  },
+  "mix: mean try distance": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0005,
+     "z": -0.76,
+     "season_z": {
+      "2021": -2.08,
+      "2022": 0.85,
+      "2023": -0.27,
+      "2024": -0.51,
+      "2025": -0.4,
+      "2026": -0.73
+     },
+     "season_pct": {
+      "2021": -0.0015,
+      "2022": 0.0016,
+      "2023": -0.0004,
+      "2024": -0.0003,
+      "2025": -0.0006,
+      "2026": -0.0014
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0005,
+     "z": -0.76,
+     "season_z": {
+      "2021": -2.08,
+      "2022": 0.85,
+      "2023": -0.27,
+      "2024": -0.51,
+      "2025": -0.4,
+      "2026": -0.73
+     },
+     "season_pct": {
+      "2021": -0.0015,
+      "2022": 0.0016,
+      "2023": -0.0004,
+      "2024": -0.0003,
+      "2025": -0.0006,
+      "2026": -0.0014
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.004,
+    "z": -1.66,
+    "season_pct": {
+     "2021": 0.0033,
+     "2022": -0.0149,
+     "2023": -0.0056,
+     "2024": 0.0046,
+     "2025": -0.0018,
+     "2026": -0.0099
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_dist"
+   ]
+  },
+  "mix: points a try (mix x accuracy)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0014,
+     "z": 1.09,
+     "season_z": {
+      "2021": -1.03,
+      "2022": 1.43,
+      "2023": 1.28,
+      "2024": 0.06,
+      "2025": 0.3,
+      "2026": 0.99
+     },
+     "season_pct": {
+      "2021": -0.0031,
+      "2022": 0.0038,
+      "2023": 0.0024,
+      "2024": 0.0002,
+      "2025": 0.001,
+      "2026": 0.0038
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0014,
+     "z": 1.09,
+     "season_z": {
+      "2021": -1.03,
+      "2022": 1.43,
+      "2023": 1.28,
+      "2024": 0.06,
+      "2025": 0.3,
+      "2026": 0.99
+     },
+     "season_pct": {
+      "2021": -0.0031,
+      "2022": 0.0038,
+      "2023": 0.0024,
+      "2024": 0.0002,
+      "2025": 0.001,
+      "2026": 0.0038
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0021,
+    "z": -0.85,
+    "season_pct": {
+     "2021": 0.0016,
+     "2022": -0.0126,
+     "2023": -0.0027,
+     "2024": 0.0051,
+     "2025": -0.0002,
+     "2026": -0.0046
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ppa"
+   ]
+  },
+  "weather: wind x team 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0004,
+     "z": -0.54,
+     "season_z": {
+      "2021": -0.25,
+      "2022": -0.2,
+      "2023": -0.66,
+      "2024": -1.78,
+      "2025": -1.05,
+      "2026": 0.01
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0001,
+      "2023": -0.0003,
+      "2024": -0.0006,
+      "2025": -0.0005,
+      "2026": 0.0
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": 0.04,
+      "gain": 0.0006
+     }
+    },
+    "ALL": {
+     "pct": -0.0004,
+     "z": -0.54,
+     "season_z": {
+      "2021": -0.25,
+      "2022": -0.2,
+      "2023": -0.66,
+      "2024": -1.78,
+      "2025": -1.05,
+      "2026": 0.01
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0001,
+      "2023": -0.0003,
+      "2024": -0.0006,
+      "2025": -0.0005,
+      "2026": 0.0
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.04,
+      "gain": 0.0006
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0039,
+    "z": -1.63,
+    "season_pct": {
+     "2021": 0.0038,
+     "2022": -0.0166,
+     "2023": -0.0055,
+     "2024": 0.0043,
+     "2025": -0.0017,
+     "2026": -0.0084
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_wind_sh50"
+   ]
+  },
+  "weather: wind x kicker 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0001,
+     "z": -0.29,
+     "season_z": {
+      "2021": -0.11,
+      "2022": -0.14,
+      "2023": -0.24,
+      "2024": -0.68,
+      "2025": -1.86,
+      "2026": 0.52
+     },
+     "season_pct": {
+      "2021": -0.0003,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": -0.0003,
+      "2025": -0.0003,
+      "2026": 0.0004
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": -0.35,
+      "gain": -0.0027
+     }
+    },
+    "ALL": {
+     "pct": -0.0001,
+     "z": -0.29,
+     "season_z": {
+      "2021": -0.11,
+      "2022": -0.14,
+      "2023": -0.24,
+      "2024": -0.68,
+      "2025": -1.86,
+      "2026": 0.52
+     },
+     "season_pct": {
+      "2021": -0.0003,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": -0.0003,
+      "2025": -0.0003,
+      "2026": 0.0004
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.35,
+      "gain": -0.0027
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0036,
+    "z": -1.54,
+    "season_pct": {
+     "2021": 0.0045,
+     "2022": -0.0166,
+     "2023": -0.0053,
+     "2024": 0.0046,
+     "2025": -0.0016,
+     "2026": -0.0081
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_wind_ksh50"
+   ]
+  },
+  "weather: cold x 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.91,
+     "season_z": {
+      "2021": -0.67,
+      "2022": -0.45,
+      "2023": -0.5,
+      "2024": -0.27,
+      "2025": -0.12,
+      "2026": -1.45
+     },
+     "season_pct": {
+      "2021": -0.0019,
+      "2022": -0.0011,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.0,
+      "2026": -0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.96,
+      "gain": -0.017
+     }
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.91,
+     "season_z": {
+      "2021": -0.67,
+      "2022": -0.45,
+      "2023": -0.5,
+      "2024": -0.27,
+      "2025": -0.12,
+      "2026": -1.45
+     },
+     "season_pct": {
+      "2021": -0.0019,
+      "2022": -0.0011,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.0,
+      "2026": -0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.96,
+      "gain": -0.017
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0041,
+    "z": -1.71,
+    "season_pct": {
+     "2021": 0.0029,
+     "2022": -0.0176,
+     "2023": -0.0054,
+     "2024": 0.0045,
+     "2025": -0.0012,
+     "2026": -0.0085
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_cold_sh50"
+   ]
+  },
+  "weather: dome x 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0003,
+     "z": -0.36,
+     "season_z": {
+      "2021": -0.3,
+      "2022": 0.38,
+      "2023": 0.01,
+      "2024": -0.09,
+      "2025": -0.48,
+      "2026": -0.15
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": 0.0004,
+      "2023": 0.0,
+      "2024": -0.0003,
+      "2025": -0.0012,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": 0.61,
+      "gain": 0.0008
+     }
+    },
+    "ALL": {
+     "pct": -0.0003,
+     "z": -0.36,
+     "season_z": {
+      "2021": -0.3,
+      "2022": 0.38,
+      "2023": 0.01,
+      "2024": -0.09,
+      "2025": -0.48,
+      "2026": -0.15
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": 0.0004,
+      "2023": 0.0,
+      "2024": -0.0003,
+      "2025": -0.0012,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.61,
+      "gain": 0.0008
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0038,
+    "z": -1.54,
+    "season_pct": {
+     "2021": 0.0043,
+     "2022": -0.0161,
+     "2023": -0.0052,
+     "2024": 0.0047,
+     "2025": -0.0025,
+     "2026": -0.0088
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_dome_sh50"
+   ]
+  },
+  "weather: wind over 10 (hinge)": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -1.93,
+     "season_z": {
+      "2021": -1.56,
+      "2022": 0.18,
+      "2023": -0.5,
+      "2024": -0.99,
+      "2025": -0.39,
+      "2026": -0.94
+     },
+     "season_pct": {
+      "2021": -0.0035,
+      "2022": 0.0002,
+      "2023": -0.0003,
+      "2024": -0.0006,
+      "2025": -0.0003,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.52,
+      "gain": -0.0039
+     }
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -1.93,
+     "season_z": {
+      "2021": -1.56,
+      "2022": 0.18,
+      "2023": -0.5,
+      "2024": -0.99,
+      "2025": -0.39,
+      "2026": -0.94
+     },
+     "season_pct": {
+      "2021": -0.0035,
+      "2022": 0.0002,
+      "2023": -0.0003,
+      "2024": -0.0006,
+      "2025": -0.0003,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.52,
+      "gain": -0.0039
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0044,
+    "z": -1.84,
+    "season_pct": {
+     "2021": 0.0012,
+     "2022": -0.0163,
+     "2023": -0.0055,
+     "2024": 0.0043,
+     "2025": -0.0015,
+     "2026": -0.0092
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_wind2"
+   ]
+  },
+  "weather: wind x points a try": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": 0.0001,
+     "z": 0.23,
+     "season_z": {
+      "2021": 1.19,
+      "2022": -1.41,
+      "2023": -2.36,
+      "2024": -1.51,
+      "2025": -0.38,
+      "2026": 0.34
+     },
+     "season_pct": {
+      "2021": 0.0019,
+      "2022": -0.0005,
+      "2023": -0.0006,
+      "2024": -0.0005,
+      "2025": -0.0002,
+      "2026": 0.0003
+     },
+     "wins_or_ties": 3,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": 0.83,
+      "gain": 0.0054
+     }
+    },
+    "ALL": {
+     "pct": 0.0001,
+     "z": 0.23,
+     "season_z": {
+      "2021": 1.19,
+      "2022": -1.41,
+      "2023": -2.36,
+      "2024": -1.51,
+      "2025": -0.38,
+      "2026": 0.34
+     },
+     "season_pct": {
+      "2021": 0.0019,
+      "2022": -0.0005,
+      "2023": -0.0006,
+      "2024": -0.0005,
+      "2025": -0.0002,
+      "2026": 0.0003
+     },
+     "wins_or_ties": 3,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.83,
+      "gain": 0.0054
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0034,
+    "z": -1.45,
+    "season_pct": {
+     "2021": 0.0067,
+     "2022": -0.017,
+     "2023": -0.0058,
+     "2024": 0.0044,
+     "2025": -0.0014,
+     "2026": -0.0082
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_wind_ppa"
+   ]
+  },
+  "acc: kicker skill (k 20 attempts)": {
+   "sound": "make rates differ by kicker beyond the league curve by distance",
+   "positions": {
+    "K": {
+     "pct": 0.0017,
+     "z": 1.35,
+     "season_z": {
+      "2021": -2.45,
+      "2022": 1.0,
+      "2023": 0.92,
+      "2024": 0.44,
+      "2025": 0.45,
+      "2026": 1.87
+     },
+     "season_pct": {
+      "2021": -0.005,
+      "2022": 0.0029,
+      "2023": 0.0022,
+      "2024": 0.0016,
+      "2025": 0.0015,
+      "2026": 0.0067
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0017,
+     "z": 1.35,
+     "season_z": {
+      "2021": -2.45,
+      "2022": 1.0,
+      "2023": 0.92,
+      "2024": 0.44,
+      "2025": 0.45,
+      "2026": 1.87
+     },
+     "season_pct": {
+      "2021": -0.005,
+      "2022": 0.0029,
+      "2023": 0.0022,
+      "2024": 0.0016,
+      "2025": 0.0015,
+      "2026": 0.0067
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0018,
+    "z": -0.74,
+    "season_pct": {
+     "2021": -0.0002,
+     "2022": -0.0135,
+     "2023": -0.003,
+     "2024": 0.0065,
+     "2025": 0.0003,
+     "2026": -0.0017
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill"
+   ]
+  },
+  "acc: skill + attempts": {
+   "sound": "make rates differ by kicker beyond the league curve by distance",
+   "positions": {
+    "K": {
+     "pct": 0.0006,
+     "z": 0.37,
+     "season_z": {
+      "2021": -2.63,
+      "2022": -0.0,
+      "2023": 0.25,
+      "2024": -0.02,
+      "2025": 0.83,
+      "2026": 1.48
+     },
+     "season_pct": {
+      "2021": -0.0065,
+      "2022": -0.0,
+      "2023": 0.0009,
+      "2024": -0.0001,
+      "2025": 0.0032,
+      "2026": 0.0055
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0006,
+     "z": 0.37,
+     "season_z": {
+      "2021": -2.63,
+      "2022": -0.0,
+      "2023": 0.25,
+      "2024": -0.02,
+      "2025": 0.83,
+      "2026": 1.48
+     },
+     "season_pct": {
+      "2021": -0.0065,
+      "2022": -0.0,
+      "2023": 0.0009,
+      "2024": -0.0001,
+      "2025": 0.0032,
+      "2026": 0.0055
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0029,
+    "z": -1.2,
+    "season_pct": {
+     "2021": -0.0017,
+     "2022": -0.0165,
+     "2023": -0.0043,
+     "2024": 0.0048,
+     "2025": 0.002,
+     "2026": -0.0029
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill",
+    "k_skill_n"
+   ]
+  },
+  "xp: expected XP points": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": -0.0005,
+     "z": -0.48,
+     "season_z": {
+      "2021": -1.01,
+      "2022": 0.48,
+      "2023": 0.72,
+      "2024": -0.83,
+      "2025": -0.57,
+      "2026": -1.05
+     },
+     "season_pct": {
+      "2021": -0.0028,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0022,
+      "2025": -0.0009,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0005,
+     "z": -0.48,
+     "season_z": {
+      "2021": -1.01,
+      "2022": 0.48,
+      "2023": 0.72,
+      "2024": -0.83,
+      "2025": -0.57,
+      "2026": -1.05
+     },
+     "season_pct": {
+      "2021": -0.0028,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0022,
+      "2025": -0.0009,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.004,
+    "z": -1.55,
+    "season_pct": {
+     "2021": 0.0019,
+     "2022": -0.015,
+     "2023": -0.003,
+     "2024": 0.0028,
+     "2025": -0.0021,
+     "2026": -0.009
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xxp"
+   ]
+  },
+  "xp: kicker XP rate": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 0.03,
+     "season_z": {
+      "2021": -1.53,
+      "2022": -0.34,
+      "2023": -0.46,
+      "2024": 0.28,
+      "2025": 0.59,
+      "2026": 0.32
+     },
+     "season_pct": {
+      "2021": -0.002,
+      "2022": -0.0002,
+      "2023": -0.0002,
+      "2024": 0.0003,
+      "2025": 0.0009,
+      "2026": 0.0013
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.03,
+     "season_z": {
+      "2021": -1.53,
+      "2022": -0.34,
+      "2023": -0.46,
+      "2024": 0.28,
+      "2025": 0.59,
+      "2026": 0.32
+     },
+     "season_pct": {
+      "2021": -0.002,
+      "2022": -0.0002,
+      "2023": -0.0002,
+      "2024": 0.0003,
+      "2025": 0.0009,
+      "2026": 0.0013
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.44,
+    "season_pct": {
+     "2021": 0.0028,
+     "2022": -0.0167,
+     "2023": -0.0054,
+     "2024": 0.0052,
+     "2025": -0.0004,
+     "2026": -0.0072
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xp"
+   ]
+  },
+  "xp: two-point rate": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": -0.0007,
+     "z": -1.12,
+     "season_z": {
+      "2021": -1.96,
+      "2022": -0.72,
+      "2023": -0.72,
+      "2024": 1.99,
+      "2025": -0.81,
+      "2026": -1.25
+     },
+     "season_pct": {
+      "2021": -0.0041,
+      "2022": -0.0011,
+      "2023": -0.0007,
+      "2024": 0.0036,
+      "2025": -0.0011,
+      "2026": -0.0009
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0007,
+     "z": -1.12,
+     "season_z": {
+      "2021": -1.96,
+      "2022": -0.72,
+      "2023": -0.72,
+      "2024": 1.99,
+      "2025": -0.81,
+      "2026": -1.25
+     },
+     "season_pct": {
+      "2021": -0.0041,
+      "2022": -0.0011,
+      "2023": -0.0007,
+      "2024": 0.0036,
+      "2025": -0.0011,
+      "2026": -0.0009
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0042,
+    "z": -1.72,
+    "season_pct": {
+     "2021": 0.0007,
+     "2022": -0.0176,
+     "2023": -0.0059,
+     "2024": 0.0086,
+     "2025": -0.0023,
+     "2026": -0.0094
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_two"
+   ]
+  },
+  "xp: implied squared": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0027,
+     "z": 2.39,
+     "season_z": {
+      "2021": 1.44,
+      "2022": 0.46,
+      "2023": 1.08,
+      "2024": -1.05,
+      "2025": 1.24,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0042,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0008,
+      "2025": 0.0037,
+      "2026": 0.0053
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0027,
+     "z": 2.39,
+     "season_z": {
+      "2021": 1.44,
+      "2022": 0.46,
+      "2023": 1.08,
+      "2024": -1.05,
+      "2025": 1.24,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0042,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0008,
+      "2025": 0.0037,
+      "2026": 0.0053
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0008,
+    "z": -0.32,
+    "season_pct": {
+     "2021": 0.0089,
+     "2022": -0.0149,
+     "2023": -0.003,
+     "2024": 0.0041,
+     "2025": 0.0024,
+     "2026": -0.0032
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2"
+   ]
+  },
+  "opp: opp drives in range allowed + stall allowed": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.0019,
+     "z": -1.34,
+     "season_z": {
+      "2021": 0.06,
+      "2022": -0.81,
+      "2023": -0.97,
+      "2024": -0.65,
+      "2025": -0.93,
+      "2026": -0.6
+     },
+     "season_pct": {
+      "2021": 0.0003,
+      "2022": -0.0038,
+      "2023": -0.0041,
+      "2024": -0.0014,
+      "2025": -0.0016,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0019,
+     "z": -1.34,
+     "season_z": {
+      "2021": 0.06,
+      "2022": -0.81,
+      "2023": -0.97,
+      "2024": -0.65,
+      "2025": -0.93,
+      "2026": -0.6
+     },
+     "season_pct": {
+      "2021": 0.0003,
+      "2022": -0.0038,
+      "2023": -0.0041,
+      "2024": -0.0014,
+      "2025": -0.0016,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0054,
+    "z": -1.95,
+    "season_pct": {
+     "2021": 0.0051,
+     "2022": -0.0203,
+     "2023": -0.0093,
+     "2024": 0.0035,
+     "2025": -0.0028,
+     "2026": -0.0096
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_or40",
+    "k_ostall"
+   ]
+  },
+  "opp: opp stall allowed": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.001,
+     "z": -0.91,
+     "season_z": {
+      "2021": 0.28,
+      "2022": -0.34,
+      "2023": -0.54,
+      "2024": -0.7,
+      "2025": -0.62,
+      "2026": -1.25
+     },
+     "season_pct": {
+      "2021": 0.0008,
+      "2022": -0.0014,
+      "2023": -0.0023,
+      "2024": -0.001,
+      "2025": -0.0008,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.001,
+     "z": -0.91,
+     "season_z": {
+      "2021": 0.28,
+      "2022": -0.34,
+      "2023": -0.54,
+      "2024": -0.7,
+      "2025": -0.62,
+      "2026": -1.25
+     },
+     "season_pct": {
+      "2021": 0.0008,
+      "2022": -0.0014,
+      "2023": -0.0023,
+      "2024": -0.001,
+      "2025": -0.0008,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0045,
+    "z": -1.72,
+    "season_pct": {
+     "2021": 0.0055,
+     "2022": -0.0179,
+     "2023": -0.0075,
+     "2024": 0.0039,
+     "2025": -0.0021,
+     "2026": -0.01
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_ostall"
+   ]
+  },
+  "opp: opp TD rate allowed in range": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.0001,
+     "z": -0.11,
+     "season_z": {
+      "2021": 0.26,
+      "2022": 0.48,
+      "2023": -0.98,
+      "2024": -0.91,
+      "2025": 0.47,
+      "2026": -0.33
+     },
+     "season_pct": {
+      "2021": 0.0011,
+      "2022": 0.0026,
+      "2023": -0.0033,
+      "2024": -0.0011,
+      "2025": 0.0003,
+      "2026": -0.0004
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0001,
+     "z": -0.11,
+     "season_z": {
+      "2021": 0.26,
+      "2022": 0.48,
+      "2023": -0.98,
+      "2024": -0.91,
+      "2025": 0.47,
+      "2026": -0.33
+     },
+     "season_pct": {
+      "2021": 0.0011,
+      "2022": 0.0026,
+      "2023": -0.0033,
+      "2024": -0.0011,
+      "2025": 0.0003,
+      "2026": -0.0004
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0037,
+    "z": -1.37,
+    "season_pct": {
+     "2021": 0.0059,
+     "2022": -0.0139,
+     "2023": -0.0085,
+     "2024": 0.0038,
+     "2025": -0.0009,
+     "2026": -0.0089
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_otdr"
+   ]
+  },
+  "opp: opp FG tries allowed a game": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.001,
+     "z": -0.82,
+     "season_z": {
+      "2021": 0.5,
+      "2022": -0.35,
+      "2023": -0.92,
+      "2024": -0.93,
+      "2025": -0.69,
+      "2026": -1.06
+     },
+     "season_pct": {
+      "2021": 0.0021,
+      "2022": -0.0017,
+      "2023": -0.0035,
+      "2024": -0.0008,
+      "2025": -0.0005,
+      "2026": -0.0019
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.001,
+     "z": -0.82,
+     "season_z": {
+      "2021": 0.5,
+      "2022": -0.35,
+      "2023": -0.92,
+      "2024": -0.93,
+      "2025": -0.69,
+      "2026": -1.06
+     },
+     "season_pct": {
+      "2021": 0.0021,
+      "2022": -0.0017,
+      "2023": -0.0035,
+      "2024": -0.0008,
+      "2025": -0.0005,
+      "2026": -0.0019
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0045,
+    "z": -1.67,
+    "season_pct": {
+     "2021": 0.0069,
+     "2022": -0.0182,
+     "2023": -0.0087,
+     "2024": 0.0041,
+     "2025": -0.0017,
+     "2026": -0.0104
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_ofga_g"
+   ]
+  },
+  "new: games kicked": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0019,
+     "z": -1.4,
+     "season_z": {
+      "2021": -0.23,
+      "2022": -0.89,
+      "2023": -0.24,
+      "2024": -1.37,
+      "2025": 0.17,
+      "2026": -1.64
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0037,
+      "2023": -0.0009,
+      "2024": -0.0034,
+      "2025": 0.0005,
+      "2026": -0.0029
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": 0.33,
+      "gain": 0.0082
+     }
+    },
+    "ALL": {
+     "pct": -0.0019,
+     "z": -1.4,
+     "season_z": {
+      "2021": -0.23,
+      "2022": -0.89,
+      "2023": -0.24,
+      "2024": -1.37,
+      "2025": 0.17,
+      "2026": -1.64
+     },
+     "season_pct": {
+      "2021": -0.0009,
+      "2022": -0.0037,
+      "2023": -0.0009,
+      "2024": -0.0034,
+      "2025": 0.0005,
+      "2026": -0.0029
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": 0.33,
+      "gain": 0.0082
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0054,
+    "z": -2.15,
+    "season_pct": {
+     "2021": 0.0038,
+     "2022": -0.0202,
+     "2023": -0.0061,
+     "2024": 0.0015,
+     "2025": -0.0007,
+     "2026": -0.0114
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_games"
+   ]
+  },
+  "new: new to the league": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0,
+     "z": -0.87,
+     "season_z": {
+      "2021": -0.76,
+      "2022": 0.51,
+      "2023": -1.18,
+      "2024": -1.61,
+      "2025": -0.4,
+      "2026": -0.48
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": 0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 205,
+      "z": -0.96,
+      "gain": -0.0003
+     }
+    },
+    "ALL": {
+     "pct": -0.0,
+     "z": -0.87,
+     "season_z": {
+      "2021": -0.76,
+      "2022": 0.51,
+      "2023": -1.18,
+      "2024": -1.61,
+      "2025": -0.4,
+      "2026": -0.48
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": 0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -0.96,
+      "gain": -0.0003
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.5,
+    "season_pct": {
+     "2021": 0.0047,
+     "2022": -0.0165,
+     "2023": -0.0052,
+     "2024": 0.0049,
+     "2025": -0.0012,
+     "2026": -0.0085
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_new"
+   ]
+  },
+  "new: first game for team": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0012,
+     "z": -2.25,
+     "season_z": {
+      "2021": -1.6,
+      "2022": -2.59,
+      "2023": -1.91,
+      "2024": -0.48,
+      "2025": 0.3,
+      "2026": -1.02
+     },
+     "season_pct": {
+      "2021": -0.0038,
+      "2022": -0.0012,
+      "2023": -0.0015,
+      "2024": -0.0005,
+      "2025": 0.0004,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 2,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -2.39,
+      "gain": -0.0403
+     }
+    },
+    "ALL": {
+     "pct": -0.0012,
+     "z": -2.25,
+     "season_z": {
+      "2021": -1.6,
+      "2022": -2.59,
+      "2023": -1.91,
+      "2024": -0.48,
+      "2025": 0.3,
+      "2026": -1.02
+     },
+     "season_pct": {
+      "2021": -0.0038,
+      "2022": -0.0012,
+      "2023": -0.0015,
+      "2024": -0.0005,
+      "2025": 0.0004,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 2,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -2.39,
+      "gain": -0.0403
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0047,
+    "z": -1.93,
+    "season_pct": {
+     "2021": 0.001,
+     "2022": -0.0177,
+     "2023": -0.0067,
+     "2024": 0.0044,
+     "2025": -0.0008,
+     "2026": -0.0091
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_first"
+   ]
+  },
+  "xpts: expected FG points": {
+   "sound": "expected kicker points built from components: tries x points a try + expected XPs",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.47,
+     "season_z": {
+      "2021": 0.08,
+      "2022": -0.35,
+      "2023": -0.54,
+      "2024": -1.14,
+      "2025": 0.76,
+      "2026": -0.39
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0017,
+      "2023": -0.0015,
+      "2024": -0.0007,
+      "2025": 0.0006,
+      "2026": -0.0007
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.47,
+     "season_z": {
+      "2021": 0.08,
+      "2022": -0.35,
+      "2023": -0.54,
+      "2024": -1.14,
+      "2025": 0.76,
+      "2026": -0.39
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0017,
+      "2023": -0.0015,
+      "2024": -0.0007,
+      "2025": 0.0006,
+      "2026": -0.0007
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0041,
+    "z": -1.55,
+    "season_pct": {
+     "2021": 0.0051,
+     "2022": -0.0182,
+     "2023": -0.0066,
+     "2024": 0.0042,
+     "2025": -0.0006,
+     "2026": -0.0091
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xfgpts"
+   ]
+  },
+  "xpts: expected kicker points": {
+   "sound": "expected kicker points built from components: tries x points a try + expected XPs",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -0.82,
+     "season_z": {
+      "2021": 0.09,
+      "2022": -0.64,
+      "2023": -0.77,
+      "2024": -1.22,
+      "2025": 0.55,
+      "2026": -0.8
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0024,
+      "2023": -0.0013,
+      "2024": -0.0008,
+      "2025": 0.0003,
+      "2026": -0.0014
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -0.82,
+     "season_z": {
+      "2021": 0.09,
+      "2022": -0.64,
+      "2023": -0.77,
+      "2024": -1.22,
+      "2025": 0.55,
+      "2026": -0.8
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0024,
+      "2023": -0.0013,
+      "2024": -0.0008,
+      "2025": 0.0003,
+      "2026": -0.0014
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0044,
+    "z": -1.71,
+    "season_pct": {
+     "2021": 0.0051,
+     "2022": -0.0189,
+     "2023": -0.0065,
+     "2024": 0.0042,
+     "2025": -0.001,
+     "2026": -0.0099
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xpts"
+   ]
+  },
+  "xpts: expected kicker points (team only)": {
+   "sound": "expected kicker points built from components: tries x points a try + expected XPs",
+   "positions": {
+    "K": {
+     "pct": -0.0002,
+     "z": -0.25,
+     "season_z": {
+      "2021": -0.05,
+      "2022": -0.0,
+      "2023": -0.13,
+      "2024": -0.32,
+      "2025": -1.63,
+      "2026": 0.81
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0,
+      "2023": -0.0002,
+      "2024": -0.0006,
+      "2025": -0.0012,
+      "2026": 0.0012
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0002,
+     "z": -0.25,
+     "season_z": {
+      "2021": -0.05,
+      "2022": -0.0,
+      "2023": -0.13,
+      "2024": -0.32,
+      "2025": -1.63,
+      "2026": 0.81
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0,
+      "2023": -0.0002,
+      "2024": -0.0006,
+      "2025": -0.0012,
+      "2026": 0.0012
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0037,
+    "z": -1.48,
+    "season_pct": {
+     "2021": 0.0046,
+     "2022": -0.0165,
+     "2023": -0.0054,
+     "2024": 0.0043,
+     "2025": -0.0025,
+     "2026": -0.0073
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xpts_t"
+   ]
+  },
+  "xpts: expected FG points + XP": {
+   "sound": "expected kicker points built from components: tries x points a try + expected XPs",
+   "positions": {
+    "K": {
+     "pct": -0.0011,
+     "z": -0.79,
+     "season_z": {
+      "2021": -0.31,
+      "2022": -0.22,
+      "2023": 0.3,
+      "2024": -1.08,
+      "2025": -0.3,
+      "2026": -0.97
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0012,
+      "2023": 0.0011,
+      "2024": -0.0029,
+      "2025": -0.0005,
+      "2026": -0.0018
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0011,
+     "z": -0.79,
+     "season_z": {
+      "2021": -0.31,
+      "2022": -0.22,
+      "2023": 0.3,
+      "2024": -1.08,
+      "2025": -0.3,
+      "2026": -0.97
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0012,
+      "2023": 0.0011,
+      "2024": -0.0029,
+      "2025": -0.0005,
+      "2026": -0.0018
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0046,
+    "z": -1.68,
+    "season_pct": {
+     "2021": 0.0032,
+     "2022": -0.0177,
+     "2023": -0.0041,
+     "2024": 0.0021,
+     "2025": -0.0017,
+     "2026": -0.0102
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xfgpts",
+    "k_xxp"
+   ]
+  },
+  "xpts: expected kicker points x implied": {
+   "sound": "expected kicker points built from components: tries x points a try + expected XPs",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -0.96,
+     "season_z": {
+      "2021": 0.01,
+      "2022": -0.78,
+      "2023": -0.81,
+      "2024": -1.09,
+      "2025": 0.31,
+      "2026": -0.8
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": -0.0026,
+      "2023": -0.0012,
+      "2024": -0.0006,
+      "2025": 0.0001,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -0.96,
+     "season_z": {
+      "2021": 0.01,
+      "2022": -0.78,
+      "2023": -0.81,
+      "2024": -1.09,
+      "2025": 0.31,
+      "2026": -0.8
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": -0.0026,
+      "2023": -0.0012,
+      "2024": -0.0006,
+      "2025": 0.0001,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0045,
+    "z": -1.74,
+    "season_pct": {
+     "2021": 0.0048,
+     "2022": -0.0191,
+     "2023": -0.0064,
+     "2024": 0.0043,
+     "2025": -0.0011,
+     "2026": -0.01
+    },
+    "switch": false
+   },
+   "inputs": [
+    "k_xpts_imp"
+   ]
+  },
+  "fit: ridge x0.25": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 0.0,
+     "season_z": {
+      "2021": -0.83,
+      "2022": -1.63,
+      "2023": -0.21,
+      "2024": 1.31,
+      "2025": -0.21,
+      "2026": -0.96
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.0,
+      "2023": -0.0,
+      "2024": 0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.0,
+     "season_z": {
+      "2021": -0.83,
+      "2022": -1.63,
+      "2023": -0.21,
+      "2024": 1.31,
+      "2025": -0.21,
+      "2026": -0.96
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.0,
+      "2023": -0.0,
+      "2024": 0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.49,
+    "season_pct": {
+     "2021": 0.0047,
+     "2022": -0.0165,
+     "2023": -0.0052,
+     "2024": 0.0049,
+     "2025": -0.0012,
+     "2026": -0.0085
+    },
+    "switch": false
+   }
+  },
+  "fit: ridge x3": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 2.0,
+     "season_z": {
+      "2021": 0.83,
+      "2022": 1.63,
+      "2023": 0.21,
+      "2024": -1.31,
+      "2025": 0.21,
+      "2026": 0.96
+     },
+     "season_pct": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 2.0,
+     "season_z": {
+      "2021": 0.83,
+      "2022": 1.63,
+      "2023": 0.21,
+      "2024": -1.31,
+      "2025": 0.21,
+      "2026": 0.96
+     },
+     "season_pct": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.49,
+    "season_pct": {
+     "2021": 0.0048,
+     "2022": -0.0165,
+     "2023": -0.0052,
+     "2024": 0.0049,
+     "2025": -0.0012,
+     "2026": -0.0085
+    },
+    "switch": false
+   }
+  },
+  "fit: ridge x10": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 1.04,
+     "season_z": {
+      "2021": 0.82,
+      "2022": 1.63,
+      "2023": 0.21,
+      "2024": -1.32,
+      "2025": 0.21,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": 0.0001,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 1.04,
+     "season_z": {
+      "2021": 0.82,
+      "2022": 1.63,
+      "2023": 0.21,
+      "2024": -1.32,
+      "2025": 0.21,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": 0.0001,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0035,
+    "z": -1.48,
+    "season_pct": {
+     "2021": 0.0048,
+     "2022": -0.0164,
+     "2023": -0.0052,
+     "2024": 0.0049,
+     "2025": -0.0012,
+     "2026": -0.0084
+    },
+    "switch": false
+   }
+  },
+  "fit: without dome": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0002,
+     "z": 0.33,
+     "season_z": {
+      "2021": -0.01,
+      "2022": -0.47,
+      "2023": 1.6,
+      "2024": -0.23,
+      "2025": 0.27,
+      "2026": 0.45
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.001,
+      "2023": 0.0016,
+      "2024": -0.0001,
+      "2025": 0.0002,
+      "2026": 0.0003
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0002,
+     "z": 0.33,
+     "season_z": {
+      "2021": -0.01,
+      "2022": -0.47,
+      "2023": 1.6,
+      "2024": -0.23,
+      "2025": 0.27,
+      "2026": 0.45
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.001,
+      "2023": 0.0016,
+      "2024": -0.0001,
+      "2025": 0.0002,
+      "2026": 0.0003
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0033,
+    "z": -1.4,
+    "season_pct": {
+     "2021": 0.0047,
+     "2022": -0.0175,
+     "2023": -0.0036,
+     "2024": 0.0048,
+     "2025": -0.0011,
+     "2026": -0.0082
+    },
+    "switch": false
+   }
+  },
+  "fit: without wind": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": -0.0002,
+     "z": -0.29,
+     "season_z": {
+      "2021": 0.22,
+      "2022": 0.65,
+      "2023": -2.2,
+      "2024": -0.3,
+      "2025": 0.2,
+      "2026": 1.1
+     },
+     "season_pct": {
+      "2021": 0.0006,
+      "2022": 0.0006,
+      "2023": -0.0038,
+      "2024": -0.0005,
+      "2025": 0.0005,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0002,
+     "z": -0.29,
+     "season_z": {
+      "2021": 0.22,
+      "2022": 0.65,
+      "2023": -2.2,
+      "2024": -0.3,
+      "2025": 0.2,
+      "2026": 1.1
+     },
+     "season_pct": {
+      "2021": 0.0006,
+      "2022": 0.0006,
+      "2023": -0.0038,
+      "2024": -0.0005,
+      "2025": 0.0005,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0037,
+    "z": -1.57,
+    "season_pct": {
+     "2021": 0.0054,
+     "2022": -0.0159,
+     "2023": -0.009,
+     "2024": 0.0044,
+     "2025": -0.0007,
+     "2026": -0.0075
+    },
+    "switch": false
+   }
+  },
+  "fit: without cold": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.81,
+     "season_z": {
+      "2021": 0.17,
+      "2022": 1.83,
+      "2023": 1.06,
+      "2024": -1.32,
+      "2025": -1.83,
+      "2026": 0.72
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": 0.0022,
+      "2023": 0.0005,
+      "2024": -0.0021,
+      "2025": -0.0051,
+      "2026": 0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.81,
+     "season_z": {
+      "2021": 0.17,
+      "2022": 1.83,
+      "2023": 1.06,
+      "2024": -1.32,
+      "2025": -1.83,
+      "2026": 0.72
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": 0.0022,
+      "2023": 0.0005,
+      "2024": -0.0021,
+      "2025": -0.0051,
+      "2026": 0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0041,
+    "z": -1.72,
+    "season_pct": {
+     "2021": 0.0052,
+     "2022": -0.0143,
+     "2023": -0.0046,
+     "2024": 0.0028,
+     "2025": -0.0063,
+     "2026": -0.0078
+    },
+    "switch": false
+   }
+  },
+  "fit: without implied": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": -0.0017,
+     "z": -1.2,
+     "season_z": {
+      "2021": -0.24,
+      "2022": 0.02,
+      "2023": -1.83,
+      "2024": -2.27,
+      "2025": -0.19,
+      "2026": 1.04
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": 0.0001,
+      "2023": -0.0054,
+      "2024": -0.0067,
+      "2025": -0.0007,
+      "2026": 0.0035
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0017,
+     "z": -1.2,
+     "season_z": {
+      "2021": -0.24,
+      "2022": 0.02,
+      "2023": -1.83,
+      "2024": -2.27,
+      "2025": -0.19,
+      "2026": 1.04
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": 0.0001,
+      "2023": -0.0054,
+      "2024": -0.0067,
+      "2025": -0.0007,
+      "2026": 0.0035
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0052,
+    "z": -2.01,
+    "season_pct": {
+     "2021": 0.0038,
+     "2022": -0.0164,
+     "2023": -0.0106,
+     "2024": -0.0017,
+     "2025": -0.002,
+     "2026": -0.005
+    },
+    "switch": false
+   }
+  },
+  "combo: implied squared + skill": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0044,
+     "z": 2.49,
+     "season_z": {
+      "2021": -0.27,
+      "2022": 0.8,
+      "2023": 1.23,
+      "2024": 0.22,
+      "2025": 1.15,
+      "2026": 2.52
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": 0.0039,
+      "2023": 0.004,
+      "2024": 0.0008,
+      "2025": 0.0052,
+      "2026": 0.013
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0044,
+     "z": 2.49,
+     "season_z": {
+      "2021": -0.27,
+      "2022": 0.8,
+      "2023": 1.23,
+      "2024": 0.22,
+      "2025": 1.15,
+      "2026": 2.52
+     },
+     "season_pct": {
+      "2021": -0.001,
+      "2022": 0.0039,
+      "2023": 0.004,
+      "2024": 0.0008,
+      "2025": 0.0052,
+      "2026": 0.013
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0009,
+    "z": 0.33,
+    "season_pct": {
+     "2021": 0.0037,
+     "2022": -0.0125,
+     "2023": -0.0012,
+     "2024": 0.0057,
+     "2025": 0.004,
+     "2026": 0.0047
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_skill"
+   ]
+  },
+  "combo: implied squared + points a try": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0044,
+     "z": 2.54,
+     "season_z": {
+      "2021": 0.38,
+      "2022": 1.17,
+      "2023": 1.57,
+      "2024": -0.17,
+      "2025": 1.07,
+      "2026": 2.02
+     },
+     "season_pct": {
+      "2021": 0.0017,
+      "2022": 0.0053,
+      "2023": 0.0046,
+      "2024": -0.0006,
+      "2025": 0.0049,
+      "2026": 0.0105
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0044,
+     "z": 2.54,
+     "season_z": {
+      "2021": 0.38,
+      "2022": 1.17,
+      "2023": 1.57,
+      "2024": -0.17,
+      "2025": 1.07,
+      "2026": 2.02
+     },
+     "season_pct": {
+      "2021": 0.0017,
+      "2022": 0.0053,
+      "2023": 0.0046,
+      "2024": -0.0006,
+      "2025": 0.0049,
+      "2026": 0.0105
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0009,
+    "z": 0.34,
+    "season_pct": {
+     "2021": 0.0065,
+     "2022": -0.0111,
+     "2023": -0.0006,
+     "2024": 0.0044,
+     "2025": 0.0036,
+     "2026": 0.0021
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_ppa"
+   ]
+  },
+  "combo: implied squared + skill + points a try": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0046,
+     "z": 2.44,
+     "season_z": {
+      "2021": 0.29,
+      "2022": 0.86,
+      "2023": 1.14,
+      "2024": 0.14,
+      "2025": 1.09,
+      "2026": 2.28
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": 0.0043,
+      "2023": 0.0037,
+      "2024": 0.0005,
+      "2025": 0.0051,
+      "2026": 0.012
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0046,
+     "z": 2.44,
+     "season_z": {
+      "2021": 0.29,
+      "2022": 0.86,
+      "2023": 1.14,
+      "2024": 0.14,
+      "2025": 1.09,
+      "2026": 2.28
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": 0.0043,
+      "2023": 0.0037,
+      "2024": 0.0005,
+      "2025": 0.0051,
+      "2026": 0.012
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0011,
+    "z": 0.39,
+    "season_pct": {
+     "2021": 0.0063,
+     "2022": -0.0121,
+     "2023": -0.0014,
+     "2024": 0.0054,
+     "2025": 0.0039,
+     "2026": 0.0037
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_skill",
+    "k_ppa"
+   ]
+  },
+  "combo: log implied vs week (li)": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0002,
+     "z": 0.17,
+     "season_z": {
+      "2021": 0.93,
+      "2022": -0.94,
+      "2023": -1.3,
+      "2024": 0.38,
+      "2025": 1.51,
+      "2026": 1.62
+     },
+     "season_pct": {
+      "2021": 0.0017,
+      "2022": -0.0042,
+      "2023": -0.0043,
+      "2024": 0.0003,
+      "2025": 0.0034,
+      "2026": 0.0038
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0002,
+     "z": 0.17,
+     "season_z": {
+      "2021": 0.93,
+      "2022": -0.94,
+      "2023": -1.3,
+      "2024": 0.38,
+      "2025": 1.51,
+      "2026": 1.62
+     },
+     "season_pct": {
+      "2021": 0.0017,
+      "2022": -0.0042,
+      "2023": -0.0043,
+      "2024": 0.0003,
+      "2025": 0.0034,
+      "2026": 0.0038
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0033,
+    "z": -1.28,
+    "season_pct": {
+     "2021": 0.0065,
+     "2022": -0.0208,
+     "2023": -0.0096,
+     "2024": 0.0053,
+     "2025": 0.0022,
+     "2026": -0.0046
+    },
+    "switch": true
+   },
+   "inputs": [
+    "li"
+   ]
+  },
+  "combo: li + skill": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.002,
+     "z": 1.2,
+     "season_z": {
+      "2021": -1.14,
+      "2022": -0.28,
+      "2023": -0.29,
+      "2024": 0.6,
+      "2025": 1.16,
+      "2026": 2.37
+     },
+     "season_pct": {
+      "2021": -0.0034,
+      "2022": -0.0014,
+      "2023": -0.0011,
+      "2024": 0.0021,
+      "2025": 0.0045,
+      "2026": 0.0103
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.002,
+     "z": 1.2,
+     "season_z": {
+      "2021": -1.14,
+      "2022": -0.28,
+      "2023": -0.29,
+      "2024": 0.6,
+      "2025": 1.16,
+      "2026": 2.37
+     },
+     "season_pct": {
+      "2021": -0.0034,
+      "2022": -0.0014,
+      "2023": -0.0011,
+      "2024": 0.0021,
+      "2025": 0.0045,
+      "2026": 0.0103
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0015,
+    "z": -0.58,
+    "season_pct": {
+     "2021": 0.0014,
+     "2022": -0.0179,
+     "2023": -0.0063,
+     "2024": 0.0071,
+     "2025": 0.0033,
+     "2026": 0.0019
+    },
+    "switch": true
+   },
+   "inputs": [
+    "li",
+    "k_skill"
+   ]
+  },
+  "combo: implied hinges 20/24": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0023,
+     "z": 1.72,
+     "season_z": {
+      "2021": 0.32,
+      "2022": 0.2,
+      "2023": 0.53,
+      "2024": -1.08,
+      "2025": 0.99,
+      "2026": 2.1
+     },
+     "season_pct": {
+      "2021": 0.0012,
+      "2022": 0.0008,
+      "2023": 0.0011,
+      "2024": -0.0013,
+      "2025": 0.0031,
+      "2026": 0.0084
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0023,
+     "z": 1.72,
+     "season_z": {
+      "2021": 0.32,
+      "2022": 0.2,
+      "2023": 0.53,
+      "2024": -1.08,
+      "2025": 0.99,
+      "2026": 2.1
+     },
+     "season_pct": {
+      "2021": 0.0012,
+      "2022": 0.0008,
+      "2023": 0.0011,
+      "2024": -0.0013,
+      "2025": 0.0031,
+      "2026": 0.0084
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0012,
+    "z": -0.47,
+    "season_pct": {
+     "2021": 0.0059,
+     "2022": -0.0157,
+     "2023": -0.0041,
+     "2024": 0.0036,
+     "2025": 0.0019,
+     "2026": 0.0
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp_hi",
+    "k_imp_lo"
+   ]
+  },
+  "combo: implied hinge 24+": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0021,
+     "z": 1.86,
+     "season_z": {
+      "2021": 1.09,
+      "2022": 0.5,
+      "2023": 0.76,
+      "2024": -2.19,
+      "2025": 0.72,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0039,
+      "2022": 0.0018,
+      "2023": 0.0014,
+      "2024": -0.0011,
+      "2025": 0.0017,
+      "2026": 0.0047
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0021,
+     "z": 1.86,
+     "season_z": {
+      "2021": 1.09,
+      "2022": 0.5,
+      "2023": 0.76,
+      "2024": -2.19,
+      "2025": 0.72,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0039,
+      "2022": 0.0018,
+      "2023": 0.0014,
+      "2024": -0.0011,
+      "2025": 0.0017,
+      "2026": 0.0047
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0014,
+    "z": -0.56,
+    "season_pct": {
+     "2021": 0.0087,
+     "2022": -0.0146,
+     "2023": -0.0038,
+     "2024": 0.0038,
+     "2025": 0.0005,
+     "2026": -0.0038
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp_hi"
+   ]
+  },
+  "combo: skill, k 10": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0016,
+     "z": 1.39,
+     "season_z": {
+      "2021": -2.4,
+      "2022": 1.03,
+      "2023": 0.91,
+      "2024": 0.4,
+      "2025": 0.31,
+      "2026": 2.05
+     },
+     "season_pct": {
+      "2021": -0.0044,
+      "2022": 0.0026,
+      "2023": 0.0021,
+      "2024": 0.0014,
+      "2025": 0.0009,
+      "2026": 0.0067
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0016,
+     "z": 1.39,
+     "season_z": {
+      "2021": -2.4,
+      "2022": 1.03,
+      "2023": 0.91,
+      "2024": 0.4,
+      "2025": 0.31,
+      "2026": 2.05
+     },
+     "season_pct": {
+      "2021": -0.0044,
+      "2022": 0.0026,
+      "2023": 0.0021,
+      "2024": 0.0014,
+      "2025": 0.0009,
+      "2026": 0.0067
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0019,
+    "z": -0.79,
+    "season_pct": {
+     "2021": 0.0003,
+     "2022": -0.0139,
+     "2023": -0.0031,
+     "2024": 0.0063,
+     "2025": -0.0003,
+     "2026": -0.0017
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill_a10"
+   ]
+  },
+  "combo: skill, k 40": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0017,
+     "z": 1.32,
+     "season_z": {
+      "2021": -2.51,
+      "2022": 0.95,
+      "2023": 0.87,
+      "2024": 0.47,
+      "2025": 0.62,
+      "2026": 1.7
+     },
+     "season_pct": {
+      "2021": -0.0054,
+      "2022": 0.0031,
+      "2023": 0.0021,
+      "2024": 0.0017,
+      "2025": 0.0023,
+      "2026": 0.0065
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0017,
+     "z": 1.32,
+     "season_z": {
+      "2021": -2.51,
+      "2022": 0.95,
+      "2023": 0.87,
+      "2024": 0.47,
+      "2025": 0.62,
+      "2026": 1.7
+     },
+     "season_pct": {
+      "2021": -0.0054,
+      "2022": 0.0031,
+      "2023": 0.0021,
+      "2024": 0.0017,
+      "2025": 0.0023,
+      "2026": 0.0065
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0018,
+    "z": -0.71,
+    "season_pct": {
+     "2021": -0.0006,
+     "2022": -0.0133,
+     "2023": -0.0031,
+     "2024": 0.0066,
+     "2025": 0.001,
+     "2026": -0.002
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill_a40"
+   ]
+  },
+  "combo: skill, k 80": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0018,
+     "z": 1.28,
+     "season_z": {
+      "2021": -2.57,
+      "2022": 0.9,
+      "2023": 0.78,
+      "2024": 0.47,
+      "2025": 0.76,
+      "2026": 1.57
+     },
+     "season_pct": {
+      "2021": -0.0057,
+      "2022": 0.0032,
+      "2023": 0.0019,
+      "2024": 0.0017,
+      "2025": 0.003,
+      "2026": 0.0062
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0018,
+     "z": 1.28,
+     "season_z": {
+      "2021": -2.57,
+      "2022": 0.9,
+      "2023": 0.78,
+      "2024": 0.47,
+      "2025": 0.76,
+      "2026": 1.57
+     },
+     "season_pct": {
+      "2021": -0.0057,
+      "2022": 0.0032,
+      "2023": 0.0019,
+      "2024": 0.0017,
+      "2025": 0.003,
+      "2026": 0.0062
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0017,
+    "z": -0.7,
+    "season_pct": {
+     "2021": -0.0009,
+     "2022": -0.0133,
+     "2023": -0.0033,
+     "2024": 0.0066,
+     "2025": 0.0018,
+     "2026": -0.0022
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill_a80"
+   ]
+  },
+  "combo: implied squared + skill k 40": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0044,
+     "z": 2.42,
+     "season_z": {
+      "2021": -0.36,
+      "2022": 0.77,
+      "2023": 1.18,
+      "2024": 0.23,
+      "2025": 1.22,
+      "2026": 2.43
+     },
+     "season_pct": {
+      "2021": -0.0015,
+      "2022": 0.0039,
+      "2023": 0.0038,
+      "2024": 0.0009,
+      "2025": 0.0059,
+      "2026": 0.013
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0044,
+     "z": 2.42,
+     "season_z": {
+      "2021": -0.36,
+      "2022": 0.77,
+      "2023": 1.18,
+      "2024": 0.23,
+      "2025": 1.22,
+      "2026": 2.43
+     },
+     "season_pct": {
+      "2021": -0.0015,
+      "2022": 0.0039,
+      "2023": 0.0038,
+      "2024": 0.0009,
+      "2025": 0.0059,
+      "2026": 0.013
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0009,
+    "z": 0.33,
+    "season_pct": {
+     "2021": 0.0033,
+     "2022": -0.0125,
+     "2023": -0.0013,
+     "2024": 0.0058,
+     "2025": 0.0046,
+     "2026": 0.0046
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_skill_a40"
+   ]
+  },
+  "combo: implied squared + skill + expected tries": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.003,
+     "z": 1.42,
+     "season_z": {
+      "2021": -0.54,
+      "2022": 0.09,
+      "2023": 0.71,
+      "2024": 0.05,
+      "2025": 1.16,
+      "2026": 2.24
+     },
+     "season_pct": {
+      "2021": -0.0033,
+      "2022": 0.0007,
+      "2023": 0.0029,
+      "2024": 0.0002,
+      "2025": 0.0053,
+      "2026": 0.0119
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.003,
+     "z": 1.42,
+     "season_z": {
+      "2021": -0.54,
+      "2022": 0.09,
+      "2023": 0.71,
+      "2024": 0.05,
+      "2025": 1.16,
+      "2026": 2.24
+     },
+     "season_pct": {
+      "2021": -0.0033,
+      "2022": 0.0007,
+      "2023": 0.0029,
+      "2024": 0.0002,
+      "2025": 0.0053,
+      "2026": 0.0119
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0005,
+    "z": -0.16,
+    "season_pct": {
+     "2021": 0.0015,
+     "2022": -0.0158,
+     "2023": -0.0023,
+     "2024": 0.0051,
+     "2025": 0.004,
+     "2026": 0.0036
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_skill",
+    "k_xfga"
+   ]
+  },
+  "combo: implied squared + skill + 50+ share": {
+   "sound": null,
+   "positions": {
+    "K": {
+     "pct": 0.0042,
+     "z": 2.25,
+     "season_z": {
+      "2021": 0.06,
+      "2022": 0.57,
+      "2023": 1.14,
+      "2024": 0.12,
+      "2025": 1.03,
+      "2026": 2.21
+     },
+     "season_pct": {
+      "2021": 0.0003,
+      "2022": 0.0028,
+      "2023": 0.0037,
+      "2024": 0.0005,
+      "2025": 0.0046,
+      "2026": 0.0128
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0042,
+     "z": 2.25,
+     "season_z": {
+      "2021": 0.06,
+      "2022": 0.57,
+      "2023": 1.14,
+      "2024": 0.12,
+      "2025": 1.03,
+      "2026": 2.21
+     },
+     "season_pct": {
+      "2021": 0.0003,
+      "2022": 0.0028,
+      "2023": 0.0037,
+      "2024": 0.0005,
+      "2025": 0.0046,
+      "2026": 0.0128
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0007,
+    "z": 0.25,
+    "season_pct": {
+     "2021": 0.005,
+     "2022": -0.0137,
+     "2023": -0.0014,
+     "2024": 0.0054,
+     "2025": 0.0034,
+     "2026": 0.0044
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2",
+    "k_skill",
+    "k_sh50"
+   ]
+  },
+  "wired: om_k_imp2 + om_k_ppa (own_model.add_k)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try; extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0044,
+     "z": 2.53,
+     "season_z": {
+      "2021": 0.32,
+      "2022": 1.17,
+      "2023": 1.56,
+      "2024": -0.14,
+      "2025": 1.08,
+      "2026": 2.03
+     },
+     "season_pct": {
+      "2021": 0.0015,
+      "2022": 0.0054,
+      "2023": 0.0046,
+      "2024": -0.0005,
+      "2025": 0.005,
+      "2026": 0.0105
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0044,
+     "z": 2.53,
+     "season_z": {
+      "2021": 0.32,
+      "2022": 1.17,
+      "2023": 1.56,
+      "2024": -0.14,
+      "2025": 1.08,
+      "2026": 2.03
+     },
+     "season_pct": {
+      "2021": 0.0015,
+      "2022": 0.0054,
+      "2023": 0.0046,
+      "2024": -0.0005,
+      "2025": 0.005,
+      "2026": 0.0105
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.001,
+    "z": 0.35,
+    "season_pct": {
+     "2021": 0.0062,
+     "2022": -0.011,
+     "2023": -0.0006,
+     "2024": 0.0045,
+     "2025": 0.0037,
+     "2026": 0.0022
+    },
+    "switch": true
+   },
+   "inputs": [
+    "om_k_imp2",
+    "om_k_ppa"
+   ]
+  },
+  "wired: om_k_ppa": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try; extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0014,
+     "z": 1.1,
+     "season_z": {
+      "2021": -1.1,
+      "2022": 1.44,
+      "2023": 1.27,
+      "2024": 0.09,
+      "2025": 0.33,
+      "2026": 1.0
+     },
+     "season_pct": {
+      "2021": -0.0034,
+      "2022": 0.004,
+      "2023": 0.0025,
+      "2024": 0.0003,
+      "2025": 0.0011,
+      "2026": 0.0039
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0014,
+     "z": 1.1,
+     "season_z": {
+      "2021": -1.1,
+      "2022": 1.44,
+      "2023": 1.27,
+      "2024": 0.09,
+      "2025": 0.33,
+      "2026": 1.0
+     },
+     "season_pct": {
+      "2021": -0.0034,
+      "2022": 0.004,
+      "2023": 0.0025,
+      "2024": 0.0003,
+      "2025": 0.0011,
+      "2026": 0.0039
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0021,
+    "z": -0.84,
+    "season_pct": {
+     "2021": 0.0014,
+     "2022": -0.0125,
+     "2023": -0.0027,
+     "2024": 0.0052,
+     "2025": -0.0001,
+     "2026": -0.0046
+    },
+    "switch": true
+   },
+   "inputs": [
+    "om_k_ppa"
+   ]
+  },
+  "wired: om_k_imp2": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try; extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0027,
+     "z": 2.39,
+     "season_z": {
+      "2021": 1.44,
+      "2022": 0.46,
+      "2023": 1.08,
+      "2024": -1.05,
+      "2025": 1.24,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0042,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0008,
+      "2025": 0.0037,
+      "2026": 0.0053
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0027,
+     "z": 2.39,
+     "season_z": {
+      "2021": 1.44,
+      "2022": 0.46,
+      "2023": 1.08,
+      "2024": -1.05,
+      "2025": 1.24,
+      "2026": 1.5
+     },
+     "season_pct": {
+      "2021": 0.0042,
+      "2022": 0.0015,
+      "2023": 0.0021,
+      "2024": -0.0008,
+      "2025": 0.0037,
+      "2026": 0.0053
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0008,
+    "z": -0.32,
+    "season_pct": {
+     "2021": 0.0089,
+     "2022": -0.0149,
+     "2023": -0.003,
+     "2024": 0.0041,
+     "2025": 0.0024,
+     "2026": -0.0032
+    },
+    "switch": true
+   },
+   "inputs": [
+    "om_k_imp2"
+   ]
+  },
+  "on wired: drive: team drives in range + stall": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0003,
+     "z": -0.28,
+     "season_z": {
+      "2021": 0.25,
+      "2022": -1.23,
+      "2023": -0.41,
+      "2024": -0.56,
+      "2025": -0.5,
+      "2026": 0.98
+     },
+     "season_pct": {
+      "2021": 0.0009,
+      "2022": -0.003,
+      "2023": -0.0012,
+      "2024": -0.0015,
+      "2025": -0.001,
+      "2026": 0.0035
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0003,
+     "z": -0.28,
+     "season_z": {
+      "2021": 0.25,
+      "2022": -1.23,
+      "2023": -0.41,
+      "2024": -0.56,
+      "2025": -0.5,
+      "2026": 0.98
+     },
+     "season_pct": {
+      "2021": 0.0009,
+      "2022": -0.003,
+      "2023": -0.0012,
+      "2024": -0.0015,
+      "2025": -0.001,
+      "2026": 0.0035
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0006,
+    "z": 0.2,
+    "season_pct": {
+     "2021": 0.0072,
+     "2022": -0.0141,
+     "2023": -0.0017,
+     "2024": 0.003,
+     "2025": 0.0028,
+     "2026": 0.0056
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_r40",
+    "k_stall"
+   ]
+  },
+  "on wired: drive: team expected tries (drives x stall)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0003,
+     "z": -0.46,
+     "season_z": {
+      "2021": 0.12,
+      "2022": -0.22,
+      "2023": -0.36,
+      "2024": -0.11,
+      "2025": -1.31,
+      "2026": -0.49
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0003,
+      "2023": -0.0003,
+      "2024": -0.0001,
+      "2025": -0.0008,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0003,
+     "z": -0.46,
+     "season_z": {
+      "2021": 0.12,
+      "2022": -0.22,
+      "2023": -0.36,
+      "2024": -0.11,
+      "2025": -1.31,
+      "2026": -0.49
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0003,
+      "2023": -0.0003,
+      "2024": -0.0001,
+      "2025": -0.0008,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0006,
+    "z": 0.22,
+    "season_pct": {
+     "2021": 0.0066,
+     "2022": -0.0113,
+     "2023": -0.0009,
+     "2024": 0.0043,
+     "2025": 0.0029,
+     "2026": 0.0013
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_xfga_t"
+   ]
+  },
+  "on wired: drive: expected tries, team x opponent": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0007,
+     "z": -0.6,
+     "season_z": {
+      "2021": 0.2,
+      "2022": -0.54,
+      "2023": -0.4,
+      "2024": -0.97,
+      "2025": -0.21,
+      "2026": -1.27
+     },
+     "season_pct": {
+      "2021": 0.001,
+      "2022": -0.0024,
+      "2023": -0.001,
+      "2024": -0.0005,
+      "2025": -0.0001,
+      "2026": -0.0012
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0007,
+     "z": -0.6,
+     "season_z": {
+      "2021": 0.2,
+      "2022": -0.54,
+      "2023": -0.4,
+      "2024": -0.97,
+      "2025": -0.21,
+      "2026": -1.27
+     },
+     "season_pct": {
+      "2021": 0.001,
+      "2022": -0.0024,
+      "2023": -0.001,
+      "2024": -0.0005,
+      "2025": -0.0001,
+      "2026": -0.0012
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0003,
+    "z": 0.09,
+    "season_pct": {
+     "2021": 0.0072,
+     "2022": -0.0134,
+     "2023": -0.0015,
+     "2024": 0.0039,
+     "2025": 0.0037,
+     "2026": 0.0009
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_xfga"
+   ]
+  },
+  "on wired: drive: expected tries + TD rate": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0018,
+     "z": -1.2,
+     "season_z": {
+      "2021": -0.4,
+      "2022": -0.92,
+      "2023": -0.98,
+      "2024": -0.23,
+      "2025": 0.69,
+      "2026": -1.21
+     },
+     "season_pct": {
+      "2021": -0.0024,
+      "2022": -0.0045,
+      "2023": -0.0032,
+      "2024": -0.0003,
+      "2025": 0.0016,
+      "2026": -0.002
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0018,
+     "z": -1.2,
+     "season_z": {
+      "2021": -0.4,
+      "2022": -0.92,
+      "2023": -0.98,
+      "2024": -0.23,
+      "2025": 0.69,
+      "2026": -1.21
+     },
+     "season_pct": {
+      "2021": -0.0024,
+      "2022": -0.0045,
+      "2023": -0.0032,
+      "2024": -0.0003,
+      "2025": 0.0016,
+      "2026": -0.002
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0008,
+    "z": -0.25,
+    "season_pct": {
+     "2021": 0.0039,
+     "2022": -0.0156,
+     "2023": -0.0038,
+     "2024": 0.0041,
+     "2025": 0.0053,
+     "2026": 0.0002
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_xfga",
+    "k_tdr"
+   ]
+  },
+  "on wired: drive: drives, stall, TD rate (team + opp)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0033,
+     "z": -1.65,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -1.5,
+      "2023": -1.02,
+      "2024": -0.46,
+      "2025": -0.68,
+      "2026": 0.12
+     },
+     "season_pct": {
+      "2021": -0.0032,
+      "2022": -0.0082,
+      "2023": -0.0055,
+      "2024": -0.0019,
+      "2025": -0.0022,
+      "2026": 0.0005
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0033,
+     "z": -1.65,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -1.5,
+      "2023": -1.02,
+      "2024": -0.46,
+      "2025": -0.68,
+      "2026": 0.12
+     },
+     "season_pct": {
+      "2021": -0.0032,
+      "2022": -0.0082,
+      "2023": -0.0055,
+      "2024": -0.0019,
+      "2025": -0.0022,
+      "2026": 0.0005
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0024,
+    "z": -0.69,
+    "season_pct": {
+     "2021": 0.0031,
+     "2022": -0.0193,
+     "2023": -0.006,
+     "2024": 0.0026,
+     "2025": 0.0016,
+     "2026": 0.0026
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_r40",
+    "k_stall",
+    "k_tdr",
+    "k_or40",
+    "k_ostall"
+   ]
+  },
+  "on wired: drive: field-goal tries a game (16, k4)": {
+   "sound": "a kicker's tries are drives that stall in range: his offense's drives reaching the 40 x the share ending in a field-goal try, with what the opponent's defense allows (2020-26 play-by-play)",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.89,
+     "season_z": {
+      "2021": -0.1,
+      "2022": -0.56,
+      "2023": -0.63,
+      "2024": -0.79,
+      "2025": 0.14,
+      "2026": -1.03
+     },
+     "season_pct": {
+      "2021": -0.0003,
+      "2022": -0.0007,
+      "2023": -0.0005,
+      "2024": -0.0007,
+      "2025": 0.0001,
+      "2026": -0.0016
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.89,
+     "season_z": {
+      "2021": -0.1,
+      "2022": -0.56,
+      "2023": -0.63,
+      "2024": -0.79,
+      "2025": 0.14,
+      "2026": -1.03
+     },
+     "season_pct": {
+      "2021": -0.0003,
+      "2022": -0.0007,
+      "2023": -0.0005,
+      "2024": -0.0007,
+      "2025": 0.0001,
+      "2026": -0.0016
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0004,
+    "z": 0.12,
+    "season_pct": {
+     "2021": 0.0059,
+     "2022": -0.0117,
+     "2023": -0.001,
+     "2024": 0.0038,
+     "2025": 0.0038,
+     "2026": 0.0006
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_fga_g"
+   ]
+  },
+  "on wired: mix: team 50+ share": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0002,
+     "z": -0.3,
+     "season_z": {
+      "2021": 0.9,
+      "2022": -1.57,
+      "2023": -0.13,
+      "2024": -0.43,
+      "2025": -0.7,
+      "2026": -0.17
+     },
+     "season_pct": {
+      "2021": 0.002,
+      "2022": -0.0012,
+      "2023": -0.0001,
+      "2024": -0.0004,
+      "2025": -0.001,
+      "2026": -0.0004
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0002,
+     "z": -0.3,
+     "season_z": {
+      "2021": 0.9,
+      "2022": -1.57,
+      "2023": -0.13,
+      "2024": -0.43,
+      "2025": -0.7,
+      "2026": -0.17
+     },
+     "season_pct": {
+      "2021": 0.002,
+      "2022": -0.0012,
+      "2023": -0.0001,
+      "2024": -0.0004,
+      "2025": -0.001,
+      "2026": -0.0004
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0008,
+    "z": 0.28,
+    "season_pct": {
+     "2021": 0.0082,
+     "2022": -0.0123,
+     "2023": -0.0006,
+     "2024": 0.004,
+     "2025": 0.0027,
+     "2026": 0.0018
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_sh50"
+   ]
+  },
+  "on wired: mix: team 40-49 + 50+ shares": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0005,
+     "z": -0.57,
+     "season_z": {
+      "2021": 0.06,
+      "2022": -1.79,
+      "2023": -1.68,
+      "2024": -0.37,
+      "2025": -1.35,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0002,
+      "2022": -0.0025,
+      "2023": -0.0013,
+      "2024": -0.0006,
+      "2025": -0.0019,
+      "2026": 0.0029
+     },
+     "wins_or_ties": 3,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0005,
+     "z": -0.57,
+     "season_z": {
+      "2021": 0.06,
+      "2022": -1.79,
+      "2023": -1.68,
+      "2024": -0.37,
+      "2025": -1.35,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0002,
+      "2022": -0.0025,
+      "2023": -0.0013,
+      "2024": -0.0006,
+      "2025": -0.0019,
+      "2026": 0.0029
+     },
+     "wins_or_ties": 3,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0004,
+    "z": 0.15,
+    "season_pct": {
+     "2021": 0.0064,
+     "2022": -0.0135,
+     "2023": -0.0019,
+     "2024": 0.0038,
+     "2025": 0.0018,
+     "2026": 0.0051
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_sh40",
+    "k_sh50"
+   ]
+  },
+  "on wired: mix: kicker 50+ share (leg)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 0.09,
+     "season_z": {
+      "2021": -0.01,
+      "2022": -0.89,
+      "2023": -0.65,
+      "2024": -2.53,
+      "2025": 0.0,
+      "2026": 0.81
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.0004,
+      "2023": -0.0003,
+      "2024": -0.0008,
+      "2025": 0.0,
+      "2026": 0.0018
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.09,
+     "season_z": {
+      "2021": -0.01,
+      "2022": -0.89,
+      "2023": -0.65,
+      "2024": -2.53,
+      "2025": 0.0,
+      "2026": 0.81
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": -0.0004,
+      "2023": -0.0003,
+      "2024": -0.0008,
+      "2025": 0.0,
+      "2026": 0.0018
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.001,
+    "z": 0.36,
+    "season_pct": {
+     "2021": 0.0062,
+     "2022": -0.0114,
+     "2023": -0.0009,
+     "2024": 0.0036,
+     "2025": 0.0037,
+     "2026": 0.0039
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ksh50"
+   ]
+  },
+  "on wired: mix: 4th-down go rate in range": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -0.64,
+     "season_z": {
+      "2021": 0.3,
+      "2022": -0.12,
+      "2023": -1.85,
+      "2024": -1.29,
+      "2025": 0.14,
+      "2026": -0.31
+     },
+     "season_pct": {
+      "2021": 0.0011,
+      "2022": -0.0003,
+      "2023": -0.0028,
+      "2024": -0.0015,
+      "2025": 0.0004,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -0.64,
+     "season_z": {
+      "2021": 0.3,
+      "2022": -0.12,
+      "2023": -1.85,
+      "2024": -1.29,
+      "2025": 0.14,
+      "2026": -0.31
+     },
+     "season_pct": {
+      "2021": 0.0011,
+      "2022": -0.0003,
+      "2023": -0.0028,
+      "2024": -0.0015,
+      "2025": 0.0004,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0003,
+    "z": 0.11,
+    "season_pct": {
+     "2021": 0.0073,
+     "2022": -0.0113,
+     "2023": -0.0034,
+     "2024": 0.0029,
+     "2025": 0.0041,
+     "2026": 0.0015
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_go",
+    "k_gol"
+   ]
+  },
+  "on wired: mix: long-zone FG rate (coach)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0002,
+     "z": -0.23,
+     "season_z": {
+      "2021": 1.52,
+      "2022": -0.78,
+      "2023": -2.33,
+      "2024": -1.12,
+      "2025": -0.53,
+      "2026": -0.14
+     },
+     "season_pct": {
+      "2021": 0.0044,
+      "2022": -0.0015,
+      "2023": -0.0022,
+      "2024": -0.0007,
+      "2025": -0.0008,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0002,
+     "z": -0.23,
+     "season_z": {
+      "2021": 1.52,
+      "2022": -0.78,
+      "2023": -2.33,
+      "2024": -1.12,
+      "2025": -0.53,
+      "2026": -0.14
+     },
+     "season_pct": {
+      "2021": 0.0044,
+      "2022": -0.0015,
+      "2023": -0.0022,
+      "2024": -0.0007,
+      "2025": -0.0008,
+      "2026": -0.0003
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0008,
+    "z": 0.28,
+    "season_pct": {
+     "2021": 0.0106,
+     "2022": -0.0125,
+     "2023": -0.0028,
+     "2024": 0.0038,
+     "2025": 0.0029,
+     "2026": 0.0019
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_fgl"
+   ]
+  },
+  "on wired: mix: mean try distance": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": -0.0004,
+     "z": -1.25,
+     "season_z": {
+      "2021": -0.7,
+      "2022": 0.17,
+      "2023": -0.23,
+      "2024": -1.55,
+      "2025": -0.94,
+      "2026": -1.01
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": 0.0002,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.0007,
+      "2026": -0.001
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0004,
+     "z": -1.25,
+     "season_z": {
+      "2021": -0.7,
+      "2022": 0.17,
+      "2023": -0.23,
+      "2024": -1.55,
+      "2025": -0.94,
+      "2026": -1.01
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": 0.0002,
+      "2023": -0.0003,
+      "2024": -0.0004,
+      "2025": -0.0007,
+      "2026": -0.001
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0005,
+    "z": 0.19,
+    "season_pct": {
+     "2021": 0.0057,
+     "2022": -0.0108,
+     "2023": -0.0008,
+     "2024": 0.0041,
+     "2025": 0.003,
+     "2026": 0.0012
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_dist"
+   ]
+  },
+  "on wired: mix: points a try (mix x accuracy)": {
+   "sound": "league scoring pays 3/4/5 by distance: the share of 50+ tries (team and kicker leg, coach 4th-down choices) moves points a try",
+   "positions": {
+    "K": {
+     "pct": 0.0001,
+     "z": 0.79,
+     "season_z": {
+      "2021": -0.57,
+      "2022": -0.35,
+      "2023": -0.38,
+      "2024": 1.66,
+      "2025": 1.14,
+      "2026": -0.72
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": 0.0007,
+      "2025": 0.0005,
+      "2026": -0.0002
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0001,
+     "z": 0.79,
+     "season_z": {
+      "2021": -0.57,
+      "2022": -0.35,
+      "2023": -0.38,
+      "2024": 1.66,
+      "2025": 1.14,
+      "2026": -0.72
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0001,
+      "2023": -0.0001,
+      "2024": 0.0007,
+      "2025": 0.0005,
+      "2026": -0.0002
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0011,
+    "z": 0.39,
+    "season_pct": {
+     "2021": 0.0061,
+     "2022": -0.0111,
+     "2023": -0.0007,
+     "2024": 0.0052,
+     "2025": 0.0042,
+     "2026": 0.0019
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ppa"
+   ]
+  },
+  "on wired: weather: wind x team 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0004,
+     "z": -0.55,
+     "season_z": {
+      "2021": 0.11,
+      "2022": -0.41,
+      "2023": -0.7,
+      "2024": -1.77,
+      "2025": -2.2,
+      "2026": -0.37
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0002,
+      "2023": -0.0004,
+      "2024": -0.0009,
+      "2025": -0.0006,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": 0.14,
+      "gain": 0.002
+     }
+    },
+    "ALL": {
+     "pct": -0.0004,
+     "z": -0.55,
+     "season_z": {
+      "2021": 0.11,
+      "2022": -0.41,
+      "2023": -0.7,
+      "2024": -1.77,
+      "2025": -2.2,
+      "2026": -0.37
+     },
+     "season_pct": {
+      "2021": 0.0004,
+      "2022": -0.0002,
+      "2023": -0.0004,
+      "2024": -0.0009,
+      "2025": -0.0006,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.14,
+      "gain": 0.002
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0006,
+    "z": 0.21,
+    "season_pct": {
+     "2021": 0.0066,
+     "2022": -0.0113,
+     "2023": -0.001,
+     "2024": 0.0036,
+     "2025": 0.0032,
+     "2026": 0.0016
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_wind_sh50"
+   ]
+  },
+  "on wired: weather: wind x kicker 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0001,
+     "z": -0.24,
+     "season_z": {
+      "2021": 0.02,
+      "2022": -0.12,
+      "2023": 0.04,
+      "2024": -0.41,
+      "2025": -0.25,
+      "2026": -0.42
+     },
+     "season_pct": {
+      "2021": 0.0,
+      "2022": -0.0001,
+      "2023": 0.0,
+      "2024": -0.0003,
+      "2025": -0.0002,
+      "2026": -0.0002
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 379,
+      "z": -0.19,
+      "gain": -0.0015
+     }
+    },
+    "ALL": {
+     "pct": -0.0001,
+     "z": -0.24,
+     "season_z": {
+      "2021": 0.02,
+      "2022": -0.12,
+      "2023": 0.04,
+      "2024": -0.41,
+      "2025": -0.25,
+      "2026": -0.42
+     },
+     "season_pct": {
+      "2021": 0.0,
+      "2022": -0.0001,
+      "2023": 0.0,
+      "2024": -0.0003,
+      "2025": -0.0002,
+      "2026": -0.0002
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.19,
+      "gain": -0.0015
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0008,
+    "z": 0.3,
+    "season_pct": {
+     "2021": 0.0063,
+     "2022": -0.0111,
+     "2023": -0.0005,
+     "2024": 0.0042,
+     "2025": 0.0036,
+     "2026": 0.0019
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_wind_ksh50"
+   ]
+  },
+  "on wired: weather: cold x 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0006,
+     "z": -1.19,
+     "season_z": {
+      "2021": -0.85,
+      "2022": -0.75,
+      "2023": -0.55,
+      "2024": -0.18,
+      "2025": 0.07,
+      "2026": -0.94
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0018,
+      "2023": -0.0003,
+      "2024": -0.0002,
+      "2025": 0.0,
+      "2026": -0.0001
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -1.22,
+      "gain": -0.0179
+     }
+    },
+    "ALL": {
+     "pct": -0.0006,
+     "z": -1.19,
+     "season_z": {
+      "2021": -0.85,
+      "2022": -0.75,
+      "2023": -0.55,
+      "2024": -0.18,
+      "2025": 0.07,
+      "2026": -0.94
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0018,
+      "2023": -0.0003,
+      "2024": -0.0002,
+      "2025": 0.0,
+      "2026": -0.0001
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -1.22,
+      "gain": -0.0179
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0003,
+    "z": 0.11,
+    "season_pct": {
+     "2021": 0.0046,
+     "2022": -0.0128,
+     "2023": -0.0008,
+     "2024": 0.0042,
+     "2025": 0.0038,
+     "2026": 0.0021
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_cold_sh50"
+   ]
+  },
+  "on wired: weather: dome x 50+ share": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0008,
+     "z": -1.11,
+     "season_z": {
+      "2021": -0.33,
+      "2022": -0.11,
+      "2023": -0.01,
+      "2024": -0.37,
+      "2025": -0.8,
+      "2026": -0.92
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": -0.0001,
+      "2023": -0.0,
+      "2024": -0.0009,
+      "2025": -0.0017,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.11,
+      "gain": 0.0002
+     }
+    },
+    "ALL": {
+     "pct": -0.0008,
+     "z": -1.11,
+     "season_z": {
+      "2021": -0.33,
+      "2022": -0.11,
+      "2023": -0.01,
+      "2024": -0.37,
+      "2025": -0.8,
+      "2026": -0.92
+     },
+     "season_pct": {
+      "2021": -0.0005,
+      "2022": -0.0001,
+      "2023": -0.0,
+      "2024": -0.0009,
+      "2025": -0.0017,
+      "2026": -0.0015
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 0.11,
+      "gain": 0.0002
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0002,
+    "z": 0.07,
+    "season_pct": {
+     "2021": 0.0058,
+     "2022": -0.0111,
+     "2023": -0.0006,
+     "2024": 0.0036,
+     "2025": 0.0021,
+     "2026": 0.0007
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_dome_sh50"
+   ]
+  },
+  "on wired: weather: wind over 10 (hinge)": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": -0.0007,
+     "z": -1.42,
+     "season_z": {
+      "2021": -1.17,
+      "2022": 0.35,
+      "2023": -0.88,
+      "2024": -1.06,
+      "2025": 0.1,
+      "2026": -0.74
+     },
+     "season_pct": {
+      "2021": -0.0027,
+      "2022": 0.0004,
+      "2023": -0.0006,
+      "2024": -0.0007,
+      "2025": 0.0001,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.43,
+      "gain": -0.0033
+     }
+    },
+    "ALL": {
+     "pct": -0.0007,
+     "z": -1.42,
+     "season_z": {
+      "2021": -1.17,
+      "2022": 0.35,
+      "2023": -0.88,
+      "2024": -1.06,
+      "2025": 0.1,
+      "2026": -0.74
+     },
+     "season_pct": {
+      "2021": -0.0027,
+      "2022": 0.0004,
+      "2023": -0.0006,
+      "2024": -0.0007,
+      "2025": 0.0001,
+      "2026": -0.0006
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": -0.43,
+      "gain": -0.0033
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0003,
+    "z": 0.1,
+    "season_pct": {
+     "2021": 0.0035,
+     "2022": -0.0106,
+     "2023": -0.0011,
+     "2024": 0.0038,
+     "2025": 0.0038,
+     "2026": 0.0016
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_wind2"
+   ]
+  },
+  "on wired: weather: wind x points a try": {
+   "sound": "wind and cold shorten range and lower long-try make rates; a dome removes both",
+   "positions": {
+    "K": {
+     "pct": 0.0001,
+     "z": 0.16,
+     "season_z": {
+      "2021": 1.34,
+      "2022": -0.54,
+      "2023": -0.27,
+      "2024": 0.85,
+      "2025": 0.22,
+      "2026": -1.26
+     },
+     "season_pct": {
+      "2021": 0.0034,
+      "2022": -0.0011,
+      "2023": -0.0004,
+      "2024": 0.0016,
+      "2025": 0.0006,
+      "2026": -0.0032
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 1.04,
+      "gain": 0.0162
+     }
+    },
+    "ALL": {
+     "pct": 0.0001,
+     "z": 0.16,
+     "season_z": {
+      "2021": 1.34,
+      "2022": -0.54,
+      "2023": -0.27,
+      "2024": 0.85,
+      "2025": 0.22,
+      "2026": -1.26
+     },
+     "season_pct": {
+      "2021": 0.0034,
+      "2022": -0.0011,
+      "2023": -0.0004,
+      "2024": 0.0016,
+      "2025": 0.0006,
+      "2026": -0.0032
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 379,
+      "z": 1.04,
+      "gain": 0.0162
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0011,
+    "z": 0.38,
+    "season_pct": {
+     "2021": 0.0096,
+     "2022": -0.0121,
+     "2023": -0.0009,
+     "2024": 0.0061,
+     "2025": 0.0043,
+     "2026": -0.001
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_wind_ppa"
+   ]
+  },
+  "on wired: acc: kicker skill (k 20 attempts)": {
+   "sound": "make rates differ by kicker beyond the league curve by distance",
+   "positions": {
+    "K": {
+     "pct": 0.0001,
+     "z": 0.22,
+     "season_z": {
+      "2021": -0.03,
+      "2022": -0.95,
+      "2023": -0.85,
+      "2024": 1.13,
+      "2025": 0.14,
+      "2026": 1.04
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0011,
+      "2023": -0.0008,
+      "2024": 0.0009,
+      "2025": 0.0001,
+      "2026": 0.0015
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0001,
+     "z": 0.22,
+     "season_z": {
+      "2021": -0.03,
+      "2022": -0.95,
+      "2023": -0.85,
+      "2024": 1.13,
+      "2025": 0.14,
+      "2026": 1.04
+     },
+     "season_pct": {
+      "2021": -0.0001,
+      "2022": -0.0011,
+      "2023": -0.0008,
+      "2024": 0.0009,
+      "2025": 0.0001,
+      "2026": 0.0015
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0011,
+    "z": 0.38,
+    "season_pct": {
+     "2021": 0.0062,
+     "2022": -0.0121,
+     "2023": -0.0014,
+     "2024": 0.0054,
+     "2025": 0.0039,
+     "2026": 0.0036
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill"
+   ]
+  },
+  "on wired: acc: skill + attempts": {
+   "sound": "make rates differ by kicker beyond the league curve by distance",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -0.75,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -0.76,
+      "2023": -0.53,
+      "2024": -0.78,
+      "2025": 0.57,
+      "2026": 0.36
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0033,
+      "2023": -0.0018,
+      "2024": -0.001,
+      "2025": 0.0014,
+      "2026": 0.0007
+     },
+     "wins_or_ties": 6,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -0.75,
+     "season_z": {
+      "2021": -0.45,
+      "2022": -0.76,
+      "2023": -0.53,
+      "2024": -0.78,
+      "2025": 0.57,
+      "2026": 0.36
+     },
+     "season_pct": {
+      "2021": -0.0016,
+      "2022": -0.0033,
+      "2023": -0.0018,
+      "2024": -0.001,
+      "2025": 0.0014,
+      "2026": 0.0007
+     },
+     "wins_or_ties": 6,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0001,
+    "z": 0.02,
+    "season_pct": {
+     "2021": 0.0046,
+     "2022": -0.0143,
+     "2023": -0.0024,
+     "2024": 0.0034,
+     "2025": 0.0051,
+     "2026": 0.0029
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_skill",
+    "k_skill_n"
+   ]
+  },
+  "on wired: xp: expected XP points": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -1.04,
+     "season_z": {
+      "2021": -1.15,
+      "2022": -0.32,
+      "2023": 0.66,
+      "2024": -0.97,
+      "2025": -0.12,
+      "2026": -1.82
+     },
+     "season_pct": {
+      "2021": -0.003,
+      "2022": -0.0009,
+      "2023": 0.0019,
+      "2024": -0.0022,
+      "2025": -0.0001,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -1.04,
+     "season_z": {
+      "2021": -1.15,
+      "2022": -0.32,
+      "2023": 0.66,
+      "2024": -0.97,
+      "2025": -0.12,
+      "2026": -1.82
+     },
+     "season_pct": {
+      "2021": -0.003,
+      "2022": -0.0009,
+      "2023": 0.0019,
+      "2024": -0.0022,
+      "2025": -0.0001,
+      "2026": -0.0011
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0,
+    "z": 0.01,
+    "season_pct": {
+     "2021": 0.0033,
+     "2022": -0.0119,
+     "2023": 0.0013,
+     "2024": 0.0023,
+     "2025": 0.0036,
+     "2026": 0.001
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_xxp"
+   ]
+  },
+  "on wired: xp: kicker XP rate": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": -0.0002,
+     "z": -0.25,
+     "season_z": {
+      "2021": -2.1,
+      "2022": -0.17,
+      "2023": -0.88,
+      "2024": 0.24,
+      "2025": 0.61,
+      "2026": 0.22
+     },
+     "season_pct": {
+      "2021": -0.0028,
+      "2022": -0.0001,
+      "2023": -0.0004,
+      "2024": 0.0003,
+      "2025": 0.0009,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0002,
+     "z": -0.25,
+     "season_z": {
+      "2021": -2.1,
+      "2022": -0.17,
+      "2023": -0.88,
+      "2024": 0.24,
+      "2025": 0.61,
+      "2026": 0.22
+     },
+     "season_pct": {
+      "2021": -0.0028,
+      "2022": -0.0001,
+      "2023": -0.0004,
+      "2024": 0.0003,
+      "2025": 0.0009,
+      "2026": 0.0009
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0008,
+    "z": 0.28,
+    "season_pct": {
+     "2021": 0.0035,
+     "2022": -0.0111,
+     "2023": -0.001,
+     "2024": 0.0048,
+     "2025": 0.0046,
+     "2026": 0.003
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_xp"
+   ]
+  },
+  "on wired: xp: two-point rate": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": -0.0008,
+     "z": -1.2,
+     "season_z": {
+      "2021": -1.96,
+      "2022": -0.33,
+      "2023": -0.66,
+      "2024": 2.14,
+      "2025": -0.74,
+      "2026": -1.83
+     },
+     "season_pct": {
+      "2021": -0.0046,
+      "2022": -0.0006,
+      "2023": -0.0008,
+      "2024": 0.0042,
+      "2025": -0.0013,
+      "2026": -0.0022
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0008,
+     "z": -1.2,
+     "season_z": {
+      "2021": -1.96,
+      "2022": -0.33,
+      "2023": -0.66,
+      "2024": 2.14,
+      "2025": -0.74,
+      "2026": -1.83
+     },
+     "season_pct": {
+      "2021": -0.0046,
+      "2022": -0.0006,
+      "2023": -0.0008,
+      "2024": 0.0042,
+      "2025": -0.0013,
+      "2026": -0.0022
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0001,
+    "z": 0.04,
+    "season_pct": {
+     "2021": 0.0017,
+     "2022": -0.0116,
+     "2023": -0.0014,
+     "2024": 0.0086,
+     "2025": 0.0024,
+     "2026": 0.0
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_two"
+   ]
+  },
+  "on wired: xp: implied squared": {
+   "sound": "extra points are about a third of kicker points: expected TDs x his XP rate x (1 - two-point tries)",
+   "positions": {
+    "K": {
+     "pct": 0.0,
+     "z": 0.91,
+     "season_z": {
+      "2021": 0.84,
+      "2022": 0.03,
+      "2023": 0.09,
+      "2024": -1.05,
+      "2025": 0.56,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0002,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.91,
+     "season_z": {
+      "2021": 0.84,
+      "2022": 0.03,
+      "2023": 0.09,
+      "2024": -1.05,
+      "2025": 0.56,
+      "2026": 0.97
+     },
+     "season_pct": {
+      "2021": 0.0002,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0001
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.001,
+    "z": 0.36,
+    "season_pct": {
+     "2021": 0.0064,
+     "2022": -0.011,
+     "2023": -0.0006,
+     "2024": 0.0044,
+     "2025": 0.0038,
+     "2026": 0.0022
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_imp2"
+   ]
+  },
+  "on wired: opp: opp drives in range allowed + stall allowed": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.0018,
+     "z": -1.27,
+     "season_z": {
+      "2021": 0.19,
+      "2022": -0.84,
+      "2023": -0.67,
+      "2024": -0.32,
+      "2025": -1.09,
+      "2026": -1.26
+     },
+     "season_pct": {
+      "2021": 0.0009,
+      "2022": -0.0035,
+      "2023": -0.0029,
+      "2024": -0.0008,
+      "2025": -0.0021,
+      "2026": -0.0023
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0018,
+     "z": -1.27,
+     "season_z": {
+      "2021": 0.19,
+      "2022": -0.84,
+      "2023": -0.67,
+      "2024": -0.32,
+      "2025": -1.09,
+      "2026": -1.26
+     },
+     "season_pct": {
+      "2021": 0.0009,
+      "2022": -0.0035,
+      "2023": -0.0029,
+      "2024": -0.0008,
+      "2025": -0.0021,
+      "2026": -0.0023
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0008,
+    "z": -0.25,
+    "season_pct": {
+     "2021": 0.0071,
+     "2022": -0.0146,
+     "2023": -0.0034,
+     "2024": 0.0037,
+     "2025": 0.0016,
+     "2026": -0.0001
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_or40",
+    "k_ostall"
+   ]
+  },
+  "on wired: opp: opp stall allowed": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.0012,
+     "z": -1.1,
+     "season_z": {
+      "2021": 0.02,
+      "2022": -0.39,
+      "2023": -0.4,
+      "2024": -0.63,
+      "2025": -0.72,
+      "2026": -1.72
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": -0.0015,
+      "2023": -0.0017,
+      "2024": -0.001,
+      "2025": -0.001,
+      "2026": -0.0023
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0012,
+     "z": -1.1,
+     "season_z": {
+      "2021": 0.02,
+      "2022": -0.39,
+      "2023": -0.4,
+      "2024": -0.63,
+      "2025": -0.72,
+      "2026": -1.72
+     },
+     "season_pct": {
+      "2021": 0.0001,
+      "2022": -0.0015,
+      "2023": -0.0017,
+      "2024": -0.001,
+      "2025": -0.001,
+      "2026": -0.0023
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0003,
+    "z": -0.09,
+    "season_pct": {
+     "2021": 0.0063,
+     "2022": -0.0125,
+     "2023": -0.0023,
+     "2024": 0.0035,
+     "2025": 0.0028,
+     "2026": -0.0001
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ostall"
+   ]
+  },
+  "on wired: opp: opp TD rate allowed in range": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.0003,
+     "z": -0.21,
+     "season_z": {
+      "2021": 0.28,
+      "2022": 0.47,
+      "2023": -0.83,
+      "2024": -1.1,
+      "2025": -0.15,
+      "2026": -0.7
+     },
+     "season_pct": {
+      "2021": 0.0012,
+      "2022": 0.0026,
+      "2023": -0.003,
+      "2024": -0.0016,
+      "2025": -0.0001,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.0003,
+     "z": -0.21,
+     "season_z": {
+      "2021": 0.28,
+      "2022": 0.47,
+      "2023": -0.83,
+      "2024": -1.1,
+      "2025": -0.15,
+      "2026": -0.7
+     },
+     "season_pct": {
+      "2021": 0.0012,
+      "2022": 0.0026,
+      "2023": -0.003,
+      "2024": -0.0016,
+      "2025": -0.0001,
+      "2026": -0.0008
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": 0.0007,
+    "z": 0.22,
+    "season_pct": {
+     "2021": 0.0074,
+     "2022": -0.0084,
+     "2023": -0.0035,
+     "2024": 0.0029,
+     "2025": 0.0036,
+     "2026": 0.0014
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_otdr"
+   ]
+  },
+  "on wired: opp: opp FG tries allowed a game": {
+   "sound": "the opponent's red-zone defense decides whether a drive in range ends in a TD or a field goal",
+   "positions": {
+    "K": {
+     "pct": -0.001,
+     "z": -0.87,
+     "season_z": {
+      "2021": 0.42,
+      "2022": -0.33,
+      "2023": -0.64,
+      "2024": -1.05,
+      "2025": -0.82,
+      "2026": -1.51
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": -0.0014,
+      "2023": -0.0023,
+      "2024": -0.0008,
+      "2025": -0.0005,
+      "2026": -0.0027
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    },
+    "ALL": {
+     "pct": -0.001,
+     "z": -0.87,
+     "season_z": {
+      "2021": 0.42,
+      "2022": -0.33,
+      "2023": -0.64,
+      "2024": -1.05,
+      "2025": -0.82,
+      "2026": -1.51
+     },
+     "season_pct": {
+      "2021": 0.0016,
+      "2022": -0.0014,
+      "2023": -0.0023,
+      "2024": -0.0008,
+      "2025": -0.0005,
+      "2026": -0.0027
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": null
+    }
+   },
+   "vs_live": {
+    "pct": -0.0001,
+    "z": -0.02,
+    "season_pct": {
+     "2021": 0.0078,
+     "2022": -0.0125,
+     "2023": -0.0029,
+     "2024": 0.0036,
+     "2025": 0.0033,
+     "2026": -0.0005
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_ofga_g"
+   ]
+  },
+  "on wired: new: games kicked": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0016,
+     "z": -1.13,
+     "season_z": {
+      "2021": -0.11,
+      "2022": -0.77,
+      "2023": 0.05,
+      "2024": -1.45,
+      "2025": 0.14,
+      "2026": -1.63
+     },
+     "season_pct": {
+      "2021": -0.0004,
+      "2022": -0.0037,
+      "2023": 0.0002,
+      "2024": -0.0036,
+      "2025": 0.0004,
+      "2026": -0.0024
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": 0.18,
+      "gain": 0.0046
+     }
+    },
+    "ALL": {
+     "pct": -0.0016,
+     "z": -1.13,
+     "season_z": {
+      "2021": -0.11,
+      "2022": -0.77,
+      "2023": 0.05,
+      "2024": -1.45,
+      "2025": 0.14,
+      "2026": -1.63
+     },
+     "season_pct": {
+      "2021": -0.0004,
+      "2022": -0.0037,
+      "2023": 0.0002,
+      "2024": -0.0036,
+      "2025": 0.0004,
+      "2026": -0.0024
+     },
+     "wins_or_ties": 4,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": 0.18,
+      "gain": 0.0046
+     }
+    }
+   },
+   "vs_live": {
+    "pct": -0.0006,
+    "z": -0.22,
+    "season_pct": {
+     "2021": 0.0058,
+     "2022": -0.0148,
+     "2023": -0.0004,
+     "2024": 0.0009,
+     "2025": 0.0041,
+     "2026": -0.0003
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_games"
+   ]
+  },
+  "on wired: new: new to the league": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0,
+     "z": -0.71,
+     "season_z": {
+      "2021": -0.48,
+      "2022": 1.0,
+      "2023": -0.62,
+      "2024": -1.24,
+      "2025": 0.01,
+      "2026": -0.03
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": 0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": true,
+     "path": "sound",
+     "subset": {
+      "n": 205,
+      "z": -0.36,
+      "gain": -0.0001
+     }
+    },
+    "ALL": {
+     "pct": -0.0,
+     "z": -0.71,
+     "season_z": {
+      "2021": -0.48,
+      "2022": 1.0,
+      "2023": -0.62,
+      "2024": -1.24,
+      "2025": 0.01,
+      "2026": -0.03
+     },
+     "season_pct": {
+      "2021": -0.0,
+      "2022": 0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": -0.0
+     },
+     "wins_or_ties": 5,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -0.36,
+      "gain": -0.0001
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.001,
+    "z": 0.35,
+    "season_pct": {
+     "2021": 0.0062,
+     "2022": -0.011,
+     "2023": -0.0006,
+     "2024": 0.0044,
+     "2025": 0.0037,
+     "2026": 0.0022
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_new"
+   ]
+  },
+  "on wired: new: first game for team": {
+   "sound": "a kicker new to his team or with few games has little history behind his residual",
+   "positions": {
+    "K": {
+     "pct": -0.0009,
+     "z": -1.7,
+     "season_z": {
+      "2021": -1.21,
+      "2022": -2.62,
+      "2023": -1.81,
+      "2024": -0.28,
+      "2025": 0.37,
+      "2026": -0.62
+     },
+     "season_pct": {
+      "2021": -0.0027,
+      "2022": -0.0012,
+      "2023": -0.0014,
+      "2024": -0.0003,
+      "2025": 0.0006,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 3,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -2.02,
+      "gain": -0.0332
+     }
+    },
+    "ALL": {
+     "pct": -0.0009,
+     "z": -1.7,
+     "season_z": {
+      "2021": -1.21,
+      "2022": -2.62,
+      "2023": -1.81,
+      "2024": -0.28,
+      "2025": 0.37,
+      "2026": -0.62
+     },
+     "season_pct": {
+      "2021": -0.0027,
+      "2022": -0.0012,
+      "2023": -0.0014,
+      "2024": -0.0003,
+      "2025": 0.0006,
+      "2026": -0.0005
+     },
+     "wins_or_ties": 3,
+     "adopt": false,
+     "path": null,
+     "subset": {
+      "n": 205,
+      "z": -2.02,
+      "gain": -0.0332
+     }
+    }
+   },
+   "vs_live": {
+    "pct": 0.0,
+    "z": 0.01,
+    "season_pct": {
+     "2021": 0.0035,
+     "2022": -0.0122,
+     "2023": -0.002,
+     "2024": 0.0041,
+     "2025": 0.0043,
+     "2026": 0.0017
+    },
+    "switch": true
+   },
+   "inputs": [
+    "k_first"
+   ]
+  }
+ },
+ "_doc": "Research, Dec 2026: closing own_model's kicker gap to the matrix (offline; numpy).",
+ "wired_vs_live_table": "--- live -> wired (% of MAE, + = second better)\nK    21: +0.6 22: -1.1 23: -0.1 24: +0.4 25: +0.4 26: +0.2 | pooled +0.10% z 0.35  (3.7107 -> 3.7072)\nALL  21: +0.6 22: -1.1 23: -0.1 24: +0.4 25: +0.4 26: +0.2 | pooled +0.10% z 0.35  (3.7107 -> 3.7072)",
+ "wired_slices": {
+  "kicker skill: low": {
+   "n": 855,
+   "mae_a": 3.6222,
+   "mae_b": 3.6,
+   "gain": 0.0222,
+   "se": 0.0127,
+   "z": 1.75,
+   "pct": 0.0061
+  },
+  "kicker skill: mid": {
+   "n": 855,
+   "mae_a": 3.7488,
+   "mae_b": 3.744,
+   "gain": 0.0048,
+   "se": 0.0087,
+   "z": 0.55,
+   "pct": 0.0013
+  },
+  "kicker skill: high": {
+   "n": 855,
+   "mae_a": 3.7646,
+   "mae_b": 3.7475,
+   "gain": 0.0171,
+   "se": 0.0103,
+   "z": 1.66,
+   "pct": 0.0045
+  },
+  "implied: low": {
+   "n": 876,
+   "mae_a": 3.7909,
+   "mae_b": 3.7642,
+   "gain": 0.0267,
+   "se": 0.0124,
+   "z": 2.16,
+   "pct": 0.0071
+  },
+  "implied: mid": {
+   "n": 841,
+   "mae_a": 3.7485,
+   "mae_b": 3.741,
+   "gain": 0.0075,
+   "se": 0.0091,
+   "z": 0.82,
+   "pct": 0.002
+  },
+  "implied: high": {
+   "n": 848,
+   "mae_a": 3.5939,
+   "mae_b": 3.5845,
+   "gain": 0.0094,
+   "se": 0.0106,
+   "z": 0.89,
+   "pct": 0.0026
+  }
+ },
+ "full": {
+  "before_to_wired": {
+   "pooled": {
+    "gain": 0.0165,
+    "se": 0.0065,
+    "z": 2.53,
+    "pct": 0.0044,
+    "mae_a": 3.7237,
+    "mae_b": 3.7072,
+    "n": 2565,
+    "seasons": 6
+   },
+   "adopt": true,
+   "path": "sound",
+   "two_se": [
+    "pooled gain under 0.5% of the error (0.44%)"
+   ],
+   "wins_or_ties": 6,
+   "seasons": {
+    "2021": {
+     "pct": 0.0015,
+     "z": 0.32
+    },
+    "2022": {
+     "pct": 0.0054,
+     "z": 1.17
+    },
+    "2023": {
+     "pct": 0.0046,
+     "z": 1.56
+    },
+    "2024": {
+     "pct": -0.0005,
+     "z": -0.14
+    },
+    "2025": {
+     "pct": 0.005,
+     "z": 1.08
+    },
+    "2026": {
+     "pct": 0.0105,
+     "z": 2.03
+    }
+   }
+  },
+  "before_vs_live": {
+   "pct": -0.0035,
+   "z": -1.49,
+   "season_pct": {
+    "2021": 0.0047,
+    "2022": -0.0165,
+    "2023": -0.0052,
+    "2024": 0.0049,
+    "2025": -0.0012,
+    "2026": -0.0085
+   },
+   "switch": false
+  },
+  "wired_vs_live": {
+   "pct": 0.001,
+   "z": 0.35,
+   "season_pct": {
+    "2021": 0.0062,
+    "2022": -0.011,
+    "2023": -0.0006,
+    "2024": 0.0045,
+    "2025": 0.0037,
+    "2026": 0.0022
+   },
+   "switch": true
+  },
+  "switch_verdict": {
+   "switch": true,
+   "reasons": [],
+   "wins_or_ties": 5
+  },
+  "weeks_current": {
+   "2": {
+    "n": 29,
+    "gain": 0.0034,
+    "pct": 0.0009
+   },
+   "3": {
+    "n": 29,
+    "gain": 0.0742,
+    "pct": 0.0174
+   },
+   "4": {
+    "n": 29,
+    "gain": 0.0803,
+    "pct": 0.0213
+   },
+   "5": {
+    "n": 27,
+    "gain": 0.0011,
+    "pct": 0.0003
+   },
+   "6": {
+    "n": 24,
+    "gain": 0.0378,
+    "pct": 0.0083
+   },
+   "7": {
+    "n": 24,
+    "gain": 0.06,
+    "pct": 0.0182
+   },
+   "8": {
+    "n": 26,
+    "gain": -0.0416,
+    "pct": -0.0118
+   },
+   "9": {
+    "n": 26,
+    "gain": 0.1149,
+    "pct": 0.03
+   },
+   "10": {
+    "n": 24,
+    "gain": 0.0474,
+    "pct": 0.013
+   },
+   "11": {
+    "n": 22,
+    "gain": 0.0274,
+    "pct": 0.0077
+   }
+  },
+  "weights": {
+   "model": 0.088,
+   "implied": 2.728,
+   "dome": 0.119,
+   "wind": -0.152,
+   "cold": -0.228,
+   "om_k_imp2": -2.292,
+   "om_k_ppa": 0.46
+  },
+  "weights_sd": {
+   "model": 1.042,
+   "implied": 3.838,
+   "dome": 0.465,
+   "wind": 4.908,
+   "cold": 0.166,
+   "om_k_imp2": 173.182,
+   "om_k_ppa": 0.16
+  },
+  "under_share": 0.519,
+  "ppa_mean": 2.968,
+  "ppa_sd": 0.154
+ },
+ "own_vs_live_after": {
+  "pct": 0.001,
+  "z": 0.35,
+  "season_pct": {
+   "2021": 0.0062,
+   "2022": -0.011,
+   "2023": -0.0006,
+   "2024": 0.0045,
+   "2025": 0.0037,
+   "2026": 0.0022
+  },
+  "switch": true
+ },
+ "own_vs_live": {
+  "pct": -0.0035,
+  "z": -1.49,
+  "season_pct": {
+   "2021": 0.0047,
+   "2022": -0.0165,
+   "2023": -0.0052,
+   "2024": 0.0049,
+   "2025": -0.0012,
+   "2026": -0.0085
+  },
+  "switch": false
+ },
+ "decomp_after": {
+  "total": {
+   "n": 2565,
+   "mae_a": 3.7003,
+   "mae_b": 3.6972,
+   "gain": 0.0031,
+   "se": 0.0101,
+   "z": 0.31,
+   "pct": 0.0008
+  },
+  "slices": {
+   "implied": {
+    "low (cut 20.50/24.00)": {
+     "n": 876,
+     "mae_a": 3.7802,
+     "mae_b": 3.7642,
+     "gain": 0.016,
+     "se": 0.018,
+     "z": 0.89,
+     "pct": 0.0042,
+     "share_of_gap": 1.772,
+     "bias_own": -0.177,
+     "bias_live": -0.051
+    },
+    "mid": {
+     "n": 841,
+     "mae_a": 3.7434,
+     "mae_b": 3.741,
+     "gain": 0.0024,
+     "se": 0.0154,
+     "z": 0.16,
+     "pct": 0.0006,
+     "share_of_gap": 0.257,
+     "bias_own": -0.039,
+     "bias_live": -0.113
+    },
+    "high": {
+     "n": 848,
+     "mae_a": 3.5749,
+     "mae_b": 3.5845,
+     "gain": -0.0096,
+     "se": 0.0195,
+     "z": -0.49,
+     "pct": -0.0027,
+     "share_of_gap": -1.029,
+     "bias_own": -0.198,
+     "bias_live": -0.083
+    }
+   },
+   "total": {
+    "low (cut -1.17/2.50)": {
+     "n": 855,
+     "mae_a": 3.7216,
+     "mae_b": 3.7119,
+     "gain": 0.0097,
+     "se": 0.0169,
+     "z": 0.57,
+     "pct": 0.0026,
+     "share_of_gap": 1.049,
+     "bias_own": -0.429,
+     "bias_live": -0.358
+    },
+    "mid": {
+     "n": 922,
+     "mae_a": 3.7325,
+     "mae_b": 3.711,
+     "gain": 0.0215,
+     "se": 0.0154,
+     "z": 1.4,
+     "pct": 0.0058,
+     "share_of_gap": 2.504,
+     "bias_own": -0.161,
+     "bias_live": -0.121
+    },
+    "high": {
+     "n": 788,
+     "mae_a": 3.6394,
+     "mae_b": 3.6651,
+     "gain": -0.0256,
+     "se": 0.0204,
+     "z": -1.26,
+     "pct": -0.007,
+     "share_of_gap": -2.553,
+     "bias_own": 0.203,
+     "bias_live": 0.264
+    }
+   },
+   "kicker skill": {
+    "low (cut -0.03/0.22)": {
+     "n": 855,
+     "mae_a": 3.5876,
+     "mae_b": 3.6,
+     "gain": -0.0124,
+     "se": 0.0209,
+     "z": -0.59,
+     "pct": -0.0035,
+     "share_of_gap": -1.345,
+     "bias_own": -0.064,
+     "bias_live": 0.114
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.744,
+     "mae_b": 3.744,
+     "gain": 0.0,
+     "se": 0.0156,
+     "z": 0.0,
+     "pct": 0.0,
+     "share_of_gap": 0.003,
+     "bias_own": -0.04,
+     "bias_live": -0.018
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7692,
+     "mae_b": 3.7475,
+     "gain": 0.0217,
+     "se": 0.0156,
+     "z": 1.39,
+     "pct": 0.0057,
+     "share_of_gap": 2.342,
+     "bias_own": -0.312,
+     "bias_live": -0.342
+    }
+   },
+   "kicker 50+ share (leg)": {
+    "low (cut 0.17/0.24)": {
+     "n": 855,
+     "mae_a": 3.6373,
+     "mae_b": 3.6495,
+     "gain": -0.0122,
+     "se": 0.0221,
+     "z": -0.55,
+     "pct": -0.0033,
+     "share_of_gap": -1.317,
+     "bias_own": -0.035,
+     "bias_live": 0.048
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6633,
+     "mae_b": 3.6726,
+     "gain": -0.0093,
+     "se": 0.0159,
+     "z": -0.58,
+     "pct": -0.0025,
+     "share_of_gap": -1.003,
+     "bias_own": -0.088,
+     "bias_live": -0.01
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.8002,
+     "mae_b": 3.7695,
+     "gain": 0.0307,
+     "se": 0.0141,
+     "z": 2.18,
+     "pct": 0.0081,
+     "share_of_gap": 3.319,
+     "bias_own": -0.292,
+     "bias_live": -0.283
+    }
+   },
+   "team 50+ share": {
+    "low (cut 0.19/0.25)": {
+     "n": 855,
+     "mae_a": 3.6082,
+     "mae_b": 3.6205,
+     "gain": -0.0123,
+     "se": 0.0206,
+     "z": -0.6,
+     "pct": -0.0034,
+     "share_of_gap": -1.33,
+     "bias_own": 0.076,
+     "bias_live": 0.169
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.589,
+     "mae_b": 3.5782,
+     "gain": 0.0108,
+     "se": 0.0167,
+     "z": 0.65,
+     "pct": 0.003,
+     "share_of_gap": 1.166,
+     "bias_own": -0.236,
+     "bias_live": -0.165
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.9037,
+     "mae_b": 3.8929,
+     "gain": 0.0108,
+     "se": 0.0146,
+     "z": 0.74,
+     "pct": 0.0028,
+     "share_of_gap": 1.164,
+     "bias_own": -0.255,
+     "bias_live": -0.251
+    }
+   },
+   "team stall rate (FG/drive in range)": {
+    "low (cut 0.35/0.39)": {
+     "n": 855,
+     "mae_a": 3.6733,
+     "mae_b": 3.6981,
+     "gain": -0.0248,
+     "se": 0.0203,
+     "z": -1.22,
+     "pct": -0.0068,
+     "share_of_gap": -2.684,
+     "bias_own": -0.107,
+     "bias_live": -0.087
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6452,
+     "mae_b": 3.6242,
+     "gain": 0.0211,
+     "se": 0.0159,
+     "z": 1.33,
+     "pct": 0.0058,
+     "share_of_gap": 2.278,
+     "bias_own": -0.288,
+     "bias_live": -0.199
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7823,
+     "mae_b": 3.7693,
+     "gain": 0.013,
+     "se": 0.0166,
+     "z": 0.78,
+     "pct": 0.0034,
+     "share_of_gap": 1.406,
+     "bias_own": -0.021,
+     "bias_live": 0.041
+    }
+   },
+   "team TD rate in range": {
+    "low (cut 0.39/0.44)": {
+     "n": 855,
+     "mae_a": 3.786,
+     "mae_b": 3.7757,
+     "gain": 0.0103,
+     "se": 0.016,
+     "z": 0.65,
+     "pct": 0.0027,
+     "share_of_gap": 1.115,
+     "bias_own": -0.098,
+     "bias_live": -0.032
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6325,
+     "mae_b": 3.6331,
+     "gain": -0.0006,
+     "se": 0.0173,
+     "z": -0.04,
+     "pct": -0.0002,
+     "share_of_gap": -0.07,
+     "bias_own": -0.133,
+     "bias_live": -0.098
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.6824,
+     "mae_b": 3.6828,
+     "gain": -0.0004,
+     "se": 0.019,
+     "z": -0.02,
+     "pct": -0.0001,
+     "share_of_gap": -0.046,
+     "bias_own": -0.185,
+     "bias_live": -0.116
+    }
+   },
+   "team drives in range/g": {
+    "low (cut 5.11/5.52)": {
+     "n": 856,
+     "mae_a": 3.7932,
+     "mae_b": 3.7779,
+     "gain": 0.0152,
+     "se": 0.0165,
+     "z": 0.92,
+     "pct": 0.004,
+     "share_of_gap": 1.648,
+     "bias_own": -0.324,
+     "bias_live": -0.32
+    },
+    "mid": {
+     "n": 854,
+     "mae_a": 3.7602,
+     "mae_b": 3.7619,
+     "gain": -0.0017,
+     "se": 0.0157,
+     "z": -0.11,
+     "pct": -0.0004,
+     "share_of_gap": -0.179,
+     "bias_own": -0.049,
+     "bias_live": -0.017
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.5474,
+     "mae_b": 3.5517,
+     "gain": -0.0043,
+     "se": 0.0208,
+     "z": -0.21,
+     "pct": -0.0012,
+     "share_of_gap": -0.469,
+     "bias_own": -0.043,
+     "bias_live": 0.092
+    }
+   },
+   "opp stall rate allowed": {
+    "low (cut 0.34/0.38)": {
+     "n": 855,
+     "mae_a": 3.5498,
+     "mae_b": 3.5451,
+     "gain": 0.0047,
+     "se": 0.0206,
+     "z": 0.23,
+     "pct": 0.0013,
+     "share_of_gap": 0.504,
+     "bias_own": -0.081,
+     "bias_live": 0.011
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.8288,
+     "mae_b": 3.8303,
+     "gain": -0.0016,
+     "se": 0.0171,
+     "z": -0.09,
+     "pct": -0.0004,
+     "share_of_gap": -0.168,
+     "bias_own": -0.154,
+     "bias_live": -0.114
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7222,
+     "mae_b": 3.7161,
+     "gain": 0.0061,
+     "se": 0.0151,
+     "z": 0.41,
+     "pct": 0.0017,
+     "share_of_gap": 0.664,
+     "bias_own": -0.181,
+     "bias_live": -0.142
+    }
+   },
+   "opp drives in range allowed/g": {
+    "low (cut 5.14/5.47)": {
+     "n": 856,
+     "mae_a": 3.7573,
+     "mae_b": 3.7463,
+     "gain": 0.011,
+     "se": 0.0169,
+     "z": 0.65,
+     "pct": 0.0029,
+     "share_of_gap": 1.194,
+     "bias_own": -0.142,
+     "bias_live": -0.065
+    },
+    "mid": {
+     "n": 854,
+     "mae_a": 3.7217,
+     "mae_b": 3.7126,
+     "gain": 0.0091,
+     "se": 0.0176,
+     "z": 0.52,
+     "pct": 0.0024,
+     "share_of_gap": 0.984,
+     "bias_own": -0.049,
+     "bias_live": 0.001
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.6217,
+     "mae_b": 3.6326,
+     "gain": -0.0109,
+     "se": 0.019,
+     "z": -0.57,
+     "pct": -0.003,
+     "share_of_gap": -1.177,
+     "bias_own": -0.225,
+     "bias_live": -0.182
+    }
+   },
+   "own projection": {
+    "low (cut 7.47/8.10)": {
+     "n": 855,
+     "mae_a": 3.6906,
+     "mae_b": 3.6966,
+     "gain": -0.006,
+     "se": 0.0212,
+     "z": -0.28,
+     "pct": -0.0016,
+     "share_of_gap": -0.649,
+     "bias_own": -0.328,
+     "bias_live": -0.141
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.6118,
+     "mae_b": 3.6156,
+     "gain": -0.0038,
+     "se": 0.0153,
+     "z": -0.25,
+     "pct": -0.001,
+     "share_of_gap": -0.408,
+     "bias_own": -0.04,
+     "bias_live": -0.035
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.7985,
+     "mae_b": 3.7794,
+     "gain": 0.019,
+     "se": 0.0146,
+     "z": 1.3,
+     "pct": 0.005,
+     "share_of_gap": 2.057,
+     "bias_own": -0.047,
+     "bias_live": -0.07
+    }
+   },
+   "live - own": {
+    "low (cut -0.13/0.21)": {
+     "n": 855,
+     "mae_a": 3.6953,
+     "mae_b": 3.7505,
+     "gain": -0.0552,
+     "se": 0.0202,
+     "z": -2.74,
+     "pct": -0.0149,
+     "share_of_gap": -5.974,
+     "bias_own": 0.1,
+     "bias_live": -0.339
+    },
+    "mid": {
+     "n": 855,
+     "mae_a": 3.8142,
+     "mae_b": 3.8119,
+     "gain": 0.0024,
+     "se": 0.0035,
+     "z": 0.67,
+     "pct": 0.0006,
+     "share_of_gap": 0.257,
+     "bias_own": -0.361,
+     "bias_live": -0.324
+    },
+    "high": {
+     "n": 855,
+     "mae_a": 3.5913,
+     "mae_b": 3.5292,
+     "gain": 0.0621,
+     "se": 0.0216,
+     "z": 2.87,
+     "pct": 0.0173,
+     "share_of_gap": 6.716,
+     "bias_own": -0.155,
+     "bias_live": 0.418
+    }
+   },
+   "dome": {
+    "dome": {
+     "n": 798,
+     "mae_a": 3.9421,
+     "mae_b": 3.9292,
+     "gain": 0.0129,
+     "se": 0.0169,
+     "z": 0.76,
+     "pct": 0.0033,
+     "share_of_gap": 1.299,
+     "bias_own": -0.037,
+     "bias_live": 0.005
+    },
+    "outdoor": {
+     "n": 1767,
+     "mae_a": 3.5911,
+     "mae_b": 3.5924,
+     "gain": -0.0013,
+     "se": 0.0125,
+     "z": -0.11,
+     "pct": -0.0004,
+     "share_of_gap": -0.299,
+     "bias_own": -0.185,
+     "bias_live": -0.121
+    }
+   },
+   "weather": {
+    "wind 15+": {
+     "n": 140,
+     "mae_a": 3.4066,
+     "mae_b": 3.3253,
+     "gain": 0.0813,
+     "se": 0.0495,
+     "z": 1.64,
+     "pct": 0.0239,
+     "share_of_gap": 1.439,
+     "bias_own": -0.301,
+     "bias_live": -0.086
+    },
+    "wind 10-14": {
+     "n": 324,
+     "mae_a": 3.78,
+     "mae_b": 3.758,
+     "gain": 0.022,
+     "se": 0.0297,
+     "z": 0.74,
+     "pct": 0.0058,
+     "share_of_gap": 0.904,
+     "bias_own": -0.074,
+     "bias_live": 0.066
+    },
+    "wind < 10": {
+     "n": 2101,
+     "mae_a": 3.7075,
+     "mae_b": 3.7126,
+     "gain": -0.0051,
+     "se": 0.0109,
+     "z": -0.46,
+     "pct": -0.0014,
+     "share_of_gap": -1.343,
+     "bias_own": -0.138,
+     "bias_live": -0.104
+    },
+    "freezing": {
+     "n": 76,
+     "mae_a": 3.272,
+     "mae_b": 3.3515,
+     "gain": -0.0796,
+     "se": 0.0854,
+     "z": -0.93,
+     "pct": -0.0243,
+     "share_of_gap": -0.765,
+     "bias_own": 0.554,
+     "bias_live": 0.817
+    }
+   },
+   "script": {
+    "favoured by 7+": {
+     "n": 367,
+     "mae_a": 3.5391,
+     "mae_b": 3.5103,
+     "gain": 0.0288,
+     "se": 0.0309,
+     "z": 0.93,
+     "pct": 0.0082,
+     "share_of_gap": 1.339,
+     "bias_own": -0.423,
+     "bias_live": -0.206
+    },
+    "favoured by 0.5-6.5": {
+     "n": 921,
+     "mae_a": 3.6789,
+     "mae_b": 3.684,
+     "gain": -0.0052,
+     "se": 0.0153,
+     "z": -0.34,
+     "pct": -0.0014,
+     "share_of_gap": -0.602,
+     "bias_own": -0.179,
+     "bias_live": -0.196
+    },
+    "underdog or pick": {
+     "n": 1277,
+     "mae_a": 3.762,
+     "mae_b": 3.7604,
+     "gain": 0.0016,
+     "se": 0.0148,
+     "z": 0.11,
+     "pct": 0.0004,
+     "share_of_gap": 0.263,
+     "bias_own": -0.028,
+     "bias_live": 0.036
+    }
+   },
+   "kicker": {
+    "first game for his team": {
+     "n": 105,
+     "mae_a": 3.5646,
+     "mae_b": 3.6729,
+     "gain": -0.1083,
+     "se": 0.0849,
+     "z": -1.28,
+     "pct": -0.0304,
+     "share_of_gap": -1.438,
+     "bias_own": -0.247,
+     "bias_live": -0.391
+    },
+    "< 8 games kicked (3 seasons)": {
+     "n": 205,
+     "mae_a": 3.6653,
+     "mae_b": 3.6853,
+     "gain": -0.02,
+     "se": 0.0399,
+     "z": -0.5,
+     "pct": -0.0055,
+     "share_of_gap": -0.518,
+     "bias_own": 0.293,
+     "bias_live": 0.163
+    },
+    "8+ games kicked": {
+     "n": 2360,
+     "mae_a": 3.7033,
+     "mae_b": 3.6982,
+     "gain": 0.0051,
+     "se": 0.0103,
+     "z": 0.49,
+     "pct": 0.0014,
+     "share_of_gap": 1.518,
+     "bias_own": -0.176,
+     "bias_live": -0.103
+    }
+   },
+   "week": {
+    "weeks 2-4": {
+     "n": 550,
+     "mae_a": 3.7198,
+     "mae_b": 3.7165,
+     "gain": 0.0034,
+     "se": 0.0198,
+     "z": 0.17,
+     "pct": 0.0009,
+     "share_of_gap": 0.234,
+     "bias_own": -0.272,
+     "bias_live": -0.23
+    },
+    "weeks 5-9": {
+     "n": 822,
+     "mae_a": 3.7123,
+     "mae_b": 3.6987,
+     "gain": 0.0136,
+     "se": 0.0176,
+     "z": 0.77,
+     "pct": 0.0037,
+     "share_of_gap": 1.413,
+     "bias_own": 0.033,
+     "bias_live": 0.072
+    },
+    "weeks 10-14": {
+     "n": 735,
+     "mae_a": 3.7408,
+     "mae_b": 3.749,
+     "gain": -0.0081,
+     "se": 0.0191,
+     "z": -0.43,
+     "pct": -0.0022,
+     "share_of_gap": -0.757,
+     "bias_own": -0.099,
+     "bias_live": -0.058
+    },
+    "weeks 15-18": {
+     "n": 458,
+     "mae_a": 3.5902,
+     "mae_b": 3.5883,
+     "gain": 0.0019,
+     "se": 0.0262,
+     "z": 0.07,
+     "pct": 0.0005,
+     "share_of_gap": 0.11,
+     "bias_own": -0.351,
+     "bias_live": -0.218
+    }
+   },
+   "season": {
+    "2021": {
+     "n": 457,
+     "mae_a": 3.6886,
+     "mae_b": 3.6657,
+     "gain": 0.023,
+     "se": 0.0321,
+     "z": 0.71,
+     "pct": 0.0062,
+     "share_of_gap": 1.327,
+     "bias_own": -0.227,
+     "bias_live": 0.049
+    },
+    "2022": {
+     "n": 462,
+     "mae_a": 3.5352,
+     "mae_b": 3.5741,
+     "gain": -0.0389,
+     "se": 0.0258,
+     "z": -1.51,
+     "pct": -0.011,
+     "share_of_gap": -2.275,
+     "bias_own": -0.225,
+     "bias_live": -0.19
+    },
+    "2023": {
+     "n": 472,
+     "mae_a": 3.6245,
+     "mae_b": 3.6265,
+     "gain": -0.0021,
+     "se": 0.0196,
+     "z": -0.11,
+     "pct": -0.0006,
+     "share_of_gap": -0.124,
+     "bias_own": -0.082,
+     "bias_live": -0.043
+    },
+    "2024": {
+     "n": 458,
+     "mae_a": 3.8187,
+     "mae_b": 3.8017,
+     "gain": 0.0171,
+     "se": 0.0178,
+     "z": 0.96,
+     "pct": 0.0045,
+     "share_of_gap": 0.988,
+     "bias_own": -0.038,
+     "bias_live": -0.054
+    },
+    "2025": {
+     "n": 456,
+     "mae_a": 3.7611,
+     "mae_b": 3.747,
+     "gain": 0.0141,
+     "se": 0.0218,
+     "z": 0.64,
+     "pct": 0.0037,
+     "share_of_gap": 0.812,
+     "bias_own": -0.119,
+     "bias_live": -0.035
+    },
+    "2026": {
+     "n": 260,
+     "mae_a": 3.8364,
+     "mae_b": 3.8281,
+     "gain": 0.0083,
+     "se": 0.0296,
+     "z": 0.28,
+     "pct": 0.0022,
+     "share_of_gap": 0.272,
+     "bias_own": -0.144,
+     "bias_live": -0.322
+    }
+   }
+  },
+  "assoc": {
+   "implied": {
+    "r_gap": -0.017,
+    "r_resid_own": 0.003,
+    "r_resid_live": 0.005
+   },
+   "total": {
+    "r_gap": -0.012,
+    "r_resid_own": -0.048,
+    "r_resid_live": -0.047
+   },
+   "spread": {
+    "r_gap": -0.013,
+    "r_resid_own": 0.037,
+    "r_resid_live": 0.039
+   },
+   "dome": {
+    "r_gap": -0.019,
+    "r_resid_own": -0.015,
+    "r_resid_live": -0.013
+   },
+   "wind": {
+    "r_gap": 0.088,
+    "r_resid_own": 0.019,
+    "r_resid_live": 0.009
+   },
+   "cold": {
+    "r_gap": 0.067,
+    "r_resid_own": -0.026,
+    "r_resid_live": -0.034
+   },
+   "k_cold_sh50": {
+    "r_gap": 0.06,
+    "r_resid_own": -0.019,
+    "r_resid_live": -0.026
+   },
+   "k_dist": {
+    "r_gap": -0.078,
+    "r_resid_own": 0.01,
+    "r_resid_live": 0.019
+   },
+   "k_dome_sh50": {
+    "r_gap": -0.032,
+    "r_resid_own": -0.006,
+    "r_resid_live": -0.002
+   },
+   "k_fga_g": {
+    "r_gap": 0.135,
+    "r_resid_own": -0.022,
+    "r_resid_live": -0.037
+   },
+   "k_fgl": {
+    "r_gap": -0.069,
+    "r_resid_own": 0.006,
+    "r_resid_live": 0.015
+   },
+   "k_games": {
+    "r_gap": 0.052,
+    "r_resid_own": 0.028,
+    "r_resid_live": 0.022
+   },
+   "k_go": {
+    "r_gap": -0.133,
+    "r_resid_own": 0.001,
+    "r_resid_live": 0.017
+   },
+   "k_gol": {
+    "r_gap": -0.005,
+    "r_resid_own": 0.003,
+    "r_resid_live": 0.003
+   },
+   "k_imp2": {
+    "r_gap": 0.021,
+    "r_resid_own": 0.002,
+    "r_resid_live": -0.0
+   },
+   "k_ksh50": {
+    "r_gap": -0.053,
+    "r_resid_own": 0.021,
+    "r_resid_live": 0.027
+   },
+   "k_new": {
+    "r_gap": -0.016,
+    "r_resid_own": -0.003,
+    "r_resid_live": -0.001
+   },
+   "k_ofga_g": {
+    "r_gap": -0.076,
+    "r_resid_own": 0.003,
+    "r_resid_live": 0.012
+   },
+   "k_or40": {
+    "r_gap": -0.033,
+    "r_resid_own": 0.004,
+    "r_resid_live": 0.008
+   },
+   "k_ostall": {
+    "r_gap": -0.056,
+    "r_resid_own": -0.003,
+    "r_resid_live": 0.004
+   },
+   "k_otdr": {
+    "r_gap": 0.003,
+    "r_resid_own": 0.004,
+    "r_resid_live": 0.004
+   },
+   "k_ppa": {
+    "r_gap": -0.183,
+    "r_resid_own": 0.011,
+    "r_resid_live": 0.033
+   },
+   "k_ppa_noskill": {
+    "r_gap": -0.152,
+    "r_resid_own": -0.012,
+    "r_resid_live": 0.006
+   },
+   "k_r40": {
+    "r_gap": 0.127,
+    "r_resid_own": -0.033,
+    "r_resid_live": -0.048
+   },
+   "k_sh40": {
+    "r_gap": -0.01,
+    "r_resid_own": -0.022,
+    "r_resid_live": -0.021
+   },
+   "k_sh50": {
+    "r_gap": -0.085,
+    "r_resid_own": 0.016,
+    "r_resid_live": 0.026
+   },
+   "k_skill": {
+    "r_gap": -0.141,
+    "r_resid_own": 0.019,
+    "r_resid_live": 0.035
+   },
+   "k_skill_n": {
+    "r_gap": 0.106,
+    "r_resid_own": 0.02,
+    "r_resid_live": 0.008
+   },
+   "k_stall": {
+    "r_gap": 0.054,
+    "r_resid_own": -0.008,
+    "r_resid_live": -0.014
+   },
+   "k_tdr": {
+    "r_gap": -0.024,
+    "r_resid_own": 0.0,
+    "r_resid_live": 0.003
+   },
+   "k_two": {
+    "r_gap": -0.073,
+    "r_resid_own": -0.009,
+    "r_resid_live": -0.001
+   },
+   "k_wind2": {
+    "r_gap": 0.095,
+    "r_resid_own": 0.009,
+    "r_resid_live": -0.002
+   },
+   "k_wind_ksh50": {
+    "r_gap": 0.051,
+    "r_resid_own": 0.015,
+    "r_resid_live": 0.009
+   },
+   "k_wind_ppa": {
+    "r_gap": 0.077,
+    "r_resid_own": 0.017,
+    "r_resid_live": 0.008
+   },
+   "k_wind_sh50": {
+    "r_gap": 0.042,
+    "r_resid_own": 0.019,
+    "r_resid_live": 0.014
+   },
+   "k_xfga": {
+    "r_gap": 0.057,
+    "r_resid_own": -0.014,
+    "r_resid_live": -0.02
+   },
+   "k_xfga_t": {
+    "r_gap": 0.131,
+    "r_resid_own": -0.028,
+    "r_resid_live": -0.043
+   },
+   "k_xfgpts": {
+    "r_gap": 0.005,
+    "r_resid_own": -0.009,
+    "r_resid_live": -0.009
+   },
+   "k_xfgpts_t": {
+    "r_gap": 0.05,
+    "r_resid_own": -0.019,
+    "r_resid_live": -0.025
+   },
+   "k_xp": {
+    "r_gap": 0.096,
+    "r_resid_own": 0.035,
+    "r_resid_live": 0.024
+   },
+   "k_xpts": {
+    "r_gap": 0.028,
+    "r_resid_own": -0.008,
+    "r_resid_live": -0.011
+   },
+   "k_xpts_imp": {
+    "r_gap": 0.023,
+    "r_resid_own": -0.001,
+    "r_resid_live": -0.003
+   },
+   "k_xpts_t": {
+    "r_gap": 0.089,
+    "r_resid_own": -0.023,
+    "r_resid_live": -0.033
+   },
+   "k_xr40": {
+    "r_gap": 0.054,
+    "r_resid_own": -0.022,
+    "r_resid_live": -0.028
+   },
+   "k_xstall": {
+    "r_gap": 0.036,
+    "r_resid_own": -0.001,
+    "r_resid_live": -0.005
+   },
+   "k_xxp": {
+    "r_gap": 0.053,
+    "r_resid_own": 0.001,
+    "r_resid_live": -0.005
+   }
+  },
+  "level": {
+   "mean_gap": 0.057,
+   "sd_gap": 0.541,
+   "rows_1pt_apart": 124,
+   "live_closer_when_apart": 0.5,
+   "mae_own": 3.6972,
+   "mae_live": 3.7003,
+   "under_own": 0.519,
+   "under_live": 0.531
+  }
+ }
+}

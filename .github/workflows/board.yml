@@ -27,8 +27,12 @@ on:
     # A week: 19 regular builds (~7 billed minutes each, plus ~2 wrap rebuilds of ~20) and
     # 5 windows (~8 for the build + ~4 gate stops): ~250 minutes if every cron ran (~1,080 a
     # month, against ~1,900 for the old 44 builds), leaving ~900 for pushes and pull requests.
+    # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
+    # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
+    # teams): up to ~345 a month, ~1,425 in all, so the owner's builds never compete for minutes.
     - cron: "10 4 * * *"
-    - cron: "10 16 * * 1-6"
+    - cron: "10 16 * * 1,2,4,5,6"
+    - cron: "10 16 * * 3"          # Wednesday's main waiver run: also every league member's board
     - cron: "10 1 * * 0,4,6"
     - cron: "10 22 * * 4,5,6"
     - cron: "38,53 16 * * 0"
@@ -59,6 +63,10 @@ on:
         default: false
       fallback:
         description: "Team-news fallback (an exact-time scheduled task): build only if the gate says no cron covered this window yet"
+        type: boolean
+        default: false
+      others:
+        description: "Also rebuild every other league member's board (after the owner's)"
         type: boolean
         default: false
 
@@ -114,7 +122,7 @@ jobs:
 
       # 1. Rules against a synthetic league: no network, must pass.
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model tests.test_team_news tests.test_future tests.test_def_rates tests.test_news -v
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model tests.test_team_news tests.test_future tests.test_def_rates tests.test_news tests.test_league_boards tests.test_news_text tests.test_later_weeks -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -139,9 +147,16 @@ jobs:
 
       # 2. Build from live data. If this fails nothing deploys and the last
       #    good board stays up (the page warns when it's over 8 hours old).
+      # The owner's board is built and written first, always; then the other league members'
+      # boards (data/boards/, data/teams.json) best effort within OTHER_TEAMS_BUDGET seconds
+      # (scripts/league_boards.py). To keep the Actions minutes for the owner, the others are
+      # rebuilt only on the 04:10 morning build and Wednesday's 16:10 (after the main waiver
+      # run), or on a manual run asking for them; every other build serves their last good
+      # board (kept in .cache/boards) and teams.json marks it stale.
       - name: Build data/board.json
         env:
           LEDGER_DIR: ../ledger
+          OTHER_TEAMS_BUDGET: ${{ (github.event.schedule == '10 4 * * *' || github.event.schedule == '10 16 * * 3' || inputs.others) && '600' || '0' }}
         run: python scripts/build_board.py
 
       # 3. Render the page in a real browser with the fresh board and with
@@ -184,6 +199,9 @@ jobs:
           mkdir -p _site/data
           cp index.html _site/
           cp data/board.json _site/data/
+          # Every league member's board (data/boards/{roster_id}.json) and the team picker's index.
+          if [ -d data/boards ]; then cp -r data/boards _site/data/; fi
+          if [ -f data/teams.json ]; then cp data/teams.json _site/data/; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

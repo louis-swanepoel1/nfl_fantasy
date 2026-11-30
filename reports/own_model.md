@@ -2,6 +2,14 @@
 
 The owner asked us to stop depending on Sleeper's projection in model training. This adds a separate projection that never reads it: `scripts/own_model.py` (stdlib, runtime) and `scripts/own_model_eval.py` (numpy, offline). Numbers are in `reports/own_model.json`. Since 26 Nov, QB, DEF and TE run on it (`data/own_switch.json`; TE as an owner override).
 
+## Update, Dec 2026: kicker inputs (`reports/research_k_2026_12.md`)
+- **What was added** (`add_k`, from nflverse weekly stats' distance lists):
+  - `om_k_ppa`, expected points a field-goal try: the team's distance mix × his make chance at each distance × the league's 3/4/5 and −1 a miss;
+  - `om_k_imp2`, implied points squared.
+- **Gain over 2021–26:** +0.44% (z 2.5), wins or ties every season (2024 −0.05%). Adopted on the sound path.
+- **vs the matrix's K design:** −0.35% → +0.10% (z 0.35). The K switch verdict is now yes. vs Sleeper's projection: +0.68% (z 1.2).
+- **Not adopted** (level or worse, alone and on top): play-by-play drive and stall models, 4th-down choices, weather × distance, opponent red zone, XP volume, new kickers.
+
 ## Update, 29 Nov 2026: dated expert ranks (`reports/research_2026_11_29.md`)
 - **What was added:** FantasyPros weekly, rest-of-season and preseason ranks within position, from the latest scrape dated before the game (`scripts/ecr_hist.py`). RB and WR use all three, TE weekly. The set was chosen rolling-origin and adopted on the 2-SE path.
 - **Gain over 2021–26:** RB +1.53% (z 5.0), WR +1.29% (z 5.7), TE +0.94% (z 3.6), level or better in every season.
@@ -454,7 +462,7 @@ Pooled 2021–26.
 | DEF | **qualifies** | identical to the live `own` design |
 | TE | no | pooled +0.35%, 5/6, but 2026 z −1.8 |
 | WR | no | pooled −0.63% (z −2.2), 2/6, 2026 z −1.1 |
-| K | no | 3/6, 2026 z −1.5 (pooled −0.35%) |
+| K | no → **yes (Dec 2026)** | was 3/6, 2026 z −1.5 (pooled −0.35%); with `om_k_ppa` and `om_k_imp2`: +0.10% (z 0.35), 6/6 within 1 SE |
 | RB | no | pooled −3.1% (z −5.8), 1/6 |
 
 The rule leaves it to the owner whether to give up Sleeper's input where we are not measurably worse. It doesn't apply that choice on its own. Re-run `python scripts/own_model_eval.py` (about 1 minute) each week or month: TE is the next candidate once 2026 settles.

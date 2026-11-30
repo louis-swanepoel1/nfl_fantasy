@@ -227,6 +227,21 @@ def inputs(week: int = WEEK, with_waivers: bool = True) -> Inputs:
     return inp
 
 
+RIVAL_ROSTER = ["21", "23", "22", "BBB", "CCC"]   # roster 2 ("Rivals"); "20" stays a free agent
+
+
+def league_inputs() -> Inputs:
+    """Two teams with their own players, for every member's board (scripts/league_boards.py):
+    roster 1 (the owner, "Questionable at Best") and roster 2 ("Rivals")."""
+    inp = inputs()
+    r2 = next(r for r in inp.waiver["rosters"] if r["roster_id"] == 2)
+    r2.update(players=list(RIVAL_ROSTER), starters=["0", "21", "23", "0", "0", "0", "0", "22", "BBB"])
+    inp.rosters = inp.waiver["rosters"]
+    inp.users = inp.waiver["users"]
+    inp.team_names = {1: "Questionable at Best", 2: "Rivals"}
+    return inp
+
+
 # ---- bid_value: a small roster with weekly projections ---------------------
 BID_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
 
