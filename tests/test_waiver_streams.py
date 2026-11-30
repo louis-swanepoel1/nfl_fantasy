@@ -1,0 +1,237 @@
+"""K/DEF streams and switches (rule 8, CLAUDE.md "Streams"), offline on the synthetic league.
+
+- A K/DEF whose game this week has kicked off, or whose claim can't land before it, is never a
+  this-week stream; a switch to him is valued from the first week he can play for me, mine too.
+- A one-week stream may only drop a bench player worth no more than the best free agent still on
+  waivers at his position (the whole pool); with no pool, no stream drop; never a starter.
+- My K/DEF and a free-agent K/DEF are valued by the same steps (waivers.kdef_ros_live).
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import fixtures  # noqa: E402
+import waivers  # noqa: E402
+from model import Ctx, build_board, shared  # noqa: E402
+
+UTC = timezone.utc
+
+
+def _move_game(inp, week: int, team: str, gameday: str, weekday: str, gametime: str) -> None:
+    """Move a team's game in the fixture schedule (e.g. to a Thursday that's already been played)."""
+    for g in inp.schedule:
+        if g["season"] == str(inp.season) and g["week"] == str(week) and team in (g["away_team"], g["home_team"]):
+            g.update(gameday=gameday, weekday=weekday, gametime=gametime)
+
+
+class DailyClaimThisWeek(unittest.TestCase):
+    """Daily waivers: the runs that help are those before his game THIS week; a team that has
+    already played this week doesn't read as claimable because its next game is later."""
+
+    games = {("AAA", 12): {"kickoff": datetime(2026, 11, 29, 18, 0, tzinfo=UTC)},     # Sunday: played
+             ("BBB", 12): {"kickoff": datetime(2026, 12, 1, 1, 15, tzinfo=UTC)},      # Monday night
+             ("AAA", 13): {"kickoff": datetime(2026, 12, 6, 18, 0, tzinfo=UTC)},
+             ("BBB", 13): {"kickoff": datetime(2026, 12, 6, 18, 0, tzinfo=UTC)},
+             ("CCC", 13): {"kickoff": datetime(2026, 12, 6, 18, 0, tzinfo=UTC)}}    # CCC on bye in Week 12
+    runs = ["2026-11-30T15:06:00Z", "2026-12-02T15:06:00Z"]
+    tm = {"daily": True, "runs_utc": runs, "runs_sast": ["Mon", "Wed"],
+          "last_run_utc": "2026-11-29T15:06:00Z", "next_run_sast": "Mon"}
+    now = datetime(2026, 11, 30, 13, 0, tzinfo=UTC)                                    # Monday, before MNF
+
+    def ctx(self):
+        return SimpleNamespace(cur=SimpleNamespace(games=self.games))
+
+    def test_played_this_week_has_no_run_for_this_week(self):
+        a = waivers.availability(self.ctx(), "AAA", "x", [], self.tm, self.now)
+        self.assertEqual(a["status"], "waivers")
+        self.assertEqual(a["runs_utc"], [])                        # not the runs before his Week 13 game
+        self.assertIn("helps from next week", a["why"])
+        self.assertIsNone(a["free_from_sast"])
+        self.assertFalse(waivers.helps_this_week(self.ctx(), "AAA", 12, a, self.tm, self.now))
+
+    def test_still_to_play_lists_the_runs_before_his_game(self):
+        b = waivers.availability(self.ctx(), "BBB", "y", [], self.tm, self.now)
+        self.assertEqual(b["runs_utc"], self.runs[:1])             # Monday's run is before Monday night
+        self.assertTrue(waivers.helps_this_week(self.ctx(), "BBB", 12, b, self.tm, self.now))
+
+    def test_bye_has_no_run_for_this_week(self):
+        c = waivers.availability(self.ctx(), "CCC", "z", [], self.tm, self.now)
+        self.assertEqual(c["runs_utc"], [])
+        self.assertIn("bye", c["why"])
+
+
+class StreamsLandBeforeKickoff(unittest.TestCase):
+    """A K/DEF who can't play for me this week is no stream, however well his week scored."""
+
+    def test_defense_whose_game_has_kicked_off_is_no_stream(self):
+        inp = fixtures.inputs()
+        wk = inp.week
+        # The free-agent defense DDD played on Thursday; mine (AAA) plays Sunday.
+        _move_game(inp, wk, "DDD", "2026-10-08", "Thursday", "20:15")
+        b = build_board(inp)
+        d = b["waivers"]["defense"]
+        self.assertFalse(d["mine"]["locked"])
+        ddd = [c for c in d["stream"] + d["pivot"] if c["player_id"] == "DDD"]
+        self.assertTrue(ddd)
+        self.assertNotIn("DDD", [c["player_id"] for c in d["stream"]])
+        for c in ddd:
+            self.assertIsNone(c["this_week"])
+            self.assertEqual(c["ros_from_week"], wk + 1)            # a switch counts from next week
+        self.assertFalse(any(a["kind"] == "stream" and a.get("player_id") == "DDD" for a in d["advice"]))
+        self.assertNotIn("DDD", [s["add"]["id"] for s in b["waivers"]["plan"]["steps"] if s["drop"]["id"] != "AAA"])
+
+    def test_switch_compares_mine_over_the_same_weeks(self):
+        inp = fixtures.inputs()
+        wk = inp.week
+        _move_game(inp, wk, "DDD", "2026-10-08", "Thursday", "20:15")
+        ctx = Ctx(inp)
+        b = build_board(inp, ctx)
+        d = b["waivers"]["defense"]
+        c = next(c for c in d["pivot"] if c["player_id"] == "DDD")
+        _, dm = shared(ctx, "kdef", lambda: None)
+        mine = waivers.kdef_ros_live(ctx, "AAA", dm.ros("AAA", wk)["weekly"], wk)
+        later = {w: v for w, v in mine["weekly"].items() if w >= wk + 1}
+        self.assertAlmostEqual(c["my_ros"], ctx.ros(later)["value"], places=6)   # mine from Week wk+1 too
+
+    def test_my_slot_locked_means_no_stream(self):
+        """Once my starting K/DEF's game has kicked off, the slot is locked: nobody streams."""
+        inp = fixtures.inputs()
+        inp.now = datetime(2026, 10, 12, 4, 0, tzinfo=UTC)       # after Sunday's games, before Monday's
+        b = build_board(inp)
+        for key in ("kicker", "defense"):
+            kd = b["waivers"][key]
+            self.assertTrue(kd["mine"]["locked"], key)
+            self.assertEqual(kd["stream"], [], key)
+            self.assertTrue(all(c["ros_from_week"] == inp.week + 1 for c in kd["pivot"]), key)
+            self.assertFalse(any(a["kind"] == "stream" for a in kd["advice"]), key)
+
+
+class StreamDrops(unittest.TestCase):
+    """A one-week stream drops only a bench player worth no more than the best free agent still
+    on waivers at his position, measured on the whole free-agent pool."""
+
+    market = {"uncontested": {"n": 20, "median": 1, "max": 10},
+              "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
+
+    @staticmethod
+    def cand(pid, name, wk, ros, status="waivers"):
+        return {"player_id": pid, "name": name, "team": pid, "this_week": wk, "ros": ros, "playoff_avg": 7.0,
+                "opp": "X", "availability": {"status": status}, "ros_from_week": 12, "my_ros": 6.4}
+
+    def out(self, pool):
+        dfn = {"mine": {"id": "KC", "name": "Chiefs", "this_week": 4.7, "ros": 6.4, "playoff_avg": 7.2},
+               "stream": [self.cand("WAS", "Washington", 9.1, 6.6)], "pivot": [self.cand("WAS", "Washington", 9.1, 6.6)],
+               "advice": [{"kind": "stream", "player_id": "WAS"}]}
+        return {"faab_left": 48, "timing": {"next_run_sast": "Wed"}, "defense": dfn, "kicker": {}, "_fa_pool": pool}
+
+    top = {"player_id": "50", "name": "Target", "pos": "RB", "team": "CLE", "ros": 9.0, "gain": 2.0, "this_week": 9,
+           "stash": False, "availability": {"status": "waivers"}, "bid": {"suggested": 3, "likely": 2},
+           "drop": {"player_id": "12", "name": "Warren", "ros": 7.0},
+           "importance": {"class": "starter now", "value_dollars": 10, "pts_over_lineup": 3, "why": "x", "weeks": []}}
+
+    def plan(self, pool, drops, rows=None):
+        return waivers.build_plan(self.out(pool), drops, [self.top] if rows is None else rows, {"DEF": self.market})
+
+    def test_single_skill_row_still_caps_the_stream_drop(self):
+        """The only RB/WR/TE row is the plan's top target: the cap comes from the pool, not from it."""
+        pool = [{"player_id": "50", "pos": "RB", "ros": 9.0}, {"player_id": "51", "pos": "RB", "ros": 8.0},
+                {"player_id": "52", "pos": "WR", "ros": 6.0}]
+        drops = [{"player_id": "12", "name": "Warren", "pos": "TE", "ros": 7.0, "starter": False},
+                 {"player_id": "77", "name": "Etienne", "pos": "RB", "ros": 12.5, "starter": False}]
+        p = self.plan(pool, drops)
+        streamed = [s for s in p["steps"] if s["add"]["pos"] == "DEF"]
+        self.assertEqual(streamed, [], [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"]])
+        # A bench back worth no more than the best RB left (8.0, the target excluded) may go.
+        drops.append({"player_id": "78", "name": "Spare Back", "pos": "RB", "ros": 7.5, "starter": False})
+        p = self.plan(pool, drops)
+        self.assertEqual([s["drop"]["name"] for s in p["steps"] if s["add"]["pos"] == "DEF"], ["Spare Back"])
+
+    def test_never_drops_a_starter(self):
+        pool = [{"player_id": "60", "pos": "TE", "ros": 12.0}]
+        drops = [{"player_id": "12", "name": "Warren", "pos": "TE", "ros": 7.0, "starter": False},
+                 {"player_id": "30", "name": "Starting TE", "pos": "TE", "ros": 9.0, "starter": True}]
+        p = self.plan(pool, drops)    # Warren goes to the target; the starter is never the stream drop
+        self.assertNotIn("Starting TE", [s["drop"]["name"] for s in p["steps"]])
+        self.assertEqual([s["add"]["pos"] for s in p["steps"]], ["RB"])
+        # claim_plan itself refuses a starter too.
+        blk = self.out(pool)["defense"]
+        cp = waivers.claim_plan(blk, "DEF", self.market, 48, [drops[1]], set(), blk["stream"], "Wed")
+        self.assertEqual(cp["steps"], [])
+
+    def test_no_pool_no_stream_drop(self):
+        drops = [{"player_id": "78", "name": "Spare Back", "pos": "RB", "ros": 1.0, "starter": False}]
+        p = self.plan([], drops, rows=[])
+        self.assertEqual(p["steps"], [])
+
+    def test_stream_caps_use_the_whole_pool(self):
+        pool = [{"player_id": "a", "pos": "RB", "ros": 9.0}, {"player_id": "b", "pos": "RB", "ros": 11.0},
+                {"player_id": "c", "pos": "WR", "ros": 7.0, "stash": True}]
+        caps = waivers.stream_caps(pool, {"defense": {"pivot": [{"ros": 6.6}]}}, {"b"})
+        self.assertEqual(caps, {"RB": 9.0, "DEF": 6.6})            # claimed target and stash left out
+
+
+class SameMethodForMineAndFreeAgents(unittest.TestCase):
+    """My K/DEF and a free-agent K/DEF go through the same steps: our K/DEF model's weeks x k,
+    then next week from our matrix on that week's game."""
+
+    @staticmethod
+    def fake_values(week, wk):
+        out = {}
+        for pid, pos in (("10", "K"), ("22", "K"), ("AAA", "DEF"), ("DDD", "DEF")):
+            v = 8.0 if week == wk else 11.0
+            out[pid] = {"healthy": v, "mean": v, "p_play": 1.0, "value": v, "own": v, "sleeper": v,
+                        "base": 6.0, "intercept": 0.0, "design": "own model", "factors": []}
+        return out
+
+    def test_identical_inputs_identical_rest_of_season(self):
+        weekly = {5: 7.0, 6: 6.5, 7: None, 8: 7.2, 15: 8.0, 16: 7.5, 17: 7.0}
+        ctx = SimpleNamespace(matrix_values={"X": {"base": 6.0, "healthy": 7.5, "mean": 7.5},
+                                             "Y": {"base": 6.0, "healthy": 7.5, "mean": 7.5}},
+                              next_values={"X": {"healthy": 9.0}, "Y": {"healthy": 9.0}},
+                              ros=Ctx.ros.__get__(object()))
+        a, b = waivers.kdef_ros_live(ctx, "X", weekly, 5), waivers.kdef_ros_live(ctx, "Y", weekly, 5)
+        self.assertEqual(a, b)
+        self.assertEqual(a["weekly"][6], 9.0)                       # next week: our matrix on that game
+        self.assertEqual(a["weekly"][5], round(7.0 * 7.5 / 6.0, 1))   # this week's k on every other week
+        self.assertIsNone(a["weekly"][7])
+        self.assertTrue(a["next_direct"])
+
+    def test_free_agent_valued_like_my_rostered_kdef(self):
+        inp = fixtures.inputs()
+        inp.matrix = object()
+        wk = inp.week
+        ctx = Ctx(inp)
+        with mock.patch("matrix.live", side_effect=lambda U, s, w, sp=None: (self.fake_values(w, wk), {})):
+            b = build_board(inp, ctx)
+        km, dm = shared(ctx, "kdef", lambda: None)
+        me = {p["id"]: p for p in b["players"]}
+        sps = inp.sleeper_players
+        # Mine as the board publishes it (model.build_board) = the shared helper on our K/DEF model.
+        mine_def = waivers.kdef_ros_live(ctx, "AAA", dm.ros("AAA", wk)["weekly"], wk)
+        self.assertEqual(me["AAA"]["ros"]["value"], mine_def["value"])
+        self.assertTrue(me["AAA"]["ros"].get("next_direct") and mine_def["next_direct"])
+        self.assertEqual(b["waivers"]["defense"]["mine"]["ros"], mine_def["value"])
+        mine_k = waivers.kdef_ros_live(ctx, "10", km.ros("10", sps["10"], "AAA", wk)["weekly"], wk)
+        self.assertEqual(me["10"]["ros"]["value"], mine_k["value"])
+        # The free agents get the same steps, next week from our matrix included.
+        fa_def = waivers.kdef_ros_live(ctx, "DDD", dm.ros("DDD", wk)["weekly"], wk)
+        self.assertEqual(fa_def["weekly"][wk + 1], 11.0)
+        c = next(c for c in b["waivers"]["defense"]["pivot"] if c["player_id"] == "DDD")
+        self.assertEqual(c["ros_from_week"], wk)
+        self.assertEqual(c["ros"], fa_def["value"])
+        fa_k = waivers.kdef_ros_live(ctx, "22", km.ros("22", sps["22"], "BBB", wk)["weekly"], wk)
+        ck = next(c for c in b["waivers"]["kicker"]["pivot"] if c["player_id"] == "22")
+        self.assertEqual(ck["ros"], fa_k["value"])
+        self.assertEqual(fa_k["weekly"][wk + 1], 11.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
