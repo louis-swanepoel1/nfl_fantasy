@@ -27,6 +27,9 @@ on:
     # A week: 19 regular builds (~7 billed minutes each, plus ~2 wrap rebuilds of ~20) and
     # 5 windows (~8 for the build + ~4 gate stops): ~250 minutes if every cron ran (~1,080 a
     # month, against ~1,900 for the old 44 builds), leaving ~900 for pushes and pull requests.
+    # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
+    # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
+    # teams): up to ~345 a month, ~1,425 in all, so the owner's builds never compete for minutes.
     - cron: "10 4 * * *"
     - cron: "10 16 * * 1,2,4,5,6"
     - cron: "10 16 * * 3"          # Wednesday's main waiver run: also every league member's board
