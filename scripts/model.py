@@ -1394,23 +1394,33 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                       **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
                 done_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
-                            and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH})
+                            and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH},
+                # Every team's kickoff, so a starter whose game is under way uses his points so far.
+                kickoffs={t: g["kickoff"] for (t, w), g in d.games.items() if w == wk and g.get("kickoff")},
+                now=inp.now or datetime.now(timezone.utc))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Matchup odds unavailable ({type(e).__name__}: {e})")
     # Fantasy league playoff, bye and title odds (scripts/league_sim.py).
     if inp.matchups_by_week and inp.rosters:
         try:
             import league_sim
+            import sim
             teams = {t for (t, w) in d.games}
 
             def _odds():
+                now = inp.now or datetime.now(timezone.utc)
                 return league_sim.league_block(
+                    # Current values (later weeks need today's statuses); games under way use their
+                    # points so far and the clock (started_teams), finished games their score.
                     inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
                     team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
                     week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
                     team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
                     played_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
-                                  and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH},
+                                  and now >= g["kickoff"] + GAME_LENGTH},
+                    # Games under way: points so far plus the share of the game left, by the clock.
+                    started_teams={t: sim.game_left(g["kickoff"], now) for (t, w), g in d.games.items()
+                                   if w == wk and g.get("kickoff") and g["kickoff"] <= now < g["kickoff"] + GAME_LENGTH},
                     all_views=inp.all_teams)
             if inp.all_teams:   # one simulation for every team's board, each with its own swing and path
                 board["league_odds"] = league_sim.league_view(shared(ctx, "league_odds", _odds), inp.roster_id)
