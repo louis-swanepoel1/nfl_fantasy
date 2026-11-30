@@ -355,6 +355,109 @@ class DefenseNewQB(unittest.TestCase):
         self.assertFalse(OM._missing(r))
 
 
+def _kick(g, w, made=(), missed=(), team="T0", season="2026"):
+    return {"player_id": g, "position": "K", "season": season, "week": str(w), "season_type": "REG", "team": team,
+            "fg_made_list": ";".join(str(d) for d in made), "fg_missed_list": ";".join(str(d) for d in missed),
+            "fg_blocked_list": ""}
+
+
+class KickerInputs(unittest.TestCase):
+    """Research Dec 2026 (reports/research_k_2026_12.md): om_k_ppa, expected points a field-goal try
+    (the team's distance mix x his make chance at each distance x the league's 3/4/5 and -1 a miss),
+    and om_k_imp2 (implied points squared), from nflverse weekly stats' distance lists."""
+
+    def _hist(self, extra=(), weeks=range(1, 11)):
+        pw = []
+        for w in weeks:
+            pw.append(_kick("good", w, made=(33, 45, 52, 55), team="T0"))            # long tries, all made
+            pw.append(_kick("poor", w, made=(25, 33), missed=(44, 51), team="T1"))   # short makes, long misses
+        return OM.History({2026: pw + list(extra)}, _sched(range(1, 14)))
+
+    def _row(self, g, team, w=11, implied=24.0):
+        return {"season": 2026, "week": w, "pos": "K", "team": team, "gsis": g, "implied": implied, "p_play": 1.0}
+
+    def test_inputs_wired(self):
+        self.assertIn("om_k_ppa", OM.FEATURES["K"])
+        self.assertIn("om_k_imp2", OM.FEATURES["K"])
+        self.assertTrue(set(OM._K_IN) <= set(OM.NEW_FIELDS))
+
+    def test_accuracy_and_distance_mix_move_points_a_try(self):
+        h = self._hist()
+        good, poor = (OM.add_fields([self._row(g, t)], h)[0] for g, t in (("good", "T0"), ("poor", "T1")))
+        self.assertGreater(good["om_k_ppa"], poor["om_k_ppa"] + 0.3)
+        self.assertAlmostEqual(good["om_k_imp2"], 24.0 ** 2)
+        sk = h.kicks.skill("good", 2026, 11)
+        self.assertGreater(sk["skill"], 0.3)
+        self.assertGreater(sk["sh50"], 0.4)
+        self.assertLess(h.kicks.skill("poor", 2026, 11)["skill"], -0.3)
+        # a new kicker for T0: the team's mix, league-average skill
+        new = OM.add_fields([self._row("rookie", "T0")], h)[0]
+        self.assertGreater(good["om_k_ppa"], new["om_k_ppa"])
+        self.assertEqual(h.kicks.skill("rookie", 2026, 11)["skill"], 0.0)
+
+    def test_make_curve_falls_with_distance(self):
+        a, b, mix = self._hist().kicks.curve(2026)
+        self.assertLess(OM.k_make(a, b, 55), OM.k_make(a, b, 45) < OM.k_make(a, b, 30))
+        self.assertAlmostEqual(sum(mix), 1.0)
+        att = [(d, 1 if random.Random(d * 7 + i).random() < 1 / (1 + math.exp(-(2.5 - 0.12 * (d - 40)))) else 0)
+               for d in range(20, 60) for i in range(40)]
+        a, b = OM.k_logit(att)
+        self.assertAlmostEqual(b, -0.12, delta=0.04)
+
+    def test_league_scoring_is_read(self):
+        h = self._hist()
+        base = OM.k_fields(h.kicks, "good", "T0", 2026, 11, 24.0)
+        flat = OM.k_fields(h.kicks, "good", "T0", 2026, 11, 24.0, {"fgm_40_49": 3.0, "fgm_50p": 3.0})
+        self.assertGreater(base["om_k_ppa"], flat["om_k_ppa"])
+
+    def test_point_in_time(self):
+        a = OM.add_fields([self._row("good", "T0")], self._hist())[0]
+        later = [_kick("good", w, missed=(52, 55, 57), team="T0") for w in (11, 12)]   # his week and after
+        b = OM.add_fields([self._row("good", "T0")], self._hist(extra=later))[0]
+        self.assertEqual(a["om_k_ppa"], b["om_k_ppa"])
+        c = OM.add_fields([self._row("good", "T0", w=13)], self._hist(extra=later))[0]
+        self.assertLess(c["om_k_ppa"], a["om_k_ppa"])
+
+    def test_no_distance_lists_and_refill(self):
+        bare = [{k: v for k, v in _kick("good", w).items() if not k.endswith("_list")} for w in range(1, 11)]
+        r = OM.add_fields([self._row("good", "T0")], OM.History({2026: bare}, _sched()))[0]
+        self.assertIsNone(r["om_k_ppa"])
+        self.assertEqual(OM.value(r, "om_k_ppa"), OM.DEFAULTS["om_k_ppa"])
+        self.assertEqual(OM.value(r, "om_k_imp2"), 24.0 ** 2)
+        # packed training rows without the kicker inputs are refilled; other weeks are left alone
+        rows = [self._row("good", "T0"), self._row("poor", "T1")]
+        OM.ensure_fields(rows, self._hist())
+        self.assertTrue(all(x.get("om_k_ppa") is not None for x in rows))
+
+    def test_play_by_play_research_inputs(self):
+        """scripts/k_pbp.py (research only: drives that stall in range, tries by distance)."""
+        import io
+        import k_pbp as KP
+        head = ["game_id", "season_type", "week", "posteam", "defteam", "play_type", "fixed_drive",
+                "fixed_drive_result", "yardline_100", "down", "field_goal_attempt", "field_goal_result",
+                "kick_distance", "kicker_player_id", "extra_point_attempt", "extra_point_result", "two_point_attempt"]
+        plays = [  # drive 1: reaches the 30, 4th down, a 48-yard try made; drive 2: TD from the 10 + XP
+            ["g1", "REG", "3", "T0", "T1", "run", "1", "Field goal", "45", "1", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "pass", "1", "Field goal", "30", "3", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "field_goal", "1", "Field goal", "30", "4", "1", "made", "48", "k1", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "pass", "2", "Touchdown", "10", "1", "0", "", "", "", "0", "", "0"],
+            ["g1", "REG", "3", "T0", "T1", "extra_point", "2", "Touchdown", "15", "", "0", "", "33", "k1", "1", "good", "0"],
+            ["g1", "REG", "3", "T1", "T0", "punt", "1", "Punt", "60", "4", "0", "", "", "", "0", "", "0"],
+        ]
+        fh = io.StringIO("\n".join(",".join(r) for r in [head] + plays) + "\n")
+        agg = KP.aggregate(fh)
+        v = agg["g"]["3|T0|T1"]
+        get = lambda k: v[KP.KI[k]]  # noqa: E731
+        self.assertEqual((get("dr"), get("r40"), get("r40_fg"), get("r40_td"), get("r20"), get("td")), (2, 2, 1, 1, 1, 1))
+        self.assertEqual((get("fga"), get("fgm"), get("fga1"), get("fgm1"), get("xpa"), get("xpm")), (1, 1, 1, 1, 1, 1))
+        self.assertEqual(get("f4_fg"), 1)
+        self.assertEqual(agg["k"]["k1"]["3|T0"], [[48, 1]])
+        self.assertEqual((KP.bucket(39), KP.bucket(40), KP.bucket(50)), (0, 1, 2))
+        kr = KP.KRates({2026: agg})
+        self.assertEqual(kr.kicker("k1", 2026, 3)["games"], 0)    # point-in-time: not his week-3 kicks
+        self.assertEqual(kr.kicker("k1", 2026, 4)["games"], 1)
+
+
 class QBVolume(unittest.TestCase):
     """The Warren case (Week 12 of 2026): Richardson's first start for IND after Jones. The
     expected starter's own shrunk team volume and catch rate, from his career starts on any team,

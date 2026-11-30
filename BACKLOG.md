@@ -140,6 +140,7 @@ Broken into tasks:
 | 2026-11-29 | ecr_remove | RB -1.55% (-5.0) / WR -1.31% (-5.7) / TE -0.95% (-3.6) | RB -1.70% (-2.2) / WR -0.50% (-0.9) / TE -1.04% (-1.3) | RB -1.37% (-1.9) / WR -0.67% (-1.1) / TE +0.64% (+0.9) | weeks 10; events z: qb_change -2.87 teammate_out -4.57 returner -1.67 new_team -5.11; late over -2.94 under 0.55 | no |
 | 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 | 2026-11-30 | news_inj_level | RB +0.08% (+0.7) / WR +0.15% (+2.8) / TE -0.00% (-0.0) | RB +0.12% (+0.5) / WR +0.38% (+2.1) / TE +0.05% (+0.1) | RB +2.45% (+1.9) / WR +1.60% (+2.9) / TE +0.37% (+0.6) | weeks 10; events z: qb_change 1.65 teammate_out 0.74 returner 3.21 new_team 0.82; late over -1.42 under 1.32 | adopt RB,WR,TE |
+| 2026-11-30 | k_ppa_imp2 (`research_k.py --only full`; K isn't in the config harness) | K +0.44% (+2.5) | K +1.05% (+2.0) | — | rows rebuilt from raw (FIELDS_VERSION 11); weeks 10 (9 better); vs the matrix −0.35% → +0.10% (+0.35); switch_verdict yes | adopt K (sound) |
 
 ## 3. Research queue (run weekly)
 - [x] **Test the QB week ratio (owner asked, 30 Nov).** `model.qb_ros` scales a QB's live level by the component model's week-w / this-week ratio. Rolling origin 2021–26: predict weeks 1–5 ahead with the ratio vs flat vs the component model alone, on actual points; also try the same for RB/WR/TE ros. Adopt the best; report the QB level gap (own_model rates Williams 28% over Daniels, the component 13%).
@@ -174,6 +175,12 @@ Broken into tasks:
     - Follow-ups:
       - Sleeper's news fields (status, notes, injury start, practice, depth chart, news time) are now recorded on change in the ledger (`news`). Test them once a season is recorded.
       - What's left of the RB gap is backups (not listed RB1: −2.8%). The only free source of workload news would be text, and none is reachable.
+- [x] **K on our own model: close the gap to the matrix** (chief of staff, Dec 2026). own_model K was −0.35% vs the matrix (our K model + Sleeper's projection). Decompose the error; test a team drive model (drives × stall rate in range), the distance mix (kicker leg, coach 4th downs), weather × distance, kicker accuracy by distance, XP volume, the opponent's red zone as a stall model, dome × distance, new kickers.
+  - **Run Dec 2026** (`reports/research_k_2026_12.md`, `scripts/research_k.py`, `scripts/k_pbp.py`):
+    - The gap was accuracy and scoring shape, not volume. Low-skill kickers held 99% of it (own over-projected weak kickers, under-projected good ones); Sleeper's extra information loaded on kicker skill (r 0.22) and points a try (r 0.20).
+    - Adopted (sound path): `om_k_ppa` (expected points a try: distance mix × make chance × 3/4/5/−1) and `om_k_imp2` (implied squared; kicker points flatten at high totals). +0.44% (z 2.5), wins or ties every season. K vs the matrix: −0.35% → +0.10%; it now passes `switch_verdict`.
+    - Level or worse, alone and on top: play-by-play drive and stall-rate models, team and opponent; 4th-down go rates; weather and dome × distance; XP volume and two-point rate; games kicked and new to the team (first game for a team −0.12%, z −2.3).
+    - Follow-ups: K's 2022 is still −1.1% vs the matrix. A kicker's first game for a new team is −3.0% (n 105), so test dated signing news when a source exists.
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
   - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
