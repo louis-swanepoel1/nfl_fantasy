@@ -1276,3 +1276,91 @@ class LateSwapPlanning(unittest.TestCase):
             if s["backup"] and s["in_suggested_lineup"] and s["backup"]["cost_pts"] <= 1.0:
                 self.assertEqual(slot_of[s["player_id"]], s["backup"]["slot"])
                 self.assertNotIn(s["backup"]["player_id"], slot_of)
+
+
+class LateSwapCoverage(unittest.TestCase):
+    """Rule 5 with several questionable players: planned latest kickoff first so every
+    player who can have a later backup gets one, no backup is named twice (adopted or not),
+    and a player left without one is told who holds the later bench players."""
+
+    pl = staticmethod(LateSwapPlanning.pl)
+    SLOTS, SUN, THU = LateSwapPlanning.SLOTS, LateSwapPlanning.SUN, LateSwapPlanning.THU
+
+    def plan(self, players, starters, first_lock):
+        return LateSwapPlanning.plan(self, players, starters, first_lock)
+
+    def assert_no_shared_backup(self, swaps):
+        backups = [s["backup"]["player_id"] for s in swaps if s["backup"]]
+        self.assertEqual(len(backups), len(set(backups)), backups)
+
+    def test_latest_kickoff_chooses_first(self):
+        # Q1 (early) could use either late WR, Q2 (night) only the Monday one. Planning Q1 first
+        # with his best backup (bA) left Q2 with none, though Q1->bB, Q2->bA covers both.
+        pl, sun = self.pl, self.SUN
+        late, snf, mon = sun + timedelta(hours=3), sun + timedelta(hours=7), sun + timedelta(days=1)
+        players = [pl("qb", "QB", 20, sun), pl("rb1", "RB", 14, sun), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, sun), pl("te", "TE", 9, sun), pl("Q2", "WR", 11, snf, "Questionable"),
+                   pl("rb2", "RB", 10, sun), pl("k", "K", 8, sun), pl("def", "DEF", 7, sun),
+                   pl("bA", "WR", 6, mon), pl("bB", "WR", 5, late)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "Q2", "rb2", "k", "def"]
+        _, swaps, final = self.plan(players, starters, sun)
+        got = {s["player_id"]: s["backup"] and s["backup"]["player_id"] for s in swaps}
+        self.assertEqual(got, {"Q1": "bB", "Q2": "bA"})
+        self.assertTrue(all(s["apply"] for s in swaps))
+        self.assertEqual([s["player_id"] for s in swaps], ["Q1", "Q2"])   # published in roster order
+        LateSwapPlanning.assert_matches_final(self, swaps, final)
+
+    def test_no_backup_text_names_the_holder(self):
+        # Three questionable starters, one later bench player: two can't have a backup, and
+        # the page must not claim nobody kicks off later.
+        # The other starters kick off earlier; a questionable player is never anyone's backup.
+        pl, sun, ea = self.pl, self.SUN, self.SUN - timedelta(hours=3)
+        players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("Q3", "WR", 12, sun, "Questionable"), pl("te", "TE", 9, ea),
+                   pl("Q2", "WR", 11, sun, "Questionable"), pl("rb2", "RB", 10, ea), pl("k", "K", 8, ea),
+                   pl("def", "DEF", 7, ea), pl("bWR", "WR", 6, sun + timedelta(days=1)),
+                   pl("early", "RB", 5, self.THU)]
+        starters = ["qb", "rb1", "Q1", "Q3", "te", "Q2", "rb2", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        with_b = [s for s in swaps if s["backup"]]
+        without = [s for s in swaps if not s["backup"]]
+        self.assertEqual((len(with_b), len(without)), (1, 2))
+        holder = with_b[0]["name"]
+        for s in without:
+            self.assertNotIn("No bench player kicks off after", s["text"])
+            self.assertIn(f"bWR is held as the backup for {holder}", s["text"])
+        self.assert_no_shared_backup(swaps)
+        LateSwapPlanning.assert_matches_final(self, swaps, final)
+
+    def test_unadopted_plans_dont_share_a_backup(self):
+        # The only later player is a Monday starter: benching him costs > 1 point, so neither
+        # swap is adopted, and he can still be named as the backup for one of them only.
+        pl, sun, mon, ea = self.pl, self.SUN, self.SUN + timedelta(days=1), self.SUN - timedelta(hours=3)
+        players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, ea), pl("te", "TE", 9, ea), pl("Q2", "WR", 11, sun, "Questionable"),
+                   pl("M", "WR", 12, mon), pl("k", "K", 8, ea), pl("def", "DEF", 7, ea),
+                   pl("early", "RB", 3, self.THU)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "Q2", "M", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        self.assertFalse(any(s["apply"] for s in swaps))
+        self.assertIn("M", [pid for _, pid in final])                  # nothing adopted: M still starts
+        self.assert_no_shared_backup(swaps)
+        named = [s for s in swaps if s["backup"]]
+        self.assertEqual([s["backup"]["player_id"] for s in named], ["M"])
+        self.assertIn("Benching M to hold him as the backup", named[0]["text"])   # a starter, not "on the bench"
+        other = next(s for s in swaps if not s["backup"])
+        self.assertIn(f"M is held as the backup for {named[0]['name']}", other["text"])
+
+    def test_no_backup_deadline_is_the_next_lock(self):
+        # Thursday's game is over: the deadline is the next unlocked kickoff, not Thursday's.
+        pl, thu, sun = self.pl, self.THU, self.SUN
+        players = [pl("qb", "QB", 20, sun), pl("rb1", "RB", 14, sun), pl("wr1", "WR", 13, sun),
+                   pl("Q", "WR", 12, sun + timedelta(hours=3), "Questionable"), pl("te", "TE", 9, sun),
+                   pl("thu_flex", "WR", 8, thu, locked=True), pl("rb2", "RB", 7, sun), pl("k", "K", 8, sun),
+                   pl("def", "DEF", 7, sun), pl("b_sun", "WR", 6, sun)]
+        starters = ["qb", "rb1", "wr1", "Q", "te", "thu_flex", "rb2", "k", "def"]
+        _, swaps, _ = self.plan(players, starters, thu)
+        sw = next(s for s in swaps if s["player_id"] == "Q")
+        self.assertIsNone(sw["backup"])
+        self.assertIn(f"decide before {model.sast(sun)} SAST", sw["text"])
+        self.assertNotIn(model.sast(thu), sw["text"])

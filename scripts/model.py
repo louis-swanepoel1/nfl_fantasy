@@ -1592,12 +1592,15 @@ def _skill_total(lineup, by_id) -> float:
                if pid and by_id[pid]["pos"] in SKILL)
 
 
-def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id) -> dict | None:
+def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
+               reserved: set[str] = frozenset()) -> dict | None:
     """Rule 5 for one questionable player: the cheapest later-kickoff backup and the slot
     that lets him replace q, planned within `fixed` (locked starters, earlier adopted swaps)
-    and `exclude` (locked bench players, earlier swaps' backups). None when q needs no plan."""
+    and `exclude` (locked bench players, adopted swaps' backups). `reserved` players are
+    held as other plans' backups: not offered as backups, but still free to start.
+    None when q needs no plan."""
     if q["id"] in exclude:
-        return None  # locked on the bench, or held as an earlier swap's backup
+        return None  # locked on the bench, or held as an adopted swap's backup
     started = [pid for _, pid in lineup if pid]
     weakest = min((by_id[x]["exp_pts"] or 0 for x in started if by_id[x]["pos"] in SKILL), default=0)
     is_starter = q["id"] in started
@@ -1608,22 +1611,25 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id) -> dic
     if not is_starter and not close_call:
         return None
     base = _skill_total(lineup, by_id)
-    taken = set(fixed.values()) | exclude
+    taken = set(fixed.values()) | set(exclude) | set(reserved)
     options = []
     for n, b in enumerate(players):
         if b["id"] == q["id"] or b["id"] in taken or not _available(b) or b["pos"] not in SKILL or not b["_ko"]:
             continue
         if b["_ko"] < q["_ko"]:
             continue  # locked before we learn whether q is active
+        if b["injury"]["status"] == "Questionable":
+            continue  # can't be counted on himself (and has his own plan): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
                 continue  # a locked starter or an earlier adopted swap holds this slot
             el = SLOT_ELIGIBLE.get(sl, set())
             if q["pos"] in el and b["pos"] in el:
-                lu = _fill(players, slots, current, fixed={**fixed, i: q["id"]}, exclude=exclude | {b["id"]})
+                lu = _fill(players, slots, current, fixed={**fixed, i: q["id"]}, exclude=set(exclude) | {b["id"]})
                 cost = base - _skill_total(lu, by_id)
                 options.append((round(cost, 1), -(b["exp_pts"] or 0), n, i, b, sl, lu))  # ties: roster order
-    plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False}
+    plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False,
+            "was_started": set(started)}
     if options:
         cost, _, _, i, b, sl, lu = min(options, key=lambda o: o[:4])
         plan["option"] = {"cost": cost, "i": i, "b": b, "slot": sl, "lineup": lu}
@@ -1637,17 +1643,20 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
     later-kickoff backup and the slot to put him in so that backup can replace him.
 
     Plans respect the main lineup's locks (`fixed` starters keep their slots, `exclude`d
-    bench players stay benched). Several questionable starters are planned one after another:
-    each adopted swap fixes its player in his slot and reserves its backup for the next, until
-    no further swap is adopted. Every entry is then written against the final lineup.
-    Returns (entries, final lineup)."""
+    bench players stay benched). Several questionable players are planned one after another,
+    latest kickoff first: a later player's possible backups are a subset of an earlier
+    player's, so the most constrained one chooses first. Each adopted swap fixes its player
+    in his slot and reserves its backup, until no further swap is adopted. The rest are then
+    planned against the final lineup, still latest first, and never share a backup.
+    Returns (entries in roster order, final lineup)."""
     by_id = {p["id"]: p for p in players}
     current = set(starters)
     fixed, exclude = dict(fixed or {}), set(exclude)
     cands = sorted((q for q in players if q["injury"]["status"] == "Questionable" and q["_ko"]
                     and _available(q) and not q.get("locked")),
-                   key=lambda q: (q["_ko"], -(q.get("healthy_pts") or q["exp_pts"] or 0), q["id"]))
+                   key=lambda q: (-q["_ko"].timestamp(), -(q.get("healthy_pts") or q["exp_pts"] or 0), q["id"]))
     adopted: dict[str, dict] = {}
+    holder: dict[str, str] = {}   # backup id -> the questionable player he's held for
     while True:  # adopt a free (or near-free) rearrangement, one swap at a time
         new = False
         for q in cands:
@@ -1659,15 +1668,27 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 adopted[q["id"]] = plan
                 fixed[o["i"]] = q["id"]
                 exclude.add(o["b"]["id"])
+                holder[o["b"]["id"]] = q["name"]
                 lineup = o["lineup"]
                 new = True
         if not new:
             break
-    out = []
+    # Adopted swaps are fixed in the final lineup; the rest are planned against it (none of
+    # them qualifies for adoption any more, or the loop above would have taken it), and each
+    # one's backup is held from the plans after it so no player is named twice.
+    plans: dict[str, dict | None] = {}
+    reserved: set[str] = set()
     for q in cands:
-        # Adopted swaps are fixed in the final lineup; the rest are planned against it (none of
-        # them qualifies for adoption any more, or the loop above would have taken it).
-        plan = adopted.get(q["id"]) or _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id)
+        plan = adopted.get(q["id"]) or _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
+                                                  reserved=reserved)
+        plans[q["id"]] = plan
+        if plan and plan["option"] and q["id"] not in adopted:
+            reserved.add(plan["option"]["b"]["id"])
+            holder[plan["option"]["b"]["id"]] = q["name"]
+    unlocked_kos = [p["_ko"] for p in players if p["_ko"] and not p.get("locked")]
+    out = []
+    for q in players:
+        plan = plans.get(q["id"])
         if plan is None:
             continue
         is_starter, q_val, weakest, o = plan["is_starter"], plan["q_val"], plan["weakest"], plan["option"]
@@ -1685,16 +1706,30 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 "kickoff_sast": b["kickoff_sast"], "weekday_et": b["weekday_et"],
                 "game_id": b["game_id"], "cost_pts": max(cost, 0.0),
             }
+            # A backup who'd otherwise start is benched to hold him; say so plainly.
+            hold = (f"Benching {b['name']} to hold him as the backup" if b["id"] in plan["was_started"]
+                    else f"Keeping {b['name']} on the bench as the backup")
             entry["text"] = (
                 ("" if is_starter else f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest starter). If you start him: ")
                 + f"Start {q['name']} at {sl}. If he's inactive (list out ~{entry['inactives_sast']} SAST), "
                 f"swap in {b['name']} ({b['weekday_et']} game, {b['kickoff_sast']} SAST)."
-                + (f" Keeping {b['name']} on the bench as the backup costs about {cost:.1f} projected points."
-                   if cost > 0.05 else ""))
+                + (f" {hold} costs about {cost:.1f} projected points." if cost > 0.05 else ""))
         else:
-            entry["text"] = (f"No bench player kicks off after {q['name']}. "
-                             f"If he's ruled out, his slot locks empty: decide before "
-                             f"{sast(min(p['_ko'] for p in players if p['_ko']))} SAST or pick up a later free agent.")
+            # Later players who are already held as another plan's backup.
+            held = [p for p in players if p["id"] != q["id"] and p["id"] in holder and p["_ko"]
+                    and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
+            if held:
+                names = ", ".join(p["name"] for p in held)
+                for_whom = ", ".join(dict.fromkeys(holder[p["id"]] for p in held))
+                lead = (f"No free player kicks off after {q['name']}: {names} "
+                        f"{'is' if len(held) == 1 else 'are'} held as the backup for {for_whom}. ")
+            else:
+                lead = f"No bench player kicks off after {q['name']}. "
+            # The deadline is the next lock that hasn't passed: after it, an earlier bench
+            # player can no longer come in for him.
+            deadline = min(unlocked_kos, default=q["_ko"])
+            entry["text"] = (lead + f"If he's ruled out, his slot locks empty: decide before "
+                             f"{sast(deadline)} SAST or pick up a later free agent.")
         out.append(entry)
     return out, lineup
 
