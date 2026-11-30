@@ -127,6 +127,18 @@ class QBWeeks(unittest.TestCase):
         self.assertEqual((wild[13], wild[14]), (20.0 * MD.QB_WEEK_CLIP[1], 20.0 * MD.QB_WEEK_CLIP[0]))
         self.assertEqual(MD.qb_weekly(20.0, {12: None, 13: 18.0}, 12, set())[13], 20.0)   # no base: flat
 
+    def test_next_week_anchor(self):
+        """Owner, 30 Nov: scaling from this week carried Williams's shootout boost into Week 13. With our
+        model run directly on Week 13 (Williams 19.0, Daniels 21.3), later weeks scale from that."""
+        import model as MD
+        comp = {12: 19.6, 13: 18.2, 14: 16.7, 15: None}
+        w = MD.qb_weekly(23.4, comp, 12, {15}, anchor=(13, 19.0))
+        self.assertEqual((w[12], w[13]), (23.4, 19.0))
+        self.assertAlmostEqual(w[14], 19.0 * 16.7 / 18.2, places=6)
+        self.assertIsNone(w[15])
+        d = MD.qb_weekly(18.0, {12: 17.3, 13: 19.7, 14: 16.2}, 12, set(), anchor=(13, 21.3))
+        self.assertGreater(d[13], w[13])                       # Daniels @TEN over Williams v JAX
+
 
 if __name__ == "__main__":
     unittest.main()

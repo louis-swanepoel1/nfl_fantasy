@@ -133,13 +133,16 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     #    first, one per slot (owner, 30 Nov: Williams or Daniels in Week 13 was hidden behind a
     #    closer TE call).
     calls = {}
+    moved = {l["id"] for l in ins} | {q["id"] for q in outs}     # already in the change line
     for q in bench:
-        if q.get("out") or q["proj"] <= 0:
+        if q.get("out") or q["proj"] <= 0 or q["id"] in moved:
             continue
         pool = [l for l in lineup if l["id"] and q["pos"] in ELIG.get(l["slot"], {l["slot"]})]
         if not pool:
             continue
         weak = min(pool, key=lambda l: l["proj"])
+        if weak["id"] in moved:
+            continue
         gap = weak["proj"] - q["proj"]
         if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (weak["slot"] not in calls or gap < calls[weak["slot"]][0]):
             calls[weak["slot"]] = (gap, weak, q)

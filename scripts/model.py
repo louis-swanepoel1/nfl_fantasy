@@ -8,6 +8,7 @@ carries the most weight (see SEASON_SHARE).
 from __future__ import annotations
 
 import json
+import os
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -751,25 +752,34 @@ class Ctx:
 QB_WEEK_CLIP = (0.75, 1.30)   # a later week's opponent and game move a QB at most this much
 
 
-def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[int]) -> dict[int, float | None]:
-    """A QB's later weeks: his live level this week (the matrix's mean, as he'd play), times how
-    our component projection (scripts/qb_proj.py: his rates x that opponent's allowed rates, the
-    game's lines or, a week out, each side's scoring) rates that week against this one, clipped.
-    Owner, 30 Nov: Daniels vs Tennessee should beat Williams vs Jacksonville in Week 13; holding
-    each QB at this week's level ignored the opponent. None on a bye."""
-    now = comp.get(wk)
+def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[int],
+              anchor: tuple[int, float] | None = None) -> dict[int, float | None]:
+    """A QB's later weeks: a level from our own model, times how our component projection
+    (scripts/qb_proj.py: his rates x that opponent's allowed rates, the game's lines or, further
+    out, each side's scoring) rates that week against the level's week, clipped. None on a bye.
+    - anchor (week, value): our own model run directly on that week (next week, whose lines are
+      out). Later weeks scale from it. Owner, 30 Nov: scaling from this week carried Williams's
+      56.5-total shootout boost into Week 13 (21.9 vs Daniels 20.8); run on Week 13 itself our
+      model has Daniels 21.3, Williams 19.0.
+    - without one, this week's level (tested: +0.94% vs flat, z 2.55, reports/research_2026_11_30.md)."""
+    base_w, base_v = anchor if anchor else (wk, level)
+    ref = comp.get(base_w)
     out = {}
     for w, c in comp.items():
         if w in byes:
             out[w] = None
-        elif w == wk or not now or c is None:
+        elif w == wk:
             out[w] = level
+        elif w == base_w:
+            out[w] = base_v
+        elif w < base_w or not ref or c is None:
+            out[w] = base_v
         else:
-            out[w] = level * min(max(c / now, QB_WEEK_CLIP[0]), QB_WEEK_CLIP[1])
+            out[w] = base_v * min(max(c / ref, QB_WEEK_CLIP[0]), QB_WEEK_CLIP[1])
     return out
 
 
-def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict) -> dict | None:
+def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict, nxt: dict | None = None) -> dict | None:
     """players[].ros for a QB (other positions get theirs from the volume, K and DEF models)."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])
@@ -785,7 +795,8 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict) -> dict | None
             continue
         r = pj.project(gsis, team, season, w, as_starter=True)
         comp[w] = None if not r else r.get("pts")
-    weekly = qb_weekly(m.get("mean", m["healthy"]), comp, wk, byes)
+    anchor = (wk + 1, nxt.get("mean", nxt["healthy"])) if nxt and (wk + 1) in comp and (wk + 1) not in byes else None
+    weekly = qb_weekly(m.get("mean", m["healthy"]), comp, wk, byes, anchor)
     out = ctx.ros(weekly)
     out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
     out["component"] = {w: (None if v is None else round(v, 1)) for w, v in comp.items()}
@@ -987,6 +998,16 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             ctx.matrix_summary = msum
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
+    # Next week from our own model run on that week's game (its lines are out a week ahead): the
+    # future view's next week, and the anchor for a QB's later weeks (qb_weekly). Skipped on the
+    # fast team-news builds, which must finish before kickoff.
+    ctx.next_values = {}
+    if inp.matrix is not None and wk < LAST_REG_WEEK and os.environ.get("FAST_BUILD") != "1":
+        try:
+            ctx.next_values, _ = M.live(inp.matrix, inp.season, wk + 1,
+                                        inp.sleeper_players if inp.injury_source == "sleeper" else None)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Next week's projections unavailable ({type(e).__name__}: {e})")
     for p in players:
         m = ctx.matrix_values.get(p["id"])
         if not m or p["bye"]:
@@ -1009,9 +1030,15 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             k = M.scale(m["base"], m.get("mean", m["healthy"]))
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
-        elif p["pos"] == "QB" and inp.matrix is not None:
+        nv = ctx.next_values.get(p["id"])
+        if nv and p["ros"] and p["pos"] != "QB" and (p["ros"].get("weekly") or {}).get(wk + 1) is not None:
+            weekly = dict(p["ros"]["weekly"])          # next week: our model on that week's game
+            weekly[wk + 1] = round(nv.get("mean", nv["healthy"]), 1)
+            p["ros"] = {**ctx.ros(weekly), **{k: v for k, v in p["ros"].items() if k not in ("value", "playoff_avg", "byes")},
+                        "weekly": weekly, "next_direct": True}
+        if p["pos"] == "QB" and inp.matrix is not None:
             try:
-                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m)
+                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m, ctx.next_values.get(p["id"]))
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"QB later weeks unavailable for {p['name']} ({type(e).__name__})")
         if m["p_play"] < 0.95 and m["p_play"] > 0:
