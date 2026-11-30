@@ -391,5 +391,121 @@ class Live(unittest.TestCase):
                 self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS)
 
 
+# ---- Week keys and slot eligibility (30 Nov 2026 review, DEC-4) ----------------------------------
+# suggestions() runs on the in-memory board, whose ros.weekly has int week keys; the JSON board has
+# str keys. byes_single read str(w) only, so it always said "look on waivers"; and it let a QB cover
+# a WR through a SUPER_FLEX slot this league doesn't have.
+def in_memory(b):
+    """The board as model.build_board hands it over: int week keys in ros.weekly."""
+    for p in b["players"]:
+        p["ros"]["weekly"] = {int(w): v for w, v in p["ros"]["weekly"].items()}
+    return b
+
+
+def as_json(x):
+    return json.loads(json.dumps(x))
+
+
+def bye_item(b):
+    return next(x for x in SG.suggestions(b)["coming"] if x["kind"] == "bye")
+
+
+class WeekKeys(unittest.TestCase):
+    def test_same_suggestions_on_int_keys_and_json(self):
+        mem = in_memory(board())
+        self.assertEqual({type(k) for p in mem["players"] for k in p["ros"]["weekly"]}, {int})
+        a, b, c = SG.suggestions(mem), SG.suggestions(as_json(mem)), SG.suggestions(board())
+        self.assertEqual(as_json(a), as_json(b))
+        self.assertEqual(as_json(a), as_json(c))
+
+    def test_bye_cover_found_on_the_in_memory_board(self):
+        bye = bye_item(in_memory(board()))
+        self.assertIn("Etienne projects 11.9", bye["why"])
+        self.assertEqual(bye["priority"], 2)
+        po = [x for x in SG.suggestions(in_memory(board()))["coming"] if x["kind"] == "playoffs"]
+        self.assertTrue(any("Browns" in x["text"] and "+" in x["text"] for x in po))
+
+    def test_built_board_round_trip(self):
+        """model.build_board's own in-memory board against its JSON round trip."""
+        import fixtures
+        from model import build_board
+        b = build_board(fixtures.inputs())
+        self.assertTrue(any(isinstance(k, int) for p in b["players"] for k in ((p.get("ros") or {}).get("weekly") or {})))
+        out = SG.suggestions(b)
+        self.assertEqual(as_json(out), as_json(SG.suggestions(as_json(b))))
+        self.assertEqual(as_json(out), as_json(b["suggestions"]))        # what the build published
+        # A lone bye inside three weeks: the cover is the same on both boards, and it has a number.
+        b["week"], b["byes"]["clashes"] = 12, []
+        row = next(r for r in b["byes"]["rows"] if r["starter"] and r["pos"] in ("RB", "WR", "TE")
+                   and any(c["bye"] for c in r["cells"]))
+        for r in b["byes"]["rows"]:
+            if r is not row:
+                r["cells"] = [{**c, "bye": False} for c in r["cells"]]
+        one, two = SG.byes_single(b), SG.byes_single(as_json(b))
+        self.assertEqual(as_json(one), two)
+        self.assertEqual(len(one), 1)
+
+
+class ByeCoverEligibility(unittest.TestCase):
+    """A bench player covers a bye only through a slot he can really play in this league."""
+
+    def bench(self, b, *players):
+        b["players"] = [p for p in b["players"] if p["slot"] != "BN"] + list(players)
+        b["byes"]["rows"] = [r for r in b["byes"]["rows"] if r["player_id"] in {p["id"] for p in b["players"]}]
+        return b
+
+    def test_qb_never_covers_a_wr_without_superflex(self):
+        for make in (board, lambda: in_memory(board())):
+            b = self.bench(make(), pl("qb2", "Jayden Daniels", "QB", "BN", 17.6))
+            bye = bye_item(b)
+            self.assertNotIn("Daniels", bye["why"])
+            self.assertIn("No bench player can fill his slot", bye["why"])
+            self.assertEqual(bye["priority"], 1)
+
+    def test_qb_covers_when_the_league_has_superflex(self):
+        b = self.bench(board(), pl("qb2", "Jayden Daniels", "QB", "BN", 17.6))
+        next(l for l in b["lineup"] if l["player_id"] == "fx1")["slot"] = "SUPER_FLEX"   # Smith (WR) can move to WR
+        self.assertIn("Daniels projects 17.6", bye_item(b)["why"])
+
+    def test_flex_reshuffle_counts_only_when_it_is_legal(self):
+        # Both flexes hold WRs: a bench TE covers (a flex WR moves to the WR slot, the TE takes the flex).
+        b = self.bench(board(), pl("bn2", "Tyler Warren", "TE", "BN", 7.0))
+        self.assertIn("Warren projects 7.0", bye_item(b)["why"])
+        # Both flexes hold RBs: nobody can move to the WR slot, so the TE doesn't cover it.
+        b = self.bench(board(), pl("bn2", "Tyler Warren", "TE", "BN", 7.0))
+        for p in b["players"]:
+            if p["id"] in ("fx1", "fx2"):
+                p["pos"] = "RB"
+        self.assertIn("No bench player can fill his slot", bye_item(b)["why"])
+        # A bench WR always does, and the best eligible cover is the one named.
+        b["players"].append(pl("bn3", "Jalen Coker", "WR", "BN", 6.0))
+        self.assertIn("Coker projects 6.0", bye_item(b)["why"])
+
+    def test_slots_filled(self):
+        slots = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+        self.assertEqual(SG.slots_filled(slots, ["QB", "RB", "WR", "WR", "TE", "RB", "WR", "K", "DEF"]), 9)
+        self.assertEqual(SG.slots_filled(slots, ["QB", "QB"]), 1)                    # no second QB slot
+        self.assertEqual(SG.slots_filled(slots + ["SUPER_FLEX"], ["QB", "QB"]), 2)
+        self.assertEqual(SG.slots_filled(["WR", "FLEX"], ["WR", "TE"]), 2)
+        self.assertEqual(SG.slots_filled(["WR", "FLEX"], ["RB", "TE"]), 1)
+        self.assertEqual(SG.slots_filled(["WRRB_FLEX", "REC_FLEX"], ["WR", "RB"]), 2)   # WR must take REC_FLEX
+        self.assertEqual(SG.league_slots({"league": {"roster_positions": ["QB", "FLEX", "BN", "IR"]}}), ["QB", "FLEX"])
+
+    def test_lineup_line_pairs_only_through_a_real_slot(self):
+        """'Close: X over Y' pairs a starter coming in with the player he replaces. A QB and a WR share
+        only SUPER_FLEX, so they pair only in a league that has one."""
+        def make(slot):
+            b = board()
+            next(p for p in b["players"] if p["id"] == "qb")["slot"] = "BN"           # Sleeper has him benched
+            b["players"].append(pl("wr9", "Puka Nacua", "WR", slot, 21.0))            # set in Sleeper, not in our lineup
+            return b
+        why = next(x for x in SG.suggestions(make("WR"))["week"] if x["kind"] == "lineup")["why"]
+        self.assertNotIn("Close", why)
+        b = make("SUPER_FLEX")
+        b["lineup"].append({"slot": "SUPER_FLEX", "player_id": None})
+        why = next(x for x in SG.suggestions(b)["week"] if x["kind"] == "lineup")["why"]
+        self.assertIn("Close: Williams over Nacua", why)
+
+
 if __name__ == "__main__":
     unittest.main()

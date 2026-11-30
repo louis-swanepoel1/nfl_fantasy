@@ -23,6 +23,8 @@ week's games are in the stats.
 """
 from __future__ import annotations
 
+from weekkeys import wk_get, wk_has, wk_in, wk_items
+
 ELIG = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
         "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
         "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
@@ -49,20 +51,25 @@ def _num(x) -> float | None:
 
 
 def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
-    """(points, why he's out or None) for player p in week w."""
+    """(points, why he's out or None) for player p in week w.
+
+    Source order: his rest-of-season week (ros.weekly), then the trade model's week (engine); "no
+    projection" only when neither has one. Weeks are read through weekkeys, so the in-memory board
+    (int keys) and the JSON board (str keys) give the same answer."""
     ros = p.get("ros") or {}
     st = (p.get("injury") or {}).get("status")
     if st in LONG_OUT or p.get("slot") == "IR" or p.get("on_ir"):
         return 0.0, {"Sus": "suspended", "Suspended": "suspended"}.get(st, st if st in LONG_OUT else "IR")
-    if w in (ros.get("byes") or []):
+    if wk_in(ros.get("byes"), w):
         return 0.0, "bye"
-    v = _num((ros.get("weekly") or {}).get(str(w)))
+    weekly = ros.get("weekly") or {}
+    v = _num(wk_get(weekly, w))
     if v is None and engine:
         e = (engine.get("players") or {}).get(p.get("id")) or {}
         weeks = engine.get("weeks") or []
         if w in weeks and len(e.get("w") or []) > weeks.index(w):
             v = _num(e["w"][weeks.index(w)])
-    if v is None and "weekly" in ros and str(w) in ros["weekly"]:
+    if v is None and wk_has(weekly, w):
         return 0.0, "bye"                                   # listed with no value: no game that week
     return (v or 0.0), None if v is not None else "no projection"
 
@@ -169,7 +176,7 @@ def future_block(board: dict) -> dict | None:
     for r in (board.get("byes") or {}).get("rows") or []:
         for c in r.get("cells") or []:
             opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
-    last = max([LAST_WEEK] + [int(k) for p in players for k in ((p.get("ros") or {}).get("weekly") or {})])
+    last = max([LAST_WEEK] + [k for p in players for k, _ in wk_items((p.get("ros") or {}).get("weekly"))])
     weeks = []
     for w in range(now + 1, last + 1):
         pool = []

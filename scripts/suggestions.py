@@ -28,6 +28,8 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from weekkeys import wk_get, wk_items
+
 TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
 MAX_ITEMS = 3
 MAX_WORDS = 12
@@ -36,6 +38,7 @@ SKILL = ("RB", "WR", "TE")
 ELIG = {"QB": {"QB", "SUPER_FLEX"}, "RB": {"RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"},
         "WR": {"WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"}, "TE": {"TE", "FLEX", "REC_FLEX", "SUPER_FLEX"},
         "K": {"K"}, "DEF": {"DEF"}}
+BENCH_SLOTS = ("BN", "IR", "TAXI")
 SUFFIX = {"Jr.", "Jr", "Sr.", "II", "III", "IV", "V"}
 SAST = ZoneInfo("Africa/Johannesburg")
 
@@ -154,6 +157,32 @@ def _and(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def league_slots(b: dict) -> list[str]:
+    """The lineup slots this league really has (the board's lineup, else Sleeper's roster_positions).
+    ELIG lists every slot type a position can play; only the ones in here exist, so a QB and a WR
+    share SUPER_FLEX only in a league that has one."""
+    slots = [l.get("slot") for l in b.get("lineup") or [] if l.get("slot")]
+    return slots or [s for s in (b.get("league") or {}).get("roster_positions") or [] if s not in BENCH_SLOTS]
+
+
+def slots_filled(slots: list[str], positions: list[str]) -> int:
+    """How many of these lineup slots players at these positions can fill at once (a maximum
+    matching of players to the slots ELIG allows them, so a flex reshuffle counts: a bench RB
+    covers a WR slot when a WR in a flex can move over)."""
+    holder: dict[int, int] = {}                  # slot index -> player index
+
+    def place(i: int, seen: set) -> bool:
+        for j, sl in enumerate(slots):
+            if sl in ELIG.get(positions[i], ()) and j not in seen:
+                seen.add(j)
+                if j not in holder or place(holder[j], seen):
+                    holder[j] = i
+                    return True
+        return False
+
+    return sum(place(i, set()) for i in range(len(positions)))
+
+
 def week_lineup(b: dict) -> list[dict]:
     """Lineup changes from what's set in Sleeper, as one direct line: who to start (at which slot)
     and who to bench (owner, 28 Nov: 'Start Etienne over Warren' paired a RB with a TE and read
@@ -184,9 +213,10 @@ def week_lineup(b: dict) -> list[dict]:
            + (f"; {_and(hurt)} {'is' if len(hurt) == 1 else 'are'} out" if hurt else ""))
     # Each starter in takes one benched player's place: same position first, then a shared flex.
     left, close = list(outs), []
+    real = set(league_slots(b))                  # a flex the league doesn't have pairs nobody
     for p in ins:
         q = next((x for x in left if x.get("pos") == p.get("pos")), None) or \
-            next((x for x in left if ELIG.get(x.get("pos"), set()) & ELIG.get(p.get("pos"), set())), None)
+            next((x for x in left if ELIG.get(x.get("pos"), set()) & ELIG.get(p.get("pos"), set()) & real), None)
         if q is None:
             continue
         left.remove(q)
@@ -323,7 +353,11 @@ def byes_clashes(b: dict) -> list[dict]:
 
 
 def byes_single(b: dict) -> list[dict]:
-    """A single starter's bye in the next three weeks, with the bench player who covers it."""
+    """A single starter's bye in the next three weeks, with the bench player who covers it.
+
+    A bench player covers only if the lineup is whole again with him in it: the slots filled now,
+    filled by the other starters plus him (slots_filled, on the league's real slots). So a QB never
+    covers a WR, and a TE doesn't cover a WR slot unless a flex reshuffle really frees one."""
     by = b.get("byes") or {}
     week = b.get("week")
     if not by.get("rows") or week is None:
@@ -331,6 +365,8 @@ def byes_single(b: dict) -> list[dict]:
     clash_weeks = {c.get("week") for c in by.get("clashes") or []}
     P = {p.get("id"): p for p in b.get("players") or []}
     starters = {l.get("player_id") for l in b.get("lineup") or []}
+    filled = [(l.get("slot"), P[l["player_id"]]) for l in b.get("lineup") or []
+              if l.get("slot") and l.get("player_id") in P]
     out = []
     for r in by["rows"]:
         if not r.get("starter") or r.get("pos") in ("K", "DEF"):
@@ -340,13 +376,20 @@ def byes_single(b: dict) -> list[dict]:
             if not c.get("bye") or w in clash_weeks or w is None or not (week < w <= week + 3):
                 continue
             pos = r.get("pos")
+            # The lineup without him: its slots, and the positions of the starters who stay. If he
+            # isn't in the board's lineup, only his own position's slot is in question.
+            if r.get("player_id") in starters:
+                slots = [sl for sl, _ in filled]
+                rest = [q.get("pos") for _, q in filled if q.get("id") != r.get("player_id")]
+            else:
+                slots, rest = [pos], []
             cover = []
             for p in P.values():
                 if p.get("id") in starters or p.get("id") == r.get("player_id") or p.get("slot") == "IR" or p.get("on_ir"):
                     continue
-                if not (ELIG.get(p.get("pos"), set()) & ELIG.get(pos, set())):
-                    continue
-                v = num(((p.get("ros") or {}).get("weekly") or {}).get(str(w)))
+                if slots_filled(slots, rest + [p.get("pos")]) < len(slots):
+                    continue                     # no slot he's eligible for, even after a reshuffle
+                v = num(wk_get((p.get("ros") or {}).get("weekly"), w))   # int or str week keys
                 if v is not None:
                     cover.append((v, p))
             cover.sort(key=lambda x: -x[0])
@@ -366,9 +409,9 @@ def byes_playoffs(b: dict) -> list[dict]:
     for p in b.get("players") or []:
         if p.get("id") not in starters:
             continue
-        wk = (p.get("ros") or {}).get("weekly") or {}
-        po = [num(v) for w, v in wk.items() if int(w) in (15, 16, 17) and v is not None]
-        reg = [num(v) for w, v in wk.items() if int(w) < 15 and v is not None]
+        wk = wk_items((p.get("ros") or {}).get("weekly"))            # int weeks, either key type
+        po = [num(v) for w, v in wk if w in (15, 16, 17) and v is not None]
+        reg = [num(v) for w, v in wk if w < 15 and v is not None]
         if len(po) >= 2 and reg and sum(reg) > 0:
             rows.append((sum(po) / len(po) / (sum(reg) / len(reg)) - 1, p, sum(po) / len(po), sum(reg) / len(reg)))
     if len(rows) < 2:
