@@ -206,7 +206,7 @@ Broken into tasks:
   - No free player-level college source is reachable. Route share isn't point-in-time.
   - The pre-NFL miss (Puka at the 2023 rookie draft) belongs to the off-season draft item.
 - [ ] Rookie and young-player prospect value, for keepers, and for the draft in the off-season.
-- [ ] Draft functionality (off-season).
+- [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
