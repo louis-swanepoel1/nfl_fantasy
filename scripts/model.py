@@ -748,6 +748,50 @@ class Ctx:
         return out
 
 
+QB_WEEK_CLIP = (0.75, 1.30)   # a later week's opponent and game move a QB at most this much
+
+
+def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[int]) -> dict[int, float | None]:
+    """A QB's later weeks: his live level this week (the matrix's mean, as he'd play), times how
+    our component projection (scripts/qb_proj.py: his rates x that opponent's allowed rates, the
+    game's lines or, a week out, each side's scoring) rates that week against this one, clipped.
+    Owner, 30 Nov: Daniels vs Tennessee should beat Williams vs Jacksonville in Week 13; holding
+    each QB at this week's level ignored the opponent. None on a bye."""
+    now = comp.get(wk)
+    out = {}
+    for w, c in comp.items():
+        if w in byes:
+            out[w] = None
+        elif w == wk or not now or c is None:
+            out[w] = level
+        else:
+            out[w] = level * min(max(c / now, QB_WEEK_CLIP[0]), QB_WEEK_CLIP[1])
+    return out
+
+
+def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict) -> dict | None:
+    """players[].ros for a QB (other positions get theirs from the volume, K and DEF models)."""
+    import qb_proj as QP
+    gsis = U.id_map.get(p["id"])
+    team = nflverse_team(p.get("team")) if p.get("team") else None
+    if not gsis or not team:
+        return None
+    pj = QP.projector_for(U)
+    comp, byes = {}, set()
+    for w in range(wk, LAST_REG_WEEK + 1):
+        if (team, w) not in ctx.cur.games:
+            byes.add(w)
+            comp[w] = None
+            continue
+        r = pj.project(gsis, team, season, w, as_starter=True)
+        comp[w] = None if not r else r.get("pts")
+    weekly = qb_weekly(m.get("mean", m["healthy"]), comp, wk, byes)
+    out = ctx.ros(weekly)
+    out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
+    out["component"] = {w: (None if v is None else round(v, 1)) for w, v in comp.items()}
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Board
 # ---------------------------------------------------------------------------
@@ -965,6 +1009,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             k = M.scale(m["base"], m.get("mean", m["healthy"]))
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
+        elif p["pos"] == "QB" and inp.matrix is not None:
+            try:
+                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m)
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"QB later weeks unavailable for {p['name']} ({type(e).__name__})")
         if m["p_play"] < 0.95 and m["p_play"] > 0:
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.

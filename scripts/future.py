@@ -5,14 +5,15 @@ the future weeks lineup and the data suggestions. That will obviously update whe
 week's data is pulled into our calcs, but add a future view."
 
 For every week after the current one, to the end of the fantasy season:
-- each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly,
-  the model the page already uses), else the trade model's weekly value (trades.engine, QBs), 0 on a bye
-  or a long absence (IR, PUP, suspended);
+- each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly:
+  the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
+  that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
+  absence (IR, PUP, suspended);
 - the best legal lineup from those numbers (the most restrictive slots first, then the flex);
 - the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
   win or a loss; playoff weeks from playoff_swing);
 - up to three suggestions: an unfillable slot (and a free agent who'd start), lineup changes from this
-  week's lineup, a close call, a must-win week.
+  week's lineup, close calls (one per slot); a must-win week is a label on the week (must_win).
 
 It reads only what the board already holds, so it updates on every build, and properly once the current
 week's games are in the stats.
@@ -101,6 +102,15 @@ def _pct(x) -> str:
     return "–" if x is None else f"{round(100 * x)}%"
 
 
+def must_win(mu: dict | None) -> str | None:
+    """Why the week is a must-win (a playoff odds swing of MUST_WIN or more), else None."""
+    if not mu or mu.get("playoff") or mu.get("playoff_if_win") is None or mu.get("playoff_if_lose") is None:
+        return None
+    if mu["playoff_if_win"] - mu["playoff_if_lose"] < MUST_WIN:
+        return None
+    return f"Playoffs {_pct(mu['playoff_if_win'])} with a win, {_pct(mu['playoff_if_lose'])} with a loss"
+
+
 def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu: dict | None,
                 targets: list[dict]) -> list[dict]:
     out = []
@@ -128,8 +138,10 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
                + (" vs " + ", ".join(f"{short(q['name'])} {q['proj']:.1f}" for q in outs if not q.get("out")) if
                   any(not q.get("out") for q in outs) else ""))
         out.append({"text": text, "why": why + ". Changes from this week's lineup.", "priority": 2, "kind": "lineup"})
-    # 3. A close call (a bench player within 10% of the weakest starter he could replace).
-    best = None
+    # 3. Close calls (a bench player within 10% of the weakest starter he could replace), closest
+    #    first, one per slot (owner, 30 Nov: Williams or Daniels in Week 13 was hidden behind a
+    #    closer TE call). A must-win week is a label on the week, not a suggestion (must_win).
+    calls = {}
     for q in bench:
         if q.get("out") or q["proj"] <= 0:
             continue
@@ -137,20 +149,15 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
         if not pool:
             continue
         weak = min(pool, key=lambda l: l["proj"])
-        if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (best is None or weak["proj"] - q["proj"] < best[0]):
-            best = (weak["proj"] - q["proj"], weak, q)
-    if best:
-        _, weak, q = best
+        gap = weak["proj"] - q["proj"]
+        if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (weak["slot"] not in calls or gap < calls[weak["slot"]][0]):
+            calls[weak["slot"]] = (gap, weak, q)
+    for _, weak, q in sorted(calls.values(), key=lambda x: x[0])[:3]:
         out.append({"text": f"Close call at {weak['slot']}: start {short(weak['name'])}, {short(q['name'])} is next",
-                    "why": f"{short(weak['name'])} {weak['proj']:.1f} vs {short(q['name'])} {q['proj']:.1f} projected",
+                    "why": f"{short(weak['name'])} {weak['proj']:.1f}" + (f" ({weak['opp']})" if weak.get("opp") else "")
+                           + f" vs {short(q['name'])} {q['proj']:.1f}" + (f" ({q['opp']})" if q.get("opp") else "")
+                           + " projected; check news before the lock",
                     "priority": 3, "kind": "close_call"})
-    # 4. What the week is worth.
-    if mu and not mu.get("playoff") and mu.get("playoff_if_win") is not None and mu.get("playoff_if_lose") is not None:
-        d = mu["playoff_if_win"] - mu["playoff_if_lose"]
-        if d >= MUST_WIN:
-            out.append({"text": f"Week {w} vs {mu.get('opponent') or 'your opponent'} is a must-win",
-                        "why": f"{_pct(mu.get('win_prob'))} to win; playoffs {_pct(mu['playoff_if_win'])} with a win, "
-                               f"{_pct(mu['playoff_if_lose'])} with a loss", "priority": 2, "kind": "swing"})
     out.sort(key=lambda x: x["priority"])
     return out[:3]
 
@@ -180,10 +187,11 @@ def future_block(board: dict) -> dict | None:
         mu = _matchup(board, w)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
                       "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bench,
-                      "matchup": mu, "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
+                      "matchup": mu, "must_win": must_win(mu),
+                      "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:
         return None
     return {"from_week": now, "weeks": weeks,
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
-                     "Projections are each player's rest-of-season weekly value (QBs: the trade model's), "
-                     "0 on a bye or a long absence.")}
+                     "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
+                     "(QBs too: model.qb_ros), 0 on a bye or a long absence.")}
