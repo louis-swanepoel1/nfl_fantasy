@@ -140,5 +140,102 @@ class QBWeeks(unittest.TestCase):
         self.assertGreater(d[13], w[13])                       # Daniels @TEN over Williams v JAX
 
 
+# ---- Week keys (30 Nov 2026 review, DEC-5 / BM-9) ------------------------------------------------
+# model.py builds players[].ros.weekly with int week keys; the same board read from data/board.json
+# has str keys. future.py read str(w) only, so on the in-memory board every week came from the trades
+# engine, and was 0 "no projection" without it.
+import json  # noqa: E402
+
+import weekkeys as WK  # noqa: E402
+
+
+def in_memory(b):
+    """The board as model.build_board hands it over: int week keys in ros.weekly."""
+    for p in b["players"]:
+        if p.get("ros"):
+            p["ros"]["weekly"] = {int(w): v for w, v in p["ros"]["weekly"].items()}
+    return b
+
+
+def as_json(x):
+    return json.loads(json.dumps(x))
+
+
+class WeekKeys(unittest.TestCase):
+    def test_accessor_reads_int_and_str_keys(self):
+        for d in ({13: 9.5, 14: None}, {"13": 9.5, "14": None}):
+            self.assertEqual((WK.wk_get(d, 13), WK.wk_get(d, "13")), (9.5, 9.5))
+            self.assertIsNone(WK.wk_get(d, 14))
+            self.assertEqual(WK.wk_get(d, 15, "none"), "none")
+            self.assertTrue(WK.wk_has(d, 14))                 # listed with no value: no game that week
+            self.assertFalse(WK.wk_has(d, 15))
+            self.assertEqual(WK.wk_items(d), [(13, 9.5), (14, None)])
+        self.assertEqual(WK.wk_items({"17": 1, 5: 2, "10": 3, "note": 4}), [(5, 2), (10, 3), (17, 1)])
+        self.assertTrue(WK.wk_in([13, 14], "14") and WK.wk_in(["13"], 13))
+        self.assertFalse(WK.wk_in([13], 14) or WK.wk_in(None, 14))
+        self.assertEqual((WK.wk_get(None, 13), WK.wk_get({}, None), WK.wk_items(None)), (None, None, []))
+
+    def test_same_block_on_int_keys_and_json(self):
+        mem = in_memory(board())
+        self.assertEqual({type(k) for p in mem["players"] if p["ros"] for k in p["ros"]["weekly"]}, {int})
+        a, b, c = F.future_block(mem), F.future_block(as_json(mem)), F.future_block(board())
+        self.assertEqual(as_json(a), as_json(b))
+        self.assertEqual(as_json(a), as_json(c))
+        self.assertGreater(a["weeks"][0]["total"], 100)
+
+    def test_ros_weekly_first_engine_only_as_fallback(self):
+        """Without the Trades block the lineups still project: only a player with no rest-of-season
+        week at all says 'no projection'."""
+        for make in (lambda: in_memory(board()), board):
+            b = make()
+            del b["trades"]
+            w13 = next(x for x in F.future_block(b)["weeks"] if x["week"] == 13)
+            rows = {q["id"]: q for q in w13["lineup"] + w13["bench"] if q["id"]}
+            self.assertEqual((rows["rb1"]["proj"], rows["rb1"]["out"]), (13.0, None))
+            self.assertEqual((rows["fx2"]["proj"], rows["te2"]["out"]), (13.5, "bye"))
+            self.assertEqual([i for i, q in rows.items() if q["out"] == "no projection"], ["qb"])   # no ros, no engine
+            self.assertEqual(rows["qb"]["proj"], 0.0)
+        # With both, his own rest-of-season week wins over the trade model's.
+        b = in_memory(board())
+        b["trades"]["engine"]["players"]["rb1"] = {"w": [1.0] * 6}
+        w13 = next(x for x in F.future_block(b)["weeks"] if x["week"] == 13)
+        self.assertEqual(next(q for q in w13["lineup"] if q["id"] == "rb1")["proj"], 13.0)
+
+    def test_listed_week_without_a_value_is_a_bye(self):
+        for keys in (int, str):
+            p = pl("x", "X Y", "WR", "BN", {13: None, 14: 9.0})
+            p["ros"]["weekly"] = {keys(w): v for w, v in p["ros"]["weekly"].items()}
+            self.assertEqual(F.week_projection(p, 13, {}), (0.0, "bye"))
+            self.assertEqual(F.week_projection(p, 14, {}), (9.0, None))
+            self.assertEqual(F.week_projection(p, 15, {}), (0.0, "no projection"))
+
+    def test_built_board_needs_no_trades_block(self):
+        """model.build_board's own in-memory board (no Trades block in the offline fixture)."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import fixtures
+        from model import build_board
+        b = build_board(fixtures.inputs())
+        self.assertNotIn("trades", b)
+        P = {p["id"]: p for p in b["players"]}
+        self.assertTrue(any(isinstance(k, int) for p in b["players"] for k in ((p.get("ros") or {}).get("weekly") or {})))
+        f = F.future_block(b)
+        self.assertEqual(as_json(f), as_json(F.future_block(as_json(b))))
+        self.assertEqual(as_json(f), as_json(b["future"]))               # what the build published
+        checked = 0
+        for wk in f["weeks"]:
+            for q in wk["lineup"] + wk["bench"]:
+                if not q["id"]:
+                    continue
+                ros = P[q["id"]].get("ros") or {}
+                v = (ros.get("weekly") or {}).get(wk["week"])
+                if q["out"] is None:
+                    self.assertEqual(q["proj"], round(v, 1), (q["name"], wk["week"]))
+                    checked += 1
+                elif q["out"] == "no projection":
+                    self.assertIsNone(v, (q["name"], wk["week"]))        # truly none
+        self.assertGreater(checked, 20)
+        self.assertTrue(all(wk["total"] > 0 for wk in f["weeks"] if wk["week"] != 14), [wk["total"] for wk in f["weeks"]])
+
+
 if __name__ == "__main__":
     unittest.main()
