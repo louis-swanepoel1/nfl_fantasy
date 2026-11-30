@@ -145,6 +145,9 @@ Broken into tasks:
 | 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 | 2026-11-30 | news_inj_level | RB +0.08% (+0.7) / WR +0.15% (+2.8) / TE -0.00% (-0.0) | RB +0.12% (+0.5) / WR +0.38% (+2.1) / TE +0.05% (+0.1) | RB +2.45% (+1.9) / WR +1.60% (+2.9) / TE +0.37% (+0.6) | weeks 10; events z: qb_change 1.65 teammate_out 0.74 returner 3.21 new_team 0.82; late over -1.42 under 1.32 | adopt RB,WR,TE |
 | 2026-11-30 | k_ppa_imp2 (`research_k.py --only full`; K isn't in the config harness) | K +0.44% (+2.5) | K +1.05% (+2.0) | — | rows rebuilt from raw (FIELDS_VERSION 11); weeks 10 (9 better); vs the matrix −0.35% → +0.10% (+0.35); switch_verdict yes | adopt K (sound) |
+| 2026-11-30 | rb_backfield | RB +0.48% (+3.2) | RB +0.71% (+1.5) | RB +0.68% (+3.2) | weeks 10; events z: qb_change 1.62 teammate_out 0.98 returner 1.4 new_team -1.39; late over -0.72 under 0.1 | adopt RB |
+| 2026-11-30 | rb_esh | RB +0.23% (+2.1) | RB +0.29% (+0.9) | RB +0.36% (+2.3) | weeks 10; events z: qb_change 0.6 teammate_out 0.63 returner 1.28 new_team -0.92; late over -0.69 under -1.55 | passes; in rb_backfield (the pair is adopted) |
+| 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
 
 ## 3. Research queue (run weekly)
 - [x] **Grade what the site published, now that every position runs on our own model (30 Nov).** `scripts/grade_ledger.py` scores the prediction ledger on actual points: MAE, bias ± SE (team-game clusters), share under, 10–90% coverage, chance-of-playing Brier, Sleeper on the same rows, before/after each position's switch, the same player's number either side of the switch (ledger history), lineup / late swap / waiver / K-DEF calls. Report: `reports/scorecard_2026.md` (+ .json). Re-run after each week: `python scripts/grade_ledger.py --git-ref origin/ledger`.
@@ -177,6 +180,11 @@ Broken into tasks:
   - Adopted: the injury-returner inputs `nw_r_inj` and `nw_r_inj_shr` (RB, WR).
   - Dropped: depth-chart moves, depth rank, goal-line and red-zone shares, a returning RB1, and the practice and reserve paths.
   - What's left is backups' workload, which only text news carries. No free dated source is reachable.
+  - **Dec 2026: the backups** (`reports/research_rb_2026_12.md`, `scripts/research_rb.py`):
+    - The backup gap is ranking, not level. Our backups are calibrated in every role (median error ~0, ~50% under); an ex-post offset per role closes 0% (MAE 3.855 → 3.854 vs the matrix's 3.758). Rank correlation 0.552 vs 0.576. Concentrated in change-of-pace backs (47% of the gap), backups to a bell cow (team RB1 share 70%+: 78%) and RB1-Questionable weeks.
+    - Adopted (sound path; full check +0.48%, z 3.2, every season, 2026 +0.71%, backups +0.68%): `om_rb_esh` (experts' share of the backfield) and `om_b_snap_jump` (last game's snap jump, 0 for a returner). RB vs the matrix −1.13% → −0.63% (2026 +2.2%). Worse: new-team backs −1.1% (z −1.4).
+    - Dropped: role offsets and tiers, RB1 status × shares, team/coach RB1 share, volatility, pass-down role and third-down share, separate fits (−1.2%), two-stage (−2.5%), and on top of the pair: opportunity jump, ROS share, rank gaps, RB1's weekly vs ROS rank. K: nothing quick.
+    - RB's `switch_verdict` now fails only on the pooled loss (0.63% > 0.5%; wins or ties in 4 of 6 seasons, 2026 a win).
 - [x] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). Done 28 Nov (`reports/research_2026_11_28.md` §2).
   - A career backup's first start is worth about +1.9 DEF points (INTs z 3.1). High picks and veterans add nothing.
   - `def_nq_late` is adopted as an own_model DEF input (sound path).
@@ -205,6 +213,7 @@ Broken into tasks:
     - `data/training/dyn_ranks.json.gz`: `keepers_fit.py dynasty <db_fpecr.csv.gz> <versions dir>`, using DynastyProcess's archive plus its live file's committed versions;
     - `data/training/ecr_hist.json.gz`: `ecr_hist.py pack`.
   - **DEF vs a new QB:** before kickoff we catch only 65 of 179 new starters. Test an earlier expected-starter signal (a practice-report QB1 out, a Sleeper depth-chart change).
+  - **RB backups:** what's left (−0.63% vs the matrix) is RB1-Questionable weeks (who actually sits) and new-team backs (−1.1% with the backfield inputs). A dated text source of workload news would be the lever.
   - **Expert ranks in the matrix's own designs** (the benchmark): not yet tested.
   - **TE YAC over expected** (NGS, +0.32%, z 2.1 on top of the ranks): a challenger candidate, not yet added.
   - **Data once it exists:**

@@ -23,7 +23,8 @@ CONFIG = ROOT / "data" / "experiments.json"
 LATEST = ROOT / "reports" / "experiments_latest.json"
 BACKLOG = ROOT / "BACKLOG.md"
 SKILL = ("RB", "WR", "TE")
-TARGETS_OK = {None, "qb_change", "teammate_out", "returner", "new_team", "changed", "sleeper_gap"}
+TARGETS_OK = {None, "qb_change", "teammate_out", "returner", "new_team", "changed", "sleeper_gap", "backup"}
+# target "backup": rows not listed first on the depth chart (depth1 0), grading only
 CHANGE_KEYS = {"add", "remove", "replace", "settings", "override", "post", "fit"}
 # fit options (own_model_eval.fit_np): calibration edges, offsets by a 0/1 tier column, seasons of
 # offset rows, no offset above a projection, a ridge multiplier
@@ -232,6 +233,8 @@ def evaluate(lab, v: dict, with_views: bool = False) -> dict:
     a = lab.R.base
     if v["target"] in lab.ev:
         mask = lab.ev[v["target"]]
+    elif v["target"] == "backup":
+        mask = lab.cols.col("depth1") == 0
     elif v["target"] == "sleeper_gap":   # Sleeper's projection only selects rows to grade; never fitted
         import numpy as np
         mask = np.nan_to_num(lab.D.sleeper - a, nan=-99.0) >= SLEEPER_GAP
