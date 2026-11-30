@@ -288,5 +288,75 @@ class Board(unittest.TestCase):
         self.assertTrue(all(-1 < v < 1 for v in p["corr"].values()))
 
 
+
+class Locked(unittest.TestCase):
+    """A starter whose game has kicked off is locked: his points so far count, lineup_dnp_factor
+    (managers benching ruled-out starters) no longer applies, and one who is out adds nothing."""
+
+    def setUp(self):
+        self.P = sim.load_params()
+        if not self.P.get("marginals"):
+            self.skipTest("data/sim_params.json not built")
+        self.assertLess(self.P.get("lineup_dnp_factor", 1.0), 1.0)
+
+    def test_game_left(self):
+        self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T17:00:00Z"), 1.0)
+        self.assertAlmostEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T19:45:00Z"), 0.5)
+        self.assertEqual(sim.game_left("2026-11-30T18:00:00Z", "2026-11-30T23:00:00Z"), 0.0)
+        self.assertEqual(sim.game_left(None, "2026-11-30T23:00:00Z"), 1.0)
+
+    def test_locked_inactive_starter_is_a_zero(self):
+        mine = [{"id": "m", "pos": "WR", "team": "KC", "opp": "BUF", "proj": 10.0, "p_play": 1.0}]
+        out = {"id": "o", "pos": "WR", "team": "DAL", "opp": "PHI", "proj": 15.0, "p_play": 0.0}
+        before = sim.simulate_matchup(mine, [out], n=4000, seed=7, params=self.P)
+        locked = sim.simulate_matchup(mine, [dict(out, actual=0.0, left=0.6)], n=4000, seed=7, params=self.P)
+        self.assertLess(before["win_prob"], 0.8)        # not kicked off: his manager may not bench him
+        self.assertGreater(locked["win_prob"], 0.97)    # my WR's own zeros tie at 0-0
+        self.assertEqual(locked["their_mean"], 0.0)
+
+    def test_game_under_way_counts_points_so_far(self):
+        other = [{"id": "x", "pos": "K", "team": "MIA", "opp": "NYJ", "proj": 8.0, "p_play": 1.0}]
+        wr = {"id": "w", "pos": "WR", "team": "KC", "opp": "BUF", "proj": 12.0, "p_play": 0.5}
+        healthy = sim.player_range("WR", 12.0, 1.0, self.P)["mean"]
+        live = sim.simulate_matchup([dict(wr, actual=9.0, left=0.25)], other, n=20000, seed=7, params=self.P)
+        self.assertAlmostEqual(live["my_mean"], 9.0 + 0.25 * healthy, delta=0.4)   # scoring: he's playing
+        final = sim.simulate_matchup([dict(wr, actual=9.0, left=0.0)], other, n=2000, seed=7, params=self.P)
+        self.assertEqual((final["my_p10"], final["my_p90"]), (9.0, 9.0))
+        dst = {"id": "d", "pos": "DEF", "team": "KC", "opp": "BUF", "proj": 8.0, "p_play": 1.0}
+        d_mean = sim.player_range("DEF", 8.0, 1.0, self.P)["mean"]
+        half = sim.simulate_matchup([dict(dst, actual=14.0, left=0.5)], other, n=20000, seed=7, params=self.P)
+        self.assertAlmostEqual(half["my_mean"], 7.0 + 0.5 * d_mean, delta=0.4)   # DEF: not cumulative
+
+    def test_matchup_block_games_under_way(self):
+        board = {"team": {"roster_id": 1}, "generated_at": "2026-11-30T19:45:00Z",
+                 "players": [{"id": "0", "pos": "WR", "team": "KC", "opp": "BUF", "mean_pts": 12.0, "p_play": 1.0,
+                              "kickoff_utc": "2026-11-30T18:00:00Z", "game_state": "live", "actual_pts": 6.0,
+                              "injury": {"status": None}}],
+                 "lineup": [{"slot": "WR", "player_id": "0"}]}
+        sp = {"100": {"position": "QB", "team": "PHI"}, "101": {"position": "RB", "team": "DAL", "injury_status": "Out"},
+              "102": {"position": "WR", "team": "BUF"}, "103": {"position": "K", "team": "PHI"}}
+        values = {"100": {"healthy": 20.0, "p_play": 1.0}, "101": {"healthy": 15.0, "p_play": 0.4},
+                  "102": {"healthy": 10.0, "p_play": 1.0}}
+        matchups = [{"roster_id": 1, "matchup_id": 1, "starters": ["0"], "players_points": {"0": 6.0}},
+                    {"roster_id": 2, "matchup_id": 1, "starters": ["100", "101", "102", "103"],
+                     "players_points": {"100": 25.0, "101": 0.0, "102": 4.0, "103": 9.0}}]
+        sched = {"KC": "BUF", "BUF": "KC", "PHI": "DAL", "DAL": "PHI"}
+        kos = {"KC": "2026-11-30T18:00:00Z", "BUF": "2026-11-30T18:00:00Z",
+               "PHI": "2026-11-30T14:00:00Z", "DAL": "2026-11-30T14:00:00Z"}
+        out = sim.matchup_block(board, matchups, values, sp, team_opp=sched, params=self.P, n=20000,
+                                kickoffs=kos)
+        wr = sim.player_range("WR", 12.0, 1.0, self.P)["mean"]
+        w10 = sim.player_range("WR", 10.0, 1.0, self.P)["mean"]
+        self.assertAlmostEqual(out["my_mean"], 6.0 + 0.5 * wr, delta=0.4)
+        # PHI-DAL is final: 25 + 0 (the out RB is not a 92% chance) + 9 from a kicker with no
+        # projection. BUF is half played: 4 so far.
+        self.assertAlmostEqual(out["their_mean"], 25.0 + 9.0 + 4.0 + 0.5 * w10, delta=0.4)
+        self.assertEqual(out["unprojected"], [])
+        # Without kickoffs the board's own games still count (KC-BUF), the rest are pre-game.
+        out2 = sim.matchup_block(board, matchups, values, sp, team_opp=sched, params=self.P, n=20000)
+        self.assertAlmostEqual(out2["my_mean"], out["my_mean"], delta=0.01)
+        self.assertGreater(out2["their_mean"], out["their_mean"] - 25.0)
+
+
 if __name__ == "__main__":
     unittest.main()

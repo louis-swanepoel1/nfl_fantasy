@@ -264,5 +264,70 @@ class Lineups(unittest.TestCase):
         self.assertIsNone(LS.league_block(league, mw, values, sp, {}, 15, 11, rosters, params=PARAMS, n=100))
 
 
+
+class RawChanceOfPlaying(unittest.TestCase):
+    """best_lineup is the manager: it picks on the raw chance of playing. lineup_dnp_factor (the share
+    of would-be zeros that survive a manager's choice) only applies to starters set in Sleeper
+    before their kickoff, never twice and never to a locked starter. Uses the committed params."""
+
+    def setUp(self):
+        import sim
+        self.P = sim.load_params()
+        if not self.P.get("marginals"):
+            self.skipTest("data/sim_params.json not built")
+        self.assertLess(self.P.get("lineup_dnp_factor", 1.0), 1.0)   # else these tests prove nothing
+
+    def roster(self):
+        return [{"id": "rb1", "pos": "RB", "team": "KC", "proj": 20.0, "p_play": 0.0, "status": "Out"},
+                {"id": "rb2", "pos": "RB", "team": "DAL", "proj": 8.0, "p_play": 1.0}]
+
+    def test_out_player_not_started_over_healthy_one(self):
+        lu = LS.best_lineup(self.roster(), ["RB"], 12, {}, 12, self.P)
+        self.assertEqual([p["id"] for p, _, _ in lu], ["rb2"])
+        # Later weeks he counts half (return date unknown), not ~96% of his mean.
+        (p, mean, _), = LS.best_lineup(self.roster(), ["RB"], 13, {}, 12, self.P)
+        full, _ = LS.player_moments("RB", 20.0, 1.0, self.P)
+        self.assertEqual(p["id"], "rb1")
+        self.assertAlmostEqual(mean, full / 2, delta=0.3)
+        self.assertAlmostEqual(LS.player_moments("RB", 20.0, 0.0, self.P)[0], 0.0)
+
+    def test_out_player_counts_half_later_with_committed_params(self):
+        slots = ["RB"]
+        now, _ = LS.team_dist(self.roster(), slots, 12, {}, 12, self.P)
+        later, _ = LS.team_dist(self.roster(), slots, 13, {}, 12, self.P)
+        healthy = [dict(self.roster()[0], p_play=1.0, status=None)]
+        full, _ = LS.team_dist(healthy, slots, 13, {}, 12, self.P)
+        self.assertAlmostEqual(now, LS.player_moments("RB", 8.0, 1.0, self.P)[0], places=6)
+        self.assertLess(later, 0.6 * full)
+
+    def test_live_set_starters(self):
+        """Before his kickoff a set starter who is out may still be benched (the factor);
+        once his game has kicked off he is locked and an out starter adds nothing."""
+        by_id = {"a": {"id": "a", "pos": "WR", "team": "CHI", "proj": 12.0, "p_play": 1.0},
+                 "b": {"id": "b", "pos": "RB", "team": "PHI", "proj": 15.0, "p_play": 0.0, "status": "Out"}}
+        sp = {"b": {"position": "RB", "team": "PHI", "injury_status": "Out"}}
+        m = {"starters": ["a", "b"], "players_points": {"a": 10.0}}
+        before, _ = LS.live_dist(m, by_id, {"CHI"}, self.P, sp)
+        locked, _ = LS.live_dist(m, by_id, {"CHI"}, self.P, sp, started={"PHI"})
+        self.assertAlmostEqual(locked, 10.0, places=6)
+        f = self.P["lineup_dnp_factor"]
+        self.assertAlmostEqual(before, 10.0 + LS.player_moments("RB", 15.0, 0.0, self.P, f)[0], places=6)
+        self.assertGreater(before, 20.0)
+
+    def test_live_counts_starters_without_a_value(self):
+        """Points already scored count whether or not the starter has a matrix value."""
+        by_id = {"wr1": {"id": "wr1", "pos": "WR", "team": "KC", "proj": 10.0, "p_play": 1.0}}
+        sp = {"k1": {"position": "K", "team": "DAL"}, "k2": {"position": "K", "team": "NYG"}}
+        m = {"starters": ["wr1", "k1"], "players_points": {"wr1": 12.0, "k1": 15.0}}
+        self.assertEqual(LS.live_dist(m, by_id, {"KC", "DAL"}, self.P, sp), (27.0, 1.0))
+        mean, _ = LS.live_dist(m, by_id, {"DAL"}, self.P, sp)       # only the unvalued kicker is final
+        f = self.P["lineup_dnp_factor"]                              # wr1 is still a set starter
+        self.assertAlmostEqual(mean, 15.0 + LS.player_moments("WR", 10.0, 1.0, self.P, f)[0], places=6)
+        # An unvalued starter still to play adds his fallback projection, else nothing.
+        m2 = {"starters": ["wr1", "k2"], "players_points": {"wr1": 12.0}}
+        self.assertEqual(LS.live_dist(m2, by_id, {"KC"}, self.P, sp)[0], 12.0)
+        self.assertEqual(LS.live_dist(m2, by_id, {"KC"}, self.P, sp, fallback={"k2": 8.0})[0], 20.0)
+
+
 if __name__ == "__main__":
     unittest.main()

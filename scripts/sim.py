@@ -29,6 +29,7 @@ import json
 import math
 import random
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,7 @@ UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
 MAX_UNPROJECTED = 2      # more opponent starters than this without a projection: no win odds
 RELEVANT = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 5.0, "K": 0.0, "DEF": 0.0}
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LA"}
+GAME_HOURS = 3.5         # kickoff to final (= model.GAME_LENGTH)
 
 PAIR_LABELS = {
     "same:QB-WR": "QB and his WR", "same:QB-TE": "QB and his TE", "same:QB-RB": "QB and his RB",
@@ -71,6 +73,24 @@ PAIR_LABELS = {
     "opp:QB-DEF": "DEF vs the QB it faces", "opp:RB-DEF": "DEF vs opposing RB", "opp:WR-DEF": "DEF vs opposing WR",
     "opp:TE-DEF": "DEF vs opposing TE", "opp:K-DEF": "DEF vs opposing K", "opp:DEF-DEF": "DEF vs DEF, same game",
 }
+
+
+def _when(x) -> datetime | None:
+    if isinstance(x, str):
+        try:
+            return datetime.fromisoformat(x.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return x
+
+
+def game_left(kickoff, now) -> float:
+    """Share of a game still to play, by the clock: 1 before kickoff, 0 once it's over.
+    kickoff and now: datetimes or ISO strings (UTC). Unknown: 1 (not started)."""
+    ko, nw = _when(kickoff), _when(now)
+    if ko is None or nw is None:
+        return 1.0
+    return min(1.0, max(0.0, 1.0 - (nw - ko).total_seconds() / 3600.0 / GAME_HOURS))
 
 
 def season_share(season: int, current: int) -> float:
@@ -404,6 +424,28 @@ def _quantile(xs: list[float], p: float) -> float:
     return s[i] + (k - i) * (s[min(i + 1, len(s) - 1)] - s[i])
 
 
+def _sim_input(p: dict, params: dict, dnp_factor: float) -> dict | None:
+    """One player's points table (his points at each z) and chance of a non-zero."""
+    m = _marginal(p.get("pos"), params)
+    actual, left = p.get("actual"), p.get("left", 0.0)
+    if actual is not None and (left <= 0 or m is None or p.get("proj") is None or p.get("p_play") == 0):
+        # Game over, or a locked starter ruled out (inactive, or hurt in the game): what he has is final.
+        return {**p, "table": [float(actual)] * ZN, "pp": 1.0}
+    if m is None or p.get("proj") is None:
+        return None
+    q = m.healthy(p["proj"])
+    pp = play_prob(p.get("p_play"), m.dnp(p["proj"]))
+    if actual is None:
+        # Before his kickoff a manager can still bench a ruled-out starter: only this share of
+        # would-be zeros reaches a final lineup (learned on 2025 starters, sim_fit.tune).
+        return {**p, "table": _table(q), "pp": 1.0 - (1.0 - pp) * dnp_factor}
+    # Game under way (locked, so no benching): points so far plus the unplayed share of his
+    # distribution. A DEF's live score isn't cumulative (points-allowed tiers start at the top),
+    # so it moves from his distribution toward the live score as the game runs.
+    base = float(actual) * (1.0 - left if p.get("pos") == "DEF" else 1.0)
+    return {**p, "table": [base + left * x for x in _table(q)], "pp": 1.0 if actual else pp}
+
+
 def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dict]] | None = None,
                      n: int = 20000, seed: int = 7, params: dict | None = None) -> dict:
     """Win odds for my lineup against theirs from n simulated weeks.
@@ -411,7 +453,10 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     Each player: {pos, team, opp, proj (points if he plays), p_play}, optional
     "id" (the same id in two lineups is one player). `league`: every team's
     lineup this week (mine and theirs may be included); with it, also the
-    chance of beating the league median."""
+    chance of beating the league median.
+
+    A starter whose game has kicked off is locked: "actual" is his points so far and
+    "left" the share of his game still to play (0, or no "left", once it's final)."""
     params = _params(params)
     corr = params.get("corr", {})
     dnp_factor = params.get("lineup_dnp_factor", 1.0)
@@ -426,22 +471,12 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     for t, lu in enumerate(teams):
         for k, p in enumerate(lu):
             key = p.get("id") or ("anon", t, k)
-            if key not in index and p.get("actual") is not None:
-                # A finished game: his score is known, no spread and no chance of a zero.
-                index[key] = len(var)
-                var.append({**p, "table": [float(p["actual"])] * ZN, "pp": 1.0})
-                var_teams.append([])
-            elif key not in index:
-                m = _marginal(p.get("pos"), params)
-                if m is None or p.get("proj") is None:
+            if key not in index:
+                row = _sim_input(p, params, dnp_factor)
+                if row is None:
                     continue
                 index[key] = len(var)
-                q = m.healthy(p["proj"])
-                pp = play_prob(p.get("p_play"), m.dnp(p["proj"]))
-                # Managers bench most players ruled out before their game: only this
-                # share of would-be zeros reaches a final lineup (learned on 2025 starters).
-                pp = 1.0 - (1.0 - pp) * dnp_factor
-                var.append({**p, "table": _table(q), "pp": pp})
+                var.append(row)
                 var_teams.append([])
             var_teams[index[key]].append(t)
     # Block by NFL game.
@@ -507,8 +542,9 @@ def load_params(path: Path | None = None) -> dict:
     return _CACHE[path]
 
 
-def board_player(p: dict) -> dict | None:
-    """A board player as a simulation input (None on a bye or without a projection)."""
+def board_player(p: dict, now=None) -> dict | None:
+    """A board player as a simulation input (None on a bye or without a projection).
+    now: the board's time, for how much of a game under way is left."""
     if p.get("bye") or p.get("pos") not in ORDER:
         return None
     # The mean (before the median offset): ranges and team totals are fitted on it.
@@ -519,15 +555,21 @@ def board_player(p: dict) -> dict | None:
     if pp is None:
         pp = 0.0 if ((p.get("injury") or {}).get("status") in UNAVAILABLE) else 1.0
     out = {"id": p["id"], "pos": p["pos"], "team": p.get("team"), "opp": p.get("opp"), "proj": proj, "p_play": pp}
-    if p.get("game_state") == "final" and p.get("actual_pts") is not None:
-        out["actual"] = float(p["actual_pts"])        # his game is over: a known score
+    left = 0.0 if p.get("game_state") == "final" else game_left(p.get("kickoff_utc"), now)
+    # Locked: his points so far. A game under way without a clock (kickoff or now unknown)
+    # keeps the pre-game projection.
+    if p.get("game_state") in ("final", "live") and p.get("actual_pts") is not None and left < 1.0:
+        out["actual"] = float(p["actual_pts"])
+        out["left"] = left
+        if (p.get("injury") or {}).get("status") in UNAVAILABLE:
+            out["p_play"] = 0.0                       # ruled out after kickoff: no more points
     return out
 
 
 def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_players: dict,
                   team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
                   params: dict | None = None, n: int = 20000, seed: int = 7,
-                  done_teams: set | None = None) -> dict | None:
+                  done_teams: set | None = None, kickoffs: dict | None = None, now=None) -> dict | None:
     """Fill players[].range in `board` and return the "matchup" block.
 
     matchups: Sleeper /league/{id}/matchups/{week} (every roster's starters, matchup_id).
@@ -535,6 +577,9 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     sleeper_players: /players/nfl (position and team for the other teams' starters).
     team_opp: {nflverse team: opponent} this week (correlations need to know who plays whom).
     names: {roster_id: team name}. fallback: {Sleeper id: points} for starters the matrix lacks.
+    done_teams: teams whose game is final. kickoffs: {nflverse team: kickoff (UTC)} this week and
+    now (default the board's generated_at): which games are under way and how much is left;
+    without kickoffs, the board's own players' kickoffs (their games and opponents) are used.
     My side is the board's suggested lineup; every other team is as set in Sleeper."""
     params = _params(params)
     if not params.get("marginals"):
@@ -553,8 +598,19 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             team_opp.setdefault(p["team"], p["opp"])
     by_id = {p["id"]: p for p in board.get("players", [])}
     my_rid = (board.get("team") or {}).get("roster_id")
-    mine = [x for x in (board_player(by_id[l["player_id"]]) for l in board.get("lineup", [])
+    now = now or board.get("generated_at")
+    mine = [x for x in (board_player(by_id[l["player_id"]], now) for l in board.get("lineup", [])
                         if l.get("player_id") in by_id) if x]
+    # Share of each team's game still to play (1 = not started, 0 = final).
+    if kickoffs is None:
+        kickoffs = {}
+        for p in board.get("players", []):
+            if p.get("team") and p.get("kickoff_utc"):
+                kickoffs.setdefault(p["team"], p["kickoff_utc"])
+                if p.get("opp"):
+                    kickoffs.setdefault(p["opp"], p["kickoff_utc"])
+    left = {t: game_left(ko, now) for t, ko in kickoffs.items()}
+    left.update({t: 0.0 for t in done_teams or ()})
     unprojected = []
 
     def lineup(m: dict, missing: list) -> tuple[list[dict], int]:
@@ -572,12 +628,19 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
             v = values.get(pid)
             proj = v.get("mean", v["healthy"]) if v else (fallback or {}).get(pid)
             pp = v.get("p_play", 1.0) if v else (0.0 if sp.get("injury_status") in UNAVAILABLE else 1.0)
-            if pos not in ORDER or proj is None or not team:
+            started = left.get(team, 1.0) < 1.0
+            if pos not in ORDER or not team or (proj is None and not started):
                 missing.append(pid)
                 continue
             row = {"id": pid, "pos": pos, "team": team, "opp": team_opp.get(team), "proj": proj, "p_play": pp}
-            if done_teams and team in done_teams and pid in (m.get("players_points") or {}):
-                row["actual"] = float(m["players_points"][pid] or 0.0)   # his game is over
+            if started:
+                # Kicked off, so locked: points so far (Sleeper's live score), and a starter
+                # Sleeper now lists as out (inactive, or hurt in the game) adds nothing more.
+                # Without a projection, his points so far are all we count.
+                row["actual"] = float((m.get("players_points") or {}).get(pid) or 0.0)
+                row["left"] = left[team]
+                if sp.get("injury_status") in UNAVAILABLE:
+                    row["p_play"] = 0.0
             out.append(row)
         return out, count
 
