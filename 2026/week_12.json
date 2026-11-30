@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-30T02:15:41Z",
+ "last_build": "2026-11-30T10:48:02Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -620,27 +620,27 @@
   },
   "TB": {
    "adjustments": [],
-   "exp_pts": 7.7,
+   "exp_pts": 7.9,
    "frozen": false,
-   "healthy_pts": 7.7,
+   "healthy_pts": 7.9,
    "kickoff_utc": "2026-12-01T01:15:00Z",
    "name": "Tampa Bay Buccaneers",
    "opp": "CAR",
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-30T02:15:41Z",
+   "published_at": "2026-11-30T10:48:02Z",
    "range": {
-    "p10": 0.6,
-    "p50": 8.0,
-    "p90": 19.1
+    "p10": 0.7,
+    "p50": 8.2,
+    "p90": 19.5
    },
    "slot": "DEF",
    "suggested": "start",
    "team": "TB",
-   "vol_pts": 8.4
+   "vol_pts": 8.5
   }
  },
  "season": 2026,
- "updates": 41,
+ "updates": 42,
  "week": 12
 }
