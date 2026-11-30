@@ -186,7 +186,13 @@ What's left is still ranking (ρ 0.554 vs 0.576 on backs who aren't RB1). It sit
   - `FIELDS_VERSION` 11. Runtime is stdlib only.
 - **`scripts/own_experiments.py`:** a grading target `backup` (RB rows not listed first on the depth chart).
 - **`data/experiments.json`:** `rb_backfield` (adopted), with `rb_esh` and `rb_snap_jump` as done.
-- **Live check:** see the final report (`matrix.live` on the current week).
+- **Live check, Week 12 of 2026** (`matrix.Universe` + `week_rows` + `matrix.live`, live data):
+  - all 123 RB rows carry `om_rb_esh`, and 76 have a non-zero snap jump;
+  - RB runs on our model (switched), and the board's factor list shows both inputs;
+  - lead backs gain from the share: Bijan Robinson 0.96 → +1.0 pt, James Cook +1.0;
+  - backups lose: Ray Davis −0.55, Khalil Herbert −0.54;
+  - a jump adds: Ty Johnson +0.15 snaps → +0.35 pts;
+  - a drop costs: D'Andre Swift −0.32 → −0.81.
 
 ## Files
 - **New:**
