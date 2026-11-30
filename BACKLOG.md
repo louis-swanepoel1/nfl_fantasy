@@ -45,6 +45,8 @@ Broken into tasks:
 - [x] **Overall:** be more creative with the UI/UX and redo it, using all the feedback above. Phone-first stays: 44px targets, light and dark themes, no sideways scroll.
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
+- [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league. Agent job running.
+  - **Owner first (owner, 30 Nov):** "My profile must be prioritised in GitHub builds if user count affects whether or not the build finishes. I am the one paying and the main user. For them this is a gift." The owner's board is always built first and complete; other teams are best-effort within a time budget, never fail or delay the build, keep their last good board when skipped, and get fewer builds before the owner does.
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
@@ -113,10 +115,12 @@ Broken into tasks:
 - [x] **Future view (owner, 29 Nov):** "For a time like now where all games are not done, I would like to look at the future weeks lineup and the data suggestions. That will obviously update when the latest week's data is pulled into our calcs, but add a future view." Future lineups (week tabs) on Coming weeks; a next-week teaser on This week. Also fixed: QB-change alerts dropped once that team's game kicks off.
 - [x] **QB weeks ignore the opponent (owner, 30 Nov):** "Surely Daniels is the better QB choice in 13? Against the Titans where Williams has the Jags who are good." The future view held each QB at this week's level. Now `model.qb_ros`: the live level × the QB component model's week ratio (opponent, lines). Week 13: Williams 21.9 (JAX, −7%) vs Daniels 20.8 (@TEN, +14%), a close call; the component model alone has Daniels 19.7 vs Williams 18.2.
 - [x] **Everything on our own model, always (owner, 30 Nov):** "Everything should use our own model. Always. Remember it. Our goal is to have the best model possible." RB and K switched on by the owner's rule (`data/own_switch.json` all on); recorded as a standing rule in CLAUDE.md.
-- [ ] **Matchups are nearly flat (owner, 30 Nov):** "Titans give up much more than Jags; there is a set or sets of data we are missing. This week you projected Daniels too high too." TEN allow 27.4 QB pts a game over the last 5 (most), JAX 14.2; Daniels' 1.19x matchup moved him +1.2% (17.9 projected, 6.1 scored). Research job running: why the opponent signal is weak, missing defensive data (EPA/dropback, success rate, pressure, explosive plays allowed), Daniels' Week 12, the QB week ratio, and the RB/K gaps.
+- [x] **Matchups are nearly flat (owner, 30 Nov):** "Titans give up much more than Jags; there is a set or sets of data we are missing. This week you projected Daniels too high too." TEN allow 27.4 QB pts a game over the last 5 (most), JAX 14.2; Daniels' 1.19x matchup moved him +1.2% (17.9 projected, 6.1 scored). Done (`reports/research_2026_11_30.md`): the lines already price the matchup; 207 defensive-data tests, none adopted; the QB week ratio passes; next week now runs our model directly.
 - [x] **Every week a must-win? (owner, 30 Nov):** "How can every week be a must win with a 56% chance of playoff if winning this week, and 60 the next? It's confusing. Rather something like, 3 win points over the next 6 likely goes to playoffs or something in that line. Other matchups obviously matters for the top and bottom six, but your percentages are wack." League shows "Your path to the playoffs" (win points needed, from the simulation); must-win labels removed; the season odds now use this week's scored points (Week 12 was a 46% coin flip there vs 99.9% live).
 - [x] **Daniels vs Williams makes no sense (owner, 30 Nov):** "Tennessee is one of the easiest QB matchups. How can it be close?" Season: Williams 20.2 a game, Daniels 18.3 (about 10%); our model had 30% because this week's 56.5-total shootout boost was carried into later weeks. Next week now runs our model on that week's own game: Week 13 Daniels 21.6, Williams 19.5, "Start Daniels at QB; bench Williams".
-- [ ] **News for workload (owner: "Yes, look at it", 30 Nov):** free, dated sources of injury and role news (returning starters, backup workloads), the biggest piece of the RB gap. Research job running.
+- [x] **News for workload (owner: "Yes, look at it", 30 Nov):** free, dated sources of injury and role news (returning starters, backup workloads), the biggest piece of the RB gap. Done (`reports/research_2026_12_01.md`): injury-returner inputs adopted at RB/WR; text news is blocked here; Sleeper's news fields now recorded in the ledger.
+- [x] **Small jobs, fresh agents (owner, 30 Nov):** "Don't overuse a single agent. Limited work per agent and redeploying a new agent will achieve better results… This must always be done in the building of this app." Recorded in CLAUDE.md (Working agreement); multi-user split into a build phase and a page phase.
+- [ ] **Wire the adopted later-weeks rule (after multi-user merges):** `scripts/later_weeks.py` (RB/WR/TE weeks after next = (next week + neutral game)/2, +0.91% vs live, z 6.3, all six seasons; `reports/research_later_weeks.md` has the exact hooks for `matrix.live`, `model.build_board` and `waivers.py`). A fresh agent does it once the multi-user build changes are on main.
 
 ## 2. Token savings (agreed 27 Nov 2026)
 - [x] Trim CLAUDE.md to the rules and current numbers (53 KB → 10 KB); the full text is in `reports/rules_detail.md`.
@@ -142,38 +146,63 @@ Broken into tasks:
 | 2026-11-30 | news_inj_level | RB +0.08% (+0.7) / WR +0.15% (+2.8) / TE -0.00% (-0.0) | RB +0.12% (+0.5) / WR +0.38% (+2.1) / TE +0.05% (+0.1) | RB +2.45% (+1.9) / WR +1.60% (+2.9) / TE +0.37% (+0.6) | weeks 10; events z: qb_change 1.65 teammate_out 0.74 returner 3.21 new_team 0.82; late over -1.42 under 1.32 | adopt RB,WR,TE |
 
 ## 3. Research queue (run weekly)
+- [x] **Grade what the site published, now that every position runs on our own model (30 Nov).** `scripts/grade_ledger.py` scores the prediction ledger on actual points: MAE, bias ± SE (team-game clusters), share under, 10–90% coverage, chance-of-playing Brier, Sleeper on the same rows, before/after each position's switch, the same player's number either side of the switch (ledger history), lineup / late swap / waiver / K-DEF calls. Report: `reports/scorecard_2026.md` (+ .json). Re-run after each week: `python scripts/grade_ledger.py --git-ref origin/ledger`.
+  - **Run 30 Nov 2026 (Week 12, MNF pending):** the ledger only holds Week 12 (it started 24 Nov) and only my rostered players: 15 graded rows, 7 of them published by our own model (QB 2, TE 3, WR 1, DEF 1, RB 0, K 0). No bias can be tested (no SE under 5 games, warnings need 3+ weeks).
+    - Overall bias +2.4 ± 2.6 (DeVonta Smith's 56.0 alone is +2.9); QB/RB/WR/TE 50% scored under (target 50%), coverage 67% (target 80%). MAE 8.4 vs Sleeper 8.8 on the same 14 rows (z 0.6); Sleeper's pre-kickoff numbers from a 25 Nov build give the same (8.4 vs 9.1 on 12).
+    - The switch itself moved the same player's number by QB −3% / −13% (Williams, Daniels), TE +30% / −8% (Warren, Okonkwo), WR +8% (McConkey), DEF 0%. In the right direction for Daniels (6.1), Warren (12.3) and Okonkwo (6.8), wrong for McConkey (5.8).
+    - Lineup: the board said start Etienne and Strange over McConkey and Okonkwo at every build before Sunday's 18:00 lock; following it would have scored +10.1 (159.4 vs 149.3; best 167.7). No late swaps or waiver targets were published at the first lock; K/DEF "hold": 7 of 19 free-agent kickers outscored Bates (9.0, median 7.0) and 7 of 17 free-agent defenses outscored CLE (8.0, median 6.0).
+    - No bug found. One gap fixed: the ledger didn't keep Sleeper's number, so the benchmark had to come from Sleeper's file after the games (edited: Strange, ruled out after his game, lost his projection). `ledger.py` now records `sleeper_pts`, `own_pts`, `mean_pts`, which model published each number (`own_model`), and each waiver target's week projection (test: `tests/test_ledger.py`).
+    - Next: re-run each Tuesday. The ledger only grades ~15 rostered players a week, so a position needs several weeks before it has an SE (5+ team-games) and 3+ before a warning can fire; the Wrap's walk-forward scorecard remains the larger sample.
 - [x] **Test the QB week ratio (owner asked, 30 Nov).** `model.qb_ros` scales a QB's live level by the component model's week-w / this-week ratio. Rolling origin 2021–26: predict weeks 1–5 ahead with the ratio vs flat vs the component model alone, on actual points; also try the same for RB/WR/TE ros. Adopt the best; report the QB level gap (own_model rates Williams 28% over Daniels, the component 13%).
   - **Run 30 Nov 2026** (`reports/research_2026_11_30.md` §4, `scripts/research_qbros.py`):
     - The live ratio beats flat: +0.94% (z 2.6, 5 of 6 seasons) and +2.0% a week ahead (every season). It stays as it is.
     - Damped ratios, the component alone and an opponent factor are no better.
     - The level gap: when own_model and the component disagree by 10%+, own_model's ratio averages 1.38, the component's 1.16, and the actual 1.25.
     - RB/WR/TE weeks weren't tested; they come from the volume model.
+- [x] **Test RB/WR/TE later weeks (chief of staff, 1 Dec).** `ros.weekly` beyond next week came from `skill_ros` (the volume model's week × k = `matrix.scale`, 0.5–1.5), never tested. It feeds Future lineups, rest-of-season and trade values, bids and league odds.
+  - **Run 1 Dec 2026** (`reports/research_later_weeks.md`, `scripts/research_later_weeks.py`): rolling origin 2021–26, weeks +2 to +5, 59,606 graded rows, point-in-time (own_model fitted before the origin, `model.Ctx` cut at it, no lines after next week).
+    - The volume model's week-to-week moves hurt: our level held flat beats it scaled by the volume ratio. The live method was the worst that uses our own level.
+    - **Adopted (2-SE): later weeks = (next week's value + our own model on a neutral game) / 2, held flat.** +0.91% vs live (z 6.3, all six seasons, 2026 +0.29%); RB +1.5%, WR +0.6%, TE +0.7%. `scripts/later_weeks.py`, `tests/test_later_weeks.py`.
+    - RB 2026 is −0.85% (z −1.0): watch it.
+    - Challengers under the 0.5% floor: a fitted stack with his season average (+0.29%, z 3.5); week w's own run on estimated lines (+0.06%).
+    - To wire in (chief of staff): `matrix.live` adds `neutral`, `build_board` calls `later_weeks.weekly`, `waivers.py` does the same for free agents, and CLAUDE.md "Rest of season" is updated (hook in the report).
 - [x] **Matchup data (owner, 30 Nov: "Titans give up much more than Jags").** Run 30 Nov 2026 (`reports/research_2026_11_30.md` §1–3):
   - The lines carry the opponent: QB opponent true SD 2.1 → 1.1 points after the lines, 0.6 after our inputs.
   - Play-by-play defensive rates (`scripts/def_rates.py`), allowed-over-projection, multiplicative forms and weaker `qb_proj` shrinkage: 207 tests, best +0.16% (z 1.4). None adopted.
   - Daniels' Week 12 was a −1.2 SD game: the TDs went to the back and the defense. No dated input pointed down.
   - Follow-up: alignment (slot vs wide) has no free dated source.
-- [ ] **RB on our own model (owner asked, 29 Nov).** Our RB model is −1.2% vs the matrix pooled (z −2.5, 2 of 6 seasons; +1.5% on 2026). Leads: depth-chart moves within the week, listed starters, carry and goal-line shares when a teammate returns. Bring the switch back to the owner once RB passes `switch_verdict`.
-  - **Run 30 Nov 2026** (`reports/research_2026_11_30.md` §5):
-    - The gap is in returners (−8.7%, 45% of the gap), backs not listed RB1 (113%) and teammate-out rows (44%). Listed RB1s are level (+0.3%).
-    - Tested and dropped, level or worse:
-      - depth-chart moves (180 promotions, 158 demotions);
-      - depth rank;
-      - goal-line and red-zone shares among the backs expected to play;
-      - an RB1 teammate back;
-      - others' shares from games with a returning core back;
-      - returner × depth / level / share;
-      - matchup data.
-    - What's missing is the expected workload from news.
-    - K: own and opponent red-zone and field-goal rates, worse or nothing.
-  - **Run 1 Dec 2026: free, dated news** (`reports/research_2026_12_01.md`, `scripts/news.py`, `scripts/research_news.py`):
-    - Reachable and dated: nflverse injury reports (final practice and status only, no Wednesday–Friday detail) and nflverse weekly rosters (reserve, designated to return, game-day inactive). Blocked: ESPN, RotoWire, RotoBaller, CBS, NFL.com, PFR, FantasyPros, NBC, Reddit, the archive. Sleeper's news fields have no history.
-    - Adopted (sound path): `nw_r_inj` and `nw_r_inj_shr` at RB and WR. A returner from an injury absence differs from one absent with no injury listing. RB +0.08%, WR +0.15% (z 2.8); returners +2.5% / +1.6%. RB vs the matrix: −1.21% → −1.13%; returners −8.7% → −6.0%.
-    - Dropped, all within ±0.15%: practice path, reserve list, designated to return, return-week status and practice, injury type, 4+ missed, this week's report for everyone, the game he left hurt, a teammate returning or Questionable, pre-absence shares and expert ranks, and game-day inactives (an upper bound: +0.0%).
-    - Injury returners' bias is fixable (pre-absence inputs take RB listed starters from 41% to 55% under), but MAE doesn't move: their outcomes are too spread out.
-    - Follow-ups:
-      - Sleeper's news fields (status, notes, injury start, practice, depth chart, news time) are now recorded on change in the ledger (`news`). Test them once a season is recorded.
-      - What's left of the RB gap is backups (not listed RB1: −2.8%). The only free source of workload news would be text, and none is reachable.
+- [x] **RB on our own model (owner asked, 29 Nov).** Superseded on 30 Nov: RB runs on our model by the owner's standing rule (`data/own_switch.json`, all on).
+  - Researched 30 Nov and 1 Dec (`reports/research_2026_11_30.md` §5, `reports/research_2026_12_01.md`): RB vs the matrix −1.21% → −1.13%; returners −8.7% → −6.0%.
+  - Adopted: the injury-returner inputs `nw_r_inj` and `nw_r_inj_shr` (RB, WR).
+  - Dropped: depth-chart moves, depth rank, goal-line and red-zone shares, a returning RB1, and the practice and reserve paths.
+  - What's left is backups' workload, which only text news carries. No free dated source is reachable.
+- [x] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). Done 28 Nov (`reports/research_2026_11_28.md` §2).
+  - A career backup's first start is worth about +1.9 DEF points (INTs z 3.1). High picks and veterans add nothing.
+  - `def_nq_late` is adopted as an own_model DEF input (sound path).
+- [x] **Same gap seen from Sleeper's side / big seasons** (`reports/te_totals.md`).
+  - 28 Nov: it isn't shrinkage; all 13 variants were dropped.
+  - 29 Nov (`reports/research_2026_11_29.md`): dated FantasyPros ranks were adopted at RB/WR/TE (2-SE path). Sleeper-gap rows gained RB +3.4%, WR +2.7%, TE +0.9%.
+  - Next Gen Stats added nothing. The over-performers' late residual fell only 5.8 → 5.5 (JSN and Puka didn't move up).
+  - WR switched to our model on 29 Nov.
+- [x] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026; Puka Nacua).
+  - **28 Nov:** opportunity share adopted at WR and TE (sound path).
+  - **Dec 2026** (`reports/research_prospects_2026_12.md`): WR adds the FantasyPros dynasty rank and the off-season context (vacated targets, drafted rookies at his position, a team change), on the 2-SE path.
+    - +9.3% (z 2.2), better in all 4 held-out seasons. Keeper error 4.45 → 4.11 (carryover 5.46).
+    - Puka after 2024 goes from 4th to 2nd of his class.
+    - Dropped: usage trend (sound, not chosen), healthy-game target share, efficiency (YPTPA), the rookie-page rank, QB context and the dynasty rank move.
+    - RB with the dynasty rank is only level with the carryover (z 0.1), and TE is worse; both are unchanged.
+  - Puka's pre-NFL miss (the rookie draft) is the off-season draft item.
+- [ ] **Follow-ups from the 28 Nov–1 Dec research** (open):
+  - **Prospect off-season context:** call `keepers.set_prospect_offseason(hist, id_map, season, next_team, drafted)` in the build once next season's rosters and rookie class exist (after the NFL draft). Until then those WR inputs read their training mean. Owner of `build_board.py`.
+  - **Each off-season, refresh the history files:**
+    - `data/training/dyn_ranks.json.gz`: `keepers_fit.py dynasty <db_fpecr.csv.gz> <versions dir>`, using DynastyProcess's archive plus its live file's committed versions;
+    - `data/training/ecr_hist.json.gz`: `ecr_hist.py pack`.
+  - **DEF vs a new QB:** before kickoff we catch only 65 of 179 new starters. Test an earlier expected-starter signal (a practice-report QB1 out, a Sleeper depth-chart change).
+  - **Expert ranks in the matrix's own designs** (the benchmark): not yet tested.
+  - **TE YAC over expected** (NGS, +0.32%, z 2.1 on top of the ranks): a challenger candidate, not yet added.
+  - **Data once it exists:**
+    - re-test route share when nflverse publishes 2026 participation (`route_share.py available`);
+    - test trending adds and Sleeper's news fields once a season is recorded in the ledger.
 - [ ] **Written news for expected workload** (owner unlocked ESPN, RotoWire, NBC/Rotoworld, CBS, NFL.com, Reddit and the archive on 30 Nov). Aim: RB backups, returners and role changes announced in the week.
   - **Run 1 Dec 2026** (`reports/research_news_text.md`, `scripts/news_text.py`, `tests/test_news_text.py`):
     - No usable dated history. ESPN's player feed keeps the latest 25–48 items a player (about a season), and the rest keep only the latest. Terms bar automated collection at RotoWire, NBC, NFL.com and ESPN/Disney; Reddit disallows robots; the archive is unreachable. Nothing tested, nothing adopted.
@@ -183,37 +212,8 @@ Broken into tasks:
     - Wire the build hook (`news_text.live` in `features.live_signals`; `"news_text"` in `build_board.write_signals`).
     - Test at the end of 2027: about 24 recorded weeks, on the sound path, on RB backups, returners and all RB/WR/TE.
     - Page: the latest dated news tag per player (proposal in the report, §6).
-- [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
-  - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
-  - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.
-  - To test: tier the opposing new starter by prior quality using draft capital and college production (and the qb_quality prior by draft round): high pick or prospect, mid, career backup or late pick. Test DEF points, sacks and INTs by tier, rolling origin, on every new-starter game 2020–26, under both adoption paths.
-  - Apply it generally to every defense and every QB change, not to named players.
-  - **Run 28 Nov 2026** (`reports/research_2026_11_28.md`): a career backup's first start adds about +1.9 DEF points ex post (INTs z 3.1). High picks and veterans add nothing. `def_nq_late` was adopted as an own_model DEF input on the sound path.
-  - Follow-up: before kickoff we catch only 65 of 179 new starters. Test an earlier expected-starter signal, such as a practice-report QB1 out or a Sleeper depth-chart change.
-- [ ] **Same gap seen from Sleeper's side** (`reports/te_totals.md`): when Sleeper is 3+ points above us, we run low at every position (only 35–41% score under our median). Over-performers stay under-projected by about 5–6 points all season (the open problem in `reports/own_model.md`). Next to test: shrink less at the top of the range for players high in both usage and efficiency.
-  - **Run 28 Nov 2026:** it isn't shrinkage. Our median is calibrated at the top, high-usage players included. All 13 variants were dropped.
-  - The gap is information we lack. Next: a dated free source for roles and news (FantasyPros weekly ECR history, if one exists), and route share once it's published point-in-time.
-  - **Run 29 Nov 2026:** dated expert ranks were adopted (RB/WR/TE). Sleeper-gap rows gained RB +3.4%, WR +2.7% and TE +0.9%. The over-performers' late residual fell only 5.8 → 5.5, and the stars at the very top (JSN, Puka) didn't move. What's left is the information about how high a star can go; no free dated source for it is known.
-  - Follow-ups:
-    - The owner decides whether WR switches to our model: it passes `switch_verdict` now, +1.1% vs the matrix.
-    - Test the ranks in the matrix's own designs too (the benchmark).
-    - TE YAC over expected (NGS, +0.32%, z 2.1 on top of the ranks) is a challenger candidate.
-    - Re-test route share when nflverse publishes 2026 participation (`route_share.py available`).
-    - Test trending adds once a season is recorded in the ledger.
-    - Each off-season, refresh `data/training/ecr_hist.json.gz` from the archive and the live file's git history (`ecr_hist.py pack`).
-- [ ] **Prospect value misses late-round breakouts** (owner, 27 Nov 2026). The prospect model (`keepers_fit.py prospect`) leans on draft capital, so it misses players like Puka Nacua: a 5th-round pick in 2023 whom nobody expected to become a fantasy WR1. Capture the potential being missed. Ideas to test:
-  - college production: dominator rating, breakout age, yards per route run;
-  - athletic testing: nflverse combine data;
-  - landing spot: vacated targets, QB, offensive pace;
-  - early-season usage: rookie snap and route share in Weeks 1–4;
-  - preseason and camp reports, where free.
-  Grade on past late-round hits and misses (2020–25 rookie classes), not just pooled error.
-  - **Run 28 Nov 2026:** opportunity share (season and last 4) was adopted for WR and TE on the sound path. It moves Puka 2024→25 from 8th to 4th of his class, and draft capital's weight falls from −10.8 to −6.3.
-  - Combine data, efficiency, landing spot and rookie Weeks 1–4 snaps were dropped.
-  - No free player-level college source is reachable. Route share isn't point-in-time.
-  - The pre-NFL miss (Puka at the 2023 rookie draft) belongs to the off-season draft item.
-- [ ] Rookie and young-player prospect value, for keepers, and for the draft in the off-season.
-- [ ] Draft functionality (off-season).
+- [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
+- [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 
 ## 4. Future
-- [ ] **Multi-user:** let any league member (any user) use the app. The owner suggests this as a project for when he has tokens left over before a reset.
+- [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).

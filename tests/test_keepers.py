@@ -340,6 +340,96 @@ class Block(unittest.TestCase):
         finally:
             K.set_prospect_inputs(None, None)
 
+    def test_prospect_dynasty_rank(self):
+        """Research Dec 2026: a young WR's FantasyPros dynasty rank within position is an input (log rank,
+        capped; not ranked = the cap). Ranks are ordinal per page, mapped to Sleeper ids; a stale or
+        missing file means unknown, and unknown inputs read the training mean (`fill`)."""
+        rows = [{"fp_page": "/nfl/rankings/dynasty-wr.php", "id": "f1", "ecr": "3.4", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/dynasty-wr.php", "id": "f2", "ecr": "1.2", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/dynasty-wr.php", "id": "f9", "ecr": "2.0", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/dynasty-te.php", "id": "f3", "ecr": "7.0", "scrape_date": "2026-11-27"},
+                {"fp_page": "/nfl/rankings/ppr-wr.php", "id": "f4", "ecr": "1.0", "scrape_date": "2026-11-27"}]
+        d = K.dynasty_ranks(rows, {"f1": "a", "f2": "b", "f3": "c", "f4": "x"})
+        self.assertEqual(d["date"], "2026-11-27")
+        self.assertEqual(d["ranks"]["WR"], {"b": 1, "a": 3})         # f9 (unmapped) still takes rank 2
+        self.assertEqual(d["ranks"]["TE"], {"c": 1})
+        self.assertNotIn("x", d["ranks"]["WR"])                       # weekly pages aren't dynasty ranks
+        f = K.dynasty_features(3, "WR")
+        self.assertAlmostEqual(f["dyn_l"], math.log(3))
+        self.assertEqual(f["dyn_na"], 0.0)
+        self.assertEqual(K.dynasty_features(None, "WR"), {"dyn_l": math.log(K.DYN_CAP["WR"]), "dyn_na": 1.0})
+        self.assertAlmostEqual(K.dynasty_features(500, "WR")["dyn_l"], math.log(K.DYN_CAP["WR"]))
+        self.assertEqual(K.dynasty_features(3, "WR", known=False), {"dyn_l": None, "dyn_na": None})
+        # stale live file: unknown
+        import tempfile
+        from datetime import date
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            (tdp / "db_playerids.csv").write_text("fantasypros_id,sleeper_id\nf1,a\n")
+            (tdp / "db_fpecr_latest.csv").write_text(
+                "fp_page,id,ecr,scrape_date\n/nfl/rankings/dynasty-wr.php,f1,1.0,2026-09-01\n")
+            self.assertIsNone(K.load_dynasty(tdp, date(2026, 11, 30)))
+            self.assertEqual(K.load_dynasty(tdp, date(2026, 9, 20))["ranks"]["WR"], {"a": 1})
+        # in the model: a better rank raises the projection; unknown reads the fill
+        coef = {"intercept": 80.0, "ppg": 2.0, "games": 1.0, "capital": -3.0, "rookie": -3.0, "team_off": 1.0,
+                "trend": 0.0, "osh_s": 150.0, "osh_l4": 170.0, "dyn_l": -12.0, "dyn_na": -5.0, "vac": 38.0,
+                "comp": -18.0, "moved": -17.0}
+        fill = {"dyn_l": 4.0, "dyn_na": 0.3, "vac": 0.25, "comp": 0.25, "moved": 0.1}
+        P = {**PARAMS, "prospect": {"WR": {"coef": coef, "sd": 39.0, "n": 400, "fill": fill}}}
+        sp = {"team": "SF", "birth_date": "2002-12-18"}
+        pts = {"ppg": 8.0, "games": 8, "last4": 9.0}
+        try:
+            K.set_prospect_inputs({"a": (2026, 177), "b": (2026, 177)}, {"SF": 0.0})
+            K.set_prospect_usage(type("H", (), {"games": {}, "team_week": {}})(), {}, 2026,
+                                 dynasty={"date": "2026-11-27", "ranks": {"WR": {"a": 5, "b": 120}}})
+            hi = K.player_value("a", "WR", sp, pts, 8, 2026, 12, P)
+            lo = K.player_value("b", "WR", sp, pts, 8, 2026, 12, P)
+            self.assertGreater(hi["proj_pts"], lo["proj_pts"] + 20)
+            self.assertIn("dynasty WR5", hi["basis"])
+            K.set_prospect_usage(type("H", (), {"games": {}, "team_week": {}})(), {}, 2026, dynasty=None)
+            unk = K.player_value("a", "WR", sp, pts, 8, 2026, 12, P)
+            feats = K.prospect_features(8.0, 8, 9.0, 177, True, 0.0, None, {})
+            exp = coef["intercept"] + sum(coef[k] * (feats[k] if k in feats else fill[k]) for k in coef if k != "intercept")
+            self.assertAlmostEqual(unk["proj_pts"], round(exp, 1), places=1)
+        finally:
+            K.set_prospect_inputs(None, None)
+
+    def test_prospect_offseason_context(self):
+        """Research Dec 2026: once next season's rosters are known, a young WR's team targets left by
+        departed players (vac), the rookies it drafted at his position (comp) and a team change (moved)."""
+        import own_model as OM
+
+        def st(g, pos, w, team="T0", tgt=0, car=0):
+            return {"player_id": g, "position": pos, "season": "2026", "week": str(w), "season_type": "REG",
+                    "team": team, "carries": str(car), "targets": str(tgt), "fantasy_points_ppr": str(tgt)}
+        pw = [st("me", "WR", w, tgt=5) for w in range(1, 5)] + [st("gone", "WR", w, tgt=10) for w in range(1, 5)] + \
+             [st("stay", "TE", w, tgt=5) for w in range(1, 5)] + [st("rb", "RB", w, tgt=2, car=10) for w in range(1, 5)]
+        h = OM.History({2026: pw})
+        opps = K.team_opportunities(h, 2026)
+        self.assertEqual(opps[("T0", "tgt")], {"me": 20.0, "gone": 40.0, "stay": 20.0, "rb": 8.0})
+        self.assertEqual(opps[("T0", "rb")], {"rb": 48.0})
+        nxt = {"me": "T0", "stay": "T0", "rb": "T0", "gone": "T5"}
+        drafted = K.rookie_competition([{"entry_year": "2027", "draft_number": "20", "team": "T0", "position": "WR",
+                                         "gsis_id": "r1"},
+                                        {"entry_year": "2027", "draft_number": "150", "team": "T0", "position": "WR",
+                                         "gsis_id": "r2"},
+                                        {"entry_year": "2026", "draft_number": "5", "team": "T0", "position": "WR",
+                                         "gsis_id": "r3"}], 2027)
+        self.assertAlmostEqual(drafted[("T0", "WR")], math.exp(-20 / 64))     # top-100 picks of 2027 only
+        o = K.offseason_inputs(opps, "me", "T0", "WR", nxt, drafted)
+        self.assertAlmostEqual(o["vac"], 40 / 88)
+        self.assertAlmostEqual(o["comp"], math.exp(-20 / 64))
+        self.assertEqual(o["moved"], 0.0)
+        moved = K.offseason_inputs(opps, "gone", "T0", "WR", nxt, drafted)
+        self.assertEqual(moved["moved"], 1.0)
+        self.assertEqual(moved["vac"], 0.0)                               # T5 had no targets in this history
+        try:
+            K.set_prospect_inputs({"me": (2026, 177)}, {"T0": 0.0})
+            K.set_prospect_offseason(h, {"me": "me"}, 2026, nxt, drafted)
+            self.assertAlmostEqual(K.prospect_extra("me", "WR")["vac"], 40 / 88)
+        finally:
+            K.set_prospect_inputs(None, None)
+
     def test_committed_params(self):
         p = K.load_params()
         if not p:
@@ -349,6 +439,13 @@ class Block(unittest.TestCase):
         self.assertGreater(K.pick_value(1, p)[0], K.pick_value(100, p)[0])
         for pos, m in p["carryover"].items():
             self.assertGreater(m["beta"], 0, pos)
+        for pos, ex in K.PROSPECT_EXTRA.items():          # the extras are fitted, with a fill for each
+            m = (p.get("prospect") or {}).get(pos)
+            if m:
+                self.assertEqual(set(ex), set(m.get("fill") or {}), pos)
+                self.assertTrue(set(ex) <= set(m["coef"]), pos)
+                if "dyn_l" in ex:
+                    self.assertLess(m["coef"]["dyn_l"], 0, pos)   # a better (lower) dynasty rank projects more
 
 
 if __name__ == "__main__":
