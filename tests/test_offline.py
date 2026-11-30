@@ -1707,6 +1707,14 @@ class AbsentStarterQB(unittest.TestCase):
             self.assertEqual(qc.status[(2026, 13, S)], status)                # his status is left as it was
             self.assertEqual(qc.expected_starter("AAA", 2026, 13)[0], B)
 
+    def test_first_on_the_chart_this_week_then_ruled_out(self):
+        # Promoted over the man who had started every game, then ruled out before his first start:
+        # only the chart says the job is his (his own status left out, he is the expected starter).
+        S, B = self.S, self.B
+        qc = self.context({1: [B, S], 13: [S, B]}, {w: B for w in range(7, 13)}, out=[(13, S, "Out")])
+        self.assertEqual(qc.expected_starter("AAA", 2026, 12)[0], B)
+        self.assertTrue(self.is_out_starter(qc, S))
+
     def test_healthy_or_questionable_starter_is_not_one(self):
         S, B = self.S, self.B
         self.assertFalse(self.is_out_starter(self.context({1: [S, B]}, {w: S for w in range(7, 13)}), S))
@@ -1751,6 +1759,7 @@ class AbsentStarterQB(unittest.TestCase):
 
     def test_backup_row_is_told_by_the_row(self):
         self.assertTrue(model._qb_backup_row(self.backup(1.5)))
+        self.assertTrue(model._qb_backup_row(self.backup(1.5, status=None)))   # the factor alone says so
         self.assertTrue(model._qb_backup_row({**self.value(1.5), "status": "Out"}))
         self.assertTrue(model._qb_backup_row({**self.value(1.5), "status": "IR (off report)"}))
         self.assertFalse(model._qb_backup_row(self.value(18.0)))
@@ -1786,6 +1795,15 @@ class AbsentStarterQB(unittest.TestCase):
         # Before the availability rule: the same weeks as the healthy starter's component level.
         self.assertEqual({w: v for w, v in r["weekly"].items() if w > 14},
                          {w: v for w, v in r["component"].items() if w > 14})
+
+    def test_the_anchor_is_his_teams_next_game_not_this_one(self):
+        # This week's game is far easier on paper than the rest: later weeks stand on next week's
+        # component projection, not on this week's moved by the clipped week-to-week ratio.
+        class Soft(self.Proj):
+            COMP = {12: 30.0, 13: 18.0, 15: 20.0, 16: 22.0, 17: 18.0}
+        with mock.patch.object(AbsentStarterQB, "Proj", Soft):
+            r = self.ros(12, self.backup(1.5), self.backup(1.4), out_starter=True)
+        self.assertEqual(r["weekly"], {12: 1.5, 13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
 
     def test_next_weeks_row_as_the_starter_stays_the_anchor(self):
         # A replay: the report rules him out this week only, and next week's run has him starting.

@@ -538,6 +538,19 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         raw = waivers.spare_kdef(self.ctx, [hurt, fit], 12)                   # without the rule
         self.assertEqual([x["id"] for x in raw], ["k2"])
 
+    def test_build_measures_the_spare_against_the_kicker_who_can_play(self):
+        """Through waivers.build: I hold two kickers and the better one ("10") is on a reserve list."""
+        def drops(status):
+            inp = fixtures.inputs()
+            inp.roster_players = list(inp.roster_players) + ["22"]
+            inp.waiver["rosters"][0] = {**inp.waiver["rosters"][0], "players": list(inp.roster_players)}
+            inp.sleeper_players["10"].update(injury_status=status)
+            return build_board(inp)["waivers"]["drop_candidates"]
+        self.assertEqual(drops(None)[0]["player_id"], "22")                   # both fit: the lesser one is the spare
+        hurt = drops("IR")[0]
+        self.assertEqual((hurt["player_id"], hurt["ros"]), ("10", 0.0))
+        self.assertIn("spare K: Foot November is better", hurt["reason"])
+
 
 class KDefByeKeepsItsScale(unittest.TestCase):
     """waivers.kdef_ros_live on a bye week: the matrix has no row this week, so k (the matrix's
