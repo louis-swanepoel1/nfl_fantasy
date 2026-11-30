@@ -111,7 +111,7 @@ class NoSleeper(unittest.TestCase):
 
 
 class PointInTime(unittest.TestCase):
-    def _hist(self, extra_week=None):
+    def _hist(self, extra_week=None, mate_weeks=()):
         pw = []
         for w in range(1, 9):
             pw.append({"player_id": "g1", "position": "RB", "season": "2025", "week": str(w), "season_type": "REG",
@@ -120,6 +120,7 @@ class PointInTime(unittest.TestCase):
                        "fantasy_points_ppr": "16.5", "passing_tds": "0"})
         if extra_week:
             pw.append(dict(pw[0], week=str(extra_week), fantasy_points_ppr="60", carries="40"))
+        pw += [dict(pw[0], player_id="mate", week=str(w)) for w in mate_weeks]   # the team played without g1
         sched = [{"season": "2025", "week": str(w), "game_type": "REG", "home_team": "T0", "away_team": "T1"}
                  for w in range(1, 18)]
         return OM.History({2025: pw}, sched)
@@ -134,7 +135,7 @@ class PointInTime(unittest.TestCase):
         self.assertAlmostEqual(a["om_ppg"], 16.5)
 
     def test_games_missed_in_a_row(self):
-        f = self._hist().features("g1", 2025, 11, "RB", "T0")     # last game week 8: missed 9 and 10
+        f = self._hist(mate_weeks=(9, 10)).features("g1", 2025, 11, "RB", "T0")   # last game week 8: missed 9 and 10
         self.assertEqual(f["om_miss"], 2.0)
         self.assertEqual(f["om_back"], 1.0)
 
@@ -1078,6 +1079,70 @@ class TestedSources(unittest.TestCase):
         self.assertTrue(all(v is None for v in rs.features("g", 2026, 3, "WR").values()))
         f = rs.features("g", 2025, 3, "WR")
         self.assertAlmostEqual(f["rs_l4"], (0.75 + 0.5) / 2)
+
+
+class UnplayedWeek(unittest.TestCase):
+    """A scheduled team game without stats (next week's rows are built while this week is
+    unplayed, or nflverse hasn't published it yet) is not a game anyone missed: rows for week
+    N+1 carry the same history inputs as week N's. A game the team played without him still counts."""
+
+    N = 12
+
+    def _hist(self, wr_weeks=range(1, 12)):
+        import news as NW
+        pw, sn = [], []
+        for w in range(1, self.N):            # stats published through week N-1; week N scheduled only
+            pw.append(_stat("qb1", "QB", w, att=35))
+            pw.append(_stat("rb", "RB", w, 2, 15))
+            sn.append({"player": "Wide Out", "team": "T0", "week": str(w), "game_type": "REG",
+                       "offense_pct": "0.9" if w == self.N - 1 else "0.6"})   # a snap jump in his last game
+        pw += [dict(_stat("wr", "WR", w, 8), player_display_name="Wide Out") for w in wr_weeks]
+        h = OM.History({2026: pw}, _sched(range(1, 18)), snaps={2026: sn})
+        # listed (hamstring, Questionable) two weeks ago: an injury returner if he were "back"
+        h.news = NW.News({2026: [{"season": 2026, "week": str(self.N - 2), "game_type": "REG", "gsis_id": "wr",
+                                  "report_status": "Questionable", "practice_status": "Limited Participation in Practice",
+                                  "report_primary_injury": "Hamstring"}]}, {})
+        return h
+
+    def _row(self, h, week):
+        rows = [{"season": 2026, "week": week, "pos": "QB", "team": "T0", "gsis": "qb1", "p_play": 1.0, "qb_start": 1.0},
+                {"season": 2026, "week": week, "pos": "WR", "team": "T0", "gsis": "wr", "p_play": 1.0,
+                 "status": None, "practice": None}]
+        return OM.add_fields(rows, h)[-1]
+
+    KEYS = ("om_miss", "om_back", "om_b_snap_jump", "nw_r_inj", "nw_r_inj_shr", "om_newqb", "om_g", "om_shr")
+
+    def test_next_week_rows_match_this_weeks(self):
+        h = self._hist()
+        a, b = self._row(h, self.N), self._row(h, self.N + 1)
+        self.assertEqual({k: a[k] for k in self.KEYS}, {k: b[k] for k in self.KEYS})
+        self.assertEqual((b["om_miss"], b["om_back"], b["nw_r_inj"]), (0.0, 0.0, 0.0))
+        self.assertGreater(b["om_b_snap_jump"], 0.0)            # not zeroed as for a returner
+        self.assertEqual(h.new_qb("qb1", "T0", 2026, self.N + 1), h.new_qb("qb1", "T0", 2026, self.N))
+        self.assertEqual(h.team_recent("T0", 2026, self.N + 1), h.team_recent("T0", 2026, self.N))
+
+    def test_a_game_the_team_played_without_him_still_counts(self):
+        h = self._hist(wr_weeks=range(1, self.N - 1))           # the team played week N-1; he didn't
+        r = self._row(h, self.N)
+        self.assertEqual((r["om_miss"], r["om_back"]), (1.0, 1.0))
+        self.assertEqual(r["nw_r_inj"], 1.0)                     # listed hurt: an injury returner
+        self.assertEqual(r["om_b_snap_jump"], 0.0)
+        nxt = self._row(h, self.N + 1)                           # week N unplayed: still one game missed
+        self.assertEqual((nxt["om_miss"], nxt["om_back"], nxt["nw_r_inj"]), (1.0, 1.0, 1.0))
+
+    def test_returner_news_is_read_as_of_the_next_game(self):
+        """The absence's injury listings are looked up back from the game his team plays next
+        (History.news_week), so an unplayed week doesn't push an early listing out of the window."""
+        import news as NW
+        h = self._hist(wr_weeks=range(1, self.N - 1))           # missed week N-1
+        h.news = NW.News({2026: [{"season": 2026, "week": str(self.N - 3), "game_type": "REG", "gsis_id": "wr",
+                                  "report_status": "Questionable", "practice_status": "Limited Participation in Practice",
+                                  "report_primary_injury": "Hamstring"}]}, {})
+        self.assertEqual(h.news_week("T0", 2026, self.N + 1), self.N)
+        self.assertEqual(h.news_week("T0", 2026, self.N), self.N)
+        a, b = self._row(h, self.N), self._row(h, self.N + 1)
+        self.assertEqual(a["nw_r_inj"], 1.0)
+        self.assertEqual({k: a[k] for k in self.KEYS}, {k: b[k] for k in self.KEYS})
 
 
 if __name__ == "__main__":
