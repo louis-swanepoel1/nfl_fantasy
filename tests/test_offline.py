@@ -898,6 +898,33 @@ class BidValue(unittest.TestCase):
         json.dumps(w)
 
 
+class SectionWarningsReachTheBoard(unittest.TestCase):
+    """A section that fails softly says so on the page. waivers.build appends to inp.warnings while
+    the board is being built; build_board once kept a private copy of that list, so the line was
+    lost (code review 30 Nov 2026)."""
+
+    def build(self):
+        inp = fixtures.inputs()
+        with mock.patch("waivers.returns_context", side_effect=RuntimeError("no report")):
+            return inp, build_board(inp)
+
+    def test_a_waivers_warning_is_on_the_board(self):
+        inp, board = self.build()
+        hit = [w for w in board["warnings"] if w.startswith("Return timelines unavailable")]
+        self.assertEqual(len(hit), 1, board["warnings"])
+        self.assertIs(board["warnings"], inp.warnings)
+
+    def test_a_clean_build_has_no_such_warning_and_callers_keep_their_list(self):
+        inp = fixtures.inputs()
+        mine = inp.warnings
+        mine.append("from the caller")
+        board = build_board(inp)
+        self.assertIn("from the caller", board["warnings"])
+        self.assertFalse([w for w in board["warnings"] if w.startswith("Return timelines")])
+        # The caller's own list is not written to: another team's board starts from it.
+        self.assertEqual(mine, ["from the caller"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
