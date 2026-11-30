@@ -1650,3 +1650,228 @@ def inp_games(inp) -> set:
         if int(g["season"]) == inp.season:
             out.update({(g["home_team"], int(g["week"])), (g["away_team"], int(g["week"]))})
     return out
+
+
+from datetime import timedelta  # noqa: E402
+
+
+class AbsentStarterQB(unittest.TestCase):
+    """model.qb_ros for his team's starter who is ruled out or doubtful now (code review 30 Nov 2026,
+    Phase 2 follow-up). The matrix gives anyone but the expected starter his backup share (about 1
+    point), this week and, with the status carried into next week's run, next week too, so a starter
+    out for one game read about 1 point a week to Week 17. His later weeks stand on his healthy
+    starter level (the component model's projection of him as the starter); the callers discount
+    his availability (waivers.absent_share). A backup who is out stays a backup; a healthy starter
+    doesn't change. AAA's QB is "11"; AAA's bye is Week 14."""
+
+    S, B, T = fixtures.GSIS["11"], "00-00B", "00-00T"
+    Proj = OneRestOfSeasonPath.Proj                 # component points: 13: 18, 15: 20, 16: 22, 17: 18, else 19
+    value = staticmethod(OneRestOfSeasonPath.value)
+
+    @classmethod
+    def backup(cls, v, status="Out"):
+        """Our model's row for a QB who isn't the expected starter: his backup share."""
+        return {**cls.value(v), "p_play": 0.0, "value": 0.0, "status": status,
+                "factors": [{"factor": "qb_backup", "label": "Not the expected starter: backup share",
+                             "value": v, "points": round(v - 17.0, 2)}]}
+
+    # ---- the synthetic QB context (qb_context.QBContext) ----------------------------------------
+    @staticmethod
+    def kickoff(w):
+        return datetime(2026, 9, 13, 17, 0, tzinfo=timezone.utc) + timedelta(days=7 * (w - 1))
+
+    def context(self, charts, starters, out=(), snaps=None):
+        """charts: {first week: depth order} (a dated snapshot two days before that week's kickoff);
+        starters: {week: gsis} for played games; out: [(week, gsis, status)]; snaps: {week: {gsis:
+        dropbacks}} to override who took the snaps in a game."""
+        import qb_context
+        when = lambda w: (self.kickoff(w) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        depth = [(when(w), "AAA", g, g, rank) for w, order in charts.items() for rank, g in enumerate(order, 1)]
+        games = {(2026, w, "AAA"): {g: {"name": g, "db": db, "epa": 0.0, "pts": 0.0}
+                                    for g, db in ((snaps or {}).get(w) or {s: 35.0}).items()}
+                 for w, s in starters.items()}
+        inj = [{"week": w, "team": "AAA", "gsis_id": g, "report_status": st} for w, g, st in out]
+        return qb_context.QBContext(games, {2026: depth}, {2026: inj}, {(2026, w, "AAA"): self.kickoff(w) for w in range(1, 18)})
+
+    def is_out_starter(self, qc, g, wk=13):
+        with mock.patch("qb_context.context_for", return_value=qc):
+            return model.qb_out_starter(object(), 2026, wk, g, "AAA")
+
+    def test_out_starter_still_first_on_the_chart(self):
+        S, B = self.S, self.B
+        for status in ("Out", "Doubtful", "IR"):
+            qc = self.context({1: [S, B]}, {w: S for w in range(7, 13)}, out=[(13, S, status)])
+            self.assertEqual(qc.expected_starter("AAA", 2026, 13)[0], B)       # the row he gets is a backup's
+            self.assertTrue(self.is_out_starter(qc, S), status)
+            self.assertFalse(self.is_out_starter(qc, B), status)              # the fill-in is healthy
+            self.assertEqual(qc.status[(2026, 13, S)], status)                # his status is left as it was
+            self.assertEqual(qc.expected_starter("AAA", 2026, 13)[0], B)
+
+    def test_healthy_or_questionable_starter_is_not_one(self):
+        S, B = self.S, self.B
+        self.assertFalse(self.is_out_starter(self.context({1: [S, B]}, {w: S for w in range(7, 13)}), S))
+        qc = self.context({1: [S, B]}, {w: S for w in range(7, 13)}, out=[(13, S, "Questionable")])
+        self.assertFalse(self.is_out_starter(qc, S))
+
+    def test_a_backup_who_is_out_stays_a_backup(self):
+        S, B, T = self.S, self.B, self.T
+        qc = self.context({1: [S, B, T]}, {w: S for w in range(7, 13)}, out=[(13, B, "Out"), (13, T, "IR")])
+        self.assertFalse(self.is_out_starter(qc, B))
+        self.assertFalse(self.is_out_starter(qc, T))
+
+    def test_chart_dropped_the_injured_starter_down_the_order(self):
+        # Out in Week 12 (the backup started) and again now; the chart lists the fill-in first since.
+        S, B, T = self.S, self.B, self.T
+        qc = self.context({1: [S, B, T], 12: [B, T, S]}, {**{w: S for w in range(7, 12)}, 12: B},
+                          out=[(12, S, "Out"), (13, S, "Out")])
+        self.assertEqual(qc.depth_order("AAA", 2026, 13)[0], [B, T, S])
+        self.assertTrue(self.is_out_starter(qc, S))
+        # Hurt during his last game: the man who replaced him took more of the snaps that day.
+        qc = self.context({1: [S, B, T], 12: [B, T, S]}, {**{w: S for w in range(7, 11)}, 11: B, 12: B},
+                          out=[(12, S, "Out"), (13, S, "Out")], snaps={11: {S: 6.0, B: 30.0}})
+        self.assertEqual(qc.game_starter(2026, 11, "AAA"), B)
+        self.assertTrue(self.is_out_starter(qc, S))
+
+    def test_a_fill_in_who_is_out_once_the_starter_is_back_is_not_one(self):
+        # B started Week 12 only because S was ruled out (source: the injury report); now B is out.
+        S, B = self.S, self.B
+        qc = self.context({1: [S, B]}, {**{w: S for w in range(7, 12)}, 12: B}, out=[(12, S, "Out"), (13, B, "Out")])
+        self.assertEqual(qc.expected_starter("AAA", 2026, 12), (B, "injury report"))
+        self.assertEqual(qc.expected_starter("AAA", 2026, 13)[0], S)
+        self.assertFalse(self.is_out_starter(qc, B))
+
+    def test_a_benched_quarterback_who_is_out_is_not_one(self):
+        # Benched two games ago (no injury listing while he sat): the job is the other man's.
+        S, B = self.S, self.B
+        qc = self.context({1: [S, B], 11: [B, S]}, {**{w: S for w in range(7, 11)}, 11: B, 12: B}, out=[(13, S, "Out")])
+        self.assertFalse(self.is_out_starter(qc, S))
+
+    def test_no_qb_context_means_no_change(self):
+        self.assertFalse(model.qb_out_starter(SimpleNamespace(), 2026, 13, self.S, "AAA"))
+
+    def test_backup_row_is_told_by_the_row(self):
+        self.assertTrue(model._qb_backup_row(self.backup(1.5)))
+        self.assertTrue(model._qb_backup_row({**self.value(1.5), "status": "Out"}))
+        self.assertTrue(model._qb_backup_row({**self.value(1.5), "status": "IR (off report)"}))
+        self.assertFalse(model._qb_backup_row(self.value(18.0)))
+        self.assertFalse(model._qb_backup_row({**self.value(18.0), "status": "Questionable"}))
+        self.assertFalse(model._qb_backup_row(None))
+
+    # ---- qb_ros ---------------------------------------------------------------------------------
+    def ros(self, wk, m, nxt, qc=None, out_starter=None, this=None):
+        ctx = Ctx(fixtures.inputs(week=wk, with_waivers=False))
+        U = SimpleNamespace(id_map=dict(fixtures.GSIS))
+        how = (mock.patch("model.qb_out_starter", return_value=out_starter) if out_starter is not None
+               else mock.patch("qb_context.context_for", return_value=qc))
+        with how, mock.patch("qb_proj.projector_for", return_value=self.Proj()):
+            return model.qb_ros(ctx, U, 2026, wk, {"id": "11", "team": "AAA"}, m, nxt, this=this)
+
+    def out_context(self, g, charts=None):
+        S, B = self.S, self.B
+        return self.context(charts or {1: [S, B]}, {w: S for w in range(6, 12)},
+                            out=[(12, g, "Out"), (13, g, "Out")])
+
+    def test_out_starter_keeps_a_starters_level_in_later_weeks(self):
+        # Week 12: this week's row and next week's are both a backup's (his status is carried).
+        r = self.ros(12, self.backup(1.5), self.backup(1.4), qc=self.out_context(self.S))
+        self.assertEqual(r["weekly"], {12: 1.5, 13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        self.assertTrue(r["healthy_anchor"])
+        self.assertGreater(r["value"], 12.0)                                  # was about 1.5
+        # Week 13, the bye next: no next-week row at all, and this week's backup row is not the level.
+        r = self.ros(13, self.backup(1.5), None, out_starter=True)
+        self.assertEqual(r["weekly"], {13: 1.5, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        # On his bye (no row this week), next week's row a backup's.
+        r = self.ros(14, None, self.backup(1.4), out_starter=True)
+        self.assertEqual(r["weekly"], {14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        # Before the availability rule: the same weeks as the healthy starter's component level.
+        self.assertEqual({w: v for w, v in r["weekly"].items() if w > 14},
+                         {w: v for w, v in r["component"].items() if w > 14})
+
+    def test_next_weeks_row_as_the_starter_stays_the_anchor(self):
+        # A replay: the report rules him out this week only, and next week's run has him starting.
+        r = self.ros(12, self.backup(1.5), self.value(21.0), out_starter=True)
+        self.assertEqual(r["weekly"], {12: 1.5, 13: 21.0, 14: None, 15: 23.3, 16: 25.7, 17: 21.0})
+        self.assertNotIn("healthy_anchor", r)
+
+    def test_a_backup_who_is_out_does_not_change(self):
+        # The same rows for the man behind the starter: the real rule on the synthetic context.
+        charts = {1: [self.B, self.S]}                                        # "11" is second on the chart
+        qc = self.context(charts, {w: self.B for w in range(6, 12)}, out=[(12, self.S, "Out"), (13, self.S, "Out")])
+        r = self.ros(12, self.backup(1.5), self.backup(1.4), qc=qc)
+        self.assertEqual(r["weekly"], {12: 1.5, 13: 1.4, 14: None, 15: 1.6, 16: 1.7, 17: 1.4})
+        self.assertNotIn("healthy_anchor", r)
+        self.assertEqual(r, self.ros(12, self.backup(1.5), self.backup(1.4), out_starter=False))
+        r = self.ros(13, self.backup(1.5), None, qc=qc)
+        self.assertEqual(r["weekly"], {13: 1.5, 14: None, 15: 1.7, 16: 1.8, 17: 1.5})
+
+    def test_a_healthy_starter_does_not_change(self):
+        qc = self.context({1: [self.S, self.B]}, {w: self.S for w in range(6, 12)})
+        r = self.ros(12, self.value(17.0), self.value(21.0), qc=qc)
+        self.assertEqual(r["weekly"], {12: 17.0, 13: 21.0, 14: None, 15: 23.3, 16: 25.7, 17: 21.0})
+        r = self.ros(13, self.value(18.0), None, qc=qc)
+        self.assertEqual(r["weekly"], {13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        for x in (r, self.ros(12, self.value(17.0), self.value(21.0), qc=qc)):
+            self.assertNotIn("healthy_anchor", x)
+        # ...and the rule is never the reason: the same with it forced off, or with no QB context.
+        self.assertEqual(r, self.ros(13, self.value(18.0), None, out_starter=False))
+        self.assertEqual(r, self.ros(13, self.value(18.0), None, qc=None))
+
+    def test_a_game_under_way_keeps_the_pre_kickoff_value_this_week(self):
+        r = self.ros(12, self.backup(1.5), self.backup(1.4), out_starter=True, this=self.value(19.0))
+        self.assertEqual(r["weekly"][12], 19.0)                               # hurt in the game: what we showed
+        self.assertEqual(r["weekly"][13], 18.0)
+
+    # ---- the callers price his availability ------------------------------------------------------
+    def test_trades_discount_the_starters_level_by_status(self):
+        import trades
+        inp = fixtures.inputs(week=12, with_waivers=False)
+        inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS))
+        ctx = Ctx(inp)
+        ctx.matrix_values, ctx.next_values = {"11": self.backup(1.5)}, {"11": self.backup(1.4)}
+        ctx.pregame_values, ctx.locked_teams = {}, set()
+        sp = dict(inp.sleeper_players["11"])
+
+        def weeks(status, out_starter=True):
+            with mock.patch("model.qb_out_starter", return_value=out_starter), \
+                    mock.patch("qb_proj.projector_for", return_value=self.Proj()):
+                return trades.ros_weekly(ctx, inp, "11", {**sp, "injury_status": status})
+        self.assertEqual(weeks("Out"), {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})   # half
+        self.assertEqual(weeks("Doubtful"), {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})
+        self.assertEqual(weeks("IR"), {12: 0.0, 13: 0.0, 14: None, 15: 0.0, 16: 0.0, 17: 0.0})      # a reserve list: 0
+        # The backup's weeks before the fix, for the same Out starter: under a point a week.
+        self.assertEqual(weeks("Out", out_starter=False)[13], 0.7)
+        # Bids go the same way, from the card.
+        with mock.patch("model.qb_out_starter", return_value=True), \
+                mock.patch("qb_proj.projector_for", return_value=self.Proj()):
+            card = {"id": "11", "pos": "QB", "team": "AAA", "exp_pts": 0.0, "mean_pts": 1.5, "bye": False,
+                    "on_ir": False, "injury": {"status": "Out"}, "ros": ctx.ros_live("11")}
+        self.assertEqual(waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"],
+                         {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})
+
+    def test_through_the_board(self):
+        """build_board on the synthetic league: my QB is ruled out this week (both of his rows are a
+        backup's), and his card's later weeks are a starter's."""
+        def values(pid, pos, wk):
+            if pid == "11":
+                return self.backup(1.5 if wk == 12 else 1.4)
+            return OneRestOfSeasonPath.value(8.0) if pos != "QB" else None
+
+        def prep(inp):
+            inp.sleeper_players["11"].update(injury_status="Out", injury_body_part="Shoulder")
+        helper = OneRestOfSeasonPath("test_ros_live_covers_every_position_rostered_or_free")
+        seen = []
+
+        def rule(U, season, wk, gsis, team):
+            seen.append((season, wk, gsis, team))
+            return gsis == self.S
+        with mock.patch("model.qb_out_starter", side_effect=rule):
+            b, ctx, by = helper.build(values, week=12, prep=prep)
+        self.assertIn((2026, 12, self.S, "AAA"), seen)
+        qb = by["11"]
+        self.assertEqual(qb["injury"]["status"], "Out")
+        self.assertEqual(qb["ros"]["weekly"], {12: 1.5, 13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        self.assertTrue(qb["ros"]["healthy_anchor"])
+        # Breaking the rule: a backup's weeks to Week 17.
+        with mock.patch("model.qb_out_starter", return_value=False):
+            _, _, old = helper.build(values, week=12, prep=prep)
+        self.assertEqual(old["11"]["ros"]["weekly"], {12: 1.5, 13: 1.4, 14: None, 15: 1.6, 16: 1.7, 17: 1.4})

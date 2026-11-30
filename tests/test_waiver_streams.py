@@ -438,5 +438,192 @@ class LineupEntryLaterWeeks(unittest.TestCase):
             self.assertEqual(trades.ros_weekly(ctx, SimpleNamespace(week=12), "q", sp), {12: 3.0, 13: 3.0})
 
 
+class DropsUseTheNoTimelineRule(unittest.TestCase):
+    """waivers.as_drop, the one place a drop's value is set (code review 30 Nov 2026, TK-1
+    follow-up): one of my players who is absent with no return timeline is judged as a drop by the
+    rule trades and bids use (waivers.absent_share), so a target and his drop are compared like for
+    like. An Out player with no curve counted in full as a drop while trades and bids halved him."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = Ctx(fixtures.inputs())
+
+    def drop(self, **kw):
+        card = _card(**kw)
+        return card, waivers.as_drop(self.ctx, card, 12)
+
+    def test_out_with_no_return_timeline_counts_half_and_nothing_this_week(self):
+        card, d = self.drop(status="Out", p_play=0.0)
+        self.assertEqual(d["ros"]["weekly"], {12: 0.0, 13: 6.0, 14: None, 15: 6.0, 16: 6.0, 17: 6.0})
+        self.assertEqual(d["ros"]["value"], self.ctx.ros(d["ros"]["weekly"])["value"])
+        self.assertLess(d["ros"]["value"], 0.5 * card["ros"]["value"])        # half, and nothing this week
+        self.assertEqual((d["ros"]["absent_share"], d["ros"]["before_absent"]), (0.5, 12.0))
+        self.assertIn("Out with no return timeline: later weeks count half", [f["text"] for f in d["flags"]])
+        # The card is not changed: lineup_entry applies the rule to it, and twice is once too many.
+        self.assertEqual(card["ros"]["weekly"][13], 12.0)
+        self.assertEqual(card["ros"]["value"], 12.0)
+        self.assertNotIn("flags", card)
+        # Doubtful: half later, this week by his chance of playing.
+        self.assertEqual(self.drop(status="Doubtful", p_play=0.25)[1]["ros"]["weekly"][12], 3.0)
+
+    def test_a_reserve_list_counts_nothing(self):
+        for status in ("IR", "PUP", "NFI", "Sus"):
+            _, d = self.drop(status=status, p_play=0.0)
+            self.assertEqual(d["ros"]["value"], 0.0, status)
+            self.assertEqual([d["ros"]["weekly"][w] for w in (13, 15, 16, 17)], [0.0] * 4, status)
+            self.assertIn("later weeks count nothing", d["flags"][-1]["text"])
+
+    def test_healthy_or_on_a_return_curve_is_the_card_itself(self):
+        for kw in ({}, {"status": "Questionable"}, {"ros": None, "status": "Out"}):
+            card, d = self.drop(**kw)
+            self.assertIs(d, card, kw)
+        curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
+                 "p_back": {12: 0.0, 13: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}}
+        card, d = self.drop(status="IR", ros=curve)                           # returns.py comes first
+        self.assertIs(d, card)
+
+    def test_same_weeks_as_trades_and_bids(self):
+        import trades
+        for status, p_play in (("Out", 0.0), ("IR", 0.0), ("Doubtful", 0.0), (None, 1.0)):
+            card, d = self.drop(status=status, p_play=p_play)
+            bid = waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"]
+            stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                   live_values=lambda pid, team: ({"mean": 12.0, "healthy": 12.0, "p_play": p_play},) * 2 + (None,))
+            sp = {"position": "WR", "team": "AAA", "injury_status": status}
+            trade = trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)
+            self.assertEqual(d["ros"]["weekly"], trade, status)
+            self.assertEqual(d["ros"]["weekly"], bid, status)
+
+    def test_the_rule_is_absent_share(self):
+        with mock.patch.object(waivers, "absent_share", lambda status: 0.25):
+            self.assertEqual(self.drop(status="Out", p_play=0.0)[1]["ros"]["weekly"][13], 3.0)
+        with mock.patch.object(waivers, "absent_share", lambda status: 1.0):   # the old way: in full
+            card, d = self.drop(status="Out", p_play=0.0)
+            self.assertIs(d, card)
+
+    def test_build_ranks_my_out_player_on_the_halved_value(self):
+        """Through waivers.build on the synthetic league: "9" (Out, no missed game to place him on
+        a return curve) is on my bench."""
+        inp = fixtures.inputs()
+        ctx = Ctx(inp)
+        b = build_board(inp, ctx)
+        card = next(p for p in b["players"] if p["id"] == "9")
+        self.assertEqual(card["injury"]["status"], "Out")
+        self.assertNotIn("p_back", card["ros"])
+        want = waivers.as_drop(ctx, card, inp.week)["ros"]["value"]
+        self.assertAlmostEqual(want, 0.5 * card["ros"]["value"], delta=0.05)
+        rows = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
+        self.assertEqual(rows["9"]["ros"], want)
+        self.assertEqual(b["waivers"]["drop_candidates"][0]["player_id"], "9")   # ranked on it: now my first drop
+        self.assertIn("no return timeline", rows["9"]["reason"])
+        # A target is compared with the same number, and the gain is over it.
+        t = next(t for t in b["waivers"]["targets"] if t["drop"]["player_id"] == "9")
+        self.assertEqual(t["drop"]["ros"], round(want, 2))
+        self.assertAlmostEqual(t["gain"], t["ros"] - want, delta=0.06)
+        # The card keeps its own rest of season (the page, and lineup_entry's input).
+        self.assertGreater(card["ros"]["value"], want)
+        # Breaking the rule: counted in full, he is no longer my first drop.
+        with mock.patch.object(waivers, "absent_share", lambda status: 1.0):
+            old = build_board(fixtures.inputs())["waivers"]["drop_candidates"]
+        self.assertEqual({r["player_id"]: r["ros"] for r in old}["9"], card["ros"]["value"])
+        self.assertNotEqual(old[0]["player_id"], "9")
+
+    def test_spare_kicker_is_the_absent_one(self):
+        """Two kickers, the better one on a reserve list: the healthy one is kept and the absent one
+        is the spare, worth nothing (he was the kept one, and the healthy kicker the drop)."""
+        hurt = _card("k1", "K", 10.0, status="IR", p_play=0.0, name="Hurt Kicker")
+        fit = _card("k2", "K", 8.0, team="BBB", name="Fit Kicker")
+        spares = waivers.spare_kdef(self.ctx, [waivers.as_drop(self.ctx, p, 12) for p in (hurt, fit)], 12)
+        self.assertEqual([(x["id"], x["spare_of"], x["ros"]["value"]) for x in spares], [("k1", "Fit Kicker", 0.0)])
+        raw = waivers.spare_kdef(self.ctx, [hurt, fit], 12)                   # without the rule
+        self.assertEqual([x["id"] for x in raw], ["k2"])
+
+
+class KDefByeKeepsItsScale(unittest.TestCase):
+    """waivers.kdef_ros_live on a bye week: the matrix has no row this week, so k (the matrix's
+    view of him over our K/DEF model) comes from next week's row. Before, the later weeks were
+    scaled a week before the bye, unscaled on the bye and scaled again the week after."""
+
+    raw = {13: 6.0, 14: None, 15: 7.0, 16: 8.0, 17: 5.0}       # our K/DEF model's weeks; bye in Week 14
+
+    @staticmethod
+    def row(mean, base):
+        return {"healthy": mean, "mean": mean, "base": base}
+
+    def ctx(self, this=None, nxt=None):
+        return SimpleNamespace(matrix_values={"X": this} if this else {}, next_values={"X": nxt} if nxt else {},
+                               ros=Ctx.ros.__get__(SimpleNamespace()))
+
+    def test_same_later_weeks_the_week_before_the_bye_and_on_it(self):
+        k = 1.25                                                               # the matrix rates him 25% over
+        before = waivers.kdef_ros_live(self.ctx(this=self.row(7.5, 6.0)), "X", self.raw, 13)
+        on_bye = waivers.kdef_ros_live(self.ctx(nxt=self.row(8.75, 7.0)),
+                                       "X", {w: v for w, v in self.raw.items() if w >= 14}, 14)
+        self.assertEqual(before["weekly"], {13: 7.5, 14: None, 15: 8.8, 16: 10.0, 17: 6.2})
+        self.assertIsNone(on_bye["weekly"][14])
+        for w in (16, 17):
+            self.assertEqual(on_bye["weekly"][w], before["weekly"][w], w)
+            self.assertEqual(on_bye["weekly"][w], round(self.raw[w] * k, 1), w)
+        self.assertEqual(on_bye["weekly"][15], 8.8)                            # next week: the matrix on that game
+        self.assertTrue(on_bye["next_direct"])
+        # ...and the week after the bye (a row again this week): still the same weeks.
+        after = waivers.kdef_ros_live(self.ctx(this=self.row(8.75, 7.0)),
+                                      "X", {w: v for w, v in self.raw.items() if w >= 15}, 15)
+        self.assertEqual([after["weekly"][w] for w in (16, 17)], [before["weekly"][w] for w in (16, 17)])
+
+    def test_k_is_clipped_as_everywhere(self):
+        on_bye = waivers.kdef_ros_live(self.ctx(nxt=self.row(21.0, 7.0)), "X", {14: None, 15: 7.0, 16: 8.0}, 14)
+        self.assertEqual(on_bye["weekly"][16], 12.0)                           # matrix.scale: at most 1.5
+
+    def test_without_next_weeks_row_the_bye_weeks_stand(self):
+        on_bye = waivers.kdef_ros_live(self.ctx(), "X", {14: None, 15: 7.0, 16: 8.0}, 14)
+        self.assertEqual(on_bye["weekly"], {14: None, 15: 7.0, 16: 8.0})
+        self.assertFalse(on_bye["next_direct"])
+
+    def test_a_week_with_a_game_still_scales_from_this_weeks_row(self):
+        # This week's row decides when he plays this week, whatever next week's says.
+        r = waivers.kdef_ros_live(self.ctx(this=self.row(6.0, 6.0), nxt=self.row(14.0, 7.0)), "X",
+                                  {13: 6.0, 14: 7.0, 15: 8.0}, 13)
+        self.assertEqual(r["weekly"], {13: 6.0, 14: 14.0, 15: 8.0})
+        # No row this week though he plays (nothing to scale by): unscaled, as before.
+        r = waivers.kdef_ros_live(self.ctx(nxt=self.row(14.0, 7.0)), "X", {13: 6.0, 14: 7.0, 15: 8.0}, 13)
+        self.assertEqual(r["weekly"], {13: 6.0, 14: 14.0, 15: 8.0})
+
+    def test_through_the_board_with_a_matrix_that_disagrees(self):
+        """build_board on the synthetic league (AAA's K "10" and defense are on bye in Week 14),
+        with a matrix that rates every K/DEF 1.5x our K/DEF model."""
+        import model
+        value = lambda v, base: {"healthy": v, "mean": v, "p_play": 1.0, "value": v, "own": v, "sleeper": None,  # noqa: E731
+                                 "base": base, "neutral": None, "intercept": 0.0, "design": "own model", "factors": []}
+
+        def build(week):
+            inp = fixtures.inputs(week=week, with_waivers=False)
+            inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS), f=SimpleNamespace(cache_dir=None))
+            games = {(t, int(g["week"])) for g in inp.schedule if int(g["season"]) == inp.season
+                     for t in (g["home_team"], g["away_team"])}
+
+            def live(U, season, wk, sleeper_players=None, only=None):
+                out = {}
+                for pid in ["10", "22"] + fixtures.TEAMS:
+                    team = inp.sleeper_players[pid]["team"]
+                    if (team, wk) in games:
+                        out[pid] = value(9.0, 6.0)
+                return out, {"rows": 1, "importance": {}, "choice": {}}
+            ctx = Ctx(inp)
+            with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
+                b = build_board(inp, ctx)
+            return ctx, {p["id"]: p for p in b["players"]}
+        _, before = build(13)
+        ctx, bye = build(14)
+        km, dm = model.shared(ctx, "kdef", lambda: None)
+        for pid, raw in (("10", km.ros("10", ctx.inp.sleeper_players["10"], "AAA", 14)), ("AAA", dm.ros("AAA", 14))):
+            self.assertTrue(bye[pid]["bye"], pid)
+            w = bye[pid]["ros"]["weekly"]
+            for later in (16, 17):
+                self.assertEqual(w[later], before[pid]["ros"]["weekly"][later], (pid, later))
+                self.assertEqual(w[later], round(raw["weekly"][later] * 1.5, 1), (pid, later))
+            self.assertEqual(w[15], 9.0)
+
+
 if __name__ == "__main__":
     unittest.main()

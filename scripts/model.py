@@ -873,6 +873,47 @@ def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[in
     return out
 
 
+def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
+    """True for a QB who is ruled out or doubtful this week (qb_context.SOFT_OUT: the report, or
+    Sleeper's live status) but is his team's starter when healthy. Either:
+      (a) with his own status left out he is this week's expected starter (qb_context: the depth
+          chart's first man who isn't ruled out, else the last game's starter), or
+      (b) he was the expected starter, and not as an injury fill-in, for the team's last game he
+          wasn't ruled out for (the last qb_context.WINDOW team games): a dated depth chart can drop
+          an injured starter down the order while he is out.
+    A backup who is out is neither: the man ahead of him is (a)'s answer, and a fill-in's starts came
+    from the injury report (b). False without the QB context (no depth charts or play-by-play)."""
+    try:
+        import qb_context as QC
+        qc = QC.context_for(U)
+        key = (season, wk, gsis)
+        if qc.status.get(key) not in QC.SOFT_OUT:
+            return False
+        held = qc.status.pop(key)
+        try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
+            healthy = qc._expected_starter(team, season, wk)[0]
+        finally:
+            qc.status[key] = held
+        if healthy == gsis:
+            return True
+        for s, w in qc.team_history(team, season, wk, QC.WINDOW):
+            if qc.status.get((s, w, gsis)) in QC.SOFT_OUT:
+                continue
+            g, source = qc.expected_starter(team, s, w)
+            return g == gsis and source != "injury report"
+    except Exception:  # noqa: BLE001  (no QB context: his rows stand as they are)
+        pass
+    return False
+
+
+def _qb_backup_row(v: dict | None) -> bool:
+    """Our model's row for a QB who isn't that week's expected starter: the matrix replaced the
+    design's value with his backup share (factor "qb_backup"), or the row carries a ruled-out status."""
+    import qb_context as QC
+    return bool(v) and (any(c.get("factor") == "qb_backup" for c in v.get("factors") or ())
+                        or (v.get("status") or "").split(" (")[0] in QC.SOFT_OUT)
+
+
 def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: dict | None = None,
            this: dict | None = None) -> dict | None:
     """players[].ros for ANY QB (mine, another team's, a free agent: Ctx.ros_live); p needs "id" and
@@ -882,6 +923,13 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
       later weeks qb_weekly: anchored on next week's value, else scaled from this week's level
     A QB on his bye has no row this week (m None) but still gets later weeks from next week's value
     (code review 30 Nov 2026, BM-3: he was worth 0 in trades and missing from Future lineups).
+    A starter who is ruled out or doubtful now (qb_out_starter) has a backup's row this week (the
+    matrix gives anyone but the expected starter his backup share, about 1 point), and next week's
+    too while his status is carried into that run. His later weeks are anchored on his healthy
+    starter level instead: the component model's projection of him as the starter (qb_proj
+    as_starter, the full game matrix.qb_avail_factors already uses) in his team's next game. How
+    likely he is to be back is not priced here: the callers discount it as for everyone else
+    (waivers.absent_share: Out half, a reserve list 0). A backup who is out stays a backup.
     None when there is neither a level nor an anchor."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])
@@ -898,10 +946,19 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
     for w in range(wk, LAST_REG_WEEK + 1):
         r = None if w in byes else pj.project(gsis, team, season, w, as_starter=True)
         comp[w] = None if not r else r.get("pts")
+    # The starter is ruled out: this week's row is a backup's, so it is not the level later weeks
+    # scale from, and next week's is not the anchor while it is a backup's too.
+    healthy_anchor = False
+    if (not anchor or _qb_backup_row(nxt)) and qb_out_starter(U, season, wk, gsis, team):
+        first = next((w for w in sorted(comp) if w > wk and comp[w] is not None), None)
+        if first is not None:
+            anchor, healthy_anchor = (first, comp[first]), True
     weekly = qb_weekly(mean(m) if m else None, comp, wk, byes, anchor)
     if wk not in byes and (this or m):
         weekly[wk] = mean(this or m)
     out = ctx.ros(weekly)
+    if healthy_anchor:
+        out["healthy_anchor"] = True   # later weeks: his level as the starter, before availability
     out["byes"] = sorted(byes)   # a week without a value isn't a bye
     out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
     out["component"] = {w: (None if v is None else round(v, 1)) for w, v in comp.items()}

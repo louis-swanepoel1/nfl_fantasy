@@ -437,6 +437,31 @@ def absent_share(status: str | None) -> float:
     return 0.0 if status in SEASON_OUT else 0.5 if status in LONG_OUT else 1.0
 
 
+def as_drop(ctx: Ctx, p: dict, wk: int) -> dict:
+    """One of my players as a drop candidate, valued as the target who would replace him is and as
+    trades and bids value him (trades.ros_weekly, lineup_entry), so the two are compared like for
+    like: his card's rest of season (Ctx.ros_live, then return timelines), and with no return
+    timeline the no-timeline rule, absent_share, on every week; this week is our mean x his chance
+    of playing. An Out player with no curve counted in full as a drop while trades and bids halved
+    him (code review 30 Nov 2026, TK-1 follow-up). The card itself is not changed: lineup_entry
+    applies the rule to it, and twice would be once too many."""
+    ros = p.get("ros") or {}
+    status = (p.get("injury") or {}).get("status")
+    share = absent_share(status)
+    if share == 1.0 or not ros.get("weekly") or ros.get("p_back"):
+        return p
+    weekly = {int(w): (None if v is None else round(v * share, 2)) for w, v in ros["weekly"].items()}
+    if weekly.get(wk) is not None and p.get("mean_pts") is not None:
+        weekly[wk] = round(p["mean_pts"] * p.get("p_play", 1.0), 2)
+    r = ctx.ros(weekly)
+    return {**p, "ros": {**ros, "value": r["value"], "playoff_avg": r["playoff_avg"], "weekly": weekly,
+                         "absent_share": share, "before_absent": ros.get("value")},
+            "flags": list(p.get("flags") or []) + [{
+                "code": "absent", "level": "info",
+                "text": f"{status} with no return timeline: later weeks count "
+                        f"{'half' if share else 'nothing'}"}]}
+
+
 RISING = 1.15            # later weeks this much over the next two: a rising projection ("future")
 KEEPERS = 2              # keepers a team keeps each season
 REPL_RANK = 4            # the 4th-best free agent at a position: still there next week
@@ -924,16 +949,19 @@ def def_outcomes(kd: dict, steps: list[dict]) -> list[dict]:
 def kdef_ros_live(ctx: Ctx, pid: str, weekly: dict, wk: int) -> dict:
     """A K/DEF's rest of season as the board publishes it, the same for mine and a free agent
     (the K/DEF twin of Ctx.skill_ros_live), so a switch or a spare is judged like for like:
-      every week   our K/DEF model's weeks (kdef.py, from wk) x k, the matrix's view of him this
-                   week over that model (matrix.scale), when the matrix has him and he plays this week
+      every week   our K/DEF model's weeks (kdef.py, from wk) x k, the matrix's view of him over
+                   that model (matrix.scale): this week's row when he plays this week; on his bye
+                   next week's row (ctx.next_values), so his later weeks don't lose k for the bye
+                   week and jump (he was scaled a week earlier and is again a week later)
       next week    our matrix on that week's game (ctx.next_values), when it has him
     Byes stay empty. The same steps model.build_board applies to my rostered K/DEF."""
     from matrix import scale
     m = (getattr(ctx, "matrix_values", None) or {}).get(pid)
     nv = (getattr(ctx, "next_values", None) or {}).get(pid)
     weekly = {int(w): v for w, v in weekly.items()}
-    if m and weekly.get(wk) is not None:
-        k = scale(m["base"], m.get("mean", m["healthy"]))
+    ref = m if weekly.get(wk) is not None else nv   # no game this week: the matrix has no row for him
+    if ref:
+        k = scale(ref["base"], ref.get("mean", ref["healthy"]))
         weekly = {w: (None if v is None else round(v * k, 1)) for w, v in weekly.items()}
     direct = bool(nv) and weekly.get(wk + 1) is not None
     if direct:
@@ -1076,14 +1104,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
              "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
             for p in my_skill if (p.get("qb") or {}).get("new_qb") and not (p.get("qb") or {}).get("starts")]
     held_ids = {h["player_id"] for h in held}
-    drops = [p for p in my_skill if can_drop(p) and p["id"] not in held_ids]
+    # The ONE place a drop's value is set: as_drop (absent with no return timeline: absent_share,
+    # as trades and bids), for my RB/WR/TE and for the K/DEF a spare is measured against.
+    drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids]
     # A second K or DEF is a spare: worth only what it adds over the one I'd keep
     # (the better rest of season), week by week, so it can go for a player.
-    drops += spare_kdef(ctx, players, wk)
+    drops += spare_kdef(ctx, [as_drop(ctx, p, wk) for p in players], wk)
     drops.sort(key=lambda p: p["ros"]["value"])
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                  "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in starters,
-                 "reason": "; ".join(f["text"] for f in p["flags"] if f["code"] in ("volume_risk", "inactive", "returns", "spare"))}
+                 "reason": "; ".join(f["text"] for f in p["flags"]
+                                     if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
                 for p in drops]
     drop_rows = drop_all[:3]
 
