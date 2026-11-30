@@ -644,7 +644,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             if m:
                 from matrix import scale
                 k = scale(m["base"], _mean(m))
-            ros = ctx.skill_ros(prof, wk, k)
+            ros = ctx.skill_ros_live(prof, pid, wk)   # as my own players' (model.build_board)
             if ret is not None:
                 try:
                     import waivers

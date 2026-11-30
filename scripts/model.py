@@ -755,6 +755,40 @@ class Ctx:
         out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
         return out
 
+    def skill_ros_live(self, prof: dict, pid: str, start: int) -> dict:
+        """An RB/WR/TE's rest of season as the board publishes it, the same for a rostered player, a
+        free agent and a trade target, so a waiver target and the drop he'd replace (or two sides of a
+        trade) are compared like for like (owner, 1 Dec 2026: Sampson for Etienne came from a free
+        agent valued by the volume model's weeks x k against a rostered back valued on our own model's
+        next week).
+          this week   our model's mean (matrix_values; the volume model x k without one)
+          next week   our model on that week's game (next_values: its lines are out a week ahead)
+          later weeks (next week + our model on a neutral game) / 2, held flat; byes stay empty
+                      (scripts/later_weeks.py, reports/research_later_weeks.md: +0.91% vs the volume
+                      model's weeks x k, z 6.3, all six seasons 2021-26)
+        Without our model (no matrix, a fast build) the volume model's weeks stand, as before."""
+        import later_weeks as LW
+        from matrix import scale
+        m = (getattr(self, "matrix_values", None) or {}).get(pid)
+        nv = (getattr(self, "next_values", None) or {}).get(pid)
+        mean = lambda x: x.get("mean", x["healthy"])  # noqa: E731
+        k = scale(m["base"], mean(m)) if m else 1.0
+        ros = self.skill_ros(prof, start, k)
+        if not m and not nv:
+            return ros
+        weekly = dict(ros["weekly"])
+        if m and weekly.get(start) is not None:
+            weekly[start] = round(mean(m), 1)
+        next_v = mean(nv) if nv else None
+        if next_v is not None and weekly.get(start + 1) is not None:
+            weekly[start + 1] = round(next_v, 1)
+        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=m.get("neutral") if m else None,
+                           level_v=mean(m) if m else None)
+        out = self.ros(weekly)
+        out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
+                   k=round(k, 3))
+        return out
+
 
 QB_WEEK_CLIP = (0.75, 1.30)   # a later week's opponent and game move a QB at most this much
 
@@ -1027,6 +1061,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             warnings.append(f"Next week's projections unavailable ({type(e).__name__}: {e})")
     for p in players:
         m = ctx.matrix_values.get(p["id"])
+        if p["ros"] and p["pos"] in SKILL:
+            # The same rest of season as free agents and trade targets get (Ctx.skill_ros_live).
+            prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
+            if prof:
+                p["ros"] = ctx.skill_ros_live(prof, p["id"], wk)
         if not m or p["bye"]:
             continue
         p["vol_pts"] = p["exp_pts"]
@@ -1039,16 +1078,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if p["ros"] and p["pos"] in SKILL:
-            k = M.scale(m["base"], m.get("mean", m["healthy"]))
-            prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
-            p["ros"] = ctx.skill_ros(prof, wk, k)
-        elif p["ros"] and p["pos"] in ("K", "DEF"):
+        if p["ros"] and p["pos"] in ("K", "DEF"):
             k = M.scale(m["base"], m.get("mean", m["healthy"]))
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
         nv = ctx.next_values.get(p["id"])
-        if nv and p["ros"] and p["pos"] != "QB" and (p["ros"].get("weekly") or {}).get(wk + 1) is not None:
+        if nv and p["ros"] and p["pos"] in ("K", "DEF") and (p["ros"].get("weekly") or {}).get(wk + 1) is not None:
             weekly = dict(p["ros"]["weekly"])          # next week: our model on that week's game
             weekly[wk + 1] = round(nv.get("mean", nv["healthy"]), 1)
             p["ros"] = {**ctx.ros(weekly), **{k: v for k, v in p["ros"].items() if k not in ("value", "playoff_avg", "byes")},

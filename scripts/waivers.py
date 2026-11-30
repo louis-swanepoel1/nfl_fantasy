@@ -214,6 +214,20 @@ def availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict,
     return {"status": "free_agent", "clears_sast": None, "why": "claim instantly in Sleeper"}
 
 
+def helps_this_week(ctx: Ctx, team: str | None, wk: int, avail: dict, tm: dict, now: datetime) -> bool:
+    """Can a pickup play for me in week wk? Only if he can be added before his game that week kicks off:
+    a free add now, or a claim at a run before it (owner, 1 Dec 2026: Sampson "starts for you this week"
+    on the Monday after his Week 12 game). False on his bye or once his game has kicked off."""
+    g = ctx.cur.games.get((team, wk)) if team else None
+    ko = g.get("kickoff") if g else None
+    if ko is None or ko <= now:
+        return False
+    if avail.get("status") == "free_agent":
+        return True
+    runs = [datetime.fromisoformat(r.replace("Z", "+00:00")) for r in (tm.get("runs_utc") or [])]
+    return any(now < r < ko for r in runs)
+
+
 # ---------------------------------------------------------------------------
 # Bid model
 # ---------------------------------------------------------------------------
@@ -370,6 +384,16 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
     note = returns.note(name, adj, prof["pos"], wk)
     out = {"value": adj["value"], "playoff_avg": adj["playoff_avg"], "byes": adj["byes"], "weekly": adj["weekly"],
            "before_returns": ros["value"], "returns_note": note}
+    if ros.get("later"):
+        # ros is our own model's weeks (Ctx.skill_ros_live), the return curve the volume model's: apply
+        # the return's effect on each week (adjusted / unadjusted volume weeks) to our weeks.
+        weekly = {}
+        for w, v in ros["weekly"].items():
+            x = ret.ctx.skill_week(prof, int(w))
+            base = x["exp_pts"] * k if x else None
+            a = adj["weekly"].get(int(w), adj["weekly"].get(w))
+            weekly[w] = None if v is None or a is None else round(v * a / base, 1) if base else a
+        out.update({**ret.ctx.ros(weekly), "weekly": weekly, "later": ros["later"]})
     if adj.get("own"):
         p = adj["own"]["p_back"]
         out["p_back"] = {w: round(v, 2) for w, v in p.items()}
@@ -962,7 +986,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             from matrix import scale
             k = scale(m["base"], m.get("mean", m["healthy"]))
             this = {**(this or {}), "exp_pts": m["value"]}
-        ros = ctx.skill_ros(prof, wk, k)
+        # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
+        ros = ctx.skill_ros_live(prof, pid, wk)
         ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk)
         if own:
             if (ros.get("p_back") or {}).get(PLAYOFF_WEEKS[0], 0.0) < STASH_MIN_PLAYOFF:
@@ -1010,11 +1035,25 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None
 
+    def from_week(r: dict, first: int) -> float:
+        """Rest of season counted from `first` (a spare K/DEF: what he adds over the kept one)."""
+        wkly = r.get("weekly_over_kept") or r.get("weekly")
+        if first <= wk or not wkly:
+            return r["value"]
+        later = {int(w): v for w, v in wkly.items() if int(w) >= first}
+        return ctx.ros(later)["value"] if later else r["value"]
+
     rows, demoted = [], []
     second = []
     for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
-        drop = next((p for p in drops if p["ros"]["value"] < ros["value"]), None)
-        gain = ros["value"] - drop["ros"]["value"] if drop else 0.0
+        # A claim only helps this week if it lands before his game kicks off (rule 8): when it
+        # can't (his game is over, or no run before it), he and the drop are compared from next week.
+        avail = availability(ctx, prof["team"], pid, tx, tm, now)
+        first = wk if helps_this_week(ctx, prof["team"], wk, avail, tm, now) else wk + 1
+        tv = from_week(ros, first)
+        drop = next((p for p in sorted(drops, key=lambda q: from_week(q["ros"], first))
+                     if from_week(p["ros"], first) < tv), None)
+        gain = tv - from_week(drop["ros"], first) if drop else 0.0
         if (drop is None or gain < MIN_GAIN) and drops and not stash \
                 and usage - drops[0]["ros"]["value"] >= MIN_GAIN:
             # Our usage model rates him over the drop; the blended model doesn't.
@@ -1065,6 +1104,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                          else "Stash: a bench spot while he's out")
         if bye and clash_weeks.get(bye):
             notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")
+        if first > wk:
+            notes.append(f"Can't play for you in Week {wk} (his game is before a claim can land): "
+                         f"compared from Week {first}")
         if drop["id"] in starters:
             fixed = [b for b in drop["ros"]["byes"] if len(clash_weeks.get(b, [])) >= 2]
             if fixed:
@@ -1077,13 +1119,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
-            "ros": ros["value"], "playoff_avg": ros["playoff_avg"], "bye": bye,
+            "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,
             "playoff_opps": [{"week": w_, "opp": None if g is None else (g["opp"] if g["home"] else "@" + g["opp"])}
                              for w_, g in po],
-            "drop": {"player_id": drop["id"], "name": drop["name"], "ros": drop["ros"]["value"]},
+            "drop": {"player_id": drop["id"], "name": drop["name"], "ros": round(from_week(drop["ros"], first), 2)},
             "gain": round(gain, 1), "notes": notes,
-            "availability": availability(ctx, team, pid, tx, tm, now),
+            "availability": avail,
             "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
             "trending_adds": inp.signals.get("trending", {}).get(pid),
             "replacement": replacement(ctx, inp.season, wk, sp, prof["pos"]),
@@ -1091,7 +1133,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })
         imp = importance_for(pid, prof["pos"], this and this["exp_pts"], ros["weekly"], drop["id"], sp,
-                             market_of(rows[-1]["bid"]))
+                             market_of(rows[-1]["bid"]),
+                             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))
         if imp:
             apply_importance(rows[-1], imp)
     # Most valuable to my lineup first (bench players sink however good their rest of

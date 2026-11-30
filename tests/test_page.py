@@ -115,11 +115,16 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str, expect: dict | None = None) -> None:
+    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None) -> None:
+        """extra: more files under data/ (e.g. "teams.json", "boards/4.json") as JSON-able objects."""
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
+            for rel, obj in (extra or {}).items():
+                f = Path(site) / "data" / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps(obj))
             out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
@@ -491,6 +496,84 @@ class Page(unittest.TestCase):
         b = build_board(fixtures.inputs())
         b["generated_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "stale")
+
+    # ---- Every league member's board (multi-user page): data/teams.json + data/boards/{id}.json ----
+    OWNER, OTHER, STALE, MISSING = 1, 4, 7, 9
+
+    def league_site(self) -> tuple[dict, dict]:
+        """The owner's board (with league odds, so records show), other teams' boards (one fresh,
+        the rest 3 days old) and teams.json with 12 teams, one of them without a board."""
+        now = datetime.now(timezone.utc)
+        stamp = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        names = {i: f"Team Number {i}" for i in range(1, 13)}
+        names.update({self.OWNER: "Questionable at Best", self.OTHER: "O-Bijan Kenobi", self.STALE: "Skattle Ranch",
+                      self.MISSING: "We will we will Brock you", 12: "A Very Long Team Name That Must Not Push The Page Sideways"})
+        odds_teams = [{"roster_id": i, "team": names[i], "me": i == self.OWNER, "rank_now": i, "wins_now": 22 - i,
+                       "losses_now": i, "points_for_now": 1400 - 10 * i, "wins": 24.3 - i, "points_for": 1700.0,
+                       "playoff_prob": max(0.0, 1 - i / 10), "bye_prob": 0.9 / i, "title_prob": 0.3 / i} for i in names]
+
+        def board_for(rid: int, built: datetime, prefix: str) -> dict:
+            b = build_board(fixtures.inputs())
+            b["generated_at"] = stamp(built)
+            b["team"] = {"name": names[rid], "roster_id": rid}
+            for p in b["players"]:
+                p["name"] = prefix + p["name"]
+            b["matchup"] = {"opponent": names[(rid % 12) + 1], "win_prob": 0.54, "my_mean": 121.6, "their_mean": 117.9,
+                            "my_p10": 95.0, "my_p90": 150.0, "their_p10": 90.0, "their_p90": 146.0, "n": 20000}
+            b["league_odds"] = {"week": b["week"], "teams": [{**t, "me": t["roster_id"] == rid} for t in odds_teams],
+                                "n": 10000, "playoff_teams": 6, "playoff_week_start": 15, "median_game": True, "swing": []}
+            return b
+
+        owner = board_for(self.OWNER, now, "")
+        boards = {f"boards/{self.OWNER}.json": owner,
+                  f"boards/{self.OTHER}.json": board_for(self.OTHER, now - timedelta(hours=5), "Zed "),
+                  f"boards/{self.STALE}.json": board_for(self.STALE, now - timedelta(days=3), "Old ")}
+        teams = []
+        for i in names:
+            row = {"roster_id": i, "team": names[i], "owner": f"manager_{i}", "board": True, "stale": False}
+            if i == self.MISSING:
+                row.update(board=False, stale=True, built_at=None, reason="skipped: time budget")
+            elif i not in (self.OWNER, self.OTHER):
+                row.update(stale=True, built_at=stamp(now - timedelta(days=3)), reason="failed: KeyError: 'x'")
+                boards.setdefault(f"boards/{i}.json", board_for(i, now - timedelta(days=3), "Old "))
+            teams.append(row)
+        teams_json = {"league": "Test League", "season": owner["season"], "week": owner["week"], "owner_roster_id": self.OWNER,
+                      "generated_at": stamp(now), "teams": teams}
+        return owner, {"teams.json": teams_json, **boards}
+
+    def multi_expect(self, owner: dict, files: dict) -> dict:
+        starter = lambda b: next(p["name"] for p in b["players"] if p["id"] == b["lineup"][0]["player_id"])  # noqa: E731
+        other = files[f"boards/{self.OTHER}.json"]
+        return {"n": 12, "records": True, "shots": os.environ.get("SHOTS_DIR") or None,
+                "owner": {"id": self.OWNER, "name": owner["team"]["name"], "starter": starter(owner)},
+                "other": {"id": self.OTHER, "name": other["team"]["name"], "starter": starter(other)},
+                "stale": {"id": self.STALE, "name": files[f"boards/{self.STALE}.json"]["team"]["name"], "days": 3},
+                "missing": {"id": self.MISSING, "name": "We will we will Brock you"}}
+
+    def test_league_default_owner(self):
+        """The owner's plain link: his board, no picker (every page check), then the picker flow:
+        Switch team from More, ?team=, remembered choice, stale notice, missing board, ?pick."""
+        owner, files = self.league_site()
+        self.render(owner, "league: owner default", {"multi": self.multi_expect(owner, files),
+                                                     "notext": {"#alerts": ["This board is"]}}, files)
+
+    def test_league_other_team(self):
+        """?team=<other>: that team's name, lineup and every page check; no owner's name in the header."""
+        owner, files = self.league_site()
+        other = files[f"boards/{self.OTHER}.json"]
+        self.render(owner, "league: other team", {
+            "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json",
+            "text": {"#title": [other["team"]["name"]], "#mi-team": [other["team"]["name"]], "#week #compare": ["Zed "]},
+            "notext": {"header": [owner["team"]["name"]], "#alerts": ["This board is", "update may have failed"]}}, files)
+
+    def test_league_stale_team(self):
+        """A stale team's board: the notice with the reason, and every page check (lineup still on the first screen)."""
+        owner, files = self.league_site()
+        self.render(owner, "league: stale team", {
+            "url": f"?team={self.STALE}", "board": f"boards/{self.STALE}.json",
+            "text": {"#stale": ["This board is 3 days old", "didn't finish", "Check Sleeper before you lock"],
+                     "#subtitle": ["3 days ago"]},
+            "notext": {"#alerts": ["update may have failed"]}}, files)
 
     def test_live_board_if_built(self):
         live = ROOT / "data" / "board.json"
