@@ -100,8 +100,7 @@ def published_healthy(ledger_dir, season: int, week: int) -> dict:
     if not ledger_dir:
         return {}
     import ledger
-    rec = ledger.load(Path(ledger_dir), season, week) or {}
-    return {pid: e["healthy_pts"] for pid, e in (rec.get("players") or {}).items()
+    return {pid: e["healthy_pts"] for pid, e in ledger.pregame_entries(ledger_dir, season, week).items()
             if e.get("healthy_pts") is not None}
 
 

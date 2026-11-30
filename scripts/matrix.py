@@ -1038,15 +1038,13 @@ def pack(U: Universe, season: int) -> None:
     print(f"packed {season}: {len(rows)} rows")
 
 
-def live(U: Universe, season: int, week: int, sleeper_players: dict | None = None) -> tuple[dict, dict]:
-    """Matrix values for every projectable player this week, keyed by Sleeper id,
-    using the design chosen per position by select_design.py."""
-    choice, helped = load_selection()
-    try:  # Sleeper's QB statuses now, before the nflverse report has them (scripts/qb_context.py)
-        import qb_context
-        qb_context.apply_live(U, season, week, sleeper_players)
-    except Exception:  # noqa: BLE001  (the report's statuses stand)
-        pass
+def _live_models(U: Universe, season: int, week: int, helped: dict):
+    """(models, own_models, own switch) fitted on every row before (season, week): kept on the
+    Universe, so a second pass of the same build (live_pregame, then live) doesn't refit them."""
+    memo = U.__dict__.setdefault("_live_models", {})
+    key = (season, week, SELECTION.stat().st_mtime if SELECTION.exists() else None)
+    if key in memo:
+        return memo[key]
     train = training_rows(U, season, week)
     models = Models(train, U.current, helped)
     # Our own projection with no Sleeper input (scripts/own_model.py). Shown as own_pts;
@@ -1060,8 +1058,25 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         own_models = own_model.OwnModels(train, U.current)
     except Exception:  # noqa: BLE001  (no history: own_pts falls back to the matrix's own design)
         own_models, switch = None, {}
+    memo[key] = (models, own_models, switch)
+    return memo[key]
+
+
+def live(U: Universe, season: int, week: int, sleeper_players: dict | None = None,
+         only: set | None = None) -> tuple[dict, dict]:
+    """Matrix values for every projectable player this week, keyed by Sleeper id,
+    using the design chosen per position by select_design.py. only: just these Sleeper ids."""
+    choice, helped = load_selection()
+    try:  # Sleeper's QB statuses now, before the nflverse report has them (scripts/qb_context.py)
+        import qb_context
+        qb_context.apply_live(U, season, week, sleeper_players)
+    except Exception:  # noqa: BLE001  (the report's statuses stand)
+        pass
+    models, own_models, switch = _live_models(U, season, week, helped)
+    if own_models is not None:
+        import own_model
     out = {}
-    for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True):
+    for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True, only=only):
         if not r.get("sleeper_id"):
             continue
         design = choice.get(r["pos"], "all")
@@ -1110,6 +1125,30 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
     return out, {"rows": rows, "importance": models.importance(choice), "choice": choice,
                  "own_switch": {p: bool(v) for p, v in switch.items()}}
+
+
+def without_statuses(sleeper_players: dict, teams: set) -> dict:
+    """Sleeper's player table with today's injury statuses removed for players on `teams`:
+    those whose game has kicked off, so what Sleeper says now (hurt in the game, ruled out
+    afterwards) can't reach the projection published for that game."""
+    from sources import nflverse_team
+    drop = ("injury_status", "injury_body_part")
+    return {sid: ({k: v for k, v in sp.items() if k not in drop}
+                  if nflverse_team(sp.get("team") or (sid if sid.isalpha() else None)) in teams else sp)
+            for sid, sp in (sleeper_players or {}).items()}
+
+
+def live_pregame(U: Universe, season: int, week: int, sleeper_players: dict, locked_teams: set) -> dict:
+    """Matrix values for the players whose game has kicked off, as known before kickoff (point-in-time
+    or nothing): their Sleeper statuses are left out, so the week's nflverse report (the pre-game
+    report) stands, and Sleeper's projection is the line served before kickoff (actuals.pregame_records).
+    Run before live(): the QB context keeps the most serious status it has seen for a week."""
+    from sources import nflverse_team
+    only = {sid for sid, sp in (sleeper_players or {}).items()
+            if nflverse_team(sp.get("team") or (sid if sid.isalpha() else None)) in locked_teams}
+    only |= {NFLVERSE_TO_SLEEPER_TEAM.get(t, t) for t in locked_teams}      # their defenses
+    vals, _ = live(U, season, week, without_statuses(sleeper_players, set(locked_teams)), only=only)
+    return {sid: v for sid, v in vals.items() if sid in only}
 
 
 def _layers(r: dict, v: float, contrib: list[dict]) -> tuple[float, list[dict]]:

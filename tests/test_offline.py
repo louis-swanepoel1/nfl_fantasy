@@ -1014,3 +1014,105 @@ class PlayedGames(unittest.TestCase):
         live = sim.board_player({"id": "A", "pos": "WR", "exp_pts": 10.0, "p_play": 1.0,
                                  "game_state": "live", "actual_pts": 3.0, "team": "CHI", "opp": "DET"})
         self.assertNotIn("actual", live)                    # still playing: keep the projection
+
+
+class PreKickoffProjection(unittest.TestCase):
+    """Point-in-time or nothing (owner, 1 Dec 2026): Strange had a projection at kickoff in Week 12,
+    got hurt in the game and was ruled out; the page then showed him as 0 projected. Once a game
+    has kicked off, its players keep the projection, chance of playing and range known before it."""
+
+    KO = "2026-10-11T17:00:00Z"            # fixture Week 5: BBB at AAA, Sunday 13:00 ET
+
+    def _inputs(self):
+        inp = fixtures.inputs()
+        inp.now = datetime(2026, 10, 11, 22, 0, tzinfo=timezone.utc)   # AAA's game is over; CCC's is Monday
+        inp.sleeper_players["4"].update(injury_status="Out", injury_body_part="Concussion")  # hurt in the game
+        inp.sleeper_players["2"].update(injury_status="Out", injury_body_part="Ankle")       # out before it
+        return inp
+
+    def _entry(self, exp, healthy, pp, published="2026-10-11T16:47:00Z"):
+        return {"name": "x", "pos": "TE", "team": "AAA", "kickoff_utc": self.KO, "exp_pts": exp,
+                "healthy_pts": healthy, "mean_pts": healthy + 0.6, "p_play": pp, "sleeper_pts": 10.7,
+                "own_pts": 9.1, "range": {"p10": 3.2, "p50": 9.7, "p90": 20.1}, "published_at": published,
+                "frozen": True}
+
+    def test_ledger_entry_published_before_kickoff_is_shown(self):
+        inp = self._inputs()
+        inp.published = {"4": self._entry(10.0, 10.0, 1.0), "2": self._entry(0.0, 8.0, 0.0)}
+        b = build_board(inp)
+        p = {x["id"]: x for x in b["players"]}
+        self.assertTrue(p["4"]["locked"])
+        self.assertEqual((p["4"]["exp_pts"], p["4"]["p_play"], p["4"]["healthy_pts"]), (10.0, 1.0, 10.0))
+        self.assertEqual(p["4"]["range"], {"p10": 3.2, "p50": 9.7, "p90": 20.1})
+        self.assertEqual(p["4"]["pregame"]["source"], "ledger")
+        self.assertEqual(p["4"]["sleeper_pts"], 10.7)                           # Sleeper's line as shown then
+        old = {k: v for k, v in self._entry(10.0, 10.0, 1.0).items() if k != "sleeper_pts"}  # recorded before 1 Dec
+        q = {"id": "4", "sleeper_pts": 0.0, "flags": []}
+        model.use_published(q, old)
+        self.assertIsNone(q["sleeper_pts"])          # not today's stripped line
+        self.assertEqual((p["2"]["exp_pts"], p["2"]["p_play"]), (0.0, 0.0))   # out before kickoff: still 0
+        self.assertNotIn("pregame", p["7"])                                    # Monday's game: not started
+
+    def test_entry_first_recorded_after_kickoff_is_not_used(self):
+        p = {"id": "4", "exp_pts": 0.0, "p_play": 0.0, "flags": []}
+        self.assertFalse(model.use_published(p, self._entry(0.0, 9.0, 0.0, published="2026-10-11T18:10:00Z")))
+        self.assertEqual(p["exp_pts"], 0.0)
+        self.assertFalse(model.use_published(p, None))
+
+    def test_recomputed_without_todays_statuses_when_the_ledger_lacks_him(self):
+        """No ledger entry: the decision matrix is re-run for games under way with Sleeper's statuses
+        left out for their players (the week's pre-game report stands), before the live run."""
+        inp = self._inputs()
+        inp.matrix = object()
+        calls = []
+        now_vals = {"4": {"healthy": 9.6, "p_play": 0.0, "value": 0.0, "base": 8.9, "intercept": 9.0, "factors": []},
+                    "2": {"healthy": 7.0, "p_play": 0.0, "value": 0.0, "base": 6.0, "intercept": 9.0, "factors": []}}
+        pre_vals = {"4": {"healthy": 9.6, "p_play": 1.0, "value": 9.6, "base": 8.9, "intercept": 9.0, "factors": []},
+                    "2": {"healthy": 7.0, "p_play": 0.0, "value": 0.0, "base": 6.0, "intercept": 9.0, "factors": []}}
+
+        def fake_live(U, season, week, sleeper_players=None):
+            calls.append("live")
+            return now_vals, {"rows": 1, "importance": {}, "choice": {}}
+
+        def fake_pre(U, season, week, sleeper_players, locked_teams):
+            calls.append("pregame")
+            self.assertEqual(locked_teams, {"AAA", "BBB"})
+            return pre_vals
+        with mock.patch("matrix.live", side_effect=fake_live), mock.patch("matrix.live_pregame", side_effect=fake_pre):
+            b = build_board(inp)
+        p = {x["id"]: x for x in b["players"]}
+        self.assertEqual(calls[:2], ["pregame", "live"])   # before live(): the QB context keeps statuses it saw
+        self.assertEqual((p["4"]["exp_pts"], p["4"]["p_play"]), (9.6, 1.0))
+        self.assertEqual(p["4"]["pregame"]["source"], "recomputed")
+        self.assertEqual(p["2"]["exp_pts"], 0.0)            # ruled out before kickoff stays 0
+
+    def test_replay_and_unstarted_weeks_run_no_extra_pass(self):
+        inp = fixtures.inputs()          # Friday before Week 5: nothing has kicked off
+        inp.matrix = object()
+        with mock.patch("matrix.live", return_value=({}, {})), mock.patch("matrix.live_pregame") as pre:
+            build_board(inp)
+        pre.assert_not_called()
+
+    def test_sleeper_projection_line_is_kept_from_before_kickoff(self):
+        """Sleeper strips a player's projection once he's ruled out, also for a game already played
+        (Strange's Week 12 line became {"adp_dd_ppr": 1000}). The line served before kickoff stands."""
+        import actuals
+        ko = {"JAX": datetime(2026, 11, 29, 18, 0, tzinfo=timezone.utc)}
+        line = {"pts_ppr": 10.7, "rec": 4.2}
+        store = {}
+        before = datetime(2026, 11, 29, 16, 0, tzinfo=timezone.utc)
+        after = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        out = actuals.pregame_records([(before, [{"player_id": "9480", "team": "JAX", "stats": line}])], ko, store)
+        self.assertEqual(out[0]["stats"], line)
+        out = actuals.pregame_records([(after, [{"player_id": "9480", "team": "JAX", "stats": {"adp_dd_ppr": 1000}},
+                                                {"player_id": "77", "team": "JAX", "stats": {"pts_ppr": 3.0}}])],
+                                      ko, store)
+        got = {r["player_id"]: r["stats"] for r in out}
+        self.assertEqual(got["9480"], line)                    # the pre-kickoff line
+        self.assertEqual(got["77"], {"pts_ppr": 3.0})          # nothing stored before kickoff: as served
+        self.assertNotIn("77", store)                          # a post-kickoff line is never stored
+        # A later pre-kickoff line replaces an earlier one (the news moved it), and a line gone from the file stays.
+        later = datetime(2026, 11, 29, 17, 30, tzinfo=timezone.utc)
+        actuals.pregame_records([(later, [{"player_id": "9480", "team": "JAX", "stats": {"pts_ppr": 9.9}}])], ko, store)
+        out = actuals.pregame_records([(after, [])], ko, store)
+        self.assertEqual(out[0]["stats"], {"pts_ppr": 9.9})

@@ -322,8 +322,19 @@ STADIUMS = {
 }
 
 
+_FORECASTS: dict = {}
+
+
 def forecast_weather(stadium_id: str, kickoff: datetime) -> dict | None:
-    """Open-Meteo forecast at kickoff (live boards only; free, no key)."""
+    """Open-Meteo forecast at kickoff (live boards only; free, no key). One request per game a
+    run: every player row of the game (and a second pass over games under way) reuses it."""
+    key = (stadium_id, kickoff)
+    if key not in _FORECASTS:
+        _FORECASTS[key] = _forecast(stadium_id, kickoff)
+    return _FORECASTS[key]
+
+
+def _forecast(stadium_id: str, kickoff: datetime) -> dict | None:
     if stadium_id not in STADIUMS:
         return None
     lat, lon = STADIUMS[stadium_id]

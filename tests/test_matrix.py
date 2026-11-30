@@ -201,6 +201,37 @@ class QBAvailability(unittest.TestCase):
         self.assertNotIn("qb_ps", M.FACTORS["QB"])   # not in the champion until it earns it
 
 
+class PreKickoffStatuses(unittest.TestCase):
+    """Games under way: Sleeper's statuses now (hurt in the game, ruled out after) are left out."""
+
+    def test_without_statuses_only_for_teams_whose_game_kicked_off(self):
+        sp = {"4": {"team": "JAX", "position": "TE", "injury_status": "Out", "injury_body_part": "Concussion"},
+              "5": {"team": "LAR", "position": "WR", "injury_status": "Questionable", "injury_body_part": "Hip"},
+              "JAX": {"team": "JAX", "position": "DEF"}}
+        out = M.without_statuses(sp, {"JAX"})
+        self.assertIsNone(out["4"].get("injury_status"))
+        self.assertEqual(out["5"]["injury_status"], "Questionable")     # his game hasn't started
+        self.assertEqual(sp["4"]["injury_status"], "Out")               # the board's table is untouched
+        # The week's report (Questionable on Friday) stands for him; today's Out doesn't raise it.
+        report = {"g4": ("Questionable", "Limited")}
+        M.merge_live_report(report, out, {"4": "g4", "5": "g5"})
+        self.assertEqual(report["g4"], ("Questionable", "Limited"))
+        self.assertEqual(report["g5"], ("Questionable", None))
+
+    def test_live_pregame_keeps_only_players_whose_game_kicked_off(self):
+        sp = {"4": {"team": "JAX", "injury_status": "Out"}, "5": {"team": "LAR"}, "JAX": {"team": "JAX"}}
+        seen = []
+
+        def fake_live(U, season, week, sleeper_players=None, only=None):
+            seen.append((sleeper_players, only))
+            return {"4": {"p_play": 1.0}, "5": {"p_play": 1.0}, "JAX": {"p_play": 1.0}}, {}
+        with mock.patch("matrix.live", side_effect=fake_live):
+            out = M.live_pregame(None, 2026, 12, sp, {"JAX"})
+        self.assertEqual(sorted(out), ["4", "JAX"])
+        self.assertIsNone(seen[0][0]["4"].get("injury_status"))
+        self.assertEqual(seen[0][1], {"4", "JAX"})          # only the players whose game kicked off
+
+
 class Board(unittest.TestCase):
     def test_matrix_values_drive_the_board(self):
         """With matrix values present, the board ranks on value x chance of

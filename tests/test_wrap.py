@@ -104,6 +104,29 @@ class Review(unittest.TestCase):
         self.assertEqual(wrap.review({}, None, [], None, "WR", 8.0, 0.0), [])    # inactive: no box score
 
 
+class PreKickoff(unittest.TestCase):
+    """The wrap's projection is the one known before kickoff (owner, 1 Dec 2026: Strange, hurt in
+    Week 12's game and ruled out afterwards, was shown as 0 projected)."""
+    KO = "2026-11-29T18:00:00Z"
+
+    def entry(self, exp, healthy, pp, published="2026-11-29T16:47:27Z"):
+        return {"exp_pts": exp, "healthy_pts": healthy, "p_play": pp, "kickoff_utc": self.KO, "published_at": published}
+
+    def test_published_entry_beats_a_recomputation(self):
+        # Questionable/active at kickoff, out afterwards: the published number stands, whatever the recomputation says.
+        self.assertEqual(wrap.pregame_projection(2.2, 1.0, self.entry(10.0, 10.0, 1.0)), (10.0, 10.0, 1.0, "published"))
+        self.assertEqual(wrap.pregame_projection(9.0, 0.0, self.entry(7.5, 9.0, 0.83)), (9.0, 7.5, 0.83, "published"))
+
+    def test_out_before_kickoff_stays_zero(self):
+        self.assertEqual(wrap.pregame_projection(8.0, 0.0, self.entry(0.0, 8.0, 0.0))[1:3], (0.0, 0.0))
+        self.assertEqual(wrap.pregame_projection(8.0, 0.0, None), (8.0, 0.0, 0.0, "recomputed"))
+
+    def test_no_usable_entry_is_the_point_in_time_recomputation(self):
+        late = self.entry(0.0, 9.0, 0.0, published="2026-11-29T21:00:00Z")   # first seen after kickoff
+        self.assertEqual(wrap.pregame_projection(9.0, 1.0, late), (9.0, 9.0, 1.0, "recomputed"))
+        self.assertEqual(wrap.pregame_projection(None, None, None), (None, None, None, None))
+
+
 class Scenarios(unittest.TestCase):
     def test_swaps_find_the_best_bench_option_per_starter(self):
         slots = ["WR", "FLEX"]
