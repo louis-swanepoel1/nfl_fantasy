@@ -267,5 +267,70 @@ class GradeLedger(unittest.TestCase):
         self.assertEqual(G.rostered_at(rosters, tx, t0), {"a", "b", "old"})
 
 
+class PublishedWhyTable(unittest.TestCase):
+    """The "Why X pts" table and the mean come from the model that published the projection: a
+    played player's entry is frozen with them, and an older entry without them shows none rather
+    than this build's model beside the published number (review, 30 Nov 2026)."""
+
+    KO = "2026-10-11T17:00:00Z"             # fixture Week 5: BBB at AAA
+
+    @staticmethod
+    def vals(healthy: float, mean_gap: float) -> dict:
+        # intercept + factor points = healthy, as the matrix and the own model build them
+        return {"healthy": healthy, "p_play": 1.0, "value": healthy, "mean": healthy + mean_gap, "base": healthy,
+                "intercept": 9.0, "factors": [{"factor": "tgt", "label": "Targets", "value": 6.0,
+                                               "points": round(healthy - 9.0 - 0.5, 2)},
+                                              {"factor": "calib", "label": "Median calibration", "value": -0.5,
+                                               "points": 0.5}]}
+
+    def test_why_table_adds_up_and_old_entries_load(self):
+        import json
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "tests"))
+        import fixtures
+        import model
+        ids = ["1", "2", "3", "4", "5", "6", "7", "11"]
+        published = {i: self.vals(10.0 + int(i), 1.5) for i in ids}     # the model before kickoff
+        now = {i: self.vals(14.0 + int(i), 3.0) for i in ids}           # another model, run later
+        pre_board = {"season": 2026, "week": 5, "generated_at": "2026-10-11T16:47:00Z", "first_lock_utc": self.KO,
+                     "players": [{"id": i, "pos": "WR", "kickoff_utc": self.KO, "exp_pts": v["value"],
+                                  "healthy_pts": v["healthy"], "mean_pts": v["mean"], "p_play": 1.0,
+                                  "matrix": {"factors": v["factors"], "intercept": v["intercept"], "base": v["base"]}}
+                                 for i, v in published.items() if i in ("1", "4", "6")]}
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update(pre_board, Path(d), now=at("2026-10-11T16:47:00Z"))
+            path = ledger.path_for(Path(d), 2026, 5)
+            rec = json.loads(path.read_text())
+            self.assertEqual(set(rec["players"]["1"]["matrix"]), {"factors", "intercept"})
+            for k in ("matrix", "mean_pts"):            # "6" as recorded before they were frozen
+                del rec["players"]["6"][k]
+            path.write_text(json.dumps(rec))
+            entries = ledger.pregame_entries(Path(d), 2026, 5)
+        self.assertEqual(set(entries), {"1", "4", "6"})   # the old-format entry still loads
+        inp = fixtures.inputs()
+        inp.now = datetime(2026, 10, 11, 22, 0, tzinfo=timezone.utc)   # AAA-BBB over; CCC plays Monday
+        inp.matrix = object()
+        inp.published = entries
+        with mock.patch("matrix.live", return_value=(now, {"rows": 1, "importance": {}, "choice": {}})), \
+                mock.patch("matrix.live_pregame", return_value={i: now[i] for i in ids}):
+            b = model.build_board(inp)
+        p = {x["id"]: x for x in b["players"]}
+        self.assertEqual(p["1"]["pregame"]["source"], "ledger")
+        checked = 0
+        for x in b["players"]:
+            fs = (x.get("matrix") or {}).get("factors")
+            if isinstance(fs, list):
+                checked += 1
+                self.assertAlmostEqual(x["matrix"]["intercept"] + sum(f["points"] for f in fs), x["healthy_pts"],
+                                       delta=0.1, msg=x["name"])
+        self.assertGreaterEqual(checked, 4)            # ledger, recomputed and not-yet-started players
+        self.assertEqual((p["1"]["healthy_pts"], p["1"]["mean_pts"]), (11.0, 12.5))   # published model's mean
+        self.assertEqual(p["7"]["healthy_pts"], 21.0)                                 # not started: now
+        # Old entry: the published projection, but no factors and no mean from today's model.
+        self.assertEqual(p["6"]["healthy_pts"], 16.0)
+        self.assertIsNone(p["6"]["matrix"]["factors"])
+        self.assertNotIn("mean_pts", p["6"])
+
+
 if __name__ == "__main__":
     unittest.main()

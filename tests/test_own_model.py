@@ -1144,6 +1144,29 @@ class UnplayedWeek(unittest.TestCase):
         self.assertEqual(a["nw_r_inj"], 1.0)
         self.assertEqual({k: a[k] for k in self.KEYS}, {k: b[k] for k in self.KEYS})
 
+class BackupQBMean(unittest.TestCase):
+    """A QB who isn't the expected starter is valued at his backup share (qb_backup), which replaces
+    the model's value; his mean (for sums) must not lose a median offset that played no part in it."""
+
+    def test_mean_of_a_backup_is_his_backup_share(self):
+        contrib = [{"factor": "pass_att", "points": 3.0},
+                   {"factor": "calib", "points": -5.24},
+                   {"factor": "qb_change", "value": 0.9, "points": -0.4},
+                   {"factor": "qb_backup", "value": 1.45, "points": -3.6}]
+        self.assertEqual(OM.mean_of(1.45, contrib), 1.45)
+        # A starter keeps the rule: the offset comes off, the QB layer's multiplier stays.
+        self.assertAlmostEqual(OM.mean_of(9.0, contrib[:3]), (9.0 / 0.9 + 5.24) * 0.9)
+
+    def test_mean_value_of_a_backup_qb(self):
+        rows = synth()
+        om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
+        r = dict(next(r for r in rows if r["pos"] == "QB"), season=2025, week=8, qb_start=0.0, qb_own=1.7)
+        om.model("QB")["offsets"] = {b: -4.0 for b in range(10)}   # a large offset, as live QB bins have
+        v, contrib = om.predict(r)
+        self.assertEqual(v, 1.7)
+        self.assertIn("calib", [c["factor"] for c in contrib])
+        self.assertEqual(om.mean_value(r), 1.7)
+
 
 if __name__ == "__main__":
     unittest.main()
