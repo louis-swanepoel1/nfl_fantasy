@@ -221,6 +221,15 @@ Broken into tasks:
   - **Data once it exists:**
     - re-test route share when nflverse publishes 2026 participation (`route_share.py available`);
     - test trending adds and Sleeper's news fields once a season is recorded in the ledger.
+- [ ] **Written news for expected workload** (owner unlocked ESPN, RotoWire, NBC/Rotoworld, CBS, NFL.com, Reddit and the archive on 30 Nov). Aim: RB backups, returners and role changes announced in the week.
+  - **Run 1 Dec 2026** (`reports/research_news_text.md`, `scripts/news_text.py`, `tests/test_news_text.py`):
+    - No usable dated history. ESPN's player feed keeps the latest 25–48 items a player (about a season), and the rest keep only the latest. Terms bar automated collection at RotoWire, NBC, NFL.com and ESPN/Disney; Reddit disallows robots; the archive is unreachable. Nothing tested, nothing adopted.
+    - Built and offline-tested: a collector on Sleeper's player news feed (latest 10, polled when `news_updated` moves), phrase rules per clause, and the ledger record (`news_text`, signals only, with first-seen times) with point-in-time features.
+    - Live snapshot, 566 players: 18% of RB backups carry a role signal in a week. Availability rules were right in 20 of 21 hand-checked items, role rules in about 16 of 28.
+  - **Open:**
+    - Wire the build hook (`news_text.live` in `features.live_signals`; `"news_text"` in `build_board.write_signals`).
+    - Test at the end of 2027: about 24 recorded weeks, on the sound path, on RB backups, returners and all RB/WR/TE.
+    - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
 

@@ -257,6 +257,12 @@ def live_signals(f: Fetcher, players: dict | None = None, season: int | None = N
             out["news_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         except Exception:  # noqa: BLE001
             pass
+        try:  # written news (scripts/news_text.py): dated signals for the ledger, no weight until tested
+            import os
+            import news_text
+            out["news_text"] = news_text.live(out.get("news") or {}, players, os.environ.get("LEDGER_DIR"), season, week)
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 
