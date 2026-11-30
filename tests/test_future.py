@@ -74,10 +74,20 @@ class Future(unittest.TestCase):
         self.assertNotIn("wr2", [l["id"] for l in w14["lineup"]])         # Pickens on bye
         texts = [s["text"] for s in w14["suggestions"]]
         self.assertTrue(any(t.startswith("Start ") and "bench Pickens (bye)" in t for t in texts), texts)
-        w13 = self.wk(board(), 13)
-        self.assertIn("Week 13 vs O-Bijan Kenobi is a must-win", [s["text"] for s in w13["suggestions"]])
-        self.assertFalse(any("must-win" in s["text"] for s in w14["suggestions"]))   # 10-point swing only
+        self.assertIn("60% with a win, 15% with a loss", self.wk(board(), 13)["must_win"])
+        self.assertIsNone(w14["must_win"])                                   # a 10-point swing isn't one
         self.assertTrue(self.wk(board(), 15)["playoff"])
+
+    def test_close_calls_one_per_slot_up_to_two(self):
+        b = board()
+        P = {p["id"]: p for p in b["players"]}
+        # Daniels (QB2) close to Williams in Week 13; Smith close to McConkey at FLEX.
+        b["players"].append(pl("qb2", "Jayden Daniels", "QB", "BN", {w: 19.0 for w in WEEKS}))
+        P["qb"]["ros"] = {"weekly": {str(w): 20.0 for w in WEEKS}, "byes": []}
+        calls = [s for s in self.wk(b, 13)["suggestions"] if s["kind"] == "close_call"]
+        self.assertTrue(any("start Williams, Daniels is next" in c["text"] for c in calls), calls)
+        self.assertLessEqual(len(calls), 3)
+        self.assertEqual(len({c["text"].split(":")[0] for c in calls}), len(calls))   # one per slot
 
     def test_empty_slot_is_flagged(self):
         b = board()
@@ -99,6 +109,24 @@ class Future(unittest.TestCase):
         del b["trades"]
         del b["league_odds"]
         self.assertEqual(len(F.future_block(b)["weeks"]), 5)
+
+
+
+class QBWeeks(unittest.TestCase):
+    """Owner, 30 Nov: Daniels vs Tennessee should beat Williams vs Jacksonville in Week 13, but the future
+    view held each QB at this week's level. Later weeks follow the component model's opponent and game."""
+
+    def test_later_weeks_follow_the_component_ratio(self):
+        import model as MD
+        caleb = MD.qb_weekly(21.0, {12: 19.6, 13: 18.2, 14: 16.7, 15: None}, 12, {15})
+        daniels = MD.qb_weekly(19.0, {12: 17.3, 13: 19.7, 14: 16.2, 15: 16.6}, 12, set())
+        self.assertEqual(caleb[12], 21.0)                       # this week: the live level as is
+        self.assertAlmostEqual(caleb[13], 21.0 * 18.2 / 19.6, places=6)
+        self.assertGreater(daniels[13], caleb[13])              # the tougher defense costs Williams
+        self.assertIsNone(caleb[15])                            # bye
+        wild = MD.qb_weekly(20.0, {12: 10.0, 13: 30.0, 14: 1.0}, 12, set())
+        self.assertEqual((wild[13], wild[14]), (20.0 * MD.QB_WEEK_CLIP[1], 20.0 * MD.QB_WEEK_CLIP[0]))
+        self.assertEqual(MD.qb_weekly(20.0, {12: None, 13: 18.0}, 12, set())[13], 20.0)   # no base: flat
 
 
 if __name__ == "__main__":

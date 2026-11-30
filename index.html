@@ -938,7 +938,8 @@ function futureBody(w) {
   const row = (l, bench) => `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
       <span class="who"><span class="n">${esc(l.name || "Empty")}</span><span class="meta">${l.out ? esc(l.out) : esc(l.opp || "")}${bench || l.slot === l.pos || !l.pos ? "" : " · " + esc(l.pos)}</span></span>
       <b class="num">${l.out ? "–" : n1(l.proj)}</b></div>`;
-  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
+  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}${w.must_win ? " " + chip("Must-win", "warn") : ""}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
+    ${w.must_win ? `<p class="meta" style="margin:0 0 var(--s2)">${esc(w.must_win)}</p>` : ""}
     ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
     <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
     <details class="plain"><summary>Bench (${(w.bench || []).length})</summary><div class="fw-list">${(w.bench || []).map(l => row(l, true)).join("")}</div></details>`;
