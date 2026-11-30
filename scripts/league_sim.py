@@ -109,6 +109,29 @@ def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, curr
     return mean, math.sqrt(max(var, 1.0))
 
 
+def live_dist(m: dict, by_id: dict, played: set, params: dict) -> tuple[float, float] | None:
+    """This week's (mean, sd) for a team from its Sleeper matchup once games have started: points
+    already scored by starters whose NFL game has kicked off are fixed, the rest are projected.
+    Owner, 30 Nov: the season odds had Week 12 a 46% coin flip while the live matchup was 99.9%."""
+    starters = [x for x in m.get("starters") or [] if x and x != "0"]
+    pts = m.get("players_points") or {}
+    if not starters or not played:
+        return None
+    mean, var, fixed = 0.0, 0.0, 0
+    for pid in starters:
+        p = by_id.get(pid)
+        if p and p.get("team") in played:
+            mean += float(pts.get(pid) or 0.0)
+            fixed += 1
+        elif p:
+            mu, v = player_moments(p["pos"], p["proj"], p.get("p_play", 1.0), params)
+            mean += mu
+            var += v
+    if not fixed:
+        return None
+    return mean, math.sqrt(max(var, 1.0))
+
+
 # ---------------------------------------------------------------------------
 # Simulating the season
 # ---------------------------------------------------------------------------
@@ -214,10 +237,12 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
 
 def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict, settings: dict,
              n: int = 10000, seed: int = 7, my=None, tau: float | None = None, blend: float | None = None,
-             toilet: bool = True) -> dict:
+             toilet: bool = True, live: dict | None = None) -> dict:
     """teams: roster ids. schedule: remaining regular weeks [{"week", "pairs"}].
     results: finished weeks. dists: {week: {rid: (mean, sd)}} for remaining
-    regular weeks and playoff weeks. settings: Sleeper league settings."""
+    regular weeks and playoff weeks. settings: Sleeper league settings.
+    live: {week: {rid: (mean, sd)}} for a week already under way (live_dist): drawn as is, with no
+    form blend and no team-strength offset, since part of it is already scored."""
     tau = TAU if tau is None else tau
     blend = BLEND if blend is None else blend
     dists = blend_form(teams, results, dists, blend)
@@ -236,7 +261,12 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     for wk in schedule:
         d = dists.get(wk["week"], {})
         sc = []
+        lw = (live or {}).get(wk["week"]) or {}
         for t in teams:
+            if t in lw:
+                mu, sd = lw[t]
+                sc.append([mu + sd * rng.gauss(0.0, 1.0) for s in range(n)])
+                continue
             mu, sd = d.get(t, (0.0, 1.0))
             off = offset[idx[t]]
             sc.append([mu + off[s] + sd * rng.gauss(0.0, 1.0) for s in range(n)])
@@ -310,6 +340,8 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
         if len(cache) > 200000:
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
+    if my is not None:
+        out["path"] = win_path(wins[idx[my]], w0[my], my_made, my_last, len(schedule) * (2 if median else 1))
     games0 = {t: sum((1 if any(t in p for p in wk["pairs"]) else 0) + (1 if median and wk["points"] else 0)
                      for wk in results) for t in teams}
     for t in teams:
@@ -356,6 +388,52 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
 # ---------------------------------------------------------------------------
 # Inputs from Sleeper
 # ---------------------------------------------------------------------------
+def win_path(my_wins: list[float], now: float, made: list[int], last: list[int], most: int) -> dict:
+    """Owner, 30 Nov: "rather something like, 3 win points over the next 6 likely goes to playoffs".
+    My remaining win points (a head-to-head win, and a win over the median where the league plays
+    one) across the simulations: the chance of each total, and my playoff and last-place odds at
+    each total. Other teams' results are in the spread, so the odds at a total aren't 0 or 1."""
+    n = len(my_wins)
+    by = {}
+    for s in range(n):
+        k = int(round(my_wins[s] - now))
+        b = by.setdefault(k, [0, 0, 0])
+        b[0] += 1
+        b[1] += made[s]
+        b[2] += last[s]
+    rows = [{"points": k, "p": round(c / n, 4), "playoffs": round(m / c, 4), "last": round(l / c, 4)}
+            for k, (c, m, l) in sorted(by.items())]
+    # The fewest win points that make the playoffs likely (75%+), and near-certain (95%+).
+    likely = next((r["points"] for r in rows if r["playoffs"] >= 0.75 and r["p"] >= 0.005), None)
+    safe = next((r["points"] for r in rows if r["playoffs"] >= 0.95 and r["p"] >= 0.005), None)
+    banked = min(by) if by else 0          # in every simulation: a week under way already won
+    return {"most": most, "rows": rows, "likely": likely, "safe": safe, "banked": banked}
+
+
+def path_text(path: dict | None, median: bool = True) -> str | None:
+    """One line: how many of my remaining win points make the playoffs likely."""
+    if not path or not path.get("rows"):
+        return None
+    rows = {r["points"]: r for r in path["rows"]}
+    banked = path.get("banked") or 0
+    most = (path.get("most") or 0) - banked          # still to play for
+    unit = "win points (a head-to-head win and a win over the median each count one)" if median else "wins"
+    head = f"{banked} {'win point is' if banked == 1 else 'win points are'} in hand this week; " if banked else ""
+    k = path.get("likely")
+    if k is None:
+        top = max(path["rows"], key=lambda r: r["points"])
+        return (f"{head}{most} {unit} left; even all of them make the playoffs only "
+                f"{round(100 * top['playoffs'])}% likely")
+    bits = [f"{head}{k - banked} of the {most} {unit} left gets you in about {round(100 * rows[k]['playoffs'])}% of the time"]
+    lower = rows.get(k - 1)
+    if lower and k - 1 >= banked:
+        bits.append(f"{k - 1 - banked} about {round(100 * lower['playoffs'])}%")
+    safe = path.get("safe")
+    if safe is not None and safe != k:
+        bits.append(f"{safe - banked}+ about {round(100 * rows[safe]['playoffs'])}%")
+    return "; ".join(bits)
+
+
 def schedule_from_matchups(by_week: dict, current: int, last_regular: int) -> tuple[list, list]:
     """Finished weeks (before `current`, with points) and remaining regular weeks."""
     results, remaining = [], []
@@ -379,7 +457,7 @@ def schedule_from_matchups(by_week: dict, current: int, last_regular: int) -> tu
 def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_players: dict, team_byes: dict,
                  week: int, my_roster_id, rosters: list[dict], names: dict | None = None,
                  team_opp: dict | None = None, params: dict | None = None, n: int = 10000,
-                 seed: int = 7) -> dict | None:
+                 seed: int = 7, played_teams: set | None = None) -> dict | None:
     """board["league_odds"]: standings now, projected wins and playoff/bye/title
     odds per team, and my team's swing for each remaining week.
 
@@ -400,7 +478,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     results, remaining = schedule_from_matchups(matchups_by_week, week, start - 1)
     if not remaining:
         return None
-    dists = {}
+    dists, live = {}, {}
     for r in rosters:
         players = []
         for pid in (r.get("players") or []):
@@ -417,7 +495,13 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
         for w in [x["week"] for x in remaining] + list(range(start, start + 3)):
             dists.setdefault(w, {})[r["roster_id"]] = team_dist(players, slots, w, team_byes, week, params,
                                                               team_opp if w == week else None)
-    res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id)
+        # This week, once games have kicked off: points scored count as scored.
+        mine_m = next((m for m in matchups_by_week.get(week) or [] if m.get("roster_id") == r["roster_id"]), None)
+        if mine_m and played_teams:
+            ld = live_dist(mine_m, {p["id"]: p for p in players}, played_teams, params)
+            if ld:
+                live.setdefault(week, {})[r["roster_id"]] = ld
+    res = simulate(teams, remaining, results, dists, st, n=n, seed=seed, my=my_roster_id, live=live)
     names = names or {}
     rows = []
     for t, x in res["teams"].items():
@@ -428,6 +512,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     for sw in res.get("swing", []):
         sw["opponent_name"] = names.get(sw["opponent"], f"Roster {sw['opponent']}")
     return {"week": week, "teams": rows, "swing": res.get("swing", []), "playoff_swing": res.get("playoff_swing", []),
+            "path": res.get("path"),
             "toilet_bowl": True,
             "n": n, "seed": seed, "tau": res["tau"], "blend": res["blend"],
             "playoff_teams": int(st.get("playoff_teams") or 6), "playoff_week_start": start,

@@ -134,6 +134,43 @@ class Season(unittest.TestCase):
         self.assertIs(LS.blend_form(TEAMS, results, dists, 0.0), dists)
 
 
+class Path(unittest.TestCase):
+    """Owner, 30 Nov: "rather something like, 3 win points over the next 6 likely goes to playoffs"."""
+
+    def test_win_points_path(self):
+        results, schedule, dists = season(11)                      # 3 weeks left: 6 win points
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=4000, seed=5, my=1)
+        P = r["path"]
+        self.assertEqual(P["most"], 6)
+        self.assertAlmostEqual(sum(x["p"] for x in P["rows"]), 1.0, places=3)
+        self.assertEqual({x["points"] for x in P["rows"]} <= set(range(7)), True)
+        odds = [x["playoffs"] for x in P["rows"]]
+        self.assertEqual(odds, sorted(odds))                        # more win points, better odds
+        self.assertAlmostEqual(sum(x["p"] * x["playoffs"] for x in P["rows"]), r["teams"][1]["playoff_prob"], places=3)
+        self.assertIsNotNone(P["likely"])
+        self.assertGreaterEqual(next(x for x in P["rows"] if x["points"] == P["likely"])["playoffs"], 0.75)
+        t = LS.path_text(P)
+        self.assertIn(f"{P['likely']} of the 6 win points", t)
+
+    def test_live_week_uses_points_scored(self):
+        """Week 12: the season odds had a 99.9% live matchup as a 46% coin flip."""
+        by_id = {"a": {"id": "a", "pos": "WR", "team": "CHI", "proj": 12.0, "p_play": 1.0},
+                 "b": {"id": "b", "pos": "WR", "team": "PHI", "proj": 12.0, "p_play": 1.0}}
+        m = {"starters": ["a", "b"], "players_points": {"a": 40.0}}
+        mean, sd = LS.live_dist(m, by_id, {"CHI"}, PARAMS)
+        mu_b, var_b = LS.player_moments("WR", 12.0, 1.0, PARAMS)
+        self.assertAlmostEqual(mean, 40.0 + mu_b, places=6)
+        self.assertAlmostEqual(sd, max(var_b, 1.0) ** 0.5, places=6)
+        self.assertIsNone(LS.live_dist(m, by_id, set(), PARAMS))           # nothing played yet
+        # In the season simulation a week under way is drawn as is: no form blend, no strength offset.
+        results, schedule, dists = season(11)
+        live = {12: {t: (150.0 if t == 1 else 100.0, 1.0) for t in TEAMS}}
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=2000, seed=5, my=1, live=live)
+        self.assertEqual(next(x for x in r["swing"] if x["week"] == 12)["win_prob"], 1.0)
+        self.assertEqual(min(x["points"] for x in r["path"]["rows"]), 2)   # the week's 2 win points are in
+        self.assertIsNone(LS.live_dist(m, by_id, {"DAL"}, PARAMS))
+
+
 class Brackets(unittest.TestCase):
     def test_reseeded_bracket(self):
         """6 teams: 1 and 2 rest, 3v6 and 4v5; round 2 top seed plays the lowest left."""

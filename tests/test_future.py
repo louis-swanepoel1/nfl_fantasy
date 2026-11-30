@@ -74,8 +74,7 @@ class Future(unittest.TestCase):
         self.assertNotIn("wr2", [l["id"] for l in w14["lineup"]])         # Pickens on bye
         texts = [s["text"] for s in w14["suggestions"]]
         self.assertTrue(any(t.startswith("Start ") and "bench Pickens (bye)" in t for t in texts), texts)
-        self.assertIn("60% with a win, 15% with a loss", self.wk(board(), 13)["must_win"])
-        self.assertIsNone(w14["must_win"])                                   # a 10-point swing isn't one
+        self.assertNotIn("must_win", w14)                                    # no per-week must-win (owner, 30 Nov)
         self.assertTrue(self.wk(board(), 15)["playoff"])
 
     def test_close_calls_one_per_slot_up_to_two(self):

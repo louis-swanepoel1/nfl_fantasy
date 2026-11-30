@@ -213,6 +213,10 @@ class Page(unittest.TestCase):
                             "swing": [{"week": w, "opponent": 3, "opponent_name": "A Rather Long Team Name 3",
                                        "win_prob": 0.48, "playoff_if_win": 0.71, "playoff_if_lose": 0.42,
                                        "title_if_win": 0.09, "title_if_lose": 0.05} for w in (12, 13, 14)],
+                            "path": {"most": 6, "likely": 3, "safe": 4, "rows": [
+                                {"points": k, "p": p, "playoffs": o, "last": l} for k, p, o, l in
+                                ((0, .05, 0, .3), (1, .15, .05, .1), (2, .3, .4, .02), (3, .3, .8, 0), (4, .15, .97, 0),
+                                 (5, .04, 1, 0), (6, .01, 1, 0))]},
                             "backtest": {"tau": 12, "skill_all_weeks": {"playoff": 0.27, "bye": 0.2, "title": 0.1}}}
         # Keeper values (Keepers card on the League tab).
         mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": (5 if i else None),
@@ -227,8 +231,11 @@ class Page(unittest.TestCase):
                                     "best": [{"id": "x", "name": "Jaxon Smith-Njigba", "pos": "WR", "cost_round": 6,
                                               "value": 108.7}]} for r in range(1, 13)]}
         self.render(b, "matchup + league", {
-            "views": [["league", ["Playoff odds", "Your remaining weeks", "Keepers for"]]],
-            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 3, "#league table.keep tr.me": 2,
+            "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
+            "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"]},
+            "notext": {"#league": ["must-win"]},
+            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2,
+                      "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
         html = (ROOT / "index.html").read_text()

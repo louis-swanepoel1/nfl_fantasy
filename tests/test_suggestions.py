@@ -174,7 +174,7 @@ class Week(unittest.TestCase):
         self.assertIn("McConkey plays later", cc["why"])
         m = next(x for x in out if x["kind"] == "matchup")
         self.assertIn("48% to win", m["text"])
-        self.assertIn("57% with a win, 9% with a loss", m["why"])
+        self.assertNotIn("with a win", m["why"])          # no per-week conditional odds (owner, 30 Nov)
         self.assertFalse(any(x["kind"] == "lineup" for x in out))   # nothing to change in Sleeper
 
     def test_late_swap_first(self):
@@ -334,6 +334,25 @@ class League(unittest.TestCase):
             out = SG.suggestions(b)["league"]
             self.assertEqual(out[0]["text"], f"Week 12 vs Joshank Redemption: {word}")
             self.assertNotIn("must-win", " ".join(x["text"] for x in out))
+
+    def test_path_replaces_must_win(self):
+        """Owner, 30 Nov: "how can every week be a must win… rather something like, 3 win points over the
+        next 6 likely goes to playoffs". With the simulation's path, the League line says how many."""
+        b = board()
+        b["league_odds"]["median_game"] = True
+        b["league_odds"]["path"] = {"most": 6, "likely": 3, "safe": 4, "rows": [
+            {"points": 0, "p": 0.05, "playoffs": 0.0, "last": 0.4}, {"points": 1, "p": 0.15, "playoffs": 0.05, "last": 0.2},
+            {"points": 2, "p": 0.3, "playoffs": 0.35, "last": 0.05}, {"points": 3, "p": 0.3, "playoffs": 0.8, "last": 0.0},
+            {"points": 4, "p": 0.15, "playoffs": 0.97, "last": 0.0}, {"points": 5, "p": 0.04, "playoffs": 1.0, "last": 0.0},
+            {"points": 6, "p": 0.01, "playoffs": 1.0, "last": 0.0}]}
+        out = SG.suggestions(b)
+        lg = out["league"][0]
+        self.assertEqual(lg["text"], "Playoffs: aim for 3 of your 6 win points left")
+        self.assertIn("3 of the 6 win points", lg["why"])
+        self.assertIn("about 80% of the time; 2 about 35%; 4+ about 97%", lg["why"])
+        self.assertNotIn("must-win", " ".join(x["text"] for t in out.values() for x in t))
+        m = next(x for x in out["week"] if x["kind"] == "matchup")
+        self.assertIn("3 of the 6 win points", m["why"])
 
     def test_no_swing(self):
         b = board()

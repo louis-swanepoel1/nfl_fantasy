@@ -1254,7 +1254,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 inp.league, inp.matchups_by_week, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
                 team_byes={t: {w for w in range(1, 19) if (t, w) not in d.games} for t in teams},
                 week=wk, my_roster_id=inp.roster_id, rosters=inp.rosters, names=inp.team_names,
-                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk})
+                team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk},
+                played_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
+                              and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH})
         except Exception as e:  # noqa: BLE001
             warnings.append(f"League odds unavailable ({type(e).__name__}: {e})")
     # Weigh each waiver move by what this week's matchup is worth (scripts/stakes.py): a point
