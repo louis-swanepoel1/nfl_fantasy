@@ -55,6 +55,13 @@ def live_statuses(f: Fetcher, season: int, week: int) -> dict[str, dict]:
     return out
 
 
+def live_players(f: Fetcher, season: int, week: int) -> dict[str, dict]:
+    """{Sleeper id: player object} from this week's projection files (the copies live_statuses
+    just fetched: cached for LIVE seconds), for the ledger's news record (features.live_news)."""
+    return {r["player_id"]: r["player"] for r in _proj_files(f, season, week, LIVE)
+            if r.get("player_id") and isinstance(r.get("player"), dict)}
+
+
 def score(stats: dict, scoring: dict) -> float:
     return round(sum(v * scoring[k] for k, v in stats.items() if k in scoring and isinstance(v, (int, float))), 2)
 

@@ -17,6 +17,12 @@ dated history yet, so later seasons can test them point-in-time: FantasyPros exp
 and rest of season, every ranked player, with the scrape date and when we first saw that scrape)
 and Sleeper trending adds (each fetch with its time). The build writes them to signals.json next
 to the board; `update` records them in <ledger_dir>/<season>/signals_week_<WW>.json.
+
+Sleeper's news state (research 1 Dec 2026, reports/research_2026_12_01.md): Sleeper's player
+objects carry injury status, body part, notes, injury start date, practice participation, depth
+chart and a news timestamp, kept nowhere for past weeks. Each build records, per player, every
+change of those fields with the time we first saw it (`news`: {player id: [[first_seen,
+*NEWS_FIELDS]]}), so the workload news they carry becomes testable point-in-time (`news_before`).
 """
 from __future__ import annotations
 
@@ -87,6 +93,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
 
 
 SIGNALS_FILE = "signals.json"
+# Sleeper player fields recorded on change (research 1 Dec 2026)
+NEWS_FIELDS = ("injury_status", "injury_body_part", "injury_notes", "injury_start_date", "practice_participation",
+               "practice_description", "depth_chart_position", "depth_chart_order", "news_updated", "team")
 MAX_TRENDING = 80     # trending snapshots kept a week (44 builds a week)
 
 
@@ -114,10 +123,29 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
         if not rec["trending"] or rec["trending"][-1]["fetched_at"] != at:
             rec["trending"].append({"fetched_at": at, "adds": tr})
             rec["trending"] = rec["trending"][-MAX_TRENDING:]
+    news = sig.get("news")
+    if news:
+        at = sig.get("news_fetched_at") or stamp
+        book = rec.setdefault("news", {})
+        for pid, vals in news.items():
+            vals = list(vals)[:len(NEWS_FIELDS)]
+            seen = book.setdefault(pid, [])
+            if not seen or seen[-1][1:] != vals:
+                seen.append([at] + vals)
     rec["updates"] = rec.get("updates", 0) + 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rec, separators=(",", ":"), sort_keys=True))
     return rec
+
+
+def news_before(rec: dict | None, pid: str, kickoff_utc: str) -> dict | None:
+    """Sleeper's news fields for a player as we last saw them before kickoff ({field: value}), or None."""
+    ko = _ts(kickoff_utc)
+    best = None
+    for e in ((rec or {}).get("news") or {}).get(pid) or []:
+        if _ts(e[0]) < ko:
+            best = e
+    return dict(zip(NEWS_FIELDS, best[1:])) if best else None
 
 
 def ecr_before(rec: dict | None, kickoff_utc: str) -> dict:
@@ -158,7 +186,8 @@ def main() -> None:
         sig = json.loads(sig_path.read_text())
         if sig.get("season") == rec["season"] and sig.get("week") == rec["week"]:
             srec = update_signals(sig, Path(sys.argv[3]))
-            print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots")
+            print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots, "
+                  f"news for {len(srec.get('news') or {})} players")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
     print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen, "
           f"update #{rec['updates']}")

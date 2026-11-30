@@ -169,6 +169,13 @@ class Fetcher:
                                 current or season, keep=INJURY_COLS,
                                 where=lambda r: r["position"] in PLAYER_POSITIONS)
 
+    def weekly_rosters(self, season: int, current: int | None = None) -> list[dict]:
+        """nflverse weekly rosters: each week's roster status (ACT, INA, RES; R48 = designated to
+        return). scripts/news.py reads only weeks before the one projected."""
+        return self._season_csv("nflverse weekly rosters", "weekly_rosters/roster_weekly", season,
+                                current or season, keep=ROSTER_COLS,
+                                where=lambda r: r["position"] in PLAYER_POSITIONS)
+
     def schedule_all(self) -> list[dict]:
         rows = self._csv("nflverse schedule and lines", SCHEDULE_URL)
         return [r for r in rows if r["game_type"] == "REG" and int(r["season"]) >= FIRST_SEASON]
@@ -210,6 +217,7 @@ TEAM_COLS = (
 SNAP_COLS = ("game_type", "week", "player", "team", "position", "offense_pct")
 INJURY_COLS = ("season", "week", "team", "gsis_id", "full_name", "position",
                "report_primary_injury", "report_status", "practice_status")
+ROSTER_COLS = ("week", "game_type", "gsis_id", "position", "status", "status_description_abbr")
 
 
 # ---- helpers shared by the model -----------------------------------------
