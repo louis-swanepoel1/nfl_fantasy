@@ -462,9 +462,10 @@ def team_ppg(games_csv: Path) -> dict:
     return {s: {t: sum(v) / len(v) for t, v in d.items()} for s, d in pts.items()}
 
 
-def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict, usage=None) -> list[dict]:
+def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict, usage=None, extra=None) -> list[dict]:
     """(s -> s+1) rows for players in their first or second season in s. usage(pid, s) ->
-    keepers.opportunity_share's fields (zeros when None)."""
+    keepers.opportunity_share's fields (zeros when None); extra(pid, s, pos) -> the
+    keepers.PROSPECT_EXTRA inputs (None = unknown, filled with the training mean in fit_prospect)."""
     from sources import nflverse_team
     out = []
     for s, tab in tables.items():
@@ -483,6 +484,7 @@ def prospect_rows(tables: dict, players: dict, draft: dict, tppg: dict, usage=No
                         **K.prospect_features(x["ppg"], x["games"], x["last4"], ovr, s == yr,
                                               lg.get(nflverse_team(x["team"]), avg) - avg,
                                               usage(pid, s) if usage else None),
+                        **({k: v for k, v in extra(pid, s, x["pos"]).items()} if extra else {}),
                         "ppg": x["ppg"], "games": x["games"], "age": age_at(players, pid, s + 1),
                         "y": nxt.get(pid, {}).get("pts14", 0.0)})
     return out
@@ -499,15 +501,23 @@ def fit_prospect(rows: list[dict], target_before: int) -> dict:
         for r in rs:
             cnt[r["target"]] += 1
         w = np.array([K.season_share(r["target"], latest + 1) / cnt[r["target"]] for r in rs])
-        X = np.array([[1.0] + [r[k] for k in K.PROSPECT_FEATURES] for r in rs])
+        feats = K.prospect_feature_list(pos)
+        # an extra input unknown for a row (no dynasty scrape, no next-season roster) reads the weighted
+        # mean of the known ones, stored as `fill`: the live model reads the same when it lacks one
+        fill = {}
+        for k in K.PROSPECT_EXTRA.get(pos, []):
+            kn = [(wi, r[k]) for wi, r in zip(w, rs) if r.get(k) is not None]
+            fill[k] = round(float(sum(a * b for a, b in kn) / sum(a for a, _ in kn)), 4) if kn else 0.0
+        X = np.array([[1.0] + [r[k] if r.get(k) is not None else fill.get(k, 0.0) for k in feats] for r in rs])
         y = np.array([r["y"] for r in rs])
         sd_x = X[:, 1:].std(axis=0) + 1e-9
         lam = np.diag([0.0] + list(sd_x ** 2)) * w.sum() * 0.5   # ridge on standardised features
         A = X.T @ (X * w[:, None]) + lam
         beta = np.linalg.solve(A, X.T @ (w * y))
         res = y - X @ beta
-        out[pos] = {"coef": {k: round(float(b), 4) for k, b in zip(["intercept"] + K.PROSPECT_FEATURES, beta)},
-                    "sd": round(float(np.sqrt(np.sum(w * res ** 2) / w.sum())), 2), "n": len(rs)}
+        out[pos] = {"coef": {k: round(float(b), 4) for k, b in zip(["intercept"] + feats, beta)},
+                    "sd": round(float(np.sqrt(np.sum(w * res ** 2) / w.sum())), 2), "n": len(rs),
+                    **({"fill": fill} if fill else {})}
     return out
 
 
@@ -553,6 +563,92 @@ def evaluate_prospect(prows: list[dict], crows: list[dict], targets: list[int]) 
     return out
 
 
+DYN_PACKED = ROOT / "data" / "training" / "dyn_ranks.json.gz"
+
+
+def pack_dynasty(archive: Path, versions: Path | None = None, dest: Path = DYN_PACKED) -> dict:
+    """Season-end FantasyPros dynasty ranks within position (RB/WR/TE), Sleeper ids, for each season:
+    the latest scrape dated on or before the season's last regular-season game, at most
+    keepers.DYN_MAX_AGE days older. Sources: DynastyProcess's archive (db_fpecr.csv.gz, to Aug 2025) and
+    copies of its live file's committed versions (versions/<commit date>.csv; a version counts from
+    the later of its scrape date and its commit date).
+        python scripts/keepers_fit.py dynasty <db_fpecr.csv.gz> [<versions dir>]"""
+    import csv
+    import gzip
+    fp2sl = {}
+    with (CACHE / "db_playerids.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("fantasypros_id") not in (None, "", "NA") and r.get("sleeper_id") not in (None, "", "NA"):
+                fp2sl[r["fantasypros_id"]] = r["sleeper_id"]
+    by_date = defaultdict(list)
+    with gzip.open(archive, "rt", newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("fp_page", "").replace("/nfl/rankings/", "").replace(".php", "").strip("/") in K.DYN_PAGES:
+                by_date[r["scrape_date"]].append(r)
+    for f in (sorted(versions.glob("*.csv")) if versions else []):
+        with f.open(newline="") as fh:
+            rows = [r for r in csv.DictReader(fh)
+                    if r.get("fp_page", "").replace("/nfl/rankings/", "").replace(".php", "").strip("/") in K.DYN_PAGES]
+        if rows:
+            d = max(max(r["scrape_date"] for r in rows), f.stem)
+            by_date[d] = rows
+    last = {}
+    with (CACHE / "games.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("game_type") == "REG" and r.get("home_score") not in (None, "", "NA"):
+                last[int(r["season"])] = max(last.get(int(r["season"]), ""), r["gameday"])
+    out = {}
+    dates = sorted(by_date)
+    for s, end in sorted(last.items()):
+        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= K.DYN_MAX_AGE]
+        if ok:
+            d = K.dynasty_ranks(by_date[ok[-1]], fp2sl)
+            out[str(s)] = {"date": ok[-1], "end": end, "ranks": d["ranks"]}
+    dest.write_bytes(gzip.compress(json.dumps(out, separators=(",", ":")).encode()))
+    return out
+
+
+def dynasty_history(path: Path = DYN_PACKED) -> dict:
+    import gzip
+    return {int(k): v for k, v in json.loads(gzip.decompress(path.read_bytes())).items()} if path.exists() else {}
+
+
+def next_rosters(season: int) -> tuple[dict, dict]:
+    """({gsis: team} on next season's Week-1 rosters (any status but cut or retired), the rookie
+    competition by (team, pos)) from nflverse weekly rosters; empty when not cached."""
+    import csv
+    p = CACHE / f"roster_weekly_{season}.csv"
+    if not p.exists():
+        return {}, {}
+    with p.open(newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r.get("week") == "1" and r.get("game_type", "REG") == "REG"
+                and r.get("status") not in ("CUT", "RET") and r.get("gsis_id")]
+    return {r["gsis_id"]: r["team"] for r in rows}, K.rookie_competition(rows, season)
+
+
+def prospect_extra_inputs(hist, ids: dict):
+    """extra(pid, s, pos) for prospect_rows: season-end dynasty rank (dynasty_history) and the
+    off-season context from next season's Week-1 rosters (keepers.offseason_inputs)."""
+    dyn = dynasty_history()
+    cache = {}
+
+    def extra(pid, s, pos):
+        if s not in cache:
+            nt, dr = next_rosters(s + 1)
+            cache[s] = (K.team_opportunities(hist, s), nt, dr)
+        opps, nt, dr = cache[s]
+        d = dyn.get(s)
+        out = K.dynasty_features((d["ranks"].get(pos) or {}).get(pid), pos) if d else K.dynasty_features(None, pos, False)
+        g = ids.get(pid)
+        gm = [x for k, x in (hist.games.get(g or "") or []) if k[0] == s]
+        if nt and gm:
+            out.update(K.offseason_inputs(opps, g, gm[-1]["team"], pos, nt, dr))
+        else:
+            out.update({"vac": None, "comp": None, "moved": None})
+        return out
+    return extra
+
+
 def prospect_main():
     """python scripts/keepers_fit.py prospect: fits and tests the prospect model and adds it
     to data/keepers_params.json (key "prospect", only the positions where it won), plus a
@@ -574,7 +670,8 @@ def prospect_main():
     tppg = team_ppg(CACHE / "games.csv")
     import own_model_eval as E
     hist = E.history_from_cache()
-    prows = prospect_rows(tables, players, draft, tppg, lambda pid, s: K.opportunity_share(hist, ids.get(pid), s))
+    prows = prospect_rows(tables, players, draft, tppg, lambda pid, s: K.opportunity_share(hist, ids.get(pid), s),
+                          prospect_extra_inputs(hist, ids))
     full = {}
     for s in SEASONS:
         full[s] = season_table(s, last[s], scoring, players)
@@ -586,7 +683,8 @@ def prospect_main():
            and sum(1 for v in held[pos]["by_target"].values() if v["prospect"] <= v["carryover"]) >= 2}
     params = json.loads(K.PARAMS_PATH.read_text())
     params["prospect"] = {**won, "_meta": {"built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                           "rows": len(prows), "held_out": held, "features": K.PROSPECT_FEATURES}}
+                                           "rows": len(prows), "held_out": held, "features": K.PROSPECT_FEATURES,
+                                           "extra": K.PROSPECT_EXTRA}}
     K.PARAMS_PATH.write_text(json.dumps(params, separators=(",", ":")))
     L = ["# Keepers: prospects (rookies and second-year players)\n",
          f"Built by `python scripts/keepers_fit.py prospect` ({time.strftime('%Y-%m-%d', time.gmtime())}). "
@@ -595,6 +693,9 @@ def prospect_main():
          "Rows: RB/WR/TE in their first or second NFL season with at least one game, season s → Weeks 1–14 "
          f"points in s+1 ({len(prows)} rows, 2020–2025 → 2021–2026). Features: "
          + ", ".join(K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES)
+         + "".join(f"; {pos} adds " + ", ".join(K.PROSPECT_LABEL[k] for k in ex) for pos, ex in K.PROSPECT_EXTRA.items())
+         + " (dynasty rank: the latest FantasyPros scrape on or before the season's last game, "
+           "data/training/dyn_ranks.json.gz; the off-season context from next season's Week-1 rosters)"
          + ". Ridge on standardised features, data-policy weights on the target season.\n",
          "## Held out (each target season predicted from earlier ones)\n",
          "Keeper value is expected points above replacement, E[max(X − replacement, 0)], so the model is adopted on "
@@ -613,11 +714,17 @@ def prospect_main():
     L.append("\nAdopted for: " + (", ".join(won) if won else "none") + " (smaller above-replacement error pooled "
              "and in at least 2 of 3 held-out seasons). Elsewhere the carryover stays.\n")
     L.append("## Coefficients (all seasons)\n")
-    L.append("| Pos | " + " | ".join(["Intercept"] + [K.PROSPECT_LABEL[k] for k in K.PROSPECT_FEATURES]) + " | SD | n |")
-    L.append("|---|" + "---:|" * (len(K.PROSPECT_FEATURES) + 3))
+    allf = K.PROSPECT_FEATURES + sorted({k for v in K.PROSPECT_EXTRA.values() for k in v},
+                                        key=lambda k: [k2 for v in K.PROSPECT_EXTRA.values() for k2 in v].index(k))
+    L.append("| Pos | " + " | ".join(["Intercept"] + [K.PROSPECT_LABEL[k] for k in allf]) + " | SD | n |")
+    L.append("|---|" + "---:|" * (len(allf) + 3))
     for pos, m in fitted.items():
-        L.append(f"| {pos} | " + " | ".join(f"{m['coef'][k]:.2f}" for k in ["intercept"] + K.PROSPECT_FEATURES)
+        L.append(f"| {pos} | " + " | ".join(f"{m['coef'][k]:.2f}" if k in m["coef"] else "" for k in ["intercept"] + allf)
                  + f" | {m['sd']:.0f} | {m['n']} |")
+    if any(m.get("fill") for m in fitted.values()):
+        L.append("\nUnknown extra inputs read the training mean: "
+                 + "; ".join(f"{pos} " + ", ".join(f"{k} {v}" for k, v in m["fill"].items())
+                             for pos, m in fitted.items() if m.get("fill")) + ".")
     (ROOT / "reports" / "keepers_prospect.md").write_text("\n".join(L) + "\n")
     print(json.dumps({"won": list(won), "held": {k: {x: v[x] for x in ("n", "prospect", "carryover", "few_n", "few_p",
                                                                      "few_c", "rmse_p", "rmse_c", "par_p", "par_c")} for k, v in held.items()}}, indent=1))
@@ -626,5 +733,8 @@ def prospect_main():
 if __name__ == "__main__":
     if sys.argv[1:] == ["prospect"]:
         prospect_main()
+    elif sys.argv[1:2] == ["dynasty"]:
+        o = pack_dynasty(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+        print({s: (v["date"], {p: len(r) for p, r in v["ranks"].items()}) for s, v in o.items()})
     else:
         main()

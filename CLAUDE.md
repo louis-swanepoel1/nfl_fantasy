@@ -25,6 +25,11 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - Without his round's pick (traded away), he can't be kept, unless I trade back for that pick.
   - K and DEF are never keepers. "Keep nobody" is a valid verdict when nobody beats his pick cost.
   - Young WR and TE are valued on a prospect model (`keepers_fit.py prospect`, `reports/keepers_prospect.md`): draft capital, team scoring, role trend and opportunity share (targets + carries of the team's, season and last 4; added 28 Nov 2026, `reports/research_2026_11_28.md`). It's adopted on error in points above replacement, the unit keeper value uses.
+  - **WR also uses its FantasyPros dynasty rank and the off-season context** (Dec 2026, `reports/research_prospects_2026_12.md`, 2-SE path).
+    - Inputs: dynasty rank within position, from the latest scrape at most 45 days old (history in `data/training/dyn_ranks.json.gz`); vacated team targets; same-position rookies drafted in the top 100; a team change.
+    - Held out 2022–25: +9.3% (z 2.2), every season. The keeper error falls 4.45 → 4.11 (carryover 5.46), and draft capital's weight falls again.
+    - Unknown inputs read their training mean (`fill`), so in season the off-season inputs sit at the mean until `keepers.set_prospect_offseason` runs.
+    - RB with the dynasty rank is only level with the carryover, and TE is worse; both are unchanged. The usage trend, healthy-game share, efficiency, rookie-page rank and QB context added nothing.
 - **Config:** `config.json` holds the league id, my roster id (11, "Questionable at Best") and my `goals` weights.
 
 ## The objective and the model
@@ -175,6 +180,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Those builds take the fast path (`FAST_BUILD=1`: the weekly wrap from the cache): a 4–7.5-minute job. The wrap is rebuilt at most daily until 3 days after the week's last game, then kept.
   - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000).
 - **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
+  - Each player entry also records `sleeper_pts`, `own_pts`, `mean_pts` and `own_model` (which model published it). `python scripts/grade_ledger.py --git-ref origin/ledger` grades what was published (`reports/scorecard_2026.md`); it needs 3+ weeks before any bias call.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
 
@@ -190,6 +196,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Examples expose bugs; fixes are general** (owner, 28 Nov 2026). When a specific player shows a problem (Herbert → McConkey, the Steelers QB change, BTJ with Parker Washington out, Warren vs Okonkwo), fix the general mechanism for every team and player. Test it on synthetic cases, and use the named players only to check the live result. Never add player-specific code or special cases.
 - **When a rule changes,** update this file briefly and put the evidence in `reports/`.
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
+  - **Small jobs, fresh agents (owner, 30 Nov 2026; always, unasked):** one well-scoped job per agent; split big work into phases (e.g. build side, then page) and start a new agent for each phase instead of extending one. Follow what's known to give Claude its best coding results: a clear goal and acceptance tests up front, the relevant files named, explicit don't-touch lists so parallel agents never edit the same file, tests run before reporting, and the chief of staff reviewing and integrating every result.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.
 - **Save tokens:**
   - New ideas go into `BACKLOG.md` §3, the research queue, which one agent runs weekly (Tuesday, after the games).
