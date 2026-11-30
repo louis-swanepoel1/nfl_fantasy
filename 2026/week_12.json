@@ -74,7 +74,7 @@
   "published_at": "2026-11-25T17:16:17Z",
   "waiver_targets": []
  },
- "last_build": "2026-11-30T12:43:44Z",
+ "last_build": "2026-11-30T13:15:22Z",
  "players": {
   "11539": {
    "adjustments": [
@@ -631,7 +631,7 @@
    "own_pts": 7.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-11-30T12:43:44Z",
+   "published_at": "2026-11-30T13:15:22Z",
    "range": {
     "p10": 0.7,
     "p50": 8.2,
@@ -645,6 +645,6 @@
   }
  },
  "season": 2026,
- "updates": 44,
+ "updates": 45,
  "week": 12
 }
