@@ -174,6 +174,15 @@ Broken into tasks:
     - Follow-ups:
       - Sleeper's news fields (status, notes, injury start, practice, depth chart, news time) are now recorded on change in the ledger (`news`). Test them once a season is recorded.
       - What's left of the RB gap is backups (not listed RB1: −2.8%). The only free source of workload news would be text, and none is reachable.
+- [ ] **Written news for expected workload** (owner unlocked ESPN, RotoWire, NBC/Rotoworld, CBS, NFL.com, Reddit and the archive on 30 Nov). Aim: RB backups, returners and role changes announced in the week.
+  - **Run 1 Dec 2026** (`reports/research_news_text.md`, `scripts/news_text.py`, `tests/test_news_text.py`):
+    - No usable dated history. ESPN's player feed keeps the latest 25–48 items a player (about a season), and the rest keep only the latest. Terms bar automated collection at RotoWire, NBC, NFL.com and ESPN/Disney; Reddit disallows robots; the archive is unreachable. Nothing tested, nothing adopted.
+    - Built and offline-tested: a collector on Sleeper's player news feed (latest 10, polled when `news_updated` moves), phrase rules per clause, and the ledger record (`news_text`, signals only, with first-seen times) with point-in-time features.
+    - Live snapshot, 566 players: 18% of RB backups carry a role signal in a week. Availability rules were right in 20 of 21 hand-checked items, role rules in about 16 of 28.
+  - **Open:**
+    - Wire the build hook (`news_text.live` in `features.live_signals`; `"news_text"` in `build_board.write_signals`).
+    - Test at the end of 2027: about 24 recorded weeks, on the sound path, on RB backups, returners and all RB/WR/TE.
+    - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
   - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.

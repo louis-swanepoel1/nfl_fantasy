@@ -49,6 +49,13 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
     - Point-in-time: only earlier weeks' rosters are read; this week's status comes from the row (nflverse report, or Sleeper's live status before it). Without news for a season the inputs are 0.
     - Tested and dropped (all within ±0.15%): practice path, reserve list, designated to return, return-week status, injury type, 4+ games missed, this week's report for everyone, the game he left hurt, a teammate returning or listed Questionable, pre-absence shares and expert ranks. Knowing game-day inactives would gain nothing either (+0.0%).
     - The ledger now records Sleeper's news fields on every change (`news` in `signals_week_*.json`, `ledger.news_before`), so they become testable.
+  - **Written news is collected, not used** (1 Dec 2026, `reports/research_news_text.md`, `scripts/news_text.py`).
+    - The unlocked news hosts have no usable history: ESPN's player feed keeps the latest 25–48 items, and the others keep only the latest. Their terms (RotoWire, NBC/Rotoworld, NFL.com, ESPN/Disney) bar automated collection, so they aren't scraped.
+    - The collector polls Sleeper's player news feed (`api.sleeper.app/players/nfl/{id}/news`, the latest 10) only for players whose `news_updated` moved, at most 200 a build at 4 calls a second.
+    - Readable phrase rules, applied per clause about the player, turn each item into signals: role (lead, start, split, limited, promoted, demoted, no_start), availability (out, doubtful, questionable, return), practice, hurt and recap.
+    - The ledger keeps the signals with the time we first saw them (`news_text`; never the text), and `news_text.features` reads them point-in-time.
+    - No weight until tested. The first useful test is about 24 recorded weeks out, at the end of 2027: the RB-backup gap (2.8%) at 2 SE.
+    - The build hook (`news_text.live` in `features.live_signals`, plus `"news_text"` in `write_signals`) is described in the report.
   - **DEF vs a new starter:** a career backup or late pick (under 16 starts, pick 101+ or undrafted) making his first start for the opponent adds about +1.8 DEF points (`def_nq_late`, own_model DEF input; ex post +1.9, INTs z 3.1). High picks and veterans add nothing.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.

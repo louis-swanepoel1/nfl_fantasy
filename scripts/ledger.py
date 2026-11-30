@@ -23,6 +23,13 @@ objects carry injury status, body part, notes, injury start date, practice parti
 chart and a news timestamp, kept nowhere for past weeks. Each build records, per player, every
 change of those fields with the time we first saw it (`news`: {player id: [[first_seen,
 *NEWS_FIELDS]]}), so the workload news they carry becomes testable point-in-time (`news_before`).
+
+Written news (research 1 Dec 2026, reports/research_news_text.md): when the build passes
+`news_text` (news_text.collect: Sleeper's player news feed, polled when a player's news timestamp
+moves), each item's derived signals are recorded once, with the time we first saw it
+(`news_text`: {player id: [[first_seen, published, key, [signals], url]]}); the text itself is
+never stored. `news_text_polled` keeps each player's news timestamp at our last poll, so the next
+build polls only players with new news (`news_text_polled_state`).
 """
 from __future__ import annotations
 
@@ -132,10 +139,50 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             seen = book.setdefault(pid, [])
             if not seen or seen[-1][1:] != vals:
                 seen.append([at] + vals)
+    nt = sig.get("news_text")
+    if nt:
+        at = nt.get("fetched_at") or stamp
+        book = rec.setdefault("news_text", {})
+        for pid, items in (nt.get("items") or {}).items():
+            seen = book.setdefault(pid, [])
+            keys = {e[2] for e in seen}
+            for it in items:
+                if it.get("key") in keys:
+                    continue   # first sighting wins: a later poll never re-dates an item
+                seen.append([at, it.get("published"), it.get("key"), list(it.get("signals") or ()), it.get("url")])
+                keys.add(it.get("key"))
+            seen.sort(key=lambda e: (e[1] or "", e[2] or ""))
+        rec.setdefault("news_text_polled", {}).update(nt.get("polled") or {})
+        rec["news_text_rules"] = nt.get("rules")
     rec["updates"] = rec.get("updates", 0) + 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rec, separators=(",", ":"), sort_keys=True))
     return rec
+
+
+def news_text_polled_state(ledger_dir: Path | None, season: int, week: int) -> dict:
+    """{player id: Sleeper news timestamp at our last poll}, from this week's and last week's
+    signals files (the collector polls a player again only when his timestamp moves)."""
+    out: dict = {}
+    if not ledger_dir:
+        return out
+    for w in (week - 1, week):
+        rec = load_signals(Path(ledger_dir), season, w) if w >= 1 else None
+        out.update((rec or {}).get("news_text_polled") or {})
+    return out
+
+
+def news_text_entries(ledger_dir: Path, season: int, week: int, pid: str) -> list:
+    """A player's recorded news items from this week's and last week's signals files (a week's
+    window starts at his previous kickoff, so last week's file can hold part of it)."""
+    out, keys = [], set()
+    for w in (week - 1, week):
+        rec = load_signals(Path(ledger_dir), season, w) if w >= 1 else None
+        for e in ((rec or {}).get("news_text") or {}).get(pid) or []:
+            if e[2] not in keys:
+                out.append(e)
+                keys.add(e[2])
+    return sorted(out, key=lambda e: (e[1] or "", e[2] or ""))
 
 
 def news_before(rec: dict | None, pid: str, kickoff_utc: str) -> dict | None:
@@ -187,7 +234,8 @@ def main() -> None:
         if sig.get("season") == rec["season"] and sig.get("week") == rec["week"]:
             srec = update_signals(sig, Path(sys.argv[3]))
             print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots, "
-                  f"news for {len(srec.get('news') or {})} players")
+                  f"news for {len(srec.get('news') or {})} players, "
+                  f"written news for {len(srec.get('news_text') or {})}")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
     print(f"ledger {rec['season']} week {rec['week']}: {len(rec['players'])} players, {frozen} frozen, "
           f"update #{rec['updates']}")
