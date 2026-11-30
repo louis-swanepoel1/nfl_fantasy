@@ -347,5 +347,96 @@ class LaterRunsTellTooLateFromNextWeek(unittest.TestCase):
         self.assertNotIn("Patriots", thu["too_late"])
 
 
+def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
+    """A board card as model.build_board leaves it (Week 12; AAA's bye is Week 14)."""
+    card = {"id": pid, "pos": pos, "team": team, "exp_pts": pts, "mean_pts": pts, "healthy_pts": pts,
+            "bye": False, "on_ir": False, "injury": {"status": status},
+            "ros": {"value": pts, "weekly": {w: (None if w == 14 else pts) for w in range(12, 18)}}}
+    card.update(kw)
+    return card
+
+
+class LineupEntryLaterWeeks(unittest.TestCase):
+    """waivers.lineup_entry (my lineup's later weeks, for bids): ros.weekly first, an explicit
+    fallback that never turns a valued player into 0, and the one no-timeline injury rule
+    (waivers.absent_share) that trades.py uses too (code review 30 Nov 2026, TK-1 / BM-3)."""
+
+    byes = {"AAA": {14}}
+
+    def later(self, card):
+        w = waivers.lineup_entry(card, 12, self.byes)["weekly"]
+        return [w[k] for k in (13, 14, 15, 16, 17)]
+
+    def test_ros_weekly_is_the_first_choice(self):
+        self.assertEqual(self.later(_card()), [12.0, None, 12.0, 12.0, 12.0])
+        strs = _card(ros={"weekly": {str(w): 9.0 for w in range(12, 18)}})    # a board read back from JSON
+        self.assertEqual(self.later(strs), [9.0] * 5)
+        e = waivers.lineup_entry(_card(pts=12.0), 12, self.byes)
+        self.assertEqual((e["id"], e["pos"], e["weekly"][12]), ("p", "WR", 12.0))
+
+    def test_qb_on_bye_without_weekly_is_not_zero_for_the_rest_of_the_season(self):
+        # No number this week (bye) and no ros.weekly: his rest-of-season value a week stands in.
+        qb = _card("q", "QB", None, bye=True, ros={"value": 18.0})
+        w = waivers.lineup_entry(qb, 12, {"AAA": {12}})["weekly"]
+        self.assertEqual(w, {12: None, 13: 18.0, 14: 18.0, 15: 18.0, 16: 18.0, 17: 18.0})
+        # With the card's ros.weekly (Ctx.ros_live gives a QB on bye his later weeks) that is used.
+        qb = _card("q", "QB", None, bye=True, ros={"value": 18.0, "weekly": {12: None, 13: 17.0, 14: 19.0}})
+        w = waivers.lineup_entry(qb, 12, {"AAA": {12}})["weekly"]
+        self.assertEqual((w[12], w[13], w[14], w[15]), (None, 17.0, 19.0, None))
+
+    def test_fallback_order_without_ros_weekly(self):
+        self.assertEqual(self.later(_card(ros=None)), [12.0, None, 12.0, 12.0, 12.0])           # this week's mean
+        self.assertEqual(self.later(_card(ros={}, mean_pts=None, healthy_pts=11.0)), [11.0, None, 11.0, 11.0, 11.0])
+        self.assertEqual(self.later(_card(ros={}, mean_pts=None, healthy_pts=None, exp_pts=7.0)),
+                         [7.0, None, 7.0, 7.0, 7.0])
+        self.assertEqual(self.later(_card(ros={"value": 5.0}, mean_pts=None, healthy_pts=None, exp_pts=None)),
+                         [5.0, None, 5.0, 5.0, 5.0])
+        # Only a player we have no value for anywhere counts 0.
+        self.assertEqual(self.later(_card(ros=None, mean_pts=None, healthy_pts=None, exp_pts=None)),
+                         [0.0, None, 0.0, 0.0, 0.0])
+
+    def test_my_qbs_bye_week_does_not_make_a_free_agent_qb_a_season_long_starter(self):
+        import bid_value
+        slots = ["QB", "RB", "WR"]
+        cards = [_card("q", "QB", None, team="BBB", bye=True, ros={"value": 20.0}),
+                 _card("r", "RB", 14.0, team="BBB"), _card("w", "WR", 13.0, team="BBB")]
+        roster = [waivers.lineup_entry(c, 12, {"BBB": {12}}) for c in cards]
+        cand = {"id": "c", "pos": "QB", "weekly": {w: 16.0 for w in range(12, 18)}}
+        weeks = bid_value.lineup_impact(roster, cand, None, slots, 12, sims=50)["weeks"]
+        self.assertEqual([x["week"] for x in weeks if x["starts"]], [12])     # the bye only, not Weeks 13-17
+        self.assertEqual([x["week"] for x in weeks if x["fills_hole"]], [12])
+
+    def test_one_no_timeline_rule_by_status_qbs_included(self):
+        for pos in ("WR", "QB"):
+            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 0.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Out")), [6.0, None, 6.0, 6.0, 6.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Doubtful")), [6.0, None, 6.0, 6.0, 6.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Questionable")), [12.0, None, 12.0, 12.0, 12.0], pos)
+        # By status, not by slot: a healthy player parked in my IR slot keeps his later weeks, one
+        # who is Out there counts half (the league allows Out on IR), as on any other roster.
+        self.assertEqual(self.later(_card(on_ir=True)), [12.0, None, 12.0, 12.0, 12.0])
+        self.assertEqual(self.later(_card(on_ir=True, status="Out")), [6.0, None, 6.0, 6.0, 6.0])
+        self.assertEqual(waivers.lineup_entry(_card(on_ir=True), 12, self.byes)["weekly"][12], 0.0)   # can't start now
+        # The fallback level gets the same rule.
+        self.assertEqual(self.later(_card(ros=None, status="Out")), [6.0, None, 6.0, 6.0, 6.0])
+
+    def test_a_return_curve_comes_first(self):
+        curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
+                 "p_back": {12: 0.0, 13: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}}
+        self.assertEqual(self.later(_card(status="IR", on_ir=True, ros=curve)), [2.0, None, 6.0, 9.0, 10.0])
+
+    def test_the_rule_lives_in_one_place(self):
+        """trades.py and lineup_entry both call waivers.absent_share: breaking it changes both."""
+        import trades
+        self.assertNotIn("LONG_OUT", vars(trades))
+        self.assertFalse(hasattr(trades, "_p_later"))
+        with mock.patch.object(waivers, "absent_share", lambda status: 0.25):
+            self.assertEqual(self.later(_card(status="IR")), [3.0, None, 3.0, 3.0, 3.0])
+            ctx = SimpleNamespace(ros_live=lambda pid, sp, wk: {"weekly": {12: 12.0, 13: 12.0}},
+                                  live_values=lambda pid, team: (None, None, None))
+            sp = {"position": "QB", "team": "AAA", "injury_status": "IR"}
+            self.assertEqual(trades.ros_weekly(ctx, SimpleNamespace(week=12), "q", sp), {12: 3.0, 13: 3.0})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -366,5 +366,224 @@ class History(unittest.TestCase):
             self.assertTrue(sc and sc[0]["players"] >= 10)
 
 
+# ---------------------------------------------------------------------------
+# One rest-of-season path for every roster (code review 30 Nov 2026, TK-1)
+# ---------------------------------------------------------------------------
+from datetime import datetime, timezone  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from unittest import mock  # noqa: E402
+
+import waivers as WV  # noqa: E402
+
+WK = 13
+LATER = (14, 15, 16, 17)
+QB_ROS = {13: 24.0, 14: 19.5, 15: 18.0, 16: 21.0, 17: 19.0}     # per opponent, anchored on next week
+CURVE = {13: 0.0, 14: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}           # returns.py: chance of being back
+
+
+def _twins():
+    """Identical players in pairs: ...A on roster 11, ...B on roster 3, plus free agents."""
+    sps, ros, now = {}, {}, {}
+
+    def add(pid, pos, team, weekly, mean, p_play=1.0, status=None, base=None):
+        sps[pid] = {"position": pos, "team": team, "full_name": pid.upper(), "injury_status": status, "gsis": pid}
+        ros[pid] = {"weekly": dict(weekly), "value": 0.0}
+        if mean is not None:
+            now[pid] = {"healthy": mean, "mean": mean, "p_play": p_play, "base": base or mean}
+    for x, team in (("A", "MIA"), ("B", "NYJ")):
+        add("qb" + x, "QB", team, QB_ROS, 24.0, 0.9)
+        add("qi" + x, "QB", team, {w: 20.0 for w in QB_ROS}, 20.0, 0.0, "IR")       # QB on IR, no timeline
+        add("qo" + x, "QB", team, {w: 20.0 for w in QB_ROS}, 20.0, 0.0, "Out")      # QB Out, no timeline
+        add("wr" + x, "WR", team, {w: 12.0 for w in QB_ROS}, 12.0, 0.0, "Out")      # WR Out, no timeline
+        add("wi" + x, "WR", team, {w: 12.0 for w in QB_ROS}, 12.0, 0.0, "IR")       # WR on IR, no timeline
+        add("te" + x, "TE", team, {w: 10.0 for w in QB_ROS}, 10.0, 0.0, "IR")       # TE on IR with a return curve
+        add("rb" + x, "RB", team, {w: 14.0 for w in QB_ROS}, 14.0)
+    # Free agents. QBs: a big game this week says little about the rest of the season.
+    add("f1", "QB", "BUF", {13: 30.0, 14: 15.0, 15: 15.0, 16: 15.0, 17: 15.0}, 30.0)
+    add("f2", "QB", "BUF", {13: 28.0, 14: 14.0, 15: 14.0, 16: 14.0, 17: 14.0}, 28.0)
+    add("f3", "QB", "BUF", {13: None, 14: 17.0, 15: 17.0, 16: 17.0, 17: 17.0}, None)   # on his bye this week
+    add("f4", "WR", "BUF", {w: 8.0 for w in QB_ROS}, 8.0)
+    add("f5", "WR", "BUF", {w: 7.0 for w in QB_ROS}, 7.0)
+    return sps, ros, now
+
+
+class RosCtx:
+    """The parts of model.Ctx that trades.collect reads; Ctx.ros_live is scripted per player."""
+
+    def __init__(self, ros, now, pre=None, locked=(), broken=()):
+        ko = datetime(2026, 12, 6, 18, tzinfo=timezone.utc)
+        games = {(t, w): {"kickoff": ko, "opp": "ZZZ", "home": True}
+                 for t in ("MIA", "NYJ", "BUF") for w in range(WK, 18)}
+        self.cur = SimpleNamespace(games=games, rows={p: {WK - 1: {}} for p in ros}, gsis_for=lambda sp: sp.get("gsis"))
+        self._ros, self.matrix_values, self.next_values = ros, now, {"f3": {"healthy": 17.0, "mean": 17.0}}
+        self.pregame_values, self.locked_teams, self.broken = pre or {}, set(locked), set(broken)
+        self.calls = []
+
+    def ros_live(self, pid, sp=None, wk=None):
+        self.calls.append(pid)
+        if pid in self.broken:
+            raise KeyError("no such player")
+        return self._ros.get(pid)
+
+    def live_values(self, pid, team):       # as model.Ctx.live_values
+        now = self.matrix_values.get(pid)
+        pre = self.pregame_values.get(pid) if team in self.locked_teams else None
+        return pre or now, now or pre, self.next_values.get(pid)
+
+    def profile(self, pid, sp):
+        return {"pos": sp["position"], "team": sp["team"], "gsis": pid, "role": {}}
+
+
+class CurveRet:
+    """returns.Returns for the two TEs on IR: each week counts by his chance of being back."""
+
+    def adjust(self, prof, k=1.0):
+        if not prof["gsis"].startswith("te"):
+            return None
+        weekly = {w: round(10.0 * p, 1) for w, p in CURVE.items()}
+        return {"value": 5.0, "playoff_avg": 7.0, "byes": [], "weekly": weekly, "leaders": [], "share_factor": {},
+                "own": {"p_back": dict(CURVE), "status": "IR", "body": "knee", "missed": 2}}
+
+
+def _inp(sps, me, warnings=None):
+    league = {"settings": {"trade_review_days": 1, "waiver_budget": 250, "trade_deadline": 14},
+              "roster_positions": ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN", "BN", "BN", "IR"]}
+    rosters = [{"roster_id": 11, "players": [p for p in sps if p.endswith("A")], "reserve": ["qiA"]},
+               {"roster_id": 3, "players": [p for p in sps if p.endswith("B")]}]
+    return SimpleNamespace(week=WK, season=2026, now=datetime(2026, 12, 2, tzinfo=timezone.utc), league=league,
+                           sleeper_players=sps, rosters=rosters, waiver=None, team_names={}, roster_id=me,
+                           keeper_inputs=None, matchups_by_week={}, injury_source="sleeper", matrix=None,
+                           warnings=[] if warnings is None else warnings)
+
+
+def _collect(me=11, ctx=None, cards=(), ret=None, **kw):
+    sps, ros, now = _twins()
+    ctx = ctx or RosCtx(ros, now, **kw)
+    with mock.patch.object(WV, "returns_context", lambda *_: ret):
+        return T.collect(_inp(sps, me), ctx, list(cards), board={}, trade_inputs={}), ctx
+
+
+def _weeks(u):
+    return {pid: x["weekly"] for pid, x in u["players"].items()}
+
+
+class OneRestOfSeasonForEveryRoster(unittest.TestCase):
+    def test_same_player_same_weeks_on_any_roster(self):
+        w = _weeks(_collect(ret=CurveRet())[0])
+        for kind in ("qb", "qi", "qo", "wr", "wi", "te", "rb"):
+            self.assertEqual(w[kind + "A"], w[kind + "B"], kind)
+            self.assertEqual(set(w[kind + "A"]), set(range(WK, 18)), kind)
+        # A QB's later weeks are Ctx.ros_live's (per opponent, anchored on next week), never this
+        # week's mean carried flat to Week 17.
+        self.assertEqual({k: w["qbB"][k] for k in LATER}, {k: QB_ROS[k] for k in LATER})
+        self.assertAlmostEqual(w["qbB"][WK], 24.0 * 0.9)          # this week: mean x chance of playing
+
+    def test_same_league_from_two_owners_views(self):
+        """Each team's board is built with its own `mine` (league_boards.py): a player's weeks and
+        the replacement levels must not depend on whose board it is, or on that board's cards."""
+        cards = [{"id": "qbA", "ros": {"weekly": {w: 99.0 for w in range(WK, 18)}}, "exp_pts": 99.0},
+                 {"id": "wrA", "ros": {"weekly": {w: 99.0 for w in range(WK, 18)}}, "exp_pts": 99.0}]
+        mine, _ = _collect(11, cards=cards, ret=CurveRet())
+        theirs, _ = _collect(3, ret=CurveRet())
+        self.assertEqual(_weeks(mine), _weeks(theirs))
+        self.assertEqual(mine["repl"], theirs["repl"])
+        self.assertEqual(mine["my_roster"], 11)
+        self.assertEqual(theirs["my_roster"], 3)
+        self.assertNotIn(99.0, [v for x in _weeks(mine).values() for v in x.values()])
+
+    def test_twelve_boards_value_each_player_once(self):
+        first, ctx = _collect(11)
+        n = len(ctx.calls)
+        self.assertEqual(n, len(set(ctx.calls)))                  # replacement level reuses the same values
+        second, _ = _collect(3, ctx=ctx)
+        self.assertEqual(len(ctx.calls), n)                       # league-wide: model.shared, once a build
+        self.assertEqual(_weeks(first), _weeks(second))
+        first["players"]["qbA"]["weekly"][14] = -1.0              # a board can't change the shared values
+        self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], QB_ROS[14])
+
+    def test_one_no_timeline_rule_for_mine_and_theirs_qbs_included(self):
+        self.assertEqual([WV.absent_share(s) for s in ("IR", "PUP", "NFI", "Sus", "Out", "Doubtful", "COV",
+                                                       "Questionable", None)],
+                         [0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5, 1.0, 1.0])
+        w = _weeks(_collect()[0])
+        for x in "AB":                                            # A is mine (qiA in my IR slot), B another roster's
+            self.assertEqual([w["qi" + x][k] for k in LATER], [0.0] * 4)      # QB on IR: nothing later
+            self.assertEqual([w["qo" + x][k] for k in LATER], [10.0] * 4)     # QB Out: half
+            self.assertEqual([w["wr" + x][k] for k in LATER], [6.0] * 4)      # WR Out: half
+            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0] * 4)      # WR on IR: nothing later
+            self.assertEqual([w["rb" + x][k] for k in LATER], [14.0] * 4)     # healthy: all of it
+            self.assertEqual(w["wr" + x][WK], 0.0)                            # this week: ruled out
+        # trades.py has no rule of its own: breaking the shared one changes both sides alike.
+        with mock.patch.object(WV, "absent_share", lambda status: 1.0):
+            w = _weeks(_collect()[0])
+        self.assertEqual([w["qiA"][14], w["qiB"][14], w["wrA"][14], w["wrB"][14]], [20.0, 20.0, 12.0, 12.0])
+
+    def test_return_curve_comes_before_the_no_timeline_rule(self):
+        w = _weeks(_collect(ret=CurveRet())[0])
+        for x in "AB":
+            self.assertEqual([w["te" + x][k] for k in LATER], [2.0, 5.0, 8.0, 9.0])   # value x chance of being back
+            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0] * 4)               # no curve: the shared rule
+        w = _weeks(_collect(ret=None)[0])                         # no return parameters at all: the fallback
+        self.assertEqual([w["teA"][k] for k in LATER], [0.0] * 4)
+        self.assertEqual(w["teA"], w["teB"])
+
+    def test_this_week_is_the_pre_kickoff_value_for_a_game_under_way(self):
+        pre = {"rbB": {"healthy": 14.0, "mean": 14.0, "p_play": 0.9, "base": 14.0}}
+        sps, ros, now = _twins()
+        now["rbB"] = {"healthy": 0.0, "mean": 0.0, "p_play": 0.0, "base": 14.0}     # hurt in the game, ruled out
+        with mock.patch.object(WV, "returns_context", lambda *_: None):
+            u = T.collect(_inp(sps, 11), RosCtx(ros, now, pre=pre, locked={"NYJ"}), [], board={}, trade_inputs={})
+        self.assertAlmostEqual(u["players"]["rbB"]["weekly"][WK], 14.0 * 0.9)
+        self.assertEqual(u["players"]["rbB"]["weekly"][15], 14.0)
+
+    def test_free_agent_qbs_set_replacement_by_rest_of_season(self):
+        u, ctx = _collect()
+        # f1 30 this week then 15s (avg 18), f3 on his bye then 17s (avg 17), f2 28 then 14s (avg 16.8):
+        # the second best is f3. It was the second-best mean this week: 28, with f3 not counted.
+        self.assertEqual(u["repl"]["QB"], 17.0)
+        self.assertEqual(u["repl"]["WR"], 7.0)
+        self.assertLessEqual({"f1", "f2", "f3"}, set(ctx.calls))
+
+    def test_a_player_we_cannot_value_is_named_not_fatal(self):
+        sps, ros, now = _twins()
+        ctx = RosCtx(ros, now, broken={"rbB"})
+        warn = []
+        with mock.patch.object(WV, "returns_context", lambda *_: None):
+            u = T.collect(_inp(sps, 11, warn), ctx, [], board={}, trade_inputs={})
+            T.collect(_inp(sps, 3, warn), ctx, [], board={}, trade_inputs={})
+        self.assertEqual(u["players"]["rbB"]["weekly"], {})
+        self.assertEqual(u["players"]["rbA"]["weekly"][14], 14.0)
+        self.assertEqual(len(warn), 1)                            # said once a build
+        self.assertIn("rbB", warn[0])
+
+    def test_real_ctx_two_owners(self):
+        """The synthetic league through model.build_board: every player's weeks in the trade
+        universe are the same on the owner's board and on the other team's."""
+        sys.path.insert(0, str(ROOT / "tests"))
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        views, raw = [], None
+        for rid in (1, 2):
+            inp = fixtures.league_inputs()
+            if rid != 1:
+                roster = next(r for r in inp.rosters if r["roster_id"] == rid)
+                inp = LB.team_inputs(inp, roster, {u["user_id"]: u for u in inp.users}, [], None)
+            ctx = Ctx(inp)
+            board = build_board(inp, ctx)
+            views.append(T.collect(inp, ctx, board["players"], board=board, trade_inputs={}))
+            raw = raw or ctx.ros_live("9")["weekly"]
+        a, b = views
+        self.assertEqual(_weeks(a), _weeks(b))
+        self.assertEqual(a["repl"], b["repl"])
+        self.assertTrue(any(v for v in a["players"]["1"]["weekly"].values()))
+        self.assertTrue(any(v for v in a["players"]["21"]["weekly"].values()))   # the other roster's back
+        # "9" is Out on the OWNER's roster with no return curve: half on both boards (the owner's
+        # own injured players used to count in full on his board and half on everyone else's).
+        hurt = a["players"]["9"]
+        self.assertEqual(hurt["status"], "Out")
+        self.assertEqual(hurt["weekly"], {w: v * 0.5 for w, v in raw.items()})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -422,7 +422,21 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
 # ---------------------------------------------------------------------------
 # Importance: would he start for me, and what is that worth (scripts/bid_value.py)
 # ---------------------------------------------------------------------------
-LONG_OUT = {"Out", "Doubtful", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
+# ONE rule for an absent player with no return timeline (code review 30 Nov 2026, TK-1), shared by
+# lineup_entry (my lineup's later weeks, for bids) and trades.ros_weekly (every roster's players
+# and free agents), QBs included. returns.py is the first choice wherever it has a curve; this
+# is only the fallback: a QB, or a back or receiver with no missed game to place him on a curve.
+SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # later weeks count 0 (as Future lineups, Coming weeks)
+LONG_OUT = SEASON_OUT | {"Out", "Doubtful", "NA", "DNR", "COV"}   # the rest: later weeks count half
+
+
+def absent_share(status: str | None) -> float:
+    """The share of a later week's value that counts for a player with this injury status and no
+    return timeline: 0 on a reserve list or suspended, half when Out or Doubtful, else all of it.
+    By status alone, never by whose roster or which slot he is in, so one player has one value."""
+    return 0.0 if status in SEASON_OUT else 0.5 if status in LONG_OUT else 1.0
+
+
 RISING = 1.15            # later weeks this much over the next two: a rising projection ("future")
 KEEPERS = 2              # keepers a team keeps each season
 REPL_RANK = 4            # the 4th-best free agent at a position: still there next week
@@ -434,28 +448,31 @@ def team_byes(ctx: Ctx, wk: int) -> dict[str, set[int]]:
 
 
 def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
-    """A rostered player for bid_value: this week his chance of playing x value
-    (0 if he can't play), later weeks his rest-of-season weekly values (byes,
-    return timelines). Out/IR with no return timeline: IR counts 0, Out half."""
+    """A rostered player for bid_value: this week his chance of playing x value (0 if he can't
+    play), later weeks his rest-of-season weekly values (byes, return timelines).
+    - Later weeks come from his card's ros.weekly (Ctx.ros_live: every rostered player has one,
+      a QB, K or DEF on his bye included).
+    - The explicit fallback for a card without it: his level this week (mean, healthy or expected
+      points), else his rest-of-season value a week, in every week his team plays. A player we
+      have a value for never counts 0 for the rest of the season (a QB on his bye did, and the
+      empty QB slot pushed a free-agent QB's bid up to the "need" tier; code review, BM-3). Only a
+      player with no value anywhere counts 0.
+    - Absent with no return timeline: absent_share (reserve list 0, Out half), as trades."""
     status = (p.get("injury") or {}).get("status")
     avail = not p.get("bye") and not p.get("on_ir") and not p.get("inactive") \
         and status not in UNAVAILABLE and status != "Doubtful"
     ros = p.get("ros") or {}
-    rw = ros.get("weekly") or {}
+    rw = {int(w): v for w, v in (ros.get("weekly") or {}).items()}
     tb = byes.get(p.get("team"), set())
-    flat = p.get("mean_pts") or p.get("healthy_pts") or p.get("exp_pts") or 0.0
+    flat = next((v for v in (p.get("mean_pts"), p.get("healthy_pts"), p.get("exp_pts"), ros.get("value")) if v), 0.0)
+    share = 1.0 if ros.get("p_back") else absent_share(status)
     weekly = {}
     for w in range(wk, LAST_REG_WEEK + 1):
         if w == wk:
             weekly[w] = None if p.get("bye") else ((p.get("exp_pts") or 0.0) if avail else 0.0)
             continue
-        v = rw.get(w, rw.get(str(w))) if rw else (None if w in tb else flat)
-        if v is not None and not ros.get("p_back"):
-            if p.get("on_ir"):
-                v = 0.0
-            elif status in LONG_OUT:
-                v *= 0.5
-        weekly[w] = v
+        v = rw.get(w) if rw else (None if w in tb else flat)
+        weekly[w] = None if v is None else v * share
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
 
