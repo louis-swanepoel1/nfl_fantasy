@@ -110,6 +110,29 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
 .sheet .mi b { display: block; }
 .sheet .mi .meta { display: block; font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .mi[hidden] { display: none; }
+.sheet .mi .now { color: var(--accent); font-weight: 650; }
+.iconbtn[hidden] { display: none; }
+#subtitle.stale { color: var(--warn); font-weight: 650; }
+#alerts .flag b { display: block; }
+
+/* ---- Teams: the first-visit picker and Switch team (data/teams.json) ---- */
+body.picking nav, body.picking #infobtn { display: none; }
+#teams .lead { margin: 0 2px var(--s3); }
+#teams .teams { padding: 0; overflow: hidden; }
+#teams .teams .inner { margin-top: -1px; }
+#teams .tm { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; gap: 0 var(--s3); align-items: center; width: 100%; min-height: 52px;
+  padding: 6px var(--s3) 6px var(--s4); border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+#teams .tm:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#teams .tm .nmw { min-width: 0; }
+#teams .tm b { display: block; font-size: var(--fs-m); font-weight: 650; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#teams .tm .meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#teams .tm .chip { margin-left: 6px; }
+#teams .tm .rec { font-size: var(--fs-m); font-weight: 700; font-variant-numeric: tabular-nums; }
+#teams .tm svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+#teams .tm.cur { background: var(--accent-weak); }
+#teams .tm.cur svg { color: var(--accent); }
+#teams .flag { margin: 0 0 var(--s3); }
+#teams .flag b { display: block; }
 
 /* ---- Cards and folds (progressive disclosure) ---- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4);
@@ -445,6 +468,7 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
 <body>
 <main>
   <header class="appbar">
+    <button type="button" class="iconbtn" id="backbtn" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
     <div class="ttl"><div class="eyebrow" id="eyebrow">Fantasy Coach</div><h1 id="title">Loading…</h1><div id="subtitle">Loading board…</div></div>
     <button type="button" class="iconbtn" id="infobtn" aria-label="How this works" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
   </header>
@@ -463,10 +487,12 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
   <div id="league" class="view" hidden></div>
   <div id="coming" class="view" hidden></div>
   <div id="about" class="view" hidden></div>
+  <div id="teams" class="view" hidden></div>
 </main>
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="More" hidden>
   <div class="grab" aria-hidden="true"></div>
+  <button type="button" class="mi" id="mi-switch" data-go="teams"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l4 4-4 4M20 7H8M8 21l-4-4 4-4M4 17h12"/></svg></span><span style="min-width:0"><b>Switch team</b><span class="meta">Now: <span class="now" id="mi-team">–</span></span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="league"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3v1a3 3 0 0 1-3 3M8 6H5v1a3 3 0 0 0 3 3M12 13v4M8 20h8"/></svg></span><span><b>League</b><span class="meta" id="mi-league">Playoff odds and keepers</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="coming"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span><b>Coming weeks</b><span class="meta" id="mi-coming">Future lineups, byes, needs and playoff opponents</span></span><span class="meta">›</span></button>
   <button type="button" class="mi" data-go="about"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span><b>How this works</b><span class="meta">Model, accuracy, data sources</span></span><span class="meta">›</span></button>
@@ -477,7 +503,7 @@ table.chart tr.whyrow td { border-top: 0; padding-top: 0; font-size: var(--fs-xs
 </div>
 <script>
 const TZ = "Africa/Johannesburg";
-const VIEWS = ["week", "waivers", "trades", "wrap", "league", "coming", "about"];
+const VIEWS = ["week", "waivers", "trades", "wrap", "league", "coming", "about", "teams"];
 const PRIMARY = ["week", "waivers", "trades", "wrap"];
 const fmt = (iso, opts) => iso ? new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, ...opts }).format(new Date(iso)) : "";
 const when = iso => fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -529,15 +555,19 @@ function available(v) {
   return !!el && el.dataset.off !== "1";
 }
 function showView(v, scroll) {
+  if (MODE !== "board") return;   // the first-visit picker or a missing board: no views to show
   if (!VIEWS.includes(v) || !available(v)) v = "week";
+  if (v !== "teams") LASTVIEW = v;
   for (const id of VIEWS) document.getElementById(id).hidden = id !== v;
   document.querySelectorAll("nav [data-view]").forEach(x => { if (x.dataset.view === v) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
   // A view that lives in the More sheet (or Trades when its tab is hidden) lights up More.
   const inBar = PRIMARY.includes(v) && !document.querySelector(`nav [data-view="${v}"]`).hidden;
   if (!inBar) moreBtn.setAttribute("aria-current", "page"); else moreBtn.removeAttribute("aria-current");
   document.getElementById("infobtn").setAttribute("aria-pressed", v === "about");
-  try { localStorage.setItem("view", v); } catch (e) {}
+  try { if (v !== "teams") localStorage.setItem("view", v); } catch (e) {}
   if (hashView() !== v) history.replaceState(null, "", "#/" + v);
+  setHead(v);
+  if (v === "teams") openTeams();
   openSheet(false);
   if (scroll) window.scrollTo(0, 0);
 }
@@ -549,11 +579,138 @@ document.addEventListener("click", e => { const g = e.target.closest("[data-goto
 // a plain "#waivers" still works.
 const hashView = () => location.hash.replace(/^#\/?/, "");
 window.addEventListener("hashchange", () => showView(hashView(), true));
+document.getElementById("backbtn").onclick = () => showView(LASTVIEW || "week", true);
 
-fetch("data/board.json", { cache: "no-store" }).then(r => r.json()).then(b => render(b)).catch(err => {
-  document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
-  document.getElementById("title").textContent = "Fantasy Coach";
+// ---- Which team (multi-user, data/teams.json + data/boards/{roster_id}.json) ----
+// Rule: ?pick shows the "Which team is yours?" list; ?team=<roster id> opens that team's board and
+// is remembered on this device; otherwise the device's remembered team; otherwise the owner's board
+// (data/board.json), so the owner's link never shows the picker. Picking the owner's team clears the
+// choice. teams.json is only fetched for another team, ?pick or Switch team, never for the owner's
+// default load.
+const Q = new URLSearchParams(location.search);
+let MODE = "board";      // "board", "pick" (first visit) or "missing" (no board for the chosen team)
+let LASTVIEW = "week", HEAD = null, CUR_ID = null, RECS = {}, IDXP = null;
+const getChoice = () => { try { return localStorage.getItem("team"); } catch (e) { return null; } };
+const setChoice = id => { try { if (id == null) localStorage.removeItem("team"); else localStorage.setItem("team", String(id)); } catch (e) {} };
+const getJson = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+const loadIdx = () => IDXP || (IDXP = getJson("data/teams.json"));
+// Other teams are rebuilt once a day (owner first): a board over 30 hours old gets the stale notice.
+const OTHER_STALE_H = 30;
+// teams.json's reason in words: "skipped: …" (time budget, owner-only build), "timed out: …", "failed: …".
+const reasonText = r => !r || /^skipped/.test(r) ? "Other teams are updated once a day, after the owner's."
+  : /^timed out/.test(r) ? "Its last update ran out of time." : "Its last update didn't finish.";
+// Win–loss now, from a board's league odds (every board carries every team).
+const recordsOf = b => Object.fromEntries((((b && b.league_odds) || {}).teams || []).filter(t => isNum(t.wins_now) && isNum(t.losses_now))
+  .map(t => [String(t.roster_id), `${Math.round(t.wins_now)}–${Math.round(t.losses_now)}`]));
+
+function setHead(v) {
+  const sw = MODE === "board" && v === "teams";
+  const h = sw ? { eyebrow: "More", title: "Switch team", sub: "Saved on this phone. Tap a team to switch." } : HEAD;
+  if (!h) return;
+  document.getElementById("eyebrow").textContent = h.eyebrow;
+  document.getElementById("title").textContent = h.title;
+  const s = document.getElementById("subtitle");
+  s.textContent = h.sub;
+  s.classList.toggle("stale", !!h.stale);
+  document.getElementById("backbtn").hidden = !sw;
+  document.getElementById("infobtn").hidden = sw;
+}
+
+// The team list: alphabetical, manager and record, the current team marked. Each row is a link
+// (?team=<id>, or the plain page for the owner's team) so it works as a bookmark too.
+function teamsHTML(I, cur) {
+  const ownerId = String(I.owner_roster_id);
+  const rows = (I.teams || []).slice().sort((a, c) => String(a.team || "").localeCompare(String(c.team || ""), "en", { sensitivity: "base" }));
+  return `<section class="card teams" aria-label="Teams"><div class="inner">${rows.map(t => {
+    const id = String(t.roster_id), isCur = cur != null && String(cur) === id, own = id === ownerId;
+    const href = location.pathname + (own ? "" : `?team=${encodeURIComponent(id)}`) + "#/week";
+    const sub = [t.owner, t.board === false ? "no board yet" : ""].filter(Boolean).map(esc).join(" · ");
+    return `<a class="tm${isCur ? " cur" : ""}" href="${esc(href)}" data-team="${esc(id)}" data-own="${own ? 1 : 0}"${isCur ? ' aria-current="true"' : ""}>
+      <span class="nmw"><b>${esc(t.team || "Team " + id)}</b><span class="meta">${sub}${isCur ? chip("Current", "acc") : ""}</span></span>
+      <span class="rec" data-rec="${esc(id)}">${esc(t.record || RECS[id] || "")}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${isCur ? "M5 12l5 5 9-11" : "M9 6l6 6-6 6"}"/></svg></a>`;
+  }).join("")}</div></section>`;
+}
+function fillRecords(recs) {
+  document.querySelectorAll("#teams [data-rec]").forEach(e => { if (!e.textContent && recs[e.dataset.rec]) e.textContent = recs[e.dataset.rec]; });
+}
+// Picking a team remembers it on this device and opens its board (a fresh page load).
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-team]");
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  setChoice(a.dataset.own === "1" ? null : a.dataset.team);
+  if (MODE === "board" && a.getAttribute("aria-current")) { showView("week", true); return; }
+  const u = new URL(a.href);
+  if (u.pathname + u.search === location.pathname + location.search) { history.replaceState(null, "", u.href); location.reload(); }
+  else location.assign(u.href);
 });
+function onlyTeams() {
+  document.body.classList.add("picking");
+  for (const id of VIEWS) document.getElementById(id).hidden = id !== "teams";
+  window.scrollTo(0, 0);
+}
+// Switch team (More): the list, loaded on first open.
+function openTeams() {
+  const el = document.getElementById("teams");
+  if (el.dataset.ready) return;
+  el.innerHTML = `<p class="empty">Loading teams…</p>`;
+  loadIdx().then(I => {
+    el.dataset.ready = "1";
+    el.innerHTML = teamsHTML(I, CUR_ID ?? I.owner_roster_id) + `<p class="legend">Boards for other teams can be a few hours older than the owner's.</p>`;
+  }).catch(err => { el.innerHTML = `<div class="flag medium">Couldn't load the team list (${esc(err.message)}).</div>`; });
+}
+// ?pick: the first-visit list.
+function startPick() {
+  MODE = "pick";
+  HEAD = { eyebrow: "Fantasy Coach", title: "Which team is yours?", sub: "Loading teams…" };
+  setHead();
+  onlyTeams();
+  const el = document.getElementById("teams");
+  loadIdx().then(I => {
+    HEAD.sub = `${(I.teams || []).length} teams in this league`;
+    setHead();
+    el.innerHTML = `<p class="meta lead">Tap your team. This phone will remember it.</p>` + teamsHTML(I, null)
+      + `<p class="legend">You can switch team later from More.</p>`;
+    getJson("data/board.json").then(b => fillRecords(recordsOf(b))).catch(() => {});
+  }).catch(err => {
+    HEAD.sub = "Couldn't load the team list";
+    setHead();
+    el.innerHTML = `<div class="flag high">Couldn't load data/teams.json (${esc(err.message)}). <a href="${esc(location.pathname)}">Open the main board</a>.</div>`;
+  });
+}
+// No board for the chosen team: say so and list the teams (never the owner's board in its place).
+function showMissing(id, row, I, err) {
+  MODE = "missing";
+  const name = row ? row.team || `Team ${id}` : null;
+  HEAD = { eyebrow: I && I.week ? `Week ${I.week}` : "Fantasy Coach", title: name || "Team not found", sub: "No board to show" };
+  setHead();
+  onlyTeams();
+  const why = !row ? (I ? `There's no team ${esc(id)} in this league.` : `Couldn't load its board${err ? ` (${esc(err.message)})` : ""}.`)
+    : row.board === false ? reasonText(row.reason)
+    : `Couldn't load its board${err ? ` (${esc(err.message)})` : ""}.`;
+  document.getElementById("teams").innerHTML = `<div class="flag medium" id="noboard" role="status"><b>${name ? `No board for ${esc(name)} yet` : "No board for this team"}</b>${why} Pick a team below, or check back after the next update.</div>`
+    + (I ? teamsHTML(I, id) : `<p class="empty"><a href="${esc(location.pathname)}">Open the main board</a></p>`);
+  if (I) getJson("data/board.json").then(b => fillRecords(recordsOf(b))).catch(() => {});
+}
+function loadOwner() {
+  getJson("data/board.json").then(b => render(b)).catch(err => {
+    document.getElementById("subtitle").textContent = "Couldn't load data/board.json: " + err;
+    document.getElementById("title").textContent = "Fantasy Coach";
+  });
+}
+// Another team's board, with its teams.json row (stale, reason) fetched alongside.
+function loadTeam(id) {
+  const board = /^\d{1,4}$/.test(id) ? getJson(`data/boards/${id}.json`) : Promise.reject(new Error("not a team number"));
+  Promise.all([board.then(b => ({ b }), e => ({ e })), loadIdx().catch(() => null)]).then(([res, I]) => {
+    const row = I ? (I.teams || []).find(t => String(t.roster_id) === id) : null;
+    const own = !!I && String(I.owner_roster_id) === id;
+    if (own) setChoice(null);           // the owner's team is the default: nothing to remember
+    if (res.b) render(res.b, { other: !own, row });
+    else if (own) loadOwner();          // the owner's board is also data/board.json
+    else showMissing(id, row, I, res.e);
+  });
+}
 
 // One failing section must not blank the page: draw the rest and say what broke.
 const broken = [];
@@ -576,14 +733,27 @@ let BUILT = NaN;
 const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 
-function render(b) {
+// meta.other: another league member's board (meta.row = its teams.json row).
+function render(b, meta = {}) {
   BUILT = Date.parse(b.generated_at);
-  document.getElementById("eyebrow").textContent = b.team?.name || "Fantasy Coach";
-  document.getElementById("title").textContent = `Week ${b.week ?? "?"}`;
+  // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
+  const team = (b.team && b.team.name) || "Fantasy Coach";
+  CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
+  RECS = recordsOf(b);
+  document.getElementById("mi-team").textContent = team;
   const ageH = (Date.now() - new Date(b.generated_at).getTime()) / 3600000;
-  document.getElementById("subtitle").textContent = `Updated ${localWhen(b.generated_at) || "–"}`;
+  HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}`, stale: false };
   const alerts = (b.warnings || []).length ? [`<details class="flag medium"><summary>${(b.warnings || []).length} part${b.warnings.length > 1 ? "s" : ""} of this build had a problem (tap)</summary>${b.warnings.map(w => `<div>${esc(w)}</div>`).join("")}</details>`] : [];
-  if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
+  if (meta.other) {
+    // Other teams' boards are rebuilt once a day: old only past OTHER_STALE_H hours.
+    if (!(ageH <= OTHER_STALE_H)) {
+      const d = Math.max(1, Math.round(ageH / 24)), age = isFinite(ageH) ? `${d} day${d > 1 ? "s" : ""}` : "";
+      alerts.unshift(`<div class="flag medium" id="stale" role="status"><b>${age ? `This board is ${age} old` : "This board's age is unknown"}</b>${reasonText(meta.row && meta.row.reason)} Check Sleeper before you lock.</div>`);
+      if (age) HEAD.sub += ` · ${age} ago`;
+      HEAD.stale = true;
+    }
+  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
+  setHead();
 
   safely("This week", () => renderWeek(b));
   safely("Waivers", () => renderWaivers(b.waivers, b));
@@ -2178,6 +2348,15 @@ function renderTradeTools(T, b) {
   if (ttState.pick) showPick();
 }
 /* ---- end Trade tools ---- */
+
+// Start: which board to show (the rule is under "Which team" above).
+(function start() {
+  if (Q.has("pick")) return startPick();
+  const fromUrl = Q.get("team");
+  if (fromUrl) setChoice(fromUrl);
+  const id = fromUrl || getChoice();
+  if (id) loadTeam(String(id)); else loadOwner();
+})();
 </script>
 </body>
 </html>
