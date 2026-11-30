@@ -1182,3 +1182,97 @@ class PreKickoffProjection(unittest.TestCase):
         actuals.pregame_records([(later, [{"player_id": "9480", "team": "JAX", "stats": {"pts_ppr": 9.9}}])], ko, store)
         out = actuals.pregame_records([(after, [])], ko, store)
         self.assertEqual(out[0]["stats"], {"pts_ppr": 9.9})
+
+
+from datetime import timedelta  # noqa: E402
+
+
+class LateSwapPlanning(unittest.TestCase):
+    """Rule 5: late swaps are planned within the lineup's locks, and several questionable
+    starters are planned one after another, so the suggested lineup is one Sleeper accepts
+    and every late-swap entry matches it."""
+
+    SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+    THU = datetime(2026, 11, 26, 1, 15, tzinfo=timezone.utc)
+    SUN = datetime(2026, 11, 29, 18, 0, tzinfo=timezone.utc)
+
+    @staticmethod
+    def pl(pid, pos, pts, ko, status=None, locked=False):
+        return {"id": pid, "name": pid, "pos": pos, "exp_pts": pts, "healthy_pts": pts, "_ko": ko,
+                "kickoff_utc": str(ko), "kickoff_sast": str(ko), "weekday_et": "x", "game_id": pid,
+                "bye": False, "on_ir": False, "injury": {"status": status}, "locked": locked}
+
+    def plan(self, players, starters, first_lock):
+        # The same lock constraints build_board applies to the main lineup.
+        locked = {p["id"] for p in players if p["locked"]}
+        fixed = {i: pid for i, pid in enumerate(starters) if pid in locked}
+        exclude = locked - set(fixed.values())
+        lineup = model._fill(players, self.SLOTS, set(starters), fixed=fixed, exclude=exclude)
+        swaps, final = model._late_swaps(players, self.SLOTS, lineup, starters, first_lock,
+                                         fixed=fixed, exclude=exclude)
+        return fixed, swaps, final
+
+    def assert_matches_final(self, swaps, final):
+        """Every adopted plan is in the final lineup (his named slot, backup benched), and no
+        backup is shared between plans."""
+        slot_of = {pid: sl for sl, pid in final if pid}
+        adopted = [s for s in swaps if s.get("apply")]
+        backups = [s["backup"]["player_id"] for s in adopted]
+        self.assertEqual(len(backups), len(set(backups)))
+        for s in adopted:
+            self.assertEqual(slot_of.get(s["player_id"]), s["backup"]["slot"], s["text"])
+            self.assertIn(f"at {s['backup']['slot']}.", s["text"])
+            self.assertNotIn(s["backup"]["player_id"], slot_of)
+        for s in swaps:
+            if s["backup"] and not s.get("apply"):
+                self.assertNotIn(s["backup"]["player_id"], backups)
+
+    def test_swap_keeps_locks(self):
+        pl, thu, sun = self.pl, self.THU, self.SUN
+        players = [pl("qb", "QB", 20, sun), pl("rb1", "RB", 14, sun), pl("wr1", "WR", 13, sun),
+                   pl("Q", "WR", 12, sun, "Questionable"), pl("te", "TE", 9, sun),
+                   pl("thu_flex", "WR", 8, thu, locked=True), pl("rb2", "RB", 7, sun), pl("k", "K", 8, sun),
+                   pl("def", "DEF", 7, sun), pl("thu_bench", "RB", 15, thu, locked=True),
+                   pl("b_mon", "WR", 6, sun + timedelta(days=1))]
+        starters = ["qb", "rb1", "wr1", "Q", "te", "thu_flex", "rb2", "k", "def"]
+        fixed, swaps, final = self.plan(players, starters, thu)
+        self.assertNotIn("thu_bench", [pid for _, pid in final])   # locked on the bench: stays there
+        for i, pid in fixed.items():
+            self.assertEqual(final[i][1], pid)                      # a locked starter keeps his slot
+        sw = next(s for s in swaps if s["player_id"] == "Q")
+        self.assertTrue(sw["apply"])
+        self.assertEqual(sw["backup"]["player_id"], "b_mon")
+        self.assertNotEqual(sw["backup"]["slot"], "FLEX")          # the FLEX left is locked
+        self.assert_matches_final(swaps, final)
+
+    def test_two_questionable_starters_planned_in_sequence(self):
+        pl, sun = self.pl, self.SUN
+        late, snf, mon = sun + timedelta(hours=3), sun + timedelta(hours=7), sun + timedelta(days=1)
+        players = [pl("qb", "QB", 20, sun), pl("rb1", "RB", 14, sun), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, late), pl("te", "TE", 9, sun), pl("Q2", "RB", 11, sun, "Questionable"),
+                   pl("wr3", "WR", 10, snf), pl("k", "K", 8, sun), pl("def", "DEF", 7, sun),
+                   pl("bRB", "RB", 6, mon), pl("bWR", "WR", 5.5, snf)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "Q2", "wr3", "k", "def"]
+        _, swaps, final = self.plan(players, starters, sun)
+        self.assertEqual(sum(1 for s in swaps if s["apply"]), 2)
+        self.assert_matches_final(swaps, final)
+
+    def test_one_late_backup_is_not_shared(self):
+        # One later bench player can back up only one questionable starter.
+        pl, sun = self.pl, self.SUN
+        players = [pl("qb", "QB", 20, sun), pl("rb1", "RB", 14, sun), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, sun), pl("te", "TE", 9, sun), pl("Q2", "WR", 11, sun, "Questionable"),
+                   pl("rb2", "RB", 10, sun), pl("k", "K", 8, sun), pl("def", "DEF", 7, sun),
+                   pl("bWR", "WR", 6, sun + timedelta(days=1)), pl("early", "RB", 5, self.THU)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "Q2", "rb2", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        self.assertEqual([s["backup"]["player_id"] for s in swaps if s["backup"]].count("bWR"), 1)
+        self.assert_matches_final(swaps, final)
+
+    def test_board_late_swaps_match_published_lineup(self):
+        b = board()
+        slot_of = {r["player_id"]: r["slot"] for r in b["lineup"] if r["player_id"]}
+        for s in b["late_swap"]:
+            if s["backup"] and s["in_suggested_lineup"] and s["backup"]["cost_pts"] <= 1.0:
+                self.assertEqual(slot_of[s["player_id"]], s["backup"]["slot"])
+                self.assertNotIn(s["backup"]["player_id"], slot_of)
