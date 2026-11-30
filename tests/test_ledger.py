@@ -126,10 +126,130 @@ class Ledger(unittest.TestCase):
             self.assertAlmostEqual(f["ecr_wk_l"], math.log(2))
             self.assertIn("ledger 2026-12-04", e.sources)
 
+    def test_records_benchmarks_and_which_model_published(self):
+        b = board(10.0, 12.0)
+        b["players"][0].update(sleeper_pts=11.5, own_pts=9.8, mean_pts=11.0)
+        b["model"] = {"matrix": {"own_switch": {"WR": True, "RB": False}}}
+        b["waivers"] = {"targets": [{"player_id": "t", "name": "Tgt", "pos": "TE", "this_week": 8.3,
+                                     "sleeper_pts": 10.6, "gain": 1.2, "bid": {"suggested": 3}}]}
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(b, Path(d), now=at("2026-11-26T10:00:00Z"))
+            a, bb = rec["players"]["a"], rec["players"]["b"]
+            self.assertEqual((a["sleeper_pts"], a["own_pts"], a["mean_pts"]), (11.5, 9.8, 11.0))
+            self.assertIs(a["own_model"], True)
+            self.assertIs(bb["own_model"], False)
+            t = rec["decisions"]["waiver_targets"][0]
+            self.assertEqual((t["pos"], t["this_week"], t["sleeper_pts"], t["bid"]), ("TE", 8.3, 10.6, 3))
+            # An older board without the switch block records "unknown", not False.
+            rec = ledger.update(board(10.0, 12.0, "2026-11-26T11:00:00Z"), Path(d) / "x", now=at("2026-11-26T11:00:00Z"))
+            self.assertIsNone(rec["players"]["a"]["own_model"])
+
     def test_missing_week_is_none(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(ledger.load(Path(d), 2026, 3))
             self.assertEqual(ledger.published(Path(d), 2026, 3), {})
+
+
+class GradeLedger(unittest.TestCase):
+    """scripts/grade_ledger.py: grading what the site published (offline, synthetic)."""
+    SCORING = {"rec": 1.0, "rec_yd": 0.1, "rec_td": 6.0, "rush_yd": 0.1, "pass_yd": 0.04, "pass_td": 4.0}
+    NOW = at("2026-12-01T12:00:00Z")
+
+    def entry(self, name, pos, exp, ko="2026-11-29T18:00:00Z", pub="2026-11-29T16:00:00Z", **kw):
+        e = {"name": name, "pos": pos, "team": kw.pop("team", "AAA"), "opp": kw.pop("opp", "BBB"),
+             "kickoff_utc": ko, "exp_pts": exp, "healthy_pts": exp, "p_play": 1.0, "published_at": pub,
+             "range": {"p10": exp * 0.3, "p50": exp, "p90": exp * 2}, "frozen": True, "slot": "BN",
+             "suggested": "bench"}
+        e.update(kw)
+        return e
+
+    def test_rows_score_actuals_pending_dnp_and_benchmark(self):
+        import grade_ledger as G
+        rec = {"players": {
+            "w1": self.entry("Catcher", "WR", 10.0, sleeper_pts=12.0),
+            "w2": self.entry("Sat", "WR", 8.0, p_play=0.5),                         # inactive: scores 0
+            "w3": self.entry("Late", "WR", 9.0, ko="2026-12-01T10:00:00Z"),           # not final yet
+            "w4": self.entry("Dropped", "WR", 7.0, frozen=False),                     # left before kickoff
+            "ir": self.entry("Hurt", "WR", 0.0, p_play=None, slot="IR"),
+            "w5": self.entry("Afterwards", "WR", 7.0, pub="2026-11-29T19:00:00Z")}}   # published after kickoff
+        stats = {"w1": {"gp": 1, "rec": 5, "rec_yd": 80, "rec_td": 1}, "w2": {"gms_active": 1},
+                 "w4": {"gp": 1, "rec": 2, "rec_yd": 10}}
+        proj = {"w2": {"pts_ppr": 9.0, "rec": 4, "rec_yd": 50}, "w4": {"adp_dd_ppr": 1000}}
+        rows, pending = G.player_rows(2026, 12, rec, stats, self.SCORING, self.NOW, proj)
+        by = {r["id"]: r for r in rows}
+        self.assertEqual(set(by), {"w1", "w2", "w4"})
+        self.assertEqual({p["id"] for p in pending}, {"w3", "w5"})
+        self.assertAlmostEqual(by["w1"]["actual"], 19.0)
+        self.assertEqual((by["w2"]["actual"], by["w2"]["played"]), (0.0, False))
+        self.assertEqual((by["w1"]["sleeper"], by["w1"]["sleeper_src"]), (12.0, "ledger"))   # the published one first
+        self.assertEqual((by["w2"]["sleeper"], by["w2"]["sleeper_src"]), (9.0, "file_after_kickoff"))
+        self.assertIsNone(by["w4"]["sleeper"])          # Sleeper's file holds no projection: not compared
+        self.assertTrue(by["w4"]["left_roster"])
+        self.assertFalse(by["w1"]["left_roster"])
+
+    def test_summary_bias_under_coverage_and_sleeper_gain(self):
+        import grade_ledger as G
+        rows = []
+        for i, (proj, act, slp) in enumerate([(10, 14, 16), (10, 6, 13), (8, 9, 9), (12, 30, 13), (5, 4, 7), (9, 9.5, 11)]):
+            rows.append({"projection": proj, "actual": act, "played": True, "p_play": 1.0, "p10": proj * 0.5,
+                         "p90": proj * 2, "sleeper": slp, "sleeper_src": "ledger", "cluster": f"g{i}"})
+        s = G.summarize(rows)
+        self.assertAlmostEqual(s["bias"], round((4 - 4 + 1 + 18 - 1 + 0.5) / 6, 2))
+        self.assertAlmostEqual(s["under"], 2 / 6, places=3)       # 6 < 10 and 4 < 5
+        self.assertAlmostEqual(s["coverage"], 5 / 6, places=3)    # 30 is above 24
+        ours = sum(abs(r["projection"] - r["actual"]) for r in rows) / 6
+        theirs = sum(abs(r["sleeper"] - r["actual"]) for r in rows) / 6
+        self.assertAlmostEqual(s["sleeper"]["gain"], round(theirs - ours, 2))   # + = ours more accurate
+        self.assertGreater(s["sleeper"]["gain"], 0)
+        self.assertEqual(G.summarize([]), {"n": 0})
+
+    def test_which_model_published(self):
+        import grade_ledger as G
+        self.assertIs(G.on_own_model({"pos": "QB", "published_at": "2026-11-26T12:30:00Z"}), True)
+        self.assertIs(G.on_own_model({"pos": "QB", "published_at": "2026-11-26T11:00:00Z"}), False)
+        self.assertIs(G.on_own_model({"pos": "RB", "published_at": "2026-11-29T16:00:00Z"}), False)
+        # The ledger's own flag wins over the timeline.
+        self.assertIs(G.on_own_model({"pos": "RB", "published_at": "2026-11-29T16:00:00Z", "own_model": True}), True)
+
+    def test_switch_jump_is_the_same_player_either_side_of_the_switch(self):
+        import grade_ledger as G
+        v1 = {"players": {"q": self.entry("Q", "QB", 20.0, ko="2026-11-27T01:00:00Z", pub="2026-11-26T10:00:00Z"),
+                          "r": self.entry("R", "RB", 10.0, pub="2026-11-26T10:00:00Z")}}
+        v2 = {"players": {"q": self.entry("Q", "QB", 18.0, ko="2026-11-27T01:00:00Z", pub="2026-11-26T12:30:00Z"),
+                          "r": self.entry("R", "RB", 11.0, pub="2026-11-26T12:30:00Z")}}
+        v3 = {"players": {"q": self.entry("Q", "QB", 99.0, ko="2026-11-27T01:00:00Z", pub="2026-11-27T02:00:00Z")}}
+        jumps = G.switch_jumps([v1, v2, v3])
+        self.assertEqual([(j["name"], j["before"], j["after"], j["pct"]) for j in jumps], [("Q", 20.0, 18.0, -10.0)])
+
+    def test_lineups_owner_board_followed_and_best(self):
+        import grade_ledger as G
+        slots = ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF", "BN", "BN"]
+        early, late = "2026-11-29T18:00:00Z", "2026-11-29T21:25:00Z"
+        P = {"qb": self.entry("QB1", "QB", 20, ko=early, suggested="start"),
+             "rb1": self.entry("RB1", "RB", 13, ko=early, suggested="start"),
+             "rb2": self.entry("RB2", "RB", 11, ko=early, suggested="start"),     # board: start at FLEX
+             "te1": self.entry("TE1", "TE", 10, ko=early, suggested="start"),     # board: start at TE
+             "wr1": self.entry("WR1", "WR", 12, ko=early, suggested="start"),
+             "wr2": self.entry("WR2", "WR", 10, ko=late, suggested="start"),      # "start" only because the owner
+             "te2": self.entry("TE2", "TE", 9, ko=late, suggested="start"),       # ignored the earlier call
+             "k": self.entry("K", "K", 8, ko=early, suggested="start"),
+             "d": self.entry("D", "DEF", 7, ko=early, suggested="start")}
+        actual = {"qb": 27.3, "rb1": 4.0, "rb2": 11.9, "te1": 10.8, "wr1": 11.7, "wr2": 5.8, "te2": 6.8, "k": 9, "d": 8}
+        owner = {"players": list(P), "starters": ["qb", "rb1", "wr1", "te2", "wr2", "k", "d"], "points": 73.6}
+        g = G.lineup_grade({"players": P, "decisions": {"lineup": []}}, actual, set(), owner, slots)
+        self.assertEqual(set(g["board_followed"]["ids"]), {"qb", "rb1", "rb2", "te1", "wr1", "k", "d"})
+        self.assertAlmostEqual(g["board_followed"]["points"] - g["owner"]["points"], 11.9 + 10.8 - 5.8 - 6.8)
+        self.assertAlmostEqual(g["best"]["points"], 27.3 + 11.9 + 11.7 + 10.8 + 6.8 + 9 + 8)   # TE2 at FLEX
+        self.assertEqual({c["name"] for c in g["disagreements"]}, {"RB2", "TE1", "WR2", "TE2"})
+
+    def test_rostered_at_undoes_later_moves(self):
+        import grade_ledger as G
+        rosters = [{"players": ["a", "new"]}, {"players": ["b"]}]
+        t0 = at("2026-11-26T00:00:00Z")
+        tx = [{"status": "complete", "status_updated": (t0.timestamp() + 3600) * 1000, "adds": {"new": 1}, "drops": {"old": 1}},
+              {"status": "complete", "status_updated": (t0.timestamp() - 3600) * 1000, "adds": {"a": 1}, "drops": None},
+              {"status": "failed", "status_updated": (t0.timestamp() + 7200) * 1000, "adds": {"zzz": 1}, "drops": None}]
+        self.assertEqual(G.rostered_at(rosters, tx, t0), {"a", "b", "old"})
 
 
 if __name__ == "__main__":
