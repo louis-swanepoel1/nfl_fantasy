@@ -32,7 +32,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_pts", "p_play", "vol_pts",
-               "range", "suggested", "slot", "adjustments")
+               "range", "suggested", "slot", "adjustments",
+               # Benchmarks published beside ours (scorecard, 1 Dec 2026: Sleeper's projection file is
+               # edited after kickoff, so the number shown before the game is kept here), and the mean.
+               "sleeper_pts", "own_pts", "mean_pts")
 
 
 def _ts(s: str | None) -> datetime | None:
@@ -49,12 +52,15 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
     path = path_for(ledger_dir, board["season"], board["week"])
     rec = json.loads(path.read_text()) if path.exists() else {
         "season": board["season"], "week": board["week"], "players": {}, "decisions": None, "updates": 0}
+    # Which model published each position's number (data/own_switch.json as this build saw it).
+    switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
     for p in board.get("players", []):
         ko = _ts(p.get("kickoff_utc"))
         prev = rec["players"].get(p["id"])
         if prev and prev.get("frozen"):
             continue
         entry = {k: p.get(k) for k in PLAYER_KEYS}
+        entry["own_model"] = switch.get(p.get("pos")) if switch else None
         entry["published_at"] = board.get("generated_at")
         # Frozen once his game has started: later builds can't rewrite history.
         entry["frozen"] = bool(ko and ko <= now)
@@ -77,7 +83,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
             "late_swap": [{k: s.get(k) for k in ("player_id", "name", "text")} for s in board.get("late_swap", [])],
             "matchup": {k: v for k, v in (board.get("matchup") or {}).items()
                         if k in ("win_prob", "my_mean", "their_mean", "beat_median_prob", "opponent")},
-            "waiver_targets": [{"player_id": t.get("player_id"), "name": t.get("name"), "gain": t.get("gain"),
+            "waiver_targets": [{"player_id": t.get("player_id"), "name": t.get("name"), "pos": t.get("pos"),
+                                "this_week": t.get("this_week"), "sleeper_pts": t.get("sleeper_pts"),
+                                "gain": t.get("gain"),
                                 "ros": t.get("ros"), "bid": (t.get("bid") or {}).get("suggested"),
                                 "likely": (t.get("bid") or {}).get("likely"), "drop": (t.get("drop") or {}).get("name")}
                                for t in (wv.get("targets") or [])[:10]],
