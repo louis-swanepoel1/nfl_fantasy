@@ -68,7 +68,10 @@ def history_from_cache() -> OM.History:
             with p.open(newline="") as fh:
                 snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
                             for r in csv.DictReader(fh)]
-    return OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
+    h = OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
+    import news
+    h.news = news.News.from_cache(CACHE, SEASONS)   # injury reports + weekly rosters (scripts/news.py)
+    return h
 
 
 def sleeper_to_gsis() -> dict:

@@ -178,7 +178,33 @@ def pfr_advanced(f: Fetcher, season: int, current: int, pfr_to_gsis: dict[str, s
 ECR_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_fpecr_latest.csv"
 
 
-def live_signals(f: Fetcher) -> dict:
+NEWS_POSITIONS = ("QB", "RB", "WR", "TE", "K")
+
+
+def live_news(players: dict, fresh: dict | None = None) -> dict:
+    """Sleeper's news state now, for the ledger (ledger.NEWS_FIELDS, recorded on change): every
+    QB/RB/WR/TE/K on a team who is in this week's projection files (`fresh`, whose player objects are
+    refetched each build and override the daily /players/nfl copy) or has a depth-chart slot or an
+    injury status. {player id: [values in NEWS_FIELDS order]}. No history exists for these fields
+    (research 1 Dec 2026), so they are recorded to become testable, never used as inputs yet."""
+    from ledger import NEWS_FIELDS
+    fresh = fresh or {}
+    out = {}
+    for pid in set(players) | set(fresh):
+        p = dict(players.get(pid) or {})
+        p.update({k: v for k, v in (fresh.get(pid) or {}).items() if k in NEWS_FIELDS})
+        if p.get("position") not in NEWS_POSITIONS and not set(p.get("fantasy_positions") or ()) & set(NEWS_POSITIONS):
+            continue
+        if not p.get("team"):
+            continue
+        if pid not in fresh and p.get("depth_chart_order") is None and not p.get("injury_status"):
+            continue
+        out[pid] = [p.get(k) for k in NEWS_FIELDS]
+    return out
+
+
+def live_signals(f: Fetcher, players: dict | None = None, season: int | None = None,
+                 week: int | None = None) -> dict:
     """Signals that only exist "right now", so they can't be validated on past
     weeks and get no weight in the matrix. Shown next to our numbers:
       - FantasyPros consensus ranks (weekly, rest of season, dynasty) via DynastyProcess
@@ -186,6 +212,7 @@ def live_signals(f: Fetcher) -> dict:
     Both are also recorded each build in the prediction ledger (`ecr`: numeric weekly and ROS
     ranks of every ranked player, with the scrape date and fetch time; trending with its fetch
     time), so later seasons can test them point-in-time (scripts/ledger.py update_signals).
+    With `players` (Sleeper's /players/nfl), Sleeper's news state too (`news`, live_news).
     """
     out = {"experts": {}, "trending": {}, "experts_date": None, "ecr": {}, "experts_fetched_at": None,
            "trending_fetched_at": None}
@@ -220,6 +247,16 @@ def live_signals(f: Fetcher) -> dict:
         out["trending_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except Exception:  # noqa: BLE001
         pass
+    if players:   # Sleeper's news state, recorded on change in the ledger (no history exists)
+        try:
+            fresh = {}
+            if season and week:
+                import actuals
+                fresh = actuals.live_players(f, season, week)
+            out["news"] = live_news(players, fresh)
+            out["news_fetched_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 

@@ -84,9 +84,13 @@ _ECR_WK = ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na"]
 _ECR_ROS = ["ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na"]
 _ECR_PRE = ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade"]
 _ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
+# Dated news (research 1 Dec 2026, reports/research_2026_12_01.md; scripts/news.py, add_news): a returner
+# whose absence was an injury (nflverse injury reports and weekly rosters say so) and that x his level.
+# Adopted at RB and WR on the sound path (RB +0.08%, WR +0.15% z 2.8; returners +2.5% / +1.6%); TE level.
+_NEWS_IN = ["nw_r_inj", "nw_r_inj_shr"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR,
-    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR + _NEWS_IN,
     "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE + _ECR_WK,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
@@ -113,6 +117,8 @@ LABELS = {
     "ecr_ros_inv": "Expert rest-of-season rank (1/rank)", "ecr_ros_na": "Not in the rest-of-season ranks",
     "ecr_pre_l": "Preseason expert rank (log)", "ecr_pre_na": "Not in the preseason ranks",
     "ecr_pre_fade": "Preseason expert rank, fading with games",
+    "nw_r_inj": "Back from an injury absence (report or reserve list)",
+    "nw_r_inj_shr": "Back from injury x his level",
 }
 # Inputs a row must have for the model that uses them; without them (no dated scrape) the row is
 # predicted by the same model fitted without those inputs, and never trains the one with them.
@@ -274,6 +280,7 @@ class History:
             v.sort()
         self.draft = draft or {}
         self.usage_hl = None   # None: USAGE_HL by position; a number: EW usage with that half-life for all
+        self.news = None       # scripts/news.News (injury reports + weekly rosters), set by history_for
         self._qbi: dict = {}
         self._qprior: dict = {}
         self._starts = None
@@ -729,6 +736,12 @@ def history_for(U) -> History:
         seasons = {s: U.raw[s]["player_weeks"] for s in U.raw}
         snaps = {s: U.raw[s].get("snaps") or [] for s in U.raw}
         h = History(seasons, U.schedule, load_draft(U.f.cache_dir / "db_playerids.csv"), snaps)
+        try:   # dated injury and roster news (research 1 Dec 2026); without it the news inputs are 0
+            import news
+            h.news = news.News.from_fetcher(U.f, sorted(U.raw), U.current,
+                                            {s: U.raw[s].get("injuries") or [] for s in U.raw})
+        except Exception:  # noqa: BLE001
+            h.news = None
         U._own_history = h
     return h
 
@@ -753,8 +766,11 @@ _TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "o
           "om_b_new_ramp", "om_b_rook_ramp"]
 _LEVEL = ["om_pl", "om_car", "om_o16", "om_ppo", "om_rel", "om_pl_rel", "om_top", "om_hiue"]
 _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (def_fields)
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR)
-FIELDS_VERSION = 9   # bump when a field's definition changes (offline caches key on it)
+# Dated news (research 1 Dec 2026, reports/research_2026_12_01.md; scripts/news.py): a returner whose
+# absence was an injury (the report or a reserve list says so), and that x his level
+_NEWS = ["nw_r_inj", "nw_r_inj_shr"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS)
+FIELDS_VERSION = 10  # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -868,7 +884,31 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
         r.pop("_f", None)
         r.pop("_g", None)
     add_ecr(rows, hist)
+    add_news(rows, hist, gsis_of)
     return rows
+
+
+def add_news(rows: list[dict], hist: "History | None", gsis_of=None) -> int:
+    """The news inputs (_NEWS) on RB/WR/TE rows that carry om_back / om_miss / om_shr: point-in-time
+    (the reports and rosters of earlier weeks; this week's status from the row). Without news (no
+    reports for the season) a returner's absence can't be told apart and the inputs are None (0).
+    Returns the rows marked as injury returners."""
+    import news as NW
+    src = getattr(hist, "news", None) if hist is not None else None
+    gsis_of = gsis_of or (lambda r: r.get("gsis"))
+    n = 0
+    for r in rows:
+        if r.get("pos") not in SKILL:
+            continue
+        if src is None or r["season"] not in src.seasons_rep:
+            r.update(dict.fromkeys(_NEWS))
+            continue
+        back = _num(r.get("om_back")) == 1.0
+        f = src.features(gsis_of(r), r["season"], r["week"], _num(r.get("om_miss")), back,
+                         cur=(r.get("status"), r.get("practice"))) if back else {}
+        r.update(NW.inputs(f, back, _num(r.get("om_shr"))))
+        n += r["nw_r_inj"] == 1.0
+    return n
 
 
 # ---------------------------------------------------------------------------
@@ -1011,8 +1051,11 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
         if any(_missing(r) for r in rs):
             add_fields(rs, hist, gsis_of)
             n += 1
-        elif any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
-            add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
+        else:
+            if any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
+                add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
+            if any(r.get("pos") in SKILL and "nw_r_inj" not in r for r in rs):
+                add_news(rs, hist, gsis_of)   # cheap: rows packed before the news inputs existed
     return n
 
 

@@ -142,7 +142,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
     if not replay:
         import features
-        inputs.signals = features.live_signals(f)
+        inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
         try:
             inputs.matchups = f.sleeper(f"/league/{league_id}/matchups/{wk}")
             # Every regular-season week's pairings, for the league playoff odds
@@ -206,11 +206,12 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
 
 
 def write_signals(path: Path, board: dict, signals: dict | None) -> None:
-    """data/signals.json: this build's live ECR and trending adds (git-ignored; the ledger step reads it)."""
+    """data/signals.json: this build's live ECR, trending adds and Sleeper news state (not committed;
+    the ledger step reads it)."""
     s = signals or {}
-    if not (s.get("ecr") or s.get("trending")):
+    if not (s.get("ecr") or s.get("trending") or s.get("news")):
         return
-    keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at")
+    keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at", "news", "news_fetched_at")
     path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 
