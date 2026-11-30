@@ -8,11 +8,18 @@ lineup rule, or two views can disagree about who starts (reports/lineup_status_i
 The slots always come from the league (`starting_slots(league["roster_positions"])`); nothing here
 knows this league's lineup. Only Sleeper's slot codes are listed (SLOT_ELIGIBLE).
 
-    slots = lineup.starting_slots(league["roster_positions"])
-    ids = lineup.best_lineup(slots, players, value={id: points})          # [id or None per slot]
-    ids = lineup.best_lineup(slots, players, value=score, fixed={0: "a"}, exclude={"b"})
-    total, rows = lineup.lineup_points(slots, players, value, replacement={"RB": 6.1})
-    picks = lineup.pick(slots, positions, values)                         # the fast core: indices
+    import lineup as LU                                                   # see the note on the name below
+    slots = LU.starting_slots(league["roster_positions"])
+    ids = LU.best_lineup(slots, players, value={id: points})              # [id or None per slot]
+    ids = LU.best_lineup(slots, players, value=score, fixed={0: "a"}, exclude={"b"})
+    total, rows = LU.lineup_points(slots, players, value, replacement={"RB": 6.1})
+    picks = LU.pick(slots, positions, values)                             # the fast core: indices
+    total, picks = LU.pick_total(slots, positions, values, floors=floors)  # hot loops: no ids, no dicts
+
+Import it as `LU`, never as `lineup`: functions all over scripts/ already have a local or a
+parameter called `lineup` (model._swap_plan, future.best_lineup, suggestions.week_lineup, ...),
+and there the bare module name is the local list. Nothing in scripts/ binds `LU`
+(tests/test_lineup.py checks).
 
 The rule ("best"):
 1. as many slots filled as the players allow;
@@ -104,10 +111,12 @@ def pick(slots, positions, values, replacement: dict | None = None, floors=None)
     """The best lineup as candidate indices: [index into positions/values, or -1, per slot].
 
     positions[i] and values[i] (two lists) describe candidate i; every candidate may start (drop
-    the ones who may not before calling). replacement {pos: points}: any slot can instead take a waiver
-    pickup worth the best replacement level among its positions, so a candidate starts only when
-    he is worth at least that; such a slot reads -1 and is worth slot_floors(...)[slot]
-    (`floors`: that list, when the caller already has it).
+    the ones who may not before calling) and is a different player (there are no ids here, so a
+    player passed twice is two candidates; best_lineup and lineup_points drop the repeat).
+    replacement {pos: points}: any slot can instead take a waiver pickup worth the best
+    replacement level among its positions, so a candidate starts only when he is worth at least
+    that; such a slot reads -1 and is worth slot_floors(...)[slot] (`floors`: that list, when the
+    caller already has it).
     This is the function to call in a hot loop (league odds, trade values)."""
     order, elig, nested = _plan(tuple(slots))
     if floors is None and replacement:
@@ -205,38 +214,51 @@ def _ids(players, key) -> list:
     return [p["id"] if isinstance(p, dict) else p for p in players]
 
 
+def _fixed(fixed) -> dict:
+    """`fixed` with whole-number slot indices. A key that came back from JSON as text ("0")
+    counts as that index; a key that isn't a slot index is no lock and is ignored."""
+    out = {}
+    for j, pid in (fixed or {}).items():
+        if isinstance(j, str) and j.strip().isdigit():
+            j = int(j)
+        if isinstance(j, int):
+            out[j] = pid
+    return out
+
+
 def _candidates(slots, players, value, fixed, exclude, pos, key, above):
     """(free slot indices, candidate ids, positions, values, {fixed id: value}) once fixed slots,
-    excluded players and players not worth starting are taken out."""
+    excluded players and players not worth starting are taken out. A player listed twice counts
+    once, as first listed: nobody starts in two slots."""
     players = list(players)
     ids = _ids(players, key)
     # value and pos: a {id: x} mapping or a function of the player; pos defaults to player["pos"].
     if callable(value):
-        get_v = lambda p, pid: value(p)  # noqa: E731
+        vals = [value(p) or 0.0 for p in players]
     else:
-        get_v = lambda p, pid: value.get(pid)  # noqa: E731
+        get = value.get
+        vals = [get(i) or 0.0 for i in ids]
+    held = set(fixed.values()) if fixed else ()
+    gone = set(exclude) if exclude else ()
+    keep, held_val = range(len(ids)), {}
+    if held or gone or above is not None or len(set(ids)) != len(ids):
+        keep, seen = [], set()
+        for k, pid in enumerate(ids):
+            if pid in seen:
+                continue
+            seen.add(pid)
+            if pid in held:
+                held_val[pid] = vals[k]
+            elif pid not in gone and (above is None or vals[k] > above):
+                keep.append(k)
     if pos is None:
-        get_p = lambda p, pid: p["pos"]  # noqa: E731
+        c_pos = [players[k]["pos"] for k in keep]
     elif callable(pos):
-        get_p = lambda p, pid: pos(p)  # noqa: E731
+        c_pos = [pos(players[k]) for k in keep]
     else:
-        get_p = lambda p, pid: pos.get(pid)  # noqa: E731
-    fixed = fixed or {}
-    held = set(fixed.values())
-    gone = set(exclude or ())
-    c_ids, c_pos, c_val, held_val = [], [], [], {}
-    for p, pid in zip(players, ids):
-        v = get_v(p, pid) or 0.0
-        if pid in held:
-            held_val[pid] = v
-            continue
-        if pid in gone or (above is not None and v <= above):
-            continue
-        c_ids.append(pid)
-        c_pos.append(get_p(p, pid))
-        c_val.append(v)
-    free = [j for j in range(len(slots)) if j not in fixed]
-    return free, c_ids, c_pos, c_val, held_val
+        c_pos = [pos.get(ids[k]) for k in keep]
+    free = [j for j in range(len(slots)) if j not in fixed] if fixed else range(len(slots))
+    return free, [ids[k] for k in keep], c_pos, [vals[k] for k in keep], held_val
 
 
 def best_lineup(slots, players, value, fixed: dict | None = None, exclude=None, *,
@@ -247,17 +269,19 @@ def best_lineup(slots, players, value, fixed: dict | None = None, exclude=None, 
              "id" and "pos" by default, or ids with `pos` given as {id: pos}.
     value    {id: points} or a function of the player. A missing value counts 0.
     fixed    {slot index: id} locked in place (a starter whose game has kicked off). He keeps the
-             slot whether or not he is in `players` or eligible, and plays nowhere else.
+             slot whether or not he is in `players` or eligible, and plays nowhere else. An index
+             read back from JSON as text ("5") is honoured.
     exclude  ids that must not start (a locked bench player, a late swap's backup).
     pos, key readers for other shapes: {id: pos} or a function of the player; key(player) -> id.
     above    start only players worth more than this (0: an empty slot beats a zero)."""
     slots = list(slots)
+    fixed = _fixed(fixed)
     free, ids, c_pos, c_val, _ = _candidates(slots, players, value, fixed, exclude, pos, key, above)
     out = [None] * len(slots)
-    for j, pid in (fixed or {}).items():
+    for j, pid in fixed.items():
         if 0 <= j < len(slots):
             out[j] = pid
-    for j, i in zip(free, pick([slots[j] for j in free], c_pos, c_val)):
+    for j, i in zip(free, pick([slots[j] for j in free] if fixed else slots, c_pos, c_val)):
         if i >= 0:
             out[j] = ids[i]
     return out
@@ -267,32 +291,60 @@ def lineup_points(slots, players, value, fixed: dict | None = None, exclude=None
                   pos=None, key=None, above: float | None = None,
                   replacement: dict | None = None) -> tuple[float, list[tuple]]:
     """(total, [(slot, id or None, points)] per slot) for the best lineup, as best_lineup.
+    The total is added in seating order (fill_order), as the fills it replaces add it.
     replacement {pos: points}: a slot is worth at least a waiver pickup at replacement level, and
     a player starts only when he is worth at least that (the slot then reads id None with the
     replacement's points). A fixed player counts his own value."""
     slots = list(slots)
+    fixed = _fixed(fixed)
     free, ids, c_pos, c_val, held = _candidates(slots, players, value, fixed, exclude, pos, key, above)
-    sub = [slots[j] for j in free]
-    floors = slot_floors(sub, replacement)
+    sub = [slots[j] for j in free] if fixed else slots
+    floors = slot_floors(sub, replacement) if replacement else None
     rows: list = [(s, None, 0.0) for s in slots]
-    for j, pid in (fixed or {}).items():
+    for j, pid in fixed.items():
         if 0 <= j < len(slots):
             rows[j] = (slots[j], pid, held.get(pid, 0.0))
-    for k, (j, i) in enumerate(zip(free, pick(sub, c_pos, c_val, floors=floors if replacement else None))):
-        rows[j] = (slots[j], ids[i], c_val[i]) if i >= 0 else (slots[j], None, floors[k])
-    return sum(r[2] for r in rows), rows
+    for k, (j, i) in enumerate(zip(free, pick(sub, c_pos, c_val, floors=floors))):
+        if i >= 0:
+            rows[j] = (slots[j], ids[i], c_val[i])
+        elif floors:
+            rows[j] = (slots[j], None, floors[k])
+    return _total(slots, [r[2] for r in rows]), rows
+
+
+def pick_total(slots, positions, values, replacement: dict | None = None, floors=None) -> tuple[float, list[int]]:
+    """(the best lineup's points, pick(...)'s indices) from parallel positions/values: the
+    hot-loop form of lineup_points (waiver impact, trade values). Candidates must already be the
+    ones worth starting. `floors`: slot_floors(slots, replacement), when the caller keeps it; a
+    slot left to a waiver pickup counts its floor.
+    The points are added slot by slot in seating order. The fills this module replaces add them
+    that way, and float addition depends on the order (so does the built-in sum, which
+    compensates): a migrated total stays the same number to the last bit."""
+    order, elig, nested = _plan(tuple(slots))
+    if floors is None and replacement:
+        floors = slot_floors(slots, replacement)
+    picks = (_pick_nested if nested else _pick_general)(order, elig, positions, values, floors)
+    total = 0.0
+    for j in order:
+        i = picks[j]
+        if i >= 0:
+            total += values[i]
+        elif floors is not None:
+            total += floors[j]
+    return total, picks
 
 
 def best_total(slots, positions, values, replacement: dict | None = None, floors=None) -> float:
-    """The best lineup's points from parallel positions/values (the hot-loop form of
-    lineup_points: trade values). Candidates must already be the ones worth starting.
-    `floors`: slot_floors(slots, replacement), when the caller keeps it."""
-    if floors is None and replacement:
-        floors = slot_floors(slots, replacement)
-    picks = pick(slots, positions, values, floors=floors)
-    if floors is None:
-        return sum(values[i] for i in picks if i >= 0)
-    return sum(values[i] if i >= 0 else floors[j] for j, i in enumerate(picks))
+    """pick_total's points alone."""
+    return pick_total(slots, positions, values, replacement, floors)[0]
+
+
+def _total(slots, points) -> float:
+    """Points per slot, added in seating order (see pick_total)."""
+    total = 0.0
+    for j in _plan(tuple(slots))[0]:
+        total += points[j]
+    return total
 
 
 def feasible(positions, slots) -> bool:

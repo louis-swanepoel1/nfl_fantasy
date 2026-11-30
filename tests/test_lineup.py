@@ -8,7 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
+# The one way to import it (scripts/lineup.py says why): `lineup` is a local in many callers.
 import lineup as LU  # noqa: E402
+import test_status as TS  # noqa: E402  (the checks on the alias and the migration map)
 
 LEAGUE = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF", "BN", "BN", "BN", "BN", "IR"]
 SLOTS = LU.starting_slots(LEAGUE)
@@ -164,6 +166,31 @@ class BestLineup(unittest.TestCase):
         # Fixed where he isn't eligible (Sleeper locked him there): kept as is.
         self.assertEqual(LU.best_lineup(["RB", "WR"], r, value, fixed={0: "wr1"}), ["wr1", "wr2"])
 
+    def test_fixed_slot_index_read_back_from_json(self):
+        """A lock that went through JSON has text keys ({"5": id}). It is the same lock."""
+        r = self.roster()
+        want = LU.best_lineup(SLOTS, r, value, fixed={5: "rb3", 0: "qb2"})
+        self.assertEqual(LU.best_lineup(SLOTS, r, value, fixed={"5": "rb3", "0": "qb2"}), want)
+        self.assertEqual(LU.best_lineup(SLOTS, r, value, fixed={"5": "rb3", 0: "qb2"}), want)   # mixed keys
+        self.assertEqual(LU.lineup_points(SLOTS, r, value, fixed={"5": "rb3", "0": "qb2"}),
+                         LU.lineup_points(SLOTS, r, value, fixed={5: "rb3", 0: "qb2"}))
+        # A key that isn't a slot index is no lock.
+        self.assertEqual(LU.best_lineup(SLOTS, r, value, fixed={"FLEX": "rb3", None: "qb2"}),
+                         LU.best_lineup(SLOTS, r, value))
+
+    def test_a_player_listed_twice_starts_once(self):
+        r = [P("a", "RB", 9.0), P("b", "RB", 12.0), P("c", "WR", 3.0)]
+        twice = r + [r[1]] + [P("b", "RB", 30.0)]            # the first listing counts
+        self.assertEqual(LU.best_lineup(["RB", "FLEX"], twice, value), ["b", "a"])
+        self.assertEqual(LU.best_lineup(["RB", "FLEX", "FLEX"], twice, value), ["b", "a", "c"])
+        self.assertEqual(LU.best_lineup(["WRRB_FLEX", "REC_FLEX"], twice, value), ["b", "c"])   # general path
+        self.assertEqual(LU.best_lineup(["RB", "FLEX"], ["a", "b", "b"], {"a": 9.0, "b": 12.0},
+                                        pos={"a": "RB", "b": "RB"}), ["b", "a"])
+        total, rows = LU.lineup_points(["RB", "FLEX", "FLEX"], twice, value)
+        self.assertEqual((total, [x[1] for x in rows]), (24.0, ["b", "a", "c"]))
+        # Fixed in one slot and listed twice: still nowhere else.
+        self.assertEqual(LU.best_lineup(["RB", "FLEX", "FLEX"], twice, value, fixed={2: "b"}), ["a", "c", "b"])
+
     def test_exclude_never_starts(self):
         r = self.roster()
         ids = LU.best_lineup(SLOTS, r, value, exclude={"wr1", "qb1", "d2"})
@@ -312,6 +339,36 @@ class Points(unittest.TestCase):
     def test_pick_returns_candidate_indices(self):
         self.assertEqual(LU.pick(["RB", "FLEX", "QB"], ["WR", "RB", "RB"], [9.0, 5.0, 7.0]), [2, 0, -1])
 
+    def test_pick_total_is_the_hot_loop_form_of_lineup_points(self):
+        rng = random.Random(21)
+        for _ in range(200):
+            slots, players = random_case(rng, max_slots=7, max_players=9)
+            pos, vals = [p["pos"] for p in players], [p["v"] for p in players]
+            for repl in (None, self.REPL):
+                total, picks = LU.pick_total(slots, pos, vals, repl)
+                self.assertEqual(picks, LU.pick(slots, pos, vals, repl))
+                want, rows = LU.lineup_points(slots, players, value, replacement=repl)
+                self.assertEqual(total, want)                      # the same float, not just close
+                self.assertEqual([players[i]["id"] if i >= 0 else None for i in picks], [r[1] for r in rows])
+                self.assertEqual(LU.best_total(slots, pos, vals, repl), total)
+        floors = LU.slot_floors(["RB", "FLEX"], self.REPL)
+        self.assertEqual(LU.pick_total(["RB", "FLEX"], ["RB"], [9.0], floors=floors), (9.0 + floors[1], [0, -1]))
+
+    def test_totals_are_added_in_seating_order(self):
+        """The fills this module replaces add a lineup's points slot by slot in seating order, and
+        float addition depends on the order: 5.9 + 10.7 + 8.7 is 25.3 that way and
+        25.299999999999997 in slot order (or with the built-in sum). A migrated total must be
+        the same number, so that a no-change check can ask for exact equality."""
+        slots, pos, vals = ["FLEX", "RB", "WR"], ["RB", "WR", "TE"], [5.9, 10.7, 8.7]
+        self.assertEqual(LU.fill_order(slots), [1, 2, 0])
+        self.assertEqual(LU.pick(slots, pos, vals), [2, 0, 1])
+        self.assertEqual((5.9 + 10.7) + 8.7, 25.3)
+        self.assertNotEqual((8.7 + 5.9) + 10.7, 25.3)
+        players = [P(f"p{i}", ps, v) for i, (ps, v) in enumerate(zip(pos, vals))]
+        self.assertEqual(LU.pick_total(slots, pos, vals)[0], 25.3)
+        self.assertEqual(LU.best_total(slots, pos, vals), 25.3)
+        self.assertEqual(LU.lineup_points(slots, players, value)[0], 25.3)
+
     def test_feasible(self):
         self.assertTrue(LU.feasible(["RB", "RB", "WR"], ["RB", "WR", "FLEX"]))
         self.assertFalse(LU.feasible(["RB", "RB", "RB"], ["RB", "WR", "FLEX"]))
@@ -323,6 +380,22 @@ class Points(unittest.TestCase):
         r = [P("a", "RB", 5.0), P("b", "RB", 9.0), P("c", "WR", 1.0)]
         ids = LU.best_lineup(["RB"], r, value)
         self.assertEqual([p["id"] for p in LU.bench(r, ids)], ["a", "c"])
+
+
+class Convention(unittest.TestCase):
+    """The module is imported as LU everywhere: `lineup` is a local list or a parameter in
+    model._swap_plan, future.best_lineup, suggestions.week_lineup and others, where
+    `lineup.can_start(...)` raises AttributeError or UnboundLocalError."""
+
+    def test_the_alias_is_bound_nowhere_in_scripts(self):
+        self.assertEqual(TS.bindings("LU", "lineup"), [])
+
+    def test_the_alias_works_beside_a_local_called_lineup(self):
+        lineup = [("RB", "a")]                            # as in model._swap_plan(lineup, ...)
+        self.assertTrue(LU.can_start("RB", lineup[0][0]))
+
+    def test_the_migration_map_calls_the_module_by_its_alias(self):
+        TS.check_migration_map(self, LU, "lineup", "LU", at_least=25)
 
 
 class TodaysCopies(unittest.TestCase):
@@ -348,8 +421,10 @@ class TodaysCopies(unittest.TestCase):
         return fn
 
     def test_model_fill_with_locks(self):
-        """This week's lineup (model._fill): availability and the K/DEF "keep Sleeper's starter"
-        score stay with the caller; fixed and exclude go straight through."""
+        """This week's lineup (model._fill): availability and the scores (K/DEF and a QB our
+        model has no value for keep Sleeper's starter) stay with the caller; fixed and exclude go
+        straight through. Written as the inventory's row L4, for model.py with or without job
+        2a's _keep_qbs."""
         old = self.legacy("model", "_fill")
         import model
         rng = random.Random(8)
@@ -357,16 +432,25 @@ class TodaysCopies(unittest.TestCase):
             board = [{"id": p["id"], "pos": p["pos"], "exp_pts": rng.choice([p["v"], p["v"], None, 0.0]),
                       "bye": rng.random() < 0.1, "on_ir": rng.random() < 0.05,
                       "injury": {"status": rng.choice([None, None, None, "Questionable", "Doubtful", "Out"])},
-                      "matrix": {"x": 1}} for p in players]
+                      "matrix": None if p["pos"] == "QB" and rng.random() < 0.4 else {"x": 1}} for p in players]
             current = {p["id"] for p in board if rng.random() < 0.5}
             fixed, exclude = {}, set()
             if board and rng.random() < 0.5:
                 q = rng.choice(board)
                 fixed[rng.choice(LU.slots_for(q["pos"], SLOTS))] = q["id"]
                 exclude = {p["id"] for p in board if rng.random() < 0.15} - {q["id"]}
-            pool = [p for p in board if model._available(p)]
-            new = LU.best_lineup(SLOTS, pool, lambda p: model._score(p, current), fixed=fixed, exclude=exclude)
+            pool = [p for p in board if model._available(p) and p["id"] not in exclude and p["id"] not in fixed.values()]
+            if hasattr(model, "_keep_qbs"):
+                keep = model._keep_qbs(pool, current)
+                new = LU.best_lineup(SLOTS, pool, lambda p: model._score(p, current, keep), fixed=fixed)
+            else:
+                new = LU.best_lineup(SLOTS, pool, lambda p: model._score(p, current), fixed=fixed)
             self.assertEqual(old(board, SLOTS, current, fixed=fixed, exclude=exclude), list(zip(SLOTS, new)))
+            # exclude= does the same as leaving them out of the pool.
+            wide = [p for p in board if model._available(p)]
+            if not hasattr(model, "_keep_qbs"):
+                self.assertEqual(LU.best_lineup(SLOTS, wide, lambda p: model._score(p, current), fixed=fixed,
+                                                exclude=exclude), new)
 
     def test_trade_tools_named_lineup(self):
         """trade_tools.lineup_assign breaks ties by id and lists slots in seating order."""
@@ -378,7 +462,7 @@ class TodaysCopies(unittest.TestCase):
                 p["v"] = 7.0                                   # ties
             total, rows = old([(p["id"], p["pos"], p["v"]) for p in players], slots, Points.REPL)
             new_total, new_rows = LU.lineup_points(slots, players, value, replacement=Points.REPL)
-            self.assertAlmostEqual(total, new_total, places=9)
+            self.assertEqual(total, new_total)                 # the same float: added in the same order
             self.assertEqual(rows, [new_rows[j] for j in LU.fill_order(slots)])
 
     def test_bid_value(self):
@@ -386,9 +470,12 @@ class TodaysCopies(unittest.TestCase):
         for players in self.cases(1):
             pts = {p["id"]: p["v"] for p in players}
             total, assign = old(players, SLOTS, pts)
-            ids = LU.best_lineup(SLOTS, players, pts, above=0)
-            self.assertEqual([assign[i] for i in range(len(SLOTS))], ids)
-            self.assertAlmostEqual(total, sum(pts[i] for i in ids if i), places=9)
+            # The hot-loop form (34,800 calls a board): the inventory's row L6.
+            good = [p for p in players if (pts.get(p["id"]) or 0) > 0]
+            new_total, picks = LU.pick_total(SLOTS, [p["pos"] for p in good], [pts[p["id"]] for p in good])
+            self.assertEqual(assign, {j: good[i]["id"] if i >= 0 else None for j, i in enumerate(picks)})
+            self.assertEqual(total, new_total)                 # the same float
+            self.assertEqual([assign[j] for j in range(len(SLOTS))], LU.best_lineup(SLOTS, players, pts, above=0))
 
     def test_future(self):
         old = self.legacy("future", "best_lineup")
@@ -422,7 +509,7 @@ class TodaysCopies(unittest.TestCase):
             players = [p for p in players if p["pos"] not in ("K", "DEF")]
             cands = [(p["pos"], p["v"]) for p in players]
             new = LU.best_total(slots, [p["pos"] for p in players], [p["v"] for p in players], floors=floors)
-            self.assertAlmostEqual(old(cands, slots, repl), new, places=9)
+            self.assertEqual(old(cands, slots, repl), new)     # the same float
 
     def test_league_sim_selection(self):
         """league_sim.best_lineup with its moments stubbed to the value: the same starters."""
