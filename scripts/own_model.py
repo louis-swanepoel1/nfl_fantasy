@@ -304,12 +304,25 @@ class History:
             return []
         return self.games[gsis][:bisect.bisect_left(ks, (season, week))]
 
+    def played(self, team: str, season: int, week: int) -> bool:
+        """True when the team's (season, week) game has stats: a scheduled game without them
+        (unplayed, or not yet published) is no game at all for windows and missed games."""
+        return bool(self.team_week.get((team, season, week), {}).get("played"))
+
+    def news_week(self, team: str | None, season: int, week: int) -> int:
+        """The week a row's news is read as of: the team's first game after its last one with
+        stats (the game it plays next), never later than `week`. A row built ahead of an unplayed
+        week reads the same absence as that week's row."""
+        tg = self.team_games.get((team, season), []) if team else []
+        last = max((w for w in tg if w < week and self.played(team, season, w)), default=0)
+        return min(next((w for w in tg if w > last), week), week)
+
     def team_recent(self, team: str, season: int, week: int, n: int = 4) -> dict:
         """Team RB carries and RB/WR/TE targets a game over its last n games this season
         (last season's when it has none yet)."""
         for s in (season, season - 1):
             weeks = [w for w in self.team_games.get((team, s), []) if (s < season or w < week)
-                     and self.team_week.get((team, s, w), {}).get("played")]
+                     and self.played(team, s, w)]
             if weeks:
                 ws = weeks[-n:]
                 return {k: statistics.mean(self.team_week[(team, s, w)].get(k, 0.0) for w in ws)
@@ -342,9 +355,11 @@ class History:
         in its last n games before (season, week): his first start for them (CLAUDE.md "Held")."""
         if not qb:
             return 0.0
-        weeks = [(season, w) for w in self.team_games.get((team, season), []) if w < week]
+        weeks = [(season, w) for w in self.team_games.get((team, season), []) if w < week
+                 and self.played(team, season, w)]
         if len(weeks) < n:
-            weeks = [(season - 1, w) for w in self.team_games.get((team, season - 1), [])] + weeks
+            weeks = [(season - 1, w) for w in self.team_games.get((team, season - 1), [])
+                     if self.played(team, season - 1, w)] + weeks
         recent = weeks[-n:]
         if not recent:
             return 0.0
@@ -364,7 +379,7 @@ class History:
         `week` (last season's when it has none yet), as (season, week)."""
         for s in (season, season - 1):
             weeks = [w for w in self.team_games.get((team, s), []) if (s < season or w < week)
-                     and self.team_week.get((team, s, w), {}).get("played")]
+                     and self.played(team, s, w)]
             if weeks:
                 return [(s, w) for w in weeks[-n:]]
         return []
@@ -487,10 +502,12 @@ class History:
         last = [g for _, g in past]
         l2 = last[-2:]
         l6, l8 = last[-6:], last[-8:]
-        # Games missed in a row: his team's games this season after his last one.
+        # Games missed in a row: his team's games this season after his last one. Only a game
+        # the team has stats for counts: a scheduled game not yet played (next week's rows are
+        # built while this week is unplayed) or not yet published is not a game he missed.
         tgames = self.team_games.get((team, season), []) if team else []
         last_wk = max((w for (s, w), _ in past if s == season), default=0)
-        miss = sum(1 for w in tgames if last_wk < w < week)
+        miss = sum(1 for w in tgames if last_wk < w < week and self.played(team, season, w))
         dy = self.draft.get(gsis) if gsis else None
         pick = dy[1] if dy and dy[1] else 260
         out = {
@@ -932,7 +949,9 @@ def add_news(rows: list[dict], hist: "History | None", gsis_of=None) -> int:
             r.update(dict.fromkeys(_NEWS))
             continue
         back = _num(r.get("om_back")) == 1.0
-        f = src.features(gsis_of(r), r["season"], r["week"], _num(r.get("om_miss")), back,
+        # as of the game his team plays next (History.news_week): weeks not yet played add nothing
+        wk = hist.news_week(r.get("team"), r["season"], r["week"]) if hasattr(hist, "news_week") else r["week"]
+        f = src.features(gsis_of(r), r["season"], wk, _num(r.get("om_miss")), back,
                          cur=(r.get("status"), r.get("practice"))) if back else {}
         r.update(NW.inputs(f, back, _num(r.get("om_shr"))))
         n += r["nw_r_inj"] == 1.0
@@ -1472,7 +1491,11 @@ class OwnModels:
 
 
 def mean_of(v: float, contrib: list[dict]) -> float:
-    """A prediction without its median offset (the QB layer's multiplier kept)."""
+    """A prediction without its median offset (the QB layer's multiplier kept). A QB who isn't the
+    expected starter is valued at his backup share of a full game (qb_backup), which replaces the
+    model's value, so the offset and layer before it played no part: his value is his mean."""
+    if any(c["factor"] == "qb_backup" for c in contrib):
+        return max(v, 0.0)
     mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0) or 1.0
     calib = sum(c["points"] for c in contrib if c["factor"] == "calib")
     return max((v / mult - calib) * mult, 0.0)

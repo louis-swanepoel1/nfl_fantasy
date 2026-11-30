@@ -42,7 +42,11 @@ PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_
                "range", "suggested", "slot", "adjustments",
                # Benchmarks published beside ours (scorecard, 1 Dec 2026: Sleeper's projection file is
                # edited after kickoff, so the number shown before the game is kept here), and the mean.
-               "sleeper_pts", "own_pts", "mean_pts")
+               "sleeper_pts", "own_pts", "mean_pts",
+               # The "Why X pts" table (intercept + each factor's points = healthy_pts), frozen with the
+               # number it explains: a later build may run another model (review, 30 Nov 2026).
+               "matrix")
+MATRIX_KEYS = ("intercept", "factors")   # what the board's player card reads from p["matrix"]
 
 
 def _ts(s: str | None) -> datetime | None:
@@ -67,6 +71,8 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
         if prev and prev.get("frozen"):
             continue
         entry = {k: p.get(k) for k in PLAYER_KEYS}
+        if entry["matrix"]:
+            entry["matrix"] = {k: entry["matrix"].get(k) for k in MATRIX_KEYS}
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
         entry["published_at"] = board.get("generated_at")
         # Frozen once his game has started: later builds can't rewrite history.

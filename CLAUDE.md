@@ -73,6 +73,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.
   - Sums use the mean (`mean_pts`): team totals, win %, ranges, league odds.
+  - League odds pick each team's best lineup on the raw chance of playing (an Out player counts half in later weeks). The learned share of ruled-out starters that managers still start (`lineup_dnp_factor`) applies only to lineups set in Sleeper before kickoff. A starter whose game has kicked off is locked: points so far plus the unplayed share of his range by the clock, nothing more if he's ruled out; points already scored count whether or not he has a projection.
 - **Value** = chance of playing × value if he plays.
   - The chance of playing is learned from 2020+ injury reports, depth charts and practice.
   - Once a player is confirmed active, use his healthy value.
@@ -90,14 +91,18 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
    - It counts fully when that teammate is out again this week (RB, WR).
    - A teammate traded or released this season is gone for good and counts as out, so games his absence inflated count fully (`model.out_now_from_statuses`).
+   - **Missed games:** only team games with published stats count as missed. A scheduled game that is unplayed or not yet published neither makes a player a returner nor feeds his injury-news inputs (`own_model.History.played`/`news_week`). Next week's rows are built while this week is unplayed, so before this rule everyone looked like a returner (code review, 30 Nov 2026).
 4. **Injuries.** Rank on value × chance of playing, and show both. Add a re-aggravation note for back and soft-tissue injuries.
 5. **Late swap.** For each questionable starter, show his kickoff against the first lock and a later-game replacement.
+   - Swaps are planned within locks (a locked player never moves), latest kickoff first. Each adopted swap fixes its player and reserves its backup; no backup is named twice and a questionable player is never a backup. A rearrangement is adopted only when it costs 1 projected point or less (each swap).
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Show when each source was refreshed and link each player's news.
 8. **Waivers.**
    - Rank by rest-of-season points over the player I'd drop, with Weeks 15–17 counting 1.5×.
    - Pair every add with a drop.
    - A second K or DEF is a spare. It's worth only what it adds over the kept one each week, so it can be dropped for a player.
+   - **K/DEF streams** only when the claim lands before his game kicks off (`waivers.helps_this_week`) and my slot isn't locked. A K/DEF who can't play for me this week is a switch valued from the first week he can, against mine over the same weeks, and claimed at the first run after my K/DEF's game. My K/DEF and free agents are valued the same way (`waivers.kdef_ros_live`).
+   - A one-week stream may only drop a **bench** player worth no more than the best free agent still on waivers at his position (the whole pool); with no pool there, no stream drop.
    - Bids follow the player's worth to my lineup (starter now / soon / future / bench) and are capped at my FAAB.
    - **Each move is a decision** (`scripts/stakes.py`): claim now, wait for the run after the dropped player's game, or skip.
      - Options are scored on my goals: playoffs × Δ playoff odds + title × Δ title odds + avoid_last × Δ odds of not finishing last.
@@ -203,7 +208,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000), plus up to ~345 a month for the other teams' boards (8 builds a week, capped at 10 minutes each).
 - **Every league member's board** (`scripts/league_boards.py`): `data/boards/{roster_id}.json` per team and `data/teams.json` (the picker's index); `data/board.json` stays the owner's. League-wide work (data, fits, matrix values, next week, league odds, trade contention, K/DEF models) runs once on a shared `Ctx` (`model.shared`); each team adds only its own lineup, matchup, waivers, trades, keepers, future, wrap part and suggestions (~20 s a team locally).
   - **Owner first (owner, 30 Nov: "I am the one paying and the main user"):** the owner's board is built and written, complete, before any other team's work; other teams are best effort within `OTHER_TEAMS_BUDGET` seconds (0 on team-news builds), a failure or timeout never fails the build, and a team not rebuilt keeps its last good board (`.cache/boards`), marked stale in `teams.json`. Minutes go to the owner: others are rebuilt only on the 04:10 build and Wednesday's 16:10.
-- **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
+- **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. A player's entry also freezes the factor table (intercept and each factor's points) and the mean behind the projection; an older entry without them shows no factor table rather than a later model's. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
   - Each player entry also records `sleeper_pts`, `own_pts`, `mean_pts` and `own_model` (which model published it). `python scripts/grade_ledger.py --git-ref origin/ledger` grades what was published (`reports/scorecard_2026.md`); it needs 3+ weeks before any bias call.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
