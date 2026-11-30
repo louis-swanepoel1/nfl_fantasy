@@ -758,39 +758,89 @@ class Ctx:
         out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
         return out
 
+    def live_values(self, pid: str, team: str | None) -> tuple[dict | None, dict | None, dict | None]:
+        """Our model's values for one player as (this, now, nxt), each None without a row for him:
+          this  what this week's entry shows: the value known before kickoff once his team's game has
+                kicked off (pregame_values; point-in-time or nothing: Strange, Week 12 of 2026, was
+                hurt in the game and ruled out), else today's
+          now   what we know now (matrix_values), for the weeks still to come
+          nxt   our model on next week's game (next_values)"""
+        get = lambda name: getattr(self, name, None) or {}  # noqa: E731
+        now = get("matrix_values").get(pid)
+        locked = team is not None and team in (getattr(self, "locked_teams", None) or ())
+        pre = get("pregame_values").get(pid) if locked else None
+        return pre or now, now or pre, get("next_values").get(pid)
+
     def skill_ros_live(self, prof: dict, pid: str, start: int) -> dict:
         """An RB/WR/TE's rest of season as the board publishes it, the same for a rostered player, a
         free agent and a trade target, so a waiver target and the drop he'd replace (or two sides of a
         trade) are compared like for like (owner, 1 Dec 2026: Sampson for Etienne came from a free
         agent valued by the volume model's weeks x k against a rostered back valued on our own model's
         next week).
-          this week   our model's mean (matrix_values; the volume model x k without one)
-          next week   our model on that week's game (next_values: its lines are out a week ahead)
+          this week   our model's mean, as known before kickoff once his game has kicked off
+                      (live_values; the volume model without a row for him)
+          next week   our model on that week's game (next_values: its lines are out a week ahead).
+                      Without it (he's missing from next_values, or a fast build with no full build's
+                      copy to reuse) the tested stand-in for a week we can't run, later_value(None,
+                      neutral, this week's level): never the volume model's week x k, the method
+                      later_weeks.py found worst (code review 30 Nov 2026, BM-5 / INF-7)
           later weeks (next week + our model on a neutral game) / 2, held flat; byes stay empty
                       (scripts/later_weeks.py, reports/research_later_weeks.md: +0.91% vs the volume
                       model's weeks x k, z 6.3, all six seasons 2021-26)
-        Without our model (no matrix, a fast build) the volume model's weeks stand, as before."""
+        Without any value from our model (no matrix) the volume model's weeks stand, as before."""
         import later_weeks as LW
         from matrix import scale
-        m = (getattr(self, "matrix_values", None) or {}).get(pid)
-        nv = (getattr(self, "next_values", None) or {}).get(pid)
+        this, m, nv = self.live_values(pid, prof.get("team"))
         mean = lambda x: x.get("mean", x["healthy"])  # noqa: E731
         k = scale(m["base"], mean(m)) if m else 1.0
         ros = self.skill_ros(prof, start, k)
         if not m and not nv:
             return ros
         weekly = dict(ros["weekly"])
-        if m and weekly.get(start) is not None:
-            weekly[start] = round(mean(m), 1)
+        if this and weekly.get(start) is not None:
+            weekly[start] = round(mean(this), 1)
         next_v = mean(nv) if nv else None
-        if next_v is not None and weekly.get(start + 1) is not None:
-            weekly[start + 1] = round(next_v, 1)
-        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=m.get("neutral") if m else None,
-                           level_v=mean(m) if m else None)
+        neutral, level = (m.get("neutral"), mean(m)) if m else (None, None)
+        if weekly.get(start + 1) is not None:
+            v1 = next_v if next_v is not None else LW.later_value(None, neutral, level)
+            weekly[start + 1] = round(v1, 1)
+        weekly = LW.weekly(weekly, start, next_v=next_v, neutral_v=neutral, level_v=level)
         out = self.ros(weekly)
         out.update(weekly=weekly, next_direct=next_v is not None, later="own_neutral",
                    k=round(k, 3))
         return out
+
+    def ros_live(self, pid: str, sp: dict | None = None, wk: int | None = None) -> dict | None:
+        """ANY player's rest of season as the board publishes it: one method per position, the same
+        for my roster, another team's, a free agent and a trade target (code review 30 Nov 2026,
+        Phase 2: one method per quantity).
+          RB/WR/TE  skill_ros_live
+          QB        qb_ros (our model's next week as the anchor; a QB on his bye has later weeks too)
+          K/DEF     waivers.kdef_ros_live on our K/DEF model's weeks (kdef.py)
+        pid: Sleeper id (a team code for a DEF); sp: his Sleeper record (looked up when left out);
+        wk: the first week (this board's week when left out).
+        Returns {"value", "playoff_avg", "byes", "weekly": {week: points, None on a bye or without a
+        value}, ...}, or None when we have nothing for him (no team, no profile, a QB our model has
+        no row for this week or next)."""
+        sp = self.inp.sleeper_players.get(pid, {}) if sp is None else sp
+        wk = self.inp.week if wk is None else wk
+        pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+        team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+        if pos in SKILL:
+            prof = self.profile(pid, sp)
+            return self.skill_ros_live(prof, pid, wk) if prof else None
+        if pos == "QB":
+            if self.inp.matrix is None or not team:
+                return None
+            this, m, nv = self.live_values(pid, team)
+            return qb_ros(self, self.inp.matrix, self.inp.season, wk, {"id": pid, "team": team}, m, nv, this=this)
+        if pos in ("K", "DEF") and team:
+            import kdef
+            import waivers
+            km, dm = shared(self, "kdef", lambda: (kdef.KickerModel(self), kdef.DefenseModel(self)))
+            base = km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
+            return waivers.kdef_ros_live(self, pid, base["weekly"], wk)
+        return None
 
 
 QB_WEEK_CLIP = (0.75, 1.30)   # a later week's opponent and game move a QB at most this much
@@ -823,25 +873,95 @@ def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[in
     return out
 
 
-def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict, nxt: dict | None = None) -> dict | None:
-    """players[].ros for a QB (other positions get theirs from the volume, K and DEF models)."""
+def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
+    """True for a QB who is ruled out or doubtful this week (qb_context.SOFT_OUT: the report, or
+    Sleeper's live status) but is his team's starter when healthy. Either:
+      (a) with his own status left out he is this week's expected starter (qb_context: the depth
+          chart's first man who isn't ruled out, else the last game's starter), and not only
+          because a man ahead of him is ruled out too (source "injury report": with the starter
+          and his backup both out, the backup passed this test and got a starter's level), or
+      (b) he was the expected starter, and not as an injury fill-in, for the team's last game he
+          wasn't ruled out for (the last qb_context.WINDOW team games): a dated depth chart can drop
+          an injured starter down the order while he is out.
+    A backup who is out is neither: the man ahead of him is (a)'s answer, and a fill-in's starts came
+    from the injury report (b). False without the QB context (no depth charts or play-by-play)."""
+    try:
+        import qb_context as QC
+        qc = QC.context_for(U)
+        key = (season, wk, gsis)
+        if qc.status.get(key) not in QC.SOFT_OUT:
+            return False
+        held = qc.status.pop(key)
+        try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
+            healthy, source = qc._expected_starter(team, season, wk)
+        finally:
+            qc.status[key] = held
+        if healthy == gsis and source != "injury report":
+            return True
+        for s, w in qc.team_history(team, season, wk, QC.WINDOW):
+            if qc.status.get((s, w, gsis)) in QC.SOFT_OUT:
+                continue
+            g, source = qc.expected_starter(team, s, w)
+            return g == gsis and source != "injury report"
+    except Exception:  # noqa: BLE001  (no QB context: his rows stand as they are)
+        pass
+    return False
+
+
+def _qb_backup_row(v: dict | None) -> bool:
+    """Our model's row for a QB who isn't that week's expected starter: the matrix replaced the
+    design's value with his backup share (factor "qb_backup"), or the row carries a ruled-out status."""
+    import qb_context as QC
+    return bool(v) and (any(c.get("factor") == "qb_backup" for c in v.get("factors") or ())
+                        or (v.get("status") or "").split(" (")[0] in QC.SOFT_OUT)
+
+
+def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: dict | None = None,
+           this: dict | None = None) -> dict | None:
+    """players[].ros for ANY QB (mine, another team's, a free agent: Ctx.ros_live); p needs "id" and
+    "team". m: our model's value for him now, nxt: on next week's game, this: the value this week's
+    entry shows (pre-kickoff once his game has kicked off; m when left out).
+      this week   our model's mean; empty on his bye, or when our model has no row for him
+      later weeks qb_weekly: anchored on next week's value, else scaled from this week's level
+    A QB on his bye has no row this week (m None) but still gets later weeks from next week's value
+    (code review 30 Nov 2026, BM-3: he was worth 0 in trades and missing from Future lineups).
+    A starter who is ruled out or doubtful now (qb_out_starter) has a backup's row this week (the
+    matrix gives anyone but the expected starter his backup share, about 1 point), and next week's
+    too while his status is carried into that run. His later weeks are anchored on his healthy
+    starter level instead: the component model's projection of him as the starter (qb_proj
+    as_starter, the full game matrix.qb_avail_factors already uses) in his team's next game. How
+    likely he is to be back is not priced here: the callers discount it as for everyone else
+    (waivers.absent_share: Out half, a reserve list 0). A backup who is out stays a backup.
+    None when there is neither a level nor an anchor."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])
     team = nflverse_team(p.get("team")) if p.get("team") else None
     if not gsis or not team:
         return None
+    mean = lambda x: x.get("mean", x["healthy"])  # noqa: E731
+    byes = {w for w in range(wk, LAST_REG_WEEK + 1) if (team, w) not in ctx.cur.games}
+    anchor = (wk + 1, mean(nxt)) if nxt and wk + 1 <= LAST_REG_WEEK and (wk + 1) not in byes else None
+    if not m and not anchor:
+        return None
     pj = QP.projector_for(U)
-    comp, byes = {}, set()
+    comp = {}
     for w in range(wk, LAST_REG_WEEK + 1):
-        if (team, w) not in ctx.cur.games:
-            byes.add(w)
-            comp[w] = None
-            continue
-        r = pj.project(gsis, team, season, w, as_starter=True)
+        r = None if w in byes else pj.project(gsis, team, season, w, as_starter=True)
         comp[w] = None if not r else r.get("pts")
-    anchor = (wk + 1, nxt.get("mean", nxt["healthy"])) if nxt and (wk + 1) in comp and (wk + 1) not in byes else None
-    weekly = qb_weekly(m.get("mean", m["healthy"]), comp, wk, byes, anchor)
+    # The starter is ruled out: this week's row is a backup's, so it is not the level later weeks
+    # scale from, and next week's is not the anchor while it is a backup's too.
+    healthy_anchor = False
+    if (not anchor or _qb_backup_row(nxt)) and qb_out_starter(U, season, wk, gsis, team):
+        first = next((w for w in sorted(comp) if w > wk and comp[w] is not None), None)
+        if first is not None:
+            anchor, healthy_anchor = (first, comp[first]), True
+    weekly = qb_weekly(mean(m) if m else None, comp, wk, byes, anchor)
+    if wk in comp and wk not in byes and (this or m):   # wk in comp: no week after the fantasy season
+        weekly[wk] = mean(this or m)
     out = ctx.ros(weekly)
+    if healthy_anchor:
+        out["healthy_anchor"] = True   # later weeks: his level as the starter, before availability
+    out["byes"] = sorted(byes)   # a week without a value isn't a bye
     out["weekly"] = {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}
     out["component"] = {w: (None if v is None else round(v, 1)) for w, v in comp.items()}
     return out
@@ -977,6 +1097,53 @@ def shared(ctx: Ctx, key, fn):
     return sh[key]
 
 
+NEXT_CACHE_STALE = timedelta(hours=30)   # full builds run at least daily: an older copy is said on the page
+
+
+def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[str]]:
+    """Our own model run on next week's game, {Sleeper id: values as matrix.live gives them}, and
+    the board warnings that go with it. It costs about as much again as this week's pass (37 s
+    on the cached data, 30 Nov 2026), and a team-news build must finish before kickoff, so:
+      full build  runs it and keeps a copy in the Fetcher's cache (next_values_<season>_<week>.json)
+      fast build  (FAST_BUILD=1) reads the last full build's copy: the same values, so how fast a
+                  build is never changes the model (code review 30 Nov 2026, BM-5 / INF-7)
+    A full build whose run fails reads the copy too. Only with no copy do next week and later
+    weeks stand on this week's level (Ctx.skill_ros_live, qb_weekly), and a warning says so.
+    A replay always runs it and keeps no copy (its statuses are that week's report, not today's)."""
+    import matrix as M
+    live = inp.injury_source == "sleeper"
+    cache_dir = getattr(getattr(inp.matrix, "f", None), "cache_dir", None)
+    path = Path(cache_dir) / f"next_values_{inp.season}_{wk:02d}.json" if live and cache_dir else None
+    notes, why = [], "Fast build"
+    if not (live and os.environ.get("FAST_BUILD") == "1"):
+        try:
+            vals, _ = M.live(inp.matrix, inp.season, wk + 1, inp.sleeper_players if live else None)
+        except Exception as e:  # noqa: BLE001
+            why = f"Next week's projections failed ({type(e).__name__}: {e})"
+        else:
+            if path:
+                try:   # written whole, then moved into place: a fast build never reads half a file
+                    tmp = path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps({"season": inp.season, "week": wk, "saved_at": iso(now), "values": vals},
+                                              separators=(",", ":")))
+                    os.replace(tmp, path)
+                except Exception as e:  # noqa: BLE001
+                    notes.append(f"Next week's projections not kept for the fast builds ({type(e).__name__})")
+            return vals, notes
+    try:
+        kept = json.loads(path.read_text()) if path else None
+        saved = datetime.fromisoformat(kept["saved_at"].replace("Z", "+00:00"))
+        ok = (kept["season"], kept["week"]) == (inp.season, wk) and isinstance(kept["values"], dict)
+    except Exception:  # noqa: BLE001  (no copy, or one we can't read)
+        ok = False
+    if not ok:
+        return {}, [f"{why}: no full build's next-week projections to reuse, so Week {wk + 1} and later "
+                    f"weeks stand on this week's level"]
+    if why != "Fast build" or now - saved > NEXT_CACHE_STALE:
+        notes.append(f"{why}: Week {wk + 1} projections are from the full build of {sast(saved)} SAST")
+    return kept["values"], notes
+
+
 def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
@@ -1108,28 +1275,27 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
     # Next week from our own model run on that week's game (its lines are out a week ahead): the
-    # future view's next week, and the anchor for a QB's later weeks (qb_weekly). Skipped on the
-    # fast team-news builds, which must finish before kickoff.
+    # future view's next week and the anchor for later weeks. A fast team-news build reads the last
+    # full build's copy instead of running it (next_week_values), so the model is the same either way.
     ctx.next_values = {}
-    if inp.matrix is not None and wk < LAST_REG_WEEK and os.environ.get("FAST_BUILD") != "1":
-        try:
-            ctx.next_values, _ = shared(ctx, ("live", wk + 1), lambda: M.live(
-                inp.matrix, inp.season, wk + 1, inp.sleeper_players if inp.injury_source == "sleeper" else None))
-        except Exception as e:  # noqa: BLE001
-            warnings.append(f"Next week's projections unavailable ({type(e).__name__}: {e})")
+    if inp.matrix is not None and wk < LAST_REG_WEEK:
+        ctx.next_values, notes = shared(ctx, ("next", wk), lambda: next_week_values(inp, wk, now_))
+        warnings.extend(notes)
+    ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
     for p in players:
         m_now = ctx.matrix_values.get(p["id"])
         # This week's numbers: before kickoff for a game under way or over; later weeks use what we know now.
         pre = ctx.pregame_values.get(p["id"]) if p["team"] in locked_teams else None
         m = pre or m_now
-        if p["ros"] and p["pos"] in SKILL:
-            # The same rest of season as free agents and trade targets get (Ctx.skill_ros_live).
-            prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
-            if prof:
-                p["ros"] = ctx.skill_ros_live(prof, p["id"], wk)
+        # Rest of season: the one function every roster, free agent and trade target goes through
+        # (Ctx.ros_live). Before the bye `continue`: a QB, K or DEF on his bye has later weeks too.
+        if p["ros"] or (p["pos"] == "QB" and inp.matrix is not None):
+            try:
+                p["ros"] = ctx.ros_live(p["id"], inp.sleeper_players.get(p["id"], {}), wk) or p["ros"]
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"Later weeks unavailable for {p['name']} ({type(e).__name__})")
         if not m or p["bye"]:
             continue
-        m_now = m_now or m
         p["vol_pts"] = p["exp_pts"]
         p["healthy_pts"] = round(m["healthy"], 1)
         p["mean_pts"] = round(m.get("mean", m["healthy"]), 1)   # for sums: team totals, ranges
@@ -1140,21 +1306,6 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if p["ros"] and p["pos"] in ("K", "DEF"):
-            k = M.scale(m_now["base"], m_now.get("mean", m_now["healthy"]))
-            weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
-            p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
-        nv = ctx.next_values.get(p["id"])
-        if nv and p["ros"] and p["pos"] in ("K", "DEF") and (p["ros"].get("weekly") or {}).get(wk + 1) is not None:
-            weekly = dict(p["ros"]["weekly"])          # next week: our model on that week's game
-            weekly[wk + 1] = round(nv.get("mean", nv["healthy"]), 1)
-            p["ros"] = {**ctx.ros(weekly), **{k: v for k, v in p["ros"].items() if k not in ("value", "playoff_avg", "byes")},
-                        "weekly": weekly, "next_direct": True}
-        if p["pos"] == "QB" and inp.matrix is not None:
-            try:
-                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m_now, ctx.next_values.get(p["id"]))
-            except Exception as e:  # noqa: BLE001
-                warnings.append(f"QB later weeks unavailable for {p['name']} ({type(e).__name__})")
         if m["p_play"] < 0.95 and m["p_play"] > 0:
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
@@ -1167,6 +1318,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
             # so today's statuses (a warning says so)
             p["pregame"] = {"source": "recomputed" if (pre or inp.injury_source != "sleeper") else "now"}
+    # A QB our model has no value for while it values others ranks under them (_score): say so.
+    for p in players:
+        if (p["pos"] == "QB" and ctx.matrix_values and not p.get("matrix") and _available(p)
+                and p["team"] not in locked_teams and not any(f["code"] == "unmatched" for f in p["flags"])):
+            p["flags"].append({"code": "no_projection", "level": "medium",
+                               "text": "No projection from our model this week: check him by hand"})
     # The ledger's number, where it holds one published before his kickoff, is what we showed.
     for p in players:
         if p["team"] in locked_teams:
@@ -1577,15 +1734,31 @@ GAME_LENGTH = timedelta(hours=3, minutes=30)   # kickoff to final, for "live" vs
 KDEF_KEEP = 0.5   # a rostered K/DEF must project this much more to bench Sleeper's starter
 
 
-def _score(p: dict, current: set[str]) -> float:
+def _score(p: dict, current: set[str], keep_qbs: set[str] = frozenset()) -> float:
+    """keep_qbs: the QBs without a value from our model who keep Sleeper's order (_keep_qbs)."""
     if p["pos"] in SKILL or (p["pos"] == "QB" and p.get("matrix")):
         return p["exp_pts"] or 0.0
     if p["pos"] in ("K", "DEF"):
         # Two rostered at K or DEF: start the one we project higher; keep Sleeper's
         # starter when they're within KDEF_KEEP points (noise). Adding one is a waiver move (rule 8).
         return 1000.0 + ((p.get("exp_pts") or 0.0) + (KDEF_KEEP if p["id"] in current else 0.0)) / 100
-    # QB without the matrix: keep the Sleeper starter.
-    return 1000.0 + (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
+    # A QB our model has no value for (an ID-map lag, a row that failed): Sleeper's starter first
+    # among them. He ranks under every player we do value (code review 30 Nov 2026, BM-4: he used
+    # to start over a QB projected 21) unless he's one of keep_qbs.
+    order = (1.0 if p["id"] in current else 0.0) + (p.get("exp_pts") or p.get("recent_pts") or 0) / 100
+    return (1000.0 if p["id"] in keep_qbs else -1000.0) + order
+
+
+def _keep_qbs(pool: list[dict], current: set[str]) -> set[str]:
+    """The QBs without a value who still go by "keep Sleeper's starter" (never benched just because
+    we couldn't match him): all of them when our model values no available QB; otherwise only
+    Sleeper's own starter, and only while no QB we do value is a Sleeper starter too."""
+    qbs = [p for p in pool if p["pos"] == "QB"]
+    valued = {p["id"] for p in qbs if p.get("matrix")}
+    blind = {p["id"] for p in qbs} - valued
+    if not valued:
+        return blind
+    return set() if valued & current else blind & current
 
 
 def _fill(players: list[dict], slots: list[str], current: set[str],
@@ -1593,7 +1766,8 @@ def _fill(players: list[dict], slots: list[str], current: set[str],
     fixed = fixed or {}
     pool = [p for p in players if _available(p) and p["id"] not in exclude
             and p["id"] not in fixed.values()]
-    pool.sort(key=lambda p: -_score(p, current))
+    keep = _keep_qbs(pool, current)
+    pool.sort(key=lambda p: -_score(p, current, keep))
     assign: dict[int, str | None] = dict(fixed)
     order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
     used = set(fixed.values())
