@@ -913,7 +913,12 @@ def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
     }
 
 
-PUBLISHED_KEYS = ("exp_pts", "healthy_pts", "mean_pts", "p_play", "vol_pts", "sleeper_pts", "own_pts", "adjustments")
+PUBLISHED_KEYS = ("exp_pts", "healthy_pts", "mean_pts", "p_play", "vol_pts", "sleeper_pts", "own_pts", "adjustments",
+                  "matrix")
+# Made by the model behind the projection. An entry that lacks them (recorded before they were
+# frozen) gets none, rather than this build's model beside the published projection: the "Why"
+# table must add up to healthy_pts, and sums must use the published model's mean.
+MODEL_KEYS = ("mean_pts", "adjustments", "matrix")
 
 
 def use_published(p: dict, entry: dict | None) -> bool:
@@ -925,9 +930,15 @@ def use_published(p: dict, entry: dict | None) -> bool:
     e = ledger.pregame(entry)
     if not e or e.get("exp_pts") is None:
         return False
+    ranked = bool(p.get("matrix"))
     for k in PUBLISHED_KEYS:
         if k in e and (e[k] is not None or k in ("sleeper_pts", "own_pts")):
             p[k] = e[k]
+        elif k in MODEL_KEYS:
+            p.pop(k, None)
+    if ranked and not p.get("matrix"):
+        # Still ranked on the matrix's number (model._score), with no factors to show.
+        p["matrix"] = {"factors": None, "intercept": None}
     if "sleeper_pts" not in e:
         # Not recorded (before 1 Dec 2026): Sleeper's file as served now isn't point-in-time (it
         # strips a player ruled out after the game), so no Sleeper number rather than a wrong one.

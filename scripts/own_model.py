@@ -1472,7 +1472,11 @@ class OwnModels:
 
 
 def mean_of(v: float, contrib: list[dict]) -> float:
-    """A prediction without its median offset (the QB layer's multiplier kept)."""
+    """A prediction without its median offset (the QB layer's multiplier kept). A QB who isn't the
+    expected starter is valued at his backup share of a full game (qb_backup), which replaces the
+    model's value, so the offset and layer before it played no part: his value is his mean."""
+    if any(c["factor"] == "qb_backup" for c in contrib):
+        return max(v, 0.0)
     mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0) or 1.0
     calib = sum(c["points"] for c in contrib if c["factor"] == "calib")
     return max((v / mult - calib) * mult, 0.0)
