@@ -639,6 +639,33 @@ class QBProjector:
         self._prior[key] = out
         return out
 
+    def as_of(self, s: int, w0: int, lines_ahead: int = 1) -> "QBProjector":
+        """A copy that knows only games before (s, w0), for projecting later weeks as the board did at
+        w0 (model.qb_ros; tested rolling origin in scripts/research_qbros.py). Lines are kept for weeks
+        up to w0 + lines_ahead of season s (books post a week ahead); later weeks get neutral lines, as
+        the live schedule has. The league priors and the volume fit for any later week of s are w0's
+        (no data after w0 exists). Calibration uses only earlier seasons, so it is shared."""
+        import copy
+
+        def before(gs, gw):
+            return gs < s or (gs == s and gw < w0)
+        v = copy.copy(self)
+        v.qb = defaultdict(list, {q: [x for x in xs if before(x[0], x[1])] for q, xs in self.qb.items()})
+        v.team_db = {k: x for k, x in self.team_db.items() if before(k[0], k[1])}
+        v.defense = defaultdict(list, {t: [x for x in xs if before(x[0], x[1])] for t, xs in self.defense.items()})
+        v.team_list = defaultdict(list, {t: [x for x in xs if before(x[0], x[1])] for t, xs in self.team_list.items()})
+        v.games = {k: (g if (k[0] != s or k[1] <= w0 + lines_ahead) else (g[0], None, None))
+                   for k, g in self.games.items()}
+        v._prior, v._vol = {}, {}
+        v.__dict__.pop("_by_game", None)
+        v.__dict__.pop("_calproj", None)
+        v._cal = self._cal
+        pr0, vol0 = v.priors(s, w0), v.volume_model(s, w0)
+        for w in range(w0 + 1, 23):
+            v._prior[(s, w)] = pr0
+            v._vol[(s, w)] = vol0
+        return v
+
     def week(self, s: int, w: int) -> dict[str, dict]:
         out = {}
         for (gs, gw, team) in self.games:
