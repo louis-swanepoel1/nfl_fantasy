@@ -180,6 +180,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Those builds take the fast path (`FAST_BUILD=1`: the weekly wrap from the cache): a 4–7.5-minute job. The wrap is rebuilt at most daily until 3 days after the week's last game, then kept.
   - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000).
 - **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
+  - Each player entry also records `sleeper_pts`, `own_pts`, `mean_pts` and `own_model` (which model published it). `python scripts/grade_ledger.py --git-ref origin/ledger` grades what was published (`reports/scorecard_2026.md`); it needs 3+ weeks before any bias call.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
 
