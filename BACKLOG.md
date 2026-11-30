@@ -158,6 +158,13 @@ Broken into tasks:
     - Damped ratios, the component alone and an opponent factor are no better.
     - The level gap: when own_model and the component disagree by 10%+, own_model's ratio averages 1.38, the component's 1.16, and the actual 1.25.
     - RB/WR/TE weeks weren't tested; they come from the volume model.
+- [x] **Test RB/WR/TE later weeks (chief of staff, 1 Dec).** `ros.weekly` beyond next week came from `skill_ros` (the volume model's week × k = `matrix.scale`, 0.5–1.5), never tested. It feeds Future lineups, rest-of-season and trade values, bids and league odds.
+  - **Run 1 Dec 2026** (`reports/research_later_weeks.md`, `scripts/research_later_weeks.py`): rolling origin 2021–26, weeks +2 to +5, 59,606 graded rows, point-in-time (own_model fitted before the origin, `model.Ctx` cut at it, no lines after next week).
+    - The volume model's week-to-week moves hurt: our level held flat beats it scaled by the volume ratio. The live method was the worst that uses our own level.
+    - **Adopted (2-SE): later weeks = (next week's value + our own model on a neutral game) / 2, held flat.** +0.91% vs live (z 6.3, all six seasons, 2026 +0.29%); RB +1.5%, WR +0.6%, TE +0.7%. `scripts/later_weeks.py`, `tests/test_later_weeks.py`.
+    - RB 2026 is −0.85% (z −1.0): watch it.
+    - Challengers under the 0.5% floor: a fitted stack with his season average (+0.29%, z 3.5); week w's own run on estimated lines (+0.06%).
+    - To wire in (chief of staff): `matrix.live` adds `neutral`, `build_board` calls `later_weeks.weekly`, `waivers.py` does the same for free agents, and CLAUDE.md "Rest of season" is updated (hook in the report).
 - [x] **Matchup data (owner, 30 Nov: "Titans give up much more than Jags").** Run 30 Nov 2026 (`reports/research_2026_11_30.md` §1–3):
   - The lines carry the opponent: QB opponent true SD 2.1 → 1.1 points after the lines, 0.6 after our inputs.
   - Play-by-play defensive rates (`scripts/def_rates.py`), allowed-over-projection, multiplicative forms and weaker `qb_proj` shrinkage: 207 tests, best +0.16% (z 1.4). None adopted.
