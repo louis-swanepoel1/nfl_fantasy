@@ -46,6 +46,7 @@ Broken into tasks:
 
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
 - [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league. Agent job running.
+  - **Owner first (owner, 30 Nov):** "My profile must be prioritised in GitHub builds if user count affects whether or not the build finishes. I am the one paying and the main user. For them this is a gift." The owner's board is always built first and complete; other teams are best-effort within a time budget, never fail or delay the build, keep their last good board when skipped, and get fewer builds before the owner does.
 **Order (owner):** do the UI/UX items first, in their own pull request. Do the rest after that, in separate pull requests.
 - [x] **Played players: no stale advice.**
   - Once a player's game has kicked off, no injury chip, suggestion, close call, late swap or "check news" item mentions him. Williams played but still showed "Close call at QB: Williams or Daniels" and "Check news on Williams before his lock".
