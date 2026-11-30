@@ -140,6 +140,9 @@ Broken into tasks:
 | 2026-11-29 | ecr_remove | RB -1.55% (-5.0) / WR -1.31% (-5.7) / TE -0.95% (-3.6) | RB -1.70% (-2.2) / WR -0.50% (-0.9) / TE -1.04% (-1.3) | RB -1.37% (-1.9) / WR -0.67% (-1.1) / TE +0.64% (+0.9) | weeks 10; events z: qb_change -2.87 teammate_out -4.57 returner -1.67 new_team -5.11; late over -2.94 under 0.55 | no |
 | 2026-11-29 | ecr_te_ros_pre | TE -0.28% (-1.4) | TE +0.66% (+1.1) | TE -0.31% (-0.5) | weeks 10; events z: qb_change -0.94 teammate_out -0.56 returner -0.78 new_team 1.15; late over -0.14 under -0.67 | no |
 | 2026-11-30 | news_inj_level | RB +0.08% (+0.7) / WR +0.15% (+2.8) / TE -0.00% (-0.0) | RB +0.12% (+0.5) / WR +0.38% (+2.1) / TE +0.05% (+0.1) | RB +2.45% (+1.9) / WR +1.60% (+2.9) / TE +0.37% (+0.6) | weeks 10; events z: qb_change 1.65 teammate_out 0.74 returner 3.21 new_team 0.82; late over -1.42 under 1.32 | adopt RB,WR,TE |
+| 2026-11-30 | rb_backfield | RB +0.48% (+3.2) | RB +0.71% (+1.5) | RB +0.68% (+3.2) | weeks 10; events z: qb_change 1.62 teammate_out 0.98 returner 1.4 new_team -1.39; late over -0.72 under 0.1 | adopt RB |
+| 2026-11-30 | rb_esh | RB +0.23% (+2.1) | RB +0.29% (+0.9) | RB +0.36% (+2.3) | weeks 10; events z: qb_change 0.6 teammate_out 0.63 returner 1.28 new_team -0.92; late over -0.69 under -1.55 | passes; in rb_backfield (the pair is adopted) |
+| 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
 
 ## 3. Research queue (run weekly)
 - [x] **Test the QB week ratio (owner asked, 30 Nov).** `model.qb_ros` scales a QB's live level by the component model's week-w / this-week ratio. Rolling origin 2021–26: predict weeks 1–5 ahead with the ratio vs flat vs the component model alone, on actual points; also try the same for RB/WR/TE ros. Adopt the best; report the QB level gap (own_model rates Williams 28% over Daniels, the component 13%).
@@ -174,6 +177,11 @@ Broken into tasks:
     - Follow-ups:
       - Sleeper's news fields (status, notes, injury start, practice, depth chart, news time) are now recorded on change in the ledger (`news`). Test them once a season is recorded.
       - What's left of the RB gap is backups (not listed RB1: −2.8%). The only free source of workload news would be text, and none is reachable.
+  - **Run Dec 2026: the backups** (`reports/research_rb_2026_12.md`, `scripts/research_rb.py`):
+    - Decomposition: the backup gap is ranking, not level. Our backups are calibrated in every role (median error ~0, ~50% under); an ex-post offset per role closes 0% (MAE 3.855 → 3.854 vs the matrix's 3.758). Rank correlation 0.552 vs 0.576. Concentrated in change-of-pace backs (47% of the gap), backups to a bell cow (team RB1 share 70%+: 78%) and RB1-Questionable weeks.
+    - Adopted (sound path; full check +0.48%, z 3.2, every season, 2026 +0.71%, backups +0.68%): `om_rb_esh` (experts' share of the backfield) and `om_b_snap_jump` (last game's snap jump, 0 for a returner). RB vs the matrix −1.13% → −0.63% (2026 +2.2%). Worse: new-team backs −1.1% (z −1.4).
+    - Dropped: role offsets and tiers, RB1 status × shares, team/coach RB1 share, volatility, pass-down role and third-down share, separate fits (−1.2%), two-stage (−2.5%), and on top of the pair: opportunity jump, ROS share, rank gaps, RB1's weekly vs ROS rank. K: nothing quick.
+    - RB's `switch_verdict` now fails only on the pooled loss (0.63% > 0.5%; wins or ties in 4 of 6 seasons, 2026 a win). Next: the RB1-Questionable weeks (who actually sits) and new-team backs; a dated text source of workload news would be the lever.
 - [ ] **Defense vs a new QB, by tier** (owner, 28 Nov 2026). The hunch: a defense facing a new starter scores more (picks, sacks), but new QBs come in levels.
   - Example: a highly rated rookie like Fernando Mendoza (an excellent college record, a high pick) should be closer to an established starter than a career backup like a team's second or third option.
   - What exists: `reports/kdef_qb.md` tested opp_new, opp_backup and opp_q flat (no tiers), and none was adopted. `def_components` found sacks follow the QB.

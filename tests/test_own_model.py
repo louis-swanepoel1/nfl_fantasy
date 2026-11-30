@@ -60,6 +60,7 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                                   f"ecr_{kind}_inv": math.exp(-lr), f"ecr_{kind}_na": 0.0})
                     r.update({"ecr_pre_l": lr, "ecr_pre_na": 0.0, "ecr_pre_fade": lr / (1 + w / 4)})
                 rows.append(r)
+    OM.add_backfield(rows)   # the experts' share of each team's backs (from the same ranks)
     return rows
 
 
@@ -699,6 +700,9 @@ class Experiments(unittest.TestCase):
         self.assertTrue(XP.changes_inputs(v))
         with self.assertRaises(ValueError):
             XP.parse_config({"variants": [{"name": "a", "change": {"fit": {"lambda": 3}}}]})
+        b = XP.parse_config({"variants": [{"name": "b", "positions": ["RB"], "target": "backup",
+                                           "change": {"add": ["om_rb_esh"]}}]})[0]
+        self.assertEqual(b["target"], "backup")
 
     @NEEDS_NUMPY
     def test_fit_np_options(self):
@@ -770,6 +774,68 @@ class Experiments(unittest.TestCase):
         self.assertEqual(twice.count("#### Full checks"), 1)
         self.assertLess(twice.index("| alpha"), twice.index("| beta"))
         self.assertLess(twice.index("| beta"), twice.index("## 3."))
+
+
+class Backfield(unittest.TestCase):
+    """RB on our own model (research Dec 2026, reports/research_rb_2026_12.md): the experts' share of
+    the backfield and last game's snap jump, point-in-time; no jump for a returner."""
+
+    def _hist(self, extra=(), snaps_extra=()):
+        pw, sn = [], []
+        for w in range(1, 6):
+            pw += [dict(_stat("rb2", "RB", w, 1, car=4), player_display_name="Back Up")]
+            sn += [{"player": "Back Up", "team": "T0", "week": str(w), "game_type": "REG",
+                    "offense_pct": "0.2" if w < 5 else "0.6"}]          # the jump: week 5
+        pw += list(extra)
+        sn += list(snaps_extra)
+        return OM.History({2026: pw}, _sched(), snaps={2026: sn})
+
+    def test_snap_jump_is_last_game_against_the_three_before(self):
+        f = OM.trend(self._hist(), "rb2", 2026, 6, "RB", "T0", 4.0)
+        self.assertAlmostEqual(f["b_snap_jump"], 0.6 - 0.2)
+        self.assertNotIn("b_snap_jump", OM.trend(self._hist(), "rb2", 2026, 2, "RB", "T0", 4.0))   # one game: none
+        # point-in-time: later games change nothing
+        later = [dict(_stat("rb2", "RB", 6, 1, car=20), player_display_name="Back Up")]
+        sn = [{"player": "Back Up", "team": "T0", "week": "6", "game_type": "REG", "offense_pct": "0.9"}]
+        self.assertEqual(OM.trend(self._hist(later, sn), "rb2", 2026, 6, "RB", "T0", 4.0)["b_snap_jump"],
+                         f["b_snap_jump"])
+
+    def test_no_jump_for_a_returner(self):
+        r = {"season": 2026, "om_shr": 4.0, "om_rookie": 0.0, "om_back": 0.0}
+        self.assertAlmostEqual(OM.trend_fields({"b_snap_jump": 0.4}, r, "RB")["om_b_snap_jump"], 0.4)
+        self.assertEqual(OM.trend_fields({"b_snap_jump": 0.4}, {**r, "om_back": 1.0}, "RB")["om_b_snap_jump"], 0.0)
+        self.assertEqual(OM.trend_fields({}, r, "RB")["om_b_snap_jump"], 0.0)
+
+    def test_backfield_share(self):
+        def rk(n):   # a weekly rank n (None: unranked)
+            lr = math.log(n or 60)
+            return {"ecr_wk_l": lr, "ecr_wk_inv": math.exp(-lr), "ecr_wk_na": 0.0 if n else 1.0}
+        rows = [{"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(1)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(4)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(None)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T1", **rk(30)},
+                {"season": 2026, "week": 12, "pos": "RB", "team": "T2", "ecr_wk_l": None},   # no scrape
+                {"season": 2026, "week": 12, "pos": "WR", "team": "T0", **rk(2)}]
+        OM.add_backfield(rows)
+        self.assertAlmostEqual(rows[0]["om_rb_esh"], 0.8)          # 1 / (1 + 1/4)
+        self.assertAlmostEqual(rows[1]["om_rb_esh"], 0.2)
+        self.assertEqual(rows[2]["om_rb_esh"], 0.0)                 # unranked counts 0
+        self.assertAlmostEqual(rows[3]["om_rb_esh"], 1.0)           # the only ranked back on his team
+        self.assertIsNone(rows[4]["om_rb_esh"])                     # missing, as the ranks: NEEDS
+        self.assertNotIn("om_rb_esh", rows[5])
+
+    def test_inputs_and_refill(self):
+        self.assertIn("om_rb_esh", OM.FEATURES["RB"])
+        self.assertIn("om_b_snap_jump", OM.FEATURES["RB"])
+        self.assertIn("om_rb_esh", OM.NEEDS)
+        self.assertNotIn("om_rb_esh", OM.FEATURES["WR"])
+        self.assertIn("om_rb_esh", OM.NEW_FIELDS)
+        rows = [r for r in synth(seasons=(2025,), weeks=(3,)) if r["pos"] in OM.SKILL]
+        for r in rows:
+            r.pop("om_rb_esh", None)
+            r.update({k: 0.0 for k in OM._FORM + OM._COND + OM._QBCH + OM._QBV + OM._TREND + ["om_shr"]})
+        OM.ensure_fields(rows, OM.History({}, []))                  # packed before the share: refilled cheaply
+        self.assertTrue(all("om_rb_esh" in r for r in rows if r["pos"] == "RB"))
 
 
 class ExpertRanks(unittest.TestCase):

@@ -88,8 +88,12 @@ _ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
 # whose absence was an injury (nflverse injury reports and weekly rosters say so) and that x his level.
 # Adopted at RB and WR on the sound path (RB +0.08%, WR +0.15% z 2.8; returners +2.5% / +1.6%); TE level.
 _NEWS_IN = ["nw_r_inj", "nw_r_inj_shr"]
+# The backfield (research Dec 2026, reports/research_rb_2026_12.md; scripts/research_rb.py): the experts'
+# view of the team's backs this week (his share of the backs' 1/weekly rank) and last game's snap jump
+# (0 for a returner). RB's gap to the matrix is in ranking the backups, not their level.
+_RB_IN = ["om_rb_esh", "om_b_snap_jump"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN + _RB_IN,
     "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR + _NEWS_IN,
     "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE + _ECR_WK,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
@@ -119,10 +123,12 @@ LABELS = {
     "ecr_pre_fade": "Preseason expert rank, fading with games",
     "nw_r_inj": "Back from an injury absence (report or reserve list)",
     "nw_r_inj_shr": "Back from injury x his level",
+    "om_rb_esh": "Experts' share of the backfield (1/weekly rank among his team's backs)",
+    "om_b_snap_jump": "Snap share last game minus the 3 before",
 }
 # Inputs a row must have for the model that uses them; without them (no dated scrape) the row is
 # predicted by the same model fitted without those inputs, and never trains the one with them.
-NEEDS = frozenset(_ECR)
+NEEDS = frozenset(_ECR + ["om_rb_esh"])
 # Defaults when a value is missing (never a Sleeper fallback).
 DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0}
 # Fill chains: a missing input takes the first present one (all ours).
@@ -686,6 +692,14 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
         opp = [gm["tgt"] + gm["car"] for _, gm in r24]
         out["b_kalo"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss)
         out["b_kalo_ad"] = kalman(opp, 5.0, 16.0, 16.0, 0.10, ss, adaptive=True)
+    # last game's offensive snap share minus his mean over the (up to) 3 games before it, this
+    # season and last (research Dec 2026, reports/research_rb_2026_12.md)
+    l4 = [k for k, _ in past if k[0] >= s - 1][-4:]
+    if l4:
+        sn = [ex.get((g, k[0], k[1]), {}).get("snap") for k in l4]
+        pri = [x for x in sn[:-1] if x is not None]
+        if sn[-1] is not None and pri:
+            out["b_snap_jump"] = sn[-1] - statistics.mean(pri)
     out["b_gwt"] = float(sum(1 for _, gm in past if gm["team"] == team))
     out["b_gnfl"] = float(len(past))
     return out
@@ -706,7 +720,9 @@ def trend_fields(f: dict, r: dict, pos: str) -> dict:
             "om_t_form_hot": 1.0 if hot else 0.0, "om_t_form_hot_x": v("b_form") if hot else 0.0,
             "om_t_pass_rate": 1.0 if pr else 0.0, "om_t_pass_rate_x": v("b_pr_shift") if pr else 0.0,
             "om_b_new_ramp": math.log1p(8.0) - math.log1p(v("b_gwt")) if newt else 0.0,
-            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0}
+            "om_b_rook_ramp": math.log1p(8.0) - math.log1p(v("b_gnfl")) if rook else 0.0,
+            # a returner's last game is before his absence (often the one he got hurt in): no jump
+            "om_b_snap_jump": 0.0 if r.get("om_back") == 1.0 else v("b_snap_jump")}
 
 
 def load_draft(path: Path) -> dict:
@@ -761,7 +777,7 @@ _QBV = ["om_qvol", "om_qcar", "om_qcr", "om_xtgt_q", "om_xcar_q", "om_xpts_q", "
 # Event flags: evaluation subsets only (own_views.events), never inputs
 _EVENTS = ["om_mate_out", "om_newteam"]
 # In-season trend inputs (trend_fields)
-_TREND = ["om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
+_TREND = ["om_b_snap_jump", "om_b_step", "om_b_snap_step", "om_b_eff", "om_b_kal", "om_b_kalo", "om_b_kalo_ad", "om_b_form",
           "om_b_pr_shift", "om_t_form_hot", "om_t_form_hot_x", "om_t_pass_rate", "om_t_pass_rate_x",
           "om_b_new_ramp", "om_b_rook_ramp"]
 _LEVEL = ["om_pl", "om_car", "om_o16", "om_ppo", "om_rel", "om_pl_rel", "om_top", "om_hiue"]
@@ -769,8 +785,10 @@ _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (
 # Dated news (research 1 Dec 2026, reports/research_2026_12_01.md; scripts/news.py): a returner whose
 # absence was an injury (the report or a reserve list says so), and that x his level
 _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS)
-FIELDS_VERSION = 10  # bump when a field's definition changes (offline caches key on it)
+_BACKFIELD = ["om_rb_esh"]
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS
+                   + _BACKFIELD)
+FIELDS_VERSION = 11  # bump when a field's definition changes (offline caches key on it)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -949,7 +967,26 @@ def add_ecr(rows: list[dict], hist: "History | None" = None, src=None) -> int:
             if (src and day) else dict.fromkeys(_ECR)
         r.update({k: f.get(k) for k in _ECR})
         n += f.get("ecr_wk_l") is not None
+    add_backfield(rows)
     return n
+
+
+def add_backfield(rows: list[dict]) -> None:
+    """om_rb_esh on one week's RB rows: his share of the 1/weekly expert rank of his team's backs
+    (unranked backs count 0). None without a dated scrape (the row then uses the model without the
+    ranks, as the other ECR inputs: NEEDS)."""
+    teams = defaultdict(list)
+    for r in rows:
+        if r.get("pos") == "RB":
+            if r.get("ecr_wk_l") is None:
+                r["om_rb_esh"] = None
+            else:
+                teams[(r["season"], r["week"], r.get("team"))].append(r)
+    for mates in teams.values():
+        inv = [_num(m.get("ecr_wk_inv")) * (1.0 - _num(m.get("ecr_wk_na"))) for m in mates]
+        tot = sum(inv)
+        for m, x in zip(mates, inv):
+            m["om_rb_esh"] = x / tot if tot > 0 else 0.0
 
 
 # Defense vs a new starting QB, by tier (research 28 Nov 2026, reports/research_2026_11_28.md,
@@ -1054,6 +1091,8 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
         else:
             if any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
                 add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
+            elif any(r.get("pos") == "RB" and "om_rb_esh" not in r for r in rs):
+                add_backfield(rs)          # cheap: rows packed before the backfield share existed
             if any(r.get("pos") in SKILL and "nw_r_inj" not in r for r in rs):
                 add_news(rs, hist, gsis_of)   # cheap: rows packed before the news inputs existed
     return n
