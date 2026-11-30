@@ -51,7 +51,7 @@ def player_moments(pos: str, proj: float, p_play: float, params: dict,
 
     The raw chance of playing by default: best_lineup is the manager, so a ruled-out player is
     benched there, not discounted again. dnp_factor (params["lineup_dnp_factor"]) is only for a
-    starter a manager has set in Sleeper and can still bench before his kickoff (live_dist)."""
+    starter set in Sleeper (live_dist): fitted on final lineups, so it holds until he scores."""
     m = sim._marginal(pos, params)
     if m is None or proj is None:
         return 0.0, 0.0
@@ -115,37 +115,71 @@ def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, curr
 
 
 def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: dict | None = None,
-              started: set | None = None, fallback: dict | None = None) -> tuple[float, float] | None:
+              started: set | dict | None = None, fallback: dict | None = None) -> tuple[float, float] | None:
     """This week's (mean, sd) for a team from its Sleeper matchup once games have started: points
     already scored by starters whose NFL game is over (`played`) are fixed, the rest are projected.
     Owner, 30 Nov: the season odds had Week 12 a 46% coin flip while the live matchup was 99.9%.
 
     Every starter's points count once his game is over, with or without a matrix value (his team
-    from by_id, else sleeper_players). Starters still to play: valued ones from their distribution;
-    one whose game has kicked off (`started`) is locked, so no lineup_dnp_factor, and adds nothing
-    if Sleeper now lists him out; unvalued ones at fallback points ({Sleeper id: points}), else 0."""
+    from by_id, else sleeper_players). A starter whose game has kicked off (`started`: teams, or
+    {team: share of the game left} as sim.game_left gives it) is locked: his points so far count,
+    plus the unplayed share of his distribution, nothing more if Sleeper now lists him out (the
+    same rule as sim.simulate_matchup). With a plain set of teams the clock is unknown, so the
+    share left is what his healthy mean still lacks over his points so far. Starters still to
+    play: valued ones from their distribution with lineup_dnp_factor; unvalued ones at fallback
+    points ({Sleeper id: points}), else 0. Points already scored are never dropped."""
     starters = [x for x in m.get("starters") or [] if x and x != "0"]
     pts = m.get("players_points") or {}
     if not starters or not played:
         return None
     sps = sleeper_players or {}
-    locked = set(played) | set(started or ())
+    clock = started if isinstance(started, dict) else {}
+    under_way = set(started or ()) - set(played)
+    dnp_factor = params.get("lineup_dnp_factor", 1.0)
+    fb = fallback or {}
     mean, var, fixed = 0.0, 0.0, 0
     for pid in starters:
         p = by_id.get(pid)
         sp = sps.get(pid) or {}
         team = p.get("team") if p else sim.nflverse_team(sp.get("team") or (pid if pid.isalpha() else None))
-        if team in played or (team is None and pts.get(pid)):     # no team known: his points say he played
-            mean += float(pts.get(pid) or 0.0)
+        so_far = float(pts.get(pid) or 0.0)
+        if team in played or (team is None and so_far):     # no team known: his points say he played
+            mean += so_far
             fixed += 1
+            continue
+        if team in under_way:
+            fixed += 1
+            if sp.get("injury_status") in sim.UNAVAILABLE:
+                mean += so_far                                  # ruled out after kickoff: no more points
+                continue
+            mk = sim._marginal(p["pos"], params) if p else None
+            if mk is None or p.get("proj") is None:
+                full = float(fb.get(pid) or 0.0)
+                left = clock.get(team)
+                mean += so_far + (full * left if left is not None else max(0.0, full - so_far))
+                continue
+            q = mk.healthy(p["proj"])
+            e1 = sum(q) / len(q)
+            e2 = sum(x * x for x in q) / len(q)
+            left = clock.get(team)
+            if left is None:
+                left = max(0.0, 1.0 - so_far / e1) if e1 > 0 else 0.0
+            left = min(1.0, max(0.0, left))
+            if so_far:
+                pp = 1.0                                        # he has scored, so he's playing
+            else:
+                pp = 1.0 - (1.0 - sim.play_prob(p.get("p_play", 1.0), mk.dnp(p["proj"]))) * dnp_factor
+            # A DEF's live score isn't cumulative: it moves from his distribution to the live score.
+            base = so_far * (1.0 - left) if p["pos"] == "DEF" else so_far
+            mu = pp * (base + left * e1)
+            mean += mu
+            var += max(pp * (base * base + 2 * base * left * e1 + left * left * e2) - mu * mu, 0.0)
         elif p:
-            out_now = team in locked and sp.get("injury_status") in sim.UNAVAILABLE
-            mu, v = player_moments(p["pos"], p["proj"], 0.0 if out_now else p.get("p_play", 1.0), params,
-                                   1.0 if team in locked else params.get("lineup_dnp_factor", 1.0))
+            mu, v = player_moments(p["pos"], p["proj"], p.get("p_play", 1.0), params, dnp_factor)
             mean += mu
             var += v
         else:
-            mean += float((fallback or {}).get(pid) or 0.0)
+            mean += float(fb.get(pid) or 0.0)
     if not fixed:
         return None
     return mean, math.sqrt(max(var, 1.0))
@@ -497,7 +531,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
                  week: int, my_roster_id, rosters: list[dict], names: dict | None = None,
                  team_opp: dict | None = None, params: dict | None = None, n: int = 10000,
                  seed: int = 7, played_teams: set | None = None, all_views: bool = False,
-                 started_teams: set | None = None) -> dict | None:
+                 started_teams: set | dict | None = None) -> dict | None:
     """board["league_odds"]: standings now, projected wins and playoff/bye/title
     odds per team, and my team's swing for each remaining week.
 
@@ -506,7 +540,8 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     values: matrix values by Sleeper id ({"healthy", "p_play", "status"}). sleeper_players:
     /players/nfl. team_byes: {nflverse team: {bye weeks}}. rosters: /league/{id}/rosters.
     team_opp: {team: opponent} this week (for same-game covariance).
-    played_teams: teams whose game this week is over; started_teams: whose game has kicked off.
+    played_teams: teams whose game this week is over; started_teams: whose game has kicked off,
+    as a set or {team: share of the game left} (sim.game_left), for live_dist.
     all_views: also every other team's swing and path (block["views"], read by league_view): the
     same simulation, so every team's board comes from one run."""
     params = params if params is not None else sim.load_params()

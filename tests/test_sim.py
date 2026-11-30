@@ -290,8 +290,8 @@ class Board(unittest.TestCase):
 
 
 class Locked(unittest.TestCase):
-    """A starter whose game has kicked off is locked: his points so far count, lineup_dnp_factor
-    (managers benching ruled-out starters) no longer applies, and one who is out adds nothing."""
+    """A starter whose game has kicked off is locked: his points so far count, one who has scored is
+    playing, and one who is out adds nothing (see ContinuousAtKickoff for one with no points yet)."""
 
     def setUp(self):
         self.P = sim.load_params()
@@ -356,6 +356,39 @@ class Locked(unittest.TestCase):
         out2 = sim.matchup_block(board, matchups, values, sp, team_opp=sched, params=self.P, n=20000)
         self.assertAlmostEqual(out2["my_mean"], out["my_mean"], delta=0.01)
         self.assertGreater(out2["their_mean"], out["their_mean"] - 25.0)
+
+
+class ContinuousAtKickoff(unittest.TestCase):
+    """At lock, a starter not known to be out keeps the factored chance of playing that
+    lineup_dnp_factor was fitted on (final, locked lineups), so the odds don't jump at kickoff."""
+
+    def setUp(self):
+        self.P = sim.load_params()
+        if not self.P.get("marginals"):
+            self.skipTest("data/sim_params.json not built")
+        self.assertLess(self.P.get("lineup_dnp_factor", 1.0), 1.0)
+
+    def test_win_prob_continuous_across_kickoff(self):
+        mine = [{"id": "m", "pos": "WR", "team": "KC", "opp": "BUF", "proj": 10.0, "p_play": 1.0,
+                 "actual": 10.0, "left": 0.0}]
+        q = {"id": "o", "pos": "WR", "team": "DAL", "opp": "PHI", "proj": 14.0, "p_play": 0.45}
+        before = sim.simulate_matchup(mine, [q], n=20000, seed=7, params=self.P)
+        after = sim.simulate_matchup(mine, [dict(q, actual=0.0, left=0.99)], n=20000, seed=7, params=self.P)
+        self.assertAlmostEqual(after["win_prob"], before["win_prob"], delta=0.03)
+        self.assertAlmostEqual(after["their_mean"], before["their_mean"], delta=0.5)
+        # Confirmed out after kickoff: nothing more.
+        out = sim.simulate_matchup(mine, [dict(q, actual=0.0, left=0.99, p_play=0.0)], n=2000, seed=7,
+                                   params=self.P)
+        self.assertEqual(out["their_mean"], 0.0)
+
+    def test_sim_input_locked_zero_points_uses_factor(self):
+        f = self.P["lineup_dnp_factor"]
+        p = {"id": "o", "pos": "WR", "team": "DAL", "opp": "PHI", "proj": 14.0, "p_play": 0.45}
+        pre = sim._sim_input(p, self.P, f)["pp"]
+        locked = sim._sim_input(dict(p, actual=0.0, left=0.5), self.P, f)["pp"]
+        self.assertAlmostEqual(pre, locked, places=9)
+        self.assertGreater(locked, 0.9)
+        self.assertEqual(sim._sim_input(dict(p, actual=2.0, left=0.5), self.P, f)["pp"], 1.0)
 
 
 if __name__ == "__main__":

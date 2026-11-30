@@ -329,5 +329,61 @@ class RawChanceOfPlaying(unittest.TestCase):
         self.assertEqual(LS.live_dist(m2, by_id, {"KC"}, self.P, sp, fallback={"k2": 8.0})[0], 20.0)
 
 
+class LiveUnderWay(unittest.TestCase):
+    """live_dist for a starter whose game has kicked off but isn't final: his points so far are
+    never dropped; the same rule as sim.simulate_matchup. Uses the committed params."""
+
+    def setUp(self):
+        import sim
+        self.sim = sim
+        self.P = sim.load_params()
+        if not self.P.get("marginals"):
+            self.skipTest("data/sim_params.json not built")
+        self.by_id = {"a": {"id": "a", "pos": "WR", "team": "CHI", "proj": 12.0, "p_play": 1.0},
+                      "b": {"id": "b", "pos": "RB", "team": "PHI", "proj": 15.0, "p_play": 1.0}}
+
+    def healthy_mean(self, pos, proj):
+        q = self.sim._marginal(pos, self.P).healthy(proj)
+        return sum(q) / len(q)
+
+    def test_hurt_in_game_keeps_points_so_far(self):
+        sp = {"b": {"position": "RB", "team": "PHI", "injury_status": "Out"}}
+        m = {"starters": ["a", "b"], "players_points": {"a": 10.0, "b": 22.0}}
+        self.assertEqual(LS.live_dist(m, self.by_id, {"CHI"}, self.P, sp, started={"PHI"})[0], 32.0)
+        self.assertEqual(LS.live_dist(m, self.by_id, {"CHI"}, self.P, sp, started={"PHI": 0.4})[0], 32.0)
+
+    def test_healthy_under_way_counts_points_so_far_plus_rest(self):
+        m = {"starters": ["a", "b"], "players_points": {"a": 10.0, "b": 22.0}}
+        e1 = self.healthy_mean("RB", 15.0)
+        clock, _ = LS.live_dist(m, self.by_id, {"CHI"}, self.P, {}, started={"PHI": 0.25})
+        self.assertAlmostEqual(clock, 10.0 + 22.0 + 0.25 * e1, places=6)
+        # No clock: at least his points so far, never the full game on top of them.
+        noclock, _ = LS.live_dist(m, self.by_id, {"CHI"}, self.P, {}, started={"PHI"})
+        self.assertAlmostEqual(noclock, 10.0 + max(22.0, e1), places=6)
+        m4 = {"starters": ["a", "b"], "players_points": {"a": 10.0, "b": 4.0}}
+        self.assertAlmostEqual(LS.live_dist(m4, self.by_id, {"CHI"}, self.P, {}, started={"PHI"})[0],
+                               10.0 + max(4.0, e1), places=6)
+
+    def test_continuous_at_kickoff(self):
+        """Kicked off with no points yet and the whole game left: the same as just before kickoff."""
+        by_id = dict(self.by_id, b=dict(self.by_id["b"], p_play=0.45))
+        m = {"starters": ["a", "b"], "players_points": {"a": 10.0}}
+        before = LS.live_dist(m, by_id, {"CHI"}, self.P, {})
+        at = LS.live_dist(m, by_id, {"CHI"}, self.P, {}, started={"PHI": 1.0})
+        noclock = LS.live_dist(m, by_id, {"CHI"}, self.P, {}, started={"PHI"})
+        self.assertAlmostEqual(at[0], before[0], places=6)
+        self.assertAlmostEqual(at[1], before[1], places=6)
+        self.assertAlmostEqual(noclock[0], before[0], places=6)
+
+    def test_unvalued_under_way_counts_points_so_far(self):
+        sp = {"k": {"position": "K", "team": "PHI"}}
+        m = {"starters": ["a", "k"], "players_points": {"a": 10.0, "k": 7.0}}
+        self.assertEqual(LS.live_dist(m, self.by_id, {"CHI"}, self.P, sp, started={"PHI"})[0], 17.0)
+        self.assertEqual(LS.live_dist(m, self.by_id, {"CHI"}, self.P, sp, started={"PHI": 0.5},
+                                      fallback={"k": 8.0})[0], 21.0)
+        self.assertEqual(LS.live_dist(m, self.by_id, {"CHI"}, self.P, sp, started={"PHI"},
+                                      fallback={"k": 8.0})[0], 18.0)
+
+
 if __name__ == "__main__":
     unittest.main()

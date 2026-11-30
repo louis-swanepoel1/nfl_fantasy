@@ -434,14 +434,16 @@ def _sim_input(p: dict, params: dict, dnp_factor: float) -> dict | None:
     if m is None or p.get("proj") is None:
         return None
     q = m.healthy(p["proj"])
-    pp = play_prob(p.get("p_play"), m.dnp(p["proj"]))
+    # Only this share of would-be zeros reaches a final lineup: before his kickoff a manager can
+    # still bench a ruled-out starter (learned on 2025 final lineups, sim_fit.tune). The same
+    # number holds at lock for a starter not known to be out, since the fit was on locked lineups,
+    # so the odds don't jump at kickoff.
+    pp = 1.0 - (1.0 - play_prob(p.get("p_play"), m.dnp(p["proj"]))) * dnp_factor
     if actual is None:
-        # Before his kickoff a manager can still bench a ruled-out starter: only this share of
-        # would-be zeros reaches a final lineup (learned on 2025 starters, sim_fit.tune).
-        return {**p, "table": _table(q), "pp": 1.0 - (1.0 - pp) * dnp_factor}
-    # Game under way (locked, so no benching): points so far plus the unplayed share of his
-    # distribution. A DEF's live score isn't cumulative (points-allowed tiers start at the top),
-    # so it moves from his distribution toward the live score as the game runs.
+        return {**p, "table": _table(q), "pp": pp}
+    # Game under way (locked): points so far plus the unplayed share of his distribution; once
+    # he has scored he's playing. A DEF's live score isn't cumulative (points-allowed tiers start
+    # at the top), so it moves from his distribution toward the live score as the game runs.
     base = float(actual) * (1.0 - left if p.get("pos") == "DEF" else 1.0)
     return {**p, "table": [base + left * x for x in _table(q)], "pp": 1.0 if actual else pp}
 
