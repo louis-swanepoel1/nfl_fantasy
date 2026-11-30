@@ -110,6 +110,9 @@ class Inputs:
     trade_budget: float | None = None              # seconds for the trade search (None: trade_tools' default)
     users: list | None = None                      # Sleeper /users (team and owner names for every board)
     wrap_fn: object | None = None                  # () -> the wrap with every team's part (league_boards)
+    # The prediction ledger's entries for this week ({Sleeper id: entry}, scripts/ledger.py): a
+    # player whose game has kicked off shows the projection published before kickoff.
+    published: dict = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -910,6 +913,37 @@ def _status(inp: Inputs, sp: dict, gsis: str | None) -> dict:
     }
 
 
+PUBLISHED_KEYS = ("exp_pts", "healthy_pts", "mean_pts", "p_play", "vol_pts", "sleeper_pts", "own_pts", "adjustments")
+
+
+def use_published(p: dict, entry: dict | None) -> bool:
+    """A player whose game has kicked off shows what the board published before kickoff: the
+    prediction ledger's entry (scripts/ledger.py), if it was published before his kickoff. His
+    projection, chance of playing and range are replaced; the points he scores stand as scored.
+    Returns whether the entry was used."""
+    import ledger
+    e = ledger.pregame(entry)
+    if not e or e.get("exp_pts") is None:
+        return False
+    for k in PUBLISHED_KEYS:
+        if k in e and (e[k] is not None or k in ("sleeper_pts", "own_pts")):
+            p[k] = e[k]
+    if "sleeper_pts" not in e:
+        # Not recorded (before 1 Dec 2026): Sleeper's file as served now isn't point-in-time (it
+        # strips a player ruled out after the game), so no Sleeper number rather than a wrong one.
+        p["sleeper_pts"] = None
+    p["pregame"] = {"source": "ledger", "published_at": e.get("published_at")}
+    if e.get("range"):
+        p["pregame"]["range"] = p["range"] = e["range"]
+    pp = e.get("p_play")
+    p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
+    if pp is not None and 0 < pp < 0.95:
+        p["flags"].append({"code": "p_play", "level": "medium",
+                           "text": f"{round(pp * 100)}% chance he played, as published before kickoff: "
+                                   f"{e.get('healthy_pts')} if active"})
+    return True
+
+
 def _available(p: dict) -> bool:
     return not p["bye"] and not p["on_ir"] and not p.get("inactive") \
         and p["injury"]["status"] not in UNAVAILABLE \
@@ -1039,6 +1073,19 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
+    # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
+    # of playing and range known before kickoff. Sleeper's statuses now can carry what happened in
+    # the game (Strange, Week 12 of 2026: hurt in the game, ruled out, shown as 0 projected).
+    now_ = inp.now or datetime.now(timezone.utc)
+    locked_teams = {t for (t, w), g in d.games.items() if w == wk and g["kickoff"] <= now_}
+    ctx.pregame_values = {}
+    if inp.matrix is not None and inp.injury_source == "sleeper" and locked_teams:
+        import matrix as M
+        try:   # before live(): the QB context keeps the most serious status it has seen
+            ctx.pregame_values = shared(ctx, ("pregame", wk), lambda: M.live_pregame(
+                inp.matrix, inp.season, wk, inp.sleeper_players, locked_teams))
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Pre-kickoff projections for games under way unavailable ({type(e).__name__}: {e})")
     if inp.matrix is not None:
         import matrix as M
         try:
@@ -1060,7 +1107,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Next week's projections unavailable ({type(e).__name__}: {e})")
     for p in players:
-        m = ctx.matrix_values.get(p["id"])
+        m_now = ctx.matrix_values.get(p["id"])
+        # This week's numbers: before kickoff for a game under way or over; later weeks use what we know now.
+        pre = ctx.pregame_values.get(p["id"]) if p["team"] in locked_teams else None
+        m = pre or m_now
         if p["ros"] and p["pos"] in SKILL:
             # The same rest of season as free agents and trade targets get (Ctx.skill_ros_live).
             prof = ctx.profile(p["id"], inp.sleeper_players.get(p["id"], {}))
@@ -1068,6 +1118,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 p["ros"] = ctx.skill_ros_live(prof, p["id"], wk)
         if not m or p["bye"]:
             continue
+        m_now = m_now or m
         p["vol_pts"] = p["exp_pts"]
         p["healthy_pts"] = round(m["healthy"], 1)
         p["mean_pts"] = round(m.get("mean", m["healthy"]), 1)   # for sums: team totals, ranges
@@ -1079,7 +1130,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
         if p["ros"] and p["pos"] in ("K", "DEF"):
-            k = M.scale(m["base"], m.get("mean", m["healthy"]))
+            k = M.scale(m_now["base"], m_now.get("mean", m_now["healthy"]))
             weekly = {w: (None if v is None else v * k) for w, v in p["ros"]["weekly"].items()}
             p["ros"] = {**ctx.ros(weekly), "weekly": {w: (None if v is None else round(v, 1)) for w, v in weekly.items()}}
         nv = ctx.next_values.get(p["id"])
@@ -1090,7 +1141,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                         "weekly": weekly, "next_direct": True}
         if p["pos"] == "QB" and inp.matrix is not None:
             try:
-                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m, ctx.next_values.get(p["id"]))
+                p["ros"] = qb_ros(ctx, inp.matrix, inp.season, wk, p, m_now, ctx.next_values.get(p["id"]))
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"QB later weeks unavailable for {p['name']} ({type(e).__name__})")
         if m["p_play"] < 0.95 and m["p_play"] > 0:
@@ -1101,6 +1152,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["flags"].append({"code": "p_play", "level": "medium",
                                "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
                                        f"{p['healthy_pts']} if active"})
+        if p["team"] in locked_teams:
+            # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
+            # so today's statuses (a warning says so)
+            p["pregame"] = {"source": "recomputed" if (pre or inp.injury_source != "sleeper") else "now"}
+    # The ledger's number, where it holds one published before his kickoff, is what we showed.
+    for p in players:
+        if p["team"] in locked_teams:
+            use_published(p, inp.published.get(p["id"]))
 
     # QB context (scripts/qb_context.py): display only. Tested 2020-2026, no QB
     # factor beat the matrix by 2 SE out of sample (reports/qb_context.md).
@@ -1229,8 +1288,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- games already played: lock, show what they scored ----------------------
     # A player whose game has kicked off is locked in Sleeper: he stays where I set him,
-    # and his points (live, then final) come from Sleeper's matchup for my roster.
-    now_ = inp.now or datetime.now(timezone.utc)
+    # and his points (live, then final) come from Sleeper's matchup for my roster. His projection,
+    # chance of playing and range stay as before kickoff (locked_teams, above).
     mine_m = next((m for m in (inp.matchups or []) if m.get("roster_id") == inp.roster_id), {}) or {}
     live_pts = mine_m.get("players_points") or {}
     for p in players:
@@ -1320,8 +1379,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matchups:
         try:
             import sim
+            # Every team's players in games under way: the numbers known before kickoff.
             board["matchup"] = sim.matchup_block(
-                board, inp.matchups, getattr(ctx, "matrix_values", {}) or {}, inp.sleeper_players,
+                board, inp.matchups, {**(getattr(ctx, "matrix_values", {}) or {}),
+                                      **(getattr(ctx, "pregame_values", {}) or {})}, inp.sleeper_players,
                 team_opp={t: g["opp"] for (t, w), g in d.games.items() if w == wk}, names=inp.team_names,
                 done_teams={t for (t, w), g in d.games.items() if w == wk and g.get("kickoff")
                             and (inp.now or datetime.now(timezone.utc)) >= g["kickoff"] + GAME_LENGTH})

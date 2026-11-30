@@ -111,6 +111,25 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
     return out
 
 
+def pregame_projection(healthy: float | None, p_play: float | None, entry: dict | None) -> tuple:
+    """(value if he plays, projection, chance of playing, source) for a player's finished week: what
+    the board published before his kickoff (the prediction ledger's entry), else the point-in-time
+    recomputation (the week's pre-game injury report and Sleeper's pre-kickoff line). Never what was
+    learned in or after the game: a player hurt in the game keeps his projection; his points stand."""
+    import ledger
+    e = ledger.pregame(entry)
+    if e and e.get("exp_pts") is not None:
+        pp = e.get("p_play")
+        h = e.get("healthy_pts")
+        if h is None:
+            h = e["exp_pts"] / pp if pp else healthy
+        return h, e["exp_pts"], pp, "published"
+    if healthy is None:
+        return None, None, p_play, None
+    pp = p_play if p_play is not None else 1.0
+    return healthy, healthy * pp, pp, "recomputed"
+
+
 def _ratio(a: float, b: float) -> float | None:
     return a / b if b else None
 
@@ -388,9 +407,9 @@ def published_by_week(ledger_dir, season: int, weeks) -> dict:
     import ledger
     out = {}
     for w in weeks:
-        rec = ledger.load(Path(ledger_dir), season, w)
-        if rec and rec.get("players"):
-            out[w] = rec["players"]
+        pub = ledger.pregame_entries(ledger_dir, season, w)   # published before his kickoff only
+        if pub:
+            out[w] = pub
     return out
 
 
@@ -438,6 +457,9 @@ def experiments(U: M.Universe, season: int, done: int, ledger_dir=None) -> tuple
 # The wrap
 # ---------------------------------------------------------------------------
 SETTLED_DAYS = 3   # stat corrections land by about Thursday
+# Bumped when the rules change what a cached wrap holds. 2 (1 Dec 2026): a player's projection is
+# the one published before his kickoff (ledger) or recomputed point-in-time, never one learned after.
+WRAP_VERSION = 2
 
 
 def wrap_cache_fresh(mtime: float, now: float, settled_after: float | None = None, any_age: bool = False) -> bool:
@@ -459,10 +481,23 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
     if use_cache and cache.exists() and wrap_cache_fresh(cache.stat().st_mtime, time.time(), settled_after, any_age):
         cached = json.loads(cache.read_text())
+        if not any_age and cached.get("version") != WRAP_VERSION:
+            # Built by older rules: the matchup, lineups and player reviews are rebuilt; the slow
+            # experiments are kept (the fast path keeps whatever is cached).
+            out = build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
+                        ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
+            out.update({k: cached[k] for k in ("experiments", "control", "scorecard", "challengers") if k in cached})
+            mtime = cache.stat().st_mtime   # keep the cache's age: it says when the week was graded
+            cache.write_text(json.dumps(out))
+            os.utime(cache, (mtime, mtime))
+            return out
+    else:
+        cached = None
+    if cached is not None:
         if any_age or all_rosters is None or "by_roster" in cached:
             return cached
         extra = build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
-                      all_rosters=all_rosters, use_cache=False)
+                      ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
         cached["by_roster"] = extra.get("by_roster") or {}
         mtime = cache.stat().st_mtime   # keep the cache's age: it says when the week was graded
         cache.write_text(json.dumps(cached))
@@ -472,6 +507,9 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
     choice, helped = M.load_selection()
     models = M.Models(M.training_rows(U, season, week), U.current, helped)
     rows = M.week_rows(U, season, week)  # fresh: includes final actuals
+    # What the board published before each kickoff (the prediction ledger), where it holds it.
+    import ledger
+    published = ledger.pregame_entries(ledger_dir, season, week)
     (f.cache_dir / f"matrix_rows_{season}_{week:02d}.json").write_text(json.dumps(rows))
     by_sid = {r["sleeper_id"]: r for r in rows if r.get("sleeper_id")}
     ctx = Ctx(U.inputs(season, week), cache=U.cache)
@@ -509,14 +547,13 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         for p in mine["players"]:
             r = by_sid.get(p)
             v, contrib = proj_of(r) if r else (None, [])
-            healthy = v
-            value = v * r["p_play"] if (r and v is not None) else None
+            healthy, value, p_play, source = pregame_projection(v, r["p_play"] if r else None, published.get(p))
             proj[p] = value or 0.0
             a = pts.get(p, actual_all.get(p, 0.0))
             team = nflverse_team(sleeper_players.get(p, {}).get("team") or (p if p.isalpha() else None))
             tp = ctx.tm.project(team, week).get("att") if team else None
             les = lesson({**(r or {"pos": pos.get(p), "played": played(stats.get(p, {}))}),
-                          "played": played(stats.get(p, {}))},
+                          "played": played(stats.get(p, {})), "p_play": p_play if p_play is not None else 1.0},
                          healthy or 0.0, a, box.get(r.get("gsis")) if r else None, team_box.get(team), tp) \
                 if healthy is not None else {"miss": None, "reason": "bye" if team and (team, week) not in ctx.cur.games else "no projection",
                                              "text": "Bye week." if team and (team, week) not in ctx.cur.games
@@ -531,6 +568,7 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
             players.append({"id": p, "name": names[p], "pos": pos.get(p), "started": p in (mine["starters"] or []),
                             "projected": round(value, 1) if value is not None else None,
                             "if_active": round(healthy, 1) if healthy is not None else None,
+                            "p_play": p_play, "source": source,
                             "actual": round(a, 1), "lesson": les, "review": rv,
                             "top_factors": [c for c in contrib[:3]]})
         started = [p for p in (mine["starters"] or []) if p and p != "0"]
@@ -642,7 +680,7 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         except Exception as e:  # noqa: BLE001  (the wrap stands without it)
             champions = {"error": f"{type(e).__name__}: {e}"}
 
-    out = {"season": season, "week": week, "lineup": lineup, "players": players, "scenarios": scen,
+    out = {"version": WRAP_VERSION, "season": season, "week": week, "lineup": lineup, "players": players, "scenarios": scen,
            "accuracy": accuracy, "biggest_misses": biggest, "error_by_reason_pct": share,
            "experiments": exp, "control": control, "scorecard": card, "challengers": champions, "ideas": upper}
     if all_rosters is not None:   # every other team's matchup, lineup and player review

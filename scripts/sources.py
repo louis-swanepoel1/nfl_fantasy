@@ -101,9 +101,13 @@ class Fetcher:
                 players[pid].update(st)
         return players
 
+    def root_cache_file(self, path: str) -> Path:
+        """Where sleeper_root_cached keeps `path` (its mtime is when Sleeper served it)."""
+        return self.cache_dir / ("sleeper_root_" + re.sub(r"[^A-Za-z0-9]", "_", path.strip("/")) + ".json")
+
     def sleeper_root_cached(self, path: str, max_age: float):
         """Sleeper endpoints outside /v1 (weekly stats and projections)."""
-        f = self.cache_dir / ("sleeper_root_" + re.sub(r"[^A-Za-z0-9]", "_", path.strip("/")) + ".json")
+        f = self.root_cache_file(path)
         if f.exists() and time.time() - f.stat().st_mtime < max_age:
             return json.loads(f.read_text())
         body, _ = _get(SLEEPER.rsplit("/v1", 1)[0] + path)
