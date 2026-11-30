@@ -225,6 +225,24 @@ def load(ledger_dir: Path, season: int, week: int) -> dict | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
+def pregame(entry: dict | None) -> dict | None:
+    """The entry if the board published it before the player's kickoff, else None. An entry first
+    recorded by a build after kickoff (frozen on sight) holds post-kickoff numbers, so it's no use
+    as "what we showed before the game"."""
+    if not entry:
+        return None
+    pub, ko = _ts(entry.get("published_at")), _ts(entry.get("kickoff_utc"))
+    return entry if (pub and ko and pub < ko) else None
+
+
+def pregame_entries(ledger_dir, season: int, week: int) -> dict[str, dict]:
+    """{player id: entry published before his kickoff} for one week, or {} without a ledger."""
+    if not ledger_dir or not Path(ledger_dir).is_dir():
+        return {}
+    rec = load(Path(ledger_dir), season, week) or {}
+    return {pid: e for pid, e in (rec.get("players") or {}).items() if pregame(e)}
+
+
 def published(ledger_dir: Path, season: int, week: int) -> dict[str, float]:
     """{player id: projection published before his kickoff} for grading."""
     rec = load(ledger_dir, season, week) or {}

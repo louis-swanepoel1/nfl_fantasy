@@ -144,6 +144,13 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
     if not replay:
+        # The prediction ledger (LEDGER_DIR; CI checks the ledger branch out next to the repo): a
+        # player whose game has kicked off shows the projection published before kickoff.
+        try:
+            import ledger
+            inputs.published = ledger.pregame_entries(os.environ.get("LEDGER_DIR"), season, wk)
+        except Exception as e:  # noqa: BLE001  (then a point-in-time recomputation)
+            warnings.append(f"Prediction ledger unreadable ({type(e).__name__})")
         import features
         inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
         try:

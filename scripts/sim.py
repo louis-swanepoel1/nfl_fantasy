@@ -541,7 +541,9 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
         return None
     for p in board.get("players", []):
         sp = board_player(p)
-        if sp:
+        if (p.get("pregame") or {}).get("range"):
+            p["range"] = p["pregame"]["range"]      # his game kicked off: the range published before it
+        elif sp:
             r = player_range(sp["pos"], sp["proj"], sp["p_play"], params)
             p["range"] = {"p10": round(r["p10"], 1), "p50": round(r["p50"], 1), "p90": round(r["p90"], 1)}
     full_schedule = bool(team_opp)

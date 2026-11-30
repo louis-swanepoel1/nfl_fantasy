@@ -37,6 +37,21 @@ class Ledger(unittest.TestCase):
             self.assertFalse(rec["players"]["b"]["frozen"])
             self.assertEqual(ledger.published(Path(d), 2026, 12), {"a": 11.0, "b": 13.0})
 
+    def test_pregame_entries_are_those_published_before_kickoff(self):
+        """What the board showed before a game: an entry first recorded by a build after its kickoff
+        (frozen on sight, so post-kickoff numbers) isn't one."""
+        with tempfile.TemporaryDirectory() as d:
+            ledger.update(board(10.0, 12.0), Path(d), now=at("2026-11-26T10:00:00Z"))
+            late = board(0.0, 13.0, "2026-11-28T10:00:00Z")
+            late["players"].append({"id": "c", "name": "Joined", "pos": "TE", "kickoff_utc": "2026-11-27T01:00:00Z",
+                                    "exp_pts": 0.0})
+            ledger.update(late, Path(d), now=at("2026-11-28T10:00:00Z"))
+            pre = ledger.pregame_entries(d, 2026, 12)
+            self.assertEqual(sorted(pre), ["a", "b"])
+            self.assertEqual(pre["a"]["exp_pts"], 10.0)
+            self.assertIsNone(ledger.pregame({"published_at": "2026-11-28T10:00:00Z", "kickoff_utc": None}))
+            self.assertEqual(ledger.pregame_entries(None, 2026, 12), {})
+
     def test_decisions_freeze_at_first_lock(self):
         with tempfile.TemporaryDirectory() as d:
             ledger.update(board(10.0, 12.0), Path(d), now=at("2026-11-26T10:00:00Z"))
