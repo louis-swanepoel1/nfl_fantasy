@@ -173,6 +173,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Decision first:**
   - Each view leads with its decision; details open in place.
   - **Suggestions** (`board.suggestions`) sit under each view's hero: at most 3 a view, the why one tap away.
+  - **Written for seasoned fantasy managers (owner, 1 Dec 2026: "Concise with maybe some data to back it up, not a article").** Each card and suggestion is the decision in one line, then the numbers behind it. Never explain how Sleeper or fantasy football works.
   - Advice is direct and never contradicts itself. Lineup changes are one line, "Start Strange at TE and Etienne at FLEX; bench Warren and McConkey", never pairs across positions. A close swap folds into that line instead of a separate close call.
 - **How this works:**
   - It holds every explanation, the model card and the data refresh times.
