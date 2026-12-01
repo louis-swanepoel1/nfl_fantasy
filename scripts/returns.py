@@ -495,6 +495,7 @@ class Returns:
                         and num(r.get("offense_pct")) > 0):
                     self.played_now.add((norm_name(r["player"]), r["team"]))
         self._abs = {}
+        self._returned = {}     # (gsis, team) -> the absence a player ended by playing this week's game
         self._games = {}
         self.names = {}
         self.pos_of = {}
@@ -520,15 +521,31 @@ class Returns:
                 games = [{"week": self.week, "team": team, "played": True, "healthy": True, "snap": None,
                           "row": None, "share": 0.0, "carry_share": 0.0}] + games
                 before = self.week + 1
-            st = absence(games, self.rep, gsis, self.names.get(gsis, ""), team, before, self.pos_of.get(gsis),
-                         self.live.get(gsis))
+            name, pos = self.names.get(gsis, ""), self.pos_of.get(gsis)
+            st = absence(games, self.rep, gsis, name, team, before, pos, self.live.get(gsis))
             if st:
                 st["start"] = before     # the week the curve's game 0 is
+            elif before > self.week:
+                # He played this week's game and isn't ruled out now. If he went into it absent
+                # (1+ games missed), he is back: no absence of his own any more, but the teammates
+                # who filled in still carry his share in their recent games (returned()).
+                prev = absence(self.games(gsis, team), self.rep, gsis, name, team, self.week, pos)
+                if prev and prev["missed"] > 0:
+                    self._returned[key] = {**prev, "returned": True, "start": self.week}
             self._abs[key] = st
         return self._abs[key]
 
+    def returned(self, gsis: str, team: str) -> dict | None:
+        """The absence he ended by playing this week's game (live boards, after his game), else
+        None. Until this week's game is in the role windows, a fill-in's share is still the one
+        he had without him: it falls as after any return, with the return now certain."""
+        self.state(gsis, team)
+        return self._returned.get((gsis, team))
+
     def back_by_week(self, state: dict, team: str) -> dict[int, float]:
         """P(back by each week from this one on). A week he has already played counts 1."""
+        if state.get("returned"):
+            return {w: 1.0 for w in range(self.week, 18)}
         start = state.get("start", self.week)
         out = by_week(self.model.curve(state), team_game_weeks(self.d, team), start)
         out.update({w: 1.0 for w in range(self.week, start)})
@@ -550,7 +567,7 @@ class Returns:
         for a in self.teammates(team, pos):
             if a == gsis:
                 continue
-            st = self.state(a, team)
+            st = self.state(a, team) or self.returned(a, team)
             if not st:
                 continue
             ga = self.games(a, team)
@@ -634,6 +651,11 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
         mid = min(max(first_week + 2, first_week), 17)
         dur, post = L["split"][f"during_{k}"], L["post"][k]
         what = "carry share" if k == "carry_share" else "target share"
+        if st.get("returned"):
+            bits.append(f"Role inflated: {L['name']} ({st['body']}) is back, he played in Week {st['start']}; "
+                        f"{last_name(name)}'s {what} falls from {round(100 * (dur or 0))}% to "
+                        f"~{round(100 * (post or 0))}% with him")
+            continue
         bits.append(f"Role inflated: {L['name']} ({st['status']}, {st['body']}) ~{round(100 * p.get(mid, 0))}% "
                     f"back by Week {mid}, {round(100 * p.get(po, 0))}% by Week {po}, "
                     f"{round(100 * p.get(17, 0))}% by Week 17; {last_name(name)}'s {what} "

@@ -548,6 +548,64 @@ class TestAdjustNoGameMissed(unittest.TestCase):
         self.assertEqual(R.Returns(ctx, self.params, live).state("A", TEAM)["start"], 5)
 
 
+class TestLeaderBackThisWeek(unittest.TestCase):
+    """A live board in Week 9 after the team's game: A missed Weeks 6-8 and played Week 9. He is
+    not absent any more, and X's recent share (all of it without A) falls as after any return,
+    now for certain. Before Dec 2026 A still counted as absent on that board (his own weeks by a
+    chance of being back), and with the played-this-week rule alone X's share would not fall at all."""
+
+    def setUp(self):
+        usage = {k: {w: v for w, v in u.items() if w < 9} for k, u in USAGE.items()}
+        d = _season(usage, INJ, weeks=range(1, 18))
+        d.team = {k: v for k, v in d.team.items() if k[1] < 9}
+        self.ctx = FakeCtx(d, 9, INJ)
+        self.ctx.locked_teams = {TEAM}
+        self.ctx.inp.injury_source = "sleeper"
+        self.ctx.inp.player_weeks = [{"player_id": g, "team": TEAM, "week": "9", "season_type": "REG"} for g in "AX"]
+        self.ctx.inp.snaps = []
+        self.params = {"cells": R.fit(TestFitAndCurve().rows() + _zero_rows(), 2026, 2)["cells"],
+                       "lam": {"RB|carry_share": {"lam": 0.2}, "RB|share": {"lam": 0.2}}}
+
+    def prof(self, gsis, share, carry):
+        return {"gsis": gsis, "team": TEAM, "pos": "RB", "role": {"share": share, "carry_share": carry}}
+
+    def test_he_is_not_absent_and_his_fill_ins_share_falls_for_certain(self):
+        ret = R.Returns(self.ctx, self.params)
+        self.assertIsNone(ret.state("A", TEAM))
+        self.assertIsNone(ret.adjust(self.prof("A", 0.1, 0.6)))    # his own weeks in full
+        back = ret.returned("A", TEAM)
+        self.assertEqual((back["returned"], back["missed"], back["start"]), (True, 3, 9))
+        self.assertIsNone(ret.returned("X", TEAM))
+        adj = ret.adjust(self.prof("X", 0.09, 0.62))
+        self.assertEqual([(L["name"], L["state"]["returned"]) for L in adj["leaders"]], [("A", True)])
+        self.assertEqual(set(adj["leaders"][0]["p_back"].values()), {1.0})
+        L = adj["leaders"][0]
+        keep = {dim: min(1.0, L["post"][dim] / L["split"][f"during_{dim}"]) for dim in ("share", "carry_share")}
+        self.assertAlmostEqual(L["post"]["carry_share"], 0.16 + 0.2 * (L["split"]["during_carry_share"] - 0.16))
+        want = round(30 * 0.09 * keep["share"] + 20 * 0.62 * keep["carry_share"], 1)
+        self.assertEqual(set(adj["weekly"].values()), {want})      # every week from this one: he is back
+        self.assertLess(adj["value"], 30 * 0.09 + 20 * 0.62 - 5)   # well under his share without A
+        txt = R.note("Xavier Fill", adj, "RB", 9)
+        self.assertIn("Role inflated: A (ankle) is back, he played in Week 9", txt)
+        self.assertIn("Fill's carry share falls from 61% to ~25% with him", txt)
+
+    def test_only_on_a_live_board_after_his_game(self):
+        self.ctx.locked_teams = set()                              # before kickoff: still absent, on his curve
+        ret = R.Returns(self.ctx, self.params)
+        self.assertEqual(ret.state("A", TEAM)["missed"], 3)
+        self.assertIsNone(ret.returned("A", TEAM))
+        p = ret.adjust(self.prof("X", 0.09, 0.62))["leaders"][0]["p_back"]
+        self.assertLess(p[9], 1.0)
+
+    def test_hurt_again_in_the_game_he_came_back_in(self):
+        """Back in Week 9 and ruled out again after it: a new absence with no game missed; his
+        own weeks are on that curve from Week 10."""
+        ret = R.Returns(self.ctx, self.params, {"A": {"status": "Out", "body": "Ankle"}})
+        st = ret.state("A", TEAM)
+        self.assertEqual((st["missed"], st["status"], st["start"]), (0, "Out", 10))
+        self.assertIsNone(ret.returned("A", TEAM))
+
+
 class TestWaiversWiring(unittest.TestCase):
     """Quest (BBB WR1, mine) misses Week 4 hurt; free agent Lima's targets jump."""
 
