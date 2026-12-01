@@ -273,6 +273,18 @@ class OneThisWeekPerTarget(unittest.TestCase):
                 self.assertEqual(r["this_week"], 6.5, pid)
 
 
+class TwoPlayersOneSurname(unittest.TestCase):
+    def test_a_shared_surname_keeps_full_names(self):
+        self.assertEqual(F.shorts(["Malik Washington", "Darnell Washington", "Tee Higgins"]),
+                         ["Malik Washington", "Darnell Washington", "Higgins"])
+        self.assertEqual(F.shorts(["Marvin Harrison Jr.", "Tee Higgins"]), ["Harrison", "Higgins"])
+        bench = [{"id": "a", "name": "Malik Washington", "pos": "WR", "out": "out"},
+                 {"id": "b", "name": "Darnell Washington", "pos": "TE", "out": "IR"}]
+        lineup = [{"slot": "FLEX", "id": None, "name": None, "pos": None, "proj": 0.0}]
+        hole = F.suggestions(13, lineup, bench, set(), None, [])[0]
+        self.assertIn("Malik Washington (out) and Darnell Washington (IR) can't play", hole["why"])
+
+
 class CardHook(unittest.TestCase):
     """model.build_board prices every card once: Ctx.ros_live's weeks through ros_priced, and a card
     Ctx.ros_live has no weeks for keeps its own fallback weeks under the same rule and status."""
@@ -326,6 +338,13 @@ def _unavailable(b):
             assert n == sum(1 for r in rows if r["pos"] == pos and r["name"] not in c_out), (w, pos)
         f_out = {q["name"] for q in fw["lineup"] + fw["bench"]
                  if q.get("id") and q.get("out") and q["out"] != "no projection"}
+        # "no projection" is a data gap, not an absence: Future can't rank him (no number), Coming
+        # counts the body. It shows up only for a card with no weeks at all (fixture: a QB with no
+        # model row); say so, so a real absence never hides behind the label.
+        for q in fw["lineup"] + fw["bench"]:
+            if q.get("id") and q.get("out") == "no projection":
+                ros = players.get(q["id"], {}).get("ros") or {}
+                assert not ros.get("p_back") and not (ros.get("weekly") or {}), (w, q["name"])
         out[w] = (c_out, f_out)
     return out
 

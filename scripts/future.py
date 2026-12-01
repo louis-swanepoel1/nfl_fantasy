@@ -38,6 +38,16 @@ def short(name: str | None) -> str:
     return parts[-1] if parts else str(name or "")
 
 
+def shorts(names: list[str | None]) -> list[str]:
+    """Each name short (surname), unless two in the list share it: those keep their full names
+    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons)."""
+    pairs = [(short(n), str(n or "")) for n in names]
+    count = {}
+    for n, _ in pairs:
+        count[n] = count.get(n, 0) + 1
+    return [n if count[n] == 1 else full for n, full in pairs]
+
+
 def _and(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
@@ -119,7 +129,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
-            why = (f"{_and([short(q['name']) + ' (' + q['out'] + ')' for q in gone])} can't play" if gone
+            why = (f"{_and([n + ' (' + q['out'] + ')' for n, q in zip(shorts([q['name'] for q in gone]), gone)])} can't play" if gone
                    else "Nobody on your roster can play it")
             out.append({"text": f"No {l['slot']} for Week {w}" + (f": claim {short(fa['name'])}" if fa else ": look on waivers"),
                         "why": why + (f"; {fa['name']} would start for you that week" if fa else ""), "priority": 1,
@@ -129,7 +139,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     outs = [q for q in bench if q["id"] in now_ids]
     if ins or outs:
         start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
-        sit = [short(q["name"]) + (f" ({q['out']})" if q.get("out") else "") for q in outs]
+        sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(shorts([q["name"] for q in outs]), outs)]
         text = ("Start " + _and(start) if start else "") + ("; " if start and sit else "") + \
                (("bench " if start else "Bench ") + _and(sit) if sit else "")
         why = ("Projected: " + ", ".join(f"{short(l['name'])} {l['proj']:.1f}" for l in ins)
