@@ -23,13 +23,10 @@ week's games are in the stats.
 """
 from __future__ import annotations
 
+import lineup as LU
+import status as AV
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
-ELIG = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-        "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-        "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
-DEFAULT_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
-LONG_OUT = ("IR", "PUP", "Sus", "Suspended", "NFI")
 LAST_WEEK = 17
 CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 
@@ -58,8 +55,8 @@ def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
     (int keys) and the JSON board (str keys) give the same answer."""
     ros = p.get("ros") or {}
     st = (p.get("injury") or {}).get("status")
-    if st in LONG_OUT or p.get("slot") == "IR" or p.get("on_ir"):
-        return 0.0, {"Sus": "suspended", "Suspended": "suspended"}.get(st, st if st in LONG_OUT else "IR")
+    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
+        return 0.0, AV.reason(st) if AV.is_long_term(st) else "IR"
     if wk_in(ros.get("byes"), w):
         return 0.0, "bye"
     weekly = ros.get("weekly") or {}
@@ -75,19 +72,12 @@ def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
 
 
 def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Greedy best lineup: the most restrictive slots first, each the best eligible player left."""
-    order = sorted(range(len(slots)), key=lambda i: (len(ELIG.get(slots[i], ())), i))
-    used, filled = set(), {}
-    for i in order:
-        ok = ELIG.get(slots[i], {slots[i]})
-        cand = [q for q in pool if q["pos"] in ok and q["id"] not in used and q["proj"] > 0]
-        best = max(cand, key=lambda q: q["proj"], default=None)
-        if best:
-            used.add(best["id"])
-        filled[i] = best
-    lineup = [{"slot": slots[i], **(filled[i] or {"id": None, "name": None, "pos": None, "proj": 0.0})}
-              for i in range(len(slots))]
-    bench = sorted((q for q in pool if q["id"] not in used), key=lambda q: -q["proj"])
+    """The best lineup (lineup.py): the most restrictive slots first, each the best eligible player left."""
+    ids = LU.best_lineup(slots, pool, lambda q: q["proj"], above=0)
+    by = {q["id"]: q for q in pool}
+    lineup = [{"slot": s, **(by[i] if i is not None else {"id": None, "name": None, "pos": None, "proj": 0.0})}
+              for s, i in zip(slots, ids)]
+    bench = sorted(LU.bench(pool, ids), key=lambda q: -q["proj"])
     return lineup, bench
 
 
@@ -115,7 +105,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     # 1. A slot nobody can fill: say who's missing and who on waivers would start that week.
     for l in lineup:
         if l["id"] is None:
-            ok = ELIG.get(l["slot"], {l["slot"]})
+            ok = LU.eligible(l["slot"])
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
@@ -144,7 +134,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     for q in bench:
         if q.get("out") or q["proj"] <= 0 or q["id"] in moved:
             continue
-        pool = [l for l in lineup if l["id"] and q["pos"] in ELIG.get(l["slot"], {l["slot"]})]
+        pool = [l for l in lineup if l["id"] and LU.can_start(q["pos"], l["slot"])]
         if not pool:
             continue
         weak = min(pool, key=lambda l: l["proj"])
@@ -168,7 +158,10 @@ def future_block(board: dict) -> dict | None:
     players = [p for p in board.get("players") or [] if p.get("id")]
     if not now or not players:
         return None
-    slots = [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")] or list(DEFAULT_SLOTS)
+    slots = LU.starting_slots((board.get("league") or {}).get("roster_positions")) \
+        or [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")]
+    if not slots:
+        return None
     now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
     engine = (board.get("trades") or {}).get("engine") or {}
     targets = (board.get("waivers") or {}).get("targets") or []

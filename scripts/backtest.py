@@ -27,9 +27,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import kdef  # noqa: E402
+import lineup as LU  # noqa: E402
 from actuals import played, score, week_projections, week_stats  # noqa: E402
 from build_board import league_claims  # noqa: E402
-from model import (SKILL, SLOT_ELIGIBLE, Ctx, Inputs, build_board, player_name)  # noqa: E402
+from model import (SKILL, Ctx, Inputs, build_board, player_name)  # noqa: E402
 from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc, nflverse_team, num  # noqa: E402
 
 RELEVANT = 3.0   # evaluate players projected (by us or Sleeper) for at least this many points
@@ -150,15 +151,8 @@ def all_projections(ctx: Ctx, km, dm, w: int) -> dict[str, dict]:
 
 def lineup_points(slots: list[str], pool: list[str], value: dict[str, float], pos: dict[str, str]) -> tuple[float, list]:
     """Best lineup from `pool` by `value` (greedy, restrictive slots first)."""
-    order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
-    used, picks = set(), {}
-    for i in order:
-        el = SLOT_ELIGIBLE.get(slots[i], set())
-        cands = sorted([p for p in pool if pos.get(p) in el and p not in used], key=lambda p: -value.get(p, 0))
-        if cands:
-            picks[i] = cands[0]
-            used.add(cands[0])
-    return sum(value.get(p, 0) for p in picks.values()), [picks.get(i) for i in range(len(slots))]
+    ids = LU.best_lineup(slots, pool, value, pos=pos)
+    return sum(value.get(p, 0) for p in ids if p is not None), ids
 
 
 def classify_miss(row: dict, nv: dict | None, prof_share: float | None) -> str:
@@ -184,7 +178,7 @@ def run(weeks: list[int] | None = None) -> dict:
     S._owners = {}
     now = datetime.now(timezone.utc)
     weeks = weeks or [w for w in S.finished_weeks(now) if w >= 2]
-    slots = [x for x in S.league["roster_positions"] if x not in ("BN", "IR")]
+    slots = LU.starting_slots(S.league["roster_positions"])
     nv_week = defaultdict(dict)
     for r in S.pw:
         if r["season_type"] == "REG":

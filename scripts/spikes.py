@@ -28,11 +28,12 @@ from __future__ import annotations
 
 import math
 
+import status as AV
+
 SNAP_STEP = 0.15            # snap share points (own_model breakout trigger)
 SHARE_STEP = {"WR": 0.07, "TE": 0.07, "RB": 0.12}   # target share (WR/TE) / carry share (RB)
 MATE_SHARE = {"WR": 0.15, "TE": 0.15, "RB": 0.30}   # teammate's share that counts as a core role
 TREND_MIN = 1000            # Sleeper adds in 24 hours
-OUT_STATUSES = ("Out", "Doubtful", "IR", "PUP", "Sus", "Suspended")
 # Share who beat their prior level over the next 4 games (reports/own_model.md).
 RATE = {
     "snap": {"RB": 0.70, "WR": 0.55, "TE": 0.59},
@@ -194,6 +195,14 @@ def team_shares(d, team: str, week: int) -> dict:
     return {g: (tg.get(g, 0.0) / tt, ca.get(g, 0.0) / tc) for g in set(tg) | set(ca)}
 
 
+def _is_words(st) -> str:
+    """After "is": out, doubtful, on IR, suspended, away from the team."""
+    r = AV.reason(st)
+    if AV.category(st) == AV.NOT_WITH_TEAM:
+        return "away from the team"
+    return f"on {r}" if r in ("IR", "PUP", "NFI") else "on the COVID list" if r == "COVID list" else r
+
+
 def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: str, nfl_team,
               cache: dict) -> list[dict]:
     """Teammates in his position group (receivers for WR/TE, backs for RB) listed out this
@@ -202,7 +211,7 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
         shares = team_shares(d, team, week)
         rows = []
         for pid, sp in sleeper_players.items():
-            if nfl_team(sp.get("team")) != team or sp.get("injury_status") not in OUT_STATUSES:
+            if nfl_team(sp.get("team")) != team or not AV.expected_out(sp.get("injury_status")):
                 continue
             g = d.gsis_for(sp)
             if not g or g not in shares:
@@ -212,7 +221,7 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
         cache[team] = rows
     group = ("RB",) if pos == "RB" else ("WR", "TE")
     key = "car" if pos == "RB" else "tgt"
-    return [{"name": m["name"], "status": m["status"].lower() if m["status"] in ("Out", "Doubtful") else f"on {m['status']}",
+    return [{"name": m["name"], "status": _is_words(m["status"]),
              "share": round(m[key], 3)} for m in cache[team] if m["pos"] in group and m["pid"] != me_pid]
 
 

@@ -34,6 +34,7 @@ import math
 import statistics
 import time
 
+import lineup as LU
 import trades as T
 
 ACCEPT_MIN = 1.0       # accept when the trade gains me at least this many points
@@ -114,24 +115,9 @@ def engine(L: T.League, chart: dict) -> dict:
 # ---------------------------------------------------------------------------
 def lineup_assign(cands: list[tuple[str, str, float]], slots: list[str], repl: dict) -> tuple[float, list]:
     """(total, [(slot, pid or None, points)]) from (pid, pos, points) candidates."""
-    pool = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: (-c[2], c[0]))  # ties by id, as on the page
-    used = [False] * len(pool)
-    total, out = 0.0, []
-    for s in sorted(slots, key=lambda s: len(T.SLOT_ELIGIBLE.get(s, ()))):
-        ok = T.SLOT_ELIGIBLE.get(s)
-        if not ok:
-            continue
-        r = max((repl.get(p, 0.0) for p in ok), default=0.0)
-        who = None
-        for i, (pid, pos, pts) in enumerate(pool):
-            if not used[i] and pos in ok:
-                if pts >= r:
-                    used[i] = True
-                    r, who = pts, pid
-                break
-        total += r
-        out.append((s, who, r))
-    return total, out
+    good = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: c[0])  # ties by id, as on the page
+    total, rows = LU.lineup_points(slots, good, lambda c: c[2], pos=lambda c: c[1], key=lambda c: c[0], replacement=repl)
+    return total, [rows[j] for j in LU.fill_order(slots)]
 
 
 def starters(L: T.League, roster, current=None) -> dict:

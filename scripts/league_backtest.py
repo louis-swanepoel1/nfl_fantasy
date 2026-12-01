@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import league_sim as LS  # noqa: E402
+import lineup as LU  # noqa: E402
 import sim  # noqa: E402
 import sim_fit as SF  # noqa: E402
 
@@ -118,7 +119,7 @@ def as_of(season: int, week: int, data: dict, idx: dict, rows: list[dict], corr:
           byes: dict, opp: dict, scoring: dict, taus: list[float]) -> dict:
     league = data["league"]
     st = league["settings"]
-    slots = [s for s in league["roster_positions"] if s not in ("BN", "IR", "TAXI")]
+    slots = LU.starting_slots(league["roster_positions"])
     params = sim.fit(rows, season, week)
     params.update(spread=params0.get("spread", {}), lineup_dnp_factor=params0.get("lineup_dnp_factor", 1.0),
                   corr=corr)
