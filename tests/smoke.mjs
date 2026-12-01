@@ -209,7 +209,10 @@ try {
       else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
       await page.waitForFunction(id => !document.getElementById(id).hidden, v);
     };
-    const views = [["week", ["Your lineup", "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
+    // Rule 5's card: "Auto-subs" while an auto-sub entry (Sleeper's AutoSubs) is still to play, else "Late swap".
+    const autoSubs = (board.late_swap || []).filter(s => s.kind === "auto_sub" && s.sub && !played(PL[String(s.player_id)] || { kickoff_utc: s.kickoff_utc })
+      && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));
+    const views = [["week", ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
     if (hasTrades) views.push(["trades", []]);
     for (const [v, hs] of expect.views || []) {
@@ -281,6 +284,15 @@ try {
         if (rows !== last.lineup.length) fail.push(`${scheme}/coming: Week ${last.week} shows ${rows} lineup rows, not ${last.lineup.length}`);
         await page.click(`#future [data-fw="${fw[0].week}"]`);
       }
+      // Each auto-sub names its sub, and the card says how many of the league's auto-subs are used.
+      if (view === "week" && autoSubs.length) {
+        const card = await page.$("#late-swap");
+        const ct = card ? (await card.textContent()).replace(/\s+/g, " ") : "";
+        if (!card) fail.push(`${scheme}/week: no Auto-subs card`);
+        for (const s of autoSubs) if (!ct.includes(`auto-sub ${s.sub.name}`)) fail.push(`${scheme}/week: the Auto-subs card doesn't head ${s.name}'s item with "auto-sub ${s.sub.name}"`);
+        const e = autoSubs[0];
+        if (!ct.includes(`${e.auto_subs_used} of ${e.auto_subs_allowed} used`)) fail.push(`${scheme}/week: the Auto-subs card lacks "${e.auto_subs_used} of ${e.auto_subs_allowed} used"`);
+        if (/Late swap/.test(visible.join("|"))) fail.push(`${scheme}/week: auto-subs still titled "Late swap"`);      }
       if (view === "week" && fw.length && !visible.some(x => x === `Week ${fw[0].week} lineup`)) fail.push(`${scheme}/week: no "Week ${fw[0].week} lineup" teaser`);
 
       if (view === "trades") {
