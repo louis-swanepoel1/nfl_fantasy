@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import def_components as DC  # noqa: E402
 import protocol  # noqa: E402
 import stats  # noqa: E402
+import status as AV  # noqa: E402
 from sources import CACHE, FIRST_SEASON, ROOT, nflverse_team  # noqa: E402
 
 CURRENT = 2026
@@ -549,7 +550,7 @@ def evaluate(data, mrows, wf):
                "opp_qb_bad": x["qb_bad"], "off_prs": x["off_prs"], "d_rush": x["d_rush"],
                "def_comp": wf[k]["comp"] if k in wf else None,
                "def_comp_raw": wf[k]["comp_raw"] if k in wf else None,
-               "ol_listed": sum(p["p_out"] for p in f["ol"]["players"] if p["status"] in DC.OUT_STATUSES),
+               "ol_listed": sum(p["p_out"] for p in f["ol"]["players"] if AV.expected_out(p["status"])),
                "comp_sack": wf[k]["counts"]["sack"] if k in wf else None,
                "comp_int": wf[k]["counts"]["int"] if k in wf else None}
         rows.append(row)

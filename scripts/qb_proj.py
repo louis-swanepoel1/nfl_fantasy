@@ -40,6 +40,7 @@ import statistics
 import time
 from collections import defaultdict
 
+import status as AV
 from sources import NFLVERSE, _get, num
 
 # Tunable (selected on 2025 by scripts/qb_proj_eval.py; see reports/qb_proj.md)
@@ -515,7 +516,7 @@ class QBProjector:
 
     def _status_group(self, q, s, w) -> str:
         st = self.status(q, s, w) if self.status and q else None
-        return "questionable" if st == "Questionable" else "listed" if st else "none"
+        return "questionable" if AV.is_questionable(st) else "listed" if st else "none"
 
     # ---- calibration ---------------------------------------------------------
     def actual_line(self, q: str, s: int, w: int, team: str) -> dict | None:

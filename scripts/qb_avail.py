@@ -33,16 +33,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+import status as AV
+
 FIRST = 2020
 K_CELL = 10.0        # shrink strength of a status x practice x continuity cell toward its status rate
 K_STATUS = 20.0      # status rate toward the overall rate
 BLOWOUT = 10.0       # |spread| at or above this: backups get mop-up snaps more often
-SOFT_OUT = ("Out", "Doubtful", "IR", "PUP", "Suspended", "Sus")
-
-
-def practice_group(p: str | None) -> str:
-    p = (p or "").lower()
-    return "dnp" if "did not" in p else "limited" if "limited" in p else "full" if "full" in p else "none"
 
 
 class Avail:
@@ -61,7 +57,7 @@ class Avail:
         """(expected starter, his backup) before kickoff."""
         e, _ = self.ctx.expected_starter(team, s, w)
         order, _ = self.ctx.depth_order(team, s, w)
-        b = next((g for g in order if g != e and self.ctx.status.get((s, w, g)) not in SOFT_OUT), None)
+        b = next((g for g in order if g != e and not AV.expected_out(self.ctx.status.get((s, w, g)))), None)
         if b is None:
             hist = self.ctx.team_history(team, s, w, 1)
             if hist:
@@ -71,11 +67,11 @@ class Avail:
 
     def key(self, e: str | None, team: str, s: int, w: int) -> tuple[str, str, str]:
         st = self.ctx.status.get((s, w, e)) if e else None
-        stg = "Questionable" if st == "Questionable" else "none" if not st else "other"
+        stg = "Questionable" if AV.is_questionable(st) else "none" if not st else "other"
         hist = self.ctx.team_history(team, s, w, 1)
         last = self.ctx.game_starter(hist[0][0], hist[0][1], team) if hist else None
         cont = "cont" if last == e else "new"
-        return stg, practice_group(self.practice.get((s, w, e))), cont
+        return stg, AV.practice(self.practice.get((s, w, e))), cont
 
     def starter_team(self, gsis: str, team: str, s: int, w: int) -> str | None:
         """A QB listed first on another team's pre-kickoff chart (and not ruled out) is

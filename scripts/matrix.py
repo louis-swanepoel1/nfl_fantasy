@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coverage as COV  # noqa: E402
 import features as F  # noqa: E402
 import script_adj  # noqa: E402
+import status as AV  # noqa: E402
 import kdef  # noqa: E402
 import later_weeks  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
@@ -256,9 +257,10 @@ def opp_allowed(d, scoring: dict, week: int, k: float = 3.0) -> dict:
 
 def vacated(d, report: dict, week: int) -> dict:
     """Share of each team's targets and carries (last four team games) that
-    belonged to players listed Out or Doubtful for this week."""
+    belonged to players expected out this week (status.py: ruled out or Doubtful)."""
     out = {}
     teams = {t for (t, _w) in d.games if _w == week}
+    absent = [g for g, (st, _) in report.items() if AV.expected_out(st)]   # asked once, not per team
     for team in teams:
         weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
         tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
@@ -267,7 +269,7 @@ def vacated(d, report: dict, week: int) -> dict:
         for w in weeks:
             for r in d.by_team_week.get((team, w), []):
                 tg[r["player_id"]] += num(r["targets"]); ca[r["player_id"]] += num(r["carries"])
-        gone = [g for g, (st, _) in report.items() if st in ("Out", "Doubtful") and d.last_team.get(g) == team]
+        gone = [g for g in absent if d.last_team.get(g) == team]
         out[team] = (min(0.6, sum(tg[g] for g in gone) / tt), min(0.6, sum(ca[g] for g in gone) / tc), gone)
     return out
 
@@ -404,21 +406,34 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
     """Live boards: {gsis: (report status, practice)} with Sleeper's current statuses merged in
     (in place). The nflverse report isn't out until Thursday/Friday, and game-day downgrades and
     inactives reach Sleeper first, so Sleeper's status counts for anyone the report doesn't list,
-    or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept."""
-    from qb_context import SEVERITY, sleeper_status
+    or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept.
+    Stored in the report's terms (status.py): every status that rules him out this week (IR, PUP,
+    NFI, suspended, COV, NA, DNR) is "Out", a string nobody has listed is "Questionable", and a
+    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing."""
     for sid, sp in sleeper_players.items():
         g = id_map.get(sid)
-        raw = sp.get("injury_status")
-        st = sleeper_status(raw)
-        if g and raw and not st and g not in report:
-            report[g] = (raw, None)   # any other Sleeper status, as before
-        if not (g and st):
+        if not g:
             continue
-        st = {"IR": "Out", "PUP": "Out", "Sus": "Out", "Suspended": "Out"}.get(st, st)
         old, prac = report.get(g, (None, None))
-        if SEVERITY[st] > SEVERITY.get(old or "", 0):
-            report[g] = (st, prac)
+        new = AV.merge(old, sp.get("injury_status"))
+        if AV.severity(new) > AV.severity(old):
+            report[g] = (new, prac)
     return report
+
+
+def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
+    """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
+    One definition (status.out_now): a status that rules him out, else a chance of playing under
+    AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
+    missing games goes in with his chance of being back (`absent`: off_report_absences).
+    recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
+    pplay: features.PlayProbability."""
+    def chance(g, last):
+        st, pr = report.get(g, (None, None))
+        p = pplay.p(st, pr)
+        back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
+        return g, st, p if back is None else min(p, back)
+    return AV.out_now(chance(g, last) for g, last in recent_players.items())
 
 
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
@@ -500,18 +515,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         last = by_wk[max(by_wk)]
         if last["position"] in SKILL + ("QB",):
             recent_players[gsis] = last
-    # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week (p_play
-    # < 0.5: Out, Doubtful, IR or an off-report absence), set before any role is computed.
-    d.out_now = set()
-    for g_, last_ in recent_players.items():
-        st_, pr_ = report.get(g_, (None, None))
-        if pplay.p(st_, pr_) < 0.5:
-            d.out_now.add(g_)
-    for g_, last_ in recent_players.items():
-        if g_ not in d.out_now and report.get(g_, (None, None))[0] is None:
-            back_ = absent(g_, last_["team"])
-            if back_ is not None and back_ < 0.5:
-                d.out_now.add(g_)
+    # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week, set
+    # before any role is computed.
+    d.out_now = rows_out_now(recent_players, report, pplay, absent)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
