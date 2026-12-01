@@ -550,7 +550,7 @@ Every other number is identical in both views: my cards, drops, targets, bids, t
 New and changed tests are in `tests/test_returns.py`, `tests/test_waiver_streams.py` and `tests/test_trades.py`.
 - First round: 26 rules broken one at a time in a scratch copy; each made at least one test fail.
 - Second round (after the review): 28 rules, among them the two the review found unprotected (a reserve-list training row only right after he played; the guard that refuses an old row cache), the first family kept by `--add-families`, the report winning in the training rows, and 0 for a reserve list in a state, in the fallback and in the default curves. 28 of 28 made a test fail; the unbroken copy passes.
-- The `tests/test_offline.py` patch handed over with the second round is merged. The offline gate is green with this round's tests added (see the end of this section).
+- The `tests/test_offline.py` patch handed over with the second round is merged. The offline gate is green: 1,029 tests (2 skipped), and 256 in `test_returns`, `test_waiver_streams`, `test_trades` and `test_offline` with numpy hidden.
 - Third round (independent review): the two rules the review found unprotected now have tests that fail when broken: `--add-families` keeps λ (the test's return events move λ on a refit), and the body part from the previous week's report when nothing else names it. Also the coach's-decision rule in the fallback (all four paths) and the stash minimum (30% back by Week 15), which predates this job.
 
 Tests replaced because the rule they held was replaced:
