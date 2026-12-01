@@ -2367,9 +2367,20 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
     return swaps, lineup
 
 
+def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
+    """Whether x, from the bench, could be the auto-sub of q sitting in `slot` (the planner's own
+    rule, _sub_pool and _auto_subs.fits): expected to play, game still to come, projected above 0,
+    fits the slot, and (where the league says so) kicks off no earlier than q."""
+    return bool(x["id"] != q["id"] and _available(x) and x.get("_ko") and not x.get("locked")
+                and (x.get("exp_pts") or 0) > 0 and slot and LU.can_start(x["pos"], slot)
+                and not (not_first and q.get("_ko") and x["_ko"] < q["_ko"]))
+
+
 def attach_slot_values(players, entries, now=None) -> None:
     """Each starter with an auto-sub gets his slot's worth (players[].slot_value, the entry's slot_pts and
-    slot_mean), and the entry says it in one clause when it differs from his own number."""
+    slot_mean), and the entry says it in one clause when it differs from his own number.
+    slot_value["subs_ok"]: everyone else on the roster who could be his auto-sub instead (could_sub),
+    so a view that asks "what if the sub started somewhere?" knows who would take over the cover."""
     by_id = {p["id"]: p for p in players}
     for e in entries or []:
         sid = (e.get("sub") or {}).get("player_id") if e.get("kind") == "auto_sub" else None
@@ -2378,7 +2389,9 @@ def attach_slot_values(players, entries, now=None) -> None:
             continue
         sv = slot_value(q, b, now)
         sv = q["slot_value"] = {"pts": round(sv["pts"], 1), "mean": round(sv["mean"], 1),
-                                "p_play": round(sv["p_play"], 3), "sub_id": b["id"], "sub_name": b["name"]}
+                                "p_play": round(sv["p_play"], 3), "sub_id": b["id"], "sub_name": b["name"],
+                                "subs_ok": [x["id"] for x in players if x["id"] != b["id"]
+                                            and could_sub(q, x, e.get("slot"), bool(e.get("sub_not_before_starter")))]}
         e["slot_pts"], e["slot_mean"] = sv["pts"], sv["mean"]
         if sv["pts"] - (q.get("exp_pts") or 0) >= 0.05:
             worth = f"{_last(q['name'])}'s slot is worth about {sv['pts']:.1f} ({q.get('exp_pts') or 0:.1f} on his own)."

@@ -169,6 +169,23 @@ class Lineup(unittest.TestCase):
         others = [p for p in players if p["id"] != "Smith"]
         self.assertFalse(any("slot_value" in p for p in others))
 
+    def test_who_else_could_be_his_sub(self):
+        """slot_value["subs_ok"]: everyone else who could be his auto-sub from the bench, by the
+        planner's own rule (fits his slot, expected to play, game to come, the league's game-time rule)."""
+        players, starters = owner_today(bTE={"injury": {"status": "Out"}}, wr2={"locked": True})
+        swaps, _ = plan(players, starters)
+        model.attach_slot_values(players, swaps)
+        sv = next(p for p in players if p["id"] == "Smith")["slot_value"]
+        # Smith sits in a FLEX: RB, WR and TE fit; not the QB, K or DEF, his own sub, the one who is
+        # out or the one whose game has kicked off.
+        self.assertEqual(sv["subs_ok"], ["rb1", "wr1", "te", "McConkey"])
+        # "Sub may not play before the starter": only games no earlier than Smith's late one.
+        players, starters = owner_today(Etienne={"_ko": LATE}, wr1={"_ko": LATE})
+        swaps, _ = plan(players, starters, {**ON, "sub_start_time_eligibility": 1})
+        model.attach_slot_values(players, swaps)
+        sv = next(p for p in players if p["id"] == "Smith")["slot_value"]
+        self.assertEqual((sv["sub_id"], sv["subs_ok"]), ("Etienne", ["wr1"]))
+
     def test_a_locked_in_pair_says_the_slot_as_a_condition(self):
         """His sub has kicked off: the card can only say "if you set him", so the slot clause does too."""
         players, _ = owner_today()
@@ -302,6 +319,11 @@ class Odds(unittest.TestCase):
         want = (0.5 * ms + 0.5 * mb) - (1 - 0.5 * f) * ms
         self.assertAlmostEqual(cov["my_mean"] - plain["my_mean"], want, delta=0.4)
         self.assertGreater(P["2"]["slot_value"]["range"]["p10"], 0.0)
+        # The sub draws from a stream of his own: the other team's simulated points are the very same
+        # draws with or without him (their numbers on the page don't move when I set an auto-sub).
+        for k in ("their_mean", "their_p10", "their_p50", "their_p90"):
+            self.assertEqual(cov[k], plain[k], k)
+        self.assertNotEqual(cov["my_mean"], plain["my_mean"])
 
     def test_a_starter_who_has_kicked_off_brings_no_sub(self):
         """Once his game is under way his points are known: the odds count them, never his sub."""
@@ -365,6 +387,47 @@ class Suggestions(unittest.TestCase):
         self.assertIn(f"{e:.1f} projected, {e - 0.4:.1f} after the auto-sub cover he'd take away", calls[0]["why"])
         # A 2-point cover: starting him would cost more than he adds over the weakest starter.
         P[other]["slot_value"]["pts"] = P[other]["exp_pts"] + 2.0
+        self.assertEqual(SG.week_close_calls(b), [])
+
+    def cover_board(self, subs_ok):
+        """Etienne (9.6, bench) is Smith's auto-sub: Smith's slot gains 2.0 from him. The weakest
+        starter Etienne could replace is McConkey (9.7)."""
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"]["slot_value"] = {"pts": P["fx1"]["exp_pts"] + 2.0, "sub_id": "bn1", "sub_name": "Travis Etienne Jr.",
+                                  "subs_ok": subs_ok}
+        return b, P
+
+    def test_nobody_else_could_cover_the_whole_cover_goes(self):
+        b, _ = self.cover_board([])
+        self.assertEqual(SG.week_close_calls(b), [])               # 9.6 - 2.0 = 7.6 < 0.9 x 9.7
+
+    def test_the_benched_starter_takes_over_the_cover(self):
+        """McConkey (9.7) could be Smith's auto-sub once he is benched, and he is at least as good a
+        sub as Etienne: starting Etienne costs Smith's slot nothing, so the close call stands on the
+        plain numbers."""
+        b, P = self.cover_board(["fx2"])
+        calls = SG.week_close_calls(b)
+        self.assertEqual([c["players"] for c in calls], [["fx2", "bn1"]])
+        self.assertIn("Etienne 9.6 projected (-1%)", calls[0]["why"])
+        self.assertNotIn("cover", calls[0]["why"])
+        # A weaker stand-in keeps only his share of the cover: 2.0 x (1 - 4.8 / 9.6) = 1.0 lost.
+        P["fx2"]["exp_pts"] = 4.8
+        P["wr2"]["exp_pts"] = 9.0                                   # now the weakest he could replace
+        b["players"] = list(P.values())
+        self.assertEqual(SG.cover_lost(P["bn1"], P["fx2"], [(l["slot"], P[l["player_id"]]) for l in b["lineup"]],
+                                       P, {l["player_id"] for l in b["lineup"]}), 1.0)
+
+    def test_a_free_bench_player_takes_over_part_of_the_cover(self):
+        """Warren (7.0, bench, nobody's sub) could be Smith's sub instead: the slot loses only
+        2.0 x (1 - 7.0 / 9.6) = 0.54, so Etienne counts 9.06 against McConkey's 9.7: still close."""
+        b, P = self.cover_board(["bn2"])
+        calls = SG.week_close_calls(b)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("Etienne 9.6 projected, 9.1 after the auto-sub cover he'd take away (-7%)", calls[0]["why"])
+        # Warren is another starter's sub already: he can't take Smith's cover too.
+        P["wr1"]["slot_value"] = {"pts": P["wr1"]["exp_pts"], "sub_id": "bn2", "sub_name": "Tyler Warren"}
         self.assertEqual(SG.week_close_calls(b), [])
 
     def test_the_weakest_starter_is_picked_by_his_slot(self):

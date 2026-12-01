@@ -149,6 +149,28 @@ def week_label(p: dict) -> str:
     return f"{short(p['name'])} {week_pts(p) or 0:.1f}{tail}"
 
 
+def cover_lost(p: dict, w: dict, starters: list, P: dict, started: set, gone=frozenset()) -> float:
+    """What the rest of the lineup loses, in points, when bench player p starts in w's place.
+    Where p is another starter's auto-sub (players[].slot_value, scripts/model.attach_slot_values),
+    that starter's slot keeps only the next best sub he could have (slot_value.subs_ok): w himself
+    once he is benched, or a bench player who is nobody's sub; with nobody, the whole cover goes.
+    0 when p covers nobody. starters: [(slot, player)] still to play. The page's lineup rows use
+    the same rule (index.html, coverLost)."""
+    e = num(p.get("exp_pts")) or 0.0
+    taken = {(s.get("slot_value") or {}).get("sub_id") for _, s in starters}
+    lost = 0.0
+    for _, q in starters:
+        sv = q.get("slot_value") or {}
+        if sv.get("sub_id") != p.get("id") or q.get("id") == w.get("id") or num(sv.get("pts")) is None or e <= 0:
+            continue
+        full = max(0.0, num(sv["pts"]) - (num(q.get("exp_pts")) or 0.0))      # what p's cover adds to that slot
+        nxt = [x for x in sv.get("subs_ok") or []
+               if x == w.get("id") or (x not in started and x not in taken and x not in gone)]
+        alt = max((num((P.get(x) or {}).get("exp_pts")) or 0.0 for x in nxt), default=0.0)
+        lost += full * max(0.0, 1.0 - alt / e)
+    return lost
+
+
 # ---------------------------------------------------------------------------
 # This week
 # ---------------------------------------------------------------------------
@@ -316,13 +338,6 @@ def week_close_calls(b: dict) -> list[dict]:
     # for can come after the pair has locked.
     subbed = {(s.get("player_id"), (s.get("sub") or {}).get("player_id"))
               for s in b.get("late_swap") or [] if s.get("kind") == "auto_sub"}
-    # A bench player who is another starter's auto-sub takes that cover with him if he starts: his
-    # number counts net of what the covered slot would lose (its worth over the starter's own number).
-    cover = {}
-    for _, s in starters:
-        sv = s.get("slot_value") or {}
-        if sv.get("sub_id") and num(sv.get("pts")) is not None:
-            cover[sv["sub_id"]] = cover.get(sv["sub_id"], 0.0) + max(0.0, num(sv["pts"]) - (num(s.get("exp_pts")) or 0.0))
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
@@ -334,8 +349,10 @@ def week_close_calls(b: dict) -> list[dict]:
         sl, w = min(pool, key=lambda x: week_pts(x[1]))
         if w["id"] in changed or p.get("id") in changed or (w["id"], p.get("id")) in subbed:
             continue
-        we, c = week_pts(w), cover.get(p.get("id"), 0.0)
-        en = e - c                         # what he'd add, net of the cover he'd take away (said so)
+        # A bench player who is another starter's auto-sub takes that cover with him if he starts:
+        # his number counts net of what that slot would lose (cover_lost), and the text says so.
+        we, c = week_pts(w), cover_lost(p, w, starters, P, started, gone)
+        en = e - c
         if we and we > 0 and en >= CLOSE * we:
             later = None
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:

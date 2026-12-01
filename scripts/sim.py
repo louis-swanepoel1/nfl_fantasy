@@ -506,7 +506,7 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     # One variable per distinct player.
     var, var_teams = [], []
     index = {}
-    gates = {}   # an auto-sub's variable -> (his starter's variable, the team): he counts when the starter sits
+    subs = []    # (the auto-sub's sim input, his starter's variable, the team)
     for t, lu in enumerate(teams):
         for k, p in enumerate(lu):
             key = p.get("id") or ("anon", t, k)
@@ -521,10 +521,16 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
                 var_teams.append([])
                 sub = _sim_input(p["sub"], params, 1.0) if p.get("sub") else None
                 if sub is not None:
-                    gates[len(var)] = (index[key], t)
-                    var.append(sub)
-                    var_teams.append([])
+                    subs.append((sub, index[key], t))
             var_teams[index[key]].append(t)
+    # The subs come after every lineup player (last in their game's block) and draw from a stream of
+    # their own, so setting an auto-sub moves nobody else's simulated points: the other team's numbers
+    # and the rest of my lineup are the same draws with or without it.
+    gates = {}   # an auto-sub's variable -> (his starter's variable, the team): he counts when the starter sits
+    for sub, s_i, t in subs:
+        gates[len(var)] = (s_i, t)
+        var.append(sub)
+        var_teams.append([])
     played, gated = {i: None for i, _ in gates.values()}, {}
     # Block by NFL game.
     blocks = defaultdict(list)
@@ -532,6 +538,7 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
         g = tuple(sorted(x for x in (p.get("team"), p.get("opp")) if x)) or ("?", i)
         blocks[g].append(i)
     rnd = random.Random(seed)
+    rnd_sub = random.Random(seed + 1)
     totals = [[0.0] * n for _ in teams]
     hi = ZN - 1
     inv = 1 / ZSTEP
@@ -539,7 +546,7 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
         idx = blocks[g]
         c = [[1.0 if a == b else corr.get(pair_key(var[a], var[b]) or "", 0.0) for b in idx] for a in idx]
         L = cholesky(c) or cholesky(nearest_psd(c))
-        eps = [[rnd.gauss(0.0, 1.0) for _ in range(n)] for _ in idx]
+        eps = [[(rnd_sub if i in gates else rnd).gauss(0.0, 1.0) for _ in range(n)] for i in idx]
         for a, i in enumerate(idx):
             p = var[i]
             z = [L[a][0] * x for x in eps[0]]
@@ -556,7 +563,8 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
                     played[i] = mask
                     pts = [x if m else 0.0 for x, m in zip(pts, mask)]
                 else:
-                    pts = [x if rnd.random() < pp else 0.0 for x in pts]
+                    r = rnd_sub if i in gates else rnd
+                    pts = [x if r.random() < pp else 0.0 for x in pts]
             if i in gates:
                 gated[i] = pts
             for t in var_teams[i]:

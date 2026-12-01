@@ -892,11 +892,16 @@ function renderWeek(b) {
   // suggestions do; a bench player who is another starter's auto-sub counts net of the cover he'd take away.
   const wv = p => (p.slot_value && isNum(p.slot_value.pts) ? +p.slot_value.pts : p.exp_pts);
   const starters = lineup.map(l => ({ slot: l.slot, p: P[l.player_id] })).filter(s => s.p && !playedP(s.p));
-  const cover = {};
-  for (const s of starters) {
+  // (scripts/suggestions.cover_lost: that slot keeps the next best sub it could have, the benched starter
+  // himself or a bench player who is nobody's sub, slot_value.subs_ok; with nobody, the whole cover goes.)
+  const taken = new Set(starters.map(s => (s.p.slot_value || {}).sub_id).filter(Boolean));
+  const coverLost = (p, w) => starters.reduce((lost, s) => {
     const sv = s.p.slot_value;
-    if (sv && sv.sub_id && isNum(sv.pts)) cover[sv.sub_id] = (cover[sv.sub_id] || 0) + Math.max(0, sv.pts - (+s.p.exp_pts || 0));
-  }
+    if (!sv || sv.sub_id !== p.id || s.p.id === w.id || !isNum(sv.pts) || !(p.exp_pts > 0)) return lost;
+    const alt = Math.max(0, ...(sv.subs_ok || []).filter(x => x === w.id || (!started.has(x) && !taken.has(x) && P[x] && !playedP(P[x])))
+      .map(x => +(P[x] || {}).exp_pts || 0));
+    return lost + Math.max(0, sv.pts - (+s.p.exp_pts || 0)) * Math.max(0, 1 - alt / p.exp_pts);
+  }, 0);
   const target = {}, closeTo = {};
   for (const p of players) {
     if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0 || playedP(p)) continue;
@@ -904,7 +909,7 @@ function renderWeek(b) {
     const pool = starters.filter(s => slots.includes(s.slot) && isNum(wv(s.p)));
     if (!pool.length) continue;
     const w = pool.reduce((a, c) => (wv(c.p) < wv(a.p) ? c : a));
-    const net = p.exp_pts - (cover[p.id] || 0), ref = wv(w.p);
+    const net = p.exp_pts - coverLost(p, w.p), ref = wv(w.p);
     // His own auto-sub is already one piece of advice with him (the Auto-subs card), never a close call.
     const close = ref > 0 && net >= 0.9 * ref && !(w.p.slot_value && w.p.slot_value.sub_id === p.id);
     target[p.id] = { ...w, close, ref, diff: net - ref };
