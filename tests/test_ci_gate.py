@@ -32,8 +32,8 @@ def _iso(t: datetime) -> str:
 
 
 def _job(name, status, conclusion=None, started=None):
-    return {"name": name, "status": status, "conclusion": conclusion,
-            "started_at": _iso(started) if started else None}
+    # The jobs API gives every job a started_at, skipped and queued ones included.
+    return {"name": name, "status": status, "conclusion": conclusion, "started_at": _iso(started or T)}
 
 
 class FakeAPI:
