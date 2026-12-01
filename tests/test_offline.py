@@ -16,6 +16,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import fixtures  # noqa: E402
 import kdef  # noqa: E402
+import lineup as LU  # noqa: E402
 import model  # noqa: E402
 import sources  # noqa: E402
 import waivers  # noqa: E402
@@ -211,7 +212,8 @@ class DataPolicy(unittest.TestCase):
         self.assertEqual(noise(out_now={"WR1"})["noise"], [])            # as merged: on for WR
 
     def test_out_now_from_statuses(self):
-        """Rule 3's out_now on the board: Sleeper's Out/IR/PUP/Sus/Doubtful live, the report in a replay."""
+        """Rule 3's out_now on the board: Sleeper's statuses live (ruled out or Doubtful: status.out_now;
+        every status is in tests/test_switch_board.py), the report in a replay."""
         from types import SimpleNamespace
         live = SimpleNamespace(injury_source="sleeper", id_map={"1": "g1", "2": "g2", "3": "g3", "4": "g4"},
                                sleeper_players={"1": {"injury_status": "Out"}, "2": {"injury_status": "Questionable"},
@@ -339,7 +341,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(used), len(set(used)))
         for x in self.b["lineup"]:
             pos = self.p[x["player_id"]]["pos"]
-            self.assertIn(pos, model.SLOT_ELIGIBLE[x["slot"]])
+            self.assertTrue(LU.can_start(pos, x["slot"]), x)
 
     def test_unmatched_player_is_not_benched(self):
         # The QB has no nflverse rows: flagged, but still starts.
