@@ -102,9 +102,12 @@ class TestAbsence(unittest.TestCase):
         st7 = self.state(7)  # going into Week 7: last report (Week 6) says Out
         self.assertEqual((st7["status"], st7["missed"]), ("Out", 1))
 
-    def test_not_absent_when_he_played_last(self):
-        self.assertIsNone(self.state(6))
-        self.assertIsNone(self.state(10))
+    def test_not_absent_when_he_played_last_and_is_not_ruled_out(self):
+        self.assertIsNone(self.state(10))          # played Week 9, nothing on the Week 10 report
+        self.assertIsNone(self.state(5))
+        # Week 6: he played Week 5 and the Week 6 report rules him out. Before Dec 2026 that was
+        # "not absent" too (no game missed); now it is the no-game-missed state (TestNoGameMissed).
+        self.assertEqual(self.state(6)["missed"], 0)
 
     def test_later_report_does_not_leak(self):
         """Reports for the board's week or later must not change the state."""
@@ -189,6 +192,232 @@ class TestFitAndCurve(unittest.TestCase):
         self.assertEqual(ir[:2], [0.0, 0.0])   # two more games of the 4-game minimum
 
 
+def _zero_rows(n=40):
+    """Training rows with no game missed. Out: back at his team's game 1, 2, 3 or 4, a quarter
+    each. A reserve list with 0 served: back at game 4 or 5 a quarter each, half not at all."""
+    out = []
+    for i in range(n):
+        for st, g in (({"status": "Out", "missed": 0, "ir_served": 0, "pos": "RB", "body": "ankle"}, 1 + i % 4),
+                      ({"status": "IR", "missed": 0, "ir_served": 0, "pos": "RB", "body": "ankle"},
+                       (4, 5, None, None)[i % 4])):
+            out.append({"season": 2025, "week": 5, "keys": R.cell_keys(st), "root": R.cell_root(st),
+                        "fweeks": [5, 6, 7, 8, 9, 10, 11, 12, 13], "g": g, "status": st["status"], "missed": 0,
+                        "ir_served": 0, "pos": "RB", "body": "ankle"})
+    return out
+
+
+def _zero_model():
+    return R.ReturnModel(R.fit(TestFitAndCurve().rows() + _zero_rows(), 2026, before=2))
+
+
+class TestNoGameMissed(unittest.TestCase):
+    """A player who played his team's last game and is ruled out for the next one (Dec 2026).
+    Before, he had no state until he had missed a game, and counted on two unmeasured constants."""
+
+    def setUp(self):
+        self.d = _season(USAGE, INJ)
+
+    def state(self, before, injuries=INJ, live=None, **kw):
+        games = player_games(self.d, "A", "A", TEAM, before)
+        return R.absence(games, R.Reports(injuries), "A", "A", TEAM, before, "RB", live, **kw)
+
+    def test_out_on_this_weeks_report_after_playing_last_week(self):
+        st = self.state(6)
+        self.assertEqual((st["missed"], st["status"], st["body"]), (0, "Out", "ankle"))
+        self.assertEqual((st["last_played"], st["spell_start"], st["missed_weeks"]), (5, 6, []))
+        self.assertEqual((st["ir_served"], st["ir_confirmed"]), (0, False))
+        curve = _zero_model().curve(st)
+        self.assertEqual(curve, sorted(curve))                     # more likely back each game
+        self.assertLess(curve[0], 0.01)                            # game 0 is the one he is ruled out of
+        self.assertEqual([round(x, 2) for x in curve[1:5]], [0.25, 0.5, 0.75, 1.0])
+        self.assertEqual(self.state(6, [_inj("A", 6, "Doubtful")])["status"], "Doubtful")
+
+    def test_healthy_or_questionable_is_not_an_absence(self):
+        self.assertIsNone(self.state(6, []))                       # nothing on the report
+        self.assertIsNone(self.state(6, [_inj("A", 6, "Questionable")]))
+        self.assertIsNone(self.state(6, [_inj("A", 6, "")]))       # on the practice report, no game status
+        self.assertIsNone(self.state(6, [], {"status": "Questionable", "body": "Ankle"}))
+        # Questionable can be asked for (the reference curve in the report), never by default.
+        q = self.state(6, [_inj("A", 6, "Questionable")], ruled_out=("Out", "Doubtful", "Questionable"))
+        self.assertEqual((q["missed"], q["status"]), (0, "Questionable"))
+        self.assertEqual(R.RULED_OUT, ("Out", "Doubtful"))
+
+    def test_a_coachs_decision_is_not_an_absence(self):
+        for why in ("Not injury related - coach's decision", "Not Injury Related - Personal Matter", "Resting Player"):
+            self.assertIsNone(self.state(6, [_inj("A", 6, "Out", why)]), why)
+        self.assertIsNone(self.state(6, [], {"status": "Out", "body": "Coach's Decision"}))
+        # ... and a coach's decision on Sleeper doesn't hide an injury on the report, or the reverse.
+        self.assertEqual(self.state(6, INJ, {"status": "Out", "body": "Coach's Decision"})["status"], "Out")
+
+    def test_live_status_and_the_more_serious_of_the_two(self):
+        st = self.state(6, [], {"status": "Out", "body": "Knee"})  # Sleeper first with the news
+        self.assertEqual((st["missed"], st["status"], st["body"]), (0, "Out", "knee"))
+        self.assertEqual(self.state(6, [], {"status": "Doubtful", "body": None})["body"], "unknown")
+        self.assertEqual(self.state(6, [_inj("A", 6, "Questionable")], {"status": "Out", "body": "Ankle"})["status"], "Out")
+        self.assertEqual(self.state(6, [_inj("A", 6, "Out")], {"status": "Questionable", "body": "Ankle"})["status"], "Out")
+        self.assertEqual(self.state(6, [_inj("A", 6, "Doubtful")], {"status": "Out", "body": "Ankle"})["status"], "Out")
+
+    def test_reserve_list_with_no_game_served(self):
+        """Sleeper says IR right after he played: nothing before the 4-game minimum, then the
+        curve learned from real placements (its own family of cells, "IR|0")."""
+        for status in ("IR", "PUP", "NFI", "Sus"):
+            st = self.state(6, [], {"status": status, "body": "Ankle"})
+            self.assertEqual((st["missed"], st["status"], st["ir_served"], st["ir_confirmed"]), (0, "IR", 0, True), status)
+        model = _zero_model()
+        curve = model.curve(st)
+        self.assertEqual(curve[:4], [0.0] * 4)
+        self.assertEqual([round(x, 2) for x in curve[4:6]], [0.25, 0.5])
+        self.assertEqual(curve, sorted(curve))
+        self.assertLess(curve[-1], 0.6)                            # half never came back
+        # The floor is the confirmed placement's: without it the cells alone would speak.
+        self.assertEqual(R.cell_root(st), "IR|0")
+        self.assertEqual(R.cell_keys(st), ["IR|0|RB", "IR|0|RB|ankle"])
+        # Placed on a reserve list after a missed game he was listed for: 0 served, the same family.
+        after_one = {**self.state(7, INJ, {"status": "IR", "body": "Ankle"})}
+        self.assertEqual((after_one["missed"], after_one["ir_served"], R.cell_root(after_one)), (1, 0, "IR|0"))
+
+    def test_this_weeks_report_is_read_only_for_this_weeks_state(self):
+        """Point-in-time: the state going into Week 6 reads the Week 6 report (published before the
+        game) and nothing later; a state after missed games never reads its own week's report."""
+        base = self.state(6)
+        later = INJ + [_inj("A", 7, "Doubtful", "Knee"), _inj("A", 8, "Questionable", "Back")]
+        self.assertEqual(self.state(6, later), base)
+        self.assertIsNone(self.state(6, [_inj("A", 7, "Out")]))    # next week's report is not this week's
+        rep = R.Reports(later)
+        self.assertEqual(rep.final("A", "A", TEAM, 7), ("Doubtful", "Knee"))
+        self.assertIsNone(rep.get("A", "A", TEAM, 7, before=7))
+        # Games from later weeks handed in by mistake don't count either.
+        games = player_games(self.d, "A", "A", TEAM, 11)
+        self.assertEqual(R.absence(games, R.Reports(INJ), "A", "A", TEAM, 6, "RB"), base)
+        # 1+ games missed: the Week 8 report does not reach the state going into Week 8.
+        self.assertEqual(self.state(8, INJ + [_inj("A", 8, "Questionable", "Knee")]), self.state(8))
+
+    def test_not_for_another_team_or_a_player_who_never_played(self):
+        games = player_games(self.d, "A", "A", TEAM, 6)
+        self.assertIsNone(R.absence(games, R.Reports(INJ), "A", "A", "ZZZ", 6, "RB"))
+        self.assertIsNone(R.absence([], R.Reports(INJ), "A", "A", TEAM, 6, "RB"))
+
+
+class TestFamilies(unittest.TestCase):
+    """The new states are fitted as families of their own, so the cells every state with 1+ games
+    missed reads are exactly what they were."""
+
+    def test_roots_and_keys(self):
+        out = {"status": "Out", "missed": 0, "ir_served": 0, "pos": "TE", "body": "concussion"}
+        self.assertEqual((R.cell_root(out), R.cell_keys(out)), ("*0", ["Out|0", "Out|0|TE", "Out|0|TE|concussion"]))
+        one = {**out, "missed": 1}
+        self.assertEqual((R.cell_root(one), R.cell_keys(one)), ("*", ["Out", "Out|1", "Out|1|TE", "Out|1|TE|concussion"]))
+        ir = {"status": "IR", "missed": 3, "ir_served": 2, "pos": "TE", "body": "knee"}
+        self.assertEqual((R.cell_root(ir), R.cell_keys(ir)[:2]), ("*", ["IR", "IR|2"]))
+        self.assertEqual(R.missed_bucket(0), "0")
+        self.assertEqual(R.missed_bucket(1), "1")
+
+    def test_new_rows_leave_the_old_cells_identical(self):
+        old_rows = TestFitAndCurve().rows() + [
+            {"season": 2024, "week": 3, "keys": R.cell_keys({"status": "IR", "missed": 2, "ir_served": 2, "pos": "WR",
+                                                             "body": "knee"}),
+             "fweeks": [3, 4, 5, 6, 7], "g": 2}]
+        before = R.fit(old_rows, 2026, before=2)["cells"]
+        after = R.fit(old_rows + _zero_rows(), 2026, before=2)["cells"]
+        self.assertEqual({k: after[k] for k in before}, before)    # identical, not just close
+        added = set(after) - set(before)
+        self.assertEqual(added, {"*0", "Out|0", "Out|0|RB", "Out|0|RB|ankle", "IR|0", "IR|0|RB", "IR|0|RB|ankle"})
+        # The old pooled cell holds none of the new rows, and each new family pools only its own.
+        self.assertEqual(after["*"]["p"][0], before["*"]["p"][0])
+        self.assertEqual(after["*0"]["p"][1:5], [0.25, 0.5, 0.75, 1.0])
+        self.assertEqual(after["IR|0"]["p"][3:6], [0.0, 0.25, 0.5])
+
+    def test_curves_by_family_and_parameters_from_before(self):
+        model = _zero_model()
+        out = {"status": "Out", "missed": 0, "ir_served": 0, "pos": "RB", "body": "ankle"}
+        self.assertEqual([round(x, 2) for x in model.curve(out)[:5]], [0.0, 0.25, 0.5, 0.75, 1.0])
+        # One game missed reads the old family (back at once half the time), not the new one.
+        self.assertAlmostEqual(model.curve({**out, "missed": 1})[0], 0.5, places=2)
+        # A position or body part with no rows of its own falls back on the status level.
+        self.assertEqual(model.curve({**out, "pos": "QB", "body": "knee"}), model.curve({**out, "pos": "?", "body": "?"}))
+        self.assertEqual(R.status_curve(model, "Out"), model.curve({**out, "pos": "?", "body": "?"}))
+        self.assertEqual(R.status_curve(model, "IR")[:4], [0.0] * 4)
+        # Parameters fitted before the families existed: the first ladder, never a crash.
+        old = R.ReturnModel(R.fit(TestFitAndCurve().rows(), 2026, before=2))
+        self.assertEqual(old.curve(out), old.curve({**out, "missed": 1, "pos": "?", "body": "?"}))
+        self.assertEqual(old.curve({"status": "IR", "missed": 0, "ir_served": 0, "pos": "RB", "body": "ankle",
+                                    "ir_confirmed": True})[:4], [0.0] * 4)
+
+
+class FakeLoader:
+    """What returns_fit.season_rows reads of its Loader, for one synthetic season."""
+
+    def __init__(self, d, injuries, rosters=()):
+        self.d, self.raw = d, {2026: {"injuries": list(injuries), "rosters": list(rosters)}}
+
+    def data(self, s):
+        return self.d
+
+
+class TestTrainingRows(unittest.TestCase):
+    """returns_fit.season_rows: the no-game-missed rows and what they may read."""
+
+    @staticmethod
+    def rows(injuries=INJ, usage=USAGE, rosters=()):
+        import returns_fit as RF
+        rows, events = RF.season_rows(FakeLoader(_season(usage, injuries), injuries, rosters), 2026)
+        return {r["week"]: r for r in rows if r["gsis"] == "A"}, events
+
+    def test_a_row_for_the_week_he_is_ruled_out_before_missing_a_game(self):
+        rows, events = self.rows()
+        self.assertEqual(sorted(rows), [6, 7, 8, 9])               # ruled out, then 1, 2 and 3 games missed
+        r = rows[6]
+        self.assertEqual((r["missed"], r["status"], r["root"]), (0, "Out", "*0"))
+        self.assertEqual(r["keys"], ["Out|0", "Out|0|RB", "Out|0|RB|ankle"])
+        self.assertEqual((r["fweeks"], r["g"]), ([6, 7, 8, 9, 10], 3))   # back in his team's third game after it
+        self.assertEqual(R.labels(r)[:5], [0, 0, 0, 1, 1])
+        # The rows after a missed game are what they were, in the first family.
+        self.assertEqual([(rows[w]["missed"], rows[w]["status"], rows[w].get("root")) for w in (7, 8, 9)],
+                         [(1, "Out", None), (2, "IR", None), (3, "IR", None)])
+        # The return event (what share the fill-in keeps) still comes from the game he came back
+        # in, once: the no-game-missed row adds none.
+        self.assertEqual([(e["week"], e["first"], e["fill"]) for e in events], [(9, "A", "X")])
+
+    def test_only_information_dated_before_the_game(self):
+        base = self.rows()[0][6]
+        # Later reports and what happened afterwards (in a longer or shorter absence) leave the
+        # state alone; only the outcome differs.
+        later = INJ + [_inj("A", 7, "Doubtful", "Knee"), _inj("A", 9, "Questionable", "Back")]
+        self.assertEqual({k: v for k, v in self.rows(later)[0][6].items()}, base)
+        quick = copy.deepcopy(USAGE)
+        quick["A"][7] = (3, 14, .6)                                # back a game sooner
+        r = self.rows(usage=quick)[0][6]
+        self.assertEqual({k: r[k] for k in r if k != "g"}, {k: base[k] for k in base if k != "g"})
+        self.assertEqual(r["g"], 1)
+        # No row without the week's own report: next week's listing can't make one, nor can
+        # Questionable, nor a coach's decision.
+        for inj in ([], [_inj("A", 7, "Out")], [_inj("A", 6, "Questionable")],
+                    [_inj("A", 6, "Out", "Not injury related - coach's decision")]):
+            self.assertNotEqual((self.rows(inj)[0].get(6) or {}).get("missed"), 0, inj)
+
+    def test_an_outcome_not_yet_known_is_censored(self):
+        r = self.rows()[0][6]
+        # Fitted before Week 8: he had not played in Weeks 6 and 7; Week 8 on is not known yet.
+        self.assertEqual(R.labels(r, cutoff=8), [0, 0] + [None] * 7)
+        self.assertEqual(R.labels(r, cutoff=9), [0, 0, 0] + [None] * 6)
+        self.assertEqual(R.labels(r, cutoff=10), [0, 0, 0] + [1] * 6)   # back in Week 9: back by every later game
+        fitted = R.fit([r], 2026, before=8)["cells"]["Out|0"]
+        self.assertEqual((fitted["p"][:3], fitted["n"][:3]), ([0.0, 0.0, None], [1.0, 1.0, 0.0]))
+        self.assertEqual(R.fit([r], 2026, before=6)["rows"], 0)    # the row itself isn't known before its week
+
+    def test_a_reserve_placement_right_after_playing(self):
+        """Weekly rosters: on injured reserve (RES, R01) for Week 6 after playing Week 5, with
+        nothing on the injury report. Game-day inactives (INA) and other reserve codes are not it."""
+        ros = lambda status, code, wk=6: {"season": "2026", "week": str(wk), "game_type": "REG", "gsis_id": "A",  # noqa: E731
+                                          "status": status, "status_description_abbr": code}
+        r = self.rows([], rosters=[ros("RES", "R01")])[0][6]
+        self.assertEqual((r["missed"], r["status"], r["ir_served"], r["root"]), (0, "IR", 0, "IR|0"))
+        self.assertEqual(r["keys"], ["IR|0|RB", "IR|0|RB|unknown"])
+        self.assertEqual(r["g"], 3)
+        for other in (ros("INA", "A01"), ros("RES", "R59"), ros("RES", "R04"), ros("RES", "R01", 7), ros("ACT", "A01")):
+            self.assertNotEqual((self.rows([], rosters=[other])[0].get(6) or {}).get("missed"), 0, other)
+
+
 class FakeCtx:
     """Points = 30 x target share + 20 x carry share, every week a game."""
 
@@ -247,6 +476,76 @@ class TestAdjust(unittest.TestCase):
         self.ctx.inp.week = 6
         ret = R.Returns(FakeCtx(_season(USAGE, INJ), 6, INJ), self.params)
         self.assertIsNone(ret.adjust(self.prof("X", 0.03, 0.16)))
+
+
+class TestAdjustNoGameMissed(unittest.TestCase):
+    """Going into Week 6: A (the lead back) played Week 5 and is Out on the Week 6 report."""
+
+    def setUp(self):
+        usage = {k: {w: v for w, v in u.items() if w < 6} for k, u in USAGE.items()}
+        self.d = _season(usage, INJ, weeks=range(1, 18))
+        self.d.team = {k: v for k, v in self.d.team.items() if k[1] < 6}
+        self.params = {"cells": R.fit(TestFitAndCurve().rows() + _zero_rows(), 2026, 2)["cells"],
+                       "lam": {"RB|carry_share": {"lam": 0.2}, "RB|share": {"lam": 0.2}}}
+        self.ret = R.Returns(FakeCtx(self.d, 6, INJ), self.params)
+
+    def prof(self, gsis, share, carry):
+        return {"gsis": gsis, "team": TEAM, "pos": "RB", "role": {"share": share, "carry_share": carry}}
+
+    def test_his_own_weeks_count_his_chance_of_being_back(self):
+        adj = self.ret.adjust(self.prof("A", 0.1, 0.6))
+        base = 30 * 0.1 + 20 * 0.6
+        own = adj["own"]
+        self.assertEqual((own["missed"], own["status"], own["start"]), (0, "Out", 6))
+        back = own["p_back"]
+        self.assertEqual([round(back[w], 2) for w in (6, 7, 8, 9, 10)], [0.0, 0.25, 0.5, 0.75, 1.0])
+        for w, v in adj["weekly"].items():
+            self.assertAlmostEqual(v, round(base * back[w], 1), places=1)
+        self.assertAlmostEqual(adj["weekly"][7], 3.8, places=1)    # not half of 15, and not all of it
+        txt = R.note("A", adj, "RB", 6)
+        self.assertIn("Ruled out: Out (ankle), no game missed yet", txt)
+        self.assertIn("~50% back by Week 8", txt)
+
+    def test_a_fill_in_is_not_inflated_by_a_teammate_who_has_missed_no_game(self):
+        """No game has been played without A yet, so X's share holds nothing of A's: it is not
+        marked inflated and not shrunk for A's return, whatever A's state says."""
+        st = self.ret.state("A", TEAM)
+        self.assertEqual((st["missed"], st["missed_weeks"]), (0, []))
+        gx = self.ret.games("X", TEAM)
+        a_played = {g["week"] for g in self.ret.games("A", TEAM) if g["played"]}
+        split = R.split_shares(gx, a_played, set(st["missed_weeks"]), st["spell_start"], TEAM)
+        self.assertEqual((split["during_games"], split["during_carry_share"], split["during_share"]), (0, None, None))
+        self.assertEqual(split["with_games"], 4)
+        self.assertFalse(R.is_inflated("RB", split))
+        self.assertIsNone(R.post_share(self.params, "RB", "carry_share", split))
+        self.assertEqual(self.ret.absent_leaders("X", TEAM, "RB"), [])
+        for share, carry in ((0.03, 0.16), (0.09, 0.62)):          # even at a lead back's share
+            self.assertIsNone(self.ret.adjust(self.prof("X", share, carry)))
+
+    def test_live_he_played_this_weeks_game_and_is_then_ruled_out(self):
+        """A live board in Week 5 after A's game (hurt in it, Sleeper says Out): the state is the
+        one going into Week 6, and this week (already played) counts in full."""
+        usage = {k: {w: v for w, v in u.items() if w < 6} for k, u in USAGE.items()}
+        d = _season(usage, [], weeks=range(1, 18))
+        d.team = {k: v for k, v in d.team.items() if k[1] < 5}     # the week-5 game is not in the season file yet
+        d.rows = {g: {w: r for w, r in wr.items() if w < 5} for g, wr in d.rows.items()}
+        ctx = FakeCtx(d, 5, [])
+        ctx.locked_teams = {TEAM}
+        ctx.inp.injury_source = "sleeper"
+        ctx.inp.player_weeks = [{"player_id": "A", "team": TEAM, "week": "5", "season_type": "REG"}]
+        ctx.inp.snaps = []
+        live = {"A": {"status": "Out", "body": "Ankle"}}
+        st = R.Returns(ctx, self.params, live).state("A", TEAM)
+        self.assertEqual((st["missed"], st["status"], st["start"], st["last_played"]), (0, "Out", 6, 5))
+        back = R.Returns(ctx, self.params, live).back_by_week(st, TEAM)
+        self.assertEqual([round(back[w], 2) for w in (5, 6, 7, 8)], [1.0, 0.0, 0.25, 0.5])
+        # Before his game (not locked), the same status is about this week's game.
+        ctx.locked_teams = set()
+        st = R.Returns(ctx, self.params, live).state("A", TEAM)
+        self.assertEqual((st["missed"], st["start"], st["last_played"]), (0, 5, 4))
+        # Not a live board (a replay on the nflverse report): never.
+        ctx.locked_teams, ctx.inp.injury_source = {TEAM}, "nflverse"
+        self.assertEqual(R.Returns(ctx, self.params, live).state("A", TEAM)["start"], 5)
 
 
 class TestWaiversWiring(unittest.TestCase):
