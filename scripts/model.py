@@ -1157,7 +1157,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         except Exception:  # noqa: BLE001  (no statuses: the old rule)
             d.out_now = None
     slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
-    warnings = list(inp.warnings)
+    # One list for this board: sections called below (waivers, trades ...) append to inp.warnings, and a
+    # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
+    # and its own list (league_boards.team_inputs), so nothing leaks between boards.
+    warnings = inp.warnings = list(inp.warnings)
     try:
         km, dm = shared(ctx, "kdef", lambda: (kdef.KickerModel(ctx), kdef.DefenseModel(ctx)))
     except Exception as e:  # noqa: BLE001 - one section must not take the board down
