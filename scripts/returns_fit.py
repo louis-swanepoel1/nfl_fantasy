@@ -144,8 +144,9 @@ def season_rows(L: Loader, s: int, ruled_out: tuple = R.RULED_OUT) -> tuple[list
             for t in teams_of[gsis]:
                 by_team_pos[(t, pos)].add(gsis)
     for row in rows:
-        # The state going into the game he came back in (g == 0) closes a spell.
-        if row["pos"] not in SKILL or row["g"] != 0 or row["missed"] == 0:
+        # The state going into the game he came back in (g == 0) closes a spell. (A no-game-missed
+        # row never makes an event: with no game played without him, no fill-in's share is inflated.)
+        if row["pos"] not in SKILL or row["g"] != 0:
             continue
         a, team, pos = row["gsis"], row["team"], row["pos"]
         rweek = row["week"]

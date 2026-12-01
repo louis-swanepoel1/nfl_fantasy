@@ -432,7 +432,8 @@ So a QB on the fallback loses nothing measurable against a state of his own, and
 ### Tests and mutation check
 
 New and changed tests are in `tests/test_returns.py`, `tests/test_waiver_streams.py` and `tests/test_trades.py`.
-27 rules were broken one at a time in a scratch copy; 26 made a test fail. MUTATION_NOTE
+26 rules were broken one at a time in a scratch copy (the state, Questionable, a coach's decision, point-in-time, the four-game floor, the families, censoring, the teammate side, the live rules, the training rows, the fallback, no double scaling, targets and drops); each made at least one test fail, and the unbroken copy passes.
+The offline gate runs 900 tests. Two of them, in `tests/test_offline.py`, hold the rule this job replaced (a QB counted half when Out; every card equal to the unadjusted value). That file was outside this job, so the change it needs is in the hand-over, not made here.
 Tests replaced because the rule they held was replaced:
 - `test_returns`: "not absent when he played last" (Week 6 of the fixture is now the no-game-missed state).
 - `test_waiver_streams`: the tests that held "Out counts half, a reserve list nothing" now hold the measured curves; the drop test for player "9" (Out, no game missed) now expects his own return curve.
