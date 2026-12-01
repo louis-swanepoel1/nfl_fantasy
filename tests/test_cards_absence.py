@@ -14,6 +14,7 @@ game, 0 on his card for Week 13) as an available TE.
 """
 import json
 import sys
+from datetime import datetime, timezone
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -241,6 +242,65 @@ class ThisWeekIsMeanTimesChanceOfPlaying(unittest.TestCase):
         self.assertEqual(out["absence_rule"]["source"], "own_curve")
         self.assertEqual(out["weekly"][12], 1.23)
         self.assertEqual(out["weekly"][13], 2.5)
+
+
+class OneThisWeekPerTarget(unittest.TestCase):
+    """A free-agent target's this week is the number his card would show (Ctx.live_values: the value
+    known before kickoff once his game has kicked off), the same source as his priced rest of
+    season's this week, so one target never carries two this-week numbers."""
+
+    def test_a_free_agent_on_a_locked_team_keeps_the_pre_kickoff_value(self):
+        late = datetime(2026, 10, 12, 4, 0, tzinfo=timezone.utc)    # BBB @ AAA played Sunday
+        wk = fixtures.WEEK
+        v = TO.OneRestOfSeasonPath.value
+
+        def values(pid, pos, w):   # today's: hurt in the game
+            if pos == "QB":
+                return v(2.0 if w == wk else 21.0)
+            return v(1.0 if w == wk else 11.0, neutral=3.0) if pos in ("RB", "WR", "TE") else None
+        pre = {pid: v(6.5, neutral=5.0) for pid in fixtures.PLAYERS}
+        helper = TO.OneRestOfSeasonPath("test_locked_team_keeps_the_pre_kickoff_value_this_week")
+        b, ctx, by = helper.build(values, now=late, pregame=pre, with_waivers=True)
+        rows = {r["player_id"]: r for r in b["waivers"]["targets"]}
+        locked = [pid for pid in rows if ctx.inp.sleeper_players[pid]["team"] in ctx.locked_teams]
+        self.assertTrue(locked)
+        for pid in locked:
+            self.assertEqual(rows[pid]["this_week"], 6.5, pid)                  # not today's 1.0
+            self.assertEqual(rows[pid]["this_week"], ctx.ros_live(pid)["weekly"][wk], pid)
+        drops = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
+        for pid, r in drops.items():          # my players read the same source
+            if by[pid]["team"] in ctx.locked_teams:
+                self.assertEqual(r["this_week"], 6.5, pid)
+
+
+class CardHook(unittest.TestCase):
+    """model.build_board prices every card once: Ctx.ros_live's weeks through ros_priced, and a card
+    Ctx.ros_live has no weeks for keeps its own fallback weeks under the same rule and status."""
+
+    def test_a_card_with_no_live_weeks_is_still_priced(self):
+        real = waivers.ros_priced
+
+        def ros_priced(ctx, inp, pid, sp, ret=None):        # Ctx.ros_live had no weeks for him
+            return None if pid == "9" else real(ctx, inp, pid, sp, ret)
+        with mock.patch.object(waivers, "ros_priced", ros_priced):
+            b = build_board(fixtures.inputs())                                # "9": WR, Out, knee (fixture)
+        card = next(p for p in b["players"] if p["id"] == "9")
+        self.assertTrue(waivers.is_priced(card["ros"]))
+        self.assertLess(card["ros"]["value"], card["ros"]["before_returns"])
+
+    def test_the_rule_flag_follows_the_injury_flag(self):
+        b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb)
+        for pid in ("11", "9"):
+            codes = [f["code"] for f in by[pid]["flags"]]
+            rule = next(c for c in codes if c in ("absent", "returns"))
+            self.assertLess(codes.index("injury"), codes.index(rule), pid)
+
+    def test_no_flag_when_he_was_worth_nothing_before_the_rule(self):
+        self.assertIsNone(waivers.card_flag({"before_returns": 0.0,
+                                             "absence_rule": {"source": "status_curve", "note": "IR ..."}}))
+        self.assertEqual(waivers.card_flag({"before_returns": 3.0,
+                                            "absence_rule": {"source": "status_curve", "note": "IR ..."}})["code"],
+                         "absent")
 
 
 def _unavailable(b):

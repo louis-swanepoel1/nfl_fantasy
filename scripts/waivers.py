@@ -685,8 +685,8 @@ def ros_priced(ctx: Ctx, inp, pid: str, sp: dict, ret=None) -> dict | None:
 def card_flag(ros: dict | None) -> dict | None:
     """The card's flag for the rule that priced him: "returns" (returns.py's curve) or "absent" (by status)."""
     rule = (ros or {}).get("absence_rule")
-    if not rule or not rule.get("note"):
-        return None
+    if not rule or not rule.get("note") or not ros.get("before_returns"):
+        return None      # nothing to say when he was worth nothing before the rule (an IR slot at 0)
     if rule["source"] == "status_curve":
         return {"code": "absent", "level": "info", "text": rule["note"]}
     return {"code": "returns", "level": "medium", "text": rule["note"]}
@@ -1349,12 +1349,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         msg = f"Return timelines unavailable ({type(e).__name__}: {e})"
         if msg not in inp.warnings:      # model.build_board said it already
             inp.warnings.append(msg)
-    # The cards are priced by model.build_board (price_card: returns.py's curve, else the status
-    # curve); a card that isn't (one built elsewhere) is priced here, once, in place.
-    for p in players:
-        new = price_card(ctx, ret, p, wk, sps.get(p["id"]))
-        if new is not p:
-            p.update(ros=new["ros"], flags=new["flags"])
+    # The cards come priced from model.build_board (ros_priced: returns.py's curve, else the status
+    # curve), its only caller: they are read as they are, never priced again.
     my_skill = [p for p in players if p["pos"] in SKILL and not p["on_ir"] and p.get("ros")]
     clash_weeks = defaultdict(list)
     for p in players:
@@ -1420,7 +1416,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if m:
             from matrix import scale
             k = scale(m["base"], m.get("mean", m["healthy"]))
-            this = {**(this or {}), "exp_pts": m["value"]}
+            # This week as his card shows it (Ctx.live_values: the value known before kickoff once
+            # his game has kicked off), the same source as his priced rest of season's this week.
+            t = ctx.live_values(pid, prof["team"])[0] or m
+            this = {**(this or {}), "exp_pts": t["value"]}
         # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
         # Then the absence rule my drops get (as_drop), so the two are compared like for like:
         # returns.py's curve where it has a state for him, else the no-timeline rule by status

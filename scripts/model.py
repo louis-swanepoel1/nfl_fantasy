@@ -1284,6 +1284,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     except Exception as e:  # noqa: BLE001
         ret = None
         warnings.append(f"Return timelines unavailable ({type(e).__name__}: {e})")
+    absence_flags = {}
     for p in players:
         m_now = ctx.matrix_values.get(p["id"])
         # This week's numbers: before kickoff for a game under way or over; later weeks use what we know now.
@@ -1298,18 +1299,17 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             sp_ = inp.sleeper_players.get(p["id"], {})
             try:
                 r = waivers.ros_priced(ctx, inp, p["id"], sp_, ret)
+                if r is None and p["ros"]:
+                    # No weeks from Ctx.ros_live: the card's own fallback weeks, under the same rule
+                    # and the same status (injury_of), as trades.ros_weekly would price them.
+                    r = waivers.priced_ros(ctx, ret, p["id"], sp_, p["ros"], wk, *waivers.injury_of(ctx, inp, sp_))
                 if r:
                     p["ros"] = {**r, "weekly": dict(r["weekly"])}
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"Later weeks unavailable for {p['name']} ({type(e).__name__})")
-            try:   # a card the line above left on its fallback weeks: the same rule, on the card
-                if p["ros"] and not waivers.is_priced(p["ros"]):
-                    p["ros"] = waivers.price_card(ctx, ret, p, wk, sp_)["ros"]
-            except Exception as e:  # noqa: BLE001
-                warnings.append(f"Absence rule unavailable for {p['name']} ({type(e).__name__})")
             flag = waivers.card_flag(p["ros"])
             if flag:
-                p["flags"].append(flag)
+                absence_flags[p["id"]] = flag     # after the injury flag (rule 4, below)
         if not m or p["bye"]:
             continue
         p["vol_pts"] = p["exp_pts"]
@@ -1469,6 +1469,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):
             p["flags"].append({"code": "reaggravation", "level": "medium",
                                "text": f"{body} injury: can still sit after warmups even if active"})
+        if p["id"] in absence_flags:      # the rule that priced his later weeks (waivers.card_flag)
+            p["flags"].append(absence_flags[p["id"]])
 
     # ---- games already played: lock, show what they scored ----------------------
     # A player whose game has kicked off is locked in Sleeper: he stays where I set him,
