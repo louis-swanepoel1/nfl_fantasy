@@ -559,6 +559,19 @@ def team_game_weeks(d, team: str) -> list[int]:
     return sorted(w for (t, w) in d.games if t == team)
 
 
+def live_statuses(ctx, sleeper_players: dict | None) -> dict:
+    """Sleeper's status now for every RB, WR and TE with one, by nflverse id: {gsis: {"status",
+    "body"}}, what Returns reads as `live_status`. The one reading for the board's Returns
+    (waivers.returns_context) and the matrix's this-week hook (matrix.hurt_this_week)."""
+    live = {}
+    for sp in (sleeper_players or {}).values():
+        if sp.get("position") in SKILL and sp.get("injury_status") and sp.get("team"):
+            gsis = ctx.cur.gsis_for(sp)
+            if gsis:
+                live[gsis] = {"status": sp.get("injury_status"), "body": sp.get("injury_body_part")}
+    return live
+
+
 class Returns:
     """Return-aware context for one board (one season, one week)."""
 
@@ -668,6 +681,36 @@ class Returns:
             return None
         return served_curve(self.model, {"status": HURT, "missed": 0, "ir_served": 0, "pos": pos or "?",
                                          "body": body_group(body)})
+
+    def this_week_hurt(self, gsis: str | None, team: str | None, pos: str | None, status: str | None = None,
+                       body: str | None = None) -> float | None:
+        """This week's chance of playing for a player hurt in the game just played (Dec 2026,
+        reports/returns.md, "This week's chance"): the family's chance that he plays his team's next
+        game (its game 0), when that game is this week's. The same state and the same served set as
+        his later weeks, read through the same functions: an RB, WR or TE by his own state
+        (Returns.state: HURT, from Sleeper's status in self.live), anyone else by the fallback
+        (hurt_curve, as waivers.hurt_fallback: Out or Doubtful for an injury). None otherwise: no
+        family, not in the state, not served for his injury, or his team's next game after his
+        last one is not this week's (he has played this week's game, or the week asked for is a later
+        one). Graded as a probability, game 0, 2021-26 rolling origin (returns_fit.py hurt-now)."""
+        if not self.hurt_on or not gsis or not team or self.next_game(team, self.week) != self.week:
+            return None
+        if pos in SKILL:
+            st = self.state(gsis, team)
+            if not st or st["status"] != HURT or st.get("start") != self.week:
+                return None
+            last = st["last_played"]
+            curve = served_curve(self.model, st)
+        else:
+            s = (status or "").split(" (")[0].strip()
+            if s not in RULED_OUT or (body and not is_injury(body)):
+                return None
+            curve = self.hurt_curve(gsis, team, pos, body)
+            games = self.games(gsis, team)
+            last = games[0]["week"] if games else None
+        if not curve or last is None or self.next_game(team, last + 1) != self.week:
+            return None
+        return curve[0]
 
     def returned(self, gsis: str, team: str) -> dict | None:
         """The absence he ended by playing this week's game (live boards, after his game), else
