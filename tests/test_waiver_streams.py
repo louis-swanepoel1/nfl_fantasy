@@ -754,6 +754,18 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         self.assertIsNone(healthy["ros_before_returns"])
         self.assertFalse(healthy["stash"])
 
+    def test_a_stash_must_be_likely_back_by_week_15(self):
+        """An injured free agent is a stash only when he is at least STASH_MIN_PLAYOFF likely to
+        be back by the first playoff week; below it he is not a target at all."""
+        row = self.board("Out")[3]
+        self.assertIsNotNone(row)
+        self.assertTrue(row["stash"])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 1.01):          # nobody is that sure
+            self.assertIsNone(self.board("Out")[3])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 0.0):
+            self.assertIsNotNone(self.board("Out")[3])
+        self.assertEqual(waivers.STASH_MIN_PLAYOFF, 0.3)
+
     def test_this_week_is_not_scaled_twice(self):
         """A Doubtful free agent's number this week is our value x his chance of playing (the
         matrix's value: 16 x 0.25). The curve prices the weeks after it, not this one again (its
