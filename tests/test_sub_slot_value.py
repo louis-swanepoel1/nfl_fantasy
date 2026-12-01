@@ -15,6 +15,7 @@ import bid_value as BV  # noqa: E402
 import model  # noqa: E402
 import sim  # noqa: E402
 import suggestions as SG  # noqa: E402
+import waivers  # noqa: E402
 from sources import sast  # noqa: E402
 
 SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
@@ -337,6 +338,38 @@ class Suggestions(unittest.TestCase):
         self.assertIn("Smith 14.0 with Etienne as his auto-sub", why)
 
 
+class StreamDrop(unittest.TestCase):
+    """A starter's auto-sub is part of that starter's slot this week: a one-week K/DEF stream never
+    drops him (waivers.build_plan / claim_plan), or the Waivers plan would undo the Auto-subs card."""
+
+    market = {"uncontested": {"n": 20, "median": 1, "max": 10},
+              "contested": {"n": 20, "median": 8, "p75": 11, "max": 18}}
+
+    def out(self):
+        cand = {"player_id": "WAS", "name": "Washington", "team": "WAS", "this_week": 9.1, "ros": 6.6,
+                "playoff_avg": 7.0, "opp": "X", "availability": {"status": "waivers"}, "ros_from_week": 12,
+                "my_ros": 6.4}
+        dfn = {"mine": {"id": "KC", "name": "Chiefs", "this_week": 4.7, "ros": 6.4, "playoff_avg": 7.2},
+               "stream": [cand], "pivot": [cand], "advice": [{"kind": "stream", "player_id": "WAS"}]}
+        return {"faab_left": 48, "timing": {"next_run_sast": "Wed"}, "defense": dfn, "kicker": {},
+                "_fa_pool": [{"player_id": "60", "pos": "WR", "ros": 9.0}]}
+
+    def drops(self, sub):
+        d = {"player_id": "77", "name": "Bernard", "pos": "WR", "ros": 5.0, "starter": False}
+        return [{**d, "auto_sub_for": "Williams"} if sub else d]
+
+    def test_no_sub_the_bench_player_is_the_stream_drop(self):
+        p = waivers.build_plan(self.out(), self.drops(False), [], {"DEF": self.market})
+        self.assertEqual([s["drop"]["name"] for s in p["steps"]], ["Bernard"])
+
+    def test_a_sub_is_never_the_stream_drop(self):
+        p = waivers.build_plan(self.out(), self.drops(True), [], {"DEF": self.market})
+        self.assertEqual(p["steps"], [])
+        blk = self.out()["defense"]
+        cp = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops(True), set(), blk["stream"], "Wed")
+        self.assertEqual(cp["steps"], [])
+
+
 class OnTheBoard(unittest.TestCase):
     """build_board on the fixture league: the waiver importance gets the slot of every starter with an
     auto-sub (and nothing without auto-subs), and the board's starter carries his slot."""
@@ -369,6 +402,26 @@ class OnTheBoard(unittest.TestCase):
             self.assertEqual(c, {"6": {"sub": sv["sub_id"], "pts": sv["pts"]}})
         self.assertTrue(self.off_calls)
         self.assertTrue(all(c is None for c in self.off_calls))
+
+    def test_the_sub_is_marked_as_no_stream_drop(self):
+        """waivers.build marks the auto-sub in its drop list (what build_plan reads)."""
+        from unittest import mock
+        import fixtures
+        seen = {}
+        real = waivers.build_plan
+
+        def spy(out, drops, *a, **kw):
+            seen["drops"] = drops
+            return real(out, drops, *a, **kw)
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        with mock.patch.object(waivers, "build_plan", spy):
+            b = model.build_board(inp)
+        sv = next(p for p in b["players"] if p["id"] == "6")["slot_value"]
+        marked = {d["player_id"]: d.get("auto_sub_for") for d in seen["drops"] if d.get("auto_sub_for")}
+        self.assertEqual(marked, {sv["sub_id"]: next(p["name"] for p in b["players"] if p["id"] == "6")})
+        self.assertTrue(all(not d.get("auto_sub_for") for d in self.off["waivers"].get("drop_candidates", [])))
 
     def test_only_the_covered_starter_carries_a_slot(self):
         self.assertEqual([p["id"] for p in self.on["players"] if "slot_value" in p], ["6"])
