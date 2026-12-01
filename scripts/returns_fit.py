@@ -1019,9 +1019,16 @@ def hurt_ros(L: Loader, rows: list[dict], main_rows: list[dict], definition: str
                 base = {x: (ctx.skill_week(prof, x) or {}).get("exp_pts") for x in games}
                 if any(v is None for v in base.values()):
                     continue
-                shares = {"hurt": R.by_week(hm.curve(hurt_state(r)), tgw, w),
+                c_h, c_o = hm.curve(hurt_state(r)), om.curve(today_state(r))
+                shares = {"hurt": R.by_week(c_h, tgw, w),
                           "hurt_status": R.by_week(hm.curve({**hurt_state(r), "pos": "?", "body": "?"}), tgw, w),
-                          "today": R.by_week(om.curve(today_state(r)), tgw, w),
+                          "today": R.by_week(c_o, tgw, w),
+                          # This week by the family, later weeks by today's reading, kept coherent
+                          # (returns.week_only_curve: the chance of being back never falls).
+                          "floor": R.by_week(R.week_only_curve(c_h[0], c_o), tgw, w),
+                          # For the record: the same two pieces joined by total probability (he plays
+                          # this week, or he is ruled out and follows the Out curve).
+                          "mix": R.by_week([c_h[0]] + [c_h[0] + (1 - c_h[0]) * x for x in c_o[1:]], tgw, w),
                           "full": {x: 1.0 for x in games}}
                 actual = {x: act.get((gsis, x), 0.0) for x in games}
                 rec = {"season": s, "week": w, "gsis": gsis, "name": r["name"], "pos": r["pos"], "team": team,
@@ -1465,7 +1472,7 @@ def main():
             b = res[k]
             print(k, {x: b[x] for x in b if x not in ("by_season", "reliability")})
     elif a.cmd == "params":
-        hurt =hurt_select(hurt_all_rows()) if (OWN / "ret_hurt_rows.json").exists() else None
+        hurt = hurt_select(hurt_all_rows()) if (OWN / "ret_hurt_rows.json").exists() else None
         p = write_params(rows, events, a.add_families, hurt=hurt, only_hurt=a.only_hurt)
         print(len(p["cells"]), "cells;", json.dumps(p["lam"]))
 

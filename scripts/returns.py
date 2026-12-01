@@ -462,6 +462,16 @@ def served_curve(model: ReturnModel, state: dict) -> list[float]:
     return model.curve(state)
 
 
+def week_only_curve(p0: float, later: list[float]) -> list[float]:
+    """The curve of a player hurt in the game just played whose THIS week's chance is the hurt
+    family's (p0, its game 0) while his later weeks still read today's curve (`later`: Out or
+    Doubtful with no game missed, whose game 0 is 0). Joined so the two readings are coherent: he
+    can't be less likely to be back by a later game than to play this one, so every later game
+    counts max(p0, today's). Only the games where today's curve is still under p0 move (the game
+    after this one, as a rule); from there on it is today's curve, unchanged."""
+    return [round(p0, 4)] + [round(max(p0, x), 4) for x in later[1:]]
+
+
 def status_curve(model: ReturnModel, status: str) -> list[float]:
     """The served curve by status alone, with no game missed: what is known of a player no state
     can be built for (waivers.absent_share). `status` is "Out", "Doubtful" or "IR" (a reserve
