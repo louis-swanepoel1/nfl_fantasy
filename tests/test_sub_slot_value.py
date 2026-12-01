@@ -155,6 +155,29 @@ class Lineup(unittest.TestCase):
             model._plan_late = real
         self.assertEqual(len(calls), 2)
 
+    def test_one_pass_only_without_auto_subs(self):
+        """A league with no auto-subs never reaches the second pass, whoever is in doubt on the bench:
+        one lineup fill and one plan, exactly as before this rule existed."""
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
+        players.append(pl("Doubt", "WR", 16.0, 0.55, LATE, "Questionable"))
+        calls = {"plan": 0, "fill": 0}
+        real_plan, real_fill = model._plan_late, model._fill
+
+        def plan_(*a, **k):
+            calls["plan"] += 1
+            return real_plan(*a, **k)
+
+        def fill_(*a, **k):
+            calls["fill"] += 1
+            self.assertFalse(k.get("value"))
+            return real_fill(*a, **k)
+        model._plan_late, model._fill = plan_, fill_
+        try:
+            plan(players, starters, OFF)
+        finally:
+            model._plan_late, model._fill = real_plan, real_fill
+        self.assertEqual(calls["plan"], 1)
+
     def test_attach_says_the_slot_in_one_clause(self):
         players, starters = owner_today()
         swaps, _ = plan(players, starters)
