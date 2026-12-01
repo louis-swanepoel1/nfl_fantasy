@@ -455,6 +455,25 @@ class Suggestions(unittest.TestCase):
         why = SG.week_lineup(b)[0]["why"]
         self.assertNotIn("Close:", why)
 
+    def test_the_change_line_never_calls_his_own_sub_close(self):
+        """Sleeper has Etienne (9.6) in Smith's FLEX; the board starts Smith (10.0, 10.4 with his
+        auto-sub). Etienne is within 10% of that, but he is the auto-sub himself: the Auto-subs
+        card already pairs them, so no "Close: Smith over Etienne, check news"."""
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"].update(slot="BN", exp_pts=10.0, healthy_pts=10.0)
+        P["bn1"]["slot"] = "FLEX"
+        P["fx1"]["slot_value"] = {"pts": 10.4, "sub_id": "bn2", "sub_name": "Tyler Warren"}
+        b["late_swap"] = [{"kind": "auto_sub", "player_id": "fx1", "name": "DeVonta Smith",
+                           "sub": {"player_id": "bn2", "name": "Tyler Warren"}, "text": "x"}]
+        self.assertIn("Close: Smith over Etienne", SG.week_lineup(b)[0]["why"])     # Warren is the sub: still close
+        P["fx1"]["slot_value"].update(sub_id="bn1", sub_name="Travis Etienne Jr.")
+        b["late_swap"][0]["sub"] = {"player_id": "bn1", "name": "Travis Etienne Jr."}
+        why = SG.week_lineup(b)[0]["why"]
+        self.assertNotIn("Close:", why)
+        self.assertIn("Smith 10.4 with Etienne as his auto-sub", why)
+
     def test_the_change_line_lists_the_starters_by_their_slot(self):
         """Two starters in: Smith 10.0 on his own but 14.0 with his auto-sub goes before Odunze 12.3."""
         import test_suggestions as TS

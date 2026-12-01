@@ -271,6 +271,10 @@ def week_lineup(b: dict) -> list[dict]:
     # Each starter in takes one benched player's place: same position first, then a shared flex.
     left, close = list(outs), []
     real = league_slots(b)                       # a flex the league doesn't have pairs nobody
+    # His own auto-sub is never his close call: the Auto-subs card already pairs them, and the sub
+    # comes in by himself if he sits (the same rule as week_close_calls).
+    sub_of = {x.get("player_id"): (x.get("sub") or {}).get("player_id")
+              for x in b.get("late_swap") or [] if x.get("kind") == "auto_sub"}
     for p in ins:
         q = next((x for x in left if x.get("pos") == p.get("pos")), None) or \
             next((x for x in left if LU.share_slot(x.get("pos"), p.get("pos"), real)), None)
@@ -279,7 +283,7 @@ def week_lineup(b: dict) -> list[dict]:
         left.remove(q)
         a_, b_ = week_pts(p), week_pts(q)
         # Not close when he is out: "Smith is out. Close: Etienne over Smith" contradicted itself.
-        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q):
+        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q) and sub_of.get(p["id"]) != q["id"]:
             close.append(f"{short(p['name'])} over {short(q['name'])}")
     why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
         ". Set it in Sleeper before their locks."
