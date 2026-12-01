@@ -131,7 +131,7 @@ Both clear the bar (more than 2 SE and at least 0.5% of error) in both seasons, 
 
 **The problem (code review, 30 Nov).** The return curve only covered a player who had already missed a game.
 A player ruled out before missing one (hurt in his last game, hurt in practice, or put on a reserve list right after playing) had no curve.
-On main, his later weeks counted in full. Phase 2 then counted them on two constants nobody had measured: half when Out or Doubtful, nothing on a reserve list.
+On main, his card and his value as a drop counted his later weeks in full; trades (other rosters and free agents) and bids counted them at half when Out, Doubtful, IR, NA, DNR or COV (`trades._p_later`, `waivers.lineup_entry`). Phase 2 then counted them on two constants nobody had measured: half when Out or Doubtful, nothing on a reserve list.
 Free agents were valued apart, with no absence rule at all.
 
 **The answer, in three verdicts.** Each is decided on the points the board publishes (absolute error, out of sample), as the project's rule says.
@@ -142,11 +142,12 @@ Free agents were valued apart, with no absence rule at all.
 | On a reserve list, no game missed: use its return curve? | **Not adopted.** His later weeks count 0, as before this job | Against 0: error 1.48 against 1.30, 14% higher, z = −1.5 (z = −2.4 on the players not on that week's report) |
 | Fit a player who is listed Out and put on a reserve list the same week as a reserve-list player? | **Not adopted.** The fit is unchanged | Better on the chance of being back (z = 2.0), worse on points: 5% higher error, z = −6.8, all six seasons |
 
-- **Where the curve stands against half** (Phase 2's constant): level. Error 3.13 against 3.13 (z = +0.1). Three seasons better, three worse; 2026 +7%.
+- **Where the curve stands against half** (Phase 2's constant, and main's rule in trades and bids): level. Error 3.13 against 3.13 (z = +0.1). Three seasons better, three worse; 2026 +7%. Against half the curve passes only the sound-and-not-harmful path: pooled z +0.1, 2026 z +0.9, the report reading z −0.99 (it clears the −1 bar by 0.01). The 2-SE verdict above is against the card and the drop's rule on main (in full).
+- **The reserve-list verdict compares with 0, the rule Phase 2 put in place.** On main that rule was in full (card, drop) or half (trades, bids), so serving 0 is itself a change. Against main it passes clearly (error 1.30 against 6.78 in full and 3.33 half; independent review, Dec 2026); that comparison was not in the first version of this report.
 - An Out player is back for the next game 28% of the time, and 78% by the fourth. "Half of every week" is right on average and wrong week by week: too high early, too low later.
 - A target and his drop now go through one rule.
 - `data/returns_params.json` is byte for byte what the first round of this job committed. The 431 cells for 1+ games missed are what they were before the job.
-- **Strange** (TE, concussion in Week 12's game, Out): rest of season 9.46 in full, 5.52 on the constant, **5.93 on the curve**. The Waivers call is the same before and after: "Claim Lemon for $1, drop Strange".
+- **Strange** (TE, concussion in Week 12's game, Out). On the Week 13 board (the review's rerun on a cached copy, network blocked): his weeks are 0.0, 3.1, 5.8, 6.9 and 7.6 (back 0/33/62/74/82%), 9.28 in full. As a drop he is worth 5.16, or 6.10 against a target who can only play from Week 14. The call is "Claim Allgeier for $1, drop Strange", +3.1 a week; in full Strange (9.28) would beat Allgeier (8.27) and there would be no claim, so the call comes from the curve. (The first version led with the Week 12 view: 9.46 in full, 5.52 on the constant, 5.93 on the curve, "Claim Lemon for $1, drop Strange"; those include Week 12's game he had already played, 11.9.)
 
 Code: `scripts/returns.py`, `scripts/returns_fit.py` (`zero` command), `scripts/waivers.py`, `scripts/trades.py`. Numbers: `reports/returns.json` → `no_game_missed`.
 
@@ -178,7 +179,7 @@ One in six of the Out and Doubtful rows (165 of 1,133) was also put on injured r
 
 - **Out and Doubtful are the state.** 0 of 970 Out players and 1 of 163 Doubtful players played that week.
 - **Questionable is not an absence.** 69% play that week and 88% by the next. This week's chance of playing already prices him. His later weeks stay in full.
-- **A coach's decision, rest or a personal matter is not an absence**, on the report or on Sleeper.
+- **A coach's decision, rest or a personal matter is not an absence**, on the report or on Sleeper, in a state (`returns.ruled_out_state`) and in the fallback alike (`waivers.status_class` reads the reason with the status: Sleeper's `injury_body_part`, the report's primary injury). The review found the fallback put any "Out" on the injury curve: on the cached Week 13 data four players (an RB, a TE, a QB and a kicker, all Out on a coach's decision) lost most of their later weeks in every path (drop, bid, trade, free agent; the kicker 8.2 → 1.96 in Week 14). None was on the owner's board. Fixed; Out or Doubtful with no reason given still reads the curve, and a reserve list or a suspension counts 0 whatever the reason.
 - **A reserve list with no game missed** (Sleeper says IR, PUP, NFI, suspended or not with the team right after he played): his later weeks count 0.
   - The curve exists. History can't see "IR" on the injury report (it lists only the active roster), so its rows come from nflverse weekly rosters: on injured reserve for week W after playing the game before. Nobody is back for three games; 18% are back by the fourth game after it and 53% by the eighth.
   - It is right about who comes back, and it still loses to 0 on points (Test 2). So it is fitted and kept in the file, but not used for his own weeks (`returns.served_curve`).
@@ -549,7 +550,8 @@ Every other number is identical in both views: my cards, drops, targets, bids, t
 New and changed tests are in `tests/test_returns.py`, `tests/test_waiver_streams.py` and `tests/test_trades.py`.
 - First round: 26 rules broken one at a time in a scratch copy; each made at least one test fail.
 - Second round (after the review): 28 rules, among them the two the review found unprotected (a reserve-list training row only right after he played; the guard that refuses an old row cache), the first family kept by `--add-families`, the report winning in the training rows, and 0 for a reserve list in a state, in the fallback and in the default curves. 28 of 28 made a test fail; the unbroken copy passes.
-- The offline gate runs 905 tests. Two of them, in `tests/test_offline.py`, hold the rule this job replaced (a QB counted half when Out; every card equal to the unadjusted value). That file is outside this job. The change it needs is a patch handed over with the job; with it the gate is green.
+- The `tests/test_offline.py` patch handed over with the second round is merged. The offline gate is green with this round's tests added (see the end of this section).
+- Third round (independent review): the two rules the review found unprotected now have tests that fail when broken: `--add-families` keeps λ (the test's return events move λ on a refit), and the body part from the previous week's report when nothing else names it. Also the coach's-decision rule in the fallback (all four paths) and the stash minimum (30% back by Week 15), which predates this job.
 
 Tests replaced because the rule they held was replaced:
 - `test_returns`: "not absent when he played last" (Week 6 of the fixture is now the no-game-missed state).
@@ -566,6 +568,12 @@ Tests replaced because the rule they held was replaced:
 - **A confirmed reserve list counts its four-game floor from games served off the report**, not from the placement. A player on IR for weeks who is back on the report (0 "served") gets four more games of nothing, before and after this change.
 - **A confirmed reserve list with 1+ served still reads the off-report cells**, which are too fast for real placements (61% by the fifth game against about 14–24%).
 - **QBs and kickers are on the fallback.** For QBs it costs nothing measurable on the chance of being back (table above); a QB already out for weeks restarts the count from this week. Their points test has not been run.
+- **QBs and kickers on a reserve list count 0 for the whole season** on the fallback, even after games served (the 0 verdict was measured only for RB, WR and TE with no game missed). A suspension counts 0 through Week 17 whatever its length. Neither has a points test.
+- **The chance of being back the page shows is low** for Out players not on a reserve list at game time: the curve says 32/54/70/80% by games 1–4 where 36/62/80/87% happened (Test 3, review reproduced), and the reliability table is low by up to 11 points. A note like "~50% back by Week 15" is likely low. On points the fit as it is still wins.
+- **A status left over from the game he was hurt in** (Sleeper Out on Tuesday) was not in the adoption test, which used the Friday report. The proxy says 19–21% play the next game against 0% served. Strange is one; his Waivers call holds either way (about 5.8 on the proxy against Allgeier's 8.27).
+- **A reserve-list player who has missed games but served 0 off the report** reads the placement cells (Brier z +0.9 only). It needs the points test before the next round.
+- **Standard errors** in the points tests are clustered by player-season, not team-game; the team-season SE is close (0.1166 against 0.1183) and changes no verdict.
+- **This week's number** still differs between bids (expected points, 0 when Doubtful) and trades (mean × chance of playing). It predates this job.
 - **League odds, Future lineups and Coming weeks** still use their own absence rules (`league_sim.py`: half when Out or Doubtful; `future.py` and `coming.py`: a reserve list out for every week shown). Future lineups reads the card, so Strange shows 0.0 in Week 13 there with no "out" label; the other two don't follow the curve.
 
 ## Wiring (`scripts/waivers.py`)
