@@ -95,6 +95,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 4. **Injuries.** Rank on value × chance of playing, and show both. Add a re-aggravation note for back and soft-tissue injuries.
 5. **Late swap.** For each questionable starter, show his kickoff against the first lock and a later-game replacement.
    - Swaps are planned within locks (a locked player never moves), latest kickoff first. Each adopted swap fixes its player and reserves its backup; no backup is named twice and a questionable player is never a backup. A rearrangement is adopted only when it costs 1 projected point or less (each swap).
+   - **A player who already starts is never named as the backup unless that swap is adopted** (owner, 1 Dec 2026: "Start Smith; if he's inactive swap in Pickens", with Pickens in the lineup). When the only later player is a starter and benching him to hold costs over a point, the entry says no bench player is left, what holding him would cost, and that he stays in (`model._swap_plan`, `starter_hold`).
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Show when each source was refreshed and link each player's news.
 8. **Waivers.**

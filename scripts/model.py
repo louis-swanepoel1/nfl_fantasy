@@ -1790,12 +1790,17 @@ def _skill_total(lineup, by_id) -> float:
                if pid and by_id[pid]["pos"] in SKILL)
 
 
+SWAP_MAX_COST = 1.0   # rule 5: a late-swap rearrangement is adopted only at this many projected points or less
+
+
 def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
                reserved: set[str] = frozenset()) -> dict | None:
     """Rule 5 for one questionable player: the cheapest later-kickoff backup and the slot
     that lets him replace q, planned within `fixed` (locked starters, earlier adopted swaps)
     and `exclude` (locked bench players, adopted swaps' backups). `reserved` players are
     held as other plans' backups: not offered as backups, but still free to start.
+    A backup who already starts is only named when the swap is adopted (benching him to hold
+    costs SWAP_MAX_COST or less); otherwise a bench player is, or nobody (plan["starter_hold"]).
     None when q needs no plan."""
     if q["id"] in exclude:
         return None  # locked on the bench, or held as an adopted swap's backup
@@ -1827,11 +1832,21 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
                 cost = base - _skill_total(lu, by_id)
                 options.append((round(cost, 1), -(b["exp_pts"] or 0), n, i, b, sl, lu))  # ties: roster order
     plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False,
-            "was_started": set(started)}
-    if options:
-        cost, _, _, i, b, sl, lu = min(options, key=lambda o: o[:4])
+            "was_started": set(started), "starter_hold": None}
+    best = min(options, key=lambda o: o[:4]) if options else None
+    if best and best[4]["id"] in started and not (is_starter and best[0] <= SWAP_MAX_COST):
+        # The cheapest cover is a player who already starts, and benching him to hold costs more than
+        # a swap may: he is not a backup to name. "Start Smith; if he's inactive swap in Pickens" was
+        # shown with Pickens in the lineup (owner, 1 Dec 2026). A bench player is named if one
+        # qualifies; otherwise the entry says no bench player is left and why the starter isn't held.
+        plan["starter_hold"] = {"b": best[4], "cost": best[0]}
+        bench = [o for o in options if o[4]["id"] not in started]
+        best = min(bench, key=lambda o: o[:4]) if bench else None
+    if best:
+        cost, _, _, i, b, sl, lu = best
         plan["option"] = {"cost": cost, "i": i, "b": b, "slot": sl, "lineup": lu}
-        plan["apply"] = is_starter and cost <= 1.0
+        plan["apply"] = is_starter and cost <= SWAP_MAX_COST
+        plan["starter_hold"] = None
     return plan
 
 
@@ -1895,7 +1910,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             "in_suggested_lineup": is_starter, "kickoff_sast": q["kickoff_sast"],
             "hours_after_first_lock": round((q["_ko"] - first_lock).total_seconds() / 3600, 1),
             "inactives_sast": sast(q["_ko"] - INACTIVES_BEFORE),
-            "backup": None, "apply": plan["apply"],
+            "backup": None, "apply": plan["apply"], "later_starter": None,
         }
         if o:
             b, sl, cost = o["b"], o["slot"], o["cost"]
@@ -1916,11 +1931,19 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             # Later players who are already held as another plan's backup.
             held = [p for p in players if p["id"] != q["id"] and p["id"] in holder and p["_ko"]
                     and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
+            hold = plan.get("starter_hold")
             if held:
                 names = ", ".join(p["name"] for p in held)
                 for_whom = ", ".join(dict.fromkeys(holder[p["id"]] for p in held))
                 lead = (f"No free player kicks off after {q['name']}: {names} "
                         f"{'is' if len(held) == 1 else 'are'} held as the backup for {for_whom}. ")
+            elif hold:
+                # The only later cover already starts: say so, and what holding him out would cost.
+                hb, hcost = hold["b"], max(hold["cost"], 0.0)
+                entry["later_starter"] = {"player_id": hb["id"], "name": hb["name"], "cost_pts": hcost}
+                lead = (f"No bench player kicks off after {q['name']}. {hb['name']} plays later but already "
+                        f"starts: benching him to hold as the backup would cost about {hcost:.1f} projected "
+                        f"points, so he stays in. ")
             else:
                 lead = f"No bench player kicks off after {q['name']}. "
             # The deadline is the next lock that hasn't passed: after it, an earlier bench

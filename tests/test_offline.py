@@ -1359,9 +1359,10 @@ class LateSwapCoverage(unittest.TestCase):
         self.assert_no_shared_backup(swaps)
         LateSwapPlanning.assert_matches_final(self, swaps, final)
 
-    def test_unadopted_plans_dont_share_a_backup(self):
-        # The only later player is a Monday starter: benching him costs > 1 point, so neither
-        # swap is adopted, and he can still be named as the backup for one of them only.
+    def test_a_starter_is_not_named_as_the_backup_unless_the_swap_is_adopted(self):
+        # The only later player is a Monday starter: benching him costs > 1 point, so neither swap
+        # is adopted and he keeps his slot. He is then nobody's backup: "Start Smith; if he's
+        # inactive swap in Pickens" was shown with Pickens in the lineup (owner, 1 Dec 2026).
         pl, sun, mon, ea = self.pl, self.SUN, self.SUN + timedelta(days=1), self.SUN - timedelta(hours=3)
         players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("Q1", "WR", 13, sun, "Questionable"),
                    pl("wr2", "WR", 12, ea), pl("te", "TE", 9, ea), pl("Q2", "WR", 11, sun, "Questionable"),
@@ -1369,14 +1370,66 @@ class LateSwapCoverage(unittest.TestCase):
                    pl("early", "RB", 3, self.THU)]
         starters = ["qb", "rb1", "Q1", "wr2", "te", "Q2", "M", "k", "def"]
         _, swaps, final = self.plan(players, starters, self.THU)
+        self.assertEqual(len(swaps), 2)
         self.assertFalse(any(s["apply"] for s in swaps))
         self.assertIn("M", [pid for _, pid in final])                  # nothing adopted: M still starts
-        self.assert_no_shared_backup(swaps)
-        named = [s for s in swaps if s["backup"]]
-        self.assertEqual([s["backup"]["player_id"] for s in named], ["M"])
-        self.assertIn("Benching M to hold him as the backup", named[0]["text"])   # a starter, not "on the bench"
-        other = next(s for s in swaps if not s["backup"])
-        self.assertIn(f"M is held as the backup for {named[0]['name']}", other["text"])
+        for s in swaps:
+            self.assertIsNone(s["backup"])                             # a starter is not a backup to name
+            self.assertNotIn("swap in", s["text"])
+            self.assertEqual(s["later_starter"]["player_id"], "M")
+            self.assertGreater(s["later_starter"]["cost_pts"], model.SWAP_MAX_COST)
+            self.assertIn(f"No bench player kicks off after {s['name']}. M plays later but already starts", s["text"])
+            self.assertIn("so he stays in", s["text"])
+            self.assertIn("his slot locks empty", s["text"])
+
+    def test_the_suggestion_never_names_a_starter_as_the_late_swap(self):
+        # The entry the plan above produces (no backup, a later starter noted) reaches the
+        # suggestions as "no later backup", with the reason one tap away.
+        import suggestions as SG
+        entry = {"player_id": "Q1", "name": "Dee Smith", "in_suggested_lineup": True, "kickoff_utc": None,
+                 "backup": None, "later_starter": {"player_id": "M", "name": "Gee Pickens", "cost_pts": 4.8},
+                 "text": "No bench player kicks off after Dee Smith. Gee Pickens plays later but already starts: "
+                         "benching him to hold as the backup would cost about 4.8 projected points, so he stays in. "}
+        out = SG.week_late_swap({"players": [], "late_swap": [entry]})
+        self.assertEqual(len(out), 1)
+        self.assertIn("no later backup on your bench", out[0]["text"])
+        self.assertNotIn("is your late swap", out[0]["text"])
+        self.assertIn("already starts", out[0]["why"])
+
+    def test_a_bench_player_is_named_before_a_costly_starter(self):
+        # A later starter and a later bench player both qualify. Benching the starter is no
+        # cheaper than a swap may cost, so the bench player is the backup named.
+        pl, sun, mon, ea = self.pl, self.SUN, self.SUN + timedelta(days=1), self.SUN - timedelta(hours=3)
+        players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, ea), pl("te", "TE", 9, ea), pl("rb2", "RB", 11, ea),
+                   pl("M", "WR", 12, mon), pl("k", "K", 8, ea), pl("def", "DEF", 7, ea),
+                   pl("bMon", "WR", 6, mon)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "rb2", "M", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        sw = next(s for s in swaps if s["player_id"] == "Q1")
+        self.assertEqual(sw["backup"]["player_id"], "bMon")
+        self.assertIsNone(sw["later_starter"])
+        self.assertIn("M", [pid for _, pid in final])
+        self.assertIn("swap in bMon", sw["text"])
+        self.assertNotIn("Benching", sw["text"])                       # nobody who starts is benched
+
+    def test_a_starter_is_held_when_it_costs_a_point_or_less(self):
+        # Benching the later starter for a bench player worth nearly as much is adopted (rule 5):
+        # then he is the backup, he is on the bench in the final lineup, and the text says so.
+        pl, sun, mon, ea = self.pl, self.SUN, self.SUN + timedelta(days=1), self.SUN - timedelta(hours=3)
+        players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("Q1", "WR", 13, sun, "Questionable"),
+                   pl("wr2", "WR", 12, ea), pl("te", "TE", 9, ea), pl("rb2", "RB", 11, ea),
+                   pl("M", "WR", 10, mon), pl("k", "K", 8, ea), pl("def", "DEF", 7, ea),
+                   pl("bEarly", "WR", 9.5, ea)]
+        starters = ["qb", "rb1", "Q1", "wr2", "te", "rb2", "M", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        sw = next(s for s in swaps if s["player_id"] == "Q1")
+        self.assertTrue(sw["apply"])
+        self.assertEqual(sw["backup"]["player_id"], "M")
+        self.assertNotIn("M", [pid for _, pid in final])               # held on the bench
+        self.assertIn("bEarly", [pid for _, pid in final])
+        self.assertIn("Benching M to hold him as the backup", sw["text"])
+        LateSwapPlanning.assert_matches_final(self, swaps, final)
 
     def test_no_backup_deadline_is_the_next_lock(self):
         # Thursday's game is over: the deadline is the next unlocked kickoff, not Thursday's.
