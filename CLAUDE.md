@@ -239,6 +239,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - **Small jobs, fresh agents (owner, 30 Nov 2026; always, unasked):** one well-scoped job per agent; split big work into phases (e.g. build side, then page) and start a new agent for each phase instead of extending one. Follow what's known to give Claude its best coding results: a clear goal and acceptance tests up front, the relevant files named, explicit don't-touch lists so parallel agents never edit the same file, tests run before reporting, and the chief of staff reviewing and integrating every result.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.
+  - **Reviews stay; watch the usage (owner, 30 Nov 2026).** Every build job gets an independent reviewer. When usage is tight, run one agent at a time, have each agent commit a checkpoint after every step, and pause between rounds rather than inside one. The owner says "pause" to stop a run; finished work is kept.
 - **Save tokens:**
   - New ideas go into `BACKLOG.md` §3, the research queue, which one agent runs weekly (Tuesday, after the games).
   - Use cheaper models for wiring, tests and PR chores.

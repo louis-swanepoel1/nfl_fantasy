@@ -47,7 +47,17 @@ Broken into tasks:
 ## 0. Next up (owner, 27 Nov 2026; start when the owner says, "tomorrow")
 - [ ] **Codebase review and tech-debt fixes** (owner, 30 Nov: "Run the build, and then we need a code base review. I don't want to leave tech debt as we continue developing at a rapid pace. Our model is the focus etc. The review must be encompassing and have deep dives. Manage the agents that do it"). Review done 30 Nov (10 reviewers + 10 verifiers, `reports/code_review_2026_11_30.md`): 124 confirmed findings, a six-phase fix plan. 
   - **Phase 1 done** (owner, 30 Nov: "Yes, start"; louis-swanepoel1/nfl_fantasy#37, merged): next-week rows, late swap within locks, K/DEF streams, odds lineups, backup-QB mean and the frozen "Why" table.
-  - **Phase 2 running** (owner, 30 Nov: "Go"): one rest-of-season path for every player, week-key accessor, one lineup module and one status table (new modules first, callers switched in a second round).
+  - **Phase 2, round A** (owner, 30 Nov: "Go"; evidence in `reports/phase2_one_path.md`): one rest-of-season path for every player (`Ctx.ros_live`), week keys (`scripts/weekkeys.py`), one lineup module and one status table (new, not yet called), section warnings reach the page, and return timelines for players ruled out before they miss a game (`reports/returns.md`).
+    - Owner, 30 Nov: "This is quite a crazy phase. This much time needed? If the quality is excellent it's fine." Then: "Keep the reviews, carry on" and "Just watch the usage. Stop them before limiting." Now in CLAUDE.md (Agents): reviews stay; when usage is tight, one agent at a time; agents commit a checkpoint after each step.
+  - **Phase 2, round B (next, on the owner's go):**
+    - [ ] Switch callers to `lineup.py` and `status.py` in file groups from `reports/lineup_status_inventory.md`, each with a before/after diff on a saved board.
+    - [ ] One absence rule for later weeks everywhere: league odds (`league_sim.week_play_prob`, everything half), Future lineups (Out in full) and Coming weeks (Out back next week) still differ from waivers, bids and trades.
+    - [ ] League odds and trade contention still hold this week's mean flat for later weeks and drop a team on bye from them (`league_sim.py`, `trades.py` contention); move both to `Ctx.ros_live`.
+    - [ ] Bye cover: a cover can still name an IR bench player or a 0.0 fill-in; `slots_filled` gives a false "no cover" when a starter's position isn't eligible for his slot.
+    - [ ] Confirm the IR slot rule in the Sleeper app (IR only, or IR, PUP and NFI) before switching `ir_slot_ok` callers.
+    - [ ] Owner's call: Sleeper's own unvalued QB starter keeps his slot when my only valued QB is on the bench (`model._keep_qbs`); one line makes it strict.
+    - [ ] On a fast build, a QB cleared since the last full build keeps a backup's later weeks until the next full build.
+  - For Phase 6 (clean-up): `bid_value.py` keeps each player's draws between calls (exact, about 1.7 s a build); prune old `next_values_*` copies from the Actions cache; `trades.collect`'s unused `players`, `km`, `dm` parameters; `future.py`'s docstring; the offer search has no time budget.
   - Left for Phase 5c (silent fallbacks): the matrix's mean for a backup QB on the fallback path (`matrix.live`, same slip as OM-3).
   - For sign-off: `lineup_dnp_factor` still applies to my own suggested starters before kickoff (it was fitted on both sides' final lineups).
 - [ ] **FIRST: other users can use the app/site (owner, 30 Nov: "Start with backlog items… First item… Should be other users can use app/site").** Every member of the league opens the site and picks their team; each gets their own This week, Waivers, Trades, Keepers, Wrap and suggestions. Later: any Sleeper league.
