@@ -19,7 +19,7 @@
    {
     "name": "DeVonta Smith",
     "player_id": "7525",
-    "text": "No bench player kicks off after DeVonta Smith. George Pickens plays later but already starts: benching him to hold as the backup would cost about 4.7 projected points, so he stays in. If he's ruled out, his slot locks empty: decide before Sun 06 Dec 20:00 SAST or pick up a later free agent."
+    "text": "Set Travis Etienne Jr. (8.0) as DeVonta Smith's auto-sub. If Smith is inactive, Sleeper puts Etienne in for you. Set it in the Sleeper mobile app before Sun 06 Dec 20:00 SAST. Etienne plays first, so the pair locks at his kickoff, before Smith's inactives are out (~Sun 06 Dec 21:35 SAST); if Smith sits, Etienne's points count."
    }
   ],
   "lineup": [
@@ -61,7 +61,7 @@
    }
   ],
   "matchup": {
-   "beat_median_prob": 0.567,
+   "beat_median_prob": 0.5677,
    "my_mean": 116.6,
    "opponent": "O-Bijan Kenobi",
    "their_mean": 136.8,
@@ -77,7 +77,7 @@
     "WR": "all"
    }
   },
-  "published_at": "2026-12-01T16:58:57Z",
+  "published_at": "2026-12-01T18:22:10Z",
   "waiver_targets": [
    {
     "bid": 1,
@@ -88,7 +88,7 @@
     "player_id": "7567",
     "pos": "RB",
     "ros": 10.16,
-    "sleeper_pts": 6.3,
+    "sleeper_pts": 6.1,
     "this_week": 6.1
    },
    {
@@ -124,7 +124,7 @@
     "player_id": "8132",
     "pos": "RB",
     "ros": 8.44,
-    "sleeper_pts": 12.3,
+    "sleeper_pts": 11.9,
     "this_week": 9.5
    },
    {
@@ -136,7 +136,7 @@
     "player_id": "12469",
     "pos": "RB",
     "ros": 9.84,
-    "sleeper_pts": 8.4,
+    "sleeper_pts": 8.7,
     "this_week": 7.9
    },
    {
@@ -148,7 +148,7 @@
     "player_id": "12509",
     "pos": "WR",
     "ros": 9.31,
-    "sleeper_pts": 5.1,
+    "sleeper_pts": 7.6,
     "this_week": 7.0
    },
    {
@@ -172,7 +172,7 @@
     "player_id": "8111",
     "pos": "TE",
     "ros": 8.56,
-    "sleeper_pts": 7.2,
+    "sleeper_pts": 6.8,
     "this_week": 6.3
    },
    {
@@ -195,13 +195,13 @@
     "name": "Dalton Schultz",
     "player_id": "5001",
     "pos": "TE",
-    "ros": 8.3,
+    "ros": 8.28,
     "sleeper_pts": 8.4,
     "this_week": 5.9
    }
   ]
  },
- "last_build": "2026-12-01T16:58:57Z",
+ "last_build": "2026-12-01T18:22:10Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -263,13 +263,13 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 1.7,
     "p50": 7.8,
     "p90": 14.7
    },
-   "sleeper_pts": 9.0,
+   "sleeper_pts": 8.3,
    "slot": "K",
    "suggested": "start",
    "team": "DET",
@@ -402,13 +402,13 @@
    "own_pts": 18.2,
    "p_play": 0.61,
    "pos": "QB",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 0.0,
     "p50": 9.4,
     "p90": 30.1
    },
-   "sleeper_pts": 17.6,
+   "sleeper_pts": 17.8,
    "slot": "BN",
    "suggested": "bench",
    "team": "CHI",
@@ -535,13 +535,13 @@
    "own_pts": 20.6,
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 2.8,
     "p50": 19.4,
     "p90": 35.1
    },
-   "sleeper_pts": 22.6,
+   "sleeper_pts": 21.3,
    "slot": "QB",
    "suggested": "start",
    "team": "WAS",
@@ -980,13 +980,13 @@
    "own_pts": 10.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 2.9,
     "p50": 10.2,
     "p90": 22.0
    },
-   "sleeper_pts": 12.8,
+   "sleeper_pts": 13.2,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -1437,13 +1437,13 @@
    "own_pts": 9.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 2.8,
     "p50": 9.7,
     "p90": 21.3
    },
-   "sleeper_pts": 11.5,
+   "sleeper_pts": 11.2,
    "slot": "FLEX",
    "suggested": "start",
    "team": "LAC",
@@ -1463,7 +1463,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1485,7 +1485,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -1930,7 +1930,7 @@
    "own_pts": 12.1,
    "p_play": 0.723,
    "pos": "WR",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 0.0,
     "p50": 8.4,
@@ -2411,13 +2411,13 @@
    "own_pts": 8.0,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 2.5,
     "p50": 8.2,
     "p90": 18.6
    },
-   "sleeper_pts": 9.9,
+   "sleeper_pts": 10.9,
    "slot": "BN",
    "suggested": "bench",
    "team": "NO",
@@ -2862,7 +2862,7 @@
    "own_pts": 12.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 4.2,
     "p50": 13.1,
@@ -3205,13 +3205,13 @@
    "own_pts": 9.6,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 2.8,
     "p50": 8.9,
     "p90": 19.0
    },
-   "sleeper_pts": 10.9,
+   "sleeper_pts": 10.7,
    "slot": "TE",
    "suggested": "start",
    "team": "WAS",
@@ -3686,13 +3686,13 @@
    "own_pts": 15.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 6.4,
     "p50": 15.0,
     "p90": 26.6
    },
-   "sleeper_pts": 12.9,
+   "sleeper_pts": 13.0,
    "slot": "RB",
    "suggested": "start",
    "team": "CIN",
@@ -4029,13 +4029,13 @@
    "own_pts": 7.5,
    "p_play": 0.0,
    "pos": "TE",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
     "p90": 0.0
    },
-   "sleeper_pts": 9.7,
+   "sleeper_pts": 9.8,
    "slot": "BN",
    "suggested": "bench",
    "team": "JAX",
@@ -4096,7 +4096,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-01T16:58:57Z",
+   "published_at": "2026-12-01T18:22:10Z",
    "range": {
     "p10": 1.3,
     "p50": 10.0,
@@ -4110,6 +4110,6 @@
   }
  },
  "season": 2026,
- "updates": 2,
+ "updates": 3,
  "week": 13
 }
