@@ -383,7 +383,7 @@ CURVE = {13: 0.0, 14: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}           # returns.py: ch
 # the chance a player with that status is back by his team's j-th game after this week.
 CURVES = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875],
           "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875, 0.875],
-          "IR": [0.0, 0.0, 0.0, 0.0, 0.25, 0.5, 0.5, 0.5, 0.5]}
+          "IR": [0.0] * 9}                                # a reserve list: later weeks count 0
 
 
 def _twins():
@@ -507,21 +507,22 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], QB_ROS[14])
 
     def test_one_no_timeline_rule_for_mine_and_theirs_qbs_included(self):
-        """The no-timeline rule is the measured return by status, game by game (Dec 2026; before,
-        half of every later week when Out or Doubtful and nothing on a reserve list). Weeks 14-17
-        are his team's games 1-4 after this week."""
-        self.assertEqual([WV.status_class(s) for s in ("IR", "PUP", "NFI", "Sus", "COV", "Out", "Doubtful",
+        """The no-timeline rule is the measured return by status, game by game, when Out or
+        Doubtful (Dec 2026; before, half of every later week), and nothing on a reserve list.
+        Weeks 14-17 are his team's games 1-4 after this week."""
+        self.assertEqual([WV.status_class(s) for s in ("IR", "PUP", "NFI", "Sus", "COV", "DNR", "NA", "Out", "Doubtful",
                                                        "Questionable", None)],
-                         ["IR", "IR", "IR", "IR", "IR", "Out", "Doubtful", None, None])
+                         ["IR", "IR", "IR", "IR", "IR", "IR", "IR", "Out", "Doubtful", None, None])
+        self.assertEqual(WV.status_curves()["IR"], [0.0] * 9)     # the served curve, from the model file
         with mock.patch.object(WV, "status_curves", lambda: CURVES):
             self.assertEqual([WV.absent_share(s, 2) for s in ("IR", "PUP", "Out", "Doubtful", "Questionable", None)],
                              [0.0, 0.0, 0.5, 0.75, 1.0, 1.0])
             w = _weeks(_collect()[0])
         for x in "AB":                                            # A is mine (qiA in my IR slot), B another roster's
-            self.assertEqual([w["qi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 5.0])     # QB on a reserve list
+            self.assertEqual([w["qi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # QB on a reserve list
             self.assertEqual([w["qo" + x][k] for k in LATER], [5.0, 10.0, 15.0, 17.5])  # QB Out
             self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])    # WR Out
-            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 3.0])     # WR on a reserve list
+            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # WR on a reserve list
             self.assertEqual([w["rb" + x][k] for k in LATER], [14.0] * 4)     # healthy: all of it
             self.assertEqual(w["wr" + x][WK], 0.0)                            # this week: ruled out
         # trades.py has no rule of its own: breaking the shared one changes both sides alike.
@@ -534,9 +535,10 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             w = _weeks(_collect(ret=CurveRet())[0])
             for x in "AB":
                 self.assertEqual([w["te" + x][k] for k in LATER], [2.0, 5.0, 8.0, 9.0])   # value x chance of being back
-                self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 3.0])   # no curve: the shared rule
+                self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])   # no curve: the shared rule
+                self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])  # Out, no curve: the same
             w = _weeks(_collect(ret=None)[0])                     # no return parameters at all: the fallback
-        self.assertEqual([w["teA"][k] for k in LATER], [0.0, 0.0, 0.0, 2.5])
+        self.assertEqual([w["teA"][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])
         self.assertEqual(w["teA"], w["teB"])
 
     def test_this_week_is_the_pre_kickoff_value_for_a_game_under_way(self):

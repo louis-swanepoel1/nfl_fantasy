@@ -438,32 +438,38 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
 # who is ruled out before missing one (Dec 2026). This is only the fallback, for a player no
 # state can be built for: no id match, no model file, or a position returns.adjust doesn't serve
 # (QB, K). It is the same measurement by status alone (reports/returns.md, "No game missed yet"):
-# the chance a player with that status is back by his team's j-th game after this week. Before
-# Dec 2026 it was two constants nobody had measured (Out or Doubtful: half of every later week; a
-# reserve list: nothing).
-SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # a reserve list: nobody back within 4 games
+# - Out or Doubtful: the chance a player with that status is back by his team's j-th game after
+#   this week. Before Dec 2026 it was a constant nobody had measured (half of every later week).
+# - A reserve list, a suspension, or not with the team (returns.LIVE_IR): every later week counts
+#   0. The measured return from a reserve list (nothing for four games, then 19% rising to 59%)
+#   is fitted but not used: counting those weeks made the error in his points worse than 0 does
+#   (returns.served_curve). IR, PUP, NFI and suspended counted 0 before Dec 2026 too; NA, DNR
+#   and COV counted half then.
+SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # a reserve list or a suspension: later weeks 0
 LONG_OUT = SEASON_OUT | {"Out", "Doubtful", "NA", "DNR", "COV"}   # ruled out or expected out
 # The curves when there is no model file (the fitted values of Dec 2026, 2020-26 through Week
 # 11, rounded; tests/test_waiver_streams.py holds them to the file). Game 0 is this week.
 DEFAULT_STATUS_CURVES = {
     "Out": [0.0, 0.24, 0.50, 0.66, 0.79, 0.87, 0.90, 0.93, 0.96],
     "Doubtful": [0.0, 0.39, 0.62, 0.76, 0.84, 0.90, 0.92, 0.94, 0.96],
-    "IR": [0.0, 0.0, 0.0, 0.0, 0.19, 0.30, 0.40, 0.51, 0.59],
+    "IR": [0.0] * 9,
 }
 
 
 def status_class(status: str | None) -> str | None:
-    """Which measured curve an injury status reads: "IR" (a reserve list or not with the team:
-    returns.LIVE_IR, as a state built from Sleeper's status), "Out", "Doubtful", or None when he
-    isn't ruled out (healthy, Questionable: this week's chance of playing prices those)."""
+    """Which curve an injury status reads: "IR" (a reserve list, a suspension or not with the
+    team: returns.LIVE_IR, as a state built from Sleeper's status; later weeks 0), "Out",
+    "Doubtful", or None when he isn't ruled out (healthy, Questionable: this week's chance of
+    playing prices those)."""
     import returns
     return "IR" if status in returns.LIVE_IR else status if status in ("Out", "Doubtful") else None
 
 
 @lru_cache(maxsize=1)
 def status_curves() -> dict:
-    """{class: [chance back by game j]} read from the fitted model (data/returns_params.json);
-    the defaults above without it."""
+    """{class: [share of game j that counts]} read from the fitted model
+    (data/returns_params.json: returns.status_curve, the served curve); the defaults above
+    without it."""
     import returns
     params = returns.load_params()
     if not params or returns.ROOT_NONE_MISSED not in params.get("cells", {}):
@@ -475,8 +481,7 @@ def status_curves() -> dict:
 def absent_share(status: str | None, j: int = 1) -> float:
     """The share of his team's j-th game after this week that counts for a player with this
     injury status and no return timeline of his own: the measured chance he is back by it (Out:
-    about 24%, 50%, 66%, 79%; a reserve list: nothing for four games, then 19% rising to 59%).
-    All of it when he isn't ruled out. By status alone, never by whose roster or which slot he is
+    about 24%, 50%, 66%, 79%), and nothing on a reserve list. All of it when he isn't ruled out. By status alone, never by whose roster or which slot he is
     in, so one player has one value."""
     c = status_class(status)
     if c is None:
@@ -523,9 +528,8 @@ def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: floa
 
 def absent_text(status: str | None) -> str:
     c = status_curves()[status_class(status)]
-    if not c[1]:
-        return (f"{status} with no return timeline: nothing for four games, then by how often players are back "
-                f"from a reserve list ({round(100 * c[4])}% by the fifth game, {round(100 * c[8])}% by the ninth)")
+    if not any(c):
+        return f"{status} with no return timeline: his later weeks count 0"
     return (f"{status} with no return timeline: later weeks count by how soon players with that status are back "
             f"({round(100 * c[1])}% by the next game, {round(100 * c[3])}% by the third)")
 

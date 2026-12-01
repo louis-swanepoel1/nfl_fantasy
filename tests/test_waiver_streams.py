@@ -352,7 +352,7 @@ class LaterRunsTellTooLateFromNextWeek(unittest.TestCase):
 # the chance a player with that status is back by his team's j-th game after this week.
 CURVES = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875],
           "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875, 0.875],
-          "IR": [0.0, 0.0, 0.0, 0.0, 0.25, 0.5, 0.5, 0.5, 0.5]}
+          "IR": [0.0] * 9}                                # a reserve list: later weeks count 0
 REAL_CURVES = waivers.status_curves                      # the fitted ones (an lru_cache)
 HALF = {"Out": [0.0] + [0.5] * 8, "Doubtful": [0.0] + [0.5] * 8, "IR": [0.0] * 9}   # the constants before Dec 2026
 
@@ -429,7 +429,7 @@ class LineupEntryLaterWeeks(unittest.TestCase):
     def test_one_no_timeline_rule_by_status_qbs_included(self):
         # Weeks 13, 15, 16 and 17 are his team's games 1-4 after this week (Week 14 is the bye).
         for pos in ("WR", "QB"):
-            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 3.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 0.0], pos)
             self.assertEqual(self.later(_card(pos=pos, status="Out")), [3.0, None, 6.0, 9.0, 10.5], pos)
             self.assertEqual(self.later(_card(pos=pos, status="Doubtful")), [6.0, None, 9.0, 10.5, 10.5], pos)
             self.assertEqual(self.later(_card(pos=pos, status="Questionable")), [12.0, None, 12.0, 12.0, 12.0], pos)
@@ -500,13 +500,17 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         self.assertLess(d["ros"]["weekly"][13], 6.0)
         self.assertGreater(d["ros"]["weekly"][17], 6.0)
 
-    def test_a_reserve_list_counts_nothing_for_four_games(self):
-        for status in ("IR", "PUP", "NFI", "Sus", "COV", "NA"):
+    def test_a_reserve_list_counts_nothing(self):
+        """A reserve list, a suspension, or not with the team: no later week counts. The measured
+        return from a reserve list is not used (returns.served_curve: worse than 0 on points)."""
+        _fixed_curves(self, {**CURVES, "IR": REAL_CURVES.__wrapped__()["IR"]})   # the served one, from the file
+        for status in ("IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"):
             _, d = self.drop(status=status, p_play=0.0)
-            self.assertEqual([d["ros"]["weekly"][w] for w in (12, 13, 15, 16)], [0.0] * 4, status)
-            self.assertEqual(d["ros"]["weekly"][17], 3.0, status)             # his team's fourth game from now
+            self.assertEqual([d["ros"]["weekly"][w] for w in (12, 13, 15, 16, 17)], [0.0] * 5, status)
+            self.assertEqual(d["ros"]["value"], 0.0, status)
             self.assertEqual(d["ros"]["absent"], "IR")
-            self.assertIn("nothing for four games", d["flags"][-1]["text"])
+            self.assertEqual(d["flags"][-1]["text"], f"{status} with no return timeline: his later weeks count 0")
+            self.assertEqual([waivers.absent_share(status, j) for j in (1, 4, 8, 99)], [0.0] * 4, status)
 
     def test_healthy_or_on_a_return_curve_is_the_card_itself(self):
         for kw in ({}, {"status": "Questionable"}, {"ros": None, "status": "Out"}):
@@ -540,8 +544,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
 
     def test_the_curves_are_the_fitted_models(self):
         """absent_share reads the fitted model (data/returns_params.json): the status cells with no
-        game missed, and a reserve list after the 4-game floor. The constants in the code stand in
-        only without a model file, and must stay the fitted values."""
+        game missed; a reserve list counts 0 though its curve is fitted (returns.served_curve). The
+        constants in the code stand in only without a model file, and must stay the fitted values."""
         import returns
         with mock.patch.object(waivers, "status_curves", REAL_CURVES.__wrapped__):
             fitted = waivers.status_curves()
@@ -551,8 +555,12 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
                 self.assertEqual(fitted[c], sorted(fitted[c]), c)             # monotone
                 for a, b in zip(waivers.DEFAULT_STATUS_CURVES[c], fitted[c]):
                     self.assertAlmostEqual(a, b, delta=0.02, msg=c)
-            self.assertEqual(fitted["IR"][:4], [0.0] * 4)                    # the 4-game minimum stay
-            self.assertGreater(fitted["IR"][8], 0.3)
+            self.assertEqual(fitted["IR"], [0.0] * 9)                        # a reserve list: nothing
+            self.assertEqual(waivers.DEFAULT_STATUS_CURVES["IR"], [0.0] * 9)
+            measured = model.curve({"status": "IR", "missed": 0, "ir_served": 0, "ir_confirmed": True,
+                                    "pos": "?", "body": "?"})
+            self.assertEqual(measured[:4], [0.0] * 4)                        # fitted (the 4-game minimum,
+            self.assertGreater(measured[8], 0.3)                             # then a real return), not served
             self.assertLess(fitted["Out"][1], 0.5)                           # not "half of every week"
             self.assertGreater(fitted["Out"][4], 0.5)
             self.assertEqual(waivers.absent_share("Out", 3), fitted["Out"][3])

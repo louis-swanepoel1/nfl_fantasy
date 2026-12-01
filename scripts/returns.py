@@ -25,6 +25,8 @@ also reads week W's own report: its final status is published before the game.
 
 Three families of cells, fitted apart (cell_root): 1+ games missed; no game
 missed and ruled out (Out, Doubtful); a reserve list with no game served.
+A reserve list with no game missed is the one state whose curve is fitted but
+not used: his later weeks count 0 (served_curve).
 On a live board, a player who has played this week's game is judged going into
 next week: ruled out again (no game missed), or back (Returns.returned: his
 fill-ins' share falls for certain).
@@ -89,9 +91,9 @@ def is_injury(text: str | None) -> bool:
 
 # No game missed yet: he played his team's last game and is ruled out for the next one. Which
 # statuses make that state (learned 2020-26, reports/returns.md, "No game missed yet"):
-# - Out and Doubtful: 0 of 970 and 1 of 163 played that week, and only 28% and 48% were back
-#   the game after (67% and 85% within three more).
-# - Questionable is NOT an absence: 69% played that week and 87% by the next game (1,630 rows),
+# - Out and Doubtful: 0 of 970 and 1 of 163 played that week, and only 28% and 47% were back
+#   the game after (67% and 85% by the third game).
+# - Questionable is NOT an absence: 69% played that week and 88% by the next game (1,630 rows),
 #   and this week's chance of playing (features.PlayProbability) already prices him.
 RULED_OUT = ("Out", "Doubtful")
 
@@ -208,8 +210,9 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     injury, 340 cases 2020-26) says 21% of those play the next game and 51% the one after, against
     0% and 28% after a Friday Out: this reading may be up to a game late for them. It corrects
     itself when the week's report upgrades him (reports/returns.md, "No game missed yet").
-    A reserve list is "IR" with 0 games served: nobody is back before the 4-game minimum, then
-    the curve learned from players placed on a reserve list (nflverse weekly rosters)."""
+    A reserve list is "IR" with 0 games served. Its curve (nobody back before the 4-game
+    minimum, then as players placed on a reserve list returned: nflverse weekly rosters) is
+    fitted but not used for his own weeks, which count 0 (served_curve)."""
     if last["team"] != team:
         return None
     now = rep.final(gsis, name, team, before)
@@ -386,12 +389,27 @@ class ReturnModel:
         return out
 
 
+def served_curve(model: ReturnModel, state: dict) -> list[float]:
+    """The curve the board counts a player's own later weeks by: the measured one, with one
+    exception. A reserve list with no game missed counts 0 in every game the curve covers, as
+    before Dec 2026. Its measured curve (model.curve: nothing for four games, then 18% back by
+    his team's fourth game after the placement and 53% by the eighth) is right about who comes
+    back, but it loses to 0 on
+    rest-of-season points, the unit a rule is adopted on: raw MAE 1.48 against 1.30, z -1.5, as a
+    board reads these players at game time (310 player-weeks 2021-26; z -2.4 on the 203 who were
+    not on the week's report). Most of them score nothing more that season, and absolute error
+    rewards saying so (reports/returns.md, "No game missed yet")."""
+    if state["status"] == "IR" and state["missed"] == 0:
+        return [0.0] * (HORIZON + 1)
+    return model.curve(state)
+
+
 def status_curve(model: ReturnModel, status: str) -> list[float]:
-    """The curve by status alone, with no game missed: what is known of a player no state can be
-    built for (waivers.absent_share). `status` is "Out", "Doubtful" or "IR" (a reserve list, after
-    the 4-game floor)."""
-    return model.curve({"status": status, "missed": 0, "ir_served": 0, "ir_confirmed": status == "IR",
-                        "pos": "?", "body": "?"})
+    """The served curve by status alone, with no game missed: what is known of a player no state
+    can be built for (waivers.absent_share). `status` is "Out", "Doubtful" or "IR" (a reserve
+    list: 0, served_curve)."""
+    return served_curve(model, {"status": status, "missed": 0, "ir_served": 0, "ir_confirmed": status == "IR",
+                                "pos": "?", "body": "?"})
 
 
 def by_week(curve: list[float], team_weeks: list[int], start: int, last: int = 17) -> dict[int, float]:
@@ -558,7 +576,7 @@ class Returns:
         if state.get("returned"):
             return {w: 1.0 for w in range(self.week, 18)}
         start = state.get("start", self.week)
-        out = by_week(self.model.curve(state), team_game_weeks(self.d, team), start)
+        out = by_week(served_curve(self.model, state), team_game_weeks(self.d, team), start)
         out.update({w: 1.0 for w in range(self.week, start)})
         return out
 
@@ -648,6 +666,9 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     po = PLAYOFF_WEEKS[0]
     if adj.get("own"):
         st, p = adj["own"], adj["own"]["p_back"]
+        if st["status"] == "IR" and st["missed"] == 0:
+            return (f"Ruled out: on a reserve list ({st['body']}), no game missed yet; four games out at least. "
+                    f"His later weeks count 0")
         wk = next((w for w in sorted(p) if w >= st.get("start", 0) and p[w] >= 0.5), None)
         when = f"~50% back by Week {wk}" if wk else f"{round(100 * p.get(17, 0))}% back by Week 17"
         what = "on a reserve list" if st["status"] == "IR" else st["status"]

@@ -259,12 +259,23 @@ class TestNoGameMissed(unittest.TestCase):
         self.assertEqual(self.state(6, [_inj("A", 6, "Doubtful")], {"status": "Out", "body": "Ankle"})["status"], "Out")
 
     def test_reserve_list_with_no_game_served(self):
-        """Sleeper says IR right after he played: nothing before the 4-game minimum, then the
-        curve learned from real placements (its own family of cells, "IR|0")."""
-        for status in ("IR", "PUP", "NFI", "Sus"):
+        """Sleeper says IR right after he played. The measured curve (its own family of cells,
+        "IR|0"): nothing before the 4-game minimum, then as real placements returned. It is fitted
+        but not served: his later weeks count 0 (served_curve; worse than 0 on points)."""
+        for status in ("IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"):
             st = self.state(6, [], {"status": status, "body": "Ankle"})
             self.assertEqual((st["missed"], st["status"], st["ir_served"], st["ir_confirmed"]), (0, "IR", 0, True), status)
         model = _zero_model()
+        self.assertEqual(R.served_curve(model, st), [0.0] * (R.HORIZON + 1))
+        self.assertEqual(R.status_curve(model, "IR"), [0.0] * (R.HORIZON + 1))
+        # Every other state is served its measured curve: Out with no game missed, and a reserve
+        # list once a game has been missed.
+        out = self.state(6)
+        self.assertEqual(R.served_curve(model, out), model.curve(out))
+        self.assertGreater(R.served_curve(model, out)[2], 0.4)
+        one = self.state(7, INJ, {"status": "IR", "body": "Ankle"})
+        self.assertEqual((one["missed"], R.served_curve(model, one)), (1, model.curve(one)))
+        self.assertGreater(R.served_curve(model, one)[5], 0.3)
         curve = model.curve(st)
         self.assertEqual(curve[:4], [0.0] * 4)
         self.assertEqual([round(x, 2) for x in curve[4:6]], [0.25, 0.5])
@@ -337,7 +348,7 @@ class TestFamilies(unittest.TestCase):
         # A position or body part with no rows of its own falls back on the status level.
         self.assertEqual(model.curve({**out, "pos": "QB", "body": "knee"}), model.curve({**out, "pos": "?", "body": "?"}))
         self.assertEqual(R.status_curve(model, "Out"), model.curve({**out, "pos": "?", "body": "?"}))
-        self.assertEqual(R.status_curve(model, "IR")[:4], [0.0] * 4)
+        self.assertEqual(R.status_curve(model, "IR"), [0.0] * 9)   # a reserve list: served 0 (served_curve)
         # Parameters fitted before the families existed: the first ladder, never a crash.
         old = R.ReturnModel(R.fit(TestFitAndCurve().rows(), 2026, before=2))
         self.assertEqual(old.curve(out), old.curve({**out, "missed": 1, "pos": "?", "body": "?"}))
@@ -418,6 +429,36 @@ class TestTrainingRows(unittest.TestCase):
         for other in (ros("INA", "A01"), ros("RES", "R59"), ros("RES", "R04"), ros("RES", "R01", 7), ros("ACT", "A01")):
             self.assertNotEqual((self.rows([], rosters=[other])[0].get(6) or {}).get("missed"), 0, other)
 
+    def test_listed_out_and_placed_on_reserve_the_same_week(self):
+        """The report wins in the fit: he stays an Out (or Doubtful) row, marked "placed". The
+        other way (the placement wins, as on a live board) was tested and not adopted: worse on
+        rest-of-season points. placement_rows is that reading, for the test and the comparison."""
+        import returns_fit as RF
+        res = {"season": "2026", "week": "6", "game_type": "REG", "gsis_id": "A", "status": "RES",
+               "status_description_abbr": "R01"}
+        base, events = self.rows()
+        self.assertNotIn("placed", base[6])
+        for inj, status in ((INJ, "Out"), ([_inj("A", 6, "Doubtful")], "Doubtful")):
+            rows, ev = self.rows(inj, rosters=[res])
+            r = rows[6]
+            self.assertEqual((r["missed"], r["status"], r["root"], r["placed"]), (0, status, "*0", True))
+            self.assertEqual(r["keys"], [f"{status}|0", f"{status}|0|RB", f"{status}|0|RB|ankle"])
+            self.assertEqual(ev, events)
+        rows = self.rows(INJ, rosters=[res])[0]
+        self.assertEqual({k: v for k, v in rows[6].items() if k != "placed"}, base[6])
+        # The weeks after it (1+ games missed) are the first family's rows, untouched.
+        self.assertEqual({w: rows[w] for w in (7, 8, 9)}, {w: base[w] for w in (7, 8, 9)})
+        # As a live board reads him at game time: a reserve row, in the cells the live state reads.
+        live = RF.placement_rows([rows[w] for w in (6, 7, 8, 9)])
+        self.assertEqual((live[0]["status"], live[0]["root"], live[0]["listed"]), ("IR", "IR|0", "Out"))
+        st = R.absence(player_games(_season(USAGE, INJ), "A", "A", TEAM, 6), R.Reports(INJ), "A", "A", TEAM, 6, "RB",
+                       {"status": "IR", "body": "Ankle"})
+        self.assertEqual((st["status"], R.cell_root(st), R.cell_keys(st)), ("IR", live[0]["root"], live[0]["keys"]))
+        self.assertEqual((live[0]["fweeks"], live[0]["g"]), (base[6]["fweeks"], base[6]["g"]))
+        self.assertEqual(live[1:], [base[w] for w in (7, 8, 9)])       # only the placed row is re-read
+        self.assertEqual(RF.placement_rows(list(base.values())), list(base.values()))
+        self.assertEqual(RF.test_rows(live, "report"), live)
+        self.assertEqual(RF.test_rows([rows[6]], "game_time")[0]["status"], "IR")
 
     def test_no_reserve_row_once_he_has_missed_a_game(self):
         """A reserve-list row is built only right after he played. A player already missing games
@@ -585,6 +626,26 @@ class TestAdjustNoGameMissed(unittest.TestCase):
         # When the 50% week is the first playoff week, the second number is Week 17's, not the same week again.
         late = {**adj, "own": {**adj["own"], "p_back": {w: (0.6 if w >= 15 else 0.2) for w in range(6, 17)} | {17: 0.8}}}
         self.assertIn("~50% back by Week 15, 80% by Week 17", R.note("A", late, "RB", 6))
+
+    def test_on_a_reserve_list_his_later_weeks_count_nothing(self):
+        """Sleeper says IR right after he played Week 5: every week from the one he is ruled out
+        of counts 0 (served_curve), the note says so, and his fill-in is still not marked inflated."""
+        live = {"A": {"status": "IR", "body": "Ankle"}}
+        ret = R.Returns(FakeCtx(self.d, 6, []), self.params, live)
+        adj = ret.adjust(self.prof("A", 0.1, 0.6))
+        own = adj["own"]
+        self.assertEqual((own["missed"], own["status"], own["ir_confirmed"]), (0, "IR", True))
+        self.assertEqual(set(own["p_back"].values()), {0.0})
+        self.assertEqual(set(adj["weekly"].values()), {0.0})
+        self.assertEqual(adj["value"], 0.0)
+        self.assertEqual(R.note("A", adj, "RB", 6), "Ruled out: on a reserve list (ankle), no game missed yet; "
+                                                    "four games out at least. His later weeks count 0")
+        self.assertIsNone(ret.adjust(self.prof("X", 0.09, 0.62)))
+        # The measured curve is there (the fit has it), only not used for him.
+        self.assertGreater(ret.model.curve(own)[5], 0.3)
+        # The same player listed Out, not on a reserve list: his curve, as before.
+        out = R.Returns(FakeCtx(self.d, 6, INJ), self.params, {"A": {"status": "Out", "body": "Ankle"}})
+        self.assertGreater(out.adjust(self.prof("A", 0.1, 0.6))["weekly"][8], 5.0)
 
     def test_a_fill_in_is_not_inflated_by_a_teammate_who_has_missed_no_game(self):
         """No game has been played without A yet, so X's share holds nothing of A's: it is not

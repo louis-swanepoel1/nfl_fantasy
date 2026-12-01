@@ -94,9 +94,15 @@ def season_rows(L: Loader, s: int, ruled_out: tuple = R.RULED_OUT) -> tuple[list
     """Absence states with their outcomes, one row per player and week he went in absent:
     - after a missed game (1+ games missed), as before;
     - with no game missed yet (he played his team's last game): ruled out on week W's own report
-      (Out or Doubtful, published before the game), or placed on a reserve list before week W's
+      (Out or Doubtful, published before the game), else placed on a reserve list before week W's
       game (weekly rosters). Everything read is dated before the game; the outcome is the index
-      of his team's first game he played from W on (0 = W itself)."""
+      of his team's first game he played from W on (0 = W itself).
+    A player listed Out or Doubtful AND placed on a reserve list that same week (1 in 6 Out rows)
+    stays an Out or Doubtful row, marked "placed". A live board reads him as on a reserve list
+    (Sleeper's reserve status wins over the report), and fitting him that way was tested on 1 Dec
+    2026 (placement_rows): better on the chance of being back for the players left in the Out
+    rows (Brier +0.0025, z 2.0), worse on their rest-of-season points (raw MAE -5.0%, z -6.8,
+    every season), so it is not adopted (reports/returns.md, "No game missed yet")."""
     d = L.data(s)
     rep = R.Reports(L.raw[s]["injuries"])
     res = reserve_weeks(L.raw[s].get("rosters") or [])
@@ -126,14 +132,18 @@ def season_rows(L: Loader, s: int, ruled_out: tuple = R.RULED_OUT) -> tuple[list
                     continue
                 games_w = player_games(d, gsis, name_of[gsis], team, w)
                 st = R.absence(games_w, rep, gsis, name_of[gsis], team, w, pos, ruled_out=ruled_out)
-                if not st and prev["played"] and w in res.get(gsis, ()):
-                    # On a reserve list for week W right after playing: what a live board sees
-                    # as Sleeper's "IR" with no game served.
+                # On a reserve list for week W right after playing: what a live board sees as
+                # Sleeper's "IR" with no game served. Only right after he played: the weeks after
+                # a missed game are the first family's, which never reads the roster.
+                placed = prev["played"] and w in res.get(gsis, ())
+                if not st and placed:
                     st = R.absence(games_w, rep, gsis, name_of[gsis], team, w, pos, {"status": "IR"})
                 if not st:
                     continue
                 row = R.outcome_rows(s, full, st, w, tweeks[team])
                 row.update({"gsis": gsis, "team": team, "name": name_of[gsis]})
+                if placed and st["status"] != "IR":
+                    row["placed"] = True     # ruled out on the report and on a reserve list that week
                 rows.append(row)
                 states[(gsis, team, w)] = st
     # Return events: a first choice comes back; what share does each fill-in keep?
@@ -156,7 +166,7 @@ def season_rows(L: Loader, s: int, ruled_out: tuple = R.RULED_OUT) -> tuple[list
         a_full = player_games(d, a, name_of[a], team, 99)
         a_played = {g["week"] for g in a_full if g["played"]}
         after_weeks = sorted(w for w in a_played if w >= rweek)[:R.WINDOW]
-        for x in by_team_pos[(team, pos)] - {a}:
+        for x in sorted(by_team_pos[(team, pos)] - {a}):
             gx = player_games(d, x, name_of[x], team, rweek)
             split = R.split_shares(gx, a_played, set(st_r["missed_weeks"]), st_r["spell_start"], team)
             if not (R.is_first_choice(pos, pre, split) and R.is_inflated(pos, split)):
@@ -425,7 +435,13 @@ def summarize(recs: list[dict], s: int) -> dict:
 # The no-game-missed state, out of sample (rolling origin by season)
 # ---------------------------------------------------------------------------
 ZERO_SEASONS = range(FIRST_SEASON + 1, CURRENT + 1)
-TODAY = {"Out": 0.5, "Doubtful": 0.5, "IR": 0.0}   # waivers.absent_share before Dec 2026
+# The rules the curve is compared with, as a share of every later week:
+#   full   the rule on main before Phase 2 (a player with no game missed counted every week)
+#   half   Phase 2's constant for Out and Doubtful (waivers.absent_share before Dec 2026)
+#   never  Phase 2's constant for a reserve list
+CONSTANTS = {"full": 1.0, "half": 0.5, "never": 0.0}
+POINT_RULES = ("curve", "placement", "full", "half", "never")
+READINGS = ("game_time", "report")
 
 
 def row_state(r: dict) -> dict:
@@ -442,34 +458,61 @@ def season_model(rows: list[dict], s: int) -> R.ReturnModel:
     return R.ReturnModel(R.fit(rows, s, None))
 
 
-def zero_predictions(rows: list[dict], group: str = "ruled_out") -> list[dict]:
+def placement_rows(rows: list[dict]) -> list[dict]:
+    """The rows as a live board reads the same players at game time: one listed Out or Doubtful
+    and placed on a reserve list that same week ("placed") is a reserve row, because Sleeper's
+    reserve status wins over the report (returns.ruled_out_state). Used two ways:
+    - as the test rows of the "game_time" reading (who gets which curve on a board built after
+      the week's placements are known);
+    - as training rows for the alternative fit "placement" (tested, not adopted: season_rows)."""
+    out = []
+    for r in rows:
+        if r.get("placed"):
+            st = {**row_state(r), "status": "IR", "ir_confirmed": True}
+            r = {**r, "status": "IR", "listed": r["status"], "keys": R.cell_keys(st), "root": R.cell_root(st)}
+        out.append(r)
+    return out
+
+
+def test_rows(rows: list[dict], reading: str) -> list[dict]:
+    """Who is tested as what. "game_time": as the board reads him once the week's placements are
+    known (placement_rows). "report": as week W's report lists him (early in the week, before a
+    Saturday placement can be known)."""
+    return placement_rows(rows) if reading == "game_time" else rows
+
+
+def zero_predictions(rows: list[dict], group: str = "ruled_out", reading: str = "game_time") -> list[dict]:
     """One record per test row and game j = 1..HORIZON: the outcome and each rule's chance.
-    group "ruled_out": Out or Doubtful with no game missed; "reserve": a reserve list, 0 served.
+    group "ruled_out": Out or Doubtful with no game missed; "reserve": a reserve list, 0 served
+    (test_rows says who is which).
       curve        the model, fitted on earlier seasons
       status_only  the status cell alone (no position, no body part)
-      today        waivers.absent_share before this change (0.5 Out/Doubtful, 0 a reserve list)
-      next_game    back from the next game on (1.0: the rule before Phase 2)
+      placement    the model fitted with same-week placements as reserve rows (placement_rows)
+      full, half, never   the constants (CONSTANTS)
       old_ladder   reserve only: the pooled off-report IR cells after the 4-game floor (what a
                    confirmed IR with 0 served got before the placement cell existed)"""
     out = []
+    alt_rows = placement_rows(rows)
     for s in ZERO_SEASONS:
-        model = season_model(rows, s)
+        model, alt = season_model(rows, s), season_model(alt_rows, s)
         old = R.ReturnModel({"cells": {k: v for k, v in model.cells.items()
                                        if k != R.ROOT_RESERVE and not k.startswith(R.ROOT_RESERVE + "|")}})
-        for r in rows:
+        for r in test_rows(rows, reading):
             if r["season"] != s or r["missed"] != 0 or (r["status"] == "IR") != (group == "reserve"):
                 continue
             st = row_state(r)
             lab = R.labels(r) if s < CURRENT else R.labels(r, last_week(s) + 1)
             curve = model.curve(st)
             status = model.curve({**st, "pos": "?", "body": "?"})
+            altc = alt.curve(st)
             oldc = old.curve(st)
             for j in range(1, R.HORIZON + 1):
                 if lab[j] is None:
                     continue
                 out.append({"season": s, "j": j, "y": lab[j], "cluster": spell_key(r), "pos": r["pos"],
-                            "body": r["body"], "status": r["status"], "curve": curve[j], "status_only": status[j],
-                            "today": TODAY[r["status"]], "next_game": 1.0, "old_ladder": oldc[j]})
+                            "body": r["body"], "status": r["status"], "listed": r.get("listed"),
+                            "curve": curve[j], "status_only": status[j], "placement": altc[j], **CONSTANTS,
+                            "old_ladder": oldc[j]})
     return out
 
 
@@ -488,9 +531,9 @@ def _paired(recs: list[dict], base: str, new: str = "curve") -> dict:
             "logloss_gain": r4(ll["mean"]), "logloss_se": r4(ll["se"]), "logloss_z": ll["z"] and round(ll["z"], 1)}
 
 
-def zero_calibration(rows: list[dict], group: str = "ruled_out") -> dict:
-    recs = zero_predictions(rows, group)
-    rules = ["curve", "status_only", "today", "next_game"] + (["old_ladder"] if group == "reserve" else [])
+def zero_calibration(rows: list[dict], group: str = "ruled_out", reading: str = "game_time") -> dict:
+    recs = zero_predictions(rows, group, reading)
+    rules = ["curve", "status_only", "placement", "full", "half", "never"] + (["old_ladder"] if group == "reserve" else [])
 
     def block(sub: list[dict]) -> dict:
         if not sub:
@@ -505,6 +548,9 @@ def zero_calibration(rows: list[dict], group: str = "ruled_out") -> dict:
     out = {"pooled": block(recs), "by_j": {j: block([x for x in recs if x["j"] == j]) for j in range(1, R.HORIZON + 1)},
            "by_season": {s: block([x for x in recs if x["season"] == s]) for s in ZERO_SEASONS},
            "by_status": {k: block([x for x in recs if x["status"] == k]) for k in sorted({x["status"] for x in recs})},
+           # A reserve row by what week W's report called him (None: not on it with a ruling).
+           "by_listed": {str(k): block([x for x in recs if x["listed"] == k])
+                         for k in sorted({x["listed"] for x in recs}, key=str)} if group == "reserve" else {},
            "by_pos": {k: block([x for x in recs if x["pos"] == k]) for k in ("QB", "RB", "WR", "TE")},
            "by_body": {k: block([x for x in recs if x["body"] == k]) for k in sorted({x["body"] for x in recs})
                        if sum(1 for x in recs if x["body"] == k and x["j"] == 1) >= 30}}
@@ -587,24 +633,29 @@ def delivery_before(healthy: dict, s: int) -> list[float]:
     return out
 
 
-def zero_ros(L: Loader, rows: list[dict], seasons=ZERO_SEASONS) -> list[dict]:
+def zero_ros(L: Loader, rows: list[dict], reading: str = "game_time", cache: dict | None = None,
+             seasons=ZERO_SEASONS) -> list[dict]:
     """Rest-of-season points for RB/WR/TE in a no-game-missed state at week W: the volume model's
     weeks W+1..17 (the scale returns.adjust works on) x each rule's share, against what he scored
     (0 in a game he missed). Everything is fitted on the seasons before each one.
     Two units, per rule:
-      raw   level x share. The board's own later weeks are over-projected for EVERY player (a
-            healthy one misses 8-20% of them), so this unit favours any rule that is too low.
-      like  level x share x what a healthy player of his level delivers in that game: like for
-            like with the healthy players he is compared with (a waiver target, a trade)."""
+      raw      level x share: the number the board publishes, and the unit a rule is adopted on.
+               The level is too high for EVERY player's later weeks (a healthy one misses 8-20%
+               of them), so this unit favours any rule that is too low.
+      scaled   level x share x what a healthy player of his level delivers in that game. A
+               diagnostic only: the board does NOT apply that factor to anyone.
+    Rules: the curve, "placement" (placement_rows as training rows) and the constants full, half
+    and never (CONSTANTS). reading: who is tested as what (test_rows)."""
     healthy = healthy_delivery(L)
-    cache, recs = {}, []
+    cache, recs = {} if cache is None else cache, []
+    alt_rows = placement_rows(rows)
     for s in seasons:
         act = actual_points(L, s)
         full = L.data(s)
-        model = season_model(rows, s)
+        model, alt = season_model(rows, s), season_model(alt_rows, s)
         h = delivery_before(healthy, s)
         by_week = defaultdict(list)
-        for r in rows:
+        for r in test_rows(rows, reading):
             if r["season"] == s and r["missed"] == 0 and r["pos"] in SKILL:
                 by_week[r["week"]].append(r)
         t = time.time()
@@ -621,17 +672,19 @@ def zero_ros(L: Loader, rows: list[dict], seasons=ZERO_SEASONS) -> list[dict]:
                 base = {x: (ctx.skill_week(prof, x) or {}).get("exp_pts") for x in tw}
                 if not tw or any(v is None for v in base.values()):
                     continue
-                p = R.by_week(model.curve(row_state(r)), R.team_game_weeks(full, team), w)
+                tgw = R.team_game_weeks(full, team)
                 hj = {x: h[min(games.index(x), R.HORIZON)] for x in tw}
-                share = {"curve": p, "today": {x: TODAY[r["status"]] for x in tw}, "next_game": {x: 1.0 for x in tw}}
+                share = {"curve": R.by_week(model.curve(row_state(r)), tgw, w),
+                         "placement": R.by_week(alt.curve(row_state(r)), tgw, w),
+                         **{name: {x: c for x in tw} for name, c in CONSTANTS.items()}}
                 rec = {"season": s, "week": w, "gsis": gsis, "name": r["name"], "pos": r["pos"], "team": team,
-                       "status": r["status"], "body": r["body"], "games": len(tw),
+                       "status": r["status"], "listed": r.get("listed"), "body": r["body"], "games": len(tw),
                        "level": statistics.mean(base.values()),
                        "actual": statistics.mean(act.get((gsis, x), 0.0) for x in tw),
                        "cluster": f"{s}-{gsis}", "team_cluster": f"{s}-{team}"}
                 for name, sh in share.items():
                     rec[name] = statistics.mean(base[x] * sh[x] for x in tw)
-                    rec[name + "_like"] = statistics.mean(base[x] * sh[x] * hj[x] for x in tw)
+                    rec[name + "_scaled"] = statistics.mean(base[x] * sh[x] * hj[x] for x in tw)
                 recs.append(rec)
         print(f"{s}: {sum(1 for x in recs if x['season'] == s)} rows ({time.time() - t:.0f}s)", flush=True)
     return recs
@@ -643,7 +696,7 @@ def zero_ros_summary(recs: list[dict]) -> dict:
             return {"n": len(sub)}
         b = {"n": len(sub), "level": round(statistics.mean(x["level"] for x in sub), 2),
              "actual": round(statistics.mean(x["actual"] for x in sub), 2)}
-        for name in ("curve", "today", "next_game"):
+        for name in POINT_RULES:
             k = name + unit
             b[name] = {"mae": round(statistics.mean(abs(x[k] - x["actual"]) for x in sub), 3),
                        "bias": round(statistics.mean(x[k] - x["actual"] for x in sub), 3)}
@@ -664,7 +717,7 @@ def zero_ros_summary(recs: list[dict]) -> dict:
     for group, pick in (("ruled_out", lambda x: x["status"] != "IR"), ("reserve", lambda x: x["status"] == "IR")):
         sub = [x for x in recs if pick(x)]
         out[group] = {}
-        for unit, label in (("_like", "like_for_like"), ("", "raw")):
+        for unit, label in (("", "raw"), ("_scaled", "scaled_by_healthy_delivery")):
             out[group][label] = {
                 "all": block(sub, unit), "level_6_plus": block([x for x in sub if x["level"] >= 6.0], unit),
                 "by_season": {s: block([x for x in sub if x["season"] == s], unit) for s in ZERO_SEASONS},
@@ -702,7 +755,7 @@ def fallback_calibration(rows: list[dict]) -> dict:
     """The no-timeline rule (waivers.absent_share: the curve by status alone, counted from this
     week as if no game were missed) on rows where a state CAN be built, as a check of what it costs
     a player who gets it anyway: a QB (returns.adjust serves RB/WR/TE only) or one with no id
-    match. Rolling origin by season. Rules: fallback (the status curve), today (0.5), own (his own
+    match. Rolling origin by season. Rules: fallback (the status curve), half (0.5), own (his own
     state's curve, what he would get with a state). Out and Doubtful only: "IR" in the 1+ rows is
     "missing games off the report", not Sleeper's reserve-list status."""
     recs = []
@@ -716,14 +769,14 @@ def fallback_calibration(rows: list[dict]) -> dict:
             for j in range(1, R.HORIZON + 1):
                 if lab[j] is not None:
                     recs.append({"y": lab[j], "cluster": spell_key(r), "pos": r["pos"], "missed": r["missed"],
-                                 "curve": fb[j], "today": 0.5, "own": own[j]})
+                                 "curve": fb[j], "half": 0.5, "own": own[j]})
 
     def block(sub: list[dict]) -> dict:
         if not sub:
             return {"n": 0}
         out = {"n": len(sub), "spells": len({x["cluster"] for x in sub}),
                "rate": round(statistics.mean(x["y"] for x in sub), 3)}
-        for name in ("curve", "today", "own"):
+        for name in ("curve", "half", "own"):
             out[name if name != "curve" else "fallback"] = {**_score(sub, name), "fallback_gain": _paired(sub, name)}
         return out
 
@@ -762,9 +815,9 @@ def new_family(key: str) -> bool:
 
 
 def fallback_curves(params: dict) -> dict:
-    """The return curve by status alone, for a player no state can be built for
-    (waivers.absent_share): the model's status cell with no game missed; a reserve list after the
-    4-game floor."""
+    """The served curve by status alone, for a player no state can be built for
+    (waivers.absent_share): the model's status cell with no game missed; a reserve list counts 0
+    (returns.served_curve)."""
     model = R.ReturnModel(params)
     return {st: R.status_curve(model, st) for st in ("Out", "Doubtful", "IR")}
 
@@ -855,11 +908,16 @@ def main():
         print(json.dumps({k: {n: v[n] for n in v if n != "reliability" and not isinstance(v[n], dict) or n.startswith("model_vs")}
                           for k, v in res.items()}, indent=1)[:4000])
     elif a.cmd == "zero":
-        res = {g: zero_calibration(rows, g) for g in ("ruled_out", "reserve")}
-        L = Loader()
-        recs = zero_ros(L, rows)
-        (OWN / "ret_zero_ros.json").write_text(json.dumps(recs))
-        res["ros"] = zero_ros_summary(recs)
+        # The first reading (game time) at the top level; the report reading beside it.
+        L, cache = Loader(), {}
+        views = {}
+        for reading in READINGS:
+            v = {g: zero_calibration(rows, g, reading) for g in ("ruled_out", "reserve")}
+            recs = zero_ros(L, rows, reading, cache)
+            (OWN / f"ret_zero_ros_{reading}.json").write_text(json.dumps(recs))
+            v["ros"] = zero_ros_summary(recs)
+            views[reading] = v
+        res = {**views["game_time"], "report_reading": views["report"]}
         healthy = healthy_delivery(L)
         res["healthy_delivery"] = {
             "share_of_level": [round(x, 3) for x in delivery_before(healthy, CURRENT)],
@@ -868,19 +926,24 @@ def main():
             "player_weeks": sum(v[1][3] for v in healthy.values())}
         res["questionable_reference"] = questionable_reference(L)
         res["fallback"] = fallback_calibration(rows)
-        res["rows"] = {st: {"n": sum(1 for r in rows if r["missed"] == 0 and r["status"] == st),
-                            **raw_curve([r for r in rows if r["missed"] == 0 and r["status"] == st])}
+        zero_rows = [r for r in rows if r["missed"] == 0]
+        res["rows"] = {st: {"n": sum(1 for r in zero_rows if r["status"] == st),
+                            **raw_curve([r for r in zero_rows if r["status"] == st])}
                        for st in ("Out", "Doubtful", "IR")}
+        # The same rows as a board reads them at game time, and the placed ones alone.
+        res["rows"]["game_time"] = {st: raw_curve([r for r in placement_rows(zero_rows) if r["status"] == st])
+                                    for st in ("Out", "Doubtful", "IR")}
+        res["rows"]["placed"] = raw_curve([r for r in zero_rows if r.get("placed")])
         (OWN / "ret_zero.json").write_text(json.dumps(res, indent=1))
         if a.report:
             rp = OUT / "returns.json"
             rep = json.loads(rp.read_text()) if rp.exists() else {}
             rep["no_game_missed"] = res
             rp.write_text(json.dumps(rep, indent=1) + "\n")
-        for g in ("ruled_out", "reserve"):
+        for g in ("ruled_out", "reserve"):   # the game-time reading
             print(g, json.dumps({k: res[g]["pooled"][k] for k in res[g]["pooled"] if k != "vs"}))
             print("  curve vs:", json.dumps(res[g]["pooled"]["vs"]))
-            for unit in ("like_for_like", "raw"):
+            for unit in ("raw", "scaled_by_healthy_delivery"):
                 print(f"  points, {unit}:", json.dumps(res["ros"][g][unit]["all"]))
     elif a.cmd == "ros":
         L = Loader()
