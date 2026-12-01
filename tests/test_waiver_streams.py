@@ -710,26 +710,31 @@ class TargetsUseTheDropsRule(unittest.TestCase):
 
     def test_this_week_is_not_scaled_twice(self):
         """A Doubtful free agent's number this week is our value x his chance of playing (the
-        matrix's value). The curve prices the weeks after it, not this one again."""
-        seen = {}
-        real = waivers.cand_entry
+        matrix's value: 16 x 0.25). The curve prices the weeks after it, not this one again (its
+        game 0 is about 0: nobody Doubtful plays), and the later weeks are scaled once."""
+        value = {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}
+        real = waivers.returns_context
 
-        def spy(pid, pos, this_week, weekly, wk):
-            seen[pid] = (this_week, dict(weekly))
-            return real(pid, pos, this_week, weekly, wk)
+        def with_matrix_row(ctx, inp):
+            ctx.matrix_values = {**(getattr(ctx, "matrix_values", None) or {}), "20": value}
+            return real(ctx, inp)
 
-        inp, ctx, b, row = self.board("Doubtful", cand_entry=spy)
-        ctx.matrix_values = {"20": {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}}
-        inp2 = fixtures.inputs()
-        inp2.sleeper_players["20"].update(injury_status="Doubtful", injury_body_part="Knee")
-        ctx2 = Ctx(inp2)
-        ctx2.matrix_values = {"20": {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}}
-        players = [p for p in build_board(fixtures.inputs(), Ctx(fixtures.inputs()))["players"]]
-        with mock.patch.object(waivers, "cand_entry", spy):
-            waivers.build(ctx2, None, None, players, set(inp2.starters), inp2)
-        self.assertIn("20", seen)
-        self.assertEqual(seen["20"][0], 4.0)                                  # 16 x 0.25, once
-        self.assertEqual(seen["20"][1][self.WK], 4.0)
+        inp, ctx, b, row = self.board("Doubtful", returns_context=with_matrix_row)
+        self.assertIsNotNone(row)
+        self.assertEqual(row["this_week"], 4.0)
+        prof = ctx.profile("20", inp.sleeper_players["20"])
+        raw = ctx.skill_ros_live(prof, "20", self.WK)
+        new, _ = waivers.returns_adjust(real(ctx, inp), prof, raw, 1.0, "Free Lima", self.WK, value["value"])
+        self.assertEqual(new["weekly"][self.WK], 4.0)
+        self.assertLess(new["p_back"][self.WK], 0.05)
+        for w in range(self.WK + 1, 18):
+            if raw["weekly"][w] is not None:
+                self.assertAlmostEqual(new["weekly"][w], raw["weekly"][w] * new["p_back"][w],
+                                       delta=0.06 + 0.006 * raw["weekly"][w], msg=w)
+        self.assertEqual(new["value"], ctx.ros(new["weekly"])["value"])
+        # Left to the curve (no value handed in), this week would count about nothing.
+        bare, _ = waivers.returns_adjust(real(ctx, inp), prof, raw, 1.0, "Free Lima", self.WK)
+        self.assertLess(bare["weekly"][self.WK], 0.5)
 
     def test_a_doubtful_free_agent_with_no_state_gets_the_no_timeline_rule(self):
         """No model file: no state can be built, so the fallback applies to the target as it does
@@ -758,9 +763,9 @@ class TargetsUseTheDropsRule(unittest.TestCase):
             self.assertIsNotNone(row, status)
             self.assertIsNone(row["ros_before_returns"], status)
             raw = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", self.WK)
-            first = row.get("ros_from_week", self.WK)
-            self.assertAlmostEqual(row["ros"], ctx.ros({w: v for w, v in raw["weekly"].items() if w >= first})["value"],
-                                   delta=0.011, msg=status)
+            self.assertEqual(row["ros_from_week"], self.WK, status)
+            self.assertEqual(row["ros"], round(raw["value"], 2), status)       # his own weeks, in full
+            self.assertFalse(row["stash"], status)
 
 
 class KDefByeKeepsItsScale(unittest.TestCase):
