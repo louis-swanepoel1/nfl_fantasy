@@ -3,9 +3,10 @@
 segment for what is needed per position based on byes").
 
 For every week from now to Week 17 it counts the rostered players who can play at
-each lineup position (not on bye, not on IR/PUP/suspended, and not Out or Doubtful
-in the current week) against the slots the lineup needs, flex included, and names
-the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
+each lineup position (not on bye, not out long term: IR, PUP, NFI, suspended, the
+COVID list, not on the active roster or did not report (status.is_long_term), and
+not Out or Doubtful in the current week) against the slots the league's lineup
+needs, flex included, and names the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
 
     coming.coming_block(board) -> board["coming"]
 """

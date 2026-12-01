@@ -101,10 +101,12 @@ def dollars_per_point(faab_left: float, weights: dict[int, float], pts_per_start
 # ---------------------------------------------------------------------------
 def best_lineup(players: list[dict], slots: list[str], pts: dict[str, float]) -> tuple[float, dict[int, str | None]]:
     """Highest-scoring lineup: the most restrictive slots first, each taking the
-    best eligible player left (model._fill's order). players: [{"id", "pos"}]."""
+    best eligible player left (lineup.py). players: [{"id", "pos"}].
+    Returns (total, {slot index: id or None}) with the slots in seating order (K and
+    DEF before the flex slots): lineup_impact names the players pushed out in that order."""
     good = [p for p in players if (pts.get(p["id"]) or 0) > 0]
     total, picks = LU.pick_total(slots, [p["pos"] for p in good], [pts[p["id"]] for p in good])
-    return total, {j: good[i]["id"] if i >= 0 else None for j, i in enumerate(picks)}
+    return total, {j: good[picks[j]]["id"] if picks[j] >= 0 else None for j in LU.fill_order(slots)}
 
 
 def _group(pos: str) -> str:

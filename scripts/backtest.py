@@ -152,7 +152,8 @@ def all_projections(ctx: Ctx, km, dm, w: int) -> dict[str, dict]:
 def lineup_points(slots: list[str], pool: list[str], value: dict[str, float], pos: dict[str, str]) -> tuple[float, list]:
     """Best lineup from `pool` by `value` (greedy, restrictive slots first)."""
     ids = LU.best_lineup(slots, pool, value, pos=pos)
-    return sum(value.get(p, 0) for p in ids if p is not None), ids
+    seated = [ids[j] for j in LU.fill_order(slots)]      # added in seating order, as before
+    return sum(value.get(p, 0) for p in seated if p is not None), ids
 
 
 def classify_miss(row: dict, nv: dict | None, prof_share: float | None) -> str:
