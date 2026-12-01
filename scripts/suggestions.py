@@ -26,6 +26,7 @@ Hook (end of model.build_board, just before `return board`, after the Trades blo
 from __future__ import annotations
 
 from datetime import datetime
+from itertools import combinations
 from zoneinfo import ZoneInfo
 
 import lineup as LU
@@ -168,6 +169,29 @@ def slots_filled(slots: list[str], positions: list[str]) -> int:
     lineup rule (lineup.pick fills as many slots as the players allow, so a flex reshuffle counts:
     a bench RB covers a WR slot when a WR in a flex can move over)."""
     return sum(1 for i in LU.pick(slots, positions, [1.0] * len(positions)) if i >= 0)
+
+
+def covers(seats: list[tuple], out_id, pos: str | None) -> bool:
+    """Is the lineup whole again with a bench player at `pos` in for the starter `out_id`?
+
+    seats: [(slot, player)] as the lineup stands. The others are seated by the one lineup rule, not
+    by the slot they sit in now, so any legal reshuffle counts. A starter whose position can't sit
+    in his slot by our table (Sleeper seats a player at any position he's eligible for; the board
+    knows one) may keep that slot or move by the position we know; either way he never makes the
+    lineup look short, which used to read as "nobody can cover"."""
+    stay = [(sl, q) for sl, q in seats if q.get("id") != out_id]
+    odd = [k for k, (sl, q) in enumerate(stay) if not LU.can_start(q.get("pos"), sl)]
+    # Usually nobody is; then this is one fill. More than a few: all stay put, or all move.
+    sizes = range(len(odd), -1, -1) if len(odd) <= 3 else (len(odd), 0)
+    for n in sizes:
+        for held in combinations(odd, n):
+            slots = [sl for sl, _ in seats]
+            for k in held:
+                slots.remove(stay[k][0])              # he keeps his slot
+            rest = [q.get("pos") for k, (_, q) in enumerate(stay) if k not in held]
+            if slots_filled(slots, rest + [pos]) == len(slots):
+                return True
+    return False
 
 
 def week_lineup(b: dict) -> list[dict]:
@@ -342,11 +366,10 @@ def byes_clashes(b: dict) -> list[dict]:
 def byes_single(b: dict) -> list[dict]:
     """A single starter's bye in the next three weeks, with the bench player who covers it.
 
-    A bench player covers only if the lineup seats one more player with him in it than the other
-    starters fill on their own (slots_filled: the one lineup rule on the league's real slots, not
-    the slot labels, so a starter Sleeper seats at a second position never blocks a cover). So a QB
-    never covers a WR, and a TE doesn't cover a WR slot unless a flex reshuffle really frees one.
-    He must also project above 0 that week and not sit in the IR slot: neither is a cover."""
+    A bench player covers only if the lineup is whole again with him in it (covers: the other
+    starters and he, seated by the one lineup rule on the league's real slots). So a QB never covers
+    a WR, and a TE doesn't cover a WR slot unless a flex reshuffle really frees one. He must also
+    project above 0 that week and not sit in the IR slot: neither is a cover."""
     by = b.get("byes") or {}
     week = b.get("week")
     if not by.get("rows") or week is None:
@@ -365,20 +388,17 @@ def byes_single(b: dict) -> list[dict]:
             if not c.get("bye") or w in clash_weeks or w is None or not (week < w <= week + 3):
                 continue
             pos = r.get("pos")
-            # The lineup without him: its slots, and the positions of the starters who stay. If he
-            # isn't in the board's lineup (Sleeper starts him, we would bench him), only his own
-            # position's slot is in question.
+            # The lineup he leaves. If he isn't in the board's lineup (Sleeper starts him, we would
+            # bench him), only a slot of his own position is in question.
             if r.get("player_id") in starters:
-                slots = [sl for sl, _ in filled]
-                rest = [q.get("pos") for _, q in filled if q.get("id") != r.get("player_id")]
+                seats = filled
             else:
-                slots, rest = [pos], []
-            base = slots_filled(slots, rest)      # the seats the others take without him
+                seats = [(pos, {"id": r.get("player_id"), "pos": pos})]
             cover = []
             for p in P.values():
                 if p.get("id") in starters or p.get("id") == r.get("player_id") or p.get("slot") == "IR" or p.get("on_ir"):
                     continue
-                if slots_filled(slots, rest + [p.get("pos")]) <= base:
+                if not covers(seats, r.get("player_id"), p.get("pos")):
                     continue                     # no slot he's eligible for, even after a reshuffle
                 v = num(wk_get((p.get("ros") or {}).get("weekly"), w))   # int or str week keys
                 if v is not None and v > 0:      # a fill-in projected 0.0 covers nothing

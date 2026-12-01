@@ -493,12 +493,44 @@ class ByeCover(unittest.TestCase):
         b = self.with_bench(pl("k2", "Chris Boswell", "K", "BN", 8.0), pl("qb2", "Jayden Daniels", "QB", "BN", 17.6))
         next(p for p in b["players"] if p["id"] == "fx2")["pos"] = "QB"
         self.assertIn(self.NONE, bye_item(b)["why"])
+        # He keeps his flex, so it isn't a free seat: with a back in the other flex nobody can move to
+        # the WR slot, and a bench back covers nothing (a bench WR does).
+        etienne = pl("bn1", "Travis Etienne Jr.", "RB", "BN", 11.9)
+        b = self.with_bench(etienne)
+        next(p for p in b["players"] if p["id"] == "fx2")["pos"] = "QB"
+        next(p for p in b["players"] if p["id"] == "fx1")["pos"] = "RB"
+        self.assertIn(self.NONE, bye_item(b)["why"])
+        b["players"].append(pl("bn3", "Jalen Coker", "WR", "BN", 6.0))
+        self.assertIn("Coker projects 6.0", bye_item(b)["why"])
         # The player on bye is himself the one at a second position: his slot is what's free.
-        b = self.with_bench(pl("bn1", "Travis Etienne Jr.", "RB", "BN", 11.9), pl("bn2", "Tyler Warren", "TE", "BN", 7.0),
-                            bye=("fx2", 13))
+        b = self.with_bench(etienne, pl("bn2", "Tyler Warren", "TE", "BN", 7.0), bye=("fx2", 13))
         next(p for p in b["players"] if p["id"] == "fx2")["pos"] = "QB"
         next(r for r in b["byes"]["rows"] if r["player_id"] == "fx2")["pos"] = "QB"
         self.assertIn("Etienne projects 11.9", bye_item(b)["why"])
+
+    def test_covers_seats_by_the_lineup_rule(self):
+        def seats(**pos):
+            base = dict(zip(("qb", "rb", "w1", "w2", "te", "f1", "f2", "k", "d"), ("QB", "RB", "WR", "WR", "TE", "WR", "WR", "K", "DEF")))
+            return [(sl, {"id": i, "pos": pos.get(i, p)}) for sl, (i, p) in zip(SLOTS, base.items())]
+        # Everyone where the table puts him: the lineup must be whole with the bench player in it.
+        self.assertTrue(SG.covers(seats(), "w1", "WR"))
+        self.assertTrue(SG.covers(seats(), "w1", "TE"))                 # a flex WR moves to WR, the TE takes the flex
+        self.assertFalse(SG.covers(seats(f1="RB", f2="RB"), "w1", "TE"))   # nobody can move to WR
+        self.assertFalse(SG.covers(seats(), "w1", "QB"))
+        self.assertFalse(SG.covers(seats(), "qb", "RB"))
+        self.assertTrue(SG.covers(seats(), "qb", "QB"))
+        # A starter in a slot his listed position can't take keeps it ...
+        self.assertTrue(SG.covers(seats(f2="QB"), "w1", "RB"))
+        self.assertFalse(SG.covers(seats(f1="RB", f2="QB"), "w1", "RB"))
+        # ... or moves by the position we know: a WR listed in the TE slot goes to WR, the bench TE to TE.
+        self.assertTrue(SG.covers(seats(te="WR", f1="RB", f2="RB"), "w1", "TE"))
+        self.assertFalse(SG.covers(seats(te="WR", f1="RB", f2="RB"), "w1", "K"))
+        # Two of them: each may stay or move.
+        self.assertTrue(SG.covers(seats(te="WR", f1="RB", f2="QB"), "w1", "TE"))
+        self.assertFalse(SG.covers(seats(te="K", f2="QB", f1="RB"), "w1", "RB"))
+        # A starter who isn't in the lineup: one slot of his own position.
+        self.assertTrue(SG.covers([("WR", {"id": "x", "pos": "WR"})], "x", "WR"))
+        self.assertFalse(SG.covers([("WR", {"id": "x", "pos": "WR"})], "x", "RB"))
 
     def test_slots_filled_is_the_lineup_rule(self):
         self.assertEqual(SG.slots_filled(SLOTS, ["QB", "RB", "WR", "WR", "TE", "RB", "WR", "K", "DEF"]), 9)
