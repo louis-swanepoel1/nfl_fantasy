@@ -1,0 +1,305 @@
+"""This week's chance of playing for a player hurt in the game just played (Dec 2026,
+reports/returns.md, "This week's chance").
+
+Owner, 1 Dec 2026: "Strange suffered a concussion. If he can get through the protocol, he can play
+this week." Before, a left-over Sleeper Out made this week's chance 0 until the week's report ruled.
+Now, while he is in the served hurt state (returns.HURT, returns.HURT_SERVED: the same state and set
+his later weeks use), this week's chance is the family's chance that he plays his team's next game
+(its game 0). One hook, live boards only (matrix.hurt_this_week, through
+returns.Returns.this_week_hurt); everything that reads the chance follows from that one number, and
+no week shows two chances for the same game. The lineup never starts him: his status stays Out.
+
+Offline, synthetic (test_hurt_last_game's season builder, test_cards_absence's fixture board).
+"""
+from __future__ import annotations
+
+import inspect
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import coming as C  # noqa: E402
+import matrix as M  # noqa: E402
+import returns as R  # noqa: E402
+import waivers  # noqa: E402
+from test_hurt_last_game import CONC, EARLY, _ctx, _params, _prof  # noqa: E402
+from test_returns import TEAM, USAGE, FakeCtx, _inj, _season  # noqa: E402
+
+
+def _ret(live=CONC, injuries=(), now=EARLY, params=None, week=6):
+    if week == 6:
+        return R.Returns(_ctx(injuries, now), params or _params(), live)
+    # Going into a later week with the coming game not played yet (next week's values: Week 6 is
+    # unplayed, so his next game is Week 6, not the week asked for).
+    usage = {k: {w: v for w, v in u.items() if w < 6} for k, u in USAGE.items()}
+    d = _season(usage, list(injuries), weeks=range(1, 18))
+    d.team = {k: v for k, v in d.team.items() if k[1] < 6}
+    ctx = FakeCtx(d, week, list(injuries))
+    ctx.inp.now = now
+    return R.Returns(ctx, params or _params(), live)
+
+
+def _game0(pos="RB"):
+    return R.served_curve(R.ReturnModel(_params()), {"status": R.HURT, "missed": 0, "ir_served": 0,
+                                                       "pos": pos, "body": "concussion"})[0]
+
+
+class TestThisWeekHurt(unittest.TestCase):
+    """returns.Returns.this_week_hurt: the family's game 0 when his next game is this week's."""
+
+    def test_in_the_state_his_chance_is_the_familys_game_0(self):
+        ret = _ret()
+        p = ret.this_week_hurt("A", TEAM, "RB", "Out", "Concussion")
+        st = ret.state("A", TEAM)
+        self.assertEqual(st["status"], R.HURT)
+        self.assertEqual(p, R.served_curve(ret.model, st)[0])       # the curve his later weeks use
+        self.assertEqual(p, _game0("RB"))
+        self.assertGreater(p, 0.1)
+        # A left-over Doubtful reads the same.
+        dbt = _ret({"A": {"status": "Doubtful", "body": "Concussion"}})
+        self.assertEqual(dbt.this_week_hurt("A", TEAM, "RB", "Doubtful", "Concussion"), p)
+
+    def test_the_hand_over_when_the_report_rules(self):
+        """Listed, cleared (his team's final report is out), or the day before the game: None, so the
+        matrix's chance from the report stands (today's rules)."""
+        self.assertIsNone(_ret(injuries=[_inj("A", 6, "Out", "Concussion")]).this_week_hurt("A", TEAM, "RB", "Out"))
+        self.assertIsNone(_ret(injuries=[_inj("A", 6, "Questionable", "Concussion")]).this_week_hurt("A", TEAM, "RB"))
+        self.assertIsNone(_ret(injuries=[_inj("X", 6, "Questionable", "Knee")]).this_week_hurt("A", TEAM, "RB"))
+        late = datetime(2026, 9, 12, 18, 0, tzinfo=timezone.utc)
+        self.assertIsNone(_ret(now=late).this_week_hurt("A", TEAM, "RB", "Out", "Concussion"))
+
+    def test_only_the_served_set_and_a_ruled_out_status(self):
+        self.assertIsNone(_ret({"A": {"status": "Out", "body": "Knee"}}).this_week_hurt("A", TEAM, "RB", "Out", "Knee"))
+        self.assertIsNone(_ret({"A": {"status": "Questionable", "body": "Concussion"}}).this_week_hurt("A", TEAM, "RB"))
+        self.assertIsNone(_ret({"A": {"status": "IR", "body": "Concussion"}}).this_week_hurt("A", TEAM, "RB"))
+        self.assertIsNone(_ret({}).this_week_hurt("A", TEAM, "RB"))                      # a replay: no Sleeper
+        self.assertIsNone(_ret(params=_params(hurt=False)).this_week_hurt("A", TEAM, "RB"))   # no family fitted
+
+    def test_never_for_a_game_that_is_not_his_next(self):
+        """Next week's rows (built while this week's game is unplayed): his next game is this week's,
+        so next week's chance is not game 0 (the curve prices it on his card)."""
+        ret = _ret(week=7)
+        st = ret.state("A", TEAM)
+        self.assertEqual((st["status"], st["start"], st["last_played"]), (R.HURT, 7, 5))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "RB", "Out", "Concussion"))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "QB", "Out", "Concussion"))
+
+    def test_after_he_played_this_weeks_game(self):
+        """He played this week's game (Returns.played_now): the state is about next week's game."""
+        ret = _ret()
+        ret.played_now.add(("A", TEAM))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "RB", "Out", "Concussion"))
+
+    def test_a_qb_reads_the_same_family_by_status(self):
+        """No state for a QB (waivers' fallback, hurt_curve): his position's cell, by status and body."""
+        ret = _ret({})
+        p = ret.this_week_hurt("A", TEAM, "QB", "Out", "Concussion")
+        self.assertEqual(p, ret.hurt_curve("A", TEAM, "QB", "Concussion")[0])
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "QB", "Out", "Knee"))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "QB", "Questionable", "Concussion"))
+        self.assertIsNone(ret.this_week_hurt("A", TEAM, "QB", "Out (Coach's Decision)", "Coach's Decision"))
+        self.assertIsNone(_ret({}, injuries=[_inj("X", 6, "Questionable")]).this_week_hurt("A", TEAM, "QB", "Out", "Concussion"))
+
+
+class TestMatrixHook(unittest.TestCase):
+    """matrix.hurt_this_week: the one place this week's chance changes, live only."""
+
+    def rows(self, status="Out", pos="RB"):
+        return [{"gsis": "A", "team": TEAM, "pos": pos, "sleeper_id": "s1", "status": status, "p_play": 0.0},
+                {"gsis": "X", "team": TEAM, "pos": "RB", "sleeper_id": "s2", "status": None, "p_play": 1.0}]
+
+    def players(self, body="Concussion", status="Out", pos="RB"):
+        return {"s1": {"player_id": "s1", "gsis_id": "A", "full_name": "A", "position": pos, "team": TEAM,
+                       "injury_status": status, "injury_body_part": body},
+                "s2": {"player_id": "s2", "gsis_id": "X", "full_name": "X", "position": "RB", "team": TEAM}}
+
+    def hook(self, rows, players, qb_field=None, injuries=()):
+        with mock.patch.object(R, "load_params", return_value=_params()):
+            return M.hurt_this_week(_ctx(injuries), rows, players, qb_field)
+
+    def test_the_row_takes_the_familys_chance_and_keeps_its_status(self):
+        rows = self.rows()
+        self.assertEqual(self.hook(rows, self.players()), 1)
+        self.assertEqual(rows[0]["p_play"], round(_game0("RB"), 3))
+        self.assertEqual(rows[0]["p_basis"], "hurt")
+        self.assertEqual(rows[0]["status"], "Out")                # the lineup still never starts him
+        self.assertEqual(rows[1], self.rows()[1])                 # nobody else moves
+
+    def test_nothing_moves_outside_the_state(self):
+        for players, injuries in ((self.players("Knee"), ()), (self.players(), [_inj("A", 6, "Out", "Concussion")])):
+            rows = self.rows()
+            self.assertEqual(self.hook(rows, players, injuries=injuries), 0)
+            self.assertEqual(rows, self.rows())
+        rows = self.rows("Questionable")
+        self.assertEqual(self.hook(rows, self.players(status="Questionable")), 0)
+        self.assertEqual(rows, self.rows("Questionable"))
+        with mock.patch.object(R, "load_params", return_value=None):       # no parameters: as before
+            rows = self.rows()
+            self.assertEqual(M.hurt_this_week(_ctx(), rows, self.players()), 0)
+            self.assertEqual(rows, self.rows())
+
+    def test_a_qb_keeps_his_starter_certainty_as_a_cap(self):
+        game0 = _game0("QB")
+        rows = self.rows(pos="QB")
+        self.hook(rows, self.players(pos="QB"), {"A": 0.2})
+        self.assertEqual(rows[0]["p_play"], round(min(game0, 0.2), 3))
+        rows = self.rows(pos="QB")
+        self.hook(rows, self.players(pos="QB"), {"A": None})
+        self.assertEqual(rows[0]["p_play"], round(game0, 3))
+
+    def test_live_only_and_after_own_models_inputs(self):
+        """History, replays and the training rows (live=False, or no Sleeper statuses) never reach the
+        hook, so no learned table moves (on the cached data: 2024-26 finished weeks byte-identical,
+        reports/returns.md). It runs after own_model.add_fields, so teammates' inputs read rule 3's
+        reading, not the new chance."""
+        src = inspect.getsource(M.week_rows)
+        self.assertEqual(src.count("hurt_this_week("), 1)
+        i = src.index("hurt_this_week(")
+        self.assertIn("if live and sleeper_players:", src[src.rindex("\n    if ", 0, i):i])
+        self.assertLess(src.index("own_model.add_fields(rows"), i)
+        self.assertLess(src.index("d.out_now = rows_out_now("), i)
+
+    def test_live_values_carry_the_source_of_the_chance(self):
+        """matrix.live: value = healthy x the hooked chance, and p_basis rides along (waivers reads it)."""
+        row = {"sleeper_id": "s1", "pos": "RB", "p_play": 0.48, "p_basis": "hurt", "status": "Out", "vol": 10.0}
+        plain = {**row, "sleeper_id": "s2", "p_play": 0.0, "p_basis": None}
+
+        class Models:
+            fitted = {}
+
+            def predict(self, r, design):
+                return 10.0, [], 0.0
+
+            def importance(self, choice):
+                return {}
+        with mock.patch.object(M, "load_selection", return_value=({}, {})), \
+                mock.patch.object(M, "_live_models", return_value=(Models(), None, {})), \
+                mock.patch.object(M, "week_rows", return_value=[dict(row), dict(plain)]):
+            vals, _ = M.live(None, 2026, 6, {})
+        self.assertEqual((vals["s1"]["p_play"], vals["s1"]["value"], vals["s1"]["p_basis"]), (0.48, 4.8, "hurt"))
+        self.assertNotIn("p_basis", vals["s2"])
+
+
+class TestOneChancePerGame(unittest.TestCase):
+    """waivers.returns_adjust: when the matrix hook priced this week (p_basis "hurt"), his card's
+    chance for this week, the number and the words are that one chance."""
+
+    ros = {"value": 15.0, "weekly": {w: 15.0 for w in range(6, 18)}}
+
+    def test_hooked_this_week_reads_the_familys_chance_in_words(self):
+        p = round(_game0("RB"), 3)
+        new, note = waivers.returns_adjust(_ret(), _prof(), self.ros, 1.0, "A", 6, this_week=15.0 * p,
+                                           p_now=p, p_basis="hurt")
+        self.assertEqual(new["p_back"][6], round(p, 2))
+        self.assertEqual(new["hurt"]["curve"][0], round(p, 2))
+        self.assertNotIn("now", new["hurt"])
+        self.assertEqual(new["weekly"][6], round(15.0 * p, 2))
+        self.assertIn(f"{R.about(p)} play Week 6", note)
+        self.assertNotIn("counts him as", note)
+        # Coming weeks' first column says the same chance.
+        card = {"ros": {"p_back": new["p_back"], "absence_rule": {"hurt": new["hurt"]}}, "injury": {"status": "Out"}}
+        self.assertEqual(C._unavailable(card, 6, 6, False),
+                         f"Hurt in Week 5's game (concussion): {R.about(p)} play Week 6")
+
+    def test_not_hooked_keeps_the_status_reading(self):
+        """No hook behind this week's number (a pregame value, no matrix row): the words give no
+        chance the number doesn't use, as before."""
+        new, note = waivers.returns_adjust(_ret(), _prof(), self.ros, 1.0, "A", 6, this_week=0.0, p_now=0.0)
+        self.assertEqual((new["p_back"][6], new["hurt"]["now"]), (0.0, "Out"))
+        self.assertIn("Week 6 counts him as Out", note)
+
+
+class TestOnTheBoard(unittest.TestCase):
+    """The fixture league (Week 12), with our model's values as the hook leaves them: the hurt WR
+    ("1", returns.py's own state) and the kicker ("10", waivers' fallback by status, the path a QB
+    takes; the fixture QB is not in the spot this week) at the family's game 0, p_basis "hurt".
+    Card, drop, trades, Coming weeks and the lineup read the one number; the lineup never starts
+    him. (The production hook leaves kickers alone: their chance never reads a status.)"""
+
+    @classmethod
+    def setUpClass(cls):
+        import test_cards_absence as TCA
+        import test_offline as TO
+        cls.TCA = TCA
+        model = R.ReturnModel(R.load_params())
+        cls.p = {pid: round(R.served_curve(model, {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos,
+                                                    "body": "concussion"})[0], 3)
+                 for pid, pos in (("1", "WR"), ("10", "K"))}
+        wk = TCA.WK
+
+        def values(pid, pos, w):
+            if pid in cls.p and w == wk:
+                healthy = 30.0 if pid == "1" else 8.0       # 30 x chance beats every other WR's 8.0
+                return {**TO.OneRestOfSeasonPath.value(healthy), "p_play": cls.p[pid],
+                        "value": round(healthy * cls.p[pid], 2), "p_basis": "hurt"}
+            if pid == "11":
+                return TO.OneRestOfSeasonPath.value(17.0)
+            return TO.OneRestOfSeasonPath.value(8.0)
+
+        statuses = {"1": ("Out", "Concussion"), "10": ("Out", "Concussion")}
+
+        def prep(inp):
+            for pid, (st, body) in statuses.items():
+                inp.sleeper_players[pid].update(injury_status=st, injury_body_part=body)
+        helper = TO.OneRestOfSeasonPath("test_ros_live_covers_every_position_rostered_or_free")
+        with mock.patch("model.qb_out_starter", side_effect=lambda *a: False):
+            cls.b, cls.ctx, cls.by = helper.build(values, week=wk, prep=prep, with_waivers=True)
+
+    def test_card_chance_number_range_and_words_are_one(self):
+        wk = self.TCA.WK
+        for pid in ("1", "10"):
+            card = self.by[pid]
+            ros, p = card["ros"], self.p[pid]
+            hurt = ros["absence_rule"]["hurt"]
+            self.assertEqual(card["p_play"], p, pid)
+            self.assertEqual(ros["p_back"][wk], round(p, 2), pid)
+            self.assertEqual(hurt["games"][0], wk, pid)
+            self.assertEqual(hurt["curve"][0], round(p, 2), pid)
+            self.assertNotIn("now", hurt, pid)
+            self.assertIn(f"{R.about(p)} play Week {wk}", ros["absence_rule"]["note"], pid)
+            self.assertNotIn("counts him as", ros["absence_rule"]["note"], pid)
+            self.assertGreater(card["exp_pts"], 0, pid)
+            self.assertEqual(C._unavailable(card, wk, wk, False),
+                             f"Hurt in Week {hurt['week']}'s game (concussion): {R.about(p)} play Week {wk}")
+
+    def test_the_range_follows_the_chance(self):
+        """sim.player_range reads the row's chance: a hurt player's range is no longer 0-0-0."""
+        import sim
+        params = sim.load_params()
+        if not (params or {}).get("marginals"):
+            self.skipTest("no fitted ranges")
+        none = sim.player_range("TE", 9.1, 0.0, params)
+        some = sim.player_range("TE", 9.1, 0.496, params)
+        self.assertEqual(none["p90"], 0.0)
+        self.assertGreater(some["p90"], 0.0)
+
+    def test_drop_and_trades_read_the_card(self):
+        import trades
+        wk = self.TCA.WK
+        card = self.by["1"]
+        drop = waivers.as_drop(self.ctx, card, wk)
+        self.assertEqual(drop["ros"]["weekly"][wk], card["ros"]["weekly"][wk])
+        ret = waivers.shared_returns(self.ctx, self.ctx.inp)
+        with mock.patch("qb_proj.projector_for", return_value=__import__("test_offline").OneRestOfSeasonPath.Proj()):
+            tw = trades.ros_weekly(self.ctx, self.ctx.inp, "1", self.ctx.inp.sleeper_players["1"], ret)
+        self.assertAlmostEqual(tw[wk], card["ros"]["weekly"][wk], delta=0.011)
+
+    def test_the_lineup_never_starts_him(self):
+        """Value x chance (30 x about 1 in 2) is above every other WR's 8, but his status is Out:
+        model._available keeps him out of the lineup, the auto-subs and the late swaps."""
+        card = self.by["1"]
+        self.assertGreater(card["exp_pts"], 8.0)
+        self.assertEqual(card["suggested"], "bench")
+        self.assertEqual(self.by["10"]["suggested"], "bench")
+        for s in self.b.get("late_swaps") or []:
+            self.assertNotIn("Alpha", str(s))
+
+
+if __name__ == "__main__":
+    unittest.main()

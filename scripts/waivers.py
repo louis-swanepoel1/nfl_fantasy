@@ -416,7 +416,9 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
         # by the family's game 0 (p_basis "hurt": the same chance the words give); without that hook
         # (no matrix row, a pregame value) the words say he counts as his status (hurt_text `now`).
         p_wk = this_week_chance(p_now, this_week, own["p_back"].get(wk))
-        hooked = {} if p_basis == "hurt" else {"now": own.get("live_status") or "Out"}
+        # Hooked: the words read the very number this week uses (the curve's game 0, or a QB's cap).
+        hooked = ({"curve": [p_wk] + list(own.get("curve") or [])[1:]} if p_basis == "hurt"
+                  else {"now": own.get("live_status") or "Out"})
         adj = {**adj, "own": {**own, **hooked, "p_back": {**own["p_back"], wk: p_wk}}}
     note = returns.note(name, adj, prof["pos"], wk)
     out = {"value": adj["value"], "playoff_avg": adj["playoff_avg"], "byes": adj["byes"], "weekly": adj["weekly"],
@@ -732,10 +734,12 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
                 if this_week is not None and hurt["games"][:1] == [wk]:
                     # His next game is this week's, priced by the matrix (as returns_adjust): by the
                     # family's game 0 when the matrix's hook did it (p_basis "hurt"), else by status.
-                    if not (this and this.get("p_basis") == "hurt"):
+                    p_wk = this_week_chance(this.get("p_play") if this else None, this_week, out["p_back"].get(wk))
+                    if this and this.get("p_basis") == "hurt":
+                        hurt["curve"] = [p_wk] + hurt["curve"][1:]     # the words read this week's number
+                    else:
                         hurt["now"] = status
-                    out["p_back"] = {**out["p_back"], wk: this_week_chance(this.get("p_play") if this else None,
-                                                                          this_week, out["p_back"].get(wk))}
+                    out["p_back"] = {**out["p_back"], wk: p_wk}
                 text = hurt_note(hurt)
             rule = {"source": "status_curve", "status": status,
                     "note": "; ".join(x for x in ((rule or {}).get("note"), text) if x)}
