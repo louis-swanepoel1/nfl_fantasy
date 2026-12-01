@@ -176,6 +176,16 @@ class TestState(unittest.TestCase):
         ctx.inp.now = EARLY
         self.assertTrue(R.Returns(ctx, _params(), {}).hurt_spot("K", TEAM))
 
+    def test_hurt_spot_after_this_weeks_game_reads_next_weeks_report(self):
+        """A QB or kicker who has played this week's game (Thursday) and is Out now: the coming game
+        is next week's, so it is next week's report that must not have ruled, not this week's."""
+        this_week_ruled = R.Returns(_ctx([_inj("X", 6, "Questionable")]), _params(), {})
+        self.assertTrue(this_week_ruled.hurt_spot("A", TEAM, played_now=True))
+        self.assertFalse(this_week_ruled.hurt_spot("A", TEAM))
+        next_week_ruled = R.Returns(_ctx([_inj("X", 7, "Questionable")]), _params(), {})
+        self.assertFalse(next_week_ruled.hurt_spot("A", TEAM, played_now=True))
+        self.assertTrue(next_week_ruled.hurt_spot("A", TEAM))
+
     def test_the_curve_starts_at_the_next_game(self):
         ret = R.Returns(_ctx(), _params(), CONC)
         st = ret.state("A", TEAM)
@@ -220,7 +230,9 @@ class TestCells(unittest.TestCase):
         p = R.load_params()
         self.assertIn(R.ROOT_HURT, p["cells"])
         c = R.status_curve(R.ReturnModel(p), R.HURT)
-        self.assertTrue(0.1 < c[0] < 0.4 and 0.35 < c[1] < 0.7, c)          # about 1 in 5, then 1 in 2
+        self.assertTrue(0.35 < c[0] < 0.6 and 0.55 < c[1] < 0.8, c)         # about 1 in 2, then 2 in 3
+        # Fitted on rows with practice-only listings (cleared by Friday): about 2 in 5 of them.
+        self.assertGreater(p["fitted"]["hurt_rows"], 1000)
         self.assertEqual(p["fitted"]["hurt_definition"], "left_early")
 
 
@@ -254,21 +266,75 @@ class TestTrainingRows(unittest.TestCase):
     def test_not_listed_on_the_next_report_is_not_a_row(self):
         self.assertEqual([r for r in self.rows([]) if r["week"] == 6], [])
 
+    def test_a_practice_only_listing_is_a_row(self):
+        """Cleared by Friday: on the report for practice only, no game status. nflverse leaves
+        report_primary_injury blank then; the body part comes from practice_primary_injury. These
+        rows were missing before the review (1 Dec 2026), which left only players with a game status."""
+        prac = {**_inj("A", 6, "", ""), "practice_primary_injury": "Concussion", "practice_status": "Full Participation"}
+        r = next(r for r in self.rows([prac]) if r["week"] == 6)
+        self.assertEqual((r["listed"], r["body"], r["left_early"], r["g"]), ("None", "concussion", True, 3))
+        # A practice listing that is not an injury (rest) is no row.
+        rest = {**prac, "practice_primary_injury": "Not injury related - rest"}
+        self.assertEqual([r for r in self.rows([rest]) if r["week"] == 6], [])
+
+    def test_left_early_cut_at_three_quarters_of_his_usual_snaps(self):
+        """Exactly 3/4 of his usual share is not leaving early; under it is. (A new listing keeps the
+        row in either way, so the flag itself is what is tested.)"""
+        def flag(share):
+            usage = {"A": {w: (3, 15, .5) for w in (1, 2, 3, 4)} | {5: (2, 10, share), 6: (3, 15, .5)}, "X": USAGE["X"]}
+            return next(r for r in self.rows([_inj("A", 6, "Questionable", "Knee")], usage) if r["week"] == 6)["left_early"]
+        self.assertFalse(flag(.375))
+        self.assertTrue(flag(.37))
+
+    def test_neither_left_early_nor_new_is_no_row(self):
+        """Full snaps and the same injury on both reports: a player carrying a known injury, not one
+        hurt in the game just played. A new body part, or a first listing, is a row."""
+        usage = {"A": {w: (3, 15, .6) for w in range(1, 7)}, "X": USAGE["X"]}
+        same = [_inj("A", 5, "Questionable", "Knee"), _inj("A", 6, "Questionable", "Knee")]
+        self.assertEqual([r for r in self.rows(same, usage) if r["week"] == 6], [])
+        other = [_inj("A", 5, "Questionable", "Knee"), _inj("A", 6, "Questionable", "Concussion")]
+        r = next(r for r in self.rows(other, usage) if r["week"] == 6)
+        self.assertEqual((r["left_early"], r["new_listing"]), (False, True))
+
+    def test_only_after_he_played_the_previous_game(self):
+        """He missed Week 5: going into Week 6 he is in the 1+ games missed family, not this one."""
+        usage = {"A": {w: (3, 15, .6) for w in (1, 2, 3, 4, 6)}, "X": USAGE["X"]}
+        self.assertEqual([r for r in self.rows([_inj("A", 6, "Out", "Concussion")], usage) if r["week"] == 6], [])
+
 
 class TestThisWeekAndCard(unittest.TestCase):
     """This week's number stays our mean x his chance of playing (the matrix: 0 for a left-over Out);
     the curve prices his later weeks from the next game on."""
 
     def test_this_week_is_the_matrix_number(self):
+        """His next game is this week's: its number, its chance and its words are the matrix's (a
+        left-over Out: 0), never the curve's 1 in 2 beside a 0 (review, 1 Dec 2026)."""
         ret = R.Returns(_ctx(), _params(), CONC)
         ros = {"value": 15.0, "weekly": {w: 15.0 for w in range(6, 18)}}
         new, note = waivers.returns_adjust(ret, _prof(), ros, 1.0, "A", 6, this_week=0.0)
         self.assertEqual(new["weekly"][6], 0.0)
         self.assertAlmostEqual(new["weekly"][7], 15.0, places=1)       # back by the game after: 1.0
+        self.assertEqual(new["p_back"][6], 0.0)
+        self.assertEqual(new["p_back"][7], 1.0)
+        self.assertEqual((new["hurt"]["week"], new["hurt"]["now"]), (5, "Out"))
+        self.assertIn("Hurt in Week 5's game (concussion), not yet on the week's injury report: Week 6 counts him "
+                      "as Out until that report rules on him; almost all are back by Week 7", note)
+        self.assertNotIn("play Week 6", note)
+        # The matrix's chance when it is known (a Doubtful with some chance): that chance, that status.
+        dbt = R.Returns(_ctx(), _params(), {"A": {"status": "Doubtful", "body": "Concussion"}})
+        new, note = waivers.returns_adjust(dbt, _prof(), ros, 1.0, "A", 6, this_week=1.5, p_now=0.1)
+        self.assertEqual((new["p_back"][6], new["weekly"][6], new["hurt"]["now"]), (0.1, 1.5, "Doubtful"))
+        self.assertIn("Week 6 counts him as Doubtful", note)
+
+    def test_this_week_left_to_the_curve_without_a_matrix_number(self):
+        """No this-week number from the matrix (a caller that leaves it out): game 0 counts by the
+        curve, and the words say so."""
+        ret = R.Returns(_ctx(), _params(), CONC)
+        ros = {"value": 15.0, "weekly": {w: 15.0 for w in range(6, 18)}}
+        new, note = waivers.returns_adjust(ret, _prof(), ros, 1.0, "A", 6)
         self.assertEqual(new["p_back"][6], 0.5)
-        self.assertEqual(new["hurt"]["week"], 5)
-        self.assertIn("Hurt in Week 5's game (concussion), not yet on the week's injury report: about 1 in 2 play "
-                      "Week 6, almost all are back by Week 7", note)
+        self.assertNotIn("now", new["hurt"])
+        self.assertIn("about 1 in 2 play Week 6, almost all are back by Week 7", note)
 
     def test_healthy_and_friday_out_are_unchanged(self):
         ret = R.Returns(_ctx(), _params(), {})
@@ -309,6 +375,21 @@ class TestReasonText(unittest.TestCase):
         # He played this week's game (the curve's first game is next week): not about this week.
         r = {**self.card({13: 1.0, 14: 0.2}, games=(14, 15)), "injury": {"status": "Out"}}
         self.assertIsNone(C.hurt_reason(r, 13))
+
+    def test_this_week_priced_by_todays_status(self):
+        """The curve's first game is this week and the matrix prices it (hurt.now): Coming weeks'
+        first column says so, with no chance; the later weeks read p_back as before."""
+        p = {"ros": {"p_back": {13: 0.0, 14: 0.68}, "absence_rule": {"source": "own_curve", "hurt": {
+            "week": 12, "body": "concussion", "games": [13, 14], "curve": [0.5, 0.68], "now": "Out"}}},
+             "injury": {"status": "Out"}}
+        self.assertEqual(C._unavailable(p, 13, 13, False),
+                         "Hurt in Week 12's game (concussion): counts as Out until the week's injury report rules")
+        self.assertIsNone(C.week_absence(p, 14))
+        self.assertEqual(R.hurt_text({"last_played": 12, "body": "concussion"}, [0.5, 0.68], [13, 14], "Out"),
+                         "Hurt in Week 12's game (concussion), not yet on the week's injury report: Week 13 counts "
+                         "him as Out until that report rules on him; about 2 in 3 are back by Week 14")
+        self.assertEqual(R.about(0.97), "almost all")
+        self.assertEqual(R.about(0.33), "about 1 in 3")
 
     def test_json_round_trip(self):
         p = self.card({13: 0.2, 14: 0.45})
@@ -357,6 +438,23 @@ class TestEveryView(unittest.TestCase):
         self.assertEqual(self.by["11"]["ros"]["absence_rule"]["source"], "status_curve")
         self.TCA._close(self, self.TCA._later(self.by["11"]["ros"]["weekly"]), self.TCA._later(self.tw["11"]), "QB")
         self.TCA._close(self, self.TCA._later(self.by["10"]["ros"]["weekly"]), self.TCA._later(self.tw["10"]), "K")
+
+    def test_next_game_this_week_card_chance_is_the_matrix_chance(self):
+        """Not played this week yet (his next game is this week's, Strange on the Week 13 board): the
+        card's chance for this week is the one its number uses, and the words give no other."""
+        b, ctx, by, tw, raw = self.TCA._board({"1": ("Out", "Concussion"), "10": ("Out", "Concussion")},
+                                              qb_row=self.TCA._backup_qb)
+        wk = self.TCA.WK
+        for pid in ("1", "10"):
+            card, ros = by[pid], by[pid]["ros"]
+            hurt = ros["absence_rule"]["hurt"]
+            self.assertEqual(hurt["games"][0], wk, pid)
+            self.assertEqual(hurt["now"], "Out", pid)
+            self.assertEqual(ros["p_back"][wk], round(card["p_play"], 2), pid)
+            self.assertNotEqual(ros["p_back"][wk], hurt["curve"][0], pid)
+            self.assertIn(f"Week {wk} counts him as Out", ros["absence_rule"]["note"], pid)
+            self.assertNotIn(f"play Week {wk}", ros["absence_rule"]["note"], pid)
+            self.assertEqual(ros["p_back"][wk + 1], hurt["curve"][1], pid)
 
     def test_a_knee_after_the_game_is_read_as_before(self):
         b, ctx, by, tw, raw = self.TCA._board({"11": ("Out", "Knee")}, qb_row=self.TCA._backup_qb, played=("11",))

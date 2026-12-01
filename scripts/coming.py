@@ -54,23 +54,29 @@ def hurt_reason(p: dict, week: int, v: float | None = None) -> str | None:
     """The reason for a player hurt in the game just played whose week's injury report has not ruled
     yet (ros.absence_rule.hurt, set by waivers.priced_ros: returns.HURT), in plain words: "Hurt in
     Week 12's game (concussion): about 1 in 5 play Week 13". None for anyone else. v: the chance he
-    is back by `week` (ros.p_back); this week's reads the hurt curve's first game."""
+    is back by `week` (ros.p_back). This week (v None): the curve's first game when he has played
+    this week's game is not this week; when it is this week and priced by today's status (hurt.now),
+    "counts as Out until the week's injury report rules"."""
     rule = (p.get("ros") or {}).get("absence_rule") or {}
     hurt = rule.get("hurt")
     if not hurt:
         return None
-    from returns import BODY_WORDS, in_words
+    from returns import BODY_WORDS, about
     games = [int(g) for g in hurt.get("games") or []]
+    body = BODY_WORDS.get(hurt.get("body"), hurt.get("body") or "injury")
     if v is None:
         if games and week != games[0]:
             return None      # he has played this week's game: the hurt curve is about the next one
+        if hurt.get("now"):
+            # This week's number is the matrix's (today's status), not the curve's: say so, with no
+            # chance the number doesn't use (returns.hurt_text `now`).
+            return f"Hurt in Week {hurt.get('week')}'s game ({body}): counts as {hurt['now']} until the week's injury report rules"
         curve = hurt.get("curve") or []
         v = curve[0] if curve else None
     if v is None:
         return None
-    body = BODY_WORDS.get(hurt.get("body"), hurt.get("body") or "injury")
     verb = "play" if games and week <= games[0] else "are back by"
-    return f"Hurt in Week {hurt.get('week')}'s game ({body}): about {in_words(float(v))} {verb} Week {week}"
+    return f"Hurt in Week {hurt.get('week')}'s game ({body}): {about(float(v))} {verb} Week {week}"
 
 
 def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:

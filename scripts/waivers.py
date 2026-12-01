@@ -391,8 +391,19 @@ def returns_context(ctx: Ctx, inp):
     return returns.Returns(ctx, params, live)
 
 
-def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, this_week: float | None = None):
+def this_week_chance(p_now: float | None, this_week: float | None, curve_p: float | None) -> float | None:
+    """The chance of playing this week that this week's number uses (the matrix's, p_now), for a
+    player whose number this week is not the curve's. Without it: 0 when the number is 0 (a
+    left-over Out), else the curve's (nothing better is known)."""
+    if p_now is not None:
+        return round(p_now, 2)
+    return 0.0 if not this_week else curve_p
+
+
+def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, this_week: float | None = None,
+                   p_now: float | None = None):
     """(adjusted ros, note) when a return applies, else (ros, None).
+    p_now: the matrix's chance of playing this week behind this_week (this_week_chance).
     this_week: our mean x his chance of playing. A player ruled out with no game missed yet keeps
     it as this week's number (the curve prices the weeks after); left out, this week counts by the
     curve's game 0, as for a player who has missed games."""
@@ -402,6 +413,12 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
     adj = ret.adjust(prof, k)
     if not adj:
         return ros, None
+    own = adj.get("own")
+    if own and own["status"] == returns.HURT and this_week is not None and (own.get("games") or [None])[0] == wk:
+        # Hurt in the game just played, his team's next game is this week's: this week's number is the
+        # matrix's (this_week), so its chance and its words are the matrix's too (hurt_text `now`).
+        adj = {**adj, "own": {**own, "now": own.get("live_status") or "Out",
+                              "p_back": {**own["p_back"], wk: this_week_chance(p_now, this_week, own["p_back"].get(wk))}}}
     note = returns.note(name, adj, prof["pos"], wk)
     out = {"value": adj["value"], "playoff_avg": adj["playoff_avg"], "byes": adj["byes"], "weekly": adj["weekly"],
            "before_returns": ros["value"], "returns_note": note}
@@ -423,6 +440,8 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
             out["hurt"] = {"week": adj["own"]["last_played"], "body": adj["own"]["body"],
                            "games": adj["own"].get("games", [])[:2],
                            "curve": [round(x, 2) for x in adj["own"].get("curve", [])[:2]]}
+            if adj["own"].get("now"):
+                out["hurt"]["now"] = adj["own"]["now"]
         if adj["own"]["missed"] == 0:
             out["none_missed"] = True
             if this_week is not None and out["weekly"].get(wk) is not None:
@@ -595,7 +614,7 @@ def hurt_note(hurt: dict) -> str:
     """The reason text for a player hurt in the game just played (returns.hurt_text)."""
     import returns
     return returns.hurt_text({"last_played": hurt.get("week"), "body": hurt.get("body")},
-                             hurt.get("curve") or [], hurt.get("games") or [])
+                             hurt.get("curve") or [], hurt.get("games") or [], hurt.get("now"))
 
 
 # ---------------------------------------------------------------------------
@@ -690,7 +709,8 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
     if ret is not None and pos in SKILL:
         from matrix import scale
         k = scale(now["base"], mean(now)) if now else 1.0
-        new, note = returns_adjust(ret, ctx.profile(pid, sp), ros, k, name, wk, this_week)
+        new, note = returns_adjust(ret, ctx.profile(pid, sp), ros, k, name, wk, this_week,
+                                   this.get("p_play") if this else None)
         if note:
             out = new
             rule = {"source": "own_curve" if new.get("p_back") else "teammate_return", "note": note}
@@ -710,6 +730,11 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
                         "games": [w for w in sorted(int(x) for x in out["weekly"]) if w >= wk + nxt
                                   and out["weekly"][w] is not None][:2],
                         "curve": [round(x, 2) for x in curve[:2]]}
+                if this_week is not None and hurt["games"][:1] == [wk]:
+                    # His next game is this week's, priced by the matrix (as returns_adjust).
+                    hurt["now"] = status
+                    out["p_back"] = {**out["p_back"], wk: this_week_chance(this.get("p_play") if this else None,
+                                                                          this_week, out["p_back"].get(wk))}
                 text = hurt_note(hurt)
             rule = {"source": "status_curve", "status": status,
                     "note": "; ".join(x for x in ((rule or {}).get("note"), text) if x)}

@@ -283,9 +283,12 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
         status = next((s for s in ("Out", "Doubtful", "Questionable") if s in (listed, live_status)), None)
         if status not in ruled_out:
             return None
-    return {"missed": 0, "status": status, "ir_served": 0, "ir_confirmed": confirmed,
-            "body": body_group(body), "body_text": body, "pos": pos, "team": team,
-            "last_played": last["week"], "spell_start": before, "missed_weeks": []}
+    out = {"missed": 0, "status": status, "ir_served": 0, "ir_confirmed": confirmed,
+           "body": body_group(body), "body_text": body, "pos": pos, "team": team,
+           "last_played": last["week"], "spell_start": before, "missed_weeks": []}
+    if status == HURT:
+        out["live_status"] = live_status     # what this week's number reads until the report rules
+    return out
 
 
 ROOT_ALL, ROOT_NONE_MISSED, ROOT_RESERVE, ROOT_HURT = "*", "*0", "IR|0", "*H"
@@ -771,17 +774,29 @@ def in_words(p: float) -> str:
     return f"{a} in {b}"
 
 
-def hurt_text(st: dict, curve: list[float], games: list[int]) -> str:
+def about(p: float) -> str:
+    """ "about 1 in 3", but "almost all" / "almost none" with no "about"."""
+    w = in_words(p)
+    return w if w.startswith("almost") else f"about {w}"
+
+
+def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = None) -> str:
     """What is known about a player hurt in the game just played, before the week's report rules,
-    e.g. "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 5
-    play Week 13, 3 in 5 are back by Week 14"."""
+    e.g. "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2
+    play Week 13, 2 in 3 are back by Week 14" (game 0 is next week: he played this week's game).
+    now: the curve's first game is this week, whose number is our mean x the matrix's chance of
+    playing from today's status (Sleeper's left-over Out: 0), not the curve. Then the text gives no
+    chance for this week that the number doesn't use (review, 1 Dec 2026): "...: Week 13 counts him
+    as Out until that report rules on him; about 2 in 3 are back by Week 14"."""
     body = BODY_WORDS.get(st.get("body"), st.get("body") or "injury")
     head = f"Hurt in Week {st['last_played']}'s game ({body}), not yet on the week's injury report"
     if len(curve) < 2:
         return head
     g0 = f"Week {games[0]}" if games else "the next game"
     g1 = f"Week {games[1]}" if len(games) > 1 else "the game after"
-    return f"{head}: about {in_words(curve[0])} play {g0}, {in_words(curve[1])} are back by {g1}"
+    if now:
+        return f"{head}: {g0} counts him as {now} until that report rules on him; {about(curve[1])} are back by {g1}"
+    return f"{head}: {about(curve[0])} play {g0}, {in_words(curve[1])} are back by {g1}"
 
 
 def last_name(name: str) -> str:
@@ -794,7 +809,8 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     ~60% back by Week 14; Knight's share falls from 45% to ~20% when he returns"."""
     po = PLAYOFF_WEEKS[0]
     if adj.get("own") and adj["own"]["status"] == HURT:
-        return hurt_text(adj["own"], adj["own"].get("curve") or [], adj["own"].get("games") or []) + (
+        return hurt_text(adj["own"], adj["own"].get("curve") or [], adj["own"].get("games") or [],
+                         adj["own"].get("now")) + (
             ". Rest-of-season value counts each week by his chance of being back")
     if adj.get("own"):
         st, p = adj["own"], adj["own"]["p_back"]
