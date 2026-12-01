@@ -143,11 +143,11 @@ def drop_groups() -> dict:
 
 
 # Add groups with a stated reason that they model something real and measured: these may also
-# take the sound-and-not-harmful path. Everything else is 2-SE only.
-SOUND = {
-    "qb_quality": "A better or worse QB moves his receivers' volume and efficiency: a real, measured "
-                  "effect (reports/qb_quality.md)",
-}
+# take the sound-and-not-harmful path. The reason is the owner's call (CLAUDE.md: "a change that
+# models something real and measured"), so none is set here; everything is 2-SE only until a
+# reason is written in, e.g. {"qb_quality": "why it is real, and the report that measured it"}.
+# A removal or a setting never takes the sound path.
+SOUND: dict[str, str] = {}
 # Settings: one change to how own_model is fitted.
 SETTINGS = {
     "ridge_half": {"ridge": 0.5, "positions": POSITIONS, "change": "ridge penalty x0.5"},
