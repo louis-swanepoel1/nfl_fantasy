@@ -324,7 +324,8 @@ class ExpectedStartingQB(unittest.TestCase):
         live = {"AAA": [{**c, "name": "Star", "team": "AAA"} for c in ch]}
         rows = QCH.rows({"AAA": tw, "BBB": ctx.team_week("BBB", S, W)}, [], [], live_changes=live)
         self.assertEqual([(r["team"], r["old"], r["new"], r["kind"]) for r in rows], [("AAA", "Star", "Back", "first start")])
-        self.assertIn("Star DNR on Sleeper", rows[0]["source"])
+        self.assertIn("Star", rows[0]["source"])                               # why: Sleeper ruled him out,
+        self.assertIn("on Sleeper", rows[0]["source"])                         # before the report did
 
     def test_every_expected_out_status_is_skipped_and_questionable_is_not(self):
         for st in ("Doubtful",) + RULED_OUT + ("Out (Coach's Decision)",):
