@@ -5,7 +5,6 @@ reports/lineup_status_inventory.md, section 5, names each row (L.. lineups, S.. 
 A row the map calls "Changes" has a test here that fails on the rule it replaced. A row it calls
 "Unchanged" is checked against the fill each module used to carry, kept here as `greedy`. No network.
 """
-import copy
 import random
 import re
 import sys
