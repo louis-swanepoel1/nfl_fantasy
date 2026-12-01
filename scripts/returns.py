@@ -103,19 +103,20 @@ RULED_OUT = ("Out", "Doubtful")
 # live board between a player's game and the coming week's final injury report: he played his
 # team's latest game and Sleeper now calls him Out or Doubtful (an injury, not a reserve list). That
 # status is left over from the game he was hurt in; the week's report has not ruled on him yet. In
-# history 22% of such players (left their last game early and listed on the next report) play the
-# next game and 53% are back by the one after, against 0% and 28% after a Friday Out. Its own family
-# of cells (ROOT_HURT), fitted on that stand-in for every body part; the state ends when the report
-# rules (report_pending).
+# history 46% of such players (left their last game early and on the next report, practice-only
+# listings included) play the next game and 67% are back by the one after; concussions 33% and 68%;
+# against 0% and 28% after a Friday Out. Its own family of cells (ROOT_HURT), fitted on that
+# stand-in for every body part; the state ends when the report rules (report_pending).
 HURT = "Hurt"
 # Served for these body parts only. The family is the truer forecast of who plays for every body
-# part (chance of being back, Brier z 6.6, 2021-26 rolling origin), but on rest-of-season points,
-# the unit a rule is adopted on, it loses to the Out reading for the hurt-in-the-game rows as a whole
-# (-10.4%, z -5.6): a player back from a knee, ankle or hamstring scores well under his level, and
-# the slower Out curve happens to offset that. A concussion has no such deficit once he is cleared
-# (the protocol is pass or fail): there the family is level on points (z +0.05 on 71 player-weeks,
-# 2026 +2.4% on 3) and better on the chance (z 4.5), so it passes the sound-and-not-harmful path.
-# Every other body part keeps the Out reading until the report rules.
+# part (chance of being back, Brier z +15, 2021-26 rolling origin), but on rest-of-season points,
+# the unit a rule is adopted on, it loses to the Out reading for the state as a whole (-10.4%,
+# z -5.0): a player back from a knee, ankle or hamstring scores well under his level, and the slower
+# Out curve happens to offset that. For a concussion (pass-or-fail protocol) it is level on points
+# (pooled z -0.13, concussions z -0.13, 2026 z -0.21: the sound-and-not-harmful path) and better on
+# the chance (z +4.9); it is also the one injury where the two stand-ins agree (33% vs 32% play the
+# next game), so the fit is about the live state there. A split first seen in the body-part table:
+# one constant to undo. Every other body part keeps the Out reading until the report rules.
 HURT_SERVED = ("concussion",)
 # The final report (game statuses) is out for every game by the day before it (Friday afternoon for a
 # Sunday game, Saturday for a Monday one, Wednesday for a Thursday one). After kickoff minus this, a

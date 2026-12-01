@@ -1133,6 +1133,40 @@ def hurt_report(L: Loader, main_rows: list[dict]) -> dict:
     return res
 
 
+def hurt_slim(res: dict) -> dict:
+    """The hurt-in-the-game result as reports/returns.json keeps it: the headline numbers of every
+    block (the full result stays in the script's cache, ret_hurt.json)."""
+    def cal(b: dict) -> dict:
+        if not b.get("n"):
+            return b
+        return {"n": b["n"], "rate": b["rate"], "mean_p": b["mean_p"],
+                **{k: b[k]["brier"] for k in ("hurt", "today", "full")}, "vs_today": b["vs"]["today"]}
+
+    def pts(b: dict) -> dict:
+        if "hurt" not in b:
+            return b
+        return {"n": b["n"], "level": b["level"], "actual": b["actual"],
+                **{k: b[k]["mae"] for k in ("hurt", "today", "full")}, "hurt_vs_today": b["today"]["hurt_gain"]}
+
+    c = res["calibration"]
+    out = {"chosen": res["chosen"], "definitions": res["definitions"],
+           "calibration": {"pooled": cal(c["pooled"]), "game_0": cal(c["game_0"]),
+                           "by_j": {j: cal(b) for j, b in c["by_j"].items()},
+                           **{k: {g: cal(b) for g, b in c[k].items()} for k in ("by_season", "by_pos", "by_body")},
+                           "reliability": c["reliability"]},
+           "calibration_other_definitions": {d: {"pooled": cal(v["pooled"]), "game_0": cal(v["game_0"])}
+                                             for d, v in res["calibration_other_definitions"].items()},
+           "chosen_fit_on_other_rows": {d: {"game_0": cal(v["game_0"])} for d, v in res["chosen_fit_on_other_rows"].items()},
+           "ros": {u: {"all": pts(v["all"]), **{k: {g: pts(b) for g, b in v[k].items()}
+                                                 for k in ("by_season", "by_pos", "by_body")}}
+                   for u, v in res["ros"].items()},
+           "served": res["served"],
+           "ros_other_definitions": {d: {u: pts(v[u]["all"]) for u in v} for d, v in res["ros_other_definitions"].items()},
+           "served_other_definitions": {d: {u: {k: v[u][k] for k in ("pooled", "targeted")} | {"2026": v[u]["by_season"].get(2026, v[u]["by_season"].get("2026"))}
+                                            for u in v} for d, v in res.get("served_other_definitions", {}).items()}}
+    return out
+
+
 def family_identity(old: dict, new: dict) -> dict:
     """The refit against the parameters before it: the cells of the first family (1+ games
     missed) and lam must be what they were; every difference there is listed. Cells of the new
@@ -1339,7 +1373,7 @@ def main():
         if a.report:
             rp = OUT / "returns.json"
             rep = json.loads(rp.read_text()) if rp.exists() else {}
-            rep["hurt_last_game"] = res
+            rep["hurt_last_game"] = hurt_slim(res)
             rp.write_text(json.dumps(rep, indent=1) + "\n")
         print("game 0:", json.dumps({k: v for k, v in res["calibration"]["game_0"].items() if k != "vs"}))
         print("  vs:", json.dumps(res["calibration"]["game_0"]["vs"]))
