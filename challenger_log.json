@@ -235,5 +235,252 @@
   "source": {
    "recomputed": 292
   }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "QB",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "all",
+  "decision": "keep",
+  "challenger": "all+qb_avail",
+  "season_stats": {
+   "n": 341,
+   "n_clusters": 163,
+   "gain": -0.0207,
+   "gain_pct": -0.26,
+   "se_pct": 0.43,
+   "z": -0.62,
+   "mae_champion": 7.859,
+   "mae_challenger": 7.88
+  },
+  "last4_stats": {
+   "n": 125,
+   "n_clusters": 58,
+   "gain": 0.0522,
+   "gain_pct": 0.67,
+   "se_pct": 0.63,
+   "z": 1.07,
+   "mae_champion": 7.752,
+   "mae_challenger": 7.7
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "the whole gain comes from one week",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z 0.17); pooled gain under 0.5% of the error (0.02%); worse on 2026 (-0.0212)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 339,
+   "published": 2
+  }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "RB",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "helped",
+  "decision": "keep",
+  "challenger": "helped+trend",
+  "season_stats": {
+   "n": 761,
+   "n_clusters": 163,
+   "gain": 0.0082,
+   "gain_pct": 0.16,
+   "se_pct": 0.15,
+   "z": 1.07,
+   "mae_champion": 5.125,
+   "mae_challenger": 5.117
+  },
+  "last4_stats": {
+   "n": 281,
+   "n_clusters": 58,
+   "gain": -0.0041,
+   "gain_pct": -0.08,
+   "se_pct": 0.21,
+   "z": -0.38,
+   "mae_champion": 5.341,
+   "mae_challenger": 5.345
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "not ahead over the last 4 weeks",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z -1.46); pooled gain under 0.5% of the error (-0.06%); worse on 2026 (-0.0026)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 759,
+   "published": 2
+  }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "WR",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "all",
+  "decision": "keep",
+  "challenger": "all+trend",
+  "season_stats": {
+   "n": 1291,
+   "n_clusters": 163,
+   "gain": 0.0121,
+   "gain_pct": 0.24,
+   "se_pct": 0.1,
+   "z": 2.36,
+   "mae_champion": 4.939,
+   "mae_challenger": 4.927
+  },
+  "last4_stats": {
+   "n": 462,
+   "n_clusters": 58,
+   "gain": 0.0135,
+   "gain_pct": 0.27,
+   "se_pct": 0.16,
+   "z": 1.7,
+   "mae_champion": 4.946,
+   "mae_challenger": 4.932
+  },
+  "reasons": [
+   "gain under 0.5%",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z -1.5); pooled gain under 0.5% of the error (-0.04%)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 1286,
+   "published": 5
+  }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "TE",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "split",
+  "decision": "keep",
+  "challenger": "split+trend",
+  "season_stats": {
+   "n": 544,
+   "n_clusters": 163,
+   "gain": -0.0078,
+   "gain_pct": -0.18,
+   "se_pct": 0.44,
+   "z": -0.42,
+   "mae_champion": 4.241,
+   "mae_challenger": 4.249
+  },
+  "last4_stats": {
+   "n": 205,
+   "n_clusters": 58,
+   "gain": -0.0308,
+   "gain_pct": -0.83,
+   "se_pct": 1.1,
+   "z": -0.76,
+   "mae_champion": 3.697,
+   "mae_challenger": 3.728
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "not ahead over the last 4 weeks",
+   "the whole gain comes from one week",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z -1.56); pooled gain under 0.5% of the error (-0.11%); worse on 2026 (-0.0096)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 541,
+   "published": 3
+  }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "K",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "all",
+  "decision": "keep",
+  "challenger": "all+late_cold",
+  "season_stats": {
+   "n": 289,
+   "n_clusters": 161,
+   "gain": 0.0001,
+   "gain_pct": 0.0,
+   "se_pct": 0.01,
+   "z": 0.4,
+   "mae_champion": 3.783,
+   "mae_challenger": 3.783
+  },
+  "last4_stats": {
+   "n": 101,
+   "n_clusters": 57,
+   "gain": -0.0,
+   "gain_pct": -0.0,
+   "se_pct": 0.01,
+   "z": -0.01,
+   "mae_champion": 3.501,
+   "mae_challenger": 3.501
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "not ahead over the last 4 weeks",
+   "the whole gain comes from one week",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z -0.23); pooled gain under 0.5% of the error (-0.02%)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 288,
+   "published": 1
+  }
+ },
+ {
+  "season": 2026,
+  "week": 12,
+  "pos": "DEF",
+  "logged_at": "2026-12-01T07:10:16Z",
+  "champion": "own",
+  "decision": "keep",
+  "challenger": "own+elim_late",
+  "season_stats": {
+   "n": 323,
+   "n_clusters": 163,
+   "gain": 0.023,
+   "gain_pct": 0.5,
+   "se_pct": 0.65,
+   "z": 0.76,
+   "mae_champion": 4.631,
+   "mae_challenger": 4.608
+  },
+  "last4_stats": {
+   "n": 114,
+   "n_clusters": 58,
+   "gain": 0.0008,
+   "gain_pct": 0.02,
+   "se_pct": 0.61,
+   "z": 0.03,
+   "mae_champion": 4.573,
+   "mae_challenger": 4.573
+  },
+  "reasons": [
+   "season so far not better by more than 2 SE",
+   "the whole gain comes from one week",
+   "not confirmed over 2021-2026: pooled gain not above 2 SE (z 1.64); pooled gain under 0.5% of the error (0.31%)"
+  ],
+  "graded_weeks": 11,
+  "threshold_se": 2.0,
+  "multi_season_gate": true,
+  "source": {
+   "recomputed": 320,
+   "published": 3
+  }
  }
 ]
