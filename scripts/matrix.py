@@ -404,11 +404,12 @@ def qb_moved(U: Universe, s: int, w: int, gsis: str, team: str) -> str | None:
 
 def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: dict | None = None) -> int:
     """Live boards only, the one hook: this week's chance of playing for a player hurt in the game
-    just played whose week's injury report has not ruled yet (returns.HURT, served for concussions:
-    returns.HURT_SERVED). Sleeper's left-over Out or Doubtful made his chance 0 (merge_live_report,
+    just played whose week's injury report has not ruled yet (returns.HURT), whatever the injury and
+    position the family is served for (returns.HurtServed: the fit's table, adopted on calibration).
+    Sleeper's left-over Out or Doubtful is not a ruling, but it made his chance 0 (merge_live_report,
     features.PlayProbability); it becomes the family's chance that he plays his team's next game
-    (returns.Returns.this_week_hurt: the state and the served set his later weeks use). His status
-    stays as it is: the lineup never starts an Out player (model._available), whatever the chance.
+    (returns.Returns.this_week_hurt: the state his later weeks read). His status stays as it is: the
+    lineup never starts an Out or Doubtful player (model._available), whatever the chance.
     A QB keeps his starter certainty as a cap (qb_field: his qb_pfield, as for any live status the
     nflverse report doesn't have yet). Marks the row p_basis "hurt". Returns how many rows moved.
     Never called for history, replays or the training rows (week_rows with live=False), so no

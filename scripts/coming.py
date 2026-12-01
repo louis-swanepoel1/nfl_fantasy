@@ -61,9 +61,9 @@ def hurt_reason(p: dict, week: int, v: float | None = None) -> str | None:
     hurt = rule.get("hurt")
     if not hurt:
         return None
-    from returns import BODY_WORDS, about
+    from returns import about, body_words
     games = [int(g) for g in hurt.get("games") or []]
-    body = BODY_WORDS.get(hurt.get("body"), hurt.get("body") or "injury")
+    body = body_words(hurt.get("body"), hurt.get("body_text"))
     if v is None:
         if games and week != games[0]:
             return None      # he has played this week's game: the hurt curve is about the next one

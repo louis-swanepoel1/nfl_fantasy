@@ -25,7 +25,8 @@ also reads week W's own report: its final status is published before the game.
 
 Four families of cells, fitted apart (cell_root): 1+ games missed; no game
 missed and ruled out (Out, Doubtful); a reserve list with no game served; hurt in
-the game just played, before the week's report rules (HURT, served for concussions).
+the game just played, before the week's report rules (HURT; who reads it, for this
+week's chance and for his later weeks, is the table the fit wrote: HurtServed).
 A reserve list with no game missed is the one state whose curve is fitted but
 not used: his later weeks count 0 (served_curve).
 On a live board, a player who has played this week's game is judged going into
@@ -108,16 +109,55 @@ RULED_OUT = ("Out", "Doubtful")
 # against 0% and 28% after a Friday Out. Its own family of cells (ROOT_HURT), fitted on that
 # stand-in for every body part; the state ends when the report rules (report_pending).
 HURT = "Hurt"
-# Served for these body parts only. The family is the truer forecast of who plays for every body
-# part (chance of being back, Brier z +15, 2021-26 rolling origin), but on rest-of-season points,
-# the unit a rule is adopted on, it loses to the Out reading for the state as a whole (-10.4%,
-# z -5.0): a player back from a knee, ankle or hamstring scores well under his level, and the slower
-# Out curve happens to offset that. For a concussion (pass-or-fail protocol) it is level on points
-# (pooled z -0.13, concussions z -0.13, 2026 z -0.21: the sound-and-not-harmful path) and better on
-# the chance (z +4.9); it is also the one injury where the two stand-ins agree (33% vs 32% play the
-# next game), so the fit is about the live state there. A split first seen in the body-part table:
-# one constant to undo. Every other body part keeps the Out reading until the report rules.
+# Who reads the family is data, not code (HurtServed, below): the table returns_fit.py writes into
+# data/returns_params.json ("hurt_served") from two rules, each on its own unit, with the numbers
+# beside every verdict.
+# - THIS WEEK's chance of playing is a probability, so it is adopted on calibration: an injury
+#   group and a position read the family's game 0 when its Brier score beats today's reading (0)
+#   on their own rows, rolling origin 2021-26 (returns_fit.week_verdict). Every group and position
+#   the family is fitted on passes (every injury: 0.463 -> 0.246, z +15.4).
+# - His LATER weeks are a rest-of-season points value, so they are adopted on points
+#   (returns_fit.later_verdict). There the family loses to the Out reading for the state as a whole
+#   (-10.4%, z -5.0: a player back from a knee, ankle or hamstring scores well under his level, and
+#   the slower Out curve happens to offset that); a concussion (pass-or-fail protocol) is level
+#   (z -0.13) and was adopted on the sound-and-not-harmful path. Widening that set is a rerun of
+#   the fit's command, not a code change.
+# A player served for this week only keeps today's curve for his later weeks, joined so the chance
+# of being back never falls from one game to the next (week_only_curve).
+# HURT_SERVED is the later-weeks set of a parameter file that carries no table (one written before
+# the table existed): that file serves what it served then, and no this-week chance.
 HURT_SERVED = ("concussion",)
+
+
+class HurtServed:
+    """Who reads the hurt family (params["hurt_served"], written by returns_fit.py hurt-served).
+    week(pos, body): this week's chance is the family's game 0. Both his position and his injury
+    group must be served; a group the table has no row for (an injury Sleeper doesn't name) takes
+    the verdict of every injury together; a position it has no row for (a kicker: the family is
+    not fitted on kickers) is not served.
+    later(body): his later weeks follow the family's curve (else today's, joined: week_only_curve)."""
+
+    def __init__(self, table: dict | None = None):
+        week = (table or {}).get("week") or {}
+        self.week_pos = {k for k, v in (week.get("pos") or {}).items() if v.get("served")}
+        self.week_body = {k: bool(v.get("served")) for k, v in (week.get("body") or {}).items()}
+        self.week_other = bool(week.get("other"))
+        later = (table or {}).get("later")
+        self.later_body = set(later.get("body") or ()) if later is not None else set(HURT_SERVED)
+
+    def week(self, pos: str | None, body: str | None) -> bool:
+        return pos in self.week_pos and self.week_body.get(body, self.week_other)
+
+    def later(self, body: str | None) -> bool:
+        return body in self.later_body
+
+    def flags(self, pos: str | None, body: str | None) -> dict | None:
+        """{"week", "later"} for a player in the hurt spot, or None when he reads neither (then he
+        is not in the HURT state at all: today's reading, unchanged)."""
+        f = {"week": self.week(pos, body), "later": self.later(body)}
+        return f if f["week"] or f["later"] else None
+
+
 # The final report (game statuses) is out for every game by the day before it (Friday afternoon for a
 # Sunday game, Saturday for a Monday one, Wednesday for a Thursday one). After kickoff minus this, a
 # Sleeper status is the final report's even if the nflverse file lags, so the state ends.
@@ -192,7 +232,7 @@ def _on_team(g: dict) -> bool:
 
 def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: str, before: int,
             pos: str | None = None, live: dict | None = None, ruled_out: tuple = RULED_OUT,
-            pending: bool = False) -> dict | None:
+            pending: bool = False, served: HurtServed | None = None) -> dict | None:
     """Is he in an injury absence going into week `before`? games: player_games
     output (most recent first) for weeks before `before`. live: Sleeper's
     {"status", "body"} now (live boards only). None if he never played for the
@@ -206,7 +246,7 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     if m == len(games):
         return None
     if m == 0:
-        return ruled_out_state(games[0], rep, gsis, name, team, before, pos, live, ruled_out, pending)
+        return ruled_out_state(games[0], rep, gsis, name, team, before, pos, live, ruled_out, pending, served)
     missed = games[:m]
     last = games[m]
     if last["team"] != team:
@@ -242,7 +282,7 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
 
 def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team: str, before: int,
                     pos: str | None = None, live: dict | None = None, ruled_out: tuple = RULED_OUT,
-                    pending: bool = False) -> dict | None:
+                    pending: bool = False, served: HurtServed | None = None) -> dict | None:
     """The absence of a player who has missed no game yet: he played his team's last game before
     week `before` (`last`) and is ruled out for week `before`.
     - History and replays: week `before`'s own report (final status, out before the game) lists
@@ -253,16 +293,18 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     matter. Sleeper's status early in the week and the Friday report are one state here: the
     history only has each week's final report, so the data can't tell a player called Out on
     Monday from one ruled out on Friday. A status left over from the game he was hurt in, before
-    the week's report rules (pending), is the HURT state for a concussion (Dec 2026, below); for
-    any other injury it is still read as ruled out for the next game: the HURT family is truer on
-    who plays but loses on points there (reports/returns.md, "Hurt in the game just played").
+    the week's report rules (pending), is the HURT state (Dec 2026, below) for every injury and
+    position the family is served for (`served`: HurtServed, the fit's table); for anyone else it
+    is still read as ruled out for the next game.
     A reserve list is "IR" with 0 games served. Its curve (nobody back before the 4-game
     minimum, then as players placed on a reserve list returned: nflverse weekly rosters) is
     fitted but not used for his own weeks, which count 0 (served_curve).
     pending (live boards only, Dec 2026): the coming week's final report has not ruled on his team
     (report_pending). Then a Sleeper Out or Doubtful is left over from the game he was hurt in, and
     the state is HURT, its own family, not "ruled out for the next game". Once the report rules,
-    the state is read as above, unchanged."""
+    the state is read as above, unchanged.
+    served: who reads the family (HurtServed; None: a file with no table, HURT_SERVED). The state
+    carries its verdicts (hurt_served {"week", "later"}) for served_curve and this week's chance."""
     if last["team"] != team:
         return None
     now = rep.final(gsis, name, team, before)
@@ -278,7 +320,7 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
         prev[1] if prev and is_injury(prev[1]) else None)
     if confirmed:
         status = "IR"
-    elif pending and not listed and live_status in RULED_OUT and body_group(body) in HURT_SERVED:
+    elif pending and not listed and live_status in RULED_OUT and (served or HurtServed()).flags(pos, body_group(body)):
         status = HURT
     else:
         status = next((s for s in ("Out", "Doubtful", "Questionable") if s in (listed, live_status)), None)
@@ -288,7 +330,8 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
            "body": body_group(body), "body_text": body, "pos": pos, "team": team,
            "last_played": last["week"], "spell_start": before, "missed_weeks": []}
     if status == HURT:
-        out["live_status"] = live_status     # what this week's number reads until the report rules
+        out["live_status"] = live_status     # today's reading: the curve his unserved weeks keep
+        out["hurt_served"] = (served or HurtServed()).flags(pos, out["body"])
     return out
 
 
@@ -412,6 +455,7 @@ def fit(rows: list[dict], current: int, before: int | None = None, policy: bool 
 class ReturnModel:
     def __init__(self, params: dict):
         self.cells = params.get("cells", {})
+        self.hurt = HurtServed(params.get("hurt_served"))     # who reads the hurt family (the fit's table)
 
     def curve(self, state: dict) -> list[float]:
         """P(back by his team's j-th next game), j = 0..HORIZON, monotone."""
@@ -459,7 +503,21 @@ def served_curve(model: ReturnModel, state: dict) -> list[float]:
     rewards saying so (reports/returns.md, "No game missed yet")."""
     if state["status"] == "IR" and state["missed"] == 0:
         return [0.0] * (HORIZON + 1)
+    if state["status"] == HURT and state.get("hurt_served"):
+        # Hurt in the game just played: the family where it is served for his later weeks, else
+        # today's curve for his status (no game missed) with this week's chance from the family.
+        today = model.curve({**state, "status": state.get("live_status") or RULED_OUT[0]})
+        return hurt_served_curve(model.curve(state), today, state["hurt_served"])
     return model.curve(state)
+
+
+def hurt_served_curve(family: list[float], today: list[float], served: dict) -> list[float]:
+    """The curve a player in the hurt state is counted by, from the two fitted readings and his
+    verdicts (HurtServed.flags):
+    - later weeks served: the family's curve, whole. Whether its game 0 is this week's number is
+      decided where this week's chance is set (Returns.this_week_hurt: served["week"]);
+    - this week only: the family's game 0, then today's curve, never under it (week_only_curve)."""
+    return list(family) if served.get("later") else week_only_curve(family[0], today)
 
 
 def week_only_curve(p0: float, later: list[float]) -> list[float]:
@@ -468,7 +526,10 @@ def week_only_curve(p0: float, later: list[float]) -> list[float]:
     Doubtful with no game missed, whose game 0 is 0). Joined so the two readings are coherent: he
     can't be less likely to be back by a later game than to play this one, so every later game
     counts max(p0, today's). Only the games where today's curve is still under p0 move (the game
-    after this one, as a rule); from there on it is today's curve, unchanged."""
+    after this one, as a rule); from there on it is today's curve, unchanged.
+    On later-weeks points the join is level with today's curve alone (-0.5%, z -0.9, 2026 z +0.4;
+    joining the two by total probability instead is the family in all but name and loses as it
+    does: -8.5%, z -4.5; reports/returns.md, "This week's chance")."""
     return [round(p0, 4)] + [round(max(p0, x), 4) for x in later[1:]]
 
 
@@ -637,7 +698,7 @@ class Returns:
             name, pos = self.names.get(gsis, ""), self.pos_of.get(gsis)
             live = self.live.get(gsis)
             st = absence(games, self.rep, gsis, name, team, before, pos, live,
-                         pending=bool(live) and self.pending(team, before))
+                         pending=bool(live) and self.pending(team, before), served=self.model.hurt)
             if st:
                 st["start"] = before     # the week the curve's game 0 is
             elif before > self.week:
@@ -681,41 +742,59 @@ class Returns:
             return False
         return self.pending(team, self.week)
 
+    def hurt_served(self, pos: str | None, body: str | None) -> dict | None:
+        """{"week", "later"} for his position and injury (HurtServed.flags), None when neither."""
+        return self.model.hurt.flags(pos, body_group(body))
+
     def hurt_curve(self, gsis: str | None, team: str | None, pos: str | None, body: str | None,
-                   played_now: bool = False) -> list[float] | None:
-        """The hurt family's curve for a player with no state of his own in the hurt spot
-        (hurt_spot) whose injury is one the family is served for (HURT_SERVED), by his position and
-        body part as far as the cells go (a kicker reads the pooled cell); else None. Game 0 is the
-        game his left-over status is about. The caller checks the status (Out or Doubtful)."""
-        if body_group(body) not in HURT_SERVED or not self.hurt_spot(gsis, team, played_now):
+                   played_now: bool = False, status: str | None = None,
+                   week_chance: float | None = None) -> list[float] | None:
+        """The curve of a player with no state of his own (a QB, a kicker, no id match) who is in
+        the hurt spot (hurt_spot) and whose position and injury the family is served for
+        (hurt_served), by his position and body part as far as the cells go (a kicker reads the
+        pooled cell); else None. Game 0 is the game his left-over status is about. Read as a
+        receiver's (hurt_served_curve); today's curve is the one by status alone (status_curve),
+        what this player's later weeks read without the family. The caller checks the status (Out
+        or Doubtful for an injury).
+        week_chance: this week's chance as the matrix served it when that is lower than the
+        family's game 0 (a QB capped by his starter certainty). A player served for this week only
+        is joined to today's curve at THAT chance: his later weeks move no more than keeping the
+        chance of being back from falling needs."""
+        served = self.hurt_served(pos, body)
+        if not served or not self.hurt_spot(gsis, team, played_now):
             return None
-        return served_curve(self.model, {"status": HURT, "missed": 0, "ir_served": 0, "pos": pos or "?",
-                                         "body": body_group(body)})
+        family = self.model.curve({"status": HURT, "missed": 0, "ir_served": 0, "pos": pos or "?",
+                                   "body": body_group(body)})
+        today = status_curve(self.model, status if status in RULED_OUT else RULED_OUT[0])
+        if week_chance is not None and not served["later"]:
+            family = [min(family[0], week_chance)] + family[1:]
+        return hurt_served_curve(family, today, served)
 
     def this_week_hurt(self, gsis: str | None, team: str | None, pos: str | None, status: str | None = None,
                        body: str | None = None) -> float | None:
         """This week's chance of playing for a player hurt in the game just played (Dec 2026,
         reports/returns.md, "This week's chance"): the family's chance that he plays his team's next
-        game (its game 0), when that game is this week's. The same state and the same served set as
-        his later weeks, read through the same functions: an RB, WR or TE by his own state
+        game (its game 0), when that game is this week's and his position and injury are served
+        for this week (HurtServed.week: the fit's table, on calibration). The same state as his
+        later weeks, read through the same functions: an RB, WR or TE by his own state
         (Returns.state: HURT, from Sleeper's status in self.live), anyone else by the fallback
         (hurt_curve, as waivers.hurt_fallback: Out or Doubtful for an injury). None otherwise: no
-        family, not in the state, not served for his injury, or his team's next game after his
-        last one is not this week's (he has played this week's game, or the week asked for is a later
-        one). Graded as a probability, game 0, 2021-26 rolling origin (returns_fit.py hurt-now)."""
+        family, not in the state, not served this week, or his team's next game after his last one
+        is not this week's (he has played this week's game, or the week asked for is a later one).
+        Graded as a probability, game 0, 2021-26 rolling origin (returns_fit.py hurt-now)."""
         if not self.hurt_on or not gsis or not team:
             return None
         if pos in SKILL:
             st = self.state(gsis, team)
-            if not st or st["status"] != HURT:
+            if not st or st["status"] != HURT or not st["hurt_served"]["week"]:
                 return None
             last = st["last_played"]
             curve = served_curve(self.model, st)
         else:
             s = (status or "").split(" (")[0].strip()
-            if s not in RULED_OUT or (body and not is_injury(body)):
+            if s not in RULED_OUT or (body and not is_injury(body)) or not (self.hurt_served(pos, body) or {}).get("week"):
                 return None
-            curve = self.hurt_curve(gsis, team, pos, body)
+            curve = self.hurt_curve(gsis, team, pos, body, status=s)
             games = self.games(gsis, team)
             last = games[0]["week"] if games else None
         # Game 0 is his team's first game after his last one: this week's, or not at all (a bye this
@@ -816,7 +895,15 @@ class Returns:
         return out
 
 
-BODY_WORDS = {"soft": "soft tissue", "upper": "upper body", "unknown": "injury", "other": "injury"}
+BODY_WORDS = {"soft": "soft tissue", "upper": "upper body", "trunk": "back or torso", "unknown": "injury",
+              "other": "injury"}
+
+
+def body_words(group: str | None, text: str | None = None) -> str:
+    """The injury in words for a card: the body part as the source names it ("Chest" -> "chest",
+    "Knee - MCL" -> "knee - MCL"), else its group in words ("soft tissue"), else "injury"."""
+    t = " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in (text or "").split())
+    return t or BODY_WORDS.get(group, group or "injury")
 FRACTIONS = ((1, 10), (1, 5), (1, 4), (1, 3), (2, 5), (1, 2), (3, 5), (2, 3), (3, 4), (4, 5), (9, 10))
 
 
@@ -836,15 +923,20 @@ def about(p: float) -> str:
     return w if w.startswith("almost") else f"about {w}"
 
 
-def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = None) -> str:
+def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = None,
+              cautious: bool = False) -> str:
     """What is known about a player hurt in the game just played, before the week's report rules,
     e.g. "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2
     play Week 13, 2 in 3 are back by Week 14" (game 0 is next week: he played this week's game).
+    cautious: his later weeks are not the family's but today's slower curve, never under this
+    week's chance (week_only_curve). The words say so, with the chance those weeks do use:
+    "...: about 1 in 2 play Week 13. Later weeks are counted cautiously until that report rules
+    (1 in 2 back by Week 14)".
     now: the curve's first game is this week, whose number is our mean x the matrix's chance of
     playing from today's status (Sleeper's left-over Out: 0), not the curve. Then the text gives no
     chance for this week that the number doesn't use (review, 1 Dec 2026): "...: Week 13 counts him
     as Out until that report rules on him; about 2 in 3 are back by Week 14"."""
-    body = BODY_WORDS.get(st.get("body"), st.get("body") or "injury")
+    body = body_words(st.get("body"), st.get("body_text"))
     head = f"Hurt in Week {st['last_played']}'s game ({body}), not yet on the week's injury report"
     if len(curve) < 2:
         return head
@@ -852,6 +944,9 @@ def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = 
     g1 = f"Week {games[1]}" if len(games) > 1 else "the game after"
     if now:
         return f"{head}: {g0} counts him as {now} until that report rules on him; {about(curve[1])} are back by {g1}"
+    if cautious:
+        return (f"{head}: {about(curve[0])} play {g0}. Later weeks are counted cautiously until that report rules "
+                f"({in_words(curve[1])} back by {g1})")
     return f"{head}: {about(curve[0])} play {g0}, {in_words(curve[1])} are back by {g1}"
 
 
@@ -866,7 +961,7 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     po = PLAYOFF_WEEKS[0]
     if adj.get("own") and adj["own"]["status"] == HURT:
         return hurt_text(adj["own"], adj["own"].get("curve") or [], adj["own"].get("games") or [],
-                         adj["own"].get("now")) + (
+                         adj["own"].get("now"), not (adj["own"].get("hurt_served") or {"later": True})["later"]) + (
             ". Rest-of-season value counts each week by his chance of being back")
     if adj.get("own"):
         st, p = adj["own"], adj["own"]["p_back"]

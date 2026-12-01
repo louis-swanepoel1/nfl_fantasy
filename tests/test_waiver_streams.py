@@ -363,6 +363,18 @@ def _fixed_curves(test, curves=None):
     test.addCleanup(patch.stop)
 
 
+def _report_rules(inp, pid, status="Out"):
+    """The week's final injury report lists him with this status: the premise of the "ruled out for
+    the next game, no game missed" tests here. Without a ruling, a Sleeper Out or Doubtful after
+    his game is left over from that game (returns.HURT: tests/test_hurt_last_game.py and
+    tests/test_hurt_this_week.py), whatever the injury."""
+    name, pos, team = fixtures.PLAYERS[pid]
+    inp.injuries.append({"season": str(fixtures.SEASON), "week": str(inp.week), "team": team,
+                         "gsis_id": fixtures.GSIS[pid], "full_name": name, "position": pos,
+                         "report_primary_injury": inp.sleeper_players[pid].get("injury_body_part") or "Knee",
+                         "report_status": status, "practice_status": "DNP"})
+
+
 def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
     """A board card as model.build_board leaves it (Week 12; AAA's bye is Week 14)."""
     card = {"id": pid, "pos": pos, "team": team, "exp_pts": pts, "mean_pts": pts, "healthy_pts": pts,
@@ -612,6 +624,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
         return curve, as a drop too: not on the no-timeline rule, and never on a constant."""
         inp = fixtures.inputs()
+        _report_rules(inp, "9")
         ctx = Ctx(inp)
         raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
         b = build_board(inp, ctx)
@@ -654,6 +667,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
 
         def nine(**patches):
             inp = fixtures.inputs()
+            _report_rules(inp, "9")
             ctx = Ctx(inp)
             with contextlib.ExitStack() as stack:
                 for module, name in ((waivers, "waivers"), (returns, "returns")):
@@ -721,6 +735,8 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         """The fixture board with free agent "20" (Free Lima, WR) given an injury status."""
         inp = fixtures.inputs()
         inp.sleeper_players["20"].update(injury_status=status, injury_body_part=body)
+        for pid in ("9", "20"):          # both ruled on by the week's report (9 is Out on Sleeper)
+            _report_rules(inp, pid, inp.sleeper_players[pid]["injury_status"])
         ctx = Ctx(inp)
         with contextlib.ExitStack() as stack:
             for attr, fn in patches.items():
