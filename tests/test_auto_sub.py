@@ -299,7 +299,12 @@ class DirectGuards(unittest.TestCase):
             entries, final = model._auto_subs(players, SLOTS, list(lineup), starters, THU, ON)
             e = next(e for e in entries if e["player_id"] == "Smith")
             self.assertNotEqual((e.get("swap_with") or {}).get("player_id"), "McConkey", locked)
-            self.assertNotEqual((e.get("sub") or {}).get("player_id"), "Etienne", locked)
+            if locked == "Etienne":   # he has kicked off: only "locked in, if you set him", never a fresh sub
+                self.assertTrue(e["locked_in"])
+                self.assertEqual(e["sub"]["player_id"], "Etienne")
+                self.assertNotIn("Set it in the Sleeper mobile app", e["text"])
+            else:
+                self.assertFalse(e["locked_in"])
             self.assertIn(("FLEX", "McConkey"), final)
 
     def test_sound_first_across_slots_on_unnested_flexes(self):
@@ -319,6 +324,110 @@ class DirectGuards(unittest.TestCase):
         _, entries, _ = plan(players, starters)
         e = next(e for e in entries if e["player_id"] == "qb")
         self.assertEqual(e["kind"], "late_swap")
+
+
+class LockedIn(unittest.TestCase):
+    """Review, 1 Dec 2026: once his sub has kicked off and he hasn't, Sleeper has locked the pair.
+    The entry says so; never the manual "Pickens already starts" or "his slot locks empty" text."""
+    def shape(self, **over):
+        return owner_shape(Etienne={"_ko": SUN, "locked": True}, Smith={"_ko": LATE},
+                           McConkey={"_ko": MON}, **over)
+
+    def test_the_pair_is_locked_in(self):
+        players, starters = self.shape(bWR={"injury": {"status": "Out"}}, bTE={"on_ir": True})
+        before, entries, final = plan(players, starters, first_lock=THU)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertEqual((e["kind"], e["locked_in"]), ("auto_sub", True))
+        self.assertEqual(e["sub"]["player_id"], "Etienne")
+        self.assertTrue(e["text"].startswith(
+            "If you set Etienne as Smith's auto-sub, the pair is locked in since Etienne kicked off "
+            f"({sast(SUN)} SAST): leave Smith where he is. If Smith is inactive"), e["text"])
+        self.assertIn("If you didn't set one, no bench player can still be his sub.", e["text"])
+        for bad in ("swap in", "already starts", "locks empty", "Set it in the Sleeper mobile app"):
+            self.assertNotIn(bad, e["text"])
+        self.assertEqual(ids(final), ids(before))
+        self.assertEqual(e["auto_subs_used"], 1)
+        # Nothing left to set, so no suggestion; the JSON round trip holds.
+        cards = [{k: v for k, v in p.items() if k != "_ko"} for p in players]
+        self.assertEqual(SG.week_late_swap({"players": cards, "late_swap": entries,
+                                            "generated_at": "2026-12-06T18:30:00Z"}), [])
+        self.assertEqual(json.loads(json.dumps(entries)), entries)
+
+    def test_a_later_sub_is_offered_if_he_did_not_set_one(self):
+        players, starters = self.shape()
+        _, entries, _ = plan(players, starters, first_lock=THU)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertTrue(e["locked_in"])
+        self.assertIn("If you didn't set one, set bWR (6.0) as his auto-sub before", e["text"])
+
+    def test_a_better_live_sub_is_planned_as_usual(self):
+        players, starters = self.shape(bWR={"exp_pts": 10.0, "healthy_pts": 10.0})
+        _, entries, _ = plan(players, starters, first_lock=THU)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertFalse(e["locked_in"])
+        self.assertEqual(e["sub"]["player_id"], "bWR")
+
+    def test_never_with_the_game_time_rule(self):
+        # The sub may not play first: a kicked-off sub could never have been his.
+        players, starters = self.shape()
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "sub_start_time_eligibility": 1})
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertFalse(e.get("locked_in"))
+
+
+class Joint(unittest.TestCase):
+    """Review, 1 Dec 2026: subs are chosen together, so both starters are covered when both can be."""
+    def test_both_covered(self):
+        ps = [pl("qb", "QB", 20), pl("rbQ", "RB", 15, status="Questionable"), pl("wr1", "WR", 12),
+              pl("wr2", "WR", 10), pl("te", "TE", 9), pl("wrQ", "WR", 16, status="Questionable"),
+              pl("f2", "WR", 9), pl("k", "K", 8), pl("def", "DEF", 9), pl("bRB", "RB", 9), pl("bWR", "WR", 5)]
+        before, entries, final = plan(ps, ["qb", "rbQ", "wr1", "wr2", "te", "wrQ", "f2", "k", "def"])
+        sub = {e["player_id"]: e["sub"]["player_id"] for e in auto(entries)}
+        self.assertEqual(sub, {"rbQ": "bRB", "wrQ": "bWR"})
+        self.assertEqual([e for e in entries if e["kind"] == "late_swap"], [])
+        self.assertEqual(ids(final), ids(before))
+        slot_of = {pid: sl for sl, pid in final if pid}
+        for e in auto(entries):
+            self.assertEqual(slot_of[e["player_id"]], e["slot"])
+
+    def test_his_value_if_he_plays_decides_who_gets_the_only_one(self):
+        # Smith's chance of playing is low (exp 10.8) but he is worth 14 if he plays; wr2 is 12 either way.
+        players, starters = owner_shape(Smith={"exp_pts": 10.8, "healthy_pts": 14.0},
+                                        wr2={"exp_pts": 12.0, "healthy_pts": 12.0,
+                                             "injury": {"status": "Questionable"}})
+        _, entries, _ = plan(players, starters, settings={**ON, "max_subs": 1})
+        self.assertEqual([e["player_id"] for e in auto(entries)], ["Smith"])
+
+    def test_many_in_doubt_stays_fast(self):
+        import time
+        ps = [pl(f"s{i}", pos, 10 + i, status="Questionable") for i, pos in
+              enumerate(["QB", "RB", "WR", "WR", "TE", "RB", "WR"])] + [pl("k", "K", 8), pl("def", "DEF", 7)]
+        ps += [pl(f"b{i}", pos, 5 + i) for i, pos in enumerate(["RB", "WR", "TE", "WR", "RB", "QB"])]
+        t = time.time()
+        _, entries, _ = plan(ps, [p["id"] for p in ps[:9]], settings={**ON, "max_subs": 3})
+        self.assertLess(time.time() - t, 5)
+        self.assertEqual(len(auto(entries)), 3)
+
+
+class Deadline(unittest.TestCase):
+    def test_the_partner_kicking_off_first_sets_the_deadline(self):
+        early = SUN - timedelta(hours=2)
+        players, starters = owner_shape(McConkey={"_ko": early}, Etienne={"_ko": LATE})
+        _, entries, _ = plan(players, starters)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertEqual(e["swap_with"]["player_id"], "McConkey")
+        self.assertEqual(e["deadline_utc"], model.iso(early))
+        self.assertIn(f"before {sast(early)} SAST.", e["text"])
+
+    def test_a_sub_who_plays_first_says_the_pair_locks_before_the_inactives(self):
+        players, starters = owner_shape(Etienne={"_ko": SUN}, Smith={"_ko": LATE}, McConkey={"_ko": MON})
+        _, entries, _ = plan(players, starters)
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertIn("Etienne plays first, so the pair locks at his kickoff, before Smith's inactives are out "
+                      f"(~{sast(LATE - model.INACTIVES_BEFORE)} SAST); if Smith sits, Etienne's points count.",
+                      e["text"])
+        _, entries, _ = plan(*owner_shape())
+        self.assertNotIn("plays first", auto(entries)[0]["text"])
 
 
 class NoAutoSubs(unittest.TestCase):

@@ -2004,13 +2004,21 @@ def _sub_pool(players, lineup_ids, used, exclude):
             and _available(b) and b["_ko"] and not b.get("locked") and (b.get("exp_pts") or 0) > 0]
 
 
+AUTO_SUB_SEARCH = 20000   # nodes; the first leaf is the greedy plan, so a cut-off still has one
+
+
 def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                fixed: dict[int, str] | None = None, exclude: set[str] = frozenset()):
-    """Rule 5 when the league has auto-subs: each starter in doubt (most projected points if he
-    plays first, at most max_subs of them) gets the best bench player Sleeper would accept as his
-    auto-sub, in the slot that makes that sub best. He may trade places with another starter to
-    get there (both eligible for each other's slot, neither locked): the lineup's players and total
-    stay exactly as they were. A sub in doubt himself is used only when no sound one fits.
+    """Rule 5 when the league has auto-subs: each starter in doubt gets the best bench player
+    Sleeper would accept as his auto-sub, in the slot that makes that sub best, at most max_subs
+    of them. Subs are chosen jointly (review, 1 Dec 2026: one at a time left a starter uncovered
+    when both could be): most starters covered, then the most valuable ones (his value if he
+    plays), then sound subs, then sub points, then the fewest moves. He may trade places with
+    another starter to get his slot (both eligible for each other's slot, neither locked): the
+    lineup's players and total stay exactly as they were. A sub in doubt himself is used only when
+    no sound one fits.
+    A starter whose best sub has already kicked off is "locked in": once either of a pair kicks
+    off, Sleeper locks both, so the entry says so and never falls back to a manual swap.
     Starters left without one (nobody eligible, or no auto-subs left) and questionable bench
     players get the manual late-swap plan (_late_swaps), planned around the auto-subs.
     Returns (entries in roster order, final lineup)."""
@@ -2024,18 +2032,21 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     cands = sorted((q for q in players if q["id"] in in_lineup and AV.is_questionable(q["injury"]["status"])
                     and q["_ko"] and not q.get("locked") and _available(q)),
                    key=lambda q: (-(q.get("healthy_pts") or q.get("exp_pts") or 0), q["id"]))
-    pinned = set(fixed)          # slots nobody may move out of: locks, then each auto-subbed starter's
-    subs: dict[str, dict] = {}   # starter id -> his auto-sub plan
-    used: set[str] = set()
-    full, none = set(), {}       # starters left to the manual plan: no auto-subs left / nobody eligible
-    holder: dict[str, str] = {}  # sub id -> the starter he covers
-    for q in cands:
-        if len(subs) >= allowed:
-            full.add(q["id"])
-            continue
-        a = next(i for i, (_, pid) in enumerate(lineup) if pid == q["id"])
-        pool = _sub_pool(players, in_lineup, set(), exclude)
-        options, taken = [], set()
+    pool = _sub_pool(players, in_lineup, set(), exclude)
+
+    def sound(b):
+        return not AV.is_questionable(b["injury"]["status"])
+
+    def bkey(b):
+        return (sound(b), round(b.get("exp_pts") or 0, 1))
+
+    def fits(q, sl, src):
+        return [b for b in src if LU.can_start(b["pos"], sl) and not (not_first and b["_ko"] < q["_ko"])]
+
+    def places(q, lu, pinned):
+        """(slot index, the starter he'd trade places with) for each slot he may sit in."""
+        a = next(i for i, (_, pid) in enumerate(lu) if pid == q["id"])
+        out = []
         for j, sl in enumerate(slots):
             if not LU.can_start(q["pos"], sl):
                 continue
@@ -2043,36 +2054,90 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             if j != a:
                 if j in pinned or a in pinned:
                     continue
-                r = by_id.get(lineup[j][1])
+                r = by_id.get(lu[j][1])
                 if r is not None and (r.get("locked") or not LU.can_start(r["pos"], slots[a])):
                     continue
-            fits = [b for b in pool if LU.can_start(b["pos"], sl) and not (not_first and b["_ko"] < q["_ko"])]
-            taken |= {b["id"] for b in fits if b["id"] in used}
-            fits = [b for b in fits if b["id"] not in used]
-            if not fits:
-                continue
-            b = max(fits, key=lambda b: (not AV.is_questionable(b["injury"]["status"]), b["exp_pts"] or 0,
-                                         -order[b["id"]]))
-            # Sound before in doubt, then the sub's projection; on a tie he stays where he is.
-            key = (not AV.is_questionable(b["injury"]["status"]), round(b["exp_pts"] or 0, 1), j == a, -j)
-            options.append((key, j, r, b))
-        if not options:
-            none[q["id"]] = [b for b in players if b["id"] in taken]   # who would fit, but covers another
+            out.append((a, j, r))
+        return out
+
+    def options(q, lu, pinned, used):
+        """Every (slot, sub) he could have, best first (sound, points, no move, earlier slot)."""
+        out = []
+        for a, j, r in places(q, lu, pinned):
+            for b in fits(q, slots[j], pool):
+                if b["id"] not in used:
+                    out.append(((*bkey(b), j == a, -j, -order[b["id"]]), a, j, r, b))
+        out.sort(key=lambda o: o[0], reverse=True)
+        return out
+
+    # Locked in: his best sub (sound first, then points before kickoff) has already kicked off.
+    # If he was set as the auto-sub, the pair is locked; the planner can't offer anything else.
+    pinned0 = set(fixed)
+    locked_in: dict[str, dict] = {}
+    gone_pool = [b for b in players if b["id"] not in in_lineup and b.get("locked") and b["_ko"]
+                 and _available(b) and (b.get("exp_pts") or 0) > 0]
+    for q in cands:
+        gone = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], gone_pool)]
+        live = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], pool)]
+        if gone and (not live or max(map(bkey, gone)) > max(map(bkey, live))):
+            locked_in[q["id"]] = {"q": q, "b": max(gone, key=lambda b: (*bkey(b), -order[b["id"]]))}
+    free = [q for q in cands if q["id"] not in locked_in]
+    room = max(0, allowed - len(locked_in))
+
+    # Joint choice: a small depth-first search (rosters are tiny), best options first.
+    best = {"score": None, "plan": {}}
+    nodes = [0]
+    rank = {q["id"]: k for k, q in enumerate(free)}
+
+    def score(plan):
+        cover = tuple(int(q["id"] in plan) for q in free)
+        return (len(plan), cover, sum(sound(s["b"]) for s in plan.values()),
+                round(sum(round(s["b"].get("exp_pts") or 0, 1) for s in plan.values()), 1),
+                sum(s["from"] is None for s in plan.values()))
+
+    def dfs(k, lu, pinned, used, plan):
+        nodes[0] += 1
+        if k == len(free) or len(plan) >= room:
+            sc = score(plan)
+            if best["score"] is None or sc > best["score"]:
+                best["score"], best["plan"] = sc, {qid: dict(s, lineup=list(lu)) for qid, s in plan.items()}
+                best["lineup"] = list(lu)
+            return
+        q = free[k]
+        for _, a, j, r, b in options(q, lu, pinned, used):
+            if nodes[0] > AUTO_SUB_SEARCH:
+                break
+            nlu = list(lu)
+            if j != a:   # trade places: the same players, the same total
+                nlu[j], nlu[a] = (lu[j][0], q["id"]), (lu[a][0], r["id"] if r else None)
+            dfs(k + 1, nlu, pinned | {j}, used | {b["id"]},
+                {**plan, q["id"]: {"q": q, "slot": slots[j], "from": slots[a] if j != a else None, "with": r, "b": b}})
+        dfs(k + 1, lu, pinned, used, plan)
+
+    dfs(0, lineup, pinned0, set(), {})
+    subs = best["plan"]
+    lineup = best.get("lineup", lineup)
+    used = {s["b"]["id"] for s in subs.values()}
+    holder = {s["b"]["id"]: s["q"]["name"] for s in subs.values()}
+    full, none = set(), {}       # starters left to the manual plan: no auto-subs left / nobody eligible
+    pinned1 = pinned0 | {i for i, (_, pid) in enumerate(lineup) if pid in subs}
+    for q in free:
+        if q["id"] in subs:
             continue
-        _, j, r, b = max(options, key=lambda o: o[0])
-        if j != a:   # trade places: the same players, the same total
-            lineup[j], lineup[a] = (lineup[j][0], q["id"]), (lineup[a][0], r["id"] if r else None)
-        pinned.add(j)
-        used.add(b["id"])
-        holder[b["id"]] = q["name"]
-        subs[q["id"]] = {"q": q, "slot": slots[j], "from": slots[a] if j != a else None, "with": r, "b": b}
+        could = {o[4]["id"]: o[4] for o in options(q, lineup, pinned1, set())}   # in the final lineup
+        if could and len(subs) >= room:
+            full.add(q["id"])
+        else:   # who would fit, but covers another
+            none[q["id"]] = [b for b in players if b["id"] in could and b["id"] in used]
     # Starters left over, and questionable bench players: the manual plan, around the auto-subs
-    # (each auto-subbed starter keeps his slot, each sub stays on the bench and backs nobody else).
+    # (each auto-subbed or locked-in starter keeps his slot, each sub stays on the bench and backs
+    # nobody else).
+    keep = set(subs) | set(locked_in)
     rest, lineup = _late_swaps(players, slots, lineup, starters, first_lock,
-                               fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in subs}},
-                               exclude=set(exclude) | used, skip=set(subs))
-    n_used = len(subs)
-    named = ", ".join(q["name"] for q in cands if q["id"] in subs)
+                               fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in keep}},
+                               exclude=set(exclude) | used, skip=keep)
+    n_used = len(subs) + len(locked_in)
+    named = ", ".join(q["name"] for q in cands if q["id"] in keep)
     for e in rest:
         e["kind"] = "late_swap"
         e["auto_subs_allowed"], e["auto_subs_used"] = allowed, n_used
@@ -2091,38 +2156,72 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                 why = " and kicks off no earlier than him" if not_first else ""
                 e["text"] = (f"No bench player can be {qn}'s auto-sub (nobody who fits his slot{why} "
                              f"is expected to play). " + e["text"])
-    auto = {}
-    for qid, s in subs.items():
-        q, b, r = s["q"], s["b"], s["with"]
-        ends = [q["_ko"], b["_ko"]] + ([r["_ko"]] if r is not None and r.get("_ko") else [])
-        deadline = min(ends)   # the pair locks at the earlier kickoff; a move, at the partner's too
-        doubt = AV.is_questionable(b["injury"]["status"])
-        bpts = round(b["exp_pts"] or 0, 1)
-        if s["from"]:
-            lead = (f"Move {q['name']} to {s['slot']}" + (f" (swap with {r['name']})" if r is not None else "")
-                    + f" and set {b['name']} ({bpts:.1f}) as his auto-sub.")
-        else:
-            lead = f"Set {b['name']} ({bpts:.1f}) as {q['name']}'s auto-sub."
-        text = (lead + f" If {_last(q['name'])} is inactive, Sleeper puts {_last(b['name'])} in for you."
-                + (f" {_last(b['name'])} is in doubt himself ({b['injury']['status']}): nobody sounder fits, "
-                   f"so check news on both." if doubt else "")
-                + f" Set it in the Sleeper mobile app before {sast(deadline)} SAST.")
-        auto[qid] = {
+
+    def base(q):
+        return {
             "kind": "auto_sub", "player_id": q["id"], "name": q["name"], "pos": q["pos"],
             "kickoff_utc": q["kickoff_utc"], "kickoff_sast": q["kickoff_sast"], "in_suggested_lineup": True,
             "hours_after_first_lock": (round((q["_ko"] - first_lock).total_seconds() / 3600, 1)
                                        if first_lock else None),
             "inactives_sast": sast(q["_ko"] - INACTIVES_BEFORE),
-            "slot": s["slot"], "from_slot": s["from"],
-            "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
-            "sub": {"player_id": b["id"], "name": b["name"], "pos": b["pos"], "exp_pts": bpts,
-                    "kickoff_utc": b["kickoff_utc"], "kickoff_sast": b["kickoff_sast"], "in_doubt": doubt},
-            "deadline_utc": iso(deadline), "deadline_sast": sast(deadline),
             "auto_subs_allowed": allowed, "auto_subs_used": n_used, "sub_not_before_starter": not_first,
             "settings": {k: (settings or {}).get(k) for k in
                          ("max_subs", "sub_start_time_eligibility", "sub_lock_if_starter_active")},
-            "backup": None, "apply": False, "later_starter": None, "text": text,
+            "backup": None, "apply": False, "later_starter": None, "locked_in": False,
         }
+
+    def sub_card(b):
+        return {"player_id": b["id"], "name": b["name"], "pos": b["pos"], "exp_pts": round(b.get("exp_pts") or 0, 1),
+                "kickoff_utc": b["kickoff_utc"], "kickoff_sast": b["kickoff_sast"], "in_doubt": not sound(b)}
+
+    auto = {}
+    for qid, s in subs.items():
+        q, b, r = s["q"], s["b"], s["with"]
+        ends = [q["_ko"], b["_ko"]] + ([r["_ko"]] if r is not None and r.get("_ko") else [])
+        deadline = min(ends)   # the pair locks at the earlier kickoff; a move, at the partner's too
+        doubt = not sound(b)
+        bpts = round(b["exp_pts"] or 0, 1)
+        qs, bs = _last(q["name"]), _last(b["name"])
+        if s["from"]:
+            lead = (f"Move {q['name']} to {s['slot']}" + (f" (swap with {r['name']})" if r is not None else "")
+                    + f" and set {b['name']} ({bpts:.1f}) as his auto-sub.")
+        else:
+            lead = f"Set {b['name']} ({bpts:.1f}) as {q['name']}'s auto-sub."
+        text = (lead + f" If {qs} is inactive, Sleeper puts {bs} in for you."
+                + (f" {bs} is in doubt himself ({b['injury']['status']}): nobody sounder fits, "
+                   f"so check news on both." if doubt else "")
+                + f" Set it in the Sleeper mobile app before {sast(deadline)} SAST."
+                # The sub plays first: the pair locks at his kickoff, before the starter's inactives.
+                + (f" {bs} plays first, so the pair locks at his kickoff, before {qs}'s inactives are out "
+                   f"(~{sast(q['_ko'] - INACTIVES_BEFORE)} SAST); if {qs} sits, {bs}'s points count."
+                   if b["_ko"] < q["_ko"] else ""))
+        auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
+                     "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
+                     "sub": {**sub_card(b), "in_doubt": doubt},
+                     "deadline_utc": iso(deadline), "deadline_sast": sast(deadline), "text": text}
+    # Locked in: say what holds if he set it; never a manual swap or "his slot locks empty".
+    slot_now = {pid: sl for sl, pid in lineup if pid}
+    left = room - len(subs)
+    for qid, s in locked_in.items():
+        q, b = s["q"], s["b"]
+        qs, bs = _last(q["name"]), _last(b["name"])
+        text = (f"If you set {b['name']} as {q['name']}'s auto-sub, the pair is locked in since {bs} kicked off "
+                f"({sast(b['_ko'])} SAST): leave {qs} where he is. If {qs} is inactive "
+                f"(list out ~{sast(q['_ko'] - INACTIVES_BEFORE)} SAST), Sleeper puts {bs} in, with the points {bs} scored.")
+        # If he didn't, a bench player still to play who fits his slot can still be set (if one is left).
+        alt = [x for x in fits(q, slot_now.get(qid) or "", pool) if x["id"] not in used] if left > 0 else []
+        if alt:
+            x = max(alt, key=lambda x: (*bkey(x), -order[x["id"]]))
+            used.add(x["id"])
+            left -= 1
+            dl = min(q["_ko"], x["_ko"])
+            text += (f" If you didn't set one, set {x['name']} ({round(x['exp_pts'] or 0, 1):.1f}) as his auto-sub "
+                     f"before {sast(dl)} SAST.")
+        else:
+            text += f" If you didn't set one, no bench player can still be his sub."
+        auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
+                     "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
+                     "text": text}
     rest_by = {e["player_id"]: e for e in rest}
     out = [auto.get(p["id"]) or rest_by.get(p["id"]) for p in players]
     return [e for e in out if e], lineup
