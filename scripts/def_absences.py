@@ -40,14 +40,15 @@ import json
 import math
 from collections import defaultdict
 
+import status as AV
 from sources import NFLVERSE, ROOT, norm_name, num
 
 DEF_GAMES = 8                 # the defense's games looked back on (qb_proj.DEF_GAMES)
 SEASON_WEIGHT = (1.0, 0.5)    # this season, last season (qb_proj's opponent window)
 DATA_POLICY = (0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02)   # fitted models: current, last, ...
-OUT_STATUSES = {"Out", "Doubtful"}
-SLEEPER_OUT = {"IR": "IR", "Out": "Out", "PUP": "PUP", "Sus": "Suspended", "Doubtful": "Doubtful", "NA": "Out",
-               "COV": "Out", "DNR": "Out"}
+# The card's words for a live Sleeper status (any other string is shown as written). Who counts
+# as out is status.py's question (AV.expected_out), not this table's.
+LIVE_WORDS = {"Sus": "Suspended", "NA": "Out", "COV": "Out", "DNR": "Out"}
 DEF_POS = {"DE", "DT", "NT", "DL", "LB", "OLB", "ILB", "MLB", "EDGE", "CB", "DB", "S", "SAF", "FS", "SS"}
 COVER_POS = {"CB", "DB", "S", "SAF", "FS", "SS"}
 KEY_RUSH, KEY_COV = 0.10, 0.15  # shares that make a player "key" for the display
@@ -220,7 +221,7 @@ class Absences:
             k = _w(gs, s)
             here = self.players.get((gs, gw, team), {})
             for nm, x in self.report.get((gs, gw, team), {}).items():
-                if x["status"] in OUT_STATUSES:
+                if AV.expected_out(x["status"]):
                     listed_out[nm] += k
             for pid, v in here.items():
                 a = agg.setdefault(pid, {"g": 0.0, "n": 0, "prs": 0.0, "sk": 0.0, "cov": 0.0, "pct": 0.0,
@@ -251,10 +252,10 @@ class Absences:
             if use_live:
                 st = (live_status or {}).get(nm)
                 if st:
-                    status, source = SLEEPER_OUT.get(st, st), "Sleeper"
+                    status, source = LIVE_WORDS.get(st, st), "Sleeper"
             elif nm in rep:
                 status, source = rep[nm]["status"], "injury report"
-            if status in OUT_STATUSES or (use_live and status in SLEEPER_OUT.values()):
+            if AV.expected_out(status):
                 p_out = 1.0
             elif status is None and pid not in last and not use_live:
                 grp = "listed" if (rep_last.get(nm) or {}).get("status") else "unlisted"

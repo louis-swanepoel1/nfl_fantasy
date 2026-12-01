@@ -8,7 +8,8 @@ report and games played in earlier weeks (or earlier seasons).
 
 Per team:
   starter / starter_gsis  expected starting QB
-  source                  "depth chart" | "injury report" (QB1 Out/Doubtful, next man up) | "last game"
+  source                  "depth chart" | "injury report" (QB1 expected out: ruled out or Doubtful
+                          (status.py), next man up) | "last game"
   new_qb                  1 when the expected starter is not the QB who took most dropbacks in the
                           team's previous game, or has started 2 or fewer of the team's last 6 games
   starts_last6            his starts (most dropbacks) in the team's last 6 games
@@ -37,6 +38,7 @@ import time
 from collections import defaultdict
 from datetime import datetime
 
+import status as AV
 from sources import NFLVERSE, _get, kickoff_utc, num
 
 WINDOW = 6            # team games looked back on for starts and new_qb
@@ -52,7 +54,8 @@ FORM_GAMES = 3        # "form": his last 3 games with 10+ dropbacks ...
 FORM_BASE = 10        # ... against the 10 before them (his own baseline)
 FORM_SHRINK_DB = 100  # recent efficiency shrunk toward his baseline by ~3 games' worth of dropbacks
 FORM_SHRINK_GAMES = 3  # recent points per start shrunk toward his baseline by 3 starts
-SOFT_OUT = ("Out", "Doubtful", "IR", "PUP", "Suspended", "Sus")
+# Alias for scripts/model.py (qb_out_starter, _qb_backup_row) until it asks AV.expected_out itself.
+SOFT_OUT = tuple(s for s in AV.STATUS if AV.expected_out(s))
 
 
 # ---------------------------------------------------------------------------
@@ -264,22 +267,22 @@ class QBContext:
         last = self.game_starter(hist[0][0], hist[0][1], team) if hist else None
         if order:
             for i, g in enumerate(order):
-                if self.status.get((s, w, g)) in SOFT_OUT:
+                if AV.expected_out(self.status.get((s, w, g))):
                     continue
                 # Weekly charts (before 2025) lag: when QB1 there isn't the man who started the
                 # team's last game this season and that man isn't ruled out, he usually starts
                 # again (2020-2024: right 73 times to the chart's 42).
                 if (i == 0 and not dated and last and last != g and hist[0][0] == s
-                        and self.status.get((s, w, last)) not in SOFT_OUT):
+                        and not AV.expected_out(self.status.get((s, w, last)))):
                     return last, "last game"
                 return g, "depth chart" if i == 0 else "injury report"
         if hist:
-            if last and self.status.get((s, w, last)) not in SOFT_OUT:
+            if last and not AV.expected_out(self.status.get((s, w, last))):
                 return last, "last game"
             # last game's starter ruled out: next most dropbacks there
             qbs = self.games.get((hist[0][0], hist[0][1], team)) or {}
             for g2 in sorted(qbs, key=lambda x: -qbs[x]["db"]):
-                if self.status.get((s, w, g2)) not in SOFT_OUT:
+                if not AV.expected_out(self.status.get((s, w, g2))):
                     return g2, "injury report"
         return None, "none"
 
@@ -395,29 +398,19 @@ def context_for(U) -> QBContext:
     return _CACHE[key]
 
 
-SEVERITY = {"Questionable": 1, "Doubtful": 2, "Out": 3, "IR": 3, "PUP": 3, "Sus": 3, "Suspended": 3}
-
-
-def sleeper_status(st: str | None) -> str | None:
-    """Sleeper's injury status in the report's terms ("Out (Coach's Decision)" -> "Out", "NA" -> None)."""
-    if not st:
-        return None
-    st = st.split(" (")[0].strip()
-    return st if st in SEVERITY else None
-
-
 def apply_live_status(ctx: QBContext, season: int, week: int, statuses: dict[str, str | None]) -> list[dict]:
     """Live boards: Sleeper's current QB statuses ({gsis: status}) merged into the week's
     report statuses. The nflverse report lags (out Wednesday to Friday) and game-day news and
-    inactives reach Sleeper first, so the more serious of the two counts. The expected starter,
+    inactives reach Sleeper first, so the more serious of the two counts (status.py: a QB Sleeper
+    lists NA, DNR, COV or NFI is ruled out like one on IR, so he is skipped). The expected starter,
     and everything built on it (his receivers' QB volume and catch rate in own_model, the
     QB-downgrade layer, qb_avail's chance of playing), follows on the same build.
     Returns [{"gsis", "report", "sleeper"}] for statuses Sleeper made more serious."""
     changed = []
     for g, st in statuses.items():
-        new = sleeper_status(st)
+        new = AV.norm(st)
         old = ctx.status.get((season, week, g))
-        if new and SEVERITY[new] > SEVERITY.get(old, 0):
+        if AV.severity(new) > AV.severity(old):
             ctx.status[(season, week, g)] = new
             changed.append({"gsis": g, "report": old, "sleeper": new})
     if changed:
