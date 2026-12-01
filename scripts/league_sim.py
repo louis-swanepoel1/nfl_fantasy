@@ -60,12 +60,24 @@ def player_moments(pos: str, proj: float, p_play: float, params: dict,
     return mean, max(pp * e2 - mean * mean, 0.0)
 
 
+_OUT_LATER: dict = {}      # status string -> status.expected_out, asked once each (league odds: a hot loop)
+
+
 def week_play_prob(p: dict, week: int, current: int) -> float:
     """This week: the injury-report chance. Later weeks: a player listed out or
     doubtful now counts half (return date unknown); everyone else is expected back."""
     if week == current:
         return p.get("p_play", 1.0)
-    return 0.5 if AV.expected_out(p.get("status")) or p.get("p_play", 1.0) < 0.3 else 1.0
+    st = p.get("status")
+    try:
+        out = _OUT_LATER[st]
+    except KeyError:
+        out = AV.expected_out(st)
+        if len(_OUT_LATER) < 256:
+            _OUT_LATER[st] = out
+    except TypeError:          # not a string at all: the table's answer, not remembered
+        out = AV.expected_out(st)
+    return 0.5 if out or p.get("p_play", 1.0) < 0.3 else 1.0
 
 
 def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, current: int,

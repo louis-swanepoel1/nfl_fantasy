@@ -463,6 +463,12 @@ class RuledOutInTheSims(unittest.TestCase):
         for st in (None, "Questionable", "Probable"):
             self.assertEqual(LS.week_play_prob({"status": st, "p_play": 0.6}, 13, 12), 1.0, st)
         self.assertEqual(LS.week_play_prob({"status": None, "p_play": 0.2}, 13, 12), 0.5)        # off the report, missing games
+        # The answer per status string is remembered (a hot loop): always the table's, for any value.
+        for st in list(AV.STATUS) + ["out", "OUT", "Out (Coach's Decision)", "Day-To-Day", "", None, 0, 1, True, 2.5,
+                                     ["Out"], {"a": 1}, ("Out",)]:
+            for _ in range(2):
+                self.assertEqual(LS.week_play_prob({"status": st, "p_play": 1.0}, 13, 12),
+                                 0.5 if AV.expected_out(st) else 1.0, repr(st))
 
 
 # ---------------------------------------------------------------------------
