@@ -418,6 +418,11 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
     if adj.get("own"):
         p = adj["own"]["p_back"]
         out["p_back"] = {w: round(v, 2) for w, v in p.items()}
+        if adj["own"]["status"] == returns.HURT:
+            # Hurt in the game just played, before the week's report: what the reason text says.
+            out["hurt"] = {"week": adj["own"]["last_played"], "body": adj["own"]["body"],
+                           "games": adj["own"].get("games", [])[:2],
+                           "curve": [round(x, 2) for x in adj["own"].get("curve", [])[:2]]}
         if adj["own"]["missed"] == 0:
             out["none_missed"] = True
             if this_week is not None and out["weekly"].get(wk) is not None:
@@ -499,14 +504,19 @@ def absent_share(status: str | None, j: int = 1) -> float:
     return curve[max(0, min(j, len(curve) - 1))]
 
 
-def absent_back(weekly: dict, status: str | None, wk: int, from_next: bool = False) -> dict[int, float]:
+def absent_back(weekly: dict, status: str | None, wk: int, from_next: bool = False,
+                curve: list[float] | None = None) -> dict[int, float]:
     """{week: share that counts} under the no-timeline rule, every week from this one: the chance
     he is back by it (absent_share by his team's game number; a bye, None, is not a game and keeps
     the last game's chance). from_next: he has played this week's game and his status is about the
     next one (returns.Returns.played_now, as returns.py reads it), so this week counts 1 and his
-    team's next game is game 0; else this week is game 0 and the next game game 1."""
+    team's next game is game 0; else this week is game 0 and the next game game 1.
+    curve: the hurt family's curve when he is hurt in the game just played and the week's report has
+    not ruled (hurt_curve): game j counts by it instead of by status, as a receiver in that spot."""
+    def share(j: int) -> float:
+        return curve[max(0, min(j, len(curve) - 1))] if curve else absent_share(status, j)
     out, j = {}, (-1 if from_next else 0)
-    last = 1.0 if from_next else absent_share(status, 0)
+    last = 1.0 if from_next else share(0)
     for w in sorted(weekly):
         if w < wk:
             continue
@@ -515,13 +525,13 @@ def absent_back(weekly: dict, status: str | None, wk: int, from_next: bool = Fal
             continue
         if weekly[w] is not None:
             j += 1
-            last = absent_share(status, j)
+            last = share(j)
         out[w] = last
     return out
 
 
 def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = True,
-                 body: str | None = None, from_next: bool = False) -> dict | None:
+                 body: str | None = None, from_next: bool = False, curve: list[float] | None = None) -> dict | None:
     """{week: value} with every week counted by absent_share: this week is game 0 and his team's
     first game after it game 1 (a bye, None, is not a game). None when the status isn't an
     absence. this_week=False leaves this week's value alone, for a caller that has already set it
@@ -529,7 +539,7 @@ def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = Tr
     from_next: he played this week's game, so his status is about the next one (absent_back)."""
     if status_class(status, body) is None:
         return None
-    back = absent_back(weekly, status, wk, from_next)
+    back = absent_back(weekly, status, wk, from_next, curve)
     out = {}
     for w in sorted(weekly):
         v = weekly[w]
@@ -540,7 +550,7 @@ def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = Tr
 
 
 def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: float | None = None,
-               body: str | None = None, from_next: bool = False) -> dict | None:
+               body: str | None = None, from_next: bool = False, curve: list[float] | None = None) -> dict | None:
     """A rest of season under the no-timeline rule, for a drop and for a target alike; None when
     the rule doesn't apply (he isn't ruled out, or returns.py gave him a curve of his own:
     ros["p_back"]). this_week: our mean x his chance of playing. It carries the chance he is back
@@ -548,7 +558,8 @@ def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: floa
     if not ros.get("weekly") or ros.get("p_back"):
         return None
     raw = {int(w): v for w, v in ros["weekly"].items()}
-    weekly = absent_weeks(raw, status, wk, body=body, from_next=from_next)
+    curve = curve if status_class(status, body) in ("Out", "Doubtful") else None
+    weekly = absent_weeks(raw, status, wk, body=body, from_next=from_next, curve=curve)
     if weekly is None:
         return None
     weekly = {w: (None if v is None else round(v, 2)) for w, v in weekly.items()}
@@ -556,8 +567,35 @@ def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: floa
         weekly[wk] = round(this_week, 2)
     r = Ctx.ros(ctx, weekly)      # a pure summary (no state): any ctx, a test's stand-in included
     return {**ros, "value": r["value"], "playoff_avg": r["playoff_avg"], "weekly": weekly,
-            "p_back": {w: round(v, 2) for w, v in absent_back(raw, status, wk, from_next).items()},
+            "p_back": {w: round(v, 2) for w, v in absent_back(raw, status, wk, from_next, curve).items()},
             "absent": status_class(status), "before_absent": ros.get("value")}
+
+
+def player_gsis(ctx, pid: str, sp: dict) -> str | None:
+    """His nflverse id: the board's name/id match, else the matrix's id map (a QB)."""
+    cur = getattr(ctx, "cur", None)
+    gsis = cur.gsis_for(sp) if cur is not None and hasattr(cur, "gsis_for") else None
+    return gsis or (getattr(getattr(getattr(ctx, "inp", None), "matrix", None), "id_map", None) or {}).get(pid)
+
+
+def hurt_fallback(ret, ctx, pid: str, sp: dict, team: str | None, status: str | None, body: str | None,
+                  from_next: bool = False) -> list[float] | None:
+    """The hurt family's curve for a player no state is built for (a QB, a kicker, no id match) who
+    is where a receiver would be HURT: Out or Doubtful for an injury the family is served for, he
+    played his team's latest game and the coming game's report has not ruled
+    (returns.Returns.hurt_curve). None otherwise: the curve by status, as before. So a QB, a kicker
+    and a receiver in the same spot are read the same way."""
+    if ret is None or status_class(status, body) not in ("Out", "Doubtful"):
+        return None
+    fn = getattr(ret, "hurt_curve", None)
+    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next) if fn else None
+
+
+def hurt_note(hurt: dict) -> str:
+    """The reason text for a player hurt in the game just played (returns.hurt_text)."""
+    import returns
+    return returns.hurt_text({"last_played": hurt.get("week"), "body": hurt.get("body")},
+                             hurt.get("curve") or [], hurt.get("games") or [])
 
 
 # ---------------------------------------------------------------------------
@@ -656,12 +694,27 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
         if note:
             out = new
             rule = {"source": "own_curve" if new.get("p_back") else "teammate_return", "note": note}
+            if new.get("hurt"):
+                rule["hurt"] = new["hurt"]
     if not out.get("p_back"):
-        fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=played_this_week(ret, ctx, pid, sp, team))
+        nxt = played_this_week(ret, ctx, pid, sp, team)
+        curve = hurt_fallback(ret, ctx, pid, sp, team, status, body, nxt)
+        fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=nxt, curve=curve)
         if fb is not None:
             out = fb
+            text = absent_text(status)
+            if curve:
+                import returns
+                last = wk if nxt else next((g["week"] for g in ret.games(player_gsis(ctx, pid, sp), team)[:1]), None)
+                hurt = {"week": last, "body": returns.body_group(body),
+                        "games": [w for w in sorted(int(x) for x in out["weekly"]) if w >= wk + nxt
+                                  and out["weekly"][w] is not None][:2],
+                        "curve": [round(x, 2) for x in curve[:2]]}
+                text = hurt_note(hurt)
             rule = {"source": "status_curve", "status": status,
-                    "note": "; ".join(x for x in ((rule or {}).get("note"), absent_text(status)) if x)}
+                    "note": "; ".join(x for x in ((rule or {}).get("note"), text) if x)}
+            if curve:
+                rule["hurt"] = hurt
     if rule is None:
         return ros
     weekly = {int(w): v for w, v in out["weekly"].items()}
