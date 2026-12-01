@@ -11,6 +11,7 @@ import re
 import sys
 import unittest
 from datetime import datetime, timezone
+from itertools import permutations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -26,6 +27,8 @@ import sim  # noqa: E402
 import status as AV  # noqa: E402
 import suggestions as SG  # noqa: E402
 from test_suggestions import board as sg_board  # noqa: E402
+from test_league_sim import SETTINGS, TEAMS, round_robin  # noqa: E402
+from test_sim import PARAMS  # noqa: E402  (synthetic fitted distributions)
 from test_suggestions import bye_item, in_memory, pl  # noqa: E402
 
 SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
@@ -178,11 +181,41 @@ class SameLineupAsTheOldFill(unittest.TestCase):
             plan = model._swap_plan(q, players, slots, {"q"}, [(slots[0], "q")], {}, set(), by_id)
             self.assertEqual(plan["option"]["b"]["id"], backup, slots)
 
-    def test_a_taxi_spot_is_not_a_starting_slot(self):
-        """L2: starting slots come from lineup.starting_slots in model and league odds alike."""
-        text = (ROOT / "scripts" / "model.py").read_text() + (ROOT / "scripts" / "league_sim.py").read_text()
-        self.assertEqual(text.count("LU.starting_slots("), 2)
-        self.assertNotIn('not in ("BN", "IR")', text)
+    def test_a_taxi_spot_is_not_a_starting_slot_in_league_odds(self):
+        """L2: league odds draw every lineup on lineup.starting_slots: no bench, IR or taxi spot.
+        (This week's lineup: RuledOutOnTheBoard.test_the_taxi_spot_is_no_lineup_slot.)"""
+        ps = [("QB", "KC", 20), ("RB", "DAL", 12), ("WR", "SF", 13), ("WR", "DEN", 11), ("TE", "LA", 9),
+              ("RB", "MIA", 9), ("WR", "NYJ", 7), ("K", "KC", 8), ("DEF", "SF", 7)]
+        rosters, values, sp = [], {}, {}
+        for t in TEAMS:
+            ids = [f"{t}-{k}" for k in range(len(ps))]
+            for pid, (pos, team, v) in zip(ids, ps):
+                values[pid], sp[pid] = {"healthy": float(v), "p_play": 1.0}, {"position": pos, "team": team}
+            rosters.append({"roster_id": t, "players": ids})
+        mw = {w: [{"roster_id": x, "matchup_id": k + 1, "points": 100.0 if w < 12 else 0.0}
+                  for k, pair in enumerate(round_robin(w)) for x in pair] for w in range(1, 15)}
+        league = {"settings": SETTINGS, "roster_positions": SLOTS + ["BN", "BN", "IR", "TAXI", "TAXI"]}
+        seen, real = [], LS.team_dist
+
+        def spy(players, slots, *a, **k):
+            seen.append(list(slots))
+            return real(players, slots, *a, **k)
+        with mock.patch.object(LS, "team_dist", spy):
+            self.assertIsNotNone(LS.league_block(league, mw, values, sp, {}, 12, 11, rosters, params=PARAMS, n=50))
+        self.assertTrue(seen)
+        self.assertTrue(all(s == SLOTS for s in seen), seen[0])
+
+    def test_a_slot_code_nobody_listed_takes_its_own_position(self):
+        """lineup.eligible: an unlisted code (an IDP slot such as "LB") seats a player of that
+        position, in this week's lineup, league odds and the bye cover alike. The tables these
+        modules carried left such a slot empty. No effect on this league (it has none)."""
+        lb, wr = card("lb", "LB", 5.0), card("wr", "WR", 9.0)
+        self.assertEqual(model._fill([wr, lb], ["WR", "LB"], set()), [("WR", "wr"), ("LB", "lb")])
+        self.assertEqual(greedy(["WR", "LB"], [("wr", "WR", 9.0), ("lb", "LB", 5.0)]), ["wr", None])   # the old tables
+        roster = [{"id": p["id"], "pos": p["pos"], "team": "T", "proj": p["exp_pts"]} for p in (wr, lb)]
+        with mock.patch.object(LS, "player_moments", lambda pos, proj, p_play, params, dnp_factor=1.0: (proj, 1.0)):
+            self.assertEqual([p["id"] for p, _, _ in LS.best_lineup(roster, ["WR", "LB"], 1, {}, 1, {})], ["wr", "lb"])
+        self.assertTrue(SG.covers([("LB", {"id": "x", "pos": "LB"})], "x", "LB"))
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +245,7 @@ class RuledOutOnTheBoard(unittest.TestCase):
         flags = {f["code"]: f for f in self.p["6"]["flags"]}
         self.assertEqual(flags["injury"]["level"], "high")
         self.assertNotIn("reaggravation", flags)                                # ruled out: he can't sit after warmups
+        self.assertNotIn("check inactives", flags["injury"]["text"])            # nor is there anything to wait for
 
     def test_the_taxi_spot_is_no_lineup_slot(self):                             # L2
         self.assertEqual([l["slot"] for l in self.b["lineup"]], SLOTS)
@@ -232,6 +266,35 @@ class RuledOutOnTheBoard(unittest.TestCase):
         players = [card("q", "WR", 12.0, "Questionable"), card("b", "WR", 8.0, "Day-To-Day")]
         entries, _ = model._late_swaps(players, ["WR"], [("WR", "q")], ["q"], KO)
         self.assertEqual([(e["player_id"], e["backup"]) for e in entries if e["player_id"] == "q"], [("q", None)])
+
+
+class UnlistedStatusOnTheBoard(unittest.TestCase):
+    """A status string the table doesn't have ("Day-To-Day") is in doubt everywhere on the board:
+    ranked on his healthy role, "check inactives", a late swap, and never called Questionable."""
+    @classmethod
+    def setUpClass(cls):
+        def build(status):
+            inp = fixtures.inputs()
+            inp.sleeper_players["6"].update(injury_status=status, injury_body_part="Hamstring")
+            return model.build_board(inp)
+        cls.b, cls.q = build("Day-To-Day"), build("Questionable")
+
+    def flag(self, b):
+        return next(f for f in next(p for p in b["players"] if p["id"] == "6")["flags"] if f["code"] == "injury")
+
+    def test_he_gets_the_check_inactives_note(self):
+        note = ". Ranked on his healthy role; check inactives 90 min before kickoff"
+        self.assertEqual(self.flag(self.q), {"code": "injury", "level": "medium", "text": "Questionable (Hamstring)" + note})
+        self.assertEqual(self.flag(self.b), {"code": "injury", "level": "medium", "text": "Day-To-Day (Hamstring)" + note})
+
+    def test_his_late_swap_does_not_call_him_questionable(self):
+        self.assertEqual([s["player_id"] for s in self.b["late_swap"]], ["6"])
+        self.assertEqual([s["backup"] for s in self.b["late_swap"]], [s["backup"] for s in self.q["late_swap"]])
+        swap = lambda b: next(x for x in b["suggestions"]["week"] if x["kind"] == "late_swap")  # noqa: E731
+        self.assertEqual(swap(self.q)["text"], "Questionable Foxtrot: Hotel is your late swap")
+        self.assertEqual(swap(self.b)["text"], "Foxtrot in doubt: Hotel is your late swap")
+        said = "Listed 'Day-To-Day', not a status we know: check news. "
+        self.assertEqual(swap(self.b)["why"], said + swap(self.q)["why"])
 
 
 class TeammatesOut(unittest.TestCase):
@@ -303,6 +366,26 @@ class QuarterbackRows(unittest.TestCase):
             return out
         for st in RULED_OUT + ("Doubtful",):
             self.assertTrue(ask(st), st)
+        for st in (None, "Questionable"):
+            self.assertFalse(ask(st), st)
+
+    def test_out_starter_looks_past_the_games_he_was_ruled_out_for(self):       # S8a, the look-back
+        """Out now, and a dated depth chart has dropped him behind the fill-in. He is still the
+        starter when healthy if he was the expected starter for the team's last game he wasn't
+        ruled out for: Week 11 is skipped whatever the listing that kept him out, Week 10 answers."""
+        import qb_context as QC
+
+        def ask(week11):
+            qc = SimpleNamespace(
+                status={(2026, 12, "g"): "Out", (2026, 11, "g"): week11},
+                _expected_starter=lambda team, s, w: ("fill", "depth chart"),
+                team_history=lambda team, s, w, n: [(2026, 11), (2026, 10)],
+                expected_starter=lambda team, s, w: ("g", "depth chart") if w == 10 else ("fill", "injury report"))
+            with mock.patch.object(QC, "context_for", lambda U: qc):
+                return model.qb_out_starter(None, 2026, 12, "g", "AAA")
+        for st in RULED_OUT + ("Doubtful",):
+            self.assertTrue(ask(st), st)
+        # Available in Week 11 and not the starter then: a backup who is out now.
         for st in (None, "Questionable"):
             self.assertFalse(ask(st), st)
 
@@ -401,6 +484,53 @@ class LineupLine(unittest.TestCase):
             self.assertIn("; Smith is out", x["why"], st)
         for st in (None, "Questionable"):
             self.assertNotIn("is out", self.benched(st)["why"], st)
+
+    def test_no_close_note_against_a_player_who_is_out(self):                   # S31's contradiction
+        """"Smith is out. Close: Etienne over Smith, so check news" said two things at once."""
+        for st in RULED_OUT + ("Doubtful",):
+            why = self.benched(st)["why"]
+            self.assertIn("; Smith is out. Set it in Sleeper before their locks.", why, st)
+            self.assertNotIn("Close", why, st)
+        for st in (None, "Questionable", "Day-To-Day"):                         # in doubt or fit: still a close call
+            self.assertIn("Close: Etienne over Smith, so check news before the lock", self.benched(st)["why"], st)
+
+    def test_players_level_on_projection_are_named_in_board_order(self):
+        """Ties (several at 0.0) were named in set order, which changes from one run to the next
+        for text ids: two builds of one board could print different lines."""
+        def line(ids):
+            names = dict(zip(ids, ("One", "Two", "Three", "Four")))
+            mine, ours = ids[:2], ids[2:]                                       # set in Sleeper; our lineup
+            order = [ids[1], ids[3], ids[0], ids[2]]                            # the board's order
+            b = {"players": [pl(i, f"Wr {names[i]}", "WR", "WR" if i in mine else "BN", 0.0) for i in order],
+                 "lineup": [{"slot": "WR", "player_id": i} for i in ours]}
+            x = SG.week_lineup(b)[0]
+            return x["text"], x["players"], [str(i) for i in order]
+        for ids in ([1, 2, 3, 4], [4, 3, 2, 1], ["a", "b", "c", "d"], ["9001", "17", "4046", "AAA"]):
+            text, players, order = line(ids)
+            self.assertEqual(text, "Start Four at WR and Three at WR; bench Two and One")
+            self.assertEqual(players, [order[1], order[3], order[0], order[2]])
+
+    def test_late_swap_says_questionable_only_for_that_listing(self):           # S14 on the page
+        def swap(status, backup=True):
+            b = sg_board()
+            next(p for p in b["players"] if p["id"] == "fx2")["injury"]["status"] = status
+            b["late_swap"] = [{"player_id": "fx2", "name": "Ladd McConkey", "in_suggested_lineup": True,
+                               "kickoff_sast": "Sun 23:05", "hours_after_first_lock": 3.1, "inactives_sast": "Sun 21:35",
+                               "text": "No bench player kicks off after Ladd McConkey.",
+                               "backup": {"player_id": "bn2", "name": "Tyler Warren", "slot": "FLEX",
+                                          "kickoff_sast": "Mon 03:15"} if backup else None}]
+            return SG.week_late_swap(b)[0]
+        for st in ("Questionable", "questionable", "Questionable (Knee)", None, ""):
+            self.assertEqual(swap(st)["text"], "Questionable McConkey: Warren is your late swap", st)
+            self.assertTrue(swap(st)["why"].startswith("McConkey kicks off Sun 23:05 SAST"), st)
+            self.assertEqual(swap(st, backup=False)["text"], "Questionable McConkey: no later backup on your bench", st)
+        x = swap("Day-To-Day")
+        self.assertEqual(x["text"], "McConkey in doubt: Warren is your late swap")
+        self.assertTrue(x["why"].startswith("Listed 'Day-To-Day', not a status we know: check news. McConkey kicks off"))
+        x = swap("Day-To-Day", backup=False)
+        self.assertEqual(x["text"], "McConkey in doubt: no later backup on your bench")
+        self.assertEqual(x["why"], "Listed 'Day-To-Day', not a status we know: check news. No bench player kicks off after Ladd McConkey.")
+        self.assertLessEqual(len(swap("A Very Long Unknown Listing Of Many Words")["text"].split()), SG.MAX_WORDS)
 
     def test_close_note_pairs_through_a_slot_the_league_has(self):              # L17, week_lineup
         def make(extra_slot):
@@ -531,6 +661,45 @@ class ByeCover(unittest.TestCase):
         # A starter who isn't in the lineup: one slot of his own position.
         self.assertTrue(SG.covers([("WR", {"id": "x", "pos": "WR"})], "x", "WR"))
         self.assertFalse(SG.covers([("WR", {"id": "x", "pos": "WR"})], "x", "RB"))
+
+    @staticmethod
+    def every_seating(seats, out_id, pos):
+        """covers by brute force: some way to give every remaining starter and the bench player a
+        slot of his own, each by his position or (a starter) the slot he already sits in."""
+        slots = [sl for sl, _ in seats]
+        people = [(q["pos"], j) for j, (_, q) in enumerate(seats) if q["id"] != out_id] + [(pos, None)]
+        return any(all(j == own or LU.can_start(p, slots[j]) for (p, own), j in zip(people, perm))
+                   for perm in permutations(range(len(slots)), len(people)))
+
+    def test_covers_is_exact_however_many_starters_sit_at_a_second_position(self):
+        """With four or more starters in slots their listed position can't take, only "all keep
+        their slot" and "all move" were tried, which missed covers that need some of each."""
+        def seats(*pairs):
+            return [(sl, {"id": f"s{j}", "pos": p}) for j, (sl, p) in enumerate(pairs)]
+        missed = [   # each has a cover the shortcut didn't find
+            (seats(("QB", "WR"), ("RB", "QB"), ("WR", "WR"), ("WR", "TE"), ("TE", "WR"), ("FLEX", "WR"), ("FLEX", "RB")), "s6", "QB"),
+            (seats(("QB", "TE"), ("RB", "WR"), ("WR", "WR"), ("TE", "RB"), ("FLEX", "K"), ("SUPER_FLEX", "TE")), "s2", "RB"),
+            (seats(("QB", "WR"), ("RB", "QB"), ("WR", "TE"), ("WR", "TE"), ("TE", "RB"), ("FLEX", "TE"), ("FLEX", "QB")), "s0", "WR"),
+            (seats(("QB", "TE"), ("WR", "RB"), ("WRRB_FLEX", "WR"), ("REC_FLEX", "RB"), ("TE", "RB"), ("RB", "QB")), "s2", "TE")]
+        for case in missed:
+            self.assertTrue(self.every_seating(*case), case)
+            self.assertTrue(SG.covers(*case), case)
+        rng = random.Random(21)
+        lists = (["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX"], ["QB", "RB", "WR", "TE", "FLEX", "SUPER_FLEX"],
+                 ["QB", "WR", "WRRB_FLEX", "REC_FLEX", "TE", "RB"])
+        many = yes = 0
+        for _ in range(600):
+            slots = rng.choice(lists)
+            pool = ["QB", "RB", "WR", "TE", "K", None] if rng.random() < 0.2 else ["QB", "RB", "WR", "TE"]
+            s = seats(*((sl, rng.choice(pool) if rng.random() < 0.85 else LU.eligible(sl)[0]) for sl in slots))
+            out, pos = f"s{rng.randrange(len(slots))}", rng.choice(["QB", "RB", "WR", "TE", "K"])
+            want = self.every_seating(s, out, pos)
+            self.assertEqual(SG.covers(s, out, pos), want, (s, out, pos))
+            many += sum(1 for sl, q in s if q["id"] != out and not LU.can_start(q["pos"], sl)) >= 4
+            yes += want
+        self.assertGreater(many, 100)                                           # the branch is really exercised
+        self.assertGreater(yes, 100)
+        self.assertLess(yes, 500)
 
     def test_slots_filled_is_the_lineup_rule(self):
         self.assertEqual(SG.slots_filled(SLOTS, ["QB", "RB", "WR", "WR", "TE", "RB", "WR", "K", "DEF"]), 9)

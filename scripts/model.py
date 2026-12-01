@@ -1441,7 +1441,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             txt = f"{st}" + (f" ({body})" if body else "")
             if p["injury"]["practice"]:
                 txt += f"; practice: {p['injury']['practice']}"
-            if st == "Questionable":
+            if AV.is_questionable(st):     # the table's word, or a listing nobody has named: in doubt
                 txt += ". Ranked on his healthy role; check inactives 90 min before kickoff"
             p["flags"].append({"code": "injury", "level": lvl, "text": txt})
         if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):

@@ -178,14 +178,20 @@ def covers(seats: list[tuple], out_id, pos: str | None) -> bool:
     by the slot they sit in now, so any legal reshuffle counts. A starter whose position can't sit
     in his slot by our table (Sleeper seats a player at any position he's eligible for; the board
     knows one) may keep that slot or move by the position we know; either way he never makes the
-    lineup look short, which used to read as "nobody can cover"."""
+    lineup look short, which used to read as "nobody can cover". Exact for any number of them
+    (tests/test_switch_board.py checks it against every seating)."""
     stay = [(sl, q) for sl, q in seats if q.get("id") != out_id]
+    every = [sl for sl, _ in seats]
     odd = [k for k, (sl, q) in enumerate(stay) if not LU.can_start(q.get("pos"), sl)]
-    # Usually nobody is; then this is one fill. More than a few: all stay put, or all move.
-    sizes = range(len(odd), -1, -1) if len(odd) <= 3 else (len(odd), 0)
-    for n in sizes:
-        for held in combinations(odd, n):
-            slots = [sl for sl, _ in seats]
+    # One who can start nowhere in this lineup by the position we know can only keep his slot.
+    fixed = [k for k in odd if not LU.slots_for(stay[k][1].get("pos"), every)]
+    free = [k for k in odd if k not in fixed]
+    # Usually nobody is mis-seated; then this is one fill. Otherwise every choice of who keeps his
+    # slot is tried, most kept first (each is one fill; a lineup has a handful of slots).
+    for n in range(len(free), -1, -1):
+        for held in combinations(free, n):
+            held = set(held) | set(fixed)
+            slots = list(every)
             for k in held:
                 slots.remove(stay[k][0])              # he keeps his slot
             rest = [q.get("pos") for k, (_, q) in enumerate(stay) if k not in held]
@@ -207,8 +213,11 @@ def week_lineup(b: dict) -> list[dict]:
     outs = [P[i] for i in current - started if i in P and i not in gone]
     if not ins and not outs:
         return []
-    ins.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
-    outs.sort(key=lambda p: -(num(p.get("exp_pts")) or 0))
+    # Best first; players level on projection (several at 0.0) in the board's order, so two builds
+    # of the same board name the same players in the same order (the sets above have none).
+    listed = {p.get("id"): k for k, p in enumerate(players)}
+    ins.sort(key=lambda p: (-(num(p.get("exp_pts")) or 0), listed[p["id"]]))
+    outs.sort(key=lambda p: (-(num(p.get("exp_pts")) or 0), listed[p["id"]]))
     start = [f"{short(p['name'])} at {slot_of.get(p['id'], p.get('pos'))}" for p in ins]
     bench = [short(q["name"]) for q in outs]
     if start and bench:
@@ -218,7 +227,8 @@ def week_lineup(b: dict) -> list[dict]:
     else:
         text = f"Bench {_and(bench)}"
     pts = lambda p: f"{short(p['name'])} {num(p.get('exp_pts')) or 0:.1f}"  # noqa: E731
-    hurt = [short(q["name"]) for q in outs if AV.expected_out((q.get("injury") or {}).get("status"))]
+    is_out = lambda q: AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
+    hurt = [short(q["name"]) for q in outs if is_out(q)]
     why = ("Projected: " + ", ".join(pts(p) for p in ins)
            + (" vs " + ", ".join(pts(q) for q in outs) if outs else "")
            + (f"; {_and(hurt)} {'is' if len(hurt) == 1 else 'are'} out" if hurt else ""))
@@ -232,7 +242,8 @@ def week_lineup(b: dict) -> list[dict]:
             continue
         left.remove(q)
         a_, b_ = num(p.get("exp_pts")), num(q.get("exp_pts"))
-        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_:
+        # Not close when he is out: "Smith is out. Close: Etienne over Smith" contradicted itself.
+        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q):
             close.append(f"{short(p['name'])} over {short(q['name'])}")
     why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
         ". Set it in Sleeper before their locks."
@@ -250,14 +261,20 @@ def week_late_swap(b: dict) -> list[dict]:
         if played(P.get(s.get("player_id")) or {"kickoff_utc": s.get("kickoff_utc")}, b) or \
                 (bk.get("player_id") and played(P.get(bk["player_id"]), b)):
             continue
+        # The planner also covers a listing the status table doesn't know (in doubt, check news):
+        # he is not called Questionable, and the why gives the listing as written.
+        st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
+        odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
+        who = f"{short(s.get('name'))} in doubt" if odd else f"Questionable {short(s.get('name'))}"
+        listed = f"Listed '{odd.strip()}', not a status we know: check news. " if odd else ""
         if bk.get("name"):
-            text = f"Questionable {short(s.get('name'))}: {short(bk['name'])} is your late swap"
-            why = (f"{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
+            text = f"{who}: {short(bk['name'])} is your late swap"
+            why = (f"{listed}{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
                    f"({s.get('hours_after_first_lock', '?')}h after the first lock); inactives ~{s.get('inactives_sast') or '?'}, "
                    f"then {short(bk['name'])} ({bk.get('kickoff_sast') or '?'}) can take his {bk.get('slot') or 'slot'}")
         else:
-            text = f"Questionable {short(s.get('name'))}: no later backup on your bench"
-            why = s.get("text") or "Decide before the first lock"
+            text = f"{who}: no later backup on your bench"
+            why = listed + (s.get("text") or "Decide before the first lock")
         out.append(item(text, why, 1, "late_swap", [s.get("player_id"), bk.get("player_id")]))
     return out
 
