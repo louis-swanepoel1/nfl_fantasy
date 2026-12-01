@@ -195,10 +195,19 @@ class EveryCardIsPricedOnce(unittest.TestCase):
                                      played=("11", "1"))
         for pid in ("11", "1"):
             self.assertEqual(by[pid]["ros"]["p_back"][WK], 1.0, pid)
-            self.assertEqual(by[pid]["ros"]["weekly"][13], 0.0, pid)
-            self.assertEqual(by[pid]["ros"]["p_back"][13], 0.0, pid)
+        # A knee: Week 13 is read as ruled out (the Out curve), before and after Dec 2026's hurt family.
+        self.assertEqual(by["11"]["ros"]["weekly"][13], 0.0)
+        self.assertEqual(by["11"]["ros"]["p_back"][13], 0.0)
         self.assertGreater(by["11"]["ros"]["weekly"][15], 0.0)
         self.assertAlmostEqual(by["11"]["ros"]["weekly"][15], raw["11"][15] * waivers.absent_share("Out", 1), delta=0.011)
+        # A concussion (Strange's case), before the Week 13 report: the hurt-in-the-game family
+        # (returns.HURT, tests/test_hurt_last_game.py), whose game 0 is Week 13.
+        model = returns.ReturnModel(returns.load_params())
+        hurt = returns.served_curve(model, {"status": returns.HURT, "missed": 0, "ir_served": 0, "pos": "WR",
+                                            "body": "concussion"})
+        self.assertGreater(hurt[0], 0.1)
+        self.assertEqual(by["1"]["ros"]["p_back"][13], round(hurt[0], 2))
+        self.assertEqual(by["1"]["ros"]["absence_rule"]["hurt"]["week"], WK)
 
 
 class _StubCtx:
@@ -400,7 +409,10 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertIn(by["1"]["name"], seen[13][0])                         # Strange's case: out in Week 13 in both
         self.assertIn(by["11"]["name"], seen[13][1])
         c13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
-        self.assertIn(f"{by['1']['name']} (out)", c13["text"])
+        # Hurt in Week 12's game (concussion), before the Week 13 report: the reason says what is
+        # known, not "out" (returns.HURT); under even odds he still counts as missing.
+        self.assertIn(f"{by['1']['name']} (Hurt in Week 12's game (concussion): about ", c13["text"])
+        self.assertIn(" play Week 13)", c13["text"])
 
     def test_json_round_trip_gives_the_same_answers(self):
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,
