@@ -7,9 +7,11 @@ For every defense and week, point-in-time (only reports and games before kickoff
                  pressures (PFR: hurries + QB hits + sacks), sacks, and of the
                  defensive-back snaps (coverage). Snap counts give defense_pct.
   who is out     that week's nflverse injury report (Out / Doubtful), or, before the
-                 report is out for the live week, Sleeper's statuses (IR, Out, PUP,
-                 Sus, Doubtful). A player who missed the team's last game while off
-                 the report (injured reserve, suspension, release) counts as out
+                 report is out for the live week, Sleeper's statuses: anyone expected
+                 out by the one status table (status.py: ruled out or Doubtful, so IR,
+                 PUP, NFI, suspended, NA, DNR and COV too). A player who missed the
+                 team's last game while off the report (injured reserve, suspension,
+                 release) counts as out
                  with the chance learned from earlier seasons that such a player
                  misses the next game too.
   rush_out       share of the window's pressures by players out now, minus what

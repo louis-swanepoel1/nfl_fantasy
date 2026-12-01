@@ -260,6 +260,7 @@ def vacated(d, report: dict, week: int) -> dict:
     belonged to players expected out this week (status.py: ruled out or Doubtful)."""
     out = {}
     teams = {t for (t, _w) in d.games if _w == week}
+    absent = [g for g, (st, _) in report.items() if AV.expected_out(st)]   # asked once, not per team
     for team in teams:
         weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
         tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
@@ -268,7 +269,7 @@ def vacated(d, report: dict, week: int) -> dict:
         for w in weeks:
             for r in d.by_team_week.get((team, w), []):
                 tg[r["player_id"]] += num(r["targets"]); ca[r["player_id"]] += num(r["carries"])
-        gone = [g for g, (st, _) in report.items() if AV.expected_out(st) and d.last_team.get(g) == team]
+        gone = [g for g in absent if d.last_team.get(g) == team]
         out[team] = (min(0.6, sum(tg[g] for g in gone) / tt), min(0.6, sum(ca[g] for g in gone) / tc), gone)
     return out
 
