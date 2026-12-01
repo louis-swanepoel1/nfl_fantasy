@@ -367,6 +367,44 @@ class LockedIn(unittest.TestCase):
         self.assertFalse(e["locked_in"])
         self.assertEqual(e["sub"]["player_id"], "bWR")
 
+    def test_a_locked_in_pair_uses_one_of_the_allowance(self):
+        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
+        e = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertEqual((e["kind"], e["auto_sub"]), ("late_swap", "none_left"))
+        self.assertTrue(e["text"].startswith("Your 1 auto-sub is used on Smith"), e["text"])
+
+    def test_a_kicked_off_sub_is_locked_in_with_one_starter_only(self):
+        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
+        players = [p for p in players if p["id"] not in ("bWR", "bTE")]
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 3})
+        li = [e for e in entries if e.get("locked_in")]
+        self.assertEqual([e["player_id"] for e in li], ["Smith"])        # the higher value
+        w = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertEqual((w["kind"], w["auto_sub"]), ("late_swap", "none_eligible"))
+        # No bench cover: said plainly, never "McConkey plays later but already starts".
+        self.assertEqual(w["text"], "No bench player can be wr2's auto-sub (nobody who fits his slot is expected "
+                         "to play). Nobody on your bench can take his place. If wr2 is ruled out, his slot stays "
+                         f"empty unless you pick up a free agent who fits it and set him as wr2's auto-sub before "
+                         f"{sast(LATE)} SAST.")
+        self.assertIsNone(w["later_starter"])
+        # Out of auto-subs: no promise of one.
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
+        w = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertEqual(w["auto_sub"], "none_eligible")
+        self.assertTrue(w["text"].endswith("unless you pick up a free agent who plays later and swap him in yourself."),
+                        w["text"])
+        self.assertNotIn("already starts", w["text"])
+
+    def test_the_fallback_never_names_another_starter_s_sub(self):
+        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 3})
+        w = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertEqual(w["sub"]["player_id"], "bWR")
+        e = next(e for e in entries if e["player_id"] == "Smith")
+        self.assertTrue(e["locked_in"])
+        self.assertNotIn("bWR", e["text"])
+
     def test_never_with_the_game_time_rule(self):
         # The sub may not play first: a kicked-off sub could never have been his.
         players, starters = self.shape()

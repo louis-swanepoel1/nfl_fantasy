@@ -2076,11 +2076,14 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     locked_in: dict[str, dict] = {}
     gone_pool = [b for b in players if b["id"] not in in_lineup and b.get("locked") and b["_ko"]
                  and _available(b) and (b.get("exp_pts") or 0) > 0]
+    claimed: set[str] = set()   # one sub covers one starter, kicked off or not
     for q in cands:
-        gone = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], gone_pool)]
+        gone = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], gone_pool)
+                if b["id"] not in claimed]
         live = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], pool)]
         if gone and (not live or max(map(bkey, gone)) > max(map(bkey, live))):
             locked_in[q["id"]] = {"q": q, "b": max(gone, key=lambda b: (*bkey(b), -order[b["id"]]))}
+            claimed.add(locked_in[q["id"]]["b"]["id"])
     free = [q for q in cands if q["id"] not in locked_in]
     room = max(0, allowed - len(locked_in))
 
@@ -2142,6 +2145,16 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         e["kind"] = "late_swap"
         e["auto_subs_allowed"], e["auto_subs_used"] = allowed, n_used
         qn = _last(e["name"])
+        if e["in_suggested_lineup"] and not e["backup"]:
+            # No bench player can cover him at all. Say that plainly: never the manual "X plays later
+            # but already starts" or "decide before the next lock" text (owner, 1 Dec 2026: "No. Just no.").
+            q = by_id[e["player_id"]]
+            e["later_starter"] = None
+            e["text"] = (f"Nobody on your bench can take his place. If {qn} is ruled out, his slot stays empty "
+                         + (f"unless you pick up a free agent who plays later and swap him in yourself."
+                            if e["player_id"] in full or len(subs) >= room else
+                            f"unless you pick up a free agent who fits it and set him as {qn}'s auto-sub "
+                            f"before {sast(q['_ko'])} SAST."))
         if e["player_id"] in full:
             e["auto_sub"] = "none_left"
             e["text"] = (f"Your {allowed} auto-sub{'s are' if allowed != 1 else ' is'} used on {named}, "
