@@ -673,6 +673,78 @@ def zero_ros_summary(recs: list[dict]) -> dict:
     return out
 
 
+def raw_curve(rs: list[dict]) -> dict:
+    """Unweighted share back by game j over rows (2026 outcomes as far as they are known)."""
+    num_, den = [0] * (R.HORIZON + 1), [0] * (R.HORIZON + 1)
+    for r in rs:
+        lab = R.labels(r) if r["season"] < CURRENT else R.labels(r, last_week(r["season"]) + 1)
+        for j, y in enumerate(lab):
+            if y is not None:
+                num_[j] += y
+                den[j] += 1
+    return {"n": den[0], "back_by": [round(a / b, 3) if b else None for a, b in zip(num_, den)]}
+
+
+def questionable_reference(L: Loader) -> dict:
+    """For reference only: the curve of a player who played his team's last game and is listed
+    Questionable for the next one. Not an absence (returns.RULED_OUT): most of them play."""
+    rows = []
+    for s in range(FIRST_SEASON, CURRENT + 1):
+        rq, _ = season_rows(L, s, ruled_out=R.RULED_OUT + ("Questionable",))
+        rows += [r for r in rq if r["missed"] == 0 and r["status"] == "Questionable"]
+    return raw_curve(rows)
+
+
+def fallback_calibration(rows: list[dict]) -> dict:
+    """The no-timeline rule (waivers.absent_share: the curve by status alone, counted from this
+    week as if no game were missed) on rows where a state CAN be built, as a check of what it costs
+    a player who gets it anyway: a QB (returns.adjust serves RB/WR/TE only) or one with no id
+    match. Rolling origin by season. Rules: fallback (the status curve), today (0.5), own (his own
+    state's curve, what he would get with a state). Out and Doubtful only: "IR" in the 1+ rows is
+    "missing games off the report", not Sleeper's reserve-list status."""
+    recs = []
+    for s in ZERO_SEASONS:
+        model = season_model(rows, s)
+        for r in rows:
+            if r["season"] != s or r["status"] not in R.RULED_OUT:
+                continue
+            lab = R.labels(r) if s < CURRENT else R.labels(r, last_week(s) + 1)
+            own, fb = model.curve(row_state(r)), R.status_curve(model, r["status"])
+            for j in range(1, R.HORIZON + 1):
+                if lab[j] is not None:
+                    recs.append({"y": lab[j], "cluster": spell_key(r), "pos": r["pos"], "missed": r["missed"],
+                                 "curve": fb[j], "today": 0.5, "own": own[j]})
+
+    def block(sub: list[dict]) -> dict:
+        if not sub:
+            return {"n": 0}
+        out = {"n": len(sub), "spells": len({x["cluster"] for x in sub}),
+               "rate": round(statistics.mean(x["y"] for x in sub), 3)}
+        for name in ("curve", "today", "own"):
+            out[name if name != "curve" else "fallback"] = {**_score(sub, name), "fallback_gain": _paired(sub, name)}
+        return out
+
+    return {"qb_none_missed": block([x for x in recs if x["pos"] == "QB" and x["missed"] == 0]),
+            "qb_missed_1_plus": block([x for x in recs if x["pos"] == "QB" and x["missed"] > 0]),
+            "all_none_missed": block([x for x in recs if x["missed"] == 0]),
+            "all_missed_1_plus": block([x for x in recs if x["missed"] > 0])}
+
+
+def family_identity(old: dict, new: dict) -> dict:
+    """The refit against the parameters before it: the cells of the first family (1+ games
+    missed) and lam must be what they were; every difference is listed."""
+    ok, nk = set(old["cells"]), set(new["cells"])
+    diff = []
+    for k in sorted(ok & nk):
+        if old["cells"][k] != new["cells"][k]:
+            o, n = old["cells"][k], new["cells"][k]
+            diff.append({"cell": k, "max_dp": round(max(abs((a or 0) - (b or 0)) for a, b in zip(o["p"], n["p"])), 4),
+                         "max_dn": round(max(abs(a - b) for a, b in zip(o["n"], n["n"])), 1)})
+    return {"old_cells": len(ok), "new_cells": len(nk), "removed": sorted(ok - nk),
+            "added": len(nk - ok), "added_all_new_families": all(new_family(k) for k in nk - ok),
+            "old_cells_changed": diff, "lam_identical": old.get("lam") == new.get("lam")}
+
+
 def new_family(key: str) -> bool:
     """Is this cell in a family added in Dec 2026 (no game missed, or a reserve list, 0 served)?"""
     parts = key.split("|")
@@ -727,6 +799,7 @@ def main():
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--weeks")
     ap.add_argument("--season", type=int)
+    ap.add_argument("--report", action="store_true", help="zero: also write the result into reports/returns.json")
     ap.add_argument("--add-families", action="store_true",
                     help="params: keep the file's 1+ games missed cells and lam exactly as they are and "
                          "add (or refresh) only the no-game-missed and reserve-placement cells")
@@ -753,7 +826,17 @@ def main():
             "played": [round(sum(v[j][2] for v in healthy.values()) / sum(v[j][3] for v in healthy.values()), 3)
                        for j in range(R.HORIZON + 1)],
             "player_weeks": sum(v[1][3] for v in healthy.values())}
+        res["questionable_reference"] = questionable_reference(L)
+        res["fallback"] = fallback_calibration(rows)
+        res["rows"] = {st: {"n": sum(1 for r in rows if r["missed"] == 0 and r["status"] == st),
+                            **raw_curve([r for r in rows if r["missed"] == 0 and r["status"] == st])}
+                       for st in ("Out", "Doubtful", "IR")}
         (OWN / "ret_zero.json").write_text(json.dumps(res, indent=1))
+        if a.report:
+            rp = OUT / "returns.json"
+            rep = json.loads(rp.read_text()) if rp.exists() else {}
+            rep["no_game_missed"] = res
+            rp.write_text(json.dumps(rep, indent=1) + "\n")
         for g in ("ruled_out", "reserve"):
             print(g, json.dumps({k: res[g]["pooled"][k] for k in res[g]["pooled"] if k != "vs"}))
             print("  curve vs:", json.dumps(res[g]["pooled"]["vs"]))
