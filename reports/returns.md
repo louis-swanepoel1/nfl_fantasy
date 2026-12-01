@@ -780,7 +780,7 @@ Christian Watson's trade-chart value: 6.6 → 11.5 (7.4 → 9.7 points a week). 
 
 - `tests/test_hurt_last_game.py` (38 tests). New since the review: a practice-only listing is a row (and a "rest" listing is not); the 3/4 snap cut at its boundary (0.375 of 0.5 is not leaving early, 0.37 is); neither left early nor a new listing is no row; a player who missed the previous game is no row; a QB or kicker who played this week's game reads next week's report (`hurt_spot(played_now=True)`); this week's chance and words follow this week's number (the matrix's chance when known, 0 for a 0, the status word), on the fixture board too; without a this-week number the curve's game 0 counts and the words say so; Coming weeks' this-week column; `about`.
 - Mutation check: 29 rules broken one at a time in a scratch copy (the 17 the reviewer ran plus 12 for the new rules). 26 made a test fail. The 3 that survive are the ones the review called harmless: the `bool(live)` guard on pending (a replay has no live statuses), the status guard in `absent_ros` (`hurt_fallback` checks it first), and `share(0)` against `absent_share(status, 0)` for a QB or kicker's game 0, whose value and chance this week are overwritten by the matrix's.
-- Offline gate and the numpy-hidden run: see the hand-over.
+- Offline gate plus `tests.test_hurt_last_game`: 1,101 tests pass (2 skipped). With numpy hidden, `test_returns`, `test_hurt_last_game`, `test_cards_absence`, `test_waiver_streams` and `test_future`: 168 pass.
 
 ### Open issues
 
