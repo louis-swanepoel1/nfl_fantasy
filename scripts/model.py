@@ -922,8 +922,9 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
     too while his status is carried into that run. His later weeks are anchored on his healthy
     starter level instead: the component model's projection of him as the starter (qb_proj
     as_starter, the full game matrix.qb_avail_factors already uses) in his team's next game. How
-    likely he is to be back is not priced here: the callers discount it as for everyone else
-    (waivers.absent_share: the measured return by status when Out or Doubtful, 0 on a reserve list). A backup who is out stays a backup.
+    likely he is to be back is not priced here: waivers.priced_ros prices it once for every view,
+    his card included (the measured return by status when Out or Doubtful, 0 on a reserve list:
+    waivers.absent_share). A backup who is out stays a backup.
     None when there is neither a level nor an anchor."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])
@@ -1276,18 +1277,39 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         ctx.next_values, notes = shared(ctx, ("next", wk), lambda: next_week_values(inp, wk, now_))
         warnings.extend(notes)
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
+    # Return timelines (scripts/returns.py), league-wide, made once for every board on this Ctx
+    # (after locked_teams: who has played this week's game reads them).
+    try:
+        ret = waivers.shared_returns(ctx, inp)
+    except Exception as e:  # noqa: BLE001
+        ret = None
+        warnings.append(f"Return timelines unavailable ({type(e).__name__}: {e})")
     for p in players:
         m_now = ctx.matrix_values.get(p["id"])
         # This week's numbers: before kickoff for a game under way or over; later weeks use what we know now.
         pre = ctx.pregame_values.get(p["id"]) if p["team"] in locked_teams else None
         m = pre or m_now
         # Rest of season: the one function every roster, free agent and trade target goes through
-        # (Ctx.ros_live). Before the bye `continue`: a QB, K or DEF on his bye has later weeks too.
+        # (Ctx.ros_live), priced once for an absence (waivers.ros_priced / price_card: returns.py's
+        # curve, else the curve by status, any position), so his card, Future lineups, Coming
+        # weeks, bids, drops and trades read the same weeks. Before the bye `continue`: a QB, K or
+        # DEF on his bye has later weeks too.
         if p["ros"] or (p["pos"] == "QB" and inp.matrix is not None):
+            sp_ = inp.sleeper_players.get(p["id"], {})
             try:
-                p["ros"] = ctx.ros_live(p["id"], inp.sleeper_players.get(p["id"], {}), wk) or p["ros"]
+                r = waivers.ros_priced(ctx, inp, p["id"], sp_, ret)
+                if r:
+                    p["ros"] = {**r, "weekly": dict(r["weekly"])}
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"Later weeks unavailable for {p['name']} ({type(e).__name__})")
+            try:   # a card the line above left on its fallback weeks: the same rule, on the card
+                if p["ros"] and not waivers.is_priced(p["ros"]):
+                    p["ros"] = waivers.price_card(ctx, ret, p, wk, sp_)["ros"]
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"Absence rule unavailable for {p['name']} ({type(e).__name__})")
+            flag = waivers.card_flag(p["ros"])
+            if flag:
+                p["flags"].append(flag)
         if not m or p["bye"]:
             continue
         p["vol_pts"] = p["exp_pts"]

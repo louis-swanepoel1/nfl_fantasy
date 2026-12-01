@@ -2025,9 +2025,22 @@ class AbsentStarterQB(unittest.TestCase):
         self.assertIn((2026, 12, self.S, "AAA"), seen)
         qb = by["11"]
         self.assertEqual(qb["injury"]["status"], "Out")
-        self.assertEqual(qb["ros"]["weekly"], {12: 1.5, 13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        # Since Dec 2026 the card is priced for his absence once (waivers.priced_ros, the rule trades
+        # use): a starter's level x the chance an Out player is back by each game (Week 14: bye).
+        def priced(raw):
+            j, out = 0, {}
+            for w, v in raw.items():
+                j += w > 12 and v is not None
+                out[w] = v if w == 12 or v is None else round(v * waivers.absent_share("Out", j), 2)
+            return out
+        starter = {12: 1.5, 13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0}
+        self.assertEqual({w: v for w, v in qb["ros"]["weekly"].items() if w > 12},
+                         {w: v for w, v in priced(starter).items() if w > 12})
+        self.assertEqual(qb["ros"]["before_returns"], ctx.ros(starter)["value"])
         self.assertTrue(qb["ros"]["healthy_anchor"])
         # Breaking the rule: a backup's weeks to Week 17.
         with mock.patch("model.qb_out_starter", return_value=False):
             _, _, old = helper.build(values, week=12, prep=prep)
-        self.assertEqual(old["11"]["ros"]["weekly"], {12: 1.5, 13: 1.4, 14: None, 15: 1.6, 16: 1.7, 17: 1.4})
+        backup = {12: 1.5, 13: 1.4, 14: None, 15: 1.6, 16: 1.7, 17: 1.4}
+        self.assertEqual({w: v for w, v in old["11"]["ros"]["weekly"].items() if w > 12},
+                         {w: v for w, v in priced(backup).items() if w > 12})

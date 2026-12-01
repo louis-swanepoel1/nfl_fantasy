@@ -666,14 +666,19 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         for patches in ({"waivers": {"returns_context": lambda *_: None}},
                         {"returns": {"ruled_out_state": lambda *a, **k: None}}):
             ctx, inp, card, row = nine(**patches)
-            self.assertNotIn("p_back", card["ros"])                           # the card keeps its own weeks
-            want = waivers.as_drop(ctx, card, inp.week)["ros"]
+            # Since Dec 2026 the card itself is priced, once (model.build_board: waivers.price_card),
+            # and the drop is the card.
+            self.assertEqual(card["ros"]["absence_rule"]["source"], "status_curve")
+            self.assertIs(waivers.as_drop(ctx, card, inp.week), card)
+            want = card["ros"]
             self.assertEqual(want["absent"], "Out")
             self.assertEqual(row["ros"], want["value"])
             self.assertIn("no return timeline", row["reason"])
+            raw = ctx.ros_live("9")["weekly"]
             later = [w for w in sorted(want["weekly"]) if w > inp.week and want["weekly"][w] is not None]
-            self.assertAlmostEqual(want["weekly"][later[0]], card["ros"]["weekly"][later[0]] * CURVES["Out"][1], delta=0.011)
-            self.assertAlmostEqual(want["weekly"][later[2]], card["ros"]["weekly"][later[2]] * CURVES["Out"][3], delta=0.011)
+            self.assertAlmostEqual(want["weekly"][later[0]], raw[later[0]] * CURVES["Out"][1], delta=0.011)
+            self.assertAlmostEqual(want["weekly"][later[2]], raw[later[2]] * CURVES["Out"][3], delta=0.011)
+            self.assertEqual(want["p_back"][later[0]], CURVES["Out"][1])
         # With a state, the fallback is not used at all: breaking it changes nothing for him.
         _, _, card, row = nine()
         _, _, card2, row2 = nine(waivers={"absent_ros": lambda *a, **k: None})

@@ -596,29 +596,25 @@ def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
     only other rosters' injured players were halved).
       1. Ctx.ros_live, the function behind every card on the board: RB/WR/TE skill_ros_live,
          QB model.qb_ros, K/DEF waivers.kdef_ros_live.
-      2. Return timelines (returns.py) where it has a curve: an absent back or receiver counts
-         each week by his chance of being back; a fill-in's role shrinks as the starter returns.
-      3. Ruled out for an injury with no curve of his own (a QB, a kicker, or no id match; not a
-         coach's decision: waivers.status_class): waivers.absent_weeks,
-         the one no-timeline rule: each later week by how soon players with his status are back.
+      2-3. waivers.priced_ros, the one absence rule every card goes through (waivers.ros_priced,
+         shared with his card on every board): return timelines (returns.py) where it has a curve
+         (an absent back or receiver counts each week by his chance of being back; a fill-in's role
+         shrinks as the starter returns), else, ruled out for an injury with no curve of his own (a
+         QB, a kicker, or no id match; not a coach's decision: waivers.status_class), the same
+         curve by status alone.
       4. This week: our model's mean x his chance of playing, as known before kickoff once his
          game has kicked off (Ctx.live_values).
     Empty when we have nothing for him."""
     import model as MD
     import waivers
     wk = inp.week
-    ros = ctx.ros_live(pid, sp, wk)
+    # Steps 1-3 are waivers.ros_priced, the function behind every card: one priced rest of season.
+    ros = waivers.ros_priced(ctx, inp, pid, sp, ret)
     if not ros or not ros.get("weekly"):
         return {}
     pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
-    this, now, _ = ctx.live_values(pid, MD.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None)))
-    if ret is not None and pos in MD.SKILL:
-        from matrix import scale
-        k = scale(now["base"], _mean(now)) if now else 1.0
-        ros, _ = waivers.returns_adjust(ret, ctx.profile(pid, sp), ros, k, sp.get("full_name", pid), wk)
+    this, _, _ = ctx.live_values(pid, MD.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None)))
     weekly = {int(w): v for w, v in ros["weekly"].items()}
-    if not ros.get("p_back"):
-        weekly = waivers.absent_weeks(weekly, sp.get("injury_status"), wk, body=sp.get("injury_body_part")) or weekly
     if this and weekly.get(wk) is not None:
         weekly[wk] = _mean(this) * this.get("p_play", 1.0)
     return weekly
@@ -652,7 +648,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     # League-wide: a player's weeks don't depend on whose board this is, so the 12-team build
     # (league_boards.py, one shared Ctx) computes the return timelines and each player once.
     try:
-        ret = MD.shared(ctx, "trade_returns", lambda: waivers.returns_context(ctx, inp))
+        ret = waivers.shared_returns(ctx, inp)
     except Exception:  # noqa: BLE001 - return timelines only refine the numbers
         ret = None
     cache = MD.shared(ctx, "trade_weekly", dict)
