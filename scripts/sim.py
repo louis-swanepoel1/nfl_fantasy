@@ -32,6 +32,8 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+import status as AV
+
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS_PATH = ROOT / "data" / "sim_params.json"
 
@@ -52,7 +54,6 @@ MIN_BUCKET = 60          # rows; smaller levels merge into the one below
 PROJ_FLOOR = 1.0         # ratios use max(projection, 1) so tiny projections don't explode
 CORR_SHRINK_N = 100      # correlation estimates shrink toward 0 by n / (n + 100)
 SEASON_SHARE = [0.50, 0.20, 0.12, 0.08, 0.05, 0.03, 0.02]  # = model.SEASON_SHARE (data policy)
-UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
 MAX_UNPROJECTED = 2      # more opponent starters than this without a projection: no win odds
 RELEVANT = {"QB": 10.0, "RB": 5.0, "WR": 5.0, "TE": 5.0, "K": 0.0, "DEF": 0.0}
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LA"}
@@ -555,7 +556,7 @@ def board_player(p: dict, now=None) -> dict | None:
         return None
     pp = p.get("p_play")
     if pp is None:
-        pp = 0.0 if ((p.get("injury") or {}).get("status") in UNAVAILABLE) else 1.0
+        pp = 0.0 if AV.is_out_now((p.get("injury") or {}).get("status")) else 1.0
     out = {"id": p["id"], "pos": p["pos"], "team": p.get("team"), "opp": p.get("opp"), "proj": proj, "p_play": pp}
     left = 0.0 if p.get("game_state") == "final" else game_left(p.get("kickoff_utc"), now)
     # Locked: his points so far. A game under way without a clock (kickoff or now unknown)
@@ -563,7 +564,7 @@ def board_player(p: dict, now=None) -> dict | None:
     if p.get("game_state") in ("final", "live") and p.get("actual_pts") is not None and left < 1.0:
         out["actual"] = float(p["actual_pts"])
         out["left"] = left
-        if (p.get("injury") or {}).get("status") in UNAVAILABLE:
+        if AV.is_out_now((p.get("injury") or {}).get("status")):
             out["p_play"] = 0.0                       # ruled out after kickoff: no more points
     return out
 
@@ -629,7 +630,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
                 continue  # on bye: a known zero
             v = values.get(pid)
             proj = v.get("mean", v["healthy"]) if v else (fallback or {}).get(pid)
-            pp = v.get("p_play", 1.0) if v else (0.0 if sp.get("injury_status") in UNAVAILABLE else 1.0)
+            pp = v.get("p_play", 1.0) if v else (0.0 if AV.is_out_now(sp.get("injury_status")) else 1.0)
             started = left.get(team, 1.0) < 1.0
             if pos not in ORDER or not team or (proj is None and not started):
                 missing.append(pid)
@@ -641,7 +642,7 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
                 # Without a projection, his points so far are all we count.
                 row["actual"] = float((m.get("players_points") or {}).get(pid) or 0.0)
                 row["left"] = left[team]
-                if sp.get("injury_status") in UNAVAILABLE:
+                if AV.is_out_now(sp.get("injury_status")):
                     row["p_play"] = 0.0
             out.append(row)
         return out, count

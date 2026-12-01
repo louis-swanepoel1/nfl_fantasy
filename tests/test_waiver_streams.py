@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -345,6 +346,814 @@ class LaterRunsTellTooLateFromNextWeek(unittest.TestCase):
         self.assertEqual([x["name"] for x in thu["retry"]], ["Patriots", "Target"])
         self.assertTrue(all(x["from_next_week"] for x in thu["retry"]))
         self.assertNotIn("Patriots", thu["too_late"])
+
+
+# The no-timeline rule's curves, fixed for these tests (the fitted ones: waivers.status_curves):
+# the chance a player with that status is back by his team's j-th game after this week.
+CURVES = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "IR": [0.0] * 9}                                # a reserve list: later weeks count 0
+REAL_CURVES = waivers.status_curves                      # the fitted ones (an lru_cache)
+HALF = {"Out": [0.0] + [0.5] * 8, "Doubtful": [0.0] + [0.5] * 8, "IR": [0.0] * 9}   # the constants before Dec 2026
+
+
+def _fixed_curves(test, curves=None):
+    patch = mock.patch.object(waivers, "status_curves", lambda: curves or CURVES)
+    patch.start()
+    test.addCleanup(patch.stop)
+
+
+def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
+    """A board card as model.build_board leaves it (Week 12; AAA's bye is Week 14)."""
+    card = {"id": pid, "pos": pos, "team": team, "exp_pts": pts, "mean_pts": pts, "healthy_pts": pts,
+            "bye": False, "on_ir": False, "injury": {"status": status},
+            "ros": {"value": pts, "weekly": {w: (None if w == 14 else pts) for w in range(12, 18)}}}
+    card.update(kw)
+    return card
+
+
+class LineupEntryLaterWeeks(unittest.TestCase):
+    """waivers.lineup_entry (my lineup's later weeks, for bids): ros.weekly first, an explicit
+    fallback that never turns a valued player into 0, and the one no-timeline injury rule
+    (waivers.absent_weeks) that trades.py uses too (code review 30 Nov 2026, TK-1 / BM-3). Since
+    Dec 2026 the rule is the measured return by status, game by game, not two constants."""
+
+    byes = {"AAA": {14}}
+
+    def setUp(self):
+        _fixed_curves(self)
+
+    def later(self, card):
+        w = waivers.lineup_entry(card, 12, self.byes)["weekly"]
+        return [w[k] for k in (13, 14, 15, 16, 17)]
+
+    def test_ros_weekly_is_the_first_choice(self):
+        self.assertEqual(self.later(_card()), [12.0, None, 12.0, 12.0, 12.0])
+        strs = _card(ros={"weekly": {str(w): 9.0 for w in range(12, 18)}})    # a board read back from JSON
+        self.assertEqual(self.later(strs), [9.0] * 5)
+        e = waivers.lineup_entry(_card(pts=12.0), 12, self.byes)
+        self.assertEqual((e["id"], e["pos"], e["weekly"][12]), ("p", "WR", 12.0))
+
+    def test_qb_on_bye_without_weekly_is_not_zero_for_the_rest_of_the_season(self):
+        # No number this week (bye) and no ros.weekly: his rest-of-season value a week stands in.
+        qb = _card("q", "QB", None, bye=True, ros={"value": 18.0})
+        w = waivers.lineup_entry(qb, 12, {"AAA": {12}})["weekly"]
+        self.assertEqual(w, {12: None, 13: 18.0, 14: 18.0, 15: 18.0, 16: 18.0, 17: 18.0})
+        # With the card's ros.weekly (Ctx.ros_live gives a QB on bye his later weeks) that is used.
+        qb = _card("q", "QB", None, bye=True, ros={"value": 18.0, "weekly": {12: None, 13: 17.0, 14: 19.0}})
+        w = waivers.lineup_entry(qb, 12, {"AAA": {12}})["weekly"]
+        self.assertEqual((w[12], w[13], w[14], w[15]), (None, 17.0, 19.0, None))
+
+    def test_fallback_order_without_ros_weekly(self):
+        self.assertEqual(self.later(_card(ros=None)), [12.0, None, 12.0, 12.0, 12.0])           # this week's mean
+        self.assertEqual(self.later(_card(ros={}, mean_pts=None, healthy_pts=11.0)), [11.0, None, 11.0, 11.0, 11.0])
+        self.assertEqual(self.later(_card(ros={}, mean_pts=None, healthy_pts=None, exp_pts=7.0)),
+                         [7.0, None, 7.0, 7.0, 7.0])
+        self.assertEqual(self.later(_card(ros={"value": 5.0}, mean_pts=None, healthy_pts=None, exp_pts=None)),
+                         [5.0, None, 5.0, 5.0, 5.0])
+        # Only a player we have no value for anywhere counts 0.
+        self.assertEqual(self.later(_card(ros=None, mean_pts=None, healthy_pts=None, exp_pts=None)),
+                         [0.0, None, 0.0, 0.0, 0.0])
+
+    def test_my_qbs_bye_week_does_not_make_a_free_agent_qb_a_season_long_starter(self):
+        import bid_value
+        slots = ["QB", "RB", "WR"]
+        cards = [_card("q", "QB", None, team="BBB", bye=True, ros={"value": 20.0}),
+                 _card("r", "RB", 14.0, team="BBB"), _card("w", "WR", 13.0, team="BBB")]
+        roster = [waivers.lineup_entry(c, 12, {"BBB": {12}}) for c in cards]
+        cand = {"id": "c", "pos": "QB", "weekly": {w: 16.0 for w in range(12, 18)}}
+        weeks = bid_value.lineup_impact(roster, cand, None, slots, 12, sims=50)["weeks"]
+        self.assertEqual([x["week"] for x in weeks if x["starts"]], [12])     # the bye only, not Weeks 13-17
+        self.assertEqual([x["week"] for x in weeks if x["fills_hole"]], [12])
+
+    def test_one_no_timeline_rule_by_status_qbs_included(self):
+        # Weeks 13, 15, 16 and 17 are his team's games 1-4 after this week (Week 14 is the bye).
+        for pos in ("WR", "QB"):
+            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 0.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Out")), [3.0, None, 6.0, 9.0, 10.5], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Doubtful")), [6.0, None, 9.0, 10.5, 10.5], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Questionable")), [12.0, None, 12.0, 12.0, 12.0], pos)
+        # By status, not by slot: a healthy player parked in my IR slot keeps his later weeks, one
+        # who is Out there counts as any Out player (the league allows Out on IR), as on any roster.
+        self.assertEqual(self.later(_card(on_ir=True)), [12.0, None, 12.0, 12.0, 12.0])
+        self.assertEqual(self.later(_card(on_ir=True, status="Out")), [3.0, None, 6.0, 9.0, 10.5])
+        self.assertEqual(waivers.lineup_entry(_card(on_ir=True), 12, self.byes)["weekly"][12], 0.0)   # can't start now
+        # The fallback level gets the same rule.
+        self.assertEqual(self.later(_card(ros=None, status="Out")), [3.0, None, 6.0, 9.0, 10.5])
+        # This week is his chance of playing x value, set once: the rule doesn't touch it again.
+        self.assertEqual(waivers.lineup_entry(_card(status="Doubtful", exp_pts=3.0), 12, self.byes)["weekly"][12], 0.0)
+        self.assertEqual(waivers.lineup_entry(_card(status="Questionable", exp_pts=7.0), 12, self.byes)["weekly"][12], 7.0)
+
+    def test_a_return_curve_comes_first(self):
+        curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
+                 "p_back": {12: 0.0, 13: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}}
+        self.assertEqual(self.later(_card(status="IR", on_ir=True, ros=curve)), [2.0, None, 6.0, 9.0, 10.0])
+
+    def test_the_rule_lives_in_one_place(self):
+        """trades.py and lineup_entry both call waivers.absent_share: breaking it changes both."""
+        import trades
+        self.assertNotIn("LONG_OUT", vars(trades))
+        self.assertFalse(hasattr(trades, "_p_later"))
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 0.25):
+            self.assertEqual(self.later(_card(status="IR")), [3.0, None, 3.0, 3.0, 3.0])
+            ctx = SimpleNamespace(ros_live=lambda pid, sp, wk: {"weekly": {12: 12.0, 13: 12.0}},
+                                  live_values=lambda pid, team: (None, None, None))
+            sp = {"position": "QB", "team": "AAA", "injury_status": "IR"}
+            self.assertEqual(trades.ros_weekly(ctx, SimpleNamespace(week=12), "q", sp), {12: 3.0, 13: 3.0})
+
+
+class DropsUseTheNoTimelineRule(unittest.TestCase):
+    """waivers.as_drop, the one place a drop's value is set (code review 30 Nov 2026, TK-1
+    follow-up): one of my players who is ruled out with no return timeline of his own is judged as
+    a drop by the rule trades and bids use (waivers.absent_ros / absent_weeks), so a target and
+    his drop are compared like for like. An Out player with no curve counted in full as a drop
+    while trades and bids discounted him. The rule is the measured return by status, game by game
+    (Dec 2026); before, later weeks counted half (Out, Doubtful) or nothing (a reserve list)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = Ctx(fixtures.inputs())
+
+    def setUp(self):
+        _fixed_curves(self)
+
+    def drop(self, **kw):
+        card = _card(**kw)
+        return card, waivers.as_drop(self.ctx, card, 12)
+
+    def test_out_with_no_return_timeline_counts_by_the_status_curve_and_nothing_this_week(self):
+        card, d = self.drop(status="Out", p_play=0.0)
+        self.assertEqual(d["ros"]["weekly"], {12: 0.0, 13: 3.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.5})
+        self.assertEqual(d["ros"]["value"], self.ctx.ros(d["ros"]["weekly"])["value"])
+        self.assertEqual((d["ros"]["absent"], d["ros"]["before_absent"]), ("Out", 12.0))
+        said = d["flags"][-1]["text"]
+        self.assertIn("Out with no return timeline: later weeks count by how soon players with that status are back", said)
+        self.assertIn("25% by the next game, 75% by the third", said)
+        # The card is not changed: lineup_entry applies the rule to it, and twice is once too many.
+        self.assertEqual(card["ros"]["weekly"][13], 12.0)
+        self.assertEqual(card["ros"]["value"], 12.0)
+        self.assertNotIn("flags", card)
+        # Doubtful: its own curve later, this week by his chance of playing.
+        dd = self.drop(status="Doubtful", p_play=0.25)[1]["ros"]["weekly"]
+        self.assertEqual((dd[12], dd[13], dd[15]), (3.0, 6.0, 9.0))
+        # Not a constant: a later week counts more than the next one, and never half of each.
+        self.assertLess(d["ros"]["weekly"][13], 6.0)
+        self.assertGreater(d["ros"]["weekly"][17], 6.0)
+
+    def test_a_reserve_list_counts_nothing(self):
+        """A reserve list, a suspension, or not with the team: no later week counts. The measured
+        return from a reserve list is not used (returns.served_curve: worse than 0 on points)."""
+        _fixed_curves(self, {**CURVES, "IR": REAL_CURVES.__wrapped__()["IR"]})   # the served one, from the file
+        for status in ("IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"):
+            _, d = self.drop(status=status, p_play=0.0)
+            self.assertEqual([d["ros"]["weekly"][w] for w in (12, 13, 15, 16, 17)], [0.0] * 5, status)
+            self.assertEqual(d["ros"]["value"], 0.0, status)
+            self.assertEqual(d["ros"]["absent"], "IR")
+            self.assertEqual(d["flags"][-1]["text"], f"{status} with no return timeline: his later weeks count 0")
+            self.assertEqual([waivers.absent_share(status, j) for j in (1, 4, 8, 99)], [0.0] * 4, status)
+
+    def test_healthy_or_on_a_return_curve_is_the_card_itself(self):
+        for kw in ({}, {"status": "Questionable"}, {"ros": None, "status": "Out"}):
+            card, d = self.drop(**kw)
+            self.assertIs(d, card, kw)
+        curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
+                 "p_back": {12: 0.0, 13: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}}
+        card, d = self.drop(status="IR", ros=curve)                           # returns.py comes first
+        self.assertIs(d, card)
+        card, d = self.drop(status="Out", ros={**curve, "none_missed": True})  # and with no game missed
+        self.assertIs(d, card)
+
+    def test_same_weeks_as_trades_and_bids(self):
+        import trades
+        for status, p_play in (("Out", 0.0), ("IR", 0.0), ("Doubtful", 0.0), (None, 1.0)):
+            card, d = self.drop(status=status, p_play=p_play)
+            bid = waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"]
+            stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                   live_values=lambda pid, team: ({"mean": 12.0, "healthy": 12.0, "p_play": p_play},) * 2 + (None,))
+            sp = {"position": "WR", "team": "AAA", "injury_status": status}
+            trade = trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)
+            self.assertEqual(d["ros"]["weekly"], trade, status)
+            self.assertEqual(d["ros"]["weekly"], bid, status)
+
+    def test_a_coachs_decision_is_not_an_absence_in_any_path(self):
+        """Out or Doubtful for a reason that isn't an injury (a coach's decision, a personal
+        matter, rest) is not an absence, as returns.ruled_out_state reads it: the curve was
+        measured on injuries, so his later weeks count in full as a drop, in a bid and in a trade.
+        This week he still can't play. Before, any "Out" read the injury curve here (a kicker Out
+        on a coach's decision went from 8.2 to about 2 the next week)."""
+        import trades
+        full = [12.0, None, 12.0, 12.0, 12.0]
+        for status in ("Out", "Doubtful"):
+            for why in ("Coach's Decision", "Not injury related - personal matter", "Resting Player"):
+                self.assertIsNone(waivers.status_class(status, why), why)
+                card = _card(pos="K", injury={"status": status, "body_part": why}, p_play=0.0)
+                self.assertIs(waivers.as_drop(self.ctx, card, 12), card, why)                    # drop
+                bid = waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"]                    # bid
+                self.assertEqual([bid[w] for w in (13, 14, 15, 16, 17)], full, why)
+                self.assertEqual(bid[12], 0.0)                                                   # not this week
+                stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                       live_values=lambda pid, team: (None, None, None))
+                sp = {"position": "K", "team": "AAA", "injury_status": status, "injury_body_part": why}
+                trade = trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)                # trade
+                self.assertEqual([trade[w] for w in (13, 14, 15, 16, 17)], full, why)
+            # With an injury, or with no reason given (the rule as Sleeper's Out alone reads it),
+            # the curve applies in every path.
+            for body in ("Knee", None):
+                self.assertEqual(waivers.status_class(status, body), status)
+                card = _card(pos="K", injury={"status": status, "body_part": body}, p_play=0.0)
+                self.assertLess(waivers.as_drop(self.ctx, card, 12)["ros"]["weekly"][13], 12.0)
+                self.assertLess(waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"][13], 12.0)
+                sp = {"position": "K", "team": "AAA", "injury_status": status, "injury_body_part": body}
+                stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                       live_values=lambda pid, team: (None, None, None))
+                self.assertLess(trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)[13], 12.0)
+        # A reserve list or a suspension counts 0 whatever the reason given.
+        for status in ("IR", "Sus"):
+            self.assertEqual(waivers.status_class(status, "Personal"), "IR")
+            card = _card(pos="K", injury={"status": status, "body_part": "Personal"}, p_play=0.0)
+            self.assertEqual(waivers.as_drop(self.ctx, card, 12)["ros"]["weekly"][13], 0.0)
+
+    def test_the_rule_is_absent_share(self):
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 0.25):
+            self.assertEqual(self.drop(status="Out", p_play=0.0)[1]["ros"]["weekly"][13], 3.0)
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 1.0):   # the old way: in full
+            card, d = self.drop(status="Out", p_play=0.0)
+            self.assertEqual(d["ros"]["weekly"][13], card["ros"]["weekly"][13])
+
+    def test_the_curves_are_the_fitted_models(self):
+        """absent_share reads the fitted model (data/returns_params.json): the status cells with no
+        game missed; a reserve list counts 0 though its curve is fitted (returns.served_curve). The
+        constants in the code stand in only without a model file, and must stay the fitted values."""
+        import returns
+        with mock.patch.object(waivers, "status_curves", REAL_CURVES.__wrapped__):
+            fitted = waivers.status_curves()
+            model = returns.ReturnModel(returns.load_params())
+            for c in ("Out", "Doubtful", "IR"):
+                self.assertEqual(fitted[c], returns.status_curve(model, c))
+                self.assertEqual(fitted[c], sorted(fitted[c]), c)             # monotone
+                for a, b in zip(waivers.DEFAULT_STATUS_CURVES[c], fitted[c]):
+                    self.assertAlmostEqual(a, b, delta=0.02, msg=c)
+            self.assertEqual(fitted["IR"], [0.0] * 9)                        # a reserve list: nothing
+            self.assertEqual(waivers.DEFAULT_STATUS_CURVES["IR"], [0.0] * 9)
+            measured = model.curve({"status": "IR", "missed": 0, "ir_served": 0, "ir_confirmed": True,
+                                    "pos": "?", "body": "?"})
+            self.assertEqual(measured[:4], [0.0] * 4)                        # fitted (the 4-game minimum,
+            self.assertGreater(measured[8], 0.3)                             # then a real return), not served
+            self.assertLess(fitted["Out"][1], 0.5)                           # not "half of every week"
+            self.assertGreater(fitted["Out"][4], 0.5)
+            self.assertEqual(waivers.absent_share("Out", 3), fitted["Out"][3])
+            self.assertEqual(waivers.absent_share("Out", 99), fitted["Out"][-1])
+            self.assertEqual([waivers.absent_share(x, 2) for x in (None, "Questionable")], [1.0, 1.0])
+            with mock.patch.object(returns, "load_params", lambda: None):     # no model file
+                self.assertEqual(REAL_CURVES.__wrapped__(), waivers.DEFAULT_STATUS_CURVES)
+
+    def test_build_values_my_out_player_on_his_own_return_curve(self):
+        """Through waivers.build on the synthetic league: "9" (Out, knee, played Week 4, on my
+        bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
+        return curve, as a drop too: not on the no-timeline rule, and never on a constant."""
+        inp = fixtures.inputs()
+        ctx = Ctx(inp)
+        raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
+        b = build_board(inp, ctx)
+        card = next(p for p in b["players"] if p["id"] == "9")
+        self.assertEqual(card["injury"]["status"], "Out")
+        back = card["ros"]["p_back"]
+        self.assertTrue(card["ros"]["none_missed"])
+        self.assertEqual([back[w] for w in sorted(back)], sorted(back.values()))   # more likely back each week
+        self.assertLess(back[inp.week + 1], 0.5)
+        self.assertGreater(back[17], 0.9)
+        # Each later week is his value x the chance he is back by it, once (not the curve twice,
+        # nor the curve and the no-timeline rule).
+        for w in range(inp.week + 1, 18):
+            self.assertAlmostEqual(card["ros"]["weekly"][w], raw[w] * back[w], delta=0.06 + 0.006 * raw[w], msg=w)
+        self.assertEqual(card["ros"]["weekly"][inp.week], 0.0)                # this week: mean x chance of playing
+        self.assertIs(waivers.as_drop(ctx, card, inp.week), card)
+        rows = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
+        self.assertEqual(rows["9"]["ros"], card["ros"]["value"])
+        self.assertIn("Ruled out: Out (knee), no game missed yet", rows["9"]["reason"])
+        self.assertNotIn("no return timeline", rows["9"]["reason"])
+        # On his curve he is worth more than half of every week: no longer my first drop, and a
+        # target is compared with whichever drop it does beat on that drop's one number.
+        self.assertNotEqual(b["waivers"]["drop_candidates"][0]["player_id"], "9")
+        self.assertTrue(b["waivers"]["targets"])
+        for t in b["waivers"]["targets"]:
+            self.assertEqual(t["drop"]["ros"], round(rows[t["drop"]["player_id"]]["ros"], 2))
+            self.assertAlmostEqual(t["gain"], t["ros"] - t["drop"]["ros"], delta=0.06)
+        # A healthy player of mine is untouched.
+        ace = next(p for p in b["players"] if p["id"] == "1")
+        self.assertNotIn("p_back", ace["ros"])
+        self.assertEqual(ace["ros"]["weekly"], ctx.ros_live("1")["weekly"])
+        # Not a constant: half of every later week (the rule before) is a different number.
+        half = ctx.ros({w: (None if v is None else (0.0 if w == inp.week else v * 0.5)) for w, v in raw.items()})["value"]
+        self.assertGreater(abs(card["ros"]["value"] - half), 0.3)
+
+    def test_the_no_timeline_rule_only_when_no_state_can_be_built(self):
+        """The fallback is for a player returns.py can build no state for. Here: no model file
+        (returns_context None), and no state for him (returns.ruled_out_state broken)."""
+        import returns
+
+        def nine(**patches):
+            inp = fixtures.inputs()
+            ctx = Ctx(inp)
+            with contextlib.ExitStack() as stack:
+                for module, name in ((waivers, "waivers"), (returns, "returns")):
+                    for attr, fn in patches.get(name, {}).items():
+                        stack.enter_context(mock.patch.object(module, attr, fn))
+                b = build_board(inp, ctx)
+            card = next(p for p in b["players"] if p["id"] == "9")
+            return ctx, inp, card, {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}["9"]
+
+        for patches in ({"waivers": {"returns_context": lambda *_: None}},
+                        {"returns": {"ruled_out_state": lambda *a, **k: None}}):
+            ctx, inp, card, row = nine(**patches)
+            # Since Dec 2026 the card itself is priced, once (model.build_board: waivers.price_card),
+            # and the drop is the card.
+            self.assertEqual(card["ros"]["absence_rule"]["source"], "status_curve")
+            self.assertIs(waivers.as_drop(ctx, card, inp.week), card)
+            want = card["ros"]
+            self.assertEqual(want["absent"], "Out")
+            self.assertEqual(row["ros"], want["value"])
+            self.assertIn("no return timeline", row["reason"])
+            raw = ctx.ros_live("9")["weekly"]
+            later = [w for w in sorted(want["weekly"]) if w > inp.week and want["weekly"][w] is not None]
+            self.assertAlmostEqual(want["weekly"][later[0]], raw[later[0]] * CURVES["Out"][1], delta=0.011)
+            self.assertAlmostEqual(want["weekly"][later[2]], raw[later[2]] * CURVES["Out"][3], delta=0.011)
+            self.assertEqual(want["p_back"][later[0]], CURVES["Out"][1])
+        # With a state, the fallback is not used at all: breaking it changes nothing for him.
+        _, _, card, row = nine()
+        _, _, card2, row2 = nine(waivers={"absent_ros": lambda *a, **k: None})
+        self.assertIn("p_back", card["ros"])
+        self.assertEqual((row["ros"], row["reason"]), (row2["ros"], row2["reason"]))
+
+    def test_spare_kicker_is_the_absent_one(self):
+        """Two kickers, the better one on a reserve list: the healthy one is kept and the absent one
+        is the spare, worth nothing (he was the kept one, and the healthy kicker the drop)."""
+        hurt = _card("k1", "K", 10.0, status="IR", p_play=0.0, name="Hurt Kicker")
+        fit = _card("k2", "K", 8.0, team="BBB", name="Fit Kicker")
+        spares = waivers.spare_kdef(self.ctx, [waivers.as_drop(self.ctx, p, 12) for p in (hurt, fit)], 12)
+        self.assertEqual([(x["id"], x["spare_of"], x["ros"]["value"]) for x in spares], [("k1", "Fit Kicker", 0.0)])
+        raw = waivers.spare_kdef(self.ctx, [hurt, fit], 12)                   # without the rule
+        self.assertEqual([x["id"] for x in raw], ["k2"])
+
+    def test_build_measures_the_spare_against_the_kicker_who_can_play(self):
+        """Through waivers.build: I hold two kickers and the better one ("10") is on a reserve list."""
+        def drops(status):
+            inp = fixtures.inputs()
+            inp.roster_players = list(inp.roster_players) + ["22"]
+            inp.waiver["rosters"][0] = {**inp.waiver["rosters"][0], "players": list(inp.roster_players)}
+            inp.sleeper_players["10"].update(injury_status=status)
+            return build_board(inp)["waivers"]["drop_candidates"]
+        self.assertEqual(drops(None)[0]["player_id"], "22")                   # both fit: the lesser one is the spare
+        hurt = drops("IR")[0]
+        self.assertEqual((hurt["player_id"], hurt["ros"]), ("10", 0.0))
+        self.assertIn("spare K: Foot November is better", hurt["reason"])
+
+
+class TargetsUseTheDropsRule(unittest.TestCase):
+    """A free-agent target goes through the absence rule my drops go through (code review 30 Nov
+    2026: targets were composed apart, so a Doubtful free agent counted in full against my
+    discounted drop): returns.py's curve where it has a state for him, else the no-timeline rule."""
+
+    WK = fixtures.WEEK
+
+    @staticmethod
+    def board(status, body="Knee", **patches):
+        """The fixture board with free agent "20" (Free Lima, WR) given an injury status."""
+        inp = fixtures.inputs()
+        inp.sleeper_players["20"].update(injury_status=status, injury_body_part=body)
+        ctx = Ctx(inp)
+        with contextlib.ExitStack() as stack:
+            for attr, fn in patches.items():
+                stack.enter_context(mock.patch.object(waivers, attr, fn))
+            b = build_board(inp, ctx)
+        w = b["waivers"]
+        row = next((t for t in w["targets"] + w["returns_demoted"] if t["player_id"] == "20"), None)
+        return inp, ctx, b, row
+
+    def test_a_ruled_out_free_agent_is_on_the_curve_my_out_player_is_on(self):
+        """Same position, status and body part as my "9" (WR, Out, knee, no game missed): the same
+        chance of being back by each game, applied once to his own weeks."""
+        inp, ctx, b, row = self.board("Out")
+        ret = waivers.returns_context(ctx, inp)
+        shares = {}
+        for pid in ("9", "20"):
+            sp = inp.sleeper_players[pid]
+            prof = ctx.profile(pid, sp)
+            raw = ctx.skill_ros_live(prof, pid, self.WK)
+            new, note = waivers.returns_adjust(ret, prof, raw, 1.0, sp["full_name"], self.WK, 0.0)
+            self.assertTrue(new["none_missed"], pid)
+            self.assertIn("no game missed yet", note)
+            self.assertEqual(new["weekly"][self.WK], 0.0)                     # this week: mean x chance of playing
+            games = [w for w in sorted(new["p_back"]) if w > self.WK and raw["weekly"][w] is not None]
+            shares[pid] = [new["p_back"][w] for w in games][:8]               # by game, byes apart
+            for w in games:
+                self.assertAlmostEqual(new["weekly"][w], raw["weekly"][w] * new["p_back"][w],
+                                       delta=0.06 + 0.006 * raw["weekly"][w])
+        self.assertEqual(shares["9"], shares["20"])
+        # Through the board: he is a stash on that value, with the reason; the healthy free agent
+        # beside him is untouched.
+        self.assertIsNotNone(row)
+        self.assertLess(row["ros"], row["ros_before_returns"])
+        self.assertIn("no game missed yet", " ".join(row.get("notes") or [row.get("note", "")]))
+        healthy = next(t for t in b["waivers"]["targets"] if t["player_id"] == "21")
+        self.assertIsNone(healthy["ros_before_returns"])
+        self.assertFalse(healthy["stash"])
+
+    def test_a_stash_must_be_likely_back_by_week_15(self):
+        """An injured free agent is a stash only when he is at least STASH_MIN_PLAYOFF likely to
+        be back by the first playoff week; below it he is not a target at all."""
+        row = self.board("Out")[3]
+        self.assertIsNotNone(row)
+        self.assertTrue(row["stash"])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 1.01):          # nobody is that sure
+            self.assertIsNone(self.board("Out")[3])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 0.0):
+            self.assertIsNotNone(self.board("Out")[3])
+        self.assertEqual(waivers.STASH_MIN_PLAYOFF, 0.3)
+
+    def test_this_week_is_not_scaled_twice(self):
+        """A Doubtful free agent's number this week is our value x his chance of playing (the
+        matrix's value: 16 x 0.25). The curve prices the weeks after it, not this one again (its
+        game 0 is about 0: nobody Doubtful plays), and the later weeks are scaled once."""
+        value = {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}
+        real = waivers.returns_context
+
+        def with_matrix_row(ctx, inp):
+            ctx.matrix_values = {**(getattr(ctx, "matrix_values", None) or {}), "20": value}
+            return real(ctx, inp)
+
+        inp, ctx, b, row = self.board("Doubtful", returns_context=with_matrix_row)
+        self.assertIsNotNone(row)
+        self.assertEqual(row["this_week"], 4.0)
+        prof = ctx.profile("20", inp.sleeper_players["20"])
+        raw = ctx.skill_ros_live(prof, "20", self.WK)
+        new, _ = waivers.returns_adjust(real(ctx, inp), prof, raw, 1.0, "Free Lima", self.WK, value["value"])
+        self.assertEqual(new["weekly"][self.WK], 4.0)
+        self.assertLess(new["p_back"][self.WK], 0.05)
+        for w in range(self.WK + 1, 18):
+            if raw["weekly"][w] is not None:
+                self.assertAlmostEqual(new["weekly"][w], raw["weekly"][w] * new["p_back"][w],
+                                       delta=0.06 + 0.006 * raw["weekly"][w], msg=w)
+        self.assertEqual(new["value"], ctx.ros(new["weekly"])["value"])
+        # Left to the curve (no value handed in), this week would count about nothing.
+        bare, _ = waivers.returns_adjust(real(ctx, inp), prof, raw, 1.0, "Free Lima", self.WK)
+        self.assertLess(bare["weekly"][self.WK], 0.5)
+
+    def test_a_doubtful_free_agent_with_no_state_gets_the_no_timeline_rule(self):
+        """No model file: no state can be built, so the fallback applies to the target as it does
+        to my drop. He counted in full before."""
+        curves = {"status_curves": lambda: CURVES, "returns_context": lambda *_: None}
+        inp, ctx, b, row = self.board("Doubtful", **curves)
+        full_inp, full_ctx, _, full = self.board(None, **curves)
+        self.assertIsNotNone(row)
+        self.assertIsNotNone(full)
+        raw = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", self.WK)
+        want = waivers.absent_ros(ctx, raw, "Doubtful", self.WK, None)
+        with mock.patch.object(waivers, "status_curves", lambda: CURVES):
+            want = waivers.absent_ros(ctx, raw, "Doubtful", self.WK, None)
+        first = row.get("ros_from_week", self.WK)
+        later = {w: v for w, v in want["weekly"].items() if w >= first}
+        self.assertAlmostEqual(row["ros"], ctx.ros(later)["value"], delta=0.011)
+        self.assertLess(row["ros"], full["ros"])
+        self.assertIn("Doubtful with no return timeline", " ".join(row.get("notes") or [row.get("note", "")]))
+        # Breaking the rule for targets: he counts in full again.
+        _, _, _, broken = self.board("Doubtful", **{**curves, "absent_ros": lambda *a, **k: None})
+        self.assertEqual(broken["ros"], full["ros"])
+
+    def test_a_free_agent_out_on_a_coachs_decision_counts_in_full(self):
+        """The fallback reads the reason with the status, as drops, bids and trades do: a free
+        agent Doubtful on a coach's decision (no model file, so the fallback alone decides) is
+        valued as a healthy one; with an injury he is on the curve. (An Out free agent with no
+        return state of his own is not a target at all.)"""
+        curves = {"status_curves": lambda: CURVES, "returns_context": lambda *_: None}
+        full = self.board(None, **curves)[3]
+        coach = self.board("Doubtful", body="Coach's Decision", **curves)[3]
+        hurt = self.board("Doubtful", body="Knee", **curves)[3]
+        self.assertEqual(coach["ros"], full["ros"])
+        self.assertIsNone(coach["ros_before_returns"])
+        self.assertLess(hurt["ros"], full["ros"])
+
+    def test_questionable_or_healthy_is_untouched(self):
+        for status in ("Questionable", None):
+            inp, ctx, b, row = self.board(status)
+            self.assertIsNotNone(row, status)
+            self.assertIsNone(row["ros_before_returns"], status)
+            raw = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", self.WK)
+            self.assertEqual(row["ros_from_week"], self.WK, status)
+            self.assertEqual(row["ros"], round(raw["value"], 2), status)       # his own weeks, in full
+            self.assertFalse(row["stash"], status)
+
+
+class KDefByeKeepsItsScale(unittest.TestCase):
+    """waivers.kdef_ros_live on a bye week: the matrix has no row this week, so k (the matrix's
+    view of him over our K/DEF model) comes from next week's row. Before, the later weeks were
+    scaled a week before the bye, unscaled on the bye and scaled again the week after."""
+
+    raw = {13: 6.0, 14: None, 15: 7.0, 16: 8.0, 17: 5.0}       # our K/DEF model's weeks; bye in Week 14
+
+    @staticmethod
+    def row(mean, base):
+        return {"healthy": mean, "mean": mean, "base": base}
+
+    def ctx(self, this=None, nxt=None):
+        return SimpleNamespace(matrix_values={"X": this} if this else {}, next_values={"X": nxt} if nxt else {},
+                               ros=Ctx.ros.__get__(SimpleNamespace()))
+
+    def test_same_later_weeks_the_week_before_the_bye_and_on_it(self):
+        k = 1.25                                                               # the matrix rates him 25% over
+        before = waivers.kdef_ros_live(self.ctx(this=self.row(7.5, 6.0)), "X", self.raw, 13)
+        on_bye = waivers.kdef_ros_live(self.ctx(nxt=self.row(8.75, 7.0)),
+                                       "X", {w: v for w, v in self.raw.items() if w >= 14}, 14)
+        self.assertEqual(before["weekly"], {13: 7.5, 14: None, 15: 8.8, 16: 10.0, 17: 6.2})
+        self.assertIsNone(on_bye["weekly"][14])
+        for w in (16, 17):
+            self.assertEqual(on_bye["weekly"][w], before["weekly"][w], w)
+            self.assertEqual(on_bye["weekly"][w], round(self.raw[w] * k, 1), w)
+        self.assertEqual(on_bye["weekly"][15], 8.8)                            # next week: the matrix on that game
+        self.assertTrue(on_bye["next_direct"])
+        # ...and the week after the bye (a row again this week): still the same weeks.
+        after = waivers.kdef_ros_live(self.ctx(this=self.row(8.75, 7.0)),
+                                      "X", {w: v for w, v in self.raw.items() if w >= 15}, 15)
+        self.assertEqual([after["weekly"][w] for w in (16, 17)], [before["weekly"][w] for w in (16, 17)])
+
+    def test_k_is_clipped_as_everywhere(self):
+        on_bye = waivers.kdef_ros_live(self.ctx(nxt=self.row(21.0, 7.0)), "X", {14: None, 15: 7.0, 16: 8.0}, 14)
+        self.assertEqual(on_bye["weekly"][16], 12.0)                           # matrix.scale: at most 1.5
+
+    def test_without_next_weeks_row_the_bye_weeks_stand(self):
+        on_bye = waivers.kdef_ros_live(self.ctx(), "X", {14: None, 15: 7.0, 16: 8.0}, 14)
+        self.assertEqual(on_bye["weekly"], {14: None, 15: 7.0, 16: 8.0})
+        self.assertFalse(on_bye["next_direct"])
+
+    def test_a_week_with_a_game_still_scales_from_this_weeks_row(self):
+        # This week's row decides when he plays this week, whatever next week's says.
+        r = waivers.kdef_ros_live(self.ctx(this=self.row(6.0, 6.0), nxt=self.row(14.0, 7.0)), "X",
+                                  {13: 6.0, 14: 7.0, 15: 8.0}, 13)
+        self.assertEqual(r["weekly"], {13: 6.0, 14: 14.0, 15: 8.0})
+        # No row this week though he plays (nothing to scale by): unscaled, as before.
+        r = waivers.kdef_ros_live(self.ctx(nxt=self.row(14.0, 7.0)), "X", {13: 6.0, 14: 7.0, 15: 8.0}, 13)
+        self.assertEqual(r["weekly"], {13: 6.0, 14: 14.0, 15: 8.0})
+
+    def test_through_the_board_with_a_matrix_that_disagrees(self):
+        """build_board on the synthetic league (AAA's K "10" and defense are on bye in Week 14),
+        with a matrix that rates every K/DEF 1.5x our K/DEF model."""
+        import model
+        value = lambda v, base: {"healthy": v, "mean": v, "p_play": 1.0, "value": v, "own": v, "sleeper": None,  # noqa: E731
+                                 "base": base, "neutral": None, "intercept": 0.0, "design": "own model", "factors": []}
+
+        def build(week):
+            inp = fixtures.inputs(week=week, with_waivers=False)
+            inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS), f=SimpleNamespace(cache_dir=None))
+            games = {(t, int(g["week"])) for g in inp.schedule if int(g["season"]) == inp.season
+                     for t in (g["home_team"], g["away_team"])}
+
+            def live(U, season, wk, sleeper_players=None, only=None):
+                out = {}
+                for pid in ["10", "22"] + fixtures.TEAMS:
+                    team = inp.sleeper_players[pid]["team"]
+                    if (team, wk) in games:
+                        out[pid] = value(9.0, 6.0)
+                return out, {"rows": 1, "importance": {}, "choice": {}}
+            ctx = Ctx(inp)
+            with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
+                b = build_board(inp, ctx)
+            return ctx, {p["id"]: p for p in b["players"]}
+        _, before = build(13)
+        ctx, bye = build(14)
+        km, dm = model.shared(ctx, "kdef", lambda: None)
+        for pid, raw in (("10", km.ros("10", ctx.inp.sleeper_players["10"], "AAA", 14)), ("AAA", dm.ros("AAA", 14))):
+            self.assertTrue(bye[pid]["bye"], pid)
+            w = bye[pid]["ros"]["weekly"]
+            for later in (16, 17):
+                self.assertEqual(w[later], before[pid]["ros"]["weekly"][later], (pid, later))
+                self.assertEqual(w[later], round(raw["weekly"][later] * 1.5, 1), (pid, later))
+            self.assertEqual(w[15], 9.0)
+
+
+class ImportanceIsBounded(unittest.TestCase):
+    """waivers.build runs the full bid_value.importance (300 simulated lineups a week left, about
+    0.09 s) on a bounded number of RB/WR/TE rows (code review 30 Nov 2026: an Out player became the
+    cheapest drop at half his value, 92 free agents beat him where 30 had, and the owner's board
+    took 6 s longer; a reserve-list player on the bench, worth 0, would make nearly every free
+    agent a row). Over waivers.IMPORTANCE_ROWS, a short simulation (QUICK_SIMS) ranks the rows and
+    only the best get the full one; the rows the page shows and the plan's claim always have it."""
+
+    # Nine more free agents beside the fixture's "20" and "21": eleven rows that beat my cheapest drop.
+    # The bound is what is tested here, so the cheapest drop ("9", Out) is held at what made eleven
+    # rows: half of every later week, the no-timeline constants before Dec 2026 (he is on a return
+    # curve now, worth more, and fewer free agents beat him).
+    POOL = {str(30 + i): (f"Pool P{i}", ("WR", "RB", "TE")[i % 3], ("BBB", "CCC", "DDD")[i % 3]) for i in range(9)}
+    USAGE = {pid: [(1, 6 + int(pid) - 30, .4, 0) if pos == "RB" else (3 + (int(pid) - 30) % 5, 0, .5, 0)] * 4
+             for pid, (_, pos, _) in POOL.items()}
+
+    @classmethod
+    def build(cls, cap=None, shown=None, importance=None, second_look=None, inp=None, pool=False, short=None):
+        """The fixture board's waivers: (waivers block, every bid_value.importance call, every row
+        build_plan was given)."""
+        import bid_value
+        calls, rows, real, real_plan = [], [], bid_value.importance, waivers.build_plan
+
+        def spy(roster, cand, drop_id, slots, current, faab_left, market, **kw):
+            fn = importance or real
+            calls.append({"id": cand["id"], "sims": kw.get("sims"), "weeks": kw.get("weeks"),
+                          "again": lambda sims: real(roster, cand, drop_id, slots, current, faab_left, market,
+                                                     **{**kw, "sims": sims})})
+            return fn(roster, cand, drop_id, slots, current, faab_left, market, **kw)
+
+        def plan(out, drops, skill_rows, market):
+            rows.extend(skill_rows)
+            return real_plan(out, drops, skill_rows, market)
+
+        more = cls.POOL if pool else {}
+        with mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
+                mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
+                mock.patch.object(bid_value, "importance", spy), mock.patch.object(waivers, "build_plan", plan), \
+                mock.patch.object(waivers, "returns_context", lambda *_: None), \
+                mock.patch.object(waivers, "status_curves", lambda: HALF), \
+                mock.patch.object(waivers, "IMPORTANCE_ROWS", cap or waivers.IMPORTANCE_ROWS), \
+                mock.patch.object(waivers, "QUICK_ROWS", short or waivers.QUICK_ROWS), \
+                mock.patch.object(waivers, "TARGET_ROWS", shown or waivers.TARGET_ROWS), \
+                mock.patch.object(waivers, "SECOND_LOOK", waivers.SECOND_LOOK if second_look is None else second_look):
+            inp = inp or fixtures.inputs()
+            w = build_board(inp)["waivers"]
+        # importance_for swallows its errors into a warning: none of these builds may raise one.
+        assert not [x for x in inp.warnings if "Bid importance unavailable" in x], inp.warnings
+        return w, calls, rows
+
+    @staticmethod
+    def runs(calls, sims):
+        """The RB/WR/TE rows bid_value.importance ran for at this many draws, in order."""
+        return [c["id"] for c in calls if c["id"] not in ("22", "DDD") and c["sims"] == sims]
+
+    def test_a_pool_within_the_cap_is_simulated_in_full(self):
+        import bid_value
+        self.assertGreaterEqual(waivers.IMPORTANCE_ROWS, waivers.TARGET_ROWS)
+        # The bound itself: at most 2 x IMPORTANCE_ROWS full simulations a board (about 0.09 s each).
+        self.assertLessEqual(waivers.IMPORTANCE_ROWS, 3 * waivers.TARGET_ROWS)
+        self.assertLessEqual(waivers.QUICK_ROWS * waivers.QUICK_SIMS, waivers.IMPORTANCE_ROWS * bid_value.N_SIMS)
+        self.assertGreater(waivers.QUICK_ROWS, waivers.IMPORTANCE_ROWS)
+        self.assertLess(waivers.QUICK_SIMS, bid_value.N_SIMS)
+        w, calls, rows = self.build()
+        self.assertEqual([t["player_id"] for t in w["targets"]], ["20", "21"])
+        self.assertEqual(w["targets"], rows)
+        for t in w["targets"]:
+            self.assertNotIn("quick", t["importance"])
+        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21"])   # once each...
+        self.assertEqual(self.runs(calls, waivers.QUICK_SIMS), [])           # ...and no ranking pass
+
+    def test_over_the_cap_what_the_page_shows_does_not_change(self):
+        """Eleven rows, four simulated in full up front, three shown: the rows shown, their
+        importance blocks and the plan are those of the build that simulates all eleven."""
+        import bid_value
+        full, all_calls, all_rows = self.build(pool=True)
+        self.assertEqual(len(all_rows), 11)
+        self.assertEqual(sorted(self.runs(all_calls, bid_value.N_SIMS)), sorted(r["player_id"] for r in all_rows))
+        w, calls, rows = self.build(pool=True, cap=4, shown=3)
+        self.assertEqual(w["targets"], full["targets"][:3])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        self.assertEqual([r["player_id"] for r in rows[:3]], [r["player_id"] for r in all_rows[:3]])
+        # The cost: every row ranked on the short simulation, at most 4 + 4 on the full one.
+        self.assertEqual(sorted(self.runs(calls, waivers.QUICK_SIMS)), sorted(r["player_id"] for r in all_rows))
+        sims = self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(len(sims), len(set(sims)))                           # nobody twice
+        self.assertGreaterEqual(len(sims), 4)
+        self.assertLess(len(sims), 8)
+        # A row left on the short simulation says so, and carries the same block for the page.
+        quick = [r for r in rows if r["importance"].get("quick")]
+        self.assertEqual(len(quick), 11 - len(sims))
+        self.assertEqual({r["player_id"] for r in quick}, {r["player_id"] for r in rows} - set(sims))
+        by = {r["player_id"]: r for r in all_rows}
+        for r in quick:
+            sim = by[r["player_id"]]["importance"]
+            self.assertEqual(set(r["importance"]), set(sim) | {"quick"})
+            # This week is today's projections in both: exact.
+            self.assertEqual(r["importance"]["pts_over_lineup_week"], sim["pts_over_lineup_week"])
+            self.assertEqual(r["importance"]["start_weeks"], sim["start_weeks"])
+            self.assertEqual(r["bid"]["suggested"], r["importance"]["suggested"])
+        for r in rows[:3]:
+            self.assertNotIn("quick", r["importance"])
+
+    def test_a_very_long_list_is_cut_at_todays_projections_first(self):
+        """Eleven rows, six on the short simulation, three on the full one, two shown."""
+        import bid_value
+        full, _, all_rows = self.build(pool=True)
+        w, calls, rows = self.build(pool=True, short=6, cap=3, shown=2)
+        self.assertEqual(len(self.runs(calls, 0)), 11)                        # everyone, almost free
+        short, sims = self.runs(calls, waivers.QUICK_SIMS), self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(len(short), 6)
+        self.assertLessEqual(set(sims[:3]), set(short))                       # the full one: the short one's best
+        self.assertLessEqual(len(sims), 3 + 3)
+        self.assertEqual(w["targets"], full["targets"][:2])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        self.assertEqual(len(rows), 11)                                       # every row still has its block
+        self.assertTrue(all(r["importance"].get("quick") for r in rows if r["player_id"] not in sims))
+        self.assertTrue(all("quick" not in r["importance"] for r in rows if r["player_id"] in sims))
+        # Everyone who would start as things stand is kept by the first cut, whatever his gain.
+        starts = {r["player_id"] for r in all_rows if r["importance"]["start_weeks"]}
+        self.assertTrue(starts)
+        self.assertLessEqual(starts, set(short))
+
+    def test_a_quick_row_among_those_shown_gets_the_full_simulation(self):
+        """The short simulation only sets the order to simulate in: a row it rated too low still
+        ranks by its value, and once it is among the rows the page shows it is simulated in full."""
+        import bid_value
+        real = bid_value.importance
+
+        def short_pass_is_wrong(roster, cand, *a, **kw):
+            """On the short simulation three bench players look like the best rows on the board."""
+            out = real(roster, cand, *a, **kw)
+            if kw.get("sims") != waivers.QUICK_SIMS or cand["id"] not in ("36", "37", "38"):
+                return out
+            return {**out, "value_dollars": 90.0 + int(cand["id"]) / 100}
+
+        full, _, all_rows = self.build(pool=True)
+        self.assertEqual([r["player_id"] for r in all_rows[:2]], ["20", "21"])
+        w, calls, rows = self.build(pool=True, cap=3, shown=2, importance=short_pass_is_wrong)
+        sims = self.runs(calls, bid_value.N_SIMS)
+        self.assertEqual(sims[:3], ["38", "37", "36"])                        # the short pass's best three...
+        self.assertEqual(sorted(sims[3:]), ["20", "21"])                      # ...then the two that rank first after all
+        self.assertEqual(w["targets"], full["targets"][:2])
+        self.assertEqual(w["plan"]["steps"], full["plan"]["steps"])
+        for r in rows[:2]:
+            self.assertNotIn("quick", r["importance"])
+        self.assertTrue(all(r["importance"].get("quick") for r in rows if r["player_id"] not in sims))
+
+    def test_the_extra_simulations_are_bounded_too(self):
+        import bid_value
+        real = bid_value.importance
+
+        def never_settles(roster, cand, *a, **kw):
+            """In full, a row is worth nothing; on the short simulation it would lead the page."""
+            out = real(roster, cand, *a, **kw)
+            if kw.get("sims") == waivers.QUICK_SIMS:
+                return {**out, "value_dollars": 50.0}
+            return {**out, "class": "bench", "value_dollars": 0.0}
+
+        w, calls, rows = self.build(pool=True, cap=2, shown=2, importance=never_settles)
+        self.assertEqual(len(rows), 11)
+        self.assertEqual(len(self.runs(calls, bid_value.N_SIMS)), 2 + 2)      # the cap, and as many again
+        self.assertEqual(len(self.runs(calls, waivers.QUICK_SIMS)), 11)
+
+    def test_the_plans_claim_always_has_the_full_simulation(self):
+        import bid_value
+        real = bid_value.importance
+
+        def lima_sits(roster, cand, *a, **kw):
+            """In full, "20" is worth $3 but only as a bench player (no claim); on the short
+            simulation "21" starts later and is worth $2: he would be the plan's claim."""
+            out = real(roster, cand, *a, **kw)
+            if cand["id"] == "20" and kw.get("sims") == bid_value.N_SIMS:
+                return {**out, "class": "bench", "value_dollars": 3.0, "pts_over_lineup": 0.0, "suggested": 0}
+            if cand["id"] == "21" and kw.get("sims") == waivers.QUICK_SIMS:
+                return {**out, "class": "starter soon", "value_dollars": 2.0, "pts_over_lineup": 2.0}
+            return out
+
+        w, calls, rows = self.build(cap=1, shown=1, importance=lima_sits)     # "21" is not the row shown
+        self.assertEqual(self.runs(calls, bid_value.N_SIMS), ["20", "21"])
+        step = w["plan"]["steps"][0]
+        self.assertEqual(step["add"]["id"], "21")
+        self.assertNotIn("quick", step["importance"])                         # the claim is on the full simulation
+        t = next(r for r in rows if r["player_id"] == "21")
+        self.assertEqual(t["bid"]["suggested"], t["importance"]["suggested"])
+        self.assertIsNotNone(t["bid"]["market_suggested"])                    # applied once, not on top of itself
+        self.assertEqual(step["importance"], t["importance"])
+
+    def test_a_claim_for_this_week_only_is_never_simulated_and_is_unchanged(self):
+        import bid_value
+        w, calls, _ = self.build()
+        streams = [c for c in calls if c["weeks"] == [5]]
+        self.assertTrue(streams)
+        for c in streams:
+            self.assertEqual(c["sims"], 0)
+            self.assertEqual(c["again"](0), c["again"](bid_value.N_SIMS))     # this week has no simulated part
+        switches = [c for c in calls if c["id"] in ("22", "DDD") and c["weeks"] != [5]]
+        self.assertTrue(switches)
+        self.assertEqual({c["sims"] for c in switches}, {bid_value.N_SIMS})   # later weeks: simulated as before
+
+    def second_look_inputs(self):
+        """A free-agent back our own model rates far under the volume model: a second-look row."""
+        inp = fixtures.inputs()
+        inp.matrix = SimpleNamespace(id_map=dict(fixtures.GSIS), f=SimpleNamespace(cache_dir=None))
+        row = {"healthy": 2.0, "mean": 2.0, "p_play": 1.0, "value": 2.0, "own": 2.0, "sleeper": None, "base": 10.0,
+               "neutral": None, "intercept": 0.0, "design": "own model", "factors": []}
+        return inp, lambda U, season, wk, sleeper_players=None, only=None: (
+            {"21": dict(row)}, {"rows": 1, "importance": {}, "choice": {}})
+
+    def test_second_look_importance_only_for_the_rows_shown(self):
+        import bid_value
+        inp, live = self.second_look_inputs()
+        with mock.patch("matrix.live", side_effect=live), mock.patch("matrix.live_pregame", return_value={}):
+            w, calls, _ = self.build(inp=inp)
+            self.assertEqual([r["player_id"] for r in w["second_look"]], ["21"])
+            row = w["second_look"][0]
+            self.assertNotIn("quick", row["importance"])                      # the bid shown: the full simulation
+            self.assertEqual(row["bid"]["suggested"], row["importance"]["suggested"])
+            self.assertIs(row["importance_usage"]["quick"], True)             # the summary nobody reads: the short one
+            self.assertEqual([c["sims"] for c in calls if c["id"] == "21"], [bid_value.N_SIMS, waivers.QUICK_SIMS])
+            inp, live = self.second_look_inputs()
+            w, calls, _ = self.build(inp=inp, second_look=0)                  # none shown: none computed
+            self.assertEqual(w["second_look"], [])
+            self.assertEqual([c for c in calls if c["id"] == "21"], [])
 
 
 if __name__ == "__main__":

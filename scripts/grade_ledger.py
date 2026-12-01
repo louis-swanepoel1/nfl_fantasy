@@ -36,15 +36,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import lineup as LU  # noqa: E402
 import stats as ST  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 MEDIAN_POS = ("QB", "RB", "WR", "TE")
 FINAL_AFTER = timedelta(hours=4)     # a game is graded once it kicked off this long ago
-SLOT_ELIGIBLE = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-                 "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-                 "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
 
 # When each position's own_model switch (data/own_switch.json) reached main, UTC. A build
 # published after this time ran on our own model at that position. From 1 Dec 2026 the ledger
@@ -247,30 +245,17 @@ def switch_jumps(versions: list[dict], switches: dict = SWITCHES) -> list[dict]:
 # ---------------------------------------------------------------------------
 def _feasible(players: list[tuple[str, str]], slots: list[str]) -> bool:
     """Can these (id, pos) all start in these slots? Bipartite matching (tiny)."""
-    match: dict[int, str] = {}
-
-    def place(pid, pos, seen):
-        for i, s in enumerate(slots):
-            if i in seen or pos not in SLOT_ELIGIBLE.get(s, {s}):
-                continue
-            seen.add(i)
-            if i not in match or place(match[i], pos_of[match[i]], seen):
-                match[i] = pid
-                return True
-        return False
-
-    pos_of = dict(players)
-    return all(place(pid, pos, set()) for pid, pos in players)
+    return LU.feasible([pos for _, pos in players], slots)
 
 
 def best_lineup(pool: dict[str, tuple[str, float]], slots: list[str]) -> list[str]:
-    """Highest-scoring legal lineup: greedy by points with a feasibility check, which is optimal
-    because the sets of players that fit the slots form a (transversal) matroid."""
-    chosen: list[tuple[str, str]] = []
-    for pid, (pos, pts) in sorted(pool.items(), key=lambda kv: -kv[1][1]):
-        if _feasible(chosen + [(pid, pos)], slots):
-            chosen.append((pid, pos))
-    return [pid for pid, _ in chosen]
+    """Highest-scoring legal lineup (lineup.py), the players in slot order.
+    Ties: the same players the old greedy (best first, each kept if all chosen can still start)
+    picked from the same pool order, as both take the player listed first. lineup_grade builds the
+    pool from a set of ids, so between runs two players with equal points can swap, as before;
+    only best["points"] is read (tests/test_switch_views.py)."""
+    ids = LU.best_lineup(slots, list(pool), {k: v[1] for k, v in pool.items()}, pos={k: v[0] for k, v in pool.items()})
+    return [i for i in ids if i is not None]
 
 
 def board_followed(entries: dict[str, dict], slots: list[str]) -> list[str]:
@@ -290,7 +275,7 @@ def lineup_grade(rec: dict, actual: dict[str, float], pending: set, my_matchup: 
     """Owner's lineup (Sleeper), the board followed at each lock, the board's pre-lock lineup and
     the best possible from the week's roster. actual: {id: points} (0 if he didn't play)."""
     entries = {pid: e for pid, e in (rec.get("players") or {}).items()}
-    starting = [s for s in slots if s not in ("BN", "IR")]
+    starting = LU.starting_slots(slots)
     roster = set((my_matchup or {}).get("players") or entries)
     pool = {pid: (entries[pid]["pos"], actual.get(pid, 0.0)) for pid in roster
             if pid in entries and entries[pid].get("slot") != "IR" and entries[pid].get("pos") in POSITIONS}

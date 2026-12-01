@@ -37,11 +37,10 @@ import bisect
 import math
 from collections import defaultdict
 
+import status as AV
 from sources import NFLVERSE, norm_name, num
 
 OL_POS = {"T", "G", "C", "OL", "OT", "OG", "LT", "LG", "RT", "RG"}
-OUT_STATUSES = {"Out", "Doubtful"}
-SLEEPER_OUT = {"IR", "Out", "PUP", "Sus", "Doubtful", "NA", "COV", "DNR"}
 TEAM_GAMES = 8                  # a team's games looked back on
 TEAM_SEASON_W = (1.0, 0.5)      # this season, last season (team windows)
 QB_SEASON_W = (1.0, 0.5, 0.25)  # this season and the two before (the QB's own rates)
@@ -439,8 +438,8 @@ class History:
         return self._off[s]
 
     def ol_out(self, team: str, s: int, w: int, live_status: dict | None = None) -> dict:
-        """Starters out for (s, w): listed Out/Doubtful on that week's report (or, for the
-        live week before the report is out, Sleeper's IR/Out/PUP/Doubtful), or missed the
+        """Starters out for (s, w): expected out (status.py: ruled out or Doubtful) on that week's
+        report (or, for the live week before the report is out, on Sleeper), or missed the
         team's last game while off the report (with the learned chance he misses again).
         Point-in-time: only that week's pre-game report and earlier games."""
         st = self.ol_starters(team, s, w)
@@ -454,10 +453,10 @@ class History:
             status, p = None, 0.0
             if live_status is not None and not have_report:
                 status = live_status.get(nm)
-                p = 1.0 if status in SLEEPER_OUT else 0.0
+                p = 1.0 if AV.expected_out(status) else 0.0
             else:
                 status = rep.get(nm)
-                p = 1.0 if status in OUT_STATUSES else 0.0
+                p = 1.0 if AV.expected_out(status) else 0.0
             if p == 0.0 and status is None and last is not None and last and nm not in last:
                 if p_off is None:
                     p_off = self.off_report_rate(s)

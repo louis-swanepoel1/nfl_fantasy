@@ -20,10 +20,12 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+import lineup as LU
 import matrix as M
 import stats as ST
+import status as AV
 from actuals import played, score, week_stats
-from model import SKILL, SLOT_ELIGIBLE, Ctx, player_name
+from model import SKILL, Ctx, player_name
 from sources import nflverse_team, norm_name, num
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -194,26 +196,12 @@ def review(row: dict | None, box: dict | None, prior: list[dict], snap: float | 
 
 
 def practice_words(practice: str | None) -> str:
-    p = (practice or "").lower()
-    if "did not" in p:
-        return " and missed practice"
-    if "limited" in p:
-        return " and was limited in practice"
-    if "full" in p:
-        return " and practised fully"
-    return ""
+    return {"dnp": " and missed practice", "limited": " and was limited in practice",
+            "full": " and practised fully"}.get(AV.practice(practice), "")
 
 
 def best_lineup(slots: list[str], pool: list[str], value: dict, pos: dict) -> list[str | None]:
-    order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
-    used, picks = set(), {}
-    for i in order:
-        el = SLOT_ELIGIBLE.get(slots[i], set())
-        c = sorted([p for p in pool if pos.get(p) in el and p not in used], key=lambda p: -value.get(p, 0))
-        if c:
-            picks[i] = c[0]
-            used.add(c[0])
-    return [picks.get(i) for i in range(len(slots))]
+    return LU.best_lineup(slots, pool, value, pos=pos)
 
 
 def swaps(slots, starters, bench, actual, pos, names) -> list[dict]:
@@ -222,9 +210,8 @@ def swaps(slots, starters, bench, actual, pos, names) -> list[dict]:
     for i, s in enumerate(starters):
         if not s:
             continue
-        el = SLOT_ELIGIBLE.get(slots[i], set())
         for b in bench:
-            if pos.get(b) in el and actual.get(b, 0) > actual.get(s, 0) + 0.05:
+            if LU.can_start(pos.get(b), slots[i]) and actual.get(b, 0) > actual.get(s, 0) + 0.05:
                 out.append({"start": names[b], "instead_of": names.get(s) or "an empty slot", "slot": slots[i],
                             "gain": round(actual.get(b, 0) - actual.get(s, 0), 1)})
     best = {}
@@ -532,7 +519,7 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         mine = next(m for m in mus if m["roster_id"] == roster_id)
         opp = next((m for m in mus if m.get("matchup_id") == mine.get("matchup_id") and m["roster_id"] != roster_id), None)
         pts = mine.get("players_points") or {}
-        slots = [x for x in U.league["roster_positions"] if x not in ("BN", "IR")]
+        slots = LU.starting_slots(U.league["roster_positions"])
         pos = {p: (sleeper_players.get(p, {}).get("position") or ("DEF" if p.isalpha() else None)) for p in mine["players"]}
         names = {p: player_name(p, sleeper_players.get(p, {})) for p in mine["players"]}
         proj = {}

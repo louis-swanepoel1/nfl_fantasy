@@ -24,10 +24,10 @@ import time
 from collections import defaultdict
 from datetime import datetime, timezone
 
+import status as AV
 from sources import NFLVERSE, Fetcher, _get, kickoff_utc, num
 
 XFP_URL = "https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{season}.csv"
-SOFT = {"Questionable", "Doubtful", "Out"}
 
 
 def _age(season: int, current: int) -> float:
@@ -142,15 +142,15 @@ class PlayProbability:
 
     @staticmethod
     def key(status: str | None, practice: str | None) -> str:
-        p = (practice or "").lower()
-        prac = "dnp" if "did not" in p else "limited" if "limited" in p else "full" if "full" in p else "none"
-        return f"{status or 'none'}|{prac}"
+        return f"{status or 'none'}|{AV.practice(practice)}"
 
     def p(self, status: str | None, practice: str | None) -> float:
-        if status in ("Out", "IR", "PUP", "Sus", "Suspended"):
-            return 0.0
+        """Chance he plays. No listing is 1; a status that rules him out (status.py: Out, a reserve
+        list, not with the team) is 0; the rest is the learned table, keyed on the raw status."""
         if not status and not practice:
             return 1.0
+        if AV.is_out_now(status):
+            return 0.0
         return self.table.get(self.key(status, practice), 0.95 if not status else 0.6)
 
 

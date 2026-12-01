@@ -38,6 +38,8 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
+import status as AV
+
 SOFT_TISSUE = ("hamstring", "groin", "calf", "quad", "pectoral", "oblique", "abdom", "hip flexor", "adductor")
 RESERVE = {"RES"}            # roster status: reserve (IR, PUP, NFI, ...)
 DFR_CODES = {"R48", "R49"}   # reserve/injured, designated for return
@@ -55,9 +57,10 @@ def inputs(f: dict, back: bool, level: float) -> dict:
     return {"nw_r_inj": inj, "nw_r_inj_shr": inj * float(level or 0.0)}
 
 
-def _prac(p: str | None) -> str:
-    p = (p or "").lower()
-    return "dnp" if "did not" in p else "limited" if "limited" in p else "full" if "full" in p else "none"
+def _in_doubt(st) -> bool:
+    """Listed Questionable or Doubtful, by the status table: a string nobody has listed counts as
+    questionable there, so it does here too, in the report index and on this week's row alike."""
+    return st is not None and AV.category(st) in (AV.QUESTIONABLE, AV.DOUBTFUL)
 
 
 class News:
@@ -77,10 +80,8 @@ class News:
                 g = r.get("gsis_id")
                 if not g:
                     continue
-                st = (r.get("report_status") or "").strip() or None
-                if st == "Note":
-                    st = None
-                self.rep[(int(s), w, g)] = (st, _prac(r.get("practice_status")),
+                st = AV.report_status(r.get("report_status"))   # a "Note" is no status
+                self.rep[(int(s), w, g)] = (st, AV.practice(r.get("practice_status")),
                                             (r.get("report_primary_injury") or r.get("practice_primary_injury")
                                              or "").strip().lower())
         self.ros = {}       # (s, w, gsis) -> (status, abbr)
@@ -141,22 +142,21 @@ class News:
             return out
         rep = self.report(s, w, g)
         if cur is not None:
-            st = (cur[0] or "").strip() or None
-            if st and st.startswith("IR"):
-                st = "Out"
-            pr = _prac(cur[1])
+            # the row's status: ruled out (the row's own "IR (off report)" label too) reads "Out"
+            st = "Out" if AV.is_out_now(cur[0]) else AV.norm(cur[0])
+            pr = AV.practice(cur[1])
             rep = (st, pr, rep[2] if rep else "") if (st or pr != "none") else None
         if rep:
             st, pr, _inj = rep
             out["nw_onrep"] = 1.0 if (st or pr != "none") else 0.0
-            out["nw_q"] = 1.0 if st in ("Questionable", "Doubtful") else 0.0
+            out["nw_q"] = 1.0 if _in_doubt(st) else 0.0
             out["nw_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
             out["nw_full"] = 1.0 if (pr == "full" and out["nw_onrep"]) else 0.0
         if not back:
             return out
         st = rep[0] if rep else None
         pr = rep[1] if rep else "none"
-        out["nw_r_q"] = 1.0 if st in ("Questionable", "Doubtful") else 0.0
+        out["nw_r_q"] = 1.0 if _in_doubt(st) else 0.0
         out["nw_r_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
         out["nw_r_clean"] = 1.0 if (not st and pr in ("none", "full")) else 0.0
         out["nw_r_long"] = 1.0 if miss >= 4 else 0.0

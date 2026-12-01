@@ -8,7 +8,8 @@ For every week after the current one, to the end of the fantasy season:
 - each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
-  absence (IR, PUP, suspended);
+  absence (IR, PUP, suspended); a week his card prices under even odds of being back (ros.p_back) is
+  out, with the reason, as in Coming weeks (coming.week_absence);
 - the best legal lineup from those numbers (the most restrictive slots first, then the flex);
 - the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
   win or a loss; playoff weeks from playoff_swing);
@@ -23,11 +24,11 @@ week's games are in the stats.
 """
 from __future__ import annotations
 
-ELIG = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-        "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-        "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
-DEFAULT_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
-LONG_OUT = ("IR", "PUP", "Sus", "Suspended", "NFI")
+import lineup as LU
+import status as AV
+from coming import week_absence
+from weekkeys import wk_get, wk_has, wk_in, wk_items
+
 LAST_WEEK = 17
 CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 
@@ -35,6 +36,16 @@ CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 def short(name: str | None) -> str:
     parts = [w for w in str(name or "").split() if w.rstrip(".") not in ("Jr", "Sr", "II", "III", "IV", "V")]
     return parts[-1] if parts else str(name or "")
+
+
+def shorts(names: list[str | None]) -> list[str]:
+    """Each name short (surname), unless two in the list share it: those keep their full names
+    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons)."""
+    pairs = [(short(n), str(n or "")) for n in names]
+    count = {}
+    for n, _ in pairs:
+        count[n] = count.get(n, 0) + 1
+    return [n if count[n] == 1 else full for n, full in pairs]
 
 
 def _and(xs: list[str]) -> str:
@@ -48,39 +59,45 @@ def _num(x) -> float | None:
         return None
 
 
-def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
-    """(points, why he's out or None) for player p in week w."""
+def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[float, str | None]:
+    """(points, why he's out or None) for player p in week w.
+
+    Source order: his rest-of-season week (ros.weekly), then the trade model's week (engine); "no
+    projection" only when neither has one. Weeks are read through weekkeys, so the in-memory board
+    (int keys) and the JSON board (str keys) give the same answer.
+    A week his card prices under coming.P_BACK_AVAILABLE (ros.p_back: the chance he is back by it)
+    keeps that number and says why he likely misses it (coming.week_absence, as Coming weeks says);
+    best_lineup doesn't start him that week.
+    bye: the board's bye grid says his team doesn't play (a card with no weeks of its own, read from
+    the trades engine, never starts on his bye: Coming weeks counts him out that week)."""
     ros = p.get("ros") or {}
     st = (p.get("injury") or {}).get("status")
-    if st in LONG_OUT or p.get("slot") == "IR" or p.get("on_ir"):
-        return 0.0, {"Sus": "suspended", "Suspended": "suspended"}.get(st, st if st in LONG_OUT else "IR")
-    if w in (ros.get("byes") or []):
+    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
+        return 0.0, AV.reason(st) if AV.is_long_term(st) else "IR"
+    if wk_in(ros.get("byes"), w) or bye:
         return 0.0, "bye"
-    v = _num((ros.get("weekly") or {}).get(str(w)))
+    weekly = ros.get("weekly") or {}
+    v = _num(wk_get(weekly, w))
     if v is None and engine:
         e = (engine.get("players") or {}).get(p.get("id")) or {}
         weeks = engine.get("weeks") or []
         if w in weeks and len(e.get("w") or []) > weeks.index(w):
             v = _num(e["w"][weeks.index(w)])
-    if v is None and "weekly" in ros and str(w) in ros["weekly"]:
+    if v is None and wk_has(weekly, w):
         return 0.0, "bye"                                   # listed with no value: no game that week
-    return (v or 0.0), None if v is not None else "no projection"
+    if v is None:
+        return 0.0, "no projection"
+    return v, week_absence(p, w)
 
 
 def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Greedy best lineup: the most restrictive slots first, each the best eligible player left."""
-    order = sorted(range(len(slots)), key=lambda i: (len(ELIG.get(slots[i], ())), i))
-    used, filled = set(), {}
-    for i in order:
-        ok = ELIG.get(slots[i], {slots[i]})
-        cand = [q for q in pool if q["pos"] in ok and q["id"] not in used and q["proj"] > 0]
-        best = max(cand, key=lambda q: q["proj"], default=None)
-        if best:
-            used.add(best["id"])
-        filled[i] = best
-    lineup = [{"slot": slots[i], **(filled[i] or {"id": None, "name": None, "pos": None, "proj": 0.0})}
-              for i in range(len(slots))]
-    bench = sorted((q for q in pool if q["id"] not in used), key=lambda q: -q["proj"])
+    """The best lineup (lineup.py): the most restrictive slots first, each the best eligible player
+    left. A player with a reason he's out that week (q["out"]) never starts, whatever his number."""
+    ids = LU.best_lineup(slots, pool, lambda q: 0.0 if q.get("out") else q["proj"], above=0)
+    by = {q["id"]: q for q in pool}
+    lineup = [{"slot": s, **(by[i] if i is not None else {"id": None, "name": None, "pos": None, "proj": 0.0})}
+              for s, i in zip(slots, ids)]
+    bench = sorted(LU.bench(pool, ids), key=lambda q: -q["proj"])
     return lineup, bench
 
 
@@ -108,11 +125,11 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     # 1. A slot nobody can fill: say who's missing and who on waivers would start that week.
     for l in lineup:
         if l["id"] is None:
-            ok = ELIG.get(l["slot"], {l["slot"]})
+            ok = LU.eligible(l["slot"])
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
-            why = (f"{_and([short(q['name']) + ' (' + q['out'] + ')' for q in gone])} can't play" if gone
+            why = (f"{_and([n + ' (' + q['out'] + ')' for n, q in zip(shorts([q['name'] for q in gone]), gone)])} can't play" if gone
                    else "Nobody on your roster can play it")
             out.append({"text": f"No {l['slot']} for Week {w}" + (f": claim {short(fa['name'])}" if fa else ": look on waivers"),
                         "why": why + (f"; {fa['name']} would start for you that week" if fa else ""), "priority": 1,
@@ -122,7 +139,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     outs = [q for q in bench if q["id"] in now_ids]
     if ins or outs:
         start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
-        sit = [short(q["name"]) + (f" ({q['out']})" if q.get("out") else "") for q in outs]
+        sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(shorts([q["name"] for q in outs]), outs)]
         text = ("Start " + _and(start) if start else "") + ("; " if start and sit else "") + \
                (("bench " if start else "Bench ") + _and(sit) if sit else "")
         why = ("Projected: " + ", ".join(f"{short(l['name'])} {l['proj']:.1f}" for l in ins)
@@ -137,7 +154,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     for q in bench:
         if q.get("out") or q["proj"] <= 0 or q["id"] in moved:
             continue
-        pool = [l for l in lineup if l["id"] and q["pos"] in ELIG.get(l["slot"], {l["slot"]})]
+        pool = [l for l in lineup if l["id"] and LU.can_start(q["pos"], l["slot"])]
         if not pool:
             continue
         weak = min(pool, key=lambda l: l["proj"])
@@ -161,20 +178,25 @@ def future_block(board: dict) -> dict | None:
     players = [p for p in board.get("players") or [] if p.get("id")]
     if not now or not players:
         return None
-    slots = [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")] or list(DEFAULT_SLOTS)
+    slots = LU.starting_slots((board.get("league") or {}).get("roster_positions")) \
+        or [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")]
+    if not slots:
+        return None
     now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
     engine = (board.get("trades") or {}).get("engine") or {}
     targets = (board.get("waivers") or {}).get("targets") or []
-    opp = {}
+    opp, on_bye = {}, set()
     for r in (board.get("byes") or {}).get("rows") or []:
         for c in r.get("cells") or []:
             opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
-    last = max([LAST_WEEK] + [int(k) for p in players for k in ((p.get("ros") or {}).get("weekly") or {})])
+            if c.get("bye"):
+                on_bye.add((r.get("player_id"), c.get("week")))
+    last = max([LAST_WEEK] + [k for p in players for k, _ in wk_items((p.get("ros") or {}).get("weekly"))])
     weeks = []
     for w in range(now + 1, last + 1):
         pool = []
         for p in players:
-            pts, out = week_projection(p, w, engine)
+            pts, out = week_projection(p, w, engine, (p["id"], w) in on_bye)
             pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
                          "proj": round(pts, 1), "out": out, "opp": opp.get((p["id"], w))})
         lineup, bench = best_lineup(slots, pool)
@@ -194,4 +216,5 @@ def future_block(board: dict) -> dict | None:
     return {"from_week": now, "weeks": weeks, "path": path,
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
-                     "(QBs too: model.qb_ros), 0 on a bye or a long absence.")}
+                     "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week), "
+                     "0 on a bye or a long absence.")}

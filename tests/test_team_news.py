@@ -166,7 +166,9 @@ class LiveReportMerge(unittest.TestCase):
         self.assertEqual(report["g2"], ("Out", "DNP"))                                  # report more serious: kept
         self.assertEqual(report["g3"], ("Questionable", None))                          # no Sleeper status: report stands
         self.assertEqual(report["g4"], ("Out", None))                                   # not on the report: Sleeper's
-        self.assertEqual(report["g5"], ("NA", None))
+        # Not with the team (NA) rules him out like IR does: stored in the report's terms (status.py).
+        # It used to be stored as "NA", which the chance-of-playing table read as a 60% listing.
+        self.assertEqual(report["g5"], ("Out", None))
 
 
 S, W = 2026, 12

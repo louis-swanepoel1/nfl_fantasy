@@ -35,14 +35,11 @@ from __future__ import annotations
 import math
 import random
 
+import lineup as LU    # imports nothing itself
+
 PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5
 LAST_WEEK = 17
-SLOT_ELIGIBLE = {
-    "QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-    "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-    "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
-}  # = model.SLOT_ELIGIBLE (kept here so this module imports nothing heavy)
 
 # Week-to-week change in a player's projection: SD of log(proj in week w+k / proj
 # in week w), Sleeper's weekly projections 2023-25, players projected 4+ points
@@ -104,18 +101,12 @@ def dollars_per_point(faab_left: float, weights: dict[int, float], pts_per_start
 # ---------------------------------------------------------------------------
 def best_lineup(players: list[dict], slots: list[str], pts: dict[str, float]) -> tuple[float, dict[int, str | None]]:
     """Highest-scoring lineup: the most restrictive slots first, each taking the
-    best eligible player left (model._fill's order). players: [{"id", "pos"}]."""
-    pool = sorted((p for p in players if (pts.get(p["id"]) or 0) > 0), key=lambda p: -pts[p["id"]])
-    order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
-    used, assign, total = set(), {}, 0.0
-    for i in order:
-        el = SLOT_ELIGIBLE.get(slots[i], set())
-        pick = next((p for p in pool if p["pos"] in el and p["id"] not in used), None)
-        assign[i] = pick["id"] if pick else None
-        if pick:
-            used.add(pick["id"])
-            total += pts[pick["id"]]
-    return total, assign
+    best eligible player left (lineup.py). players: [{"id", "pos"}].
+    Returns (total, {slot index: id or None}) with the slots in seating order (K and
+    DEF before the flex slots): lineup_impact names the players pushed out in that order."""
+    good = [p for p in players if (pts.get(p["id"]) or 0) > 0]
+    total, picks = LU.pick_total(slots, [p["pos"] for p in good], [pts[p["id"]] for p in good])
+    return total, {j: good[picks[j]]["id"] if picks[j] >= 0 else None for j in LU.fill_order(slots)}
 
 
 def _group(pos: str) -> str:

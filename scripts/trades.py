@@ -8,11 +8,13 @@ Waivers tab (rest of season, playoff Weeks 15-17 at 1.5x).
                     + delta  x (next season: its picks + its best two keepers)
                     + c_team x faab_per_dollar x FAAB
 
-- Rest of season: every rostered player's weekly projection from the board's
-  machinery (decision matrix this week, the volume model's later weeks scaled
-  by the matrix, byes, return timelines; QBs at the matrix's value each week
-  they play). A team's points = its best legal lineup each remaining week from
-  its roster, with a waiver pickup (the second-best free agent at the
+- Rest of season: every player's weekly projection from ONE function
+  (ros_weekly: Ctx.ros_live, the function behind every card on the board, then
+  return timelines, then the shared no-timeline injury rule), the same for my
+  roster, every other roster and the free agents behind replacement level, so
+  a player has one value whichever team's board is built. A team's points =
+  its best legal lineup each remaining week from its roster, with a waiver
+  pickup (the second-best free agent at the
   position) filling any hole. So need is built in: a third QB adds nothing, a
   TE-less team gains a lot from a TE. Games that kick off before a trade could
   clear Sleeper's review stay with the old team.
@@ -59,7 +61,6 @@ TRADE_POS = ("QB", "RB", "WR", "TE")          # K/DEF are streamed, not traded
 SLOT_ELIGIBLE = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"},
                  "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
                  "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
-LONG_OUT = {"Out", "Doubtful", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
 TOL_MIN = 3.0          # the other side may lose at most this many points ...
 TOL_PCT = 0.05         # ... or this share of what they give, whichever is larger
 CHART_MIN = 5.0        # ... and on the neutral chart at most this many points ...
@@ -588,13 +589,41 @@ def _mean(m: dict) -> float:
     return m.get("mean", m["healthy"])
 
 
-def _p_later(status: str | None) -> float:
-    return 0.5 if status in LONG_OUT else 1.0
+def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
+    """{week: points, None on a bye} for one player from this week to Week 17: the SAME steps for
+    my roster, any other roster and a free agent (code review 30 Nov 2026, TK-1: one method per
+    quantity; my QBs were valued per opponent and everyone else's flat at this week's mean, and
+    only other rosters' injured players were halved).
+      1. Ctx.ros_live, the function behind every card on the board: RB/WR/TE skill_ros_live,
+         QB model.qb_ros, K/DEF waivers.kdef_ros_live.
+      2-3. waivers.priced_ros, the one absence rule every card goes through (waivers.ros_priced,
+         shared with his card on every board): return timelines (returns.py) where it has a curve
+         (an absent back or receiver counts each week by his chance of being back; a fill-in's role
+         shrinks as the starter returns), else, ruled out for an injury with no curve of his own (a
+         QB, a kicker, or no id match; not a coach's decision: waivers.status_class), the same
+         curve by status alone.
+      4. This week: our model's mean x his chance of playing, as known before kickoff once his
+         game has kicked off (Ctx.live_values).
+    Empty when we have nothing for him."""
+    import model as MD
+    import waivers
+    wk = inp.week
+    # Steps 1-3 are waivers.ros_priced, the function behind every card: one priced rest of season.
+    ros = waivers.ros_priced(ctx, inp, pid, sp, ret)
+    if not ros or not ros.get("weekly"):
+        return {}
+    pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+    this, _, _ = ctx.live_values(pid, MD.nflverse_team(sp.get("team") or (pid if pos == "DEF" else None)))
+    weekly = {int(w): v for w, v in ros["weekly"].items()}
+    if this and weekly.get(wk) is not None:
+        weekly[wk] = _mean(this) * this.get("p_play", 1.0)
+    return weekly
 
 
 def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None = None,
             trade_inputs: dict | None = None, now: datetime | None = None) -> dict:
-    """The plain-data universe for League(), from the board's inputs and models."""
+    """The plain-data universe for League(), from the board's inputs and models. Every player's
+    weeks come from ros_weekly, whoever owns him: `players` (this board's cards) is not read."""
     import model as MD
     from sources import nflverse_team
     ti = trade_inputs or {}
@@ -609,64 +638,32 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     rosters = inp.rosters or (inp.waiver or {}).get("rosters") or []
     names = dict(inp.team_names or {})
     budget = float(st.get("waiver_budget") or 0)
-    mv = getattr(ctx, "matrix_values", {}) or {}
-    mine = {p["id"]: p for p in players}
+    mv = getattr(ctx, "matrix_values", None) or {}
+    nv = getattr(ctx, "next_values", None) or {}
     weeks = list(range(wk, LAST_WEEK + 1))
     ir_ok_status = {"IR"} | {s for s, k in (("Out", "reserve_allow_out"), ("Doubtful", "reserve_allow_doubtful"),
                                              ("COV", "reserve_allow_cov"), ("Sus", "reserve_allow_sus"),
                                              ("NA", "reserve_allow_na"), ("DNR", "reserve_allow_dnr")) if st.get(k)}
-    ret = None
+    import waivers
+    # League-wide: a player's weeks don't depend on whose board this is, so the 12-team build
+    # (league_boards.py, one shared Ctx) computes the return timelines and each player once.
     try:
-        import waivers
-        ret = waivers.returns_context(ctx, inp)
+        ret = waivers.shared_returns(ctx, inp)
     except Exception:  # noqa: BLE001 - return timelines only refine the numbers
         ret = None
+    cache = MD.shared(ctx, "trade_weekly", dict)
+    failed = MD.shared(ctx, "trade_weekly_failed", list)
 
     def weekly_for(pid: str, sp: dict) -> tuple[dict, str | None, str | None]:
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
-        status = sp.get("injury_status")
-        m = mv.get(pid)
-        if pid in mine and mine[pid].get("ros") and mine[pid]["ros"].get("weekly"):
-            weekly = {int(w): v for w, v in mine[pid]["ros"]["weekly"].items()}
-            if wk in weekly and weekly[wk] is not None:
-                if m:
-                    weekly[wk] = _mean(m) * m.get("p_play", 1.0)
-                elif mine[pid].get("exp_pts") is not None:
-                    weekly[wk] = mine[pid]["exp_pts"]
-            return weekly, pos, team
-        weekly = {}
-        if pos in MD.SKILL:
-            prof = ctx.profile(pid, sp)
-            if not prof:
-                return {}, pos, team
-            k = 1.0
-            if m:
-                from matrix import scale
-                k = scale(m["base"], _mean(m))
-            ros = ctx.skill_ros_live(prof, pid, wk)   # as my own players' (model.build_board)
-            if ret is not None:
-                try:
-                    import waivers
-                    ros, _ = waivers.returns_adjust(ret, prof, ros, k, sp.get("full_name", pid), wk)
-                except Exception:  # noqa: BLE001
-                    pass
-            weekly = {int(w): v for w, v in ros.get("weekly", {}).items()}
-            # An absent player's weeks already count his chance of being back
-            # (returns.py); without a timeline, long absences count half (league_sim).
-            if "p_back" not in ros and status in LONG_OUT:
-                weekly = {w: (None if v is None else v * _p_later(status)) for w, v in weekly.items()}
-            if m and weekly.get(wk) is not None:
-                weekly[wk] = _mean(m) * m.get("p_play", 1.0)
-        elif pos == "QB":
-            base = _mean(m) if m else None
-            for w in weeks:
-                g = ctx.cur.games.get((team, w)) if team else None
-                if g is None or base is None:
-                    weekly[w] = None
-                else:
-                    weekly[w] = base * m.get("p_play", 1.0) if w == wk else base * _p_later(status)
-        return weekly, pos, team
+        if pid not in cache:
+            try:
+                cache[pid] = ros_weekly(ctx, inp, pid, sp, ret) if pos in KP.POSITIONS else {}
+            except Exception as e:  # noqa: BLE001 - one player never stops the tab; said on every
+                cache[pid] = {}     # board built on this Ctx (u["unvalued"], trades_block)
+                failed.append(f"{MD.player_name(pid, sp)} ({type(e).__name__})")
+        return dict(cache[pid]), pos, team
 
     out_players = {}
     owned = set()
@@ -706,16 +703,16 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     recent_cut = wk - 3
     for pid, sp in sps.items():
         pos = sp.get("position")
-        if pos not in fa or pid in owned or not sp.get("team") or sp.get("injury_status") in LONG_OUT:
+        if pos not in fa or pid in owned or not sp.get("team") or sp.get("injury_status") in waivers.LONG_OUT:
             continue
         if pos == "QB":
-            m = mv.get(pid)
-            if m:
-                fa[pos].append(_mean(m))
-            continue
-        gsis = ctx.cur.gsis_for(sp)
-        if not gsis or not any(w >= recent_cut for w in ctx.cur.rows.get(gsis, {})):
-            continue
+            # A free-agent QB's rest of season, as a rostered QB's (it was this week's mean, flat).
+            if pid not in mv and pid not in nv:
+                continue   # no row from our model this week or next: nothing to value
+        else:
+            gsis = ctx.cur.gsis_for(sp)
+            if not gsis or not any(w >= recent_cut for w in ctx.cur.rows.get(gsis, {})):
+                continue
         weekly, _, _ = weekly_for(pid, sp)
         vals = [v for w, v in weekly.items() if v is not None]
         if vals:
@@ -759,8 +756,24 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             "pick_value": pick_value, "deadline_week": deadline, "review_days": float(st.get("trade_review_days") or 0),
             "now": now.isoformat(), "clears": clears.isoformat(),
             "deadline_utc": _deadline(ctx, deadline), "kept_counts": {},
+            # Players whose rest of season raised an error: they count 0 in every value below. Kept
+            # with the league-wide values (every board built on this Ctx gets the same list) and
+            # said on the page by trades_block (unvalued_note).
+            "unvalued": list(failed),
             "pick_market": KP.pick_market([t for s in (ti.get("seasons") or {}).values() for t in s.get("trades") or []],
                                           teams_n, params) if params.get("pick_curve") else None}
+
+
+def unvalued_note(u: dict) -> str | None:
+    """The line the page shows when collect() could not value a player (u["unvalued"]): he counts 0
+    in the chart, in every offer and in Future lineups (future.py reads the trade engine's weeks),
+    so it is never silent. None when everyone was valued."""
+    failed = u.get("unvalued") or []
+    if not failed:
+        return None
+    return (f"Trades: no rest-of-season value for {', '.join(failed[:5])}"
+            + (f" and {len(failed) - 5} more" if len(failed) > 5 else "")
+            + ". They count 0 in trade values, offers and Future lineups")
 
 
 MIN_CAL_TRADES = 10
@@ -1097,6 +1110,14 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
                                              **({"budget": tools_budget} if tools_budget is not None else {})))
     except Exception as e:  # noqa: BLE001 - the rest of the tab still shows
         block.setdefault("notes", []).append(f"Trade tools unavailable ({type(e).__name__}: {e})")
+    # A player collect() could not value: on this board's warnings (the top of the page) and in the
+    # tab's notes. Not inp.warnings: model.build_board copied that list before any of this ran, so
+    # nothing appended to it now reaches a board (code review 30 Nov 2026).
+    note = unvalued_note(u)
+    if note:
+        block.setdefault("notes", []).insert(0, note + ".")
+        if isinstance(board, dict):
+            board.setdefault("warnings", []).append(note)
     return block
 
 

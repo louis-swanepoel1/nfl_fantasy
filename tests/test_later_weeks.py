@@ -131,5 +131,53 @@ class ResearchUsesTheShippedFunction(unittest.TestCase):
         self.assertAlmostEqual(R.methods({**r, "N": None})["adopted"], 11.0)
 
 
+class NextWeekWithoutOurModel(unittest.TestCase):
+    """model.Ctx.skill_ros_live when next week's run is missing (a player absent from next_values, or
+    a fast build with no full build's copy): next week is the tested stand-in for a week we can't
+    run, never the volume model's week x k, which this module's research found worst (code review
+    30 Nov 2026, BM-5 / INF-7: the same back was 11.5 next week on a full build, 20.8 on a fast one)."""
+
+    VOLUME = {12: 10.0, 13: 16.0, 14: 9.0, 15: None, 16: 11.0, 17: 8.0}   # next week a soft matchup; a bye in 15
+
+    def ctx(self, next_values, **kw):
+        import model
+
+        class Stub(model.Ctx):
+            def __init__(self):
+                self.matrix_values = {"p": {"healthy": 12.0, "mean": 13.0, "base": 10.0, "neutral": 12.0}}
+                self.next_values = next_values
+                self.__dict__.update(kw)
+
+            def skill_week(self, prof, w):
+                v = NextWeekWithoutOurModel.VOLUME[w]
+                return None if v is None else {"exp_pts": v}
+        return Stub()
+
+    def test_missing_next_week_is_never_volume_times_k(self):
+        fast = self.ctx({}).skill_ros_live({}, "p", 12)
+        self.assertEqual(fast["k"], 1.3)
+        self.assertEqual(fast["weekly"][13], 12.5)                  # later_value(None, neutral 12, level 13)
+        self.assertNotEqual(fast["weekly"][13], round(16.0 * 1.3, 1))
+        self.assertEqual(fast["weekly"], {12: 13.0, 13: 12.5, 14: 12.5, 15: None, 16: 12.5, 17: 12.5})
+        self.assertFalse(fast["next_direct"])
+
+    def test_with_next_week_nothing_changes(self):
+        full = self.ctx({"p": {"healthy": 11.0, "mean": 11.5}}).skill_ros_live({}, "p", 12)
+        self.assertEqual(full["weekly"], {12: 13.0, 13: 11.5, 14: 11.8, 15: None, 16: 11.8, 17: 11.8})
+        self.assertTrue(full["next_direct"])
+
+    def test_bye_next_week_stays_empty(self):
+        r = self.ctx({}).skill_ros_live({}, "p", 14)                # Week 15 is his bye
+        self.assertEqual(r["weekly"], {14: 13.0, 15: None, 16: 12.5, 17: 12.5})
+
+    def test_game_under_way_shows_the_pre_kickoff_value_this_week_only(self):
+        pre = {"p": {"healthy": 15.0, "mean": 15.5, "base": 10.0, "neutral": 14.0}}
+        c = self.ctx({}, pregame_values=pre, locked_teams={"LAC"})
+        r = c.skill_ros_live({"team": "LAC"}, "p", 12)
+        self.assertEqual(r["weekly"][12], 15.5)                     # as known before kickoff
+        self.assertEqual(r["weekly"][13], 12.5)                     # later weeks: what we know now
+        self.assertEqual(c.skill_ros_live({"team": "DEN"}, "p", 12)["weekly"][12], 13.0)   # his game hasn't started
+
+
 if __name__ == "__main__":
     unittest.main()

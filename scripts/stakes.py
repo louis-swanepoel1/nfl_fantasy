@@ -27,6 +27,8 @@ from __future__ import annotations
 import math
 from datetime import datetime
 
+from weekkeys import wk_get
+
 Z90 = 1.2816                 # 10th-90th percentile half-width in SDs
 HOT_ADDS = 100_000           # bid_value.HOT_ADDS: trending adds that make a bidding war likely
 
@@ -181,9 +183,9 @@ def weigh(step: dict, board: dict, wv: dict, drop_kickoff: datetime | None, now:
     week = board.get("week")
     gains = weekly_gains(step, week)
     now_g = gains.get(week, 0.0)
-    v_now = wv.get(week) or {}
+    v_now = wk_get(wv, week) or {}             # week keys read one way (weekkeys)
     later = {w: g for w, g in gains.items() if w != week}
-    agg = lambda key, gs: sum(g * (wv.get(w) or {}).get(key, 0.0) for w, g in gs.items())  # noqa: E731
+    agg = lambda key, gs: sum(g * (wk_get(wv, w) or {}).get(key, 0.0) for w, g in gs.items())  # noqa: E731
     out = {"pts_now": round(now_g, 2), "pts_later": round(sum(later.values()), 2),
            "win_now": round(now_g * v_now.get("win", 0.0), 4), "goals": goals(board),
            "when": "now", "run_utc": None}
