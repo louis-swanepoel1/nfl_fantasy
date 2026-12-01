@@ -379,6 +379,11 @@ WK = 13
 LATER = (14, 15, 16, 17)
 QB_ROS = {13: 24.0, 14: 19.5, 15: 18.0, 16: 21.0, 17: 19.0}     # per opponent, anchored on next week
 CURVE = {13: 0.0, 14: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}           # returns.py: chance of being back
+# The no-timeline rule's curves, fixed for these tests (waivers.status_curves reads the fitted ones):
+# the chance a player with that status is back by his team's j-th game after this week.
+CURVES = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "IR": [0.0] * 9}                                # a reserve list: later weeks count 0
 
 
 def _twins():
@@ -502,29 +507,38 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], QB_ROS[14])
 
     def test_one_no_timeline_rule_for_mine_and_theirs_qbs_included(self):
-        self.assertEqual([WV.absent_share(s) for s in ("IR", "PUP", "NFI", "Sus", "Out", "Doubtful", "COV",
+        """The no-timeline rule is the measured return by status, game by game, when Out or
+        Doubtful (Dec 2026; before, half of every later week), and nothing on a reserve list.
+        Weeks 14-17 are his team's games 1-4 after this week."""
+        self.assertEqual([WV.status_class(s) for s in ("IR", "PUP", "NFI", "Sus", "COV", "DNR", "NA", "Out", "Doubtful",
                                                        "Questionable", None)],
-                         [0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5, 1.0, 1.0])
-        w = _weeks(_collect()[0])
+                         ["IR", "IR", "IR", "IR", "IR", "IR", "IR", "Out", "Doubtful", None, None])
+        self.assertEqual(WV.status_curves()["IR"], [0.0] * 9)     # the served curve, from the model file
+        with mock.patch.object(WV, "status_curves", lambda: CURVES):
+            self.assertEqual([WV.absent_share(s, 2) for s in ("IR", "PUP", "Out", "Doubtful", "Questionable", None)],
+                             [0.0, 0.0, 0.5, 0.75, 1.0, 1.0])
+            w = _weeks(_collect()[0])
         for x in "AB":                                            # A is mine (qiA in my IR slot), B another roster's
-            self.assertEqual([w["qi" + x][k] for k in LATER], [0.0] * 4)      # QB on IR: nothing later
-            self.assertEqual([w["qo" + x][k] for k in LATER], [10.0] * 4)     # QB Out: half
-            self.assertEqual([w["wr" + x][k] for k in LATER], [6.0] * 4)      # WR Out: half
-            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0] * 4)      # WR on IR: nothing later
+            self.assertEqual([w["qi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # QB on a reserve list
+            self.assertEqual([w["qo" + x][k] for k in LATER], [5.0, 10.0, 15.0, 17.5])  # QB Out
+            self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])    # WR Out
+            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # WR on a reserve list
             self.assertEqual([w["rb" + x][k] for k in LATER], [14.0] * 4)     # healthy: all of it
             self.assertEqual(w["wr" + x][WK], 0.0)                            # this week: ruled out
         # trades.py has no rule of its own: breaking the shared one changes both sides alike.
-        with mock.patch.object(WV, "absent_share", lambda status: 1.0):
+        with mock.patch.object(WV, "absent_share", lambda status, j=1: 1.0):
             w = _weeks(_collect()[0])
         self.assertEqual([w["qiA"][14], w["qiB"][14], w["wrA"][14], w["wrB"][14]], [20.0, 20.0, 12.0, 12.0])
 
     def test_return_curve_comes_before_the_no_timeline_rule(self):
-        w = _weeks(_collect(ret=CurveRet())[0])
-        for x in "AB":
-            self.assertEqual([w["te" + x][k] for k in LATER], [2.0, 5.0, 8.0, 9.0])   # value x chance of being back
-            self.assertEqual([w["wi" + x][k] for k in LATER], [0.0] * 4)               # no curve: the shared rule
-        w = _weeks(_collect(ret=None)[0])                         # no return parameters at all: the fallback
-        self.assertEqual([w["teA"][k] for k in LATER], [0.0] * 4)
+        with mock.patch.object(WV, "status_curves", lambda: CURVES):
+            w = _weeks(_collect(ret=CurveRet())[0])
+            for x in "AB":
+                self.assertEqual([w["te" + x][k] for k in LATER], [2.0, 5.0, 8.0, 9.0])   # value x chance of being back
+                self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])   # no curve: the shared rule
+                self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])  # Out, no curve: the same
+            w = _weeks(_collect(ret=None)[0])                     # no return parameters at all: the fallback
+        self.assertEqual([w["teA"][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])
         self.assertEqual(w["teA"], w["teB"])
 
     def test_this_week_is_the_pre_kickoff_value_for_a_game_under_way(self):
@@ -617,7 +631,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         import fixtures
         import league_boards as LB
         from model import Ctx, build_board
-        views, raw = [], None
+        views, raw, mine = [], None, None
         for rid in (1, 2):
             inp = fixtures.league_inputs()
             if rid != 1:
@@ -627,17 +641,30 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             board = build_board(inp, ctx)
             views.append(T.collect(inp, ctx, board["players"], board=board, trade_inputs={}))
             raw = raw or ctx.ros_live("9")["weekly"]
+            mine = mine or (inp, ctx, board)
         a, b = views
         self.assertEqual(_weeks(a), _weeks(b))
         self.assertEqual(a["repl"], b["repl"])
         self.assertTrue(any(v for v in a["players"]["1"]["weekly"].values()))
         self.assertTrue(any(v for v in a["players"]["21"]["weekly"].values()))   # the other roster's back
-        # "9" is Out on the OWNER's roster with no return curve: half on both boards (the owner's
-        # own injured players used to count in full on his board and half on everyone else's).
+        # "9" is Out on the OWNER's roster and has missed no game: on his return curve on both boards
+        # (Dec 2026; before, half of every later week), and the same weeks as his card and as bids
+        # (waivers.lineup_entry). The owner's own injured players once counted in full on his board.
         hurt = a["players"]["9"]
         self.assertEqual(hurt["status"], "Out")
-        self.assertEqual(hurt["weekly"], {w: v * 0.5 for w, v in raw.items()})
-
+        inp, ctx, board = mine
+        card = next(p for p in board["players"] if p["id"] == "9")
+        back = card["ros"]["p_back"]
+        later = [w for w in sorted(raw) if w > inp.week and raw[w] is not None]
+        self.assertTrue(later)
+        self.assertEqual(hurt["weekly"][inp.week], 0.0)           # this week: ruled out
+        for w in later:
+            self.assertAlmostEqual(hurt["weekly"][w], raw[w] * back[w], delta=0.06 + 0.006 * raw[w], msg=w)
+        self.assertEqual({w: hurt["weekly"][w] for w in later}, {w: card["ros"]["weekly"][w] for w in later})
+        bid = WV.lineup_entry(card, inp.week, WV.team_byes(ctx, inp.week))["weekly"]
+        self.assertEqual({w: bid[w] for w in range(inp.week, 18)}, {w: hurt["weekly"][w] for w in range(inp.week, 18)})
+        self.assertLess(hurt["weekly"][later[0]], 0.5 * raw[later[0]])       # not half of every week
+        self.assertGreater(hurt["weekly"][later[-1]], 0.5 * raw[later[-1]])
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ import math
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -390,8 +391,11 @@ def returns_context(ctx: Ctx, inp):
     return returns.Returns(ctx, params, live)
 
 
-def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
-    """(adjusted ros, note) when a return applies, else (ros, None)."""
+def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, this_week: float | None = None):
+    """(adjusted ros, note) when a return applies, else (ros, None).
+    this_week: our mean x his chance of playing. A player ruled out with no game missed yet keeps
+    it as this week's number (the curve prices the weeks after); left out, this week counts by the
+    curve's game 0, as for a player who has missed games."""
     if ret is None or not prof:
         return ros, None
     import returns
@@ -414,6 +418,11 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
     if adj.get("own"):
         p = adj["own"]["p_back"]
         out["p_back"] = {w: round(v, 2) for w, v in p.items()}
+        if adj["own"]["missed"] == 0:
+            out["none_missed"] = True
+            if this_week is not None and out["weekly"].get(wk) is not None:
+                weekly = {**out["weekly"], wk: round(this_week, 1)}
+                out.update({**ret.ctx.ros(weekly), "weekly": weekly})
     else:
         out["share_factor"] = adj["share_factor"]
     return out, note
@@ -422,44 +431,124 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int):
 # ---------------------------------------------------------------------------
 # Importance: would he start for me, and what is that worth (scripts/bid_value.py)
 # ---------------------------------------------------------------------------
-# ONE rule for an absent player with no return timeline (code review 30 Nov 2026, TK-1), shared by
-# lineup_entry (my lineup's later weeks, for bids) and trades.ros_weekly (every roster's players
-# and free agents), QBs included. returns.py is the first choice wherever it has a curve; this
-# is only the fallback: a QB, or a back or receiver with no missed game to place him on a curve.
-SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # later weeks count 0 (as Future lineups, Coming weeks)
-LONG_OUT = SEASON_OUT | {"Out", "Doubtful", "NA", "DNR", "COV"}   # the rest: later weeks count half
+# ONE rule for an absent player with no return timeline of his own (code review 30 Nov 2026,
+# TK-1), shared by as_drop (my drops), the free-agent targets, lineup_entry (my lineup's later
+# weeks, for bids) and trades.ros_weekly (every roster's players and free agents).
+# returns.py comes first wherever it can build a state: an RB, WR or TE who has missed games, or
+# who is ruled out before missing one (Dec 2026). This is only the fallback, for a player no
+# state can be built for: no id match, no model file, or a position returns.adjust doesn't serve
+# (QB, K). It is the same measurement by status alone (reports/returns.md, "No game missed yet"):
+# - Out or Doubtful: the chance a player with that status is back by his team's j-th game after
+#   this week. Before Dec 2026 it was a constant nobody had measured (half of every later week).
+# - A reserve list, a suspension, or not with the team (returns.LIVE_IR): every later week counts
+#   0. The measured return from a reserve list (nothing for four games, then 19% rising to 59%)
+#   is fitted but not used: counting those weeks made the error in his points worse than 0 does
+#   (returns.served_curve). IR, PUP, NFI and suspended counted 0 before Dec 2026 too; NA, DNR
+#   and COV counted half then.
+SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # a reserve list or a suspension: later weeks 0
+LONG_OUT = SEASON_OUT | {"Out", "Doubtful", "NA", "DNR", "COV"}   # ruled out or expected out
+# The curves when there is no model file (the fitted values of Dec 2026, 2020-26 through Week
+# 11, rounded; tests/test_waiver_streams.py holds them to the file). Game 0 is this week.
+DEFAULT_STATUS_CURVES = {
+    "Out": [0.0, 0.24, 0.50, 0.66, 0.79, 0.87, 0.90, 0.93, 0.96],
+    "Doubtful": [0.0, 0.39, 0.62, 0.76, 0.84, 0.90, 0.92, 0.94, 0.96],
+    "IR": [0.0] * 9,
+}
 
 
-def absent_share(status: str | None) -> float:
-    """The share of a later week's value that counts for a player with this injury status and no
-    return timeline: 0 on a reserve list or suspended, half when Out or Doubtful, else all of it.
+def status_class(status: str | None) -> str | None:
+    """Which curve an injury status reads: "IR" (a reserve list, a suspension or not with the
+    team: returns.LIVE_IR, as a state built from Sleeper's status; later weeks 0), "Out",
+    "Doubtful", or None when he isn't ruled out (healthy, Questionable: this week's chance of
+    playing prices those)."""
+    import returns
+    return "IR" if status in returns.LIVE_IR else status if status in ("Out", "Doubtful") else None
+
+
+@lru_cache(maxsize=1)
+def status_curves() -> dict:
+    """{class: [share of game j that counts]} read from the fitted model
+    (data/returns_params.json: returns.status_curve, the served curve); the defaults above
+    without it."""
+    import returns
+    params = returns.load_params()
+    if not params or returns.ROOT_NONE_MISSED not in params.get("cells", {}):
+        return DEFAULT_STATUS_CURVES
+    model = returns.ReturnModel(params)
+    return {c: returns.status_curve(model, c) for c in DEFAULT_STATUS_CURVES}
+
+
+def absent_share(status: str | None, j: int = 1) -> float:
+    """The share of his team's j-th game after this week that counts for a player with this
+    injury status and no return timeline of his own: the measured chance he is back by it (Out:
+    about 24%, 50%, 66%, 79%), and nothing on a reserve list. All of it when he isn't ruled out.
     By status alone, never by whose roster or which slot he is in, so one player has one value."""
-    return 0.0 if status in SEASON_OUT else 0.5 if status in LONG_OUT else 1.0
+    c = status_class(status)
+    if c is None:
+        return 1.0
+    curve = status_curves()[c]
+    return curve[max(0, min(j, len(curve) - 1))]
+
+
+def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = True) -> dict | None:
+    """{week: value} with every week counted by absent_share: this week is game 0 and his team's
+    first game after it game 1 (a bye, None, is not a game). None when the status isn't an
+    absence. this_week=False leaves this week's value alone, for a caller that has already set it
+    (our mean x his chance of playing)."""
+    if status_class(status) is None:
+        return None
+    out, j = {}, 0
+    for w in sorted(weekly):
+        v = weekly[w]
+        if v is not None and w > wk:
+            j += 1
+            v = v * absent_share(status, j)
+        elif v is not None and w == wk and this_week:
+            v = v * absent_share(status, 0)
+        out[w] = v
+    return out
+
+
+def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: float | None = None) -> dict | None:
+    """A rest of season under the no-timeline rule, for a drop and for a target alike; None when
+    the rule doesn't apply (he isn't ruled out, or returns.py gave him a curve of his own:
+    ros["p_back"]). this_week: our mean x his chance of playing."""
+    if not ros.get("weekly") or ros.get("p_back"):
+        return None
+    weekly = absent_weeks({int(w): v for w, v in ros["weekly"].items()}, status, wk)
+    if weekly is None:
+        return None
+    weekly = {w: (None if v is None else round(v, 2)) for w, v in weekly.items()}
+    if this_week is not None and weekly.get(wk) is not None:
+        weekly[wk] = round(this_week, 2)
+    r = ctx.ros(weekly)
+    return {**ros, "value": r["value"], "playoff_avg": r["playoff_avg"], "weekly": weekly,
+            "absent": status_class(status), "before_absent": ros.get("value")}
+
+
+def absent_text(status: str | None) -> str:
+    c = status_curves()[status_class(status)]
+    if not any(c):
+        return f"{status} with no return timeline: his later weeks count 0"
+    return (f"{status} with no return timeline: later weeks count by how soon players with that status are back "
+            f"({round(100 * c[1])}% by the next game, {round(100 * c[3])}% by the third)")
 
 
 def as_drop(ctx: Ctx, p: dict, wk: int) -> dict:
     """One of my players as a drop candidate, valued as the target who would replace him is and as
     trades and bids value him (trades.ros_weekly, lineup_entry), so the two are compared like for
     like: his card's rest of season (Ctx.ros_live, then return timelines), and with no return
-    timeline the no-timeline rule, absent_share, on every week; this week is our mean x his chance
-    of playing. An Out player with no curve counted in full as a drop while trades and bids halved
-    him (code review 30 Nov 2026, TK-1 follow-up). The card itself is not changed: lineup_entry
-    applies the rule to it, and twice would be once too many."""
-    ros = p.get("ros") or {}
+    timeline of his own the no-timeline rule (absent_ros) on every later week; this week is our
+    mean x his chance of playing. An Out player with no curve counted in full as a drop while
+    trades and bids discounted him (code review 30 Nov 2026, TK-1 follow-up). The card itself is
+    not changed: lineup_entry applies the rule to it, and twice would be once too many."""
     status = (p.get("injury") or {}).get("status")
-    share = absent_share(status)
-    if share == 1.0 or not ros.get("weekly") or ros.get("p_back"):
+    this = None if p.get("mean_pts") is None else p["mean_pts"] * p.get("p_play", 1.0)
+    ros = absent_ros(ctx, p.get("ros") or {}, status, wk, this)
+    if ros is None:
         return p
-    weekly = {int(w): (None if v is None else round(v * share, 2)) for w, v in ros["weekly"].items()}
-    if weekly.get(wk) is not None and p.get("mean_pts") is not None:
-        weekly[wk] = round(p["mean_pts"] * p.get("p_play", 1.0), 2)
-    r = ctx.ros(weekly)
-    return {**p, "ros": {**ros, "value": r["value"], "playoff_avg": r["playoff_avg"], "weekly": weekly,
-                         "absent_share": share, "before_absent": ros.get("value")},
-            "flags": list(p.get("flags") or []) + [{
-                "code": "absent", "level": "info",
-                "text": f"{status} with no return timeline: later weeks count "
-                        f"{'half' if share else 'nothing'}"}]}
+    return {**p, "ros": ros,
+            "flags": list(p.get("flags") or []) + [{"code": "absent", "level": "info", "text": absent_text(status)}]}
 
 
 RISING = 1.15            # later weeks this much over the next two: a rising projection ("future")
@@ -487,7 +576,8 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
       have a value for never counts 0 for the rest of the season (a QB on his bye did, and the
       empty QB slot pushed a free-agent QB's bid up to the "need" tier; code review, BM-3). Only a
       player with no value anywhere counts 0.
-    - Absent with no return timeline: absent_share (reserve list 0, Out half), as trades."""
+    - Absent with no return timeline of his own: absent_weeks (the measured return by status), as
+      trades and drops."""
     status = (p.get("injury") or {}).get("status")
     avail = not p.get("bye") and not p.get("on_ir") and not p.get("inactive") \
         and status not in UNAVAILABLE and status != "Doubtful"
@@ -495,14 +585,14 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     rw = {int(w): v for w, v in (ros.get("weekly") or {}).items()}
     tb = byes.get(p.get("team"), set())
     flat = next((v for v in (p.get("mean_pts"), p.get("healthy_pts"), p.get("exp_pts"), ros.get("value")) if v), 0.0)
-    share = 1.0 if ros.get("p_back") else absent_share(status)
     weekly = {}
     for w in range(wk, LAST_REG_WEEK + 1):
         if w == wk:
             weekly[w] = None if p.get("bye") else ((p.get("exp_pts") or 0.0) if avail else 0.0)
             continue
-        v = rw.get(w) if rw else (None if w in tb else flat)
-        weekly[w] = None if v is None else v * share
+        weekly[w] = rw.get(w) if rw else (None if w in tb else flat)
+    if not ros.get("p_back"):
+        weekly = absent_weeks(weekly, status, wk, this_week=False) or weekly
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
 
@@ -1083,7 +1173,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if m:
                 from matrix import scale
                 k = scale(m["base"], m.get("mean", m["healthy"]))
-            new, note = returns_adjust(ret, prof, p["ros"], k, p["name"], wk)
+            this = None if p.get("mean_pts") is None else p["mean_pts"] * p.get("p_play", 1.0)
+            new, note = returns_adjust(ret, prof, p["ros"], k, p["name"], wk, this)
             if note:
                 p["ros"] = new
                 p["flags"].append({"code": "returns", "level": "medium", "text": note})
@@ -1109,8 +1200,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
              "why": f"{p['team']} starts a new QB ({(p.get('qb') or {}).get('starter')}) this week: wait a game to see"}
             for p in my_skill if (p.get("qb") or {}).get("new_qb") and not (p.get("qb") or {}).get("starts")]
     held_ids = {h["player_id"] for h in held}
-    # The ONE place a drop's value is set: as_drop (absent with no return timeline: absent_share,
-    # as trades and bids), for my RB/WR/TE and for the K/DEF a spare is measured against.
+    # The ONE place a drop's value is set: as_drop (absent with no return timeline of his own:
+    # absent_ros, as targets, trades and bids), for my RB/WR/TE and the K/DEF a spare is measured against.
     drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids]
     # A second K or DEF is a spare: worth only what it adds over the one I'd keep
     # (the better rest of season), week by week, so it can go for a player.
@@ -1154,12 +1245,19 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             k = scale(m["base"], m.get("mean", m["healthy"]))
             this = {**(this or {}), "exp_pts": m["value"]}
         # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
+        # Then the absence rule my drops get (as_drop), so the two are compared like for like:
+        # returns.py's curve where it has a state for him, else the no-timeline rule by status
+        # (a Doubtful free agent counted in full against my discounted drop; code review 30 Nov).
         ros = ctx.skill_ros_live(prof, pid, wk)
-        ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk)
+        ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk, m["value"] if m else None)
+        fallback = absent_ros(ctx, ros, sp.get("injury_status"), wk, m["value"] if m else None)
+        if fallback is not None:
+            ros, rnote = fallback, rnote or absent_text(sp.get("injury_status"))
         if own:
             if (ros.get("p_back") or {}).get(PLAYOFF_WEEKS[0], 0.0) < STASH_MIN_PLAYOFF:
                 continue
-            this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
+            if not (m and ros.get("none_missed")):   # m["value"] is already our value x his chance of playing
+                this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
         usage = ctx.skill_ros(prof, wk, 1.0)["value"] if k != 1.0 else ros["value"]
         targets.append((pid, sp, prof, ros, this, rnote, bool(own), m, usage))
     # The whole free-agent pool, compact, for the league-wide QB-change alert (model pops it).
@@ -1299,8 +1397,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             sp=sp, market=market_of(rows[-1]["bid"]),
             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))))
     # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
-    # rows there are follows my cheapest drop (an Out player at half, a reserve-list player on the
-    # bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
+    # rows there are follows my cheapest drop (an Out player on his return curve, a reserve-list
+    # player on the bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
     # 30 Nov 2026: 92 rows where 30 were, the owner's board 6 s slower, and the same on every
     # other team's board with such a player). A longer list is cut down in two steps, each row
     # keeping the last block it got, marked quick: True, unless it goes on to the next:
