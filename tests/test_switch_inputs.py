@@ -8,12 +8,16 @@ news inputs and own_model's teammate line all ask the one table.
 What changes, live boards only: a player Sleeper lists NFI, NA, DNR or COV is ruled out (chance
 of playing 0, was the unknown listing's 0.6), a QB listed that way is skipped as the expected
 starter, and "Suspended" / NFI count for the defense card and the offensive line.
+Two more, for strings no source holds today: a status nobody has listed counts as questionable
+everywhere (the live merge, the QB status groups, the news inputs' "in doubt"), and a healthy
+word from Sleeper ("Note", "Probable", "Active") is no listing (the old merge stored it as one).
 What must not change: anything read from the nflverse reports (None, Questionable, Doubtful,
 Out, Note), so no training row moves. Each of those is checked against a copy of the old rule.
 
 Synthetic data only, no network.
     python -m unittest tests.test_switch_inputs -v
 """
+import inspect
 import itertools
 import re
 import sys
@@ -193,6 +197,20 @@ class LiveMerge(unittest.TestCase):
         M.merge_live_report(report, {"x": {"injury_status": "Out"}, "s1": {"injury_status": None}, "s2": {}},
                             {"s1": "g1", "s2": "g2"})
         self.assertEqual(report, {})
+
+    def test_a_healthy_word_from_sleeper_is_not_a_listing(self):
+        """"Note", "Probable", "Active" and "ACT" are healthy in the table. The old merge stored any
+        string it didn't know as written for a player off the report, which the chance-of-playing
+        table then read as a listing (60%). Sleeper's file holds none of them today."""
+        pp = learned()
+        for st in ("Note", "Probable", "Active", "ACT", "active", "Probable (rest)"):
+            self.assertTrue(AV.is_healthy(st), st)
+            report = M.merge_live_report({}, {"s1": {"injury_status": st}}, {"s1": "g1"})
+            self.assertEqual(report, {}, st)
+            self.assertEqual(pp.p(*report.get("g1", (None, None))), 1.0, st)
+            # and it never lowers or replaces what the report says
+            report = M.merge_live_report({"g1": ("Questionable", LIM)}, {"s1": {"injury_status": st}}, {"s1": "g1"})
+            self.assertEqual(report, {"g1": ("Questionable", LIM)}, st)
 
 
 # ---------------------------------------------------------------------------
@@ -539,6 +557,27 @@ class NewsInputs(unittest.TestCase):
                 self.assertEqual(f["nw_r_clean"], 1.0 if (not old and old_practice(pr) in ("none", "full")) else 0.0,
                                  (st, pr))
 
+    def test_a_string_nobody_listed_is_in_doubt_on_both_paths(self):
+        """The one thing S29 moves. The table's rule: a status nobody has listed is questionable
+        (in doubt, check news). The news inputs used to read it as listed but not in doubt (nw_q 0),
+        from the report index and from this week's row alike; now both say in doubt. The reports
+        hold only blank, Questionable, Doubtful, Out and Note (2020-26), so no training row moves."""
+        row = {"season": 2026, "week": "7", "game_type": "REG", "gsis_id": "g", "report_status": "Day To Day",
+               "practice_status": None}
+        n = NW.News({2026: [row]}, {})
+        self.assertEqual(n.report(2026, 7, "g")[0], "Questionable")
+        index = n.features("g", 2026, 7, miss=2, back=True)                      # read from the report index
+        cur = NW.News({2026: []}, {}).features("g", 2026, 7, miss=2, back=True, cur=("Day To Day", None))
+        for f in (index, cur):
+            self.assertEqual((f["nw_onrep"], f["nw_q"], f["nw_r_q"], f["nw_r_clean"]), (1.0, 1.0, 1.0, 0.0))
+        self.assertEqual({k: v for k, v in index.items()}, {k: v for k, v in cur.items()})
+
+    def test_in_doubt_is_the_tables_answer(self):
+        for st, want in ((None, 0.0), ("Questionable", 1.0), ("Doubtful", 1.0), ("questionable", 1.0),
+                         ("Out", 0.0), ("IR (off report)", 0.0), ("NA", 0.0), ("Note", 0.0), ("Probable", 0.0)):
+            f = NW.News({2026: []}, {}).features("g", 2026, 7, miss=1, back=True, cur=(st, None))
+            self.assertEqual((f["nw_q"], f["nw_r_q"]), (want, want), st)
+
     def test_note_on_this_weeks_row_stays_a_listing(self):
         """4.2, disagreement 8: left as it is until the full check (S35)."""
         f = NW.News({2026: []}, {}).features("g", 2026, 7, cur=("Note", None))
@@ -599,21 +638,43 @@ class NoCopies(unittest.TestCase):
             self.assertRegex(src, r"(?m)^import status as AV\b", name)
             self.assertNotRegex(src, r"(?m)^\s*(import status\s*$|from status import)", name)
 
-    def test_no_status_strings_are_written_out_where_the_table_is_asked(self):
-        """The literal lists the rows replaced must not come back."""
-        gone = {
-            "features.py": ['("Out", "IR", "PUP", "Sus", "Suspended")', '"did not" in'],
-            "matrix.py": ['in ("Out", "Doubtful")', "sleeper_status", ") < 0.5:"],
-            "qb_context.py": ["def sleeper_status", "SEVERITY = {"],
-            "qb_avail.py": ['"did not" in', '== "Questionable"'],
-            "qb_proj.py": ['== "Questionable"'],
-            "news.py": ['"did not" in', 'startswith("IR")', '== "Note"'],
-            "own_model.py": ['m.get("p_play"), 1.0) >= 0.5', 'o.get("p_play"), 1.0) < 0.5'],
-        }
-        for name, texts in gone.items():
-            src = (ROOT / "scripts" / name).read_text()
-            for t in texts:
-                self.assertFalse(t in src, f"{name} still has: {t}")
+    def test_the_deleted_copies_are_not_importable(self):
+        for mod, names in ((F, ("SOFT",)), (Q, ("SEVERITY", "sleeper_status")), (QA, ("SOFT_OUT", "practice_group")),
+                           (NW, ("_prac",)), (DA, ("OUT_STATUSES", "SLEEPER_OUT")), (DC, ("OUT_STATUSES", "SLEEPER_OUT"))):
+            for name in names:
+                self.assertFalse(hasattr(mod, name), f"{mod.__name__}.{name} is back: ask status.py (AV) instead")
+
+    def test_the_switched_functions_ask_the_table(self):
+        """Each function a row switched, by its own source (never the whole file, so an unrelated
+        edit elsewhere in the module can't trip this): it calls the table, and the line of code it
+        used to carry is not there again. The behaviour is tested above; this names the place."""
+        switched = (
+            # function, the AV call it makes, text of the old rule
+            (F.PlayProbability.key, "AV.practice(", ('"did not"',)),
+            (F.PlayProbability.p, "AV.is_out_now(", ('in ("Out", "IR"',)),
+            (M.merge_live_report, "AV.merge(", ("SEVERITY[", '"PUP": "Out"')),
+            (M.vacated, "AV.expected_out(", ('in ("Out", "Doubtful")',)),
+            (M.rows_out_now, "AV.out_now(", ("< 0.5", ">= 0.5")),
+            (Q.QBContext._expected_starter, "AV.expected_out(", ("SOFT_OUT",)),
+            (Q.apply_live_status, "AV.severity(", ("SEVERITY[",)),
+            (QA.Avail.roles, "AV.expected_out(", ("SOFT_OUT",)),
+            (QA.Avail.key, "AV.practice(", ('== "Questionable"', '"did not"')),
+            (QP.QBProjector._status_group, "AV.is_questionable(", ('== "Questionable"',)),
+            (NW.News.__init__, "AV.report_status(", ('== "Note"',)),
+            (NW.News.features, "AV.is_out_now(", ('startswith("IR")', 'in ("Questionable", "Doubtful")')),
+            (NW._in_doubt, "AV.category(", ()),
+            (DA.Absences.state, "AV.expected_out(", ("in OUT_STATUSES", "SLEEPER_OUT")),
+            (DC.History.ol_out, "AV.expected_out(", ("in OUT_STATUSES", "in SLEEPER_OUT")),
+            (OM.add_fields, "AV.OUT_NOW_P", ('"p_play"), 1.0) < 0.5', '"p_play"), 1.0) >= 0.5')),
+        )
+        for fn, asks, old_rule in switched:
+            src = inspect.getsource(fn)
+            where = f"{fn.__module__}.{fn.__qualname__}"
+            self.assertIn(asks, src, f"{where} no longer asks the status table ({asks}...)")
+            for text in old_rule:
+                self.assertNotIn(text, src, f"{where} writes its own status rule again ({text}): ask status.py (AV)")
+        # week_rows sets rule 3's set with the one function (its two loops are gone)
+        self.assertIn("d.out_now = rows_out_now(", inspect.getsource(M.week_rows))
 
 
 if __name__ == "__main__":

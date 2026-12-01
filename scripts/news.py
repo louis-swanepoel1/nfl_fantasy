@@ -57,6 +57,12 @@ def inputs(f: dict, back: bool, level: float) -> dict:
     return {"nw_r_inj": inj, "nw_r_inj_shr": inj * float(level or 0.0)}
 
 
+def _in_doubt(st) -> bool:
+    """Listed Questionable or Doubtful, by the status table: a string nobody has listed counts as
+    questionable there, so it does here too, in the report index and on this week's row alike."""
+    return st is not None and AV.category(st) in (AV.QUESTIONABLE, AV.DOUBTFUL)
+
+
 class News:
     """reports: {season: injury-report rows}; rosters: {season: weekly roster rows} (either may be
     missing a season: its fields are then 0)."""
@@ -143,14 +149,14 @@ class News:
         if rep:
             st, pr, _inj = rep
             out["nw_onrep"] = 1.0 if (st or pr != "none") else 0.0
-            out["nw_q"] = 1.0 if st in ("Questionable", "Doubtful") else 0.0
+            out["nw_q"] = 1.0 if _in_doubt(st) else 0.0
             out["nw_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
             out["nw_full"] = 1.0 if (pr == "full" and out["nw_onrep"]) else 0.0
         if not back:
             return out
         st = rep[0] if rep else None
         pr = rep[1] if rep else "none"
-        out["nw_r_q"] = 1.0 if st in ("Questionable", "Doubtful") else 0.0
+        out["nw_r_q"] = 1.0 if _in_doubt(st) else 0.0
         out["nw_r_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
         out["nw_r_clean"] = 1.0 if (not st and pr in ("none", "full")) else 0.0
         out["nw_r_long"] = 1.0 if miss >= 4 else 0.0

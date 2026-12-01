@@ -408,7 +408,8 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
     inactives reach Sleeper first, so Sleeper's status counts for anyone the report doesn't list,
     or when it's more serious (Questionable on Friday, Out on Sunday). The practice status is kept.
     Stored in the report's terms (status.py): every status that rules him out this week (IR, PUP,
-    NFI, suspended, COV, NA, DNR) is "Out", and a string nobody has listed is "Questionable"."""
+    NFI, suspended, COV, NA, DNR) is "Out", a string nobody has listed is "Questionable", and a
+    healthy word ("Active", "Probable", "Note") is no listing: it adds nothing."""
     for sid, sp in sleeper_players.items():
         g = id_map.get(sid)
         if not g:
