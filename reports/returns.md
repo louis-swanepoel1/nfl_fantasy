@@ -889,7 +889,7 @@ Brenton Strange (TE, mine, on the bench):
 | Royals (WR) | | ankle | 0% (unchanged) | 0 |
 | Deshaun Watson (QB) | | knee | 0% (unchanged) | 0 |
 
-- **Build time** (owner's board, fast build): 116.0 s → 116.2 s, and 117.2 s → 118.5 s in a second pair; 114.9 s for the final version. That is within run-to-run noise.
+- **Build time** (owner's board, fast build, before → after, three pairs): 116.0 → 116.2 s, 117.2 → 118.5 s, and 129.0 → 117.1 s with the final code. That is within run-to-run noise. The hook builds one `Returns` and asks it only for Out or Doubtful rows.
 
 ### Tests and mutation check
 
