@@ -2,7 +2,7 @@ name: Build board and deploy Pages
 
 on:
   schedule:
-    # All times UTC (cron days are UTC days). US daylight time has ended, so ET + 5h.
+    # All times UTC (cron days are UTC days). ET + 5h in US standard time (EDT copies below).
     # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST).
     #
     # Regular builds (minute 10), where news lands rather than every 3 hours, to fit the
@@ -24,12 +24,24 @@ on:
     #   Sun night 01:20 Mon          inactives 23:50         crons 23:58, 00:08 ... 00:53
     #   Mon / Thu night 01:15        inactives 23:45         crons 23:53, 00:08 ... 00:53
     #   2026 specials: Sat 19 Dec (22:00, 01:20) and Fri 25 Dec (18:00, 21:30, 01:15)
+    # US daylight time (EDT, ET + 4h: Weeks 1-9, Sep to the first Sunday of Nov) puts every
+    # kickoff an hour earlier in UTC, so each weekly window also has an EDT copy one hour
+    # earlier, limited to months 9-11 (no yearly edit: the season always starts in Sep and
+    # daylight time always ends in early Nov; the gate stops the copy that doesn't fit). A
+    # time both copies share is listed once.
+    #   EDT Sun early 17:00          inactives 15:30         crons 15:38 ... 16:38
+    #   EDT Sun late 20:05 and 20:25 inactives 18:35, 18:55  crons 19:08 ... 20:08 (shared)
+    #   EDT Sun night 00:20 Mon      inactives 22:50         crons 22:58, 23:08 ... 23:58 (shared)
+    #   EDT Mon / Thu night 00:15    inactives 22:45         crons 22:53, 23:08 ... 23:53 (shared)
     # A week: 19 regular builds (~7 billed minutes each, plus ~2 wrap rebuilds of ~20) and
-    # 5 windows (~8 for the build + ~4 gate stops): ~250 minutes if every cron ran (~1,080 a
-    # month, against ~1,900 for the old 44 builds), leaving ~900 for pushes and pull requests.
+    # 5 windows (~8 for the build + ~1 per gate stop; 25 window crons a week in Dec-Aug, 47
+    # in Sep-Nov with the EDT copies): ~250 minutes if every cron ran (~1,080 a month; ~272
+    # and ~1,180 in Sep-Nov), against ~1,900 for the old 44 builds, leaving ~800-900 for
+    # pushes and pull requests (each also runs the numpy test job, ~3 minutes; the ~10-minute
+    # live-data tests run only on pull requests and manual runs, no longer on pushes).
     # Every league member's board (after the owner's, capped at 600 s) only on the 04:10 builds
     # and Wednesday's 16:10: 8 a week, at most ~10 more minutes each (~3.5 min locally for 11
-    # teams): up to ~345 a month, ~1,425 in all, so the owner's builds never compete for minutes.
+    # teams): up to ~345 a month, ~1,425 in all (~1,525 Sep-Nov), so the owner's builds never compete for minutes.
     - cron: "10 4 * * *"
     - cron: "10 16 * * 1,2,4,5,6"
     - cron: "10 16 * * 3"          # Wednesday's main waiver run: also every league member's board
@@ -52,6 +64,14 @@ on:
     - cron: "8 21 25 12 *"
     - cron: "53 23 25 12 *"
     - cron: "8,23,38,53 0 26 12 *"
+    # EDT copies of the weekly windows (months 9-11)
+    - cron: "38,53 15 * 9-11 0"
+    - cron: "8,23,38 16 * 9-11 0"
+    - cron: "8,23,38,53 19 * 9-11 0"
+    - cron: "58 22 * 9-11 0"
+    - cron: "8,23,38,53 23 * 9-11 0"
+    - cron: "53 22 * 9-11 1,4"
+    - cron: "8,23,38 23 * 9-11 1,4"
   push:
     branches: [main]
   pull_request:
@@ -78,6 +98,21 @@ permissions:
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  # The offline test modules, written once: the deploy gate (build job, no numpy) and the
+  # numpy job run this same list.
+  OFFLINE_TESTS: >-
+    tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef
+    tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state
+    tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate
+    tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol
+    tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions
+    tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model
+    tests.test_team_news tests.test_future tests.test_def_rates tests.test_news tests.test_league_boards
+    tests.test_news_text tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
+    tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
+    tests.test_cards_absence tests.test_auto_sub tests.test_hurt_last_game tests.test_ci_gate
 
 jobs:
   # Team-news crons only (minute other than 10): build only inside a window that no other
@@ -120,9 +155,10 @@ jobs:
         with:
           node-version: "20"
 
-      # 1. Rules against a synthetic league: no network, must pass.
+      # 1. Rules against a synthetic league: no network, must pass. (No numpy here: the
+      #    numpy-only tests run in the numpy-tests job on pull requests and pushes.)
       - name: Offline tests (gate)
-        run: python -m unittest tests.test_offline tests.test_matrix tests.test_wrap tests.test_stats tests.test_kdef tests.test_script_adj tests.test_sim tests.test_qb_context tests.test_ledger tests.test_team_state tests.test_league_sim tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_calibrate tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_qb_quality tests.test_online tests.test_trades tests.test_suggestions tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_own_model tests.test_team_news tests.test_future tests.test_def_rates tests.test_news tests.test_league_boards tests.test_news_text tests.test_later_weeks tests.test_waiver_streams tests.test_lineup tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views tests.test_cards_absence tests.test_auto_sub tests.test_hurt_last_game -v
+        run: python -m unittest $OFFLINE_TESTS -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
         uses: actions/cache@v4
@@ -170,17 +206,7 @@ jobs:
           REQUIRE_BROWSER: "1"
         run: python -m unittest tests.test_page -v
 
-      # 4. Live-data checks (Week 11 replay, waivers). Real data changes week to
-      #    week, so these warn without blocking the deploy. They take ~10 minutes,
-      #    so they run on pull requests and manual runs, not every scheduled build
-      #    (private repos get 2,000 free Actions minutes a month).
-      - name: Live-data tests (warn only)
-        if: github.event_name != 'schedule'
-        continue-on-error: true
-        timeout-minutes: 30
-        run: python -m unittest tests.test_week11 tests.test_waivers -v
-
-      # 5. Prediction ledger: freeze what we published before each kickoff, on the
+      # 4. Prediction ledger: freeze what we published before each kickoff, on the
       #    "ledger" branch (not main, so no extra deploys). Graded in the weekly wrap,
       #    which also logs champion/challenger decisions there (challenger_log.json).
       - name: Record predictions in the ledger
@@ -218,3 +244,58 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # 5. Live-data checks (Week 11 replay, waivers), off the deploy path: they need the build
+  #    (its data cache) but deploy doesn't wait for them. Real data changes week to week, so
+  #    they warn only. They take ~10 minutes, so they run on pull requests and manual runs
+  #    that aren't the team-news fallback: never on a schedule or a push.
+  live-tests:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.fallback)) }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the build's data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Live-data tests (warn only)
+        run: python -m unittest tests.test_week11 tests.test_waivers -v
+
+  # Pull requests and pushes only (never a scheduled or team-news run): the same offline
+  # modules with numpy installed, so the tests that skip without it (leakage and
+  # point-in-time guards, research-harness parity) run somewhere. Any skip for a missing
+  # numpy fails this job. Nothing waits for it: the deploy path stays standard library only.
+  numpy-tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install numpy (tests only)
+        run: python -m pip install --quiet numpy
+      - name: Offline tests with numpy (a numpy skip fails)
+        run: |
+          python - <<'EOF'
+          import os, sys, unittest
+          suite = unittest.defaultTestLoader.loadTestsFromNames(os.environ["OFFLINE_TESTS"].split())
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          missing = [f"{t}: {why}" for t, why in result.skipped if "numpy" in why.lower()]
+          for m in missing:
+              print(f"::error::skipped without numpy: {m}")
+          sys.exit(0 if result.wasSuccessful() and not missing else 1)
+          EOF
