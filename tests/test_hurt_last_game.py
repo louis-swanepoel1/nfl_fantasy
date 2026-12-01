@@ -64,6 +64,15 @@ def _params(hurt=True, served=SERVED):
     return out
 
 
+def _two_status_params():
+    """_params with a Doubtful cell of its own: back sooner than Out in the games after."""
+    p = _params()
+    cells = dict(p["cells"])
+    out = cells["Out|0"]
+    cells["Doubtful|0"] = {"p": [0.0, 0.6, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0, 1.0], "n": list(out["n"])}
+    return {**p, "cells": cells}
+
+
 def _ctx(injuries=(), now=EARLY):
     """Going into Week 6: A (the lead back) played Week 5; the Week 6 report is whatever `injuries` says."""
     usage = {k: {w: v for w, v in u.items() if w < 6} for k, u in USAGE.items()}
@@ -271,9 +280,13 @@ class TestServedTable(unittest.TestCase):
         one = R.HurtServed({"week": {"other": True, "body": {"knee": {"served": True}},
                                      "pos": {"TE": {"served": False}, "WR": {"served": True}}}, "later": {"body": []}})
         self.assertEqual((one.week("TE", "knee"), one.week("WR", "knee")), (False, True))
-        # No table: the later-weeks set of an older file, and no this-week chance.
+        # A group the table has no row for takes every injury's verdict, whichever way it went.
+        no_other = R.HurtServed({**SERVED, "week": {**SERVED["week"], "other": False}})
+        self.assertEqual((no_other.week("RB", "unknown"), no_other.week("RB", "knee")), (False, True))
+        # No table: the later-weeks set of an older file, and no this-week chance for anyone.
         none = R.HurtServed(None)
         self.assertEqual((none.week("TE", "concussion"), none.later("concussion"), none.later("knee")), (False, True, False))
+        self.assertFalse(any(none.week(pos, body) for pos in ("QB", "RB", "WR", "TE") for body in ("knee", "unknown")))
         # Widening the later set is a change to the file alone.
         wide = R.HurtServed({**SERVED, "later": {"body": ["concussion", "knee"]}})
         self.assertEqual(wide.flags("TE", "knee"), {"week": True, "later": True})
@@ -289,9 +302,23 @@ class TestServedTable(unittest.TestCase):
         self.assertEqual(only, [0.5, 0.5, 0.5, 0.75, 1.0, 1.0, 1.0, 1.0, 1.0])
         self.assertEqual(only, R.week_only_curve(FAMILY[0], TODAY))
         self.assertEqual(only[3:], TODAY[3:])                                  # today's curve from where it is higher
-        # A left-over Doubtful keeps the Doubtful curve for those weeks.
-        dbt = R.served_curve(model, {**st, "live_status": "Doubtful", "hurt_served": {"week": True, "later": False}})
-        self.assertEqual(dbt, R.week_only_curve(FAMILY[0], model.curve({**st, "status": "Doubtful"})))
+        # A left-over Doubtful keeps the Doubtful curve for those weeks (cells of its own here: the
+        # fixture rows have none, so Doubtful and Out would read the same pooled cell).
+        two = R.ReturnModel(_two_status_params())
+        out_c, dbt_c = two.curve({**st, "status": "Out"}), two.curve({**st, "status": "Doubtful"})
+        self.assertNotEqual(out_c, dbt_c)
+        week = {"week": True, "later": False}
+        self.assertEqual(R.served_curve(two, {**st, "live_status": "Doubtful", "hurt_served": week}),
+                         R.week_only_curve(two.curve(st)[0], dbt_c))
+        self.assertEqual(R.served_curve(two, {**st, "live_status": "Out", "hurt_served": week}),
+                         R.week_only_curve(two.curve(st)[0], out_c))
+        # The fallback by status (a QB): the same, on the curve by status alone.
+        ret = R.Returns(_ctx(), _two_status_params(), {})
+        for status in ("Out", "Doubtful"):
+            self.assertEqual(ret.hurt_curve("A", TEAM, "QB", "Knee", status=status),
+                             R.week_only_curve(two.curve({**st, "pos": "QB"})[0], R.status_curve(two, status)), status)
+        self.assertNotEqual(ret.hurt_curve("A", TEAM, "QB", "Knee", status="Out"),
+                            ret.hurt_curve("A", TEAM, "QB", "Knee", status="Doubtful"))
 
     def test_the_chance_of_being_back_never_falls(self):
         """Whatever the two fitted curves say, on every card: game by game and week by week."""

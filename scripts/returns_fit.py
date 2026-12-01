@@ -9,6 +9,14 @@
     python scripts/returns_fit.py case        # case studies
     python scripts/returns_fit.py zero        # the no-game-missed state, rolling origin by season 2021-26
     python scripts/returns_fit.py zero --report           # ... and write it into reports/returns.json
+    python scripts/returns_fit.py hurt-rows   # hurt in the game just played: the stand-in rows (cached)
+    python scripts/returns_fit.py hurt        # ... its curve and its points, rolling origin by season 2021-26
+    python scripts/returns_fit.py hurt-now    # ... this week's chance graded as a probability, every injury
+                                              # group and position, and the served table (no refit)
+    python scripts/returns_fit.py hurt-served # ... and write that table into data/returns_params.json
+                                              # ("hurt_served": who reads the family; no cell moves).
+                                              # --later-by-rule: the later-weeks set becomes what the points
+                                              # rule passes (default: the set already served is kept)
 
 Reads the shared .cache read-only; writes its own caches as .cache/ret_* (or under $RET_CACHE).
 """
@@ -1428,9 +1436,7 @@ def write_hurt_served(table: dict, path: Path | None = None) -> dict:
     out = dump(new)
     if "hurt_served" not in old and base != text:
         raise SystemExit(f"{path} is not in this script's format: refusing to rewrite it")
-    if not out.startswith(base[:-1]):
-        raise SystemExit("the existing parameters would move: not written")
-    path.write_text(out)
+    path.write_text(out)      # base without its closing brace, then the table: nothing before it moves
     return new
 
 

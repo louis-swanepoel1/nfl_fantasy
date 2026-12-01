@@ -193,6 +193,12 @@ class TestMatrixHook(unittest.TestCase):
         rows = self.rows("Questionable")
         self.assertEqual(self.hook(rows, self.players(status="Questionable")), 0)
         self.assertEqual(rows, self.rows("Questionable"))
+        # The row's own status decides (the one the lineup reads): a row that is not Out or Doubtful
+        # never moves, whatever a status handed in beside it says.
+        for pos in ("RB", "QB"):
+            rows = self.rows("Questionable", pos)
+            self.assertEqual(self.hook(rows, self.players(status="Out", pos=pos)), 0, pos)
+            self.assertEqual(rows, self.rows("Questionable", pos))
         with mock.patch.object(R, "load_params", return_value=None):       # no parameters: as before
             rows = self.rows()
             self.assertEqual(M.hurt_this_week(_ctx(), rows, self.players()), 0)
@@ -267,6 +273,52 @@ class TestOneChancePerGame(unittest.TestCase):
         new, note = waivers.returns_adjust(_ret(), _prof(), self.ros, 1.0, "A", 6, this_week=0.0, p_now=0.0)
         self.assertEqual((new["p_back"][6], new["hurt"]["now"]), (0.0, "Out"))
         self.assertIn("Week 6 counts him as Out", note)
+
+
+class TestFallbackWiring(unittest.TestCase):
+    """waivers.priced_ros for a player with no state of his own (a QB): what it hands the one curve
+    function (returns.Returns.hurt_curve), and what this week counts when our model has no number."""
+
+    RAW = {"value": 10.0, "playoff_avg": 10.0, "byes": [], "weekly": {12: 10.0, 13: 10.0, 14: 10.0, 15: 10.0}}
+    SP = {"position": "QB", "team": "AAA", "full_name": "Signal Caller", "gsis_id": "Q"}
+
+    def priced(self, this, status="Out", curve=(0.4, 0.4, 0.5, 0.7)):
+        ctx = mock.Mock()
+        ctx.live_values.return_value = (this, None, None)
+        ctx.cur.gsis_for.return_value = "Q"
+        ctx.ros = lambda weekly: {"value": 1.0, "playoff_avg": 1.0, "byes": []}
+        ret = mock.Mock(played_now=set())
+        ret.hurt_curve.return_value = list(curve)
+        ret.hurt_served.return_value = {"week": True, "later": False}
+        ret.games.return_value = [{"week": 11}]
+        with mock.patch.object(waivers.Ctx, "ros", lambda self, weekly: {"value": 1.0, "playoff_avg": 1.0, "byes": []}):
+            out = waivers.priced_ros(ctx, ret, "q", self.SP, self.RAW, 12, status, "Knee")
+        return out, ret
+
+    def test_the_status_and_the_hooked_chance_reach_the_curve(self):
+        hooked = {"healthy": 20.0, "mean": 20.0, "p_play": 0.2, "p_basis": "hurt", "value": 4.0, "base": 20.0}
+        out, ret = self.priced(hooked, "Doubtful", curve=(0.2, 0.39, 0.62, 0.76))
+        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Doubtful", 0.2)
+        self.assertEqual((out["weekly"][12], out["p_back"][12]), (4.0, 0.2))        # our mean x the hooked chance
+        self.assertIn("about 1 in 5 play Week 12. Later weeks are counted cautiously", out["absence_rule"]["note"])
+        # Not hooked (the matrix left his chance alone): no chance handed on, and the status wording.
+        plain = {**hooked, "p_play": 0.0, "value": 0.0, "p_basis": None}
+        out, ret = self.priced(plain)
+        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None)
+        self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
+        self.assertIn("Week 12 counts him as Out", out["absence_rule"]["note"])
+
+    def test_no_number_from_our_model_is_not_a_hooked_chance(self):
+        """No matrix value for him: the hook never saw him, so this week is today's reading (0 for
+        an Out), not the curve's game 0. One place only turns the family's game 0 into this week."""
+        out, ret = self.priced(None)
+        self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
+        self.assertEqual(out["absence_rule"]["hurt"]["now"], "Out")
+        self.assertIn("Week 12 counts him as Out until that report rules on him", out["absence_rule"]["note"])
+        self.assertEqual(out["weekly"][13], 4.0)                                   # later weeks: the curve
+        self.assertEqual(waivers.unhooked_week(self.RAW, "Out", 12), 0.0)
+        self.assertIsNone(waivers.unhooked_week({"weekly": {12: None}}, "Out", 12))   # a bye: no game
+        self.assertEqual(waivers.unhooked_week(self.RAW, None, 12), 10.0)          # not ruled out: in full
 
 
 class TestOnTheBoard(unittest.TestCase):
