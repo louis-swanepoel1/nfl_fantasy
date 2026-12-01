@@ -24,8 +24,10 @@ Structure, per position (QB, RB, WR, TE, K, DEF each fitted on its own rows):
        moves volume to those left; a starter coming back takes it back.
   2. Ridge regression on standardised inputs (the data policy's ramp weights, only
      games the player played), as matrix.fit.
-  3. The median: an offset per projection bin from training rows of this season and
-     last (MAE is minimised by the median; fantasy points are skewed).
+  3. The median: an offset from training rows of this season and last (MAE is minimised
+     by the median; fantasy points are skewed): each projection bin's median offset at the
+     bin's centre, joined by straight lines and never falling (CALIB_MODE "interp"), so a
+     higher raw value never ends below a lower one.
   4. QB: a QB who isn't the expected starter gets his backup share (qb_proj.own_value).
 
 Value = chance of playing x (ridge + median offset). Every input's points are shown.
@@ -154,8 +156,10 @@ CALIB_MIN = 30
 #               on block medians, blocks of CALIB_ISO_BLOCK rows or more), joined by straight lines.
 # Every mode but "step" is non-decreasing in the ridge value: a higher raw value never ends lower.
 # Outside the first and last knot the offset is held flat (slope 1).
+# Adopted 1 Dec 2026: "interp", on the sound path at every calibrated position (pooled +0.07%,
+# z 1.9; reversals 7,459 -> 84 over 2021-26). Isotonic was worse (-0.17%, z -2.4) and dropped.
 CALIB_MODES = ("step", "interp", "isotonic")
-CALIB_MODE = "step"
+CALIB_MODE = "interp"
 CALIB_ISO_BLOCK = CALIB_MIN    # rows in each starting block of the isotonic mode
 
 # History constants

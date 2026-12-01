@@ -8,6 +8,7 @@ import copy
 import math
 import json
 import random
+import statistics
 import sys
 import tempfile
 import unittest
@@ -685,9 +686,10 @@ class Median(unittest.TestCase):
             under = sum(r["actual"] < om.predict(r)[0] for r in k) / len(k)
             self.assertGreater(under, 0.35, pos)
             self.assertLess(under, 0.65, pos)
-            self.assertTrue(om.model(pos)["offsets"], pos)
+            self.assertTrue(om.model(pos)["calib"]["knots" if OM.CALIB_MODE != "step" else "offsets"], pos)
         self.assertNotIn("K", OM.CALIB_POS)
         self.assertEqual(om.model("K")["offsets"], {})
+        self.assertNotIn("calib", om.model("K"))
 
     def test_mean_value_removes_only_the_offset(self):
         rows = synth()
@@ -1161,7 +1163,8 @@ class BackupQBMean(unittest.TestCase):
         rows = synth()
         om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
         r = dict(next(r for r in rows if r["pos"] == "QB"), season=2025, week=8, qb_start=0.0, qb_own=1.7)
-        om.model("QB")["offsets"] = {b: -4.0 for b in range(10)}   # a large offset, as live QB bins have
+        om.model("QB")["calib"] = {"mode": "step"}               # a large offset, as live QB bins have
+        om.model("QB")["offsets"] = {b: -4.0 for b in range(10)}
         v, contrib = om.predict(r)
         self.assertEqual(v, 1.7)
         self.assertIn("calib", [c["factor"] for c in contrib])
@@ -1195,6 +1198,34 @@ class Calibration(unittest.TestCase):
                 for v0, v1, a, b in zip(grid, grid[1:], out, out[1:]):
                     self.assertGreaterEqual(b, a - 1e-9, f"{mode} seed {seed}: {v0:.3f}->{a:.3f}, {v1:.3f}->{b:.3f}")
 
+    def test_live_calibration_never_reverses(self):
+        """The adopted rule (1 Dec 2026, reports/research_offsets.md): the live model's calibration
+        is monotone, so a higher ridge value is never published below a lower one."""
+        self.assertNotEqual(OM.CALIB_MODE, "step")
+        rows = synth(seasons=(2023, 2024, 2025), seed=11)
+        om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 6], 2025)
+        for pos in OM.CALIB_POS:
+            m = om.model(pos)
+            grid = [i / 20 for i in range(0, 700)]
+            out = [max(v + OM.calib_offset(m, v), 0.0) for v in grid]
+            self.assertTrue(all(b >= a - 1e-9 for a, b in zip(out, out[1:])), pos)
+
+    def test_pool_adjacent_violators(self):
+        """Medians 1, 5, 3, 7: the 5 and 3 blocks pool (median of their rows), the rest stay."""
+        blocks = [[[1.0], [1.0]], [[2.0, 2.1], [5.0, 5.0]], [[3.0, 3.1], [2.0, 3.0]], [[4.0], [7.0]]]
+        out = OM._pav_median(blocks)
+        self.assertEqual([statistics.median(b[1]) for b in out], [1.0, 4.0, 7.0])
+        ks = OM._knots(out)
+        self.assertEqual([k[1] for k in ks], [1.0, 4.0, 7.0])
+        # the random samples do produce falling bins before pooling (so the monotone test bites)
+        falls = 0
+        for seed in range(40):
+            vals, acts = self.sample(seed, random.Random(seed).randint(40, 900))
+            st = OM.calib_fit(vals, acts, "step")["offsets"]
+            ys = [(b, OM.CALIB_EDGES[b - 1] if b else 0.0) for b in sorted(st)]
+            falls += any(st[b1] - st[b0] < -(e1 - e0) for (b0, e0), (b1, e1) in zip(ys, ys[1:]))
+        self.assertGreater(falls, 0)
+
     def test_step_mode_can_reverse(self):
         """The reason for the monotone modes: a falling offset at a bin edge reverses two players."""
         m = {"offsets": {3: 1.0, 4: -0.5}}   # bins 7-9 and 9-12
@@ -1206,7 +1237,6 @@ class Calibration(unittest.TestCase):
         res = {}
         for v, a in zip(vals, acts):
             res.setdefault(OM.calib_bin(v), []).append(a - v)
-        import statistics
         self.assertEqual(cal["offsets"], {b: statistics.median(x) for b, x in res.items() if len(x) >= OM.CALIB_MIN})
         for v in (0.5, 4.0, 8.99, 9.0, 30.0):
             self.assertEqual(OM.calib_value(cal, v), v + cal["offsets"].get(OM.calib_bin(v), 0.0))

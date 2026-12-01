@@ -141,7 +141,7 @@ def control_zero(lab) -> bool:
 # ---------------------------------------------------------------------------
 # Live replay: the stdlib model (own_model.OwnModels) on the latest cached week's live rows
 # ---------------------------------------------------------------------------
-def live_replay(lab, log=print, top=30) -> dict:
+def live_replay(train_rows, log=print, top=30) -> dict:
     week = max((w for w in range(2, 19) if (CACHE / f"matrix_rows_{P.CURRENT}_{w:02d}.json").exists()), default=None)
     if week is None:
         return {}
@@ -152,7 +152,7 @@ def live_replay(lab, log=print, top=30) -> dict:
         for k in [k for k in r if k.startswith("om_")]:
             del r[k]
     OM.add_fields(rows, hist, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
-    train = [r for r in lab.R.rows if r["season"] < P.CURRENT or r["week"] < week]
+    train = [r for r in train_rows if r["season"] < P.CURRENT or r["week"] < week]
     import matrix as M
     M.use_numpy()
     out, vals = {}, {}
@@ -169,13 +169,16 @@ def live_replay(lab, log=print, top=30) -> dict:
                 if v is None:
                     continue
                 raw = om.mean_value(r)
-                vals[mode][i] = (v, raw, contrib)
+                # the model the row ran on (with or without the dated expert ranks): order is compared
+                # only within one model, and a backup QB's share replaces the model's value
+                grp = (id(om.model_for(r)), any(c["factor"] == "qb_backup" for c in contrib))
+                vals[mode][i] = (v, raw, contrib, grp)
             log(f"live replay week {week}: {mode} {len(vals[mode])} rows")
     finally:
         OM.CALIB_MODE = saved
     for mode in MODES:
         moved = []
-        for i, (v, raw, contrib) in vals[mode].items():
+        for i, (v, raw, contrib, _) in vals[mode].items():
             if i not in vals["step"]:
                 continue
             v0 = vals["step"][i][0]
@@ -191,14 +194,22 @@ def live_replay(lab, log=print, top=30) -> dict:
         # reversals in the live week (by position, among players with p_play > 0)
         rv = {}
         for p in POS:
-            ix = [i for i in vals[mode] if rows[i]["pos"] == p and i in vals["step"]]
-            raw = np.array([vals["step"][i][1] for i in ix])
+            groups = defaultdict(list)
+            for i in vals[mode]:
+                if rows[i]["pos"] == p and i in vals["step"] and not vals[mode][i][3][1]:
+                    groups[vals["step"][i][3][0]].append(i)
             for lab_, src in (("step", vals["step"]), (mode, vals[mode])):
-                c = np.array([src[i][0] for i in ix])
-                if len(ix) > 1:
+                n = 0
+                for ix in groups.values():
+                    if len(ix) < 2:
+                        continue
+                    raw = np.array([vals["step"][i][1] for i in ix])
+                    c = np.array([src[i][0] for i in ix])
                     dr, dc = raw[:, None] - raw[None, :], c[:, None] - c[None, :]
-                    rv.setdefault(p, {})[lab_] = int(((dr < 0) & (dc > 0)).sum())
-        out[mode] = {"week": week, "rows": len(moved), "mean_abs_change": round(float(np.abs(ch).mean()), 3) if len(ch) else 0,
+                    n += int(((dr < 0) & (dc > 0)).sum())
+                rv.setdefault(p, {})[lab_] = n
+        out[mode] = {"week": week, "rows": len(moved),
+                     "rows_with_ranks": sum(1 for r in rows if r.get("pos") in OM.SKILL and r.get("ecr_wk_l") is not None), "mean_abs_change": round(float(np.abs(ch).mean()), 3) if len(ch) else 0,
                      "max_abs_change": round(float(np.abs(ch).max()), 3) if len(ch) else 0,
                      "top": moved[:top], "reversals": rv}
     return out
@@ -226,9 +237,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true", help="rows rebuilt from raw data, every view, live replay")
     ap.add_argument("--rows", default=None, help="full check: where to keep the rebuilt rows")
+    ap.add_argument("--live-only", action="store_true", help="re-run only the live replay into the JSON")
     a = ap.parse_args()
+    if a.live_only:
+        res = json.loads(OUT.read_text())
+        res["live_replay"] = live_replay(E.augmented_rows(), print)
+        OUT.write_text(json.dumps(E._clean(res), indent=1, default=str))
+        return
     t0 = time.time()
     log = lambda *x: print(*x, flush=True)  # noqa: E731
+    OM.CALIB_MODE = "step"     # the control is the step offsets (the live default before 1 Dec 2026)
     import own_model_exp2 as X2
     if a.full:
         path = Path(a.rows) if a.rows else CACHE / "research_offsets_rows.json.gz"
@@ -268,7 +286,7 @@ def main():
         log(f"{m}: " + " | ".join(f"{p} {100 * (d['pooled']['pct'] or 0):+.2f}% z {d['pooled']['z']}"
                                   f"{' ADOPT(' + str(d['path']) + ')' if d['adopt'] else ''}" for p, d in sc.items()))
     if a.full:
-        res["live_replay"] = live_replay(lab, log)
+        res["live_replay"] = live_replay(lab.R.rows, log)
     OUT.write_text(json.dumps(E._clean(res), indent=1, default=str))
     log(f"wrote {OUT} ({time.time() - t0:.0f}s)")
 
