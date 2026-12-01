@@ -923,7 +923,7 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
     starter level instead: the component model's projection of him as the starter (qb_proj
     as_starter, the full game matrix.qb_avail_factors already uses) in his team's next game. How
     likely he is to be back is not priced here: the callers discount it as for everyone else
-    (waivers.absent_share: Out half, a reserve list 0). A backup who is out stays a backup.
+    (waivers.absent_share: the measured return by status when Out or Doubtful, 0 on a reserve list). A backup who is out stays a backup.
     None when there is neither a level nor an anchor."""
     import qb_proj as QP
     gsis = U.id_map.get(p["id"])

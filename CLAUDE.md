@@ -77,6 +77,11 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 - **Value** = chance of playing × value if he plays.
   - The chance of playing is learned from 2020+ injury reports, depth charts and practice.
   - Once a player is confirmed active, use his healthy value.
+  - **Ruled out before missing a game** (1 Dec 2026, `reports/returns.md`, `returns.absence`, `returns_fit.py zero`). A player who played his team's last game and is Out or Doubtful (the week's report, or Sleeper) has a return curve: the chance he is back by his team's j-th game, by status, position and body part. Out: 28% back next game, 78% by the fourth.
+    - His later weeks count by it on the card, as a drop, in bids and in trades. This week stays our mean × his chance of playing. A free-agent target and my drop go through one rule: the curve where a state exists, else the curve by status alone (`waivers.absent_share`: QB, K, no id match).
+    - Adopted on rest-of-season points, rolling origin 2021–26: error 3.13 against 4.49 for counting every week (z 11.5, all six seasons). Level with "half" (z 0.1). Questionable is not an absence (69% play that week).
+    - On a reserve list, suspended or not with the team, with no game missed: later weeks count 0. The measured curve (18% back by the fourth game, 53% by the eighth) loses to 0 on points (z −1.5), so it is fitted and not used.
+    - The cells for 1+ games missed are unchanged. Tested and dropped: fitting a player listed Out and put on a reserve list the same week as a reserve-list player (truer on the chance of being back, 5% worse on points, z −6.8).
 - **Data policy:** fit on every season from 2020. Current-season weight in the matrix ramps up: 0.6·n/(n+10) after n weeks, with past seasons at 0.7 each.
 - **The page shows our number.** Sleeper's projection appears only in the accuracy benchmark; the owner has the Sleeper app.
 
@@ -236,7 +241,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a week-keyed dict (int in process, str after JSON): `scripts/weekkeys.py` (`wk_get`, `wk_items`), never `d.get(str(w))`;
   - best lineup and slot rules: `scripts/lineup.py` (slots from the league's `roster_positions`); bye cover respects slot eligibility (`suggestions.slots_filled`);
   - injury statuses: `scripts/status.py` (one table: healthy, questionable, doubtful, out this week, long term, not with the team).
-  - `lineup.py` and `status.py` are new; older callers are switched in groups from the map in `reports/lineup_status_inventory.md`.
+  - The board, the sims, suggestions, Future lineups, Coming weeks, the wrap, the ledger grader and the projection pipeline call them (1 Dec 2026). Still on their own copies until the second wave: `waivers.py`, `trades.py`, `returns.py` and the page's JavaScript (`reports/lineup_status_inventory.md`, section 5). `model.UNAVAILABLE` and `model.SLOT_ELIGIBLE` are aliases kept for them.
+  - **One status rule:** ruled out (chance of playing 0): Out, IR, PUP, NFI, suspended, COV, NA, DNR. Expected out (not started; out for teammates' roles): those and Doubtful. An unknown string counts as questionable.
   - A section that fails softly appends to `inp.warnings`; `build_board` shows that list at the top of the page.
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - **Small jobs, fresh agents (owner, 30 Nov 2026; always, unasked):** one well-scoped job per agent; split big work into phases (e.g. build side, then page) and start a new agent for each phase instead of extending one. Follow what's known to give Claude its best coding results: a clear goal and acceptance tests up front, the relevant files named, explicit don't-touch lists so parallel agents never edit the same file, tests run before reporting, and the chief of staff reviewing and integrating every result.
