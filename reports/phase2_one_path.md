@@ -62,13 +62,27 @@ identical to simulating everything.
 eight existing copies on this league's slots. Not yet called by the board.
 
 ## Players ruled out before they have missed a game
-See `reports/returns.md` (section dated 1 Dec 2026). The first version of this phase counted such a
-player at half for every later week. That share was never measured, and on the live board it turned
-"Nothing worth claiming this week" into "Claim Lemon for $1, drop Strange". It was replaced before
-release by return timelines fitted on 2020–26 injury reports.
+Return timelines only covered a player who had already missed a game. One ruled out before that
+(hurt in his last game, or in practice) had no timeline, so this round counts him at half for every
+later week when Out or Doubtful, and 0 on a reserve list (`waivers.absent_share`), the same for a
+drop, a bid and a trade. On the live board that turns "Nothing worth claiming this week" into
+"Claim Lemon for $1, drop Strange" (Strange: concussion in Week 12's game, Out).
+
+The half was a constant, so it was checked before release against 2020–26 injury reports:
+
+| Listed going into a week, no game missed | Cases | Back next game | By the 2nd | By the 4th |
+|---|---|---|---|---|
+| Out | 970 | 28% | 50% | 78% |
+| Doubtful | 163 | 47% | 72% | 89% |
+| Put on injured reserve | 309 | 0% | 0% | 18% |
+
+Over the five weeks the board shows, the measured curve averages about half: Strange is worth 9.5
+a week in full, 5.5 on the constant and 5.9 on the curve, and the waiver call is the same on both.
+The fitted curve replaces the constant in the next pull request (`reports/returns.md`), once its
+review fixes are in.
 
 ## Tests
-Offline gate: 747 → 870+ tests. New suites `tests.test_lineup` and `tests.test_status` are in the
+Offline gate: 747 → 877 tests. New suites `tests.test_lineup` and `tests.test_status` are in the
 deploy gate. Each new rule has a test that fails when the rule is broken (mutation checks: 24 of 24
 and 17 of 17 on the rest-of-season changes).
 
