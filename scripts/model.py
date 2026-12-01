@@ -2027,14 +2027,15 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     pinned = set(fixed)          # slots nobody may move out of: locks, then each auto-subbed starter's
     subs: dict[str, dict] = {}   # starter id -> his auto-sub plan
     used: set[str] = set()
-    full, none = set(), set()    # starters left to the manual plan: no auto-subs left / nobody eligible
+    full, none = set(), {}       # starters left to the manual plan: no auto-subs left / nobody eligible
+    holder: dict[str, str] = {}  # sub id -> the starter he covers
     for q in cands:
         if len(subs) >= allowed:
             full.add(q["id"])
             continue
         a = next(i for i, (_, pid) in enumerate(lineup) if pid == q["id"])
-        pool = _sub_pool(players, in_lineup, used, exclude)
-        options = []
+        pool = _sub_pool(players, in_lineup, set(), exclude)
+        options, taken = [], set()
         for j, sl in enumerate(slots):
             if not LU.can_start(q["pos"], sl):
                 continue
@@ -2046,6 +2047,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                 if r is not None and (r.get("locked") or not LU.can_start(r["pos"], slots[a])):
                     continue
             fits = [b for b in pool if LU.can_start(b["pos"], sl) and not (not_first and b["_ko"] < q["_ko"])]
+            taken |= {b["id"] for b in fits if b["id"] in used}
+            fits = [b for b in fits if b["id"] not in used]
             if not fits:
                 continue
             b = max(fits, key=lambda b: (not AV.is_questionable(b["injury"]["status"]), b["exp_pts"] or 0,
@@ -2054,13 +2057,14 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             key = (not AV.is_questionable(b["injury"]["status"]), round(b["exp_pts"] or 0, 1), j == a, -j)
             options.append((key, j, r, b))
         if not options:
-            none.add(q["id"])
+            none[q["id"]] = [b for b in players if b["id"] in taken]   # who would fit, but covers another
             continue
         _, j, r, b = max(options, key=lambda o: o[0])
         if j != a:   # trade places: the same players, the same total
             lineup[j], lineup[a] = (lineup[j][0], q["id"]), (lineup[a][0], r["id"] if r else None)
         pinned.add(j)
         used.add(b["id"])
+        holder[b["id"]] = q["name"]
         subs[q["id"]] = {"q": q, "slot": slots[j], "from": slots[a] if j != a else None, "with": r, "b": b}
     # Starters left over, and questionable bench players: the manual plan, around the auto-subs
     # (each auto-subbed starter keeps his slot, each sub stays on the bench and backs nobody else).
@@ -2079,9 +2083,14 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                          f"so plan a late swap for {qn}. " + e["text"])
         elif e["player_id"] in none:
             e["auto_sub"] = "none_eligible"
-            why = " and kicks off no earlier than him" if not_first else ""
-            e["text"] = (f"No bench player can be {qn}'s auto-sub (nobody who fits his slot{why} "
-                         f"is expected to play). " + e["text"])
+            held = none[e["player_id"]]
+            if held:   # one sub can cover only one starter
+                e["text"] = ("No bench player is left to be " + qn + "'s auto-sub: "
+                             + "; ".join(f"{b['name']} is {holder[b['id']]}'s" for b in held) + ". " + e["text"])
+            else:
+                why = " and kicks off no earlier than him" if not_first else ""
+                e["text"] = (f"No bench player can be {qn}'s auto-sub (nobody who fits his slot{why} "
+                             f"is expected to play). " + e["text"])
     auto = {}
     for qid, s in subs.items():
         q, b, r = s["q"], s["b"], s["with"]

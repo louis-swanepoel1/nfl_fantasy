@@ -203,7 +203,18 @@ class Sharing(unittest.TestCase):
         other = next(e for e in entries if e["player_id"] == "wr2")
         self.assertEqual(other["kind"], "late_swap")
         self.assertEqual(other["auto_sub"], "none_eligible")
+        self.assertTrue(other["text"].startswith("No bench player can be wr2's auto-sub (nobody who fits his slot"),
+                        other["text"])
         self.assertNotEqual((other.get("backup") or {}).get("player_id"), "Etienne")
+
+    def test_the_text_names_who_holds_the_only_sub(self):
+        players, starters = owner_shape(wr2={"injury": {"status": "Questionable"}})
+        players = [p for p in players if p["id"] not in ("Etienne", "bTE")]   # bWR fits either receiver
+        _, entries, _ = plan(players, starters)
+        self.assertEqual([e["sub"]["player_id"] for e in auto(entries)], ["bWR"])
+        other = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertTrue(other["text"].startswith("No bench player is left to be wr2's auto-sub: bWR is Smith's. "),
+                        other["text"])
 
     def test_more_in_doubt_than_max_subs(self):
         players, starters = owner_shape(wr2={"injury": {"status": "Questionable"}})
