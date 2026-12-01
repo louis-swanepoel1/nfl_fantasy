@@ -456,13 +456,22 @@ DEFAULT_STATUS_CURVES = {
 }
 
 
-def status_class(status: str | None) -> str | None:
+def status_class(status: str | None, body: str | None = None) -> str | None:
     """Which curve an injury status reads: "IR" (a reserve list, a suspension or not with the
     team: returns.LIVE_IR, as a state built from Sleeper's status; later weeks 0), "Out",
     "Doubtful", or None when he isn't ruled out (healthy, Questionable: this week's chance of
-    playing prices those)."""
+    playing prices those).
+    body: the reason given with the status (Sleeper's injury_body_part, the report's primary
+    injury). Out or Doubtful for a reason that isn't an injury (a coach's decision, a personal
+    matter, rest: returns.is_injury) is not an absence, as returns.ruled_out_state reads it: the
+    curve was measured on injuries only, so his later weeks count in full. A reserve list or a
+    suspension counts 0 whatever the reason."""
     import returns
-    return "IR" if status in returns.LIVE_IR else status if status in ("Out", "Doubtful") else None
+    if status in returns.LIVE_IR:
+        return "IR"
+    if status not in ("Out", "Doubtful"):
+        return None
+    return None if body and not returns.is_injury(body) else status
 
 
 @lru_cache(maxsize=1)
@@ -490,12 +499,13 @@ def absent_share(status: str | None, j: int = 1) -> float:
     return curve[max(0, min(j, len(curve) - 1))]
 
 
-def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = True) -> dict | None:
+def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = True,
+                 body: str | None = None) -> dict | None:
     """{week: value} with every week counted by absent_share: this week is game 0 and his team's
     first game after it game 1 (a bye, None, is not a game). None when the status isn't an
     absence. this_week=False leaves this week's value alone, for a caller that has already set it
-    (our mean x his chance of playing)."""
-    if status_class(status) is None:
+    (our mean x his chance of playing). body: the reason with the status (status_class)."""
+    if status_class(status, body) is None:
         return None
     out, j = {}, 0
     for w in sorted(weekly):
@@ -509,13 +519,14 @@ def absent_weeks(weekly: dict, status: str | None, wk: int, this_week: bool = Tr
     return out
 
 
-def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: float | None = None) -> dict | None:
+def absent_ros(ctx: Ctx, ros: dict, status: str | None, wk: int, this_week: float | None = None,
+               body: str | None = None) -> dict | None:
     """A rest of season under the no-timeline rule, for a drop and for a target alike; None when
     the rule doesn't apply (he isn't ruled out, or returns.py gave him a curve of his own:
     ros["p_back"]). this_week: our mean x his chance of playing."""
     if not ros.get("weekly") or ros.get("p_back"):
         return None
-    weekly = absent_weeks({int(w): v for w, v in ros["weekly"].items()}, status, wk)
+    weekly = absent_weeks({int(w): v for w, v in ros["weekly"].items()}, status, wk, body=body)
     if weekly is None:
         return None
     weekly = {w: (None if v is None else round(v, 2)) for w, v in weekly.items()}
@@ -542,9 +553,9 @@ def as_drop(ctx: Ctx, p: dict, wk: int) -> dict:
     mean x his chance of playing. An Out player with no curve counted in full as a drop while
     trades and bids discounted him (code review 30 Nov 2026, TK-1 follow-up). The card itself is
     not changed: lineup_entry applies the rule to it, and twice would be once too many."""
-    status = (p.get("injury") or {}).get("status")
+    status, body = (p.get("injury") or {}).get("status"), (p.get("injury") or {}).get("body_part")
     this = None if p.get("mean_pts") is None else p["mean_pts"] * p.get("p_play", 1.0)
-    ros = absent_ros(ctx, p.get("ros") or {}, status, wk, this)
+    ros = absent_ros(ctx, p.get("ros") or {}, status, wk, this, body)
     if ros is None:
         return p
     return {**p, "ros": ros,
@@ -592,7 +603,8 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
             continue
         weekly[w] = rw.get(w) if rw else (None if w in tb else flat)
     if not ros.get("p_back"):
-        weekly = absent_weeks(weekly, status, wk, this_week=False) or weekly
+        weekly = absent_weeks(weekly, status, wk, this_week=False,
+                              body=(p.get("injury") or {}).get("body_part")) or weekly
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
 
@@ -1250,7 +1262,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         # (a Doubtful free agent counted in full against my discounted drop; code review 30 Nov).
         ros = ctx.skill_ros_live(prof, pid, wk)
         ros, rnote = returns_adjust(ret, prof, ros, k, player_name(pid, sp), wk, m["value"] if m else None)
-        fallback = absent_ros(ctx, ros, sp.get("injury_status"), wk, m["value"] if m else None)
+        fallback = absent_ros(ctx, ros, sp.get("injury_status"), wk, m["value"] if m else None,
+                              sp.get("injury_body_part"))
         if fallback is not None:
             ros, rnote = fallback, rnote or absent_text(sp.get("injury_status"))
         if own:
