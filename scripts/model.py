@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
+import lineup as LU
+import status as AV
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
 HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usual share
@@ -32,13 +34,9 @@ PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
 SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
                "abdom", "pectoral", "chest", "achilles", "core")
-UNAVAILABLE = {"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
+UNAVAILABLE = frozenset(s for s in AV.STATUS if AV.is_out_now(s))   # alias: waivers.py imports it until its rows S19b and S20
 SKILL = ("RB", "WR", "TE")
-SLOT_ELIGIBLE = {
-    "QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-    "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-    "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
-}
+SLOT_ELIGIBLE = LU.SLOT_ELIGIBLE     # alias: wrap.py and backtest.py import it until their rows L10 and L11
 
 # Share of total weight each season gets in a fitted model, by years back.
 # The current season always gets the most, however few games it has so far.
@@ -271,21 +269,21 @@ RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1
 # teammate is expected back this week. When he is out again (his gsis is in `out_now`,
 # or d.out_now set by the caller), that game is the current role and counts fully.
 # False keeps the old rule: every inflated-role game down-weighted. True needs the caller to set
-# d.out_now (matrix.week_rows: p_play < 0.5; build_board: Sleeper's Out/IR/PUP/Sus/Doubtful).
+# d.out_now (matrix.week_rows: p_play < 0.5; build_board: out_now_from_statuses).
 # On since 27 Nov 2026 for RB and WR, on the sound-and-not-harmful path (reports/own_model_exp2.json:
 # level pooled, not worse on the rows it changes); TE stays on the old rule (with the other
 # adopted TE changes it was worse, z -2.4).
 NOISE_IF_BACK_ONLY = True
 NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
-OUT_STATUSES = {"Out", "IR", "PUP", "Sus", "Doubtful"}
 
 
 def out_now_from_statuses(inp, d: "Data") -> set:
-    """Rule 3's out_now for the board: gsis ids of players listed Out, IR, PUP, Sus or Doubtful this
-    week (Sleeper's statuses live; the nflverse report in a replay), plus, live, players no longer
-    on the team they last played for this season (traded or released: gone for good)."""
-    out = set()
+    """Rule 3's out_now for the board, by the one definition (status.out_now): gsis ids of players
+    whose status this week rules them out or is Doubtful (Sleeper's statuses live; the nflverse
+    report in a replay), plus, live, players no longer on the team they last played for this season
+    (traded or released: gone for good; the `gone` argument)."""
     if getattr(inp, "injury_source", None) == "sleeper":
+        entries, moved = [], set()
         idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
         # Last team each player played for this season: a teammate now on another team, or on
         # none (traded, released), is gone for good, so games his absence inflated are now the
@@ -300,17 +298,12 @@ def out_now_from_statuses(inp, d: "Data") -> set:
             g = idm.get(sid) or sp.get("gsis_id")
             if not g:
                 continue
-            if sp.get("injury_status") in OUT_STATUSES:
-                out.add(g)
-            elif g in last:
-                now_team = nflverse_team(sp.get("team")) if sp.get("team") else None
-                if now_team != last[g][1]:
-                    out.add(g)
-    else:
-        for r in inp.injuries or []:
-            if int(r.get("week") or 0) == inp.week and (r.get("report_status") or "") in OUT_STATUSES and r.get("gsis_id"):
-                out.add(r["gsis_id"])
-    return out
+            entries.append((g, sp.get("injury_status"), None))
+            if g in last and (nflverse_team(sp.get("team")) if sp.get("team") else None) != last[g][1]:
+                moved.add(g)
+        return AV.out_now(entries, gone=moved)
+    return AV.out_now((r.get("gsis_id"), r.get("report_status"), None) for r in inp.injuries or []
+                      if int(r.get("week") or 0) == inp.week)
 
 
 def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, str]:
@@ -874,7 +867,7 @@ def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[in
 
 
 def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
-    """True for a QB who is ruled out or doubtful this week (qb_context.SOFT_OUT: the report, or
+    """True for a QB who is ruled out or doubtful this week (status.expected_out: the report, or
     Sleeper's live status) but is his team's starter when healthy. Either:
       (a) with his own status left out he is this week's expected starter (qb_context: the depth
           chart's first man who isn't ruled out, else the last game's starter), and not only
@@ -889,7 +882,7 @@ def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
         import qb_context as QC
         qc = QC.context_for(U)
         key = (season, wk, gsis)
-        if qc.status.get(key) not in QC.SOFT_OUT:
+        if not AV.expected_out(qc.status.get(key)):
             return False
         held = qc.status.pop(key)
         try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
@@ -899,7 +892,7 @@ def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
         if healthy == gsis and source != "injury report":
             return True
         for s, w in qc.team_history(team, season, wk, QC.WINDOW):
-            if qc.status.get((s, w, gsis)) in QC.SOFT_OUT:
+            if AV.expected_out(qc.status.get((s, w, gsis))):
                 continue
             g, source = qc.expected_starter(team, s, w)
             return g == gsis and source != "injury report"
@@ -911,9 +904,8 @@ def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
 def _qb_backup_row(v: dict | None) -> bool:
     """Our model's row for a QB who isn't that week's expected starter: the matrix replaced the
     design's value with his backup share (factor "qb_backup"), or the row carries a ruled-out status."""
-    import qb_context as QC
     return bool(v) and (any(c.get("factor") == "qb_backup" for c in v.get("factors") or ())
-                        or (v.get("status") or "").split(" (")[0] in QC.SOFT_OUT)
+                        or AV.expected_out(v.get("status")))
 
 
 def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: dict | None = None,
@@ -1077,8 +1069,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
 
 def _available(p: dict) -> bool:
     return not p["bye"] and not p["on_ir"] and not p.get("inactive") \
-        and p["injury"]["status"] not in UNAVAILABLE \
-        and p["injury"]["status"] != "Doubtful"
+        and not AV.expected_out(p["injury"]["status"])
 
 
 def player_name(pid: str, sp: dict) -> str:
@@ -1156,7 +1147,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             d.out_now = out_now_from_statuses(inp, d)
         except Exception:  # noqa: BLE001  (no statuses: the old rule)
             d.out_now = None
-    slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
+    slots = LU.starting_slots(inp.league["roster_positions"])
     # One list for this board: sections called below (waivers, trades ...) append to inp.warnings, and a
     # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
     # and its own list (league_boards.team_inputs), so nothing leaks between boards.
@@ -1446,14 +1437,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     for p in players:
         st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
         if st:
-            lvl = "high" if st in UNAVAILABLE or st == "Doubtful" else "medium"
+            lvl = "high" if AV.expected_out(st) else "medium"
             txt = f"{st}" + (f" ({body})" if body else "")
             if p["injury"]["practice"]:
                 txt += f"; practice: {p['injury']['practice']}"
             if st == "Questionable":
                 txt += ". Ranked on his healthy role; check inactives 90 min before kickoff"
             p["flags"].append({"code": "injury", "level": lvl, "text": txt})
-        if any(k in body.lower() for k in SOFT_TISSUE) and st not in UNAVAILABLE:
+        if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):
             p["flags"].append({"code": "reaggravation", "level": "medium",
                                "text": f"{body} injury: can still sit after warmups even if active"})
 
@@ -1724,11 +1715,10 @@ def _unavailable_names(inp: Inputs, team: str) -> set[str]:
     out = set()
     if inp.injury_source == "sleeper":
         for sp in inp.sleeper_players.values():
-            if nflverse_team(sp.get("team")) == team and (
-                    sp.get("injury_status") in UNAVAILABLE or sp.get("status") in ("Inactive", "Injured Reserve")):
+            if nflverse_team(sp.get("team")) == team and AV.player_out_now(sp):
                 out.add(norm_name(sp.get("full_name", "")))
     for r in inp.injuries:
-        if int(r["week"]) == inp.week and r["team"] == team and r["report_status"] == "Out":
+        if int(r["week"]) == inp.week and r["team"] == team and AV.is_out_now(r["report_status"]):
             out.add(norm_name(r["full_name"]))
     return out
 
@@ -1770,19 +1760,8 @@ def _fill(players: list[dict], slots: list[str], current: set[str],
     pool = [p for p in players if _available(p) and p["id"] not in exclude
             and p["id"] not in fixed.values()]
     keep = _keep_qbs(pool, current)
-    pool.sort(key=lambda p: -_score(p, current, keep))
-    assign: dict[int, str | None] = dict(fixed)
-    order = sorted(range(len(slots)), key=lambda i: len(SLOT_ELIGIBLE.get(slots[i], ())))
-    used = set(fixed.values())
-    for i in order:
-        if i in assign:
-            continue
-        el = SLOT_ELIGIBLE.get(slots[i], set())
-        pick = next((p for p in pool if p["pos"] in el and p["id"] not in used), None)
-        assign[i] = pick["id"] if pick else None
-        if pick:
-            used.add(pick["id"])
-    return [(slots[i], assign[i]) for i in range(len(slots))]
+    ids = LU.best_lineup(slots, pool, lambda p: _score(p, current, keep), fixed=fixed)   # the one lineup rule
+    return list(zip(slots, ids))
 
 
 def _skill_total(lineup, by_id) -> float:
@@ -1816,13 +1795,12 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
             continue
         if b["_ko"] < q["_ko"]:
             continue  # locked before we learn whether q is active
-        if b["injury"]["status"] == "Questionable":
+        if AV.is_questionable(b["injury"]["status"]):
             continue  # can't be counted on himself (and has his own plan): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
                 continue  # a locked starter or an earlier adopted swap holds this slot
-            el = SLOT_ELIGIBLE.get(sl, set())
-            if q["pos"] in el and b["pos"] in el:
+            if LU.can_start(q["pos"], sl) and LU.can_start(b["pos"], sl):
                 lu = _fill(players, slots, current, fixed={**fixed, i: q["id"]}, exclude=set(exclude) | {b["id"]})
                 cost = base - _skill_total(lu, by_id)
                 options.append((round(cost, 1), -(b["exp_pts"] or 0), n, i, b, sl, lu))  # ties: roster order
@@ -1850,7 +1828,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
     by_id = {p["id"]: p for p in players}
     current = set(starters)
     fixed, exclude = dict(fixed or {}), set(exclude)
-    cands = sorted((q for q in players if q["injury"]["status"] == "Questionable" and q["_ko"]
+    cands = sorted((q for q in players if AV.is_questionable(q["injury"]["status"]) and q["_ko"]
                     and _available(q) and not q.get("locked")),
                    key=lambda q: (-q["_ko"].timestamp(), -(q.get("healthy_pts") or q["exp_pts"] or 0), q["id"]))
     adopted: dict[str, dict] = {}
