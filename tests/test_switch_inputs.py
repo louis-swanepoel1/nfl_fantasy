@@ -131,6 +131,18 @@ class ChanceOfPlaying(unittest.TestCase):
         self.assertFalse(hasattr(QA, "practice_group"))
         self.assertFalse(hasattr(F, "SOFT"))                          # S3: the unused list is gone
 
+    def test_short_practice_forms_read_the_same_everywhere(self):
+        """S2, the one thing that moves: "DNP" and Sleeper's "Out" (short forms no report uses) read
+        as no practice in the key, the news index and the QB cell; each copy read them as "none"."""
+        for text in ("DNP", "Out"):
+            self.assertEqual(old_practice(text), "none")
+            self.assertEqual(F.PlayProbability.key("Questionable", text), "Questionable|dnp", text)
+            n = NW.News({2026: [{"season": 2026, "week": "7", "game_type": "REG", "gsis_id": "g",
+                                 "report_status": "Questionable", "practice_status": text}]}, {})
+            self.assertEqual(n.report(2026, 7, "g")[1], "dnp", text)
+            ctx = qb_ctx()
+            self.assertEqual(QA.Avail(ctx, {}, {(S, W, STAR): text}, {}).key(STAR, "AAA", S, W)[1], "dnp", text)
+
 
 # ---------------------------------------------------------------------------
 # S4: Sleeper's live statuses merged into the week's report
@@ -396,6 +408,15 @@ class ExpectedStartingQB(unittest.TestCase):
             self.assertEqual(av.key(STAR, "AAA", S, W), (a, "limited", "cont"), st)
             proj.status = lambda q, s, w, st=st: st
             self.assertEqual(QP.QBProjector._status_group(proj, STAR, S, W), b, st)
+
+    def test_an_unknown_listing_is_in_the_questionable_group(self):
+        """S9, the one thing that moves: a string nobody has listed counts as questionable (it was
+        "other" / "listed"), as it does for the chance of playing. None is in the data."""
+        ctx = qb_ctx()
+        ctx.status[(S, W, STAR)] = "Day To Day"
+        self.assertEqual(QA.Avail(ctx, {}, {}, {}).key(STAR, "AAA", S, W)[0], "Questionable")
+        proj = types.SimpleNamespace(status=lambda q, s, w: "Day To Day")
+        self.assertEqual(QP.QBProjector._status_group(proj, STAR, S, W), "questionable")
 
     def test_the_alias_model_still_reads(self):
         """qb_context.SOFT_OUT is kept for scripts/model.py: it must be the table's answer."""
