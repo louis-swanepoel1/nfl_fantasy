@@ -557,5 +557,28 @@ class OnTheBoard(unittest.TestCase):
         self.assertFalse(any("is your late swap" in t for t in names), names)
 
 
+class CloseCallDoesNotRepeatAnAutoSub(unittest.TestCase):
+    """A starter and the bench player set as his auto-sub are one piece of advice: the close call
+    for that same pair is dropped (it asked for a news check that can come after the pair locks)."""
+
+    def setUp(self):
+        import suggestions as SG
+        import test_suggestions as TS
+        self.SG, self.b = SG, TS.board()
+        calls = SG.week_close_calls(self.b)
+        self.assertEqual(len(calls), 1, "the fixture board has one close call")
+        self.starter, self.bench = calls[0]["players"]
+
+    def test_the_pair_with_an_auto_sub_is_not_a_close_call(self):
+        self.b["late_swap"] = [{"kind": "auto_sub", "player_id": self.starter, "sub": {"player_id": self.bench}}]
+        self.assertEqual(self.SG.week_close_calls(self.b), [])
+
+    def test_another_pair_or_a_manual_swap_keeps_the_close_call(self):
+        for entry in ({"kind": "auto_sub", "player_id": self.starter, "sub": {"player_id": "someone-else"}},
+                      {"kind": "late_swap", "player_id": self.starter, "backup": {"player_id": self.bench}},
+                      {"kind": "auto_sub", "player_id": "another-starter", "sub": {"player_id": self.bench}}):
+            self.b["late_swap"] = [entry]
+            self.assertEqual(len(self.SG.week_close_calls(self.b)), 1, entry)
+
 if __name__ == "__main__":
     unittest.main()

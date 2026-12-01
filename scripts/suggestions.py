@@ -294,6 +294,12 @@ def week_close_calls(b: dict) -> list[dict]:
     gone = _gone(b)
     starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None and p["id"] not in gone]
     changed = started ^ current      # covered by the lineup line (week_lineup)
+    # A starter and the bench player set as his auto-sub are already one piece of advice (the
+    # Auto-subs card and its suggestion): "start Smith, Etienne is next, check news" beside
+    # "set Etienne as Smith's auto-sub" says the same thing twice, and the news check it asks
+    # for can come after the pair has locked.
+    subbed = {(s.get("player_id"), (s.get("sub") or {}).get("player_id"))
+              for s in b.get("late_swap") or [] if s.get("kind") == "auto_sub"}
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
@@ -303,7 +309,7 @@ def week_close_calls(b: dict) -> list[dict]:
         if not pool:
             continue
         sl, w = min(pool, key=lambda x: num(x[1]["exp_pts"]))
-        if w["id"] in changed or p.get("id") in changed:
+        if w["id"] in changed or p.get("id") in changed or (w["id"], p.get("id")) in subbed:
             continue
         we = num(w["exp_pts"])
         if we and we > 0 and e >= CLOSE * we:
