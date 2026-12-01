@@ -2081,7 +2081,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         gone = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], gone_pool)
                 if b["id"] not in claimed]
         live = [b for _, j, _ in places(q, lineup, pinned0) for b in fits(q, slots[j], pool)]
-        if gone and (not live or max(map(bkey, gone)) > max(map(bkey, live))):
+        if gone and len(locked_in) < allowed and (not live or max(map(bkey, gone)) > max(map(bkey, live))):
             locked_in[q["id"]] = {"q": q, "b": max(gone, key=lambda b: (*bkey(b), -order[b["id"]]))}
             claimed.add(locked_in[q["id"]]["b"]["id"])
     free = [q for q in cands if q["id"] not in locked_in]
@@ -2155,6 +2155,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                             if e["player_id"] in full or len(subs) >= room else
                             f"unless you pick up a free agent who fits it and set him as {qn}'s auto-sub "
                             f"before {sast(q['_ko'])} SAST."))
+        if not e["in_suggested_lineup"]:   # a close call on the bench (a manual swap may have benched him)
+            continue
         if e["player_id"] in full:
             e["auto_sub"] = "none_left"
             e["text"] = (f"Your {allowed} auto-sub{'s are' if allowed != 1 else ' is'} used on {named}, "

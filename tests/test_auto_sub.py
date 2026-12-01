@@ -396,6 +396,13 @@ class LockedIn(unittest.TestCase):
                         w["text"])
         self.assertNotIn("already starts", w["text"])
 
+    def test_locked_in_pairs_never_exceed_the_allowance(self):
+        players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
+        players.append(pl("bRB2", "RB", 9.0, SUN, locked=True))
+        _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
+        self.assertEqual([e["player_id"] for e in entries if e.get("locked_in")], ["Smith"])
+        self.assertTrue(all(e["auto_subs_used"] <= 1 for e in entries))
+
     def test_the_fallback_never_names_another_starter_s_sub(self):
         players, starters = self.shape(wr2={"injury": {"status": "Questionable"}, "_ko": LATE})
         _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 3})
