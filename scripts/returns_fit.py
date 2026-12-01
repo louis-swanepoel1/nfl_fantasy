@@ -1167,6 +1167,76 @@ def hurt_slim(res: dict) -> dict:
     return out
 
 
+def hurt_now(rows: list[dict], main_rows: list[dict], ros_recs: list[dict] | None = None,
+             served: tuple = R.HURT_SERVED) -> dict:
+    """This week's chance of playing for a player hurt in the game just played, graded as a
+    probability (Dec 2026, reports/returns.md, "This week's chance"). Game 0 only (the game the
+    left-over status is about), rolling origin by season on the chosen stand-in, SE clustered by
+    team-game. Rules:
+      today   0 (the matrix's chance for a left-over Out)
+      family  the hurt family's game 0 (returns.Returns.this_week_hurt)
+      served  the family for `served` body parts, today's 0 for the rest (as the board serves it)
+    Blocks: the served set, every injury, and as served over every row; each by season and with
+    reliability by tenths of the predicted chance. ros_recs (hurt_ros output, optional): the points
+    view of the same change (week W alone, absolute error), for the record."""
+    recs = []
+    for x in hurt_predictions(rows, main_rows):
+        if x["j"] != 0:
+            continue
+        recs.append({**x, "family": x["hurt"], "today": 0.0,
+                     "served": x["hurt"] if x["body"] in served else 0.0})
+
+    def score(sub: list[dict], name: str) -> dict:
+        return {"brier": round(statistics.mean((x[name] - x["y"]) ** 2 for x in sub), 4),
+                "logloss": round(statistics.mean(_ll(x[name], x["y"]) for x in sub), 4)}
+
+    def vs(sub: list[dict], new: str, base: str = "today") -> dict:
+        cl = [x["cluster"] for x in sub]
+        pb = paired_diff([x[base] - x["y"] for x in sub], [x[new] - x["y"] for x in sub], cl, squared=True)
+        ll = paired_diff([_ll(x[base], x["y"]) for x in sub], [_ll(x[new], x["y"]) for x in sub], cl)
+        r4 = lambda v: None if v is None else round(v, 4)  # noqa: E731
+        return {"brier_gain": r4(pb["mean"]), "se": r4(pb["se"]), "z": pb["z"] and round(pb["z"], 2),
+                "logloss_gain": r4(ll["mean"]), "logloss_se": r4(ll["se"]), "logloss_z": ll["z"] and round(ll["z"], 2),
+                "clusters": pb["n_clusters"]}
+
+    def tenths(sub: list[dict], name: str) -> list[dict]:
+        out = []
+        for d in range(10):
+            part = [x for x in sub if d / 10 <= x[name] < (d + 1) / 10 or (d == 9 and x[name] == 1.0)]
+            if part:
+                out.append({"bin": f"{d / 10:.1f}-{(d + 1) / 10:.1f}", "n": len(part),
+                            "said": round(statistics.mean(x[name] for x in part), 3),
+                            "happened": round(statistics.mean(x["y"] for x in part), 3)})
+        return out
+
+    def block(sub: list[dict], new: str) -> dict:
+        if len(sub) < 2:
+            return {"n": len(sub)}
+        return {"n": len(sub), "played": round(statistics.mean(x["y"] for x in sub), 3),
+                "said": round(statistics.mean(x[new] for x in sub), 3),
+                "today": score(sub, "today"), new: score(sub, new),
+                "vs_today": vs(sub, new), "control": vs(sub, "today")["brier_gain"],
+                "by_season": {s: ({"n": len(ss), "played": round(statistics.mean(x["y"] for x in ss), 3),
+                                   "said": round(statistics.mean(x[new] for x in ss), 3),
+                                   "today": score(ss, "today"), new: score(ss, new), "vs_today": vs(ss, new)}
+                                  if len(ss) >= 2 else {"n": len(ss)})
+                              for s in ZERO_SEASONS for ss in [[x for x in sub if x["season"] == s]]},
+                "reliability": tenths(sub, new)}
+
+    tg = [x for x in recs if x["body"] in served]
+    out = {"served_body": list(served), "rows": len(recs),
+           "served_set": block(tg, "family"),
+           "every_injury": block(recs, "family"),
+           "as_served_pooled": block(recs, "served"),
+           "by_pos_served": {p: block([x for x in tg if x["pos"] == p], "family") for p in ("QB", "RB", "WR", "TE")}}
+    if ros_recs:
+        # The points view (absolute error on week W alone): the unit the previous verdict used.
+        sv = hurt_served_summary(ros_recs, served)["week"]
+        out["points_week"] = {"pooled": sv["pooled"], "targeted": sv["targeted"],
+                              "by_season": sv["by_season"]}
+    return out
+
+
 def family_identity(old: dict, new: dict) -> dict:
     """The refit against the parameters before it: the cells of the first family (1+ games
     missed) and lam must be what they were; every difference there is listed. Cells of the new
@@ -1290,7 +1360,8 @@ def case(L: Loader, rows, events, s: int, w: int, name: str) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["rows", "calibrate", "ros", "params", "case", "zero", "hurt-rows", "hurt"])
+    ap.add_argument("cmd", choices=["rows", "calibrate", "ros", "params", "case", "zero", "hurt-rows", "hurt",
+                                    "hurt-now"])
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--weeks")
     ap.add_argument("--season", type=int)
@@ -1379,8 +1450,21 @@ def main():
         print("  vs:", json.dumps(res["calibration"]["game_0"]["vs"]))
         for u in ("later", "week", "all"):
             print(f"points {u}:", json.dumps(res["ros"][u]["all"]))
+    elif a.cmd == "hurt-now":
+        # This week's chance for the hurt-in-the-game state, graded as a probability (no refit).
+        rp_ros = OWN / "ret_hurt_ros.json"
+        res = hurt_now(hurt_all_rows(), rows, json.loads(rp_ros.read_text()) if rp_ros.exists() else None)
+        (OWN / "ret_hurt_now.json").write_text(json.dumps(res, indent=1))
+        if a.report:
+            rp = OUT / "returns.json"
+            rep = json.loads(rp.read_text()) if rp.exists() else {}
+            rep["hurt_this_week"] = res
+            rp.write_text(json.dumps(rep, indent=1) + "\n")
+        for k in ("served_set", "every_injury", "as_served_pooled"):
+            b = res[k]
+            print(k, {x: b[x] for x in b if x not in ("by_season", "reliability")})
     elif a.cmd == "params":
-        hurt = hurt_select(hurt_all_rows()) if (OWN / "ret_hurt_rows.json").exists() else None
+        hurt =hurt_select(hurt_all_rows()) if (OWN / "ret_hurt_rows.json").exists() else None
         p = write_params(rows, events, a.add_families, hurt=hurt, only_hurt=a.only_hurt)
         print(len(p["cells"]), "cells;", json.dumps(p["lam"]))
 
