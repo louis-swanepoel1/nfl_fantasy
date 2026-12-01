@@ -260,6 +260,6 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - **Reviews stay; watch the usage (owner, 30 Nov 2026).** Every build job gets an independent reviewer. Independent jobs on separate files run two or three in parallel (owner, 1 Dec); jobs that build on each other run in turn, and a review never runs alongside its build. Each agent commits a checkpoint after every step, and pauses come between rounds rather than inside one. The owner says "pause" to stop a run; finished work is kept.
 - **Save tokens:**
   - New ideas go into `BACKLOG.md` §3, the research queue, which one agent runs weekly (Tuesday, after the games).
-  - Use cheaper models for wiring, tests and PR chores.
+  - Agents run on the model the owner selected for the session, with no per-agent override (owner, 1 Dec 2026; this replaces "cheaper models for wiring, tests and PR chores").
   - Read result tables, not logs.
   - Use a saved board instead of a fresh live build when a check allows it.
