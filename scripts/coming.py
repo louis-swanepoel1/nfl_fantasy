@@ -8,15 +8,43 @@ COVID list, not on the active roster or did not report (status.is_long_term), an
 not Out or Doubtful in the current week) against the slots the league's lineup
 needs, flex included, and names the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
 
+A later week reads the player's card (Dec 2026): his rest of season carries the chance he is back by
+each week (ros.p_back, set once by waivers.priced_ros: returns.py's curve, else the curve by
+status), and a week where that chance is under P_BACK_AVAILABLE counts him as missing, with the
+reason ("Out: back about 24% by Week 14", or "out" for a certain miss). Future lineups reads the
+same function (week_absence), so the two views agree week by week on who can't play.
+
     coming.coming_block(board) -> board["coming"]
 """
 from __future__ import annotations
 
 import lineup as LU
 import status as AV
+from weekkeys import wk_get
 
 BASE = ("QB", "RB", "WR", "TE", "K", "DEF")
 PLAYOFF_WEEKS = (15, 16, 17)
+# A later week whose chance he is back by it is under this counts him as missing, as a Doubtful
+# body counts this week (status.expected_out). The line is half: under it, his likelier outcome
+# is that he doesn't play, and the board grades on the likelier outcome (medians, MAE). His number
+# that week stays the priced one (value x chance); this decides only whether he counts as a body.
+P_BACK_AVAILABLE = 0.5
+
+
+def week_absence(p: dict, week: int) -> str | None:
+    """Why the card says he likely misses `week` (a week after the current one), or None: from
+    ros.p_back, read through weekkeys so the JSON board gives the same answer."""
+    pb = (p.get("ros") or {}).get("p_back")
+    v = wk_get(pb, week) if pb else None
+    try:
+        v = None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+    if v is None or v >= P_BACK_AVAILABLE:
+        return None
+    if v <= 0.005:
+        return "out"
+    return f"Out: back about {round(100 * v)}% by Week {week}"
 
 
 def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:
@@ -27,6 +55,8 @@ def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:
         return AV.reason(st) if AV.is_long_term(st) else "IR"
     if week == now and AV.expected_out(st):
         return AV.reason(st)
+    if week > now:
+        return week_absence(p, week)
     return None
 
 
