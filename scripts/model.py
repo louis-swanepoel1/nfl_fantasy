@@ -1927,8 +1927,14 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             # The deadline is the next lock that hasn't passed: after it, an earlier bench
             # player can no longer come in for him.
             deadline = min(unlocked_kos, default=q["_ko"])
-            entry["text"] = (lead + f"If he's ruled out, his slot locks empty: decide before "
-                             f"{sast(deadline)} SAST or pick up a later free agent.")
+            if is_starter:
+                entry["text"] = (lead + f"If he's ruled out, his slot locks empty: decide before "
+                                 f"{sast(deadline)} SAST or pick up a later free agent.")
+            else:
+                # A close call on the bench has no slot to lock: keep the close-call lead-in, and
+                # say what starting him would risk (integration review, 1 Dec 2026).
+                entry["text"] = (f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest "
+                                 f"starter). " + lead + "If you start him and he's ruled out, that slot locks empty.")
         out.append(entry)
     return out, lineup
 

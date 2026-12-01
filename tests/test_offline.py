@@ -1398,6 +1398,27 @@ class LateSwapCoverage(unittest.TestCase):
         self.assertNotIn("is your late swap", out[0]["text"])
         self.assertIn("already starts", out[0]["why"])
 
+    def test_a_bench_close_call_keeps_its_lead_in_when_only_a_starter_is_later(self):
+        # A questionable player on the bench, close to the weakest starter, whose only later cover
+        # already starts: he has no slot to lock, so the text is the close call, not a starter's.
+        pl, sun, mon, ea = self.pl, self.SUN, self.SUN + timedelta(days=1), self.SUN - timedelta(hours=3)
+        players = [pl("qb", "QB", 20, ea), pl("rb1", "RB", 14, ea), pl("wr1", "WR", 13, ea),
+                   pl("wr2", "WR", 12, ea), pl("te", "TE", 9, ea), pl("rb2", "RB", 11, ea),
+                   pl("M", "WR", 12, mon), pl("k", "K", 8, ea), pl("def", "DEF", 7, ea),
+                   pl("QT", "TE", 8.5, sun, "Questionable")]
+        starters = ["qb", "rb1", "wr1", "wr2", "te", "rb2", "M", "k", "def"]
+        _, swaps, final = self.plan(players, starters, self.THU)
+        sw = next(s for s in swaps if s["player_id"] == "QT")
+        self.assertFalse(sw["in_suggested_lineup"])
+        self.assertIsNone(sw["backup"])
+        self.assertEqual(sw["later_starter"]["player_id"], "M")
+        self.assertTrue(sw["text"].startswith("Close call on the bench (8.5 if he plays vs"), sw["text"])
+        self.assertIn("M plays later but already starts", sw["text"])
+        self.assertIn("If you start him and he's ruled out, that slot locks empty.", sw["text"])
+        self.assertNotIn("his slot locks empty: decide before", sw["text"])
+        self.assertNotIn("swap in", sw["text"])
+        self.assertIn("M", [pid for _, pid in final])
+
     def test_a_bench_player_is_named_before_a_costly_starter(self):
         # A later starter and a later bench player both qualify. Benching the starter is no
         # cheaper than a swap may cost, so the bench player is the backup named.
