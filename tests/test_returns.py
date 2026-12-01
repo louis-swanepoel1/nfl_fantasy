@@ -504,7 +504,10 @@ class TestAdjustNoGameMissed(unittest.TestCase):
         self.assertAlmostEqual(adj["weekly"][7], 3.8, places=1)    # not half of 15, and not all of it
         txt = R.note("A", adj, "RB", 6)
         self.assertIn("Ruled out: Out (ankle), no game missed yet", txt)
-        self.assertIn("~50% back by Week 8", txt)
+        self.assertIn("~50% back by Week 8, 100% by Week 15", txt)
+        # When the 50% week is the first playoff week, the second number is Week 17's, not the same week again.
+        late = {**adj, "own": {**adj["own"], "p_back": {w: (0.6 if w >= 15 else 0.2) for w in range(6, 17)} | {17: 0.8}}}
+        self.assertIn("~50% back by Week 15, 80% by Week 17", R.note("A", late, "RB", 6))
 
     def test_a_fill_in_is_not_inflated_by_a_teammate_who_has_missed_no_game(self):
         """No game has been played without A yet, so X's share holds nothing of A's: it is not

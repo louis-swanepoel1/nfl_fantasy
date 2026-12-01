@@ -23,6 +23,12 @@ for weeks before W (plus Sleeper's live status, which is "now"). A player who
 played his team's last game and is ruled out for week W (no game missed yet)
 also reads week W's own report: its final status is published before the game.
 
+Three families of cells, fitted apart (cell_root): 1+ games missed; no game
+missed and ruled out (Out, Doubtful); a reserve list with no game served.
+On a live board, a player who has played this week's game is judged going into
+next week: ruled out again (no game missed), or back (Returns.returned: his
+fill-ins' share falls for certain).
+
 Standard library only. Parameters live in data/returns_params.json, written by
 scripts/returns_fit.py.
 """
@@ -195,8 +201,13 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
       the two counts, as everywhere).
     Questionable is not an absence (RULED_OUT), nor is a coach's decision, rest or a personal
     matter. Sleeper's status early in the week and the Friday report are one state here: the
-    history only has each week's final report, so the data can't tell a player ruled out on
-    Monday (likely the more serious case) from one ruled out on Friday.
+    history only has each week's final report, so the data can't tell a player called Out on
+    Monday from one ruled out on Friday. A status left over from the game he was hurt in
+    (Returns.state: he played this week's game) is read as ruled out for the next game. The one
+    proxy history offers (he left his last game early and the next report lists him with an
+    injury, 340 cases 2020-26) says 21% of those play the next game and 51% the one after, against
+    0% and 28% after a Friday Out: this reading may be up to a game late for them. It corrects
+    itself when the week's report upgrades him (reports/returns.md, "No game missed yet").
     A reserve list is "IR" with 0 games served: nobody is back before the 4-game minimum, then
     the curve learned from players placed on a reserve list (nflverse weekly rosters)."""
     if last["team"] != team:
@@ -642,7 +653,8 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
         what = "on a reserve list" if st["status"] == "IR" else st["status"]
         head = (f"Ruled out: {what} ({st['body']}), no game missed yet" if st["missed"] == 0 else
                 f"Absent: {st['status']} ({st['body']}), missed {st['missed']} game{'s' * (st['missed'] != 1)}")
-        return (f"{head}; {when}, {round(100 * p.get(po, 0))}% by Week {po}. Rest-of-season value counts "
+        then = 17 if wk == po else po       # never the same week twice ("~50% by Week 15, 62% by Week 15")
+        return (f"{head}; {when}, {round(100 * p.get(then, 0))}% by Week {then}. Rest-of-season value counts "
                 f"each week by his chance of being back")
     bits = []
     k = opp(pos)
