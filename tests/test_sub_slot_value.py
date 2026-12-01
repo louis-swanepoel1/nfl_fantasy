@@ -290,6 +290,30 @@ class Odds(unittest.TestCase):
         self.assertAlmostEqual(cov["my_mean"] - plain["my_mean"], want, delta=0.4)
         self.assertGreater(P["2"]["slot_value"]["range"]["p10"], 0.0)
 
+    def test_a_starter_who_has_kicked_off_brings_no_sub(self):
+        """Once his game is under way his points are known: the odds count them, never his sub."""
+        if not self.PARAMS.get("marginals"):
+            self.skipTest("no fitted sim parameters")
+        import test_sim as TS
+
+        def run(with_sub):
+            b = TS.Board().board()
+            b["players"].append({"id": "10", "pos": "RB", "team": "NYG", "opp": "DAL", "bye": False, "exp_pts": 9.0,
+                                 "healthy_pts": 9.0, "p_play": 1.0, "injury": {"status": None}})
+            P = {p["id"]: p for p in b["players"]}
+            P["2"].update(p_play=0.5, game_state="final", actual_pts=3.0, locked=True)
+            if with_sub:
+                P["2"]["slot_value"] = {"pts": 10.5, "sub_id": "10", "sub_name": "Ten"}
+            m = [{"roster_id": 1, "matchup_id": 3, "starters": []},
+                 {"roster_id": 2, "matchup_id": 3, "starters": ["100"]}]
+            out = sim.matchup_block(b, m, {"100": {"healthy": 19.0, "p_play": 1.0}},
+                                    {"100": {"position": "QB", "team": "PHI"}}, params=self.PARAMS, n=5000)
+            return out, P
+        plain, _ = run(False)
+        cov, P = run(True)
+        self.assertEqual(cov["my_mean"], plain["my_mean"])
+        self.assertNotIn("range", P["2"]["slot_value"])
+
     def test_slot_range_has_a_floor(self):
         if not self.PARAMS.get("marginals"):
             self.skipTest("no fitted sim parameters")
@@ -326,6 +350,43 @@ class Suggestions(unittest.TestCase):
         # A 2-point cover: starting him would cost more than he adds over the weakest starter.
         P[other]["slot_value"]["pts"] = P[other]["exp_pts"] + 2.0
         self.assertEqual(SG.week_close_calls(b), [])
+
+    def test_the_weakest_starter_is_picked_by_his_slot(self):
+        """McConkey is the weakest by his bare number (9.7), but his slot is worth 20 with a sub behind
+        him; the weakest slot Etienne could take is Smith's (10.2), and that is the close call."""
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"]["exp_pts"] = P["fx1"]["healthy_pts"] = 10.2
+        P["fx2"]["slot_value"] = {"pts": 20.0, "sub_id": "bn2", "sub_name": "Tyler Warren"}
+        calls = SG.week_close_calls(b)
+        self.assertEqual([c["players"] for c in calls], [["fx1", "bn1"]])
+
+    def test_the_change_line_s_close_rule_uses_the_slot(self):
+        """Sleeper has Etienne (9.6) in Smith's FLEX; the board starts Smith, 10.0 on his own (close)
+        but 14.0 with his auto-sub (not close): no "Close:" in the line."""
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"].update(slot="BN", exp_pts=10.0, healthy_pts=10.0)
+        P["bn1"]["slot"] = "FLEX"
+        why = SG.week_lineup(b)[0]["why"]
+        self.assertIn("Close: Smith over Etienne", why)          # on bare numbers it is close
+        P["fx1"]["slot_value"] = {"pts": 14.0, "sub_id": "bn2", "sub_name": "Tyler Warren"}
+        why = SG.week_lineup(b)[0]["why"]
+        self.assertNotIn("Close:", why)
+
+    def test_the_change_line_lists_the_starters_by_their_slot(self):
+        """Two starters in: Smith 10.0 on his own but 14.0 with his auto-sub goes before Odunze 12.3."""
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"].update(slot="BN", exp_pts=10.0, healthy_pts=10.0)
+        P["wr2"]["slot"] = "BN"
+        P["bn1"]["slot"], P["bn2"]["slot"] = "FLEX", "WR"
+        self.assertTrue(SG.week_lineup(b)[0]["text"].startswith("Start Odunze at WR and Smith at FLEX"))
+        P["fx1"]["slot_value"] = {"pts": 14.0, "sub_id": "zz", "sub_name": "Someone Else"}
+        self.assertTrue(SG.week_lineup(b)[0]["text"].startswith("Start Smith at FLEX and Odunze at WR"))
 
     def test_the_change_line_names_the_slot(self):
         import test_suggestions as TS
