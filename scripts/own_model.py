@@ -151,11 +151,12 @@ CALIB_MIN = 30
 #   "interp"    the bins' calibrated medians (bin centre + median offset, made non-decreasing by
 #               pool-adjacent-violators) joined by straight lines;
 #   "isotonic"  L1 isotonic regression of actual points on the ridge value (pool-adjacent-violators
-#               on block medians, blocks of CALIB_MIN rows or more), joined by straight lines.
+#               on block medians, blocks of CALIB_ISO_BLOCK rows or more), joined by straight lines.
 # Every mode but "step" is non-decreasing in the ridge value: a higher raw value never ends lower.
 # Outside the first and last knot the offset is held flat (slope 1).
 CALIB_MODES = ("step", "interp", "isotonic")
 CALIB_MODE = "step"
+CALIB_ISO_BLOCK = CALIB_MIN    # rows in each starting block of the isotonic mode
 
 # History constants
 SHRINK_K = 3.0                 # games of position prior in om_shr
@@ -1409,11 +1410,11 @@ def calib_fit(vals: list[float], actuals: list[float], mode: str | None = None) 
                 y = c + statistics.median([a - v for v, a in zip(xs, ys)])
                 blocks.append([[c] * len(xs), [y] * len(xs)])   # weight = rows in the bin
         return {"mode": mode, "knots": _knots(_pav_median(blocks))}
-    # isotonic: consecutive blocks of CALIB_MIN rows (a short tail joins the last), then PAV
-    n = len(pairs)
-    if n < CALIB_MIN:
+    # isotonic: consecutive blocks of CALIB_ISO_BLOCK rows (a short tail joins the last), then PAV
+    n, size = len(pairs), max(int(CALIB_ISO_BLOCK), 1)
+    if n < max(size, CALIB_MIN):
         return {"mode": mode, "knots": []}
-    cuts = [i * CALIB_MIN for i in range(n // CALIB_MIN)]
+    cuts = [i * size for i in range(n // size)]
     blocks = []
     for i, c in enumerate(cuts):
         end = cuts[i + 1] if i + 1 < len(cuts) else n
