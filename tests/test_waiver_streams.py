@@ -535,6 +535,44 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             self.assertEqual(d["ros"]["weekly"], trade, status)
             self.assertEqual(d["ros"]["weekly"], bid, status)
 
+    def test_a_coachs_decision_is_not_an_absence_in_any_path(self):
+        """Out or Doubtful for a reason that isn't an injury (a coach's decision, a personal
+        matter, rest) is not an absence, as returns.ruled_out_state reads it: the curve was
+        measured on injuries, so his later weeks count in full as a drop, in a bid and in a trade.
+        This week he still can't play. Before, any "Out" read the injury curve here (a kicker Out
+        on a coach's decision went from 8.2 to about 2 the next week)."""
+        import trades
+        full = [12.0, None, 12.0, 12.0, 12.0]
+        for status in ("Out", "Doubtful"):
+            for why in ("Coach's Decision", "Not injury related - personal matter", "Resting Player"):
+                self.assertIsNone(waivers.status_class(status, why), why)
+                card = _card(pos="K", injury={"status": status, "body_part": why}, p_play=0.0)
+                self.assertIs(waivers.as_drop(self.ctx, card, 12), card, why)                    # drop
+                bid = waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"]                    # bid
+                self.assertEqual([bid[w] for w in (13, 14, 15, 16, 17)], full, why)
+                self.assertEqual(bid[12], 0.0)                                                   # not this week
+                stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                       live_values=lambda pid, team: (None, None, None))
+                sp = {"position": "K", "team": "AAA", "injury_status": status, "injury_body_part": why}
+                trade = trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)                # trade
+                self.assertEqual([trade[w] for w in (13, 14, 15, 16, 17)], full, why)
+            # With an injury, or with no reason given (the rule as Sleeper's Out alone reads it),
+            # the curve applies in every path.
+            for body in ("Knee", None):
+                self.assertEqual(waivers.status_class(status, body), status)
+                card = _card(pos="K", injury={"status": status, "body_part": body}, p_play=0.0)
+                self.assertLess(waivers.as_drop(self.ctx, card, 12)["ros"]["weekly"][13], 12.0)
+                self.assertLess(waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"][13], 12.0)
+                sp = {"position": "K", "team": "AAA", "injury_status": status, "injury_body_part": body}
+                stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
+                                       live_values=lambda pid, team: (None, None, None))
+                self.assertLess(trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)[13], 12.0)
+        # A reserve list or a suspension counts 0 whatever the reason given.
+        for status in ("IR", "Sus"):
+            self.assertEqual(waivers.status_class(status, "Personal"), "IR")
+            card = _card(pos="K", injury={"status": status, "body_part": "Personal"}, p_play=0.0)
+            self.assertEqual(waivers.as_drop(self.ctx, card, 12)["ros"]["weekly"][13], 0.0)
+
     def test_the_rule_is_absent_share(self):
         with mock.patch.object(waivers, "absent_share", lambda status, j=1: 0.25):
             self.assertEqual(self.drop(status="Out", p_play=0.0)[1]["ros"]["weekly"][13], 3.0)
@@ -716,6 +754,18 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         self.assertIsNone(healthy["ros_before_returns"])
         self.assertFalse(healthy["stash"])
 
+    def test_a_stash_must_be_likely_back_by_week_15(self):
+        """An injured free agent is a stash only when he is at least STASH_MIN_PLAYOFF likely to
+        be back by the first playoff week; below it he is not a target at all."""
+        row = self.board("Out")[3]
+        self.assertIsNotNone(row)
+        self.assertTrue(row["stash"])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 1.01):          # nobody is that sure
+            self.assertIsNone(self.board("Out")[3])
+        with mock.patch.object(waivers, "STASH_MIN_PLAYOFF", 0.0):
+            self.assertIsNotNone(self.board("Out")[3])
+        self.assertEqual(waivers.STASH_MIN_PLAYOFF, 0.3)
+
     def test_this_week_is_not_scaled_twice(self):
         """A Doubtful free agent's number this week is our value x his chance of playing (the
         matrix's value: 16 x 0.25). The curve prices the weeks after it, not this one again (its
@@ -764,6 +814,19 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         # Breaking the rule for targets: he counts in full again.
         _, _, _, broken = self.board("Doubtful", **{**curves, "absent_ros": lambda *a, **k: None})
         self.assertEqual(broken["ros"], full["ros"])
+
+    def test_a_free_agent_out_on_a_coachs_decision_counts_in_full(self):
+        """The fallback reads the reason with the status, as drops, bids and trades do: a free
+        agent Doubtful on a coach's decision (no model file, so the fallback alone decides) is
+        valued as a healthy one; with an injury he is on the curve. (An Out free agent with no
+        return state of his own is not a target at all.)"""
+        curves = {"status_curves": lambda: CURVES, "returns_context": lambda *_: None}
+        full = self.board(None, **curves)[3]
+        coach = self.board("Doubtful", body="Coach's Decision", **curves)[3]
+        hurt = self.board("Doubtful", body="Knee", **curves)[3]
+        self.assertEqual(coach["ros"], full["ros"])
+        self.assertIsNone(coach["ros_before_returns"])
+        self.assertLess(hurt["ros"], full["ros"])
 
     def test_questionable_or_healthy_is_untouched(self):
         for status in ("Questionable", None):
