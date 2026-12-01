@@ -458,6 +458,30 @@ class Page(unittest.TestCase):
                                                              "Sleeper mobile app"]},
                                      "notext": {"#late-swap": ["Late swap", "swap in"]}})
 
+    def test_auto_sub_slot_board(self):
+        """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
+        (players[].slot_value, scripts/model.slot_value), as the lineup and the suggestions do: Foxtrot is
+        the weakest WR by his bare 9.0 but his slot is worth 13.0, so India's close call is with Bravo
+        (10.8), and his sub (Hotel Jr.) counts net of the cover he'd take away."""
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        self.assertEqual(P["6"]["slot_value"]["sub_id"], "8")
+        P["6"]["exp_pts"] = 9.0
+        P["6"]["slot_value"]["pts"] = 13.0
+        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.0)
+        P["8"]["exp_pts"] = 10.0                 # Foxtrot's sub: 10.0, but 6.0 net of the 4.0 cover he gives
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
+        self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts"],
+                                                  "#compare .close-call": ["India", "Bravo"]},
+                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"]}})
+        # His own sub is one piece of advice with him (the Auto-subs card), never his close call.
+        P["6"]["slot_value"]["pts"], P["9"]["exp_pts"] = 9.5, 5.0
+        self.render(b, "auto-sub own sub", {"notext": {"#compare .close-call": ["Foxtrot", "Hotel"]}})
+
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
             b = build_board(fixtures.inputs())

@@ -888,16 +888,26 @@ function renderWeek(b) {
 
   // Close calls: each bench player against the weakest starter in a slot he could fill.
   // Played games are out of it: a starter who has played can't be swapped, a bench player who has can't come in.
+  // A starter with an auto-sub counts at his slot's worth (scripts/model.slot_value), as the lineup and the
+  // suggestions do; a bench player who is another starter's auto-sub counts net of the cover he'd take away.
+  const wv = p => (p.slot_value && isNum(p.slot_value.pts) ? +p.slot_value.pts : p.exp_pts);
   const starters = lineup.map(l => ({ slot: l.slot, p: P[l.player_id] })).filter(s => s.p && !playedP(s.p));
+  const cover = {};
+  for (const s of starters) {
+    const sv = s.p.slot_value;
+    if (sv && sv.sub_id && isNum(sv.pts)) cover[sv.sub_id] = (cover[sv.sub_id] || 0) + Math.max(0, sv.pts - (+s.p.exp_pts || 0));
+  }
   const target = {}, closeTo = {};
   for (const p of players) {
     if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0 || playedP(p)) continue;
     const slots = ELIG[p.pos] || [];
-    const pool = starters.filter(s => slots.includes(s.slot) && isNum(s.p.exp_pts));
+    const pool = starters.filter(s => slots.includes(s.slot) && isNum(wv(s.p)));
     if (!pool.length) continue;
-    const w = pool.reduce((a, c) => (c.p.exp_pts < a.p.exp_pts ? c : a));
-    const close = w.p.exp_pts > 0 && p.exp_pts >= 0.9 * w.p.exp_pts;
-    target[p.id] = { ...w, close, diff: p.exp_pts - w.p.exp_pts };
+    const w = pool.reduce((a, c) => (wv(c.p) < wv(a.p) ? c : a));
+    const net = p.exp_pts - (cover[p.id] || 0), ref = wv(w.p);
+    // His own auto-sub is already one piece of advice with him (the Auto-subs card), never a close call.
+    const close = ref > 0 && net >= 0.9 * ref && !(w.p.slot_value && w.p.slot_value.sub_id === p.id);
+    target[p.id] = { ...w, close, ref, diff: net - ref };
     if (close) closeTo[w.p.id] = (closeTo[w.p.id] || []).concat(p);
   }
 
@@ -921,7 +931,7 @@ function renderWeek(b) {
     const ch = chips.filter(Boolean).join("");
     return `<details class="${cls}" data-pid="${esc(p.id)}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span></span>${ch ? `<span class="chips">${ch}</span>` : ""}
-        ${done ? "" : spanMini(p.range, max, kind === "bench" && t ? t.p.exp_pts : null)}</span>
+        ${done ? "" : spanMini(p.range, max, kind === "bench" && t ? t.ref : null)}</span>
       <span class="pts">${projCell(p)}<span class="chev"></span></span></summary>
       <div class="rowbody">${playerDetail(p)}</div></details>`;
   };
@@ -933,9 +943,9 @@ function renderWeek(b) {
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
   const nClose = Object.values(target).filter(t => t.close).length;
   // Played games count what they scored; the rest count our projection.
-  const ptsOf = q => q && q.locked && isNum(q.actual_pts) && q.game_state === "final" ? +q.actual_pts : (+q?.exp_pts || 0);
+  const ptsOf = q => q && q.locked && isNum(q.actual_pts) && q.game_state === "final" ? +q.actual_pts : (q ? +wv(q) || 0 : 0);
   const sumStart = lineup.reduce((s, l) => s + ptsOf(P[l.player_id]), 0);
-  note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace. <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.

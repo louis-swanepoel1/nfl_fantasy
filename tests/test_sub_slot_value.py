@@ -346,7 +346,10 @@ class Suggestions(unittest.TestCase):
                      and P[l["player_id"]]["pos"] in ("WR", "RB") and P[l["player_id"]]["exp_pts"] > P[starter]["exp_pts"])
         # He covers another starter whose slot gains 0.4 from him: still close (9.2 vs 9.7 x 0.9).
         P[other]["slot_value"] = {"pts": P[other]["exp_pts"] + 0.4, "sub_id": bench, "sub_name": "x"}
-        self.assertEqual(len(SG.week_close_calls(b)), 1)
+        calls = SG.week_close_calls(b)
+        self.assertEqual(len(calls), 1)
+        e = P[bench]["exp_pts"]
+        self.assertIn(f"{e:.1f} projected, {e - 0.4:.1f} after the auto-sub cover he'd take away", calls[0]["why"])
         # A 2-point cover: starting him would cost more than he adds over the weakest starter.
         P[other]["slot_value"]["pts"] = P[other]["exp_pts"] + 2.0
         self.assertEqual(SG.week_close_calls(b), [])

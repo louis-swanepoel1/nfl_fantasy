@@ -334,14 +334,17 @@ def week_close_calls(b: dict) -> list[dict]:
         sl, w = min(pool, key=lambda x: week_pts(x[1]))
         if w["id"] in changed or p.get("id") in changed or (w["id"], p.get("id")) in subbed:
             continue
-        we = week_pts(w)
-        if we and we > 0 and e - cover.get(p.get("id"), 0.0) >= CLOSE * we:
+        we, c = week_pts(w), cover.get(p.get("id"), 0.0)
+        en = e - c                         # what he'd add, net of the cover he'd take away (said so)
+        if we and we > 0 and en >= CLOSE * we:
             later = None
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
                 later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
-            out.append((we - e, item(
+            out.append((we - en, item(
                 f"Close call at {sl}: start {short(w['name'])}, {short(p['name'])} is next",
-                f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected ({(e / we - 1) * 100:+.0f}%)"
+                f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected"
+                + (f", {en:.1f} after the auto-sub cover he'd take away" if c >= 0.05 else "")
+                + f" ({(en / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
                    if later else "; check news before the lock"), 2, "close_call", [w["id"], p["id"]])))
     out.sort(key=lambda x: x[0])
