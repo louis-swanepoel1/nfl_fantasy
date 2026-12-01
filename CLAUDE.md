@@ -229,6 +229,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Build in small slices** and run each against live data before calling it done. Propose a plan before any large change.
 - **Examples expose bugs; fixes are general** (owner, 28 Nov 2026). When a specific player shows a problem (Herbert → McConkey, the Steelers QB change, BTJ with Parker Washington out, Warren vs Okonkwo), fix the general mechanism for every team and player. Test it on synthetic cases, and use the named players only to check the live result. Never add player-specific code or special cases.
 - **When a rule changes,** update this file briefly and put the evidence in `reports/`.
+- **Something the owner mentions that we don't take into account becomes a backlog note (owner, 1 Dec 2026; always, unasked).** Add it to `BACKLOG.md` §3 with his words, what the model or page does today, anything already tested, and the test or display change that would incorporate it. Say so in the reply.
 - **One method per quantity** (code review, 30 Nov 2026, `reports/code_review_2026_11_30.md`). Before writing a helper, use the shared one:
   - rest of season: `Ctx.ros_live`;
   - a week-keyed dict (int in process, str after JSON): `scripts/weekkeys.py` (`wk_get`, `wk_items`), never `d.get(str(w))`;
@@ -239,6 +240,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - **Small jobs, fresh agents (owner, 30 Nov 2026; always, unasked):** one well-scoped job per agent; split big work into phases (e.g. build side, then page) and start a new agent for each phase instead of extending one. Follow what's known to give Claude its best coding results: a clear goal and acceptance tests up front, the relevant files named, explicit don't-touch lists so parallel agents never edit the same file, tests run before reporting, and the chief of staff reviewing and integrating every result.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.
+  - **Reviews stay; watch the usage (owner, 30 Nov 2026).** Every build job gets an independent reviewer. Independent jobs on separate files run two or three in parallel (owner, 1 Dec); jobs that build on each other run in turn, and a review never runs alongside its build. Each agent commits a checkpoint after every step, and pauses come between rounds rather than inside one. The owner says "pause" to stop a run; finished work is kept.
 - **Save tokens:**
   - New ideas go into `BACKLOG.md` §3, the research queue, which one agent runs weekly (Tuesday, after the games).
   - Use cheaper models for wiring, tests and PR chores.
