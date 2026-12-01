@@ -200,6 +200,49 @@ class EveryCardIsPricedOnce(unittest.TestCase):
         self.assertAlmostEqual(by["11"]["ros"]["weekly"][15], raw["11"][15] * waivers.absent_share("Out", 1), delta=0.011)
 
 
+class _StubCtx:
+    """The parts of model.Ctx priced_ros reads: our model's values (live_values) and a profile."""
+    def __init__(self, this):
+        self.matrix_values = {"7": this}
+
+    def live_values(self, pid, team):
+        return self.matrix_values.get(pid), None, None
+
+    def profile(self, pid, sp):
+        return {"pos": sp["position"], "team": sp["team"]}
+
+
+class ThisWeekIsMeanTimesChanceOfPlaying(unittest.TestCase):
+    """A priced card's this-week entry is our mean x his chance of playing, whatever the curve did
+    to it (waivers.priced_ros, step 3): a fill-in whose role the curve shrinks as his starter
+    returns, or a player on his own curve, keeps this week's number from our model, which already
+    knows this week's news (the curve prices the weeks after)."""
+    RAW = {"value": 10.0, "playoff_avg": 10.0, "byes": [], "weekly": {12: 10.0, 13: 10.0, 14: 10.0, 15: 10.0}}
+    SP = {"position": "RB", "team": "AAA", "full_name": "Fill In"}
+    THIS = {"healthy": 9.0, "mean": 9.5, "p_play": 0.8, "value": 7.0, "base": 9.0}
+
+    def _priced(self, adjusted, this_week=None):
+        ctx = _StubCtx(self.THIS)
+        ret = mock.Mock(played_now=set())
+        with mock.patch.object(waivers, "returns_adjust", return_value=(adjusted, "a note")):
+            return waivers.priced_ros(ctx, ret, "7", self.SP, self.RAW, 12, this_week=this_week)
+
+    def test_a_fill_in_keeps_our_this_week(self):
+        shrunk = {**self.RAW, "weekly": {12: 6.0, 13: 5.0, 14: 4.0, 15: 4.0}, "share_factor": 0.4}
+        out = self._priced(shrunk)
+        self.assertEqual(out["absence_rule"]["source"], "teammate_return")
+        self.assertEqual(out["weekly"][12], round(9.5 * 0.8, 2))          # not the curve's 6.0
+        self.assertEqual({w: out["weekly"][w] for w in (13, 14, 15)}, {13: 5.0, 14: 4.0, 15: 4.0})
+        self.assertEqual(out["value"], Ctx.ros(None, out["weekly"])["value"])   # the summary follows
+
+    def test_his_own_curve_keeps_our_this_week(self):
+        own = {**self.RAW, "weekly": {12: 0.0, 13: 2.5, 14: 5.0, 15: 7.0}, "p_back": {12: 0.0, 13: 0.25, 14: 0.5, 15: 0.7}}
+        out = self._priced(own, this_week=1.234)
+        self.assertEqual(out["absence_rule"]["source"], "own_curve")
+        self.assertEqual(out["weekly"][12], 1.23)
+        self.assertEqual(out["weekly"][13], 2.5)
+
+
 def _unavailable(b):
     """{week: (names Coming weeks counts missing, names Future lineups says are out)} after this week."""
     now = b["week"]
