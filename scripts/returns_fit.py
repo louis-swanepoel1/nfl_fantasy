@@ -4,9 +4,11 @@
     python scripts/returns_fit.py calibrate   # walk-forward Brier/log loss on 2025 (select) and 2026 (confirm)
     python scripts/returns_fit.py ros         # rest-of-season accuracy before/after, 2025 and 2026
     python scripts/returns_fit.py params      # write data/returns_params.json (everything known now)
+    python scripts/returns_fit.py params --add-families   # keep the 1+ games missed cells and lam as they are;
+                                              # add or refresh only the no-game-missed and reserve cells
     python scripts/returns_fit.py case        # case studies
-
-    python scripts/returns_fit.py zero      # the no-game-missed state, rolling origin by season 2021-26
+    python scripts/returns_fit.py zero        # the no-game-missed state, rolling origin by season 2021-26
+    python scripts/returns_fit.py zero --report           # ... and write it into reports/returns.json
 
 Reads the shared .cache read-only; writes its own caches as .cache/ret_* (or under $RET_CACHE).
 """
@@ -861,6 +863,10 @@ def main():
         p = params_at(rows, events, CURRENT, LAST_DATA_WEEK[CURRENT] + 1)
         n_all = p.pop("rows")
         zero = sum(1 for r in rows if r["missed"] == 0 and (r["season"] < CURRENT or r["week"] <= LAST_DATA_WEEK[CURRENT]))
+        if not zero:
+            # A row cache from before Dec 2026 has no such rows: writing from it would drop the
+            # no-game-missed and reserve cells from the file.
+            raise SystemExit(f"{OWN / 'ret_rows.json'} has no no-game-missed rows: run `returns_fit.py rows` first")
         p["fitted"] = {"seasons": f"{FIRST_SEASON}-{CURRENT}", "through_week": LAST_DATA_WEEK[CURRENT],
                        "absence_rows": n_all - zero, "no_game_missed_rows": zero, "return_events": len(events)}
         # Compact: drop cells with almost no data.
