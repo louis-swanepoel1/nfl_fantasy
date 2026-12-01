@@ -258,6 +258,24 @@ class TestNoGameMissed(unittest.TestCase):
         self.assertEqual(self.state(6, [_inj("A", 6, "Out")], {"status": "Questionable", "body": "Ankle"})["status"], "Out")
         self.assertEqual(self.state(6, [_inj("A", 6, "Doubtful")], {"status": "Out", "body": "Ankle"})["status"], "Out")
 
+    def test_body_part_from_last_weeks_report_when_nothing_else_names_it(self):
+        """He was listed for the game he played (Week 5, Questionable, hamstring) and nothing now
+        names a body part: a reserve list arrives as {"status": "IR"} with none (every reserve-list
+        training row), or Sleeper says Out with none. The body-part cell is last
+        week's; a body part this week, on the report or on Sleeper, wins over it."""
+        wk5 = [_inj("A", 5, "Questionable", "Hamstring")]
+        st = self.state(6, wk5, {"status": "IR", "body": None})
+        self.assertEqual((st["status"], st["body"], st["body_text"]), ("IR", "hamstring", "Hamstring"))
+        self.assertEqual(R.cell_keys(st)[-1], "IR|0|RB|hamstring")
+        self.assertEqual(self.state(6, wk5, {"status": "Out", "body": None})["body"], "hamstring")
+        self.assertEqual(self.state(6, wk5 + [_inj("A", 6, "Out", "Knee")])["body"], "knee")
+        self.assertEqual(self.state(6, wk5, {"status": "Out", "body": "Ankle"})["body"], "ankle")
+        # Only an injury: a non-injury listing last week doesn't name the body part.
+        why = [_inj("A", 5, "Questionable", "Not injury related - personal matter")]
+        self.assertEqual(self.state(6, why, {"status": "IR", "body": None})["body"], "unknown")
+        # Without last week's listing the body part is unknown.
+        self.assertEqual(self.state(6, [], {"status": "IR", "body": None})["body"], "unknown")
+
     def test_reserve_list_with_no_game_served(self):
         """Sleeper says IR right after he played. The measured curve (its own family of cells,
         "IR|0"): nothing before the 4-game minimum, then as real placements returned. It is fitted
