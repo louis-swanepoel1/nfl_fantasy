@@ -693,11 +693,11 @@ class Returns:
         family, not in the state, not served for his injury, or his team's next game after his
         last one is not this week's (he has played this week's game, or the week asked for is a later
         one). Graded as a probability, game 0, 2021-26 rolling origin (returns_fit.py hurt-now)."""
-        if not self.hurt_on or not gsis or not team or self.next_game(team, self.week) != self.week:
+        if not self.hurt_on or not gsis or not team:
             return None
         if pos in SKILL:
             st = self.state(gsis, team)
-            if not st or st["status"] != HURT or st.get("start") != self.week:
+            if not st or st["status"] != HURT:
                 return None
             last = st["last_played"]
             curve = served_curve(self.model, st)
@@ -708,6 +708,8 @@ class Returns:
             curve = self.hurt_curve(gsis, team, pos, body)
             games = self.games(gsis, team)
             last = games[0]["week"] if games else None
+        # Game 0 is his team's first game after his last one: this week's, or not at all (a bye this
+        # week, he has played this week's game, or the rows are next week's while this one is unplayed).
         if not curve or last is None or self.next_game(team, last + 1) != self.week:
             return None
         return curve[0]

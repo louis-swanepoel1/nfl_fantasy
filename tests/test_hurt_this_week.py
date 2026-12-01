@@ -228,9 +228,10 @@ class TestOnTheBoard(unittest.TestCase):
         import test_offline as TO
         cls.TCA = TCA
         model = R.ReturnModel(R.load_params())
-        cls.p = {pid: round(R.served_curve(model, {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos,
-                                                    "body": "concussion"})[0], 3)
-                 for pid, pos in (("1", "WR"), ("10", "K"))}
+        # The WR at his family's game 0; the kicker at a capped chance (as a QB's starter certainty
+        # caps it), so the words must read this week's number, not the curve's.
+        cls.p = {"1": round(R.served_curve(model, {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": "WR",
+                                                   "body": "concussion"})[0], 3), "10": 0.2}
         wk = TCA.WK
 
         def values(pid, pos, w):
