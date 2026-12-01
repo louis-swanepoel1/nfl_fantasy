@@ -5,6 +5,7 @@ Offline: synthetic seasons only, no network.
 from __future__ import annotations
 
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -416,6 +417,82 @@ class TestTrainingRows(unittest.TestCase):
         self.assertEqual(r["g"], 3)
         for other in (ros("INA", "A01"), ros("RES", "R59"), ros("RES", "R04"), ros("RES", "R01", 7), ros("ACT", "A01")):
             self.assertNotEqual((self.rows([], rosters=[other])[0].get(6) or {}).get("missed"), 0, other)
+
+
+    def test_no_reserve_row_once_he_has_missed_a_game(self):
+        """A reserve-list row is built only right after he played. A player already missing games
+        gets none: his weeks belong to the 1+ games missed family, built from the injury report
+        alone, and reading the roster there would add rows to cells that must not move (code
+        review, 1 Dec 2026: 1,391 rows on the real data)."""
+        res = lambda *weeks: [{"season": "2026", "week": str(w), "game_type": "REG", "gsis_id": "A",  # noqa: E731
+                               "status": "RES", "status_description_abbr": "R01"} for w in weeks]
+        # Healthy in Week 5, then out of the side with no injury listing (a scratch: not an absence).
+        scratch = copy.deepcopy(USAGE)
+        scratch["A"][5] = (3, 15, .6)
+        self.assertEqual(self.rows([], usage=scratch), ({}, []))
+        # On injured reserve from Week 7, a game after he stopped playing: still no row, in either
+        # family, and no return event.
+        self.assertEqual(self.rows([], usage=scratch, rosters=res(7, 8)), ({}, []))
+        # A real absence (Out on the Week 6 report): its rows and its return event are the same
+        # whether or not the roster shows him on injured reserve in the weeks he then missed.
+        base = self.rows()
+        self.assertEqual(sorted(base[0]), [6, 7, 8, 9])
+        self.assertEqual(self.rows(rosters=res(7, 8)), base)
+        self.assertEqual(self.rows(rosters=res(7, 8, 9)), base)   # nor the week he came back in
+
+
+class TestWriteParams(unittest.TestCase):
+    """returns_fit.write_params: what `returns_fit.py params` puts in data/returns_params.json."""
+
+    def setUp(self):
+        import tempfile
+        import returns_fit as RF
+        self.RF = RF
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = Path(d.name) / "returns_params.json"
+        self.old = [{**r, "season": 2025, "status": "Out", "missed": 1, "ir_served": 0, "pos": "RB", "body": "ankle"}
+                    for r in TestFitAndCurve().rows()]
+
+    def test_refuses_a_row_cache_from_before_the_no_game_missed_state(self):
+        """Such a cache has no row with 0 games missed: writing from it would drop the
+        no-game-missed and reserve cells from the file without a word."""
+        with self.assertRaises(SystemExit) as e:
+            self.RF.write_params(self.old, [], path=self.path)
+        self.assertIn("returns_fit.py rows", str(e.exception))
+        self.assertFalse(self.path.exists())                       # nothing written
+        # A 2026 row from a week whose outcome isn't in the fit yet doesn't count as one either.
+        late = [{**r, "season": 2026, "week": self.RF.LAST_DATA_WEEK[2026] + 1} for r in _zero_rows(2)]
+        with self.assertRaises(SystemExit):
+            self.RF.write_params(self.old + late, [], path=self.path)
+        self.assertFalse(self.path.exists())
+        p = self.RF.write_params(self.old + _zero_rows(), [], path=self.path)
+        self.assertEqual(json.loads(self.path.read_text()), json.loads(json.dumps(p)))
+        self.assertTrue({"*", "*0", "Out|0", "IR|0"} <= set(p["cells"]))
+        self.assertEqual(p["fitted"]["no_game_missed_rows"], 80)
+        self.assertEqual(p["fitted"]["absence_rows"], 40)
+
+    def test_add_families_keeps_the_first_family_as_the_file_has_it(self):
+        self.RF.write_params(self.old + _zero_rows(), [], path=self.path)
+        before = json.loads(self.path.read_text())
+        # Newer rows would move the first family and every new cell.
+        more = [{**r, "g": 2} for r in self.old[:10]]
+        zero2 = [{**r, "g": 1 if r["status"] == "Out" else None} for r in _zero_rows()]
+        full = self.RF.write_params(self.old + more + zero2, [], path=Path(str(self.path) + ".full"))
+        self.assertNotEqual(full["cells"]["Out|1"], before["cells"]["Out|1"])
+        after = self.RF.write_params(self.old + more + zero2, [], add_families=True, path=self.path)
+        first = [k for k in before["cells"] if not self.RF.new_family(k)]
+        self.assertTrue(first)
+        self.assertEqual({k: after["cells"][k] for k in first}, {k: before["cells"][k] for k in first})
+        self.assertEqual(after["lam"], before["lam"])
+        self.assertEqual(after["cells"]["Out|0"]["p"][1], 1.0)     # the new families are refreshed
+        self.assertNotEqual(after["cells"]["Out|0"], before["cells"]["Out|0"])
+        self.assertEqual(self.RF.family_identity(before, after)["old_cells_changed"], [])
+        self.assertEqual([self.RF.new_family(k) for k in ("*", "*0", "Out", "Out|0", "Out|1|RB", "IR|0|RB", "IR|1", "IR")],
+                         [False, True, False, True, False, True, False, False])
+        # With no file to keep, it says so.
+        with self.assertRaises(SystemExit):
+            self.RF.write_params(self.old + _zero_rows(), [], add_families=True, path=self.path.with_name("none.json"))
 
 
 class FakeCtx:

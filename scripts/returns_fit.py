@@ -735,17 +735,24 @@ def fallback_calibration(rows: list[dict]) -> dict:
 
 def family_identity(old: dict, new: dict) -> dict:
     """The refit against the parameters before it: the cells of the first family (1+ games
-    missed) and lam must be what they were; every difference is listed."""
+    missed) and lam must be what they were; every difference there is listed. Cells of the new
+    families (no game missed, a reserve list with 0 served) may be added or refreshed."""
     ok, nk = set(old["cells"]), set(new["cells"])
-    diff = []
+    diff, refreshed = [], 0
     for k in sorted(ok & nk):
-        if old["cells"][k] != new["cells"][k]:
-            o, n = old["cells"][k], new["cells"][k]
-            diff.append({"cell": k, "max_dp": round(max(abs((a or 0) - (b or 0)) for a, b in zip(o["p"], n["p"])), 4),
-                         "max_dn": round(max(abs(a - b) for a, b in zip(o["n"], n["n"])), 1)})
-    return {"old_cells": len(ok), "new_cells": len(nk), "removed": sorted(ok - nk),
+        if old["cells"][k] == new["cells"][k]:
+            continue
+        if new_family(k):
+            refreshed += 1
+            continue
+        o, n = old["cells"][k], new["cells"][k]
+        diff.append({"cell": k, "max_dp": round(max(abs((a or 0) - (b or 0)) for a, b in zip(o["p"], n["p"])), 4),
+                     "max_dn": round(max(abs(a - b) for a, b in zip(o["n"], n["n"])), 1)})
+    return {"old_cells": len(ok), "new_cells": len(nk), "first_family_cells": sum(1 for k in ok if not new_family(k)),
+            "removed": sorted(ok - nk), "removed_first_family": sorted(k for k in ok - nk if not new_family(k)),
             "added": len(nk - ok), "added_all_new_families": all(new_family(k) for k in nk - ok),
-            "old_cells_changed": diff, "lam_identical": old.get("lam") == new.get("lam")}
+            "old_cells_changed": diff, "new_family_cells_refreshed": refreshed,
+            "lam_identical": old.get("lam") == new.get("lam")}
 
 
 def new_family(key: str) -> bool:
@@ -760,6 +767,36 @@ def fallback_curves(params: dict) -> dict:
     4-game floor."""
     model = R.ReturnModel(params)
     return {st: R.status_curve(model, st) for st in ("Out", "Doubtful", "IR")}
+
+
+def write_params(rows: list[dict], events: list[dict], add_families: bool = False,
+                 path: Path | None = None) -> dict:
+    """Fit on everything known now and write data/returns_params.json.
+    Refuses a row cache built before Dec 2026 (no no-game-missed rows): writing from it would
+    silently drop the no-game-missed and reserve cells from the file.
+    add_families: a refit on a newer download moves the first family a little (nflverse corrects
+    old rows; a week under way changes which 2026 returns are complete). When only the new
+    families are wanted, the first one and lam stay byte for byte what the file holds."""
+    path = path or ROOT / "data" / "returns_params.json"
+    zero = sum(1 for r in rows if r["missed"] == 0 and (r["season"] < CURRENT or r["week"] <= LAST_DATA_WEEK[CURRENT]))
+    if not zero:
+        raise SystemExit(f"{OWN / 'ret_rows.json'} has no no-game-missed rows: run `returns_fit.py rows` first")
+    p = params_at(rows, events, CURRENT, LAST_DATA_WEEK[CURRENT] + 1)
+    n_all = p.pop("rows")
+    p["fitted"] = {"seasons": f"{FIRST_SEASON}-{CURRENT}", "through_week": LAST_DATA_WEEK[CURRENT],
+                   "absence_rows": n_all - zero, "no_game_missed_rows": zero, "return_events": len(events)}
+    # Compact: drop cells with almost no data.
+    p["cells"] = {k: v for k, v in p["cells"].items() if max(v["n"]) >= 3 or k.count("|") <= 1}
+    if add_families:
+        old = R.load_params(path)
+        if not old:
+            raise SystemExit(f"--add-families needs the parameters it keeps: {path} is missing or unreadable")
+        new = {k: v for k, v in p["cells"].items() if new_family(k)}
+        p["cells"] = {**{k: v for k, v in old["cells"].items() if not new_family(k)}, **new}
+        p["lam"] = old["lam"]
+        p["fitted"] = {**old["fitted"], "no_game_missed_rows": zero}
+    path.write_text(json.dumps(p, separators=(",", ":")))
+    return p
 
 
 CASES = [(2025, 7, "Rico Dowdle"), (2025, 8, "Rachaad White"), (2025, 8, "Kimani Vidal")]
@@ -861,29 +898,8 @@ def main():
         (OWN / "ret_cases.json").write_text(json.dumps(res, indent=1))
         print(json.dumps(res, indent=1))
     elif a.cmd == "params":
-        p = params_at(rows, events, CURRENT, LAST_DATA_WEEK[CURRENT] + 1)
-        n_all = p.pop("rows")
-        zero = sum(1 for r in rows if r["missed"] == 0 and (r["season"] < CURRENT or r["week"] <= LAST_DATA_WEEK[CURRENT]))
-        if not zero:
-            # A row cache from before Dec 2026 has no such rows: writing from it would drop the
-            # no-game-missed and reserve cells from the file.
-            raise SystemExit(f"{OWN / 'ret_rows.json'} has no no-game-missed rows: run `returns_fit.py rows` first")
-        p["fitted"] = {"seasons": f"{FIRST_SEASON}-{CURRENT}", "through_week": LAST_DATA_WEEK[CURRENT],
-                       "absence_rows": n_all - zero, "no_game_missed_rows": zero, "return_events": len(events)}
-        # Compact: drop cells with almost no data.
-        p["cells"] = {k: v for k, v in p["cells"].items() if max(v["n"]) >= 3 or k.count("|") <= 1}
-        if a.add_families:
-            # A refit on a newer download moves the first family a little (nflverse corrects old
-            # rows; a week under way changes which 2026 returns are complete). When only the new
-            # families are wanted, the first one stays byte for byte what it was.
-            old = R.load_params(ROOT / "data" / "returns_params.json")
-            new = {k: v for k, v in p["cells"].items() if new_family(k)}
-            p["cells"] = {**{k: v for k, v in old["cells"].items() if not new_family(k)}, **new}
-            p["lam"] = old["lam"]
-            p["fitted"] = {**old["fitted"], "no_game_missed_rows": zero}
-        (ROOT / "data" / "returns_params.json").write_text(json.dumps(p, separators=(",", ":")))
+        p = write_params(rows, events, a.add_families)
         print(len(p["cells"]), "cells;", json.dumps(p["lam"]))
-
 
 if __name__ == "__main__":
     main()
