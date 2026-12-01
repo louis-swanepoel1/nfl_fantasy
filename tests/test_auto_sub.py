@@ -143,7 +143,7 @@ class SlotChoice(unittest.TestCase):
         self.assertIsNone(e["swap_with"])
         self.assertEqual((e["slot"], e["sub"]["player_id"]), ("WR", "bWR"))
         self.assertEqual(final, before)
-        self.assertTrue(e["text"].startswith("Set bWR (10) as Smith's auto-sub."), e["text"])
+        self.assertTrue(e["text"].startswith("Set bWR (10.0) as Smith's auto-sub."), e["text"])
 
     def test_a_tie_keeps_him_where_he_is(self):
         players, starters = owner_shape(bWR={"exp_pts": 9.6, "healthy_pts": 9.6})
@@ -276,6 +276,38 @@ class SubInDoubt(unittest.TestCase):
             _, entries, _ = plan(players, starters)
             e = next(e for e in entries if e["player_id"] == "Smith")
             self.assertNotEqual((e.get("sub") or {}).get("player_id"), "Etienne", kw)
+
+
+class DirectGuards(unittest.TestCase):
+    """Guards that build_board's locks (fixed / exclude) also cover: the planner holds them itself."""
+
+    def test_a_locked_partner_or_sub_is_refused_even_without_the_lock_lists(self):
+        for locked in ("McConkey", "Etienne"):
+            players, starters = owner_shape(**{locked: {"locked": True}})
+            lineup = model._fill(players, SLOTS, set(starters))
+            entries, final = model._auto_subs(players, SLOTS, list(lineup), starters, THU, ON)
+            e = next(e for e in entries if e["player_id"] == "Smith")
+            self.assertNotEqual((e.get("swap_with") or {}).get("player_id"), "McConkey", locked)
+            self.assertNotEqual((e.get("sub") or {}).get("player_id"), "Etienne", locked)
+            self.assertIn(("FLEX", "McConkey"), final)
+
+    def test_sound_first_across_slots_on_unnested_flexes(self):
+        # WRRB_FLEX next to REC_FLEX: the RB in doubt fits only his slot, the sound TE only the other.
+        slots = ["WRRB_FLEX", "REC_FLEX"]
+        players = [pl("Q", "WR", 12, status="Questionable"), pl("w2", "WR", 10),
+                   pl("rbQ", "RB", 9, status="Questionable"), pl("teS", "TE", 5)]
+        lineup = [("WRRB_FLEX", "Q"), ("REC_FLEX", "w2")]
+        entries, final = model._auto_subs(players, slots, lineup, ["Q", "w2"], THU, ON)
+        e = next(e for e in entries if e["player_id"] == "Q")
+        self.assertEqual((e["slot"], e["sub"]["player_id"]), ("REC_FLEX", "teS"))
+        self.assertEqual(final, [("WRRB_FLEX", "w2"), ("REC_FLEX", "Q")])
+
+    def test_a_zero_projection_is_no_sub(self):
+        players, starters = owner_shape(qb={"injury": {"status": "Questionable"}})
+        players.append(pl("qb2", "QB", 0.0, LATE))
+        _, entries, _ = plan(players, starters)
+        e = next(e for e in entries if e["player_id"] == "qb")
+        self.assertEqual(e["kind"], "late_swap")
 
 
 class NoAutoSubs(unittest.TestCase):

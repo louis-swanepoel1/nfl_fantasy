@@ -2091,9 +2091,9 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         bpts = round(b["exp_pts"] or 0, 1)
         if s["from"]:
             lead = (f"Move {q['name']} to {s['slot']}" + (f" (swap with {r['name']})" if r is not None else "")
-                    + f" and set {b['name']} ({bpts:g}) as his auto-sub.")
+                    + f" and set {b['name']} ({bpts:.1f}) as his auto-sub.")
         else:
-            lead = f"Set {b['name']} ({bpts:g}) as {q['name']}'s auto-sub."
+            lead = f"Set {b['name']} ({bpts:.1f}) as {q['name']}'s auto-sub."
         text = (lead + f" If {_last(q['name'])} is inactive, Sleeper puts {_last(b['name'])} in for you."
                 + (f" {_last(b['name'])} is in doubt himself ({b['injury']['status']}): nobody sounder fits, "
                    f"so check news on both." if doubt else "")
