@@ -1507,8 +1507,12 @@ class OneRestOfSeasonPath(unittest.TestCase):
                 mock.patch("qb_proj.projector_for", return_value=self.Proj()):
             b = build_board(inp, ctx)
             # Every card is the public function's answer, whatever the position.
+            # A card on a return curve (waivers.returns_adjust: an absent player, or a fill-in whose
+            # starter is coming back) is that answer scaled; it keeps the answer's value beside it.
             for p in b["players"]:
-                if p["ros"]:
+                if p["ros"] and "before_returns" in p["ros"]:
+                    self.assertEqual(p["ros"]["before_returns"], ctx.ros_live(p["id"])["value"], p["name"])
+                elif p["ros"]:
                     self.assertEqual(p["ros"], ctx.ros_live(p["id"]), p["name"])
         return b, ctx, {p["id"]: p for p in b["players"]}
 
@@ -1957,18 +1961,27 @@ class AbsentStarterQB(unittest.TestCase):
             with mock.patch("model.qb_out_starter", return_value=out_starter), \
                     mock.patch("qb_proj.projector_for", return_value=self.Proj()):
                 return trades.ros_weekly(ctx, inp, "11", {**sp, "injury_status": status})
-        self.assertEqual(weeks("Out"), {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})   # half
-        self.assertEqual(weeks("Doubtful"), {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})
+        # The no-timeline rule by status (waivers.absent_share): when Out or Doubtful, the measured
+        # chance he is back by his team's j-th game after this week (Dec 2026; before, half), and
+        # nothing on a reserve list, as before. Weeks 13, 15, 16 and 17 are games 1-4 (Week 14 is
+        # the bye); his starter's weeks are 18, 20, 22 and 18.
+        curves = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875], "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875],
+                  "IR": waivers.status_curves()["IR"]}                         # the served one: 0
+        patch = mock.patch.object(waivers, "status_curves", lambda: curves)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.assertEqual(weeks("Out"), {12: 0.0, 13: 4.5, 14: None, 15: 10.0, 16: 16.5, 17: 15.75})
+        self.assertEqual(weeks("Doubtful"), {12: 0.0, 13: 9.0, 14: None, 15: 15.0, 16: 19.25, 17: 15.75})
         self.assertEqual(weeks("IR"), {12: 0.0, 13: 0.0, 14: None, 15: 0.0, 16: 0.0, 17: 0.0})      # a reserve list: 0
         # The backup's weeks before the fix, for the same Out starter: under a point a week.
-        self.assertEqual(weeks("Out", out_starter=False)[13], 0.7)
+        self.assertEqual(weeks("Out", out_starter=False)[13], 0.35)           # 1.4 x 25%
         # Bids go the same way, from the card.
         with mock.patch("model.qb_out_starter", return_value=True), \
                 mock.patch("qb_proj.projector_for", return_value=self.Proj()):
             card = {"id": "11", "pos": "QB", "team": "AAA", "exp_pts": 0.0, "mean_pts": 1.5, "bye": False,
                     "on_ir": False, "injury": {"status": "Out"}, "ros": ctx.ros_live("11")}
         self.assertEqual(waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"],
-                         {12: 0.0, 13: 9.0, 14: None, 15: 10.0, 16: 11.0, 17: 9.0})
+                         {12: 0.0, 13: 4.5, 14: None, 15: 10.0, 16: 16.5, 17: 15.75})
 
     def test_through_the_board(self):
         """build_board on the synthetic league: my QB is ruled out this week (both of his rows are a
