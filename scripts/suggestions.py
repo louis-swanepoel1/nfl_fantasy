@@ -257,9 +257,18 @@ def week_late_swap(b: dict) -> list[dict]:
         if not s.get("in_suggested_lineup", True):
             continue
         bk = s.get("backup") or {}
-        # Once he (or the backup) has kicked off, the swap can't be made.
+        sub = s.get("sub") or {}
+        # Once he (or the backup, or his auto-sub) has kicked off, the swap or the auto-sub can't be set.
         if played(P.get(s.get("player_id")) or {"kickoff_utc": s.get("kickoff_utc")}, b) or \
-                (bk.get("player_id") and played(P.get(bk["player_id"]), b)):
+                (bk.get("player_id") and played(P.get(bk["player_id"]), b)) or \
+                (sub.get("player_id") and played(P.get(sub["player_id"]) or {"kickoff_utc": sub.get("kickoff_utc")}, b)):
+            continue
+        if s.get("locked_in"):   # his sub has kicked off: the pair is locked, nothing left to set
+            continue
+        if s.get("kind") == "auto_sub" and sub.get("name"):
+            # Sleeper's AutoSubs: his sub comes in by himself if he's inactive (scripts/model._auto_subs).
+            out.append(item(f"Set an auto-sub for {short(s.get('name'))}: {short(sub['name'])}",
+                            s.get("text") or "", 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):
         # he is not called Questionable, and the why gives the listing as written.

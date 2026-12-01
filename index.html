@@ -955,12 +955,18 @@ function renderWeek(b) {
     </div></section>`;
 
   // A late swap is only useful while both he and his backup are still to play.
+  // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
+  // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
-    && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id])));
-  const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>
-      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST, ${esc(s.hours_after_first_lock)}h after the first lock</div>
+    && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id]))
+    && !(s.sub && s.sub.player_id && !s.locked_in && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));
+  const autoN = ls.filter(s => s.kind === "auto_sub").length;
+  const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>${s.kind === "auto_sub" && s.sub ? ` · auto-sub <b>${esc(s.sub.name)}</b>` : ""}
+      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${isNum(s.hours_after_first_lock) ? `, ${esc(s.hours_after_first_lock)}h after the first lock` : ""}</div>
       <div>${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
-  const swapCard = ls.length ? `<section class="card"><div class="ch"><h2>Late swap</h2><span class="meta">${ls.length} to watch</span></div>${swaps}</section>`
+  const subMeta = autoN ? (() => { const e = ls.find(s => s.kind === "auto_sub");
+    return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
+  const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
   const C = b.coming;
   const nw = ((b.future && b.future.weeks) || [])[0];
