@@ -444,6 +444,20 @@ class Page(unittest.TestCase):
         b["suggestions"] = real
         self.render(b, "suggestions (computed)", {"views": [["league", ["Playoff odds"]]]})
 
+    def test_auto_sub_board(self):
+        """A league with Sleeper's AutoSubs and a questionable starter: the card is "Auto-subs",
+        names his sub and says how many are used (model._auto_subs)."""
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        a = [s for s in b["late_swap"] if s["kind"] == "auto_sub"]
+        self.assertTrue(a)
+        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used",
+                                                             "Sleeper mobile app"]},
+                                     "notext": {"#late-swap": ["Late swap", "swap in"]}})
+
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
             b = build_board(fixtures.inputs())
