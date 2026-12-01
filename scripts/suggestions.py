@@ -437,6 +437,8 @@ def byes_playoffs(b: dict) -> list[dict]:
     for p in b.get("players") or []:
         if p.get("id") not in starters:
             continue
+        if (p.get("ros") or {}).get("absence_rule"):
+            continue   # his weeks rise as he returns (waivers.priced_ros), not with his schedule
         wk = wk_items((p.get("ros") or {}).get("weekly"))            # int weeks, either key type
         po = [num(v) for w, v in wk if w in (15, 16, 17) and v is not None]
         reg = [num(v) for w, v in wk if w < 15 and v is not None]

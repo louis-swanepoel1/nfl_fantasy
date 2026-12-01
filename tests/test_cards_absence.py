@@ -412,5 +412,29 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertEqual(_unavailable(js), _unavailable(b))
 
 
+import suggestions as _SG  # noqa: E402
+
+
+class PlayoffScheduleIgnoresReturns(unittest.TestCase):
+    """A card priced for an absence (ros.absence_rule) rises as he returns, not with his schedule:
+    byes_playoffs never calls that a playoff schedule (team 6: 'favours Watson (+55%)')."""
+
+    def board(self, rule):
+        flat = {w: 10.0 for w in range(13, 18)}
+        rising = {13: 0.0, 14: 3.5, 15: 7.3, 16: 10.0, 17: 11.8}
+        ros = {"weekly": rising, **({"absence_rule": {"source": "status_curve", "note": "x"}} if rule else {})}
+        players = [{"id": "w", "name": "Dee Watson", "ros": ros},
+                   {"id": "a", "name": "Anne Able", "ros": {"weekly": flat}},
+                   {"id": "b", "name": "Bob Baker", "ros": {"weekly": {**flat, 15: 11.0, 16: 11.0, 17: 11.0}}}]
+        return {"byes": {"rows": [1]}, "lineup": [{"player_id": p["id"]} for p in players], "players": players}
+
+    def test_a_returning_player_is_not_a_playoff_schedule(self):
+        out = _SG.byes_playoffs(self.board(rule=True))
+        self.assertFalse(any("Watson" in x["text"] for x in out), out)
+        self.assertTrue(any("Baker" in x["text"] for x in out), out)
+
+    def test_an_unpriced_card_still_counts(self):
+        self.assertTrue(any("Watson" in x["text"] for x in _SG.byes_playoffs(self.board(rule=False))))
+
 if __name__ == "__main__":
     unittest.main()
