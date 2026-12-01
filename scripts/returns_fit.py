@@ -729,6 +729,15 @@ def zero_ros_summary(recs: list[dict]) -> dict:
     return out
 
 
+def slim(view: dict) -> dict:
+    """The headline blocks of a reading (pooled, by season, by status), for the second reading in
+    the report file."""
+    out = {g: {k: view[g][k] for k in ("pooled", "by_season", "by_status")} for g in ("ruled_out", "reserve")}
+    out["ros"] = {g: {unit: {k: v[k] for k in ("all", "by_season")} for unit, v in view["ros"][g].items()}
+                  for g in ("ruled_out", "reserve")}
+    return out
+
+
 def raw_curve(rs: list[dict]) -> dict:
     """Unweighted share back by game j over rows (2026 outcomes as far as they are known)."""
     num_, den = [0] * (R.HORIZON + 1), [0] * (R.HORIZON + 1)
@@ -917,7 +926,7 @@ def main():
             (OWN / f"ret_zero_ros_{reading}.json").write_text(json.dumps(recs))
             v["ros"] = zero_ros_summary(recs)
             views[reading] = v
-        res = {**views["game_time"], "report_reading": views["report"]}
+        res = {**views["game_time"], "report_reading": slim(views["report"])}
         healthy = healthy_delivery(L)
         res["healthy_delivery"] = {
             "share_of_level": [round(x, 3) for x in delivery_before(healthy, CURRENT)],

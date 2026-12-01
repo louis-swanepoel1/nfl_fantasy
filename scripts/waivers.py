@@ -481,8 +481,8 @@ def status_curves() -> dict:
 def absent_share(status: str | None, j: int = 1) -> float:
     """The share of his team's j-th game after this week that counts for a player with this
     injury status and no return timeline of his own: the measured chance he is back by it (Out:
-    about 24%, 50%, 66%, 79%), and nothing on a reserve list. All of it when he isn't ruled out. By status alone, never by whose roster or which slot he is
-    in, so one player has one value."""
+    about 24%, 50%, 66%, 79%), and nothing on a reserve list. All of it when he isn't ruled out.
+    By status alone, never by whose roster or which slot he is in, so one player has one value."""
     c = status_class(status)
     if c is None:
         return 1.0
@@ -1397,8 +1397,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             sp=sp, market=market_of(rows[-1]["bid"]),
             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))))
     # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
-    # rows there are follows my cheapest drop (an Out player at half, a reserve-list player on the
-    # bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
+    # rows there are follows my cheapest drop (an Out player on his return curve, a reserve-list
+    # player on the bench at 0: nearly every free agent beats him), so the cost is bounded here (code review
     # 30 Nov 2026: 92 rows where 30 were, the owner's board 6 s slower, and the same on every
     # other team's board with such a player). A longer list is cut down in two steps, each row
     # keeping the last block it got, marked quick: True, unless it goes on to the next:
