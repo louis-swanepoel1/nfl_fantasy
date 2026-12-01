@@ -30,16 +30,12 @@ import math
 import random
 from collections import defaultdict
 
+import lineup as LU
 import sim
+import status as AV
 
 TAU = 48.0              # points a week: season-long strength uncertainty, chosen on 2023-2024 (league_backtest.py)
 BLEND = 0.5             # share of the gap between scoring so far and projection kept (see blend_form)
-SLOT_ELIGIBLE = {
-    "QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "K": {"K"}, "DEF": {"DEF"},
-    "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-    "SUPER_FLEX": {"QB", "RB", "WR", "TE"},
-}
-LONG_OUT = {"Out", "Doubtful", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}
 
 
 # ---------------------------------------------------------------------------
@@ -64,18 +60,31 @@ def player_moments(pos: str, proj: float, p_play: float, params: dict,
     return mean, max(pp * e2 - mean * mean, 0.0)
 
 
+_OUT_LATER: dict = {}      # status string -> status.expected_out, asked once each (league odds: a hot loop)
+
+
 def week_play_prob(p: dict, week: int, current: int) -> float:
     """This week: the injury-report chance. Later weeks: a player listed out or
     doubtful now counts half (return date unknown); everyone else is expected back."""
     if week == current:
         return p.get("p_play", 1.0)
-    return 0.5 if p.get("status") in LONG_OUT or p.get("p_play", 1.0) < 0.3 else 1.0
+    st = p.get("status")
+    try:
+        out = _OUT_LATER[st]
+    except KeyError:
+        out = AV.expected_out(st)
+        if len(_OUT_LATER) < 256:
+            _OUT_LATER[st] = out
+    except TypeError:          # not a string at all: the table's answer, not remembered
+        out = AV.expected_out(st)
+    return 0.5 if out or p.get("p_play", 1.0) < 0.3 else 1.0
 
 
 def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, current: int,
                 params: dict) -> list[tuple[dict, float, float]]:
     """The highest-expected lineup this roster can field in `week`:
-    [(player, mean, variance)]. Fixed slots first, flexible slots after."""
+    [(player, mean, variance)] in seating order (the one lineup rule, lineup.pick: the most
+    restrictive slot first). Only players worth more than 0 that week are candidates."""
     cand = []
     for p in players:
         if p.get("team") is None or week in byes.get(p["team"], ()):
@@ -83,18 +92,8 @@ def best_lineup(players: list[dict], slots: list[str], week: int, byes: dict, cu
         mean, var = player_moments(p["pos"], p["proj"], week_play_prob(p, week, current), params)
         if mean > 0:
             cand.append((p, mean, var))
-    cand.sort(key=lambda x: -x[1])
-    used, out = set(), []
-    order = sorted(slots, key=lambda s: len(SLOT_ELIGIBLE.get(s, ())))
-    for s in order:
-        ok = SLOT_ELIGIBLE.get(s)
-        if not ok:
-            continue
-        pick = next((c for c in cand if c[0]["id"] not in used and c[0]["pos"] in ok), None)
-        if pick:
-            used.add(pick[0]["id"])
-            out.append(pick)
-    return out
+    picks = LU.pick(slots, [c[0]["pos"] for c in cand], [c[1] for c in cand])   # the index form: a hot loop
+    return [cand[picks[j]] for j in LU.fill_order(slots) if picks[j] >= 0]
 
 
 def team_dist(players: list[dict], slots: list[str], week: int, byes: dict, current: int,
@@ -149,7 +148,7 @@ def live_dist(m: dict, by_id: dict, played: set, params: dict, sleeper_players: 
             continue
         if team in under_way:
             fixed += 1
-            if sp.get("injury_status") in sim.UNAVAILABLE:
+            if AV.is_out_now(sp.get("injury_status")):
                 mean += so_far                                  # ruled out after kickoff: no more points
                 continue
             mk = sim._marginal(p["pos"], params) if p else None
@@ -551,7 +550,7 @@ def league_block(league: dict, matchups_by_week: dict, values: dict, sleeper_pla
     start = int(st.get("playoff_week_start") or 15)
     if week >= start:
         return None
-    slots = [s for s in league.get("roster_positions") or [] if s not in ("BN", "IR", "TAXI")]
+    slots = LU.starting_slots(league.get("roster_positions"))
     teams = [r["roster_id"] for r in rosters]
     results, remaining = schedule_from_matchups(matchups_by_week, week, start - 1)
     if not remaining:
