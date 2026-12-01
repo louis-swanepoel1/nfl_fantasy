@@ -23,8 +23,9 @@ for weeks before W (plus Sleeper's live status, which is "now"). A player who
 played his team's last game and is ruled out for week W (no game missed yet)
 also reads week W's own report: its final status is published before the game.
 
-Three families of cells, fitted apart (cell_root): 1+ games missed; no game
-missed and ruled out (Out, Doubtful); a reserve list with no game served.
+Four families of cells, fitted apart (cell_root): 1+ games missed; no game
+missed and ruled out (Out, Doubtful); a reserve list with no game served; hurt in
+the game just played, before the week's report rules (HURT, served for concussions).
 A reserve list with no game missed is the one state whose curve is fitted but
 not used: his later weeks count 0 (served_curve).
 On a live board, a player who has played this week's game is judged going into
@@ -250,12 +251,10 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     Questionable is not an absence (RULED_OUT), nor is a coach's decision, rest or a personal
     matter. Sleeper's status early in the week and the Friday report are one state here: the
     history only has each week's final report, so the data can't tell a player called Out on
-    Monday from one ruled out on Friday. A status left over from the game he was hurt in
-    (Returns.state: he played this week's game) is read as ruled out for the next game. The one
-    proxy history offers (he left his last game early and the next report lists him with an
-    injury, 340 cases 2020-26) says 21% of those play the next game and 51% the one after, against
-    0% and 28% after a Friday Out: this reading may be up to a game late for them. It corrects
-    itself when the week's report upgrades him (reports/returns.md, "No game missed yet").
+    Monday from one ruled out on Friday. A status left over from the game he was hurt in, before
+    the week's report rules (pending), is the HURT state for a concussion (Dec 2026, below); for
+    any other injury it is still read as ruled out for the next game: the HURT family is truer on
+    who plays but loses on points there (reports/returns.md, "Hurt in the game just played").
     A reserve list is "IR" with 0 games served. Its curve (nobody back before the 4-game
     minimum, then as players placed on a reserve list returned: nflverse weekly rosters) is
     fitted but not used for his own weeks, which count 0 (served_curve).

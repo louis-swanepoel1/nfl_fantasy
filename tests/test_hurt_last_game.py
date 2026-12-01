@@ -145,6 +145,37 @@ class TestState(unittest.TestCase):
         self.assertIsNone(self.state(live={}))                                     # a replay: no Sleeper
         self.assertEqual(self.state(params=_params(hurt=False))["status"], "Out")  # an older params file
 
+    def test_a_listing_always_wins_over_pending(self):
+        """ruled_out_state's own contract: a player the week's report lists is never HURT, even if a
+        caller says the report is pending."""
+        rep = R.Reports([_inj("A", 6, "Out", "Concussion")])
+        last = {"week": 5, "team": TEAM, "played": True}
+        st = R.ruled_out_state(last, rep, "A", "A", TEAM, 6, "RB", CONC["A"], pending=True)
+        self.assertEqual(st["status"], "Out")
+        st = R.ruled_out_state(last, R.Reports([]), "A", "A", TEAM, 6, "RB", CONC["A"], pending=True)
+        self.assertEqual(st["status"], R.HURT)
+
+    def test_hurt_spot_for_a_player_with_no_state(self):
+        """A QB or kicker (waivers' fallback): in the spot only after his team's latest game, which a
+        box-score row proves even with no offensive snaps (a kicker)."""
+        ret = R.Returns(_ctx(), _params(), {})
+        self.assertTrue(ret.hurt_spot("A", TEAM))
+        self.assertTrue(ret.hurt_curve("A", TEAM, "QB", "Concussion"))
+        self.assertIsNone(ret.hurt_curve("A", TEAM, "QB", "Knee"))
+        self.assertFalse(R.Returns(_ctx([_inj("X", 6, "Questionable")]), _params(), {}).hurt_spot("A", TEAM))
+        usage = {k: {w: v for w, v in u.items() if w < 5} for k, u in USAGE.items()}     # missed Week 5
+        d = _season(usage, [], weeks=range(1, 18))
+        d.team = {k: v for k, v in d.team.items() if k[1] < 6}
+        ctx = FakeCtx(d, 6, [])
+        ctx.inp.now = EARLY
+        self.assertFalse(R.Returns(ctx, _params(), {}).hurt_spot("A", TEAM))
+        kick = {"K": {w: (0, 0, 0.0) for w in range(1, 6)}}                              # rows, 0 snaps
+        d = _season(kick, [], weeks=range(1, 18))
+        d.team = {k: v for k, v in d.team.items() if k[1] < 6}
+        ctx = FakeCtx(d, 6, [])
+        ctx.inp.now = EARLY
+        self.assertTrue(R.Returns(ctx, _params(), {}).hurt_spot("K", TEAM))
+
     def test_the_curve_starts_at_the_next_game(self):
         ret = R.Returns(_ctx(), _params(), CONC)
         st = ret.state("A", TEAM)
@@ -266,6 +297,18 @@ class TestReasonText(unittest.TestCase):
         self.assertEqual(C.hurt_reason(p, 13), "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
         # Anyone else: the old wording.
         self.assertEqual(C.week_absence({"ros": {"p_back": {14: 0.3}}}, 14), "Out: back about 30% by Week 14")
+
+    def test_coming_weeks_this_week_column(self):
+        """A starter hurt in last week's game, Out on Sleeper this week: Coming weeks still counts him
+        missing this week (under even odds), with what is known instead of "Out"."""
+        p = {**self.card({13: 0.2, 14: 0.55}), "injury": {"status": "Out"}}
+        self.assertEqual(C._unavailable(p, 13, 13, False),
+                         "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
+        q = {"ros": {"p_back": {14: 0.3}}, "injury": {"status": "Out"}}
+        self.assertEqual(C._unavailable(q, 13, 13, False), C.AV.reason("Out"))
+        # He played this week's game (the curve's first game is next week): not about this week.
+        r = {**self.card({13: 1.0, 14: 0.2}, games=(14, 15)), "injury": {"status": "Out"}}
+        self.assertIsNone(C.hurt_reason(r, 13))
 
     def test_json_round_trip(self):
         p = self.card({13: 0.2, 14: 0.45})
