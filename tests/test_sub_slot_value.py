@@ -169,6 +169,19 @@ class Lineup(unittest.TestCase):
         others = [p for p in players if p["id"] != "Smith"]
         self.assertFalse(any("slot_value" in p for p in others))
 
+    def test_a_locked_in_pair_says_the_slot_as_a_condition(self):
+        """His sub has kicked off: the card can only say "if you set him", so the slot clause does too."""
+        players, _ = owner_today()
+        e = {"kind": "auto_sub", "player_id": "Smith", "locked_in": True, "sub": {"player_id": "Etienne"},
+             "text": ("If you set Etienne as Smith's auto-sub, the pair is locked in since Etienne kicked off. "
+                      "If you didn't set one, set bTE (3.0) as his auto-sub before Sun.")}
+        model.attach_slot_values(players, [e])
+        want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
+        self.assertEqual(e["text"], "If you set Etienne as Smith's auto-sub, the pair is locked in since Etienne "
+                                    f"kicked off. If you set Etienne, Smith's slot is worth about {want:.1f} (8.6 on "
+                                    "his own). If you didn't set one, set bTE (3.0) as his auto-sub before Sun.")
+        self.assertNotIn("behind him", e["text"])
+
     def test_no_clause_when_the_slot_is_his_own_number(self):
         players, starters = owner_today(Smith={"p_play": 1.0, "exp_pts": 13.3})
         swaps, _ = plan(players, starters)

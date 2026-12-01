@@ -2381,8 +2381,14 @@ def attach_slot_values(players, entries, now=None) -> None:
                                 "p_play": round(sv["p_play"], 3), "sub_id": b["id"], "sub_name": b["name"]}
         e["slot_pts"], e["slot_mean"] = sv["pts"], sv["mean"]
         if sv["pts"] - (q.get("exp_pts") or 0) >= 0.05:
-            e["text"] += (f" With {_last(b['name'])} behind him, {_last(q['name'])}'s slot is worth about "
-                          f"{sv['pts']:.1f} ({q.get('exp_pts') or 0:.1f} on his own).")
+            worth = f"{_last(q['name'])}'s slot is worth about {sv['pts']:.1f} ({q.get('exp_pts') or 0:.1f} on his own)."
+            if e.get("locked_in"):
+                # His sub has kicked off: whether he was set is the manager's, so it stays a condition,
+                # said before the "if you didn't set one" alternative.
+                head, sep, tail = e["text"].partition(" If you didn't set one")
+                e["text"] = f"{head} If you set {_last(b['name'])}, {worth}{sep}{tail}"
+            else:
+                e["text"] += f" With {_last(b['name'])} behind him, {worth}"
 
 
 def _bye_grid(d: Data, players: list[dict], week: int, starters: set[str]) -> dict:
