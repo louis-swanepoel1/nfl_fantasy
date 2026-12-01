@@ -513,15 +513,29 @@ class TestWriteParams(unittest.TestCase):
         self.assertEqual(p["fitted"]["no_game_missed_rows"], 80)
         self.assertEqual(p["fitted"]["absence_rows"], 40)
 
+    @staticmethod
+    def _events(keep: float, n: int = 4) -> list[dict]:
+        """Return events in which the WR fill-in keeps `keep` of his gain once the starter is back
+        (with 0.1, during 0.3, after 0.1 + keep x 0.2): fit_lam reads lam = keep."""
+        return [{"season": 2024, "week": 5 + i, "team": "AAA", "pos": "WR", "first": f"A{i}", "fill": f"F{i}",
+                 "pre": None, "last_after_week": 9 + i,
+                 "split": {"during_share": 0.3, "with_share": 0.1},
+                 "after_share": 0.1 + keep * 0.2, "after_carry_share": 0.0,
+                 "a_after_share": None, "a_after_carry_share": None} for i in range(n)]
+
     def test_add_families_keeps_the_first_family_as_the_file_has_it(self):
-        self.RF.write_params(self.old + _zero_rows(), [], path=self.path)
+        self.RF.write_params(self.old + _zero_rows(), self._events(0.2), path=self.path)
         before = json.loads(self.path.read_text())
-        # Newer rows would move the first family and every new cell.
+        self.assertEqual(before["lam"]["WR|share"]["lam"], 0.2)
+        # Newer rows and return events would move the first family, lam and every new cell.
         more = [{**r, "g": 2} for r in self.old[:10]]
         zero2 = [{**r, "g": 1 if r["status"] == "Out" else None} for r in _zero_rows()]
-        full = self.RF.write_params(self.old + more + zero2, [], path=Path(str(self.path) + ".full"))
+        events2 = self._events(0.2) + self._events(0.8, 6)
+        full = self.RF.write_params(self.old + more + zero2, events2, path=Path(str(self.path) + ".full"))
         self.assertNotEqual(full["cells"]["Out|1"], before["cells"]["Out|1"])
-        after = self.RF.write_params(self.old + more + zero2, [], add_families=True, path=self.path)
+        self.assertNotEqual(full["lam"], before["lam"])               # a refit would move lam
+        self.assertNotEqual(full["lam"]["WR|share"]["lam"], 0.2)
+        after = self.RF.write_params(self.old + more + zero2, events2, add_families=True, path=self.path)
         first = [k for k in before["cells"] if not self.RF.new_family(k)]
         self.assertTrue(first)
         self.assertEqual({k: after["cells"][k] for k in first}, {k: before["cells"][k] for k in first})
