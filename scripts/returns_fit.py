@@ -1228,7 +1228,8 @@ def hurt_now(rows: list[dict], main_rows: list[dict], ros_recs: list[dict] | Non
            "served_set": block(tg, "family"),
            "every_injury": block(recs, "family"),
            "as_served_pooled": block(recs, "served"),
-           "by_pos_served": {p: block([x for x in tg if x["pos"] == p], "family") for p in ("QB", "RB", "WR", "TE")}}
+           "by_pos_served": {p: {k: v for k, v in block([x for x in tg if x["pos"] == p], "family").items()
+                                 if k not in ("by_season", "reliability")} for p in ("QB", "RB", "WR", "TE")}}
     if ros_recs:
         # The points view (absolute error on week W alone): the unit the previous verdict used.
         sv = hurt_served_summary(ros_recs, served)["week"]
