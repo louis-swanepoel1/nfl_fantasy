@@ -811,7 +811,7 @@ Christian Watson's trade-chart value: 6.6 → 11.5 (7.4 → 9.7 points a week). 
 | Later weeks for the injuries beyond concussions | **Unchanged: today's Out curve**, joined so the chance of being back never falls | The join costs −0.5% on later-weeks points (z −0.9); tight ends −4.0% (z −3.6) |
 | Who decides who is served | **The fit's table in `data/returns_params.json`**, not a list in code | `returns_fit.py hurt-served` writes each verdict with its numbers; a test holds every verdict to its rule |
 
-Code: `scripts/returns.py` (`HurtServed`, `hurt_served_curve`, `week_only_curve`, `Returns.this_week_hurt`, `Returns.hurt_curve`, `hurt_text`, `body_words`), `scripts/returns_fit.py` (`hurt_now`, `week_verdict`, `later_verdict`, `hurt_served_table`, `write_hurt_served`, `hurt_by_week`), `scripts/matrix.py` (`hurt_this_week`, the one live hook), `scripts/waivers.py` (`hurt_fallback`, `unhooked_week`, `priced_ros`), `scripts/coming.py` (`hurt_reason`). Numbers: `reports/returns.json` → `hurt_this_week`. Tests: `tests/test_hurt_this_week.py`, `tests/test_hurt_last_game.py`, `tests/test_cards_absence.py`.
+Code: `scripts/returns.py` (`HurtServed`, `hurt_served_curve`, `week_only_curve`, `Returns.this_week_hurt`, `Returns.hurt_curve`, `hurt_text`, `body_words`), `scripts/returns_fit.py` (`hurt_now`, `week_verdict`, `later_verdict`, `hurt_served_table`, `write_hurt_served`, `hurt_by_week`), `scripts/matrix.py` (`hurt_this_week`, the one live hook), `scripts/waivers.py` (`hurt_fallback`, `unhooked_week`, `priced_ros`), `scripts/coming.py` (`hurt_reason`, `odds_words`, `is_chance`), `scripts/future.py` (the missing-player reason). Numbers: `reports/returns.json` → `hurt_this_week`. Tests: `tests/test_hurt_this_week.py`, `tests/test_hurt_last_game.py`, `tests/test_cards_absence.py`.
 
 ### Why the chance is graded as a probability
 
@@ -912,6 +912,7 @@ By season (z): 2021 −3.1, 2022 +0.9, 2023 +0.8, 2024 −2.2, 2025 +0.8, 2026 +
 - **Everything else follows the one number:** his card's chance and projection, the range, `ros.p_back` and this week's value, his value as a drop and in trades, the matchup and league odds, Coming weeks' first column.
 - **One place only.** A card our model has no number for this week (no matrix row) was never hooked. Its week is today's reading (`waivers.unhooked_week`: 0 for an Out) and the words say "counts him as Out until that report rules", as the lineup and bids count him.
 - **The words.** Served this week and later (a concussion): "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2 play Week 13, 2 in 3 are back by Week 14". Served this week only: "Hurt in Week 12's game (knee), not yet on the week's injury report: about 1 in 2 play Week 13. Later weeks are counted cautiously until that report rules (1 in 2 back by Week 14)". The injury is named as the source names it ("chest", "shoulder", "knee - MCL").
+- **Coming weeks and Future lineups count him missing while his chance is under a half** (the line as it stands, `coming.P_BACK_AVAILABLE`), and say which side of it he is on: a chance under a half that rounds to "1 in 2" reads "just under 1 in 2" (`coming.odds_words`). Future lineups says "can't play" only of a certainty (a bye, IR, ruled out); a reason that states a chance reads "is likelier out than in" (`coming.is_chance`). That holds for any Out player on a return curve, not only this state.
 - **The hand-over is unchanged.** Once the week's report lists or clears him, or it is the day before his game, the state ends and the report's chance stands.
 
 ### No training row moves; a replay is unchanged
@@ -963,9 +964,9 @@ Out players who are not in the state stay at 0 (80 of the 91 Out rows today): th
 
 | Roster | What changed |
 |---|---|
-| 1 | Loveland's card. Coming weeks: "Need 1 TE: Colston Loveland (out)" → "(Hurt in Week 12's game (knee): about 1 in 2 play Week 13)"; Week 14 "(Out: back about 24% by Week 14)" → "(…about 1 in 2 are back by Week 14)". Future Week 14: still out of the lineup, 2.4 → 4.7. Lineup and suggestions the same; win 76.8% → 76.8%. |
-| 5 | C. Watson's card. Coming weeks' reason: "counts as Out until the week's injury report rules" → "about 1 in 2 play Week 13". He leaves the top three drops (10.47 → 11.65 a week). |
-| 6 | D. Watson's card (capped at 22%). Coming weeks' reasons likewise. Win 28.7% → 28.4% (the opponent's Loveland). |
+| 1 | Loveland's card. Coming weeks: "Need 1 TE: Colston Loveland (out)" → "(Hurt in Week 12's game (knee): just under 1 in 2 play Week 13)"; Week 14 "(Out: back about 24% by Week 14)" → "(…just under 1 in 2 are back by Week 14)". Future Week 14: still out of the lineup, 2.4 → 4.7, and "Loveland (Out: back about 24% by Week 14) can't play" → "Loveland (Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14) is likelier out than in". Lineup and suggestions the same; win 76.8% → 76.8%. |
+| 5 | C. Watson's card. Coming weeks' reason: "counts as Out until the week's injury report rules" → "just under 1 in 2 play Week 13" (48%). He leaves the top three drops (10.47 → 11.65 a week). |
+| 6 | D. Watson's card (capped at 22%). Coming weeks: "(out)" → "(Hurt in Week 12's game (knee): about 1 in 5 play Week 13)". Future Week 14: "Watson (Out: back about 24% by Week 14) and Jackson (IR) can't play" → "Jackson (IR) can't play; Watson (Hurt in Week 12's game (knee): about 1 in 4 are back by Week 14) is likelier out than in". Win 28.7% → 28.4% (the opponent's Loveland). |
 | 8 | M. Washington's card; Coming weeks and Future Week 14 reasons; as a drop 4.45 → 5.30. |
 | 9 | Goedert's card ("shoulder"); Future Week 14 reason; as a drop 4.77 → 5.74, so every target's gain over him falls by about 1.0. |
 | 10 | No player. Win 79.4% → 78.9% (the opponent's C. Watson). |
@@ -973,7 +974,7 @@ Out players who are not in the state stay at 0 (80 of the 91 Out rows today): th
 
 On every board: the lineups are the same, the auto-sub and late-swap cards are the same, and no suggestion text changed except a rounded win chance (roster 6: "29% to win" → "28% to win").
 
-**Build time:** all 12 boards, fast build: 182.6 s (main) and 181.1 s (this branch).
+**Build time:** all 12 boards, fast build: 182.6 s (main) and 179.8 s (this branch).
 
 ### What the lineup and the auto-sub planner do with him (checked, not changed)
 
@@ -983,10 +984,10 @@ On every board: the lineups are the same, the auto-sub and late-swap cards are t
 
 ### Tests and mutation check
 
-- `tests/test_hurt_this_week.py` (22 tests), `tests/test_hurt_last_game.py` (47), `tests/test_cards_absence.py` (22). Synthetic tables with every kind of verdict (served this week and later, this week only, not served, a position with no row, no table at all), on a back, a receiver, a tight end and a quarterback, Out and Doubtful; the fixture board with a concussion and a knee; the real table held to its own numbers.
-- Mutation check, in a scratch copy, one rule broken at a time. First pass: 56 rules (4 of them by editing the data file by hand), 47 caught. Of the 9 survivors, 8 got tests (an unlisted injury's verdict, no table, the Doubtful curve in the join on both paths, the status and the hooked chance reaching the fallback, no number from our model, the row's own status) and 1 was a dead guard in `write_hurt_served`, removed. Final pass: the 55 rules of this change and one in `model._available` (not edited; the lineup test guards it): all 56 caught.
+- `tests/test_hurt_this_week.py` (22 tests), `tests/test_hurt_last_game.py` (48), `tests/test_cards_absence.py` (22). Synthetic tables with every kind of verdict (served this week and later, this week only, not served, a position with no row, no table at all), on a back, a receiver, a tight end and a quarterback, Out and Doubtful; the fixture board with a concussion and a knee; the real table held to its own numbers.
+- Mutation check, in a scratch copy, one rule broken at a time. First pass: 56 rules (4 of them by editing the data file by hand), 47 caught. Of the 9 survivors, 8 got tests (an unlisted injury's verdict, no table, the Doubtful curve in the join on both paths, the status and the hooked chance reaching the fallback, no number from our model, the row's own status) and 1 was a dead guard in `write_hurt_served`, removed. Final pass: the 58 rules of this change (3 more for the wording in Coming weeks and Future lineups) and one in `model._available` (not edited; the lineup test guards it): all 59 caught.
 - `tests/test_waiver_streams.py` (not this job's file): four tests pinned "a Sleeper Out after his game is a ruling" on the fixture's knee. Their premise is now stated (`_report_rules`: the week's report lists him); no assertion changed.
-- The offline gate plus `tests.test_hurt_this_week`: 1,178 tests pass (2 skipped). With numpy hidden, the nine touched or dependent modules (`test_hurt_this_week`, `test_hurt_last_game`, `test_cards_absence`, `test_matrix`, `test_returns`, `test_switch_inputs`, `test_waiver_streams`, `test_future`, `test_trades`): 307 pass.
+- The offline gate plus `tests.test_hurt_this_week`: 1,179 tests pass (2 skipped). With numpy hidden, the nine touched or dependent modules (`test_hurt_this_week`, `test_hurt_last_game`, `test_cards_absence`, `test_matrix`, `test_returns`, `test_switch_inputs`, `test_waiver_streams`, `test_future`, `test_trades`): 308 pass.
 
 ### Open issues
 

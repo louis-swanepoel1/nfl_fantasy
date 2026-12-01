@@ -265,7 +265,7 @@ class TestOneChancePerGame(unittest.TestCase):
         # Coming weeks' first column says the same chance.
         card = {"ros": {"p_back": new["p_back"], "absence_rule": {"hurt": new["hurt"]}}, "injury": {"status": "Out"}}
         self.assertEqual(C._unavailable(card, 6, 6, False),
-                         f"Hurt in Week 5's game (concussion): {R.about(p)} play Week 6")
+                         f"Hurt in Week 5's game (concussion): {C.odds_words(p)} play Week 6")
 
     def test_not_hooked_keeps_the_status_reading(self):
         """No hook behind this week's number (a pregame value, no matrix row): the words give no
@@ -376,7 +376,7 @@ class TestOnTheBoard(unittest.TestCase):
             self.assertNotIn("counts him as", ros["absence_rule"]["note"], pid)
             self.assertGreater(card["exp_pts"], 0, pid)
             self.assertEqual(C._unavailable(card, wk, wk, False),
-                             f"Hurt in Week {hurt['week']}'s game ({body}): {R.about(p)} play Week {wk}")
+                             f"Hurt in Week {hurt['week']}'s game ({body}): {C.odds_words(p)} play Week {wk}")
 
     def test_a_knee_reads_this_week_from_the_family_and_later_weeks_from_todays_curve(self):
         """The tight end with a knee on the same board: this week's chance, number and words are the
@@ -405,7 +405,7 @@ class TestOnTheBoard(unittest.TestCase):
         nxt = C.week_absence(card, games[0])
         if ros["p_back"][games[0]] < C.P_BACK_AVAILABLE:
             self.assertEqual(nxt, f"Hurt in Week {ros['absence_rule']['hurt']['week']}'s game (knee): "
-                                  f"{R.about(ros['p_back'][games[0]])} "
+                                  f"{C.odds_words(ros['p_back'][games[0]])} "
                                   f"are back by Week {games[0]}")
         else:
             self.assertIsNone(nxt)

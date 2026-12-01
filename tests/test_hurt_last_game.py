@@ -585,6 +585,33 @@ class TestReasonText(unittest.TestCase):
         self.assertEqual(C.hurt_reason(p, 13), "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
         # Anyone else: the old wording.
         self.assertEqual(C.week_absence({"ros": {"p_back": {14: 0.3}}}, 14), "Out: back about 30% by Week 14")
+        # Under even odds but "1 in 2" in words: say which side of the line he is on, since under a
+        # half is what counts him missing. At a half or over he isn't missing, so no reason at all.
+        r = self.card({13: 0.46, 14: 0.46, 15: 0.5})
+        self.assertEqual(C.week_absence(r, 14), "Hurt in Week 12's game (concussion): just under 1 in 2 are back by Week 14")
+        self.assertEqual(C.hurt_reason(r, 13, 0.46), "Hurt in Week 12's game (concussion): just under 1 in 2 play Week 13")
+        self.assertIsNone(C.week_absence(r, 15))
+        self.assertEqual(C.hurt_reason(r, 13, 0.5), "Hurt in Week 12's game (concussion): about 1 in 2 play Week 13")
+        self.assertEqual(C.hurt_reason(r, 13, 0.44), "Hurt in Week 12's game (concussion): about 2 in 5 play Week 13")
+
+    def test_a_chance_is_not_a_certainty(self):
+        """coming.is_chance: which reasons state a chance. Future lineups says "can't play" only of
+        the others (a bye, IR, ruled out)."""
+        import future as F
+        self.assertEqual([C.is_chance(x) for x in ("bye", "IR", "out", "doubtful", None, "Out: back about 24% by Week 14",
+                                                    "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14")],
+                         [False, False, False, False, False, True, True])
+        hurt = "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14"
+        hole = {"slot": "TE", "id": None}
+
+        def why(*bench):
+            rows = [{"id": str(i), "name": n, "pos": "TE", "out": o} for i, (n, o) in enumerate(bench)]
+            return F.suggestions(14, [hole], rows, set(), None, [])[0]["why"]
+        self.assertEqual(why(("Cole Able", "bye")), "Able (bye) can't play")
+        self.assertEqual(why(("Cole Able", hurt)), f"Able ({hurt}) is likelier out than in")
+        self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: back about 24% by Week 14")),
+                         f"Able (IR) can't play; Baker ({hurt}) and Cook (Out: back about 24% by Week 14) are likelier out than in")
+        self.assertEqual(F.suggestions(14, [hole], [], set(), None, [])[0]["why"], "Nobody on your roster can play it")
 
     def test_coming_weeks_this_week_column(self):
         """A starter hurt in last week's game, Out on Sleeper this week: Coming weeks still counts him
@@ -621,7 +648,7 @@ class TestReasonText(unittest.TestCase):
         self.assertIn("Hurt in Week 12's game (chest), not yet", R.hurt_text(st, [0.48, 0.48], [13, 14], cautious=True))
         card = self.card({13: 0.48, 14: 0.48})
         card["ros"]["absence_rule"]["hurt"].update(body="trunk", body_text="chest")
-        self.assertEqual(C.week_absence(card, 14), "Hurt in Week 12's game (chest): about 1 in 2 are back by Week 14")
+        self.assertEqual(C.week_absence(card, 14), "Hurt in Week 12's game (chest): just under 1 in 2 are back by Week 14")
 
     def test_words_for_a_player_served_this_week_only(self):
         """Any injury: what is known for this week, and that his later weeks are the cautious curve,
