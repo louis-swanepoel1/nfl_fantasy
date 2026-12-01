@@ -49,7 +49,7 @@ def _num(x) -> float | None:
         return None
 
 
-def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
+def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[float, str | None]:
     """(points, why he's out or None) for player p in week w.
 
     Source order: his rest-of-season week (ros.weekly), then the trade model's week (engine); "no
@@ -57,12 +57,14 @@ def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
     (int keys) and the JSON board (str keys) give the same answer.
     A week his card prices under coming.P_BACK_AVAILABLE (ros.p_back: the chance he is back by it)
     keeps that number and says why he likely misses it (coming.week_absence, as Coming weeks says);
-    best_lineup doesn't start him that week."""
+    best_lineup doesn't start him that week.
+    bye: the board's bye grid says his team doesn't play (a card with no weeks of its own, read from
+    the trades engine, never starts on his bye: Coming weeks counts him out that week)."""
     ros = p.get("ros") or {}
     st = (p.get("injury") or {}).get("status")
     if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
         return 0.0, AV.reason(st) if AV.is_long_term(st) else "IR"
-    if wk_in(ros.get("byes"), w):
+    if wk_in(ros.get("byes"), w) or bye:
         return 0.0, "bye"
     weekly = ros.get("weekly") or {}
     v = _num(wk_get(weekly, w))
@@ -173,16 +175,18 @@ def future_block(board: dict) -> dict | None:
     now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
     engine = (board.get("trades") or {}).get("engine") or {}
     targets = (board.get("waivers") or {}).get("targets") or []
-    opp = {}
+    opp, on_bye = {}, set()
     for r in (board.get("byes") or {}).get("rows") or []:
         for c in r.get("cells") or []:
             opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
+            if c.get("bye"):
+                on_bye.add((r.get("player_id"), c.get("week")))
     last = max([LAST_WEEK] + [k for p in players for k, _ in wk_items((p.get("ros") or {}).get("weekly"))])
     weeks = []
     for w in range(now + 1, last + 1):
         pool = []
         for p in players:
-            pts, out = week_projection(p, w, engine)
+            pts, out = week_projection(p, w, engine, (p["id"], w) in on_bye)
             pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
                          "proj": round(pts, 1), "out": out, "opp": opp.get((p["id"], w))})
         lineup, bench = best_lineup(slots, pool)

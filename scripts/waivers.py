@@ -583,7 +583,7 @@ def shared_returns(ctx: Ctx, inp=None):
     return MD.shared(ctx, "trade_returns", lambda: returns_context(ctx, inp or ctx.inp))
 
 
-def played_this_week(ret, ctx, sp: dict, team: str | None) -> bool:
+def played_this_week(ret, ctx, pid: str, sp: dict, team: str | None) -> bool:
     """He has played this week's game (published stats: returns.Returns.played_now), so a status
     he carries now is about his team's next game, as returns.py reads it."""
     played = getattr(ret, "played_now", None)
@@ -591,6 +591,8 @@ def played_this_week(ret, ctx, sp: dict, team: str | None) -> bool:
         return False
     cur = getattr(ctx, "cur", None)
     gsis = cur.gsis_for(sp) if cur is not None and hasattr(cur, "gsis_for") else None
+    if not gsis:      # a QB is matched by the id map (model.qb_ros)
+        gsis = (getattr(getattr(getattr(ctx, "inp", None), "matrix", None), "id_map", None) or {}).get(pid)
     from sources import norm_name
     return (gsis, team) in played or (norm_name(sp.get("full_name") or ""), team) in played
 
@@ -655,7 +657,7 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
             out = new
             rule = {"source": "own_curve" if new.get("p_back") else "teammate_return", "note": note}
     if not out.get("p_back"):
-        fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=played_this_week(ret, ctx, sp, team))
+        fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=played_this_week(ret, ctx, pid, sp, team))
         if fb is not None:
             out = fb
             rule = {"source": "status_curve", "status": status,
