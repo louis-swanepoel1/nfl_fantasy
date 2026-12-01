@@ -1044,6 +1044,31 @@ def hurt_ros_summary(recs: list[dict]) -> dict:
     return out
 
 
+def hurt_served_summary(recs: list[dict], served: tuple = R.HURT_SERVED) -> dict:
+    """The change as served (returns.HURT_SERVED): the hurt curve for those body parts, today's
+    reading for the rest, against today's reading everywhere. Pooled (every row of the state),
+    targeted (the served body parts), each season and position; the no-change control is 0."""
+    def block(sub: list[dict], unit: str) -> dict:
+        sub = [x for x in sub if x["actual_" + unit] is not None]
+        if len(sub) < 2:
+            return {"n": len(sub)}
+        old = [x[f"today_{unit}"] - x["actual_" + unit] for x in sub]
+        new = [x[f"{'hurt' if x['body'] in served else 'today'}_{unit}"] - x["actual_" + unit] for x in sub]
+        pd = paired_diff(old, new, [x["cluster"] for x in sub])
+        ctl = paired_diff(old, old, [x["cluster"] for x in sub])
+        return {"n": len(sub), "mae_today": round(pd["loss_a"], 3), "mae_served": round(pd["loss_b"], 3),
+                "gain": round(pd["mean"], 4), "se": pd["se"] and round(pd["se"], 4), "z": pd["z"] and round(pd["z"], 2),
+                "pct": round(100 * pd["mean"] / pd["loss_a"], 1) if pd["loss_a"] else None, "control": ctl["mean"]}
+
+    out = {"served": list(served)}
+    for unit in ("later", "all", "week"):
+        tg = [x for x in recs if x["body"] in served]
+        out[unit] = {"pooled": block(recs, unit), "targeted": block(tg, unit),
+                     "by_season": {s: block([x for x in tg if x["season"] == s], unit) for s in ZERO_SEASONS},
+                     "by_pos": {p: block([x for x in tg if x["pos"] == p], unit) for p in SKILL}}
+    return out
+
+
 def hurt_report(L: Loader, main_rows: list[dict]) -> dict:
     rows = hurt_all_rows(L)
     res = {"definitions": {}, "chosen": HURT_DEF}
@@ -1067,6 +1092,7 @@ def hurt_report(L: Loader, main_rows: list[dict]) -> dict:
     recs = hurt_ros(L, rows, main_rows, HURT_DEF, cache)
     (OWN / "ret_hurt_ros.json").write_text(json.dumps(recs))
     res["ros"] = hurt_ros_summary(recs)
+    res["served"] = hurt_served_summary(recs)
     res["ros_other_definitions"] = {}
     for dfn in HURT_DEFS:
         if dfn != HURT_DEF:
