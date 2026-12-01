@@ -34,6 +34,7 @@ import math
 import statistics
 import time
 
+import lineup as LU
 import trades as T
 
 ACCEPT_MIN = 1.0       # accept when the trade gains me at least this many points
@@ -112,35 +113,27 @@ def engine(L: T.League, chart: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Lineups with the players named (same fill as trades.lineup_points)
 # ---------------------------------------------------------------------------
-def lineup_assign(cands: list[tuple[str, str, float]], slots: list[str], repl: dict) -> tuple[float, list]:
-    """(total, [(slot, pid or None, points)]) from (pid, pos, points) candidates."""
-    pool = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: (-c[2], c[0]))  # ties by id, as on the page
-    used = [False] * len(pool)
-    total, out = 0.0, []
-    for s in sorted(slots, key=lambda s: len(T.SLOT_ELIGIBLE.get(s, ()))):
-        ok = T.SLOT_ELIGIBLE.get(s)
-        if not ok:
-            continue
-        r = max((repl.get(p, 0.0) for p in ok), default=0.0)
-        who = None
-        for i, (pid, pos, pts) in enumerate(pool):
-            if not used[i] and pos in ok:
-                if pts >= r:
-                    used[i] = True
-                    r, who = pts, pid
-                break
-        total += r
-        out.append((s, who, r))
-    return total, out
+def lineup_assign(cands: list[tuple[str, str, float]], slots: list[str], repl: dict, floors=None) -> tuple[float, list]:
+    """(total, [(slot, pid or None, points)]) from (pid, pos, points) candidates.
+    floors: lineup.slot_floors(slots, repl), when the caller keeps it (a loop over weeks)."""
+    good = sorted((c for c in cands if c[2] is not None and c[2] > 0), key=lambda c: c[0])  # ties by id, as on the page
+    vals = [c[2] for c in good]
+    if floors is None and repl:
+        floors = LU.slot_floors(slots, repl)                     # a slot is worth at least a waiver pickup
+    total, picks = LU.pick_total(slots, [c[1] for c in good], vals, floors=floors)
+    return total, [(slots[j], good[picks[j]][0], vals[picks[j]]) if picks[j] >= 0
+                   else (slots[j], None, floors[j] if floors else 0.0)
+                   for j in LU.fill_order(slots)]                # rows in seating order, as on the page
 
 
 def starters(L: T.League, roster, current=None) -> dict:
     """{week: set of my starters} (the current week from `current` when given)."""
     out = {}
+    floors = LU.slot_floors(L.slots, L.repl) if L.repl else None
     for w in L.weeks:
         ros = current if (w == L.cur and current is not None) else roster
         c = [(p, L.P[p]["pos"], L.P[p]["weekly"].get(w)) for p in ros if p in L.P and L.P[p]["pos"] in T.TRADE_POS]
-        out[w] = {pid for _, pid, _ in lineup_assign(c, L.slots, L.repl)[1] if pid}
+        out[w] = {pid for _, pid, _ in lineup_assign(c, L.slots, L.repl, floors)[1] if pid}
     return out
 
 

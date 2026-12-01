@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import actuals  # noqa: E402
 import bid_value as bv  # noqa: E402
+import lineup as LU  # noqa: E402
 from sources import Fetcher, nflverse_team  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,7 +98,7 @@ def evaluate(H: dict, f: Fetcher, sps: dict, schedule: list[dict]) -> dict:
         scoring = lg["scoring_settings"]
         budget = float(lg["settings"].get("waiver_budget") or 250)
         teams = int(lg["settings"].get("num_teams") or 12)
-        slots = [x for x in lg["roster_positions"] if x not in ("BN", "IR", "TAXI")]
+        slots = LU.starting_slots(lg["roster_positions"])
         mus = d["matchups"]
         claims = [t for w in sorted(d["tx"], key=int) for t in d["tx"][w] if t["type"] == "waiver" and t.get("adds")]
         claims.sort(key=lambda t: (t.get("leg") or 0, t.get("status_updated") or 0))
@@ -164,7 +165,7 @@ def evaluate(H: dict, f: Fetcher, sps: dict, schedule: list[dict]) -> dict:
                     if pid in (mx.get("starters") or []):
                         starts.append(x)
                         i = mx["starters"].index(pid)
-                        el = bv.SLOT_ELIGIBLE.get(slots[i] if i < len(slots) else "FLEX", set())
+                        el = LU.eligible(slots[i] if i < len(slots) else "FLEX")
                         bench = [mx["players_points"].get(q, 0) for q in mx["players"]
                                  if q not in mx["starters"] and pos_of(q, sps) in el]
                         par += mx["players_points"].get(pid, 0) - (max(bench) if bench else 0)
@@ -241,7 +242,7 @@ def baseline(H: dict, sps: dict) -> dict:
     for season in sorted(H):
         d = H[season]
         lg = d["league"]
-        slots = [x for x in lg["roster_positions"] if x not in ("BN", "IR", "TAXI")]
+        slots = LU.starting_slots(lg["roster_positions"])
         budget = float(lg["settings"].get("waiver_budget") or 250)
         teams = int(lg["settings"].get("num_teams") or 12)
         done = [t for w in d["tx"] for t in d["tx"][w] if t["type"] == "waiver" and t["status"] == "complete"]
@@ -260,7 +261,7 @@ def baseline(H: dict, sps: dict) -> dict:
                     if pid in (m.get("starters") or []):
                         st += 1
                         i = m["starters"].index(pid)
-                        el = bv.SLOT_ELIGIBLE.get(slots[i] if i < len(slots) else "FLEX", set())
+                        el = LU.eligible(slots[i] if i < len(slots) else "FLEX")
                         bench = [m["players_points"].get(q, 0) for q in m["players"]
                                  if q not in m["starters"] and pos_of(q, sps) in el]
                         par += m["players_points"].get(pid, 0) - (max(bench) if bench else 0)

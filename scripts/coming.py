@@ -3,20 +3,19 @@
 segment for what is needed per position based on byes").
 
 For every week from now to Week 17 it counts the rostered players who can play at
-each lineup position (not on bye, not on IR/PUP/suspended, and not Out or Doubtful
-in the current week) against the slots the lineup needs, flex included, and names
-the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
+each lineup position (not on bye, not out long term: IR, PUP, NFI, suspended, the
+COVID list, not on the active roster or did not report (status.is_long_term), and
+not Out or Doubtful in the current week) against the slots the league's lineup
+needs, flex included, and names the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
 
     coming.coming_block(board) -> board["coming"]
 """
 from __future__ import annotations
 
-FLEX_SLOTS = {"FLEX": ("RB", "WR", "TE"), "WRRB_FLEX": ("RB", "WR"), "REC_FLEX": ("WR", "TE"),
-              "SUPER_FLEX": ("QB", "RB", "WR", "TE")}
+import lineup as LU
+import status as AV
+
 BASE = ("QB", "RB", "WR", "TE", "K", "DEF")
-DEFAULT_SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
-LONG_OUT = ("IR", "PUP", "Sus", "Suspended", "NFI")       # out for every week shown
-WEEK_OUT = ("Out", "Doubtful")                            # out this week only
 PLAYOFF_WEEKS = (15, 16, 17)
 
 
@@ -24,10 +23,10 @@ def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:
     if bye:
         return "bye"
     st = (p.get("injury") or {}).get("status")
-    if st in LONG_OUT or p.get("slot") == "IR" or p.get("on_ir"):
-        return {"Sus": "suspended", "Suspended": "suspended"}.get(st, st if st in LONG_OUT else "IR")
-    if week == now and st in WEEK_OUT:
-        return st.lower()
+    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
+        return AV.reason(st) if AV.is_long_term(st) else "IR"
+    if week == now and AV.expected_out(st):
+        return AV.reason(st)
     return None
 
 
@@ -38,9 +37,13 @@ def coming_block(board: dict) -> dict | None:
         return None
     now = board.get("week") or weeks[0]
     players = {p["id"]: p for p in board.get("players") or [] if p.get("id")}
-    slots = [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")] or list(DEFAULT_SLOTS)
+    slots = LU.starting_slots((board.get("league") or {}).get("roster_positions")) \
+        or [l.get("slot") for l in board.get("lineup") or [] if l.get("slot")]
+    if not slots:
+        return None
     need = {pos: sum(1 for s in slots if s == pos) for pos in BASE}
-    flex = [FLEX_SLOTS[s] for s in slots if s in FLEX_SLOTS]
+    flex = [LU.eligible(s) for s in slots if len(LU.eligible(s)) > 1 and set(LU.eligible(s)) <= set(BASE)]
+    flex_words = "/".join(p for p in BASE if any(p in f for f in flex))      # the positions a flex slot takes
     rows = [r for r in by.get("rows") or [] if r.get("pos") in BASE]
     out_weeks = []
     for i, w in enumerate(weeks):
@@ -71,7 +74,7 @@ def coming_block(board: dict) -> dict | None:
                               "out": []})
         short = [x for x in positions if x["state"] == "short"]
         if short:
-            text = "Need " + ", ".join(f"{x['need'] - x['have']} {'RB/WR/TE' if x['pos'] == 'FLEX' else x['pos']}"
+            text = "Need " + ", ".join(f"{x['need'] - x['have']} {flex_words if x['pos'] == 'FLEX' else x['pos']}"
                                        for x in short)
         elif any(x["state"] == "thin" for x in positions):
             text = "Covered, no spare at " + ", ".join(x["pos"] for x in positions if x["state"] == "thin")
