@@ -598,8 +598,8 @@ def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
          QB model.qb_ros, K/DEF waivers.kdef_ros_live.
       2. Return timelines (returns.py) where it has a curve: an absent back or receiver counts
          each week by his chance of being back; a fill-in's role shrinks as the starter returns.
-      3. Absent with no curve (a QB, or nobody to learn from yet): waivers.absent_share, the one
-         no-timeline rule, on every week.
+      3. Ruled out with no curve of his own (a QB, a kicker, or no id match): waivers.absent_weeks,
+         the one no-timeline rule: each later week by how soon players with his status are back.
       4. This week: our model's mean x his chance of playing, as known before kickoff once his
          game has kicked off (Ctx.live_values).
     Empty when we have nothing for him."""
@@ -617,9 +617,7 @@ def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
         ros, _ = waivers.returns_adjust(ret, ctx.profile(pid, sp), ros, k, sp.get("full_name", pid), wk)
     weekly = {int(w): v for w, v in ros["weekly"].items()}
     if not ros.get("p_back"):
-        share = waivers.absent_share(sp.get("injury_status"))
-        if share != 1.0:
-            weekly = {w: (None if v is None else v * share) for w, v in weekly.items()}
+        weekly = waivers.absent_weeks(weekly, sp.get("injury_status"), wk) or weekly
     if this and weekly.get(wk) is not None:
         weekly[wk] = _mean(this) * this.get("p_play", 1.0)
     return weekly

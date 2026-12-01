@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -347,6 +348,21 @@ class LaterRunsTellTooLateFromNextWeek(unittest.TestCase):
         self.assertNotIn("Patriots", thu["too_late"])
 
 
+# The no-timeline rule's curves, fixed for these tests (the fitted ones: waivers.status_curves):
+# the chance a player with that status is back by his team's j-th game after this week.
+CURVES = {"Out": [0.0, 0.25, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "Doubtful": [0.0, 0.5, 0.75, 0.875, 0.875, 0.875, 0.875, 0.875, 0.875],
+          "IR": [0.0, 0.0, 0.0, 0.0, 0.25, 0.5, 0.5, 0.5, 0.5]}
+REAL_CURVES = waivers.status_curves                      # the fitted ones (an lru_cache)
+HALF = {"Out": [0.0] + [0.5] * 8, "Doubtful": [0.0] + [0.5] * 8, "IR": [0.0] * 9}   # the constants before Dec 2026
+
+
+def _fixed_curves(test, curves=None):
+    patch = mock.patch.object(waivers, "status_curves", lambda: curves or CURVES)
+    patch.start()
+    test.addCleanup(patch.stop)
+
+
 def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
     """A board card as model.build_board leaves it (Week 12; AAA's bye is Week 14)."""
     card = {"id": pid, "pos": pos, "team": team, "exp_pts": pts, "mean_pts": pts, "healthy_pts": pts,
@@ -359,9 +375,13 @@ def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
 class LineupEntryLaterWeeks(unittest.TestCase):
     """waivers.lineup_entry (my lineup's later weeks, for bids): ros.weekly first, an explicit
     fallback that never turns a valued player into 0, and the one no-timeline injury rule
-    (waivers.absent_share) that trades.py uses too (code review 30 Nov 2026, TK-1 / BM-3)."""
+    (waivers.absent_weeks) that trades.py uses too (code review 30 Nov 2026, TK-1 / BM-3). Since
+    Dec 2026 the rule is the measured return by status, game by game, not two constants."""
 
     byes = {"AAA": {14}}
+
+    def setUp(self):
+        _fixed_curves(self)
 
     def later(self, card):
         w = waivers.lineup_entry(card, 12, self.byes)["weekly"]
@@ -407,18 +427,22 @@ class LineupEntryLaterWeeks(unittest.TestCase):
         self.assertEqual([x["week"] for x in weeks if x["fills_hole"]], [12])
 
     def test_one_no_timeline_rule_by_status_qbs_included(self):
+        # Weeks 13, 15, 16 and 17 are his team's games 1-4 after this week (Week 14 is the bye).
         for pos in ("WR", "QB"):
-            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 0.0], pos)
-            self.assertEqual(self.later(_card(pos=pos, status="Out")), [6.0, None, 6.0, 6.0, 6.0], pos)
-            self.assertEqual(self.later(_card(pos=pos, status="Doubtful")), [6.0, None, 6.0, 6.0, 6.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="IR")), [0.0, None, 0.0, 0.0, 3.0], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Out")), [3.0, None, 6.0, 9.0, 10.5], pos)
+            self.assertEqual(self.later(_card(pos=pos, status="Doubtful")), [6.0, None, 9.0, 10.5, 10.5], pos)
             self.assertEqual(self.later(_card(pos=pos, status="Questionable")), [12.0, None, 12.0, 12.0, 12.0], pos)
         # By status, not by slot: a healthy player parked in my IR slot keeps his later weeks, one
-        # who is Out there counts half (the league allows Out on IR), as on any other roster.
+        # who is Out there counts as any Out player (the league allows Out on IR), as on any roster.
         self.assertEqual(self.later(_card(on_ir=True)), [12.0, None, 12.0, 12.0, 12.0])
-        self.assertEqual(self.later(_card(on_ir=True, status="Out")), [6.0, None, 6.0, 6.0, 6.0])
+        self.assertEqual(self.later(_card(on_ir=True, status="Out")), [3.0, None, 6.0, 9.0, 10.5])
         self.assertEqual(waivers.lineup_entry(_card(on_ir=True), 12, self.byes)["weekly"][12], 0.0)   # can't start now
         # The fallback level gets the same rule.
-        self.assertEqual(self.later(_card(ros=None, status="Out")), [6.0, None, 6.0, 6.0, 6.0])
+        self.assertEqual(self.later(_card(ros=None, status="Out")), [3.0, None, 6.0, 9.0, 10.5])
+        # This week is his chance of playing x value, set once: the rule doesn't touch it again.
+        self.assertEqual(waivers.lineup_entry(_card(status="Doubtful", exp_pts=3.0), 12, self.byes)["weekly"][12], 0.0)
+        self.assertEqual(waivers.lineup_entry(_card(status="Questionable", exp_pts=7.0), 12, self.byes)["weekly"][12], 7.0)
 
     def test_a_return_curve_comes_first(self):
         curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
@@ -430,7 +454,7 @@ class LineupEntryLaterWeeks(unittest.TestCase):
         import trades
         self.assertNotIn("LONG_OUT", vars(trades))
         self.assertFalse(hasattr(trades, "_p_later"))
-        with mock.patch.object(waivers, "absent_share", lambda status: 0.25):
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 0.25):
             self.assertEqual(self.later(_card(status="IR")), [3.0, None, 3.0, 3.0, 3.0])
             ctx = SimpleNamespace(ros_live=lambda pid, sp, wk: {"weekly": {12: 12.0, 13: 12.0}},
                                   live_values=lambda pid, team: (None, None, None))
@@ -440,38 +464,49 @@ class LineupEntryLaterWeeks(unittest.TestCase):
 
 class DropsUseTheNoTimelineRule(unittest.TestCase):
     """waivers.as_drop, the one place a drop's value is set (code review 30 Nov 2026, TK-1
-    follow-up): one of my players who is absent with no return timeline is judged as a drop by the
-    rule trades and bids use (waivers.absent_share), so a target and his drop are compared like for
-    like. An Out player with no curve counted in full as a drop while trades and bids halved him."""
+    follow-up): one of my players who is ruled out with no return timeline of his own is judged as
+    a drop by the rule trades and bids use (waivers.absent_ros / absent_weeks), so a target and
+    his drop are compared like for like. An Out player with no curve counted in full as a drop
+    while trades and bids discounted him. The rule is the measured return by status, game by game
+    (Dec 2026); before, later weeks counted half (Out, Doubtful) or nothing (a reserve list)."""
 
     @classmethod
     def setUpClass(cls):
         cls.ctx = Ctx(fixtures.inputs())
 
+    def setUp(self):
+        _fixed_curves(self)
+
     def drop(self, **kw):
         card = _card(**kw)
         return card, waivers.as_drop(self.ctx, card, 12)
 
-    def test_out_with_no_return_timeline_counts_half_and_nothing_this_week(self):
+    def test_out_with_no_return_timeline_counts_by_the_status_curve_and_nothing_this_week(self):
         card, d = self.drop(status="Out", p_play=0.0)
-        self.assertEqual(d["ros"]["weekly"], {12: 0.0, 13: 6.0, 14: None, 15: 6.0, 16: 6.0, 17: 6.0})
+        self.assertEqual(d["ros"]["weekly"], {12: 0.0, 13: 3.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.5})
         self.assertEqual(d["ros"]["value"], self.ctx.ros(d["ros"]["weekly"])["value"])
-        self.assertLess(d["ros"]["value"], 0.5 * card["ros"]["value"])        # half, and nothing this week
-        self.assertEqual((d["ros"]["absent_share"], d["ros"]["before_absent"]), (0.5, 12.0))
-        self.assertIn("Out with no return timeline: later weeks count half", [f["text"] for f in d["flags"]])
+        self.assertEqual((d["ros"]["absent"], d["ros"]["before_absent"]), ("Out", 12.0))
+        said = d["flags"][-1]["text"]
+        self.assertIn("Out with no return timeline: later weeks count by how soon players with that status are back", said)
+        self.assertIn("25% by the next game, 75% by the third", said)
         # The card is not changed: lineup_entry applies the rule to it, and twice is once too many.
         self.assertEqual(card["ros"]["weekly"][13], 12.0)
         self.assertEqual(card["ros"]["value"], 12.0)
         self.assertNotIn("flags", card)
-        # Doubtful: half later, this week by his chance of playing.
-        self.assertEqual(self.drop(status="Doubtful", p_play=0.25)[1]["ros"]["weekly"][12], 3.0)
+        # Doubtful: its own curve later, this week by his chance of playing.
+        dd = self.drop(status="Doubtful", p_play=0.25)[1]["ros"]["weekly"]
+        self.assertEqual((dd[12], dd[13], dd[15]), (3.0, 6.0, 9.0))
+        # Not a constant: a later week counts more than the next one, and never half of each.
+        self.assertLess(d["ros"]["weekly"][13], 6.0)
+        self.assertGreater(d["ros"]["weekly"][17], 6.0)
 
-    def test_a_reserve_list_counts_nothing(self):
-        for status in ("IR", "PUP", "NFI", "Sus"):
+    def test_a_reserve_list_counts_nothing_for_four_games(self):
+        for status in ("IR", "PUP", "NFI", "Sus", "COV", "NA"):
             _, d = self.drop(status=status, p_play=0.0)
-            self.assertEqual(d["ros"]["value"], 0.0, status)
-            self.assertEqual([d["ros"]["weekly"][w] for w in (13, 15, 16, 17)], [0.0] * 4, status)
-            self.assertIn("later weeks count nothing", d["flags"][-1]["text"])
+            self.assertEqual([d["ros"]["weekly"][w] for w in (12, 13, 15, 16)], [0.0] * 4, status)
+            self.assertEqual(d["ros"]["weekly"][17], 3.0, status)             # his team's fourth game from now
+            self.assertEqual(d["ros"]["absent"], "IR")
+            self.assertIn("nothing for four games", d["flags"][-1]["text"])
 
     def test_healthy_or_on_a_return_curve_is_the_card_itself(self):
         for kw in ({}, {"status": "Questionable"}, {"ros": None, "status": "Out"}):
@@ -480,6 +515,8 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         curve = {"value": 4.0, "weekly": {12: 0.0, 13: 2.0, 14: None, 15: 6.0, 16: 9.0, 17: 10.0},
                  "p_back": {12: 0.0, 13: 0.2, 15: 0.5, 16: 0.8, 17: 0.9}}
         card, d = self.drop(status="IR", ros=curve)                           # returns.py comes first
+        self.assertIs(d, card)
+        card, d = self.drop(status="Out", ros={**curve, "none_missed": True})  # and with no game missed
         self.assertIs(d, card)
 
     def test_same_weeks_as_trades_and_bids(self):
@@ -495,38 +532,107 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             self.assertEqual(d["ros"]["weekly"], bid, status)
 
     def test_the_rule_is_absent_share(self):
-        with mock.patch.object(waivers, "absent_share", lambda status: 0.25):
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 0.25):
             self.assertEqual(self.drop(status="Out", p_play=0.0)[1]["ros"]["weekly"][13], 3.0)
-        with mock.patch.object(waivers, "absent_share", lambda status: 1.0):   # the old way: in full
+        with mock.patch.object(waivers, "absent_share", lambda status, j=1: 1.0):   # the old way: in full
             card, d = self.drop(status="Out", p_play=0.0)
-            self.assertIs(d, card)
+            self.assertEqual(d["ros"]["weekly"][13], card["ros"]["weekly"][13])
 
-    def test_build_ranks_my_out_player_on_the_halved_value(self):
-        """Through waivers.build on the synthetic league: "9" (Out, no missed game to place him on
-        a return curve) is on my bench."""
+    def test_the_curves_are_the_fitted_models(self):
+        """absent_share reads the fitted model (data/returns_params.json): the status cells with no
+        game missed, and a reserve list after the 4-game floor. The constants in the code stand in
+        only without a model file, and must stay the fitted values."""
+        import returns
+        with mock.patch.object(waivers, "status_curves", REAL_CURVES.__wrapped__):
+            fitted = waivers.status_curves()
+            model = returns.ReturnModel(returns.load_params())
+            for c in ("Out", "Doubtful", "IR"):
+                self.assertEqual(fitted[c], returns.status_curve(model, c))
+                self.assertEqual(fitted[c], sorted(fitted[c]), c)             # monotone
+                for a, b in zip(waivers.DEFAULT_STATUS_CURVES[c], fitted[c]):
+                    self.assertAlmostEqual(a, b, delta=0.02, msg=c)
+            self.assertEqual(fitted["IR"][:4], [0.0] * 4)                    # the 4-game minimum stay
+            self.assertGreater(fitted["IR"][8], 0.3)
+            self.assertLess(fitted["Out"][1], 0.5)                           # not "half of every week"
+            self.assertGreater(fitted["Out"][4], 0.5)
+            self.assertEqual(waivers.absent_share("Out", 3), fitted["Out"][3])
+            self.assertEqual(waivers.absent_share("Out", 99), fitted["Out"][-1])
+            self.assertEqual([waivers.absent_share(x, 2) for x in (None, "Questionable")], [1.0, 1.0])
+            with mock.patch.object(returns, "load_params", lambda: None):     # no model file
+                self.assertEqual(REAL_CURVES.__wrapped__(), waivers.DEFAULT_STATUS_CURVES)
+
+    def test_build_values_my_out_player_on_his_own_return_curve(self):
+        """Through waivers.build on the synthetic league: "9" (Out, knee, played Week 4, on my
+        bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
+        return curve, as a drop too: not on the no-timeline rule, and never on a constant."""
         inp = fixtures.inputs()
         ctx = Ctx(inp)
+        raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
         b = build_board(inp, ctx)
         card = next(p for p in b["players"] if p["id"] == "9")
         self.assertEqual(card["injury"]["status"], "Out")
-        self.assertNotIn("p_back", card["ros"])
-        want = waivers.as_drop(ctx, card, inp.week)["ros"]["value"]
-        self.assertAlmostEqual(want, 0.5 * card["ros"]["value"], delta=0.05)
+        back = card["ros"]["p_back"]
+        self.assertTrue(card["ros"]["none_missed"])
+        self.assertEqual([back[w] for w in sorted(back)], sorted(back.values()))   # more likely back each week
+        self.assertLess(back[inp.week + 1], 0.5)
+        self.assertGreater(back[17], 0.9)
+        # Each later week is his value x the chance he is back by it, once (not the curve twice,
+        # nor the curve and the no-timeline rule).
+        for w in range(inp.week + 1, 18):
+            self.assertAlmostEqual(card["ros"]["weekly"][w], raw[w] * back[w], delta=0.06 + 0.006 * raw[w], msg=w)
+        self.assertEqual(card["ros"]["weekly"][inp.week], 0.0)                # this week: mean x chance of playing
+        self.assertIs(waivers.as_drop(ctx, card, inp.week), card)
         rows = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
-        self.assertEqual(rows["9"]["ros"], want)
-        self.assertEqual(b["waivers"]["drop_candidates"][0]["player_id"], "9")   # ranked on it: now my first drop
-        self.assertIn("no return timeline", rows["9"]["reason"])
-        # A target is compared with the same number, and the gain is over it.
-        t = next(t for t in b["waivers"]["targets"] if t["drop"]["player_id"] == "9")
-        self.assertEqual(t["drop"]["ros"], round(want, 2))
-        self.assertAlmostEqual(t["gain"], t["ros"] - want, delta=0.06)
-        # The card keeps its own rest of season (the page, and lineup_entry's input).
-        self.assertGreater(card["ros"]["value"], want)
-        # Breaking the rule: counted in full, he is no longer my first drop.
-        with mock.patch.object(waivers, "absent_share", lambda status: 1.0):
-            old = build_board(fixtures.inputs())["waivers"]["drop_candidates"]
-        self.assertEqual({r["player_id"]: r["ros"] for r in old}["9"], card["ros"]["value"])
-        self.assertNotEqual(old[0]["player_id"], "9")
+        self.assertEqual(rows["9"]["ros"], card["ros"]["value"])
+        self.assertIn("Ruled out: Out (knee), no game missed yet", rows["9"]["reason"])
+        self.assertNotIn("no return timeline", rows["9"]["reason"])
+        # On his curve he is worth more than half of every week: no longer my first drop, and a
+        # target is compared with whichever drop it does beat on that drop's one number.
+        self.assertNotEqual(b["waivers"]["drop_candidates"][0]["player_id"], "9")
+        self.assertTrue(b["waivers"]["targets"])
+        for t in b["waivers"]["targets"]:
+            self.assertEqual(t["drop"]["ros"], round(rows[t["drop"]["player_id"]]["ros"], 2))
+            self.assertAlmostEqual(t["gain"], t["ros"] - t["drop"]["ros"], delta=0.06)
+        # A healthy player of mine is untouched.
+        ace = next(p for p in b["players"] if p["id"] == "1")
+        self.assertNotIn("p_back", ace["ros"])
+        self.assertEqual(ace["ros"]["weekly"], ctx.ros_live("1")["weekly"])
+        # Not a constant: half of every later week (the rule before) is a different number.
+        half = ctx.ros({w: (None if v is None else (0.0 if w == inp.week else v * 0.5)) for w, v in raw.items()})["value"]
+        self.assertGreater(abs(card["ros"]["value"] - half), 0.3)
+
+    def test_the_no_timeline_rule_only_when_no_state_can_be_built(self):
+        """The fallback is for a player returns.py can build no state for. Here: no model file
+        (returns_context None), and no state for him (returns.ruled_out_state broken)."""
+        import returns
+
+        def nine(**patches):
+            inp = fixtures.inputs()
+            ctx = Ctx(inp)
+            with contextlib.ExitStack() as stack:
+                for module, name in ((waivers, "waivers"), (returns, "returns")):
+                    for attr, fn in patches.get(name, {}).items():
+                        stack.enter_context(mock.patch.object(module, attr, fn))
+                b = build_board(inp, ctx)
+            card = next(p for p in b["players"] if p["id"] == "9")
+            return ctx, inp, card, {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}["9"]
+
+        for patches in ({"waivers": {"returns_context": lambda *_: None}},
+                        {"returns": {"ruled_out_state": lambda *a, **k: None}}):
+            ctx, inp, card, row = nine(**patches)
+            self.assertNotIn("p_back", card["ros"])                           # the card keeps its own weeks
+            want = waivers.as_drop(ctx, card, inp.week)["ros"]
+            self.assertEqual(want["absent"], "Out")
+            self.assertEqual(row["ros"], want["value"])
+            self.assertIn("no return timeline", row["reason"])
+            later = [w for w in sorted(want["weekly"]) if w > inp.week and want["weekly"][w] is not None]
+            self.assertAlmostEqual(want["weekly"][later[0]], card["ros"]["weekly"][later[0]] * CURVES["Out"][1], delta=0.011)
+            self.assertAlmostEqual(want["weekly"][later[2]], card["ros"]["weekly"][later[2]] * CURVES["Out"][3], delta=0.011)
+        # With a state, the fallback is not used at all: breaking it changes nothing for him.
+        _, _, card, row = nine()
+        _, _, card2, row2 = nine(waivers={"absent_ros": lambda *a, **k: None})
+        self.assertIn("p_back", card["ros"])
+        self.assertEqual((row["ros"], row["reason"]), (row2["ros"], row2["reason"]))
 
     def test_spare_kicker_is_the_absent_one(self):
         """Two kickers, the better one on a reserve list: the healthy one is kept and the absent one
@@ -550,6 +656,111 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         hurt = drops("IR")[0]
         self.assertEqual((hurt["player_id"], hurt["ros"]), ("10", 0.0))
         self.assertIn("spare K: Foot November is better", hurt["reason"])
+
+
+class TargetsUseTheDropsRule(unittest.TestCase):
+    """A free-agent target goes through the absence rule my drops go through (code review 30 Nov
+    2026: targets were composed apart, so a Doubtful free agent counted in full against my
+    discounted drop): returns.py's curve where it has a state for him, else the no-timeline rule."""
+
+    WK = fixtures.WEEK
+
+    @staticmethod
+    def board(status, body="Knee", **patches):
+        """The fixture board with free agent "20" (Free Lima, WR) given an injury status."""
+        inp = fixtures.inputs()
+        inp.sleeper_players["20"].update(injury_status=status, injury_body_part=body)
+        ctx = Ctx(inp)
+        with contextlib.ExitStack() as stack:
+            for attr, fn in patches.items():
+                stack.enter_context(mock.patch.object(waivers, attr, fn))
+            b = build_board(inp, ctx)
+        w = b["waivers"]
+        row = next((t for t in w["targets"] + w["returns_demoted"] if t["player_id"] == "20"), None)
+        return inp, ctx, b, row
+
+    def test_a_ruled_out_free_agent_is_on_the_curve_my_out_player_is_on(self):
+        """Same position, status and body part as my "9" (WR, Out, knee, no game missed): the same
+        chance of being back by each game, applied once to his own weeks."""
+        inp, ctx, b, row = self.board("Out")
+        ret = waivers.returns_context(ctx, inp)
+        shares = {}
+        for pid in ("9", "20"):
+            sp = inp.sleeper_players[pid]
+            prof = ctx.profile(pid, sp)
+            raw = ctx.skill_ros_live(prof, pid, self.WK)
+            new, note = waivers.returns_adjust(ret, prof, raw, 1.0, sp["full_name"], self.WK, 0.0)
+            self.assertTrue(new["none_missed"], pid)
+            self.assertIn("no game missed yet", note)
+            self.assertEqual(new["weekly"][self.WK], 0.0)                     # this week: mean x chance of playing
+            games = [w for w in sorted(new["p_back"]) if w > self.WK and raw["weekly"][w] is not None]
+            shares[pid] = [new["p_back"][w] for w in games][:8]               # by game, byes apart
+            for w in games:
+                self.assertAlmostEqual(new["weekly"][w], raw["weekly"][w] * new["p_back"][w],
+                                       delta=0.06 + 0.006 * raw["weekly"][w])
+        self.assertEqual(shares["9"], shares["20"])
+        # Through the board: he is a stash on that value, with the reason; the healthy free agent
+        # beside him is untouched.
+        self.assertIsNotNone(row)
+        self.assertLess(row["ros"], row["ros_before_returns"])
+        self.assertIn("no game missed yet", " ".join(row.get("notes") or [row.get("note", "")]))
+        healthy = next(t for t in b["waivers"]["targets"] if t["player_id"] == "21")
+        self.assertIsNone(healthy["ros_before_returns"])
+        self.assertFalse(healthy["stash"])
+
+    def test_this_week_is_not_scaled_twice(self):
+        """A Doubtful free agent's number this week is our value x his chance of playing (the
+        matrix's value). The curve prices the weeks after it, not this one again."""
+        seen = {}
+        real = waivers.cand_entry
+
+        def spy(pid, pos, this_week, weekly, wk):
+            seen[pid] = (this_week, dict(weekly))
+            return real(pid, pos, this_week, weekly, wk)
+
+        inp, ctx, b, row = self.board("Doubtful", cand_entry=spy)
+        ctx.matrix_values = {"20": {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}}
+        inp2 = fixtures.inputs()
+        inp2.sleeper_players["20"].update(injury_status="Doubtful", injury_body_part="Knee")
+        ctx2 = Ctx(inp2)
+        ctx2.matrix_values = {"20": {"value": 4.0, "mean": 16.0, "healthy": 16.0, "base": 16.0, "p_play": 0.25}}
+        players = [p for p in build_board(fixtures.inputs(), Ctx(fixtures.inputs()))["players"]]
+        with mock.patch.object(waivers, "cand_entry", spy):
+            waivers.build(ctx2, None, None, players, set(inp2.starters), inp2)
+        self.assertIn("20", seen)
+        self.assertEqual(seen["20"][0], 4.0)                                  # 16 x 0.25, once
+        self.assertEqual(seen["20"][1][self.WK], 4.0)
+
+    def test_a_doubtful_free_agent_with_no_state_gets_the_no_timeline_rule(self):
+        """No model file: no state can be built, so the fallback applies to the target as it does
+        to my drop. He counted in full before."""
+        curves = {"status_curves": lambda: CURVES, "returns_context": lambda *_: None}
+        inp, ctx, b, row = self.board("Doubtful", **curves)
+        full_inp, full_ctx, _, full = self.board(None, **curves)
+        self.assertIsNotNone(row)
+        self.assertIsNotNone(full)
+        raw = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", self.WK)
+        want = waivers.absent_ros(ctx, raw, "Doubtful", self.WK, None)
+        with mock.patch.object(waivers, "status_curves", lambda: CURVES):
+            want = waivers.absent_ros(ctx, raw, "Doubtful", self.WK, None)
+        first = row.get("ros_from_week", self.WK)
+        later = {w: v for w, v in want["weekly"].items() if w >= first}
+        self.assertAlmostEqual(row["ros"], ctx.ros(later)["value"], delta=0.011)
+        self.assertLess(row["ros"], full["ros"])
+        self.assertIn("Doubtful with no return timeline", " ".join(row.get("notes") or [row.get("note", "")]))
+        # Breaking the rule for targets: he counts in full again.
+        _, _, _, broken = self.board("Doubtful", **{**curves, "absent_ros": lambda *a, **k: None})
+        self.assertEqual(broken["ros"], full["ros"])
+
+    def test_questionable_or_healthy_is_untouched(self):
+        for status in ("Questionable", None):
+            inp, ctx, b, row = self.board(status)
+            self.assertIsNotNone(row, status)
+            self.assertIsNone(row["ros_before_returns"], status)
+            raw = ctx.skill_ros_live(ctx.profile("20", inp.sleeper_players["20"]), "20", self.WK)
+            first = row.get("ros_from_week", self.WK)
+            self.assertAlmostEqual(row["ros"], ctx.ros({w: v for w, v in raw["weekly"].items() if w >= first})["value"],
+                                   delta=0.011, msg=status)
 
 
 class KDefByeKeepsItsScale(unittest.TestCase):
@@ -647,6 +858,9 @@ class ImportanceIsBounded(unittest.TestCase):
     only the best get the full one; the rows the page shows and the plan's claim always have it."""
 
     # Nine more free agents beside the fixture's "20" and "21": eleven rows that beat my cheapest drop.
+    # The bound is what is tested here, so the cheapest drop ("9", Out) is held at what made eleven
+    # rows: half of every later week, the no-timeline constants before Dec 2026 (he is on a return
+    # curve now, worth more, and fewer free agents beat him).
     POOL = {str(30 + i): (f"Pool P{i}", ("WR", "RB", "TE")[i % 3], ("BBB", "CCC", "DDD")[i % 3]) for i in range(9)}
     USAGE = {pid: [(1, 6 + int(pid) - 30, .4, 0) if pos == "RB" else (3 + (int(pid) - 30) % 5, 0, .5, 0)] * 4
              for pid, (_, pos, _) in POOL.items()}
@@ -673,6 +887,8 @@ class ImportanceIsBounded(unittest.TestCase):
         with mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
                 mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
                 mock.patch.object(bid_value, "importance", spy), mock.patch.object(waivers, "build_plan", plan), \
+                mock.patch.object(waivers, "returns_context", lambda *_: None), \
+                mock.patch.object(waivers, "status_curves", lambda: HALF), \
                 mock.patch.object(waivers, "IMPORTANCE_ROWS", cap or waivers.IMPORTANCE_ROWS), \
                 mock.patch.object(waivers, "QUICK_ROWS", short or waivers.QUICK_ROWS), \
                 mock.patch.object(waivers, "TARGET_ROWS", shown or waivers.TARGET_ROWS), \
