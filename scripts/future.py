@@ -8,7 +8,8 @@ For every week after the current one, to the end of the fantasy season:
 - each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
-  absence (IR, PUP, suspended);
+  absence (IR, PUP, suspended); a week his card prices under even odds of being back (ros.p_back) is
+  out, with the reason, as in Coming weeks (coming.week_absence);
 - the best legal lineup from those numbers (the most restrictive slots first, then the flex);
 - the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
   win or a loss; playoff weeks from playoff_swing);
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import lineup as LU
 import status as AV
+from coming import week_absence
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
 LAST_WEEK = 17
@@ -52,7 +54,10 @@ def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
 
     Source order: his rest-of-season week (ros.weekly), then the trade model's week (engine); "no
     projection" only when neither has one. Weeks are read through weekkeys, so the in-memory board
-    (int keys) and the JSON board (str keys) give the same answer."""
+    (int keys) and the JSON board (str keys) give the same answer.
+    A week his card prices under coming.P_BACK_AVAILABLE (ros.p_back: the chance he is back by it)
+    keeps that number and says why he likely misses it (coming.week_absence, as Coming weeks says);
+    best_lineup doesn't start him that week."""
     ros = p.get("ros") or {}
     st = (p.get("injury") or {}).get("status")
     if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
@@ -68,12 +73,15 @@ def week_projection(p: dict, w: int, engine: dict) -> tuple[float, str | None]:
             v = _num(e["w"][weeks.index(w)])
     if v is None and wk_has(weekly, w):
         return 0.0, "bye"                                   # listed with no value: no game that week
-    return (v or 0.0), None if v is not None else "no projection"
+    if v is None:
+        return 0.0, "no projection"
+    return v, week_absence(p, w)
 
 
 def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[dict]]:
-    """The best lineup (lineup.py): the most restrictive slots first, each the best eligible player left."""
-    ids = LU.best_lineup(slots, pool, lambda q: q["proj"], above=0)
+    """The best lineup (lineup.py): the most restrictive slots first, each the best eligible player
+    left. A player with a reason he's out that week (q["out"]) never starts, whatever his number."""
+    ids = LU.best_lineup(slots, pool, lambda q: 0.0 if q.get("out") else q["proj"], above=0)
     by = {q["id"]: q for q in pool}
     lineup = [{"slot": s, **(by[i] if i is not None else {"id": None, "name": None, "pos": None, "proj": 0.0})}
               for s, i in zip(slots, ids)]
@@ -194,4 +202,5 @@ def future_block(board: dict) -> dict | None:
     return {"from_week": now, "weeks": weeks, "path": path,
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
-                     "(QBs too: model.qb_ros), 0 on a bye or a long absence.")}
+                     "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week), "
+                     "0 on a bye or a long absence.")}
