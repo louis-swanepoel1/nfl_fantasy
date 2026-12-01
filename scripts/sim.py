@@ -326,6 +326,41 @@ def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict
             "mean": round(pp * sum(q) / NQ, 2), "p_play": round(pp, 3)}
 
 
+def _outcomes(p: dict, params: dict) -> list[tuple[float, float]] | None:
+    """(points, chance) for one sim input (board_player): his healthy quantiles weighted by his
+    chance of playing plus a zero; a game over is its score; under way, points so far plus the
+    unplayed share. Without a distribution, None."""
+    m = _marginal(p.get("pos"), params)
+    actual, left = p.get("actual"), p.get("left", 0.0)
+    if actual is not None and (left <= 0 or m is None or p.get("proj") is None or p.get("p_play") == 0):
+        return [(float(actual), 1.0)]
+    if m is None or p.get("proj") is None:
+        return None
+    q = m.healthy(p["proj"])
+    pp = play_prob(p.get("p_play"), m.dnp(p["proj"]))
+    if actual is not None:
+        base = float(actual) * (1.0 - left if p.get("pos") == "DEF" else 1.0)
+        return [(base + left * x, 1.0 / NQ) for x in q]
+    return [(x, pp / NQ) for x in q] + [(0.0, 1.0 - pp)]
+
+
+def slot_range(starter: dict, sub: dict, params: dict | None = None) -> dict | None:
+    """10th, 50th and 90th percentile and mean of a lineup slot with an auto-sub behind its
+    starter (scripts/model.slot_value): his points if he plays, else his sub's. Inputs as
+    board_player gives them."""
+    params = _params(params)
+    m = _marginal(starter.get("pos"), params)
+    sub_out = _outcomes(sub, params)
+    if m is None or starter.get("proj") is None or not sub_out:
+        return None
+    q = m.healthy(starter["proj"])
+    pp = play_prob(starter.get("p_play"), m.dnp(starter["proj"]))
+    pairs = [(x, pp / NQ) for x in q] + [(x, (1.0 - pp) * w) for x, w in sub_out if w > 0]
+    p10, p50, p90 = weighted_quantiles([pr for pr in pairs if pr[1] > 0], [0.10, 0.50, 0.90])
+    return {"p10": round(p10, 1), "p50": round(p50, 1), "p90": round(p90, 1),
+            "mean": round(sum(x * w for x, w in pairs), 1)}
+
+
 # ---------------------------------------------------------------------------
 # Correlations
 # ---------------------------------------------------------------------------
@@ -471,17 +506,26 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
     # One variable per distinct player.
     var, var_teams = [], []
     index = {}
+    gates = {}   # an auto-sub's variable -> (his starter's variable, the team): he counts when the starter sits
     for t, lu in enumerate(teams):
         for k, p in enumerate(lu):
             key = p.get("id") or ("anon", t, k)
             if key not in index:
-                row = _sim_input(p, params, dnp_factor)
+                # A starter with an auto-sub (model.slot_value): every would-be zero is the sub's points,
+                # since Sleeper puts the sub in whenever he's inactive (no manager needed: no dnp_factor).
+                row = _sim_input(p, params, 1.0 if p.get("sub") else dnp_factor)
                 if row is None:
                     continue
                 index[key] = len(var)
                 var.append(row)
                 var_teams.append([])
+                sub = _sim_input(p["sub"], params, 1.0) if p.get("sub") else None
+                if sub is not None:
+                    gates[len(var)] = (index[key], t)
+                    var.append(sub)
+                    var_teams.append([])
             var_teams[index[key]].append(t)
+    played, gated = {i: None for i, _ in gates.values()}, {}
     # Block by NFL game.
     blocks = defaultdict(list)
     for i, p in enumerate(var):
@@ -507,10 +551,20 @@ def simulate_matchup(mine: list[dict], theirs: list[dict], league: list[list[dic
             pts = [tab[min(hi, max(0, int((x + ZMAX) * inv + 0.5)))] for x in z]
             if p["pp"] < 1.0:
                 pp = p["pp"]
-                pts = [x if rnd.random() < pp else 0.0 for x in pts]
+                if i in played:      # a starter with an auto-sub: remember when he sat
+                    mask = [rnd.random() < pp for _ in pts]
+                    played[i] = mask
+                    pts = [x if m else 0.0 for x, m in zip(pts, mask)]
+                else:
+                    pts = [x if rnd.random() < pp else 0.0 for x in pts]
+            if i in gates:
+                gated[i] = pts
             for t in var_teams[i]:
                 tt = totals[t]
                 totals[t] = [x + y for x, y in zip(tt, pts)]
+    for i, (s, t) in gates.items():      # each sub's points where his starter sat
+        if played[s] is not None:
+            totals[t] = [x + (0.0 if m else y) for x, y, m in zip(totals[t], gated[i], played[s])]
     me, them = totals[0], totals[1]
     wins = sum(1.0 if a > b else 0.5 if a == b else 0.0 for a, b in zip(me, them))
     out = {"win_prob": round(wins / n, 4), "n": n, "seed": seed,
@@ -604,6 +658,15 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
     now = now or board.get("generated_at")
     mine = [x for x in (board_player(by_id[l["player_id"]], now) for l in board.get("lineup", [])
                         if l.get("player_id") in by_id) if x]
+    # This week's auto-subs (model.attach_slot_values): the sub plays when his starter sits.
+    for x in mine:
+        sv = by_id[x["id"]].get("slot_value") or {}
+        sub = board_player(by_id[sv["sub_id"]], now) if sv.get("sub_id") in by_id else None
+        if sub and "actual" not in x:
+            x["sub"] = sub
+            r = slot_range(board_player(by_id[x["id"]]), sub, params)
+            if r:
+                sv["range"] = r
     # Share of each team's game still to play (1 = not started, 0 = final).
     if kickoffs is None:
         kickoffs = {}

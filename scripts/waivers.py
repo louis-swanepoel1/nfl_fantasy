@@ -1522,6 +1522,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
+    # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
+    # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
+    covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
+              for p in players if (p.get("slot_value") or {}).get("sub_id")}
     p_po = my_playoff_prob(ctx, inp)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
     kc = None
@@ -1553,7 +1557,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig,
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
-                replacement=repl or repl_levels, sims=sims)
+                replacement=repl or repl_levels, sims=sims, covers=covers or None)
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None
