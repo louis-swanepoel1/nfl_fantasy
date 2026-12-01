@@ -984,9 +984,9 @@ On every board: the lineups are the same, the auto-sub and late-swap cards are t
 ### Tests and mutation check
 
 - `tests/test_hurt_this_week.py` (22 tests), `tests/test_hurt_last_game.py` (47), `tests/test_cards_absence.py` (22). Synthetic tables with every kind of verdict (served this week and later, this week only, not served, a position with no row, no table at all), on a back, a receiver, a tight end and a quarterback, Out and Doubtful; the fixture board with a concussion and a knee; the real table held to its own numbers.
-- Mutation check: 56 rules broken one at a time in a scratch copy, 4 of them by editing the data file by hand. First pass 47 caught. The 9 survivors got tests (an unlisted injury's verdict, no table, the Doubtful curve in the join on both paths, the status and the hooked chance reaching the fallback, no number from our model, the row's own status) or were dead code (one guard in `write_hurt_served`, removed). Second pass: all 55 caught. A mutation of `model._available` (not edited) is caught by the lineup test.
+- Mutation check, in a scratch copy, one rule broken at a time. First pass: 56 rules (4 of them by editing the data file by hand), 47 caught. Of the 9 survivors, 8 got tests (an unlisted injury's verdict, no table, the Doubtful curve in the join on both paths, the status and the hooked chance reaching the fallback, no number from our model, the row's own status) and 1 was a dead guard in `write_hurt_served`, removed. Final pass: the 55 rules of this change and one in `model._available` (not edited; the lineup test guards it): all 56 caught.
 - `tests/test_waiver_streams.py` (not this job's file): four tests pinned "a Sleeper Out after his game is a ruling" on the fixture's knee. Their premise is now stated (`_report_rules`: the week's report lists him); no assertion changed.
-- The offline gate plus `tests.test_hurt_this_week`: see the job report for the count.
+- The offline gate plus `tests.test_hurt_this_week`: 1,178 tests pass (2 skipped). With numpy hidden, the nine touched or dependent modules (`test_hurt_this_week`, `test_hurt_last_game`, `test_cards_absence`, `test_matrix`, `test_returns`, `test_switch_inputs`, `test_waiver_streams`, `test_future`, `test_trades`): 307 pass.
 
 ### Open issues
 
