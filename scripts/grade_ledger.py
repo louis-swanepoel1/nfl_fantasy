@@ -249,7 +249,11 @@ def _feasible(players: list[tuple[str, str]], slots: list[str]) -> bool:
 
 
 def best_lineup(pool: dict[str, tuple[str, float]], slots: list[str]) -> list[str]:
-    """Highest-scoring legal lineup (lineup.py), the players in slot order."""
+    """Highest-scoring legal lineup (lineup.py), the players in slot order.
+    Ties: the same players the old greedy (best first, each kept if all chosen can still start)
+    picked from the same pool order, as both take the player listed first. lineup_grade builds the
+    pool from a set of ids, so between runs two players with equal points can swap, as before;
+    only best["points"] is read (tests/test_switch_views.py)."""
     ids = LU.best_lineup(slots, list(pool), {k: v[1] for k, v in pool.items()}, pos={k: v[0] for k, v in pool.items()})
     return [i for i in ids if i is not None]
 
