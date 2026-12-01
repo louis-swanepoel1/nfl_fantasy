@@ -1,0 +1,381 @@
+"""A lineup slot's worth with an auto-sub behind its starter (scripts/model.slot_value):
+chance he plays x his value if he plays + (1 - chance) x the sub's number. Every view that compares
+or sums a starter's this-week number uses it: the lineup choice (model._plan_week), the change line
+and close calls (suggestions), waiver lineup importance (bid_value.covered_lineup) and this week's
+matchup odds (sim). Synthetic players only; the owner's names only label the shapes."""
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+sys.path.insert(0, os.path.dirname(__file__))
+
+import bid_value as BV  # noqa: E402
+import model  # noqa: E402
+import sim  # noqa: E402
+import suggestions as SG  # noqa: E402
+from sources import sast  # noqa: E402
+
+SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX", "K", "DEF"]
+THU = datetime(2026, 12, 4, 1, 15, tzinfo=timezone.utc)
+SUN = datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)
+LATE = SUN + timedelta(hours=3, minutes=5)
+ON = {"max_subs": 2, "sub_start_time_eligibility": 0}
+OFF = {"max_subs": 0}
+
+
+def pl(pid, pos, healthy, p_play=1.0, ko=SUN, status=None, mean=None, **kw):
+    return {"id": pid, "name": pid, "pos": pos, "exp_pts": round(healthy * p_play, 1), "healthy_pts": healthy,
+            "mean_pts": mean if mean is not None else healthy, "p_play": p_play, "_ko": ko,
+            "kickoff_utc": ko.strftime("%Y-%m-%dT%H:%M:%SZ"), "kickoff_sast": sast(ko), "weekday_et": "x",
+            "game_id": pid, "bye": False, "on_ir": False, "injury": {"status": status}, "locked": False, **kw}
+
+
+def owner_today(**over):
+    """Smith in doubt (13.3 if he plays, 65%: 8.6) in a FLEX, Etienne (8.0) on the bench."""
+    ps = {p["id"]: p for p in [
+        pl("qb", "QB", 20), pl("rb1", "RB", 15), pl("wr1", "WR", 12.4), pl("wr2", "WR", 10.4),
+        pl("te", "TE", 9.6), pl("McConkey", "WR", 9.8), pl("Smith", "WR", 13.3, 0.65, LATE, "Questionable"),
+        pl("k", "K", 8), pl("def", "DEF", 9),
+        pl("Etienne", "RB", 8.0), pl("bTE", "TE", 3.0)]}
+    for k, v in over.items():
+        ps[k].update(v)
+    starters = ["qb", "rb1", "wr1", "wr2", "te", "McConkey", "Smith", "k", "def"]
+    return list(ps.values()), starters
+
+
+def plan(players, starters, settings=ON, now=None):
+    return model._plan_week(players, SLOTS, starters, THU, settings, now=now)
+
+
+def started(lineup):
+    return sorted(pid for _, pid in lineup if pid)
+
+
+class Formula(unittest.TestCase):
+    def test_slot_value(self):
+        q, b = pl("Smith", "WR", 13.3, 0.65, mean=14.5), pl("Etienne", "RB", 8.0, 0.9, mean=9.5)
+        sv = model.slot_value(q, b)
+        self.assertAlmostEqual(sv["pts"], 0.65 * 13.3 + 0.35 * b["exp_pts"], places=9)   # 8.645 + 0.35 x 7.2
+        self.assertAlmostEqual(sv["mean"], 0.65 * 14.5 + 0.35 * 9.5 * 0.9, places=9)      # sums: the mean
+        self.assertEqual(sv["sub_id"], "Etienne")
+
+    def test_no_sub_is_his_own_number(self):
+        q = pl("Smith", "WR", 13.3, 0.65)
+        self.assertEqual(model.slot_value(q, None)["pts"], q["exp_pts"])
+
+    def test_a_sure_starter_gains_nothing(self):
+        q = pl("x", "WR", 10.0, 1.0)
+        self.assertEqual(model.slot_value(q, pl("b", "RB", 8.0))["pts"], 10.0)
+
+    def test_a_sub_whose_game_is_over_counts_his_points(self):
+        b = pl("b", "RB", 8.0, locked=True, game_state="final", actual_pts=21.5)
+        self.assertEqual(model.known_pts(b), 21.5)
+        sv = model.slot_value(pl("q", "WR", 12.0, 0.5), b)
+        self.assertAlmostEqual(sv["pts"], 0.5 * 12.0 + 0.5 * 21.5)
+
+    def test_a_sub_under_way_counts_his_points_so_far_and_the_rest(self):
+        ko = SUN
+        now = ko + timedelta(hours=1, minutes=45)    # half of a 3.5-hour game left
+        b = pl("b", "RB", 8.0, ko=ko, locked=True, game_state="live", actual_pts=6.0)
+        self.assertAlmostEqual(model.known_pts(b, now), 6.0 + 0.5 * 8.0)
+
+    def test_no_points_yet_keeps_the_projection(self):
+        self.assertEqual(model.known_pts(pl("b", "RB", 8.0, locked=True, game_state="live")), 8.0)
+
+
+class Lineup(unittest.TestCase):
+    def test_no_auto_subs_is_exactly_the_plain_lineup_and_plan(self):
+        players, starters = owner_today()
+        plain = model._fill(players, SLOTS, set(starters))
+        want = model._plan_late(players, SLOTS, list(plain), starters, THU, OFF)
+        self.assertEqual(plan(players, starters, OFF), want)
+
+    def test_owner_today_the_lineup_does_not_change(self):
+        players, starters = owner_today()
+        swaps, lineup = plan(players, starters)
+        self.assertEqual(started(lineup), sorted(starters))
+        e = next(e for e in swaps if e["player_id"] == "Smith")
+        self.assertEqual((e["kind"], e["sub"]["player_id"]), ("auto_sub", "Etienne"))
+
+    def test_a_bench_player_in_doubt_starts_when_his_slot_beats_the_starter(self):
+        # Bench WR in doubt: 16 if he plays, 55% (8.8 on his own) < McConkey 9.8; with Etienne (8.0)
+        # behind him his slot is 0.55 x 16 + 0.45 x 8 = 12.4, so he starts over McConkey.
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
+        players.append(pl("Doubt", "WR", 16.0, 0.55, LATE, "Questionable"))
+        swaps, lineup = plan(players, starters)
+        self.assertIn("Doubt", started(lineup))
+        self.assertNotIn("McConkey", started(lineup))
+        e = next(e for e in swaps if e["player_id"] == "Doubt")
+        self.assertEqual(e["kind"], "auto_sub")
+        # Without auto-subs he stays on the bench (his own 8.8 is under McConkey's 9.8).
+        _, plain = plan(players, starters, OFF)
+        self.assertNotIn("Doubt", started(plain))
+
+    def test_the_benched_starter_can_be_his_sub(self):
+        # Doubt: 13 if he plays, 55% (7.2). With Etienne behind him: 10.75, barely over McConkey's
+        # 10.4; but once he starts, the benched McConkey is the better sub: 0.55 x 13 + 0.45 x 10.4.
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
+                                        McConkey={"exp_pts": 10.4, "healthy_pts": 10.4})
+        players.append(pl("Doubt", "WR", 13.0, 0.55, LATE, "Questionable"))
+        swaps, lineup = plan(players, starters)
+        self.assertIn("Doubt", started(lineup))
+        e = next(e for e in swaps if e["player_id"] == "Doubt")
+        self.assertIn(e["sub"]["player_id"], ("McConkey", "wr2"))
+
+    def test_a_small_gain_keeps_the_lineup_as_it_is(self):
+        # The league's game-time rule: his sub may not play before him, so only Etienne (late too)
+        # can be his sub: 0.55 x 13 + 0.45 x 8 = 10.75 vs McConkey 10.4, under SLOT_SWITCH_MIN.
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
+                                        McConkey={"exp_pts": 10.4, "healthy_pts": 10.4},
+                                        Etienne={"_ko": LATE})
+        players.append(pl("Doubt", "WR", 13.0, 0.55, LATE, "Questionable"))
+        v = 0.55 * 13.0 + 0.45 * 8.0
+        self.assertLess(v - 10.4, model.SLOT_SWITCH_MIN)
+        self.assertGreater(v, 10.4)
+        _, lineup = plan(players, starters, {**ON, "sub_start_time_eligibility": 1})
+        self.assertIn("McConkey", started(lineup))
+        self.assertNotIn("Doubt", started(lineup))
+
+    def test_two_passes_at_most(self):
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
+        players.append(pl("Doubt", "WR", 16.0, 0.55, LATE, "Questionable"))
+        calls = []
+        real = model._plan_late
+
+        def counted(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+        model._plan_late = counted
+        try:
+            plan(players, starters)
+        finally:
+            model._plan_late = real
+        self.assertEqual(len(calls), 2)
+
+    def test_attach_says_the_slot_in_one_clause(self):
+        players, starters = owner_today()
+        swaps, _ = plan(players, starters)
+        model.attach_slot_values(players, swaps)
+        e = next(e for e in swaps if e["player_id"] == "Smith")
+        smith = next(p for p in players if p["id"] == "Smith")
+        want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
+        self.assertEqual((e["slot_pts"], smith["slot_value"]["pts"], smith["slot_value"]["sub_id"]),
+                         (want, want, "Etienne"))
+        self.assertTrue(e["text"].endswith(f"With Etienne behind him, Smith's slot is worth about {want:.1f} "
+                                           f"(8.6 on his own)."), e["text"])
+        others = [p for p in players if p["id"] != "Smith"]
+        self.assertFalse(any("slot_value" in p for p in others))
+
+    def test_no_clause_when_the_slot_is_his_own_number(self):
+        players, starters = owner_today(Smith={"p_play": 1.0, "exp_pts": 13.3})
+        swaps, _ = plan(players, starters)
+        before = [dict(e) for e in swaps]
+        model.attach_slot_values(players, swaps)
+        e = next(e for e in swaps if e["player_id"] == "Smith")
+        self.assertEqual(e["text"], next(x for x in before if x["player_id"] == "Smith")["text"])
+
+
+class Waivers(unittest.TestCase):
+    """bid_value: a free agent must beat the starter's slot, not his bare number."""
+
+    def roster(self):
+        def entry(pid, pos, pts):
+            return {"id": pid, "pos": pos, "weekly": {13: pts, 14: pts}}
+        return [entry("qb", "QB", 20), entry("rb1", "RB", 15), entry("wr1", "WR", 12.4), entry("wr2", "WR", 10.4),
+                entry("te", "TE", 9.6), entry("McConkey", "WR", 9.8), entry("Smith", "WR", 8.6),
+                entry("k", "K", 8), entry("def", "DEF", 9), entry("Etienne", "RB", 8.0), entry("Strange", "TE", 0.0)]
+
+    COVERS = {"Smith": {"sub": "Etienne", "pts": 11.4}}
+
+    def impact(self, covers, drop="Strange"):
+        cand = {"id": "Allgeier", "pos": "RB", "weekly": {13: 9.3, 14: 9.3}}
+        return BV.lineup_impact(self.roster(), cand, drop, SLOTS, 13, weeks=[13], sims=0, covers=covers)["weeks"][0]
+
+    def test_without_the_auto_sub_he_starts_over_the_starter(self):
+        w = self.impact(None)
+        self.assertTrue(w["starts"])
+        self.assertEqual(w["replaces"], ["Smith"])
+        self.assertAlmostEqual(w["gain"], 0.7, places=6)
+
+    def test_with_it_he_does_not(self):
+        w = self.impact(self.COVERS)
+        self.assertFalse(w["starts"])
+        self.assertEqual(w["replaces"], [])
+        self.assertAlmostEqual(w["gain"], 0.0, places=6)
+
+    def test_dropping_the_sub_loses_the_cover(self):
+        w = self.impact(self.COVERS, drop="Etienne")
+        self.assertTrue(w["starts"])
+        self.assertEqual(w["replaces"], ["Smith"])
+
+    def test_a_sub_who_starts_covers_nobody(self):
+        players = [{"id": "a", "pos": "RB"}, {"id": "b", "pos": "RB"}]
+        t, a = BV.covered_lineup(players, ["RB", "FLEX"], {"a": 5.0, "b": 6.0}, {"a": {"sub": "b", "pts": 9.0}})
+        self.assertEqual(t, 11.0)            # both start: a at his own 5, not his slot's 9
+        self.assertEqual(sorted(a.values()), ["a", "b"])
+
+    def test_no_covers_is_best_lineup_exactly(self):
+        players = [{"id": x, "pos": "WR"} for x in "abc"]
+        pts = {"a": 3.0, "b": 7.0, "c": 5.0}
+        self.assertEqual(BV.covered_lineup(players, ["WR", "FLEX"], pts, None), BV.best_lineup(players, ["WR", "FLEX"], pts))
+        self.assertEqual(BV.covered_lineup(players, ["WR", "FLEX"], pts, {}), BV.best_lineup(players, ["WR", "FLEX"], pts))
+
+    def test_later_weeks_ignore_it(self):
+        cand = {"id": "Allgeier", "pos": "RB", "weekly": {13: 9.3, 14: 9.3}}
+        a = BV.lineup_impact(self.roster(), cand, "Strange", SLOTS, 13, weeks=[13, 14], sims=0, covers=self.COVERS)
+        b = BV.lineup_impact(self.roster(), cand, "Strange", SLOTS, 13, weeks=[13, 14], sims=0, covers=None)
+        self.assertEqual(a["weeks"][1], b["weeks"][1])
+
+
+class Odds(unittest.TestCase):
+    PARAMS = sim.load_params()
+
+    def row(self, pid, pos, proj, pp, team):
+        return {"id": pid, "pos": pos, "team": team, "opp": None, "proj": proj, "p_play": pp}
+
+    def test_the_sub_plays_when_his_starter_sits(self):
+        if not self.PARAMS.get("marginals"):
+            self.skipTest("no fitted sim parameters")
+        q = self.row("q", "WR", 13.4, 0.5, "AAA")
+        b = self.row("b", "RB", 9.6, 1.0, "BBB")
+        theirs = [self.row("o", "WR", 10.0, 1.0, "CCC")]
+        base = sim.simulate_matchup([dict(q)], theirs, n=20000, params=self.PARAMS)
+        cov = sim.simulate_matchup([{**q, "sub": b}], theirs, n=20000, params=self.PARAMS)
+        mq = sim.player_range("WR", 13.4, 1.0, self.PARAMS)["mean"]
+        mb = sim.player_range("RB", 9.6, 1.0, self.PARAMS)["mean"]
+        self.assertAlmostEqual(cov["my_mean"], 0.5 * mq + 0.5 * mb, delta=0.25)
+        self.assertGreater(cov["win_prob"], 0.0)
+        self.assertNotEqual(cov["my_mean"], base["my_mean"])
+
+    def test_a_sure_starter_never_brings_his_sub_in(self):
+        if not self.PARAMS.get("marginals"):
+            self.skipTest("no fitted sim parameters")
+        q = self.row("q", "WR", 13.4, 1.0, "AAA")
+        b = self.row("b", "RB", 30.0, 1.0, "BBB")
+        theirs = [self.row("o", "WR", 10.0, 1.0, "CCC")]
+        cov = sim.simulate_matchup([{**q, "sub": b}], theirs, n=5000, params=self.PARAMS)
+        mq = sim.player_range("WR", 13.4, 1.0, self.PARAMS)["mean"]
+        self.assertLess(cov["my_mean"], mq + 0.5)
+
+    def test_the_board_matchup_counts_the_sub(self):
+        if not self.PARAMS.get("marginals"):
+            self.skipTest("no fitted sim parameters")
+        import test_sim as TS
+
+        def run(with_sub):
+            b = TS.Board().board()
+            b["players"].append({"id": "10", "pos": "RB", "team": "NYG", "opp": "DAL", "bye": False, "exp_pts": 9.0,
+                                 "healthy_pts": 9.0, "p_play": 1.0, "injury": {"status": None}})
+            P = {p["id"]: p for p in b["players"]}
+            P["2"]["p_play"] = 0.5                     # the WR in doubt
+            if with_sub:
+                P["2"]["slot_value"] = {"pts": 10.5, "sub_id": "10", "sub_name": "Ten"}
+            m = [{"roster_id": 1, "matchup_id": 3, "starters": []},
+                 {"roster_id": 2, "matchup_id": 3, "starters": ["100"]}]
+            out = sim.matchup_block(b, m, {"100": {"healthy": 19.0, "p_play": 1.0}},
+                                    {"100": {"position": "QB", "team": "PHI"}}, params=self.PARAMS, n=20000)
+            return out, P
+        plain, _ = run(False)
+        cov, P = run(True)
+        # Without the sub, the would-be zeros count as he plays except the share that reaches lineups
+        # (lineup_dnp_factor: a manager swaps the rest by hand, priced as the starter himself). With
+        # it, every one of them is the sub's points.
+        f = self.PARAMS.get("lineup_dnp_factor", 1.0)
+        ms = sim.player_range("WR", 12.0, 1.0, self.PARAMS)["mean"]
+        mb = sim.player_range("RB", 9.0, 1.0, self.PARAMS)["mean"]
+        want = (0.5 * ms + 0.5 * mb) - (1 - 0.5 * f) * ms
+        self.assertAlmostEqual(cov["my_mean"] - plain["my_mean"], want, delta=0.4)
+        self.assertGreater(P["2"]["slot_value"]["range"]["p10"], 0.0)
+
+    def test_slot_range_has_a_floor(self):
+        if not self.PARAMS.get("marginals"):
+            self.skipTest("no fitted sim parameters")
+        q = self.row("q", "WR", 13.4, 0.5, "AAA")
+        alone = sim.player_range("WR", 13.4, 0.5, self.PARAMS)
+        r = sim.slot_range(q, self.row("b", "RB", 9.6, 1.0, "BBB"), self.PARAMS)
+        self.assertEqual(alone["p10"], 0.0)
+        self.assertGreater(r["p10"], 0.0)
+        self.assertGreater(r["mean"], alone["mean"])
+
+
+class Suggestions(unittest.TestCase):
+    def test_a_bench_player_must_beat_the_slot_not_the_bare_number(self):
+        import test_suggestions as TS
+        b = TS.board()
+        calls = SG.week_close_calls(b)
+        self.assertEqual(len(calls), 1)
+        starter = calls[0]["players"][0]
+        P = {p["id"]: p for p in b["players"]}
+        P[starter]["slot_value"] = {"pts": 11.0, "sub_id": "zz", "sub_name": "Someone Else"}
+        self.assertEqual(SG.week_close_calls(b), [])
+
+    def test_another_starter_s_sub_counts_net_of_the_cover_he_would_take(self):
+        import test_suggestions as TS
+        b = TS.board()
+        calls = SG.week_close_calls(b)
+        starter, bench = calls[0]["players"]
+        P = {p["id"]: p for p in b["players"]}
+        other = next(l["player_id"] for l in b["lineup"] if l["player_id"] not in (starter, bench)
+                     and P[l["player_id"]]["pos"] in ("WR", "RB") and P[l["player_id"]]["exp_pts"] > P[starter]["exp_pts"])
+        # He covers another starter whose slot gains 0.4 from him: still close (9.2 vs 9.7 x 0.9).
+        P[other]["slot_value"] = {"pts": P[other]["exp_pts"] + 0.4, "sub_id": bench, "sub_name": "x"}
+        self.assertEqual(len(SG.week_close_calls(b)), 1)
+        # A 2-point cover: starting him would cost more than he adds over the weakest starter.
+        P[other]["slot_value"]["pts"] = P[other]["exp_pts"] + 2.0
+        self.assertEqual(SG.week_close_calls(b), [])
+
+    def test_the_change_line_names_the_slot(self):
+        import test_suggestions as TS
+        b = TS.board()
+        P = {p["id"]: p for p in b["players"]}
+        P["fx1"]["slot"] = "BN"                      # Sleeper has him benched; the board starts him
+        P["fx1"]["slot_value"] = {"pts": 14.0, "sub_id": "bn1", "sub_name": "Travis Etienne Jr."}
+        P["bn2"]["slot"] = "FLEX"
+        why = SG.week_lineup(b)[0]["why"]
+        self.assertIn("Smith 14.0 with Etienne as his auto-sub", why)
+
+
+class OnTheBoard(unittest.TestCase):
+    """build_board on the fixture league: the waiver importance gets the slot of every starter with an
+    auto-sub (and nothing without auto-subs), and the board's starter carries his slot."""
+
+    @classmethod
+    def setUpClass(cls):
+        from unittest import mock
+        import fixtures
+
+        def build(settings):
+            calls = []
+            real = BV.importance
+
+            def spy(*a, **kw):
+                calls.append(kw.get("covers"))
+                return real(*a, **kw)
+            inp = fixtures.inputs()
+            inp.league["settings"] = {**inp.league["settings"], **settings}
+            inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+            with mock.patch.object(BV, "importance", spy):
+                return model.build_board(inp), calls
+        cls.on, cls.on_calls = build({"max_subs": 2})
+        cls.off, cls.off_calls = build({})
+
+    def test_waivers_get_the_covers(self):
+        P = {p["id"]: p for p in self.on["players"]}
+        sv = P["6"]["slot_value"]
+        self.assertTrue(self.on_calls)
+        for c in self.on_calls:
+            self.assertEqual(c, {"6": {"sub": sv["sub_id"], "pts": sv["pts"]}})
+        self.assertTrue(self.off_calls)
+        self.assertTrue(all(c is None for c in self.off_calls))
+
+    def test_only_the_covered_starter_carries_a_slot(self):
+        self.assertEqual([p["id"] for p in self.on["players"] if "slot_value" in p], ["6"])
+        self.assertFalse(any("slot_value" in p for p in self.off["players"]))
+        e = next(e for e in self.on["late_swap"] if e["kind"] == "auto_sub")
+        self.assertEqual(e["slot_pts"], next(p for p in self.on["players"] if p["id"] == "6")["slot_value"]["pts"])
+
+
+if __name__ == "__main__":
+    unittest.main()

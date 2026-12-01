@@ -316,6 +316,13 @@ def week_close_calls(b: dict) -> list[dict]:
     # for can come after the pair has locked.
     subbed = {(s.get("player_id"), (s.get("sub") or {}).get("player_id"))
               for s in b.get("late_swap") or [] if s.get("kind") == "auto_sub"}
+    # A bench player who is another starter's auto-sub takes that cover with him if he starts: his
+    # number counts net of what the covered slot would lose (its worth over the starter's own number).
+    cover = {}
+    for _, s in starters:
+        sv = s.get("slot_value") or {}
+        if sv.get("sub_id") and num(sv.get("pts")) is not None:
+            cover[sv["sub_id"]] = cover.get(sv["sub_id"], 0.0) + max(0.0, num(sv["pts"]) - (num(s.get("exp_pts")) or 0.0))
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
@@ -328,7 +335,7 @@ def week_close_calls(b: dict) -> list[dict]:
         if w["id"] in changed or p.get("id") in changed or (w["id"], p.get("id")) in subbed:
             continue
         we = week_pts(w)
-        if we and we > 0 and e >= CLOSE * we:
+        if we and we > 0 and e - cover.get(p.get("id"), 0.0) >= CLOSE * we:
             later = None
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
                 later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
