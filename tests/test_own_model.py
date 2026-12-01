@@ -1168,5 +1168,124 @@ class BackupQBMean(unittest.TestCase):
         self.assertEqual(om.mean_value(r), 1.7)
 
 
+class Calibration(unittest.TestCase):
+    """The median calibration (code review OM-4, reports/research_offsets.md): the monotone modes never
+    put a lower ridge value above a higher one; the step mode is the old per-bin offset exactly."""
+
+    @staticmethod
+    def sample(seed, n):
+        rnd = random.Random(seed)
+        vals = [max(0.0, rnd.gauss(8, 5)) * rnd.choice((1, 1, 1, 0.3, 2)) for _ in range(n)]
+        # skewed, noisy actuals with bin-to-bin swings that make the step offsets jump around
+        acts = [max(0.0, v + rnd.choice((-3, 4, -2, 6)) * (int(v) % 3 - 1) + rnd.expovariate(0.2) - 4)
+                for v in vals]
+        return vals, acts
+
+    def test_monotone_modes_never_reverse_on_random_inputs(self):
+        for mode in ("interp", "isotonic"):
+            for seed in range(40):
+                vals, acts = self.sample(seed, random.Random(seed).randint(40, 900))
+                cal = OM.calib_fit(vals, acts, mode)
+                ks = cal["knots"]
+                self.assertTrue(all(b[0] > a[0] for a, b in zip(ks, ks[1:])), (mode, seed))
+                self.assertTrue(all(b[1] >= a[1] for a, b in zip(ks, ks[1:])), (mode, seed))
+                grid = sorted(random.Random(seed + 7).uniform(-1, 45) for _ in range(400)) + [0.0, 3.0, 9.0, 20.0]
+                grid.sort()
+                out = [max(OM.calib_value(cal, v), 0.0) for v in grid]
+                for v0, v1, a, b in zip(grid, grid[1:], out, out[1:]):
+                    self.assertGreaterEqual(b, a - 1e-9, f"{mode} seed {seed}: {v0:.3f}->{a:.3f}, {v1:.3f}->{b:.3f}")
+
+    def test_step_mode_can_reverse(self):
+        """The reason for the monotone modes: a falling offset at a bin edge reverses two players."""
+        m = {"offsets": {3: 1.0, 4: -0.5}}   # bins 7-9 and 9-12
+        self.assertGreater(8.99 + OM.calib_offset(m, 8.99), 9.0 + OM.calib_offset(m, 9.0))
+
+    def test_step_mode_is_the_old_bin_offset(self):
+        vals, acts = self.sample(3, 600)
+        cal = OM.calib_fit(vals, acts, "step")
+        res = {}
+        for v, a in zip(vals, acts):
+            res.setdefault(OM.calib_bin(v), []).append(a - v)
+        import statistics
+        self.assertEqual(cal["offsets"], {b: statistics.median(x) for b, x in res.items() if len(x) >= OM.CALIB_MIN})
+        for v in (0.5, 4.0, 8.99, 9.0, 30.0):
+            self.assertEqual(OM.calib_value(cal, v), v + cal["offsets"].get(OM.calib_bin(v), 0.0))
+
+    def test_isotonic_is_the_median_where_flat(self):
+        """Isotonic on data whose median actual is a constant c puts every knot at about c."""
+        rnd = random.Random(1)
+        vals = [rnd.uniform(0, 20) for _ in range(3000)]
+        acts = [10.0 + rnd.choice((-1, 1)) * rnd.expovariate(0.5) for _ in vals]
+        ks = OM.calib_fit(vals, acts, "isotonic")["knots"]
+        self.assertTrue(all(abs(y - 10.0) < 1.5 for _, y in ks))
+
+    def test_extrapolation_keeps_the_end_offsets(self):
+        cal = {"mode": "isotonic", "knots": [[2.0, 1.0], [10.0, 12.0]]}
+        self.assertAlmostEqual(OM.calib_value(cal, 30.0), 32.0)    # top: offset +2 held (slope 1)
+        self.assertAlmostEqual(OM.calib_value(cal, 0.5), -0.5)     # bottom: offset -1 held
+        self.assertAlmostEqual(OM.calib_value(cal, 6.0), 6.5)      # straight line between knots
+
+    def test_unknown_mode_and_too_few_rows(self):
+        with self.assertRaises(ValueError):
+            OM.calib_fit([1.0], [1.0], "bins")
+        self.assertEqual(OM.calib_fit([1.0] * 5, [2.0] * 5, "isotonic")["knots"], [])
+        self.assertEqual(OM.calib_value({"mode": "isotonic", "knots": []}, 4.0), 4.0)
+
+    def test_every_mode_through_the_model(self):
+        """fit + predict in each mode: ridge order kept by the monotone modes, the factor table adds up,
+        and mean_value removes exactly the calibration."""
+        rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        test = [r for r in rows if r["season"] == 2025 and r["week"] == 9 and r["played"]]
+        saved = OM.CALIB_MODE
+        try:
+            for mode in OM.CALIB_MODES:
+                OM.CALIB_MODE = mode
+                om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 9], 2025)
+                for pos in ("RB", "WR", "TE"):
+                    self.assertEqual(om.model(pos)["calib"]["mode"], mode)
+                    out = []
+                    for r in (r for r in test if r["pos"] == pos):
+                        v, contrib = om.predict(r)
+                        base = om.model_for(r)["beta"][0]
+                        if v > 0 and om.mean_value(r) > 0:     # no floor at 0 in play
+                            self.assertAlmostEqual(base + sum(c["points"] for c in contrib), v, places=1)
+                        self.assertAlmostEqual(om.mean_value(r), max(v - sum(c["points"] for c in contrib
+                                                                                 if c["factor"] == "calib"), 0.0))
+                        raw = om.mean_value(r)
+                        mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0)
+                        out.append((raw / mult, v / mult))
+                    if mode != "step":
+                        out.sort()
+                        self.assertTrue(all(b[1] >= a[1] - 1e-6 for a, b in zip(out, out[1:])), (mode, pos))
+        finally:
+            OM.CALIB_MODE = saved
+
+    @NEEDS_NUMPY
+    def test_numpy_twin_in_every_mode(self):
+        import matrix as M
+        M.use_numpy()
+        rows = synth(seasons=(2023, 2024, 2025), seed=4)
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        s, w = 2025, 7
+        train = (D.season < s) | ((D.season == s) & (D.week < w))
+        saved = OM.CALIB_MODE
+        try:
+            for mode in OM.CALIB_MODES:
+                OM.CALIB_MODE = mode
+                om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
+                for pos in OM.CALIB_POS:
+                    m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True)
+                    m2 = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True,
+                                  opts={"calib_mode": mode})
+                    test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
+                    want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
+                    for mm in (m, m2):
+                        np.testing.assert_allclose(E.predict_np(D, cols, mm, test, pos), want, rtol=1e-7, atol=1e-7,
+                                                   err_msg=f"{mode} {pos}")
+        finally:
+            OM.CALIB_MODE = saved
+
+
 if __name__ == "__main__":
     unittest.main()
