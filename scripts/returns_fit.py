@@ -61,7 +61,8 @@ class Loader:
         for s in range(FIRST_SEASON, CURRENT + 1):
             self.raw[s] = {"player_weeks": self.f.player_weeks(s, CURRENT), "team_weeks": self.f.team_weeks(s, CURRENT),
                            "snaps": self.f.snaps(s, CURRENT), "injuries": self.f.injuries(s, CURRENT),
-                           "rosters": self.f.weekly_rosters(s, CURRENT)}
+                           "rosters": self.f.weekly_rosters(s, CURRENT),
+                           "listings": injury_listings(self.f, s)}
         self.full = {}
 
     def data(self, s: int) -> Data:
@@ -69,6 +70,16 @@ class Loader:
             r = self.raw[s]
             self.full[s] = Data(s, 99, r["player_weeks"], r["team_weeks"], r["snaps"], r["injuries"], self.schedule)
         return self.full[s]
+
+
+def injury_listings(f, s: int) -> list[dict]:
+    """Week by week injury report rows with the practice body part too (practice_primary_injury,
+    which the board's own read leaves out: sources.INJURY_COLS). Only the hurt-in-the-game stand-in
+    reads it (listings)."""
+    from sources import INJURY_COLS, PLAYER_POSITIONS
+    return f._season_csv("nflverse injury reports", "injuries/injuries", s, CURRENT,
+                         keep=INJURY_COLS + ("practice_primary_injury", "game_type"),
+                         where=lambda r: r["position"] in PLAYER_POSITIONS)
 
 
 def last_week(s: int) -> int:
@@ -800,20 +811,34 @@ def fallback_calibration(rows: list[dict]) -> dict:
 # before the coming week's report rules (returns.HURT). Its own family (returns.ROOT_HURT).
 # ---------------------------------------------------------------------------
 # History can't see Sleeper's status on the Monday after a game (the state a live board is in), so
-# the family is fitted on a stand-in, every input dated by week W's final report at the latest:
+# the family is fitted on a stand-in. Every row is a player on week W's injury report with an injury
+# (listings: a game status OR a practice listing only, so players cleared by Friday are in; until
+# the 1 Dec 2026 review only rows with a game status were, which dropped about 2 in 5 of them):
 #   left_early   he played his team's previous game at under 3/4 of his usual snap share (median of
-#                his games so far) and week W's report lists him with an injury (any status, or a
-#                practice listing only). Chosen: an in-game exit is what Sleeper marks Out right
-#                away, and its report mix (54% Out, 6% Doubtful, 40% Questionable) is the nearest to
-#                a player called Out before the report.
-#   new_listing  week W's report lists him with an injury that the previous week's did not (any
-#                snap share). Most of these were never ruled out (57% Questionable).
+#                his games so far). Chosen: an in-game exit is what Sleeper marks Out right away.
+#                1,259 rows; the final report later said Out 33%, Doubtful 4%, Questionable 24%,
+#                nothing (practice only) 39%.
+#   new_listing  the report lists him with an injury that the previous week's did not (any snap
+#                share). 4,438 rows; practice only 48%.
 #   either       the two together.
-# Listed on week W's report at all is the one input from after Monday; a Sleeper Out on Monday is
-# nearly always on that report, and its final status (the outcome's twin) is never read.
-HURT_DEFS = ("left_early", "new_listing", "either")
+#   left_early_status   a sensitivity only, never fitted for the board: left_early with a game
+#                status on the final report (the population before the review). It selects on the
+#                outcome's twin, so it shows how far the answer moves, nothing more.
+# Being on week W's report at all is the one input from after Monday; its final status is read only
+# by the sensitivity above (and kept in `listed` for the splits).
+HURT_DEFS = ("left_early", "new_listing", "either", "left_early_status")
 HURT_DEF = "left_early"
 LEFT_EARLY = 0.75     # share of his usual snaps under which a game counts as one he left
+
+
+def listings(injuries: list[dict]) -> R.Reports:
+    """Week W's report as the stand-in reads it: every player it lists with an injury, a game status
+    (Out, Doubtful, Questionable) or a practice listing only. nflverse leaves report_primary_injury
+    blank when there is no game status, so a practice-only row (cleared by Friday) takes its body
+    part from practice_primary_injury and has status "". Without that, every row would need a game
+    status from the final report the state comes before (review, 1 Dec 2026)."""
+    return R.Reports([{**r, "report_primary_injury": (r.get("report_primary_injury") or "").strip()
+                       or (r.get("practice_primary_injury") or "").strip()} for r in injuries])
 
 
 def hurt_rows(L: Loader, s: int) -> list[dict]:
@@ -822,7 +847,7 @@ def hurt_rows(L: Loader, s: int) -> list[dict]:
     {status HURT, no game missed, position, body part from week W's report}; the outcome is the
     index of his team's first game he played from W on (0 = W itself), as for every family."""
     d = L.data(s)
-    rep = R.Reports(L.raw[s]["injuries"])
+    rep = listings(L.raw[s].get("listings") or L.raw[s]["injuries"])
     pos_of, name_of, teams_of = {}, {}, defaultdict(set)
     for r in d.pw:
         pos_of[r["player_id"]] = r["position"]
@@ -883,6 +908,8 @@ def hurt_all_rows(L: Loader | None = None, rebuild: bool = False) -> list[dict]:
 def hurt_select(rows: list[dict], definition: str = HURT_DEF) -> list[dict]:
     if definition == "either":
         return list(rows)
+    if definition == "left_early_status":
+        return [r for r in rows if r["left_early"] and r["listed"] not in ("None", "")]
     return [r for r in rows if r[definition]]
 
 
@@ -1098,7 +1125,11 @@ def hurt_report(L: Loader, main_rows: list[dict]) -> dict:
         if dfn != HURT_DEF:
             rr = hurt_ros(L, rows, main_rows, dfn, cache)
             sm = hurt_ros_summary(rr)
-            res["ros_other_definitions"][dfn] = {u: {k: sm[u][k] for k in ("all", "by_season")} for u in sm}
+            res["ros_other_definitions"][dfn] = {u: {k: sm[u][k] for k in ("all", "by_season", "by_body")} for u in sm}
+            sv = hurt_served_summary(rr)
+            res["served_other_definitions"] = res.get("served_other_definitions", {})
+            res["served_other_definitions"][dfn] = {u: {k: sv[u][k] for k in ("pooled", "targeted", "by_season")}
+                                                    for u in ("later", "all", "week")}
     return res
 
 
