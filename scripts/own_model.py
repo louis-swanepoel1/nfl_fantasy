@@ -25,7 +25,8 @@ Structure, per position (QB, RB, WR, TE, K, DEF each fitted on its own rows):
   2. Ridge regression on standardised inputs (the data policy's ramp weights, only
      games the player played), as matrix.fit.
   3. The median: an offset per projection bin from training rows of this season and
-     last (MAE is minimised by the median; fantasy points are skewed).
+     last (MAE is minimised by the median; fantasy points are skewed). CALIB_MODE picks
+     the step offsets (live) or a monotone mode (research, reports/research_offsets.md).
   4. QB: a QB who isn't the expected starter gets his backup share (qb_proj.own_value).
 
 Value = chance of playing x (ridge + median offset). Every input's points are shown.
@@ -146,6 +147,20 @@ RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
 CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
 CALIB_POS = ("QB", "RB", "WR", "TE", "DEF")   # median offsets (MAE); K: none (see report)
 CALIB_MIN = 30
+# How the median offset depends on the ridge value (code review OM-4; reports/research_offsets.md):
+#   "step"      one offset per CALIB_EDGES bin (a jump at each edge can reverse two players' order);
+#   "interp"    the bins' calibrated medians (bin centre + median offset, made non-decreasing by
+#               pool-adjacent-violators) joined by straight lines;
+#   "isotonic"  L1 isotonic regression of actual points on the ridge value (pool-adjacent-violators
+#               on block medians, blocks of CALIB_ISO_BLOCK rows or more), joined by straight lines.
+# Every mode but "step" is non-decreasing in the ridge value: a higher raw value never ends lower.
+# Outside the first and last knot the offset is held flat (slope 1).
+# Not adopted (2 Dec 2026, reports/research_offsets.md): no mode passes the 2-SE path at any
+# position; "interp" would pass the sound path only if the owner accepts its reason. The live
+# default stays "step".
+CALIB_MODES = ("step", "interp", "isotonic")
+CALIB_MODE = "step"
+CALIB_ISO_BLOCK = CALIB_MIN    # rows in each starting block of the isotonic mode
 
 # History constants
 SHRINK_K = 3.0                 # games of position prior in om_shr
@@ -1344,6 +1359,100 @@ def calib_bin(v: float) -> int:
     return sum(1 for e in CALIB_EDGES if v >= e)
 
 
+def _pav_median(blocks: list[list]) -> list[list]:
+    """Pool-adjacent-violators for the median (L1 isotonic regression). blocks: [[xs, ys], ...] in
+    order of x, each list sorted; returns pooled blocks whose medians of y never fall."""
+    out: list[list] = []
+    for b in blocks:
+        out.append([list(b[0]), list(b[1])])
+        while len(out) > 1 and statistics.median(out[-2][1]) > statistics.median(out[-1][1]):
+            hi = out.pop()
+            lo = out[-1]
+            lo[0] = sorted(lo[0] + hi[0])
+            lo[1] = sorted(lo[1] + hi[1])
+    return out
+
+
+def _knots(blocks: list[list]) -> list[list[float]]:
+    """[[x, y]]: each block's median raw value and median actual, x strictly increasing (blocks with
+    the same median x keep the later, higher y), y non-decreasing."""
+    ks: list[list[float]] = []
+    for xs, ys in blocks:
+        x, y = float(statistics.median(xs)), float(statistics.median(ys))
+        if ks and x <= ks[-1][0]:
+            ks[-1][1] = max(ks[-1][1], y)
+        else:
+            ks.append([x, y])
+    for i in range(1, len(ks)):            # guard: non-decreasing after the merge above
+        ks[i][1] = max(ks[i][1], ks[i - 1][1])
+    return ks
+
+
+def calib_fit(vals: list[float], actuals: list[float], mode: str | None = None) -> dict:
+    """The median calibration from training rows: ridge value -> actual points. Returns
+    {"mode": "step", "offsets": {bin: median residual}} or {"mode": ..., "knots": [[x, y], ...]}."""
+    mode = mode or CALIB_MODE
+    if mode not in CALIB_MODES:
+        raise ValueError(f"unknown calibration mode {mode!r}")
+    pairs = sorted(zip((float(v) for v in vals), (float(a) for a in actuals)))
+    if mode == "step":
+        res = defaultdict(list)
+        for v, a in pairs:
+            res[calib_bin(v)].append(a - v)
+        return {"mode": "step", "offsets": {b: statistics.median(x) for b, x in res.items() if len(x) >= CALIB_MIN}}
+    if mode == "interp":
+        bins = defaultdict(lambda: ([], []))
+        for v, a in pairs:
+            bins[calib_bin(v)][0].append(v)
+            bins[calib_bin(v)][1].append(a)
+        # each bin is one knot (centre, centre + median offset); pooled where the knots would fall
+        blocks = []
+        for b in sorted(bins):
+            xs, ys = bins[b]
+            if len(xs) >= CALIB_MIN:
+                c = statistics.median(xs)
+                y = c + statistics.median([a - v for v, a in zip(xs, ys)])
+                blocks.append([[c] * len(xs), [y] * len(xs)])   # weight = rows in the bin
+        return {"mode": mode, "knots": _knots(_pav_median(blocks))}
+    # isotonic: consecutive blocks of CALIB_ISO_BLOCK rows (a short tail joins the last), then PAV
+    n, size = len(pairs), max(int(CALIB_ISO_BLOCK), 1)
+    if n < max(size, CALIB_MIN):
+        return {"mode": mode, "knots": []}
+    cuts = [i * size for i in range(n // size)]
+    blocks = []
+    for i, c in enumerate(cuts):
+        end = cuts[i + 1] if i + 1 < len(cuts) else n
+        blocks.append([[p[0] for p in pairs[c:end]], sorted(p[1] for p in pairs[c:end])])
+    return {"mode": mode, "knots": _knots(_pav_median(blocks))}
+
+
+def calib_value(cal: dict | None, v: float) -> float:
+    """The calibrated value of ridge value v (before the floor at 0)."""
+    if not cal:
+        return v
+    if cal.get("mode", "step") == "step":
+        return v + (cal.get("offsets") or {}).get(calib_bin(v), 0.0)
+    ks = cal.get("knots") or []
+    if not ks:
+        return v
+    if v <= ks[0][0]:
+        return v + ks[0][1] - ks[0][0]
+    if v >= ks[-1][0]:
+        return v + ks[-1][1] - ks[-1][0]
+    i = bisect.bisect_right([k[0] for k in ks], v)
+    (x0, y0), (x1, y1) = ks[i - 1], ks[i]
+    return y0 + (y1 - y0) * (v - x0) / (x1 - x0)
+
+
+def calib_offset(m: dict, v: float) -> float:
+    """Median calibration's offset for ridge value v under model m (0.0 when none)."""
+    cal = m.get("calib")
+    if not cal or cal.get("mode", "step") == "step":
+        offs = m.get("offsets") or {}
+        return offs.get(calib_bin(v), 0.0) if offs else 0.0
+    return calib_value(cal, v) - v
+
+
 def _shares(rows: list[dict], current: int) -> list[float]:
     from model import ramp_share
     count = defaultdict(int)
@@ -1382,12 +1491,10 @@ def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None
         return {}
     m = {"pos": pos, "names": names, "mu": mu, "sd": sd, "beta": beta, "n": len(data), "offsets": {}}
     if pos in CALIB_POS:
-        res = defaultdict(list)
-        for r, x in zip(data, xs):
-            if r["season"] >= current - 1:
-                v = _ridge(m, x)
-                res[calib_bin(v)].append(r["actual"] - v)
-        m["offsets"] = {b: statistics.median(v) for b, v in res.items() if len(v) >= CALIB_MIN}
+        keep = [(r, x) for r, x in zip(data, xs) if r["season"] >= current - 1]
+        cal = calib_fit([_ridge(m, x) for _, x in keep], [r["actual"] for r, _ in keep])
+        m["calib"] = cal
+        m["offsets"] = cal.get("offsets", {})     # the step mode's bins ({} for the other modes)
     return m
 
 
@@ -1438,7 +1545,7 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
         val += c
         contrib.append({"factor": n, "label": LABELS.get(n, n), "value": round(x[i], 2), "points": round(c, 2)})
     val = max(val, 0.0)
-    off = m["offsets"].get(calib_bin(val), 0.0) if m.get("offsets") else 0.0
+    off = calib_offset(m, val)
     if off:
         new = max(val + off, 0.0)
         contrib.append({"factor": "calib", "label": LABELS["calib"], "value": round(off, 2), "points": round(new - val, 2)})
@@ -1593,7 +1700,9 @@ def adopt_verdict(per_season: dict, subset: dict | None = None, sound: str | Non
     if two["adopt"]:
         return out
     reasons = []
-    if not sound:
+    if not isinstance(sound, str) or not sound.strip():     # an empty or blank reason is no reason
+        sound = None
+        out["sound"] = None
         reasons.append("no sound-path reason given")
     pz = two["pooled"].get("z")
     if pz is None or pz < SOUND_Z:
