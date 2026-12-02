@@ -248,7 +248,8 @@ class Lineup(unittest.TestCase):
         he plays at 55% (5.8): with the weakest starter (McConkey 9.8) behind him 10.2, +0.4, no
         switch; Etienne's 30 points already scored must not make it 19.3."""
         players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
-                                        Etienne={"_ko": THU, "locked": True, "game_state": "final", "actual_pts": 30.0})
+                                        Etienne={"_ko": THU, "locked": True, "game_state": "final", "actual_pts": 30.0,
+                                                 "exp_pts": 12.0, "healthy_pts": 12.0})
         players = [p for p in players if p["id"] != "bTE"]
         players.append(pl("Doubt", "WR", 10.5, 0.55, LATE, "Questionable"))
         _, lineup = model._plan_week(players, SLOTS, starters, THU, ON, exclude={"Etienne"})
