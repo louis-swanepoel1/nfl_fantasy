@@ -1419,8 +1419,9 @@ class StreamCostsAndOneSlot(unittest.TestCase):
 
 
 class StreamDropOverTheBestFreeAgent(unittest.TestCase):
-    """A stream drop costs what the team loses: his weeks over the best free agent at his position
-    (whom I could add back next week), floored at 0, playoff weeks 1.5x, plus keeper loss."""
+    """A stream drop costs what the team loses: his weeks over the free agent likely still there next
+    week (the 4th best at his position, the board's replacement level), floored at 0, playoff weeks 1.5x,
+    plus keeper loss."""
 
     def test_close_to_the_best_free_agent_is_a_drop_a_star_far_above_it_is_not(self):
         weeks = lambda v: {14: v, 15: v, 16: v, 17: v}  # noqa: E731
@@ -1437,5 +1438,13 @@ class StreamDropOverTheBestFreeAgent(unittest.TestCase):
         self.assertEqual({x["drop"]["name"] for x in p["steps"]}, {"Close"})
         p = waivers.claim_plan(blk, "DEF", StreamDrops.market, 48, [s_], set(), blk["stream"], "Wed")
         self.assertEqual(p["steps"], [])
-        # through the plan: the pool's cap sets the cost (a spare K/DEF's weeks are already over the kept one)
         self.assertEqual(waivers.drop_cost({"weekly": {13: 9.0, 14: 9.0, 15: 5.0}}, 13, 1.0, repl=6.0), 4.0)
+        # through the plan: the replacement level (bid_value.replacement), not the best free agent (the cap)
+        out = StreamDrops().out([{"player_id": "a", "pos": "WR", "ros": 9.5}])
+        out["bid_value"] = {"replacement": {"WR": 7.0}}
+        star9 = {**star, "ros": 9.0, "cost_weeks": weeks(9.0)}   # 0 over the best (9.5), 13.0 over the 4th best
+        p = waivers.build_plan(out, [star9], [], {"DEF": StreamDrops.market})
+        self.assertEqual([x for x in p["steps"] if x["add"]["pos"] == "DEF"], [])
+        out["bid_value"] = {"replacement": {"WR": 9.0}}
+        p = waivers.build_plan(out, [star9], [], {"DEF": StreamDrops.market})
+        self.assertEqual({x["drop"]["name"] for x in p["steps"] if x["add"]["pos"] == "DEF"}, {"Star"})
