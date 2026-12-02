@@ -591,8 +591,8 @@ EXPLAINS = re.compile(r"Sleeper|mobile app|locks at|pair locks|locked in since|p
 
 
 def sentences(text):
-    """Full stops, question and exclamation marks that end a sentence (not the one in 9.6)."""
-    return len(re.findall(r"[.!?](?=\s|$)", text))
+    """Full stops, question and exclamation marks that end a sentence (not the one in 9.6, nor the one in a name: "St. Brown")."""
+    return len(re.findall(r"(?<!\bSt)(?<!\bJr)(?<!\bSr)[.!?](?=\s|$)", text))
 
 
 def within_cap(test, text):
@@ -958,14 +958,16 @@ class Words(unittest.TestCase):
         self.assertEqual([(x["text"], x["why"]) for x in out],
                          [("Auto-sub Etienne for Smith", "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6), set by Sun 20:00. "
                                                          "Smith 72% to play, 14.0 if active.")])
-        # The manual plan: the title as it was, the why one line (his kickoff, then the swap).
+        # The manual plan: the title as it was, the why the card's own words (the action, then his
+        # chance and value; it was a line of kickoff times with neither, review 2 Dec 2026).
         entries = self.manual(players, starters)
         out = SG.week_late_swap({"players": cards, "late_swap": entries, "generated_at": "2026-12-01T16:50:00Z"})
         self.assertEqual([(x["text"], x["why"]) for x in out],
                          [("Questionable Smith: Etienne is your late swap",
-                           "Smith kicks off Sun 20:00 SAST; if he sits, Etienne (Sun 23:25) at FLEX.")])
+                           "Start Smith at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active.")])
+        self.assertEqual(out[0]["why"], text_of(entries, "Smith"))
         self.assertLessEqual(len(out[0]["why"]), CAP)
-        self.assertEqual(sentences(out[0]["why"]), 1)
+        self.assertEqual(sentences(out[0]["why"]), 2)
         self.assertNotRegex(out[0]["why"], r"\d\d (Nov|Dec) ")              # day and time, never the date
 
 
@@ -1020,7 +1022,7 @@ class SharedSurnames(unittest.TestCase):
         # The suggestion: the backup is named in full here too (on the card his name is nowhere else).
         self.assertEqual([(x["text"], x["why"]) for x in suggested(players, entries)],
                          [("Questionable Parker Washington: Malik Washington is your late swap",
-                           "Parker Washington kicks off Sun 20:00 SAST; if he sits, Malik Washington (Sun 23:25) at FLEX.")])
+                           t)])
 
     def test_covers(self):
         q = {"injury": {"status": "Questionable"}}
@@ -1096,8 +1098,8 @@ class UnknownListing(unittest.TestCase):
 
     def test_a_late_swap(self):
         players, starters = named(Smith=self.ODD)
-        self.assertEqual(self.why(players, starters, settings={}), "Listed 'Day-To-Day', not a status we know: check news. "
-                                                                   "Smith kicks off Sun 20:00 SAST; if he sits, Etienne (Sun 23:25) at FLEX.")
+        self.assertEqual(self.why(players, starters, settings={}), "Start Smith at FLEX (listed 'Day-To-Day': check news). "
+                                                                   "If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active.")
 
     def test_long_names_and_a_long_listing(self):
         for names in (LONG, TWINS):

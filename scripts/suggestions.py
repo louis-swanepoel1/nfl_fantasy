@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
-from model import _Named, _say, _tidy, say_cap, say_fit, to_play
+from model import _Named, _say, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
@@ -47,10 +47,38 @@ SAST = ZoneInfo("Africa/Johannesburg")
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+# Words that belong to the surname after them ("Amon-Ra St. Brown", "Kyle Van Noy"), unless they are
+# the first word, which is a first name ("Van Jefferson").
+PARTICLES = frozenset(("st", "st.", "van", "von", "vander", "der", "den", "de", "del", "della", "la", "le", "da", "di", "du"))
+_SUFFIX = frozenset(s.rstrip(".").lower() for s in SUFFIX)
+
+
+def _suffix(word: str) -> bool:
+    return word.rstrip(".,").lower() in _SUFFIX
+
+
+def last_name(name: str | None) -> str:
+    """The last name, whatever its shape: "Travis Etienne Jr." -> "Etienne", "Marvin Harrison III" ->
+    "Harrison", "Amon-Ra St. Brown" -> "St. Brown", "Kyle Van Noy" -> "Van Noy", "Van Jefferson" ->
+    "Jefferson"; a team's nickname ("Tampa Bay Buccaneers" -> "Buccaneers"). The one rule for it:
+    short and short_names (and through them model._names and qb_changes) all read this."""
+    parts = [p for p in str(name or "?").split() if not _suffix(p)]
+    if not parts:
+        return str(name or "?")
+    i = len(parts) - 1
+    while i > 1 and parts[i - 1].lower() in PARTICLES:
+        i -= 1
+    return " ".join(parts[i:])
+
+
+_ROSTER = None      # the board's short names while suggestions() writes its lines (short_names)
+
+
 def short(name: str | None) -> str:
-    """Last name ("Travis Etienne Jr." -> "Etienne"; "Tampa Bay Buccaneers" -> "Buccaneers")."""
-    parts = [p for p in str(name or "?").split() if p not in SUFFIX]
-    return parts[-1] if parts else str(name or "?")
+    """A player's name in a suggestion: the last name (last_name), or the first and last when two
+    players on the board being written share it ("Start Malik Washington; bench Parker Washington").
+    suggestions() sets the board's names; a rule called on its own gets last names."""
+    return (_ROSTER or last_name)(name)
 
 
 def short_names(names):
@@ -61,11 +89,12 @@ def short_names(names):
     place for it: the rule-5 card (model._auto_subs, _late_swaps), its suggestion and the QB-change
     rows (qb_changes.rows) all call this."""
     def full(name):
-        return " ".join(p.replace(".", "") for p in str(name).split() if p not in SUFFIX)
+        return " ".join(p.replace(".", "") for p in str(name).split() if not _suffix(p))
+    key = lambda name: last_name(full(name))  # noqa: E731  ("St. Brown" and "St Brown" are one surname)
     shared: dict[str, int] = {}
     for n in {full(n) for n in names if n}:
-        shared[short(n)] = shared.get(short(n), 0) + 1
-    return lambda name: full(name) if name and shared.get(short(name), 0) > 1 else short(name)
+        shared[key(n)] = shared.get(key(n), 0) + 1
+    return lambda name: full(name) if name and shared.get(key(name), 0) > 1 else last_name(name)
 
 
 def _capped(*sentences: str) -> str:
@@ -80,9 +109,9 @@ def _listed(odd: str, base: str) -> str:
     third sentence, 150 characters). A one-sentence plan follows the listing; with a two-sentence
     plan the listing joins the first, and the last numbers give way."""
     odd = odd[:24].rstrip()
-    first, _, rest = base.strip().partition(". ")
+    first, *rest = _sentences(base) or [""]      # a full stop inside a name ("St. Brown") ends nothing
     if rest:
-        return _capped(f"{first} (listed '{odd}': check news)", rest)
+        return _capped(f"{first} (listed '{odd}': check news)", *rest)
     return _capped(f"Listed '{odd}', not a status we know: check news", first)
 
 
@@ -357,6 +386,16 @@ def week_lineup(b: dict) -> list[dict]:
     return [item(text, why, 1, "lineup", [p["id"] for p in ins + outs])]
 
 
+def _swap_why(s: dict, bk: dict, q: dict, nm) -> str:
+    """A manual late swap's why when its entry carries no card text (a board from an older build):
+    the card's shape from the two rows, "If Smith sits, swap in Etienne at FLEX. Smith 72% to play,
+    14.0 if active." The numbers are left out when his row has none."""
+    who, pp, val = nm(s.get("name")), num(q.get("p_play")), num(q.get("healthy_pts")) or num(q.get("exp_pts"))
+    bits = ([to_play(pp)] if pp is not None and 0.005 <= pp < 0.995 else []) + ([f"{val:.1f} if active"] if val else [])
+    return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his slot'}",
+                _Named(f"{who} {', '.join(bits)}") if bits else None)
+
+
 def week_late_swap(b: dict) -> list[dict]:
     out = []
     nm = short_names(p.get("name") for p in b.get("players") or [])   # two Washingtons: say which
@@ -388,11 +427,9 @@ def week_late_swap(b: dict) -> list[dict]:
         who = f"{nm(s.get('name'))} in doubt" if vague else f"Questionable {nm(s.get('name'))}"
         if bk.get("name") and s.get("apply", True):   # named only when the swap is adopted (model._swap_plan)
             text = f"{who}: {nm(bk['name'])} is your late swap"
-            # One line: his kickoff, then the swap, as day and time ("Sun 06 Dec 20:00" -> "Sun 20:00").
-            # No inactives time (90 minutes before kickoff, as ever); the numbers are on the card.
-            day = lambda t: (lambda x: f"{x[0]} {x[3]}" if len(x) == 4 else str(t or "?"))(str(t or "").split())  # noqa: E731
-            why = _capped(f"{nm(s.get('name'))} kicks off {day(s.get('kickoff_sast') or sast(s.get('kickoff_utc')))} SAST; "
-                          f"if he sits, {nm(bk['name'])} ({day(bk.get('kickoff_sast'))}) at {bk.get('slot') or 'his slot'}")
+            # The card's own words (model._late_swaps), as for an auto-sub: the action, then his
+            # chance and value. Never a line of kickoff times (review, 2 Dec 2026).
+            why = s.get("text") or _swap_why(s, bk, P.get(s.get("player_id")) or {}, nm)
         else:
             # The title says why in the card's own words (model: entry "no_cover", e.g. "no bench
             # player fits his slot"), never one reason in the title and another in the why.
@@ -1009,8 +1046,13 @@ RULES = {
 
 def suggestions(board: dict) -> dict:
     """{tab: [up to 3 suggestions]} for every tab (empty when its section is missing)."""
+    global _ROSTER
     board = board or {}
-    return {tab: _run(RULES[tab], board) for tab in TABS}
+    _ROSTER = short_names(p.get("name") for p in board.get("players") or [] if isinstance(p, dict))
+    try:
+        return {tab: _run(RULES[tab], board) for tab in TABS}
+    finally:
+        _ROSTER = None
 
 
 if __name__ == "__main__":
