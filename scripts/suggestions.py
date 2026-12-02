@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
-from model import _Named, _say, _tidy, say_cap, say_fit
+from model import _Named, _say, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
@@ -323,7 +323,7 @@ def week_lineup(b: dict) -> list[dict]:
     # A starter with an auto-sub: his slot's worth, said so. A player hurt in the game just played
     # whose report hasn't ruled is in doubt, not out: his number comes with his chance, and the line
     # never calls him out beside a card that gives him one (review, 2 Dec 2026).
-    pts = lambda p: week_label(p) + (f" ({round(100 * p['p_play'])}% to play)" if hurt_pending(p) else "")  # noqa: E731
+    pts = lambda p: week_label(p) + (f" ({to_play(p['p_play'])})" if hurt_pending(p) else "")  # noqa: E731
     is_out = lambda q: (AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
                         and not hurt_pending(q))
     hurt = [short(q["name"]) for q in outs if is_out(q)]
@@ -394,7 +394,9 @@ def week_late_swap(b: dict) -> list[dict]:
             why = _capped(f"{nm(s.get('name'))} kicks off {day(s.get('kickoff_sast') or sast(s.get('kickoff_utc')))} SAST; "
                           f"if he sits, {nm(bk['name'])} ({day(bk.get('kickoff_sast'))}) at {bk.get('slot') or 'his slot'}")
         else:
-            text = f"{who}: no later backup on your bench"
+            # The title says why in the card's own words (model: entry "no_cover", e.g. "no bench
+            # player fits his slot"), never one reason in the title and another in the why.
+            text = f"{who}: {s.get('no_cover') or 'no later backup on your bench'}"
             why = s.get("text") or "Decide before the first lock"
         if odd:   # the cap holds here too (review, 2 Dec 2026: 150 characters and three sentences)
             why = _listed(odd.strip(), why)
@@ -464,7 +466,7 @@ def week_risks(b: dict) -> list[dict]:
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif pp is not None and pp < 0.85:
             out.append(item(f"Check news on {short(p['name'])} before his lock",
-                            f"{round(pp * 100)}% to play{f' ({st})' if st else ''}; "
+                            f"{to_play(pp)}{f' ({st})' if st else ''}; "
                             f"healthy he projects {num(p.get('healthy_pts')) or 0:.1f}", 2, "risk", [p["id"]]))
     return out[:1]
 

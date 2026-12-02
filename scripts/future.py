@@ -137,7 +137,7 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
             # "Can't play" only of a certainty (a bye, IR, ruled out). A reason that states a chance
-            # (coming.is_chance: "back about 24% by Week 14", hurt in his last game) is likelier out
+            # (coming.is_chance: "24% back by Week 14", hurt in his last game) is likelier out
             # than in: that is why he doesn't count, and the words shouldn't say more.
             def who(reasons: bool) -> str:
                 named = [(n + (' (' + q['out'] + ')' if reasons else ''), is_chance(q["out"]))

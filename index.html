@@ -855,13 +855,30 @@ function rangeBar(r, max) {
     <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
 }
 
+// Hurt in his last game and not ruled on yet (scripts/model.hurt_pending): one rule for the chip and the opened row.
+function hurtPending(p) {
+  return p.p_basis === "hurt" && +p.p_play > 0 && /^(Out|Doubtful)$/.test((p.injury && p.injury.status) || "");
+}
+// The listing in an opened row: "Out (Knee)" in bold; hurt-pending "Listed Out (knee)", as the chip and the
+// flag say (scripts/model.injury_words), never a bold "Out" beside a chance to play.
+function injuryWords(p) {
+  const inj = p.injury || {};
+  if (!inj.status) return "";
+  const body = String(inj.body_part || "");
+  if (hurtPending(p)) {
+    const low = body.split(/\s+/).filter(Boolean).map(w => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() ? w : w.toLowerCase()).join(" ");
+    return `Listed ${esc(inj.status)}${low ? " (" + esc(low) + ")" : ""}`;
+  }
+  return `<b>${esc(inj.status)}</b>${body ? " (" + esc(body) + ")" : ""}`;
+}
+
 function statusChip(p) {
   const s = p.injury && p.injury.status;
   if (!s || playedP(p)) return "";   // injuries are for games still to come
   // Hurt in his last game and not ruled on yet (scripts/model.hurt_pending: p_basis "hurt", a chance above
   // 0): his Out or Doubtful is left over from that game, not a ruling, and the lineup treats him as in doubt.
   // So the chip says "Listed", in the in-doubt colour, and never a red "Out" beside a chance to play.
-  if (p.p_basis === "hurt" && +p.p_play > 0 && /^(Out|Doubtful)$/.test(s)) return chip(`Listed ${esc(s)}`, "warn");
+  if (hurtPending(p)) return chip(`Listed ${esc(s)}`, "warn");
   const shortS = { Questionable: "Q", Doubtful: "D" }[s] || s;
   return chip(esc(shortS), /^(Out|IR|Doubtful|PUP|Sus)/.test(s) ? "bad" : "warn");
 }
@@ -1044,7 +1061,7 @@ function playerDetail(p) {
   const done = playedP(p);
   const inj = p.injury || {};
   // Injury news is for games still to come.
-  const injTxt = inj.status && !done ? `<b>${esc(inj.status)}</b>${inj.body_part ? " (" + esc(inj.body_part) + ")" : ""}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  const injTxt = inj.status && !done ? `${injuryWords(p)}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
   const opp = p.opp ? `${esc(p.pos)} · ${esc(p.team ?? "")} ${p.home ? "vs" : "@"} ${esc(p.opp)}` : `${esc(p.pos)} · ${esc(p.team ?? "")} on bye`;
   const kick = done ? (p.game_state === "final" ? "Final" : "Under way") + (isNum(p.actual_pts) ? `: scored <b>${n1(p.actual_pts)}</b> (projected ${n1(p.exp_pts)})` : "")
     : p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game";

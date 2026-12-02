@@ -45,7 +45,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from model import SKILL, PLAYOFF_WEEKS, player_games, season_share
+from model import SKILL, PLAYOFF_WEEKS, back_by, player_games, say_fit, season_share, to_play
 from sources import norm_name, num
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -904,50 +904,35 @@ def body_words(group: str | None, text: str | None = None) -> str:
     "Knee - MCL" -> "knee - MCL"), else its group in words ("soft tissue"), else "injury"."""
     t = " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in (text or "").split())
     return t or BODY_WORDS.get(group, group or "injury")
-FRACTIONS = ((1, 10), (1, 5), (1, 4), (1, 3), (2, 5), (1, 2), (3, 5), (2, 3), (3, 4), (4, 5), (9, 10))
-
-
-def in_words(p: float) -> str:
-    """A chance in plain words: "1 in 5", "2 in 3"; "almost none" or "almost all" at the ends."""
-    if p < 0.05:
-        return "almost none"
-    if p > 0.95:
-        return "almost all"
-    a, b = min(FRACTIONS, key=lambda f: abs(f[0] / f[1] - p))
-    return f"{a} in {b}"
-
-
-def about(p: float) -> str:
-    """ "about 1 in 3", but "almost all" / "almost none" with no "about"."""
-    w = in_words(p)
-    return w if w.startswith("almost") else f"about {w}"
 
 
 def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = None,
               cautious: bool = False) -> str:
-    """What is known about a player hurt in the game just played, before the week's report rules,
-    e.g. "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2
-    play Week 13, 2 in 3 are back by Week 14" (game 0 is next week: he played this week's game).
+    """What is known about a player hurt in the game just played, before the week's report rules:
+    what happened, his chance in his team's next game and one later-week number, in two sentences
+    within the cap (model.SAY_MAX), e.g. "Hurt in Week 12 (concussion), not ruled on yet: 46% to play
+    Week 13. 68% back by Week 14" (game 0 is next week when he has played this week's game). The
+    chances are per cents in the page's one wording (model.to_play, model.back_by), the numbers his
+    card, Coming weeks and Future lineups show.
     cautious: his later weeks are not the family's but today's slower curve, never under this
-    week's chance (week_only_curve). The words say so, with the chance those weeks do use:
-    "...: about 1 in 2 play Week 13. Later weeks are counted cautiously until that report rules
-    (1 in 2 back by Week 14)".
+    week's chance (week_only_curve). The words are the same; the later number is the one used.
     now: the curve's first game is this week, whose number is our mean x the matrix's chance of
     playing from today's status (Sleeper's left-over Out: 0), not the curve. Then the text gives no
-    chance for this week that the number doesn't use (review, 1 Dec 2026): "...: Week 13 counts him
-    as Out until that report rules on him; about 2 in 3 are back by Week 14"."""
-    body = body_words(st.get("body"), st.get("body_text"))
-    head = f"Hurt in Week {st['last_played']}'s game ({body}), not yet on the week's injury report"
-    if len(curve) < 2:
-        return head
+    chance for this week that the number doesn't use (review, 1 Dec 2026): "...: counts as Out in
+    Week 13. 68% back by Week 14".
+    A long injury word gives way before any number: the source's words, then the body group's, then
+    none (say_fit)."""
+    bodies = list(dict.fromkeys((body_words(st.get("body"), st.get("body_text")), body_words(st.get("body")), "")))
     g0 = f"Week {games[0]}" if games else "the next game"
-    g1 = f"Week {games[1]}" if len(games) > 1 else "the game after"
-    if now:
-        return f"{head}: {g0} counts him as {now} until that report rules on him; {about(curve[1])} are back by {g1}"
-    if cautious:
-        return (f"{head}: {about(curve[0])} play {g0}. Later weeks are counted cautiously until that report rules "
-                f"({in_words(curve[1])} back by {g1})")
-    return f"{head}: {about(curve[0])} play {g0}, {in_words(curve[1])} are back by {g1}"
+    g1 = games[1] if len(games) > 1 else "the game after"
+    if len(curve) < 2:
+        tail = ""
+    elif now:
+        tail = f": counts as {now} in {g0}. {back_by(curve[1], g1)}"
+    else:
+        tail = f": {to_play(curve[0], games[0] if games else None)}. {back_by(curve[1], g1)}"
+    return say_fit(*(f"Hurt in Week {st['last_played']}" + (f" ({b})" if b else "") + ", not ruled on yet" + tail
+                     for b in bodies), stop=False)
 
 
 def last_name(name: str) -> str:
@@ -961,8 +946,7 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     po = PLAYOFF_WEEKS[0]
     if adj.get("own") and adj["own"]["status"] == HURT:
         return hurt_text(adj["own"], adj["own"].get("curve") or [], adj["own"].get("games") or [],
-                         adj["own"].get("now"), not (adj["own"].get("hurt_served") or {"later": True})["later"]) + (
-            ". Rest-of-season value counts each week by his chance of being back")
+                         adj["own"].get("now"), not (adj["own"].get("hurt_served") or {"later": True})["later"])
     if adj.get("own"):
         st, p = adj["own"], adj["own"]["p_back"]
         if st["status"] == "IR" and st["missed"] == 0:

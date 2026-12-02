@@ -1330,8 +1330,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                      else "depth chart, status and practice, 2020+" if p["pos"] == "QB"
                      else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
-                               "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
-                                       f"{p['healthy_pts']} if active"})
+                               "text": f"{to_play(m['p_play'])} ({basis}): {p['healthy_pts']} if active"})
         if p["team"] in locked_teams:
             # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
             # so today's statuses (a warning says so)
@@ -1461,8 +1460,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     for p in players:
         st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
         if st:
-            lvl = "high" if AV.expected_out(st) else "medium"
-            txt = f"{st}" + (f" ({body})" if body else "")
+            # Hurt in his last game, not ruled on yet: "Listed Out", in the in-doubt colour (as his chip).
+            lvl = "high" if AV.expected_out(st) and not hurt_pending(p) else "medium"
+            txt = injury_words(p)
             if p["injury"]["practice"]:
                 txt += f"; practice: {p['injury']['practice']}"
             if AV.is_questionable(st):     # the table's word, or a listing nobody has named: in doubt
@@ -1975,6 +1975,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 names = ", ".join(nm(p["name"]) for p in held)
                 for_whom = ", ".join(dict.fromkeys(nm(holder[p["id"]]) for p in held))
                 lead = "no late swap left"
+            entry["no_cover"] = lead      # the suggestion's title says the same words (suggestions.late_swap)
                 why = _Named(f"{names} cover{'s' if len(held) == 1 else ''} {for_whom}")
             elif hold and worth is None:
                 # The only later cover already starts: say so, and what holding him out would cost.
@@ -2045,17 +2046,46 @@ def _when(dt: datetime) -> str:
     return f"{t[:3]} {t[-5:]}"
 
 
+def pct(p: float) -> str:
+    """A chance as the page writes it: a whole per cent ("46%")."""
+    return f"{round(100 * float(p))}%"
+
+
+def to_play(p: float, week: int | None = None) -> str:
+    """The one wording for a chance of playing, wherever a card, flag, note, Coming weeks or Future
+    lineups states it: "46% to play"; with the week where it is not plainly this one ("46% to play
+    Week 13"). Never "about 1 in 2" beside it: one number, one wording (owner review, 2 Dec 2026)."""
+    return f"{pct(p)} to play" + ("" if week is None else f" Week {week}")
+
+
+def back_by(p: float, week) -> str:
+    """The one wording for a chance of being back by a week: "67% back by Week 15" (week: its number,
+    or words such as "the game after")."""
+    return f"{pct(p)} back by " + (week if isinstance(week, str) else f"Week {week}")
+
+
+def injury_words(p: dict) -> str:
+    """The listing on a card's injury flag: "Out (Knee)". Hurt in his last game and not ruled on yet
+    (hurt_pending): "Listed Out (knee)", as his chip says, never a plain "Out" beside a chance to
+    play. The page's opened row says the same (index.html injuryWords)."""
+    st, body = p["injury"]["status"], (p["injury"].get("body_part") or "")
+    if hurt_pending(p) and AV.expected_out(st):
+        from returns import body_words
+        return f"Listed {st}" + (f" ({body_words(None, body)})" if body else "")
+    return f"{st}" + (f" ({body})" if body else "")
+
+
 def _doubt_word(b: dict) -> str:
     """Beside the number of a sub in doubt himself: his listing, or his chance when the listing is
     left over from the game he was hurt in (hurt_pending: "Out" would read as ruled out)."""
-    return f"{round(100 * b['p_play'])}% to play" if hurt_pending(b) else str(b["injury"]["status"])
+    return to_play(b["p_play"]) if hurt_pending(b) else str(b["injury"]["status"])
 
 
 def _odds(q: dict, nm=None, named: bool = True) -> str:
     """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 if active" (nm: the roster's
     short names, _names)."""
     pp, val = q.get("p_play"), q.get("healthy_pts") or q.get("exp_pts") or 0
-    bits = [f"{round(100 * pp)}% to play"] if pp is not None and 0.005 <= pp < 0.995 else []
+    bits = [to_play(pp)] if pp is not None and 0.005 <= pp < 0.995 else []
     bits += [f"{val:.1f} if active"] if val else []
     text = ", ".join(bits) or f"listed {q['injury']['status']}"
     return _Named(f"{(nm or _names([q]))(q['name'])} {text}") if named else text
@@ -2162,12 +2192,11 @@ def say_fit(*forms: str, stop: bool | None = None) -> str:
 
 
 def cap_flags(players: list[dict]) -> None:
-    """Every card's flags within the cap (say_cap), in place. One exception for now: the note for a
-    player hurt in the game just played (ros.absence_rule.hurt), whose wording is its own job."""
+    """Every card's flags within the cap (say_cap), in place: no exception (the note for a player
+    hurt in the game just played is composed within it, returns.hurt_text)."""
     for p in players or []:
-        hurt = ((p.get("ros") or {}).get("absence_rule") or {}).get("hurt")
         for f in p.get("flags") or []:
-            if isinstance(f.get("text"), str) and not (hurt and f.get("code") in ("returns", "absent")):
+            if isinstance(f.get("text"), str):
                 f["text"] = say_cap(f["text"])
 
 
@@ -2346,6 +2375,12 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         late = " without playing first" if not_first else ""     # the league's game-time rule
         if not why and e.get("no_fit") and "auto_sub" not in e:
             why = "no bench player fits his slot"   # never weighed for an auto-sub: only what the manual plan found
+        # One wording for "nobody on the bench can cover him", in the card's why and the suggestion's
+        # title alike (review, 2 Dec 2026: title "no later backup on your bench", why "no bench sub fits").
+        nobody = "no bench player fits his slot"
+        if not bk:
+            e["no_cover"] = ("no auto-sub left" if e["player_id"] in full else
+                             "his bench cover is taken" if why and e["player_id"] in none else nobody)
         if bk:
             b = by_id[bk["player_id"]]
             bs = nm(b["name"])
@@ -2354,10 +2389,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
                              cost, _odds(q, nm), why or f"no auto-sub fits{late}")   # the cost is never the part dropped
         elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
-            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"no bench sub fits{late}")
+            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"{nobody}{late}")
         else:
             e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", _odds(q, nm),
-                             why or f"no bench sub fits{late}")
+                             why or f"{nobody}{late}")
 
     def base(q):
         return {
