@@ -255,7 +255,8 @@ details.row[open] > summary { background: var(--surface-2); }
 .pts .v { display: block; }
 .pts b { display: block; font-size: var(--fs-pts); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; }
 .pts b.done { color: var(--good); }
-.pts b.pos-g { color: var(--good); } .pts b.neg { color: var(--bad); }
+.pts b.pos-g, b.ph-mark.pos-g { color: var(--good); } .pts b.neg, b.ph-mark.neg { color: var(--bad); }
+table.kteams td.num, table.kteams th:last-child { width: 4.5em; text-align: right; }
 .pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; margin-top: 2px; }
 .chev { display: inline-flex; align-items: center; }
 .rowbody { padding: var(--s2) var(--s4) var(--s4); background: var(--surface-2); }
@@ -1768,15 +1769,33 @@ function keepersCard(K) {
   const young = K.mine.filter(x => x.basis && !best.has(x.id)).map(x => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${chip("Prospect", "acc")}</span>
       <span class="meta">${esc(x.basis)} · projects ${Math.round(x.proj_pts ?? 0)} pts in Weeks 1–14 next season; ${x.cost_round ? `round ${esc(x.cost_round)} costs ${Math.round(x.pick_value ?? 0)}` : esc(x.cost_why || "")}</span></div>
       <div class="pts"><span class="v"><b>${sg(x.value)}</b><small>over the pick</small></span></div></div>`).join("");
-  const league = (K.league || []).map(t => `<div class="${t.me ? "" : "meta"}" style="padding:4px 0">${esc(t.team)}: ${(t.best || []).map(b =>
-      `${esc(b.name)} (rd ${esc(b.cost_round)}, ${sg(b.value)})`).join(", ") || "keep nobody"}</div>`).join("");
+  // Every team's keeper count (board.keepers.league, keepers.team_keepers; owner, 2 Dec 2026): how many
+  // players beat their pick, the best two with the round each uses, and the rounds it can spare.
+  const last = n => String(n || "").split(" ").slice(1).join(" ") || String(n || "");
+  const ord = r => r + (r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] || "th");
+  const spareNote = t => {
+    if (!t.held) return "";
+    const used = (t.needs || []).filter(n => (t.held[n.round] || 0) <= (n.players || []).length).map(n => n.round);
+    const twos = Object.keys(t.held).map(Number).filter(r => t.held[r] > 1 && (t.spare || []).includes(r));
+    return (used.length ? `Can spare all but rd ${used.join(", ")}` : "Can spare any round") + (twos.length ? ` · two ${twos.map(ord).join(", ")}s` : "");
+  };
+  const counted = (K.league || []).some(t => isNum(t.count));
+  const league = (K.league || []).map(t => `<tr class="kt"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
+      <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}`).join(" · ") || "keeps nobody"}</div>
+      ${spareNote(t) ? `<div class="meta">${esc(spareNote(t))}</div>` : ""}</td><td class="num"><b>${isNum(t.count) ? t.count : (t.best || []).length}</b></td></tr>`).join("");
+  const offer = p => p.offer ? ` · for your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")} (you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)})` : p.offer_note ? ` · ${esc(p.offer_note)}` : "";
+  const sellers = (K.surplus || []).filter(t => !t.me);
+  const surplus = sellers.map(t => `<div class="meta" style="padding:4px 0"><b>${esc(t.team)}</b>: ${(t.players || []).map(p =>
+      `${esc(p.name)} rd ${esc(p.round)} (${sg(p.value)})${offer(p)}`).join("; ")}</div>`).join("");
   note("Keepers", `Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   return `<section class="card" id="keepers"><div class="ch"><h2>Keepers for ${esc(K.season)}</h2><span class="meta">${picks.length ? picks.length + " of " + (K.keep || 2) : "none"}</span></div>
       <div class="flag ${picks.length ? "good" : "info"}" style="margin:0 0 6px"><b>${esc(verdict)}</b></div>
-      ${why}${young ? `<h3>Prospects</h3>${young}` : ""}
+      ${why}${league ? `<h3>Every team's keepers</h3><table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Worth keeping" : "Kept"}</th></tr>${league}</table>` : ""}
+      ${surplus ? `<details class="plain" id="keeper-sellers"><summary>Teams with keepers to spare (${sellers.length})</summary>${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")}</p></details>` : ""}
+      ${young ? `<h3>Prospects</h3>${young}` : ""}
       <details class="plain"><summary>All your players</summary>
       <table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table></details>
-      ${league ? `<details class="plain"><summary>Every team's best ${K.keep || 2}</summary>${league}</details>` : ""}</section>`;
+      </section>`;
 }
 
 function leagueOdds(L) {
@@ -1875,7 +1894,7 @@ function pickHuntBody(H) {
     const short = o ? (o.give || []).map(x => x.name).join(" + ") : "";
     return `<details class="row noslot"><summary>
         <span class="who"><span class="nm"><span class="n">${esc(t.name)}</span>${t.n > 1 ? chip(`holds ${t.n}`, "acc") : ""}</span>
-          <span class="meta">${t.record ? esc(t.record) + " · " : ""}${pct(t.playoff_prob)} playoffs${o ? ` · cheapest: ${esc(short)}` : ""}</span></span>
+          <span class="meta">${t.mark ? `<b class="ph-mark ${t.needs_for ? "neg" : "pos-g"}">${esc(t.mark[0].toUpperCase() + t.mark.slice(1))}</b> · ` : ""}${t.record ? esc(t.record) + " · " : ""}${pct(t.playoff_prob)} playoffs${o ? ` · cheapest: ${esc(short)}` : ""}</span></span>
         <span class="pts"><span class="v"><b class="${o ? gcls(o.my_gain) : ""}">${o ? plus(o.my_gain) : "–"}</b><small>${o ? "you · them " + plus(o.their_gain) : r.open ? "no fair offer" : "closed"}</small></span><span class="chev"></span></span></summary>
       <div class="rowbody">${(t.options || []).map(x => `<h3>${esc(PH_KIND[x.kind] || "Offer")}</h3>${offerCard(x, false, true)}`).join("") || `<p class="empty">${r.open ? "Nothing you have makes a fair offer for it." : "Ask after the season, when trading reopens."}</p>`}</div></details>`;
   }).join("");

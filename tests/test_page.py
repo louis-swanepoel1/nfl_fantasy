@@ -234,12 +234,22 @@ class Page(unittest.TestCase):
                         "best": [mine[1]["id"], mine[2]["id"]],
                         "league": [{"roster_id": r, "team": f"A Rather Long Team Name {r}", "me": r == 11,
                                     "best": [{"id": "x", "name": "Jaxon Smith-Njigba", "pos": "WR", "cost_round": 6,
-                                              "value": 108.7}]} for r in range(1, 13)]}
+                                              "round": 6, "value": 108.7}], "count": 3 if r == 4 else 1,
+                                    "needs": [{"round": 6, "players": [{"id": "x", "name": "Jaxon Smith-Njigba"}]}],
+                                    "held": {str(k): (2 if (r, k) == (4, 9) else 1) for k in range(1, 14)},
+                                    "spare": [k for k in range(1, 14) if k != 6]} for r in range(1, 13)],
+                        "surplus": [{"roster_id": 4, "team": "A Rather Long Team Name 4", "me": False, "count": 3,
+                                     "players": [{"id": "y", "name": "Chuba Hubbard", "pos": "RB", "round": 8, "value": 6.2,
+                                                  "offer": {"give": [{"kind": "pick", "round": 12}], "my_gain": 2.1,
+                                                            "their_gain": 4.6}}]}],
+                        "surplus_basis": "After the season a trade is valued on next-season terms only."}
         self.render(b, "matchup + league", {
             "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
-            "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"]},
+            "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
+                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "Can spare all but rd 6", "two 9ths",
+                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 (+6) · for your 12th (you +2.1, them +4.6)"]},
             "notext": {"#league": ["must-win"]},
-            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2,
+            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12,
                       "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
@@ -371,14 +381,14 @@ class Page(unittest.TestCase):
         import test_trades as TTR
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        b["trades"] = TTR.build(TTR.no_sixth())
+        b["trades"] = TTR.build(TTR.sixth_keepers())      # Contender needs its only 6th for its own keeper
         six = b["trades"]["pick_hunt"]["rounds"]["6"]
         self.render(b, "pick hunt", {
             "views": [["trades", ["Get a pick"]]],
-            "count": {"#pick-hunt #ph-body details.row": len(six["teams"]),
+            "count": {"#pick-hunt #ph-body details.row": len(six["teams"]), "#pick-hunt #ph-body .ph-mark": len(six["teams"]),
                       "#pick-hunt #ph-round option": 14},
             "text": {"#pick-hunt": ["2027 6th · a keeper needs it", "My RB1 as a 6th-round keeper", "Cheapest:",
-                                    "Skattle Ranch", "holds 2", "FAAB", "You give", "You get", "2027 round 6"]}})
+                                    "Skattle Ranch", "holds 2", "Spare", "Needs it for C RB", "FAAB", "You give", "You get", "2027 round 6"]}})
 
     def test_trade_tools_board(self):
         """Suggested trades, the search box and the analyser (board.trades from a real

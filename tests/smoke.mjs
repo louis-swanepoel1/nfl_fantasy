@@ -553,6 +553,12 @@ try {
           .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
         for (const [t, w, h] of tiny) fail.push(`${scheme}/Trades: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
         // Get a pick (owner, 29 Nov): any round can be chosen, each shows the teams holding it.
+        // Keepers table (owner, 2 Dec): one row a team once the board carries the keeper count.
+        const kl = ((board.keepers || {}).league || []);
+        if ((board.keepers || {}).mine && kl.length && kl.every(t => typeof t.count === "number")) {
+          const kn = await page.$$eval("#keepers table.kteams tr.kt", els => els.length);
+          if (kn !== kl.length) fail.push(`${scheme}/League: the keepers table has ${kn} rows for ${kl.length} teams`);
+        }
         const ph = (board.trades || {}).pick_hunt;
         const phRounds = Object.values((ph && ph.rounds) || {}).filter(r => r && (r.teams || []).length);
         if (phRounds.length) {
@@ -562,6 +568,12 @@ try {
               await page.selectOption("#ph-round", String(r.round));
               const n = await page.$$eval("#ph-body details.row", els => els.length);
               if (n !== r.teams.length) fail.push(`${scheme}/Trades: Get a pick round ${r.round} shows ${n} teams, not ${r.teams.length}`);
+              // Each holder says whether it needs the pick for its own keeper or can spare it (owner, 2 Dec).
+              if (r.teams.every(t => t.mark)) {
+                const marks = await page.$$eval("#ph-body details.row > summary", els => els.map(e => [...e.querySelectorAll(".ph-mark")].map(m => m.textContent)));
+                const bad = marks.filter(m => m.length !== 1 || !/^(Spare$|Needs it for \S)/.test(m[0])).length;
+                if (bad) fail.push(`${scheme}/Trades: Get a pick round ${r.round}: ${bad} holder row(s) without "needs it for <player>" or "spare"`);
+              }
             }
             if (ph.default != null) await page.selectOption("#ph-round", String(ph.default));
           }
