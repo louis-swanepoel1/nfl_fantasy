@@ -457,7 +457,8 @@ class Page(unittest.TestCase):
         # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
         # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
         self.assertRegex(a[0]["text"], r"^(Auto-sub: |Move \w+ to \w+)")
-        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"]]},
+        # The line of kickoffs gives his sub's too (the deadline in the words is the earlier of the two).
+        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"], " · sub "]},
                                      "count": {"#late-swap .item .say": len(b["late_swap"])},
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
                                                                "after the first lock"]}})
@@ -482,7 +483,8 @@ class Page(unittest.TestCase):
         for s in b["late_swap"]:
             self.assertLessEqual(len(s["text"]), 140, s["text"])
         self.render(b, "late swap words", {"count": {"#late-swap .item .say": len(b["late_swap"])},
-                                           "text": {"#late-swap": [b["late_swap"][0]["text"]]}})
+                                           "text": {"#late-swap": [b["late_swap"][0]["text"]]},
+                                           "notext": {"#late-swap": ["after the first lock", " · sub "]}})
         article = ("Set Hotel (8.0) as Foxtrot's auto-sub. If Foxtrot is inactive, Sleeper puts Hotel in for you. Set it in the "
                    "Sleeper mobile app before Sun 06 Dec 20:00 SAST. Hotel plays first, so the pair locks at his kickoff.")
         for bad, said in ((article, "explains how Sleeper works"), ("One. Two. Three.", "over the cap (16 characters, 3 sentences)"),
@@ -509,12 +511,16 @@ class Page(unittest.TestCase):
                        "skipped": [{"name": "Hurt Starter", "status": "IR"}]},
                "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": []},
                "DDD": {"starter": "Dee Qb", "prev_starter": "Dee Qb", "source": "injury report", "starts_last6": 1,
-                       "skipped": [{"name": "Dee Starter", "status": "Out"}]}}
+                       "skipped": [{"name": "Dee Starter", "status": "Out"}]},
+               # The chart's QB1 is back and last game's starter is listed Out: he is named (review, 2 Dec 2026).
+               "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
+                       "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}]}}
         rows = QC.rows(qbc, [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"}],
                        [{"player_id": "f", "name": "Free Agent", "pos": "TE", "team": "CCC", "ros": 5.0}],
                        sleeper_qb1={"AAA": "Sam Star", "BBB": "Hurt Starter", "CCC": "Rookie Arm", "DDD": "Dee Starter"},
                        kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"])
-        self.assertEqual([(r["team"], r["kind"]) for r in rows], [("AAA", "first start"), ("CCC", "check news")])
+        self.assertEqual([(r["team"], r["kind"]) for r in rows],
+                         [("AAA", "first start"), ("EEE", "back as starter"), ("CCC", "check news")])
         old = [{"team": "LAC", "old": "DJ Uiagalelei", "new": "DJ Uiagalelei", "kind": "check news", "sleeper_qb1": "Justin Herbert",
                 "played": False, "kickoff_utc": ko, "mine": [], "free_agents": [],
                 "text": "LAC: Sleeper's depth chart has Justin Herbert first, we expect DJ Uiagalelei"},
@@ -522,10 +528,11 @@ class Page(unittest.TestCase):
                 "played": False, "kickoff_utc": ko, "mine": [], "free_agents": []}]
         b["qb_changes"] = rows + old
         self.render(b, "qb changes", {
-            "count": {"#week #qb-changes .item": 3},
+            "count": {"#week #qb-changes .item": 4},
             "text": {"#week #qb-changes": ["AAA: Sam Star → Ben Backup Jr.", "Star Out; 0 starts in last 6", "Your players: My Receiver",
+                                           "EEE: Kyle Allen → Eli Allen", "Kyle Allen Out; 4 starts in last 6",
                                            "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "On waivers: Free Agent",
-                                           "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "3 teams"]},
+                                           "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "4 teams"]},
             "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →"]}})
 
     def test_waivers_failed_board(self):
