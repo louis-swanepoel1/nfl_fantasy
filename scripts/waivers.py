@@ -1305,8 +1305,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       else f"only {best_gain:+.1f} this week over yours")
         elif not stream_drop and eligible:
             d0 = eligible[0]
-            reason = (f"no bench player to drop: the cheapest, {d0['name']}, is worth {d0.get('cost', 0.0):.1f} "
-                      f"points over the rest of the season, more than the {best_gain:+.1f} the stream gains")
+            reason = (f"no bench player to drop ({d0['name']}, the cheapest, is worth {d0.get('cost', 0.0):.0f} "
+                      f"points rest of season; the stream gains {best_gain:+.1f})")
         elif not stream_drop:
             reason = "no bench player to drop"
         if reason:
@@ -1589,8 +1589,8 @@ def kdef_advice_from_plan(out: dict) -> None:
             elif a.get("kind") == "stream":
                 why = (off.get(pos) or {}).get("reason") or "the claim plan doesn't make it"
                 new.append({"kind": "hold", "streamed": pid,
-                            "text": (f"No stream at {pos} ({name}: {why})" if switch else
-                                     f"Keep {mine_name}: no stream ({name}: {why})")})
+                            "text": (f"No stream of {name} at {pos}: {why}" if switch else
+                                     f"Keep {mine_name}: no stream of {name}, {why}")})
             elif a.get("kind") == "pivot" and pid in (plan.get("refused") or []):
                 why = next((x.split(" not claimed: ", 1)[1] for x in plan.get("skipped") or []
                             if x.startswith(f"Switch to {name} not claimed: ")), "worth under $1 to your lineup")

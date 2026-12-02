@@ -1365,7 +1365,7 @@ class StreamCostsAndOneSlot(unittest.TestCase):
         self.assertEqual({s["drop"]["name"] for s in p["steps"]}, {"Cheap"})
         p = waivers.claim_plan(blk, "DEF", self.market, 48, [star], set(), blk["stream"], "Wed")
         self.assertEqual(p["steps"], [])
-        self.assertIn("no bench player to drop", p["stream_off"]["reason"])
+        self.assertTrue(p["stream_off"]["reason"].startswith("no bench player to drop ("), p["stream_off"])
         self.assertIn("Star", p["stream_off"]["reason"])
 
     def test_a_keeper_valued_bench_player_is_not_a_stream_drop(self):
