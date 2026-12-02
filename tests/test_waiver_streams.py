@@ -355,6 +355,39 @@ class SameMethodForMineAndFreeAgents(unittest.TestCase):
         self.assertIsNone(a["weekly"][7])
         self.assertTrue(a["next_direct"])
 
+    def test_an_out_kicker_is_priced_by_the_curve_on_both_sides(self):
+        """Mine is his card; a free agent goes through priced_ros with his injury: an Out kicker is on
+        the status curve on either side, never delivered and never left raw (review, 2 Dec 2026)."""
+        def build(status):
+            inp = fixtures.inputs()
+            inp.matrix = object()
+            wk = inp.week
+            if status:
+                for pid in ("10", "22"):
+                    inp.sleeper_players[pid].update(injury_status=status, injury_body_part="Groin")
+            ctx, seen, real = Ctx(inp), {}, waivers.priced_ros
+
+            def spy(c, ret, pid, sp, ros, *a, **k):
+                out = real(c, ret, pid, sp, ros, *a, **k)
+                if pid in ("10", "22"):
+                    seen.setdefault(pid, []).append(((a[1:2] or [None])[0], out))
+                return out
+            with mock.patch("matrix.live", side_effect=lambda U, s, w, sp=None: (self.fake_values(w, wk), {})), \
+                    mock.patch.object(waivers, "priced_ros", side_effect=spy):
+                b = build_board(inp, ctx)
+            return b, {p["id"]: p for p in b["players"]}, seen
+        b, me, seen = build(None)
+        self.assertIn("delivery", me["10"]["ros"])
+        self.assertEqual(b["waivers"]["kicker"]["mine"]["ros"], me["10"]["ros"]["value"])
+        self.assertTrue(all("delivery" in out for _, out in seen["22"]))
+        b, me, seen = build("Out")
+        self.assertTrue(me["10"]["ros"].get("p_back") and "delivery" not in me["10"]["ros"])
+        self.assertEqual(b["waivers"]["kicker"]["mine"]["ros"], me["10"]["ros"]["value"])
+        self.assertTrue(seen.get("22"))
+        for status, out in seen["22"]:
+            self.assertEqual(status, "Out")
+            self.assertTrue(out.get("p_back") and "delivery" not in out)
+
     def test_free_agent_valued_like_my_rostered_kdef(self):
         inp = fixtures.inputs()
         inp.matrix = object()
@@ -707,7 +740,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             sp = {"position": "WR", "team": "AAA", "injury_status": status}
             trade = trades.ros_weekly(stub, SimpleNamespace(week=12), "p", sp)
             self.assertEqual(d["ros"]["weekly"], trade, status)
-            self.assertEqual(d["ros"]["weekly"], bid, status)
+            self.assertEqual(waivers.sim_weeks(d["ros"]), bid, status)      # if he plays: the simulation draws missed games
 
     def test_a_coachs_decision_is_not_an_absence_in_any_path(self):
         """Out or Doubtful for a reason that isn't an injury (a coach's decision, a personal
@@ -730,7 +763,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
                 self.assertEqual([d["ros"]["weekly"][w] for w in (13, 14, 15, 16, 17)], full, why)
                 self.assertEqual(waivers.lineup_entry(card, 12, {"AAA": {14}})["weekly"][13], 12.0, why)   # an undelivered card
                 bid = waivers.lineup_entry(d, 12, {"AAA": {14}})["weekly"]                       # bid
-                self.assertEqual([bid[w] for w in (13, 14, 15, 16, 17)], full, why)
+                self.assertEqual([bid[w] for w in (13, 14, 15, 16, 17)], plays, why)             # if he plays
                 self.assertEqual(bid[12], 0.0)                                                   # not this week
                 stub = SimpleNamespace(ros_live=lambda pid, sp, wk: card["ros"],
                                        live_values=lambda pid, team: (None, None, None))

@@ -823,7 +823,9 @@ class BidValue(unittest.TestCase):
         self.assertEqual(starter["start_weeks"], list(range(12, 18)))
         self.assertEqual(bench["class"], "bench")
         self.assertEqual(bench["start_weeks"], [])
-        self.assertGreater(starter["value_dollars"], 4 * max(bench["value_dollars"], 1))
+        # 3x (it was 4x): the simulation's hazard is now the delivery factor (one table, Dec 2026:
+        # skill 0.08-0.15 a week against 0.06-0.14), so depth behind starters is worth a little more.
+        self.assertGreater(starter["value_dollars"], 3 * max(bench["value_dollars"], 1))
         self.assertLessEqual(bench["suggested"], 1)          # whatever similar players cost
         self.assertGreater(starter["suggested"], self.market["likely"])
         self.assertIn("w3", " ".join(starter["replaces_now"]))   # over the lineup player, not the drop

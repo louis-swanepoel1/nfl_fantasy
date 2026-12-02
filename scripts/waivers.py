@@ -816,6 +816,9 @@ def absence_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, st
     if this_week is not None and weekly.get(wk) is not None:
         weekly[wk] = round(this_week, 2)
     out = {**out, **Ctx.ros(ctx, weekly), "weekly": weekly, "before_returns": ros.get("value"), "absence_rule": rule}
+    # His value before the rule as a healthy card would read (delivered): what a drop is compared with.
+    import delivery as DL
+    out["before_delivered"] = (DL.deliver(ros, pos, wk, lambda w: Ctx.ros(ctx, w)) or ros).get("value")
     if out.get("p_back"):
         out["p_back"] = {int(w): v for w, v in out["p_back"].items()}
     return out
@@ -922,7 +925,9 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     avail = not p.get("bye") and not p.get("on_ir") and not p.get("inactive") \
         and status not in UNAVAILABLE and status != "Doubtful"
     ros = p.get("ros") or {}
-    rw = {int(w): v for w, v in (ros.get("weekly") or {}).items()}
+    # "If he plays" weeks (sim_weeks): the simulation draws the missed games itself (bid_value._hazard
+    # is 1 - the delivery factor), so delivered weeks would count them twice. Absence-priced: as priced.
+    rw = {int(w): v for w, v in sim_weeks(ros).items()}
     tb = byes.get(p.get("team"), set())
     flat = next((v for v in (p.get("mean_pts"), p.get("healthy_pts"), p.get("exp_pts"), ros.get("value")) if v), 0.0)
 
@@ -937,8 +942,7 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     weekly = weeks(rw)
     if not is_priced(ros):
         # The curve by status goes on his if-plays weeks, never on delivered ones (never both).
-        import delivery as DL
-        weekly = absent_weeks(weeks({int(w): v for w, v in DL.if_plays(ros).items()}), status, wk, this_week=False,
+        weekly = absent_weeks(weekly, status, wk, this_week=False,
                               body=(p.get("injury") or {}).get("body_part")) or weekly
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
@@ -977,6 +981,20 @@ def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp
     return model.planner_player(pid, player_name(pid, sp), pos, team, this_week, g,
                                 injury=model._status(inp, sp, gsis), healthy_pts=m.get("healthy"),
                                 mean_pts=m.get("mean"), p_basis=m.get("p_basis"))
+
+
+def usage_priced(ctx: Ctx, inp, ret, pid: str, sp: dict, prof: dict, wk: int) -> dict | None:
+    """Our usage model's rest of season (Ctx.skill_ros, k = 1) as a card reads: priced_ros with his
+    injury, so the second look compares it with a drop on one basis (both delivered, or his curve)."""
+    return priced_ros(ctx, ret, pid, sp, ctx.skill_ros(prof, wk, 1.0), wk, *injury_of(ctx, inp, sp))
+
+
+def sim_weeks(ros: dict | None) -> dict:
+    """The weeks the lineup simulation (bid_value) is fed: "if he plays" for a delivered card, the
+    priced weeks for a card an absence rule priced. One basis for my roster, the candidate and the
+    replacement level; the simulation's hazard is the delivery factor (never counted twice)."""
+    import delivery as DL
+    return DL.if_plays(ros)
 
 
 def cand_entry(pid: str, pos: str, this_week: float | None, weekly: dict, wk: int) -> dict:
@@ -1510,7 +1528,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
                       "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
                       "from_week": top.get("ros_from_week"), "this_week_only": False,
-                      "fallback_of": None, "why": f"{top['gain']:+.1f} points a week for the rest of the season over "
+                      "fallback_of": None, "why": f"{top['gain']:+.1f} points a week, counting missed games, over "
                                                   f"{top['drop']['name']}"
                                                   + (f". {top['importance']['why']}" if top.get("importance") else ""),
                       "importance": top.get("importance"), "if": None}
@@ -1907,6 +1925,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     # ---- RB/WR/TE targets ----------------------------------------------------
     targets = []
+    usage_ros = {}      # {pid: our usage model's rest of season, priced as his card}
     recent_cut = wk - 3
     for pid, sp in sps.items():
         pos = sp.get("position")
@@ -1951,7 +1970,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 continue
             if not (m and ros.get("none_missed")):   # m["value"] is already our value x his chance of playing
                 this = {**(this or {}), "exp_pts": (this or {}).get("exp_pts", 0.0) * ros["p_back"].get(wk, 0.0)}
-        usage = ctx.skill_ros(prof, wk, 1.0)["value"] if k != 1.0 else ros["value"]
+        # Our usage model's weeks through the same function as every card (priced_ros: his absence
+        # rule, else delivered), so "usage" and a drop's value are on one basis (second look).
+        usage_ros[pid] = ros if k == 1.0 else usage_priced(ctx, inp, ret, pid, sp, prof, wk) or ros
+        usage = usage_ros[pid]["value"]
         targets.append((pid, sp, prof, ros, this, rnote, bool(own), m, usage))
     # The whole free-agent pool, compact, for the league-wide QB-change alert (model pops it).
     fa_pool = [{"player_id": t[0], "name": player_name(t[0], t[1]), "pos": t[2]["pos"], "team": t[2]["team"],
@@ -1982,7 +2004,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # free agent's rest of season at the position). Depth is worth only what it adds over him.
     repl_levels = {}
     for pos in SKILL:
-        vals = sorted((t[3]["value"] for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
+        # if he plays, as every week the simulation is fed (sim_weeks); someone is always on waivers
+        vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
             repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
 
@@ -2057,7 +2080,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if drop is None or gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
             # (returns.py's curve only: the status curve's discount is not a return to name)
-            before = ros.get("before_returns") if (ros.get("absence_rule") or {}).get("source") != "status_curve" else None
+            before = ros.get("before_delivered", ros.get("before_returns")) \
+                if (ros.get("absence_rule") or {}).get("source") != "status_curve" else None   # the drop's basis
             d0 = next((p for p in drops if before is not None and p["ros"]["value"] < before), None)
             if rnote and d0 and before - d0["ros"]["value"] >= MIN_GAIN:
                 demoted.append({"player_id": pid, "name": player_name(pid, sp), "pos": prof["pos"],
@@ -2103,7 +2127,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })
         jobs.append((rows[-1], dict(
-            pid=pid, pos=prof["pos"], this_week=this and this["exp_pts"], weekly=ros["weekly"], drop_id=drop["id"],
+            pid=pid, pos=prof["pos"], this_week=this and this["exp_pts"], weekly=sim_weeks(ros), drop_id=drop["id"],
             sp=sp, market=market_of(rows[-1]["bid"]),
             weeks=None if first <= wk else list(range(first, LAST_REG_WEEK + 1)))))
     # Importance simulates my lineup 300 times for every week left: about 0.09 s a row. How many
@@ -2162,14 +2186,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     for sl, pid, sp, prof, ros, this in second_jobs:
         if id(sl) not in shown:
             continue
-        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], ros["weekly"], drops[0]["id"], sp,
+        imp = importance_for(pid, prof["pos"], this and this["exp_pts"], sim_weeks(ros), drops[0]["id"], sp,
                              market_of(sl["bid"]))
         if imp:
             apply_importance(sl, imp)
             # The same on our usage model's numbers (the reason he's here). The row's bid comes from
             # the block above; this one is a summary nothing on the page reads, so the short
             # simulation does (quick: True).
-            use_w = ctx.skill_ros(prof, wk, 1.0)["weekly"]
+            use_w = sim_weeks(usage_ros.get(pid) or ctx.skill_ros(prof, wk, 1.0))
             iu = importance_for(pid, prof["pos"], use_w.get(wk), use_w, drops[0]["id"], sp, market_of(sl["bid"]),
                                 sims=QUICK_SIMS)
             if iu:
@@ -2194,9 +2218,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         mine_ros = None
         if mine_p:
             base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
-            mine_ros = kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk) if base else mine_p.get("ros")
-            if "delivery" in (mine_p.get("ros") or {}):
-                mine_ros = delivered(ctx, mine_ros, pos, wk)   # as his card (priced_ros): later weeks delivered
+            # Mine is his card (model.build_board: kdef_ros_live, then priced_ros with his injury);
+            # only a card without weeks is rebuilt here, through the same priced_ros.
+            mine_ros = mine_p.get("ros")
+            if base and not (mine_ros or {}).get("weekly"):
+                msp = sps.get(mine_p["id"], {})
+                mine_ros = priced_ros(ctx, ret, mine_p["id"], {**msp, "position": pos},
+                                      kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk), wk, *injury_of(ctx, inp, msp))
         # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
         # game has kicked off, Sleeper has locked the slot and nobody streams into it.
         locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
@@ -2215,7 +2243,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 this = km.project(pid, sp, team, wk)
             else:
                 this = dm.project(team, wk)
-            ros = delivered(ctx, kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), pos, wk)
+            # A free agent as any card: the absence rule by his injury, else delivered (priced_ros).
+            ros = priced_ros(ctx, ret, pid, {**sp, "position": pos},
+                             kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), wk, *injury_of(ctx, inp, sp))
             m = getattr(ctx, "matrix_values", {}).get(pid)
             if m and this is not None:
                 this = m["value"]
@@ -2234,7 +2264,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
                           "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
-                          "availability": avail, "_weekly": ros["weekly"]})
+                          "availability": avail, "_weekly": sim_weeks(ros),
+                          # replacement level for the simulation: if he plays (someone is always on waivers)
+                          "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
+                          if has_weeks else 0.0})
         my_this = max(((p.get("exp_pts") or 0.0) for p in mine_all), default=0.0)
         my_ros = (mine_ros or {}).get("value") or 0.0
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
@@ -2271,7 +2304,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                              my_left, avg_left_now, lefts))
         # Importance: a stream is a one-week starter by definition (this week only, a
         # bench spot dropped); a switch replaces mine for the rest of the season.
-        rv = sorted((c["ros"] for c in cands if c.get("ros")), reverse=True)
+        rv = sorted((c["_ros_if"] for c in cands if c.get("_ros_if")), reverse=True)
         repl_pos = {**repl_levels, **({pos: rv[min(REPL_RANK, len(rv)) - 1]} if rv else {})}
         for lst, key, weeks, drop_id in ((stream, "importance_stream", [wk], None),
                                          (pivot, "importance_pivot", None, mine_p and mine_p["id"])):
@@ -2299,6 +2332,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 inp.warnings.append(f"Defense components on waivers unavailable ({type(e).__name__})")
         for c in cands:
             c.pop("_weekly", None)
+            c.pop("_ros_if", None)
             best = max((c.get(k) for k in ("importance_stream", "importance_pivot") if c.get(k)),
                        key=lambda x: x["value_dollars"], default=None)
             if best:

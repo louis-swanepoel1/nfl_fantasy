@@ -279,8 +279,49 @@ class OnePlace(unittest.TestCase):
         card = lambda ros: {"id": "7", "pos": "WR", "team": "AAA", "exp_pts": 0.0, "ros": ros,  # noqa: E731
                             "injury": {"status": "Out"}}
         self.assertEqual(WV.lineup_entry(card(d), WK, {}), WV.lineup_entry(card(healthy()), WK, {}))
-        ok = {"id": "7", "pos": "WR", "team": "AAA", "exp_pts": 10.0, "ros": d, "injury": {}}
-        self.assertEqual(WV.lineup_entry(ok, WK, {})["weekly"][13], 9.19, "a healthy player's bid weeks are delivered")
+
+    def test_the_simulation_counts_missed_games_once(self):
+        """ONE table: bid_value's hazard is 1 - delivery(), and everything fed to it is "if he plays"
+        (my roster, the candidate), so a 10-point back simulates to about 10 x delivery, not its square."""
+        import bid_value as BV
+        for pos in ("QB", "RB", "WR", "TE", "K", "DEF"):
+            for k in range(0, 8):
+                self.assertAlmostEqual(BV._hazard(pos, k), 1.0 - DL.delivery(pos, k), 12, (pos, k))
+        self.assertEqual(BV._hazard("DEF", 3), 0.0)
+        d = WV.delivered(None, healthy(), "RB", WK)
+        ok = {"id": "7", "pos": "RB", "team": "AAA", "exp_pts": 10.0, "ros": d, "injury": {}}
+        self.assertEqual(WV.lineup_entry(ok, WK, {})["weekly"][13], 10.0, "my roster: if he plays")
+        self.assertEqual(WV.sim_weeks(d), d["weekly_if_plays"])
+        self.assertEqual(WV.cand_entry("7", "RB", 10.0, WV.sim_weeks(d), WK)["weekly"][16], 10.0, "the candidate too")
+        curve = {**healthy(), "weekly": {12: 0.0, 13: 2.8, 14: None, 15: 6.0, 16: 7.8, 17: 8.0}, "p_back": {13: 0.28}}
+        self.assertEqual(WV.sim_weeks(curve), curve["weekly"], "absence-priced: as priced")
+        # the simulated mean of a later week: draws of if-plays x (0 with chance hazard)
+        import random
+        rng = random.Random(3)
+        for k in (1, 4):
+            sim = sum(0.0 if rng.random() < BV._hazard("RB", k) else 10.0 for _ in range(20000)) / 20000
+            self.assertAlmostEqual(sim / (10.0 * DL.delivery("RB", k)), 1.0, delta=0.03)
+
+    def test_the_usage_weeks_go_through_the_same_function(self):
+        """Second look: our usage model's weeks are priced as a card (delivered when healthy), so
+        "usage" and the drop are on one basis."""
+        from types import SimpleNamespace
+        raw = healthy()
+        ctx = SimpleNamespace(skill_ros=lambda prof, wk, k: raw)
+        with mock.patch.object(WV, "absence_ros", side_effect=lambda ctx, ret, pid, sp, ros, *a: ros), \
+                mock.patch.object(WV, "injury_of", return_value=(None, None)):
+            u = WV.usage_priced(ctx, None, None, "7", {"position": "WR"}, {}, WK)
+        self.assertEqual(u["value"], WV.delivered(None, raw, "WR", WK)["value"])
+        self.assertIn("delivery", u)
+
+    def test_a_free_agent_target_comes_back_delivered(self):
+        from types import SimpleNamespace
+        ctx = SimpleNamespace(ros_live=lambda pid, sp, wk: healthy())
+        with mock.patch.object(WV, "absence_ros", side_effect=lambda ctx, ret, pid, sp, ros, *a: ros), \
+                mock.patch.object(WV, "injury_of", return_value=(None, None)):
+            r = WV.ros_priced(ctx, SimpleNamespace(week=WK), "20", {"position": "RB"})
+        self.assertEqual(r["weekly"][13], 9.19)
+        self.assertEqual(r["weekly_if_plays"][13], 10.0)
 
 
 def _card(pid, pos, slot, ros):
@@ -341,6 +382,20 @@ class Display(unittest.TestCase):
         self.assertAlmostEqual(FU.week_projection(p, 14, eng)[0], 10.0, 2)
         eng["players"]["9"].pop("d")       # priced for an absence: the engine's number as it is
         self.assertEqual(FU.week_projection(p, 13, eng)[0], 9.19)
+
+    def test_the_tiles_are_if_he_plays_and_equal_the_weeks_shown(self):
+        """A card's Rest of season and Playoff avg tiles read the if-plays numbers: the playoff tile is
+        the mean of the Weeks 15-17 numbers Future lineups shows; the delivered value is the 12px line."""
+        w = {12: 16.0, 13: 16.2, 14: None, 15: 16.6, 16: 16.8, 17: 17.4}
+        p = _card("qb", "QB", "QB", WV.delivered(None, ros_of(w), "QB", WK))
+        shown = [FU.week_projection(p, wk, {})[0] for wk in (15, 16, 17)]
+        self.assertEqual(p["ros"]["playoff_avg_if_plays"], round(sum(shown) / 3, 1))
+        self.assertEqual(p["ros"]["value_if_plays"], ros_of(w)["value"])
+        self.assertLess(p["ros"]["playoff_avg"], p["ros"]["playoff_avg_if_plays"])
+        html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
+        self.assertIn('n1(p.ros?.value_if_plays ?? p.ros?.value), "Rest of season/wk"', html)
+        self.assertIn('n1(p.ros?.playoff_avg_if_plays ?? p.ros?.playoff_avg), "Playoff avg"', html)
+        self.assertEqual(html.count("counting missed games: ${n1(p.ros.value)}"), 1)
 
     def test_the_page_says_so_once(self):
         html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
