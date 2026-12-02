@@ -292,6 +292,12 @@ class LastGamesStarter(unittest.TestCase):
             self.assertEqual(r["text"], "AAA: Star in for Backup; depth chart; 4 starts in last 6")
             self.assertEqual((r["why"], r["out"], r["source"]), ("depth chart", [], "nflverse depth chart"))
 
+    def test_off_the_chart_and_out_on_sleeper_only(self):
+        # Last game's starter is gone from the nflverse chart and only Sleeper has him Out: the
+        # listed view still knows him, from the last game.
+        r = self.row(ctx([STAR] * 7, order=(BACK, THIRD)), {STAR: "Out"})
+        self.assertEqual(r["text"], "AAA: Backup in for Star; Star Out (Sleeper); 0 starts in last 6")
+
     def test_the_listed_view(self):
         c = self.ctx({BACK: "Questionable", THIRD: "Out"})                     # Third: not on this chart, didn't play
         self.assertEqual(c.listed("AAA", S, W), [{"gsis": BACK, "name": "Ben Backup Jr.", "status": "Questionable"},
