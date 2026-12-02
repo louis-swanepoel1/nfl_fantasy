@@ -643,6 +643,77 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words)
 
+    # ---- Concise rows (owner, 2 Dec 2026): one fact, one place, in the fewest marks ----
+
+    def concise_board(self) -> dict:
+        """The fixture board with the owner's screenshot on it: a QB with his own qb entry, a receiver in doubt
+        with the three adjustment sentences, his quarterback and his team's odds."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        qb = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "QB")]
+        wr = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "WR")]
+        game = {"opp": "TEN", "home": False, "spread": 5.5, "total": 47.5, "implied": 26.5, "locked": False, "game_state": None, "actual_pts": None,
+                "kickoff_utc": (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        qb.update(game, exp_pts=19.6, healthy_pts=20.5, p_play=0.954, injury={}, slot_value=None,
+                  qb={"starter": qb["name"], "new_qb": False, "quality": 0.84},
+                  team_state={"playoff_prob": 0.23, "eliminated": False, "clinched": False})
+        wr.update(game, home=True, spread=-3.0, exp_pts=8.7, healthy_pts=12.1, p_play=0.723, slot_value=None,
+                  injury={"status": "Questionable", "body_part": "Back", "practice": None},
+                  flags=[{"code": "p_play", "level": "medium", "text": "72% to play (status and practice, 2020+ reports): 12.1 if active"},
+                         {"code": "injury", "level": "medium", "text": "Questionable (Back). Ranked on his healthy role"}],
+                  adjustments=[{"label": "Game script", "pct": 7.6, "points": 1.2, "detail": "shootout, total 47.5, underdog by 3"},
+                               {"label": "Matchup", "pct": 3.0, "points": 0.4, "detail": "opponent allows 1.52x average to the position"},
+                               {"label": "Weather", "pct": -0.9, "points": -0.1, "detail": "wind 8 mph"}],
+                  qb={"starter": "J.Daniels", "new_qb": False, "quality": 0.84, "good_pct": 52, "pts_effect": 0.4})
+        b["late_swap"], b["suggestions"] = [], {}
+        self.qb_row, self.wr_row = (f'#compare details.row[data-pid="{p["id"]}"]' for p in (qb, wr))
+        return b
+
+    def test_rows_are_concise(self):
+        """The opponent beside the name, no matchup or "Ours" line, the game line in one tile, chips as title,
+        number and a short mark, no QB rating on the QB's own row, and an asterisk for a player in doubt
+        whose opened row has the one chance line. smoke.mjs holds every board's rows to the same rules."""
+        b = self.concise_board()
+        q, w = self.qb_row, self.wr_row
+        self.render(b, "concise rows", {
+            "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["▲5.5", "O/U 47.5", "26.5", "Team implied"],
+                     f"{q} .rowbody": ["Playoff odds 23%"],
+                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["8.7*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
+                     f"{w} .rowbody > .tiles": ["▼3", "O/U 47.5"],
+                     f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
+                     "#about": ["* on a number = in doubt", "▲ favoured by, ▼ underdog by"]},
+            "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1},
+            "notext": {f"{q} .rowbody": ["QB:", "quality", "0.84×", "Ours", "own model", "to play", "SAST", "Spread", "NFL"],
+                       f"{q} > summary": ["*"],
+                       f"{w} .rowbody": ["if active", "if he", "total 47.5", "underdog by", "opponent allows", "wind", "quality", "Ours", "SAST", "Ranked on his healthy role"],
+                       f"{w} > summary": ["to play", "WR ·"]}})
+
+    # Each rule broken on purpose in index.html, and the smoke test's words for it.
+    CONCISE_BREAKS = {
+        "no asterisk on a player in doubt": (('const ast = inDoubt(p) && isNum(v) ? AST : "", vc', 'const ast = "", vc'), r"is in doubt but his number has no asterisk"),
+        "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
+        "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
+        "a chip repeating the tiles": (("const m = adjMark(a);", "const m = a.detail;"), r"repeats the spread or total from the tiles"),
+        "the QB rated on his own row": (('const q = p.pos === "QB" ? null : p.qb;', "const q = p.qb;"), r"own row rates his quarterback"),
+        "NFL playoff odds": (("`Playoff odds ${Math.round(t.playoff_prob * 100)}%`", "`NFL playoff odds ${Math.round(t.playoff_prob * 100)}%`"), r"row says \"NFL playoff odds\""),
+        "a tile for points if he plays": (('[n1(p.implied), "Team implied"] : null;', '[n1(p.healthy_pts), "Pts if he plays"] : null;'), r"row says \"if he plays\""),
+        "the game line in two tiles": (('[n1(p.exp_targets), "Exp targets"], line, imp]', '[n1(p.exp_targets), "Exp targets"], line, line]'), r"shows the game line in 2 tiles, not 1"),
+        "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
+        "the chance spelled out on the closed row": (('<small>${n1(v)} alone</small></span>`;', '<small>${n1(v)} alone</small></span>`;\n  if (ast) return `<span class="${vc}"><b>${n1(v)}</b>${ast}<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+                                                     r"closed row spells out his chance instead of the asterisk"),
+    }
+
+    def test_a_row_that_repeats_itself_fails_the_smoke_test(self):
+        b = self.concise_board()
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.CONCISE_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b, f"concise rows ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+
     # The range bar's shading (owner, 2 Dec 2026), broken on purpose in index.html.
     SHADE_BREAKS = {
         "one flat colour": (("const a = k => Math.exp(", "const a = k => 1 + 0 * Math.exp("), r"is one flat colour, not shaded by likelihood"),
@@ -868,8 +939,8 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9", "5.1 alone", "40% to play", "Auto-sub: "],
-                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1, 40% to play."],
+                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9*", "5.1 alone", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
+                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1."],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
                     "notext": {"#compare .chip": ["Jr."]}})
@@ -926,12 +997,12 @@ class Page(unittest.TestCase):
         row = lambda p: f'#compare details.row[data-pid="{p["id"]}"] > summary'  # noqa: E731
         body = lambda p: f'#compare details.row[data-pid="{p["id"]}"] .rowbody'  # noqa: E731
         self.render(b, "listed, not out", {
-            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7", "46% to play"],
+            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7*"],
                      f"{row(bench[0])} .chip.warn": ["Listed Doubtful"], f"{row(bench[1])} .chip.bad": ["Out"],
                      body(te): ["Listed Out (knee)", "46% to play"], body(bench[0]): ["Listed Doubtful (concussion)"],
                      body(bench[1]): ["Out (Ankle)"]},
             "notext": {f"{row(te)} .chip.bad": ["Out"], f"{row(bench[0])} .chip.bad": ["Doubtful", "D"],
-                       f"{row(bench[1])} .chip": ["Listed"], row(te): ["% plays"],
+                       f"{row(bench[1])} .chip": ["Listed"], row(te): ["% plays", "% to play"],
                        body(te): ["Out (Knee)"], body(bench[0]): ["Doubtful (Concussion)"], body(bench[1]): ["Listed"]}})
 
     def test_waivers_failed_board(self):

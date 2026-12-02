@@ -471,6 +471,53 @@ try {
           const p = PL[r.id];
           if (p && !played(p) && p.exp_pts != null && r.n !== f1(p.exp_pts)) fail.push(`${scheme}/week: bench row ${r.name} shows ${r.n}, not his own ${f1(p.exp_pts)}`);
         }
+        // Concise rows (owner, 2 Dec 2026: one fact, one place, in the fewest marks). The opponent sits beside the
+        // name ("@TEN", "vs TEN", "bye"); no position · matchup · kickoff line and no "Ours" line; the spread and
+        // total show once, in one tile ("▲5.5" over "O/U 47.5"), never again in a chip; a QB's own row doesn't rate
+        // his quarterback; a player in doubt has an asterisk on his number and, opened, one line with his chance.
+        const marks = await page.$$eval("#compare details.row", els => els.map(e => {
+          const s = e.querySelector(":scope > summary"), b = e.querySelector(":scope > .rowbody"), flat = x => (x ? x.textContent : "").replace(/\s+/g, " ").trim();
+          const opp = s.querySelector(".nm > .n + .opp");
+          return { id: e.dataset.pid, name: e.querySelector(".n").textContent, opp: opp ? flat(opp) : null, sum: flat(s), body: flat(b),
+            sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
+            posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
+            lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
+            chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length };
+        }));
+        const num = v => typeof v === "number" && isFinite(v);
+        const doubtful = p => {
+          if (!p || played(p) || !num(p.exp_pts)) return false;
+          const st = p.injury && p.injury.status;
+          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+        };
+        for (const r of marks) {
+          const p = PL[r.id];
+          if (!p) continue;
+          const said = (r.sum + " " + r.body).match(/if he (?:plays|does)|\d if active/i);   // "can still sit after warmups even if active" is a different note
+          if (said) fail.push(`${scheme}/week: ${r.name}'s row says "${said[0].toLowerCase()}"`);
+          if (/\bOurs\b|\bown model\b/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row has an "Ours" line`);
+          if (/NFL playoff odds/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row says "NFL playoff odds"`);
+          if (r.posLine) fail.push(`${scheme}/week: ${r.name}'s row, opened, still has the position · matchup · kickoff line`);
+          if (/% to play/.test(r.sum)) fail.push(`${scheme}/week: ${r.name}'s closed row spells out his chance instead of the asterisk`);
+          if (p.pos === "QB" && (r.qbline || /quality|\bQB:? [A-Z][\w.'-]+ \d\.\d\d×/.test(r.body))) fail.push(`${scheme}/week: QB ${r.name}'s own row rates his quarterback`);
+          const again = r.chips.find(c => /\btotal \d|favoured by|underdog by|O\/U|opponent allows|\bwind\b/i.test(c));
+          if (again) fail.push(`${scheme}/week: ${r.name}'s chip "${again}" repeats the spread or total from the tiles, or is a sentence`);
+          const hasLine = num(p.spread) || num(p.total);
+          if (r.lines !== (hasLine ? 1 : 0)) fail.push(`${scheme}/week: ${r.name}'s row shows the game line in ${r.lines} tiles, not ${hasLine ? 1 : 0}`);
+          if (r.tiles.some(t => /Spread/i.test(t))) fail.push(`${scheme}/week: ${r.name}'s row still has a "Spread / total" tile`);
+          if (num(p.spread) && p.spread !== 0 && !r.tiles.some(t => t.startsWith((p.spread > 0 ? "▲" : "▼") + Math.abs(p.spread))))
+            fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${p.spread > 0 ? "▲" : "▼"}${Math.abs(p.spread)} (${r.tiles.join(" | ")})`);
+          if (num(p.total) && !r.tiles.some(t => t.includes(`O/U ${p.total}`))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks O/U ${p.total}`);
+          if (p.opp || !played(p)) {
+            const want = p.opp ? (p.home ? "vs " : "@") + p.opp : r.sumChips.includes("Bye") ? null : "bye";
+            if (r.opp !== want) fail.push(`${scheme}/week: ${r.name}'s row shows "${r.opp ?? "nothing"}" beside his name, not "${want ?? "nothing"}"`);
+          }
+          const d = doubtful(p);
+          if (d && !r.ast) fail.push(`${scheme}/week: ${r.name} is in doubt but his number has no asterisk`);
+          if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
+          if (d && num(p.p_play) && !r.doubt.includes(`${Math.round(p.p_play * 100)}% to play`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, lacks his chance line ("${r.doubt}")`);
+          if (d && p.injury && p.injury.status && !r.doubt.includes(p.injury.status)) fail.push(`${scheme}/week: ${r.name}'s chance line lacks his listing (${p.injury.status})`);
+        }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
         // The one exception is a locked-in pair's own item on the Auto-subs card: his sub has kicked off, he
