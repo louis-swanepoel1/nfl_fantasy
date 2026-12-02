@@ -294,11 +294,14 @@ class LastGamesStarter(unittest.TestCase):
 
     def test_the_listed_view(self):
         c = self.ctx({BACK: "Questionable", THIRD: "Out"})                     # Third: not on this chart, didn't play
-        self.assertEqual(c.listed("AAA", S, W), [{"gsis": BACK, "name": "Ben Backup Jr.", "status": "Questionable"}])
+        self.assertEqual(c.listed("AAA", S, W), [{"gsis": BACK, "name": "Ben Backup Jr.", "status": "Questionable"},
+                                                 {"gsis": THIRD, "name": "Tom Third", "status": "Out"}])   # on its report
+        self.assertEqual(c.listed("BBB", S, W), [])                           # another team's report is not this team's
         self.assertEqual(c.team_week("AAA", S, W)["listed"], c.listed("AAA", S, W))
         Q.apply_live_status(c, S, W, {STAR: "Doubtful", BACK: "Out"})
         self.assertEqual([(x["name"], x["status"]) for x in c.listed("AAA", S, W)],
-                         [("Sam Star", "Doubtful"), ("Ben Backup Jr.", "Out")])   # chart order; Sleeper's more serious word
+                         [("Sam Star", "Doubtful"), ("Ben Backup Jr.", "Out"), ("Tom Third", "Out")])   # chart order, then the
+        #                                                                 report's other QBs; Sleeper's more serious word counts
         # No chart: last game's QBs.
         games = league_games(range(1, W))
         for w in range(1, W):
@@ -356,6 +359,9 @@ class SleepersChart(unittest.TestCase):
         # He is below our starter on the nflverse chart (so nobody passed over him) and Sleeper has no status for him.
         c = ctx([BACK] * 7, order=(BACK, STAR), out={STAR: "Out"})
         self.assertEqual(c.skipped("AAA", S, W), [])
+        self.assertEqual(QC.rows(week(c), [], [], sleeper_qb1={"AAA": "Sam Star"}), [])
+        # Not on the nflverse chart at all, and he didn't play last game: the team's report still has him.
+        c = ctx([BACK] * 7, order=(BACK, THIRD), out={STAR: "IR"})
         self.assertEqual(QC.rows(week(c), [], [], sleeper_qb1={"AAA": "Sam Star"}), [])
         # Questionable is not ruled out: a check, with his listing.
         c = ctx([BACK] * 7, order=(BACK, STAR), out={STAR: "Questionable"})
