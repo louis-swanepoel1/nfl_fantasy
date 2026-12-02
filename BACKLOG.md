@@ -9,10 +9,10 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 
 | # | Item | Kind | Time | Chance it helps | State |
 |---|---|---|---|---|---|
-| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Built, reviewed, fixed; pull request open, 2 Dec |
-| 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Built and reviewed; 2 blocking fixes |
-| 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Built and reviewed; 6 blocking fixes |
-| 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | Queued |
+| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | **Done**, merged 2 Dec (pull request 41) |
+| 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Running 2 Dec as six small jobs (60 calls each), then one review and a blocking-only fix |
+| 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Running 2 Dec, same run as row 2 |
+| 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | **Built** 2 Dec (18 tool calls); goes up with rows 2–3 |
 | 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards") | Page | S–M | Certain | Queued |
 | 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
@@ -26,6 +26,8 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
 | 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
 | 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
+
+**Integration note (chief of staff):** `main` now holds the save-point merges (history only) of the paused jobs and of the combined tree's old tip, so `git merge` of one of those branches brings only its later commits. Integrate a job by taking its files (`git checkout <branch> -- <files it changed against its true base>`) or by applying its full diff, then run the gate.
 
 Order between 2 and 3: they need each other's files, so they are merged first and fixed in turn on one tree, then go up as one pull request after row 1. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
 
