@@ -52,7 +52,7 @@ EDGE_BAND = 1.0    # targeted rows: ridge value within 1 point of a bin edge
 # a reason the owner has accepted (CLAUDE.md, "How a change is adopted"); until then ACCEPTED is None.
 PROPOSED_REASON = ("the median must not fall as the projection rises (a monotone calibration models "
                    "how projection level maps to outcomes)")
-ACCEPTED = None
+ACCEPTED = PROPOSED_REASON   # owner, 2 Dec 2026: "Do the interp"
 
 
 # ---------------------------------------------------------------------------

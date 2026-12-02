@@ -159,7 +159,7 @@ CALIB_MIN = 30
 # position; "interp" would pass the sound path only if the owner accepts its reason. The live
 # default stays "step".
 CALIB_MODES = ("step", "interp", "isotonic")
-CALIB_MODE = "step"
+CALIB_MODE = "interp"   # adopted on the sound path (owner, 2 Dec 2026; reports/research_offsets.md)
 CALIB_ISO_BLOCK = CALIB_MIN    # rows in each starting block of the isotonic mode
 
 # History constants
