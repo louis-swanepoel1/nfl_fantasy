@@ -467,7 +467,7 @@ class Page(unittest.TestCase):
         self.assertTrue(a)
         # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
         # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
-        self.assertRegex(a[0]["text"], r"^(Auto-sub: |Move \w+ to \w+)")
+        self.assertRegex(a[0]["text"], r"^(Auto-sub \w|Move \w+ to \w+)")
         # The line of kickoffs gives his sub's too (the deadline in the words is the earlier of the two).
         self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"], " · sub "]},
                                      "count": {"#late-swap .item .say": len(b["late_swap"])},
