@@ -1332,3 +1332,146 @@ class ImportanceIsBounded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamCostsAndOneSlot(unittest.TestCase):
+    """Rule 8, round of 2 Dec 2026: a one-week stream's drop must cost less over the rest of the season
+    (and in keeper value) than the stream gains; each K/DEF step is measured on the roster after the
+    steps above it; the K/DEF card says what the plan does; no drop means no stream."""
+
+    market = StreamDrops.market
+    cand = staticmethod(StreamDrops.cand)
+
+    def block(self, mine_week=4.7, stream_week=9.1, pivot=None, bye=False):
+        b = {"mine": {"id": "KC", "name": "Chiefs", "this_week": mine_week, "ros": 6.4, "playoff_avg": 7.2, "bye": bye},
+             "stream": [self.cand("WAS", "Washington", stream_week, 6.6)],
+             "pivot": [self.cand("WAS", "Washington", stream_week, 6.6)],
+             "advice": [{"kind": "stream", "player_id": "WAS"}]}
+        if pivot:
+            b["pivot"] = [{**self.cand("PIT", "Pittsburgh", pivot, 8.5), "my_ros": 6.4}]
+            b["stream"].append(b["pivot"][0])
+            b["advice"].append({"kind": "pivot", "player_id": "PIT"})
+        return b
+
+    def test_a_benched_star_is_never_a_stream_drop(self):
+        """A star the board benches this week (Out, on bye, behind an auto-sub) is not a starter, but his
+        rest of season makes him dear: the cheap bench player goes instead, and with only the star, no stream."""
+        star = {"player_id": "S", "name": "Star", "pos": "TE", "ros": 8.4, "starter": False,
+                "cost": waivers.drop_cost({"weekly": {13: None, 14: 6.0, 15: 9.5, 16: 11.0, 17: 11.9}}, 13)}
+        self.assertEqual(star["cost"], 54.6)          # 6.0 + 1.5 x (9.5 + 11.0 + 11.9)
+        cheap = {"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 1.0, "starter": False, "cost": 2.0}
+        blk = self.block()
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, [star, cheap], set(), blk["stream"], "Wed")
+        self.assertEqual({s["drop"]["name"] for s in p["steps"]}, {"Cheap"})
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, [star], set(), blk["stream"], "Wed")
+        self.assertEqual(p["steps"], [])
+        self.assertTrue(p["stream_off"]["reason"].startswith("no bench player to drop ("), p["stream_off"])
+        self.assertIn("Star", p["stream_off"]["reason"])
+
+    def test_a_keeper_valued_bench_player_is_not_a_stream_drop(self):
+        kc = {"mine": {"A": 40.0, "B": 25.0, "K1": 0.0, "C": 10.0}}
+        self.assertEqual(waivers.keeper_loss(kc, "B"), 15.0)   # one of my two keepers: over the next, C
+        self.assertEqual(waivers.keeper_loss(kc, "C"), 0.0)
+        self.assertEqual(waivers.keeper_loss(None, "B"), 0.0)
+        cost = waivers.drop_cost({"weekly": {13: 1.0, 14: 0.5, 15: 0.0, 16: 0.0, 17: 0.0}}, 13, waivers.keeper_loss(kc, "B"))
+        self.assertEqual(cost, 15.5)
+        young = {"player_id": "B", "name": "Young", "pos": "WR", "ros": 0.5, "starter": False, "cost": cost}
+        blk = self.block()
+        p = waivers.claim_plan(blk, "DEF", self.market, 48, [young], set(), blk["stream"], "Wed")
+        self.assertEqual(p["steps"], [])
+
+    def test_a_second_k_for_one_slot_gains_only_its_edge_over_the_first(self):
+        cheap = [{"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 0.0, "starter": False, "cost": 0.0}]
+        blk = self.block(mine_week=0.0, stream_week=9.6, pivot=8.6, bye=True)
+        p = waivers.claim_plan(blk, "K", self.market, 48, cheap, set(), blk["stream"], "Wed")
+        self.assertEqual([s["add"]["name"] for s in p["steps"]], ["Pittsburgh"])   # the switch only
+        self.assertIn("only +1.0 this week over Pittsburgh", p["stream_off"]["reason"])
+        blk = self.block(mine_week=0.0, stream_week=12.0, pivot=8.6, bye=True)
+        p = waivers.claim_plan(blk, "K", self.market, 48, cheap, set(), blk["stream"], "Wed")
+        st = [s for s in p["steps"] if s.get("this_week_only")]
+        self.assertEqual([(s["add"]["name"], s["gain_week"]) for s in st], [("Washington", 3.4)])
+
+    def test_the_card_says_what_the_plan_does(self):
+        cheap = [{"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 0.0, "starter": False, "cost": 0.0}]
+        for drops, kind in ((cheap, "stream"), ([], "hold")):
+            out = StreamDrops().out([{"player_id": "z", "pos": "WR", "ros": 5.0}])
+            out["defense"] = self.block(mine_week=0.0, stream_week=12.0, pivot=8.6, bye=True)
+            out["plan"] = waivers.build_plan(out, drops, [], {"DEF": self.market})
+            waivers.kdef_advice_from_plan(out)
+            adv = {a["kind"]: a for a in out["defense"]["advice"]}
+            self.assertIn("pivot", adv)
+            self.assertIn(kind, adv)
+            if kind == "stream":
+                step = next(s for s in out["plan"]["steps"] if s["add"]["id"] == "WAS")
+                self.assertEqual((adv["stream"]["drop"], adv["stream"]["gain_week"]), ("Cheap", step["gain_week"]))
+                self.assertIn("12.0 vs 8.6 for Pittsburgh", adv["stream"]["text"])
+            else:
+                self.assertEqual(out["plan"]["stream_off"]["DEF"]["reason"], "no bench player to drop")
+                self.assertIn("no bench player to drop", adv["hold"]["text"])
+        # a switch the plan refused is a hold on the card too, never "Switch to"
+        out = StreamDrops().out([])
+        out["defense"]["pivot"][0]["importance_pivot"] = {"value_dollars": 0.2, "why": "Worth $0 to you."}
+        out["defense"]["advice"] = [{"kind": "pivot", "player_id": "WAS"}]
+        out["plan"] = waivers.build_plan(out, [], [], {"DEF": self.market})
+        waivers.kdef_advice_from_plan(out)
+        self.assertEqual([a["kind"] for a in out["defense"]["advice"]], ["hold"])
+        self.assertIn("Worth $0 to you.", out["defense"]["advice"][0]["text"])
+
+
+class StreamDropOverTheBestFreeAgent(unittest.TestCase):
+    """A stream drop costs what the team loses: his weeks over the free agent likely still there next
+    week (the 4th best at his position, the board's replacement level), floored at 0, playoff weeks 1.5x,
+    plus keeper loss."""
+
+    def test_close_to_the_best_free_agent_is_a_drop_a_star_far_above_it_is_not(self):
+        weeks = lambda v: {14: v, 15: v, 16: v, 17: v}  # noqa: E731
+        close = {"player_id": "C", "name": "Close", "pos": "WR", "ros": 7.0, "starter": False,
+                 "cost_weeks": weeks(7.2), "keeper_loss": 0.0}
+        star = {"player_id": "S", "name": "Star", "pos": "WR", "ros": 7.0, "starter": False,
+                "cost_weeks": weeks(14.0), "keeper_loss": 0.0}
+        caps = {"WR": 7.0}
+        c, s_ = waivers.stream_drop_costs([close, star], caps)
+        self.assertEqual(c["cost"], 1.1)              # 0.2 + 1.5 x 3 x 0.2
+        self.assertEqual(s_["cost"], 38.5)            # 7.0 + 1.5 x 3 x 7.0
+        blk = StreamCostsAndOneSlot().block()
+        p = waivers.claim_plan(blk, "DEF", StreamDrops.market, 48, [s_, c], set(), blk["stream"], "Wed")
+        self.assertEqual({x["drop"]["name"] for x in p["steps"]}, {"Close"})
+        p = waivers.claim_plan(blk, "DEF", StreamDrops.market, 48, [s_], set(), blk["stream"], "Wed")
+        self.assertEqual(p["steps"], [])
+        self.assertEqual(waivers.drop_cost({"weekly": {13: 9.0, 14: 9.0, 15: 5.0}}, 13, 1.0, repl=6.0), 4.0)
+        # through the plan: the replacement level (bid_value.replacement), not the best free agent (the cap)
+        out = StreamDrops().out([{"player_id": "a", "pos": "WR", "ros": 9.5}])
+        out["bid_value"] = {"replacement": {"WR": 7.0}}
+        star9 = {**star, "ros": 9.0, "cost_weeks": weeks(9.0)}   # 0 over the best (9.5), 13.0 over the 4th best
+        p = waivers.build_plan(out, [star9], [], {"DEF": StreamDrops.market})
+        self.assertEqual([x for x in p["steps"] if x["add"]["pos"] == "DEF"], [])
+        out["bid_value"] = {"replacement": {"WR": 9.0}}
+        p = waivers.build_plan(out, [star9], [], {"DEF": StreamDrops.market})
+        self.assertEqual({x["drop"]["name"] for x in p["steps"] if x["add"]["pos"] == "DEF"}, {"Star"})
+
+
+class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
+    """Review of 5ad8eea, B1: a K/DEF stream and a bench-depth claim that want the same drop. The stream's
+    cost of that drop includes the depth claim's gain over the weeks after this one (1.5x in Weeks 15-17)."""
+
+    def plan(self, gain):
+        rows = [PlanTopRow.row("b", "Depth Back", "RB", "bench", 2.1, gain)]
+        out = StreamDrops().out([{"player_id": "p1", "pos": "TE", "ros": 9.0}, {"player_id": "p2", "pos": "RB", "ros": 9.0}])
+        out["_week"] = 13
+        drops = [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False, "cost": 0.0}]
+        p = waivers.build_plan(out, drops, rows, {"DEF": StreamDrops.market})
+        return [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None]
+
+    def test_the_bigger_season_gain_keeps_the_drop(self):
+        # depth +2.9 a week x (1 + 1.5 x 3) = 16.0 over the season > the stream's +4.4 this week
+        self.assertEqual(self.plan(2.9), [("Depth Back", "Spare End")])
+        # depth +0.6 a week x 5.5 = 3.3 < +4.4: the stream keeps the drop
+        self.assertEqual(self.plan(0.6), [("Washington", "Spare End")])
+
+
+class SpareCost(unittest.TestCase):
+    def test_a_spare_kdef_is_priced_over_the_kept_one_not_over_the_free_agent(self):
+        spare = {"player_id": "K2", "name": "Spare K", "pos": "K", "ros": 1.0, "starter": False, "spare": True,
+                 "cost_weeks": {14: 2.0, 15: 1.0}, "keeper_loss": 0.0}
+        (c,) = waivers.stream_drop_costs([spare], {"K": 8.0})
+        self.assertEqual(c["cost"], 3.5)            # 2.0 + 1.5 x 1.0, nothing taken off for the free agent

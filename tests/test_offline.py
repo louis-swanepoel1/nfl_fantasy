@@ -610,8 +610,10 @@ class ClaimPlan(unittest.TestCase):
                 "opp": opp, "availability": {"status": status}}
 
     def block(self, fa_week=None):
-        stream = [self.cand("WAS", "Washington", 9.1, 6.6), self.cand("NYG", "Giants", 9.1, 6.4),
-                  self.cand("NYJ", "Jets", 8.6, 5.5)]
+        # Each stream clears STREAM_GAIN over Tampa (7.8), the switch claimed above it: a stream is
+        # measured on the roster after the steps before it (one DEF slot is never counted twice).
+        stream = [self.cand("WAS", "Washington", 9.6, 6.6), self.cand("NYG", "Giants", 9.6, 6.4),
+                  self.cand("NYJ", "Jets", 9.4, 5.5)]
         if fa_week is not None:
             stream.append(self.cand("CLE", "Cleveland", fa_week, 7.2, status="free_agent", po=7.6))
         return {"mine": {"id": "KC", "name": "Chiefs", "this_week": 4.7, "ros": 6.4, "playoff_avg": 7.2},
@@ -649,12 +651,12 @@ class ClaimPlan(unittest.TestCase):
         self.assertEqual([x["fallback_of"] for x in stack], [None, 2, 3])
 
     def test_free_agent_close_to_the_best_claim_is_taken_now(self):
-        blk = self.block(fa_week=8.8)
+        blk = self.block(fa_week=9.4)
         p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
         kinds = [(x["kind"], x["add"]["name"]) for x in p["steps"]]
         self.assertEqual(kinds, [("claim", "Tampa"), ("now", "Cleveland")])
         self.assertEqual([a["add"] for a in p["alternatives"]], ["Washington", "Giants", "Jets"])
-        far = self.block(fa_week=8.0)   # 1.1 behind the best claim: the stack stays, Cleveland is the last resort
+        far = self.block(fa_week=8.5)   # 1.1 behind the best claim: the stack stays, Cleveland is the last resort
         p2 = waivers.claim_plan(far, "DEF", self.market, 48, self.drops, {"12"}, far["stream"], "Wed")
         self.assertEqual(p2["steps"][-1]["add"]["name"], "Cleveland")
         self.assertIsNotNone(p2["steps"][-1]["fallback_of"])
@@ -676,7 +678,7 @@ class ClaimPlan(unittest.TestCase):
         self.assertTrue(all((x["bid"] or 0) <= 5 for x in p["steps"]))
 
     def test_outcomes_pick_the_better_defense(self):
-        blk = self.block(fa_week=8.8)
+        blk = self.block(fa_week=9.4)
         p = waivers.claim_plan(blk, "DEF", self.market, 48, self.drops, {"12"}, blk["stream"], "Wed")
         out = waivers.def_outcomes(blk, p["steps"])
         self.assertEqual({o["start_def"] for o in out}, {"Cleveland"})

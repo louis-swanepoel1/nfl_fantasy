@@ -15,6 +15,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import challengers as CH  # noqa: E402
+
+try:
+    import numpy  # noqa: F401
+    HAVE_NUMPY = True
+except ImportError:
+    HAVE_NUMPY = False
 import coverage as COV  # noqa: E402
 import ledger  # noqa: E402
 import matrix as M  # noqa: E402
@@ -162,128 +168,431 @@ class Coverage(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Champion / challenger
+# Champion / challenger: own_model is the champion (INF-1)
 # ---------------------------------------------------------------------------
-def st(z, gain_pct, last4_gain):
-    return {"season": {"z": z, "gain_pct": gain_pct, "gain": gain_pct / 100}, "last4": {"gain": last4_gain}}
+import own_model as OM  # noqa: E402
+import protocol as P  # noqa: E402
+
+# A small own_model for synthetic rows: two plain inputs, one NEEDS input (an expert rank),
+# a column that is always 0, and an input only a challenger adds.
+SMALL = {"RB": ["vol", "recent", "ecr_wk_l", "depth1"], "QB": ["recent", "implied"]}
 
 
-OK = {"adopt": True, "reasons": []}
+def syn_rows(seed=3, seasons=(2024, 2025, 2026), weeks=range(2, 11), per=40, pos="RB"):
+    rnd = random.Random(seed)
+    out = []
+    for s in seasons:
+        for w in weeks:
+            for i in range(per):
+                vol = rnd.uniform(2, 18)
+                rec = vol + rnd.gauss(0, 3)
+                ecr = rnd.uniform(0, 4)
+                extra = rnd.gauss(0, 1)
+                actual = max(0.0, 0.7 * vol + 0.2 * rec - 0.8 * ecr + 1.5 * extra + rnd.gauss(0, 4))
+                out.append({"season": s, "week": w, "pos": pos, "team": f"T{i % 16}", "sleeper_id": f"{pos}{i}",
+                            "played": rnd.random() > 0.05, "actual": round(actual, 2), "vol": vol, "recent": rec,
+                            "ecr_wk_l": None if i % 7 == 0 else ecr, "depth1": 0.0, "implied": 21 + rnd.gauss(0, 3),
+                            "tgt_slope": extra, "sleeper": vol + 1.0})
+    return out
 
 
-def ev(*ids, verdict=OK):
-    return {i: verdict for i in ids}
+def comp(gain, se, mae=5.0, n=400):
+    return {"gain": gain, "se": se, "z": gain / se if se else (0.0 if gain == 0 else None),
+            "mae_a": mae, "mae_b": mae - gain, "n": n, "pct": gain / mae}
+
+
+def evidence(gain=0.05, se=0.015, cur=None, subset=None, key="k1", control=True):
+    seasons = {y: comp(gain, se) for y in P.ADOPT_SEASONS}
+    if cur is not None:
+        seasons[P.CURRENT] = cur
+    return {"model_key": key, "control": {"WR": control},
+            "comparisons": {"WR|+form": {"seasons": seasons, "subset": subset}}}
+
+
+class Engine(unittest.TestCase):
+    """The weekly loop's fit is own_model.fit: same weights, standardisation, ridge and offsets."""
+
+    def setUp(self):
+        self.rows = syn_rows()
+        p = mock.patch.dict(OM.FEATURES, SMALL)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def engine(self, week=8, rows=None):
+        rows = rows if rows is not None else self.rows
+        e = CH.Engine(2026, 2026, {"RB": SMALL["RB"] + ["tgt_slope"]})
+        e.add([r for r in rows if r["season"] < 2026 or r["week"] < week])
+        return e
+
+    def test_fit_matches_own_model(self):
+        train = [r for r in self.rows if r["season"] < 2026 or r["week"] < 8]
+        e = self.engine()
+        for names in (SMALL["RB"], ["vol", "recent", "depth1"], ["vol", "recent", "ecr_wk_l", "depth1", "tgt_slope"]):
+            need = [n for n in names if n in OM.NEEDS]
+            rows = [OM.clean_row(r) for r in train if all(r.get(n) is not None for n in need)]
+            want = OM.fit(rows, "RB", 2026, names)
+            got = e.fit("RB", names, 8)
+            self.assertEqual(want["n"], got["n"])
+            for k in ("mu", "sd", "beta"):
+                for a, b in zip(want[k], got[k]):
+                    self.assertAlmostEqual(a, b, places=8, msg=(names, k))
+            self.assertEqual(set(want["offsets"]), set(got["offsets"]))
+            for b in want["offsets"]:
+                self.assertAlmostEqual(want["offsets"][b], got["offsets"][b], places=8)
+
+    def test_champion_predicts_as_own_models(self):
+        train = [r for r in self.rows if r["season"] < 2026 or r["week"] < 8]
+        om = OM.OwnModels(train, 2026)
+        v = CH.Variant(self.engine(), 8, {"RB": SMALL["RB"]})
+        test = [r for r in self.rows if r["season"] == 2026 and r["week"] == 8]
+        self.assertTrue(any(r["ecr_wk_l"] is None for r in test))   # rows without the NEEDS input too
+        for r in test:
+            self.assertAlmostEqual(om.predict(r)[0], v.predict(r), places=8)
+
+    def test_settings_change_the_fit(self):
+        e = self.engine()
+        base = e.fit("RB", SMALL["RB"], 8)
+        self.assertNotEqual(base["beta"], e.fit("RB", SMALL["RB"], 8, ridge=2.0)["beta"])
+        self.assertEqual(e.fit("RB", SMALL["RB"], 8, calib=False)["offsets"], {})
+        self.assertTrue(base["offsets"])
+
+    def test_point_in_time(self):
+        """A week's fit never reads that week or later: changing later points changes nothing."""
+        e = self.engine(week=11)
+        a = e.fit("RB", SMALL["RB"], 6)
+        rows = [dict(r, actual=r["actual"] + (50 if r["season"] == 2026 and r["week"] >= 6 else 0)) for r in self.rows]
+        b = self.engine(week=11, rows=rows).fit("RB", SMALL["RB"], 6)
+        self.assertEqual(a["beta"], b["beta"])
+        self.assertEqual(a["offsets"], b["offsets"])
+
+
+class Registry(unittest.TestCase):
+    def test_champion_is_own_model_and_each_challenger_one_change(self):
+        reg = CH.registry({p: True for p in OM.POSITIONS})
+        self.assertEqual(set(reg), {p for p in OM.POSITIONS if OM.FEATURES.get(p)})
+        for pos, info in reg.items():
+            self.assertEqual(info["champion"], "own_model")
+            base = OM.FEATURES[pos]
+            ids = [c["id"] for c in info["challengers"]]
+            self.assertEqual(len(ids), len(set(ids)))
+            ctl = next(c for c in info["challengers"] if c["id"] == "control")
+            self.assertEqual((ctl["names"], ctl["ridge"], ctl["calib"]), (base, 1.0, True))
+            for c in info["challengers"]:
+                self.assertFalse([n for n in c["names"] if OM.is_sleeper_field(n)], c["id"])
+                self.assertNotIn("design", c)                 # never a matrix design
+                added, dropped = set(c["names"]) - set(base), set(base) - set(c["names"])
+                setting = (c["ridge"], c["calib"]) != (1.0, True)
+                if c["kind"] == "add":
+                    self.assertTrue(added and not dropped and not setting, c["id"])
+                elif c["kind"] == "drop":
+                    self.assertTrue(dropped and not added and not setting, c["id"])
+                elif c["kind"] == "setting":
+                    self.assertTrue(setting != bool(added or dropped), c["id"])   # one or the other
+        self.assertIn("-expert_weekly", [c["id"] for c in reg["RB"]["challengers"]])
+        self.assertIn("+form", [c["id"] for c in reg["WR"]["challengers"]])
+
+    def test_matrix_registry_is_benchmark_only(self):
+        self.assertIn("all+form", [c["design"] for c in CH.matrix_registry({"WR": "all"})["WR"]["challengers"]])
+
+    @unittest.skipUnless(HAVE_NUMPY, "arch_eval is offline research (numpy)")
+    def test_arch_eval_registry_has_designs(self):
+        import arch_eval
+        choice = {p: "all" for p in CH.POSITIONS}
+        reg = arch_eval.design_registry(choice)
+        self.assertTrue(all("design" in c for r in reg.values() for c in r["challengers"]))
+        self.assertIn("all+form", arch_eval.designs_of(reg, choice))
+
+
+def recs(n_weeks=8, edge=0.85, control_off=0.0, seed=9):
+    rnd = random.Random(seed)
+    out = []
+    for w in range(2, 2 + n_weeks):
+        for g in range(14):
+            for i in range(4):
+                actual = rnd.uniform(2, 25)
+                champ = actual + rnd.gauss(0, 5)
+                out.append({"week": w, "pos": "WR", "actual": actual, "champion": champ, "sleeper_id": f"p{g}{i}",
+                            "cluster": f"{w}-{g}", "bench": actual + rnd.gauss(0, 5),
+                            "pred": {"+form": actual + (champ - actual) * edge, "control": champ + control_off}})
+    return out
+
+
+REG = {"WR": {"champion": "own_model", "served": True,
+              "challengers": [{"id": "control", "kind": "control", "group": None, "change": "none", "sound": None},
+                              {"id": "+form", "kind": "add", "group": "form", "change": "add form_ratio",
+                               "sound": None}]}}
 
 
 class Rule(unittest.TestCase):
-    def test_promotes_only_when_every_condition_holds(self):
-        best, v = CH.decide({"a": st(2.5, 1.0, 0.1)}, graded_weeks=6, evidence=ev("a"))
-        self.assertEqual(best, "a")
-        for stats, weeks in ((st(2.5, 1.0, 0.1), 3),      # too few weeks
-                             (st(1.9, 1.0, 0.1), 6),      # not 2 SE
-                             (st(2.5, 0.3, 0.1), 6),      # too small to matter
-                             (st(2.5, 1.0, -0.01), 6)):   # behind over the last 4 weeks
-            self.assertIsNone(CH.decide({"a": stats}, weeks, evidence=ev("a"))[0])
+    def test_control_must_score_exactly_zero(self):
+        rows = recs()
+        self.assertTrue(CH.control_ok(rows))
+        self.assertFalse(CH.control_ok(recs(control_off=1e-9)))
+        self.assertFalse(CH.control_ok([dict(r, pred={"+form": 1.0}) for r in rows]))   # control missing a row
+        self.assertIsNone(CH.control_ok([]))
+        good = CH.score(rows, REG, 9, evidence(), key="k1")["WR"]
+        self.assertEqual(good["promote"], "+form")
+        broken = CH.score(recs(control_off=0.01), REG, 9, evidence(), key="k1")["WR"]
+        self.assertIsNone(broken["promote"])
+        self.assertIn("control", broken["challengers"][0]["reasons"][0])
 
-    def test_multi_season_evidence_is_required(self):
-        """Season so far isn't enough: the challenger must also clear protocol.adopt
-        rolling-origin over 2021-2026 (select_design.py writes the verdicts)."""
-        good = st(3.0, 1.5, 0.2)
-        best, v = CH.decide({"a": good}, 8)                       # no evidence at all
+    def test_two_se_path_with_this_seasons_weeks(self):
+        best, v = CH.decide({"+form": {"current": comp(0.05, 0.02)}}, True,
+                            {"+form": evidence()["comparisons"]["WR|+form"]})
+        self.assertEqual(best, "+form")
+        self.assertEqual(v[0]["path"], "2-SE")
+        # The evidence passed, but this season's graded weeks say it is worse: not promoted.
+        best, v = CH.decide({"+form": {"current": comp(-0.01, 0.02)}}, True,
+                            {"+form": evidence()["comparisons"]["WR|+form"]})
         self.assertIsNone(best)
-        self.assertIn("no multi-season evidence", v[0]["reasons"][0])
-        fail = {"adopt": False, "reasons": ["wins or ties in 3 of 6 seasons (needs 4)"]}
-        best, v = CH.decide({"a": good}, 8, evidence=ev("a", verdict=fail))
+        self.assertTrue(any("worse on" in r for r in v[0]["reasons"]))
+        # Too noisy pooled: neither path (no stated reason, so the sound path is closed).
+        best, v = CH.decide({"+form": {"current": comp(0.05, 0.05)}}, True,
+                            {"+form": evidence(se=0.1)["comparisons"]["WR|+form"]})
         self.assertIsNone(best)
-        self.assertIn("not confirmed over 2021-2026", v[0]["reasons"][0])
-        self.assertIn("3 of 6", v[0]["reasons"][0])
-        self.assertEqual(CH.decide({"a": good}, 8, evidence=ev("a"))[0], "a")
+        self.assertTrue(any(r.startswith("sound path: closed") for r in v[0]["reasons"]))
 
-    def test_evidence_file_and_keys(self):
+    def test_sound_path_needs_a_reason_and_no_harm(self):
+        ev = {"+form": evidence(gain=0.0, se=0.02, subset={"n": 300, "gain": 0.01, "se": 0.02, "z": 0.5})
+              ["comparisons"]["WR|+form"]}
+        cur = {"+form": {"current": comp(0.0, 0.02)}}
+        self.assertIsNone(CH.decide(cur, True, ev)[0])                                   # no reason
+        best, v = CH.decide(cur, True, ev, {"+form": "models something real"})
+        self.assertEqual((best, v[0]["path"]), ("+form", "sound"))
+        harm = {"+form": {"current": comp(-0.05, 0.02)}}                                 # 2026 z -2.5
+        self.assertIsNone(CH.decide(harm, True, ev, {"+form": "real"})[0])
+        bad_subset = {"+form": dict(ev["+form"], subset={"n": 300, "gain": -0.05, "se": 0.02, "z": -2.5})}
+        self.assertIsNone(CH.decide(cur, True, bad_subset, {"+form": "real"})[0])
+
+    def test_evidence_is_for_this_champion_only(self):
+        e = evidence(key="k1")
+        self.assertIsNotNone(CH.evidence_for(e, "WR", "+form", "k1"))
+        self.assertIsNone(CH.evidence_for(e, "WR", "+form", "k2"))            # own_model changed since
+        self.assertIsNone(CH.evidence_for(evidence(control=False), "WR", "+form", "k1"))
+        self.assertIsNone(CH.score(recs(), REG, 9, evidence(key="old"), key="k1")["WR"]["promote"])
+        self.assertIsNone(CH.score(recs(), REG, 9, {}, key="k1")["WR"]["promote"])
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "protocol.json"
-            self.assertEqual(CH.load_evidence(path), {})            # not run yet: nothing promotes
-            path.write_text(json.dumps({"challengers": {"verdicts": {"WR|all|all+form": OK}}}))
-            e = CH.load_evidence(path)
-        self.assertEqual(CH.evidence_for(e, "WR", "all", "all+form"), OK)
-        self.assertIsNone(CH.evidence_for(e, "WR", "own", "all+form"))   # another champion: no evidence
+            path = Path(d) / "ev.json"
+            self.assertEqual(CH.load_evidence(path), {})
+            CH.save_evidence(e, path)
+            self.assertEqual(CH.load_evidence(path)["model_key"], "k1")
 
-    def test_one_promotion_per_position_highest_z(self):
-        best, _ = CH.decide({"a": st(2.5, 1.0, 0.1), "b": st(3.4, 0.9, 0.2)}, 8, evidence=ev("a", "b"))
+    def test_evidence_stores_no_verdict(self):
+        verdict_keys = {"adopt", "path", "sound", "reasons", "pooled", "wins_or_ties"}
+        entry = CH.evidence_entry({2021: comp(0.05, 0.015)}, None)
+        self.assertEqual(set(entry), set(CH.EVIDENCE_FIELDS))
+        # a file written with a frozen verdict (before 2 Dec 2026): the verdict is never read back
+        stale = evidence()
+        stale["verdicts"] = stale.pop("comparisons")
+        stale["verdicts"]["WR|+form"].update(adopt=True, path="sound", sound="frozen reason")
+        got = CH.evidence_for(stale, "WR", "+form", "k1")
+        self.assertFalse(verdict_keys & set(got))
+        # the committed evidence file: comparisons only
+        ev = CH.load_evidence()
+        for k, e in ((ev.get("comparisons") or ev.get("verdicts")) or {}).items():
+            self.assertFalse(verdict_keys & set(e), k)
+
+    def test_sound_path_closed_while_sound_is_empty(self):
+        # A comparison that would pass the sound path with a reason never takes it while SOUND is
+        # empty: the verdict reads the registry's reasons at read time, not a stored one.
+        ev = evidence(gain=0.0, se=0.02, subset={"n": 300, "gain": 0.01, "se": 0.02, "z": 0.5})
+        e = CH.evidence_for(ev, "WR", "+form", "k1")
+        cur = {"+form": {"current": comp(0.0, 0.02)}}
+        self.assertEqual(CH.decide(cur, True, {"+form": e}, {"+form": "real"})[1][0]["path"], "sound")
+        with mock.patch.dict(CH.SOUND, {}, clear=True):
+            reg = CH.registry()
+            snd = {c["id"]: c["sound"] for c in reg["WR"]["challengers"]}
+            self.assertTrue(all(v is None for v in snd.values()))
+            best, v = CH.decide(cur, True, {"+form": e}, {"+form": snd.get("+form")})
+            self.assertIsNone(best)
+            self.assertIsNone(v[0]["path"])
+            self.assertNotEqual(CH.verdict(e, None, snd.get("+form"), P.CURRENT)["path"], "sound")
+
+    def test_one_promotion_per_position_highest_pooled_z(self):
+        ev = evidence()["comparisons"]["WR|+form"]
+        strong = dict(ev, seasons={y: comp(0.08, 0.015) for y in P.ADOPT_SEASONS})
+        best, _ = CH.decide({"a": {"current": comp(0.05, 0.015)}, "b": {"current": comp(0.08, 0.015)}}, True,
+                            {"a": ev, "b": strong})
         self.assertEqual(best, "b")
 
-    def test_threshold_is_one_constant(self):
-        with mock.patch.object(CH, "SE_THRESHOLD", 1.0):
-            self.assertEqual(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6, evidence=ev("a"))[0], "a")
-        self.assertIsNone(CH.decide({"a": st(1.5, 1.0, 0.1)}, 6, evidence=ev("a"))[0])
+    def test_benchmark_and_published_stay_outside_the_rule(self):
+        rows = recs()
+        a = CH.score(rows, REG, 9, evidence(), key="k1")["WR"]
+        b = CH.score([dict(r, bench=r["actual"] + 0.1) for r in rows], REG, 9, evidence(), key="k1")["WR"]
+        self.assertEqual(a["challengers"], b["challengers"])
+        self.assertEqual(a["promote"], b["promote"])
+        self.assertAlmostEqual(b["benchmark"]["mae_matrix"], 0.1)
+        self.assertLess(b["benchmark"]["champion_gain_pct"], 0)     # the matrix "wins": shown, nothing else
 
-    def test_watch_at_one_se_promotion_at_two(self):
-        """1 SE puts a challenger on watch (shown, no weight); promotion still needs 2 SE."""
+    def test_watch(self):
         self.assertTrue(CH.watch({"z": 1.2, "gain_pct": 0.4}))
         self.assertFalse(CH.watch({"z": 0.9, "gain_pct": 0.4}))
         self.assertFalse(CH.watch({"z": None, "gain_pct": None}))
-        self.assertIsNone(CH.decide({"a": st(1.2, 1.0, 0.1)}, 6, evidence=ev("a"))[0])
-        self.assertEqual((CH.WATCH_SE, CH.SE_THRESHOLD), (1.0, 2.0))
 
-    def records(self, fluke=None, weeks=range(2, 11), seed=9):
-        rnd = random.Random(seed)
-        out = []
-        for w in weeks:
-            for g in range(14):
-                for i in range(4):
-                    actual = rnd.uniform(2, 25)
-                    champ = actual + rnd.gauss(0, 5)
-                    if fluke:  # identical to the champion except one week where it nails everything
-                        chall = actual if w == fluke else champ
-                    else:
-                        chall = actual + (champ - actual) * 0.85
-                    out.append({"week": w, "pos": "WR", "actual": actual, "champion": champ, "source": "recomputed",
-                                "cluster": f"{w}-{g}", "pred": {"x": chall}})
-        return out
-
-    def test_real_gain_is_promoted_a_one_week_fluke_is_not(self):
-        reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form", "kind": "variable",
-                                                          "group": "form"}]}}
-        e = {"WR|all|all+form": OK}
-        real = CH.score(self.records(), reg, 10, evidence=e)
-        self.assertEqual(real["WR"]["promote"], "x")
-        self.assertIsNone(CH.score(self.records(), reg, 10)["WR"]["promote"])   # no multi-season evidence
-        for week in (6, 10):  # a fluke week early (last 4 flat) or inside the last 4
-            fluke = CH.score(self.records(fluke=week), reg, 10, evidence=e)
-            self.assertIsNone(fluke["WR"]["promote"], week)
-        late = next(c for c in CH.score(self.records(fluke=10), reg, 10, evidence=e)["WR"]["challengers"])
-        self.assertIn("the whole gain comes from one week", late["reasons"])
-        early = CH.score(self.records(weeks=range(2, 5)), reg, 4, evidence=e)
-        self.assertIsNone(early["WR"]["promote"])  # 3 graded weeks
-
-    def test_log_is_append_only_and_idempotent(self):
-        reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form", "kind": "variable",
-                                                          "group": "form"}]}}
-        res = CH.score(self.records(), reg, 10, evidence={"WR|all|all+form": OK})
+    def test_log_and_promotions_history(self):
+        res = CH.score(recs(), REG, 9, evidence(), key="k1")
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "log.json"
-            path.write_text(json.dumps([{"season": 2026, "week": 9, "pos": "WR", "decision": "keep"}]))
-            self.assertEqual(CH.append_log(res, 2026, 10, path), 1)
-            self.assertEqual(CH.append_log(res, 2026, 10, path), 0)  # same week again: nothing added
+            path.write_text(json.dumps([{"season": 2026, "week": 8, "pos": "WR", "decision": "keep"}]))
+            self.assertEqual(CH.append_log(res, 2026, 9, path), 1)
+            self.assertEqual(CH.append_log(res, 2026, 9, path), 0)
             log = json.loads(path.read_text())
-            self.assertEqual([e["week"] for e in log], [9, 10])     # history kept, in order
-            self.assertEqual(log[1]["decision"], "promote")
-            self.assertEqual(log[1]["challenger"], "all+form")
+            self.assertEqual([e["week"] for e in log], [8, 9])
+            self.assertEqual((log[1]["decision"], log[1]["challenger"], log[1]["champion"]),
+                             ("promote", "+form", "own_model"))
+            pro = Path(d) / "promotions.json"
+            done = CH.apply_promotions(res, 2026, 9, pro)
+            self.assertEqual([(x["pos"], x["from"], x["to"]) for x in done], [("WR", "own_model", "+form")])
+            self.assertEqual(CH.apply_promotions(res, 2026, 9, pro), [])        # recorded once
+            self.assertEqual(len(json.loads(pro.read_text())), 1)
 
-    def test_registry(self):
-        reg = CH.registry({"QB": "raw_sleeper", "WR": "all+form", "K": "raw_model", "DEF": "raw_model"})
-        qb = [c["design"] for c in reg["QB"]["challengers"]]
-        self.assertIn("raw_sleeper+contender", qb)
-        wr = [c["design"] for c in reg["WR"]["challengers"]]
-        self.assertNotIn("all+form+form", wr)
-        self.assertIn("all+form+trend", wr)
-        self.assertIn("all+form+rookie_late", wr)
-        self.assertIn("raw_model+late_cold", [c["design"] for c in reg["K"]["challengers"]])
-        self.assertIn("raw_model+elim_late", [c["design"] for c in reg["DEF"]["challengers"]])
-        # A raw champion gains a group as Sleeper recalibrated + the group.
-        key, members, names = M.spec("raw_sleeper+contender", "QB")
-        self.assertEqual(names, ["sleeper", "playoff_prob"])
-        self.assertEqual(M.spec("all+form+trend", "WR")[2][-3:], ["tgt_slope", "snap_slope", "rz_slope"])
+
+class Walk(unittest.TestCase):
+    """walk() on a synthetic universe: identical rows, cached records, ledger never inside."""
+
+    def setUp(self):
+        for p in (mock.patch.dict(OM.FEATURES, SMALL, clear=False),
+                  mock.patch.object(CH.M, "load_selection", return_value=({}, {}))):
+            p.start()
+            self.addCleanup(p.stop)
+        self.rows = syn_rows(seasons=(2025, 2026))
+        self.by = {}
+        for r in self.rows:
+            self.by.setdefault((r["season"], r["week"]), []).append(r)
+        self.reg = {"RB": {"champion": "own_model", "served": True, "challengers": [
+            {"id": "control", "kind": "control", "names": SMALL["RB"], "ridge": 1.0, "calib": True, "inputs": [],
+             "sound": None, "group": None, "change": "none"},
+            {"id": "+trend", "kind": "add", "names": SMALL["RB"] + ["tgt_slope"], "ridge": 1.0, "calib": True,
+             "inputs": ["tgt_slope"], "sound": None, "group": "trend", "change": "add tgt_slope"}]}}
+
+    def universe(self, d):
+        from types import SimpleNamespace
+        return SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[], current=2026)
+
+    def fns(self, calls):
+        def rows_fn(U, s, w):
+            calls.append(("week", w))
+            return [dict(r) for r in self.by.get((s, w), [])]
+
+        def train_fn(U, s, w):
+            calls.append(("train", w))
+            return [dict(r) for (y, x), rs in sorted(self.by.items()) if y < s or (y == s and x < w) for r in rs]
+        return rows_fn, train_fn
+
+    def test_records_cached_and_new_week_only(self):
+        calls = []
+        rows_fn, train_fn = self.fns(calls)
+        with tempfile.TemporaryDirectory() as d:
+            U = self.universe(d)
+            a = CH.walk(U, 2026, [4, 5, 6], self.reg, rows_fn=rows_fn, train_fn=train_fn)
+            self.assertEqual(calls.count(("train", 4)), 1)
+            self.assertTrue(a and all(r["pred"]["control"] == r["champion"] for r in a))
+            self.assertTrue(CH.control_ok(a))
+            calls.clear()
+            self.assertEqual(CH.walk(U, 2026, [4, 5, 6], self.reg, rows_fn=rows_fn, train_fn=train_fn), a)
+            self.assertEqual(calls, [])                                     # all cached
+            CH.walk(U, 2026, [4, 5, 6, 7], self.reg, rows_fn=rows_fn, train_fn=train_fn)
+            self.assertEqual(calls, [("train", 7), ("week", 7)])            # only the new week
+        for r in a:   # every record is a graded row, champion and challenger on the same row
+            self.assertTrue(r["actual"] is not None and "+trend" in r["pred"])
+
+    def test_champion_is_recomputed_even_with_a_ledger(self):
+        """The published number is never inside the paired statistic (INF-1)."""
+        rows_fn, train_fn = self.fns([])
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as led:
+            board = {"season": 2026, "week": 5, "generated_at": "2026-10-04T12:00:00Z",
+                     "players": [{"id": r["sleeper_id"], "exp_pts": 99.0, "healthy_pts": 99.0, "p_play": 1.0,
+                                  "kickoff_utc": "2026-10-05T17:00:00Z"} for r in self.by[(2026, 5)]]}
+            ledger.update(board, Path(led))
+            a = CH.walk(self.universe(d), 2026, [5], self.reg, ledger_dir=led, rows_fn=rows_fn, train_fn=train_fn)
+            self.assertTrue(a)
+            self.assertFalse([r for r in a if r["champion"] == 99.0])
+            card = CH.published_scorecard(a, led, 2026)
+            self.assertEqual(card["RB"]["n"], len(a))
+            self.assertGreater(card["RB"]["mae_published"], card["RB"]["mae_champion_recomputed"])
+            self.assertEqual(CH.published_scorecard(a, None, 2026), {"available": False})
+
+    def test_records_key_follows_the_model(self):
+        reg = self.reg
+        k = CH.records_key(reg)
+        with mock.patch.dict(OM.FEATURES, {"RB": SMALL["RB"] + ["tgt_slope"]}):
+            self.assertNotEqual(CH.records_key(reg), k)                     # feature configuration
+        with mock.patch.dict(OM.RIDGE, {"RB": 3.0}):
+            self.assertNotEqual(CH.records_key(reg), k)
+        with tempfile.TemporaryDirectory() as d:
+            sw = Path(d) / "own_switch.json"
+            sw.write_text(json.dumps({"positions": {"RB": False}}))
+            with mock.patch.object(OM, "SWITCH", sw):
+                k2 = CH.records_key(reg)
+                self.assertNotEqual(k2, k)                                  # data/own_switch.json
+                sw.write_text(json.dumps({"positions": {"RB": True}}))
+                self.assertNotEqual(CH.records_key(reg), k2)
+            src = Path(d) / "own_model.py"
+            src.write_bytes(Path(OM.__file__).read_bytes() + b"\n# changed\n")
+            with mock.patch.object(OM, "__file__", str(src)):
+                self.assertNotEqual(CH.records_key(reg), k)                 # scripts/own_model.py
+        self.assertEqual(CH.records_key(reg), k)
+
+    def test_run_output_keeps_the_wraps_interface(self):
+        rows_fn, train_fn = self.fns([])
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(CH, "registry", return_value=self.reg), \
+                mock.patch.object(CH, "load_evidence", return_value={}):
+            res = CH.run(self.universe(d), 2026, 6, log=False, rows_fn=rows_fn, train_fn=train_fn)
+        for k in ("rule", "champions", "promotions", "table", "benchmark", "published", "control_ok",
+                  "champion_error", "graded_weeks"):
+            self.assertIn(k, res)
+        self.assertEqual(res["champions"], {"RB": "own_model"})
+        self.assertEqual(res["promotions"], [])
+        row = res["table"][0]
+        for k in ("pos", "challenger", "gain_pct", "se_pct", "z", "last4_gain_pct", "eligible", "watch", "reasons"):
+            self.assertIn(k, row)
+        self.assertIn("no 2021-26 evidence", row["reasons"][0])
+
+
+class SelectDesign(unittest.TestCase):
+    """MX-8: the design in use is compared through the adoption rule, and the history is kept."""
+
+    def setUp(self):
+        import select_design
+        self.SD = select_design
+
+    def test_a_promoted_design_is_replaced_only_through_the_rule(self):
+        fail = {"adopt": False, "reasons": ["pooled gain not above 2 SE"]}
+        ok = {"adopt": True, "reasons": []}
+        seen = []
+
+        def vf(p, prev, new):
+            seen.append((p, prev, new))
+            return fail if p == "WR" else ok
+        choice, adoption = self.SD.live_choice({"WR": "all", "TE": "own", "QB": "all"},
+                                               {"WR": "all+form", "TE": "split", "QB": "all"}, vf)
+        self.assertEqual(choice, {"WR": "all+form", "TE": "own", "QB": "all"})
+        self.assertIn(("WR", "all+form", "all"), seen)                   # compared, not skipped
+        self.assertEqual(set(adoption), {"WR", "TE"})
+        self.assertFalse(adoption["WR"]["adopt"])
+        choice, adoption = self.SD.live_choice({"WR": "all"}, {"WR": "gone+x"}, lambda *a: None)
+        self.assertEqual(choice, {"WR": "all"})
+        self.assertIn("can't be scored", adoption["WR"]["reasons"][0])
+
+    def test_promotions_are_carried_forward(self):
+        old = {"promotions": [{"season": 2026, "week": 8, "pos": "WR", "from": "all", "to": "all+form"}]}
+        adoption = {"WR": {"from": "all+form", "to": "all", "adopt": False, "reasons": ["x"]},
+                    "TE": {"from": "split", "to": "own", "adopt": True, "reasons": []}}
+        hist = self.SD.carry_promotions(old, adoption, "2026-12-01")
+        self.assertEqual(hist[0], old["promotions"][0])
+        self.assertEqual([(h["pos"], h["from"], h["to"]) for h in hist[1:]], [("TE", "split", "own")])
+        self.assertEqual(self.SD.carry_promotions({}, {}, "d"), [])
+
+
+class Graded(unittest.TestCase):
+    def test_graded_rows(self):
+        base = {"pos": "WR", "played": True, "actual": 4.0, "vol": 3.5, "recent": 1.0, "sleeper": None}
+        self.assertTrue(CH.graded(base))
+        self.assertFalse(CH.graded(dict(base, played=False)))
+        self.assertFalse(CH.graded(dict(base, actual=None)))
+        self.assertFalse(CH.graded(dict(base, vol=2.0)))
+        self.assertTrue(CH.graded(dict(base, vol=None, recent=float("nan"), sleeper=3.0)))
 
 
 class Ledger(unittest.TestCase):
@@ -305,44 +614,6 @@ class Ledger(unittest.TestCase):
             # Published 7.5 vs recomputed 12.0 for p1 in week 5: the bias moves accordingly.
             self.assertGreater(card["overall"]["bias"], no["overall"]["bias"])
 
-
-class RecordCache(unittest.TestCase):
-    def test_graded_weeks_are_fitted_once(self):
-        """A finished week's records are cached: a second run fits nothing, and a
-        new week fits only that week. Changing a design changes the key."""
-        from types import SimpleNamespace
-        fits = []
-
-        class FakeModels:
-            def __init__(self, train, season, helped):
-                fits.append(len(train))
-
-            def predict(self, r, design):
-                return (r["actual"] + (1.0 if design == "all" else 0.5), [], 0.0)
-
-        def rows(U, season, w):
-            return [{"pos": "WR", "played": True, "actual": 10.0 + w, "sleeper": 9.0, "team": "AAA",
-                     "sleeper_id": f"p{w}"}]
-
-        reg = {"WR": {"champion": "all", "challengers": [{"id": "x", "design": "all+form"}]}}
-        with tempfile.TemporaryDirectory() as d:
-            U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[])
-            with mock.patch.object(CH.M, "training_rows", side_effect=lambda *a: []), \
-                    mock.patch.object(CH.M, "cached_rows", side_effect=rows), \
-                    mock.patch.object(CH.M, "Models", FakeModels), \
-                    mock.patch.object(CH, "game_keys", return_value={}):
-                a = CH.walk(U, 2026, [2, 3, 4], reg, {})
-                self.assertEqual(len(fits), 3)
-                b = CH.walk(U, 2026, [2, 3, 4], reg, {})
-                self.assertEqual(len(fits), 3)                 # all cached
-                self.assertEqual(a, b)
-                CH.walk(U, 2026, [2, 3, 4, 5], reg, {})
-                self.assertEqual(len(fits), 4)                 # only the new week
-                self.assertEqual(fits[-1], 3)                  # trained on weeks 2-4
-                reg2 = {"WR": {"champion": "all", "challengers": [{"id": "y", "design": "all+trend"}]}}
-                CH.walk(U, 2026, [2, 3], reg2, {})
-                self.assertEqual(len(fits), 6)                 # new registry: refitted
-        self.assertNotEqual(CH.records_key(reg, {}), CH.records_key(reg2, {}))
 
 
 if __name__ == "__main__":

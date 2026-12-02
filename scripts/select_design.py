@@ -14,8 +14,15 @@ benchmark but never chosen.
 
     python scripts/select_factors.py && python scripts/select_design.py   # ~15 minutes, numpy
 Writes reports/design_selection.json (matrix.load_selection reads "choice"
-and "helped") and the "designs" and "challengers" sections of reports/protocol.json
-(the multi-season evidence challengers.py needs before any promotion).
+and "helped") and the "designs" section of reports/protocol.json. The matrix is a
+benchmark (owner's rule: the page runs on scripts/own_model.py); the weekly
+champion/challenger loop grades own_model (scripts/challengers.py).
+
+The design in use (the previous champion, which may be a "+group" design the old
+challenger loop promoted) is walked like every candidate and replaced only through
+protocol.adopt (`live_choice`). Every replacement is appended to the selection
+file's "promotions" history, which is carried forward on each rewrite
+(`carry_promotions`).
 """
 from __future__ import annotations
 
@@ -25,15 +32,18 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import calibrate as C  # noqa: E402
 import matrix as M  # noqa: E402
 import protocol as P  # noqa: E402
-import select_factors as SF  # noqa: E402
 from sources import ROOT  # noqa: E402
+
+try:   # the walk is offline analysis (numpy); live_choice and carry_promotions are stdlib
+    import numpy as np
+    import calibrate as C  # noqa: E402
+    import select_factors as SF  # noqa: E402
+except ImportError:
+    np = C = SF = None
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 SLEEPER_ONLY = P.SLEEPER_ONLY
@@ -87,7 +97,7 @@ def score_protocol(D, pred, bench, mask, label_b="protocol") -> dict:
     return out
 
 
-def build(D, fsel: dict, previous: dict, challengers: bool = True, log=print) -> dict:
+def build(D, fsel: dict, previous: dict, log=print) -> dict:
     t = time.time()
     fixed = [d for d in M.DESIGNS if d != "helped"]
     preds = C.walk_seasons(D, {d: C.design_fn(d) for d in fixed}, SEASONS)
@@ -129,17 +139,24 @@ def build(D, fsel: dict, previous: dict, challengers: bool = True, log=print) ->
               "last_season_only_vs_sleeper": score_protocol(D, old, sleeper, mask)}
 
     # Live: chosen on 2021-2025; a change from the design in use must clear the adoption rule.
+    # The design in use is walked too, even a "+group" design the old challenger loop promoted
+    # (MX-8): it is compared through the adoption rule, never replaced unseen.
     live = rc[P.CURRENT]
-    choice, adoption = {}, {}
-    for p in POSITIONS:
-        new, prev = live[p]["choice"], previous.get(p)
-        if prev is None or prev == new or prev not in preds:
-            choice[p] = new
-            continue
-        per = {s: d for s, d in tab[p]["beats"][(prev, new)].items() if s in TARGETS}
-        verdict = P.adopt(per)
-        adoption[p] = {"from": prev, "to": new, **verdict}
-        choice[p] = new if verdict["adopt"] else prev
+    extra = sorted({d for d in previous.values() if d and d not in preds})
+    for d in extra:
+        try:
+            preds[d] = C.walk_seasons(D, {d: C.design_fn(d)}, SEASONS)[d]
+        except Exception as e:  # noqa: BLE001  (an unknown design: live_choice says so)
+            log(f"previous design {d} can't be walked: {type(e).__name__}: {e}")
+    walked = [d for d in extra if d in preds]
+    prev_tab = C.design_tables(D, preds, SEASONS, list(M.DESIGNS) + walked) if walked else tab
+
+    def verdict_fn(p, prev, new):
+        if prev not in preds:
+            return None
+        return P.adopt({s: d for s, d in prev_tab[p]["beats"][(prev, new)].items() if s in TARGETS})
+
+    choice, adoption = live_choice({p: live[p]["choice"] for p in POSITIONS}, previous, verdict_fn)
     log(f"live: selected {({p: live[p]['choice'] for p in POSITIONS})}, in use {choice}")
 
     # 2026, untouched by its own selection: the board's accuracy note.
@@ -150,7 +167,8 @@ def build(D, fsel: dict, previous: dict, challengers: bool = True, log=print) ->
             continue
         for d in M.DESIGNS:
             confirm.setdefault(d, {})[p] = {"n": int(m.sum()), "mae": _r(np.abs(preds[d][m] - D.actual[m]).mean(), 3)}
-        confirm.setdefault("chosen", {})[p] = confirm[choice[p]][p]
+        confirm.setdefault("chosen", {})[p] = (confirm.get(choice[p]) or {}).get(p) or {
+            "n": int(m.sum()), "mae": _r(np.abs(preds[choice[p]][m] - D.actual[m]).mean(), 3)}
         confirm.setdefault("sleeper", {})[p] = confirm["raw_sleeper"][p]
         confirm.setdefault("old", {})[p] = confirm["raw_model"][p]
 
@@ -184,50 +202,63 @@ def build(D, fsel: dict, previous: dict, challengers: bool = True, log=print) ->
         "seasons": table(tab),
         "scores": scores,
     }
-    if challengers:
-        out["challengers"] = challenger_evidence(D, choice, roll, log)
     log(f"done ({time.time() - t:.0f}s)")
     return out
 
 
-def challenger_evidence(D, choice: dict, roll: dict, log=print) -> dict:
-    """Every challenger of the live champions, scored rolling-origin on 2021-2026
-    against its champion (protocol.adopt). challengers.py promotes only what passes."""
-    import challengers as CH
-    reg = CH.registry(choice)
-    designs = sorted({c["design"] for r in reg.values() for c in r["challengers"]} | set(choice.values()))
-    preds = C.walk_seasons(D, lambda s: {d: C.design_fn(d, roll.get(s, {})) for d in designs}, TARGETS)
-    verdicts = {}
-    for p, r in reg.items():
-        champ = preds[r["champion"]]
-        for c in r["challengers"]:
-            m = D.graded & (D.pos == p) & ~np.isnan(champ) & ~np.isnan(preds[c["design"]])
-            per = C.by_season(D, champ, preds[c["design"]], m, TARGETS)
-            v = P.adopt({Y: d for Y, d in per.items() if d.get("n")})
-            verdicts[f"{p}|{r['champion']}|{c['design']}"] = v
-            log(f"challenger {p} {c['design']} vs {r['champion']}: pooled {v['pooled']['gain']} "
-                f"± {v['pooled']['se']} ({v['wins_or_ties']}/6) -> {'ADOPT' if v['adopt'] else 'no'}")
-    return {"choice": choice, "seasons": TARGETS, "verdicts": verdicts}
+# ---------------------------------------------------------------------------
+# The design in use and its history (stdlib: tests run without numpy)
+# ---------------------------------------------------------------------------
+def live_choice(selected: dict, previous: dict, verdict_fn) -> tuple[dict, dict]:
+    """(design in use per position, adoption record per position that changed or was asked to).
+    `selected`: the rolling choice for the current season; `previous`: the design in use;
+    verdict_fn(pos, prev, new) -> protocol.adopt verdict of prev -> new, or None when the design in
+    use can't be scored (it no longer exists). A change replaces the design in use only through
+    the adoption rule; a design in use that can't be scored is replaced, and the record says why."""
+    choice, adoption = {}, {}
+    for p, new in selected.items():
+        prev = previous.get(p)
+        if prev is None or prev == new:
+            choice[p] = new
+            continue
+        v = verdict_fn(p, prev, new)
+        if v is None:
+            adoption[p] = {"from": prev, "to": new, "adopt": True,
+                           "reasons": [f"the design in use ({prev}) can't be scored any more"]}
+            choice[p] = new
+            continue
+        adoption[p] = {"from": prev, "to": new, **v}
+        choice[p] = new if v["adopt"] else prev
+    return choice, adoption
+
+
+def carry_promotions(old_sel: dict, adoption: dict, when: str) -> list[dict]:
+    """The selection file's promotion history, carried forward (MX-8): everything already recorded
+    (the challenger loop's and earlier runs'), plus each replacement this run adopted."""
+    hist = list((old_sel or {}).get("promotions") or [])
+    for p, a in sorted(adoption.items()):
+        if a.get("adopt") and a.get("from") != a.get("to"):
+            hist.append({"date": when, "pos": p, "from": a["from"], "to": a["to"], "by": "select_design.py",
+                         "rule": "protocol.adopt over 2021-2026", "reasons": a.get("reasons") or []})
+    return hist
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-challengers", action="store_true")
-    a = ap.parse_args()
+    ap.parse_args()
     t = time.time()
     D = C.Data(C.load_rows(), C.opponents())
     print(f"{D.n} rows ({time.time() - t:.0f}s)", flush=True)
     fsel = SF.load()
+    old_sel = json.loads(M.SELECTION.read_text()) if M.SELECTION.exists() else {}
     previous, _ = M.load_selection()
     previous = {p: previous[p] for p in POSITIONS if p in previous}
-    out = build(D, fsel, previous, challengers=not a.no_challengers, log=lambda m: print(m, flush=True))
-    ch = out.pop("challengers", None)
+    out = build(D, fsel, previous, log=lambda m: print(m, flush=True))
     sel = {k: v for k, v in out.items() if k not in ("scores",)}
+    sel["promotions"] = carry_promotions(old_sel, out["adoption"], time.strftime("%Y-%m-%d"))
     M.SELECTION.write_text(json.dumps(sel, indent=1, default=str))
     save_section("designs", {k: out[k] for k in ("protocol", "pooling", "choice", "selected", "previous", "adoption",
                                                  "rolling", "rolling_policy", "last_season_only", "scores")})
-    if ch is not None:
-        save_section("challengers", ch)
     for p in POSITIONS:
         sc = out["scores"]["protocol_vs_sleeper"][p]
         print(f"{p}: in use {out['choice'][p]} (selected {out['selected'][p]}, was {previous.get(p)}) | vs Sleeper "

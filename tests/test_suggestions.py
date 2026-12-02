@@ -301,12 +301,24 @@ class Waivers(unittest.TestCase):
                                         "K and DEF hold: Bates, Browns.")
         self.held(out[0])
 
+    def test_no_drop_no_stream_suggestion(self):
+        """A stream with nobody to drop is never suggested: a move that can't be made (fault seen on two
+        boards, 1 Dec 2026: "Stream Eagles at DEF" with no drop and no bid, outside the plan)."""
+        b = board()
+        b["waivers"]["defense"] = {"advice": [{"kind": "stream", "player_id": "X1", "text": "Stream Some Team this week"}],
+                                   "stream": [{"player_id": "X1", "name": "Some Team"}]}
+        out = SG.suggestions(b)["waivers"]
+        self.assertNotIn("def_stream", [x["kind"] for x in out])
+        self.assertFalse(any("Stream" in t for t in texts(out)))
+
     def test_never_nothing_to_claim_beside_a_stream(self):
         """A stream or switch the page advises outside the plan: the "nothing" line is about RB/WR/TE
         alone and names only the position that holds (either position, either move)."""
         for key, lab, other, kind in (("defense", "DEF", "K holds: Bates", "stream"), ("kicker", "K", "DEF holds: Browns", "pivot")):
             b = board()
-            b["waivers"][key] = {"advice": [{"kind": kind, "player_id": "X1", "text": "Stream Some Team this week: 10.0 vs 8.5 projected"}],
+            # a stream comes with the drop the plan named for it (waivers.kdef_advice_from_plan)
+            b["waivers"][key] = {"advice": [{"kind": kind, "player_id": "X1", "text": "Stream Some Team this week: 10.0 vs 8.5 projected",
+                                             **({"drop": "Spare"} if kind == "stream" else {})}],
                                  kind: [{"player_id": "X1", "name": "Some Team"}]}
             out = SG.suggestions(b)["waivers"]
             self.assertIn(f"{lab.lower()}_{kind}", [x["kind"] for x in out])
