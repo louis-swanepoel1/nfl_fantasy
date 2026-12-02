@@ -7,6 +7,8 @@ each lineup position (not on bye, not out long term: IR, PUP, NFI, suspended, th
 COVID list, not on the active roster or did not report (status.is_long_term), and
 not Out or Doubtful in the current week) against the slots the league's lineup
 needs, flex included, and names the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
+Each named player carries his id and team, so the schedule view (scripts/sched_view.py) can add that
+week's opponent and its rank against his position.
 
 A later week reads the player's card (Dec 2026): his rest of season carries the chance he is back by
 each week (ros.p_back, set once by waivers.priced_ros: returns.py's curve, else the curve by
@@ -124,7 +126,8 @@ def coming_block(board: dict) -> dict | None:
             why = _unavailable(players.get(r.get("player_id"), {}), w, now, bool(cell.get("bye")))
             if why:
                 if r.get("starter"):
-                    missing.append({"name": r["name"], "pos": r["pos"], "why": why})
+                    missing.append({"name": r["name"], "pos": r["pos"], "why": why,
+                                    "player_id": r.get("player_id"), "team": r.get("team")})
             else:
                 avail[r["pos"]].append(r["name"])
         positions = []
@@ -156,6 +159,7 @@ def coming_block(board: dict) -> dict | None:
         out_weeks.append({"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
                           "missing": missing, "short": bool(short), "text": text})
     playoffs = [{"name": r["name"], "pos": r["pos"], "starter": bool(r.get("starter")),
+                 "player_id": r.get("player_id"), "team": r.get("team"),
                  "opps": [{"week": c["week"], "opp": None if c.get("bye") else c.get("opp")}
                           for c in r.get("cells") or [] if c.get("week") in PLAYOFF_WEEKS]}
                 for r in rows]

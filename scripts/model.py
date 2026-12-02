@@ -1674,6 +1674,15 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["suggestions"] = suggestions.suggestions(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
+    # The schedule, shown (scripts/sched_view.py): each later week's opponent and its rank against
+    # the player's position. One table a build, on the shared Ctx; display only, added last so no
+    # number, plan or suggestion above can read it.
+    try:
+        import sched_view
+        board["sched"] = shared(ctx, "sched", lambda: sched_view.table(ctx))
+        sched_view.annotate(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Schedule view unavailable ({type(e).__name__}: {e})")
     return board
 
 
