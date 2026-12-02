@@ -50,11 +50,11 @@ def week_absence(p: dict, week: int) -> str | None:
         return None
     if v is None or v >= P_BACK_AVAILABLE:
         return None
+    if v <= SURE_OUT:
+        return "out"                     # certain, whatever the reason he is out
     hurt = hurt_reason(p, week, v)
     if hurt:
         return hurt
-    if v <= SURE_OUT:
-        return "out"
     from model import back_by
     return f"Out: {back_by(v, week)}"
 
@@ -110,18 +110,21 @@ def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:
 
 
 def _doubt_now(p: dict, week: int, why: str) -> str | None:
-    """This week: why a player listed Out or Doubtful who still has a chance of playing (p_play) is
-    in doubt, or None when that chance is ~0 (a certain absence)."""
-    try:
-        c = float(p.get("p_play"))
-    except (TypeError, ValueError):
-        return None
-    if c <= SURE_OUT:
+    """This week: why a player listed Out or Doubtful is in doubt, or None when he is missing. The
+    one rule This week's lineup uses (model.hurt_pending, behind model._available): only a player
+    hurt in his last game and not ruled on yet, with a chance above 0, is in doubt; a plain Out or
+    Doubtful stays missing, as This week leaves him out."""
+    from model import hurt_pending, to_play
+    if not hurt_pending(p):
         return None
     if is_chance(why):
         return why
-    from model import to_play
-    return f"{why[:1].upper() + why[1:]}: {to_play(c, week)}"
+    return f"{why[:1].upper() + why[1:]}: {to_play(float(p.get('p_play')), week)}"
+
+
+def _chance(why: str) -> str:
+    """The chance in a reason: "Hurt in Week 12 (knee): 46% to play Week 13" -> "46% to play Week 13"."""
+    return why.rsplit(": ", 1)[-1]
 
 
 def classify(p: dict, week: int, now: int, bye: bool) -> tuple[str | None, str | None]:
@@ -203,7 +206,13 @@ def coming_block(board: dict) -> dict | None:
         if missing:
             text += ": " + ", ".join(f"{m['name']} ({m['why']})" for m in missing)
         if doubt:
-            text += "; in doubt: " + ", ".join(f"{m['name']} ({m['why']})" for m in doubt)
+            # Its own sentence, with his position: a need line is about its own position (review,
+            # 2 Dec: "Need 1 DEF: Jets (bye); in doubt: Watson" read as if Watson were the DEF).
+            from future import shorts
+            from model import say_cap
+            text = say_cap(text + ".", "In doubt: " + ", ".join(
+                f"{n} ({m['pos']}, {_chance(m['why'])})" for n, m in zip(shorts([m["name"] for m in doubt]), doubt)),
+                stop=False)
         out_weeks.append({"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
                           "missing": missing, "doubt": doubt, "short": bool(short), "text": text})
     def rank_of(r: dict, week) -> dict:

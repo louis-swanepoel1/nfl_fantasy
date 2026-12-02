@@ -437,7 +437,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertNotEqual(qbs["state"], "short")
         self.assertNotIn(f"{me['name']} ({why})", [f"{m['name']} ({m['why']})" for m in coming13["missing"]])
         if qb["id"] == "11":
-            self.assertIn(f"in doubt: {me['name']} ({why})", coming13["text"])
+            self.assertIn(f"In doubt: {F.short(me['name'])} (QB, {round(100 * p13)}% to play Week 13)", coming13["text"])
         else:
             self.assertNotIn(why, coming13["text"])
 
@@ -486,7 +486,10 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         one = next(q for q in f13["lineup"] + f13["bench"] if q["id"] == "1")
         self.assertEqual(one["doubt"], why)
         # Named in Coming weeks exactly when that week's lineup starts him, and never as a need.
-        self.assertEqual(f"{by['1']['name']} ({why})" in c13["text"], any(l["id"] == "1" for l in f13["lineup"]))
+        named = f"{F.short(by['1']['name'])} ({by['1']['pos']}, {round(100 * by['1']['ros']['p_back'][13])}% to play Week 13)"
+        self.assertEqual(named in c13["text"], any(l["id"] == "1" for l in f13["lineup"]))
+        self.assertEqual([m["why"] for m in c13["doubt"] if m["name"] == by["1"]["name"]],
+                         [why] if any(l["id"] == "1" for l in f13["lineup"]) else [])
         self.assertNotIn(by["1"]["name"], [m["name"] for m in c13["missing"]])
 
     def test_json_round_trip_gives_the_same_answers(self):

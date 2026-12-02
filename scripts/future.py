@@ -179,17 +179,11 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
-            # "Can't play" only of a certainty (a bye, IR, ruled out). A reason that states a chance
-            # (coming.is_chance: "24% back by Week 14", hurt in his last game) is likelier out
-            # than in: that is why he doesn't count, and the words shouldn't say more.
+            # Only a certainty (a bye, IR, ruled out) leaves a slot empty: a chance competes on its
+            # priced number (split_reason), so whoever is named here can't play.
             def who(reasons: bool) -> str:
-                named = [(n + (' (' + q['out'] + ')' if reasons else ''), is_chance(q["out"]))
-                         for n, q in zip(shorts([q['name'] for q in gone]), gone)]
-                sure, maybe = [x for x, c in named if not c], [x for x, c in named if c]
-                return "; ".join(x for x in (
-                    f"{_and(sure)} can't play" if sure else "",
-                    f"{_and(maybe)} {'is' if len(maybe) == 1 else 'are'} likelier out than in" if maybe else "") if x) \
-                    or "Nobody on your roster can play it"
+                named = [n + (' (' + q['out'] + ')' if reasons else '') for n, q in zip(shorts([q['name'] for q in gone]), gone)]
+                return f"{_and(named)} can't play" if named else "Nobody on your roster can play it"
             # Over the cap, the free agent's clause shortens and goes first (the line already says
             # "claim him"), then the reasons in brackets; who is missing always stays.
             claim = (f"; {fa['name']} would start for you that week", f"; {short(fa['name'])} would start that week") \

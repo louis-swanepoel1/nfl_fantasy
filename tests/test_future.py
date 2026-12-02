@@ -264,7 +264,7 @@ def doubt_board(te1=None, te2=None, bye14=False):
 def hurt(p13=0.46, value=12.0, p_play=0.46, status="Out"):
     """A TE in doubt: this week p_play, Week 13 back by p13, later weeks back. Weekly = chance x value."""
     pb = {12: p_play, 13: p13, 14: 0.8, 15: 1.0, 16: 1.0, 17: 1.0}
-    return {"injury": {"status": status}, "p_play": p_play,
+    return {"injury": {"status": status}, "p_play": p_play, "p_basis": "hurt",
             "ros": {"weekly": {str(w): round(value * c, 2) for w, c in pb.items() if w > 12},
                     "p_back": {str(w): c for w, c in pb.items() if w > 12}}}
 
@@ -285,7 +285,34 @@ class InDoubtIsNotANeed(unittest.TestCase):
         self.assertFalse(c["short"], c["text"])
         self.assertEqual(c["missing"], [])
         self.assertEqual(c["doubt"], [{"name": "Tight TE1", "pos": "TE", "why": "Out: 46% to play Week 12"}])
-        self.assertIn("in doubt: Tight TE1 (Out: 46% to play Week 12)", c["text"])
+        self.assertIn("In doubt: TE1 (TE, 46% to play Week 12)", c["text"])
+
+    def test_a_plain_doubtful_starter_this_week_is_still_a_need(self):
+        """This week's lineup leaves a plain Out or Doubtful out (model._available: only hurt_pending
+        is in doubt), so Coming weeks says the same, whatever his p_play."""
+        te = {**hurt(p_play=0.2, status="Doubtful")}
+        te.pop("p_basis")
+        c = self.cw(doubt_board(te), 12)
+        self.assertTrue(c["short"], c["text"])
+        self.assertTrue(c["text"].startswith("Need 1 TE"), c["text"])
+        self.assertEqual([m["why"] for m in c["missing"]], ["doubtful"])
+        self.assertEqual(c["doubt"], [])
+
+    def test_a_later_week_at_0_is_out_whatever_the_reason(self):
+        p = {"ros": {"p_back": {"14": 0.0}, "absence_rule": {"hurt": {"week": 12, "body": "knee", "games": [13, 14],
+                                                                        "curve": [0.0, 0.0]}}}}
+        self.assertEqual(C.week_absence(p, 14), "out")
+        self.assertEqual(C.classify(p, 14, 12, False), ("out", None))
+
+    def test_in_doubt_is_its_own_sentence_with_his_position(self):
+        b = doubt_board(hurt())
+        b["players"].append({"id": "k1", "name": "Kick Er", "pos": "K", "team": "TK", "slot": "K", "injury": {},
+                             "ros": {"weekly": {str(w): 8.0 for w in range(13, 18)}, "byes": [12]}})
+        b["byes"]["rows"].append({"player_id": "k1", "name": "Kick Er", "pos": "K", "team": "TK", "starter": True,
+                                  "cells": [{"week": w, "opp": "GB", "bye": w == 12} for w in range(12, 18)]})
+        b["lineup"].append({"slot": "K", "player_id": "k1"})
+        c = self.cw(b, 12)
+        self.assertEqual(c["text"], "Need 1 K: Kick Er (bye). In doubt: TE1 (TE, 46% to play Week 12)")
 
     def test_a_player_at_0_on_ir_is_a_need(self):
         b = doubt_board({"injury": {"status": "IR"}, "p_play": 0.0, "slot": "IR",
@@ -314,7 +341,7 @@ class InDoubtIsNotANeed(unittest.TestCase):
         self.assertFalse(any(s["kind"] == "hole" for s in w13["suggestions"]))
         c = self.cw(b, 13)
         self.assertFalse(c["short"], c["text"])
-        self.assertIn("in doubt: Tight TE1 (Out: 46% back by Week 13)", c["text"])
+        self.assertIn("In doubt: TE1 (TE, 46% back by Week 13)", c["text"])
 
     def test_a_better_healthy_player_at_the_slot_starts_and_the_doubtful_one_sits(self):
         flat = {"ros": {"weekly": {str(w): 8.0 for w in range(13, 18)}}}
