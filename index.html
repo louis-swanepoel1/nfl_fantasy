@@ -834,7 +834,7 @@ function projCell(p, sv) {
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
   if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
-  const plays = isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% plays</small>` : "";
+  const plays = isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% to play</small>` : "";
   if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small>${plays}</span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${plays}</span>`;
 }

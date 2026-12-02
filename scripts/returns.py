@@ -45,7 +45,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from model import SKILL, PLAYOFF_WEEKS, back_by, player_games, say_fit, season_share, to_play
+from model import SKILL, PLAYOFF_WEEKS, back_by, pct, player_games, say_fit, season_share, to_play
 from sources import norm_name, num
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -926,13 +926,13 @@ def hurt_text(st: dict, curve: list[float], games: list[int], now: str | None = 
     g0 = f"Week {games[0]}" if games else "the next game"
     g1 = games[1] if len(games) > 1 else "the game after"
     if len(curve) < 2:
-        tail = ""
+        tail = "."
     elif now:
-        tail = f": counts as {now} in {g0}. {back_by(curve[1], g1)}"
+        tail = f": counts as {now} in {g0}. {back_by(curve[1], g1)}."
     else:
-        tail = f": {to_play(curve[0], games[0] if games else None)}. {back_by(curve[1], g1)}"
+        tail = f": {to_play(curve[0], games[0] if games else None)}. {back_by(curve[1], g1)}."
     return say_fit(*(f"Hurt in Week {st['last_played']}" + (f" ({b})" if b else "") + ", not ruled on yet" + tail
-                     for b in bodies), stop=False)
+                     for b in bodies))
 
 
 def last_name(name: str) -> str:
@@ -940,40 +940,55 @@ def last_name(name: str) -> str:
     return parts[-1] if parts else name
 
 
+STATUS_WORDS = {"Out": "out", "Doubtful": "doubtful", "IR": "on IR"}
+
+
 def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
-    """Plain words for the board, e.g. "Role inflated: Jeremiyah Love (IR, ankle)
-    ~60% back by Week 14; Knight's share falls from 45% to ~20% when he returns"."""
+    """A card's note about an absence, in two sentences within the cap (model.SAY_MAX), each number
+    once and every chance in the page's one wording (model.back_by, model.to_play):
+    - his own: "Absent: Out (ankle), missed 2 games. 69% back by Week 15, 87% by Week 17." The weeks
+      are the first two, in order, of: the first week he is likelier back than not, the first playoff
+      week, Week 17. No sentence about how his value is counted (that is in How this works).
+    - hurt in the game just played: hurt_text.
+    - a teammate's: "Role inflated: Washington out, 67% back by Week 15. Target share 20% falls to
+      ~11% when he returns." One week (the first playoff week, or two weeks on once it is near), then
+      whose share falls: this card's. Two or more teammates out: the one whose return costs him the
+      most share, then "and 1 more"."""
     po = PLAYOFF_WEEKS[0]
     if adj.get("own") and adj["own"]["status"] == HURT:
         return hurt_text(adj["own"], adj["own"].get("curve") or [], adj["own"].get("games") or [],
                          adj["own"].get("now"), not (adj["own"].get("hurt_served") or {"later": True})["later"])
     if adj.get("own"):
         st, p = adj["own"], adj["own"]["p_back"]
+        body = body_words(st.get("body"), st.get("body_text"))
         if st["status"] == "IR" and st["missed"] == 0:
-            return (f"Ruled out: on a reserve list ({st['body']}), no game missed yet; four games out at least. "
-                    f"His later weeks count 0")
-        wk = next((w for w in sorted(p) if w >= st.get("start", 0) and p[w] >= 0.5), None)
-        when = f"~50% back by Week {wk}" if wk else f"{round(100 * p.get(17, 0))}% back by Week 17"
+            return (f"Ruled out: on a reserve list ({body}), no game missed yet; four games out at least. "
+                    f"His later weeks count 0.")
+        half = next((w for w in sorted(p) if w >= st.get("start", 0) and p[w] >= 0.5), None)
+        weeks = sorted({w for w in (half, po, 17) if w and w >= first_week})[:2] or [17]
+        nums = back_by(p.get(weeks[0], 0), weeks[0]) + "".join(f", {pct(p.get(w, 0))} by Week {w}" for w in weeks[1:])
         what = "on a reserve list" if st["status"] == "IR" else st["status"]
-        head = (f"Ruled out: {what} ({st['body']}), no game missed yet" if st["missed"] == 0 else
-                f"Absent: {st['status']} ({st['body']}), missed {st['missed']} game{'s' * (st['missed'] != 1)}")
-        then = 17 if wk == po else po       # never the same week twice ("~50% by Week 15, 62% by Week 15")
-        return (f"{head}; {when}, {round(100 * p.get(then, 0))}% by Week {then}. Rest-of-season value counts "
-                f"each week by his chance of being back")
-    bits = []
+        heads = [(f"Ruled out: {what}{b}, no game missed yet" if st["missed"] == 0 else
+                  f"Absent: {st['status']}{b}, missed {st['missed']} game{'s' * (st['missed'] != 1)}")
+                 for b in dict.fromkeys((f" ({body})", ""))]
+        return say_fit(*(f"{h}. {nums}." for h in heads))
     k = opp(pos)
-    for L in adj.get("leaders", []):
-        st, p = L["state"], L["p_back"]
-        mid = min(max(first_week + 2, first_week), 17)
-        dur, post = L["split"][f"during_{k}"], L["post"][k]
-        what = "carry share" if k == "carry_share" else "target share"
-        if st.get("returned"):
-            bits.append(f"Role inflated: {L['name']} ({st['body']}) is back, he played in Week {st['start']}; "
-                        f"{last_name(name)}'s {what} falls from {round(100 * (dur or 0))}% to "
-                        f"~{round(100 * (post or 0))}% with him")
-            continue
-        bits.append(f"Role inflated: {L['name']} ({st['status']}, {st['body']}) ~{round(100 * p.get(mid, 0))}% "
-                    f"back by Week {mid}, {round(100 * p.get(po, 0))}% by Week {po}, "
-                    f"{round(100 * p.get(17, 0))}% by Week 17; {last_name(name)}'s {what} "
-                    f"falls from {round(100 * (dur or 0))}% to ~{round(100 * (post or 0))}% when he returns")
-    return "; ".join(bits) or None
+    fall = lambda L: (L["split"][f"during_{k}"] or 0) - (L["post"][k] or 0)   # noqa: E731
+    leaders = sorted(adj.get("leaders", []), key=fall, reverse=True)       # the bigger one first; ties keep their order
+    if not leaders:
+        return None
+    L = leaders[0]
+    st, p = L["state"], L["p_back"]
+    # His last name, unless it is this card's own ("Washington out" on a Washington's card).
+    who = L["name"] if last_name(L["name"]) == last_name(name) else last_name(L["name"])
+    share = (f"{'Carry' if k == 'carry_share' else 'Target'} share {round(100 * (L['split'][f'during_{k}'] or 0))}% "
+             f"falls to ~{round(100 * (L['post'][k] or 0))}%")
+    more = f", and {len(leaders) - 1} more" if len(leaders) > 1 else ""
+    if st.get("returned"):
+        forms = [f"Role inflated: {who} is back (played Week {st['start']}){m}. {share} with him." for m in (more, "")]
+    else:
+        wk = max(po, min(first_week + 2, 17))
+        out = STATUS_WORDS.get(st["status"], f"out ({st['status']})")
+        forms = [f"Role inflated: {who} {out}, {back_by(p.get(wk, 0), wk)}{m}. {share} when he returns."
+                 for m in (more, "")]
+    return say_fit(*dict.fromkeys(forms))

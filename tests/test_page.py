@@ -631,7 +631,7 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9", "5.1 alone", "40% plays", "Auto-sub: "],
+                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9", "5.1 alone", "40% to play", "Auto-sub: "],
                              f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1, 40% to play."],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
@@ -673,7 +673,8 @@ class Page(unittest.TestCase):
     def test_hurt_in_his_last_game_is_listed_not_out(self):
         """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
         above 0): the lineup starts him as a player in doubt, so his row can't carry a red "Out" beside
-        "46% plays". The chip reads "Listed Out" in the in-doubt colour, starter or bench, any position.
+        "46% to play". The chip reads "Listed Out" in the in-doubt colour, starter or bench, any position, and
+        the opened row says "Listed Out (knee)" as the chip and the flag do (model.injury_words), not a bold "Out (Knee)".
         Outside the state (ruled out by the report: no p_basis, chance 0) the chip is "Out" as before."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -686,11 +687,15 @@ class Page(unittest.TestCase):
         bench[1].update(exp_pts=0.0, p_play=0.0, injury={"status": "Out", "body_part": "Ankle", "practice": None})
         b["late_swap"], b["suggestions"] = [], {}
         row = lambda p: f'#compare details.row[data-pid="{p["id"]}"] > summary'  # noqa: E731
+        body = lambda p: f'#compare details.row[data-pid="{p["id"]}"] .rowbody'  # noqa: E731
         self.render(b, "listed, not out", {
-            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7", "46% plays"],
-                     f"{row(bench[0])} .chip.warn": ["Listed Doubtful"], f"{row(bench[1])} .chip.bad": ["Out"]},
+            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7", "46% to play"],
+                     f"{row(bench[0])} .chip.warn": ["Listed Doubtful"], f"{row(bench[1])} .chip.bad": ["Out"],
+                     body(te): ["Listed Out (knee)", "46% to play"], body(bench[0]): ["Listed Doubtful (concussion)"],
+                     body(bench[1]): ["Out (Ankle)"]},
             "notext": {f"{row(te)} .chip.bad": ["Out"], f"{row(bench[0])} .chip.bad": ["Doubtful", "D"],
-                       f"{row(bench[1])} .chip": ["Listed"]}})
+                       f"{row(bench[1])} .chip": ["Listed"], row(te): ["% plays"],
+                       body(te): ["Out (Knee)"], body(bench[0]): ["Doubtful (Concussion)"], body(bench[1]): ["Listed"]}})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

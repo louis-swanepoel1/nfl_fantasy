@@ -400,7 +400,7 @@ class FutureAndComingReadTheCard(unittest.TestCase):
             self.assertEqual(next(l for l in w15["lineup"] if l["slot"] == "QB")["id"], "11")
         else:
             q = next(q for q in w15["bench"] if q["id"] == "11")
-            self.assertTrue(q["out"].startswith("Out: back about"))
+            self.assertRegex(q["out"], r"^Out: \d+% back by Week \d+$")
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
 
@@ -416,17 +416,17 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         w13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
         self.assertNotEqual(next(l for l in w13["lineup"] if l["slot"] == "QB")["id"], "11")
         me = next(q for q in w13["bench"] if q["id"] == "11")
-        self.assertEqual(me["out"], f"Hurt in Week 12's game (knee): {C.odds_words(p13)} play Week 13")
+        self.assertEqual(me["out"], f"Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13")
         self.assertGreater(me["proj"], 0.0)
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
-        self.assertIn(f"(Hurt in Week 12's game (knee): {C.odds_words(p13)} play Week 13)", coming13["text"])
+        self.assertIn(f"(Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13)", coming13["text"])
 
     def test_a_partial_chance_counts_as_a_doubtful_body(self):
         p = {"ros": {"p_back": {13: 0.0, 14: 0.24, 15: 0.5, 16: 0.66}}}
         self.assertEqual(C.P_BACK_AVAILABLE, 0.5)
         self.assertEqual(C.week_absence(p, 13), "out")
-        self.assertEqual(C.week_absence(p, 14), "Out: back about 24% by Week 14")
+        self.assertEqual(C.week_absence(p, 14), "Out: 24% back by Week 14")
         self.assertIsNone(C.week_absence(p, 15))
         self.assertIsNone(C.week_absence(p, 16))
         self.assertIsNone(C.week_absence({"ros": {}}, 13))
@@ -454,8 +454,8 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         c13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         # Hurt in Week 12's game (concussion), before the Week 13 report: the reason says what is
         # known, not "out" (returns.HURT); under even odds he still counts as missing.
-        self.assertIn(f"{by['1']['name']} (Hurt in Week 12's game (concussion): "
-                      f"{C.odds_words(by['1']['ros']['p_back'][13])} play Week 13)", c13["text"])
+        self.assertIn(f"{by['1']['name']} (Hurt in Week 12 (concussion): "
+                      f"{round(100 * by['1']['ros']['p_back'][13])}% to play Week 13)", c13["text"])
         self.assertIn(" play Week 13)", c13["text"])
 
     def test_json_round_trip_gives_the_same_answers(self):

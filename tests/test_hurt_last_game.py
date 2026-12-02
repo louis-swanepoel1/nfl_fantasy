@@ -539,14 +539,13 @@ class TestThisWeekAndCard(unittest.TestCase):
         self.assertEqual(new["p_back"][6], 0.0)
         self.assertEqual(new["p_back"][7], 1.0)
         self.assertEqual((new["hurt"]["week"], new["hurt"]["now"]), (5, "Out"))
-        self.assertIn("Hurt in Week 5's game (concussion), not yet on the week's injury report: Week 6 counts him "
-                      "as Out until that report rules on him; almost all are back by Week 7", note)
+        self.assertEqual(note, "Hurt in Week 5 (concussion), not ruled on yet: counts as Out in Week 6. 100% back by Week 7.")
         self.assertNotIn("play Week 6", note)
         # The matrix's chance when it is known (a Doubtful with some chance): that chance, that status.
         dbt = R.Returns(_ctx(), _params(), {"A": {"status": "Doubtful", "body": "Concussion"}})
         new, note = waivers.returns_adjust(dbt, _prof(), ros, 1.0, "A", 6, this_week=1.5, p_now=0.1)
         self.assertEqual((new["p_back"][6], new["weekly"][6], new["hurt"]["now"]), (0.1, 1.5, "Doubtful"))
-        self.assertIn("Week 6 counts him as Doubtful", note)
+        self.assertIn("counts as Doubtful in Week 6", note)
 
     def test_this_week_left_to_the_curve_without_a_matrix_number(self):
         """No this-week number from the matrix (a caller that leaves it out): game 0 counts by the
@@ -556,7 +555,7 @@ class TestThisWeekAndCard(unittest.TestCase):
         new, note = waivers.returns_adjust(ret, _prof(), ros, 1.0, "A", 6)
         self.assertEqual(new["p_back"][6], 0.5)
         self.assertNotIn("now", new["hurt"])
-        self.assertIn("about 1 in 2 play Week 6, almost all are back by Week 7", note)
+        self.assertIn("50% to play Week 6. 100% back by Week 7.", note)
 
     def test_healthy_and_friday_out_are_unchanged(self):
         ret = R.Returns(_ctx(), _params(), {})
@@ -571,37 +570,46 @@ class TestReasonText(unittest.TestCase):
         return {"ros": {"p_back": p_back, "absence_rule": {"source": "own_curve", "hurt": {
             "week": 12, "body": "concussion", "games": list(games), "curve": list(curve)}}}}
 
-    def test_in_words(self):
-        self.assertEqual([R.in_words(x) for x in (0.02, 0.2, 0.33, 0.5, 0.62, 0.97)],
-                         ["almost none", "1 in 5", "1 in 3", "1 in 2", "3 in 5", "almost all"])
+    def test_one_wording_for_a_chance(self):
+        """A chance is a per cent from one helper wherever it is said (model.to_play, model.back_by): the
+        "about 1 in 2" family of words is gone, so one number can't be worded two ways on a board."""
+        import model
+        self.assertEqual([model.to_play(0.4608), model.to_play(0.4608, 13), model.back_by(0.67, 15),
+                          model.back_by(0.5, "the game after")],
+                         ["46% to play", "46% to play Week 13", "67% back by Week 15", "50% back by the game after"])
+        for mod, gone in ((R, ("in_words", "about", "FRACTIONS")), (C, ("odds_words",))):
+            for name in gone:
+                self.assertFalse(hasattr(mod, name), name)
+        self.assertIs(R.to_play, model.to_play)       # the composers read the one helper, not a copy
+        self.assertIs(R.back_by, model.back_by)
 
     def test_week_absence_says_what_is_known(self):
         p = self.card({13: 0.2, 14: 0.55, 15: 0.7})
-        self.assertEqual(C.week_absence(p, 13), "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
+        self.assertEqual(C.week_absence(p, 13), "Hurt in Week 12 (concussion): 20% to play Week 13")
         self.assertIsNone(C.week_absence(p, 14))           # more likely than not: no "out" label
         q = self.card({13: 0.2, 14: 0.45})
-        self.assertEqual(C.week_absence(q, 14), "Hurt in Week 12's game (concussion): about 2 in 5 are back by Week 14")
+        self.assertEqual(C.week_absence(q, 14), "Hurt in Week 12 (concussion): 45% back by Week 14")
         # This week (Coming weeks' first column) reads the curve's first game.
-        self.assertEqual(C.hurt_reason(p, 13), "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
+        self.assertEqual(C.hurt_reason(p, 13), "Hurt in Week 12 (concussion): 20% to play Week 13")
         # Anyone else: the old wording.
-        self.assertEqual(C.week_absence({"ros": {"p_back": {14: 0.3}}}, 14), "Out: back about 30% by Week 14")
-        # Under even odds but "1 in 2" in words: say which side of the line he is on, since under a
-        # half is what counts him missing. At a half or over he isn't missing, so no reason at all.
+        self.assertEqual(C.week_absence({"ros": {"p_back": {14: 0.3}}}, 14), "Out: 30% back by Week 14")
+        # Under even odds: the per cent says which side of the line he is on (under a half counts him
+        # missing). At a half or over he isn't missing, so no reason at all.
         r = self.card({13: 0.46, 14: 0.46, 15: 0.5})
-        self.assertEqual(C.week_absence(r, 14), "Hurt in Week 12's game (concussion): just under 1 in 2 are back by Week 14")
-        self.assertEqual(C.hurt_reason(r, 13, 0.46), "Hurt in Week 12's game (concussion): just under 1 in 2 play Week 13")
+        self.assertEqual(C.week_absence(r, 14), "Hurt in Week 12 (concussion): 46% back by Week 14")
+        self.assertEqual(C.hurt_reason(r, 13, 0.46), "Hurt in Week 12 (concussion): 46% to play Week 13")
         self.assertIsNone(C.week_absence(r, 15))
-        self.assertEqual(C.hurt_reason(r, 13, 0.5), "Hurt in Week 12's game (concussion): about 1 in 2 play Week 13")
-        self.assertEqual(C.hurt_reason(r, 13, 0.44), "Hurt in Week 12's game (concussion): about 2 in 5 play Week 13")
+        self.assertEqual(C.hurt_reason(r, 13, 0.5), "Hurt in Week 12 (concussion): 50% to play Week 13")
+        self.assertEqual(C.hurt_reason(r, 13, 0.44), "Hurt in Week 12 (concussion): 44% to play Week 13")
 
     def test_a_chance_is_not_a_certainty(self):
         """coming.is_chance: which reasons state a chance. Future lineups says "can't play" only of
         the others (a bye, IR, ruled out)."""
         import future as F
-        self.assertEqual([C.is_chance(x) for x in ("bye", "IR", "out", "doubtful", None, "Out: back about 24% by Week 14",
-                                                    "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14")],
+        self.assertEqual([C.is_chance(x) for x in ("bye", "IR", "out", "doubtful", None, "Out: 24% back by Week 14",
+                                                    "Hurt in Week 12 (knee): 46% back by Week 14")],
                          [False, False, False, False, False, True, True])
-        hurt = "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14"
+        hurt = "Hurt in Week 12 (knee): 46% back by Week 14"
         hole = {"slot": "TE", "id": None}
 
         def why(*bench):
@@ -609,11 +617,16 @@ class TestReasonText(unittest.TestCase):
             return F.suggestions(14, [hole], rows, set(), None, [])[0]["why"]
         self.assertEqual(why(("Cole Able", "bye")), "Able (bye) can't play")
         self.assertEqual(why(("Cole Able", hurt)), f"Able ({hurt}) is likelier out than in")
-        self.assertEqual(why(("Cole Able", "IR"), ("Ed Cook", "Out: back about 24% by Week 14")),
-                         "Able (IR) can't play; Cook (Out: back about 24% by Week 14) is likelier out than in")
-        # Three reasons are over the cap (163 characters): the reasons give way, never who is which.
-        self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: back about 24% by Week 14")),
-                         "Able can't play; Baker and Cook are likelier out than in")
+        self.assertEqual(why(("Cole Able", "IR"), ("Ed Cook", "Out: 24% back by Week 14")),
+                         "Able (IR) can't play; Cook (Out: 24% back by Week 14) is likelier out than in")
+        # Three reasons fit now that a chance is a per cent (137 characters)...
+        self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: 24% back by Week 14")),
+                         "Able (IR) can't play; Baker (Hurt in Week 12 (knee): 46% back by Week 14) and Cook "
+                         "(Out: 24% back by Week 14) are likelier out than in")
+        # ...four are over the cap: the reasons give way, never who is which.
+        four = why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: 24% back by Week 14"), ("Flo Dean", hurt))
+        self.assertTrue(four.startswith("Able can't play; Baker, Cook and Dean"), four)
+        self.assertTrue(four.endswith("are likelier out than in") and "(" not in four and len(four) <= 140, four)
         self.assertEqual(F.suggestions(14, [hole], [], set(), None, [])[0]["why"], "Nobody on your roster can play it")
 
     def test_coming_weeks_this_week_column(self):
@@ -621,7 +634,7 @@ class TestReasonText(unittest.TestCase):
         missing this week (under even odds), with what is known instead of "Out"."""
         p = {**self.card({13: 0.2, 14: 0.55}), "injury": {"status": "Out"}}
         self.assertEqual(C._unavailable(p, 13, 13, False),
-                         "Hurt in Week 12's game (concussion): about 1 in 5 play Week 13")
+                         "Hurt in Week 12 (concussion): 20% to play Week 13")
         q = {"ros": {"p_back": {14: 0.3}}, "injury": {"status": "Out"}}
         self.assertEqual(C._unavailable(q, 13, 13, False), C.AV.reason("Out"))
         # He played this week's game (the curve's first game is next week): not about this week.
@@ -635,50 +648,66 @@ class TestReasonText(unittest.TestCase):
             "week": 12, "body": "concussion", "games": [13, 14], "curve": [0.5, 0.68], "now": "Out"}}},
              "injury": {"status": "Out"}}
         self.assertEqual(C._unavailable(p, 13, 13, False),
-                         "Hurt in Week 12's game (concussion): counts as Out until the week's injury report rules")
+                         "Hurt in Week 12 (concussion): counts as Out until the report rules")
         self.assertIsNone(C.week_absence(p, 14))
         self.assertEqual(R.hurt_text({"last_played": 12, "body": "concussion"}, [0.5, 0.68], [13, 14], "Out"),
-                         "Hurt in Week 12's game (concussion), not yet on the week's injury report: Week 13 counts "
-                         "him as Out until that report rules on him; about 2 in 3 are back by Week 14")
-        self.assertEqual(R.about(0.97), "almost all")
-        self.assertEqual(R.about(0.33), "about 1 in 3")
+                         "Hurt in Week 12 (concussion), not ruled on yet: counts as Out in Week 13. 68% back by Week 14.")
 
     def test_the_injury_in_words(self):
         self.assertEqual([R.body_words("trunk", "Chest"), R.body_words("knee", "Knee - MCL"), R.body_words("soft"),
                           R.body_words("trunk"), R.body_words("unknown"), R.body_words(None, None)],
                          ["chest", "knee - MCL", "soft tissue", "back or torso", "injury", "injury"])
         st = {"last_played": 12, "body": "trunk", "body_text": "Chest"}
-        self.assertIn("Hurt in Week 12's game (chest), not yet", R.hurt_text(st, [0.48, 0.48], [13, 14], cautious=True))
+        self.assertEqual(R.hurt_text(st, [0.48, 0.48], [13, 14], cautious=True),
+                         "Hurt in Week 12 (chest), not ruled on yet: 48% to play Week 13. 48% back by Week 14.")
         card = self.card({13: 0.48, 14: 0.48})
         card["ros"]["absence_rule"]["hurt"].update(body="trunk", body_text="chest")
-        self.assertEqual(C.week_absence(card, 14), "Hurt in Week 12's game (chest): just under 1 in 2 are back by Week 14")
+        self.assertEqual(C.week_absence(card, 14), "Hurt in Week 12 (chest): 48% back by Week 14")
+
+    def test_the_note_fits_the_cap_whatever_the_injury_is_called(self):
+        """Two sentences, 140 characters: what happened, his chance in the next game, one later-week
+        number. A long injury word gives way (the source's words, then the group's), never a number."""
+        import model
+        long = "Right Hamstring - Grade Two Strain With Swelling Around The Knee And The Lower Leg As The Team Reported It On Monday"
+        for st in ({"last_played": 12, "body": "knee", "body_text": "Knee - MCL"}, {"last_played": 12, "body": "soft", "body_text": long},
+                   {"last_played": 12, "body": None, "body_text": long}, {"last_played": 9, "body": "unknown"}):
+            for now in (None, "Doubtful"):
+                for cautious in (False, True):
+                    t = R.hurt_text(st, [0.46, 0.68], [13, 14], now, cautious)
+                    self.assertLessEqual(len(t), model.SAY_MAX, t)
+                    self.assertEqual(len(model._sentences(t)), 2, t)
+                    self.assertTrue(t.endswith(" 68% back by Week 14."), t)                     # the later number stays
+                    self.assertIn("counts as Doubtful in Week 13." if now else ": 46% to play Week 13.", t)
+                    self.assertNotRegex(t, r"\d in \d|about|almost|cautious|Rest-of-season")
+        self.assertEqual(R.hurt_text({"last_played": 12, "body": "knee", "body_text": "Knee - MCL"}, [0.46, 0.68], [13, 14]),
+                         "Hurt in Week 12 (knee - MCL), not ruled on yet: 46% to play Week 13. 68% back by Week 14.")
+        self.assertEqual(R.hurt_text({"last_played": 12, "body": "soft", "body_text": long}, [0.46, 0.68], [13, 14]),
+                         "Hurt in Week 12 (soft tissue), not ruled on yet: 46% to play Week 13. 68% back by Week 14.")
+        self.assertEqual(R.hurt_text({"last_played": 12, "body": None, "body_text": long}, [0.46, 0.68], [13, 14]),
+                         "Hurt in Week 12 (injury), not ruled on yet: 46% to play Week 13. 68% back by Week 14.")
 
     def test_words_for_a_player_served_this_week_only(self):
         """Any injury: what is known for this week, and that his later weeks are the cautious curve,
         with the chance those weeks do use (never a second chance for the same game)."""
         st = {"last_played": 12, "body": "knee"}
         self.assertEqual(R.hurt_text(st, [0.46, 0.46], [13, 14], cautious=True),
-                         "Hurt in Week 12's game (knee), not yet on the week's injury report: about 1 in 2 play "
-                         "Week 13. Later weeks are counted cautiously until that report rules (1 in 2 back by Week 14)")
+                         "Hurt in Week 12 (knee), not ruled on yet: 46% to play Week 13. 46% back by Week 14.")
         self.assertEqual(R.hurt_text({"last_played": 12, "body": "soft"}, [0.38, 0.5], [13, 15], cautious=True),
-                         "Hurt in Week 12's game (soft tissue), not yet on the week's injury report: about 2 in 5 play "
-                         "Week 13. Later weeks are counted cautiously until that report rules (1 in 2 back by Week 15)")
+                         "Hurt in Week 12 (soft tissue), not ruled on yet: 38% to play Week 13. 50% back by Week 15.")
         # Not hooked (this week is today's status): the status wording, as for anyone.
-        self.assertIn("Week 13 counts him as Out", R.hurt_text(st, [0.46, 0.46], [13, 14], "Out", cautious=True))
+        self.assertIn("counts as Out in Week 13", R.hurt_text(st, [0.46, 0.46], [13, 14], "Out", cautious=True))
         # Through the card: a knee's note and the hurt block carry it; a concussion's don't.
         ros = {"value": 15.0, "weekly": {w: 15.0 for w in range(6, 18)}}
         new, note = waivers.returns_adjust(R.Returns(_ctx(), _params(), KNEE), _prof(), ros, 1.0, "A", 6,
                                            this_week=7.5, p_now=0.5, p_basis="hurt")
         self.assertTrue(new["hurt"]["cautious"])
-        self.assertIn("(knee), not yet on the week's injury report: about 1 in 2 play Week 6. Later weeks are counted "
-                      "cautiously until that report rules (1 in 2 back by Week 7)", note)
+        self.assertIn("(knee), not ruled on yet: 50% to play Week 6. 50% back by Week 7.", note)
         self.assertEqual([new["p_back"][w] for w in (6, 7, 8, 9, 10)], [0.5, 0.5, 0.5, 0.75, 1.0])
-        self.assertEqual(waivers.hurt_note(new["hurt"]) + ". Rest-of-season value counts each week by his chance "
-                         "of being back", note)
+        self.assertEqual(waivers.hurt_note(new["hurt"]), note)     # one composer, no sentence about how value is counted
         conc, cnote = waivers.returns_adjust(R.Returns(_ctx(), _params(), CONC), _prof(), ros, 1.0, "A", 6,
                                              this_week=7.5, p_now=0.5, p_basis="hurt")
         self.assertNotIn("cautious", conc["hurt"])
-        self.assertIn("about 1 in 2 play Week 6, almost all are back by Week 7", cnote)
+        self.assertIn("50% to play Week 6. 100% back by Week 7.", cnote)
 
     def test_json_round_trip(self):
         p = self.card({13: 0.2, 14: 0.45})
@@ -723,7 +752,7 @@ class TestEveryView(unittest.TestCase):
             self.assertEqual(ros["p_back"][13], round(self.curve(pos)[0], 2), pid)
             self.assertGreater(ros["p_back"][13], 0.1, pid)
             self.assertTrue(ros["absence_rule"].get("hurt"), pid)
-            self.assertIn("Hurt in Week 12's game (concussion)", ros["absence_rule"]["note"], pid)
+            self.assertIn("Hurt in Week 12 (concussion)", ros["absence_rule"]["note"], pid)
         self.assertEqual(self.by["11"]["ros"]["absence_rule"]["source"], "status_curve")
         self.TCA._close(self, self.TCA._later(self.by["11"]["ros"]["weekly"]), self.TCA._later(self.tw["11"]), "QB")
         self.TCA._close(self, self.TCA._later(self.by["10"]["ros"]["weekly"]), self.TCA._later(self.tw["10"]), "K")
@@ -741,7 +770,7 @@ class TestEveryView(unittest.TestCase):
             self.assertEqual(hurt["now"], "Out", pid)
             self.assertEqual(ros["p_back"][wk], round(card["p_play"], 2), pid)
             self.assertNotEqual(ros["p_back"][wk], hurt["curve"][0], pid)
-            self.assertIn(f"Week {wk} counts him as Out", ros["absence_rule"]["note"], pid)
+            self.assertIn(f"counts as Out in Week {wk}", ros["absence_rule"]["note"], pid)
             self.assertNotIn(f"play Week {wk}", ros["absence_rule"]["note"], pid)
             self.assertEqual(ros["p_back"][wk + 1], hurt["curve"][1], pid)
 
@@ -768,8 +797,8 @@ class TestEveryView(unittest.TestCase):
                 self.assertEqual(back, sorted(back), (body, pid))                        # never falls
                 hurt = ros["absence_rule"]["hurt"]
                 self.assertTrue(hurt["cautious"], (body, pid))
-                self.assertIn(f"Hurt in Week 12's game ({R.BODY_WORDS.get(group, group)})", ros["absence_rule"]["note"])
-                self.assertIn("Later weeks are counted cautiously", ros["absence_rule"]["note"])
+                self.assertIn(f"Hurt in Week 12 ({R.BODY_WORDS.get(group, group)})", ros["absence_rule"]["note"])
+                self.assertIn(f"{R.back_by(ros['p_back'][15], 15)}.", ros["absence_rule"]["note"])   # the cautious curve's number
                 self.TCA._close(self, self.TCA._later(ros["weekly"]), self.TCA._later(tw[pid]), f"{body} {pid}")
 
     def test_json_round_trip_of_the_board(self):

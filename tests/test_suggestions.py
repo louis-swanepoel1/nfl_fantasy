@@ -571,7 +571,7 @@ class ByeCoverEligibility(unittest.TestCase):
 # (model.say_cap / say_fit / _say), and what gives way is never the important part.
 # ---------------------------------------------------------------------------
 LONG = "Featherstonehaugh-Cholmondeley"
-HURT = "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14"
+HURT = "Hurt in Week 12 (knee): 46% back by Week 14"
 
 
 def long_names(x, key=None):
@@ -752,7 +752,7 @@ class Cap(unittest.TestCase):
         import future as F
         hole = {"slot": "TE", "id": None}
         gone = [{"id": str(i), "name": f"Player Number{i}-{LONG}", "pos": "TE", "out": o, "proj": 0.0}
-                for i, o in enumerate((HURT, "Out: back about 24% by Week 14", "IR"))]
+                for i, o in enumerate((HURT, "Out: 24% back by Week 14", "IR"))]
         fa = {"name": f"Free Agent-{LONG}", "pos": "TE", "importance": {"weeks": [{"week": 14, "starts": True}]}}
         for bench in (gone[:1], gone[:2], gone):
             for targets in ([], [fa]):
@@ -764,12 +764,12 @@ class Cap(unittest.TestCase):
                     self.assertIn("likelier out than in", x["why"])              # who is missing stays; the reasons went
         one = F.suggestions(14, [hole], [{"id": "0", "name": "Colston Loveland", "pos": "TE", "out": HURT, "proj": 0.0}], set(), None,
                             [{**fa, "name": "Greg Dulcich"}])[0]["why"]
-        self.assertEqual(one, f"Loveland ({HURT}) is likelier out than in; Dulcich would start that week")
+        self.assertEqual(one, f"Loveland ({HURT}) is likelier out than in; Greg Dulcich would start for you that week")   # the fullest wording fits
         # The change line and its why, and a close call, with three long names a side.
         lineup = [{"slot": "FLEX", "id": f"a{i}", "name": f"Starter In{i}-Smith-Schuster", "pos": "WR", "proj": 9.0 + i, "opp": "vs DAL"}
                   for i in range(3)] + [{"slot": "TE", "id": "t", "name": f"Tight End-{LONG}", "pos": "TE", "proj": 8.0, "opp": "@ NYG"}]
         bench = [{"id": f"x{i}", "name": f"Bench Out{i}-Smith-Schuster", "pos": "WR", "proj": 5.0, "out": o}
-                 for i, o in enumerate((HURT, "Out: back about 24% by Week 14", None))]
+                 for i, o in enumerate((HURT, "Out: 24% back by Week 14", None))]
         bench.append({"id": "u", "name": f"Other End-{LONG}", "pos": "TE", "proj": 7.9, "opp": "vs SEA"})
         out = F.suggestions(14, lineup, bench, {"x0", "x1", "x2", "t"}, None, [])
         self.assertEqual([x["kind"] for x in out], ["lineup", "close_call"])
@@ -785,14 +785,15 @@ class Cap(unittest.TestCase):
         self.held(many)
         self.assertTrue(many.endswith("; bench Out0-Smith-Schuster, Out1-Smith-Schuster and 3 more"), many)   # counted, not cut
 
-    def test_flags_are_capped_and_the_hurt_note_is_left_alone(self):
+    def test_flags_are_capped_hurt_note_included(self):
+        """Every flag is held to the cap, the note for a player hurt in the game just played too (no
+        exemption: returns.hurt_text composes it within the cap, and a composer's extra sentence goes)."""
         import model
-        role = ("Role inflated: Al Bo (Out, upper) ~67% back by Week 15, 85% by Week 17; Cameron's target share "
-                "falls from 20% to ~11% when he returns; more words that take this flag over the cap")
-        absent = ("Absent: Out (hamstring), missed 1 game; ~50% back by Week 14, 74% by Week 15. Rest-of-season value counts "
-                  "each week by his chance of being back")
-        hurt = ("Hurt in Week 12's game (knee), not yet on the week's injury report: about 1 in 2 play Week 13. Later weeks are "
-                "counted cautiously until that report rules. Rest-of-season value counts each week by his chance of being back")
+        role = ("Role inflated: Al Bo out, 67% back by Week 15. Target share 20% falls to ~11% when he returns. "
+                "More words that take this flag over the cap, well over it, in a third sentence.")
+        absent = "Absent: Out (hamstring), missed 1 game. 55% back by Week 14, 74% by Week 15."
+        hurt = ("Hurt in Week 12 (knee), not ruled on yet: 46% to play Week 13. 50% back by Week 14. Rest-of-season value "
+                "counts each week by his chance of being back.")
         players = [
             {"flags": [{"code": "bye", "text": "Bye in Week 9"}, {"code": "returns", "text": role}], "ros": {"absence_rule": {"note": role}}},
             {"flags": [{"code": "returns", "text": absent}], "ros": {"absence_rule": {"note": absent}}},
@@ -802,11 +803,10 @@ class Cap(unittest.TestCase):
         model.cap_flags(players)
         said = [[f["text"] for f in p["flags"]] for p in players]
         self.assertEqual(said[0][0], "Bye in Week 9")
-        self.assertEqual(said[0][1], "Role inflated: Al Bo (Out, upper) ~67% back by Week 15, 85% by Week 17; Cameron's "
-                                     "target share falls from 20% to ~11% when he returns")
-        self.assertEqual(said[1][0], "Absent: Out (hamstring), missed 1 game; ~50% back by Week 14, 74% by Week 15")
-        self.assertEqual(said[2], ["Out (Knee). One", hurt])      # the hurt note keeps its words (its own job)
-        for texts_ in said[:2]:
+        self.assertEqual(said[0][1], "Role inflated: Al Bo out, 67% back by Week 15. Target share 20% falls to ~11% when he returns.")
+        self.assertEqual(said[1][0], absent)                      # within the cap: as written
+        self.assertEqual(said[2], ["Out (Knee). One", "Hurt in Week 12 (knee), not ruled on yet: 46% to play Week 13. 50% back by Week 14."])
+        for texts_ in said:
             for t in texts_:
                 self.held(t)
 

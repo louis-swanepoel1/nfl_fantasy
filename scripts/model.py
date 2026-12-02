@@ -1045,7 +1045,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
     if pp is not None and 0 < pp < 0.95:
         p["flags"].append({"code": "p_play", "level": "medium",
-                           "text": f"{round(pp * 100)}% chance he played, as published before kickoff: "
+                           "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{e.get('healthy_pts')} if active"})
     return True
 
@@ -1975,13 +1975,13 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 names = ", ".join(nm(p["name"]) for p in held)
                 for_whom = ", ".join(dict.fromkeys(nm(holder[p["id"]]) for p in held))
                 lead = "no late swap left"
-            entry["no_cover"] = lead      # the suggestion's title says the same words (suggestions.late_swap)
                 why = _Named(f"{names} cover{'s' if len(held) == 1 else ''} {for_whom}")
             elif hold and worth is None:
                 # The only later cover already starts: say so, and what holding him out would cost.
                 hb, hcost = hold["b"], max(hold["cost"], 0.0)
                 entry["later_starter"] = {"player_id": hb["id"], "name": hb["name"], "cost_pts": hcost}
                 why = f"holding {nm(hb['name'])} out costs {hcost:.1f}"
+            entry["no_cover"] = lead      # the suggestion's title says the same words (suggestions.week_late_swap)
             # The deadline is the next lock that hasn't passed: after it, an earlier bench
             # player can no longer come in for him.
             deadline = min(unlocked_kos, default=q["_ko"])

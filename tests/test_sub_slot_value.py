@@ -1264,7 +1264,7 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
 
     def test_a_costly_rearrangement_names_no_backup(self):
         for shape in (self.wr_slot, self.te_slot):
-            for settings, words in ((OFF, "no bench player fits his slot"), (ON, "no bench sub fits")):
+            for settings, words in ((OFF, "no bench player fits his slot"), (ON, "no bench player fits his slot")):
                 ps, slots, starters, q, b, where = shape()
                 entries, lineup = model._plan_week(ps, slots, starters, THU, settings)
                 e = _entry(entries, q)
