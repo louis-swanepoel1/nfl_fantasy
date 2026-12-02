@@ -395,9 +395,11 @@ table.po td.bye { color: var(--bad); font-weight: 700; }
 .st { font-size: var(--fs-xs); line-height: 1.4; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st.tough { color: var(--bad); } .st.soft { color: var(--good); }
 .st .r { font-weight: 750; }
+/* In a table cell or a strip the tag stacks (opponent over rank): four weeks fit a 360px phone, and the ranks line up to compare. */
 table.po .st { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.sstrip .st { display: flex; flex-direction: column; line-height: 1.25; }
 .sstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; margin: 4px 0 2px; }
-.sstrip .sc { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.sstrip .sc { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .sstrip .sc small { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
 .sstrip .sc.po small { color: var(--accent); }
 
@@ -1422,7 +1424,7 @@ function addsCard(w) {
         <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
         <div class="decide"><span class="verdict ${d.cls}">${esc(d.label)}</span>${r.step ? chip(`In your moves #${esc(r.step.order)}`, "acc") : ""}</div>
-        ${strip ? `<p class="legend">Opponents by week · rank against his position, ${schedKey()}</p>${strip}` : ""}
+        ${strip ? `<p class="legend">Opponents · rank vs his position, ${schedKey()}</p>${strip}` : ""}
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
