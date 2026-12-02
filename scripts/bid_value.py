@@ -153,9 +153,29 @@ def replacement_players(replacement: dict | None) -> list[dict]:
     return out
 
 
+def covered_lineup(players: list[dict], slots: list[str], pts: dict[str, float],
+                   covers: dict | None = None) -> tuple[float, dict[int, str | None]]:
+    """best_lineup with this week's auto-subs (model.slot_value): a starter whose auto-sub is on
+    this roster counts at his slot's worth, covers[id]["pts"]. A sub who starts himself covers
+    nobody, so a lineup with both is also tried with that starter at his own number and without
+    the sub, and the better of the two counts. No covers: best_lineup, exactly."""
+    ids = {p["id"] for p in players}
+    act = {q: c for q, c in (covers or {}).items() if q in ids and c.get("sub") in ids}
+    if not act:
+        return best_lineup(players, slots, pts)
+    on = {**pts, **{q: c["pts"] for q, c in act.items()}}
+    t, a = best_lineup(players, slots, on)
+    both = [q for q, c in act.items() if q in a.values() and c["sub"] in a.values()]
+    if not both:
+        return t, a
+    own = covered_lineup(players, slots, pts, {q: c for q, c in act.items() if q not in both})
+    nosub = covered_lineup([p for p in players if p["id"] not in {act[q]["sub"] for q in both}], slots, pts, act)
+    return max(own, nosub, key=lambda x: x[0])
+
+
 def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
                   weeks: list[int] | None = None, sims: int = N_SIMS, names: dict | None = None,
-                  replacement: dict | None = None) -> dict:
+                  replacement: dict | None = None, covers: dict | None = None) -> dict:
     """What adding `cand` (and dropping `drop_id`) does to my lineup, week by week.
 
     roster, cand: [{"id", "pos", "weekly": {week: expected points, None on a bye}}];
@@ -172,14 +192,16 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
     repl = replacement_players(replacement)
     zs = {p["id"]: _z(p["id"], sims) for p in base + [cand] + repl}
 
-    def fills(pts, extra):
+    def fills(pts, extra, cov=None):
         """(net gain, his own gain, lineups without / with): his own gain is over
-        the roster without the drop, so "he starts" doesn't hinge on the drop."""
+        the roster without the drop, so "he starts" doesn't hinge on the drop.
+        cov: this week's auto-subs (covered_lineup); a dropped sub covers nobody."""
         b = base + extra
         kept = [p for p in b if p["id"] != drop_id]
-        t0, a0 = best_lineup(b, slots, pts)
-        tk = t0 if drop_id not in a0.values() else best_lineup(kept, slots, pts)[0]
-        t1, a1 = best_lineup(kept + [cand], slots, pts)
+        t0, a0 = covered_lineup(b, slots, pts, cov)
+        tk = t0 if drop_id not in a0.values() and drop_id not in {c.get("sub") for c in (cov or {}).values()} \
+            else covered_lineup(kept, slots, pts, cov)[0]
+        t1, a1 = covered_lineup(kept + [cand], slots, pts, cov)
         return t1 - t0, t1 - tk, a0, a1
 
     out = []
@@ -188,7 +210,7 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
         extra = repl if k > 0 else []
         pts = {p["id"]: (p["weekly"].get(w) or 0.0) for p in base + [cand]}
         pts.update({r["id"]: r["repl"] for r in extra})
-        net, own, a0, a1 = fills(pts, extra)
+        net, own, a0, a1 = fills(pts, extra, covers if k == 0 else None)
         starts = cand["id"] in a1.values() and own >= MIN_START_GAIN
         out_ids = [pid for pid in a0.values() if pid and pid not in a1.values()]
         empty = [slots[i] for i, pid in a0.items() if pid is None and a1.get(i) is not None]
@@ -285,13 +307,14 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
                faab_left: float, market: dict, playoff_prob: float | None = None, weeks: list[int] | None = None,
                future_pts: float = 0.0, future_signal: bool = False, hot: bool = False,
                contested: float | None = None, names: dict | None = None, sims: int = N_SIMS,
-               replacement: dict | None = None) -> dict:
+               replacement: dict | None = None, covers: dict | None = None) -> dict:
     """The waiver row's "importance" block: class, weeks he'd start, points over the
     lineup player he'd replace, value to me in $, the market's likely winner, the
     suggested bid and why. future_pts: next-season keeper points over my current
     keepers (0 if none); future_signal: a breakout sign (rookie, rising usage);
-    replacement: {pos: points} still on waivers in later weeks."""
-    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement)
+    replacement: {pos: points} still on waivers in later weeks; covers: this week's
+    auto-subs, {starter id: {"sub": id, "pts": his slot's worth}} (covered_lineup)."""
+    imp = lineup_impact(roster, cand, drop_id, slots, current, weeks, sims, names, replacement, covers)
     wts = week_weights(current, playoff_prob)
     dpp = dollars_per_point(faab_left, wts)
     wk = imp["weeks"]

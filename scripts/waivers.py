@@ -1084,7 +1084,10 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     # A one-week stream may only drop a bench player worth no more than what's still on
     # waivers: never a starter or a real contributor for one week of K/DEF. `drops` are the
     # caller's stream-eligible drops (build_plan: stream_caps); replace_ros is an optional extra cap.
+    # A starter's auto-sub is part of that starter's slot this week (model.slot_value, waivers.build
+    # marks him "auto_sub_for"), so he is never a stream drop: the Auto-subs card sets him.
     stream_drop = next((d for d in drops if d["player_id"] not in used_drops and not d.get("starter")
+                        and not d.get("auto_sub_for")
                         and (replace_ros is None or d["ros"] <= replace_ros)), None)
     streams = [c for c in kd.get("stream", []) if c["availability"]["status"] != "free_agent"
                and (not pivot or c["player_id"] != pivot["player_id"])
@@ -1202,7 +1205,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                        f"not claimed: he'd sit on your bench. {b0['importance']['why']}")
     # Streams: a one-week K/DEF stream may only drop a bench player worth no more than the best
     # free agent still on waivers at his position, from the whole pool (CLAUDE.md, Streams);
-    # with no pool there, no stream drop.
+    # with no pool there, no stream drop. Nor a starter's auto-sub (claim_plan).
     caps = stream_caps(out.get("_fa_pool") or [], out, {top["player_id"]} if top else set())
     stream_drops = [d for d in drops if not d.get("starter") and d["pos"] in caps and d["ros"] <= caps[d["pos"]]]
     for pos, key in (("DEF", "defense"), ("K", "kicker")):
@@ -1458,8 +1461,12 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (the better rest of season), week by week, so it can go for a player.
     drops += spare_kdef(ctx, [as_drop(ctx, p, wk) for p in players], wk)
     drops.sort(key=lambda p: p["ros"]["value"])
+    # This week's auto-subs (model.attach_slot_values): a sub is part of his starter's slot this week,
+    # so a one-week stream never drops him (claim_plan); {sub id: his starter's name}.
+    sub_for = {p["slot_value"]["sub_id"]: p["name"] for p in players if (p.get("slot_value") or {}).get("sub_id")}
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                  "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in starters,
+                 **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
                 for p in drops]
@@ -1522,6 +1529,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
+    # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
+    # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
+    covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
+              for p in players if (p.get("slot_value") or {}).get("sub_id")}
     p_po = my_playoff_prob(ctx, inp)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
     kc = None
@@ -1553,7 +1564,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig,
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
-                replacement=repl or repl_levels, sims=sims)
+                replacement=repl or repl_levels, sims=sims, covers=covers or None)
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None

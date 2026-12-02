@@ -135,6 +135,42 @@ def num(x) -> float | None:
         return None
 
 
+def week_pts(p: dict) -> float | None:
+    """A starter's this-week number as his slot will score: with an auto-sub behind him, his slot's
+    worth (scripts/model.slot_value, players[].slot_value); else his own projection."""
+    sv = num((p.get("slot_value") or {}).get("pts"))
+    return sv if sv is not None else num(p.get("exp_pts"))
+
+
+def week_label(p: dict) -> str:
+    """"Smith 11.0 with Etienne as his auto-sub", or "Smith 8.7"."""
+    sv = p.get("slot_value") or {}
+    tail = f" with {short(sv['sub_name'])} as his auto-sub" if sv.get("sub_name") and num(sv.get("pts")) is not None else ""
+    return f"{short(p['name'])} {week_pts(p) or 0:.1f}{tail}"
+
+
+def cover_lost(p: dict, w: dict, starters: list, P: dict, started: set, gone=frozenset()) -> float:
+    """What the rest of the lineup loses, in points, when bench player p starts in w's place.
+    Where p is another starter's auto-sub (players[].slot_value, scripts/model.attach_slot_values),
+    that starter's slot keeps only the next best sub he could have (slot_value.subs_ok): w himself
+    once he is benched, or a bench player who is nobody's sub; with nobody, the whole cover goes.
+    0 when p covers nobody. starters: [(slot, player)] still to play. The page's lineup rows use
+    the same rule (index.html, coverLost)."""
+    e = num(p.get("exp_pts")) or 0.0
+    taken = {(s.get("slot_value") or {}).get("sub_id") for _, s in starters}
+    lost = 0.0
+    for _, q in starters:
+        sv = q.get("slot_value") or {}
+        if sv.get("sub_id") != p.get("id") or q.get("id") == w.get("id") or num(sv.get("pts")) is None or e <= 0:
+            continue
+        full = max(0.0, num(sv["pts"]) - (num(q.get("exp_pts")) or 0.0))      # what p's cover adds to that slot
+        nxt = [x for x in sv.get("subs_ok") or []
+               if x == w.get("id") or (x not in started and x not in taken and x not in gone)]
+        alt = max((num((P.get(x) or {}).get("exp_pts")) or 0.0 for x in nxt), default=0.0)
+        lost += full * max(0.0, 1.0 - alt / e)
+    return lost
+
+
 # ---------------------------------------------------------------------------
 # This week
 # ---------------------------------------------------------------------------
@@ -216,8 +252,8 @@ def week_lineup(b: dict) -> list[dict]:
     # Best first; players level on projection (several at 0.0) in the board's order, so two builds
     # of the same board name the same players in the same order (the sets above have none).
     listed = {p.get("id"): k for k, p in enumerate(players)}
-    ins.sort(key=lambda p: (-(num(p.get("exp_pts")) or 0), listed[p["id"]]))
-    outs.sort(key=lambda p: (-(num(p.get("exp_pts")) or 0), listed[p["id"]]))
+    ins.sort(key=lambda p: (-(week_pts(p) or 0), listed[p["id"]]))
+    outs.sort(key=lambda p: (-(week_pts(p) or 0), listed[p["id"]]))
     start = [f"{short(p['name'])} at {slot_of.get(p['id'], p.get('pos'))}" for p in ins]
     bench = [short(q["name"]) for q in outs]
     if start and bench:
@@ -226,7 +262,7 @@ def week_lineup(b: dict) -> list[dict]:
         text = f"Start {_and(start)}"
     else:
         text = f"Bench {_and(bench)}"
-    pts = lambda p: f"{short(p['name'])} {num(p.get('exp_pts')) or 0:.1f}"  # noqa: E731
+    pts = week_label   # a starter with an auto-sub: his slot's worth, said so
     is_out = lambda q: AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
     hurt = [short(q["name"]) for q in outs if is_out(q)]
     why = ("Projected: " + ", ".join(pts(p) for p in ins)
@@ -235,15 +271,19 @@ def week_lineup(b: dict) -> list[dict]:
     # Each starter in takes one benched player's place: same position first, then a shared flex.
     left, close = list(outs), []
     real = league_slots(b)                       # a flex the league doesn't have pairs nobody
+    # His own auto-sub is never his close call: the Auto-subs card already pairs them, and the sub
+    # comes in by himself if he sits (the same rule as week_close_calls).
+    sub_of = {x.get("player_id"): (x.get("sub") or {}).get("player_id")
+              for x in b.get("late_swap") or [] if x.get("kind") == "auto_sub"}
     for p in ins:
         q = next((x for x in left if x.get("pos") == p.get("pos")), None) or \
             next((x for x in left if LU.share_slot(x.get("pos"), p.get("pos"), real)), None)
         if q is None:
             continue
         left.remove(q)
-        a_, b_ = num(p.get("exp_pts")), num(q.get("exp_pts"))
+        a_, b_ = week_pts(p), week_pts(q)
         # Not close when he is out: "Smith is out. Close: Etienne over Smith" contradicted itself.
-        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q):
+        if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q) and sub_of.get(p["id"]) != q["id"]:
             close.append(f"{short(p['name'])} over {short(q['name'])}")
     why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
         ". Set it in Sleeper before their locks."
@@ -292,7 +332,9 @@ def week_close_calls(b: dict) -> list[dict]:
     """A bench player within 10% of the weakest starter he could replace (the page's rule)."""
     players, P, lineup, started, current = _week_parts(b)
     gone = _gone(b)
-    starters = [(sl, p) for sl, p in lineup if p and num(p.get("exp_pts")) is not None and p["id"] not in gone]
+    # Each starter at his slot's worth: a bench player must beat what the slot scores with its
+    # auto-sub behind it, not the starter's bare number (week_pts).
+    starters = [(sl, p) for sl, p in lineup if p and week_pts(p) is not None and p["id"] not in gone]
     changed = started ^ current      # covered by the lineup line (week_lineup)
     # A starter and the bench player set as his auto-sub are already one piece of advice (the
     # Auto-subs card and its suggestion): "start Smith, Etienne is next, check news" beside
@@ -308,17 +350,22 @@ def week_close_calls(b: dict) -> list[dict]:
         pool = [(sl, s) for sl, s in starters if LU.can_start(p.get("pos"), sl)]
         if not pool:
             continue
-        sl, w = min(pool, key=lambda x: num(x[1]["exp_pts"]))
+        sl, w = min(pool, key=lambda x: week_pts(x[1]))
         if w["id"] in changed or p.get("id") in changed or (w["id"], p.get("id")) in subbed:
             continue
-        we = num(w["exp_pts"])
-        if we and we > 0 and e >= CLOSE * we:
+        # A bench player who is another starter's auto-sub takes that cover with him if he starts:
+        # his number counts net of what that slot would lose (cover_lost), and the text says so.
+        we, c = week_pts(w), cover_lost(p, w, starters, P, started, gone)
+        en = e - c
+        if we and we > 0 and en >= CLOSE * we:
             later = None
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
                 later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
-            out.append((we - e, item(
+            out.append((we - en, item(
                 f"Close call at {sl}: start {short(w['name'])}, {short(p['name'])} is next",
-                f"{short(w['name'])} {we:.1f} vs {short(p['name'])} {e:.1f} projected ({(e / we - 1) * 100:+.0f}%)"
+                f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected"
+                + (f", {en:.1f} after the auto-sub cover he'd take away" if c >= 0.05 else "")
+                + f" ({(en / we - 1) * 100:+.0f}%)"
                 + (f"; {short(later['name'])} plays later ({sast(later['kickoff_utc'])}), so check news before then"
                    if later else "; check news before the lock"), 2, "close_call", [w["id"], p["id"]])))
     out.sort(key=lambda x: x[0])
