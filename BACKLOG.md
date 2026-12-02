@@ -464,5 +464,13 @@ Owner: "Do the interp, but I think we should incorporate the wins. 0.23% is some
 - Test (Fable, with the model queue): a small-win path with no 0.5% floor, e.g. pooled z ≥ 2, a win or tie in 4 of 6 seasons, 2026 not worse, and the re-check after 4 graded weeks removing it if it turns negative. Replay it over every change tested in `reports/` since 2021 as if adopted in order (rolling origin), and compare the cumulative error of "strict", "small wins" and "sound path only". Adopt the bar that gives the lowest cumulative error; record how many of its adoptions later reversed.
 - Then let the weekly challengers loop (`challengers.py`) promote on that bar.
 
+### What the backfield-split research left (2 Dec 2026, `reports/research_backfield_split.md`)
+Owner's report: Chase Brown looks like a 1A/1B split with Perine. Found: the split is real since Week 5 (carry share 82% → 53%, Perine ahead in the red zone), and we projected Brown 16.6 against 13.3 scored over Weeks 2–11 (under in 7 of 9). But league-wide, backs whose share fell are not over-projected (median miss +0.5), and all 19 share, red-zone and teammate inputs tested slightly negative: none adopted. Fixed: snap counts listed as "HB" were dropped (`sources.SNAP_POSITIONS`), so some teams' backs had no snaps.
+- [ ] **A persistent miss on one player.** The model does not learn from its own running miss on a player within a season (Brown: about 3 points high for nine weeks; his level is held up by expert rank, last season and the lines). Test, rolling origin, all positions: a shrunk mean of a player's last N residuals (N 4, 6, 8; shrink by games) as an input or a post-fit offset; report the over- and under-performers' late residual (the player-season view), and whether it only re-learns form (already tested: points barely persist).
+- [ ] **`matrix._window_mean` skips games with no red-zone touch** instead of counting 0 (Perine's `rz` reads 3.5, true 1.75; Brown's `gl` 2.0, true 1.0). Same in training and live; a fix changes every row: full check.
+- [ ] **WR target-share step** (last 3 minus season): +0.03% (z 1.2, all six seasons level or better) on a quick check; run the full check under the small-wins bar.
+- [ ] Rebuild packed and cached rows for the "HB" backs at the next full check (training rows keep the 0.60 default until then). Two other players show the 0.60 default (Cook, Freiermuth): check whether it is their true value.
+- [ ] The wind input read 8 mph for every outdoor CIN game while the board's text said 12 mph this week: reconcile.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
