@@ -53,6 +53,42 @@ const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_stat
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
 
+// Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
+// (.span > i, with its median tick b) is masked by a linear-gradient: strongest at the median's position
+// (within 1% of the track), never rising again on the way to either end, weaker at both ends than at the
+// median (so one flat colour fails), and still running from the floor (p10) to the ceiling (p90) of a range
+// the board holds, on the track's scale.
+const one = v => (+v).toFixed(1);
+const RANGES = new Set((board.players || []).filter(p => p.range).map(p => [p.range.p10, p.range.p50, p.range.p90].map(one).join("|")));
+function rangeBarFaults(bars) {
+  const out = [];
+  for (const b of bars) {
+    const m = b.label.match(/^Floor ([\d.]+), median ([\d.]+), ceiling ([\d.]+)/);
+    if (!m || b.tick === null) continue;   // a range without a median has nothing to peak at
+    const who = `range bar "${m[0]}"`, [F, M, C] = m.slice(1).map(Number);
+    if (!RANGES.has(m.slice(1).join("|"))) out.push(`${who} isn't a range on the board`);
+    const stops = [...b.mask.matchAll(/rgba?\(([^)]+)\)\s+([\d.]+)%/g)].map(x => {
+      const c = x[1].split(/[,\s\/]+/).filter(Boolean).map(Number);
+      return { at: +x[2], a: c.length > 3 ? c[3] : 1 };
+    });
+    const peak = Math.max(...stops.map(s => s.a)), pk = stops.findIndex(s => s.a === peak);
+    if (!/linear-gradient/.test(b.mask) || stops.length < 3 || !(stops[0].a < peak) || !(stops[stops.length - 1].a < peak)) {
+      out.push(`${who} is one flat colour, not shaded by likelihood`); continue;
+    }
+    const at = b.left + b.width * stops[pk].at / 100;
+    if (Math.abs(at - b.tick) > 1) out.push(`${who} is strongest at ${at.toFixed(1)}% of the track, the median tick is at ${b.tick.toFixed(1)}%`);
+    if (stops.some((s, i) => i && (s.at < stops[i - 1].at || (i <= pk ? s.a < stops[i - 1].a : s.a > stops[i - 1].a)))) out.push(`${who}: the shading doesn't fade steadily from the median to each end`);
+    // Ends: the scale is the ceiling's place on the track (unless clipped at its end, or a 1%-wide stub).
+    const right = b.left + b.width;
+    if (C > 0 && right < 99.9 && b.width > 1.01) {
+      const s = right / C;
+      if (Math.abs(b.left - F * s) > 1.5) out.push(`${who} starts at ${b.left.toFixed(1)}% of the track, its floor is at ${(F * s).toFixed(1)}%`);
+      if (Math.abs(b.tick - M * s) > 1.5) out.push(`${who}: the tick is at ${b.tick.toFixed(1)}% of the track, its median at ${(M * s).toFixed(1)}%`);
+    }
+  }
+  return out;
+}
+
 // Schedule tags (board.sched; owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next
 // week instead of Strange"): wherever the page shows a later week's number, the opponent and its rank against
 // his position show beside it, e.g. "@DAL 22nd". What a tag must read is worked out here from the board, not
@@ -639,6 +675,17 @@ try {
       if (view === "week" && await page.$("#qb-changes .item")) {
         const [hx, rx] = await page.$eval("#qb-changes", e => [e.querySelector(".ch h2"), e.querySelector(".item")].map(x => Math.round(x.getBoundingClientRect().left)));
         if (Math.abs(hx - rx) > 1) fail.push(`${scheme}/week: QB-changes rows start ${rx}px from the left, the card's header at ${hx}px`);
+      }
+      if (view === "week") {
+        const bars = await page.$$eval("#week .span", els => els.map(e => {
+          const i = e.querySelector("i"), b = e.querySelector("b");
+          if (!i) return null;
+          const cs = getComputedStyle(i), mk = [cs.maskImage, cs.webkitMaskImage].find(x => x && x !== "none") || "";
+          return { label: e.getAttribute("aria-label") || "", left: parseFloat(i.style.left), width: parseFloat(i.style.width), tick: b ? parseFloat(b.style.left) : null, mask: mk };
+        }).filter(Boolean));
+        for (const msg of rangeBarFaults(bars)) fail.push(`${scheme}/week: ${msg}`);
+        if (bars.some(b => b.tick !== null) && !/Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week/.test(await page.textContent("body")))
+          fail.push(`${scheme}/week: How this works doesn't say what the bar's shading means`);
       }
       // The decision starts on the first screen.
       await page.evaluate(() => window.scrollTo(0, 0));
