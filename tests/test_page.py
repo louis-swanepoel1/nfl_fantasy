@@ -454,9 +454,79 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         a = [s for s in b["late_swap"] if s["kind"] == "auto_sub"]
         self.assertTrue(a)
-        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used",
-                                                             "Sleeper mobile app"]},
-                                     "notext": {"#late-swap": ["Late swap", "swap in"]}})
+        # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
+        # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
+        self.assertRegex(a[0]["text"], r"^(Auto-sub: |Move \w+ to \w+)")
+        self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"]]},
+                                     "count": {"#late-swap .item .say": len(b["late_swap"])},
+                                     "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
+                                                               "after the first lock"]}})
+
+    def run_smoke(self, board: dict, label: str, expect: dict | None = None):
+        """The smoke test's own result (render() asserts it passes): for checks that must fail."""
+        with tempfile.TemporaryDirectory() as site:
+            shutil.copy(ROOT / "index.html", site)
+            (Path(site) / "data").mkdir()
+            (Path(site) / "data" / "board.json").write_text(json.dumps(board))
+            return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    def test_late_swap_words_are_capped_on_the_page(self):
+        """No Auto-subs / Late swap item on the page is over two sentences and 140 characters. The
+        board's own text passes; an article in its place fails the smoke test."""
+        inp = fixtures.inputs()
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertTrue(b["late_swap"])
+        for s in b["late_swap"]:
+            self.assertLessEqual(len(s["text"]), 140, s["text"])
+        self.render(b, "late swap words", {"count": {"#late-swap .item .say": len(b["late_swap"])},
+                                           "text": {"#late-swap": [b["late_swap"][0]["text"]]}})
+        article = ("Set Hotel (8.0) as Foxtrot's auto-sub. If Foxtrot is inactive, Sleeper puts Hotel in for you. Set it in the "
+                   "Sleeper mobile app before Sun 06 Dec 20:00 SAST. Hotel plays first, so the pair locks at his kickoff.")
+        for bad, said in ((article, "explains how Sleeper works"), ("One. Two. Three.", "over the cap (16 characters, 3 sentences)"),
+                          (" ".join(["word"] * 30) + ".", "over the cap (150 characters, 1 sentences)")):
+            b["late_swap"][0]["text"] = bad
+            out = self.run_smoke(b, "late swap words (broken)")
+            self.assertNotEqual(out.returncode, 0, bad)
+            self.assertIn("an Auto-subs / Late swap item", out.stderr + out.stdout)
+            self.assertIn(said, out.stderr + out.stdout)
+
+    def test_qb_changes_board(self):
+        """QB changes: a change reads "old → new" with who is out and his starts; a check (the same
+        starter, Sleeper lists another QB first) reads as its own line; no line repeats a name around
+        the arrow (owner, 1 Dec 2026). The rows are qb_changes.rows' own, plus the rows an older board
+        still holds (the same man as old and new)."""
+        import qb_changes as QC
+        b = build_board(fixtures.inputs())
+        now = datetime.now(timezone.utc)
+        b["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        ko = (now + timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        qbc = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Sam Star", "source": "injury report", "starts_last6": 0,
+                       "skipped": [{"name": "Sam Star", "status": "Out"}]},
+               "BBB": {"starter": "Bee Qb", "prev_starter": "Bee Qb", "source": "injury report", "starts_last6": 2,
+                       "skipped": [{"name": "Hurt Starter", "status": "IR"}]},
+               "CCC": {"starter": "Cee Qb", "prev_starter": "Cee Qb", "source": "depth chart", "starts_last6": 6, "skipped": []},
+               "DDD": {"starter": "Dee Qb", "prev_starter": "Dee Qb", "source": "injury report", "starts_last6": 1,
+                       "skipped": [{"name": "Dee Starter", "status": "Out"}]}}
+        rows = QC.rows(qbc, [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"}],
+                       [{"player_id": "f", "name": "Free Agent", "pos": "TE", "team": "CCC", "ros": 5.0}],
+                       sleeper_qb1={"AAA": "Sam Star", "BBB": "Hurt Starter", "CCC": "Rookie Arm", "DDD": "Dee Starter"},
+                       kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"])
+        self.assertEqual([(r["team"], r["kind"]) for r in rows], [("AAA", "first start"), ("CCC", "check news")])
+        old = [{"team": "LAC", "old": "DJ Uiagalelei", "new": "DJ Uiagalelei", "kind": "check news", "sleeper_qb1": "Justin Herbert",
+                "played": False, "kickoff_utc": ko, "mine": [], "free_agents": [],
+                "text": "LAC: Sleeper's depth chart has Justin Herbert first, we expect DJ Uiagalelei"},
+               {"team": "SF", "old": "Mac Jones", "new": "Mac Jones", "kind": "first start", "sleeper_qb1": "Mac Jones",
+                "played": False, "kickoff_utc": ko, "mine": [], "free_agents": []}]
+        b["qb_changes"] = rows + old
+        self.render(b, "qb changes", {
+            "count": {"#week #qb-changes .item": 3},
+            "text": {"#week #qb-changes": ["AAA: Sam Star → Ben Backup Jr.", "Star Out; 0 starts in last 6", "Your players: My Receiver",
+                                           "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "On waivers: Free Agent",
+                                           "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "3 teams"]},
+            "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →"]}})
 
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):

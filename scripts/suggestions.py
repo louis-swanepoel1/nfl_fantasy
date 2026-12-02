@@ -266,8 +266,9 @@ def week_late_swap(b: dict) -> list[dict]:
         if s.get("locked_in"):   # his sub has kicked off: the pair is locked, nothing left to set
             continue
         if s.get("kind") == "auto_sub" and sub.get("name"):
-            # Sleeper's AutoSubs: his sub comes in by himself if he's inactive (scripts/model._auto_subs).
-            out.append(item(f"Set an auto-sub for {short(s.get('name'))}: {short(sub['name'])}",
+            # Sleeper's AutoSubs (scripts/model._auto_subs). The action, then the card's own two
+            # sentences: seasoned managers, no explaining how it works (owner, 1 Dec 2026).
+            out.append(item(f"Auto-sub {short(sub['name'])} for {short(s.get('name'))}",
                             s.get("text") or "", 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):
@@ -278,9 +279,9 @@ def week_late_swap(b: dict) -> list[dict]:
         listed = f"Listed '{odd.strip()}', not a status we know: check news. " if odd else ""
         if bk.get("name"):
             text = f"{who}: {short(bk['name'])} is your late swap"
-            why = (f"{listed}{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
-                   f"({s.get('hours_after_first_lock', '?')}h after the first lock); inactives ~{s.get('inactives_sast') or '?'}, "
-                   f"then {short(bk['name'])} ({bk.get('kickoff_sast') or '?'}) can take his {bk.get('slot') or 'slot'}")
+            why = (f"{listed}{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST; "
+                   f"inactives ~{s.get('inactives_sast') or '?'}, then {short(bk['name'])} "
+                   f"({bk.get('kickoff_sast') or '?'}) at {bk.get('slot') or 'his slot'}")
         else:
             text = f"{who}: no later backup on your bench"
             why = listed + (s.get("text") or "Decide before the first lock")
