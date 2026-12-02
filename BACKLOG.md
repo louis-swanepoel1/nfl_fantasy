@@ -1,6 +1,32 @@
 # Backlog (owner's requests, in order received)
 
-Work through these in order. Tick an item off only when it's merged. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
+Work from the ranked plan below, top first. Tick an item off only when it's merged.
+
+## Execution plan (ranked; owner, 2 Dec 2026)
+Owner: "The backlog execution plan should be ranked according to time dependency, like development time and model improvement likelihood. If UI changes are requested and can be implemented quite simply, they top the backlog. Remember this." Also: "We are still hitting the limit. Do one agent at a time. Stay as chief of staff agent. You keep the plan on track." (Both now in `CLAUDE.md`.)
+
+**How it is ranked:** 1. simple page changes the owner asked for; 2. work already built that only needs its review or fix; 3. the rest by chance of helping against development time (S = hours, M = about a day, L = several days). A dated need (this week's games, playoff Weeks 15–17) moves an item up. One agent at a time: build, review, fix, then the next row. Detail for each row is in the section named.
+
+| # | Item | Kind | Time | Chance it helps | State |
+|---|---|---|---|---|---|
+| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Running, 2 Dec |
+| 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Built and reviewed; 2 blocking fixes |
+| 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Built and reviewed; 6 blocking fixes |
+| 4 | Concise text on every other card and suggestion, with a length check in the page test | Page | S–M | Certain | Queued |
+| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
+| 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
+| 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
+| 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
+| 9 | Ranges from role stability; fix the 10–90% coverage (67% against 80% on the ledger) (§3, I4) | Model research | S–M | Medium–high on coverage | Queued |
+| 10 | Monotone median offsets | Calibration | M left | Medium | Build interrupted (`wf_5e4edaf1-c68-3`) |
+| 11 | Matchup odds: every team's doubtful starter is replaced by that team's best bench player when he sits (today only auto-sub pairs are) | Odds | M | Medium–high on calibration of team totals | Queued (review finding) |
+| 12 | Own-built indicators, second batch (§3, I5–I12) | Model research | M each | Low–medium each | Queued |
+| 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | Built, needs review (`wf_5e4edaf1-c68-2`) |
+| 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
+| 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
+| 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
+
+Order between 2 and 3: they need each other's files, so they are merged first and fixed in turn on one tree, then go up as one pull request after row 1. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
 
 ## 1. UI/UX redo (owner, 27 Nov 2026)
 The owner's message, verbatim:
@@ -214,6 +240,28 @@ Broken into tasks:
 | 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
 
 ## 3. Research queue (run weekly)
+- [ ] **Own-built indicators (owner, 2 Dec 2026, with a chart of WR route participation against targets per route: "we've been making use of all the general stats/derivations, but need to add our own or even replace general ones with those we create. Make list of indicators we can test").** Each is built from free, dated raw data, tested rolling origin 2021–26 as an addition and as a replacement for the general stat it refines, with the event subsets and the player-season view. Ranked by development time and chance.
+  - **What the chart says.** Among 66 WRs, route participation and targets per route are almost unrelated (r −0.13). Target share is their product, so one blended share mixes a role (how often he is out there, which moves at once with a depth-chart change) with earning (how often he is thrown to when he is, which moves slowly).
+  - **Already tested, so the bar is known** (`reports/research_2026_11_29.md` §3, `scripts/route_share.py`): route share and targets per route from nflverse participation, as two extra inputs on 2021–25: WR +0.19% before the expert ranks (z 1.8), +0.05% on top; RB and TE nothing. Not tested: using them in place of the target share, with separate recency for each; role-change rows; an estimate that works in 2026 (participation for 2026 isn't published).
+  - Don't repeat (dropped, with evidence): Next Gen Stats separation, air-yard share, YAC and rush yards over expected; RB goal-line and red-zone shares, pass-down role, third-down share; defensive rates by position (207 tests); efficiency in the prospect model.
+
+  | ID | Indicator | Built from | Replaces or adds | Time | Chance | Test |
+  |---|---|---|---|---|---|---|
+  | I1 | **Estimated routes and route share.** Snaps × team dropbacks × his routes-per-pass-snap rate (a player trait learned from 2021–25 participation; role prior for rookies) | Snap counts, play by play, participation 2021–25 | Enabler: route share for 2026 | S–M | Needed by I2–I7 | Estimate against real routes 2021–25 by position (target r ≥ 0.95 at WR; TE and RB are the hard ones) |
+  | I2 | **Route-share jump:** last game minus the three before | I1 | Adds; the WR/TE twin of the RB snap jump we adopted | S | Medium | Sound path, WR and TE; rows with a teammate out |
+  | I3 | **Routes × targets per route in place of the blended target share** (rule 1): project routes on a short memory and targets per route on a long one | I1, targets | Replaces the 75/25 target-share blend | M | Medium pooled; higher on teammate-out, returner and new-team rows | Against today's expected targets on identical rows; then inside our model |
+  | I4 | **Role stability → range width:** spread of his route or snap share over the last 4 sets the floor and ceiling | Snaps, I1 | Replaces one range shape per position | S–M | Medium–high on coverage (ledger: 67% inside 10–90%, target 80%) | Coverage and pinball loss, not MAE |
+  | I5 | **Vacated routes:** when a teammate is out his routes go down the depth chart and targets follow each man's targets per route | I1, depth charts, statuses | Replaces the share-based teammate-out bump | M | Medium on teammate-out rows | Targeted rows; Players to gamble on hit rate |
+  | I6 | **Earner without the role / role without earning** (the chart's corners): high targets per route on few routes; many routes, few targets | I1, targets | Adds a gamble trigger and a keeper input | S after I1 | Medium for gambles and keepers; low for the weekly median | Trigger hit rate; prospect model error |
+  | I7 | **Rookie ramp:** slope of a rookie's route share by week | I1 | Adds to the prospect model and the gamble list | S after I1 | Medium for keepers | Prospect error, held-out seasons |
+  | I8 | **QB fit:** the QB's throw mix by depth and side × the receiver's target profile | Play by play (air yards, pass location) | Adds to the QB-change inputs | M | Medium on QB-change rows; small pooled | QB-change subset |
+  | I9 | **Our own expected points:** value of each target (air yards, field position, down) and carry (field position, down), and his points over that | Play by play | Replaces ffopportunity's `xfp` input | M–L | Low–medium; removes an outside dependency | In place of `xfp`, every position |
+  | I10 | **Script-conditional share:** his share when the team leads against when it trails × this game's spread | Play by play by score | Replaces rule 2's flag with a number | M | Low–medium (the RB pass-down relatives were dropped) | WR3, TE2, RB backups |
+  | I11 | **Catch rate over expected on his targets** (depth, down, distance) | Play by play | Replaces raw catch rate | S–M | Low–medium | WR, TE |
+  | I12 | **Expected TDs:** team implied points × his share of inside-10 chances, against TDs scored | Play by play, lines | Adds a TD-regression input | S–M | Low–medium | Over- and under-performers in the player-season view |
+  | I13 | **Spike-week index:** target depth × targets per route × implied total → chance of a 20+ game | I1, play by play | Adds a ceiling for underdog weeks | S–M | Medium for the range's top; no MAE claim | Brier on 20+ games |
+  | I14 | **Line health for the run game:** starters missing on the offensive line × carries | Depth charts, statuses | Adds (already used for DEF) | M | Low–medium | RB yards per carry, RB points |
+
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] **Healthy players don't deliver every later week either.** A healthy player delivers 91% of his level next week, falling to 78% by week +5 (missed games, lost roles), but every later week counts in full. That is why "half" beats the return curve on raw points (−2.5%, z −1.0) while losing badly on calibration. The general fix is a delivery factor in `Ctx.ros` for everyone; test rolling origin on weeks +2 to +5.
   - [ ] **Hurt in the game just played.** A Sleeper "Out" left over on Monday is read as out for the next game (0%, then the curve). In 340 past cases 21% played the next game. Fit it as its own state from `left_injured`, so the number doesn't flip when stats publish, and so a QB (24% on the fallback) and a receiver (0%) are read the same way.
