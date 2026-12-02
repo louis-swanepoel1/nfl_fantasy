@@ -19,7 +19,7 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | **Reviewed and fixed** 2 Dec (independent review: stale verdicts in the evidence file, a broken arch_eval call; both fixed); no change promoted now |
 | 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
 | 9 | Ranges from role stability; fix the 10–90% coverage (67% against 80% on the ledger) (§3, I4) | Model research | S–M | Medium–high on coverage | Queued |
-| 10 | Monotone median offsets | Calibration | M left | Medium | **Researched** 2 Dec (`reports/research_offsets.md`): no mode passes the 2-SE path; "interp" passes the sound path at QB, RB, WR, TE and DEF if the owner accepts the reason (reversals 7,464 → 85; all positions +0.07%, z 1.93). Not adopted; owner's call |
+| 10 | Monotone median offsets | Calibration | M left | Medium | **Adopted** 2 Dec: "interp" on the sound path (owner: "Do the interp"); reversals 7,464 → 85 |
 | 11 | Matchup odds: every team's doubtful starter is replaced by that team's best bench player when he sits (today only auto-sub pairs are); and a starter in doubt with no bench cover is counted as mostly replaced by someone as good as himself (§3 "Left by the auto-sub and hurt round") | Odds | M | Medium–high on calibration of team totals | Queued (review finding) |
 | 12 | Own-built indicators, second batch (§3, I5–I12) | Model research | M each | Low–medium each | Queued |
 | 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | **Reviewed** 2 Dec (ok; integrated by its diff, the conflict in the test list resolved into `OFFLINE_TESTS`) |
@@ -457,6 +457,13 @@ Left: the drop cost is value over the 4th-best free agent, not lineup-aware (wee
 - Ties aren't marked ("1st" when three kickers share it); the How-this-works line sits under Coming weeks only and doesn't say a DEF is ranked against the offence.
 - Each board grows about 51 KB (owner's 445 → 496 KB). If that matters on a phone, drop `sched_sum` on the gamble and second-look rows first; `board.sched` can rebuild it.
 - The narrower model test (a capped opponent factor on top of the neutral blend, weeks +2 to +5, by position and on the playoff weeks) is still open in "Later weeks ignore the schedule".
+
+### Small wins should be banked (owner, 2 Dec 2026)
+Owner: "Do the interp, but I think we should incorporate the wins. 0.23% is something and getting something like that every other day accumulates over time to the best model possible."
+- Today: the 2-SE path needs a pooled gain of 0.5% of the error, so a real +0.2% to +0.4% change is dropped unless it also fits the sound path. Examples waiting: QB no_median_offsets +0.40% (z 2.03), TE -breakouts (2026 z 2.2, pooled z 1.33), DEF +elim_late (z 1.16); the opponent tests' best +0.16% (z 1.4).
+- The risk to price: with hundreds of ideas tested, a z of 2 alone lets noise in (about 1 in 40 nulls passes one-sided), and noise adopted every other day accumulates too.
+- Test (Fable, with the model queue): a small-win path with no 0.5% floor, e.g. pooled z ≥ 2, a win or tie in 4 of 6 seasons, 2026 not worse, and the re-check after 4 graded weeks removing it if it turns negative. Replay it over every change tested in `reports/` since 2021 as if adopted in order (rolling origin), and compare the cumulative error of "strict", "small wins" and "sound path only". Adopt the bar that gives the lowest cumulative error; record how many of its adoptions later reversed.
+- Then let the weekly challengers loop (`challengers.py`) promote on that bar.
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).

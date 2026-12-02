@@ -300,11 +300,9 @@
   "interp": {
    "score": {
     "QB": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z 0.62)",
       "pooled gain under 0.5% of the error (0.06%)"
@@ -373,7 +371,7 @@
       "z": -0.75,
       "pct": -0.0017
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -382,11 +380,9 @@
      }
     },
     "RB": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z 1.49)",
       "pooled gain under 0.5% of the error (0.09%)",
@@ -456,7 +452,7 @@
       "z": 1.5,
       "pct": 0.0011
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -465,11 +461,9 @@
      }
     },
     "WR": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z -0.05)",
       "pooled gain under 0.5% of the error (-0.0%)"
@@ -538,7 +532,7 @@
       "z": -0.64,
       "pct": -0.0003
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -547,11 +541,9 @@
      }
     },
     "TE": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain under 0.5% of the error (0.23%)"
      ],
@@ -619,7 +611,7 @@
       "z": 2.11,
       "pct": 0.0024
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -628,11 +620,9 @@
      }
     },
     "DEF": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z 0.42)",
       "pooled gain under 0.5% of the error (0.06%)"
@@ -701,7 +691,7 @@
       "z": -0.05,
       "pct": -0.0001
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -711,10 +701,8 @@
     },
     "ALL": {
      "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z 1.93)",
       "pooled gain under 0.5% of the error (0.07%)"
@@ -783,7 +771,7 @@
       "z": 0.7,
       "pct": 0.0003
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": false,
@@ -1714,7 +1702,6 @@
      "adopt": false,
      "path": null,
      "reasons": [
-      "no sound-path reason given",
       "pooled worse beyond noise (z -2.01)"
      ],
      "two_se": [
@@ -1787,7 +1774,7 @@
       "z": -0.54,
       "pct": -0.0022
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": false,
@@ -1801,7 +1788,6 @@
      "adopt": false,
      "path": null,
      "reasons": [
-      "no sound-path reason given",
       "pooled worse beyond noise (z -1.69)",
       "worse on the rows it targets (z -1.62, n 5030)"
      ],
@@ -1874,7 +1860,7 @@
       "z": -1.62,
       "pct": -0.0023
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": false,
@@ -1889,7 +1875,6 @@
      "adopt": false,
      "path": null,
      "reasons": [
-      "no sound-path reason given",
       "pooled worse beyond noise (z -2.07)",
       "worse on the rows it targets (z -1.67, n 8791)"
      ],
@@ -1962,7 +1947,7 @@
       "z": -1.67,
       "pct": -0.0017
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": false,
@@ -1974,11 +1959,9 @@
      }
     },
     "TE": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z 1.27)",
       "pooled gain under 0.5% of the error (0.27%)"
@@ -2047,7 +2030,7 @@
       "z": -0.01,
       "pct": -0.0
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -2056,11 +2039,9 @@
      }
     },
     "DEF": {
-     "adopt": false,
-     "path": null,
-     "reasons": [
-      "no sound-path reason given"
-     ],
+     "adopt": true,
+     "path": "sound",
+     "reasons": [],
      "two_se": [
       "pooled gain not above 2 SE (z -0.1)",
       "pooled gain under 0.5% of the error (-0.02%)"
@@ -2129,7 +2110,7 @@
       "z": -0.04,
       "pct": -0.0001
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": true,
@@ -2141,7 +2122,6 @@
      "adopt": false,
      "path": null,
      "reasons": [
-      "no sound-path reason given",
       "pooled worse beyond noise (z -2.38)",
       "worse on the rows it targets (z -1.93, n 21277)"
      ],
@@ -2214,7 +2194,7 @@
       "z": -1.93,
       "pct": -0.0014
      },
-     "sound": null,
+     "sound": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
      "if_reason": {
       "reason": "the median must not fall as the projection rises (a monotone calibration models how projection level maps to outcomes)",
       "adopt": false,

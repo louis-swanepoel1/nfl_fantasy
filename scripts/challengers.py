@@ -96,7 +96,8 @@ def model_config() -> dict:
     import model as MD
     return {"features": OM.FEATURES, "needs": sorted(OM.NEEDS), "defaults": OM.DEFAULTS,
             "fallback": OM.FALLBACK, "ridge": OM.RIDGE,
-            "calib": [list(OM.CALIB_EDGES), list(OM.CALIB_POS), OM.CALIB_MIN],
+            "calib": [list(OM.CALIB_EDGES), list(OM.CALIB_POS), OM.CALIB_MIN, OM.CALIB_MODE,
+                      OM.CALIB_ISO_BLOCK],
             "fields_version": OM.FIELDS_VERSION, "qb_layer_pos": list(OM.QB_LAYER_POS),
             "ramp": [MD.SEASON_SHARE, MD.RAMP_MAX, MD.RAMP_K, MD.RAMP_DECAY]}
 
@@ -282,8 +283,8 @@ class Engine:
     union of the inputs its champion and challengers use; per season (per week in the season being
     walked) and per pattern of own_model.NEEDS inputs present. A fit for any input list sums the
     groups it may train on, applies own_model's ramp weights, standardisation and ridge penalty,
-    and computes the median offsets from the stored rows of this season and last, exactly as
-    own_model.fit (tests/test_challengers_own.py checks they agree). Moments are shifted by each
+    and hands the stored rows of this season and last to own_model.calibrate_model, the function
+    own_model.fit calibrates with (tests/test_challengers.py checks they agree in every mode). Moments are shifted by each
     input's first value, so a constant input has exactly zero spread."""
 
     def __init__(self, season: int, current: int, union: dict[str, list[str]]):
@@ -338,8 +339,9 @@ class Engine:
         return self._agg[key]
 
     def fit(self, pos: str, names: list[str], week: int, ridge: float = 1.0, calib: bool = True) -> dict:
-        """own_model.fit(rows before `week`, pos, current, names), ridge x `ridge`, offsets if `calib`."""
-        key = (pos, tuple(names), week, ridge, calib)
+        """own_model.fit(rows before `week`, pos, current, names), ridge x `ridge`, and own_model's median
+        calibration (own_model.calibrate_model, the live CALIB_MODE) if `calib`."""
+        key = (pos, tuple(names), week, ridge, calib and OM.CALIB_MODE)
         if key in self._fits:
             return self._fits[key]
         from model import ramp_share
@@ -386,12 +388,10 @@ class Engine:
                     m = {"pos": pos, "names": list(names), "mu": mu, "sd": sd, "beta": beta, "n": n_all,
                          "offsets": {}}
                     if calib and pos in OM.CALIB_POS:
-                        res = defaultdict(list)
-                        for s, wk, pat, x, y in self.calib_rows[pos]:
-                            if need <= pat and not (s == self.season and wk >= week):
-                                v = OM._ridge(m, [x[i] for i in idx])
-                                res[OM.calib_bin(v)].append(y - v)
-                        m["offsets"] = {b: statistics.median(v) for b, v in res.items() if len(v) >= OM.CALIB_MIN}
+                        keep = [(x, y) for s, wk, pat, x, y in self.calib_rows[pos]
+                                if need <= pat and not (s == self.season and wk >= week)]
+                        OM.calibrate_model(m, [OM._ridge(m, [x[i] for i in idx]) for x, _ in keep],
+                                           [y for _, y in keep])
         self._fits[key] = m
         return m
 

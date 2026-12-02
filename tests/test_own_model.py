@@ -1211,10 +1211,10 @@ class Calibration(unittest.TestCase):
                 for v0, v1, a, b in zip(grid, grid[1:], out, out[1:]):
                     self.assertGreaterEqual(b, a - 1e-9, f"{mode} seed {seed}: {v0:.3f}->{a:.3f}, {v1:.3f}->{b:.3f}")
 
-    def test_live_default_is_step_until_adopted(self):
-        """reports/research_offsets.md (2 Dec 2026): no monotone mode passes the 2-SE path, and the
-        sound-path reason awaits the owner, so the live calibration stays the step offsets."""
-        self.assertEqual(OM.CALIB_MODE, "step")
+    def test_live_calibration_is_the_adopted_monotone_mode(self):
+        """reports/research_offsets.md: "interp" is adopted on the sound path (owner, 2 Dec 2026): the
+        median must not fall as the projection rises. The step offsets reverse; the live mode must not."""
+        self.assertEqual(OM.CALIB_MODE, "interp")
 
     def test_fitted_monotone_modes_never_reverse(self):
         """Every monotone mode, fitted by OwnModels: a higher ridge value is never published lower."""
