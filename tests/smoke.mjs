@@ -52,6 +52,46 @@ const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]))
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
+
+// Schedule tags (board.sched; owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next
+// week instead of Strange"): wherever the page shows a later week's number, the opponent and its rank against
+// his position show beside it, e.g. "@DAL 22nd". What a tag must read is worked out here from the board, not
+// from the page's own helpers: a row with an opponent and no tag fails, and so does a tag without its rank.
+const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+const TEAMS_N = Object.keys((board.sched || {}).games || {}).length || 32;
+const tierOf = r => {
+  const k = Math.floor(TEAMS_N / 3), f = ((board.sched || {}).toughest ?? 1) === 1 ? r : TEAMS_N + 1 - r;
+  return f <= k ? "tough" : f > TEAMS_N - k ? "soft" : "mid";
+};
+const wantTag = c => !c || c.bye || !c.opp ? null : {
+  t: (c.home === false && !String(c.opp).startsWith("@") ? "@" : "") + c.opp + (Number.isFinite(c.rank) ? " " + ord(c.rank) : ""),
+  tier: Number.isFinite(c.rank) ? tierOf(c.rank) : "" };
+// In the page: a tag element as {t: its text, tier: its colour class, fs: its font size}.
+const READ_TAG = `e => e ? { t: e.textContent.replace(/\\s+/g, " ").trim(), tier: ["tough", "mid", "soft"].find(k => e.classList.contains(k)) || "", fs: getComputedStyle(e).fontSize } : null`;
+function checkTag(where, who, c, got) {
+  const want = wantTag(c);
+  if (!want) return;
+  if (!got) return void fail.push(`${where}: ${who} plays ${want.t.split(" ")[0]} but shows no opponent tag`);
+  if (Number.isFinite(c.rank) && !/\d+(st|nd|rd|th)$/.test(got.t)) return void fail.push(`${where}: ${who}'s tag "${got.t}" has no rank number (the board ranks that opponent ${ord(c.rank)})`);
+  if (got.t !== want.t) return void fail.push(`${where}: ${who}'s tag reads "${got.t}", not "${want.t}"`);
+  if (got.tier !== want.tier) fail.push(`${where}: ${who}'s tag "${got.t}" is coloured "${got.tier || "none"}", not "${want.tier}" (thirds of ${TEAMS_N} teams)`);
+  if (got.fs !== "12px") fail.push(`${where}: ${who}'s tag "${got.t}" is ${got.fs}, not the 12px secondary size`);
+}
+// A row's {next, playoffs} summary as the strip's cells: one a week, in week order.
+const stripCells = s => {
+  const seen = new Set();
+  return [...((s || {}).next || []), ...((s || {}).playoffs || [])].filter(c => c && Number.isFinite(c.week) && !seen.has(c.week) && seen.add(c.week)).sort((a, c) => a.week - c.week);
+};
+function checkStrip(where, who, sum, got) {
+  const cells = stripCells(sum);
+  if (!cells.some(wantTag)) return;
+  if (!got) return void fail.push(`${where}: ${who} shows no schedule strip (the board has his next weeks' opponents)`);
+  if (got.length !== cells.length) return void fail.push(`${where}: ${who}'s schedule strip has ${got.length} weeks, not ${cells.length}`);
+  cells.forEach((c, i) => {
+    if (got[i].wk !== `W${c.week}`) fail.push(`${where}: ${who}'s strip cell ${i + 1} is labelled "${got[i].wk}", not "W${c.week}"`);
+    checkTag(where, `${who} Week ${c.week}`, c, got[i].tag);
+  });
+}
 // Every suggestion's line and why on the loaded board is within the cap (140 characters). The build
 // holds them to it by rule (model.say_cap), so one over it is a composer that went round the rule.
 for (const [where, list] of [...Object.entries(board.suggestions || {}),
@@ -313,8 +353,30 @@ try {
             if (!(await page.$("#adds details.row[open] .verdict"))) fail.push(`${scheme}/waivers: an add opens without a decision`);
             await add.click();
           }
+          // Each add and each drop row carries its schedule strip, so the two compare by eye.
+          const W = board.waivers, steps = ((W.plan || {}).steps || []).filter(Boolean);
+          const addSum = {}, dropSum = {};
+          for (const st of steps) {
+            if (st.add && st.add.id != null) addSum[String(st.add.id)] = st.add.sched_sum;
+            if (st.drop && st.drop.name) dropSum[st.drop.name] = st.drop.sched_sum;
+          }
+          for (const c of W.drop_candidates || []) if (c && c.name) dropSum[c.name] = c.sched_sum;
+          for (const x of (W.targets || []).filter(Boolean)) {
+            addSum[String(x.player_id)] = x.sched_sum;
+            if (x.drop && x.drop.name) dropSum[x.drop.name] = x.drop.sched_sum;
+          }
+          const strips = await page.evaluate(read => {
+            const tag = eval(read);
+            const strip = e => e ? [...e.querySelectorAll(".sc")].map(c => ({ wk: (c.querySelector("small") || {}).textContent || "", tag: tag(c.querySelector(".st")) })) : null;
+            return { adds: [...document.querySelectorAll("#adds details.row")].map(e => ({ pid: e.dataset.pid, name: e.querySelector(".n").textContent, strip: strip(e.querySelector(".rowbody > .sstrip")) })),
+              drops: [...document.querySelectorAll("#waivers [data-drop]")].map(e => ({ name: e.dataset.drop, strip: strip(e.querySelector(".sstrip")) })) };
+          }, READ_TAG);
+          for (const a of strips.adds) checkStrip(`${scheme}/waivers Best adds`, a.name, addSum[a.pid], a.strip);
+          for (const d of strips.drops) checkStrip(`${scheme}/waivers drop row`, d.name, dropSum[d.name], d.strip);
         }
       }
+      if (view === "about" && board.sched && !(/1st = (toughest|softest)\. Projections after next week don't use them/.test(txt)))
+        fail.push(`${scheme}/about: How this works doesn't say what the opponent rank is and that later weeks' projections don't use it`);
       if (view === "week" && await page.$("#compare")) {
         // Starters / Bench / IR are labelled segments.
         if (!(await page.$("#compare #grp-start"))) fail.push(`${scheme}/week: no "Starters" header`);
@@ -397,7 +459,22 @@ try {
         await page.click(`#future [data-fw="${last.week}"]`);
         const rows = await page.$$eval("#fw-body > .fw-list .fw-row", els => els.length);
         if (rows !== last.lineup.length) fail.push(`${scheme}/coming: Week ${last.week} shows ${rows} lineup rows, not ${last.lineup.length}`);
+        // Every row with an opponent that week shows him and his rank, lineup and bench.
+        for (const w of fw) {
+          await page.click(`#future [data-fw="${w.week}"]`);
+          const got = await page.$$eval("#fw-body .fw-row", (els, read) => els.map(e => eval(read)(e.querySelector(".st:not(.bye)"))), READ_TAG);
+          const all = [...(w.lineup || []), ...(w.bench || [])];
+          if (got.length !== all.length) fail.push(`${scheme}/coming: Week ${w.week} shows ${got.length} rows, not ${all.length}`);
+          else all.forEach((l, i) => checkTag(`${scheme}/coming Future lineups Week ${w.week}`, l.name || l.slot || "a row", l.sched, got[i]));
+        }
         await page.click(`#future [data-fw="${fw[0].week}"]`);
+      }
+      // Playoff opponents (Weeks 15–17): the same tag per player and week.
+      const poRows = ((board.coming || {}).playoffs || []).filter(r => r && (r.starter || r.pos === "QB"));
+      if (view === "coming" && poRows.length && ((board.coming || {}).weeks || []).length) {
+        const got = await page.$$eval("table.po tr", (trs, read) => trs.slice(1).map(tr => [...tr.querySelectorAll("td.opp")].map(td => eval(read)(td.querySelector(".st")))), READ_TAG);
+        if (got.length !== poRows.length) fail.push(`${scheme}/coming: Playoff opponents shows ${got.length} players, not ${poRows.length}`);
+        else poRows.forEach((r, i) => [15, 16, 17].forEach((wk, j) => checkTag(`${scheme}/coming Playoff opponents`, `${r.name} Week ${wk}`, (r.opps || []).find(o => o.week === wk), got[i][j])));
       }
       // Each auto-sub names its sub, and the card says how many of the league's auto-subs are used.
       if (view === "week" && autoSubs.length) {

@@ -573,6 +573,85 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn('importance class "mystery" has no label', out.stderr + out.stdout)
 
+    # ---- Schedule tags (board.sched): a later week's opponent and its rank against his position ----
+    # Owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next week instead of
+    # Strange." Later weeks' numbers don't price the opponent, so the page shows him beside each one.
+    def sched_board(self) -> dict:
+        """The fixture board with one synthetic cell of each kind in the three places a later week shows
+        (Future lineups, Playoff opponents, a Best-adds row and its drop): away and home, both edges of
+        the thirds of 32 teams (10th tough, 11th and 22nd middle, 23rd soft), no rank yet, and a bye."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["sched"]["games"] = {f"T{i:02d}": {} for i in range(32)}
+        w = b["future"]["weeks"][0]
+        rows = [l for l in w["lineup"] if l.get("name") and not l.get("out")]
+        cells = [("DAL", False, 22), ("KC", True, 10), ("NYJ", False, 23), ("HOU", True, 11), ("SEA", True, None)]
+        self.assertGreaterEqual(len(rows), len(cells))
+        for l, (opp, home, rank) in zip(rows, cells):
+            l["sched"] = {"week": w["week"], "opp": opp, "home": home, "rank": rank, "games": 5 if rank else 2}
+        po = b["coming"]["playoffs"][0]
+        po["starter"] = True
+        po["opps"] = [{"week": 15, "opp": "@DAL", "home": False, "rank": 22, "games": 5}, {"week": 16, "opp": None},
+                      {"week": 17, "opp": "SEA", "home": True, "rank": None, "games": 2}]
+        t = b["waivers"]["targets"][0]
+        self.assertTrue(t["drop"]["sched_sum"]["next"])
+        late = [{"week": 15, "opp": "DAL", "home": False, "rank": 22, "games": 5}, {"week": 16, "bye": True},
+                {"week": 17, "opp": "KC", "home": True, "rank": 1, "games": 5}]
+        # Week 14 is one of the next four and Weeks 15-17 are in both lists: four cells, not seven.
+        t["sched_sum"] = {"next": [{"week": 14, "opp": "NYJ", "home": True, "rank": 32, "games": 5}] + late, "playoffs": late}
+        return b
+
+    def test_schedule_tags_show_beside_later_weeks(self):
+        b = self.sched_board()
+        pid = b["waivers"]["targets"][0]["player_id"]
+        self.render(b, "schedule tags", {"noLeague": True,
+                    "text": {"#fw-body": ["@DAL 22nd", "KC 10th", "@NYJ 23rd", "HOU 11th", "SEA"], "table.po": ["@DAL 22nd", "BYE", "SEA"],
+                             f'#adds details.row[data-pid="{pid}"] .rowbody > .sstrip': ["W14", "NYJ 32nd", "W15", "@DAL 22nd", "W16", "BYE", "W17", "KC 1st"],
+                             "#about": ["1st = toughest", "Projections after next week don't use them"]},
+                    "count": {"#fw-body .st.tough": 1, "#fw-body .st.soft": 1, "#fw-body .st.mid": 2,
+                              f'#adds details.row[data-pid="{pid}"] .rowbody > .sstrip .sc': 4, "#adds .droplist li .sstrip": 1}})
+
+    # Each rule of the tags, broken on purpose in index.html: what the page loses, and the smoke test's words.
+    SCHED_BREAKS = {
+        "a Future-lineups row without its tag": (("</b>${tag}</span></div>`;", "</b></span></div>`;"),
+                                                 r"Future lineups Week \d+: .+ plays @DAL but shows no opponent tag"),
+        "a tag without its rank": (('<span class="r">${ordinal(c.rank)}</span>', ""), r"tag \"@DAL\" has no rank number \(the board ranks that opponent 22nd\)"),
+        "the thirds moved": (('fromTough <= k ? "tough"', 'fromTough < k ? "tough"'), r"tag \"KC 10th\" is coloured \"mid\", not \"tough\""),
+        "Playoff opponents without tags": (("schedTag(o) || esc(o.opp)", "esc(o.opp)"), r"Playoff opponents: .+ Week 15 plays @DAL but shows no opponent tag"),
+        "a drop row without its strip": (("${schedStrip(x.drop.sched_sum)}", ""), r"drop row: .+ shows no schedule strip"),
+        "an add without its strip": (("const strip = schedStrip(x.sched_sum);", 'const strip = "";'), r"Best adds: .+ shows no schedule strip"),
+        "a week counted twice in the strip": (("&& !seen.has(c.week) && seen.add(c.week)).sort((a, c) => a.week - c.week);\n  return cells.length", "&& seen.add(c.week)).sort((a, c) => a.week - c.week);\n  return cells.length"),
+                                              r"schedule strip has 7 weeks, not 4"),
+        "How this works without the rank's line": ((" Projections after next week don't use them.", ""), r"How this works doesn't say what the opponent rank is"),
+    }
+
+    def test_a_broken_schedule_tag_fails_the_smoke_test(self):
+        b = self.sched_board()
+        for what, ((old, new), words) in self.SCHED_BREAKS.items():
+            with self.subTest(what):
+                out = self.run_smoke(b, f"schedule tags ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+
+    def test_a_board_without_schedule_fields_still_draws(self):
+        """Another team's board is rebuilt once a day at most, so one from before the schedule view can be
+        served with this page: no tags, the opponent as plain text, and nothing else missing."""
+        b = self.sched_board()
+
+        def strip(o):
+            if isinstance(o, list):
+                for x in o:
+                    strip(x)
+            elif isinstance(o, dict):
+                for k in ("sched", "sched_sum", "ros_sched"):
+                    o.pop(k, None)
+                for x in o.values():
+                    strip(x)
+        strip(b)
+        for r in b["coming"]["playoffs"]:
+            r["opps"] = [{"week": o["week"], "opp": o.get("opp")} for o in r["opps"]]
+        self.render(b, "no schedule fields", {"noLeague": True, "text": {"table.po": ["@DAL"]}, "notext": {"#about": ["Opponent tags"], "#fw-body": ["22nd"]}})
+
     def test_qb_changes_rows_line_up_with_the_header(self):
         """QB changes: a row starts where the card's header does. With the old full-bleed list put
         back on purpose (rows 16px to the left), the smoke test fails."""

@@ -27,6 +27,7 @@ from __future__ import annotations
 import lineup as LU
 import status as AV
 from coming import is_chance, week_absence
+from sched_view import cell as sched_cell   # that week's opponent and its rank against his position
 from model import say_cap, say_fit        # the one cap for a suggestion's line and its why
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
@@ -227,6 +228,9 @@ def future_block(board: dict) -> dict | None:
             pts, out = week_projection(p, w, engine, (p["id"], w) in on_bye)
             pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
                          "proj": round(pts, 1), "out": out, "opp": opp.get((p["id"], w))})
+            sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
+            if sc:
+                pool[-1]["sched"] = sc
         lineup, bench = best_lineup(slots, pool)
         mu = _matchup(board, w)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,

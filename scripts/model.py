@@ -1653,6 +1653,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                                   write_history=inp.primary, tools_budget=inp.trade_budget)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
+    # The schedule, shown (scripts/sched_view.py): each later week's opponent and its rank against
+    # the player's position. One table a build, on the shared Ctx; display only. Coming weeks and
+    # Future lineups read it for their own rows (sched_view.cell).
+    import sched_view
+    try:
+        board["sched"] = shared(ctx, "sched", lambda: sched_view.table(ctx))
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Schedule view unavailable ({type(e).__name__}: {e})")
     # Coming weeks (scripts/coming.py): what each position needs week by week from byes
     # and injuries, plus the Weeks 15-17 opponents.
     try:
@@ -1674,6 +1682,12 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["suggestions"] = suggestions.suggestions(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Suggestions unavailable ({type(e).__name__}: {e})")
+    # The schedule on the cards and the waiver rows (sched_view.annotate): added last, and it only
+    # adds keys, so no number, plan or suggestion above can read it.
+    try:
+        sched_view.annotate(board)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Schedule view unavailable ({type(e).__name__}: {e})")
     return board
 
 

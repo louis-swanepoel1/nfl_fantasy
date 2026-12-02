@@ -7,6 +7,9 @@ each lineup position (not on bye, not out long term: IR, PUP, NFI, suspended, th
 COVID list, not on the active roster or did not report (status.is_long_term), and
 not Out or Doubtful in the current week) against the slots the league's lineup
 needs, flex included, and names the starters who are missing. Weeks 15-17 also list every starter's playoff opponent.
+With the build's schedule table on the board (board["sched"], scripts/sched_view.py), a missing starter
+carries that week's cell ("sched") and each playoff opponent its home/away, rank against his position
+and the games behind it. Display only: no count or text here reads them.
 
 A later week reads the player's card (Dec 2026): his rest of season carries the chance he is back by
 each week (ros.p_back, set once by waivers.priced_ros: returns.py's curve, else the curve by
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import lineup as LU
 import status as AV
+from sched_view import cell as sched_cell
 from weekkeys import wk_get
 
 BASE = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -116,6 +120,7 @@ def coming_block(board: dict) -> dict | None:
     flex = [LU.eligible(s) for s in slots if len(LU.eligible(s)) > 1 and set(LU.eligible(s)) <= set(BASE)]
     flex_words = "/".join(p for p in BASE if any(p in f for f in flex))      # the positions a flex slot takes
     rows = [r for r in by.get("rows") or [] if r.get("pos") in BASE]
+    tab = board.get("sched")
     out_weeks = []
     for i, w in enumerate(weeks):
         avail, missing = {pos: [] for pos in BASE}, []
@@ -125,6 +130,9 @@ def coming_block(board: dict) -> dict | None:
             if why:
                 if r.get("starter"):
                     missing.append({"name": r["name"], "pos": r["pos"], "why": why})
+                    sc = sched_cell(tab, r.get("team"), r.get("pos"), w)
+                    if sc:
+                        missing[-1]["sched"] = sc
             else:
                 avail[r["pos"]].append(r["name"])
         positions = []
@@ -155,8 +163,12 @@ def coming_block(board: dict) -> dict | None:
             text += ": " + ", ".join(f"{m['name']} ({m['why']})" for m in missing)
         out_weeks.append({"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
                           "missing": missing, "short": bool(short), "text": text})
+    def rank_of(r: dict, week) -> dict:
+        sc = sched_cell(tab, r.get("team"), r.get("pos"), week) or {}
+        return {k: sc[k] for k in ("home", "rank", "games") if k in sc}
+
     playoffs = [{"name": r["name"], "pos": r["pos"], "starter": bool(r.get("starter")),
-                 "opps": [{"week": c["week"], "opp": None if c.get("bye") else c.get("opp")}
+                 "opps": [{"week": c["week"], "opp": None if c.get("bye") else c.get("opp"), **rank_of(r, c["week"])}
                           for c in r.get("cells") or [] if c.get("week") in PLAYOFF_WEEKS]}
                 for r in rows]
     playoffs.sort(key=lambda x: (not x["starter"], BASE.index(x["pos"]) if x["pos"] in BASE else 9))
