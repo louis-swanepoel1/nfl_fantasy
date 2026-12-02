@@ -968,9 +968,9 @@ function renderWeek(b) {
 
   // A late swap is only useful while both he and his backup are still to play.
   // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
+  // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
   // The words (.say) are for seasoned managers: the decision, then the numbers, at most two
   // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
-  // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
     && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id]))
     && !(s.sub && s.sub.player_id && !s.locked_in && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));

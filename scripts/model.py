@@ -2183,6 +2183,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     # (each auto-subbed or locked-in starter keeps his slot, each sub stays on the bench and backs
     # nobody else).
     keep = set(subs) | set(locked_in)
+    started0 = {pid for _, pid in lineup if pid}      # for the words only: a backup benched to be held
     rest, lineup = _late_swaps(players, slots, lineup, starters, first_lock,
                                fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in keep}},
                                exclude=set(exclude) | used, skip=keep)
@@ -2199,6 +2200,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             e["later_starter"] = None
         if not e["in_suggested_lineup"]:   # a close call on the bench (a manual swap may have benched him)
             continue
+        if bk and e["player_id"] not in full and e["player_id"] not in none:
+            continue   # he came into the lineup through a manual swap (never weighed for an auto-sub): its words stand
         why = None       # why he has no auto-sub (nobody fits, unless said); then how he is covered, by hand or not
         if e["player_id"] in full:
             e["auto_sub"] = "none_left"
@@ -2211,10 +2214,13 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         late = " from his kickoff on" if not_first and why is None else ""
         if bk:
             b = by_id[bk["player_id"]]
-            swap = f"ate-swap {_last(b['name'])} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])})"
+            bs = _last(b["name"])
+            swap = f"ate-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])})"
+            cost = ((f"benching {bs} costs" if e["apply"] and b["id"] in started0 else "that lineup costs")
+                    + f" {bk['cost_pts']:.1f}") if bk["cost_pts"] > 0.05 else None
             e["text"] = _say([f"{why}: l{swap} for {qn} at {bk['slot']}" if why else
                               f"No auto-sub fits {qn}{late}: l{swap} at {bk['slot']}", f"L{swap} for {qn} at {bk['slot']}"],
-                             _odds(q), extra=f"that lineup costs {bk['cost_pts']:.1f}" if bk["cost_pts"] > 0.05 else None)
+                             _odds(q), extra=cost)
         else:
             e["text"] = _say([f"{why}: no bench cover for {qn}", f"No bench cover for {qn}"] if why else
                              f"No bench sub fits {qn}{late}", _odds(q),

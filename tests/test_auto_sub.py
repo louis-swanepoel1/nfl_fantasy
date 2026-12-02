@@ -721,6 +721,29 @@ class Words(unittest.TestCase):
         self.assertEqual(t, "No bench sub fits Pickens. Pickens 13.0 if active; only a later free agent covers him.")
         within_cap(self, t)
 
+    def test_beyond_the_allowance_a_benched_backup_and_a_starter_the_manual_plan_brought_in(self):
+        # One auto-sub (Smith's). Pickens' late swap benches a starter to hold him (Brown, 0.5 cheaper
+        # than the next man): the words say whom. McConkey, questionable on the bench, takes Brown's
+        # place: he was never weighed for an auto-sub, so his words are the manual plan's own.
+        q = {"injury": {"status": "Questionable"}}
+        players, starters = named(Etienne={"exp_pts": 12.0}, McConkey=q, wr2={**q, "_ko": SUN}, bTE={"_ko": LATE})
+        lineup, entries, final = plan(players, starters, settings={**ON, "max_subs": 1})
+        self.assertNotIn("McConkey", ids(lineup))
+        self.assertIn("McConkey", ids(final))
+        self.assertNotIn("rb2", ids(final))
+        p = next(e for e in entries if e["player_id"] == "wr2")
+        self.assertEqual((p["auto_sub"], p["apply"], p["backup"]["player_id"]), ("none_left", True, "rb2"))
+        self.assertEqual(p["text"], "Auto-subs used on Smith: late-swap Brown (11.0, Sun 20:00) for Pickens at FLEX. "
+                                    "Pickens 13.0 if active; benching Brown costs 0.5.")
+        m = next(e for e in entries if e["player_id"] == "McConkey")
+        self.assertTrue(m["in_suggested_lineup"])
+        self.assertNotIn("auto_sub", m)
+        self.assertEqual(m["text"], "Start McConkey at FLEX. If he sits, swap in Henry (4.0, Sun 23:25); that lineup costs 12.0; "
+                                    "McConkey 10.5 if active.")
+        self.assertNotIn("No auto-sub fits", m["text"])                 # nobody checked: never claimed
+        for e in entries:
+            within_cap(self, e["text"])
+
     # ---- leagues without auto-subs: the manual late-swap plan ----------------------------------
     def manual(self, players, starters):
         return plan(players, starters, settings={})[1]
@@ -898,9 +921,10 @@ class Words(unittest.TestCase):
         out = SG.week_late_swap({"players": cards, "late_swap": entries, "generated_at": "2026-12-01T16:50:00Z"})
         self.assertEqual([(x["text"], x["why"]) for x in out],
                          [("Questionable Smith: Etienne is your late swap",
-                           "Smith kicks off Sun 06 Dec 20:00 SAST; inactives ~Sun 06 Dec 18:30, then Etienne (Sun 06 Dec 23:25) at FLEX.")])
+                           "Smith kicks off Sun 20:00 SAST; inactives ~Sun 18:30, then Etienne (Sun 23:25) at FLEX.")])
         self.assertLessEqual(len(out[0]["why"]), CAP)
         self.assertEqual(sentences(out[0]["why"]), 1)
+        self.assertNotRegex(out[0]["why"], r"\d\d (Nov|Dec) ")              # day and time, never the date
 
 
 if __name__ == "__main__":

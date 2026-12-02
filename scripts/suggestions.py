@@ -279,9 +279,11 @@ def week_late_swap(b: dict) -> list[dict]:
         listed = f"Listed '{odd.strip()}', not a status we know: check news. " if odd else ""
         if bk.get("name"):
             text = f"{who}: {short(bk['name'])} is your late swap"
-            why = (f"{listed}{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST; "
-                   f"inactives ~{s.get('inactives_sast') or '?'}, then {short(bk['name'])} "
-                   f"({bk.get('kickoff_sast') or '?'}) at {bk.get('slot') or 'his slot'}")
+            # One line of times, as day and time ("Sun 06 Dec 20:00" -> "Sun 20:00").
+            day = lambda t: (lambda x: f"{x[0]} {x[3]}" if len(x) == 4 else str(t or "?"))(str(t or "").split())  # noqa: E731
+            why = (f"{listed}{short(s.get('name'))} kicks off {day(s.get('kickoff_sast') or sast(s.get('kickoff_utc')))} SAST; "
+                   f"inactives ~{day(s.get('inactives_sast'))}, then {short(bk['name'])} "
+                   f"({day(bk.get('kickoff_sast'))}) at {bk.get('slot') or 'his slot'}")
         else:
             text = f"{who}: no later backup on your bench"
             why = listed + (s.get("text") or "Decide before the first lock")
