@@ -649,8 +649,14 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         self.assertEqual(d["ros"]["value"], self.ctx.ros(d["ros"]["weekly"])["value"])
         self.assertEqual((d["ros"]["absent"], d["ros"]["before_absent"]), ("Out", 12.0))
         said = d["flags"][-1]["text"]
-        self.assertIn("Out with no return timeline: later weeks count by how soon players with that status are back", said)
-        self.assertIn("25% by the next game, 75% by the third", said)
+        # One wording for a chance (model.back_by), with the weeks of his team's games 1 and 3 after this
+        # one (Week 14 is a bye, so no game): the numbers those weeks are counted by.
+        self.assertEqual(said, "Out, no timeline: 25% back by Week 13, 75% by Week 16.")
+        self.assertEqual((d["ros"]["p_back"][13], d["ros"]["p_back"][16]), (0.25, 0.75))
+        # A week the schedule in hand doesn't reach is left out, never guessed; with none, the games in words.
+        self.assertEqual(waivers.absent_text("Out", [17]), "Out, no timeline: 25% back by Week 17.")
+        self.assertEqual(waivers.absent_text("Out", [16, 17]), "Out, no timeline: 25% back by Week 16.")
+        self.assertEqual(waivers.absent_text("Doubtful"), "Doubtful, no timeline: 50% back by the next game, 88% by the third.")
         # The card is not changed: lineup_entry applies the rule to it, and twice is once too many.
         self.assertEqual(card["ros"]["weekly"][13], 12.0)
         self.assertEqual(card["ros"]["value"], 12.0)
@@ -794,7 +800,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         rows = {r["player_id"]: r for r in b["waivers"]["drop_candidates"]}
         self.assertEqual(rows["9"]["ros"], card["ros"]["value"])
         self.assertIn("Ruled out: Out (knee), no game missed yet", rows["9"]["reason"])
-        self.assertNotIn("no return timeline", rows["9"]["reason"])
+        self.assertNotRegex(rows["9"]["reason"], "no (return )?timeline")
         # On his curve he is worth more than half of every week: no longer my first drop, and a
         # target is compared with whichever drop it does beat on that drop's one number.
         self.assertNotEqual(b["waivers"]["drop_candidates"][0]["player_id"], "9")
@@ -837,9 +843,11 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
             want = card["ros"]
             self.assertEqual(want["absent"], "Out")
             self.assertEqual(row["ros"], want["value"])
-            self.assertIn("no return timeline", row["reason"])
             raw = ctx.ros_live("9")["weekly"]
             later = [w for w in sorted(want["weekly"]) if w > inp.week and want["weekly"][w] is not None]
+            # The note's first number is his team's next game's, in the one wording for a chance.
+            self.assertIn(f"Out, no timeline: {waivers.back_by(waivers.absent_share('Out', 1), later[0])}, ", row["reason"])
+            self.assertEqual(waivers.pct(want["p_back"][later[0]]), waivers.pct(waivers.absent_share("Out", 1)))
             self.assertAlmostEqual(want["weekly"][later[0]], raw[later[0]] * CURVES["Out"][1], delta=0.011)
             self.assertAlmostEqual(want["weekly"][later[2]], raw[later[2]] * CURVES["Out"][3], delta=0.011)
             self.assertEqual(want["p_back"][later[0]], CURVES["Out"][1])
@@ -981,7 +989,7 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         later = {w: v for w, v in want["weekly"].items() if w >= first}
         self.assertAlmostEqual(row["ros"], ctx.ros(later)["value"], delta=0.011)
         self.assertLess(row["ros"], full["ros"])
-        self.assertIn("Doubtful with no return timeline", " ".join(row.get("notes") or [row.get("note", "")]))
+        self.assertIn("Doubtful, no timeline: ", " ".join(row.get("notes") or [row.get("note", "")]))
         # Breaking the rule for targets: he counts in full again.
         _, _, _, broken = self.board("Doubtful", **{**curves, "absent_ros": lambda *a, **k: None})
         self.assertEqual(broken["ros"], full["ros"])

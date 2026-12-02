@@ -489,7 +489,7 @@ def path_text(path: dict | None, median: bool = True) -> str | None:
     rows = {r["points"]: r for r in path["rows"]}
     banked = path.get("banked") or 0
     most = (path.get("most") or 0) - banked          # still to play for
-    unit = "win points (a head-to-head win and a win over the median each count one)" if median else "wins"
+    unit = "win points" if median else "wins"        # what a win point is: How this works, not this line
     head = f"{banked} {'win point is' if banked == 1 else 'win points are'} in hand this week; " if banked else ""
     k = path.get("likely")
     if k is None:

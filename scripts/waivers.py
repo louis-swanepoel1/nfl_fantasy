@@ -16,7 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
-from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, SKILL, UNAVAILABLE, Ctx, player_name, recent_team, role,
+from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, SKILL, UNAVAILABLE, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
 from sources import iso, nflverse_team, sast
 
@@ -750,7 +750,10 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
         fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=nxt, curve=curve)
         if fb is not None:
             out = fb
-            text = absent_text(status)
+            # His team's games counted 1, 2, 3 by the curve (absent_back): after this week's, or after
+            # the next one when he has played this week's (its game 0).
+            later = [w for w in sorted(int(x) for x in out["weekly"]) if w > wk and out["weekly"][w] is not None]
+            text = absent_text(status, later[int(bool(nxt)):])
             if curve:
                 import returns
                 last = wk if nxt else next((g["week"] for g in ret.games(player_gsis(ctx, pid, sp), team)[:1]), None)
@@ -827,12 +830,20 @@ def price_card(ctx: Ctx, ret, p: dict, wk: int, sp: dict | None = None) -> dict:
     return {**p, "ros": new, "flags": list(p.get("flags") or []) + ([flag] if flag else [])}
 
 
-def absent_text(status: str | None) -> str:
+def absent_text(status: str | None, games: list[int] | None = None) -> str:
+    """The note on a player priced by his status alone, in the page's one wording for a chance
+    (model.back_by), as the other absence notes: "Out, no timeline: 24% back by Week 14, 66% by
+    Week 16." games: the weeks of his team's games the curve counts 1, 2, 3 (absent_back), so the
+    first and the third carry its numbers. A week the schedule in hand doesn't reach is left out,
+    never guessed; with no weeks at all the games are named in words."""
     c = status_curves()[status_class(status)]
     if not any(c):
         return f"{status} with no return timeline: his later weeks count 0"
-    return (f"{status} with no return timeline: later weeks count by how soon players with that status are back "
-            f"({round(100 * c[1])}% by the next game, {round(100 * c[3])}% by the third)")
+    games = list(games or [])
+    if not games:
+        return f"{status}, no timeline: {back_by(c[1], 'the next game')}, {pct(c[3])} by the third."
+    return (f"{status}, no timeline: {back_by(c[1], games[0])}"
+            + (f", {pct(c[3])} by Week {games[2]}" if len(games) > 2 else "") + ".")
 
 
 def as_drop(ctx: Ctx, p: dict, wk: int) -> dict:

@@ -292,8 +292,10 @@ class UnlistedStatusOnTheBoard(unittest.TestCase):
         swap = lambda b: next(x for x in b["suggestions"]["week"] if x["kind"] == "late_swap")  # noqa: E731
         self.assertEqual(swap(self.q)["text"], "Questionable Foxtrot: Hotel is your late swap")
         self.assertEqual(swap(self.b)["text"], "Foxtrot in doubt: Hotel is your late swap")
-        said = "Listed 'Day-To-Day', not a status we know: check news. "
-        self.assertEqual(swap(self.b)["why"], said + swap(self.q)["why"])
+        # The why is the card's two sentences; the listing as written joins the first (suggestions._listed).
+        first, rest = swap(self.q)["why"].split(". ", 1)
+        self.assertEqual(first, "Start Foxtrot at WR")
+        self.assertEqual(swap(self.b)["why"], f"{first} (listed 'Day-To-Day': check news). {rest}")
 
 
 class TeammatesOut(unittest.TestCase):
@@ -486,7 +488,7 @@ class LineupLine(unittest.TestCase):
         for st in RULED_OUT + ("Doubtful",):
             x = self.benched(st)
             self.assertEqual(x["text"], "Start Etienne at FLEX; bench Smith")
-            self.assertIn("; Smith is out", x["why"], st)
+            self.assertIn(". Smith is out.", x["why"], st)
         for st in (None, "Questionable"):
             self.assertNotIn("is out", self.benched(st)["why"], st)
 
@@ -494,10 +496,10 @@ class LineupLine(unittest.TestCase):
         """"Smith is out. Close: Etienne over Smith, so check news" said two things at once."""
         for st in RULED_OUT + ("Doubtful",):
             why = self.benched(st)["why"]
-            self.assertIn("; Smith is out. Set it in Sleeper before their locks.", why, st)
-            self.assertNotIn("Close", why, st)
+            self.assertTrue(why.endswith(". Smith is out."), (st, why))
+            self.assertNotIn("close", why, st)
         for st in (None, "Questionable", "Day-To-Day"):                         # in doubt or fit: still a close call
-            self.assertIn("Close: Etienne over Smith, so check news before the lock", self.benched(st)["why"], st)
+            self.assertIn("Etienne over Smith is close; check news before the lock", self.benched(st)["why"], st)
 
     def test_players_level_on_projection_are_named_in_board_order(self):
         """Ties (several at 0.0) were named in set order, which changes from one run to the next
@@ -521,17 +523,17 @@ class LineupLine(unittest.TestCase):
             next(p for p in b["players"] if p["id"] == "fx2")["injury"]["status"] = status
             b["late_swap"] = [{"player_id": "fx2", "name": "Ladd McConkey", "in_suggested_lineup": True,
                                "kickoff_sast": "Sun 23:05", "hours_after_first_lock": 3.1, "inactives_sast": "Sun 21:35",
-                               "text": "No bench player kicks off after Ladd McConkey.",
-                               "backup": {"player_id": "bn2", "name": "Tyler Warren", "slot": "FLEX",
-                                          "kickoff_sast": "Mon 03:15"} if backup else None}]
+                               **({"backup": {"player_id": "bn2", "name": "Tyler Warren", "slot": "FLEX", "kickoff_sast": "Mon 03:15"}}
+                                  if backup else {"backup": None, "text": "No bench player kicks off after Ladd McConkey."})}]
             return SG.week_late_swap(b)[0]
         for st in ("Questionable", "questionable", "Questionable (Knee)", None, ""):
             self.assertEqual(swap(st)["text"], "Questionable McConkey: Warren is your late swap", st)
-            self.assertTrue(swap(st)["why"].startswith("McConkey kicks off Sun 23:05 SAST"), st)
+            # The why has the card's shape, never a line of kickoff times: the action, then his numbers.
+            self.assertEqual(swap(st)["why"], "If McConkey sits, swap in Warren at FLEX. McConkey 9.7 if active.", st)
             self.assertEqual(swap(st, backup=False)["text"], "Questionable McConkey: no later backup on your bench", st)
         x = swap("Day-To-Day")
         self.assertEqual(x["text"], "McConkey in doubt: Warren is your late swap")
-        self.assertTrue(x["why"].startswith("Listed 'Day-To-Day', not a status we know: check news. McConkey kicks off"))
+        self.assertEqual(x["why"], "If McConkey sits, swap in Warren at FLEX (listed 'Day-To-Day': check news). McConkey 9.7 if active.")
         x = swap("Day-To-Day", backup=False)
         self.assertEqual(x["text"], "McConkey in doubt: no later backup on your bench")
         self.assertEqual(x["why"], "Listed 'Day-To-Day', not a status we know: check news. No bench player kicks off after Ladd McConkey.")
@@ -545,9 +547,9 @@ class LineupLine(unittest.TestCase):
             if extra_slot:
                 b["lineup"].append({"slot": extra_slot, "player_id": None})
             return SG.week_lineup(b)[0]["why"]
-        self.assertNotIn("Close", make(None))                                   # a QB and an RB share no slot here
-        self.assertNotIn("Close", make("WRRB_FLEX"))
-        self.assertIn("Close: Williams over Robinson", make("SUPER_FLEX"))
+        self.assertNotIn("close", make(None))                                   # a QB and an RB share no slot here
+        self.assertNotIn("close", make("WRRB_FLEX"))
+        self.assertIn("Williams over Robinson is close", make("SUPER_FLEX"))
 
     def test_close_call_only_at_a_slot_he_can_start_in(self):                   # L16, week_close_calls
         def calls(*bench):
@@ -728,6 +730,67 @@ class ByeCover(unittest.TestCase):
             # Without a bench WR nobody covers a WR slot: the back can't start there.
             x = bye_item(self.with_bench(puka, etienne, bye=("wr9", 13), make=make))
             self.assertEqual((x["why"], x["priority"]), (self.NONE + ".", 1))
+
+
+class Names(unittest.TestCase):
+    """One last-name rule (suggestions.last_name), read by short, short_names, model._names and
+    qb_changes: a surname of several words and a suffix come out right (they were "Brown" and "Noy")."""
+    def test_last_names(self):
+        for name, want in (("Amon-Ra St. Brown", "St. Brown"), ("Kyle Van Noy", "Van Noy"), ("Leighton Vander Esch", "Vander Esch"),
+                           ("Van Jefferson", "Jefferson"), ("Travis Etienne Jr.", "Etienne"), ("Michael Pittman Jr", "Pittman"),
+                           ("Marvin Harrison III", "Harrison"), ("Kenneth Walker III", "Walker"), ("Odell Beckham Sr.", "Beckham"),
+                           ("Jaxon Smith-Njigba", "Smith-Njigba"), ("De'Von Achane", "Achane"), ("A.J. Brown", "Brown"),
+                           ("Tampa Bay Buccaneers", "Buccaneers"), (None, "?")):
+            self.assertEqual(SG.last_name(name), want, name)
+            self.assertEqual(SG.short(name), want, name)
+            self.assertEqual(model._names([{"name": name}])(name), want, name)
+
+    def test_a_shared_surname_is_said_in_full_and_a_different_one_is_not(self):
+        roster = ["Amon-Ra St. Brown", "Equanimeous St. Brown", "A.J. Brown", "Parker Washington", "Malik Washington Jr.", "Kyle Van Noy"]
+        nm = SG.short_names(roster)
+        self.assertEqual([nm(n) for n in roster], ["Amon-Ra St Brown", "Equanimeous St Brown", "Brown", "Parker Washington",
+                                                   "Malik Washington", "Van Noy"])
+
+    def test_a_board_s_suggestions_name_two_washingtons_in_full(self):
+        b = {"players": [pl(1, "Parker Washington", "WR", "WR", 0.0), pl(2, "Malik Washington Jr.", "WR", "BN", 0.0)],
+             "lineup": [{"slot": "WR", "player_id": 2}]}
+        self.assertEqual(SG.week_lineup(b)[0]["text"], "Start Washington at WR; bench Washington")      # the rule alone
+        self.assertEqual(SG.suggestions(b)["week"][0]["text"], "Start Malik Washington at WR; bench Parker Washington")
+        self.assertIsNone(SG._ROSTER)                                   # the board's names never leak into the next board
+        self.assertEqual(SG.short("Parker Washington"), "Washington")
+
+    def test_the_listing_note_does_not_split_a_name(self):
+        self.assertEqual(SG._listed("Day-To-Day", "Start St. Brown at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25)."),
+                         "Start St. Brown at FLEX (listed 'Day-To-Day': check news). If he sits, swap in Etienne (9.6, Sun 23:25).")
+
+    def test_a_manual_swap_s_why_is_the_card(self):
+        card = "Start Smith at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active."
+        entry = {"player_id": "a", "name": "Jo Smith", "in_suggested_lineup": True, "kickoff_sast": "Sun 06 Dec 20:00", "text": card,
+                 "backup": {"player_id": "b", "name": "Travis Etienne Jr.", "slot": "FLEX", "kickoff_sast": "Sun 06 Dec 23:25"}}
+        players = [{"id": "a", "name": "Jo Smith", "p_play": 0.72, "healthy_pts": 14.0, "injury": {"status": "Questionable"}},
+                   {"id": "b", "name": "Travis Etienne Jr."}]
+        why = lambda e: SG.week_late_swap({"players": players, "late_swap": [e]})[0]["why"]  # noqa: E731
+        self.assertEqual(why(entry), card)
+        # An entry without the card's words: the same shape from the rows (his chance, then his value).
+        bare = {k: v for k, v in entry.items() if k != "text"}
+        self.assertEqual(why(bare), "If Smith sits, swap in Etienne at FLEX. Smith 72% to play, 14.0 if active.")
+        for w in (why(entry), why(bare)):
+            self.assertNotIn("kicks off", w)
+            self.assertIn("72% to play, 14.0 if active", w)
+
+
+class PageLabels(unittest.TestCase):
+    def test_every_importance_class_has_a_label_on_the_page(self):
+        """Every class bid_value writes ("auto-sub" among them) is a key of index.html's IMP_LABEL, so
+        no waiver chip shows the build's raw word (the browser smoke test checks the loaded board too)."""
+        import re
+        import bid_value
+        html = (Path(__file__).resolve().parent.parent / "index.html").read_text()
+        table = re.search(r"const IMP_LABEL = \{(.*?)\};", html)
+        self.assertIsNotNone(table)
+        keys = set(re.findall(r'(?:"([^"]+)"|\b(\w+))\s*:\s*\[', table.group(1)))
+        keys = {a or b for a, b in keys}
+        self.assertEqual(set(bid_value.CLASSES) - keys, set())
 
 
 if __name__ == "__main__":

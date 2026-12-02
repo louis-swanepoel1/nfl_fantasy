@@ -27,6 +27,7 @@ from __future__ import annotations
 import lineup as LU
 import status as AV
 from coming import is_chance, week_absence
+from model import say_cap, say_fit        # the one cap for a suggestion's line and its why
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
 LAST_WEEK = 17
@@ -49,7 +50,13 @@ def shorts(names: list[str | None]) -> list[str]:
 
 
 def _and(xs: list[str]) -> str:
-    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    return "" if not xs else xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _more(xs: list[str], keep: int = 2) -> str:
+    """A list that names its first players and counts the rest (suggestions._more)."""
+    from suggestions import _more as more
+    return more(xs, keep)
 
 
 def _num(x) -> float | None:
@@ -130,26 +137,38 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
             # "Can't play" only of a certainty (a bye, IR, ruled out). A reason that states a chance
-            # (coming.is_chance: "back about 24% by Week 14", hurt in his last game) is likelier out
+            # (coming.is_chance: "24% back by Week 14", hurt in his last game) is likelier out
             # than in: that is why he doesn't count, and the words shouldn't say more.
-            named = [(n + ' (' + q['out'] + ')', is_chance(q["out"]))
-                     for n, q in zip(shorts([q['name'] for q in gone]), gone)]
-            sure, maybe = [x for x, c in named if not c], [x for x, c in named if c]
-            why = "; ".join(x for x in (
-                f"{_and(sure)} can't play" if sure else "",
-                f"{_and(maybe)} {'is' if len(maybe) == 1 else 'are'} likelier out than in" if maybe else "") if x) \
-                or "Nobody on your roster can play it"
+            def who(reasons: bool) -> str:
+                named = [(n + (' (' + q['out'] + ')' if reasons else ''), is_chance(q["out"]))
+                         for n, q in zip(shorts([q['name'] for q in gone]), gone)]
+                sure, maybe = [x for x, c in named if not c], [x for x, c in named if c]
+                return "; ".join(x for x in (
+                    f"{_and(sure)} can't play" if sure else "",
+                    f"{_and(maybe)} {'is' if len(maybe) == 1 else 'are'} likelier out than in" if maybe else "") if x) \
+                    or "Nobody on your roster can play it"
+            # Over the cap, the free agent's clause shortens and goes first (the line already says
+            # "claim him"), then the reasons in brackets; who is missing always stays.
+            claim = (f"; {fa['name']} would start for you that week", f"; {short(fa['name'])} would start that week") \
+                if fa else ("", "")
             out.append({"text": f"No {l['slot']} for Week {w}" + (f": claim {short(fa['name'])}" if fa else ": look on waivers"),
-                        "why": why + (f"; {fa['name']} would start for you that week" if fa else ""), "priority": 1,
-                        "kind": "hole"})
+                        "why": say_fit(who(True) + claim[0], who(True) + claim[1], who(True), who(False) + claim[1],
+                                       who(False), stop=False),
+                        "priority": 1, "kind": "hole"})
     # 2. Changes from this week's lineup.
     ins = [l for l in lineup if l["id"] and l["id"] not in now_ids]
     outs = [q for q in bench if q["id"] in now_ids]
     if ins or outs:
         start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
-        sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(shorts([q["name"] for q in outs]), outs)]
-        text = ("Start " + _and(start) if start else "") + ("; " if start and sit else "") + \
-               (("bench " if start else "Bench ") + _and(sit) if sit else "")
+        names = shorts([q["name"] for q in outs])
+        sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(names, outs)]
+        line = lambda start, sit: ("Start " + start if start else "") + ("; " if start and sit else "") + \
+            (("bench " if start else "Bench ") + sit if sit else "")  # noqa: E731
+        ins_ = [short(l["name"]) for l in ins]
+        # Whole within the cap: the reasons in brackets give way first, then the slots, then each
+        # list names two and counts the rest (the same last step as this week's line).
+        text = say_fit(line(_and(start), _and(sit)), line(_and(start), _and(names)), line(_and(ins_), _and(names)),
+                       line(_more(ins_), _more(names)), stop=False)
         why = ("Projected: " + ", ".join(f"{short(l['name'])} {l['proj']:.1f}" for l in ins)
                + (" vs " + ", ".join(f"{short(q['name'])} {q['proj']:.1f}" for q in outs if not q.get("out")) if
                   any(not q.get("out") for q in outs) else ""))
@@ -178,7 +197,8 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
                            + " projected; check news before the lock",
                     "priority": 3, "kind": "close_call"})
     out.sort(key=lambda x: x["priority"])
-    return out[:3]
+    # The cap is a rule for every line and why here (model.say_cap), whatever a rule above wrote.
+    return [{**x, "text": say_cap(x["text"], stop=False), "why": say_cap(x["why"])} for x in out[:3]]
 
 
 def future_block(board: dict) -> dict | None:

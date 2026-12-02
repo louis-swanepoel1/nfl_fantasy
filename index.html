@@ -298,16 +298,28 @@ table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .item > .meta, .item > div { margin-top: 2px; }
 .item:first-child { border-top: 0; }
 
-/* ---- Suggestions (board.suggestions): up to 3 per view, the why one tap away ---- */
+/* ---- Suggestions (board.suggestions): up to 3 per view, all showing; only where the view's decision
+   would start below the first screen the first shows and the rest open from "N more" in the title row
+   (44px to tap, 22px of the row's height; fitSuggestions); the why one tap away ---- */
 .sugg { padding: 8px var(--s4) 2px; }
+.sugg .sg-more[hidden] { display: none; }
 .sugg .sg-t { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 0 0 4px; }
 .sugg .sg-t svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sugg .sg-more { position: relative; z-index: 1; margin: -8px calc(-1 * var(--s4)) -14px auto; min-width: 44px; height: 44px; padding: 0 var(--s4);
+  border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-s); font-weight: 650; letter-spacing: 0; text-transform: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.sg-more .pdot.p1 { background: var(--accent); }      /* the folded suggestions' dots: a "do now" behind the fold shows */
+.sg-more .pdot.p2 { background: var(--warn); }
+.sg-more .pdot.p3 { background: transparent; border: 2px solid var(--muted); }
+.sg-more[aria-expanded="true"] .pdot { display: none; }
 details.sg { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--s4)); }
 .sg-t + details.sg { border-top: 0; }
 details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 12px; align-items: center; min-height: 44px; padding: 8px var(--s4); }
 details.sg > summary b { display: block; font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 details.sg > summary .meta { display: none; font-size: var(--fs-s); line-height: 1.4; margin-top: 4px; overflow-wrap: anywhere; }
 details[open].sg > summary .meta { display: block; }
+/* A folded line is at most three lines tall (it opens in full with its why), so what sits above a view's decision has a ceiling. */
+details.sg:not([open]) > summary b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .pdot { width: 8px; height: 8px; border-radius: 4px; align-self: center; background: var(--muted); }
 .sg.p1 .pdot { background: var(--accent); }
 .sg.p2 .pdot { background: var(--warn); }
@@ -569,6 +581,7 @@ function showView(v, scroll) {
   setHead(v);
   if (v === "teams") openTeams();
   openSheet(false);
+  fitSuggestions(v);      // every suggestion, or the first and "N more" where the view's decision would leave the first screen
   if (scroll) window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav [data-view]").forEach(b => b.onclick = () => showView(b.dataset.view, true));
@@ -773,17 +786,51 @@ function render(b, meta = {}) {
 
 // ---- Suggestions (board.suggestions, scripts/suggestions.py) ---------------
 // Up to three per view, most important first: the action in bold, the reason one tap away.
+// All of them show, unless the view's decision (LEAD: your lineup, the ranked adds, the trade search)
+// would then start below the first screen; only then the first shows and the rest open from "N more"
+// in the title row (fitSuggestions). A view with no first-screen rule never folds.
 // Dot: filled blue = do now, amber = worth doing, ring = good to know.
 const PRIO = { 1: "Do now", 2: "Worth doing", 3: "Good to know" };
 const SUGG_KEY = { week: "week", waivers: "waivers", trades: "trades", wrap: "wrap", league: "league", coming: "coming" };
 function suggCard(items, view) {
   const xs = (Array.isArray(items) ? items : []).filter(x => x && x.text).slice(0, 3);
   if (!xs.length) return "";
-  return `<section class="card sugg" id="sugg-${view}" aria-label="Suggestions"><div class="sg-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Suggestions</div>${xs.map(x => {
+  const row = x => {
     const p = PRIO[x.priority] ? x.priority : 3;
     return `<details class="sg p${p}"><summary><span class="pdot" aria-hidden="true"></span><span style="min-width:0"><span class="sr">${PRIO[p]}: </span><b>${esc(x.text)}</b>${x.why ? `<span class="meta">${esc(x.why)}</span>` : ""}</span></summary></details>`;
-  }).join("")}</section>`;
+  };
+  const rest = xs.slice(1);
+  const more = rest.length ? `<button type="button" class="sg-more" hidden aria-expanded="false" aria-controls="sg-rest-${view}" data-more="${rest.length} more">${rest.map(x => `<span class="pdot p${PRIO[x.priority] ? x.priority : 3}" aria-hidden="true"></span>`).join("")}<span class="sg-more-t">${rest.length} more</span></button>` : "";
+  return `<section class="card sugg" id="sugg-${view}" aria-label="Suggestions"><div class="sg-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Suggestions${more}</div>${row(xs[0])}${rest.length ? `<div class="sg-rest" id="sg-rest-${view}">${rest.map(row).join("")}</div>` : ""}</section>`;
 }
+// The fold, only where it is needed: with every suggestion showing, does the view's decision start
+// below the first screen (three quarters of the window's height, the limit tests/smoke.mjs holds)?
+// Measured when the view is shown (a hidden view has no layout) and in the same task as the draw, so
+// nothing is painted in between; the page uses system fonts, so there is no font to wait for.
+// A fold the reader opened or closed is left as they set it.
+const LEAD = { week: ["#compare"], waivers: ["#adds"], trades: ["#trade-search", "#trade-chart"] };
+function fitSuggestions(view) {
+  const card = document.getElementById(`sugg-${view}`), m = card && card.querySelector(".sg-more"), r = card && card.querySelector(".sg-rest");
+  if (!m || !r || m.dataset.user) return;
+  const lead = (LEAD[view] || []).map(s => document.querySelector(s)).find(Boolean);
+  const fold = on => { r.hidden = on; m.hidden = !on; };
+  fold(false);
+  if (lead && lead.getClientRects().length && lead.getBoundingClientRect().top + window.scrollY > window.innerHeight * 0.75) fold(true);
+}
+let FIT_W = window.innerWidth;      // a turned phone, not the address bar sliding away (height only): no jump while scrolling
+window.addEventListener("resize", () => {
+  if (window.innerWidth === FIT_W) return;
+  FIT_W = window.innerWidth;
+  fitSuggestions(VIEWS.find(id => !document.getElementById(id).hidden));
+});
+document.addEventListener("click", e => {
+  const m = e.target.closest(".sg-more"), r = m && document.getElementById(m.getAttribute("aria-controls"));
+  if (!r) return;
+  m.dataset.user = "1";
+  r.hidden = !r.hidden;
+  m.setAttribute("aria-expanded", String(!r.hidden));
+  m.querySelector(".sg-more-t").textContent = r.hidden ? m.dataset.more : "Show less";
+});
 function renderSuggestions(S, b) {
   if (!S || typeof S !== "object") return;
   // An item about a player whose game has kicked off since the build is stale: drop it.
@@ -834,7 +881,7 @@ function projCell(p, sv) {
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
   if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
-  const plays = isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% plays</small>` : "";
+  const plays = isNum(p.p_play) && p.p_play < 0.95 && isNum(v) ? `<small>${Math.round(p.p_play * 100)}% to play</small>` : "";
   if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small>${plays}</span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${plays}</span>`;
 }
@@ -855,13 +902,30 @@ function rangeBar(r, max) {
     <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
 }
 
+// Hurt in his last game and not ruled on yet (scripts/model.hurt_pending): one rule for the chip and the opened row.
+function hurtPending(p) {
+  return p.p_basis === "hurt" && +p.p_play > 0 && /^(Out|Doubtful)$/.test((p.injury && p.injury.status) || "");
+}
+// The listing in an opened row: "Out (Knee)" in bold; hurt-pending "Listed Out (knee)", as the chip and the
+// flag say (scripts/model.injury_words), never a bold "Out" beside a chance to play.
+function injuryWords(p) {
+  const inj = p.injury || {};
+  if (!inj.status) return "";
+  const body = String(inj.body_part || "");
+  if (hurtPending(p)) {
+    const low = body.split(/\s+/).filter(Boolean).map(w => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase() ? w : w.toLowerCase()).join(" ");
+    return `Listed ${esc(inj.status)}${low ? " (" + esc(low) + ")" : ""}`;
+  }
+  return `<b>${esc(inj.status)}</b>${body ? " (" + esc(body) + ")" : ""}`;
+}
+
 function statusChip(p) {
   const s = p.injury && p.injury.status;
   if (!s || playedP(p)) return "";   // injuries are for games still to come
   // Hurt in his last game and not ruled on yet (scripts/model.hurt_pending: p_basis "hurt", a chance above
   // 0): his Out or Doubtful is left over from that game, not a ruling, and the lineup treats him as in doubt.
   // So the chip says "Listed", in the in-doubt colour, and never a red "Out" beside a chance to play.
-  if (p.p_basis === "hurt" && +p.p_play > 0 && /^(Out|Doubtful)$/.test(s)) return chip(`Listed ${esc(s)}`, "warn");
+  if (hurtPending(p)) return chip(`Listed ${esc(s)}`, "warn");
   const shortS = { Questionable: "Q", Doubtful: "D" }[s] || s;
   return chip(esc(shortS), /^(Out|IR|Doubtful|PUP|Sus)/.test(s) ? "bad" : "warn");
 }
@@ -999,7 +1063,7 @@ function renderWeek(b) {
   const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
-    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
+    <div class="qc-rows">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
       ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
@@ -1044,7 +1108,7 @@ function playerDetail(p) {
   const done = playedP(p);
   const inj = p.injury || {};
   // Injury news is for games still to come.
-  const injTxt = inj.status && !done ? `<b>${esc(inj.status)}</b>${inj.body_part ? " (" + esc(inj.body_part) + ")" : ""}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  const injTxt = inj.status && !done ? `${injuryWords(p)}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
   const opp = p.opp ? `${esc(p.pos)} · ${esc(p.team ?? "")} ${p.home ? "vs" : "@"} ${esc(p.opp)}` : `${esc(p.pos)} · ${esc(p.team ?? "")} on bye`;
   const kick = done ? (p.game_state === "final" ? "Final" : "Under way") + (isNum(p.actual_pts) ? `: scored <b>${n1(p.actual_pts)}</b> (projected ${n1(p.exp_pts)})` : "")
     : p.kickoff_utc ? when(p.kickoff_utc) + " SAST" : "no game";
@@ -1227,7 +1291,8 @@ function renderComing(C, by, F) {
 }
 
 // ---- Waivers -------------------------------------------------------------
-const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], future: ["Future", ""], bench: ["Bench", "warn"] };
+// Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
+const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 function runOf(a, w) {
   if (a && a.status === "free_agent") return "free now";

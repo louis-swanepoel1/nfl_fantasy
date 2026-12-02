@@ -422,19 +422,19 @@ class TestOneChancePerGame(unittest.TestCase):
         self.assertEqual(new["hurt"]["curve"][0], round(p, 2))
         self.assertNotIn("now", new["hurt"])
         self.assertEqual(new["weekly"][6], round(15.0 * p, 2))
-        self.assertIn(f"{R.about(p)} play Week 6", note)
-        self.assertNotIn("counts him as", note)
+        self.assertIn(R.to_play(round(p, 2), 6), note)
+        self.assertNotIn("counts as", note)
         # Coming weeks' first column says the same chance.
         card = {"ros": {"p_back": new["p_back"], "absence_rule": {"hurt": new["hurt"]}}, "injury": {"status": "Out"}}
         self.assertEqual(C._unavailable(card, 6, 6, False),
-                         f"Hurt in Week 5's game (concussion): {C.odds_words(p)} play Week 6")
+                         f"Hurt in Week 5 (concussion): {R.to_play(round(p, 2), 6)}")
 
     def test_not_hooked_keeps_the_status_reading(self):
         """No hook behind this week's number (a pregame value, no matrix row): the words give no
         chance the number doesn't use, as before."""
         new, note = waivers.returns_adjust(_ret(), _prof(), self.ros, 1.0, "A", 6, this_week=0.0, p_now=0.0)
         self.assertEqual((new["p_back"][6], new["hurt"]["now"]), (0.0, "Out"))
-        self.assertIn("Week 6 counts him as Out", note)
+        self.assertIn("counts as Out in Week 6", note)
 
 
 class TestFallbackWiring(unittest.TestCase):
@@ -462,13 +462,13 @@ class TestFallbackWiring(unittest.TestCase):
         out, ret = self.priced(hooked, "Doubtful", curve=(0.2, 0.39, 0.62, 0.76))
         ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Doubtful", 0.2)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (4.0, 0.2))        # our mean x the hooked chance
-        self.assertIn("about 1 in 5 play Week 12. Later weeks are counted cautiously", out["absence_rule"]["note"])
+        self.assertIn("20% to play Week 12. 39% back by Week 13.", out["absence_rule"]["note"])
         # Not hooked (the matrix left his chance alone): no chance handed on, and the status wording.
         plain = {**hooked, "p_play": 0.0, "value": 0.0, "p_basis": None}
         out, ret = self.priced(plain)
         ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
-        self.assertIn("Week 12 counts him as Out", out["absence_rule"]["note"])
+        self.assertIn("counts as Out in Week 12", out["absence_rule"]["note"])
 
     def test_no_number_from_our_model_is_not_a_hooked_chance(self):
         """No matrix value for him: the hook never saw him, so this week is today's reading (0 for
@@ -476,7 +476,7 @@ class TestFallbackWiring(unittest.TestCase):
         out, ret = self.priced(None)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
         self.assertEqual(out["absence_rule"]["hurt"]["now"], "Out")
-        self.assertIn("Week 12 counts him as Out until that report rules on him", out["absence_rule"]["note"])
+        self.assertIn("counts as Out in Week 12", out["absence_rule"]["note"])
         self.assertEqual(out["weekly"][13], 4.0)                                   # later weeks: the curve
         self.assertEqual(waivers.unhooked_week(self.RAW, "Out", 12), 0.0)
         self.assertIsNone(waivers.unhooked_week({"weekly": {12: None}}, "Out", 12))   # a bye: no game
@@ -523,6 +523,64 @@ class TestOnTheBoard(unittest.TestCase):
         with mock.patch("model.qb_out_starter", side_effect=lambda *a: False):
             cls.b, cls.ctx, cls.by = helper.build(values, week=wk, prep=prep, with_waivers=True)
 
+    def test_one_chance_one_wording_on_the_whole_board(self):
+        """His chance this week reads the same per cent on his card's flag, his note, Coming weeks and
+        Future lineups (model.to_play / model.back_by), and no text on the board says a chance any other
+        way ("about 1 in 2", "chance he plays"). His listing reads "Listed Out", as his chip does."""
+        wk = self.TCA.WK
+        texts = []
+
+        def walk(o):
+            if isinstance(o, dict):
+                for v in o.values():
+                    walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+            elif isinstance(o, str):
+                texts.append(o)
+        walk({k: v for k, v in self.b.items() if k != "model_card"})
+        for t in texts:
+            self.assertNotRegex(t, r"\b\d in \d\b|almost (all|none)|chance he plays|back about|counted cautiously", t)
+        coming = next(x for x in self.b["coming"]["weeks"] if x["week"] == wk)
+        for pid, body in (("1", "concussion"), ("4", "knee"), ("10", "concussion")):
+            card, said = self.by[pid], model.to_play(round(self.p[pid], 2))
+            flags = {f["code"]: f for f in card["flags"]}
+            hw = card["ros"]["absence_rule"]["hurt"]["week"]
+            self.assertTrue(flags["p_play"]["text"].startswith(f"{said} ("), pid)
+            note = card["ros"]["absence_rule"]["note"]
+            self.assertTrue(note.startswith(f"Hurt in Week {hw} ({body}), not ruled on yet: {said} Week {wk}. "), note)
+            self.assertIn(note, [f["text"] for f in card["flags"]], pid)                 # the card's flag is the note, whole
+            self.assertLessEqual(len(note), model.SAY_MAX, note)
+            self.assertEqual(len(model._sentences(note)), 2, note)
+            self.assertEqual(C.week_absence(card, wk) or C._unavailable(card, wk, wk, False),
+                             f"Hurt in Week {hw} ({body}): {said} Week {wk}", pid)
+            if self.p[pid] < C.P_BACK_AVAILABLE:
+                self.assertIn(f"({body}): {said} Week {wk})", coming["text"], pid)
+            self.assertEqual((flags["injury"]["text"], flags["injury"]["level"]), (f"Listed Out ({body})", "medium"), pid)
+        # Future lineups reads the same function for the weeks after: one wording there too.
+        outs = [q["out"] for w in (self.b.get("future") or {}).get("weeks") or [] for q in w["lineup"] + w["bench"]
+                if q.get("id") in self.p and C.is_chance(q.get("out"))]
+        for o in outs:
+            self.assertRegex(o, r"^Hurt in Week \d+ \((concussion|knee)\): \d+% (to play|back by) Week \d+$")
+        later = [w for w in sorted(self.by["10"]["ros"]["p_back"]) if w > wk and self.by["10"]["ros"]["p_back"][w] < C.P_BACK_AVAILABLE]
+        for w in later:
+            self.assertEqual(C.week_absence(self.by["10"], w),
+                             f"Hurt in Week {self.by['10']['ros']['absence_rule']['hurt']['week']} (concussion): "
+                             f"{model.back_by(self.by['10']['ros']['p_back'][w], w)}")
+
+    def test_the_listing_says_listed_while_the_report_has_not_ruled(self):
+        """model.injury_words: "Listed Out (knee)" for a hurt-pending player (as his chip), the plain
+        listing once he is ruled out (chance 0) or was never in the state."""
+        inj = {"status": "Out", "body_part": "Knee - MCL", "practice": None}
+        self.assertEqual(model.injury_words({"injury": inj, "p_basis": "hurt", "p_play": 0.46}), "Listed Out (knee - MCL)")
+        self.assertEqual(model.injury_words({"injury": {**inj, "status": "Doubtful"}, "p_basis": "hurt", "p_play": 0.2}),
+                         "Listed Doubtful (knee - MCL)")
+        self.assertEqual(model.injury_words({"injury": {**inj, "body_part": None}, "p_basis": "hurt", "p_play": 0.46}), "Listed Out")
+        for other in ({"p_basis": "hurt", "p_play": 0.0}, {"p_play": 0.46}, {}):
+            self.assertEqual(model.injury_words({"injury": inj, **other}), "Out (Knee - MCL)", other)
+        self.assertEqual(model.injury_words({"injury": {**inj, "status": "Questionable"}, "p_play": 0.72}), "Questionable (Knee - MCL)")
+
     def test_card_chance_number_range_and_words_are_one(self):
         wk = self.TCA.WK
         for pid, body in (("1", "concussion"), ("4", "knee"), ("10", "concussion")):
@@ -534,11 +592,11 @@ class TestOnTheBoard(unittest.TestCase):
             self.assertEqual(hurt["games"][0], wk, pid)
             self.assertEqual(hurt["curve"][0], round(p, 2), pid)
             self.assertNotIn("now", hurt, pid)
-            self.assertIn(f"{R.about(p)} play Week {wk}", ros["absence_rule"]["note"], pid)
-            self.assertNotIn("counts him as", ros["absence_rule"]["note"], pid)
+            self.assertIn(R.to_play(round(p, 2), wk), ros["absence_rule"]["note"], pid)
+            self.assertNotIn("counts as", ros["absence_rule"]["note"], pid)
             self.assertGreater(card["exp_pts"], 0, pid)
             self.assertEqual(C._unavailable(card, wk, wk, False),
-                             f"Hurt in Week {hurt['week']}'s game ({body}): {C.odds_words(p)} play Week {wk}")
+                             f"Hurt in Week {hurt['week']} ({body}): {R.to_play(round(p, 2), wk)}")
 
     def test_a_knee_reads_this_week_from_the_family_and_later_weeks_from_todays_curve(self):
         """The tight end with a knee on the same board: this week's chance, number and words are the
@@ -559,16 +617,14 @@ class TestOnTheBoard(unittest.TestCase):
         self.assertGreater(ros["p_back"][games[-1]], round(p, 2))    # and today's curve takes over
         self.assertTrue(ros["absence_rule"]["hurt"]["cautious"])
         self.assertNotIn("cautious", self.by["1"]["ros"]["absence_rule"]["hurt"])      # a concussion: the family
-        self.assertIn(f"(knee), not yet on the week's injury report: {R.about(p)} play Week {wk}. Later weeks are "
-                      f"counted cautiously until that report rules ({R.in_words(max(p, today[1]))} back by Week {games[0]})",
+        self.assertIn(f"(knee), not ruled on yet: {R.to_play(round(p, 2), wk)}. {R.back_by(ros['p_back'][games[0]], games[0])}.",
                       ros["absence_rule"]["note"])
         self.assertEqual(card["suggested"], "start")                 # 30 x about 1 in 2: the best TE on expected points
         # Future lineups and Coming weeks read the same chance for the week after.
         nxt = C.week_absence(card, games[0])
         if ros["p_back"][games[0]] < C.P_BACK_AVAILABLE:
-            self.assertEqual(nxt, f"Hurt in Week {ros['absence_rule']['hurt']['week']}'s game (knee): "
-                                  f"{C.odds_words(ros['p_back'][games[0]])} "
-                                  f"are back by Week {games[0]}")
+            self.assertEqual(nxt, f"Hurt in Week {ros['absence_rule']['hurt']['week']} (knee): "
+                                  f"{R.back_by(ros['p_back'][games[0]], games[0])}")
         else:
             self.assertIsNone(nxt)
 
@@ -603,7 +659,7 @@ class TestOnTheBoard(unittest.TestCase):
             self.assertEqual((card["p_basis"], card["injury"]["status"]), ("hurt", "Out"), pid)
             self.assertEqual(card["suggested"], "start", pid)
             flag = next(f["text"] for f in card["flags"] if f["code"] == "p_play")
-            self.assertIn(f"{round(self.p[pid] * 100)}% chance he plays (players hurt in their last game, 2020+)", flag)
+            self.assertIn(f"{round(self.p[pid] * 100)}% to play (players hurt in their last game, 2020+)", flag)
             self.assertNotIn("status and practice", flag)
         self.assertGreater(self.by["1"]["exp_pts"], 8.0)
         planned = {e["player_id"] for e in self.b.get("late_swap") or [] if e.get("in_suggested_lineup")}
@@ -776,7 +832,7 @@ class TestLineupRule(unittest.TestCase):
         # Ruled out by the report (no p_basis), the line still says so.
         b, P = self._board("TE", exp_pts=0.0, p_play=0.0, injury={"status": "Out"})
         b["lineup"][4]["player_id"] = "bn2"
-        self.assertIn("vs Okonkwo 0.0; Okonkwo is out.", SG.week_lineup(b)[0]["why"])
+        self.assertIn("vs Okonkwo 0.0. Okonkwo is out.", SG.week_lineup(b)[0]["why"])
 
     def test_the_late_swap_line_calls_him_in_doubt_not_questionable(self):
         b, P = self._board("TE", exp_pts=4.1, p_play=0.46, p_basis="hurt", injury={"status": "Out"})
