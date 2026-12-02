@@ -853,34 +853,114 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
             "sd": round(math.sqrt(sd ** 2 + band_sd ** 2), 1)}
 
 
+def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], transactions: list[dict],
+               season_pts: dict, season: int, teams: int, params: dict, kept: dict | None = None,
+               owned: dict | None = None) -> dict | None:
+    """One player's keeper status and value next season on `roster_id` (None: a free agent, whose
+    draft round stands whoever picks him up). The one row every view reads: a roster's players
+    (player_rows) and a free agent on the waiver list (pickup). None for a position nobody keeps
+    a value for."""
+    pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+    if pos not in POSITIONS:
+        return None
+    st = keep_status(pid, roster_id, picks, transactions, season, kept, owned, pos)
+    v = player_value(pid, pos, sp, season_pts.get(pid), st["round"] if st["keepable"] else None,
+                     season, teams, params)
+    if st.get("needs_pick"):
+        v["needs_pick"] = st["needs_pick"]
+    value_at = {}
+    if st["keepable"]:
+        for r in (st["round"] - 1, st["round"] + 1):
+            if r >= 1:
+                value_at[r] = round(v["par"] - round_value(r, teams, params), 1)
+    name = sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
+    return {"id": pid, "name": name, "pos": pos, "team": sp.get("team"),
+            "cost_round": st["round"] if st["keepable"] else None, "cost_why": st["why"],
+            "keep_round": st["round"], "keepable": st["keepable"], **v,
+            **({"value_at": value_at} if value_at else {})}
+
+
 def player_rows(season: int, roster: dict, picks: list[dict], transactions: list[dict], season_pts: dict,
                 sleeper_players: dict, params: dict, teams: int, kept: dict | None = None,
                 owned: dict | None = None, dynasty: dict | None = None) -> list[dict]:
     """Every player on one roster with his keeper status and value next season."""
     rows = []
     for pid in (roster.get("players") or []):
-        sp = sleeper_players.get(pid) or {}
-        pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
-        if pos not in POSITIONS:
-            continue
-        st = keep_status(pid, roster["roster_id"], picks, transactions, season, kept, owned, pos)
-        v = player_value(pid, pos, sp, season_pts.get(pid), st["round"] if st["keepable"] else None,
-                         season, teams, params)
-        if st.get("needs_pick"):
-            v["needs_pick"] = st["needs_pick"]
-        value_at = {}
-        if st["keepable"]:
-            for r in (st["round"] - 1, st["round"] + 1):
-                if r >= 1:
-                    value_at[r] = round(v["par"] - round_value(r, teams, params), 1)
-        name = sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
-        rows.append({"id": pid, "name": name, "pos": pos, "team": sp.get("team"),
-                     "cost_round": st["round"] if st["keepable"] else None, "cost_why": st["why"],
-                     "keep_round": st["round"], "keepable": st["keepable"], **v,
-                     **({"value_at": value_at} if value_at else {}),
-                     **({"dynasty": dynasty[pid]} if dynasty and pid in dynasty else {})})
+        x = player_row(pid, roster["roster_id"], sleeper_players.get(pid) or {}, picks, transactions, season_pts,
+                       season, teams, params, kept, owned)
+        if x is not None:
+            rows.append({**x, **({"dynasty": dynasty[pid]} if dynasty and pid in dynasty else {})})
     rows.sort(key=lambda x: -(x["value"] if x["value"] is not None else -1e9))
     return rows
+
+
+def pickup(pid: str, sp: dict, my_rows: list[dict], owned: dict | None, picks: list[dict],
+           transactions: list[dict], season_pts: dict, season: int, teams: int, params: dict,
+           kept: dict | None = None, keep: int = 2) -> dict | None:
+    """A free agent's keeper facts for the team that would add him (owner, 2 Dec 2026: "Get him
+    and maybe keep for a 10th next year?"): player_row, the row a rostered player gets.
+      round:      the round he keeps at by the league rule (None: a first-rounder, K, DEF);
+      value:      his points over that round's pick (None when no round); shown, never added;
+      keepable:   the rule allows it and the team holds that round's pick;
+      needs_pick: the round to trade back for, when that is all that stops it;
+      gain:       what adding him adds to the team's best keepers (best_keepers with him less
+                  without him): 0 unless he beats its last keeper or fills an empty spot on a
+                  pick it holds. The bid counts this, nothing else.
+    my_rows: that team's player_rows; owned: its {round: picks held} next season."""
+    row = player_row(pid, None, sp, picks, transactions, season_pts, season, teams, params, kept, owned)
+    if row is None:
+        return None
+    rnd, value, gain = row["keep_round"], row["value"], 0.0
+    if row["keepable"]:
+        gain = max(best_keepers(my_rows + [row], owned, keep)[1] - best_keepers(my_rows, owned, keep)[1], 0.0)
+    elif rnd is not None:      # the limit or a traded pick stops him: still say what the round is worth
+        value = round(row["par"] - round_value(rnd, teams, params), 1)
+    return {"round": rnd, "value": value, "keepable": row["keepable"], "needs_pick": row.get("needs_pick"),
+            "why": row["cost_why"], "gain": round(gain, 1), **({"basis": row["basis"]} if row.get("basis") else {})}
+
+
+def league_rows(cache: dict, season: int, rosters: list[dict], picks: list[dict], transactions: list[dict],
+                season_pts: dict, sleeper_players: dict, params: dict, teams: int, keep: int = 2,
+                kept: dict | None = None, owned_all: dict | None = None) -> dict:
+    """Every team's player_rows and keeper count, worked out once a build into `cache` (the dict
+    on the build's shared Ctx) and read by the keeper block, the waiver bids and each team's board."""
+    if "rows" not in cache:
+        cache["rows"] = {r["roster_id"]: player_rows(season, r, picks, transactions, season_pts, sleeper_players,
+                                                     params, teams, kept,
+                                                     owned_all.get(r["roster_id"]) if owned_all else None)
+                         for r in rosters}
+        cache["table"] = {rid: team_keepers(rows, owned_all.get(rid) if owned_all else None, keep)
+                          for rid, rows in cache["rows"].items()}
+    return cache
+
+
+def league_args(inp) -> dict:
+    """The league facts keepers_block and league_context take from a build's inputs (model.Inputs):
+    who was kept in which season, the traded picks and next season's draft rounds."""
+    ti = inp.trade_inputs or {}
+    return {"kept": kept_by_season({y: s_["picks"] for y, s_ in (ti.get("seasons") or {}).items()}) or None,
+            "traded_picks": ti.get("traded_picks"), "rounds": ti.get("rounds")}
+
+
+def league_context(inp, cache: dict, keep: int = 2) -> dict | None:
+    """What a view outside the keeper block needs to value a keeper the way the block does: the
+    params, the team count, the kept seasons, my rows (the shared cache's) and my picks."""
+    ki = inp.keeper_inputs
+    params = load_params()
+    if not ki or not inp.rosters or not params.get("carryover") or not params.get("pick_curve"):
+        return None
+    a = league_args(inp)
+    teams = (params.get("rule") or {}).get("teams") or len(inp.rosters) or 12
+    kept = a["kept"] if a["kept"] is not None else kept_by_season({inp.season: ki.get("picks") or []})
+    owned_all = (picks_owned([r["roster_id"] for r in inp.rosters], inp.season + 1, a["traded_picks"], a["rounds"])
+                 if a["traded_picks"] is not None and a["rounds"] else None)
+    tx = (inp.waiver or {}).get("transactions", [])
+    league_rows(cache, inp.season, inp.rosters, ki.get("picks") or [], tx, ki["season_points"], inp.sleeper_players,
+                params, teams, keep, kept, owned_all)
+    return {"params": params, "teams": teams, "kept": kept, "keep": keep, "picks": ki.get("picks") or [],
+            "transactions": tx, "season_points": ki["season_points"], "season": inp.season,
+            "rows": cache["rows"].get(inp.roster_id) or [],
+            "owned": owned_all.get(inp.roster_id) if owned_all else None}
 
 
 def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None) -> str:
@@ -930,13 +1010,8 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     owned_all = (picks_owned([r["roster_id"] for r in rosters], season + 1, traded_picks, rounds)
                  if traded_picks is not None and rounds else None)
     cache = cache if cache is not None else {}
-    if "rows" not in cache:
-        cache["rows"] = {r["roster_id"]: player_rows(season, r, picks, transactions, season_pts, sleeper_players,
-                                                     params, teams, kept,
-                                                     owned_all.get(r["roster_id"]) if owned_all else None)
-                         for r in rosters}
-        cache["table"] = {rid: team_keepers(rows, owned_all.get(rid) if owned_all else None, keep)
-                          for rid, rows in cache["rows"].items()}
+    league_rows(cache, season, rosters, picks, transactions, season_pts, sleeper_players, params, teams, keep,
+                kept, owned_all)
     table = cache["table"]
     league = [{"roster_id": r["roster_id"], "team": names.get(r["roster_id"], f"Roster {r['roster_id']}"),
                "me": r["roster_id"] == my_roster_id, **table[r["roster_id"]]} for r in rosters]

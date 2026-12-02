@@ -1636,10 +1636,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
                 dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
                          if (x.get("experts") or {}).get("dynasty")},
-                kept=keepers.kept_by_season({y: s_["picks"] for y, s_ in (inp.trade_inputs or {}).get("seasons", {}).items()})
-                or None,
-                traded_picks=(inp.trade_inputs or {}).get("traded_picks"),
-                rounds=(inp.trade_inputs or {}).get("rounds"),
+                **keepers.league_args(inp),
                 pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
                              for t in s_.get("trades") or []],
                 cache=shared(ctx, "keeper_rows", dict))      # every team's rows and count: once a build

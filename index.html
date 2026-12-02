@@ -1475,6 +1475,15 @@ function impLine(imp) {
   return `<div class="chips">${chip(esc(lab), tone)}${imp.need ? chip("Fills an empty slot", "warn") : ""}</div>
     <div class="meta">Worth ${money(imp.value_dollars)} to you${isNum(imp.market_likely) ? ` · market ~${money(imp.market_likely)}` : ""}${weeks}${isNum(imp.pts_over_lineup) ? ` · ${plus(imp.pts_over_lineup)} pts over your lineup` : ""}</div>`;
 }
+// A free agent's keeper fact (waivers row.keeper, keepers.pickup): "Keeps rd 10 · +4.2", points over that round's pick.
+function keepMark(k) {
+  if (!k || !isNum(k.round)) return "";
+  if (k.needs_pick) return `Keeps rd ${k.round} · pick traded away`;
+  if (!k.keepable) return "";
+  return `Keeps rd ${k.round}${isNum(k.value) ? ` · ${plus(k.value)}` : ""}`;
+}
+const keepChip = k => k && k.keepable && k.value > 0 ? chip(esc(keepMark(k)), "good") : "";
+const keepLine = k => keepMark(k) ? `<div class="meta" title="${esc(k.why || "")}">${esc(keepMark(k))} pts over that pick next season</div>` : "";
 const BAR_MAX = 30;
 function spark(vals) {
   const xs = (vals || []).filter(isNum).slice(0, 8);
@@ -1517,7 +1526,7 @@ function addsCard(w) {
     const strip = schedStrip(x.sched_sum);
     const tiles = [[n1(x.this_week) + (x.injury && /^(Questionable|Doubtful)$/.test(x.injury) ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
-        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}</span>
+        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
         <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
@@ -1527,6 +1536,7 @@ function addsCard(w) {
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
         ${impLine(x.importance)}
+        ${keepLine(x.keeper)}
         ${x.bid && isNum(x.bid.likely) ? `<div class="meta">Likely winning bid ~${money(x.bid.likely)}${x.bid.range ? ` (range ${money(x.bid.range[0])}–${money(x.bid.range[1])})` : ""}${x.bid.short_of_likely ? " · more than you have left" : ""}</div>` : ""}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
@@ -1541,11 +1551,12 @@ function addsCard(w) {
 
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${keepChip(x.keeper)}</span>
         <span class="meta">${esc(x.team || "")} · ${esc(x.why || "")}</span></span>
       <span class="pts"><span class="v"><b>${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"}</b><small>${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</small></span><span class="chev"></span></span></summary>
       <div class="rowbody"><ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
+        ${keepLine(x.keeper)}
         <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" ? "Free" : esc(runShort((x.availability || {}).clears_sast || "–"))}</b><span>Claimable</span></div></div></div></details>`;
 // Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
@@ -1667,7 +1678,7 @@ function renderWaivers(w, b) {
   const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
     `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}
       <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
-      <div class="meta">If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div></div>`).join("")) : "";
+      <div class="meta">If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   el.innerHTML = addsCard(w) + moves + spikesCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
 }

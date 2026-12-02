@@ -657,6 +657,10 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     failed = MD.shared(ctx, "trade_weekly_failed", list)
     delivered = MD.shared(ctx, "trade_weekly_delivered", set)   # ids whose later weeks are delivered
 
+    owned = set()
+    for r in rosters:
+        owned.update(r.get("players") or [])
+
     def weekly_for(pid: str, sp: dict) -> tuple[dict, str | None, str | None]:
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
@@ -666,12 +670,14 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
             except Exception as e:  # noqa: BLE001 - one player never stops the tab; said on every
                 cache[pid] = {}     # board built on this Ctx (u["unvalued"], trades_block)
                 failed.append(f"{MD.player_name(pid, sp)} ({type(e).__name__})")
+            # A rostered player who can't reach the chart is named too, never silently left out
+            # (owner, 2 Dec 2026: a top-10 back looked missing): no position we value (an id the
+            # player file doesn't have, or a position outside the league's).
+            if pid in owned and pos not in KP.POSITIONS:
+                failed.append(f"{MD.player_name(pid, sp)} ({pos or 'not in the player file'})")
         return dict(cache[pid]), pos, team
 
     out_players = {}
-    owned = set()
-    for r in rosters:
-        owned.update(r.get("players") or [])
     kept = KP.kept_by_season({yr: s.get("picks") for yr, s in (ti.get("seasons") or {}).items()})
     if season not in kept and inp.keeper_inputs:
         kept[season] = {p["player_id"] for p in inp.keeper_inputs.get("picks") or [] if p.get("is_keeper")}

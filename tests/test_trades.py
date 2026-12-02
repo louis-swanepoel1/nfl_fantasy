@@ -566,6 +566,28 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual(u["repl"]["WR"], round((7.0 + sum(D(7.0, k, "WR") for k in LATER)) / 5, 2))
         self.assertLessEqual({"f1", "f2", "f3"}, set(ctx.calls))
 
+    def test_every_rostered_skill_player_is_on_the_chart_or_named(self):
+        """Owner, 2 Dec 2026: a top-10 back looked missing from the chart. A rostered player is on
+        it, or the note names him: an id the player file lacks, or a position we don't value."""
+        sps, ros, now = _twins()
+        sps["8A"] = {"position": "FB", "team": "MIA", "full_name": "Full Back"}        # a position outside ours
+        inp = _inp(sps, 11)
+        inp.rosters[0]["players"].append("9999")                                         # not in the player file
+        with mock.patch.object(WV, "returns_context", lambda *_: None):
+            u = T.collect(inp, RosCtx(ros, now), [], board={}, trade_inputs={})
+        chart = {r["id"] for r in T.chart_rows(T.League(u), {}, {})}
+        note = T.unvalued_note(u) or ""
+        for r in inp.rosters:
+            for pid in r["players"]:
+                sp = sps.get(pid, {})
+                if sp.get("position") in T.TRADE_POS:
+                    self.assertIn(pid, chart, pid)
+                elif sp.get("position") not in ("K", "DEF"):
+                    self.assertIn(sp.get("full_name") or pid, note, pid)
+        self.assertIn("9999 (not in the player file)", note)
+        self.assertIn("Full Back (FB)", note)
+        self.assertEqual(len(u["unvalued"]), 2, u["unvalued"])        # nobody healthy and valued is named
+
     def test_a_player_we_cannot_value_is_named_not_fatal(self):
         sps, ros, now = _twins()
         ctx = RosCtx(ros, now, broken={"rbB"})
