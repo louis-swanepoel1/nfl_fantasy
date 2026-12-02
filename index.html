@@ -265,12 +265,14 @@ details.row[open] > summary { background: var(--surface-2); }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 
-/* Floor-ceiling bars: 10th-90th percentile on one shared scale, median ticked, dashed = the starter to beat */
+/* Floor-ceiling bars: 10th-90th percentile on one shared scale, median ticked, dashed = the starter to beat.
+   The bar is the accent colour under a mask whose opacity follows how likely each score is (shadeMask):
+   one colour token, so light and dark both work, and the tick and the numbers carry it without colour. */
 .lrange { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-items: center; margin-top: 8px; }
 .lrange .meta { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .span { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
-.span i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--bar); }
-.span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
+.span i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+.span b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1px var(--surface); }
 .span u { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--warn); margin-left: -1px; }
 .range { margin: var(--s2) 0 2px; }
 .range .span { height: 10px; }
@@ -935,19 +937,39 @@ function projCell(p, sv) {
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}${plays}</span>`;
 }
 
+// Likelihood shading of a floor-ceiling bar (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?").
+// Shape: a two-piece normal with its peak at the median. Each side is half a bell with its own spread, set so
+// the floor (10th percentile) and the ceiling (90th) each sit 1.2816 SDs from the median, the normal's z for
+// 1 in 10. Opacity is that density relative to the peak: 1 at the median, exp(-z²/2) elsewhere, so both ends
+// are at 0.44 and a short floor side fades fast while a long ceiling side fades slowly. Normal, not triangular:
+// a triangle would reach 0 exactly at the floor and ceiling, as if nothing lay beyond them, and 1 week in 5 does.
+// It is a reading of the three numbers the board gives (p10, p50, p90), not the simulated distribution itself.
+// The bar keeps its ends at p10 and p90 (no faint tails: on a 6px bar at 360px they read as a longer range,
+// and the top bar of a shared scale would be clipped while the others weren't).
+// Stops are placed at every quarter of each side, as percentages of the bar's own width.
+const SHADE_Z = 1.2816, SHADE_STEPS = [1, 0.75, 0.5, 0.25];
+function shadeMask(r) {
+  const w = r.p90 - r.p10;
+  if (!isNum(r.p50) || !(w > 0)) return "";
+  const m = Math.max(0, Math.min(1, (r.p50 - r.p10) / w)) * 100;
+  const a = k => Math.exp(-0.5 * (SHADE_Z * k) ** 2);   // k: 0 at the median, 1 at the floor or ceiling
+  const stops = [...SHADE_STEPS.map(k => [m * (1 - k), a(k)]), [m, 1], ...SHADE_STEPS.slice().reverse().map(k => [m + (100 - m) * k, a(k)])];
+  const g = `linear-gradient(to right, ${stops.map(([x, o]) => `rgba(0,0,0,${o.toFixed(3)}) ${x.toFixed(2)}%`).join(", ")})`;
+  return `;-webkit-mask-image:${g};mask-image:${g}`;
+}
 // Floor-ceiling bar on a shared scale; `mark` = a dashed line (the starter he'd replace).
 function spanMini(r, max, mark) {
   if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
   if (!(r.p90 > 0)) return "";
   return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${isNum(mark) ? `, starter to beat ${n1(mark)}` : ""}">
-      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div></div>`;
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div></div>`;
 }
 function rangeBar(r, max) {
   if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
   return `<div class="range"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)} points">
-      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%"></i><b style="left:${x(r.p50)}%"></b></div>
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i><b style="left:${x(r.p50)}%"></b></div>
     <div class="meta"><span>Floor ${n1(r.p10)}</span><span>Median ${n1(r.p50)}</span><span>Ceiling ${n1(r.p90)}</span></div></div>`;
 }
 
@@ -1092,7 +1114,7 @@ function renderWeek(b) {
   // The total is the starters' rows added up, each as shown (rowPts): scored once his game has kicked off,
   // the slot's worth for a starter with an auto-sub, our projection for the rest.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
-  note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. A starter with an auto-sub shows what his slot counts: his own points if he plays, his sub's if he doesn't, each by its chance; his own number is the small “alone” under it, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. The Starters total is the rows above it added up. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection: points if he plays × chance he plays; once his game kicks off, what he scored (green), with no more advice or injury notes for him. A starter with an auto-sub shows what his slot counts: his own points if he plays, his sub's if he doesn't, each by its chance; his own number is the small “alone” under it, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. The Starters total is the rows above it added up. Tap a player for his matchup, kickoff, injury and why. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.

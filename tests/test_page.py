@@ -633,6 +633,40 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words)
 
+    # The range bar's shading (owner, 2 Dec 2026), broken on purpose in index.html.
+    SHADE_BREAKS = {
+        "one flat colour": (("const a = k => Math.exp(", "const a = k => 1 + 0 * Math.exp("), r"is one flat colour, not shaded by likelihood"),
+        "no shading at all": (("%${shadeMask(r)}\"></i>", "%\"></i>"), r"is one flat colour, not shaded by likelihood"),
+        "strongest at the middle of the bar, not the median": (("const m = Math.max(0, Math.min(1, (r.p50 - r.p10) / w)) * 100;", "const m = 50;"),
+                                                               r"is strongest at [\d.]+% of the track, the median tick is at"),
+        "a bar that starts at 0, not the floor": (("<i style=\"left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}\"></i>${isNum(r.p50)",
+                                                    "<i style=\"left:0%;width:${Math.max(1, x(r.p90))}%${shadeMask(r)}\"></i>${isNum(r.p50)"),
+                                                   r"starts at 0.0% of the track, its floor is at"),
+        "How this works without the shading's line": (("Darker = more likely", "Shaded"), r"How this works doesn't say what the bar's shading means"),
+    }
+
+    def shaded_board(self) -> dict:
+        """Ranges with a short floor side and a long ceiling side, as the board's are."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for p in b["players"]:
+            if p.get("exp_pts") is not None and not p.get("bye"):
+                e = p["exp_pts"]
+                p["range"] = {"p10": round(e * 0.35, 1), "p50": round(e * 0.9, 1), "p90": round(e * 1.8, 1)}
+        return b
+
+    def test_range_bars_are_shaded_by_likelihood(self):
+        b = self.shaded_board()
+        self.render(b, "range shading", {"noLeague": True, "count": {"#week .lrange .span i": 4, "#week .range .span i": 4}})
+
+    def test_a_flat_or_misplaced_range_bar_fails_the_smoke_test(self):
+        b = self.shaded_board()
+        for what, ((old, new), words) in self.SHADE_BREAKS.items():
+            with self.subTest(what):
+                out = self.run_smoke(b, f"range shading ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+
     def test_a_board_without_schedule_fields_still_draws(self):
         """Another team's board is rebuilt once a day at most, so one from before the schedule view can be
         served with this page: no tags, the opponent as plain text, and nothing else missing."""
