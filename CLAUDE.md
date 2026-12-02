@@ -278,3 +278,9 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Agents run on the model the owner selected for the session, with no per-agent override (owner, 1 Dec 2026; this replaces "cheaper models for wiring, tests and PR chores").
   - Read result tables, not logs.
   - Use a saved board instead of a fresh live build when a check allows it.
+  - **Where the tokens go (owner, 2 Dec 2026: "can we do this more efficiently? What is costing us the most?"; measured on 23 agents, `BACKLOG.md` §2).** Every tool call re-reads the agent's whole conversation, so cost grows with calls × conversation length: a 240-call agent cost 91M re-read tokens, a 22-call one 2.5M.
+    - **A call budget in every brief:** about 60 tool calls for a build, 40 for a review, 30 for a fix. An agent that runs out commits and reports what is left; the next agent is fresh.
+    - **Smaller jobs:** one mechanism per agent. A job that needs more than its budget is two jobs.
+    - **The fix round closes blocking findings only.** Minor findings go to `BACKLOG.md`.
+    - **Shared check tools, not a new harness per agent** (`scripts/dev/`, to be built once: 12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked). Commands print a table or the last lines, never a log.
+    - **Checks sized to the change:** a words-only or page-only change needs the gate, the page test and the before/after text of the boards; fuzzing and mutation runs are for decision logic and model changes.

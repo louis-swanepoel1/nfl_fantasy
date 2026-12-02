@@ -12,6 +12,7 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Built, reviewed, fixed; pull request open, 2 Dec |
 | 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Built and reviewed; 2 blocking fixes |
 | 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Built and reviewed; 6 blocking fixes |
+| 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | Queued |
 | 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards") | Page | S–M | Certain | Queued |
 | 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
@@ -238,6 +239,23 @@ Broken into tasks:
 | 2026-11-30 | rb_backfield | RB +0.48% (+3.2) | RB +0.71% (+1.5) | RB +0.68% (+3.2) | weeks 10; events z: qb_change 1.62 teammate_out 0.98 returner 1.4 new_team -1.39; late over -0.72 under 0.1 | adopt RB |
 | 2026-11-30 | rb_esh | RB +0.23% (+2.1) | RB +0.29% (+0.9) | RB +0.36% (+2.3) | weeks 10; events z: qb_change 0.6 teammate_out 0.63 returner 1.28 new_team -0.92; late over -0.69 under -1.55 | passes; in rb_backfield (the pair is adopted) |
 | 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
+
+### Where the tokens go (owner, 2 Dec 2026)
+Owner: "Tokens are being consumed at a ridiculously rate. The thoroughness I do really enjoy, but can we do this more efficiently? What is costing us the most?"
+
+Measured from the agents' own usage records (23 agents, 30 Nov to 2 Dec):
+
+| Job | Agents | Tool calls | Re-read tokens | Written tokens |
+|---|---|---|---|---|
+| QB changes + card words (a page change) | build, takeover, review, fix | 557 | 145M | 0.87M |
+| Hurt in the game just played | build, 2 reviews, fix | 463 | 135M | 0.65M |
+| Auto-sub slot pricing | 2 builds, 3 reviews, 2 fixes | 788 | 158M | 0.89M |
+
+- **The cost is re-reading.** Each tool call re-reads the agent's whole conversation (250,000 to 380,000 tokens a call for the long agents). A 240-call build cost 91M; a 22-call fix cost 2.5M. Halving an agent's length cuts its cost by well over half.
+- **What fills the calls:** each agent writes its own test harness, builds all 12 boards twice, runs 30 to 40 mutation checks and fuzzes tens of thousands of rosters, then the reviewer and the fixer each learn the same files again from nothing. The fix round also closed minor findings.
+- **Small costs:** `CLAUDE.md` (about 12,000 tokens) is 4% of a long agent's call. Not worth cutting rules for.
+- **Adopted (CLAUDE.md, Save tokens):** call budgets (60 build, 40 review, 30 fix), one mechanism per agent, fix round for blocking findings only, shared check tools in `scripts/dev/`, checks sized to the change.
+- **Owner to decide:** for a words-only or page-only change, the chief of staff reviews the diff and the boards' before/after text himself, with no review agent. Reviews by an independent agent stay for decision logic and model changes.
 
 ## 3. Research queue (run weekly)
 - [ ] **Own-built indicators (owner, 2 Dec 2026, with a chart of WR route participation against targets per route: "we've been making use of all the general stats/derivations, but need to add our own or even replace general ones with those we create. Make list of indicators we can test").** Each is built from free, dated raw data, tested rolling origin 2021–26 as an addition and as a replacement for the general stat it refines, with the event subsets and the player-season view. Ranked by development time and chance.
