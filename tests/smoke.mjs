@@ -23,8 +23,9 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //   "url": "?team=4" (open the page with this query; default the plain page),
 //   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
 //   "multi": {...} (the team picker flow; see multiFlow below),
-//   "firstScreen": {"boards": ["boards/1.json", ...], "sizes": [[360, 640], [390, 664]]} (each board under
-//     data/ served as data/board.json at each phone size: Your lineup starts on the first screen; see firstScreen),
+//   "firstScreen": {"boards": ["boards/1.json", ...], "sizes": [[360, 640], [390, 664]], "folded": true|false} (each
+//     board under data/ served as data/board.json at each phone size: Your lineup starts on the first screen, and
+//     the suggestions fold to the first and "N more" only where they must; folded: what they must do; see firstScreen),
 //   "firstScreenOnly": true (run only that)}
 const expect = JSON.parse(expectJson);
 
@@ -190,9 +191,25 @@ async function firstScreen(F) {
       else if (top > h * 0.75) fail.push(`${tag}: #compare starts ${Math.round(top)}px down, below the first screen (${h}px)`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${tag}: page scrolls sideways by ${overflow}px`);
-      const tiny = await page.$$eval("#week .sg-more", els => els.map(e => e.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length);
-      if (tiny) fail.push(`${tag}: the suggestions' "more" control is under 44px`);
+      // Suggestions: all of them show, with no "more" control, unless the lineup would then start below
+      // the first screen; only then the first shows and "N more" (44px or more) opens the rest.
+      // F.folded (true or false): what this board must do.
+      const sgs = () => page.$$eval("#week > #sugg-week", els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
+        shown: [...e.querySelectorAll("details.sg")].filter(d => d.offsetParent !== null).length,
+        more: [...e.querySelectorAll(".sg-more")].filter(b => b.offsetParent !== null).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }) }))[0] || null);
+      const sg = await sgs(), folded = !!sg && sg.more.length > 0;
+      console.log(`${tag}: #compare ${top === null ? "missing" : Math.round(top) + "px"} (limit ${h * 0.75}px), ${sg ? `${sg.shown} of ${sg.n} suggestions showing${folded ? `, "${sg.more[0][0]}"` : ""}` : "no suggestions"}`);
+      if (F.folded !== undefined && folded !== F.folded) fail.push(`${tag}: suggestions ${folded ? "folded" : "not folded"}, expected ${F.folded ? "the first and a \"more\" control" : "all showing and no \"more\" control"}`);
+      if (sg && !folded && sg.shown !== sg.n) fail.push(`${tag}: ${sg.shown} of ${sg.n} suggestions show with no "more" control`);
       if (F.shots) await page.screenshot({ path: path.join(F.shots, `${rel.replace(/[^A-Za-z0-9]+/g, "_")}_${w}x${h}.png`) });
+      if (folded) {
+        if (sg.shown !== 1 || sg.more[0][0] !== `${sg.n - 1} more`) fail.push(`${tag}: ${sg.shown} of ${sg.n} suggestions show beside "${sg.more[0][0]}"`);
+        if (sg.more[0][1] < 44 || sg.more[0][2] < 44) fail.push(`${tag}: the suggestions' "more" control is under 44px`);
+        await page.click("#sugg-week .sg-more");
+        const open = await sgs(), all = await page.$eval("#compare", e => e.getBoundingClientRect().top + window.scrollY).catch(() => null);
+        if (open.shown !== sg.n) fail.push(`${tag}: "more" opens ${open.shown} of ${sg.n} suggestions`);
+        if (all !== null && all <= h * 0.75) fail.push(`${tag}: suggestions folded though #compare starts ${Math.round(all)}px down with all ${sg.n} showing, on the first screen`);
+      }
       await ctx.close();
     }
   }
@@ -508,7 +525,11 @@ try {
       const cardSel = `#${view} > #sugg-${view}`;
       const card = await page.$$eval(cardSel, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
         shown: [...e.querySelectorAll("details.sg")].filter(d => d.offsetParent !== null).length,
-        more: [...e.querySelectorAll(".sg-more")].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }) })));
+        more: [...e.querySelectorAll(".sg-more")].filter(b => b.offsetParent !== null).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }) })));
+      // The view's decision, which starts on the first screen (three quarters of the window's height).
+      const lead = { week: "#compare", waivers: "#adds", trades: (await page.$("#trade-search")) ? "#trade-search" : "#trade-chart" }[view];
+      const leadTop = async () => (lead && await page.$(lead)) ? page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY) : null;
+      const vh = await page.evaluate(() => window.innerHeight);
       if (["week", "waivers", "trades", "wrap", "league", "coming"].includes(view)) {
         if (sg && !card.length) fail.push(`${scheme}/${view}: Suggestions card missing`);
         if (!sg && card.length) fail.push(`${scheme}/${view}: Suggestions card shown with no suggestions`);
@@ -516,11 +537,13 @@ try {
       for (const c of card) {
         const n = Math.min(sg, 3);
         if (c.n !== n) fail.push(`${scheme}/${view}: Suggestions shows ${c.n} items, expected ${n}`);
-        // The first shows; the rest open from "N more" (44px or more), so the view's decision stays on the first screen.
-        if (c.shown !== Math.min(n, 1)) fail.push(`${scheme}/${view}: ${c.shown} suggestions show before "more" is tapped, expected 1`);
-        const more = n > 1 && c.more.length === 1 && c.more[0][0] === `${n - 1} more`;
-        if (n > 1 && !more) fail.push(`${scheme}/${view}: Suggestions lacks its "${n - 1} more" control (${JSON.stringify(c.more.map(x => x[0]))})`);
-        if (n <= 1 && c.more.length) fail.push(`${scheme}/${view}: a "more" control with no suggestion behind it`);
+        // All of them show, with no "more" control, unless the view's decision would then start below the
+        // first screen; only then the first shows and "N more" (44px or more) opens the rest. Not folded
+        // where it should be: the first-screen check below fails. A view with no such rule never folds.
+        const more = c.more.length > 0;
+        if (more && (n <= 1 || c.more.length > 1 || c.more[0][0] !== `${n - 1} more`)) fail.push(`${scheme}/${view}: Suggestions' "more" control reads ${JSON.stringify(c.more.map(x => x[0]))} over ${n} suggestions`);
+        if (c.shown !== (more ? Math.min(n, 1) : n)) fail.push(`${scheme}/${view}: ${c.shown} of ${n} suggestions show ${more ? 'before "more" is tapped, expected 1' : 'with no "more" control'}`);
+        if (more && (await leadTop()) === null) fail.push(`${scheme}/${view}: Suggestions folded on a view with no first-screen rule`);
         if (more) {
           if (c.more[0][1] < 44 || c.more[0][2] < 44) fail.push(`${scheme}/${view}: the "${c.more[0][0]}" control is ${Math.round(c.more[0][1])}×${Math.round(c.more[0][2])}px, under 44px`);
           await page.click(`${cardSel} .sg-more`);
@@ -529,7 +552,11 @@ try {
           small: [...e.querySelectorAll("details.sg > summary")].filter(s => s.offsetParent !== null && s.getBoundingClientRect().height < 44).length }));
         if (more && open.shown !== n) fail.push(`${scheme}/${view}: "more" opens ${open.shown} of ${n} suggestions`);
         if (open.small) fail.push(`${scheme}/${view}: ${open.small} suggestion rows under 44px`);
-        if (more) await page.click(`${cardSel} .sg-more`);      // folded again: the first-screen check below reads the page as it loads
+        if (more) {
+          const t = await leadTop();
+          if (t !== null && t <= vh * 0.75) fail.push(`${scheme}/${view}: Suggestions folded though ${lead} starts ${Math.round(t)}px down with all ${n} showing, on the first screen (${vh}px)`);
+          await page.click(`${cardSel} .sg-more`);      // folded again: the first-screen check below reads the page as it loads
+        }
       }
       // QB changes: the rows start where the card's header does (they sat 16px to its left).
       if (view === "week" && await page.$("#qb-changes .item")) {
@@ -538,10 +565,8 @@ try {
       }
       // The decision starts on the first screen.
       await page.evaluate(() => window.scrollTo(0, 0));
-      const lead = { week: "#compare", waivers: "#adds", trades: (await page.$("#trade-search")) ? "#trade-search" : "#trade-chart" }[view];
-      if (lead && await page.$(lead)) {
-        const top = await page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY);
-        const vh = await page.evaluate(() => window.innerHeight);
+      const top = await leadTop();
+      if (top !== null) {
         if (top > vh * 0.75) fail.push(`${scheme}/${view}: ${lead} starts ${Math.round(top)}px down, below the first screen (${vh}px)`);
       }
       let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

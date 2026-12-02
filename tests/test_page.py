@@ -497,31 +497,58 @@ class Page(unittest.TestCase):
         b["suggestions"]["week"] = [{"text": long, "why": long, "priority": p, "kind": "lineup"} for p in (1, 2, 3)]
         return b
 
+    # The fold's rule in index.html (fitSuggestions), broken on purpose both ways.
+    NEVER_FOLD = ("window.innerHeight * 0.75) fold(true)", "window.innerHeight * 75) fold(true)")
+    ALWAYS_FOLD = ("window.scrollY > window.innerHeight * 0.75) fold(true)", "window.scrollY > -1) fold(true)")
+
     def test_lineup_starts_on_the_first_screen_under_three_long_suggestions(self):
-        """The first suggestion shows and "2 more" opens the rest, so Your lineup starts on the first
-        screen at 360x640 and 390x664 even on the most crowded board. With the fold broken on purpose
-        (all three shown), the check fails."""
+        """Where three suggestions would push Your lineup below the first screen, the first shows and
+        "2 more" opens the rest, so the lineup starts on the first screen at 360x640 and 390x664 even
+        on the most crowded board; unfolding shows all three and the control is 44px (firstScreen).
+        With the fold broken on purpose (all three shown), the check fails."""
         b = self.crowded_board()
-        first = {"firstScreenOnly": True, "firstScreen": {"sizes": self.SIZES}}
+        first = {"firstScreenOnly": True, "firstScreen": {"sizes": self.SIZES, "folded": True}}
         out = self.run_smoke(b, "first screen (crowded)", first)
         self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
-        out = self.run_smoke(b, "first screen (fold broken)", first, page=lambda h: h.replace('id="sg-rest-${view}" hidden>', 'id="sg-rest-${view}">'))
+        out = self.run_smoke(b, "first screen (fold broken)", first, page=lambda h: h.replace(*self.NEVER_FOLD))
         self.assertNotEqual(out.returncode, 0)
         self.assertRegex(out.stderr + out.stdout, r"first screen/board\.json at 360×640: #compare starts \d+px down")
         b["warnings"] = []
-        self.render(b, "crowded", {"noLeague": True, "count": {"#sugg-week details.sg": 3, "#sugg-week .sg-more": 1},
+        self.render(b, "crowded", {"noLeague": True, "count": {"#sugg-week details.sg": 3, "#sugg-week .sg-more:not([hidden])": 1},
                                    "text": {"#sugg-week .sg-more": ["2 more"]}})
 
+    def test_three_short_suggestions_all_show_with_nothing_folded(self):
+        """The fold applies only where it is needed (review, 2 Dec 2026: it hid a "do now" on boards
+        where everything fitted). The owner's fixture board with three short suggestions and no notice
+        shows all three and no "N more" at both phone sizes, with the lineup on the first screen.
+        Folding everywhere, as before, fails the check."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["warnings"] = []
+        b["suggestions"]["week"] = [{"text": t, "why": "The why, one tap away.", "priority": p, "kind": "test"}
+                                    for p, t in enumerate(("Set an auto-sub for a starter in doubt", "Check news before the late game",
+                                                           "One close call at FLEX"), 1)]
+        first = {"firstScreenOnly": True, "firstScreen": {"sizes": self.SIZES, "folded": False}}
+        out = self.run_smoke(b, "first screen (three short)", first)
+        self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
+        self.assertRegex(out.stdout, r"at 360×640: #compare \d+px \(limit 480px\), 3 of 3 suggestions showing\n")
+        out = self.run_smoke(b, "first screen (always folded)", first, page=lambda h: h.replace(*self.ALWAYS_FOLD))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"at 360×640: suggestions folded, expected all showing and no \"more\" control")
+        self.assertRegex(out.stderr + out.stdout, r"at 360×640: suggestions folded though #compare starts \d+px down with all 3 showing")
+
     def test_lineup_starts_on_the_first_screen_on_every_built_board(self):
-        """Every team's board, not only the owner's: each board in data/boards (after a build), or in
-        the folder PAGE_BOARDS names (scripts/dev/boards.py build --out), served as data/board.json at
-        both phone sizes. A dev folder must hold three boards or more, so several shapes are read."""
-        src = Path(os.environ.get("PAGE_BOARDS") or ROOT / "data")
+        """A dev check, never part of the deploy gate (owner first: another team's board must not fail
+        the owner's deploy, and 12 boards at two sizes cost Actions minutes): it runs only when
+        PAGE_BOARDS names a build's folder (scripts/dev/boards.py build --out), and reads each board
+        in its boards/ as data/board.json at both phone sizes. The lineup starts on the first screen
+        and the suggestions fold only where they must. Three boards or more, so several shapes are read.
+        The owner's built board has its own check (test_live_board_if_built)."""
+        if not os.environ.get("PAGE_BOARDS"):
+            self.skipTest("a dev check: set PAGE_BOARDS=<a build's folder> (scripts/dev/README.md)")
+        src = Path(os.environ["PAGE_BOARDS"])
         boards = sorted((src / "boards").glob("*.json"), key=lambda p: (len(p.stem), p.stem)) if (src / "boards").is_dir() else []
-        if not boards:
-            self.skipTest("no built boards (data/boards, or PAGE_BOARDS=<a build's folder>)")
-        if os.environ.get("PAGE_BOARDS"):
-            self.assertGreaterEqual(len(boards), 3, f"{src}: fewer than three boards")
+        self.assertGreaterEqual(len(boards), 3, f"{src}: fewer than three boards")
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data" / "boards").mkdir(parents=True)
