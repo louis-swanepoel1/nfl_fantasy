@@ -11,7 +11,9 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import coming  # noqa: E402
 import fixtures  # noqa: E402
+import future  # noqa: E402
 import matrix as M  # noqa: E402
 import model  # noqa: E402
 import sched_view as SV  # noqa: E402
@@ -161,12 +163,6 @@ def small_board():
             "players": [{**row, "ros": {"value": 9.0, "weekly": {5: 9.0, 6: 9.5, 7: None}, "byes": [7]}},
                         {"id": "p2", "name": "Nomad", "pos": "RB", "team": None, "ros": None}],
             "byes": {"rows": [{"player_id": "p1", "name": "Ace", "pos": "WR", "team": "AAA"}]},
-            "future": {"weeks": [{"week": 6, "lineup": [{**row, "slot": "WR", "proj": 9.5, "opp": "@CCC"}],
-                                  "bench": [{"id": "p2", "name": "Nomad", "pos": "RB", "team": None, "proj": 0.0}]}]},
-            "coming": {"weeks": [{"week": 6, "missing": [{"name": "Ace", "pos": "WR", "why": "out",
-                                                          "player_id": "p1", "team": "AAA"}]}],
-                       "playoffs": [{"name": "Ace", "pos": "WR", "starter": True, "player_id": "p1", "team": "AAA",
-                                     "opps": [{"week": 15, "opp": "@BBB"}, {"week": 16, "opp": "BBB"}]}]},
             "waivers": {"targets": [{"player_id": "f1", "name": "Free", "pos": "WR", "team": "AAA", "ros": 8.0,
                                      "drop": {"player_id": "p1", "name": "Ace", "ros": 9.0}}],
                         "drop_candidates": [{"player_id": "p1", "name": "Ace", "pos": "WR", "ros": 9.0}],
@@ -186,13 +182,9 @@ class Annotate(unittest.TestCase):
     def test_every_view_gets_the_same_cell(self):
         b = small_board()
         SV.annotate(b)
-        wk6 = SV.cell(TAB, "AAA", "WR", 6)
-        self.assertEqual(b["players"][0]["ros"]["sched"], [SV.cell(TAB, "AAA", "WR", w) for w in (5, 6, 7)])
-        self.assertEqual(b["players"][0]["ros"]["sched"][2], {"week": 7, "bye": True})
-        self.assertEqual(b["future"]["weeks"][0]["lineup"][0]["sched"], wk6)
-        self.assertEqual(b["coming"]["weeks"][0]["missing"][0]["sched"], wk6)
-        self.assertEqual(b["coming"]["playoffs"][0]["opps"][0],
-                         {"week": 15, "opp": "@BBB", "home": False, "rank": 7, "games": 5})
+        self.assertEqual(b["players"][0]["ros_sched"], [SV.cell(TAB, "AAA", "WR", w) for w in (5, 6, 7)])
+        self.assertEqual(b["players"][0]["ros_sched"][2], {"week": 7, "bye": True})
+        self.assertNotIn("sched_sum", b["players"][0])                           # he has the per-week list
         summ = SV.summary(TAB, "AAA", "WR")
         w = b["waivers"]
         self.assertEqual(w["targets"][0]["sched_sum"], summ)
@@ -201,8 +193,8 @@ class Annotate(unittest.TestCase):
         self.assertEqual(w["plan"]["steps"][0]["drop"]["sched_sum"], summ)       # pos None on the row: the card's
         self.assertEqual(w["defense"]["pivot"][0]["sched_sum"], SV.summary(TAB, "AAA", "DEF"))
         # A player without a team (or a team the table doesn't know) is left as he is.
-        self.assertNotIn("sched", b["future"]["weeks"][0]["bench"][0])
         self.assertNotIn("sched_sum", b["players"][1])
+        self.assertNotIn("ros_sched", b["players"][1])
 
     def test_no_table_no_change(self):
         b = small_board()
@@ -253,18 +245,46 @@ class OnTheBoard(unittest.TestCase):
         self.assertFalse([w for w in b["warnings"] if "Schedule view" in w])
         self.assertEqual(b["sched"]["ranks"], self.tab["ranks"])
         self.assertEqual(SV.cell(b["sched"], "AAA", "WR", 14), {"week": 14, "bye": True})
+        tab = b["sched"]
         mine = [p for p in b["players"] if p.get("team") == "AAA" and (p.get("ros") or {}).get("weekly")]
         self.assertTrue(mine)
         for p in mine:
-            sc = p["ros"]["sched"]
+            sc = p["ros_sched"]
             self.assertEqual([c["week"] for c in sc], sorted(int(w) for w in p["ros"]["weekly"]))
             self.assertEqual([c for c in sc if c["week"] == 14], [{"week": 14, "bye": True}])
-            self.assertEqual([c["week"] for c in p["sched_sum"]["playoffs"]], [15, 16, 17])
-        # The same board after a JSON round trip, annotated again, is the same board.
-        again = json.loads(json.dumps(b))
-        want = copy.deepcopy(again)
-        SV.annotate(again)
-        self.assertEqual(again, want)
+            self.assertNotIn("sched", p["ros"])               # his ros stays what Ctx.ros_live returned
+        # Future lineups: every row with a team carries that week's cell, read from the one table.
+        rows = [(fw["week"], r) for fw in b["future"]["weeks"] for r in fw["lineup"] + fw["bench"] if r.get("team")]
+        self.assertTrue(rows)
+        for w, r in rows:
+            self.assertEqual(r["sched"], SV.cell(tab, r["team"], r["pos"], w), (w, r["name"]))
+        self.assertTrue(any(r["sched"].get("bye") for w, r in rows if w == 14))
+        # Coming weeks: the playoff opponents carry the rank, and a missing starter his week's cell.
+        team = {r["name"]: r["team"] for r in b["byes"]["rows"]}
+        po = b["coming"]["playoffs"]
+        self.assertTrue(po)
+        for row in po:
+            for o in row["opps"]:
+                c = SV.cell(tab, team[row["name"]], row["pos"], o["week"])
+                self.assertEqual((o["home"], o["rank"], o["games"]), (c["home"], c["rank"], c["games"]), row["name"])
+        missed = [(cw["week"], m) for cw in b["coming"]["weeks"] for m in cw["missing"]]
+        self.assertTrue(any(m["sched"] == {"week": 14, "bye": True} for w, m in missed if w == 14))
+        # The views built again from the published board, and from its JSON, are what was published.
+        j = json.loads(json.dumps(b))
+        for blk, fn in (("future", future.future_block), ("coming", coming.coming_block)):
+            self.assertEqual(json.loads(json.dumps(fn(b))), j[blk], blk)
+            self.assertEqual(json.loads(json.dumps(fn(j))), j[blk], blk)
+        again = copy.deepcopy(j)
+        SV.annotate(again)                                    # and annotating it again changes nothing
+        self.assertEqual(again, j)
+
+    def test_without_the_table_the_views_are_as_before(self):
+        b = model.build_board(fixtures.inputs())
+        bare = {k: v for k, v in b.items() if k != "sched"}
+        strip = lambda x: ({k: strip(v) for k, v in x.items() if k not in ("sched", "home", "rank", "games")}   # noqa: E731
+                           if isinstance(x, dict) else [strip(v) for v in x] if isinstance(x, list) else x)
+        self.assertEqual(future.future_block(bare), strip(b["future"]))
+        self.assertEqual(coming.coming_block(bare), strip(b["coming"]))
 
 
 if __name__ == "__main__":

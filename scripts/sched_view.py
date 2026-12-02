@@ -18,16 +18,20 @@ points it gives up to defences. Point-in-time: only games played and published b
     cell(tab, team, pos, week)   one week of one player's schedule:
                     {"week", "opp", "home", "rank", "games"} or {"week", "bye": True};
                     rank None = the opponent has under MIN_GAMES games behind it
-    annotate(board) adds, and only adds, to the finished board:
-                    players[].ros.sched            a cell for every week ros.weekly lists
-                    players[].sched_sum            (and every waiver row, the plan's add and drop)
-                                                   {"next": the next four weeks' cells,
-                                                    "playoffs": Weeks 15-17's cells}, in week order
-                    future.weeks[].lineup[]/bench[].sched      that week's cell
-                    coming.weeks[].missing[].sched             that week's cell
-                    coming.playoffs[].opps[]       + home, rank, games (bye) beside week and opp
 
-Every reader goes through cell(), on the in-memory board or its JSON round trip (weekkeys)."""
+Where it shows on the board (every reader goes through cell(), on the in-memory board or its JSON
+round trip, weekkeys):
+    future.weeks[].lineup[]/bench[].sched    that week's cell                    (future.future_block)
+    coming.weeks[].missing[].sched           that week's cell                    (coming.coming_block)
+    coming.playoffs[].opps[]                 + home, rank, games beside week and opp
+    players[].ros_sched                      a cell for every week his ros.weekly lists   (annotate)
+    <row>.sched_sum                          for a row with no per-week list: {"next": the next four
+                                             weeks' cells, "playoffs": Weeks 15-17's cells}, in week
+                                             order. A card without ros weeks, every waiver row (targets
+                                             and their drop, drop candidates, second look, gambles,
+                                             K/DEF mine/pivot/stream) and the plan's add and drop (annotate)
+annotate(board) runs last and only adds keys. players[].ros itself is left alone: it stays exactly
+what Ctx.ros_live returned."""
 from __future__ import annotations
 
 from weekkeys import wk_get, wk_items
@@ -122,8 +126,9 @@ def _waiver_rows(w: dict):
 
 
 def annotate(board: dict) -> None:
-    """Add the schedule fields to the finished board from board["sched"] (the module docstring lists
-    them). It only adds keys; a row whose team the table doesn't know is left as it is."""
+    """Add the schedule to the cards and the waiver rows of the finished board from board["sched"]
+    (the module docstring lists the keys). It only adds keys; a row whose team the table doesn't
+    know is left as it is."""
     tab = board.get("sched")
     if not tab:
         return
@@ -143,21 +148,11 @@ def annotate(board: dict) -> None:
 
     for p in board.get("players") or []:
         ros = p.get("ros")
-        if isinstance(ros, dict) and ros.get("weekly"):
-            sc = cells(tab, p.get("team"), p.get("pos"), [w for w, _v in wk_items(ros["weekly"])])
-            if sc:
-                p["ros"] = {**ros, "sched": sc}      # a new dict: his ros may be shared with other boards
-        put(p, "sched_sum", summary(tab, p.get("team"), p.get("pos")))
-    for fw in (board.get("future") or {}).get("weeks") or []:
-        for r in [*(fw.get("lineup") or []), *(fw.get("bench") or [])]:
-            put(r, "sched", cell(tab, *tp(r), fw.get("week")))
-    com = board.get("coming") or {}
-    for cw in com.get("weeks") or []:
-        for m in cw.get("missing") or []:
-            put(m, "sched", cell(tab, *tp(m), cw.get("week")))
-    for row in com.get("playoffs") or []:
-        for o in row.get("opps") or []:
-            c = cell(tab, *tp(row), o.get("week")) or {}
-            o.update({k: c[k] for k in ("home", "rank", "games", "bye") if k in c})
+        sc = cells(tab, p.get("team"), p.get("pos"), [w for w, _v in wk_items(ros.get("weekly"))]) \
+            if isinstance(ros, dict) else []
+        if sc:
+            p["ros_sched"] = sc                      # beside ros, never in it (ros is Ctx.ros_live's)
+        else:
+            put(p, "sched_sum", summary(tab, p.get("team"), p.get("pos")))
     for r, pos in _waiver_rows(board.get("waivers") or {}):
         put(r, "sched_sum", summary(tab, *tp(r, pos)))
