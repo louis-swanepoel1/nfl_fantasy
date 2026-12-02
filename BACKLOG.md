@@ -438,6 +438,9 @@ Done in that round: every card, flag, suggestion line and why inside 140 charact
 ### Done 2 Dec: Coming weeks and Future lineups no longer call a player in doubt "out" (Opus item 2; builder, independent review, one fix round)
 Left: Coming weeks counts any chance above 0.5% as a full body (a sole TE at 2% back reads "Covered ... In doubt"); team 6 Week 14 shows "Bench Ryland (bye)" with an empty "Projected: ." why beside "No K for Week 14" (older); a player Future marks "no projection" still counts as a body in Coming weeks (older).
 
+### Done 2 Dec: waiver stream drops, K/DEF steps counted once, no stream without a drop (Opus item 3; builder, chief-of-staff redirect on the drop cost, independent review, one fix round)
+Left: the drop cost is value over the 4th-best free agent, not lineup-aware (weeks he'd start or cover); the replacement level ignores the plan's own claims and averages playoff-weighted values against raw weekly ones; team 2 still streams over Jacobs (Out; 1.8 over the replacement against a +2.0 stream); team 10's K card says "starts for you" and "worth $0" together (a 9.2 vs 7.8 a week switch valued at $0: upstream importance oddity); keeper_loss is 0 on every board today, so it is held by tests only.
+
 ### Left by the schedule-tags round (plan row 5, 2 Dec 2026)
 - Fields on the board the page doesn't show yet: `sched_sum` on Your moves steps, Players to gamble on, Second look, Pushed down by returns, held players and the K/DEF tables; `coming.weeks[].missing[].sched`; `players[].ros_sched` (no view lists a card's weeks).
 - Ties aren't marked ("1st" when three kickers share it); the How-this-works line sits under Coming weeks only and doesn't say a DEF is ranked against the offence.
