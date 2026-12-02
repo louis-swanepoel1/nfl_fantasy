@@ -480,6 +480,9 @@ Owner: "I have a problem with chase brown's prediction. Initially I believe he w
 - [ ] Absolute thresholds tuned on if-plays numbers now bind about 10% tighter (`MIN_GAIN` 0.5 a week, `PIVOT_GAIN` 0.75): re-tune or state them on the delivered basis. FAAB points per dollar on the owner's board 0.214 → 0.14 (FAAB asks in trades rise once trades reopen).
 - [ ] A full check with rows rebuilt and a live replay over earlier weeks.
 
+### Colour on the range bar showing likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?")
+Simple page change, so it tops the plan. Today each row's floor–ceiling bar is one flat colour from the 10th to the 90th percentile with a tick at the median. Change: shade the bar by how likely each score is (darkest where scores are most likely, fading toward the floor and ceiling), from the same range the board already carries (p10, p50, p90, mean), so a long thin tail reads differently from a tight range; never colour alone (the numbers stay one tap away). Running 2 Dec.
+
 ### Floors in a start/sit call, and check-downs under a new QB (owner, 2 Dec 2026)
 Owner: "Ettiene over brown for this week maybe? I feel the likelyhood/chance of a little points from brown is high. We need something for that? Etienne the lead back and the passing back ... and a new qb. Lot of check downs for new qb's right? Higher floor maybe? Or still Brown?"
 - Today: the lineup is chosen on the median; each row has a floor–ceiling bar (10th to 90th percentile: Brown 6.1 / 14.6 / 26.5, Etienne 2.4 / 8.0 / 18.3 on the 2 Dec board), but nothing states the chance of a bad game, and a close call is flagged only on the median. Ranges cover 67% where they should cover 80% (plan row 9), so floors are too high today.
