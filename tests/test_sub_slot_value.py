@@ -242,7 +242,7 @@ class Lineup(unittest.TestCase):
         self.assertEqual(e["from_slot"], "WR")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
         self.assertNotIn("slot worth", e["text"])
-        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub Brown (8.0)", "90% to play, 13.3 if active"):
+        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown (8.0)", "90% to play, 13.3 if active"):
             self.assertIn(must, e["text"])
         model.attach_slot_values(players, swaps)
         self.assertEqual(e["slot_pts"], round(0.9 * 13.3 + 0.1 * 8.0, 1))     # the number is still attached
