@@ -166,7 +166,7 @@ class Fetcher:
     def snaps(self, season: int, current: int | None = None) -> list[dict]:
         return self._season_csv("nflverse snap counts", "snap_counts/snap_counts", season,
                                 current or season, keep=SNAP_COLS,
-                                where=lambda r: r["position"] in SNAP_POSITIONS)
+                                where=lambda r: snap_label_kept(r["position"]))
 
     def injuries(self, season: int, current: int | None = None) -> list[dict]:
         return self._season_csv("nflverse injury reports", "injuries/injuries", season,
@@ -205,6 +205,17 @@ PLAYER_POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
 # (2025 on). Left out, a back has no snap share at all: the default snap4, no snap step or jump, and
 # no snaps behind "healthy game" or "played" (owner's report, 2 Dec 2026; reports/research_backfield_split.md).
 SNAP_POSITIONS = PLAYER_POSITIONS | {"HB"}
+
+
+def snap_label_kept(label: str | None) -> bool:
+    """Is this snap-count row a QB/RB/WR/TE/FB/K's? The one rule for the board (Fetcher.snaps) and the
+    offline tests (own_model_eval.history_from_cache). It stays a whitelist on purpose: snaps join on
+    name, team and week, and with every label kept a defender of the same name on the same team (a
+    back and a cornerback, 2021) takes the back's row. Dual labels ("WR/R", "RB/W": 2020 only) are
+    not kept: tested, not adopted (reports/research_backfield_split.md, section 6)."""
+    return label in SNAP_POSITIONS
+
+
 PLAYER_COLS = (
     "player_id", "player_display_name", "position", "season", "week", "season_type", "game_id",
     "team", "opponent_team", "attempts", "completions", "passing_yards", "passing_tds",
