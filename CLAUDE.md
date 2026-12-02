@@ -216,6 +216,11 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
   - **One number per row, and the rows add to the Starters total** (`rowPts` in `index.html`): what he scored once his game has kicked off; his slot's worth for a starter with an auto-sub still to play (his own number, his chance and a chip naming his sub sit under it; the sub's bench row says "Auto-sub for <starter>"); our projection for everyone else.
   - **The range bar is shaded by likelihood** (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"): darkest at the median, fading to the 1-in-10 floor and ceiling, each side at its own rate (a two-piece normal read from p10, p50, p90; `shadeMask` in `index.html`). The numbers stay one tap away.
+  - **One fact, one place, in the fewest marks** (owner, 2 Dec 2026: "Conciseness. Better design. ... find all the places in the app it happens and fix it"). Nothing Sleeper already shows; symbols before sentences.
+    - The opponent sits beside the name in small text ("@TEN", "vs TEN"). No position · matchup · kickoff line, no "Ours" line, no "Pts if he plays" tile; kickoff shows only where a decision needs it.
+    - "If he plays" is never written on a row: a player in doubt (a listing, or a chance under 95%) carries an asterisk on his number, and his opened row has one line ("72% to play · Questionable (Back)").
+    - Spread and total show once, in one tile: "▲5.5" favoured or "▼3" underdog over "O/U 47.5", with team implied beside it. Adjustment chips are a title and a number, plus a short mark only for a fact not shown elsewhere ("Matchup +3.0% · 1.52× allowed").
+    - A QB's quality never shows on his own row; on his receivers it is one line ("QB Milton 0.78× · 16th pct · −1.8 pts"). "Playoff odds", not "NFL playoff odds".
   - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged. The weakest starter is measured on slot worth, and with auto-subs the card never talks of holding a starter out.
   - **After kickoff:** the row shows only what he scored. No injury chip, close call, start/sit, late swap or "check news" mentions him (`suggestions.played`).
 - **Waivers:**
@@ -254,6 +259,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - Sleeper numbers outside How this works;
   - a suggestion line or why over 140 characters, a waiver importance class without a label, QB-changes rows out of line with their header;
   - a later-week row with an opponent on the board and no tag, or a tag without its rank number;
+  - a row that says "if he plays", repeats the spread or total in a chip, shows an "Ours" line or a QB's quality on his own row, or a player in doubt without his asterisk;
   - suggestions folded where everything fits, or not folded where the lineup would leave the first screen (360x640 and 390x664);
   - a QB-changes line with the same man on both sides of the arrow, or one that is neither a change nor a check;
   - an Auto-subs / Late swap item over 2 sentences or 140 characters, or one that explains Sleeper;
