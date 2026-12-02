@@ -1453,6 +1453,16 @@ def calib_offset(m: dict, v: float) -> float:
     return calib_value(cal, v) - v
 
 
+def calibrate_model(m: dict, vals: list[float], actuals: list[float], mode: str | None = None) -> dict:
+    """Give fitted model m its median calibration from its training rows' ridge values and points
+    (the live CALIB_MODE unless `mode`). The one place a model gets it: fit and the challengers'
+    Engine both call this."""
+    cal = calib_fit(vals, actuals, mode)
+    m["calib"] = cal
+    m["offsets"] = cal.get("offsets", {})     # the step mode's bins ({} for the other modes)
+    return m
+
+
 def _shares(rows: list[dict], current: int) -> list[float]:
     from model import ramp_share
     count = defaultdict(int)
@@ -1492,9 +1502,7 @@ def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None
     m = {"pos": pos, "names": names, "mu": mu, "sd": sd, "beta": beta, "n": len(data), "offsets": {}}
     if pos in CALIB_POS:
         keep = [(r, x) for r, x in zip(data, xs) if r["season"] >= current - 1]
-        cal = calib_fit([_ridge(m, x) for _, x in keep], [r["actual"] for r, _ in keep])
-        m["calib"] = cal
-        m["offsets"] = cal.get("offsets", {})     # the step mode's bins ({} for the other modes)
+        calibrate_model(m, [_ridge(m, x) for _, x in keep], [r["actual"] for r, _ in keep])
     return m
 
 
