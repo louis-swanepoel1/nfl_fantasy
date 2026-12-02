@@ -29,6 +29,7 @@ from datetime import datetime
 from itertools import combinations
 from zoneinfo import ZoneInfo
 
+import delivery as DL
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
@@ -592,7 +593,7 @@ def byes_single(b: dict) -> list[dict]:
                     continue
                 if not covers(seats, r.get("player_id"), p.get("pos")):
                     continue                     # no slot he's eligible for, even after a reshuffle
-                v = num(wk_get((p.get("ros") or {}).get("weekly"), w))   # int or str week keys
+                v = num(wk_get(DL.if_plays(p.get("ros")), w))   # int or str week keys; if he plays
                 if v is not None and v > 0:      # a fill-in projected 0.0 covers nothing
                     cover.append((v, p))
             cover.sort(key=lambda x: -x[0])
@@ -614,7 +615,7 @@ def byes_playoffs(b: dict) -> list[dict]:
             continue
         if (p.get("ros") or {}).get("absence_rule"):
             continue   # his weeks rise as he returns (waivers.priced_ros), not with his schedule
-        wk = wk_items((p.get("ros") or {}).get("weekly"))            # int weeks, either key type
+        wk = wk_items(DL.if_plays(p.get("ros")))     # int weeks; if he plays (delivery falls with the horizon)
         po = [num(v) for w, v in wk if w in (15, 16, 17) and v is not None]
         reg = [num(v) for w, v in wk if w < 15 and v is not None]
         if len(po) >= 2 and reg and sum(reg) > 0:

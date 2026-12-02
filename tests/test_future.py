@@ -227,7 +227,7 @@ class WeekKeys(unittest.TestCase):
                 if not q["id"]:
                     continue
                 ros = P[q["id"]].get("ros") or {}
-                v = (ros.get("weekly") or {}).get(wk["week"])
+                v = F.DL.if_plays(ros).get(wk["week"])        # if he plays: never the delivered week
                 if q["out"] is None:
                     self.assertEqual(q["proj"], round(v, 1), (q["name"], wk["week"]))
                     checked += 1
