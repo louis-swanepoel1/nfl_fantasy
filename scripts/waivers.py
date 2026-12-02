@@ -1079,30 +1079,40 @@ def keeper_loss(kc: dict | None, pid: str) -> float:
     return round(max(v - max(nxt, 0.0), 0.0), 1)
 
 
-def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0) -> float:
+def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0,
+              repl_weeks: dict | None = None) -> float:
     """What a one-week stream's drop costs the team, in points: in each week after this one, his priced
     value (the card's weeks, Ctx.ros_live then the absence rule, or a spare's weeks over the kept one) over
     `repl`, the free agent likely still there next week (the 4th best at his position, REPL_RANK: the best
     one is often contested), floored at 0; Weeks 15-17 at 1.5x as rule 8 ranks; plus the keeper value he
-    takes with him (keeper_loss). This week isn't counted: a stream's drop doesn't start this week."""
+    takes with him (keeper_loss). This week isn't counted: a stream's drop doesn't start this week.
+    repl_weeks: {week: the replacement that week}, where it differs by week (stream_drop_costs: his
+    if-plays level x that week's delivery factor, the basis the drop's weeks are on)."""
     weekly = (ros or {}).get("weekly_over_kept") or (ros or {}).get("weekly") or {}
     if not weekly and ros and ros.get("value"):
         weekly = {w: ros["value"] for w in range(wk + 1, LAST_REG_WEEK + 1)}
-    pts = sum(max((v or 0.0) - repl, 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
+    pts = sum(max((v or 0.0) - (repl_weeks or {}).get(int(w), repl), 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
               for w, v in weekly.items() if int(w) > wk and v is not None)
     return round(pts + keeper, 1)
 
 
-def stream_drop_costs(drops: list[dict], caps: dict[str, float]) -> list[dict]:
+def stream_drop_costs(drops: list[dict], caps: dict[str, float], wk: int | None = None, if_plays=()) -> list[dict]:
     """The stream drops with their cost against `repl`, the free agent likely still there next week at each
     one's position (drop_cost), as copies. A spare K/DEF's
     weeks are already over the kept one (spare_kdef), so nothing more comes off them. Drops without
-    their weeks (cost_weeks) keep the cost they carry."""
+    their weeks (cost_weeks) keep the cost they carry.
+    if_plays: the positions whose replacement level is "if he plays" (value_block's, as the simulation
+    reads it). There the replacement counts each week at that week's delivery factor (wk: the board's
+    week), the horizon the drop's own weeks are on; never one flat average that includes this week."""
+    import delivery as DL
     out = []
     for d in drops:
         if "cost_weeks" in d:
             repl = 0.0 if d.get("spare") else caps.get(d["pos"], 0.0)
-            d = {**d, "cost": drop_cost({"weekly": d["cost_weeks"]}, -1, d.get("keeper_loss", 0.0), repl)}
+            by_week = None
+            if wk is not None and d["pos"] in if_plays and not d.get("spare"):
+                by_week = {int(w): repl * DL.delivery(d["pos"], int(w) - wk) for w in d["cost_weeks"]}
+            d = {**d, "cost": drop_cost({"weekly": d["cost_weeks"]}, -1, d.get("keeper_loss", 0.0), repl, by_week)}
         out.append(d)
     return out
 
@@ -1451,7 +1461,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
 def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None = None) -> dict:
     """How the board turns lineup points into dollars this week (bid_value.py)."""
     wts = bid_value.week_weights(wk, p_po)
-    return {"playoff_prob": p_po, "weights": wts, "replacement": repl,
+    return {"playoff_prob": p_po, "weights": wts, "replacement": repl, "week": wk,
             "dollars_per_starter_week": round(bid_value.dollars_per_week(my_left, wts), 1),
             "dollars_per_point": round(bid_value.dollars_per_point(my_left, wts), 2),
             "pts_per_start": bid_value.PTS_PER_START,
@@ -1570,8 +1580,9 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         # Cost over the free agent likely still there next week (the REPL_RANK-th best at his position,
         # value_block's replacement), not the best one, who is often contested; the cap where it has none.
         repl = {**caps, **((out.get("bid_value") or {}).get("replacement") or {})}
+        bv = out.get("bid_value") or {}      # its replacement is "if he plays": by week at the drop's horizon
         stream_drops = stream_drop_costs([d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]],
-                                         repl)
+                                         repl, bv.get("week"), set(bv.get("replacement") or {}))
         stream_drops = [{**d, "cost": round(d.get("cost", 0.0) + (extra or {}).get(d["player_id"], 0.0), 1)}
                         if (extra or {}).get(d["player_id"]) else d for d in stream_drops]
         res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken), "stream_off": {}}
