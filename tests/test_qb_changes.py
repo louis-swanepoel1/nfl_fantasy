@@ -116,7 +116,7 @@ class Skipped(unittest.TestCase):
             tw = c.team_week("AAA", S, W)
             g, source = c._expected_starter("AAA", S, W)
             self.assertEqual((tw["starter_gsis"], tw["source"]), (g, source))
-            self.assertEqual(sorted(set(tw) - {"skipped"}), sorted(
+            self.assertEqual(sorted(set(tw) - {"skipped", "listed"}), sorted(
                 ["starter", "starter_gsis", "source", "new_qb", "starts_last6", "prev_starter", "qb_quality", "qb_epa",
                  "qb_dropbacks", "quality_delta", "epa_delta", "qb_form", "qb_form_pts", "form_games"]))
 
@@ -249,6 +249,133 @@ class RealChange(unittest.TestCase):
         q = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Ben Backup Jr.", "source": "injury report", "starts_last6": 2}}
         r = QC.rows(q, [], [], sleeper_qb1={"AAA": "Tom Third"})[0]
         self.assertEqual((r["source"], r["out"]), ("injury report", []))
+
+
+class LastGamesStarter(unittest.TestCase):
+    """The new starter is the chart's QB1 (back, or promoted) and last game's starter is listed
+    (review, 2 Dec 2026). He is named as out only when he is listed Out or Doubtful himself, by the
+    report or by Sleeper; the line no longer stops naming him once the report confirms it, and a
+    Questionable one is not called out."""
+
+    def ctx(self, report=None):
+        return ctx([STAR] * 5 + [BACK, BACK], order=(STAR, BACK), out=report)       # the backup started the last two
+
+    def row(self, c, sleeper=None):
+        ch = Q.apply_live_status(c, S, W, sleeper or {})
+        live = {"AAA": [{**x, "name": NAMES[x["gsis"]], "team": "AAA"} for x in ch]}
+        rows = QC.rows(week(c), [], [], live_changes=live)
+        no_same_man(self, rows)
+        return rows[0]
+
+    def test_out_on_sleeper_before_the_report(self):
+        r = self.row(self.ctx(), {BACK: "Out"})
+        self.assertEqual(r["text"], "AAA: Star in for Backup; Backup Out (Sleeper); 4 starts in last 6")
+        self.assertEqual(r["out"], [{"name": "Ben Backup Jr.", "status": "Out", "basis": "Sleeper"}])
+
+    def test_out_on_the_report_still_names_him(self):
+        # Before: "depth chart; 4 starts in last 6" as soon as the report listed him too.
+        for sleeper in ({BACK: "Out"}, {}):
+            r = self.row(self.ctx({BACK: "Out"}), sleeper)
+            self.assertEqual(r["text"], "AAA: Star in for Backup; Backup Out; 4 starts in last 6")
+            self.assertEqual(r["out"], [{"name": "Ben Backup Jr.", "status": "Out", "basis": "injury report"}])
+            self.assertEqual(r["source"], "Ben Backup Jr. Out (injury report)")
+        r = self.row(self.ctx({BACK: "Doubtful"}))
+        self.assertEqual(r["why"], "Backup Doubtful")
+        # The report had him Questionable, Sleeper now Out: Sleeper is the basis, the report's word kept.
+        r = self.row(self.ctx({BACK: "Questionable"}), {BACK: "Out"})
+        self.assertEqual((r["why"], r["source"]), ("Backup Out (Sleeper)", "Ben Backup Jr. Out on Sleeper (report: Questionable)"))
+
+    def test_questionable_is_not_out(self):
+        # Before: "Backup Questionable (Sleeper)", with him in row["out"]; the chart is the basis.
+        for c, sleeper in ((self.ctx(), {BACK: "Questionable"}), (self.ctx({BACK: "Questionable"}), {}), (self.ctx(), {})):
+            r = self.row(c, sleeper)
+            self.assertEqual(r["text"], "AAA: Star in for Backup; depth chart; 4 starts in last 6")
+            self.assertEqual((r["why"], r["out"], r["source"]), ("depth chart", [], "nflverse depth chart"))
+
+    def test_the_listed_view(self):
+        c = self.ctx({BACK: "Questionable", THIRD: "Out"})                     # Third: not on this chart, didn't play
+        self.assertEqual(c.listed("AAA", S, W), [{"gsis": BACK, "name": "Ben Backup Jr.", "status": "Questionable"}])
+        self.assertEqual(c.team_week("AAA", S, W)["listed"], c.listed("AAA", S, W))
+        Q.apply_live_status(c, S, W, {STAR: "Doubtful", BACK: "Out"})
+        self.assertEqual([(x["name"], x["status"]) for x in c.listed("AAA", S, W)],
+                         [("Sam Star", "Doubtful"), ("Ben Backup Jr.", "Out")])   # chart order; Sleeper's more serious word
+        # No chart: last game's QBs.
+        games = league_games(range(1, W))
+        for w in range(1, W):
+            games[(S, w, "AAA")] = game(STAR)
+        c = make(games, None, {S: [{"week": str(W), "team": "AAA", "gsis_id": STAR, "report_status": "Out"}]}, names=NAMES)
+        self.assertEqual([x["name"] for x in c.listed("AAA", S, W)], ["Sam Star"])
+        self.assertEqual(self.ctx().listed("AAA", S, W), [])
+
+    def test_an_older_team_week_reads_sleeper_s_change(self):
+        q = {"AAA": {"starter": "Sam Star", "prev_starter": "Ben Backup Jr.", "source": "depth chart", "starts_last6": 4, "skipped": []}}
+        live = lambda st: {"AAA": [{"name": "Ben Backup Jr.", "sleeper": st, "report": None}]}   # noqa: E731
+        self.assertEqual(QC.rows(q, [], [], live_changes=live("Out"))[0]["why"], "Backup Out (Sleeper)")
+        self.assertEqual(QC.rows(q, [], [], live_changes=live("Questionable"))[0]["why"], "depth chart")
+
+
+class SleepersChart(unittest.TestCase):
+    """What Sleeper's own depth chart adds: its QB1 when he isn't ruled out by anyone (a check, or a
+    note on a change), and on a change its next man when its QB1 is ruled out."""
+    SP = {"1": {"position": "QB", "team": "AAA", "depth_chart_order": 1, "full_name": "Sam Star", "injury_status": "Out"},
+          "2": {"position": "QB", "team": "AAA", "depth_chart_order": 2, "full_name": "Tom Third"},
+          "3": {"position": "QB", "team": "AAA", "depth_chart_order": 3, "full_name": "Ben Backup Jr."},
+          "4": {"position": "QB", "team": "BBB", "depth_chart_order": 2, "full_name": "Bee Two", "status": "Injured Reserve"},
+          "5": {"position": "QB", "team": "BBB", "depth_chart_order": 1, "full_name": "Bee Qb"},
+          "6": {"position": "WR", "team": "BBB", "depth_chart_order": 1, "full_name": "Not A Qb"}}
+
+    def test_the_chart_without_those_sleeper_ruled_out(self):
+        s = QC.sleeper_qb1(self.SP, lambda t: t)
+        self.assertEqual(s, {"BBB": "Bee Qb"})                                  # AAA's QB1 is out: no QB1 for it
+        self.assertEqual(s.order, {"AAA": ["Tom Third", "Ben Backup Jr."], "BBB": ["Bee Qb"]})
+
+    def test_a_change_notes_sleeper_s_next_man(self):
+        # QB1 out; a third man started last week and is next on Sleeper's chart; ours is the nflverse chart's next.
+        qbc = week(ctx([STAR] * 6 + [THIRD], out={STAR: "Out"}))
+        r = QC.rows(qbc, [], [], sleeper_qb1=QC.sleeper_qb1(self.SP, lambda t: t))[0]
+        self.assertEqual((r["old"], r["new"], r["sleeper_qb1"], r["sleeper_next"]), ("Tom Third", "Ben Backup Jr.", None, "Tom Third"))
+        self.assertEqual(r["text"], "AAA: Backup in for Third; Star Out, Backup next on the depth chart; 0 starts in last 6; "
+                                    "Sleeper lists Third next")
+        no_same_man(self, [r])
+        # Sleeper's next man is ours: nothing to add.
+        sp = {**self.SP, "2": {**self.SP["2"], "depth_chart_order": 4}}
+        r = QC.rows(qbc, [], [], sleeper_qb1=QC.sleeper_qb1(sp, lambda t: t))[0]
+        self.assertEqual((r["sleeper_next"], r["text"]),
+                         (None, "AAA: Backup in for Third; Star Out, Backup next on the depth chart; 0 starts in last 6"))
+        # Sleeper's next man is ruled out by the report: the one after him counts.
+        qbc = week(ctx([STAR] * 6 + [THIRD], out={STAR: "Out", THIRD: "Out"}))
+        r = QC.rows(qbc, [], [], sleeper_qb1=QC.sleeper_qb1(self.SP, lambda t: t))[0]
+        self.assertIsNone(r["sleeper_next"])
+
+    def test_the_next_man_never_makes_a_row(self):
+        # The same starter as last game, Sleeper's QB1 ruled out: no row, whoever Sleeper has next.
+        qbc = week(ctx([STAR] * 5 + [BACK, BACK], out={STAR: "Out"}))
+        self.assertEqual(QC.rows(qbc, [], [], sleeper_qb1=QC.sleeper_qb1(self.SP, lambda t: t)), [])
+
+    def test_a_qb1_ruled_out_by_the_report_alone_is_no_disagreement(self):
+        # He is below our starter on the nflverse chart (so nobody passed over him) and Sleeper has no status for him.
+        c = ctx([BACK] * 7, order=(BACK, STAR), out={STAR: "Out"})
+        self.assertEqual(c.skipped("AAA", S, W), [])
+        self.assertEqual(QC.rows(week(c), [], [], sleeper_qb1={"AAA": "Sam Star"}), [])
+        # Questionable is not ruled out: a check, with his listing.
+        c = ctx([BACK] * 7, order=(BACK, STAR), out={STAR: "Questionable"})
+        r = QC.rows(week(c), [], [], sleeper_qb1={"AAA": "Sam Star"})[0]
+        self.assertEqual(r["text"], "AAA: Sleeper lists Star first (Questionable); we expect Backup (6 starts in last 6)")
+
+    def test_two_qbs_with_one_surname_are_named_in_full(self):
+        names = {STAR: "Josh Allen", BACK: "Kyle Allen Jr.", THIRD: "Tom Third"}
+        games = league_games(range(1, W))
+        for w in range(1, W):
+            games[(S, w, "AAA")] = game(STAR)
+        inj = {S: [{"week": str(W), "team": "AAA", "gsis_id": STAR, "report_status": "Out"}]}
+        c = make(games, {S: [(SNAP, "AAA", g, names[g], i + 1) for i, g in enumerate((STAR, BACK, THIRD))]}, inj, names=names)
+        r = QC.rows({"AAA": c.team_week("AAA", S, W)}, [], [], sleeper_qb1={"AAA": "Tom Third"})[0]
+        self.assertEqual(r["text"], "AAA: Kyle Allen in for Josh Allen; Josh Allen Out; 0 starts in last 6; Sleeper lists Third first")
+        self.assertNotRegex(r["text"], r"(?<!Josh )(?<!Kyle )Allen")
+        # ... and a check row.
+        c = make(games, {S: [(SNAP, "AAA", g, names[g], i + 1) for i, g in enumerate((STAR, BACK, THIRD))]}, names=names)
+        r = QC.rows({"AAA": c.team_week("AAA", S, W)}, [], [], sleeper_qb1={"AAA": "Kyle Allen Jr."})[0]
+        self.assertEqual(r["text"], "AAA: Sleeper lists Kyle Allen first; we expect Josh Allen (6 starts in last 6)")
 
 
 class EveryRow(unittest.TestCase):

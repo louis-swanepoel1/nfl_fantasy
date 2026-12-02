@@ -14,45 +14,53 @@ Two kinds of row, never mixed (owner, 1 Dec 2026: "QB changes showing a change f
 the same player? Fix it"):
 - a CHANGE (row["change"] True; kind "first start" or "back as starter"): the expected starter
   is not the last game's starter. It names who is in, who is out and why: the QBs qb_context
-  passed over because they are ruled out (team_week "skipped"), or the depth chart when nobody
-  was. Plus the new man's starts in the team's last six games.
+  passed over because they are ruled out (team_week "skipped"), and last game's starter when he
+  is listed Out or Doubtful himself (team_week "listed": the report, or Sleeper when it moved
+  first); otherwise the depth chart. Plus the new man's starts in the team's last six games, and
+  "Sleeper lists X first/next" when the first QB on Sleeper's chart who isn't ruled out is another man.
 - a CHECK (kind "check news"): the same starter as last game, but Sleeper's depth chart lists a
   different QB first who is not ruled out. It reads "Sleeper lists X first; we expect Y", never
   old -> new. Sleeper's chart moves first on a benching, but it also keeps an injured starter on
   top: a QB1 who is himself ruled out (status.py) is no disagreement and raises no row.
-No row carries the same man as "old" and "new".
+No row carries the same man as "old" and "new". Two QBs on a team with one surname are named in
+full (suggestions.short_names, the one short-name helper).
 
     qb_changes.rows(qbc, ...)      # pure: rows from qb_context.qb_context's team weeks
 """
 from __future__ import annotations
 
 import status as AV
+from suggestions import short_names
 
 SKILL = ("RB", "WR", "TE")
 MINE = ("QB",) + SKILL   # my QB losing or gaining the job is affected too
 MAX_FA = 4
-SUFFIX = {"Jr.", "Jr", "Sr.", "Sr", "II", "III", "IV", "V"}
 
 
-def short(name: str | None) -> str:
-    """Last name for a one-line row ("Anthony Richardson Sr." -> "Richardson")."""
-    parts = [x for x in str(name or "?").split() if x not in SUFFIX]
-    return parts[-1] if parts else str(name or "?")
+class SleeperQB1(dict):
+    """sleeper_qb1's answer: {team: QB1's name} as before, plus `.order`, {team: the QBs on Sleeper's
+    chart in order, without those Sleeper has ruled out itself}, for "Sleeper lists X next"."""
+    order: dict = {}
 
 
 def sleeper_qb1(sleeper_players: dict, nfl_team) -> dict[str, str]:
     """{nflverse team: name of Sleeper's depth-chart QB1}, for the teams whose QB1 Sleeper has
     not ruled out itself (status.player_out_now: Out, IR, PUP, suspended, not with the team).
     An injured starter left on top of the chart is not an opinion about who starts."""
-    best = {}
+    chart: dict[str, list] = {}
     for sp in (sleeper_players or {}).values():
         if sp.get("position") != "QB" or not sp.get("team") or sp.get("depth_chart_order") is None:
             continue
-        t = nfl_team(sp["team"])
-        o = sp["depth_chart_order"]
-        if t not in best or o < best[t][0]:
-            best[t] = (o, sp.get("full_name") or f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip(), sp)
-    return {t: v[1] for t, v in best.items() if not AV.player_out_now(v[2])}
+        name = sp.get("full_name") or f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip()
+        chart.setdefault(nfl_team(sp["team"]), []).append((sp["depth_chart_order"], name, AV.player_out_now(sp)))
+    out = SleeperQB1()
+    out.order = {}
+    for t, qbs in chart.items():
+        qbs.sort(key=lambda x: x[0])     # stable: the first seen wins a tie, as before
+        if not qbs[0][2]:
+            out[t] = qbs[0][1]
+        out.order[t] = [name for _, name, gone in qbs if not gone]
+    return out
 
 
 def _starts(n: int) -> str:
@@ -64,10 +72,11 @@ def rows(qbc: dict, my_players: list[dict], free_agents: list[dict], *, sleeper_
     """One row per team whose expected starter changed, or whose Sleeper depth chart disagrees.
 
     qbc: {team: qb_context team_week} ("starter", "prev_starter", "source", "starts_last6",
-         "quality_delta", "skipped": the QBs passed over as ruled out, [{"name", "status"}]);
+         "quality_delta", "skipped": the QBs passed over as ruled out, [{"name", "status"}],
+         "listed": the team's QBs with a listing this week, same shape);
     my_players: board players ({"id", "name", "pos", "team"});
     free_agents: [{"player_id", "name", "pos", "team", "ros"}] (waivers' pool);
-    sleeper_qb1: {team: name}; live_changes: {team: [{"name", "sleeper", "report"}]}, the QB
+    sleeper_qb1: {team: name} (sleeper_qb1(): with `.order`); live_changes: {team: [{"name", "sleeper", "report"}]}, the QB
     statuses Sleeper made more serious than the report (qb_context.apply_live);
     kickoffs: {team: ISO UTC kickoff}."""
     from sources import norm_name
@@ -92,21 +101,35 @@ def rows(qbc: dict, my_players: list[dict], free_agents: list[dict], *, sleeper_
             c = live.get(norm_name(x.get("name") or ""))
             gone.append({"name": x.get("name"), "status": (c or {}).get("sleeper") or x.get("status"),
                          "basis": "Sleeper" if c else "injury report", "report": (c or {}).get("report")})
-        # Sleeper ruled out last game's starter before the report did, and the chart already has
-        # the new man first: he is why the starter changed (a backup's status changing isn't).
-        if changed and not any(same(g["name"], old) for g in gone) and norm_name(old) in live:
-            c = live[norm_name(old)]
-            gone.insert(0, {"name": c.get("name") or old, "status": c.get("sleeper"), "basis": "Sleeper",
-                            "report": c.get("report")})
+        # Last game's starter is named as out only when he is listed Out or Doubtful himself, by the
+        # report or by Sleeper (review, 2 Dec 2026: he was named only while Sleeper was ahead of the
+        # report, so the line stopped naming him once the report confirmed it; and a Questionable
+        # one was called out). qb_context's "listed" has his status whoever starts; a team week
+        # without it (an older caller) reads Sleeper's live change.
+        listed = {norm_name(x.get("name") or ""): x.get("status") for x in q.get("listed") or []}
+        if changed and not any(same(g["name"], old) for g in gone):
+            c = live.get(norm_name(old))
+            st = listed.get(norm_name(old)) if "listed" in q else (c or {}).get("sleeper")
+            if AV.expected_out(st):
+                gone.insert(0, {"name": old, "status": st, "basis": "Sleeper" if c else "injury report",
+                                "report": (c or {}).get("report")})
         ruled_out = {norm_name(g["name"] or "") for g in gone if g["status"] is None or AV.is_out_now(g["status"])}
+        ruled_out |= {n for n, st in listed.items() if AV.is_out_now(st)}   # by the report alone, too
 
         # Sleeper's QB1: a disagreement only when he isn't ours and isn't ruled out.
         sl = (sleeper_qb1 or {}).get(team)
         disagree = bool(sl and not same(sl, new) and norm_name(sl) not in ruled_out)
+        # With its QB1 ruled out, Sleeper's chart still has a next man. On a change he is worth a
+        # note when he isn't ours (often last game's starter); it never makes a row by itself.
+        nxt = next((n for n in (getattr(sleeper_qb1, "order", None) or {}).get(team) or []
+                    if norm_name(n) not in ruled_out), None)
+        nxt = nxt if changed and not disagree and nxt and not same(nxt, new) and not same(nxt, sl) else None
         if not changed and not disagree:
             continue
-        sl_status = next((g["status"] for g in gone if same(g["name"], sl)), None) if disagree else None
-        sl_note = f"Sleeper lists {short(sl)} first" + (f" ({sl_status})" if sl_status else "") if disagree else None
+        short = short_names([new, old, sl, nxt] + [g["name"] for g in gone])   # two Allens: say which
+        sl_status = (next((g["status"] for g in gone if same(g["name"], sl)), None) or listed.get(norm_name(sl))) if disagree else None
+        sl_note = (f"Sleeper lists {short(sl)} first" + (f" ({sl_status})" if sl_status else "") if disagree else
+                   f"Sleeper lists {short(nxt)} next" if nxt else None)
 
         # The long form of the basis (kept as "source") and the short one the page shows ("why").
         long_form = "; ".join(
@@ -136,7 +159,7 @@ def rows(qbc: dict, my_players: list[dict], free_agents: list[dict], *, sleeper_
         out.append({
             "team": team, "change": changed, "old": old if changed else None, "new": new, "kind": kind,
             "source": source, "why": why, "out": [{k: g[k] for k in ("name", "status", "basis")} for g in gone],
-            "starts_last6": starts, "sleeper_qb1": sl,
+            "starts_last6": starts, "sleeper_qb1": sl, "sleeper_next": nxt,
             "quality_delta": q.get("quality_delta"), "kickoff_utc": ko, "played": bool(ko and now_iso and ko <= now_iso),
             "mine": mine, "free_agents": [{k: f.get(k) for k in ("player_id", "name", "pos", "ros")} for f in fas],
             "note": note, "text": text,

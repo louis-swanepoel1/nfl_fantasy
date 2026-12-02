@@ -23,6 +23,8 @@ Per team:
                           fantasy points per start) over the 10 before them, shrunk; 1.0 = his normal
   skipped                 the QBs he was chosen over because they are expected out this week
                           ([{"gsis", "name", "status"}]): who the QB-change alert names as out
+  listed                  the team's QBs with a listing this week (its depth chart, then its last
+                          game's QBs; same shape): is last game's starter out, is Sleeper's QB1
 
     player_delta(U, season, week, team, window)
                           the same against the QBs in one player's own role window (his last
@@ -312,6 +314,19 @@ class QBContext:
         return [{"gsis": c, "name": self.names.get(c, c), "status": status(c)}
                 for c in passed if AV.expected_out(status(c))]
 
+    def listed(self, team: str, s: int, w: int) -> list[dict]:
+        """The team's QBs who carry a listing this week, whoever starts: its depth chart in order,
+        then its last game's QBs ([{"gsis", "name", "status"}]; the report's status, or Sleeper's
+        once apply_live has merged a more serious one). Read-only, like skipped: the QB-change alert
+        names last game's starter as out only when he is listed so (review, 2 Dec 2026), and reads
+        whether Sleeper's QB1 is ruled out."""
+        order, _ = self.depth_order(team, s, w)
+        hist = self.team_history(team, s, w, 1)
+        qbs = (self.games.get((hist[0][0], hist[0][1], team)) or {}) if hist else {}
+        seen = order + [c for c in sorted(qbs, key=lambda x: -qbs[x]["db"]) if c not in order]
+        return [{"gsis": c, "name": self.names.get(c, c), "status": self.status[(s, w, c)]}
+                for c in seen if self.status.get((s, w, c))]
+
     # ---- the whole team-week -----------------------------------------------
     def team_week(self, team: str, s: int, w: int) -> dict:
         g, source = self.expected_starter(team, s, w)
@@ -328,7 +343,7 @@ class QBContext:
                 "new_qb": new, "starts_last6": starts, "prev_starter": self.names.get(prev or "", prev),
                 "qb_quality": round(q, 3), "qb_epa": round(e, 3), "qb_dropbacks": round(db, 1),
                 "quality_delta": round(q - recent_q, 3), "epa_delta": round(e - recent_e, 3),
-                **self.form(g, s, w), "skipped": self.skipped(team, s, w)}
+                **self.form(g, s, w), "skipped": self.skipped(team, s, w), "listed": self.listed(team, s, w)}
 
     def mix(self, games: list[tuple[int, int, str]], s: int, w: int) -> tuple[float, float] | None:
         """Dropback-weighted (quality, EPA) of the QBs who played in these team games,
