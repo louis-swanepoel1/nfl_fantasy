@@ -27,6 +27,8 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
 | 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
 
+**Model per item (owner, 2 Dec 2026: switched the session to Opus 5.5 on medium "because of the usage"; "continue first with everything that opus 5.5 on medium is sufficient for. We will switch to fable and do the tasks for it later then"; agreed plan: "We will continue as you suggested").** Opus 5.5 medium now: row 5 (schedule display), the Coming weeks/Future lineups 0.5 cut-off, the waiver fixes (star stream drops, stacked K/DEF steps, a stream with nobody to drop), then rows 7, 13, 14 and 10. Decision-logic items keep an independent review agent. Switch to Fable around Thursday 3 Dec so row 6 (delivery factor) lands before the Week 14 waiver runs, then rows 8, 9 and 12. Fable effort: medium for builders; high only for the independent review of a model change, if the owner says so (no per-agent effort change otherwise).
+
 **Integration note (chief of staff):** `main` now holds the save-point merges (history only) of the paused jobs and of the combined tree's old tip, so `git merge` of one of those branches brings only its later commits. Integrate a job by taking its files (`git checkout <branch> -- <files it changed against its true base>`) or by applying its full diff, then run the gate.
 
 Order between 2 and 3: they need each other's files, so they are merged first and fixed in turn on one tree, then go up as one pull request after row 1. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
