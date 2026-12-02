@@ -153,24 +153,58 @@ def replacement_players(replacement: dict | None) -> list[dict]:
     return out
 
 
+COVER_SUBS = 3   # how many stand-in subs are tried for one covered starter (best first)
+
+
 def covered_lineup(players: list[dict], slots: list[str], pts: dict[str, float],
                    covers: dict | None = None) -> tuple[float, dict[int, str | None]]:
-    """best_lineup with this week's auto-subs (model.slot_value): a starter whose auto-sub is on
-    this roster counts at his slot's worth, covers[id]["pts"]. A sub who starts himself covers
-    nobody, so a lineup with both is also tried with that starter at his own number and without
-    the sub, and the better of the two counts. No covers: best_lineup, exactly."""
+    """best_lineup with this week's auto-subs (model.slot_value).
+
+    covers: {starter id: {"sub": his auto-sub's id, "pts": his slot's worth with that sub,
+    "subs_ok": [ids who could be his sub instead]}} (model.attach_slot_values). A starter counts at
+    his slot's worth only while his sub is on this roster and does NOT start: a sub who starts, or
+    is dropped, covers nobody. The cover then passes to the best of subs_ok who is on the roster and
+    doesn't start either, in proportion to his points (the slot gains (1 - chance) x the sub's
+    number), or to nobody.
+    Who sits to be a sub and who starts are decided together: every choice of one sub (or none) for
+    each covered starter is tried, the chosen subs sit out, the rest fill the lineup, and the
+    highest total counts. Rosters have one or two covered starters, so that is a handful of fills.
+    No covers on this roster: best_lineup, exactly."""
     ids = {p["id"] for p in players}
-    act = {q: c for q, c in (covers or {}).items() if q in ids and c.get("sub") in ids}
-    if not act:
+    act = {q: c for q, c in (covers or {}).items() if q in ids and (pts.get(q) or 0) > 0}
+    opts = {}
+    for q, c in act.items():
+        gain = (c.get("pts") or 0.0) - pts[q]                   # what the set sub adds to the slot
+        base = pts.get(c.get("sub")) or c.get("sub_pts") or 0.0
+        if gain <= 0 or base <= 0:
+            continue
+        alts = sorted((x for x in c.get("subs_ok") or [] if x in ids and x != q and (pts.get(x) or 0) > 0),
+                      key=lambda x: -pts[x])[:COVER_SUBS]
+        own = [c["sub"]] if c.get("sub") in ids else []
+        opts[q] = [(b, pts[q] + gain * min(1.0, pts[b] / base) if b != c.get("sub") else c["pts"]) for b in own + alts]
+    if not opts:
         return best_lineup(players, slots, pts)
-    on = {**pts, **{q: c["pts"] for q, c in act.items()}}
-    t, a = best_lineup(players, slots, on)
-    both = [q for q, c in act.items() if q in a.values() and c["sub"] in a.values()]
-    if not both:
-        return t, a
-    own = covered_lineup(players, slots, pts, {q: c for q, c in act.items() if q not in both})
-    nosub = covered_lineup([p for p in players if p["id"] not in {act[q]["sub"] for q in both}], slots, pts, act)
-    return max(own, nosub, key=lambda x: x[0])
+    best = best_lineup(players, slots, pts)                     # nobody covered
+    qs = list(opts)
+
+    def go(k, held, on):
+        nonlocal best
+        if k == len(qs):
+            if held:
+                t, a = best_lineup([p for p in players if p["id"] not in held], slots, on)
+                # A covered starter who doesn't make this lineup holds no sub: that choice is the
+                # same as the one without his cover, tried elsewhere.
+                if all(q in a.values() for q in on if on[q] != pts.get(q) and q in opts) and t > best[0] + 1e-9:
+                    best = (t, a)
+            return
+        q = qs[k]
+        go(k + 1, held, on)
+        for b, v in opts[q]:
+            if b not in held and b not in qs[:k + 1] and v > pts[q]:
+                go(k + 1, held | {b}, {**on, q: v})
+
+    go(0, frozenset(), dict(pts))
+    return best
 
 
 def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
@@ -199,8 +233,7 @@ def lineup_impact(roster: list[dict], cand: dict, drop_id: str | None, slots: li
         b = base + extra
         kept = [p for p in b if p["id"] != drop_id]
         t0, a0 = covered_lineup(b, slots, pts, cov)
-        tk = t0 if drop_id not in a0.values() and drop_id not in {c.get("sub") for c in (cov or {}).values()} \
-            else covered_lineup(kept, slots, pts, cov)[0]
+        tk = t0 if drop_id not in a0.values() and not cov else covered_lineup(kept, slots, pts, cov)[0]
         t1, a1 = covered_lineup(kept + [cand], slots, pts, cov)
         return t1 - t0, t1 - tk, a0, a1
 
