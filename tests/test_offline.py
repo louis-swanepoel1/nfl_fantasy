@@ -1533,11 +1533,18 @@ class OneRestOfSeasonPath(unittest.TestCase):
             # Every card is the public function's answer, whatever the position.
             # A card on a return curve (waivers.returns_adjust: an absent player, or a fill-in whose
             # starter is coming back) is that answer scaled; it keeps the answer's value beside it.
+            # Since the delivery factor (Dec 2026) the invariant holds for a healthy card's if-plays
+            # weeks; its ros.weekly is that answer delivered once (waivers.delivered), a DEF's unchanged.
+            import fixtures as _fx
+            import waivers as _wv
             for p in b["players"]:
+                live = ctx.ros_live(p["id"]) if p["ros"] else None
                 if p["ros"] and "before_returns" in p["ros"]:
-                    self.assertEqual(p["ros"]["before_returns"], ctx.ros_live(p["id"])["value"], p["name"])
+                    want = live if "delivery" not in p["ros"] else _wv.delivered(None, live, p["pos"], b["week"])
+                    self.assertEqual(p["ros"]["before_returns"], want["value"], p["name"])
                 elif p["ros"]:
-                    self.assertEqual(p["ros"], ctx.ros_live(p["id"]), p["name"])
+                    self.assertEqual(_fx.if_plays_ros(p["ros"]), live, p["name"])
+                    self.assertEqual(p["ros"], _wv.delivered(None, live, p["pos"], b["week"]), p["name"])
         return b, ctx, {p["id"]: p for p in b["players"]}
 
     # ---- (1) BM-3: a QB on his bye --------------------------------------------------------------
@@ -1546,7 +1553,7 @@ class OneRestOfSeasonPath(unittest.TestCase):
         b, ctx, by = self.build(values, week=14)
         qb = by["11"]
         self.assertTrue(qb["bye"])
-        w = qb["ros"]["weekly"]
+        w = fixtures.if_plays_ros(qb["ros"])["weekly"]
         self.assertIsNone(w[14])                                    # the bye week itself stays empty
         self.assertEqual(w[15], 20.0)                               # our model on next week's game
         self.assertEqual(w[16], 22.0)                               # 20 x component 22 / 20
@@ -1557,7 +1564,7 @@ class OneRestOfSeasonPath(unittest.TestCase):
         with mock.patch("qb_proj.projector_for", return_value=self.Proj()):
             direct = model.qb_ros(ctx, ctx.inp.matrix, 2026, 14, {"id": "11", "team": "AAA"}, None,
                                   ctx.next_values["11"])
-        self.assertEqual(direct, qb["ros"])
+        self.assertEqual(direct, fixtures.if_plays_ros(qb["ros"]))     # if he plays; the card's weeks are delivered
 
     def test_qb_without_any_value_gets_none_not_zero(self):
         b, ctx, by = self.build(lambda pid, pos, wk: None if pos == "QB" else self.value(9.0), week=14)
@@ -1566,7 +1573,7 @@ class OneRestOfSeasonPath(unittest.TestCase):
     def test_qb_before_his_bye_scales_from_this_week(self):
         # Next week is the bye: no anchor, so later weeks scale from this week's level (as before).
         b, ctx, by = self.build(lambda pid, pos, wk: self.value(18.0) if pos == "QB" else None, week=13)
-        self.assertEqual(by["11"]["ros"]["weekly"], {13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
+        self.assertEqual(fixtures.if_plays_ros(by["11"]["ros"])["weekly"], {13: 18.0, 14: None, 15: 20.0, 16: 22.0, 17: 18.0})
 
     # ---- (2) a K/DEF on its bye ------------------------------------------------------------------
     def test_kdef_on_bye_goes_through_the_one_kdef_method(self):
@@ -1577,15 +1584,15 @@ class OneRestOfSeasonPath(unittest.TestCase):
         km, dm = model.shared(ctx, "kdef", lambda: None)
         for pid, raw in (("10", km.ros("10", ctx.inp.sleeper_players["10"], "AAA", 14)),
                          ("AAA", dm.ros("AAA", 14))):
-            p, w = bye[pid], bye[pid]["ros"]["weekly"]
+            p, w = bye[pid], fixtures.if_plays_ros(bye[pid]["ros"])["weekly"]
             self.assertTrue(p["bye"])
-            self.assertEqual(p["ros"], waivers.kdef_ros_live(ctx, pid, raw["weekly"], 14))
+            self.assertEqual(fixtures.if_plays_ros(p["ros"]), waivers.kdef_ros_live(ctx, pid, raw["weekly"], 14))
             self.assertIsNone(w[14])
             self.assertEqual(w[15], 9.9)                            # next week: our model on that game
             self.assertTrue(p["ros"]["next_direct"])
             self.assertNotEqual(raw["weekly"][15], 9.9)             # the raw K/DEF model's week no longer stands
             for later in (16, 17):                                  # the same weeks as a week earlier
-                self.assertEqual(w[later], before[pid]["ros"]["weekly"][later], (pid, later))
+                self.assertEqual(w[later], fixtures.if_plays_ros(before[pid]["ros"])["weekly"][later], (pid, later))
 
     # ---- (3) games under way or over -------------------------------------------------------------
     def test_locked_team_keeps_the_pre_kickoff_value_this_week(self):
@@ -1599,18 +1606,18 @@ class OneRestOfSeasonPath(unittest.TestCase):
         pre = {"3": self.value(9.0, neutral=8.0), "11": self.value(19.0)}
         b, ctx, by = self.build(values, now=late, pregame=pre)
         self.assertEqual(ctx.locked_teams, {"AAA", "BBB"})
-        w3 = by["3"]["ros"]["weekly"]
+        w3 = fixtures.if_plays_ros(by["3"]["ros"])["weekly"]
         self.assertEqual(w3[wk], 9.0)                               # before kickoff, not the 1.0 known now
         self.assertEqual(w3[wk + 1], 11.0)                          # later weeks: what we know now
         self.assertEqual(w3[wk + 2], 7.0)                           # (next 11 + today's neutral 3) / 2
-        wq = by["11"]["ros"]["weekly"]
+        wq = fixtures.if_plays_ros(by["11"]["ros"])["weekly"]
         self.assertEqual(wq[wk], 19.0)
         self.assertEqual(wq[wk + 1], 21.0)
         # A free agent on a locked team goes the same way (waivers and trades call the same function).
         ctx.pregame_values["20"] = self.value(6.5)
         self.assertEqual(ctx.ros_live("20")["weekly"][wk], 6.5)
         # Not locked (CCC plays Monday): today's value.
-        self.assertEqual(by["7"]["ros"]["weekly"][wk], 1.0)
+        self.assertEqual(fixtures.if_plays_ros(by["7"]["ros"])["weekly"][wk], 1.0)
         # Breaking the rule: without the lock, this week's entry would be the post-kickoff number.
         ctx.locked_teams = set()
         self.assertEqual(ctx.ros_live("3")["weekly"][wk], 1.0)
@@ -1643,7 +1650,7 @@ class OneRestOfSeasonPath(unittest.TestCase):
             self.assertEqual(cbare.next_values, {})
             self.assertTrue([x for x in bare["warnings"] if x.startswith("Fast build")], bare["warnings"])
             for pid in ("1", "3", "5", "7"):
-                r = by_bare[pid]["ros"]
+                r = fixtures.if_plays_ros(by_bare[pid]["ros"])
                 level = r["weekly"][wk]
                 self.assertEqual(r["k"], 1.5)
                 self.assertEqual(r["weekly"][wk + 1], level - 0.5, by_bare[pid]["name"])   # (level + neutral) / 2

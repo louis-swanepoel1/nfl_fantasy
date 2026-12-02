@@ -343,8 +343,8 @@ def factors(c: Cells, prior: float = DL.PRIOR) -> dict:
         for i in np.where((c.s == y) & (c.h >= 1))[0]:
             pos, h = POSITIONS[c.pos[i]], int(c.h[i])
             out["uniform"][i] = t["pooled"][h]
-            out["pos"][i] = DL.delivery(pos, h, None, t)
-            out["state"][i] = DL.delivery(pos, h, DL.STATES[c.state[i]], t)
+            out["pos"][i] = DL.cell(pos, h, None, t)
+            out["state"][i] = DL.cell(pos, h, DL.STATES[c.state[i]], t)
             out["pos+returner"][i] = out["state"][i] if c.ret[i] else out["pos"][i]
     return out
 

@@ -151,7 +151,8 @@ class EveryCardIsPricedOnce(unittest.TestCase):
         for pid in ("11", "5", "1", "4", "10", "6"):                         # QB, RB, WR, TE, K, a Questionable WR
             ros = by[pid]["ros"]
             self.assertFalse(waivers.is_priced(ros), by[pid]["name"])
-            self.assertEqual(ros, ctx.live_test[pid], by[pid]["name"])
+            self.assertEqual(fixtures.if_plays_ros(ros), ctx.live_test[pid], by[pid]["name"])   # if he plays
+            self.assertEqual(ros, waivers.delivered(None, ctx.live_test[pid], by[pid]["pos"], WK), by[pid]["name"])
             self.assertFalse(any(f["code"] in ("absent", "returns") for f in by[pid]["flags"]), pid)
         self.assertEqual(_later(by["11"]["ros"]["weekly"]), _later(tw["11"]))
 
@@ -266,7 +267,10 @@ class ThisWeekIsMeanTimesChanceOfPlaying(unittest.TestCase):
         out = self._priced(shrunk)
         self.assertEqual(out["absence_rule"]["source"], "teammate_return")
         self.assertEqual(out["weekly"][12], round(9.5 * 0.8, 2))          # not the curve's 6.0
-        self.assertEqual({w: out["weekly"][w] for w in (13, 14, 15)}, {13: 5.0, 14: 4.0, 15: 4.0})
+        self.assertEqual({w: out["weekly_if_plays"][w] for w in (13, 14, 15)}, {13: 5.0, 14: 4.0, 15: 4.0})
+        # A fill-in is a healthy player: his later weeks are delivered, once, and nothing marks him absent.
+        self.assertEqual({w: out["weekly"][w] for w in (13, 14, 15)}, {13: round(5.0 * 0.919, 2), 14: round(4.0 * 0.896, 2), 15: 3.5})
+        self.assertNotIn("p_back", out)
         self.assertEqual(out["value"], Ctx.ros(None, out["weekly"])["value"])   # the summary follows
 
     def test_his_own_curve_keeps_our_this_week(self):
@@ -290,7 +294,10 @@ class OneThisWeekPerTarget(unittest.TestCase):
         def values(pid, pos, w):   # today's: hurt in the game
             if pos == "QB":
                 return v(2.0 if w == wk else 21.0)
-            return v(1.0 if w == wk else 11.0, neutral=3.0) if pos in ("RB", "WR", "TE") else None
+            # Free agents ("20"+) a little better later: my drop is priced by a return curve, which the
+            # delivery factor never touches, so a level free agent no longer clears him (Dec 2026).
+            later = 13.0 if pid.isdigit() and int(pid) >= 20 else 11.0
+            return v(1.0 if w == wk else later, neutral=3.0) if pos in ("RB", "WR", "TE") else None
         pre = {pid: v(6.5, neutral=5.0) for pid in fixtures.PLAYERS}
         helper = TO.OneRestOfSeasonPath("test_locked_team_keeps_the_pre_kickoff_value_this_week")
         b, ctx, by = helper.build(values, now=late, pregame=pre, with_waivers=True)

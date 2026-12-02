@@ -468,6 +468,12 @@ def _collect(me=11, ctx=None, cards=(), ret=None, **kw):
         return T.collect(_inp(sps, me), ctx, list(cards), board={}, trade_inputs={}), ctx
 
 
+def D(v, w, pos="QB"):
+    """A healthy player's later week as trades read it: delivered (delivery.delivery, pooled)."""
+    import delivery
+    return round(v * delivery.delivery(pos, w - WK), 2)
+
+
 def _weeks(u):
     return {pid: x["weekly"] for pid, x in u["players"].items()}
 
@@ -480,7 +486,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             self.assertEqual(set(w[kind + "A"]), set(range(WK, 18)), kind)
         # A QB's later weeks are Ctx.ros_live's (per opponent, anchored on next week), never this
         # week's mean carried flat to Week 17.
-        self.assertEqual({k: w["qbB"][k] for k in LATER}, {k: QB_ROS[k] for k in LATER})
+        self.assertEqual({k: w["qbB"][k] for k in LATER}, {k: D(QB_ROS[k], k) for k in LATER})
         self.assertAlmostEqual(w["qbB"][WK], 24.0 * 0.9)          # this week: mean x chance of playing
 
     def test_same_league_from_two_owners_views(self):
@@ -504,7 +510,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual(len(ctx.calls), n)                       # league-wide: model.shared, once a build
         self.assertEqual(_weeks(first), _weeks(second))
         first["players"]["qbA"]["weekly"][14] = -1.0              # a board can't change the shared values
-        self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], QB_ROS[14])
+        self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], D(QB_ROS[14], 14))
 
     def test_one_no_timeline_rule_for_mine_and_theirs_qbs_included(self):
         """The no-timeline rule is the measured return by status, game by game, when Out or
@@ -523,7 +529,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             self.assertEqual([w["qo" + x][k] for k in LATER], [5.0, 10.0, 15.0, 17.5])  # QB Out
             self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])    # WR Out
             self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # WR on a reserve list
-            self.assertEqual([w["rb" + x][k] for k in LATER], [14.0] * 4)     # healthy: all of it
+            self.assertEqual([w["rb" + x][k] for k in LATER], [D(14.0, k) for k in LATER])   # healthy: delivered
             self.assertEqual(w["wr" + x][WK], 0.0)                            # this week: ruled out
         # trades.py has no rule of its own: breaking the shared one changes both sides alike.
         with mock.patch.object(WV, "absent_share", lambda status, j=1: 1.0):
@@ -548,14 +554,16 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         with mock.patch.object(WV, "returns_context", lambda *_: None):
             u = T.collect(_inp(sps, 11), RosCtx(ros, now, pre=pre, locked={"NYJ"}), [], board={}, trade_inputs={})
         self.assertAlmostEqual(u["players"]["rbB"]["weekly"][WK], 14.0 * 0.9)
-        self.assertEqual(u["players"]["rbB"]["weekly"][15], 14.0)
+        self.assertEqual(u["players"]["rbB"]["weekly"][15], D(14.0, 15))
 
     def test_free_agent_qbs_set_replacement_by_rest_of_season(self):
         u, ctx = _collect()
         # f1 30 this week then 15s (avg 18), f3 on his bye then 17s (avg 17), f2 28 then 14s (avg 16.8):
         # the second best is f3. It was the second-best mean this week: 28, with f3 not counted.
-        self.assertEqual(u["repl"]["QB"], 17.0)
-        self.assertEqual(u["repl"]["WR"], 7.0)
+        # Delivered (Dec 2026): later weeks count 0.919, 0.896, 0.875, 0.854, so f1 16.63, f2 15.52 and
+        # f3 15.06 (four later weeks, none this week): the second best is f2.
+        self.assertEqual(u["repl"]["QB"], round((28.0 + sum(D(14.0, k) for k in LATER)) / 5, 2))
+        self.assertEqual(u["repl"]["WR"], round((7.0 + sum(D(7.0, k, "WR") for k in LATER)) / 5, 2))
         self.assertLessEqual({"f1", "f2", "f3"}, set(ctx.calls))
 
     def test_a_player_we_cannot_value_is_named_not_fatal(self):
@@ -566,7 +574,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             u = T.collect(_inp(sps, 11, warn), ctx, [], board={}, trade_inputs={})
             other = T.collect(_inp(sps, 3, warn), ctx, [], board={}, trade_inputs={})
         self.assertEqual(u["players"]["rbB"]["weekly"], {})
-        self.assertEqual(u["players"]["rbA"]["weekly"][14], 14.0)
+        self.assertEqual(u["players"]["rbA"]["weekly"][14], D(14.0, 14))
         # The failure travels in the universe, on every board built on the same Ctx (the values
         # are league-wide and computed once): the other team's offers count him 0 as well.
         self.assertEqual(len(u["unvalued"]), 1)

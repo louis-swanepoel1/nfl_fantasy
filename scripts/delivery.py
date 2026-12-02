@@ -1,6 +1,9 @@
 """Delivery factor: the share of his published later-week number a player goes on to score
-(stdlib only). NOT WIRED: nothing on the board reads it yet (reports/research_delivery.md has the
-measurement, the test and the verdict; wiring into Ctx.ros_live is a separate, reviewed job).
+(stdlib only). WIRED (2 Dec 2026) in ONE place, waivers.priced_ros, beside the absence rule: every card's
+later weeks (rostered or free agent) are counted at delivery(), the POOLED horizon factor, for QB, RB,
+WR, TE and K. A DEF counts in full, and a card priced by an absence rule keeps its return curve (never
+both). The position, state and returner cells below are kept for the record and NOT served: the
+review showed they rank players worse (reports/research_delivery.md). cell() reads them for research.
 
 The board prices a later week at what a player scores in a week he plays in his current role
 (RB/WR/TE: next week our model on that game, weeks after (next week + a neutral game) / 2,
@@ -89,10 +92,48 @@ def fit(cells, before: int | None = None, prior: float = PRIOR) -> dict:
     return table
 
 
-def delivery(position: str, horizon: int, state: str | None = None, table: dict | None = None) -> float:
-    """The factor on a published later-week mean. horizon: weeks ahead of the current week (0 or less,
-    the current week: 1.0, it is priced by his chance of playing). Beyond the last measured horizon the
-    last one stands. An unknown state reads the position's horizon; an unknown position 1.0."""
+SERVED = ("QB", "RB", "WR", "TE", "K")   # a defence plays every week: exactly 1.0
+
+
+def delivery(position: str, horizon: int) -> float:
+    """The factor the board serves on a later-week mean: the POOLED horizon factor (TABLE["pooled"])
+    for QB, RB, WR, TE and K, whatever the position or state; a DEF and an unknown position 1.0.
+    horizon: calendar weeks ahead of the board's week (0 or less, the current week: 1.0, it is
+    priced by his chance of playing). Beyond the last measured horizon the last one stands."""
+    if position not in SERVED or horizon is None or horizon <= 0:
+        return 1.0
+    return float(TABLE["pooled"][min(int(horizon), HORIZONS[-1])])
+
+
+def if_plays(ros: dict | None) -> dict:
+    """A rest of season's weeks "if he plays" (before the delivery factor): what a row shows for a
+    week and what a later week's lineup is chosen on. The delivered weeks are ros["weekly"]."""
+    ros = ros or {}
+    w = ros.get("weekly_if_plays")
+    return w if w is not None else (ros.get("weekly") or {})
+
+
+def deliver(ros: dict | None, position: str, wk: int, summary) -> dict | None:
+    """ros (a HEALTHY player's rest of season: the caller keeps absence-priced cards away) with its
+    later weeks counted at delivery(). Returns a NEW dict:
+      weekly           the delivered weeks (week wk unchanged), what totals, gains, bids and trades read
+      weekly_if_plays  the weeks as they came in (what a row shows, what a later lineup is chosen on)
+      delivery         {week: factor} for the later weeks (its own key: never p_back, he is not absent)
+      value, playoff_avg   on the delivered weeks (summary: model.Ctx.ros); value_if_plays and
+                           playoff_avg_if_plays keep the ones that came in
+    The same object back when there is nothing to do: no weeks, a DEF, or delivered already (never twice)."""
+    if not ros or not ros.get("weekly") or "delivery" in ros or position not in SERVED:
+        return ros
+    raw = {int(w): v for w, v in ros["weekly"].items()}
+    fac = {w: delivery(position, w - wk) for w in raw if w > wk}
+    weekly = {w: (v if v is None or w not in fac else round(v * fac[w], 2)) for w, v in raw.items()}
+    return {**ros, **summary(weekly), "weekly": weekly, "weekly_if_plays": raw, "delivery": fac,
+            "value_if_plays": ros.get("value"), "playoff_avg_if_plays": ros.get("playoff_avg")}
+
+
+def cell(position: str, horizon: int, state: str | None = None, table: dict | None = None) -> float:
+    """RESEARCH ONLY (not served): the fitted cell. An unknown state reads the position's horizon;
+    an unknown position 1.0; the current week 1.0."""
     table = TABLE if table is None else table
     if horizon is None or horizon <= 0:
         return 1.0

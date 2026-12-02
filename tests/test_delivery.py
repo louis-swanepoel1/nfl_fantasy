@@ -3,6 +3,7 @@ script's own checks run only where numpy is installed). Not wired into the board
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
@@ -26,9 +27,9 @@ class Factor(unittest.TestCase):
     def test_current_week_is_one(self):
         for pos in DL.POSITIONS:
             for st in (None, *DL.STATES):
-                self.assertEqual(DL.delivery(pos, 0, st), 1.0)
-                self.assertEqual(DL.delivery(pos, -1, st), 1.0)
-        self.assertEqual(DL.delivery("RB", None), 1.0)
+                self.assertEqual(DL.cell(pos, 0, st), 1.0)
+                self.assertEqual(DL.cell(pos, -1, st), 1.0)
+        self.assertEqual(DL.cell("RB", None), 1.0)
 
     def test_table_shape(self):
         t = DL.TABLE
@@ -45,16 +46,16 @@ class Factor(unittest.TestCase):
         self.assertEqual(pooled, sorted(pooled, reverse=True), "further ahead never delivers more, pooled")
         self.assertLess(pooled[0], 1.0)
         # a defence never misses a game; a quarterback does
-        self.assertGreater(DL.delivery("DEF", 5), DL.delivery("QB", 5))
+        self.assertGreater(DL.cell("DEF", 5), DL.cell("QB", 5))
 
     def test_lookup_fallbacks(self):
-        self.assertEqual(DL.delivery("RB", 9, "starter"), DL.delivery("RB", 5, "starter"))
-        self.assertEqual(DL.delivery("RB", 2, "no such state"), DL.TABLE["RB"][2]["all"])
-        self.assertEqual(DL.delivery("RB", 2), DL.TABLE["RB"][2]["all"])
-        self.assertEqual(DL.delivery("P", 2), 1.0)
-        self.assertEqual(DL.delivery("RB", 3, "returner", {"pooled": {}}), 1.0)
+        self.assertEqual(DL.cell("RB", 9, "starter"), DL.cell("RB", 5, "starter"))
+        self.assertEqual(DL.cell("RB", 2, "no such state"), DL.TABLE["RB"][2]["all"])
+        self.assertEqual(DL.cell("RB", 2), DL.TABLE["RB"][2]["all"])
+        self.assertEqual(DL.cell("P", 2), 1.0)
+        self.assertEqual(DL.cell("RB", 3, "returner", {"pooled": {}}), 1.0)
         str_keys = {"RB": {"2": {"all": 0.8, "starter": 0.9}}}
-        self.assertEqual(DL.delivery("RB", 2, "starter", str_keys), 0.9)
+        self.assertEqual(DL.cell("RB", 2, "starter", str_keys), 0.9)
 
     def test_states(self):
         self.assertEqual(DL.state_of("Questionable", True, True), "returner")
@@ -74,7 +75,7 @@ class Fit(unittest.TestCase):
         self.assertNotEqual(a, DL.fit(cells()), "every season: the later seasons enter")
         self.assertAlmostEqual(a["pooled"][1], 0.9 * 0.98 * (3 + 0.8) / 4)
         self.assertEqual(DL.fit(cells(), before=2020)["pooled"], {h: 1.0 for h in DL.HORIZONS})
-        self.assertEqual(DL.delivery("WR", 3, "returner", DL.fit(cells(), before=2020)), 1.0)
+        self.assertEqual(DL.cell("WR", 3, "returner", DL.fit(cells(), before=2020)), 1.0)
 
     def test_shrinkage(self):
         big = [(2021, "RB", 1, "starter", 1e7, 0.9e7), (2021, "RB", 1, "returner", 1e7, 0.5e7)]
@@ -106,12 +107,12 @@ class Control(unittest.TestCase):
     def compare(self, table, squared):
         rs = self.rows()
         a = [lv - y for lv, y, _ in rs]
-        b = [lv * DL.delivery("RB", 3, "starter", table) - y for lv, y, _ in rs]
+        b = [lv * DL.cell("RB", 3, "starter", table) - y for lv, y, _ in rs]
         return ST.paired_diff(a, b, [c for _, _, c in rs], squared)
 
     def test_control_is_zero(self):
         ones = DL.fit([])
-        self.assertEqual(DL.delivery("RB", 3, "starter", ones), 1.0)
+        self.assertEqual(DL.cell("RB", 3, "starter", ones), 1.0)
         for sq in (False, True):
             d = self.compare(ones, sq)
             self.assertEqual((d["mean"], d["se"], d["z"]), (0.0, 0.0, 0.0))
@@ -166,3 +167,181 @@ class Research(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Wired (2 Dec 2026): the pooled factor on every healthy card's later weeks, in ONE place
+# (waivers.priced_ros -> waivers.delivered -> delivery.deliver). Offline, synthetic.
+# ---------------------------------------------------------------------------
+import copy  # noqa: E402
+import json  # noqa: E402
+import pathlib  # noqa: E402
+
+import coming as CM  # noqa: E402
+import future as FU  # noqa: E402
+import waivers as WV  # noqa: E402
+from model import Ctx  # noqa: E402
+
+WK = 12
+POOLED = {1: 0.919, 2: 0.896, 3: 0.875, 4: 0.854, 5: 0.847}
+
+
+def ros_of(weekly):
+    return {**Ctx.ros(None, weekly), "weekly": dict(weekly)}
+
+
+def healthy():
+    return ros_of({12: 10.0, 13: 10.0, 14: None, 15: 10.0, 16: 10.0, 17: 10.0})
+
+
+class Served(unittest.TestCase):
+    def test_pooled_for_every_served_position_whatever_the_cells_say(self):
+        for pos in ("QB", "RB", "WR", "TE", "K"):
+            for h, d in POOLED.items():
+                self.assertEqual(DL.delivery(pos, h), d, (pos, h))
+            self.assertEqual(DL.delivery(pos, 9), POOLED[5])
+            self.assertEqual(DL.delivery(pos, 0), 1.0)
+        self.assertEqual(DL.TABLE["pooled"], POOLED)
+
+    def test_a_defence_counts_in_full(self):
+        for h in range(0, 8):
+            self.assertEqual(DL.delivery("DEF", h), 1.0)
+        self.assertEqual(DL.delivery(None, 3), 1.0)
+
+
+class OnePlace(unittest.TestCase):
+    def test_a_healthy_cards_later_weeks_are_scaled_once(self):
+        r = healthy()
+        d = WV.delivered(None, r, "WR", WK)
+        self.assertEqual(d["weekly"], {12: 10.0, 13: 9.19, 14: None, 15: 8.75, 16: 8.54, 17: 8.47})
+        self.assertEqual(d["weekly_if_plays"], r["weekly"])
+        self.assertEqual(d["delivery"], {13: 0.919, 14: 0.896, 15: 0.875, 16: 0.854, 17: 0.847})
+        self.assertIs(WV.delivered(None, d, "WR", WK), d, "never twice")
+        self.assertIs(DL.deliver(d, "WR", WK, lambda w: Ctx.ros(None, w)), d, "never twice")
+        self.assertEqual(d["byes"], [14])
+
+    def test_this_week_is_unscaled(self):
+        d = WV.delivered(None, healthy(), "RB", WK)
+        self.assertEqual(d["weekly"][WK], d["weekly_if_plays"][WK])
+        self.assertNotIn(WK, d["delivery"])
+
+    def test_value_and_playoff_avg_are_the_delivered_weeks(self):
+        r = healthy()
+        d = WV.delivered(None, r, "TE", WK)
+        s = Ctx.ros(None, d["weekly"])
+        self.assertEqual((d["value"], d["playoff_avg"]), (s["value"], s["playoff_avg"]))
+        self.assertLess(d["value"], r["value"])
+        self.assertEqual(d["playoff_avg"], round((8.75 + 8.54 + 8.47) / 3, 1))
+        self.assertEqual(d["value_if_plays"], r["value"])
+
+    def test_a_defence_is_unscaled(self):
+        r = healthy()
+        self.assertIs(WV.delivered(None, r, "DEF", WK), r)
+
+    def test_a_card_priced_by_an_absence_rule_is_never_scaled(self):
+        base = healthy()
+        for extra in ({"p_back": {13: 0.28, 15: 0.6}, "absence_rule": {"source": "own_curve", "note": "x"}},
+                      {"p_back": {13: 0.28}, "absent": "Out", "absence_rule": {"source": "status_curve", "note": "x"}},
+                      {"absent": "IR"}, {"before_returns": 9.0},
+                      {"p_back": {13: 0.4}, "absence_rule": {"source": "teammate_return", "note": "x"}}):
+            r = {**base, **extra}
+            self.assertIs(WV.delivered(None, r, "WR", WK), r, extra)
+            self.assertNotIn("delivery", r)
+
+    def test_a_healthy_fill_in_repriced_for_a_teammates_return_is_delivered(self):
+        before = healthy()
+        mate = {**ros_of({12: 10.0, 13: 8.0, 14: None, 15: 6.0, 16: 6.0, 17: 6.0}), "before_returns": before["value"],
+                "absence_rule": {"source": "teammate_return", "note": "x"}}
+        d = WV.delivered(None, mate, "RB", WK, before)
+        self.assertEqual(d["weekly"][13], round(8.0 * 0.919, 2))
+        self.assertEqual(d["before_returns"], WV.delivered(None, before, "RB", WK)["value"])
+        self.assertNotIn("p_back", d)
+
+    def test_priced_ros_is_the_one_place_and_keeps_the_curve(self):
+        """priced_ros = the absence rule, then delivery: a healthy player is delivered, a player the
+        rule priced comes back exactly as the rule left him."""
+        r = healthy()
+        with mock.patch.object(WV, "absence_ros", side_effect=lambda ctx, ret, pid, sp, ros, *a: ros):
+            d = WV.priced_ros(None, None, "7", {"position": "WR"}, r, WK)
+            self.assertEqual(d["weekly"][13], 9.19)
+            self.assertIs(WV.priced_ros(None, None, "7", {"position": "WR"}, d, WK), d)
+            self.assertIs(WV.priced_ros(None, None, "SEA", {}, r, WK), r, "a DEF by id")
+        out = {**r, "p_back": {13: 0.28}, "absence_rule": {"source": "status_curve", "note": "x"}, "before_returns": 9.0}
+        with mock.patch.object(WV, "absence_ros", return_value=out):
+            self.assertIs(WV.priced_ros(None, None, "7", {"position": "WR"}, r, WK), out)
+            # A delivered card never goes back through the absence rule (the curve on delivered weeks).
+            self.assertIs(WV.priced_ros(None, None, "7", {"position": "WR"}, d, WK), d)
+
+    def test_bids_never_put_the_status_curve_on_delivered_weeks(self):
+        """lineup_entry: a ruled-out player whose card no rule priced gets the curve by status on his
+        if-plays weeks (the curve or the factor, never both)."""
+        d = WV.delivered(None, healthy(), "WR", WK)
+        card = lambda ros: {"id": "7", "pos": "WR", "team": "AAA", "exp_pts": 0.0, "ros": ros,  # noqa: E731
+                            "injury": {"status": "Out"}}
+        self.assertEqual(WV.lineup_entry(card(d), WK, {}), WV.lineup_entry(card(healthy()), WK, {}))
+        ok = {"id": "7", "pos": "WR", "team": "AAA", "exp_pts": 10.0, "ros": d, "injury": {}}
+        self.assertEqual(WV.lineup_entry(ok, WK, {})["weekly"][13], 9.19, "a healthy player's bid weeks are delivered")
+
+
+def _card(pid, pos, slot, ros):
+    return {"id": pid, "name": "P " + pid, "pos": pos, "slot": slot, "team": "T" + pid, "ros": ros, "injury": {}}
+
+
+def _future_board(deliver):
+    lv = {"qb": ("QB", "QB", 18.0), "rb1": ("RB", "RB", 13.0), "wr1": ("WR", "WR", 14.0), "wr2": ("WR", "WR", 12.0),
+          "te1": ("TE", "TE", 9.19), "te2": ("TE", "BN", 9.3), "fx1": ("RB", "FLEX", 11.0), "fx2": ("WR", "FLEX", 10.9),
+          "bn1": ("WR", "BN", 10.8), "k": ("K", "K", 8.0), "def": ("DEF", "DEF", 7.6), "def2": ("DEF", "BN", 7.5)}
+    players = []
+    for pid, (pos, slot, v) in lv.items():
+        r = ros_of({w: v for w in range(WK, 18)})
+        players.append(_card(pid, pos, slot, WV.delivered(None, r, pos, WK) if deliver else r))
+    lineup = [{"slot": p["slot"], "player_id": p["id"]} for p in players if p["slot"] != "BN"]
+    return {"week": WK, "players": players, "lineup": lineup}
+
+
+class Display(unittest.TestCase):
+    def test_a_healthy_player_never_reads_as_absent_or_in_doubt(self):
+        d = WV.delivered(None, healthy(), "WR", WK)
+        self.assertFalse(set(d) & (set(WV.PRICED_KEYS) - {"before_returns"}))
+        self.assertNotIn("before_returns", d)
+        p = _card("7", "WR", "WR", d)
+        for b in (p, json.loads(json.dumps(p))):
+            for w in (13, 15, 16, 17):
+                self.assertIsNone(CM.week_absence(b, w))
+                self.assertEqual(FU.week_projection(b, w, {}), (10.0, None), "if he plays, no reason")
+        self.assertIsNone(WV.card_flag(d))
+
+    def test_future_lineups_equal_todays_for_healthy_players(self):
+        """Numbers and lineup: the delivered board's Future lineups are the undelivered board's.
+        (te2 9.3 beats te1 9.19 if he plays; a K at 8.0 x 0.92 would fall under... nothing moves.)"""
+        a, b = FU.future_block(_future_board(False)), FU.future_block(_future_board(True))
+        self.assertEqual(a, b)
+        self.assertEqual(a, FU.future_block(json.loads(json.dumps(_future_board(True)))))
+        self.assertTrue(a["weeks"])
+
+    def test_the_playoff_schedule_suggestion_reads_if_plays_weeks(self):
+        """The factor falls with the horizon: read delivered, every flat player's playoffs would "hurt"."""
+        import suggestions as SG
+
+        def sched(deliver):
+            b = _future_board(False)
+            b["byes"] = {"rows": [{}]}
+            for p in b["players"]:
+                w = dict(p["ros"]["weekly"])
+                w.update({15: 16.0, 16: 16.0, 17: 16.0} if p["id"] == "rb1" else {15: 11.0, 16: 11.0, 17: 11.0} if p["id"] == "wr1" else {})
+                p["ros"] = WV.delivered(None, ros_of(w), p["pos"], WK) if deliver else ros_of(w)
+            return SG.byes_playoffs(b)
+        self.assertEqual(sched(True), sched(False))
+        self.assertEqual(len(sched(True)), 2)
+
+    def test_the_engines_delivered_weeks_fall_back_to_if_plays(self):
+        p = _card("9", "RB", "RB", None)
+        eng = {"weeks": [12, 13, 14], "players": {"9": {"p": "RB", "w": [10.0, 9.19, 8.96], "d": 1}}}
+        self.assertAlmostEqual(FU.week_projection(p, 13, eng)[0], 10.0, 2)
+        self.assertAlmostEqual(FU.week_projection(p, 14, eng)[0], 10.0, 2)
+        eng["players"]["9"].pop("d")       # priced for an absence: the engine's number as it is
+        self.assertEqual(FU.week_projection(p, 13, eng)[0], 9.19)
+
+    def test_the_page_says_so_once(self):
+        html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
+        self.assertEqual(html.count("Later weeks count 92% next week falling to 85% five weeks out"), 1)

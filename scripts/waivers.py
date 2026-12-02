@@ -701,8 +701,41 @@ def injury_of(ctx: Ctx, inp, sp: dict) -> tuple[str | None, str | None]:
     return r.get("report_status") or None, r.get("report_primary_injury") or None
 
 
+def delivered(ctx: Ctx, ros: dict | None, pos: str | None, wk: int, before: dict | None = None) -> dict | None:
+    """ros with its later weeks counted at the delivery factor (scripts/delivery.py: the pooled
+    share of a later-week number players go on to score, because they miss games), once.
+    NEVER on top of the return curve: a card an absence rule priced (p_back, the status curve, the
+    hurt family: PRICED_KEYS) comes back unchanged. The one priced card that IS delivered is a
+    healthy player re-priced only because a teammate returns (absence_rule.source "teammate_return",
+    no p_back); his before_returns moves to the delivered basis too (before: his weeks before the rule).
+    The factor sits under its own key, ros.delivery, with ros.weekly_if_plays beside the delivered
+    ros.weekly: never under p_back, so a healthy player never reads as out or in doubt."""
+    if not ros or not ros.get("weekly"):
+        return ros                                   # (delivered already: delivery.deliver returns it as it is)
+    mate = (ros.get("absence_rule") or {}).get("source") == "teammate_return" and not ros.get("p_back") \
+        and "absent" not in ros
+    if is_priced(ros) and not mate:
+        return ros
+    import delivery as DL
+    out = DL.deliver(ros, pos, wk, lambda weekly: Ctx.ros(ctx, weekly))
+    if out is not ros and mate and before and before.get("weekly"):
+        out["before_returns"] = DL.deliver(before, pos, wk, lambda weekly: Ctx.ros(ctx, weekly))["value"]
+    return out
+
+
 def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, status: str | None = None,
                body: str | None = None, this_week: float | None = None, name: str | None = None) -> dict | None:
+    """ros (Ctx.ros_live's answer, or a card's fallback) as every view reads it: the absence rule
+    (absence_ros), then the delivery factor on a healthy player's later weeks (delivered). One or the
+    other, never both, and each at most once. The same object when nothing applies."""
+    if not ros or not ros.get("weekly") or "delivery" in ros:
+        return ros
+    pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
+    return delivered(ctx, absence_ros(ctx, ret, pid, sp, ros, wk, status, body, this_week, name), pos, wk, ros)
+
+
+def absence_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, status: str | None = None,
+                body: str | None = None, this_week: float | None = None, name: str | None = None) -> dict | None:
     """ros (Ctx.ros_live's answer, or a card's fallback) with the absence rule applied once:
       1. returns.py's curve where it can build a state (an RB, WR or TE: returns_adjust): an absent
          player counts each week by his chance of being back; a fill-in's role shrinks as the
@@ -892,14 +925,20 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     rw = {int(w): v for w, v in (ros.get("weekly") or {}).items()}
     tb = byes.get(p.get("team"), set())
     flat = next((v for v in (p.get("mean_pts"), p.get("healthy_pts"), p.get("exp_pts"), ros.get("value")) if v), 0.0)
-    weekly = {}
-    for w in range(wk, LAST_REG_WEEK + 1):
-        if w == wk:
-            weekly[w] = None if p.get("bye") else ((p.get("exp_pts") or 0.0) if avail else 0.0)
-            continue
-        weekly[w] = rw.get(w) if rw else (None if w in tb else flat)
+
+    def weeks(rw: dict) -> dict:
+        weekly = {}
+        for w in range(wk, LAST_REG_WEEK + 1):
+            if w == wk:
+                weekly[w] = None if p.get("bye") else ((p.get("exp_pts") or 0.0) if avail else 0.0)
+                continue
+            weekly[w] = rw.get(w) if rw else (None if w in tb else flat)
+        return weekly
+    weekly = weeks(rw)
     if not is_priced(ros):
-        weekly = absent_weeks(weekly, status, wk, this_week=False,
+        # The curve by status goes on his if-plays weeks, never on delivered ones (never both).
+        import delivery as DL
+        weekly = absent_weeks(weeks({int(w): v for w, v in DL.if_plays(ros).items()}), status, wk, this_week=False,
                               body=(p.get("injury") or {}).get("body_part")) or weekly
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
@@ -2156,6 +2195,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if mine_p:
             base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
             mine_ros = kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk) if base else mine_p.get("ros")
+            if "delivery" in (mine_p.get("ros") or {}):
+                mine_ros = delivered(ctx, mine_ros, pos, wk)   # as his card (priced_ros): later weeks delivered
         # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
         # game has kicked off, Sleeper has locked the slot and nobody streams into it.
         locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
@@ -2174,7 +2215,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 this = km.project(pid, sp, team, wk)
             else:
                 this = dm.project(team, wk)
-            ros = kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk)
+            ros = delivered(ctx, kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), pos, wk)
             m = getattr(ctx, "matrix_values", {}).get(pid)
             if m and this is not None:
                 this = m["value"]

@@ -1816,7 +1816,7 @@ function renderAbout(b) {
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
-  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p></section>`
+  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p></section>`
     + model + bench + notes
     + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
 }

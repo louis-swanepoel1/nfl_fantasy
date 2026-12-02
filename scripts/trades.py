@@ -589,7 +589,7 @@ def _mean(m: dict) -> float:
     return m.get("mean", m["healthy"])
 
 
-def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
+def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None, delivered: set | None = None) -> dict:
     """{week: points, None on a bye} for one player from this week to Week 17: the SAME steps for
     my roster, any other roster and a free agent (code review 30 Nov 2026, TK-1: one method per
     quantity; my QBs were valued per opponent and everyone else's flat at this week's mean, and
@@ -617,6 +617,8 @@ def ros_weekly(ctx, inp, pid: str, sp: dict, ret=None) -> dict:
     weekly = {int(w): v for w, v in ros["weekly"].items()}
     if this and weekly.get(wk) is not None:
         weekly[wk] = _mean(this) * this.get("p_play", 1.0)
+    if delivered is not None and "delivery" in ros:
+        delivered.add(pid)     # his later weeks carry the delivery factor (waivers.delivered)
     return weekly
 
 
@@ -653,13 +655,14 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
         ret = None
     cache = MD.shared(ctx, "trade_weekly", dict)
     failed = MD.shared(ctx, "trade_weekly_failed", list)
+    delivered = MD.shared(ctx, "trade_weekly_delivered", set)   # ids whose later weeks are delivered
 
     def weekly_for(pid: str, sp: dict) -> tuple[dict, str | None, str | None]:
         pos = sp.get("position") or ("DEF" if pid.isalpha() else None)
         team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
         if pid not in cache:
             try:
-                cache[pid] = ros_weekly(ctx, inp, pid, sp, ret) if pos in KP.POSITIONS else {}
+                cache[pid] = ros_weekly(ctx, inp, pid, sp, ret, delivered) if pos in KP.POSITIONS else {}
             except Exception as e:  # noqa: BLE001 - one player never stops the tab; said on every
                 cache[pid] = {}     # board built on this Ctx (u["unvalued"], trades_block)
                 failed.append(f"{MD.player_name(pid, sp)} ({type(e).__name__})")
@@ -691,6 +694,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
                                  season, teams_n, params) if params.get("carryover") else {"par": 0.0}
             out_players[pid] = {
                 "name": MD.player_name(pid, sp), "pos": pos, "team": team, "weekly": weekly,
+                "delivered": pid in delivered,
                 "locked": bool(g and g["kickoff"] <= clears),
                 "status": sp.get("injury_status"), "ir_ok": sp.get("injury_status") in ir_ok_status,
                 "keep_round": stt["round"], "keepable": stt["keepable"], "keep_why": stt["why"],
