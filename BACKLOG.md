@@ -19,11 +19,11 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | **Reviewed and fixed** 2 Dec (independent review: stale verdicts in the evidence file, a broken arch_eval call; both fixed); no change promoted now |
 | 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
 | 9 | Ranges from role stability; fix the 10–90% coverage (67% against 80% on the ledger) (§3, I4) | Model research | S–M | Medium–high on coverage | Queued |
-| 10 | Monotone median offsets | Calibration | M left | Medium | Build interrupted (`wf_5e4edaf1-c68-3`) |
+| 10 | Monotone median offsets | Calibration | M left | Medium | **Researched** 2 Dec (`reports/research_offsets.md`): no mode passes the 2-SE path; "interp" passes the sound path at QB, RB, WR, TE and DEF if the owner accepts the reason (reversals 7,464 → 85; all positions +0.07%, z 1.93). Not adopted; owner's call |
 | 11 | Matchup odds: every team's doubtful starter is replaced by that team's best bench player when he sits (today only auto-sub pairs are); and a starter in doubt with no bench cover is counted as mostly replaced by someone as good as himself (§3 "Left by the auto-sub and hurt round") | Odds | M | Medium–high on calibration of team totals | Queued (review finding) |
 | 12 | Own-built indicators, second batch (§3, I5–I12) | Model research | M each | Low–medium each | Queued |
 | 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | **Reviewed** 2 Dec (ok; integrated by its diff, the conflict in the test list resolved into `OFFLINE_TESTS`) |
-| 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
+| 14 | Test gaps | Tests | S–M left | No model gain; protects rules | **Done** 2 Dec: 53 offline tests in 5 files (rules 1-3, matrix rows point-in-time, defence scoring and fetch, trades and Get a pick, waiver decisions); each held rule broken by hand and caught; no bug found. Left: the point-in-time test only partly covers QB, K and DEF rows (no QB passing lines in the fixtures) |
 | 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
 | 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
 
