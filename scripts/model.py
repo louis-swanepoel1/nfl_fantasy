@@ -1641,7 +1641,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 traded_picks=(inp.trade_inputs or {}).get("traded_picks"),
                 rounds=(inp.trade_inputs or {}).get("rounds"),
                 pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
-                             for t in s_.get("trades") or []])
+                             for t in s_.get("trades") or []],
+                cache=shared(ctx, "keeper_rows", dict))      # every team's rows and count: once a build
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
     # Trades tab (scripts/trades.py): value chart, keepers, offers. Needs league odds and
@@ -1651,6 +1652,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             import trades
             board["trades"] = trades.trades_block(inp, ctx, players, km, dm, board, inp.trade_inputs,
                                                   write_history=inp.primary, tools_budget=inp.trade_budget)
+            if board.get("keepers"):
+                import keepers
+                keepers.attach_market(board["keepers"], board["trades"].get("keeper_market"))
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Trades unavailable ({type(e).__name__}: {e})")
     # The schedule, shown (scripts/sched_view.py): each later week's opponent and its rank against

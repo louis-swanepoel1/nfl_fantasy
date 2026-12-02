@@ -65,7 +65,7 @@ def universe():
 
 
 CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks",
-            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt",
+            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt", "keeper_market",
             "deadline_utc", "accept_by_utc"}
 CHART_KEYS = {"id", "name", "pos", "team", "owner_roster", "owner_name", "value", "ros_value", "keeper_value",
               "keep_round", "keepable", "trend", "why"}
@@ -673,6 +673,83 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual({w: bid[w] for w in range(inp.week, 18)}, {w: hurt["weekly"][w] for w in range(inp.week, 18)})
         self.assertLess(hurt["weekly"][later[0]], 0.5 * raw[later[0]])       # not half of every week
         self.assertGreater(hurt["weekly"][later[-1]], 0.5 * raw[later[-1]])
+
+
+def sixth_keepers(skattle_sixths=2):
+    """no_sixth(), and both other teams have a keeper who costs a 6th."""
+    u = no_sixth()
+    u["rosters"][10]["picks"][6] = skattle_sixths
+    u["players"]["t_rb"].update(keep_round=6, keepable=True, par=30.0)
+    u["players"]["c_rb"].update(keep_round=6, keepable=True, par=40.0)
+    return u
+
+
+class KeeperCount(unittest.TestCase):
+    """Owner, 2 Dec 2026: other teams have keepers and won't trade the pick they need."""
+    def test_holder_who_needs_his_only_pick_ranks_last_and_is_marked(self):
+        b = build(sixth_keepers())
+        six = b["pick_hunt"]["rounds"]["6"]
+        self.assertEqual([t["name"] for t in six["teams"]], ["Skattle Ranch", "Contender"])
+        sk, co = six["teams"]
+        self.assertTrue(sk["spare"])                               # a keeper there, but two picks
+        self.assertEqual((sk["mark"], sk.get("needs_for")), ("spare", None))
+        self.assertEqual((co["needs_for"], co["mark"]), (["C RB"], "needs it for C RB"))
+        self.assertTrue(co["options"])
+        self.assertTrue(all("Contender needs it for C RB" in o["why"] for o in co["options"]))
+        self.assertGreater(co["options"][0]["my_gain"], 0)
+        self.assertIn("to Skattle Ranch", six["head"])
+        q = b["reacquire"][0]
+        self.assertTrue(q["worth"] and q["available"])
+        self.assertEqual(q["holders_text"], "Skattle Ranch holds two")
+        self.assertEqual({o["partner"]["name"] for o in b["ideas"] if o.get("acquire_pick") == 6}, {"Skattle Ranch"})
+        self.assertEqual({o["partner"] for o in q["offers"]}, {"Skattle Ranch"})
+
+    def test_no_keeper_in_the_round_is_spare(self):
+        six = build(no_sixth())["pick_hunt"]["rounds"]["6"]
+        self.assertEqual({t["name"]: t["mark"] for t in six["teams"]}, {"Skattle Ranch": "spare", "Contender": "spare"})
+        self.assertTrue(all(t.get("spare") and not t.get("needs_for") for t in six["teams"]))
+
+    def test_every_holder_needs_it(self):
+        b = build(sixth_keepers(skattle_sixths=1))
+        six = b["pick_hunt"]["rounds"]["6"]
+        self.assertTrue(all(t["mark"].startswith("needs it for ") for t in six["teams"]))
+        self.assertTrue(six["head"].startswith("No team can spare a 2027 6th"))
+        q = b["reacquire"][0]
+        self.assertTrue(q["worth"])
+        self.assertFalse(q["available"])
+        self.assertTrue(q["text"].startswith("No team can spare a 2027 6th to keep My RB1"))
+        self.assertFalse([o for o in b["ideas"] if o.get("acquire_pick") == 6])
+        k = next(x for x in b["my_keepers"] if x["id"] == "m_rb1")
+        self.assertIn("no team can spare one", k["why"])
+        self.assertFalse(k["reacquire"]["worth"])
+
+    def test_sellers_and_the_off_season_offer(self):
+        u = universe()
+        u["players"]["c_rb"].update(keep_round=3, keepable=True, par=50.0)     # +30 over a 3rd
+        u["players"]["c_wr"].update(keep_round=4, keepable=True, par=40.0)     # +25
+        u["players"]["c_te"].update(keep_round=9, keepable=True, par=25.0)     # +18.3: the third, surplus
+        m = build(u)["keeper_market"]
+        self.assertEqual(m["basis"], T.KEEPER_BASIS)
+        self.assertIn("FAAB 0", m["basis"])
+        self.assertEqual([(s["team"], s["count"], [p["id"] for p in s["players"]]) for s in m["sellers"]],
+                         [("Contender", 3, ["c_te"])])
+        p = m["sellers"][0]["players"][0]
+        self.assertEqual((p["round"], p["value"]), (9, 18.3))
+        o = p["offer"]                              # he'd replace My RB2 (+11.4) in my best two: +6.9 before the price
+        self.assertTrue(o["give"] and all(x["kind"] == "pick" for x in o["give"]))
+        self.assertGreater(o["my_gain"], 0)
+        self.assertGreaterEqual(o["their_gain"], 0)
+        self.assertEqual(T.favours(o["my_gain"], o["their_gain"]), "even")
+        paid = sum(60.0 / x["round"] for x in o["give"])
+        self.assertAlmostEqual(o["my_gain"], 6.9 - paid, places=0)             # next-season terms only
+        self.assertAlmostEqual(o["their_gain"], paid, places=0)                # he was worth 0 to them: beyond their two
+        # A surplus player who wouldn't make my best two gets no offer.
+        u["players"]["c_te"]["par"] = 15.0                                     # +8.3 < My RB2's +11.4
+        p = build(u)["keeper_market"]["sellers"][0]["players"][0]
+        self.assertIsNone(p["offer"])
+        self.assertEqual(p["offer_note"], "wouldn't beat your best two")
+        self.assertEqual(build()["keeper_market"]["sellers"], [])              # nobody has three
+
 
 if __name__ == "__main__":
     unittest.main()

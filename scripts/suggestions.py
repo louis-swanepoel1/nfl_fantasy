@@ -852,7 +852,7 @@ def _reacquire_list(b: dict) -> list[dict]:
 def trades_keeper_pick(b: dict) -> list[dict]:
     out = []
     for q in _reacquire_list(b):
-        if not q.get("worth"):
+        if not q.get("worth") or q.get("available") is False:     # no team can spare the pick: no suggestion
             continue
         kept = [p for p in q.get("players") or [] if p.get("id") in (q.get("keep") or [])] or (q.get("players") or [])[:1]
         if not kept:
@@ -957,7 +957,8 @@ def league_keepers(b: dict) -> list[dict]:
     mine = {x.get("id"): x for x in K.get("mine") or []}
     best = [mine[i] for i in K.get("best") or [] if i in mine]
     out = []
-    rq = next((q for q in _reacquire_list(b) if q.get("worth")), None)
+    rq = next((q for q in _reacquire_list(b) if q.get("worth") and q.get("available") is not False), None)
+    no = next((q for q in _reacquire_list(b) if q.get("worth") and q.get("available") is False and q.get("players")), None)
     if best:
         names = " and ".join(f"{short(x['name'])} (rd {x.get('cost_round')})" for x in best)
         why = "; ".join(f"{short(x['name'])} {num(x.get('value')) or 0:+.1f} over his pick" for x in best)
@@ -965,6 +966,8 @@ def league_keepers(b: dict) -> list[dict]:
             why += "; no one else beats the pick he'd cost"
         if rq:
             why += f"; with a {_ord(rq['round'])} traded back, {short(rq['players'][0]['name'])} too"
+        elif no:
+            why += f"; no team can spare a {_ord(no['round'])} for {short(no['players'][0]['name'])}"
         out.append(item(f"Keepers for {K.get('season', 'next season')}: {names}", why, 2, "keepers"))
     elif rq:
         out.append(item(f"Keeper: {short(rq['players'][0]['name'])}, if you trade for a {_ord(rq['round'])}",
