@@ -337,8 +337,9 @@ details[open] + .more-adds { display: block; }
 .decide .verdict.wait { background: var(--warn); color: var(--surface); }
 .decide .verdict.skip { background: var(--muted); color: var(--surface); }
 .droplist { list-style: none; margin: 4px 0; padding: 0; }
-.droplist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-s); }
+.droplist li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-s); }
 .droplist li:first-child { border-top: 0; }
+.droplist .sstrip { flex: 0 0 100%; margin: 0; }
 .droplist li b { color: var(--bad); }
 .spark { display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; vertical-align: -3px; }
 .spark i { display: block; width: 5px; border-radius: 1px; background: var(--bar); }
@@ -371,7 +372,8 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 .fw-row .slot { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); letter-spacing: .04em; }
 .fw-row .who { display: flex; flex-direction: column; min-width: 0; }
 .fw-row .who .n { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fw-row .num { font-size: var(--fs-l); font-variant-numeric: tabular-nums; }
+.fw-row .num { font-size: var(--fs-l); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.fw-row .fw-n { display: flex; flex-direction: column; align-items: flex-end; }
 .fw-row.bn .n, .fw-row.bn .num { color: var(--muted); font-weight: 500; }
 
 /* ---- Coming weeks grid ---- */
@@ -388,6 +390,18 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 table.po td.opp { text-align: center; font-variant-numeric: tabular-nums; }
 table.po th { text-align: center; }
 table.po td.bye { color: var(--bad); font-weight: 700; }
+/* Schedule tags (board.sched): a later week's opponent and its rank against his position. 12px secondary
+   text; red = a tough third, green = a soft third, and the rank number is always there (never colour alone). */
+.st { font-size: var(--fs-xs); line-height: 1.4; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st.tough { color: var(--bad); } .st.soft { color: var(--good); }
+.st .r { font-weight: 750; }
+/* In a table cell or a strip the tag stacks (opponent over rank): four weeks fit a 360px phone, and the ranks line up to compare. */
+table.po .st { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.sstrip .st { display: flex; flex-direction: column; line-height: 1.25; }
+.sstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; margin: 4px 0 2px; }
+.sstrip .sc { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sstrip .sc small { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.sstrip .sc.po small { color: var(--accent); }
 
 /* ---- Wrap: player review ---- */
 .rv { width: 100%; border-collapse: collapse; font-size: var(--fs-s); margin: 6px 0; font-variant-numeric: tabular-nums; }
@@ -542,6 +556,39 @@ const fold = (title, sum, body, open = false, extra = "") =>
 // "How this works" notes: collected from every view and shown once, in the About view.
 const NOTES = {};
 const note = (topic, html) => { if (html) (NOTES[topic] = NOTES[topic] || []).push(html); return ""; };
+
+// ---- Schedule tags (board.sched, scripts/sched_view.py) -------------------
+// Owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next week instead of Strange."
+// Later weeks' numbers don't price the opponent, so each one shows him: "@DAL 22nd" is the opponent and its
+// rank against his position. Display only: nothing here changes a number, an order or a suggestion.
+let SCHED = null;
+const ordinal = n => { const v = n % 100; return n + (["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"); };
+const schedToughFirst = () => !SCHED || SCHED.toughest == null || SCHED.toughest === 1;
+const schedKey = () => `1st = ${schedToughFirst() ? "toughest" : "softest"}`;
+const TIER_WORD = { tough: "Tough", mid: "Middling", soft: "Soft" };
+// Thirds of the teams ranked: the toughest third, the softest third, the rest.
+function schedTier(rank) {
+  const N = Object.keys((SCHED && SCHED.games) || {}).length || 32, k = Math.floor(N / 3);
+  const fromTough = schedToughFirst() ? rank : N + 1 - rank;
+  return fromTough <= k ? "tough" : fromTough > N - k ? "soft" : "mid";
+}
+// One cell ({week, opp, home, rank, games} or {week, bye}) as a tag. No rank yet (too few games): the opponent alone.
+function schedTag(c) {
+  if (!c || typeof c !== "object") return "";
+  if (c.bye) return `<span class="st bye">BYE</span>`;
+  if (!c.opp) return "";
+  const raw = String(c.opp), opp = c.home === false && !raw.startsWith("@") ? "@" + raw : raw;
+  if (!isNum(c.rank)) return `<span class="st" title="No rank yet: too few games"><span class="o">${esc(opp)}</span></span>`;
+  const tier = schedTier(c.rank);
+  return `<span class="st ${tier}" title="${TIER_WORD[tier]} matchup: ${ordinal(c.rank)} against his position, ${schedKey()}"><span class="o">${esc(opp)}</span> <span class="r">${ordinal(c.rank)}</span></span>`;
+}
+// A row's summary ({next: next four weeks, playoffs: Weeks 15–17}) as one strip, a cell a week.
+function schedStrip(sum) {
+  if (!sum || typeof sum !== "object") return "";
+  const po = new Set((sum.playoffs || []).filter(Boolean).map(c => c.week)), seen = new Set();
+  const cells = [...(sum.next || []), ...(sum.playoffs || [])].filter(c => c && isNum(c.week) && !seen.has(c.week) && seen.add(c.week)).sort((a, c) => a.week - c.week);
+  return cells.length ? `<div class="sstrip">${cells.map(c => `<span class="sc${po.has(c.week) ? " po" : ""}"><small>W${esc(c.week)}</small>${schedTag(c) || `<span class="st">–</span>`}</span>`).join("")}</div>` : "";
+}
 
 // ---- Theme: Auto follows the phone; Light/Dark stick (per viewer, browser storage) ----
 function setTheme(t) {
@@ -749,6 +796,8 @@ const playedP = p => !!p && (!!p.locked || p.game_state === "live" || p.game_sta
 // meta.other: another league member's board (meta.row = its teams.json row).
 function render(b, meta = {}) {
   BUILT = Date.parse(b.generated_at);
+  SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
+  if (SCHED) note("Coming weeks", `Opponent tags (@DAL 22nd): points allowed to his position, last ${esc(SCHED.window ?? 5)} games, ${schedKey()}. Projections after next week don't use them.`);
   // Header (owner-reviewed mockup, 30 Nov): "Week N" small above, the team's name as the title.
   const team = (b.team && b.team.name) || "Fantasy Coach";
   CUR_ID = b.team && b.team.roster_id != null ? b.team.roster_id : null;
@@ -1235,9 +1284,14 @@ function futureBody(w) {
     : `Week ${esc(w.week)}${m.opponent ? " vs " + esc(m.opponent) : ""}`;
   const odds = isNum(m.win_prob) ? `${pct(m.win_prob)} to win` : "";
   const sg = (w.suggestions || []).filter(Boolean).map(x => `<details class="sg p${esc(x.priority)}"><summary><span class="pdot"></span><span><b>${esc(x.text)}</b><span class="meta">${esc(x.why || "")}</span></span></summary></details>`).join("");
-  const row = (l, bench) => `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
-      <span class="who"><span class="n">${esc(l.name || "Empty")}</span><span class="meta">${l.out ? esc(l.out) : esc(l.opp || "")}${bench || l.slot === l.pos || !l.pos ? "" : " · " + esc(l.pos)}</span></span>
-      <b class="num">${l.out ? "–" : n1(l.proj)}</b></div>`;
+  const row = (l, bench) => {
+    // The opponent tag sits under the number (a bye already reads "bye" under the name).
+    const tag = l.sched && !(l.sched.bye && l.out) ? schedTag(l.sched) : "";
+    const sub = [l.out ? esc(l.out) : l.doubt ? esc(l.doubt) : tag ? "" : esc(l.opp || ""), bench || l.slot === l.pos || !l.pos ? "" : esc(l.pos)].filter(Boolean).join(" · ");
+    return `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
+      <span class="who"><span class="n">${esc(l.name || "Empty")}</span>${sub ? `<span class="meta">${sub}</span>` : ""}</span>
+      <span class="fw-n"><b class="num">${l.out ? "–" : n1(l.proj)}</b>${tag}</span></div>`;
+  };
   return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
     ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
     <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
@@ -1279,14 +1333,15 @@ function renderComing(C, by, F) {
   const po = (C.playoffs || []).filter(r => r.starter || r.pos === "QB");
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
-      `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${esc(o ? o.opp : "–")}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
-  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not Out or Doubtful this week) against the slots it needs, flex included. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
+      `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
+  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the slots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
   el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}
       <p class="legend">Green covered · amber no spare · red short · blue underline = playoff week</p></section>
     <section class="card"><div class="ch"><h2>Week by week</h2></div>${list}</section>
-    <section class="card"><div class="ch"><h2>Playoff opponents</h2><span class="meta">Weeks 15–17</span></div>${poTable}</section>`;
+    <section class="card"><div class="ch"><h2>Playoff opponents</h2><span class="meta">Weeks 15–17</span></div>${poTable}
+      ${SCHED && po.length ? `<p class="legend">Rank against his position · ${schedKey()}</p>` : ""}</section>`;
   wireFuture(el, F);
 }
 
@@ -1344,7 +1399,7 @@ function addsCard(w) {
     if (!a.name || rows.some(r => String(r.id) === String(a.id)) || s.fallback_of != null) continue;
     if (!["K", "DEF"].includes(a.pos)) continue;
     rows.push({ id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
-      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name } : null, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
+      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
   }
   note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
@@ -1355,11 +1410,13 @@ function addsCard(w) {
   const rowHtml = (r, i) => {
     const x = r.x, d = r.d;
     const drops = [];
-    if (x.drop && x.drop.name) drops.push(`<li><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${isNum(x.drop.ros) ? n1(x.drop.ros) + "/wk" : "suggested"}</span></li>`);
+    if (x.drop && x.drop.name) drops.push(`<li data-drop="${esc(x.drop.name)}"><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${isNum(x.drop.ros) ? n1(x.drop.ros) + "/wk" : "suggested"}</span>${schedStrip(x.drop.sched_sum)}</li>`);
     if (!r.kdef) for (const c of dc) {
       if (drops.length >= 3 || !c.name || (x.drop && c.name === x.drop.name) || !(isNum(c.ros) && isNum(x.ros) && c.ros < x.ros)) continue;
-      drops.push(`<li><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${n1(c.ros)}/wk · ${plus(x.ros - c.ros)}</span></li>`);
+      drops.push(`<li data-drop="${esc(c.name)}"><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${n1(c.ros)}/wk · ${plus(x.ros - c.ros)}</span>${schedStrip(c.sched_sum)}</li>`);
     }
+    // His opponents sit right above his drop's, week under week, so the two schedules compare by eye.
+    const strip = schedStrip(x.sched_sum);
     const tiles = [[n1(x.this_week), "This week"], [n1(x.ros), "Rest of season/wk"], [r.kdef ? "–" : n1(x.playoff_avg), "Playoff avg"], [r.kdef ? "–" : pct(x.share_l4), "Target share L4"]];
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}</span>
@@ -1367,12 +1424,13 @@ function addsCard(w) {
         <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
         <div class="decide"><span class="verdict ${d.cls}">${esc(d.label)}</span>${r.step ? chip(`In your moves #${esc(r.step.order)}`, "acc") : ""}</div>
+        ${strip ? `<p class="legend">Opponents · rank vs his position, ${schedKey()}</p>${strip}` : ""}
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
         ${impLine(x.importance)}
         ${x.bid && isNum(x.bid.likely) ? `<div class="meta">Likely winning bid ~${money(x.bid.likely)}${x.bid.range ? ` (range ${money(x.bid.range[0])}–${money(x.bid.range[1])})` : ""}${x.bid.short_of_likely ? " · more than you have left" : ""}</div>` : ""}
-        ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"} · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}</div>` : ""}
+        ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
         ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
         ${x.news_url ? `<a class="btn" href="${esc(x.news_url)}" target="_blank" rel="noopener">News for ${esc(r.name)} ↗</a>` : ""}</div></details>`;
@@ -1471,8 +1529,8 @@ function renderWaivers(w, b) {
 
   const dc = w.drop_candidates || [];
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
-      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk rest of season · this week ${n1(d.this_week)}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+      ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + ((w.held || []).length ? `<h3>Held this week</h3>` + w.held.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
   const kd = (label, k, pos) => {

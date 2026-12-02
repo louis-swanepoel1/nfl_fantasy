@@ -616,17 +616,14 @@ class TestReasonText(unittest.TestCase):
             rows = [{"id": str(i), "name": n, "pos": "TE", "out": o} for i, (n, o) in enumerate(bench)]
             return F.suggestions(14, [hole], rows, set(), None, [])[0]["why"]
         self.assertEqual(why(("Cole Able", "bye")), "Able (bye) can't play")
-        self.assertEqual(why(("Cole Able", hurt)), f"Able ({hurt}) is likelier out than in")
-        self.assertEqual(why(("Cole Able", "IR"), ("Ed Cook", "Out: 24% back by Week 14")),
-                         "Able (IR) can't play; Cook (Out: 24% back by Week 14) is likelier out than in")
-        # Three reasons fit now that a chance is a per cent (137 characters)...
-        self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: 24% back by Week 14")),
-                         "Able (IR) can't play; Baker (Hurt in Week 12 (knee): 46% back by Week 14) and Cook "
-                         "(Out: 24% back by Week 14) are likelier out than in")
-        # ...four are over the cap: the reasons give way, never who is which.
-        four = why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: 24% back by Week 14"), ("Flo Dean", hurt))
-        self.assertTrue(four.startswith("Able can't play; Baker, Cook and Dean"), four)
-        self.assertTrue(four.endswith("are likelier out than in") and "(" not in four and len(four) <= 140, four)
+        # A chance never leaves a slot empty (future.split_reason: it competes on its priced number),
+        # so a hole names certainties only, all as "can't play" (Dec 2026: the "likelier out than in"
+        # wording went with the 0.5 cut-off).
+        self.assertEqual(F.split_reason(hurt), (None, hurt))
+        self.assertEqual(F.split_reason("IR"), ("IR", None))
+        self.assertEqual(why(("Cole Able", "IR"), ("Ed Cook", "out")), "Able (IR) and Cook (out) can't play")
+        self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", "bye"), ("Ed Cook", "out")),
+                         "Able (IR), Baker (bye) and Cook (out) can't play")
         self.assertEqual(F.suggestions(14, [hole], [], set(), None, [])[0]["why"], "Nobody on your roster can play it")
 
     def test_coming_weeks_this_week_column(self):

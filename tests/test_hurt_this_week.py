@@ -555,12 +555,15 @@ class TestOnTheBoard(unittest.TestCase):
             self.assertEqual(len(model._sentences(note)), 2, note)
             self.assertEqual(C.week_absence(card, wk) or C._unavailable(card, wk, wk, False),
                              f"Hurt in Week {hw} ({body}): {said} Week {wk}", pid)
-            if self.p[pid] < C.P_BACK_AVAILABLE:
-                self.assertIn(f"({body}): {said} Week {wk})", coming["text"], pid)
+            # A starter this week is in doubt (not a need): the full wording on his entry, the chance
+            # with his position in the week's text.
+            if pid in {l.get("player_id") for l in self.b["lineup"]}:
+                self.assertIn(f"Hurt in Week {hw} ({body}): {said} Week {wk}", [m["why"] for m in coming["doubt"]], pid)
+                self.assertIn(f"({card['pos']}, {said} Week {wk})", coming["text"], pid)
             self.assertEqual((flags["injury"]["text"], flags["injury"]["level"]), (f"Listed Out ({body})", "medium"), pid)
         # Future lineups reads the same function for the weeks after: one wording there too.
-        outs = [q["out"] for w in (self.b.get("future") or {}).get("weeks") or [] for q in w["lineup"] + w["bench"]
-                if q.get("id") in self.p and C.is_chance(q.get("out"))]
+        outs = [q.get("doubt") or q.get("out") for w in (self.b.get("future") or {}).get("weeks") or []
+                for q in w["lineup"] + w["bench"] if q.get("id") in self.p and C.is_chance(q.get("out") or q.get("doubt"))]
         for o in outs:
             self.assertRegex(o, r"^Hurt in Week \d+ \((concussion|knee)\): \d+% (to play|back by) Week \d+$")
         later = [w for w in sorted(self.by["10"]["ros"]["p_back"]) if w > wk and self.by["10"]["ros"]["p_back"][w] < C.P_BACK_AVAILABLE]

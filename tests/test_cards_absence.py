@@ -364,8 +364,9 @@ def _unavailable(b):
         # coming.positions holds only counts: rebuild who is available the way coming_block does
         players = {p["id"]: p for p in b["players"]}
         i = b["byes"]["weeks"].index(w)
+        # Missing = a certain absence (coming.classify); a chance of playing keeps him a body.
         c_out = {r["name"] for r in rows
-                 if C._unavailable(players.get(r["player_id"], {}), w, now, bool(r["cells"][i]["bye"]))}
+                 if C.classify(players.get(r["player_id"], {}), w, now, bool(r["cells"][i]["bye"]))[0]}
         have = {x["pos"]: x["have"] for x in cw[w]["positions"] if x["pos"] in C.BASE}
         for pos, n in have.items():
             assert n == sum(1 for r in rows if r["pos"] == pos and r["name"] not in c_out), (w, pos)
@@ -394,33 +395,51 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         me = next(q for q in w13["bench"] if q["id"] == "11")
         self.assertEqual(me["out"], "out")
         self.assertTrue(any(s["kind"] == "hole" and "Kilo (out)" in s["why"] for s in w13["suggestions"]))
-        # Week 15: back about half the time, so he counts and starts (his number is priced).
+        # Week 15: a chance of being back, so he is never "out": he competes on his priced number
+        # (chance x value, as his card has it), and under even odds he is in doubt, with the chance.
         w15 = next(x for x in b["future"]["weeks"] if x["week"] == 15)
-        if waivers.absent_share("Out", 1) >= C.P_BACK_AVAILABLE:
-            self.assertEqual(next(l for l in w15["lineup"] if l["slot"] == "QB")["id"], "11")
-        else:
-            q = next(q for q in w15["bench"] if q["id"] == "11")
-            self.assertRegex(q["out"], r"^Out: \d+% back by Week \d+$")
+        q = next(q for q in w15["lineup"] + w15["bench"] if q["id"] == "11")
+        self.assertIsNone(q["out"])
+        self.assertAlmostEqual(q["proj"], round(by["11"]["ros"]["weekly"][15], 1), delta=0.051)
+        self.assertGreater(q["proj"], 0.0)
+        if by["11"]["ros"]["p_back"][15] < C.P_BACK_AVAILABLE:
+            self.assertRegex(q["doubt"], r"^Out: \d+% back by Week 15$")
+        best = max((x for x in w15["lineup"] + w15["bench"] if x["pos"] == "QB" and not x.get("out")),
+                   key=lambda x: x["proj"])
+        self.assertEqual(next(l for l in w15["lineup"] if l["slot"] == "QB")["id"], best["id"])
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
 
-    def test_future_does_not_start_a_qb_likelier_out_than_in(self):
+    def test_a_qb_likelier_out_than_in_competes_on_his_priced_number(self):
         """The same QB before the Week 13 report rules (hurt in Week 12's game, any injury): his
-        Week 13 is priced by his chance (value x chance, not 0), and while that chance is under a
-        half Future lineups and Coming weeks still count him out, with what is known as the reason."""
+        Week 13 is priced by his chance (value x chance, not 0, not priced twice). He competes for the
+        QB slot on that number, like This week; starting, he is "in doubt" with his chance in both
+        views, and Coming weeks counts him as a body, not a need (Dec 2026: Loveland, 46%, started
+        this week but was a need in Coming weeks)."""
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",))
         ros = by["11"]["ros"]
         p13 = ros["p_back"][13]
         self.assertTrue(0.2 < p13 < C.P_BACK_AVAILABLE, p13)
         self.assertAlmostEqual(ros["weekly"][13], raw["11"][13] * p13, delta=0.1)
         w13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
-        self.assertNotEqual(next(l for l in w13["lineup"] if l["slot"] == "QB")["id"], "11")
-        me = next(q for q in w13["bench"] if q["id"] == "11")
-        self.assertEqual(me["out"], f"Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13")
-        self.assertGreater(me["proj"], 0.0)
+        me = next(q for q in w13["lineup"] + w13["bench"] if q["id"] == "11")
+        self.assertIsNone(me["out"])
+        self.assertAlmostEqual(me["proj"], round(ros["weekly"][13], 1), delta=0.051)   # chance x value, once
+        why = f"Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13"
+        self.assertEqual(me["doubt"], why)
+        qb = next(l for l in w13["lineup"] if l["slot"] == "QB")
+        other = max((q["proj"] for q in w13["lineup"] + w13["bench"] if q["pos"] == "QB" and q["id"] != "11"
+                     and not q.get("out")), default=0.0)
+        self.assertEqual(qb["id"] == "11", me["proj"] > other)
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
-        self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
-        self.assertIn(f"(Hurt in Week 12 (knee): {round(100 * p13)}% to play Week 13)", coming13["text"])
+        qbs = next(x for x in coming13["positions"] if x["pos"] == "QB")
+        self.assertGreaterEqual(qbs["have"], 1)
+        self.assertNotEqual(qbs["state"], "short")
+        self.assertNotIn(f"{me['name']} ({why})", [f"{m['name']} ({m['why']})" for m in coming13["missing"]])
+        if qb["id"] == "11":
+            self.assertIn(f"In doubt: {F.short(me['name'])} (QB, {round(100 * p13)}% to play Week 13)", coming13["text"])
+        else:
+            self.assertNotIn(why, coming13["text"])
 
     def test_a_partial_chance_counts_as_a_doubtful_body(self):
         p = {"ros": {"p_back": {13: 0.0, 14: 0.24, 15: 0.5, 16: 0.66}}}
@@ -439,9 +458,16 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         self.assertTrue(seen)
         for w, (c_out, f_out) in seen.items():
             self.assertEqual(c_out, f_out, w)
-        nine = next(p for p in b["players"] if p["id"] == "9")["name"]
+        nine = next(p for p in b["players"] if p["id"] == "9")
         first = min(seen)
-        self.assertIn(nine, seen[first][0])                                 # the curve says out next week
+        # The curve gives him a chance next week (about a quarter): a body in both views, never zeroed.
+        self.assertGreater(nine["ros"]["p_back"][first], 0.005)
+        self.assertNotIn(nine["name"], seen[first][0])
+        self.assertNotIn(nine["name"], seen[first][1])
+        fw = next(x for x in b["future"]["weeks"] if x["week"] == first)
+        q = next(q for q in fw["lineup"] + fw["bench"] if q["id"] == "9")
+        self.assertAlmostEqual(q["proj"], round(nine["ros"]["weekly"][first], 1), delta=0.051)
+        self.assertGreater(q["proj"], 0.0)
 
     def test_they_agree_when_a_starter_is_ruled_out_after_playing(self):
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,
@@ -449,14 +475,22 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         seen = _unavailable(b)
         for w, (c_out, f_out) in seen.items():
             self.assertEqual(c_out, f_out, w)
-        self.assertIn(by["1"]["name"], seen[13][0])                         # Strange's case: out in Week 13 in both
-        self.assertIn(by["11"]["name"], seen[13][1])
+        # Strange's case, before the Week 13 report rules: a chance of playing, so in doubt in both
+        # views, not missing (and not out).
+        for pid in ("1", "11"):
+            self.assertNotIn(by[pid]["name"], seen[13][0])
+            self.assertNotIn(by[pid]["name"], seen[13][1])
         c13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
-        # Hurt in Week 12's game (concussion), before the Week 13 report: the reason says what is
-        # known, not "out" (returns.HURT); under even odds he still counts as missing.
-        self.assertIn(f"{by['1']['name']} (Hurt in Week 12 (concussion): "
-                      f"{round(100 * by['1']['ros']['p_back'][13])}% to play Week 13)", c13["text"])
-        self.assertIn(" play Week 13)", c13["text"])
+        f13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
+        why = f"Hurt in Week 12 (concussion): {round(100 * by['1']['ros']['p_back'][13])}% to play Week 13"
+        one = next(q for q in f13["lineup"] + f13["bench"] if q["id"] == "1")
+        self.assertEqual(one["doubt"], why)
+        # Named in Coming weeks exactly when that week's lineup starts him, and never as a need.
+        named = f"{F.short(by['1']['name'])} ({by['1']['pos']}, {round(100 * by['1']['ros']['p_back'][13])}% to play Week 13)"
+        self.assertEqual(named in c13["text"], any(l["id"] == "1" for l in f13["lineup"]))
+        self.assertEqual([m["why"] for m in c13["doubt"] if m["name"] == by["1"]["name"]],
+                         [why] if any(l["id"] == "1" for l in f13["lineup"]) else [])
+        self.assertNotIn(by["1"]["name"], [m["name"] for m in c13["missing"]])
 
     def test_json_round_trip_gives_the_same_answers(self):
         b, ctx, by, tw, raw = _board({"11": ("Out", "Knee"), "1": ("Out", "Concussion")}, qb_row=_backup_qb,

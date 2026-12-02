@@ -13,8 +13,8 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | **Built, reviewed, fixed** 2 Dec (six small jobs, one review, one fix); pull request 42 open |
 | 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | **Built, reviewed, fixed** 2 Dec, same pull request as row 2 |
 | 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | **Built** 2 Dec (18 tool calls); in the same pull request |
-| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards"); and the page items left by rows 2–3 (§3 "Left by the auto-sub and hurt round": the "auto-sub" chip label, the hurt notes over the cap, one wording for one chance) | Page | S–M | Certain | **Built** 2 Dec (three page jobs and one fix, 109 tool calls; reviewed by the chief of staff); own pull request after 42 merges |
-| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
+| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards"); and the page items left by rows 2–3 (§3 "Left by the auto-sub and hurt round": the "auto-sub" chip label, the hurt notes over the cap, one wording for one chance) | Page | S–M | Certain | **Done**, merged 2 Dec (pull request 43) |
+| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | **Built** 2 Dec (two jobs, 58 tool calls; page reviewed by the chief of staff); pull request open |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
 | 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
 | 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
@@ -26,6 +26,8 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
 | 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
 | 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
+
+**Model per item (owner, 2 Dec 2026: switched the session to Opus 5.5 on medium "because of the usage"; "continue first with everything that opus 5.5 on medium is sufficient for. We will switch to fable and do the tasks for it later then"; agreed plan: "We will continue as you suggested").** Opus 5.5 medium now: row 5 (schedule display), the Coming weeks/Future lineups 0.5 cut-off, the waiver fixes (star stream drops, stacked K/DEF steps, a stream with nobody to drop), then rows 7, 13, 14 and 10. Decision-logic items keep an independent review agent. Switch to Fable around Thursday 3 Dec so row 6 (delivery factor) lands before the Week 14 waiver runs, then rows 8, 9 and 12. Fable effort: medium for builders; high only for the independent review of a model change, if the owner says so (no per-agent effort change otherwise).
 
 **Integration note (chief of staff):** `main` now holds the save-point merges (history only) of the paused jobs and of the combined tree's old tip, so `git merge` of one of those branches brings only its later commits. Integrate a job by taking its files (`git checkout <branch> -- <files it changed against its true base>`) or by applying its full diff, then run the gate.
 
@@ -432,6 +434,15 @@ Done in that round: every card, flag, suggestion line and why inside 140 charact
 - **Display choices to confirm with the owner:** a hurt-pending player's injury flag is amber ("Listed Out"), no longer red; the "Auto-sub" waiver chip uses the neutral tone.
 - `plan.skipped` and `plan.best_unclaimed` are still not rendered on Waivers. `returns.hurt_text`'s `cautious` argument no longer changes the words and can go.
 - With an unknown listing in the action and long names, the chance and value give way under the cap (synthetic only).
+
+### Done 2 Dec: Coming weeks and Future lineups no longer call a player in doubt "out" (Opus item 2; builder, independent review, one fix round)
+Left: Coming weeks counts any chance above 0.5% as a full body (a sole TE at 2% back reads "Covered ... In doubt"); team 6 Week 14 shows "Bench Ryland (bye)" with an empty "Projected: ." why beside "No K for Week 14" (older); a player Future marks "no projection" still counts as a body in Coming weeks (older).
+
+### Left by the schedule-tags round (plan row 5, 2 Dec 2026)
+- Fields on the board the page doesn't show yet: `sched_sum` on Your moves steps, Players to gamble on, Second look, Pushed down by returns, held players and the K/DEF tables; `coming.weeks[].missing[].sched`; `players[].ros_sched` (no view lists a card's weeks).
+- Ties aren't marked ("1st" when three kickers share it); the How-this-works line sits under Coming weeks only and doesn't say a DEF is ranked against the offence.
+- Each board grows about 51 KB (owner's 445 → 496 KB). If that matters on a phone, drop `sched_sum` on the gamble and second-look rows first; `board.sched` can rebuild it.
+- The narrower model test (a capped opponent factor on top of the neutral blend, weeks +2 to +5, by position and on the playoff weeks) is still open in "Later weeks ignore the schedule".
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).

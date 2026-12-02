@@ -752,7 +752,7 @@ class Cap(unittest.TestCase):
         import future as F
         hole = {"slot": "TE", "id": None}
         gone = [{"id": str(i), "name": f"Player Number{i}-{LONG}", "pos": "TE", "out": o, "proj": 0.0}
-                for i, o in enumerate((HURT, "Out: 24% back by Week 14", "IR"))]
+                for i, o in enumerate(("suspended", "out", "IR"))]
         fa = {"name": f"Free Agent-{LONG}", "pos": "TE", "importance": {"weeks": [{"week": 14, "starts": True}]}}
         for bench in (gone[:1], gone[:2], gone):
             for targets in ([], [fa]):
@@ -761,10 +761,10 @@ class Cap(unittest.TestCase):
                 self.held(x["why"], "hole")
                 if len(bench) < 3:                                               # three 38-letter names alone are over it
                     self.assertIn(f"Number0-{LONG}", x["why"])
-                    self.assertIn("likelier out than in", x["why"])              # who is missing stays; the reasons went
-        one = F.suggestions(14, [hole], [{"id": "0", "name": "Colston Loveland", "pos": "TE", "out": HURT, "proj": 0.0}], set(), None,
+                    self.assertIn("can't play", x["why"])                        # who is missing stays; the reasons went
+        one = F.suggestions(14, [hole], [{"id": "0", "name": "Colston Loveland", "pos": "TE", "out": "IR", "proj": 0.0}], set(), None,
                             [{**fa, "name": "Greg Dulcich"}])[0]["why"]
-        self.assertEqual(one, f"Loveland ({HURT}) is likelier out than in; Greg Dulcich would start for you that week")   # the fullest wording fits
+        self.assertEqual(one, "Loveland (IR) can't play; Greg Dulcich would start for you that week")   # the fullest wording fits
         # The change line and its why, and a close call, with three long names a side.
         lineup = [{"slot": "FLEX", "id": f"a{i}", "name": f"Starter In{i}-Smith-Schuster", "pos": "WR", "proj": 9.0 + i, "opp": "vs DAL"}
                   for i in range(3)] + [{"slot": "TE", "id": "t", "name": f"Tight End-{LONG}", "pos": "TE", "proj": 8.0, "opp": "@ NYG"}]

@@ -8,8 +8,10 @@ For every week after the current one, to the end of the fantasy season:
 - each rostered player's projection that week: his rest-of-season weekly value (board players[].ros.weekly:
   the volume, K and DEF models, and for QBs model.qb_ros: his level now x how the QB component model rates
   that week's opponent and game), else the trade model's weekly value (trades.engine), 0 on a bye or a long
-  absence (IR, PUP, suspended); a week his card prices under even odds of being back (ros.p_back) is
-  out, with the reason, as in Coming weeks (coming.week_absence);
+  absence (IR, PUP, suspended). A week his card prices for a chance of being back (ros.p_back, already in
+  ros.weekly: chance x value) keeps that number and competes for a slot on it, like This week; under even
+  odds he is "in doubt" and the chance shows beside him (coming.week_absence, coming.is_chance). Only a
+  certain absence (bye, IR, ruled out: chance ~0) is "out" and never starts;
 - the best legal lineup from those numbers (the most restrictive slots first, then the flex);
 - the week's matchup and what it's worth (league_odds swing: opponent, win chance, playoff odds with a
   win or a loss; playoff weeks from playoff_swing);
@@ -27,6 +29,7 @@ from __future__ import annotations
 import lineup as LU
 import status as AV
 from coming import is_chance, week_absence
+from sched_view import cell as sched_cell   # that week's opponent and its rank against his position
 from model import say_cap, say_fit        # the one cap for a suggestion's line and its why
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
@@ -73,8 +76,9 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
     projection" only when neither has one. Weeks are read through weekkeys, so the in-memory board
     (int keys) and the JSON board (str keys) give the same answer.
     A week his card prices under coming.P_BACK_AVAILABLE (ros.p_back: the chance he is back by it)
-    keeps that number and says why he likely misses it (coming.week_absence, as Coming weeks says);
-    best_lineup doesn't start him that week.
+    keeps that number (already chance x value: never priced again, never zeroed) and says why he may
+    miss it (coming.week_absence). split_reason tells a chance ("in doubt": he competes on that number)
+    from a certainty ("out": best_lineup never starts him).
     bye: the board's bye grid says his team doesn't play (a card with no weeks of its own, read from
     the trades engine, never starts on his bye: Coming weeks counts him out that week)."""
     ros = p.get("ros") or {}
@@ -95,6 +99,45 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
     if v is None:
         return 0.0, "no projection"
     return v, week_absence(p, w)
+
+
+def split_reason(why: str | None) -> tuple[str | None, str | None]:
+    """(out, doubt) from week_projection's reason: a reason that states a chance (coming.is_chance) is
+    "in doubt" and leaves his priced number to compete; any other (bye, IR, out) is "out"."""
+    return (None, why) if is_chance(why) else (why, None)
+
+
+def context(board: dict) -> dict:
+    """What every week's pool reads from the board once: the trade engine (fallback values), each
+    player's opponent by week and the bye grid."""
+    opp, on_bye = {}, set()
+    for r in (board.get("byes") or {}).get("rows") or []:
+        for c in r.get("cells") or []:
+            opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
+            if c.get("bye"):
+                on_bye.add((r.get("player_id"), c.get("week")))
+    return {"engine": (board.get("trades") or {}).get("engine") or {}, "opp": opp, "on_bye": on_bye}
+
+
+def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """The lineup I'd set in later week w and its bench, on each player's priced number for that week
+    (week_projection). The one method for a later week's lineup: Future lineups shows it and Coming
+    weeks reads its needs from it."""
+    ctx = ctx or context(board)
+    pool = []
+    for p in board.get("players") or []:
+        if not p.get("id"):
+            continue
+        pts, why = week_projection(p, w, ctx["engine"], (p["id"], w) in ctx["on_bye"])
+        out, doubt = split_reason(why)
+        pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
+                     "proj": round(pts, 1), "out": out, "opp": ctx["opp"].get((p["id"], w))})
+        if doubt:
+            pool[-1]["doubt"] = doubt
+        sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
+        if sc:
+            pool[-1]["sched"] = sc
+    return best_lineup(slots, pool)
 
 
 def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[dict]]:
@@ -136,17 +179,11 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
-            # "Can't play" only of a certainty (a bye, IR, ruled out). A reason that states a chance
-            # (coming.is_chance: "24% back by Week 14", hurt in his last game) is likelier out
-            # than in: that is why he doesn't count, and the words shouldn't say more.
+            # Only a certainty (a bye, IR, ruled out) leaves a slot empty: a chance competes on its
+            # priced number (split_reason), so whoever is named here can't play.
             def who(reasons: bool) -> str:
-                named = [(n + (' (' + q['out'] + ')' if reasons else ''), is_chance(q["out"]))
-                         for n, q in zip(shorts([q['name'] for q in gone]), gone)]
-                sure, maybe = [x for x, c in named if not c], [x for x, c in named if c]
-                return "; ".join(x for x in (
-                    f"{_and(sure)} can't play" if sure else "",
-                    f"{_and(maybe)} {'is' if len(maybe) == 1 else 'are'} likelier out than in" if maybe else "") if x) \
-                    or "Nobody on your roster can play it"
+                named = [n + (' (' + q['out'] + ')' if reasons else '') for n, q in zip(shorts([q['name'] for q in gone]), gone)]
+                return f"{_and(named)} can't play" if named else "Nobody on your roster can play it"
             # Over the cap, the free agent's clause shortens and goes first (the line already says
             # "claim him"), then the reasons in brackets; who is missing always stays.
             claim = (f"; {fa['name']} would start for you that week", f"; {short(fa['name'])} would start that week") \
@@ -161,7 +198,8 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
     if ins or outs:
         start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
         names = shorts([q["name"] for q in outs])
-        sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(names, outs)]
+        sit = [n + (f" ({q.get('out') or q.get('doubt')})" if q.get("out") or q.get("doubt") else "")
+               for n, q in zip(names, outs)]
         line = lambda start, sit: ("Start " + start if start else "") + ("; " if start and sit else "") + \
             (("bench " if start else "Bench ") + sit if sit else "")  # noqa: E731
         ins_ = [short(l["name"]) for l in ins]
@@ -211,23 +249,12 @@ def future_block(board: dict) -> dict | None:
     if not slots:
         return None
     now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
-    engine = (board.get("trades") or {}).get("engine") or {}
     targets = (board.get("waivers") or {}).get("targets") or []
-    opp, on_bye = {}, set()
-    for r in (board.get("byes") or {}).get("rows") or []:
-        for c in r.get("cells") or []:
-            opp[(r.get("player_id"), c.get("week"))] = c.get("opp")
-            if c.get("bye"):
-                on_bye.add((r.get("player_id"), c.get("week")))
+    ctx = context(board)
     last = max([LAST_WEEK] + [k for p in players for k, _ in wk_items((p.get("ros") or {}).get("weekly"))])
     weeks = []
     for w in range(now + 1, last + 1):
-        pool = []
-        for p in players:
-            pts, out = week_projection(p, w, engine, (p["id"], w) in on_bye)
-            pool.append({"id": p["id"], "name": p.get("name"), "pos": p.get("pos"), "team": p.get("team"),
-                         "proj": round(pts, 1), "out": out, "opp": opp.get((p["id"], w))})
-        lineup, bench = best_lineup(slots, pool)
+        lineup, bench = week_lineup(board, w, slots, ctx)
         mu = _matchup(board, w)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
                       "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bench,
@@ -244,5 +271,5 @@ def future_block(board: dict) -> dict | None:
     return {"from_week": now, "weeks": weeks, "path": path,
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
-                     "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week), "
-                     "0 on a bye or a long absence.")}
+                     "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week, "
+                     "shown beside a player in doubt), 0 on a bye or a long absence.")}

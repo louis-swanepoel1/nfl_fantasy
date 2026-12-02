@@ -232,27 +232,59 @@ def _pfr_window(U: "Universe", gsis: str, window: list[dict], season: int) -> di
     return {"yac": yac / car if car else 0.0, "broken": brk / n, "drops": drp / n}
 
 
-def opp_allowed(d, scoring: dict, week: int, k: float = 3.0) -> dict:
-    """Fantasy points each defense allowed to each position over its last five
-    games, relative to the league average, shrunk toward 1 with k games of
-    average evidence. >1 = soft against that position (e.g. 1.15 = 15% more)."""
+ALLOWED_WINDOW = 5    # games behind "opponent allowed": each defence's last five (rule 1's window)
+ALLOWED_K = 3.0       # games of league-average evidence the ratio is shrunk with
+
+
+def allowed_recent(d, scoring: dict, week: int, with_kdef: bool = False) -> tuple[dict, dict]:
+    """The one measure of a defence against a position (the model's input and the schedule view's
+    rank, scripts/sched_view.py): {(defence, pos): the fantasy points, in league scoring, it allowed
+    to the position in each of its last five games before `week`, newest first} and {pos: the
+    league's average game}. Point-in-time: only games with published stat lines count (d is cut at
+    its week), so a scheduled, unplayed game is not there.
+
+    with_kdef adds K and DEF on the same definition, for display only (no model reads them): the
+    kicker points a team allowed, and for "DEF" the points an OFFENCE gave up to the defences it
+    faced (the key is the offence). Both count every team game with published team stats, so a game
+    without a kicker's line counts 0."""
     from model import total_points
     per = defaultdict(lambda: defaultdict(float))   # (defense, pos) -> week -> points
     for r in d.pw:
         pos = r["position"]
         if pos in SKILL + ("QB",):
             per[(r["opponent_team"], pos)][int(r["week"])] += total_points(r, scoring, pos)
+    if with_kdef:
+        for (team, wk), row in d.team_rows.items():
+            g, sc = d.games.get((team, wk)), d.score.get((team, wk))
+            if not g:
+                continue
+            per[(g["opp"], "K")][wk] += 0.0
+            if sc is not None:
+                per[(g["opp"], "DEF")][wk] += kdef.defense_points(row, d.team_rows.get((g["opp"], wk)), sc[1], scoring)
+        for r in d.pw:
+            g = d.games.get((r["team"], int(r["week"]))) if r["position"] == "K" else None
+            if g:
+                per[(g["opp"], "K")][int(r["week"])] += kdef.kicker_points(r, scoring)
     league = defaultdict(list)
     for (dfn, pos), wk in per.items():
         league[pos].extend(wk.values())
     avg = {pos: statistics.mean(v) for pos, v in league.items() if v}
-    out = {}
-    for (dfn, pos), wk in per.items():
-        recent = [wk[w] for w in sorted(wk, reverse=True) if w < week][:5]
-        a = avg.get(pos)
-        if a:
-            out[(dfn, pos)] = (sum(recent) + k * a) / ((len(recent) + k) * a)
-    return out
+    recent = {key: [wk[w] for w in sorted(wk, reverse=True) if w < week][:ALLOWED_WINDOW] for key, wk in per.items()}
+    return recent, avg
+
+
+def allowed_ratio(recent: list, a: float, k: float = ALLOWED_K) -> float:
+    """Points allowed over those games relative to the league average game `a`, shrunk toward 1
+    with k games of average evidence. >1 = soft against that position (e.g. 1.15 = 15% more)."""
+    return (sum(recent) + k * a) / ((len(recent) + k) * a)
+
+
+def opp_allowed(d, scoring: dict, week: int, k: float = ALLOWED_K) -> dict:
+    """Fantasy points each defense allowed to each position over its last five
+    games, relative to the league average, shrunk toward 1 with k games of
+    average evidence. >1 = soft against that position (e.g. 1.15 = 15% more)."""
+    recent, avg = allowed_recent(d, scoring, week)
+    return {key: allowed_ratio(r, avg[key[1]], k) for key, r in recent.items() if avg.get(key[1])}
 
 
 def vacated(d, report: dict, week: int) -> dict:
