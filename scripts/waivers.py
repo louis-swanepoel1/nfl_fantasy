@@ -1022,17 +1022,32 @@ def keeper_loss(kc: dict | None, pid: str) -> float:
     return round(max(v - max(nxt, 0.0), 0.0), 1)
 
 
-def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0) -> float:
-    """What a one-week stream's drop costs me, in points: his priced rest of season after this week
-    (the card's weeks, Ctx.ros_live then the absence rule, or a spare's weeks over the kept one),
-    Weeks 15-17 at 1.5x as rule 8 ranks, plus the keeper value he takes with him (keeper_loss).
-    This week isn't counted: a stream's drop is a bench player who doesn't start this week."""
+def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0) -> float:
+    """What a one-week stream's drop costs the team, in points: in each week after this one, his priced
+    value (the card's weeks, Ctx.ros_live then the absence rule, or a spare's weeks over the kept one) over
+    `repl`, the best free agent still on waivers at his position whom I could add back next week (the pool
+    rule 8 names, stream_caps), floored at 0; Weeks 15-17 at 1.5x as rule 8 ranks; plus the keeper value he
+    takes with him (keeper_loss). This week isn't counted: a stream's drop doesn't start this week."""
     weekly = (ros or {}).get("weekly_over_kept") or (ros or {}).get("weekly") or {}
-    pts = sum((v or 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
-              for w, v in weekly.items() if int(w) > wk)
     if not weekly and ros and ros.get("value"):
-        pts = ros["value"] * sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
+        weekly = {w: ros["value"] for w in range(wk + 1, LAST_REG_WEEK + 1)}
+    pts = sum(max((v or 0.0) - repl, 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
+              for w, v in weekly.items() if int(w) > wk and v is not None)
     return round(pts + keeper, 1)
+
+
+def stream_drop_costs(drops: list[dict], caps: dict[str, float]) -> list[dict]:
+    """The stream drops with their cost against the best free agent at each one's position (drop_cost):
+    copies, so a drop's cost follows the pool left once the plan's own target is claimed. A spare K/DEF's
+    weeks are already over the kept one (spare_kdef), so nothing more comes off them. Drops without
+    their weeks (cost_weeks) keep the cost they carry."""
+    out = []
+    for d in drops:
+        if "cost_weeks" in d:
+            repl = 0.0 if d.get("spare") else caps.get(d["pos"], 0.0)
+            d = {**d, "cost": drop_cost({"weekly": d["cost_weeks"]}, -1, d.get("keeper_loss", 0.0), repl)}
+        out.append(d)
+    return out
 
 
 def keeper_points(kc: dict | None, inp, pid: str, pos: str, sp: dict) -> float:
@@ -1305,8 +1320,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       else f"only {best_gain:+.1f} this week over yours")
         elif not stream_drop and eligible:
             d0 = eligible[0]
-            reason = (f"no bench player to drop ({d0['name']}, the cheapest, is worth {d0.get('cost', 0.0):.0f} "
-                      f"points rest of season; the stream gains {best_gain:+.1f})")
+            reason = (f"no bench player to drop ({d0['name']}, the cheapest, costs {d0.get('cost', 0.0):.0f} points "
+                      f"over the best free agent rest of season; the stream gains {best_gain:+.1f})")
         elif not stream_drop:
             reason = "no bench player to drop"
         if reason:
@@ -1494,7 +1509,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
 
     def kdef_moves(taken: set, claimed: set, spent: float) -> dict:
         caps = stream_caps(out.get("_fa_pool") or [], out, claimed)
-        stream_drops = [d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]]
+        stream_drops = stream_drop_costs([d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]],
+                                         caps)
         res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken), "stream_off": {}}
         for pos, key in (("DEF", "defense"), ("K", "kicker")):
             kd = out.get(key) or {}
@@ -2288,7 +2304,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # What each drop costs a one-week stream (drop_cost: rest of season after this week + keeper value).
     ros_by_id = {p["id"]: p["ros"] for p in drops}
     for d in drop_all:
-        d["cost"] = drop_cost(ros_by_id.get(d["player_id"]), wk, keeper_loss(kc, d["player_id"]))
+        r_ = ros_by_id.get(d["player_id"]) or {}
+        d["keeper_loss"] = keeper_loss(kc, d["player_id"])
+        d["spare"] = bool(r_.get("weekly_over_kept"))
+        d["cost_weeks"] = ({int(w): v for w, v in (r_.get("weekly_over_kept") or r_.get("weekly") or {}).items()
+                            if int(w) > wk}
+                           or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
+        d["cost"] = drop_cost(r_, wk, d["keeper_loss"])   # before the pool (build_plan: stream_drop_costs)
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
