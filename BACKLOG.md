@@ -1,6 +1,33 @@
 # Backlog (owner's requests, in order received)
 
-Work through these in order. Tick an item off only when it's merged. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
+Work from the ranked plan below, top first. Tick an item off only when it's merged.
+
+## Execution plan (ranked; owner, 2 Dec 2026)
+Owner: "The backlog execution plan should be ranked according to time dependency, like development time and model improvement likelihood. If UI changes are requested and can be implemented quite simply, they top the backlog. Remember this." Also: "We are still hitting the limit. Do one agent at a time. Stay as chief of staff agent. You keep the plan on track." (Both now in `CLAUDE.md`.)
+
+**How it is ranked:** 1. simple page changes the owner asked for; 2. work already built that only needs its review or fix; 3. the rest by chance of helping against development time (S = hours, M = about a day, L = several days). A dated need (this week's games, playoff Weeks 15–17) moves an item up. One agent at a time: build, review, fix, then the next row. Detail for each row is in the section named.
+
+| # | Item | Kind | Time | Chance it helps | State |
+|---|---|---|---|---|---|
+| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Built, reviewed, fixed; pull request open, 2 Dec |
+| 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Built and reviewed; 2 blocking fixes |
+| 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Built and reviewed; 6 blocking fixes |
+| 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | Queued |
+| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards") | Page | S–M | Certain | Queued |
+| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
+| 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
+| 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
+| 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
+| 9 | Ranges from role stability; fix the 10–90% coverage (67% against 80% on the ledger) (§3, I4) | Model research | S–M | Medium–high on coverage | Queued |
+| 10 | Monotone median offsets | Calibration | M left | Medium | Build interrupted (`wf_5e4edaf1-c68-3`) |
+| 11 | Matchup odds: every team's doubtful starter is replaced by that team's best bench player when he sits (today only auto-sub pairs are) | Odds | M | Medium–high on calibration of team totals | Queued (review finding) |
+| 12 | Own-built indicators, second batch (§3, I5–I12) | Model research | M each | Low–medium each | Queued |
+| 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | Built, needs review (`wf_5e4edaf1-c68-2`) |
+| 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
+| 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
+| 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
+
+Order between 2 and 3: they need each other's files, so they are merged first and fixed in turn on one tree, then go up as one pull request after row 1. Each UI change also needs the page smoke test (`tests/test_page.py`) updated.
 
 ## 1. UI/UX redo (owner, 27 Nov 2026)
 The owner's message, verbatim:
@@ -59,6 +86,30 @@ Broken into tasks:
   - [ ] **This week's chance.** The page still counts him as Out this week (0) until the report rules, while about 1 in 3 with a new concussion play. As a probability the fitted chance is far better (Brier 0.246 against 0.463); as a points forecast 0 wins while the chance is under a half. Our rule is value = chance × value if he plays, so the chance should be the calibrated one. Next job.
   - [ ] Other injuries: 46% play the next game but the page says 0% then the Out curve; the family lost on points because returners score under their level. Retest with the healthy-delivery factor.
   - [ ] Refit on Sleeper's own Monday statuses once the ledger has a season of them.
+  - [ ] **Waiver targets count the auto-sub (owner, 1 Dec: "When a player is projected higher than a starter of mine, he should be a waiver target, right? Otherwise, if he would replace the auto-sub, still a waiver target. We want the most points. Your reasoning seems faulty").** He is right: I said Allgeier "wouldn't start" once Etienne covers Smith and to treat the claim with caution. The right test is the lineup's expected points with the auto-subs planned again as if the free agent were on the bench: Allgeier (9.3) is a better sub than Etienne (8.0), worth about 0.35 × 1.3 = 0.5 points this week, on top of his rest-of-season gain over the drop. Next job after the auto-sub slot pricing lands: lineup importance re-plans the auto-subs with the candidate; the reason text says which way he helps ("better auto-sub for Smith than Etienne").
+  - [ ] **NEXT, POINT TWO: concise page text, and QB changes that aren't changes (owner, 1 Dec, two screenshots: "For the auto-sub. Dude. Seasoned nfl fantasy managers. Concise with maybe some data to back it up, not a article. QB changes showing a change from and to the same player? Fix it. Put this as point two in what will be worked on next").**
+    - [ ] The Auto-subs card ran to six lines ("Set Travis Etienne Jr. (8.0) as DeVonta Smith's auto-sub. If Smith is inactive, Sleeper puts Etienne in for you. Set it in the Sleeper mobile app before... Etienne plays first, so the pair locks at his kickoff, before Smith's inactives are out...; if Smith sits, Etienne's points count."). Readers are seasoned managers: one line of action plus the numbers that back it, e.g. "Auto-sub: Etienne (8.0). Smith 65% to play, 13.3 if active. Set by Sun 20:00." No explaining how Sleeper works. The rule is general: every card and suggestion on the page gets the same treatment (decision, then the data; nothing a manager already knows), with a length check in the page test so it can't creep back.
+    - [ ] QB changes listed "LAC: DJ Uiagalelei → DJ Uiagalelei" and "SF: Mac Jones → Mac Jones". A team whose expected starter is the same man as its last game's starter is not a change. Fix the rule in `scripts/qb_changes.py` for every team (if the point is that he is new this season, show who he replaced, e.g. the regular starter → him, with how many starts he has made), and add a test that no entry ever has the same player on both sides.
+    - Diagnosis (2 Dec, from the saved board): both rows are "check news" rows, not changes. Sleeper's depth chart still lists the regular starter first (Herbert, Purdy) while we expect the man who started last game. Three faults, all general: (a) the page prints `old → new` for every row, whatever its kind (`index.html`, the `qb_changes` block); (b) `qb_changes.rows` builds the reason from `prev_starter`, so "DJ Uiagalelei ruled out (injury report)" names the wrong man: the report ruled out the regular starter, whom `qb_context` skipped and does not pass on; (c) a Sleeper QB1 who is himself ruled out (`scripts/status.py`) is not a disagreement and should raise no row. Fix: `qb_context` returns who was skipped and why; a row is a change only when new ≠ last game's starter; a same-starter row appears only when Sleeper's QB1 is available, and then reads "LAC: Sleeper lists Herbert first; we expect Uiagalelei (2nd start)". Tests on synthetic teams: no row with the same man on both sides, the reason names the skipped QB, no row when Sleeper's QB1 is ruled out.
+    - Order of work (owner): 1. waiver targets count the auto-sub; 2. this; 3. the delivery factor; then the paused learning-loop, CI, calibration and test-gap jobs.
+  - **Working rule from now (owner, 1 Dec):** fewer agents at once; finish a task, put its pull request up, and start the next on top without waiting for the merge.
+  - **FIRST ON RESUME: the Strange fix must not be a one-case fix (owner, 1 Dec: "Ensure the Strange fix is not tunnel view fixed. We spoke about this, the examples I give should be used to fix underlying issues and not zone in on a singular player necessarily").** What is merged is general code but narrow in effect: the "hurt in the game just played" curve is served for concussions only (`returns.HURT_SERVED`), a split chosen after looking at the results, and this week still counts every such player as Out. The underlying issues, for every player and every injury:
+    - [ ] A status left over from the game he was hurt in is read as a ruling. Across all injuries 46% play the next game; the page says 0%, then the Out curve. Serve the fitted state for every injury, this week's chance included (the paused job `worktree-wf_a9e7f210-42d-2` does this week for concussions only: widen it before it merges).
+    - [ ] Why the all-injury curve lost on points: every later week counts in full, while players deliver 91% of their level next week falling to 78% (returners less). That is the real gap, for healthy players too. Fit the delivery factor in the rest-of-season path (`Ctx.ros_live`), then retest the curve for all injuries; expect the concussion-only split to go.
+    - [ ] The chance of playing is a probability: grade it on calibration everywhere, not as a points forecast (the reason "0 this week" survived).
+    - [ ] Acceptance: no constant, list or test that is true only for concussions or only for a tight end; the before/after table covers every rostered player in the state on all 12 boards, not one name.
+  - **SAVE POINT, 1 Dec evening (owner: "Usage limit. Save everything and stop. Also, use fable 5.2 as I selected even in subagents when we continue").** Six jobs were stopped mid-run. Their work is committed and kept reachable from this branch by history-only merges (`git log --merges`: the second parent of each "Save point" commit is the job's branch tip); the files on this branch are exactly main plus this backlog. To resume: recreate each job's branch from its tip, restart this branch from main, and finish each job as its own pull request. Agents run on the model the owner selected for the session, with no per-agent override.
+    - [ ] `worktree-wf_a9e7f210-42d-1`, the auto-sub priced into a starter's slot: built and reviewed (3 blocking findings, in the session's saved review); the fix pass was running.
+    - [ ] `worktree-wf_a9e7f210-42d-2`, this week's measured chance for a player hurt in the game just played: built; its review was running.
+    - [ ] `worktree-wf_5e4edaf1-c68-1`, challengers on our own model: built; its review was running.
+    - [ ] `worktree-wf_5e4edaf1-c68-2`, CI (numpy job, daylight-time crons, live tests off the deploy path, `ci_gate`): built; its review was running. Do not merge unreviewed: it changes the workflow that builds and deploys the board.
+    - [ ] `worktree-wf_5e4edaf1-c68-3`, monotone median offsets: build interrupted (last commit is a work-in-progress checkpoint).
+    - [ ] `worktree-wf_5e4edaf1-c68-4`, test gaps: build interrupted (work-in-progress checkpoint).
+  - **Phases 3 to 6 (owner, 1 Dec: "Continue with the phases in parallel").** Run in waves of jobs whose files don't overlap, each built, independently reviewed and fixed.
+    - **Wave 1, running:** 3b the champion/challenger loop on our own model (`challengers.py`); 3d + 5b CI: a numpy job so the leakage tests stop skipping, daylight-time team-news crons, live tests off the deploy path, `ci_gate` counting only real builds; 4d monotone median offsets (`own_model.py`, research, adopted only by the rule); 6c the test gaps (rules 1 to 3, matrix rows point-in-time, trades, defence scoring and the fetch layer, waiver decisions).
+    - **Also running (follow-ups to today's fixes):** the auto-sub priced into a starter's slot (lineup, waiver reasons, matchup odds); this week's measured chance for a player hurt in the game just played.
+    - **Wave 2, after those land** (they share files with the jobs above): 3a the `matrix.live_model(pos)` resolver and the page's model copy; 3c the wrap's scorecard on our own model; 4a freeze 2026 for adoption and re-score the switch verdicts; 4b QB-downgrade and return parameters fitted inside the evaluations; 4c train/serve skew; 5a season rollover; 5c silent fallbacks become warnings; 5d play-by-play fetched once; the stale-board alert (INF-4); the second wave of round B (waivers, trades, returns on the shared modules; league odds on the return curve).
+    - **Wave 3:** 4e `trades_fit` out of sample; 6a research scripts to `scripts/research/` and dead code; 6b split `build_board` and the small decision fixes; 6d payload and build time; 6e docs agree with the code.
   - **Phase 2 pull request: louis-swanepoel1/nfl_fantasy#38** (opened 1 Dec; CI green on the first head). All four agent jobs merged and reviewed: return timelines (two reviews), round B board, views and model-inputs groups, plus an integration review of the whole branch.
     - [ ] Last job before merge (running): one absence rule on every card, any position, and Future lineups and Coming weeks read it (integration review: a ruled-out QB was full value on his card and in Future lineups while Trades marked him down; Future and Coming disagreed on a player ruled out after he played).
   - **Round B, second wave (after the pull request merges):**
@@ -189,7 +240,46 @@ Broken into tasks:
 | 2026-11-30 | rb_esh | RB +0.23% (+2.1) | RB +0.29% (+0.9) | RB +0.36% (+2.3) | weeks 10; events z: qb_change 0.6 teammate_out 0.63 returner 1.28 new_team -0.92; late over -0.69 under -1.55 | passes; in rb_backfield (the pair is adopted) |
 | 2026-11-30 | rb_snap_jump | RB +0.22% (+1.7) | RB +0.33% (+0.9) | RB +0.35% (+1.9) | weeks 10; events z: qb_change 1.49 teammate_out 0.74 returner -0.06 new_team -1.33; late over -0.16 under 1.33 | passes; in rb_backfield (the pair is adopted) |
 
+### Where the tokens go (owner, 2 Dec 2026)
+Owner: "Tokens are being consumed at a ridiculously rate. The thoroughness I do really enjoy, but can we do this more efficiently? What is costing us the most?"
+
+Measured from the agents' own usage records (23 agents, 30 Nov to 2 Dec):
+
+| Job | Agents | Tool calls | Re-read tokens | Written tokens |
+|---|---|---|---|---|
+| QB changes + card words (a page change) | build, takeover, review, fix | 557 | 145M | 0.87M |
+| Hurt in the game just played | build, 2 reviews, fix | 463 | 135M | 0.65M |
+| Auto-sub slot pricing | 2 builds, 3 reviews, 2 fixes | 788 | 158M | 0.89M |
+
+- **The cost is re-reading.** Each tool call re-reads the agent's whole conversation (250,000 to 380,000 tokens a call for the long agents). A 240-call build cost 91M; a 22-call fix cost 2.5M. Halving an agent's length cuts its cost by well over half.
+- **What fills the calls:** each agent writes its own test harness, builds all 12 boards twice, runs 30 to 40 mutation checks and fuzzes tens of thousands of rosters, then the reviewer and the fixer each learn the same files again from nothing. The fix round also closed minor findings.
+- **Small costs:** `CLAUDE.md` (about 12,000 tokens) is 4% of a long agent's call. Not worth cutting rules for.
+- **Adopted (CLAUDE.md, Save tokens):** call budgets (60 build, 40 review, 30 fix), one mechanism per agent, fix round for blocking findings only, shared check tools in `scripts/dev/`, checks sized to the change.
+- **Decided (owner, 2 Dec 2026: "Review page-only changes yourself, keep reviewers for the rest"):** a words-only or page-only change is reviewed by the chief of staff (the whole diff, and the before/after text of all 12 boards). An independent review agent stays for decision logic and model changes.
+
 ## 3. Research queue (run weekly)
+- [ ] **Own-built indicators (owner, 2 Dec 2026, with a chart of WR route participation against targets per route: "we've been making use of all the general stats/derivations, but need to add our own or even replace general ones with those we create. Make list of indicators we can test").** Each is built from free, dated raw data, tested rolling origin 2021–26 as an addition and as a replacement for the general stat it refines, with the event subsets and the player-season view. Ranked by development time and chance.
+  - **What the chart says.** Among 66 WRs, route participation and targets per route are almost unrelated (r −0.13). Target share is their product, so one blended share mixes a role (how often he is out there, which moves at once with a depth-chart change) with earning (how often he is thrown to when he is, which moves slowly).
+  - **Already tested, so the bar is known** (`reports/research_2026_11_29.md` §3, `scripts/route_share.py`): route share and targets per route from nflverse participation, as two extra inputs on 2021–25: WR +0.19% before the expert ranks (z 1.8), +0.05% on top; RB and TE nothing. Not tested: using them in place of the target share, with separate recency for each; role-change rows; an estimate that works in 2026 (participation for 2026 isn't published).
+  - Don't repeat (dropped, with evidence): Next Gen Stats separation, air-yard share, YAC and rush yards over expected; RB goal-line and red-zone shares, pass-down role, third-down share; defensive rates by position (207 tests); efficiency in the prospect model.
+
+  | ID | Indicator | Built from | Replaces or adds | Time | Chance | Test |
+  |---|---|---|---|---|---|---|
+  | I1 | **Estimated routes and route share.** Snaps × team dropbacks × his routes-per-pass-snap rate (a player trait learned from 2021–25 participation; role prior for rookies) | Snap counts, play by play, participation 2021–25 | Enabler: route share for 2026 | S–M | Needed by I2–I7 | Estimate against real routes 2021–25 by position (target r ≥ 0.95 at WR; TE and RB are the hard ones) |
+  | I2 | **Route-share jump:** last game minus the three before | I1 | Adds; the WR/TE twin of the RB snap jump we adopted | S | Medium | Sound path, WR and TE; rows with a teammate out |
+  | I3 | **Routes × targets per route in place of the blended target share** (rule 1): project routes on a short memory and targets per route on a long one | I1, targets | Replaces the 75/25 target-share blend | M | Medium pooled; higher on teammate-out, returner and new-team rows | Against today's expected targets on identical rows; then inside our model |
+  | I4 | **Role stability → range width:** spread of his route or snap share over the last 4 sets the floor and ceiling | Snaps, I1 | Replaces one range shape per position | S–M | Medium–high on coverage (ledger: 67% inside 10–90%, target 80%) | Coverage and pinball loss, not MAE |
+  | I5 | **Vacated routes:** when a teammate is out his routes go down the depth chart and targets follow each man's targets per route | I1, depth charts, statuses | Replaces the share-based teammate-out bump | M | Medium on teammate-out rows | Targeted rows; Players to gamble on hit rate |
+  | I6 | **Earner without the role / role without earning** (the chart's corners): high targets per route on few routes; many routes, few targets | I1, targets | Adds a gamble trigger and a keeper input | S after I1 | Medium for gambles and keepers; low for the weekly median | Trigger hit rate; prospect model error |
+  | I7 | **Rookie ramp:** slope of a rookie's route share by week | I1 | Adds to the prospect model and the gamble list | S after I1 | Medium for keepers | Prospect error, held-out seasons |
+  | I8 | **QB fit:** the QB's throw mix by depth and side × the receiver's target profile | Play by play (air yards, pass location) | Adds to the QB-change inputs | M | Medium on QB-change rows; small pooled | QB-change subset |
+  | I9 | **Our own expected points:** value of each target (air yards, field position, down) and carry (field position, down), and his points over that | Play by play | Replaces ffopportunity's `xfp` input | M–L | Low–medium; removes an outside dependency | In place of `xfp`, every position |
+  | I10 | **Script-conditional share:** his share when the team leads against when it trails × this game's spread | Play by play by score | Replaces rule 2's flag with a number | M | Low–medium (the RB pass-down relatives were dropped) | WR3, TE2, RB backups |
+  | I11 | **Catch rate over expected on his targets** (depth, down, distance) | Play by play | Replaces raw catch rate | S–M | Low–medium | WR, TE |
+  | I12 | **Expected TDs:** team implied points × his share of inside-10 chances, against TDs scored | Play by play, lines | Adds a TD-regression input | S–M | Low–medium | Over- and under-performers in the player-season view |
+  | I13 | **Spike-week index:** target depth × targets per route × implied total → chance of a 20+ game | I1, play by play | Adds a ceiling for underdog weeks | S–M | Medium for the range's top; no MAE claim | Brier on 20+ games |
+  | I14 | **Line health for the run game:** starters missing on the offensive line × carries | Depth charts, statuses | Adds (already used for DEF) | M | Low–medium | RB yards per carry, RB points |
+
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] **Healthy players don't deliver every later week either.** A healthy player delivers 91% of his level next week, falling to 78% by week +5 (missed games, lost roles), but every later week counts in full. That is why "half" beats the return curve on raw points (−2.5%, z −1.0) while losing badly on calibration. The general fix is a delivery factor in `Ctx.ros` for everyone; test rolling origin on weeks +2 to +5.
   - [ ] **Hurt in the game just played.** A Sleeper "Out" left over on Monday is read as out for the next game (0%, then the curve). In 340 past cases 21% played the next game. Fit it as its own state from `left_injured`, so the number doesn't flip when stats publish, and so a QB (24% on the fallback) and a receiver (0%) are read the same way.
@@ -283,6 +373,24 @@ Broken into tasks:
     - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
+
+### Page faults seen on other teams' boards (review of the QB-changes and Auto-subs job, 2 Dec 2026)
+Found by the independent reviewer on the 12 cache-built boards; all are on main already and none is on the owner's board. They go with row 4 of the plan.
+- **A lineup line that ends in "and".** Teams 5 and 6: "Start Downs at FLEX and Samuel at FLEX; bench Gordon, Watson and". The list of benched players loses its last name. Fix in the line builder (`suggestions.week_lineup`), with a synthetic test of three or more benched players.
+- **Your lineup starts below the first screen when a board has three suggestions.** Teams 5, 6 and 8: "#compare starts 507px down" (519px for team 8) when their board is served as `data/board.json`. CI only smoke-tests the owner's board. Fix: run the smoke test's first-screen check on every built board, and make the suggestions fold so the lineup stays on the first screen.
+- **QB-changes rows sit 17px from the left; the card's header sits at 33px.** Align them.
+- **A manual late-swap suggestion's why is a line of times** ("Smith kicks off Sun 20:00 SAST; inactives ~Sun 18:30, then Etienne (Sun 23:25) at FLEX"), with no chance of playing or value. `tests/test_switch_board.py` fixes its opening words; change both together. This league uses auto-subs, so it shows only for starters beyond the allowance.
+- **Three copies of the last-name helper** (`qb_changes.short`, `model._last`, `suggestions.short`), and all turn "Amon-Ra St. Brown" into "Brown". `suggestions.short_names` is now the one place for a roster's names; move the other callers to it (CLAUDE.md, one method per quantity).
+
+### The expected starter when the depth charts disagree behind an injured QB1 (builder and reviewer, 2 Dec 2026)
+- **Seen on:** Arizona, Week 13. Beck is Out. We expect Kedon Slovis, the next man on the nflverse depth chart. Sleeper's chart has Josh Johnson second: he started the last game and is healthy; Slovis is fourth there.
+- **Today:** `qb_context.expected_starter` follows the nflverse chart. The QB-changes row now adds "Sleeper lists Johnson next", so the page says the sources differ, but the receivers' projections (QB volume, catch rate, the QB-downgrade layer) follow Slovis.
+- **Test:** on every 2020–26 team-week where the QB1 is ruled out and the last game's starter is healthy and is not the chart's next man, who started? Compare three rules on the right-starter rate, then on receiver error for those weeks: the chart's next man (today), the last game's healthy starter, and Sleeper's first healthy QB (live only; the ledger has recorded Sleeper's chart since 1 Dec). General rule for every team; Arizona only checks the live result.
+
+### "Backup QB again" has no line on This week (owner's call, 2 Dec 2026)
+- The QB-changes card used to carry rows for the Chargers and the 49ers ("Your players: Ladd McConkey", "De'Zhaun Stribling") only because Sleeper's chart still listed the injured starter first. Those rows were not changes (the same backup started last week) and are gone.
+- **Today:** nothing on This week says a receiver of mine plays with a backup QB for a second or later week. His projection already counts it (rule 1).
+- **If wanted:** a small standing note on the player's row ("backup QB: Uiagalelei, 2nd start"), from `qb_context`, for every team. Display only.
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).

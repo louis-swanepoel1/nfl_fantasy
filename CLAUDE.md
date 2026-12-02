@@ -69,6 +69,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
     - No weight until tested. The first useful test is about 24 recorded weeks out, at the end of 2027: the RB-backup gap (2.8%) at 2 SE.
     - Wired: `news_text.live` runs in `features.live_signals` (its own try/except) and `write_signals` keeps `news_text`.
   - **DEF vs a new starter:** a career backup or late pick (under 16 starts, pick 101+ or undrafted) making his first start for the opponent adds about +1.8 DEF points (`def_nq_late`, own_model DEF input; ex post +1.9, INTs z 3.1). High picks and veterans add nothing.
+- **Our own indicators (owner, 2 Dec 2026: "we've been making use of all the general stats/derivations, but need to add our own or even replace general ones with those we create").** General stats (target share, snap share, published advanced stats) are a starting point. We build indicators from raw data (play by play, snaps, depth charts, lines) and test each as an addition and as a replacement for the general stat it refines. The list, ranked, is `BACKLOG.md` §3 "Own-built indicators"; adoption follows the usual rules.
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.
@@ -97,7 +98,10 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - Matchup only nudges, using the opponent's last 5 games, capped at ±10%.
    - Team volume and catch rate follow the expected starting QB's own career starts.
    - **QB news moves his receivers on the next build.** The expected starter (`qb_context`) skips a QB ruled out by the nflverse report or by Sleeper's current status, whichever is more serious (Sleeper is first with news and inactives). Everything built on it follows: own_model's QB volume and catch rate, the QB-downgrade layer, the QB's chance of playing, "held, don't drop" and the new-QB sign.
-   - **League-wide QB-change alert** (`board.qb_changes`, `scripts/qb_changes.py`): every team whose expected starter isn't its last game's starter, with old → new, the source, my affected players and the free agents on that team. A Sleeper depth chart whose QB1 differs from ours says "check news".
+   - **League-wide QB-change alert** (`board.qb_changes`, `scripts/qb_changes.py`): two kinds of row, never the same man on both sides (owner, 1 Dec 2026: "QB changes showing a change from and to the same player? Fix it").
+     - A **change** (the expected starter isn't the last game's starter) reads old → new, then why and the new man's starts in the last six, with my affected players and that team's free agents. A QB is named as out only when he is listed Out or Doubtful (the report or Sleeper; `qb_context`'s `skipped` and listed view); otherwise the reason is "depth chart". When Sleeper's first healthy QB is someone else, the row adds "Sleeper lists X next".
+     - A **check** (same starter, but Sleeper's depth chart lists another QB first who isn't ruled out) reads "Sleeper lists X first; we expect Y (2 starts in last 6)", with no arrow.
+     - A Sleeper QB1 who is ruled out raises no row.
 2. **Game script.** Pass attempts come from the spread and total. Flag a third WR or second TE on a team favoured by 7+.
 3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
    - It counts fully when that teammate is out again this week (RB, WR).
@@ -108,13 +112,15 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - **Where the league has Sleeper's AutoSubs** (`settings.max_subs` > 0, read live; this league 2 a week), each starter in doubt whose game is still to come gets an auto-sub, not a manual swap (`model._auto_subs`). A listing we don't know counts as in doubt.
    - A sub is a bench player expected to play who fits the starter's slot. The starter may trade slots with another starter to reach a better sub (a receiver to FLEX, so a back can cover him); the lineup's players and total stay the same, and Your lineup shows the move.
    - Subs are chosen together: most starters covered, then the most valuable starters (their value if they play), then sound subs, then sub points, then fewest moves. One sub covers one starter. A sub in doubt is used only when no sound one fits, and the text says so.
-   - A sub may play before the starter in this league (owner, 1 Dec: "We do let a sub who plays earlier cover a later starter if set as auto sub prior to their kickoff"; `sub_start_time_eligibility`, read in `model.sub_must_not_play_first`). The pair locks at the earlier kickoff, which is the deadline on the card (the slot-trade partner's kickoff counts too). Set in the Sleeper mobile app.
+   - A sub may play before the starter in this league (owner, 1 Dec: "We do let a sub who plays earlier cover a later starter if set as auto sub prior to their kickoff"; `sub_start_time_eligibility`, read in `model.sub_must_not_play_first`). The pair locks at the earlier kickoff, which is the deadline on the card (the slot-trade partner's kickoff counts too).
    - Once the sub has kicked off and the starter hasn't, the pair is locked in: the card says so and never offers a manual swap. A starter nobody on the bench can cover is told so plainly. The close call for a starter and his own auto-sub is dropped.
+   - **The words** (owner, 1 Dec: "Concise with maybe some data to back it up, not a article"): the action, then the numbers, e.g. "Auto-sub: Etienne (8.0), set by Sun 20:00. Smith 72% to play, 12.1 if active." At most 2 sentences and 140 characters on every variant and its suggestion (`model.SAY_MAX`, `model._say`); with long names the last numbers give way, never the action. Names are last names, with the first name when two players on the roster share one (`suggestions.short_names`, the one place). Nothing explains Sleeper.
    - **Leagues without auto-subs, and starters beyond the allowance,** keep the manual plan: his kickoff against the first lock and a later-game replacement, planned within locks (a locked player never moves), latest kickoff first. Each adopted swap fixes its player and reserves its backup; no backup is named twice and a questionable player is never a backup. A rearrangement is adopted only when it costs 1 projected point or less (each swap). A player who already starts is never named as the backup unless that swap is adopted (`model._swap_plan`, `starter_hold`).
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Show when each source was refreshed and link each player's news.
 8. **Waivers.**
    - Rank by rest-of-season points over the player I'd drop, with Weeks 15–17 counting 1.5×.
+   - **A free agent is a target when adding him raises my lineup's expected points** (owner, 1 Dec 2026: "When a player is projected higher than a starter of mine, he should be a waiver target, right? Otherwise, if he would replace the auto-sub, still a waiver target. We want the most points"). Count both ways he can help this week, with the auto-subs planned again as if he were on my bench: he beats a starter's slot outright, or he is a better auto-sub than the one set (gain = the chance the starter sits × his points over the current sub's). Later weeks count as before.
    - Pair every add with a drop.
    - A second K or DEF is a spare. It's worth only what it adds over the kept one each week, so it can be dropped for a player.
    - **K/DEF streams** only when the claim lands before his game kicks off (`waivers.helps_this_week`) and my slot isn't locked. A K/DEF who can't play for me this week is a switch valued from the first week he can, against mine over the same weeks, and claimed at the first run after my K/DEF's game. My K/DEF and free agents are valued the same way (`waivers.kdef_ros_live`).
@@ -172,6 +178,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Decision first:**
   - Each view leads with its decision; details open in place.
   - **Suggestions** (`board.suggestions`) sit under each view's hero: at most 3 a view, the why one tap away.
+  - **Written for seasoned fantasy managers (owner, 1 Dec 2026: "Concise with maybe some data to back it up, not a article").** Each card and suggestion is the decision in one line, then the numbers behind it. Never explain how Sleeper or fantasy football works.
   - Advice is direct and never contradicts itself. Lineup changes are one line, "Start Strange at TE and Etienne at FLEX; bench Warren and McConkey", never pairs across positions. A close swap folds into that line instead of a separate close call.
 - **How this works:**
   - It holds every explanation, the model card and the data refresh times.
@@ -215,6 +222,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a sideways scroll;
   - a control under 44px;
   - Sleeper numbers outside How this works;
+  - a QB-changes line with the same man on both sides of the arrow, or one that is neither a change nor a check;
+  - an Auto-subs / Late swap item over 2 sentences or 140 characters, or one that explains Sleeper;
   - the lineup comparison, the ranked adds or the trade search starting below the first screen;
   - the team picker flow (`teams.json` and two boards): the owner's board by default with no picker, `?team=`, Switch team, the remembered choice, the stale notice, a missing board's message and `?pick`.
 
@@ -257,9 +266,21 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Agents.** Larger work goes to specialist agents in their own worktrees (`.claude/worktrees/`, git-ignored). Each gets a written brief: task, data, deliverables, tests, what not to touch, report format.
   - **Small jobs, fresh agents (owner, 30 Nov 2026; always, unasked):** one well-scoped job per agent; split big work into phases (e.g. build side, then page) and start a new agent for each phase instead of extending one. Follow what's known to give Claude its best coding results: a clear goal and acceptance tests up front, the relevant files named, explicit don't-touch lists so parallel agents never edit the same file, tests run before reporting, and the chief of staff reviewing and integrating every result.
   - Agents commit but never push. The chief of staff integrates and opens one PR per round.
-  - **Reviews stay; watch the usage (owner, 30 Nov 2026).** Every build job gets an independent reviewer. Independent jobs on separate files run two or three in parallel (owner, 1 Dec); jobs that build on each other run in turn, and a review never runs alongside its build. Each agent commits a checkpoint after every step, and pauses come between rounds rather than inside one. The owner says "pause" to stop a run; finished work is kept.
+  - **Keep working, few agents at a time (owner, 1 Dec 2026: "let's do less parallel work and keep on working instead of limiting... when a task is fully done, continue with the next even if I haven't merged. We can rebase if needed").** **One agent at a time** (owner, 2 Dec: "We are still hitting the limit. Do one agent at a time. Stay as chief of staff agent. You keep the plan on track"): build, then its review, then its fix, in turn. The chief of staff builds nothing itself: it briefs, checks each result, integrates, keeps `BACKLOG.md`'s ranked plan current and reports. When a task is reviewed, tested and its pull request is up, start the next one on top of it without waiting for the merge; rebase or merge main in when needed. Tell the owner what each pull request holds as it grows.
+  - **Reviews stay; watch the usage (owner, 30 Nov 2026).** Every build job that touches decision logic or the model gets an independent reviewer. **A page-only change (words, layout, display) is reviewed by the chief of staff** (owner, 2 Dec 2026: "Review page-only changes yourself, keep reviewers for the rest"): he reads the whole diff and the before/after text of all 12 boards, and checks the cases a roster can produce that the owner's doesn't (two players with one surname, long names, an unknown listing, no bench cover). Jobs run in turn, one agent at a time (owner, 2 Dec), and a review never runs alongside its build. Each agent commits a checkpoint after every step, and pauses come between rounds rather than inside one. The owner says "pause" to stop a run; finished work is kept.
+- **Backlog order (owner, 2 Dec 2026: "ranked according to time dependency, like development time and model improvement likelihood. If UI changes are requested and can be implemented quite simply, they top the backlog").** `BACKLOG.md` opens with one ranked execution plan, and work is taken from the top:
+  1. simple page changes the owner asked for;
+  2. work already built that only needs its review or fix;
+  3. everything else by chance of improving the model (or the decision) against development time: short and likely first. A dated need (this week's games, the playoff weeks) moves an item up.
+  - Each row carries its development time (S hours, M a day, L several days) and its chance of helping, with the evidence. Re-rank when an item lands, a result changes a chance, or the owner adds a request.
 - **Save tokens:**
   - New ideas go into `BACKLOG.md` §3, the research queue, which one agent runs weekly (Tuesday, after the games).
-  - Use cheaper models for wiring, tests and PR chores.
+  - Agents run on the model the owner selected for the session, with no per-agent override (owner, 1 Dec 2026; this replaces "cheaper models for wiring, tests and PR chores").
   - Read result tables, not logs.
   - Use a saved board instead of a fresh live build when a check allows it.
+  - **Where the tokens go (owner, 2 Dec 2026: "can we do this more efficiently? What is costing us the most?"; measured on 23 agents, `BACKLOG.md` §2).** Every tool call re-reads the agent's whole conversation, so cost grows with calls × conversation length: a 240-call agent cost 91M re-read tokens, a 22-call one 2.5M.
+    - **A call budget in every brief:** about 60 tool calls for a build, 40 for a review, 30 for a fix. An agent that runs out commits and reports what is left; the next agent is fresh.
+    - **Smaller jobs:** one mechanism per agent. A job that needs more than its budget is two jobs.
+    - **The fix round closes blocking findings only.** Minor findings go to `BACKLOG.md`.
+    - **Shared check tools, not a new harness per agent** (`scripts/dev/`, to be built once: 12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked). Commands print a table or the last lines, never a log.
+    - **Checks sized to the change:** a words-only or page-only change needs the gate, the page test and the before/after text of the boards; fuzzing and mutation runs are for decision logic and model changes.
