@@ -816,6 +816,18 @@ class Words(unittest.TestCase):
                                     "No later bench cover if you start him.")
         within_cap(self, e["text"])
 
+    def test_a_long_name_bench_close_call_keeps_the_swap(self):
+        # With two long names the comparison with the weakest starter gives way, never the man to swap in.
+        names = {**REAL, "bWR": "Marquez Valdes-Scantling", "Etienne": "Jaxon Smith-Njigba"}
+        over = dict(Smith={"injury": {"status": None}},
+                    bWR={"injury": {"status": "Questionable"}, "exp_pts": 8.0, "healthy_pts": 12.0, "_ko": SUN})
+        for entries in (self.manual(*named(names, **over)), plan(*named(names, **over))[1]):
+            e = next(e for e in entries if e["player_id"] == "bWR")
+            self.assertEqual((e["in_suggested_lineup"], e["backup"]["name"]), (False, "Jaxon Smith-Njigba"))
+            self.assertEqual(e["text"], "Close call: Valdes-Scantling 12.0 if active. "
+                                        "If started at FLEX, swap in Smith-Njigba (9.6, Sun 23:25) if he sits.")
+            within_cap(self, e["text"])
+
     # ---- every variant, long names too -----------------------------------------------------------
     def rosters(self, names):
         q = {"injury": {"status": "Questionable"}}
