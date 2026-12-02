@@ -1932,8 +1932,9 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             if is_starter:
                 entry["text"] = _say(f"Start {qs} at {sl}", f"if he sits, {swap}", hold, _odds(q))
             else:
-                entry["text"] = _say(f"Close call: {qs} {q_val:.1f} if active vs {weakest:.1f} for your weakest starter",
-                                     f"if you start him at {sl}, {swap} if he sits", hold)
+                call = f"Close call: {qs} {q_val:.1f} if active"
+                entry["text"] = _say([f"{call} vs {weakest:.1f} for your weakest starter", call],
+                                     f"if started at {sl}, {swap} if he sits", extra=hold)
         else:
             # Later players who are already held as another plan's backup.
             held = [p for p in players if p["id"] != q["id"] and p["id"] in holder and p["_ko"]
@@ -2021,19 +2022,23 @@ def _odds(q: dict, named: bool = True) -> str:
     return _Named(f"{_last(q['name'])} {text}") if named else text
 
 
-def _say(lead, *data) -> str:
+def _say(lead, *data, extra: str | None = None) -> str:
     """One decision sentence, then one sentence of numbers ("; " between them), within SAY_MAX
-    characters. `lead` may list shorter forms: with long names the last numbers are dropped
-    first, then the longer lead."""
+    characters. `lead` may list shorter forms: with long names the longer lead gives way first,
+    then the last numbers. `extra` is one more number, added only when everything else fits."""
     leads = [lead] if isinstance(lead, str) else list(lead)
     data = [d for d in data if d]
     for n in range(len(data), -1, -1):
         rest = "; ".join(data[:n])
         if rest and not isinstance(data[0], _Named):
             rest = rest[0].upper() + rest[1:]
-        for ld in leads:
+        for i, ld in enumerate(leads):
             text = f"{ld}. {rest}." if rest else f"{ld}."
             if len(text) <= SAY_MAX:
+                if extra and i == 0 and n == len(data):          # nothing was given up: room for one more?
+                    more = f"{text[:-1]}; {extra}." if rest else f"{text} {extra[0].upper()}{extra[1:]}."
+                    if len(more) <= SAY_MAX:
+                        return more
                 return text
     return leads[-1][:SAY_MAX - 1].rstrip() + "."
 
@@ -2206,14 +2211,15 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         late = " from his kickoff on" if not_first and why is None else ""
         if bk:
             b = by_id[bk["player_id"]]
-            swap = f"late-swap {_last(b['name'])} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])})"
-            e["text"] = _say(f"{why}: {swap} for {qn} at {bk['slot']}" if why else
-                             f"No auto-sub fits {qn}{late}: {swap} at {bk['slot']}", _odds(q),
-                             f"that lineup costs {bk['cost_pts']:.1f}" if bk["cost_pts"] > 0.05 else None)
+            swap = f"ate-swap {_last(b['name'])} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])})"
+            e["text"] = _say([f"{why}: l{swap} for {qn} at {bk['slot']}" if why else
+                              f"No auto-sub fits {qn}{late}: l{swap} at {bk['slot']}", f"L{swap} for {qn} at {bk['slot']}"],
+                             _odds(q), extra=f"that lineup costs {bk['cost_pts']:.1f}" if bk["cost_pts"] > 0.05 else None)
         else:
-            e["text"] = _say(f"{why}: no bench cover for {qn}" if why else f"No bench sub fits {qn}{late}", _odds(q),
+            e["text"] = _say([f"{why}: no bench cover for {qn}", f"No bench cover for {qn}"] if why else
+                             f"No bench sub fits {qn}{late}", _odds(q),
                              "only a later free agent covers him" if e["player_id"] in full or len(subs) >= room
-                             else f"a free agent can be his auto-sub until {_when(q['_ko'])}")
+                             else f"auto-sub a free agent by {_when(q['_ko'])}")
 
     def base(q):
         return {

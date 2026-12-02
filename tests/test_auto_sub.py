@@ -161,7 +161,7 @@ class SlotChoice(unittest.TestCase):
         e = next(e for e in entries if e["player_id"] == "qb")
         self.assertEqual(e["kind"], "late_swap")
         self.assertEqual(e["auto_sub"], "none_eligible")
-        self.assertEqual(e["text"], "No bench sub fits qb. qb 20.0 if active; a free agent can be his auto-sub until Sun 20:00.")
+        self.assertEqual(e["text"], "No bench sub fits qb. qb 20.0 if active; auto-sub a free agent by Sun 20:00.")
 
     def test_te_takes_only_a_te_when_no_flex_te_can_trade_places(self):
         players, starters = owner_shape(te={"injury": {"status": "Questionable"}})
@@ -212,7 +212,7 @@ class Sharing(unittest.TestCase):
         self.assertEqual([e["sub"]["player_id"] for e in auto(entries)], ["bWR"])
         other = next(e for e in entries if e["player_id"] == "wr2")
         self.assertEqual(other["text"], "bWR covers Smith: no bench cover for wr2. wr2 13.0 if active; "
-                                        "a free agent can be his auto-sub until Sun 20:00.")
+                                        "auto-sub a free agent by Sun 20:00.")
 
     def test_more_in_doubt_than_max_subs(self):
         players, starters = owner_shape(wr2={"injury": {"status": "Questionable"}})
@@ -380,7 +380,7 @@ class LockedIn(unittest.TestCase):
         w = next(e for e in entries if e["player_id"] == "wr2")
         self.assertEqual((w["kind"], w["auto_sub"]), ("late_swap", "none_eligible"))
         # No bench cover: said plainly, never "McConkey plays later but already starts".
-        self.assertEqual(w["text"], "No bench sub fits wr2. wr2 13.0 if active; a free agent can be his auto-sub until "
+        self.assertEqual(w["text"], "No bench sub fits wr2. wr2 13.0 if active; auto-sub a free agent by "
                          f"{model._when(LATE)}.")
         self.assertIsNone(w["later_starter"])
         # Out of auto-subs: no promise of one.
@@ -660,7 +660,7 @@ class Words(unittest.TestCase):
         players = [p for p in players if p["id"] not in ("Etienne", "bWR", "bTE")]
         _, entries, _ = plan(players, starters)
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "No bench sub fits Smith. Smith 72% to play, 14.0 if active; a free agent can be his auto-sub until Sun 20:00.")
+        self.assertEqual(t, "No bench sub fits Smith. Smith 72% to play, 14.0 if active; auto-sub a free agent by Sun 20:00.")
         within_cap(self, t)
         # The league's game-time rule: the reason says from when.
         players, starters = named(Etienne={"_ko": THU + timedelta(hours=1)})
@@ -674,7 +674,7 @@ class Words(unittest.TestCase):
         _, entries, _ = plan(players, starters, settings={**ON, "sub_start_time_eligibility": 1})
         t = text_of(entries, "Smith")
         self.assertEqual(t, "No bench sub fits Smith from his kickoff on. Smith 72% to play, 14.0 if active; "
-                            "a free agent can be his auto-sub until Sun 20:00.")
+                            "auto-sub a free agent by Sun 20:00.")
         within_cap(self, t)
 
     def test_the_only_sub_covers_another_starter(self):
@@ -683,7 +683,7 @@ class Words(unittest.TestCase):
         _, entries, _ = plan(players, starters)
         t = text_of(entries, "wr2")            # Smith (14.0 if he plays) gets the one sub
         self.assertEqual(t, "Warren covers Smith: no bench cover for Pickens. Pickens 13.0 if active; "
-                            "a free agent can be his auto-sub until Sun 20:00.")
+                            "auto-sub a free agent by Sun 20:00.")
         within_cap(self, t)
 
     def test_a_pair_already_locked_in(self):
@@ -805,6 +805,8 @@ class Words(unittest.TestCase):
             {"McConkey": {"_ko": SUN}, "Etienne": {"_ko": SUN}, "bWR": {"_ko": SUN}, "wr2": q},
             {"Etienne": {"_ko": THU + timedelta(hours=40), "exp_pts": 10.0}, "bWR": {"exp_pts": 0.0}, "bTE": {"on_ir": True}},
             {"Smith": {"injury": {"status": "Day-To-Day"}}, "qb": {"injury": {"status": "Day-To-Day"}}},
+            {"Smith": {"injury": {"status": None}}, "bTE": {**q, "exp_pts": 6.0, "healthy_pts": 8.5}},
+            {"Smith": {"injury": {"status": None}}, "Etienne": {**q, "exp_pts": 7.0, "healthy_pts": 10.0, "_ko": SUN}},
         ]
         for over in shapes:
             for drop in ((), ("bWR", "bTE"), ("Etienne",), ("Etienne", "bWR", "bTE")):
@@ -820,6 +822,12 @@ class Words(unittest.TestCase):
                     for e in entries:
                         n += 1
                         within_cap(self, e["text"])
+                        # Long names give up numbers, never the action: the sub or backup is always named,
+                        # and so is the starter he is for.
+                        who = (e.get("sub") or e.get("backup") or {}).get("name")
+                        if who:
+                            self.assertIn(model._last(who), e["text"], e["text"])
+                        self.assertIn(model._last(e["name"]), e["text"], e["text"])
                         seen.add((e["kind"], bool(e.get("locked_in")), e.get("auto_sub"), bool(e.get("from_slot")),
                                   bool((e.get("sub") or {}).get("in_doubt")), bool(e.get("backup")),
                                   bool(e.get("later_starter")), e["in_suggested_lineup"]))
@@ -844,7 +852,8 @@ class Words(unittest.TestCase):
                             ((lambda k: k[0] == "late_swap" and k[2] is None and k[5] and k[7]), "manual swap"),
                             ((lambda k: k[0] == "late_swap" and k[2] is None and k[6] and k[7]), "manual, later starter"),
                             ((lambda k: k[0] == "late_swap" and k[2] is None and not k[5] and not k[6] and k[7]), "manual, no backup"),
-                            ((lambda k: k[0] == "late_swap" and not k[7]), "bench close call")):
+                            ((lambda k: k[0] == "late_swap" and not k[7] and k[5]), "bench close call with a swap"),
+                            ((lambda k: k[0] == "late_swap" and not k[7] and not k[5]), "bench close call, no cover")):
             self.assertTrue(any(want(k) for k in seen), f"no roster produced: {where}")
 
     def test_long_names_drop_the_last_numbers_never_the_decision(self):
@@ -858,6 +867,11 @@ class Words(unittest.TestCase):
         self.assertEqual(say(["L" * 139]), "L" * 139 + ".")
         self.assertEqual(len(say(["L" * 300], a)), CAP)                                           # never over, whatever the names
         self.assertEqual(say("Do it", None, a), f"Do it. A{a[1:]}.")
+        # One more number only when nothing else was given up for it.
+        self.assertEqual(say("Do it", a, extra="it costs 1.0"), f"Do it. A{a[1:]}; it costs 1.0.")
+        self.assertEqual(say("Do it", extra="it costs 1.0"), "Do it. It costs 1.0.")
+        self.assertEqual(say([long_lead, short_lead], a, b, extra="it costs 1.0"), f"{short_lead}. A{a[1:]}; {b}.")
+        self.assertEqual(say("L" * 95, a, extra="it costs 1.0"), "L" * 95 + f". A{a[1:]}.")
 
     def test_day_and_time(self):
         self.assertEqual(model._when(SUN), "Sun 20:00")                                           # 18:00 UTC, in SAST
