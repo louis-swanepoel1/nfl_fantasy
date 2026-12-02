@@ -431,7 +431,8 @@ class Page(unittest.TestCase):
         real = SG.suggestions(b)
         self.assertTrue(real["league"] and real["trades"])
         long_why = ("Etienne projects 9.6 vs 9.7 for McConkey at FLEX; McConkey plays later on Sunday night, "
-                    "so check the news before that kickoff and swap if he's limited.")
+                    "so check news before that kickoff and swap if out.")
+        self.assertTrue(130 <= len(long_why) <= 140, len(long_why))      # as long as the cap allows (the smoke test holds it)
         three = [{"text": "Trade for a 2027 6th to keep Caleb Williams-Longname Junior today",
                   "why": long_why, "priority": p, "kind": "test"} for p in (1, 2, 3)]
         b["suggestions"] = {t: list(three) for t in ("week", "coming", "waivers", "trades", "league")}
