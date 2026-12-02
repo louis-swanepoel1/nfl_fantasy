@@ -47,6 +47,17 @@ const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]))
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
+// Every suggestion's line and why on the loaded board is within the cap (140 characters). The build
+// holds them to it by rule (model.say_cap), so one over it is a composer that went round the rule.
+for (const [where, list] of [...Object.entries(board.suggestions || {}),
+  ...(((board.future || {}).weeks) || []).map((w, i) => [`future week ${w.week ?? i}`, w.suggestions])]) {
+  for (const x of Array.isArray(list) ? list : []) {
+    for (const k of ["text", "why"]) {
+      const t = String((x || {})[k] || "");
+      if (t.length > 140) fail.push(`board/${where}: a suggestion's ${k} is over the cap (${t.length} characters): "${t}"`);
+    }
+  }
+}
 
 // The team picker (multi-user; data/teams.json + data/boards/{roster_id}.json). M = {n: teams,
 //   owner/other: {id, name, starter}, stale: {id, name, days}, missing: {id, name}, records: bool, shots: dir}.

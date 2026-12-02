@@ -495,6 +495,25 @@ class Page(unittest.TestCase):
             self.assertIn("an Auto-subs / Late swap item", out.stderr + out.stdout)
             self.assertIn(said, out.stderr + out.stdout)
 
+    def test_suggestion_words_are_capped_on_the_page(self):
+        """No suggestion's line or why on the loaded board is over 140 characters: the build caps them
+        (model.say_cap), and the smoke test fails on a board where one isn't."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        said = [x for items in b["suggestions"].values() for x in items]
+        said += [x for w in (b.get("future") or {}).get("weeks") or [] for x in w.get("suggestions") or []]
+        self.assertTrue(said)
+        for x in said:
+            for k in ("text", "why"):
+                self.assertLessEqual(len(x[k]), 140, x[k])
+        tab = next(t for t, items in b["suggestions"].items() if items)
+        b["suggestions"][tab][0]["why"] = " ".join(["word"] * 30) + "."
+        b["suggestions"][tab][0]["text"] = " ".join(["line"] * 29)
+        out = self.run_smoke(b, "suggestion words (broken)")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn(f"board/{tab}: a suggestion's why is over the cap (150 characters)", out.stderr + out.stdout)
+        self.assertIn(f"board/{tab}: a suggestion's text is over the cap (144 characters)", out.stderr + out.stdout)
+
     def test_qb_changes_board(self):
         """QB changes: a change reads "old → new" with who is out and his starts; a check (the same
         starter, Sleeper lists another QB first) reads as its own line; no line repeats a name around

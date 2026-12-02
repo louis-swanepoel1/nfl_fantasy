@@ -1660,6 +1660,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["coming"] = coming.coming_block(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+    cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -2078,7 +2079,96 @@ def _say(lead, *data, extra: str | None = None) -> str:
                     if len(more) <= SAY_MAX:
                         return more
                 return text
-    return leads[-1][:SAY_MAX - 1].rstrip() + "."
+    return _cut(leads[-1], True)
+
+
+# Words a line never ends on when it is cut, and full stops that belong to a name.
+_JOINERS = frozenset("and or vs at for to the a an of with by in on over from is are as than".split())
+_NAME_STOPS = frozenset(("Jr.", "Sr.", "St.", "vs.", "Mr.", "Dr."))
+
+
+def _tidy(text: str) -> str:
+    """A cut line without the joining words and punctuation left hanging at its end ("bench Gordon,
+    Watson and" -> "bench Gordon, Watson")."""
+    words = text.rstrip(" ,;:(–-").split(" ")
+    while len(words) > 1 and words[-1].lower().strip(",;:(") in _JOINERS:
+        words.pop()
+    return " ".join(words).rstrip(" ,;:(–-")
+
+
+def _cut(text: str, stop: bool) -> str:
+    """The last resort, when one clause alone is over SAY_MAX: cut at a word, tidied (_tidy)."""
+    room = SAY_MAX - (1 if stop else 0)
+    t = text[:room]
+    if len(text) > room and not text[room].isspace() and " " in t[room // 2:]:
+        t = t[:t.rindex(" ")]
+    return _tidy(t).rstrip(".") + ("." if stop else "")
+
+
+def _sentences(text: str) -> list[str]:
+    """A text's sentences, each without its closing full stop. A full stop inside a name ("Jr.",
+    "A.J.", an initial) or a number never ends one."""
+    out, cur = [], []
+    words = str(text or "").split()
+    for i, w in enumerate(words):
+        cur.append(w)
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        name = w in _NAME_STOPS or (w.endswith(".") and (
+            ("." in w[:-1] and any(c.isalpha() for c in w)) or (len(w) == 2 and w[0].isupper())))
+        if nxt and w[-1] in ".!?" and not name and (nxt[0].isupper() or nxt[0].isdigit() or nxt[0] in "(~<>#+"):
+            out.append(" ".join(cur))
+            cur = []
+    if cur:
+        out.append(" ".join(cur))
+    return [s[:-1] if s.endswith(".") else s for s in out]
+
+
+def say_cap(*sentences: str, stop: bool | None = None) -> str:
+    """The cap as a rule for words written elsewhere (a why, a flag, a note): at most two sentences
+    and SAY_MAX characters. A text within the cap comes back as it is. Over it, the last numbers
+    give way: a third sentence, then the last sentence's "; " clauses from the end, then that
+    sentence; one clause still too long is cut at a word (_cut). `stop`: close with a full stop
+    (default: as the text was given). _say composes a card from parts; this holds everything else
+    to the same cap, so there is one SAY_MAX and one way to shrink (suggestions.item, future.py,
+    cap_flags)."""
+    given = " ".join(x.strip() for x in sentences if x and x.strip())
+    if not given:
+        return ""
+    if stop is None:
+        stop = given[-1] in ".!?"
+    s = [x.split("; ") for arg in sentences if arg and arg.strip() for x in _sentences(arg)][:2]
+
+    def join(parts):
+        t = " ".join(c if c[-1:] in "!?" else c + "." for c in ("; ".join(x) for x in parts))
+        return t if stop or t[-1] != "." else t[:-1]
+    while True:
+        text = join(s)
+        if len(text) <= SAY_MAX or (len(s) == 1 and len(s[0]) == 1):
+            break
+        s[-1].pop()
+        if not s[-1]:
+            s.pop()
+    return text if len(text) <= SAY_MAX else _cut(text, stop)
+
+
+def say_fit(*forms: str, stop: bool | None = None) -> str:
+    """The first of these wordings, fullest first, that is within the cap (two sentences, SAY_MAX
+    characters); none fits: the last one, capped (say_cap). For a line whose important part would
+    be the first to go if it were only cut."""
+    forms = [f for f in forms if f and f.strip()]
+    if not forms:
+        return ""
+    return next((f for f in forms if len(f) <= SAY_MAX and len(_sentences(f)) <= 2), None) or say_cap(forms[-1], stop=stop)
+
+
+def cap_flags(players: list[dict]) -> None:
+    """Every card's flags within the cap (say_cap), in place. One exception for now: the note for a
+    player hurt in the game just played (ros.absence_rule.hurt), whose wording is its own job."""
+    for p in players or []:
+        hurt = ((p.get("ros") or {}).get("absence_rule") or {}).get("hurt")
+        for f in p.get("flags") or []:
+            if isinstance(f.get("text"), str) and not (hurt and f.get("code") in ("returns", "absent")):
+                f["text"] = say_cap(f["text"])
 
 
 def _sub_pool(players, lineup_ids, used, exclude):

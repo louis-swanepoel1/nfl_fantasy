@@ -609,8 +609,11 @@ class TestReasonText(unittest.TestCase):
             return F.suggestions(14, [hole], rows, set(), None, [])[0]["why"]
         self.assertEqual(why(("Cole Able", "bye")), "Able (bye) can't play")
         self.assertEqual(why(("Cole Able", hurt)), f"Able ({hurt}) is likelier out than in")
+        self.assertEqual(why(("Cole Able", "IR"), ("Ed Cook", "Out: back about 24% by Week 14")),
+                         "Able (IR) can't play; Cook (Out: back about 24% by Week 14) is likelier out than in")
+        # Three reasons are over the cap (163 characters): the reasons give way, never who is which.
         self.assertEqual(why(("Cole Able", "IR"), ("Dan Baker", hurt), ("Ed Cook", "Out: back about 24% by Week 14")),
-                         f"Able (IR) can't play; Baker ({hurt}) and Cook (Out: back about 24% by Week 14) are likelier out than in")
+                         "Able can't play; Baker and Cook are likelier out than in")
         self.assertEqual(F.suggestions(14, [hole], [], set(), None, [])[0]["why"], "Nobody on your roster can play it")
 
     def test_coming_weeks_this_week_column(self):

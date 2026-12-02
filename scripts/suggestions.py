@@ -31,6 +31,8 @@ from zoneinfo import ZoneInfo
 
 import lineup as LU
 import status as AV
+from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
+from model import _Named, _say, _tidy, say_cap, say_fit
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
@@ -39,7 +41,6 @@ MAX_WORDS = 12
 CLOSE = 0.9                      # a bench player within 10% of the starter he'd replace (the page's close call)
 SKILL = ("RB", "WR", "TE")
 SUFFIX = {"Jr.", "Jr", "Sr.", "Sr", "II", "III", "IV", "V"}
-WHY_MAX = 140                    # a late-swap why keeps the card's cap (model.SAY_MAX), two sentences at most
 SAST = ZoneInfo("Africa/Johannesburg")
 
 
@@ -68,16 +69,9 @@ def short_names(names):
 
 
 def _capped(*sentences: str) -> str:
-    """Sentences joined within WHY_MAX characters: the last one gives up its "; " clauses from the
-    end, then goes; a hard cut only when one clause alone is too long."""
-    s = [x.strip().rstrip(".") for x in sentences if x and x.strip()]
-    head, parts = s[:-1], s[-1].split("; ") if s else []
-    while True:
-        text = ". ".join(head + (["; ".join(parts)] if parts else [])) + "."
-        if len(text) <= WHY_MAX or not parts or (len(parts) == 1 and not head):
-            break
-        parts.pop()
-    return text if len(text) <= WHY_MAX else text[:WHY_MAX - 1].rstrip() + "."
+    """Sentences joined within WHY_MAX characters and closed with a full stop (model.say_cap, the
+    one cap helper: the last "; " clauses give way, then the last sentence)."""
+    return say_cap(*sentences, stop=True)
 
 
 def _listed(odd: str, base: str) -> str:
@@ -117,12 +111,18 @@ def pct(x) -> str:
 
 
 def item(text: str, why: str, priority: int, kind: str, players=None) -> dict:
+    """One suggestion. Every rule's words pass here, so the cap is a rule: the line is at most
+    MAX_WORDS words and never ends on a joining word or a comma (review, 2 Dec 2026: "bench
+    Gordon, Watson and"); the why is at most two sentences and WHY_MAX characters (model.say_cap)."""
     words = text.split()
     if len(words) > MAX_WORDS:
-        text = " ".join(words[:MAX_WORDS])
+        text = _tidy(" ".join(words[:MAX_WORDS]))
+    if len(text) > WHY_MAX:
+        text = say_cap(text, stop=False)
     why = why.strip()
     if why and why[-1] not in ".!?":
         why += "."
+    why = say_cap(why)
     out = {"text": text, "why": why, "priority": int(min(3, max(1, priority))), "kind": kind}
     ids = [str(i) for i in (players or []) if i is not None]
     if ids:
@@ -237,7 +237,22 @@ def _gone(b: dict) -> set:
 
 
 def _and(xs: list[str]) -> str:
-    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    return "" if not xs else xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _more(xs: list[str], keep: int = 2) -> str:
+    """A list that names its first players and counts the rest: "Gordon, Watson and 2 more"."""
+    return _and(xs) if len(xs) <= keep + 1 else ", ".join(xs[:keep]) + f" and {len(xs) - keep} more"
+
+
+def lineup_line(start_at: list[str], start: list[str], bench: list[str]) -> str:
+    """The one lineup line, whole within MAX_WORDS: "Start Strange at TE and Etienne at FLEX; bench
+    Warren and McConkey". With too many players the slots give way first, then each list names two
+    and counts the rest; the line is never a list cut short."""
+    def line(s: str, b: str) -> str:
+        return f"Start {s}; bench {b}" if s and b else f"Start {s}" if s else f"Bench {b}"
+    forms = [line(_and(start_at), _and(bench)), line(_and(start), _and(bench)), line(_more(start), _more(bench))]
+    return next((f for f in forms if len(f.split()) <= MAX_WORDS), forms[-1])
 
 
 def league_slots(b: dict) -> list[str]:
@@ -304,12 +319,7 @@ def week_lineup(b: dict) -> list[dict]:
     outs.sort(key=lambda p: (-(week_pts(p) or 0), listed[p["id"]]))
     start = [f"{short(p['name'])} at {slot_of.get(p['id'], p.get('pos'))}" for p in ins]
     bench = [short(q["name"]) for q in outs]
-    if start and bench:
-        text = f"Start {_and(start)}; bench {_and(bench)}"
-    elif start:
-        text = f"Start {_and(start)}"
-    else:
-        text = f"Bench {_and(bench)}"
+    text = lineup_line(start, [short(p["name"]) for p in ins], bench)
     # A starter with an auto-sub: his slot's worth, said so. A player hurt in the game just played
     # whose report hasn't ruled is in doubt, not out: his number comes with his chance, and the line
     # never calls him out beside a card that gives him one (review, 2 Dec 2026).
@@ -317,9 +327,9 @@ def week_lineup(b: dict) -> list[dict]:
     is_out = lambda q: (AV.expected_out((q.get("injury") or {}).get("status"))  # noqa: E731
                         and not hurt_pending(q))
     hurt = [short(q["name"]) for q in outs if is_out(q)]
-    why = ("Projected: " + ", ".join(pts(p) for p in ins)
-           + (" vs " + ", ".join(pts(q) for q in outs) if outs else "")
-           + (f"; {_and(hurt)} {'is' if len(hurt) == 1 else 'are'} out" if hurt else ""))
+    are = lambda xs: "is" if len(xs) == 1 else "are"  # noqa: E731
+    a, z = ", ".join(pts(p) for p in ins), ", ".join(pts(q) for q in outs)
+    leads = [f"Projected: {a} vs {z}", f"Projected: {a}"] if a and z else [f"Projected: {a or z}"]
     # Each starter in takes one benched player's place: same position first, then a shared flex.
     left, close = list(outs), []
     real = league_slots(b)                       # a flex the league doesn't have pairs nobody
@@ -337,8 +347,11 @@ def week_lineup(b: dict) -> list[dict]:
         # Not close when he is out: "Smith is out. Close: Etienne over Smith" contradicted itself.
         if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q) and sub_of.get(p["id"]) != q["id"]:
             close.append(f"{short(p['name'])} over {short(q['name'])}")
-    why += (f". Close: {_and(close)}, so check news before the lock" if close else "") + \
-        ". Set it in Sleeper before their locks."
+    # The numbers, then who is out and what is close (model._say: the last clauses give way first,
+    # then the benched players' numbers). Never how or where to set it.
+    why = _say(leads, _Named(f"{_and(hurt)} {are(hurt)} out") if hurt else None,
+               _Named(f"{_and(close)} {are(close)} close") if close else None,
+               "check news before the lock" if close else None)
     return [item(text, why, 1, "lineup", [p["id"] for p in ins + outs])]
 
 
@@ -802,24 +815,28 @@ def trades_keeper_pick(b: dict) -> list[dict]:
         an = "an" if o.startswith(("8", "11", "18")) else "a"
         names = " and ".join(short(p["name"]) for p in kept)
         offer = next(iter(q.get("offers") or []), None)
-        why = (f"{short(kept[0]['name'])} as {an} {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick; "
-               f"{an} {o} costs about {q.get('cost', 0):.1f} ({q.get('holders_text')})"
-               + (f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else "")
-               + ("; every team's options are under Get a pick" if (b.get("trades") or {}).get("pick_hunt") else ""))
+        why = f"{short(kept[0]['name'])} as {an} {o}-round keeper is {kept[0]['keeper_value']:+.1f} over the pick"
+        cost = f"; {an} {o} costs about {q.get('cost', 0):.1f}"
+        held = f" ({q['holders_text']})" if q.get("holders_text") else ""
+        eg = f"; e.g. {' + '.join(short(n) for n in offer['give'])} to {offer['partner']}" if offer else ""
+        hunt = "; every team's options are under Get a pick" if (b.get("trades") or {}).get("pick_hunt") else ""
         T = b.get("trades") or {}
         open_ = T.get("deadline_week") and b.get("week") is not None and b["week"] <= T["deadline_week"]
         pr = 1 if open_ else 2
-        if not open_:
-            why += "; trades reopen after the season, before keepers are due"
         # The best trade suggestion sends him away: then the pick isn't needed.
         bt = _best_trade(T)
         gone = [p for p in kept if bt and p.get("name") in {x.get("name") for x in bt.get("give") or []}]
         if gone:
-            why += f"; skip it if you make the trade above, which sends {short(gone[0]['name'])} away"
+            why += f"; skip it if the trade above sends {short(gone[0]['name'])} away"
             pr = 2
+        if not open_:
+            why += "; trades reopen after the season, before keepers are due"
+        # What he is worth and what changes the call stay. Over the cap the pointer to the page goes,
+        # then who holds the pick, then its cost or the example offer.
         pick = f"a {q['season']} {o}" if q.get("season") else f"{an} {o}"
         out.append(item(f"Trade for {pick} to keep {names}",
-                        why, pr, "keeper_pick"))
+                        say_fit(why + cost + held + eg + hunt, why + cost + held + eg, why + cost + eg, why + eg,
+                                why + cost, why, stop=False), pr, "keeper_pick"))
     return out[:1]
 
 
@@ -926,9 +943,13 @@ def wrap_result(b: dict) -> list[dict]:
            + (f" vs {L['opponent']}" if L.get("opponent") else ""))
     scen = next((s for s in w.get("scenarios") or [] if s.startswith("Starting")), None)
     if bench >= 5:
+        # The swap that cost the most is what to learn from: it stays, and the best lineup's total
+        # (the line already says what was left on the bench), then the opponent's name, give way.
+        best = f"; best lineup {num(L.get('best_points')) or 0:.1f}"
+        swap = f"; {scen[0].lower() + scen[1:].rstrip('.')}" if scen else ""
+        score = res.split(" vs ")[0]
         return [item(f"Week {w.get('week')}: {bench:.1f} points left on your bench",
-                     f"{res}; the best lineup scored {num(L.get('best_points')) or 0:.1f}"
-                     + (f"; {scen[0].lower() + scen[1:].rstrip('.')}" if scen else ""), 2, "wrap_bench")]
+                     say_fit(res + swap + best, res + swap, score + swap, stop=False), 2, "wrap_bench")]
     return [item(f"Week {w.get('week')}: your lineup was close to the best", f"{res}; {bench:.1f} left on the bench",
                  3, "wrap_bench")]
 
@@ -942,8 +963,14 @@ def wrap_lesson(b: dict) -> list[dict]:
         return []
     p = max(rows, key=lambda p: abs(p["lesson"]["miss"]))
     les = p["lesson"]
+    # What happened, then what to do about it. Over the cap, the watch keeps its call (its last
+    # clause), then stands alone: the advice stays and the game's numbers give way.
+    what, watch = les.get("text", "").rstrip("."), les["watch"].rstrip(".")
+    low = lambda s: s[0].lower() + s[1:]  # noqa: E731
+    call = watch.split("; ")[-1]
     return [item(f"Lesson: {short(p['name'])} missed by {abs(les['miss']):.1f} ({les.get('reason')})",
-                 f"{les.get('text', '').rstrip('.')}; {les['watch'][0].lower() + les['watch'][1:]}", 2, "wrap_lesson")]
+                 say_fit(f"{what}; {low(watch)}" if what else watch, f"{what}; {low(call)}" if what else call, watch,
+                         stop=False), 2, "wrap_lesson")]
 
 
 def wrap_challengers(b: dict) -> list[dict]:

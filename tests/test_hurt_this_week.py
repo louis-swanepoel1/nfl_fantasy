@@ -776,7 +776,7 @@ class TestLineupRule(unittest.TestCase):
         # Ruled out by the report (no p_basis), the line still says so.
         b, P = self._board("TE", exp_pts=0.0, p_play=0.0, injury={"status": "Out"})
         b["lineup"][4]["player_id"] = "bn2"
-        self.assertIn("vs Okonkwo 0.0; Okonkwo is out.", SG.week_lineup(b)[0]["why"])
+        self.assertIn("vs Okonkwo 0.0. Okonkwo is out.", SG.week_lineup(b)[0]["why"])
 
     def test_the_late_swap_line_calls_him_in_doubt_not_questionable(self):
         b, P = self._board("TE", exp_pts=4.1, p_play=0.46, p_basis="hurt", injury={"status": "Out"})

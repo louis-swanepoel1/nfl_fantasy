@@ -486,7 +486,7 @@ class LineupLine(unittest.TestCase):
         for st in RULED_OUT + ("Doubtful",):
             x = self.benched(st)
             self.assertEqual(x["text"], "Start Etienne at FLEX; bench Smith")
-            self.assertIn("; Smith is out", x["why"], st)
+            self.assertIn(". Smith is out.", x["why"], st)
         for st in (None, "Questionable"):
             self.assertNotIn("is out", self.benched(st)["why"], st)
 
@@ -494,10 +494,10 @@ class LineupLine(unittest.TestCase):
         """"Smith is out. Close: Etienne over Smith, so check news" said two things at once."""
         for st in RULED_OUT + ("Doubtful",):
             why = self.benched(st)["why"]
-            self.assertIn("; Smith is out. Set it in Sleeper before their locks.", why, st)
-            self.assertNotIn("Close", why, st)
+            self.assertTrue(why.endswith(". Smith is out."), (st, why))
+            self.assertNotIn("close", why, st)
         for st in (None, "Questionable", "Day-To-Day"):                         # in doubt or fit: still a close call
-            self.assertIn("Close: Etienne over Smith, so check news before the lock", self.benched(st)["why"], st)
+            self.assertIn("Etienne over Smith is close; check news before the lock", self.benched(st)["why"], st)
 
     def test_players_level_on_projection_are_named_in_board_order(self):
         """Ties (several at 0.0) were named in set order, which changes from one run to the next
@@ -545,9 +545,9 @@ class LineupLine(unittest.TestCase):
             if extra_slot:
                 b["lineup"].append({"slot": extra_slot, "player_id": None})
             return SG.week_lineup(b)[0]["why"]
-        self.assertNotIn("Close", make(None))                                   # a QB and an RB share no slot here
-        self.assertNotIn("Close", make("WRRB_FLEX"))
-        self.assertIn("Close: Williams over Robinson", make("SUPER_FLEX"))
+        self.assertNotIn("close", make(None))                                   # a QB and an RB share no slot here
+        self.assertNotIn("close", make("WRRB_FLEX"))
+        self.assertIn("Williams over Robinson is close", make("SUPER_FLEX"))
 
     def test_close_call_only_at_a_slot_he_can_start_in(self):                   # L16, week_close_calls
         def calls(*bench):

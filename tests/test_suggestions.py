@@ -162,7 +162,7 @@ class Week(unittest.TestCase):
         ln = next(x for x in out if x["kind"] == "lineup")
         self.assertRegex(ln["text"], r"^Start \w+ at (TE|FLEX) and \w+ at (TE|FLEX); bench \w+ and \w+$")
         self.assertNotIn(" over ", ln["text"])
-        self.assertIn("Close: Etienne over McConkey,", ln["why"])          # paired within FLEX
+        self.assertIn("Etienne over McConkey is close;", ln["why"])          # paired within FLEX
         self.assertNotIn("Okonkwo over McConkey", ln["why"])               # never across positions
         self.assertFalse(any(x["kind"] == "close_call" and ("Etienne" in x["text"] or "McConkey" in x["text"])
                              for x in out))
@@ -342,7 +342,7 @@ class Trades(unittest.TestCase):
         kp = next(x for x in out if x["kind"] == "keeper_pick")
         self.assertEqual(kp["text"], "Trade for a 2027 6th to keep Williams")
         self.assertIn("+2.2 over the pick", kp["why"])
-        self.assertIn("Brown's Recovery Centre holds two", kp["why"])
+        self.assertIn("a 6th costs about 14.8", kp["why"])      # who holds it gives way to the cap here (Cap, below)
         self.assertIn("Daniels to Joshank Redemption", kp["why"])
         idea = next(x for x in out if x["kind"] == "trade_idea")
         self.assertEqual(idea["text"], "Offer Daniels + McConkey for Coleman")
@@ -559,11 +559,11 @@ class ByeCoverEligibility(unittest.TestCase):
             b["players"].append(pl("wr9", "Puka Nacua", "WR", slot, 21.0))            # set in Sleeper, not in our lineup
             return b
         why = next(x for x in SG.suggestions(make("WR"))["week"] if x["kind"] == "lineup")["why"]
-        self.assertNotIn("Close", why)
+        self.assertNotIn("close", why)
         b = make("SUPER_FLEX")
         b["lineup"].append({"slot": "SUPER_FLEX", "player_id": None})
         why = next(x for x in SG.suggestions(b)["week"] if x["kind"] == "lineup")["why"]
-        self.assertIn("Close: Williams over Nacua", why)
+        self.assertIn("Williams over Nacua is close", why)
 
 
 if __name__ == "__main__":

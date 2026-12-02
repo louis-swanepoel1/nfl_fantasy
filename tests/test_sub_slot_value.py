@@ -772,10 +772,10 @@ class Suggestions(unittest.TestCase):
         P["fx1"].update(slot="BN", exp_pts=10.0, healthy_pts=10.0)
         P["bn1"]["slot"] = "FLEX"
         why = SG.week_lineup(b)[0]["why"]
-        self.assertIn("Close: Smith over Etienne", why)          # on bare numbers it is close
+        self.assertIn("Smith over Etienne is close", why)          # on bare numbers it is close
         P["fx1"]["slot_value"] = {"pts": 14.0, "sub_id": "bn2", "sub_name": "Tyler Warren"}
         why = SG.week_lineup(b)[0]["why"]
-        self.assertNotIn("Close:", why)
+        self.assertNotIn("close", why)
 
     def test_the_change_line_never_calls_his_own_sub_close(self):
         """Sleeper has Etienne (9.6) in Smith's FLEX; the board starts Smith (10.0, 10.4 with his
@@ -789,11 +789,11 @@ class Suggestions(unittest.TestCase):
         P["fx1"]["slot_value"] = {"pts": 10.4, "sub_id": "bn2", "sub_name": "Tyler Warren"}
         b["late_swap"] = [{"kind": "auto_sub", "player_id": "fx1", "name": "DeVonta Smith",
                            "sub": {"player_id": "bn2", "name": "Tyler Warren"}, "text": "x"}]
-        self.assertIn("Close: Smith over Etienne", SG.week_lineup(b)[0]["why"])     # Warren is the sub: still close
+        self.assertIn("Smith over Etienne is close", SG.week_lineup(b)[0]["why"])     # Warren is the sub: still close
         P["fx1"]["slot_value"].update(sub_id="bn1", sub_name="Travis Etienne Jr.")
         b["late_swap"][0]["sub"] = {"player_id": "bn1", "name": "Travis Etienne Jr."}
         why = SG.week_lineup(b)[0]["why"]
-        self.assertNotIn("Close:", why)
+        self.assertNotIn("close", why)
         self.assertIn("Smith 10.4 with Etienne as his auto-sub", why)
 
     def test_the_change_line_lists_the_starters_by_their_slot(self):
