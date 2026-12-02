@@ -342,3 +342,13 @@ Reading the test tables: "uniform" = d(horizon); "pos" = d(position, horizon); "
 - The effect on bids, `stakes`, league odds and trade values: nothing is wired.
 - Whether d differs by week of the season (late-season rest) or by age.
 - `tests.test_delivery` is not yet in `board.yml`'s gate list.
+
+## Wired (2 Dec 2026)
+
+Within the review's limits, in one place: `waivers.priced_ros` = the absence rule (`absence_ros`), then `waivers.delivered` (`delivery.deliver`).
+
+- **Served:** the pooled horizon factor only (0.919, 0.896, 0.875, 0.854, 0.847, held beyond +5; this week 1.0) for QB, RB, WR, TE and K. A DEF is exactly 1.0. The position, state and returner cells stay in `delivery.TABLE` for the record (`delivery.cell`, research only).
+- **Never on the return curve:** a card an absence rule priced (`p_back`, the status curve, the hurt family, reserve-list zeros) is returned as the rule left it. A healthy fill-in re-priced only for a teammate's return is delivered.
+- **Keys:** `ros.weekly` (delivered), `ros.weekly_if_plays`, `ros.delivery {week: factor}`, `ros.value` and `ros.playoff_avg` on the delivered weeks, `ros.value_if_plays`, `ros.playoff_avg_if_plays`. Nothing under `p_back`.
+- **If he plays:** Future lineups, bye cover and the playoff-schedule suggestion read `delivery.if_plays(ros)`. League odds, matchup odds, keeper values and this week's numbers do not read these weeks and did not move (12 boards, Week 13 snapshot).
+- **Known side effects (12 boards):** a healthy pickup's gain over a drop who is priced by a return curve falls more than 10% (the drop is not scaled: Gainwell over Strange +2.9 -> +1.9); trade-chart rest-of-season points fall about 10% while keeper value stands, so keepable players move up; a one-week stream's drop cap moves at the margin (a drop at the cap can cross it either way).
