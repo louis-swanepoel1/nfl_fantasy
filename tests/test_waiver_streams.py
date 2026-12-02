@@ -1448,3 +1448,30 @@ class StreamDropOverTheBestFreeAgent(unittest.TestCase):
         out["bid_value"] = {"replacement": {"WR": 9.0}}
         p = waivers.build_plan(out, [star9], [], {"DEF": StreamDrops.market})
         self.assertEqual({x["drop"]["name"] for x in p["steps"] if x["add"]["pos"] == "DEF"}, {"Star"})
+
+
+class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
+    """Review of 5ad8eea, B1: a K/DEF stream and a bench-depth claim that want the same drop. The stream's
+    cost of that drop includes the depth claim's gain over the weeks after this one (1.5x in Weeks 15-17)."""
+
+    def plan(self, gain):
+        rows = [PlanTopRow.row("b", "Depth Back", "RB", "bench", 2.1, gain)]
+        out = StreamDrops().out([{"player_id": "p1", "pos": "TE", "ros": 9.0}, {"player_id": "p2", "pos": "RB", "ros": 9.0}])
+        out["_week"] = 13
+        drops = [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False, "cost": 0.0}]
+        p = waivers.build_plan(out, drops, rows, {"DEF": StreamDrops.market})
+        return [(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None]
+
+    def test_the_bigger_season_gain_keeps_the_drop(self):
+        # depth +2.9 a week x (1 + 1.5 x 3) = 16.0 over the season > the stream's +4.4 this week
+        self.assertEqual(self.plan(2.9), [("Depth Back", "Spare End")])
+        # depth +0.6 a week x 5.5 = 3.3 < +4.4: the stream keeps the drop
+        self.assertEqual(self.plan(0.6), [("Washington", "Spare End")])
+
+
+class SpareCost(unittest.TestCase):
+    def test_a_spare_kdef_is_priced_over_the_kept_one_not_over_the_free_agent(self):
+        spare = {"player_id": "K2", "name": "Spare K", "pos": "K", "ros": 1.0, "starter": False, "spare": True,
+                 "cost_weeks": {14: 2.0, 15: 1.0}, "keeper_loss": 0.0}
+        (c,) = waivers.stream_drop_costs([spare], {"K": 8.0})
+        self.assertEqual(c["cost"], 3.5)            # 2.0 + 1.5 x 1.0, nothing taken off for the free agent

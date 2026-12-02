@@ -1507,13 +1507,16 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     # with no pool there, no stream drop. Nor a starter's auto-sub (claim_plan).
     stream_drops_all = [d for d in drops if not d.get("starter")]
 
-    def kdef_moves(taken: set, claimed: set, spent: float) -> dict:
+    def kdef_moves(taken: set, claimed: set, spent: float, extra: dict | None = None) -> dict:
+        """extra: {drop id: points} added to a drop's stream cost (a depth claim that wants the same drop)."""
         caps = stream_caps(out.get("_fa_pool") or [], out, claimed)
         # Cost over the free agent likely still there next week (the REPL_RANK-th best at his position,
         # value_block's replacement), not the best one, who is often contested; the cap where it has none.
         repl = {**caps, **((out.get("bid_value") or {}).get("replacement") or {})}
         stream_drops = stream_drop_costs([d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]],
                                          repl)
+        stream_drops = [{**d, "cost": round(d.get("cost", 0.0) + (extra or {}).get(d["player_id"], 0.0), 1)}
+                        if (extra or {}).get(d["player_id"]) else d for d in stream_drops]
         res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken), "stream_off": {}}
         for pos, key in (("DEF", "defense"), ("K", "kicker")):
             kd = out.get(key) or {}
@@ -1538,7 +1541,14 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         # A bench-depth claim never costs a K or DEF move its drop: it keeps its own drop when every
         # K/DEF move is still made beside it from another drop, and he is worth MIN_GAIN more a week
         # than the best player those moves then drop (else the bench ends up worse for the claim).
-        alone = kdef_moves(set(), set(), 0)
+        # A K/DEF stream that would take the depth claim's drop also costs that claim: its gain a week over
+        # the drop, over the weeks after this one (Weeks 15-17 at 1.5x, drop_cost's units), so the stream
+        # takes another drop or none unless it gains more (rule 8: the drop's roster spot has a better use).
+        wk0 = out.get("_week")      # build sets it; a caller without it adds nothing
+        depth_cost = 0.0 if wk0 is None else top["gain"] * sum(
+            PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
+            for w in range(max(wk0 + 1, top.get("ros_from_week") or wk0 + 1), LAST_REG_WEEK + 1))
+        alone = kdef_moves(set(), set(), 0, {top["drop"]["player_id"]: depth_cost})
         beside = kdef_moves({top["drop"]["player_id"]}, {top["player_id"]}, 0)
         adds = lambda r: [x["add"]["id"] for x in r["steps"]]  # noqa: E731
         ros_of = {d["player_id"]: d["ros"] for d in drops}
@@ -2313,12 +2323,18 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         d["cost_weeks"] = ({int(w): v for w, v in (r_.get("weekly_over_kept") or r_.get("weekly") or {}).items()
                             if int(w) > wk}
                            or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
-        d["cost"] = drop_cost(r_, wk, d["keeper_loss"])   # before the pool (build_plan: stream_drop_costs)
+        # Gross (no replacement): the stream's own cost is set over the pool in build_plan (stream_drop_costs).
+        d["cost_gross"] = drop_cost(r_, wk, d["keeper_loss"])
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
+        out["_week"] = wk
         out["plan"] = build_plan(out, drop_all, rows, market)
-        kdef_advice_from_plan(out)
     except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
+    out.pop("_week", None)
+    try:   # the K/DEF cards' wording: a failure here never costs the plan
+        kdef_advice_from_plan(out)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"K/DEF advice not matched to the plan ({type(e).__name__}: {e})")
     return out

@@ -221,3 +221,26 @@ class RecentDrops(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrunedStreamLeavesTheCard(unittest.TestCase):
+    """A stream prune_plan moves to not_needed is a hold on the K/DEF card with the reason, never
+    "Stream X ...; drop Y" beside "No moves needed this week" (review of 5ad8eea, B2)."""
+
+    def test_no_stream_advice_after_a_decided_prune(self):
+        import waivers
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_waiver_streams import StreamDrops
+        out = StreamDrops().out([{"player_id": "z", "pos": "WR", "ros": 5.0}])
+        drops = [{"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 0.0, "starter": False, "cost": 0.0}]
+        out["plan"] = waivers.build_plan(out, drops, [], {"DEF": StreamDrops.market})
+        waivers.kdef_advice_from_plan(out)
+        self.assertEqual([a["kind"] for a in out["defense"]["advice"]], ["stream"])
+        b = board(win=0.999)
+        b["matchup"]["beat_median_prob"] = 0.995
+        b["waivers"] = out
+        stakes.prune_plan(b)
+        self.assertIn("Washington", {s["add"]["name"] for s in b["waivers"]["plan"]["not_needed"]})
+        adv = b["waivers"]["defense"]["advice"]
+        self.assertFalse(any(a["kind"] == "stream" for a in adv), adv)
+        self.assertTrue(adv[0]["text"].startswith("No move needed: "), adv)
