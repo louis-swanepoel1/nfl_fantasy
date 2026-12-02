@@ -951,8 +951,8 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
       week, Week 17. No sentence about how his value is counted (that is in How this works).
     - hurt in the game just played: hurt_text.
     - a teammate's: "Role inflated: Washington out, 67% back by Week 15. Target share 20% falls to
-      ~11% when he returns." One week (the first playoff week, or two weeks on once it is near), then
-      whose share falls: this card's. Two or more teammates out: the one whose return costs him the
+      ~11% when he returns." One week (the first playoff week, or two weeks on once it is near; Week 17
+      when he can't be back by then), then whose share falls: this card's. Two or more teammates out: the one whose return costs him the
       most share, then "and 1 more"."""
     po = PLAYOFF_WEEKS[0]
     if adj.get("own") and adj["own"]["status"] == HURT:
@@ -988,6 +988,8 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
         forms = [f"Role inflated: {who} is back (played Week {st['start']}){m}. {share} with him." for m in (more, "")]
     else:
         wk = max(po, min(first_week + 2, 17))
+        if round(100 * p.get(wk, 0)) == 0:      # he can't be back by then (a reserve list): the last week says more
+            wk = 17
         out = STATUS_WORDS.get(st["status"], f"out ({st['status']})")
         forms = [f"Role inflated: {who} {out}, {back_by(p.get(wk, 0), wk)}{m}. {share} when he returns."
                  for m in (more, "")]

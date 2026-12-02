@@ -665,6 +665,9 @@ class TestNoteWords(unittest.TestCase):
         t = R.note("Konata Mumpfield", two, "WR", 13)
         self.assertEqual(t, "Role inflated: Adams on IR, 41% back by Week 15, and 1 more. Target share 13% falls to ~9% when he returns.")
         self.held(t)
+        # A week he can't be back by (0%) says nothing: the last week instead.
+        self.assertEqual(R.note("Konata Mumpfield", {"leaders": two["leaders"][:1]}, "WR", 13),
+                         "Role inflated: Nacua on IR, 62% back by Week 17. Target share 13% falls to ~11% when he returns.")
         three = {"leaders": two["leaders"] + [self.leader("Al Bo", "Doubtful", 0.13, 0.12, {15: 0.9})]}
         self.assertIn("Adams on IR, 41% back by Week 15, and 2 more.", R.note("Konata Mumpfield", three, "WR", 13))
         # Back already: no chance to quote.
