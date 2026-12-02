@@ -213,6 +213,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **This week:** matchup odds, then **Your lineup**: Starters, Bench and IR as labelled bands.
   - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
   - **One number per row, and the rows add to the Starters total** (`rowPts` in `index.html`): what he scored once his game has kicked off; his slot's worth for a starter with an auto-sub still to play (his own number, his chance and a chip naming his sub sit under it; the sub's bench row says "Auto-sub for <starter>"); our projection for everyone else.
+  - **The range bar is shaded by likelihood** (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"): darkest at the median, fading to the 1-in-10 floor and ceiling, each side at its own rate (a two-piece normal read from p10, p50, p90; `shadeMask` in `index.html`). The numbers stay one tap away.
   - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged. The weakest starter is measured on slot worth, and with auto-subs the card never talks of holding a starter out.
   - **After kickoff:** the row shows only what he scored. No injury chip, close call, start/sit, late swap or "check news" mentions him (`suggestions.played`).
 - **Waivers:**
