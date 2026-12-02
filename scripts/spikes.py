@@ -203,10 +203,16 @@ def _is_words(st) -> str:
     return f"on {r}" if r in ("IR", "PUP", "NFI") else "on the COVID list" if r == "COVID list" else r
 
 
+PENDING_WORDS = "listed {status}, not ruled on yet"   # after "is": hurt in his last game, the report not out
+
+
 def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: str, nfl_team,
-              cache: dict) -> list[dict]:
+              cache: dict, pending=frozenset()) -> list[dict]:
     """Teammates in his position group (receivers for WR/TE, backs for RB) listed out this
-    week, with their share over the last four team games."""
+    week, with their share over the last four team games.
+    pending: Sleeper ids of players hurt in the game just played whose report hasn't ruled (their
+    cards give a chance of playing, model.hurt_pending). The words say "listed Out, not ruled on
+    yet", never "is out" beside a card that gives him a chance."""
     if team not in cache:
         shares = team_shares(d, team, week)
         rows = []
@@ -221,7 +227,8 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
         cache[team] = rows
     group = ("RB",) if pos == "RB" else ("WR", "TE")
     key = "car" if pos == "RB" else "tgt"
-    return [{"name": m["name"], "status": _is_words(m["status"]),
+    return [{"name": m["name"],
+             "status": (PENDING_WORDS.format(status=m["status"]) if m["pid"] in pending else _is_words(m["status"])),
              "share": round(m[key], 3)} for m in cache[team] if m["pos"] in group and m["pid"] != me_pid]
 
 

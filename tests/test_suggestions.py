@@ -271,6 +271,65 @@ class Waivers(unittest.TestCase):
         self.assertFalse(any(x["kind"].startswith("def_") for x in out))  # the plan already has the switch
 
 
+    def held(self, x):
+        """The page cap for a suggestion's why: 140 characters, 2 sentences."""
+        self.assertLessEqual(len(x["why"]), 140, x["why"])
+        self.assertLessEqual(x["why"].count(". ") + 1, 2, x["why"])
+
+    def test_a_bench_depth_claim_says_so(self):
+        b = board()
+        b["waivers"]["plan"]["steps"] = [
+            {"order": 1, "kind": "claim", "add": {"id": "g", "name": "Kenny Gainwell"}, "drop": {"name": "Brenton Strange"},
+             "bid": 1, "likely": 3, "gain_week": None, "gain_ros": 2.9, "fallback_of": None,
+             "importance": {"class": "bench", "value_dollars": 2.1}}]
+        out = SG.suggestions(b)["waivers"]
+        self.assertEqual(out[0]["text"], "Claim Gainwell for $1, drop Strange")
+        self.assertEqual(out[0]["why"], "Bench depth: he wouldn't start, so $1 at most. +2.9 a week over Strange rest of season.")
+        self.held(out[0])
+        b["waivers"]["plan"]["steps"][0].update(kind="now", bid=None)         # a free agent: no bid to explain
+        out = SG.suggestions(b)["waivers"]
+        self.assertEqual((out[0]["text"], out[0]["why"]), ("Add Gainwell now, drop Strange",
+                         "Bench depth: he wouldn't start. +2.9 a week over Strange rest of season."))
+
+    def test_nothing_to_claim_names_the_best_row_left(self):
+        b = board()
+        b["waivers"]["plan"]["best_unclaimed"] = {"name": "Kenny Gainwell", "gain": 2.9, "drop": "Brenton Strange",
+                                                  "value_dollars": 0.6, "short_of": "worth under $1 to your lineup"}
+        out = SG.suggestions(b)["waivers"]
+        self.assertEqual(out[0]["text"], "Nothing worth claiming this week")
+        self.assertEqual(out[0]["why"], "Best is Gainwell, +2.9 a week over Strange, but worth under $1 to your lineup. "
+                                        "K and DEF hold: Bates, Browns.")
+        self.held(out[0])
+
+    def test_never_nothing_to_claim_beside_a_stream(self):
+        """A stream or switch the page advises outside the plan: the "nothing" line is about RB/WR/TE
+        alone and names only the position that holds (either position, either move)."""
+        for key, lab, other, kind in (("defense", "DEF", "K holds: Bates", "stream"), ("kicker", "K", "DEF holds: Browns", "pivot")):
+            b = board()
+            b["waivers"][key] = {"advice": [{"kind": kind, "player_id": "X1", "text": "Stream Some Team this week: 10.0 vs 8.5 projected"}],
+                                 kind: [{"player_id": "X1", "name": "Some Team"}]}
+            out = SG.suggestions(b)["waivers"]
+            self.assertIn(f"{lab.lower()}_{kind}", [x["kind"] for x in out])
+            none = next(x for x in out if x["kind"] == "waivers_none")
+            self.assertEqual(none["text"], "No RB, WR or TE worth claiming")
+            self.assertTrue(none["why"].endswith(other + "."), none["why"])
+            self.assertFalse(any("Nothing worth claiming" in t for t in texts(out)))
+            self.assertNotIn("K and DEF hold", none["why"])
+            self.held(none)
+
+    def test_a_move_the_plan_turned_down_is_not_suggested(self):
+        for field, val in (("refused", ["X1"]), ("not_needed", [{"add": {"id": "X1", "name": "Some Team"}, "fallback_of": None}])):
+            b = board()
+            b["waivers"]["kicker"] = {"advice": [{"kind": "pivot", "player_id": "X1", "text": "Switch to Some Kicker"}],
+                                      "pivot": [{"player_id": "X1", "name": "Some Kicker"}]}
+            self.assertIn("k_pivot", [x["kind"] for x in SG.suggestions(b)["waivers"]])
+            b["waivers"]["plan"][field] = val
+            out = SG.suggestions(b)["waivers"]
+            self.assertNotIn("k_pivot", [x["kind"] for x in out], field)
+            if field == "refused":      # and then nothing is advised, so the plain line is back
+                self.assertEqual(out[0]["text"], "Nothing worth claiming this week")
+
+
 class Trades(unittest.TestCase):
     def test_deadline_best_trade_and_keeper_pick(self):
         out = SG.suggestions(board())["trades"]

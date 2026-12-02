@@ -535,6 +535,143 @@ class Page(unittest.TestCase):
                                            "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "4 teams"]},
             "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →"]}})
 
+    def test_auto_sub_slot_board(self):
+        """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
+        (players[].slot_value, scripts/model.slot_value), as the lineup and the suggestions do: Foxtrot is
+        the weakest WR by his bare 9.0 but his slot is worth 13.0, so India's close call is with Bravo
+        (10.8), and his sub (Hotel Jr.) counts net of the cover he'd take away: all of it when nobody
+        else could be Foxtrot's sub, none of it when the starter he'd replace could (slot_value.subs_ok,
+        scripts/suggestions.cover_lost)."""
+        inp = fixtures.inputs()
+        inp.league["settings"] = {**inp.league["settings"], "max_subs": 2}
+        inp.sleeper_players["6"].update(injury_status="Questionable", injury_body_part="Hamstring")
+        b = build_board(inp)
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        self.assertEqual(P["6"]["slot_value"]["sub_id"], "8")
+        P["6"]["exp_pts"] = 9.0
+        P["6"]["slot_value"]["pts"] = 13.0
+        P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.0)
+        P["8"]["exp_pts"] = 10.0                 # Foxtrot's sub: 10.0, but 6.0 net of the 4.0 cover he gives
+        self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
+        P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
+        # His row leads with the 13.0 the total counts, his own 9.0 small under it and his sub named; the
+        # sub's bench row says who he covers (smoke.mjs adds up every board's rows against its total).
+        self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts"],
+                                                  '#compare details.row[data-pid="6"] > summary': ["13.0", "9.0 alone", "Auto-sub: R. Hotel"],
+                                                  '#compare details.row[data-pid="6"] .slotline': ["Slot counts 13.0 with auto-sub R. Hotel (10.0). Q. Foxtrot alone: 9.0"],
+                                                  '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
+                                                  "#compare .close-call": ["India", "Bravo"]},
+                                         "count": {"#compare .slotline": 1},
+                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."]}})
+        # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
+        # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
+        P["6"]["slot_value"]["subs_ok"] = ["2"]
+        self.render(b, "auto-sub cover passes on", {"text": {"#compare .close-call": ["Hotel", "Bravo", "-0.8 vs"]},
+                                                    "notext": {"#compare .close-call .n": ["Foxtrot"]}})
+        # His own sub is one piece of advice with him (the Auto-subs card), never his close call.
+        P["6"]["slot_value"]["pts"], P["9"]["exp_pts"] = 9.5, 5.0
+        self.render(b, "auto-sub own sub", {"notext": {"#compare .close-call": ["Foxtrot", "Hotel"]}})
+
+    def slot_board(self, starter_slot: str, sub_pos: str | None = None, keep_bench: bool = True):
+        """A board whose starter in `starter_slot` is in doubt with an auto-sub behind him: the numbers are
+        written onto the built board (the page reads only players[].slot_value), so any position can be
+        the covered slot. Returns (board, starter, sub)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        started = {l["player_id"] for l in b["lineup"]}
+        q = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == starter_slot)]
+        sub = next(p for p in b["players"] if p["id"] not in started and p["slot"] != "IR")
+        if sub_pos:
+            sub["pos"] = sub_pos
+        if not keep_bench:      # a thin bench: the sub is the only player on it
+            b["players"] = [p for p in b["players"] if p["id"] in started or p["id"] == sub["id"]]
+        q.update(exp_pts=5.1, healthy_pts=12.75, p_play=0.4, injury={"status": "Questionable", "body_part": "Knee", "practice": None})
+        sub["exp_pts"] = 8.0
+        q["slot_value"] = {"pts": 9.9, "mean": 10.3, "p_play": 0.4, "sub_id": sub["id"], "sub_name": sub["name"], "subs_ok": []}
+        b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
+                           "slot": starter_slot, "auto_subs_used": 1, "auto_subs_allowed": 2, "in_suggested_lineup": True,
+                           "sub": {"player_id": sub["id"], "name": sub["name"], "kickoff_utc": sub.get("kickoff_utc")},
+                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; slot worth 9.9 (5.1 alone)."}]
+        b["suggestions"] = {}
+        return b, q, sub
+
+    def test_rows_add_to_the_starters_total(self):
+        """One number per row that adds to the total (owner's board, 2 Dec 2026: "Starters 105.6 pts" over
+        nine rows adding to 103.3; the 2.3 was Smith's slot with his auto-sub, counted and never shown).
+        A starter with an auto-sub leads with what his slot counts, his own number small under it and his
+        sub named; the sub's bench row says who he covers. Any slot: a QB, a TE with the only bench player
+        behind him. smoke.mjs adds the shown rows against the shown total on every board."""
+        for slot, sub_pos, keep in (("QB", "QB", True), ("TE", "TE", False), ("FLEX", None, True)):
+            with self.subTest(slot=slot):
+                b, q, sub = self.slot_board(slot, sub_pos, keep)
+                P = {p["id"]: p for p in b["players"]}
+                total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
+                row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
+                self.render(b, f"rows add up ({slot})", {
+                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9", "5.1 alone", "40% plays", "Auto-sub: "],
+                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1, 40% to play."],
+                             f"{srow} > summary": ["8.0", "Auto-sub for "]},
+                    "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
+                    "notext": {"#compare .chip": ["Jr."]}})
+        # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b, q, sub = self.slot_board("TE", "TE")
+        sub.update(locked=True, game_state="final", actual_pts=6.4)
+        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
+                                                      "Slot worth 9.9 if set (5.1 alone).")
+        self.render(b, "rows add up (sub played)", {
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["9.9", "5.1 alone", "Auto-sub: "],
+                     f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
+                     "#late-swap": ["Auto-subs", "is locked in as"]},
+            "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
+                       f'#compare details.row[data-pid="{q["id"]}"] .slotline': ["(8.0)"]}})
+        # He has kicked off since the build: his row is his own number, and so is what the total counts.
+        b, q, sub = self.slot_board("TE", "TE")
+        b["generated_at"] = iso(now - timedelta(hours=2))
+        q["kickoff_utc"] = iso(now - timedelta(hours=1))
+        b["late_swap"][0]["kickoff_utc"] = q["kickoff_utc"]
+        P = {p["id"]: p for p in b["players"]}
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"])
+        self.render(b, "rows add up (starter kicked off)", {
+            "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{q["id"]}"] > summary': ["5.1"]},
+            "count": {"#compare .slotline": 0},
+            "notext": {"#compare": ["alone", "Auto-sub"]}})
+        # A game under way: the row is what he has scored so far, and that is what the total counts.
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now)
+        P = {p["id"]: p for p in b["players"]}
+        live = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "RB")]
+        live.update(locked=True, game_state="live", actual_pts=4.26)
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != live["id"]) + 4.3
+        self.render(b, "rows add up (live game)", {
+            "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{live["id"]}"] > summary': ["4.3", "Live"]}})
+
+    def test_hurt_in_his_last_game_is_listed_not_out(self):
+        """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
+        above 0): the lineup starts him as a player in doubt, so his row can't carry a red "Out" beside
+        "46% plays". The chip reads "Listed Out" in the in-doubt colour, starter or bench, any position.
+        Outside the state (ruled out by the report: no p_basis, chance 0) the chip is "Out" as before."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        started = {l["player_id"] for l in b["lineup"]}
+        te = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "TE")]
+        bench = [p for p in b["players"] if p["id"] not in started and p["slot"] != "IR"]
+        te.update(exp_pts=4.7, healthy_pts=10.1, p_play=0.4608, p_basis="hurt", injury={"status": "Out", "body_part": "Knee", "practice": None})
+        bench[0].update(exp_pts=3.8, p_play=0.4959, p_basis="hurt", injury={"status": "Doubtful", "body_part": "Concussion", "practice": None})
+        bench[1].update(exp_pts=0.0, p_play=0.0, injury={"status": "Out", "body_part": "Ankle", "practice": None})
+        b["late_swap"], b["suggestions"] = [], {}
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"] > summary'  # noqa: E731
+        self.render(b, "listed, not out", {
+            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7", "46% plays"],
+                     f"{row(bench[0])} .chip.warn": ["Listed Doubtful"], f"{row(bench[1])} .chip.bad": ["Out"]},
+            "notext": {f"{row(te)} .chip.bad": ["Out"], f"{row(bench[0])} .chip.bad": ["Doubtful", "D"],
+                       f"{row(bench[1])} .chip": ["Listed"]}})
+
     def test_waivers_failed_board(self):
         with mock.patch("waivers.build", side_effect=RuntimeError("boom")):
             b = build_board(fixtures.inputs())

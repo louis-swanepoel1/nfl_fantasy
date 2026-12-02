@@ -179,6 +179,156 @@ class StreamDrops(unittest.TestCase):
         self.assertEqual(caps, {"RB": 9.0, "DEF": 6.6})            # claimed target and stash left out
 
 
+class PlanTopRow(unittest.TestCase):
+    """The plan's RB/WR/TE step is the row worth most to my lineup, whatever its class; no line
+    refuses a row for "sitting on the bench" under a claim that would sit there too. Synthetic rows:
+    a tight end, a back and a receiver on a one-drop bench."""
+
+    market = StreamDrops.market
+
+    @staticmethod
+    def row(pid, name, pos, cls, value, gain, pol=None, bid=1, drop=("12", "Spare End")):
+        return {"player_id": pid, "name": name, "pos": pos, "team": "AAA", "ros": 9.0, "gain": gain, "this_week": 8.0,
+                "stash": False, "availability": {"status": "waivers"}, "bid": {"suggested": bid, "likely": 3},
+                "drop": {"player_id": drop[0], "name": drop[1], "ros": 6.0},
+                "importance": {"class": cls, "value_dollars": value, "pts_over_lineup": value if pol is None else pol,
+                               "why": f"{cls} why.", "weeks": []}}
+
+    def plan(self, rows, drops=None, stream=False):
+        out = StreamDrops().out([{"player_id": "p1", "pos": "TE", "ros": 9.0}, {"player_id": "p2", "pos": "RB", "ros": 9.0}])
+        if not stream:
+            out["defense"] = {}
+        drops = drops or [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False}]
+        return waivers.build_plan(out, drops, rows, {"DEF": self.market})
+
+    def test_the_step_is_the_row_worth_most_to_the_lineup(self):
+        rows = [self.row("b", "Depth Back", "RB", "bench", 2.1, 2.9), self.row("s", "Sub End", "TE", "auto-sub", 1.2, 1.1),
+                self.row("f", "Later Wideout", "WR", "starter soon", 1.1, 2.0)]
+        p = self.plan(rows)
+        self.assertEqual([(s["add"]["name"], s["bid"], s["importance"]["class"]) for s in p["steps"]],
+                         [("Depth Back", 1, "bench")])
+        self.assertEqual(p["skipped"], [])
+        # whatever order the rows come in, and a starter worth more still leads
+        self.assertEqual(self.plan(rows[::-1])["steps"][0]["add"]["name"], "Depth Back")
+        p = self.plan(rows + [self.row("t", "Starting End", "TE", "starter now", 6.0, 1.5, bid=5)])
+        self.assertEqual((p["steps"][0]["add"]["name"], p["steps"][0]["bid"]), ("Starting End", 5))
+
+    def test_bench_note_only_under_a_claim_that_would_start(self):
+        depth = self.row("b", "Depth Back", "RB", "bench", 2.1, 2.9)
+        p = self.plan([self.row("t", "Starting End", "TE", "starter now", 6.0, 1.5, bid=5), depth])
+        self.assertEqual(p["skipped"], ["Depth Back (+2.9 a week over Spare End for the rest of the season) not claimed: "
+                                        "worth $2 to your lineup, less than Starting End's $6"])
+        # under a claim who would sit on the bench too (bench depth, an auto-sub), still by worth
+        for cls in ("bench", "auto-sub"):
+            p = self.plan([self.row("d", "Top Sitter", "TE", cls, 2.1, 2.9), self.row("c", "Other Depth", "WR", "bench", 1.8, 3.4)])
+            self.assertEqual(p["steps"][0]["add"]["name"], "Top Sitter")
+            self.assertEqual(len(p["skipped"]), 1)
+            self.assertIn("Other Depth (+3.4 a week", p["skipped"][0])
+            self.assertIn("worth $1.8 to your lineup, less than Top Sitter's $2.1", p["skipped"][0])
+            self.assertNotIn("bench", p["skipped"][0])
+
+    def test_bench_depth_under_a_dollar_is_no_step_and_is_named(self):
+        p = self.plan([self.row("b", "Depth Back", "RB", "bench", 0.6, 2.9), self.row("c", "Thin End", "TE", "future", 0.4, 1.3)])
+        self.assertEqual(p["steps"], [])
+        self.assertEqual({k: p["best_unclaimed"][k] for k in ("name", "gain", "drop", "short_of")},
+                         {"name": "Depth Back", "gain": 2.9, "drop": "Spare End", "short_of": "worth under $1 to your lineup"})
+        self.assertIn("not claimed: worth under $1 to your lineup", p["skipped"][0])
+        # worth dollars (a rich budget) but under half a lineup point: said as points, not as $0
+        p = self.plan([self.row("b", "Depth Back", "RB", "bench", 8.0, 2.9, pol=0.4)])
+        self.assertEqual((p["steps"], p["best_unclaimed"]["short_of"]), ([], "he'd add only 0.4 lineup points"))
+
+    def test_k_and_def_moves_have_first_call_on_a_thin_bench(self):
+        """One droppable player: the stream takes him, and the bench-depth claim says why it is not made.
+        A claim that would start keeps the first call it always had."""
+        depth = self.row("b", "Depth Back", "RB", "bench", 2.1, 2.9)
+        p = self.plan([depth], stream=True)
+        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
+                         [("Washington", "Spare End")])
+        self.assertTrue(any("Depth Back (bench depth" in x and "Spare End is the drop for Washington" in x for x in p["skipped"]))
+        # a second droppable player: the stream moves to him, and the depth claim keeps its drop, after the stream
+        two = [{"player_id": "12", "name": "Spare End", "pos": "TE", "ros": 6.0, "starter": False},
+               {"player_id": "13", "name": "Spare Back", "pos": "RB", "ros": 7.0, "starter": False}]
+        p = self.plan([depth], drops=two, stream=True)
+        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
+                         [("Washington", "Spare Back"), ("Depth Back", "Spare End")])
+        self.assertEqual([s["order"] for s in p["steps"]], list(range(1, len(p["steps"]) + 1)))
+        self.assertLessEqual(p["spend"], p["faab_left"])
+        # unless that second player is about as good as the pickup: then the bench would end up worse
+        two[1]["ros"] = 8.6                                     # the pickup is 6.0 + 2.9 = 8.9
+        p = self.plan([depth], drops=two, stream=True)
+        self.assertEqual([(s["add"]["name"], s["drop"]["name"]) for s in p["steps"] if s["fallback_of"] is None],
+                         [("Washington", "Spare End")])
+        p = self.plan([self.row("t", "Starting End", "TE", "starter now", 6.0, 1.5, bid=5)], stream=True)
+        self.assertEqual([s["add"]["name"] for s in p["steps"]], ["Starting End"])
+
+    def test_a_switch_the_plan_refused_is_listed(self):
+        out = StreamDrops().out([])
+        out["defense"]["pivot"][0]["importance_pivot"] = {"value_dollars": 0.2, "why": "Worth $0 to you."}
+        out["defense"]["advice"] = [{"kind": "pivot", "player_id": "WAS"}]
+        p = waivers.build_plan(out, [], [], {"DEF": self.market})
+        self.assertEqual((p["steps"], p["refused"]), ([], ["WAS"]))
+
+
+class FutureNeedsASign(unittest.TestCase):
+    """"Future" is a rising projection or keeper value above $0; a rookie alone is a bench player."""
+
+    def test_the_class(self):
+        import bid_value
+        wk = [{"week": 13, "starts": False, "p_start": 0.0, "gain": 0.0}, {"week": 14, "starts": False, "p_start": 0.1, "gain": 0.2}]
+        self.assertFalse(bid_value.future_sign(False, 0.0))
+        self.assertFalse(bid_value.future_sign(False, 0.04))        # shows as "future $0.0" on the row
+        self.assertTrue(bid_value.future_sign(False, 0.3))
+        self.assertTrue(bid_value.future_sign(True, 0.0))
+        self.assertEqual(bid_value.classify(wk, 13, bid_value.future_sign(False, 0.0)), "bench")
+        self.assertEqual(bid_value.classify(wk, 13, bid_value.future_sign(True, 0.0)), "future")
+
+    def test_a_rookie_with_a_flat_projection_has_no_sign(self):
+        flat = {w: 7.5 for w in range(13, 18)}
+        for pos, exp in (("WR", 0), ("TE", 0), ("QB", 0), ("RB", 3)):
+            self.assertFalse(waivers.future_signal({"position": pos, "years_exp": exp}, flat, 13), pos)
+        up = {13: 6.0, 14: 6.0, 15: 9.0, 16: 9.0, 17: 9.0}
+        self.assertTrue(waivers.future_signal({"position": "TE", "years_exp": 4}, up, 13))
+
+    def test_importance_calls_a_rookie_bench_without_one(self):
+        import bid_value
+        slots = ["QB", "RB", "WR", "TE", "FLEX"]
+        roster = [{"id": i, "pos": pos, "weekly": {13: v, 14: v}, "p_play": 1.0, "sd": 1.0}
+                  for i, pos, v in (("q", "QB", 20.0), ("r", "RB", 15.0), ("w", "WR", 14.0), ("t", "TE", 12.0),
+                                    ("f", "WR", 13.0), ("d", "TE", 3.0))]
+        cand = {"id": "c", "pos": "TE", "weekly": {13: 5.0, 14: 5.0}, "p_play": 1.0, "sd": 1.0}
+        kw = dict(drop_id="d", slots=slots, current=13, faab_left=100, market={"likely": 1}, sims=0)
+        for sign, fut, cls in ((False, 0.0, "bench"), (True, 0.0, "future"), (False, 5.0, "future")):
+            imp = bid_value.importance(roster, cand, future_signal=sign, future_pts=fut, **kw)
+            self.assertEqual(imp["class"], cls, (sign, fut))
+            self.assertEqual(imp["future_dollars"] > 0 or sign, cls == "future")
+
+
+class DropListUsesTheBoardsLineup(unittest.TestCase):
+    def test_board_lineup(self):
+        ps = [{"id": "a", "suggested": "start"}, {"id": "b", "suggested": "bench"}, {"id": "q", "suggested": "start"}]
+        self.assertEqual(waivers.board_lineup(ps, {"a", "b"}), {"a", "q"})        # Sleeper starts b; the board benches him
+        self.assertEqual(waivers.board_lineup([{"id": "a"}, {"id": "b"}], {"b"}), {"b"})   # no lineup: Sleeper's
+
+    def test_a_player_sleeper_starts_and_the_board_benches_is_a_bench_drop(self):
+        seen = {}
+        real = waivers.build_plan
+
+        def spy(out, drops, *a, **kw):
+            seen["drops"] = drops
+            return real(out, drops, *a, **kw)
+        with mock.patch.object(waivers, "build_plan", spy):
+            b = build_board(fixtures.inputs())
+            benched = {p["id"] for p in b["players"] if p.get("suggested") == "bench"}
+            pid = next(d["player_id"] for d in seen["drops"] if d["player_id"] in benched)
+            inp = fixtures.inputs()
+            inp.starters = list(inp.starters) + [pid]
+            b = build_board(inp)
+        self.assertEqual(next(p for p in b["players"] if p["id"] == pid)["suggested"], "bench")
+        self.assertFalse(next(d for d in seen["drops"] if d["player_id"] == pid)["starter"])
+        starts = {p["id"] for p in b["players"] if p.get("suggested") == "start"}
+        self.assertTrue(all(d["starter"] == (d["player_id"] in starts) for d in seen["drops"]))
+
+
 class SameMethodForMineAndFreeAgents(unittest.TestCase):
     """My K/DEF and a free-agent K/DEF go through the same steps: our K/DEF model's weeks x k,
     then next week from our matrix on that week's game."""
@@ -361,6 +511,18 @@ def _fixed_curves(test, curves=None):
     patch = mock.patch.object(waivers, "status_curves", lambda: curves or CURVES)
     patch.start()
     test.addCleanup(patch.stop)
+
+
+def _report_rules(inp, pid, status="Out"):
+    """The week's final injury report lists him with this status: the premise of the "ruled out for
+    the next game, no game missed" tests here. Without a ruling, a Sleeper Out or Doubtful after
+    his game is left over from that game (returns.HURT: tests/test_hurt_last_game.py and
+    tests/test_hurt_this_week.py), whatever the injury."""
+    name, pos, team = fixtures.PLAYERS[pid]
+    inp.injuries.append({"season": str(fixtures.SEASON), "week": str(inp.week), "team": team,
+                         "gsis_id": fixtures.GSIS[pid], "full_name": name, "position": pos,
+                         "report_primary_injury": inp.sleeper_players[pid].get("injury_body_part") or "Knee",
+                         "report_status": status, "practice_status": "DNP"})
 
 
 def _card(pid="p", pos="WR", pts=12.0, team="AAA", status=None, **kw):
@@ -612,6 +774,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         bench) has missed no game. Since Dec 2026 returns.py has a state for him, so he is on a
         return curve, as a drop too: not on the no-timeline rule, and never on a constant."""
         inp = fixtures.inputs()
+        _report_rules(inp, "9")
         ctx = Ctx(inp)
         raw = ctx.ros_live("9")["weekly"]                                     # before any absence rule
         b = build_board(inp, ctx)
@@ -654,6 +817,7 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
 
         def nine(**patches):
             inp = fixtures.inputs()
+            _report_rules(inp, "9")
             ctx = Ctx(inp)
             with contextlib.ExitStack() as stack:
                 for module, name in ((waivers, "waivers"), (returns, "returns")):
@@ -721,6 +885,8 @@ class TargetsUseTheDropsRule(unittest.TestCase):
         """The fixture board with free agent "20" (Free Lima, WR) given an injury status."""
         inp = fixtures.inputs()
         inp.sleeper_players["20"].update(injury_status=status, injury_body_part=body)
+        for pid in ("9", "20"):          # both ruled on by the week's report (9 is Out on Sleeper)
+            _report_rules(inp, pid, inp.sleeper_players[pid]["injury_status"])
         ctx = Ctx(inp)
         with contextlib.ExitStack() as stack:
             for attr, fn in patches.items():

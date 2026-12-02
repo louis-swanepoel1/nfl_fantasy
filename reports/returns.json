@@ -18781,5 +18781,4848 @@
     }
    }
   }
+ },
+ "hurt_this_week": {
+  "stand_in": "left_early",
+  "rows": 1068,
+  "every_injury": {
+   "n": 1068,
+   "played": 0.463,
+   "said": 0.457,
+   "today": {
+    "brier": 0.4625,
+    "logloss": 3.1957
+   },
+   "family": {
+    "brier": 0.2459,
+    "logloss": 0.6848
+   },
+   "vs_today": {
+    "brier_gain": 0.2167,
+    "se": 0.0141,
+    "z": 15.41,
+    "logloss_gain": 2.5109,
+    "logloss_se": 0.1031,
+    "logloss_z": 24.36,
+    "clusters": 749
+   },
+   "control": 0.0,
+   "reliability": [
+    {
+     "bin": "0.3-0.4",
+     "n": 97,
+     "said": 0.381,
+     "happened": 0.351
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 836,
+     "said": 0.455,
+     "happened": 0.47
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 135,
+     "said": 0.522,
+     "happened": 0.496
+    }
+   ],
+   "by_season": {
+    "2021": {
+     "n": 192,
+     "played": 0.427,
+     "said": 0.467,
+     "today": {
+      "brier": 0.4271,
+      "logloss": 2.9508
+     },
+     "family": {
+      "brier": 0.2458,
+      "logloss": 0.6846
+     },
+     "vs_today": {
+      "brier_gain": 0.1813,
+      "se": 0.0333,
+      "z": 5.45,
+      "logloss_gain": 2.2661,
+      "logloss_se": 0.2423,
+      "logloss_z": 9.35,
+      "clusters": 128
+     }
+    },
+    "2022": {
+     "n": 194,
+     "played": 0.423,
+     "said": 0.44,
+     "today": {
+      "brier": 0.4227,
+      "logloss": 2.9204
+     },
+     "family": {
+      "brier": 0.2463,
+      "logloss": 0.6859
+     },
+     "vs_today": {
+      "brier_gain": 0.1763,
+      "se": 0.0309,
+      "z": 5.71,
+      "logloss_gain": 2.2345,
+      "logloss_se": 0.2333,
+      "logloss_z": 9.58,
+      "clusters": 147
+     }
+    },
+    "2023": {
+     "n": 187,
+     "played": 0.476,
+     "said": 0.433,
+     "today": {
+      "brier": 0.4759,
+      "logloss": 3.2882
+     },
+     "family": {
+      "brier": 0.2467,
+      "logloss": 0.6865
+     },
+     "vs_today": {
+      "brier_gain": 0.2292,
+      "se": 0.0328,
+      "z": 6.98,
+      "logloss_gain": 2.6017,
+      "logloss_se": 0.2503,
+      "logloss_z": 10.4,
+      "clusters": 131
+     }
+    },
+    "2024": {
+     "n": 182,
+     "played": 0.505,
+     "said": 0.455,
+     "today": {
+      "brier": 0.5055,
+      "logloss": 3.4923
+     },
+     "family": {
+      "brier": 0.2484,
+      "logloss": 0.69
+     },
+     "vs_today": {
+      "brier_gain": 0.2571,
+      "se": 0.0309,
+      "z": 8.31,
+      "logloss_gain": 2.8024,
+      "logloss_se": 0.2275,
+      "logloss_z": 12.32,
+      "clusters": 127
+     }
+    },
+    "2025": {
+     "n": 203,
+     "played": 0.478,
+     "said": 0.475,
+     "today": {
+      "brier": 0.4778,
+      "logloss": 3.3013
+     },
+     "family": {
+      "brier": 0.2415,
+      "logloss": 0.6761
+     },
+     "vs_today": {
+      "brier_gain": 0.2363,
+      "se": 0.0354,
+      "z": 6.67,
+      "logloss_gain": 2.6252,
+      "logloss_se": 0.2537,
+      "logloss_z": 10.35,
+      "clusters": 140
+     }
+    },
+    "2026": {
+     "n": 110,
+     "played": 0.473,
+     "said": 0.478,
+     "today": {
+      "brier": 0.4727,
+      "logloss": 3.266
+     },
+     "family": {
+      "brier": 0.2476,
+      "logloss": 0.6881
+     },
+     "vs_today": {
+      "brier_gain": 0.2252,
+      "se": 0.0472,
+      "z": 4.77,
+      "logloss_gain": 2.5779,
+      "logloss_se": 0.3315,
+      "logloss_z": 7.78,
+      "clusters": 76
+     }
+    }
+   }
+  },
+  "by_body": {
+   "ankle": {
+    "n": 166,
+    "played": 0.458,
+    "said": 0.456,
+    "today": {
+     "brier": 0.4578,
+     "logloss": 3.1631
+    },
+    "family": {
+     "brier": 0.2505,
+     "logloss": 0.6943
+    },
+    "vs_today": {
+     "brier_gain": 0.2073,
+     "se": 0.0354,
+     "z": 5.85,
+     "logloss_gain": 2.4689,
+     "logloss_se": 0.2613,
+     "logloss_z": 9.45,
+     "clusters": 156
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 6,
+      "said": 0.373,
+      "happened": 0.5
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 145,
+      "said": 0.454,
+      "happened": 0.483
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 15,
+      "said": 0.512,
+      "happened": 0.2
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 33,
+      "played": 0.424,
+      "said": 0.462,
+      "today": {
+       "brier": 0.4242,
+       "logloss": 2.9311
+      },
+      "family": {
+       "brier": 0.2509,
+       "logloss": 0.6949
+      },
+      "vs_today": {
+       "brier_gain": 0.1734,
+       "se": 0.0856,
+       "z": 2.02,
+       "logloss_gain": 2.2363,
+       "logloss_se": 0.6315,
+       "logloss_z": 3.54,
+       "clusters": 29
+      }
+     },
+     "2022": {
+      "n": 36,
+      "played": 0.472,
+      "said": 0.442,
+      "today": {
+       "brier": 0.4722,
+       "logloss": 3.2625
+      },
+      "family": {
+       "brier": 0.2564,
+       "logloss": 0.7062
+      },
+      "vs_today": {
+       "brier_gain": 0.2158,
+       "se": 0.0725,
+       "z": 2.98,
+       "logloss_gain": 2.5563,
+       "logloss_se": 0.5472,
+       "logloss_z": 4.67,
+       "clusters": 35
+      }
+     },
+     "2023": {
+      "n": 28,
+      "played": 0.464,
+      "said": 0.439,
+      "today": {
+       "brier": 0.4643,
+       "logloss": 3.2077
+      },
+      "family": {
+       "brier": 0.2451,
+       "logloss": 0.6833
+      },
+      "vs_today": {
+       "brier_gain": 0.2191,
+       "se": 0.0904,
+       "z": 2.42,
+       "logloss_gain": 2.5244,
+       "logloss_se": 0.685,
+       "logloss_z": 3.69,
+       "clusters": 26
+      }
+     },
+     "2024": {
+      "n": 23,
+      "played": 0.435,
+      "said": 0.463,
+      "today": {
+       "brier": 0.4348,
+       "logloss": 3.0039
+      },
+      "family": {
+       "brier": 0.2441,
+       "logloss": 0.6813
+      },
+      "vs_today": {
+       "brier_gain": 0.1907,
+       "se": 0.0981,
+       "z": 1.94,
+       "logloss_gain": 2.3226,
+       "logloss_se": 0.7145,
+       "logloss_z": 3.25,
+       "clusters": 23
+      }
+     },
+     "2025": {
+      "n": 28,
+      "played": 0.5,
+      "said": 0.469,
+      "today": {
+       "brier": 0.5,
+       "logloss": 3.4544
+      },
+      "family": {
+       "brier": 0.2445,
+       "logloss": 0.682
+      },
+      "vs_today": {
+       "brier_gain": 0.2555,
+       "se": 0.0841,
+       "z": 3.04,
+       "logloss_gain": 2.7724,
+       "logloss_se": 0.6057,
+       "logloss_z": 4.58,
+       "clusters": 26
+      }
+     },
+     "2026": {
+      "n": 18,
+      "played": 0.444,
+      "said": 0.473,
+      "today": {
+       "brier": 0.4444,
+       "logloss": 3.0707
+      },
+      "family": {
+       "brier": 0.2643,
+       "logloss": 0.7219
+      },
+      "vs_today": {
+       "brier_gain": 0.1802,
+       "se": 0.109,
+       "z": 1.65,
+       "logloss_gain": 2.3488,
+       "logloss_se": 0.7753,
+       "logloss_z": 3.03,
+       "clusters": 17
+      }
+     }
+    }
+   },
+   "concussion": {
+    "n": 125,
+    "played": 0.328,
+    "said": 0.421,
+    "today": {
+     "brier": 0.328,
+     "logloss": 2.2664
+    },
+    "family": {
+     "brier": 0.2311,
+     "logloss": 0.655
+    },
+    "vs_today": {
+     "brier_gain": 0.0969,
+     "se": 0.0357,
+     "z": 2.72,
+     "logloss_gain": 1.6115,
+     "logloss_se": 0.2788,
+     "logloss_z": 5.78,
+     "clusters": 124
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 39,
+      "said": 0.392,
+      "happened": 0.333
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 86,
+      "said": 0.434,
+      "happened": 0.326
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 19,
+      "played": 0.316,
+      "said": 0.46,
+      "today": {
+       "brier": 0.3158,
+       "logloss": 2.1821
+      },
+      "family": {
+       "brier": 0.241,
+       "logloss": 0.675
+      },
+      "vs_today": {
+       "brier_gain": 0.0748,
+       "se": 0.1031,
+       "z": 0.73,
+       "logloss_gain": 1.507,
+       "logloss_se": 0.7573,
+       "logloss_z": 1.99,
+       "clusters": 18
+      }
+     },
+     "2022": {
+      "n": 30,
+      "played": 0.167,
+      "said": 0.418,
+      "today": {
+       "brier": 0.1667,
+       "logloss": 1.1521
+      },
+      "family": {
+       "brier": 0.205,
+       "logloss": 0.6022
+      },
+      "vs_today": {
+       "brier_gain": -0.0383,
+       "se": 0.0575,
+       "z": -0.67,
+       "logloss_gain": 0.5499,
+       "logloss_se": 0.4542,
+       "logloss_z": 1.21,
+       "clusters": 30
+      }
+     },
+     "2023": {
+      "n": 26,
+      "played": 0.385,
+      "said": 0.392,
+      "today": {
+       "brier": 0.3846,
+       "logloss": 2.6574
+      },
+      "family": {
+       "brier": 0.2383,
+       "logloss": 0.6696
+      },
+      "vs_today": {
+       "brier_gain": 0.1463,
+       "se": 0.0762,
+       "z": 1.92,
+       "logloss_gain": 1.9878,
+       "logloss_se": 0.6291,
+       "logloss_z": 3.16,
+       "clusters": 26
+      }
+     },
+     "2024": {
+      "n": 23,
+      "played": 0.261,
+      "said": 0.422,
+      "today": {
+       "brier": 0.2609,
+       "logloss": 1.8028
+      },
+      "family": {
+       "brier": 0.2199,
+       "logloss": 0.6325
+      },
+      "vs_today": {
+       "brier_gain": 0.041,
+       "se": 0.0788,
+       "z": 0.52,
+       "logloss_gain": 1.1702,
+       "logloss_se": 0.6167,
+       "logloss_z": 1.9,
+       "clusters": 23
+      }
+     },
+     "2025": {
+      "n": 20,
+      "played": 0.4,
+      "said": 0.422,
+      "today": {
+       "brier": 0.4,
+       "logloss": 2.7637
+      },
+      "family": {
+       "brier": 0.2383,
+       "logloss": 0.6695
+      },
+      "vs_today": {
+       "brier_gain": 0.1617,
+       "se": 0.0951,
+       "z": 1.7,
+       "logloss_gain": 2.0942,
+       "logloss_se": 0.7412,
+       "logloss_z": 2.83,
+       "clusters": 20
+      }
+     },
+     "2026": {
+      "n": 7,
+      "played": 0.857,
+      "said": 0.431,
+      "today": {
+       "brier": 0.8571,
+       "logloss": 5.9211
+      },
+      "family": {
+       "brier": 0.305,
+       "logloss": 0.804
+      },
+      "vs_today": {
+       "brier_gain": 0.5521,
+       "se": 0.1235,
+       "z": 4.47,
+       "logloss_gain": 5.1171,
+       "logloss_se": 0.9477,
+       "logloss_z": 5.4,
+       "clusters": 7
+      }
+     }
+    }
+   },
+   "foot": {
+    "n": 59,
+    "played": 0.542,
+    "said": 0.472,
+    "today": {
+     "brier": 0.5424,
+     "logloss": 3.747
+    },
+    "family": {
+     "brier": 0.258,
+     "logloss": 0.709
+    },
+    "vs_today": {
+     "brier_gain": 0.2844,
+     "se": 0.0628,
+     "z": 4.53,
+     "logloss_gain": 3.0381,
+     "logloss_se": 0.451,
+     "logloss_z": 6.74,
+     "clusters": 58
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 4,
+      "said": 0.388,
+      "happened": 0.25
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 36,
+      "said": 0.46,
+      "happened": 0.667
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 19,
+      "said": 0.512,
+      "happened": 0.368
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 5,
+      "played": 0.6,
+      "said": 0.481,
+      "today": {
+       "brier": 0.6,
+       "logloss": 4.1451
+      },
+      "family": {
+       "brier": 0.263,
+       "logloss": 0.7191
+      },
+      "vs_today": {
+       "brier_gain": 0.337,
+       "se": null,
+       "z": null,
+       "logloss_gain": 3.4259,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 4
+      }
+     },
+     "2022": {
+      "n": 10,
+      "played": 0.4,
+      "said": 0.438,
+      "today": {
+       "brier": 0.4,
+       "logloss": 2.7637
+      },
+      "family": {
+       "brier": 0.2461,
+       "logloss": 0.6852
+      },
+      "vs_today": {
+       "brier_gain": 0.1539,
+       "se": 0.143,
+       "z": 1.08,
+       "logloss_gain": 2.0785,
+       "logloss_se": 1.0865,
+       "logloss_z": 1.91,
+       "clusters": 10
+      }
+     },
+     "2023": {
+      "n": 15,
+      "played": 0.8,
+      "said": 0.444,
+      "today": {
+       "brier": 0.8,
+       "logloss": 5.5264
+      },
+      "family": {
+       "brier": 0.2793,
+       "logloss": 0.7518
+      },
+      "vs_today": {
+       "brier_gain": 0.5207,
+       "se": 0.094,
+       "z": 5.54,
+       "logloss_gain": 4.7746,
+       "logloss_se": 0.7122,
+       "logloss_z": 6.7,
+       "clusters": 15
+      }
+     },
+     "2024": {
+      "n": 10,
+      "played": 0.6,
+      "said": 0.496,
+      "today": {
+       "brier": 0.6,
+       "logloss": 4.1451
+      },
+      "family": {
+       "brier": 0.2517,
+       "logloss": 0.6965
+      },
+      "vs_today": {
+       "brier_gain": 0.3483,
+       "se": 0.1622,
+       "z": 2.15,
+       "logloss_gain": 3.4485,
+       "logloss_se": 1.1255,
+       "logloss_z": 3.06,
+       "clusters": 10
+      }
+     },
+     "2025": {
+      "n": 11,
+      "played": 0.364,
+      "said": 0.509,
+      "today": {
+       "brier": 0.3636,
+       "logloss": 2.5125
+      },
+      "family": {
+       "brier": 0.2543,
+       "logloss": 0.7017
+      },
+      "vs_today": {
+       "brier_gain": 0.1093,
+       "se": 0.1549,
+       "z": 0.71,
+       "logloss_gain": 1.8108,
+       "logloss_se": 1.0562,
+       "logloss_z": 1.71,
+       "clusters": 11
+      }
+     },
+     "2026": {
+      "n": 8,
+      "played": 0.375,
+      "said": 0.476,
+      "today": {
+       "brier": 0.375,
+       "logloss": 2.591
+      },
+      "family": {
+       "brier": 0.2426,
+       "logloss": 0.6776
+      },
+      "vs_today": {
+       "brier_gain": 0.1324,
+       "se": 0.1759,
+       "z": 0.75,
+       "logloss_gain": 1.9134,
+       "logloss_se": 1.2485,
+       "logloss_z": 1.53,
+       "clusters": 8
+      }
+     }
+    }
+   },
+   "hamstring": {
+    "n": 101,
+    "played": 0.327,
+    "said": 0.427,
+    "today": {
+     "brier": 0.3267,
+     "logloss": 2.2577
+    },
+    "family": {
+     "brier": 0.2343,
+     "logloss": 0.6618
+    },
+    "vs_today": {
+     "brier_gain": 0.0924,
+     "se": 0.0409,
+     "z": 2.26,
+     "logloss_gain": 1.5959,
+     "logloss_se": 0.317,
+     "logloss_z": 5.03,
+     "clusters": 96
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 18,
+      "said": 0.371,
+      "happened": 0.444
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 83,
+      "said": 0.439,
+      "happened": 0.301
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 20,
+      "played": 0.25,
+      "said": 0.431,
+      "today": {
+       "brier": 0.25,
+       "logloss": 1.7277
+      },
+      "family": {
+       "brier": 0.2194,
+       "logloss": 0.6315
+      },
+      "vs_today": {
+       "brier_gain": 0.0306,
+       "se": 0.0902,
+       "z": 0.34,
+       "logloss_gain": 1.0962,
+       "logloss_se": 0.6937,
+       "logloss_z": 1.58,
+       "clusters": 17
+      }
+     },
+     "2022": {
+      "n": 19,
+      "played": 0.474,
+      "said": 0.387,
+      "today": {
+       "brier": 0.4737,
+       "logloss": 3.2726
+      },
+      "family": {
+       "brier": 0.2667,
+       "logloss": 0.7281
+      },
+      "vs_today": {
+       "brier_gain": 0.207,
+       "se": 0.0953,
+       "z": 2.17,
+       "logloss_gain": 2.5445,
+       "logloss_se": 0.7936,
+       "logloss_z": 3.21,
+       "clusters": 18
+      }
+     },
+     "2023": {
+      "n": 16,
+      "played": 0.312,
+      "said": 0.423,
+      "today": {
+       "brier": 0.3125,
+       "logloss": 2.1594
+      },
+      "family": {
+       "brier": 0.223,
+       "logloss": 0.6386
+      },
+      "vs_today": {
+       "brier_gain": 0.0895,
+       "se": 0.1018,
+       "z": 0.88,
+       "logloss_gain": 1.5208,
+       "logloss_se": 0.7906,
+       "logloss_z": 1.92,
+       "clusters": 16
+      }
+     },
+     "2024": {
+      "n": 16,
+      "played": 0.312,
+      "said": 0.419,
+      "today": {
+       "brier": 0.3125,
+       "logloss": 2.1594
+      },
+      "family": {
+       "brier": 0.229,
+       "logloss": 0.6508
+      },
+      "vs_today": {
+       "brier_gain": 0.0835,
+       "se": 0.1002,
+       "z": 0.83,
+       "logloss_gain": 1.5086,
+       "logloss_se": 0.7869,
+       "logloss_z": 1.92,
+       "clusters": 16
+      }
+     },
+     "2025": {
+      "n": 14,
+      "played": 0.357,
+      "said": 0.443,
+      "today": {
+       "brier": 0.3571,
+       "logloss": 2.4677
+      },
+      "family": {
+       "brier": 0.2341,
+       "logloss": 0.6612
+      },
+      "vs_today": {
+       "brier_gain": 0.123,
+       "se": 0.1182,
+       "z": 1.04,
+       "logloss_gain": 1.8065,
+       "logloss_se": 0.8882,
+       "logloss_z": 2.03,
+       "clusters": 14
+      }
+     },
+     "2026": {
+      "n": 16,
+      "played": 0.25,
+      "said": 0.465,
+      "today": {
+       "brier": 0.25,
+       "logloss": 1.7277
+      },
+      "family": {
+       "brier": 0.2312,
+       "logloss": 0.6554
+      },
+      "vs_today": {
+       "brier_gain": 0.0188,
+       "se": 0.1068,
+       "z": 0.18,
+       "logloss_gain": 1.0723,
+       "logloss_se": 0.7748,
+       "logloss_z": 1.38,
+       "clusters": 15
+      }
+     }
+    }
+   },
+   "illness": {
+    "n": 40,
+    "played": 0.725,
+    "said": 0.479,
+    "today": {
+     "brier": 0.725,
+     "logloss": 5.0084
+    },
+    "family": {
+     "brier": 0.261,
+     "logloss": 0.7151
+    },
+    "vs_today": {
+     "brier_gain": 0.464,
+     "se": 0.0687,
+     "z": 6.75,
+     "logloss_gain": 4.2933,
+     "logloss_se": 0.4881,
+     "logloss_z": 8.8,
+     "clusters": 40
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.4-0.5",
+      "n": 26,
+      "said": 0.464,
+      "happened": 0.731
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 14,
+      "said": 0.507,
+      "happened": 0.714
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 7,
+      "played": 0.571,
+      "said": 0.486,
+      "today": {
+       "brier": 0.5714,
+       "logloss": 3.9477
+      },
+      "family": {
+       "brier": 0.2472,
+       "logloss": 0.6875
+      },
+      "vs_today": {
+       "brier_gain": 0.3243,
+       "se": 0.1963,
+       "z": 1.65,
+       "logloss_gain": 3.2603,
+       "logloss_se": 1.3838,
+       "logloss_z": 2.36,
+       "clusters": 7
+      }
+     },
+     "2022": {
+      "n": 7,
+      "played": 0.857,
+      "said": 0.457,
+      "today": {
+       "brier": 0.8571,
+       "logloss": 5.9211
+      },
+      "family": {
+       "brier": 0.2827,
+       "logloss": 0.7587
+      },
+      "vs_today": {
+       "brier_gain": 0.5745,
+       "se": 0.1309,
+       "z": 4.39,
+       "logloss_gain": 5.1624,
+       "logloss_se": 0.9626,
+       "logloss_z": 5.36,
+       "clusters": 7
+      }
+     },
+     "2023": {
+      "n": 12,
+      "played": 0.667,
+      "said": 0.469,
+      "today": {
+       "brier": 0.6667,
+       "logloss": 4.6055
+      },
+      "family": {
+       "brier": 0.266,
+       "logloss": 0.7252
+      },
+      "vs_today": {
+       "brier_gain": 0.4007,
+       "se": 0.1338,
+       "z": 2.99,
+       "logloss_gain": 3.8803,
+       "logloss_se": 0.9646,
+       "logloss_z": 4.02,
+       "clusters": 12
+      }
+     },
+     "2024": {
+      "n": 4,
+      "played": 0.5,
+      "said": 0.481,
+      "today": {
+       "brier": 0.5,
+       "logloss": 3.4544
+      },
+      "family": {
+       "brier": 0.2604,
+       "logloss": 0.714
+      },
+      "vs_today": {
+       "brier_gain": 0.2396,
+       "se": null,
+       "z": null,
+       "logloss_gain": 2.7404,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 4
+      }
+     },
+     "2025": {
+      "n": 10,
+      "played": 0.9,
+      "said": 0.502,
+      "today": {
+       "brier": 0.9,
+       "logloss": 6.2171
+      },
+      "family": {
+       "brier": 0.2496,
+       "logloss": 0.6924
+      },
+      "vs_today": {
+       "brier_gain": 0.6504,
+       "se": 0.101,
+       "z": 6.44,
+       "logloss_gain": 5.5247,
+       "logloss_se": 0.6925,
+       "logloss_z": 7.98,
+       "clusters": 10
+      }
+     },
+     "2026": {
+      "n": 0
+     }
+    }
+   },
+   "knee": {
+    "n": 159,
+    "played": 0.434,
+    "said": 0.461,
+    "today": {
+     "brier": 0.434,
+     "logloss": 2.9983
+    },
+    "family": {
+     "brier": 0.2483,
+     "logloss": 0.6898
+    },
+    "vs_today": {
+     "brier_gain": 0.1856,
+     "se": 0.0364,
+     "z": 5.1,
+     "logloss_gain": 2.3085,
+     "logloss_se": 0.2656,
+     "logloss_z": 8.69,
+     "clusters": 151
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 6,
+      "said": 0.379,
+      "happened": 0.333
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 127,
+      "said": 0.455,
+      "happened": 0.465
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 26,
+      "said": 0.509,
+      "happened": 0.308
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 35,
+      "played": 0.514,
+      "said": 0.463,
+      "today": {
+       "brier": 0.5143,
+       "logloss": 3.553
+      },
+      "family": {
+       "brier": 0.2521,
+       "logloss": 0.6973
+      },
+      "vs_today": {
+       "brier_gain": 0.2622,
+       "se": 0.0772,
+       "z": 3.4,
+       "logloss_gain": 2.8557,
+       "logloss_se": 0.5627,
+       "logloss_z": 5.07,
+       "clusters": 34
+      }
+     },
+     "2022": {
+      "n": 35,
+      "played": 0.4,
+      "said": 0.462,
+      "today": {
+       "brier": 0.4,
+       "logloss": 2.7637
+      },
+      "family": {
+       "brier": 0.2482,
+       "logloss": 0.6894
+      },
+      "vs_today": {
+       "brier_gain": 0.1518,
+       "se": 0.0823,
+       "z": 1.84,
+       "logloss_gain": 2.0743,
+       "logloss_se": 0.6017,
+       "logloss_z": 3.45,
+       "clusters": 33
+      }
+     },
+     "2023": {
+      "n": 21,
+      "played": 0.571,
+      "said": 0.444,
+      "today": {
+       "brier": 0.5714,
+       "logloss": 3.9477
+      },
+      "family": {
+       "brier": 0.2678,
+       "logloss": 0.7293
+      },
+      "vs_today": {
+       "brier_gain": 0.3036,
+       "se": 0.0879,
+       "z": 3.45,
+       "logloss_gain": 3.2184,
+       "logloss_se": 0.665,
+       "logloss_z": 4.84,
+       "clusters": 19
+      }
+     },
+     "2024": {
+      "n": 26,
+      "played": 0.462,
+      "said": 0.468,
+      "today": {
+       "brier": 0.4615,
+       "logloss": 3.1887
+      },
+      "family": {
+       "brier": 0.2466,
+       "logloss": 0.6863
+      },
+      "vs_today": {
+       "brier_gain": 0.215,
+       "se": 0.0936,
+       "z": 2.3,
+       "logloss_gain": 2.5024,
+       "logloss_se": 0.6762,
+       "logloss_z": 3.7,
+       "clusters": 26
+      }
+     },
+     "2025": {
+      "n": 26,
+      "played": 0.269,
+      "said": 0.472,
+      "today": {
+       "brier": 0.2692,
+       "logloss": 1.8605
+      },
+      "family": {
+       "brier": 0.2413,
+       "logloss": 0.6756
+      },
+      "vs_today": {
+       "brier_gain": 0.028,
+       "se": 0.0858,
+       "z": 0.33,
+       "logloss_gain": 1.1849,
+       "logloss_se": 0.6197,
+       "logloss_z": 1.91,
+       "clusters": 24
+      }
+     },
+     "2026": {
+      "n": 16,
+      "played": 0.375,
+      "said": 0.452,
+      "today": {
+       "brier": 0.375,
+       "logloss": 2.591
+      },
+      "family": {
+       "brier": 0.2292,
+       "logloss": 0.6509
+      },
+      "vs_today": {
+       "brier_gain": 0.1458,
+       "se": 0.1073,
+       "z": 1.36,
+       "logloss_gain": 1.9402,
+       "logloss_se": 0.7892,
+       "logloss_z": 2.46,
+       "clusters": 15
+      }
+     }
+    }
+   },
+   "other": {
+    "n": 15,
+    "played": 0.733,
+    "said": 0.464,
+    "today": {
+     "brier": 0.7333,
+     "logloss": 5.066
+    },
+    "family": {
+     "brier": 0.2683,
+     "logloss": 0.73
+    },
+    "vs_today": {
+     "brier_gain": 0.465,
+     "se": 0.1096,
+     "z": 4.24,
+     "logloss_gain": 4.336,
+     "logloss_se": 0.7989,
+     "logloss_z": 5.43,
+     "clusters": 15
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.4-0.5",
+      "n": 14,
+      "said": 0.461,
+      "happened": 0.714
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 1,
+      "said": 0.504,
+      "happened": 1
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 5,
+      "played": 1,
+      "said": 0.464,
+      "today": {
+       "brier": 1.0,
+       "logloss": 6.9078
+      },
+      "family": {
+       "brier": 0.2873,
+       "logloss": 0.7679
+      },
+      "vs_today": {
+       "brier_gain": 0.7127,
+       "se": 0.0083,
+       "z": 86.03,
+       "logloss_gain": 6.1398,
+       "logloss_se": 0.0167,
+       "logloss_z": 367.94,
+       "clusters": 5
+      }
+     },
+     "2022": {
+      "n": 3,
+      "played": 0.667,
+      "said": 0.454,
+      "today": {
+       "brier": 0.6667,
+       "logloss": 4.6055
+      },
+      "family": {
+       "brier": 0.2909,
+       "logloss": 0.7755
+      },
+      "vs_today": {
+       "brier_gain": 0.3757,
+       "se": null,
+       "z": null,
+       "logloss_gain": 3.83,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 3
+      }
+     },
+     "2023": {
+      "n": 1
+     },
+     "2024": {
+      "n": 2,
+      "played": 1,
+      "said": 0.473,
+      "today": {
+       "brier": 1.0,
+       "logloss": 6.9078
+      },
+      "family": {
+       "brier": 0.278,
+       "logloss": 0.7494
+      },
+      "vs_today": {
+       "brier_gain": 0.722,
+       "se": null,
+       "z": null,
+       "logloss_gain": 6.1584,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 2
+      }
+     },
+     "2025": {
+      "n": 3,
+      "played": 0.667,
+      "said": 0.473,
+      "today": {
+       "brier": 0.6667,
+       "logloss": 4.6055
+      },
+      "family": {
+       "brier": 0.2499,
+       "logloss": 0.693
+      },
+      "vs_today": {
+       "brier_gain": 0.4167,
+       "se": null,
+       "z": null,
+       "logloss_gain": 3.9125,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 3
+      }
+     },
+     "2026": {
+      "n": 1
+     }
+    }
+   },
+   "soft": {
+    "n": 138,
+    "played": 0.449,
+    "said": 0.466,
+    "today": {
+     "brier": 0.4493,
+     "logloss": 3.104
+    },
+    "family": {
+     "brier": 0.2467,
+     "logloss": 0.6866
+    },
+    "vs_today": {
+     "brier_gain": 0.2025,
+     "se": 0.0399,
+     "z": 5.07,
+     "logloss_gain": 2.4174,
+     "logloss_se": 0.2903,
+     "logloss_z": 8.33,
+     "clusters": 129
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 3,
+      "said": 0.384,
+      "happened": 0.333
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 119,
+      "said": 0.46,
+      "happened": 0.445
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 16,
+      "said": 0.52,
+      "happened": 0.5
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 28,
+      "played": 0.357,
+      "said": 0.488,
+      "today": {
+       "brier": 0.3571,
+       "logloss": 2.4677
+      },
+      "family": {
+       "brier": 0.2417,
+       "logloss": 0.6765
+      },
+      "vs_today": {
+       "brier_gain": 0.1154,
+       "se": 0.0796,
+       "z": 1.45,
+       "logloss_gain": 1.7912,
+       "logloss_se": 0.561,
+       "logloss_z": 3.19,
+       "clusters": 25
+      }
+     },
+     "2022": {
+      "n": 20,
+      "played": 0.4,
+      "said": 0.458,
+      "today": {
+       "brier": 0.4,
+       "logloss": 2.7637
+      },
+      "family": {
+       "brier": 0.2419,
+       "logloss": 0.6769
+      },
+      "vs_today": {
+       "brier_gain": 0.1581,
+       "se": 0.1032,
+       "z": 1.53,
+       "logloss_gain": 2.0868,
+       "logloss_se": 0.7577,
+       "logloss_z": 2.75,
+       "clusters": 20
+      }
+     },
+     "2023": {
+      "n": 23,
+      "played": 0.435,
+      "said": 0.436,
+      "today": {
+       "brier": 0.4348,
+       "logloss": 3.0039
+      },
+      "family": {
+       "brier": 0.2486,
+       "logloss": 0.6903
+      },
+      "vs_today": {
+       "brier_gain": 0.1862,
+       "se": 0.0922,
+       "z": 2.02,
+       "logloss_gain": 2.3136,
+       "logloss_se": 0.7027,
+       "logloss_z": 3.29,
+       "clusters": 23
+      }
+     },
+     "2024": {
+      "n": 20,
+      "played": 0.55,
+      "said": 0.445,
+      "today": {
+       "brier": 0.55,
+       "logloss": 3.7997
+      },
+      "family": {
+       "brier": 0.2571,
+       "logloss": 0.7073
+      },
+      "vs_today": {
+       "brier_gain": 0.2929,
+       "se": 0.1019,
+       "z": 2.88,
+       "logloss_gain": 3.0924,
+       "logloss_se": 0.7633,
+       "logloss_z": 4.05,
+       "clusters": 20
+      }
+     },
+     "2025": {
+      "n": 32,
+      "played": 0.5,
+      "said": 0.475,
+      "today": {
+       "brier": 0.5,
+       "logloss": 3.4544
+      },
+      "family": {
+       "brier": 0.2465,
+       "logloss": 0.6861
+      },
+      "vs_today": {
+       "brier_gain": 0.2535,
+       "se": 0.0908,
+       "z": 2.79,
+       "logloss_gain": 2.7683,
+       "logloss_se": 0.6501,
+       "logloss_z": 4.26,
+       "clusters": 28
+      }
+     },
+     "2026": {
+      "n": 15,
+      "played": 0.467,
+      "said": 0.485,
+      "today": {
+       "brier": 0.4667,
+       "logloss": 3.2242
+      },
+      "family": {
+       "brier": 0.2467,
+       "logloss": 0.6865
+      },
+      "vs_today": {
+       "brier_gain": 0.22,
+       "se": 0.1454,
+       "z": 1.51,
+       "logloss_gain": 2.5377,
+       "logloss_se": 1.0315,
+       "logloss_z": 2.46,
+       "clusters": 13
+      }
+     }
+    }
+   },
+   "trunk": {
+    "n": 108,
+    "played": 0.481,
+    "said": 0.467,
+    "today": {
+     "brier": 0.4815,
+     "logloss": 3.3265
+    },
+    "family": {
+     "brier": 0.2445,
+     "logloss": 0.6822
+    },
+    "vs_today": {
+     "brier_gain": 0.2369,
+     "se": 0.0447,
+     "z": 5.3,
+     "logloss_gain": 2.6443,
+     "logloss_se": 0.3239,
+     "logloss_z": 8.16,
+     "clusters": 105
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 5,
+      "said": 0.38,
+      "happened": 0.4
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 93,
+      "said": 0.466,
+      "happened": 0.452
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 10,
+      "said": 0.516,
+      "happened": 0.8
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 16,
+      "played": 0.438,
+      "said": 0.477,
+      "today": {
+       "brier": 0.4375,
+       "logloss": 3.0227
+      },
+      "family": {
+       "brier": 0.2422,
+       "logloss": 0.6774
+      },
+      "vs_today": {
+       "brier_gain": 0.1953,
+       "se": 0.1147,
+       "z": 1.7,
+       "logloss_gain": 2.3453,
+       "logloss_se": 0.8184,
+       "logloss_z": 2.87,
+       "clusters": 15
+      }
+     },
+     "2022": {
+      "n": 22,
+      "played": 0.364,
+      "said": 0.456,
+      "today": {
+       "brier": 0.3636,
+       "logloss": 2.5125
+      },
+      "family": {
+       "brier": 0.237,
+       "logloss": 0.667
+      },
+      "vs_today": {
+       "brier_gain": 0.1266,
+       "se": 0.0912,
+       "z": 1.39,
+       "logloss_gain": 1.8456,
+       "logloss_se": 0.6739,
+       "logloss_z": 2.74,
+       "clusters": 21
+      }
+     },
+     "2023": {
+      "n": 19,
+      "played": 0.474,
+      "said": 0.436,
+      "today": {
+       "brier": 0.4737,
+       "logloss": 3.2726
+      },
+      "family": {
+       "brier": 0.2437,
+       "logloss": 0.6804
+      },
+      "vs_today": {
+       "brier_gain": 0.23,
+       "se": 0.1032,
+       "z": 2.23,
+       "logloss_gain": 2.5922,
+       "logloss_se": 0.7833,
+       "logloss_z": 3.31,
+       "clusters": 19
+      }
+     },
+     "2024": {
+      "n": 14,
+      "played": 0.357,
+      "said": 0.464,
+      "today": {
+       "brier": 0.3571,
+       "logloss": 2.4677
+      },
+      "family": {
+       "brier": 0.252,
+       "logloss": 0.6975
+      },
+      "vs_today": {
+       "brier_gain": 0.1051,
+       "se": 0.1225,
+       "z": 0.86,
+       "logloss_gain": 1.7702,
+       "logloss_se": 0.8963,
+       "logloss_z": 1.98,
+       "clusters": 14
+      }
+     },
+     "2025": {
+      "n": 26,
+      "played": 0.538,
+      "said": 0.476,
+      "today": {
+       "brier": 0.5385,
+       "logloss": 3.72
+      },
+      "family": {
+       "brier": 0.2464,
+       "logloss": 0.6859
+      },
+      "vs_today": {
+       "brier_gain": 0.292,
+       "se": 0.099,
+       "z": 2.95,
+       "logloss_gain": 3.0341,
+       "logloss_se": 0.7089,
+       "logloss_z": 4.28,
+       "clusters": 25
+      }
+     },
+     "2026": {
+      "n": 11,
+      "played": 0.818,
+      "said": 0.507,
+      "today": {
+       "brier": 0.8182,
+       "logloss": 5.652
+      },
+      "family": {
+       "brier": 0.2504,
+       "logloss": 0.6942
+      },
+      "vs_today": {
+       "brier_gain": 0.5677,
+       "se": 0.1249,
+       "z": 4.55,
+       "logloss_gain": 4.9577,
+       "logloss_se": 0.8476,
+       "logloss_z": 5.85,
+       "clusters": 11
+      }
+     }
+    }
+   },
+   "upper": {
+    "n": 157,
+    "played": 0.567,
+    "said": 0.474,
+    "today": {
+     "brier": 0.5669,
+     "logloss": 3.9163
+    },
+    "family": {
+     "brier": 0.2473,
+     "logloss": 0.6876
+    },
+    "vs_today": {
+     "brier_gain": 0.3196,
+     "se": 0.0386,
+     "z": 8.28,
+     "logloss_gain": 3.2287,
+     "logloss_se": 0.2757,
+     "logloss_z": 11.71,
+     "clusters": 144
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 16,
+      "said": 0.367,
+      "happened": 0.25
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 107,
+      "said": 0.466,
+      "happened": 0.589
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 34,
+      "said": 0.549,
+      "happened": 0.647
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 24,
+      "played": 0.417,
+      "said": 0.477,
+      "today": {
+       "brier": 0.4167,
+       "logloss": 2.8788
+      },
+      "family": {
+       "brier": 0.2498,
+       "logloss": 0.6927
+      },
+      "vs_today": {
+       "brier_gain": 0.1669,
+       "se": 0.1038,
+       "z": 1.61,
+       "logloss_gain": 2.1861,
+       "logloss_se": 0.742,
+       "logloss_z": 2.95,
+       "clusters": 22
+      }
+     },
+     "2022": {
+      "n": 12,
+      "played": 0.75,
+      "said": 0.435,
+      "today": {
+       "brier": 0.75,
+       "logloss": 5.1811
+      },
+      "family": {
+       "brier": 0.2744,
+       "logloss": 0.7422
+      },
+      "vs_today": {
+       "brier_gain": 0.4756,
+       "se": 0.1123,
+       "z": 4.24,
+       "logloss_gain": 4.4388,
+       "logloss_se": 0.8642,
+       "logloss_z": 5.14,
+       "clusters": 12
+      }
+     },
+     "2023": {
+      "n": 26,
+      "played": 0.385,
+      "said": 0.434,
+      "today": {
+       "brier": 0.3846,
+       "logloss": 2.6574
+      },
+      "family": {
+       "brier": 0.2289,
+       "logloss": 0.6502
+      },
+      "vs_today": {
+       "brier_gain": 0.1557,
+       "se": 0.0958,
+       "z": 1.63,
+       "logloss_gain": 2.0072,
+       "logloss_se": 0.7192,
+       "logloss_z": 2.79,
+       "clusters": 23
+      }
+     },
+     "2024": {
+      "n": 44,
+      "played": 0.75,
+      "said": 0.463,
+      "today": {
+       "brier": 0.75,
+       "logloss": 5.1811
+      },
+      "family": {
+       "brier": 0.2655,
+       "logloss": 0.7243
+      },
+      "vs_today": {
+       "brier_gain": 0.4845,
+       "se": 0.059,
+       "z": 8.21,
+       "logloss_gain": 4.4568,
+       "logloss_se": 0.4296,
+       "logloss_z": 10.37,
+       "clusters": 38
+      }
+     },
+     "2025": {
+      "n": 33,
+      "played": 0.545,
+      "said": 0.51,
+      "today": {
+       "brier": 0.5455,
+       "logloss": 3.7683
+      },
+      "family": {
+       "brier": 0.2283,
+       "logloss": 0.6494
+      },
+      "vs_today": {
+       "brier_gain": 0.3171,
+       "se": 0.09,
+       "z": 3.52,
+       "logloss_gain": 3.1189,
+       "logloss_se": 0.6144,
+       "logloss_z": 5.08,
+       "clusters": 31
+      }
+     },
+     "2026": {
+      "n": 18,
+      "played": 0.5,
+      "said": 0.516,
+      "today": {
+       "brier": 0.5,
+       "logloss": 3.4544
+      },
+      "family": {
+       "brier": 0.2429,
+       "logloss": 0.6785
+      },
+      "vs_today": {
+       "brier_gain": 0.2571,
+       "se": 0.1272,
+       "z": 2.02,
+       "logloss_gain": 2.7759,
+       "logloss_se": 0.8479,
+       "logloss_z": 3.27,
+       "clusters": 18
+      }
+     }
+    }
+   }
+  },
+  "by_pos": {
+   "QB": {
+    "n": 90,
+    "played": 0.267,
+    "said": 0.398,
+    "today": {
+     "brier": 0.2667,
+     "logloss": 1.8428
+    },
+    "family": {
+     "brier": 0.2158,
+     "logloss": 0.624
+    },
+    "vs_today": {
+     "brier_gain": 0.0508,
+     "se": 0.0372,
+     "z": 1.37,
+     "logloss_gain": 1.2188,
+     "logloss_se": 0.3041,
+     "logloss_z": 4.01,
+     "clusters": 86
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 48,
+      "said": 0.376,
+      "happened": 0.333
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 42,
+      "said": 0.424,
+      "happened": 0.19
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 20,
+      "played": 0.3,
+      "said": 0.434,
+      "today": {
+       "brier": 0.3,
+       "logloss": 2.073
+      },
+      "family": {
+       "brier": 0.2286,
+       "logloss": 0.6501
+      },
+      "vs_today": {
+       "brier_gain": 0.0714,
+       "se": 0.0867,
+       "z": 0.82,
+       "logloss_gain": 1.4229,
+       "logloss_se": 0.6632,
+       "logloss_z": 2.15,
+       "clusters": 19
+      }
+     },
+     "2022": {
+      "n": 11,
+      "played": 0.273,
+      "said": 0.399,
+      "today": {
+       "brier": 0.2727,
+       "logloss": 1.8847
+      },
+      "family": {
+       "brier": 0.2163,
+       "logloss": 0.625
+      },
+      "vs_today": {
+       "brier_gain": 0.0564,
+       "se": 0.1121,
+       "z": 0.5,
+       "logloss_gain": 1.2596,
+       "logloss_se": 0.9144,
+       "logloss_z": 1.38,
+       "clusters": 11
+      }
+     },
+     "2023": {
+      "n": 22,
+      "played": 0.318,
+      "said": 0.375,
+      "today": {
+       "brier": 0.3182,
+       "logloss": 2.1986
+      },
+      "family": {
+       "brier": 0.2204,
+       "logloss": 0.6331
+      },
+      "vs_today": {
+       "brier_gain": 0.0978,
+       "se": 0.0778,
+       "z": 1.26,
+       "logloss_gain": 1.5655,
+       "logloss_se": 0.6642,
+       "logloss_z": 2.36,
+       "clusters": 21
+      }
+     },
+     "2024": {
+      "n": 13,
+      "played": 0.462,
+      "said": 0.381,
+      "today": {
+       "brier": 0.4615,
+       "logloss": 3.1887
+      },
+      "family": {
+       "brier": 0.2552,
+       "logloss": 0.704
+      },
+      "vs_today": {
+       "brier_gain": 0.2064,
+       "se": 0.1098,
+       "z": 1.88,
+       "logloss_gain": 2.4847,
+       "logloss_se": 0.9242,
+       "logloss_z": 2.69,
+       "clusters": 13
+      }
+     },
+     "2025": {
+      "n": 17,
+      "played": 0.059,
+      "said": 0.416,
+      "today": {
+       "brier": 0.0588,
+       "logloss": 0.4073
+      },
+      "family": {
+       "brier": 0.1841,
+       "logloss": 0.5601
+      },
+      "vs_today": {
+       "brier_gain": -0.1252,
+       "se": 0.0488,
+       "z": -2.57,
+       "logloss_gain": -0.1528,
+       "logloss_se": 0.3875,
+       "logloss_z": -0.39,
+       "clusters": 16
+      }
+     },
+     "2026": {
+      "n": 7,
+      "played": 0.143,
+      "said": 0.356,
+      "today": {
+       "brier": 0.1429,
+       "logloss": 0.9877
+      },
+      "family": {
+       "brier": 0.1684,
+       "logloss": 0.5258
+      },
+      "vs_today": {
+       "brier_gain": -0.0255,
+       "se": 0.1055,
+       "z": -0.24,
+       "logloss_gain": 0.4619,
+       "logloss_se": 0.9361,
+       "logloss_z": 0.49,
+       "clusters": 6
+      }
+     }
+    }
+   },
+   "RB": {
+    "n": 293,
+    "played": 0.498,
+    "said": 0.459,
+    "today": {
+     "brier": 0.4983,
+     "logloss": 3.4426
+    },
+    "family": {
+     "brier": 0.2476,
+     "logloss": 0.6883
+    },
+    "vs_today": {
+     "brier_gain": 0.2507,
+     "se": 0.0273,
+     "z": 9.17,
+     "logloss_gain": 2.7543,
+     "logloss_se": 0.2,
+     "logloss_z": 13.77,
+     "clusters": 274
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 3,
+      "said": 0.398,
+      "happened": 0
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 265,
+      "said": 0.451,
+      "happened": 0.494
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 25,
+      "said": 0.552,
+      "happened": 0.6
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 62,
+      "played": 0.435,
+      "said": 0.461,
+      "today": {
+       "brier": 0.4355,
+       "logloss": 3.0088
+      },
+      "family": {
+       "brier": 0.2479,
+       "logloss": 0.689
+      },
+      "vs_today": {
+       "brier_gain": 0.1875,
+       "se": 0.0595,
+       "z": 3.15,
+       "logloss_gain": 2.3198,
+       "logloss_se": 0.4349,
+       "logloss_z": 5.33,
+       "clusters": 57
+      }
+     },
+     "2022": {
+      "n": 48,
+      "played": 0.417,
+      "said": 0.44,
+      "today": {
+       "brier": 0.4167,
+       "logloss": 2.8788
+      },
+      "family": {
+       "brier": 0.2418,
+       "logloss": 0.6766
+      },
+      "vs_today": {
+       "brier_gain": 0.1749,
+       "se": 0.067,
+       "z": 2.61,
+       "logloss_gain": 2.2022,
+       "logloss_se": 0.5074,
+       "logloss_z": 4.34,
+       "clusters": 45
+      }
+     },
+     "2023": {
+      "n": 51,
+      "played": 0.471,
+      "said": 0.433,
+      "today": {
+       "brier": 0.4706,
+       "logloss": 3.2512
+      },
+      "family": {
+       "brier": 0.2457,
+       "logloss": 0.6843
+      },
+      "vs_today": {
+       "brier_gain": 0.2249,
+       "se": 0.0655,
+       "z": 3.43,
+       "logloss_gain": 2.5669,
+       "logloss_se": 0.4997,
+       "logloss_z": 5.14,
+       "clusters": 48
+      }
+     },
+     "2024": {
+      "n": 54,
+      "played": 0.556,
+      "said": 0.446,
+      "today": {
+       "brier": 0.5556,
+       "logloss": 3.8381
+      },
+      "family": {
+       "brier": 0.249,
+       "logloss": 0.6911
+      },
+      "vs_today": {
+       "brier_gain": 0.3066,
+       "se": 0.0589,
+       "z": 5.2,
+       "logloss_gain": 3.147,
+       "logloss_se": 0.44,
+       "logloss_z": 7.15,
+       "clusters": 52
+      }
+     },
+     "2025": {
+      "n": 53,
+      "played": 0.585,
+      "said": 0.488,
+      "today": {
+       "brier": 0.5849,
+       "logloss": 4.0408
+      },
+      "family": {
+       "brier": 0.2456,
+       "logloss": 0.6844
+      },
+      "vs_today": {
+       "brier_gain": 0.3393,
+       "se": 0.0666,
+       "z": 5.1,
+       "logloss_gain": 3.3564,
+       "logloss_se": 0.4673,
+       "logloss_z": 7.18,
+       "clusters": 48
+      }
+     },
+     "2026": {
+      "n": 25,
+      "played": 0.56,
+      "said": 0.515,
+      "today": {
+       "brier": 0.56,
+       "logloss": 3.8688
+      },
+      "family": {
+       "brier": 0.2628,
+       "logloss": 0.719
+      },
+      "vs_today": {
+       "brier_gain": 0.2972,
+       "se": 0.1011,
+       "z": 2.94,
+       "logloss_gain": 3.1498,
+       "logloss_se": 0.6789,
+       "logloss_z": 4.64,
+       "clusters": 24
+      }
+     }
+    }
+   },
+   "WR": {
+    "n": 472,
+    "played": 0.477,
+    "said": 0.464,
+    "today": {
+     "brier": 0.4767,
+     "logloss": 3.2934
+    },
+    "family": {
+     "brier": 0.2492,
+     "logloss": 0.6917
+    },
+    "vs_today": {
+     "brier_gain": 0.2275,
+     "se": 0.0217,
+     "z": 10.46,
+     "logloss_gain": 2.6018,
+     "logloss_se": 0.1577,
+     "logloss_z": 16.49,
+     "clusters": 402
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 41,
+      "said": 0.385,
+      "happened": 0.39
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 333,
+      "said": 0.459,
+      "happened": 0.483
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 98,
+      "said": 0.514,
+      "happened": 0.49
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 71,
+      "played": 0.366,
+      "said": 0.487,
+      "today": {
+       "brier": 0.3662,
+       "logloss": 2.5302
+      },
+      "family": {
+       "brier": 0.2432,
+       "logloss": 0.6795
+      },
+      "vs_today": {
+       "brier_gain": 0.123,
+       "se": 0.0552,
+       "z": 2.23,
+       "logloss_gain": 1.8508,
+       "logloss_se": 0.3905,
+       "logloss_z": 4.74,
+       "clusters": 58
+      }
+     },
+     "2022": {
+      "n": 92,
+      "played": 0.489,
+      "said": 0.422,
+      "today": {
+       "brier": 0.4891,
+       "logloss": 3.3793
+      },
+      "family": {
+       "brier": 0.2535,
+       "logloss": 0.7005
+      },
+      "vs_today": {
+       "brier_gain": 0.2356,
+       "se": 0.043,
+       "z": 5.48,
+       "logloss_gain": 2.6788,
+       "logloss_se": 0.3343,
+       "logloss_z": 8.01,
+       "clusters": 80
+      }
+     },
+     "2023": {
+      "n": 85,
+      "played": 0.506,
+      "said": 0.45,
+      "today": {
+       "brier": 0.5059,
+       "logloss": 3.495
+      },
+      "family": {
+       "brier": 0.2519,
+       "logloss": 0.6969
+      },
+      "vs_today": {
+       "brier_gain": 0.254,
+       "se": 0.049,
+       "z": 5.19,
+       "logloss_gain": 2.7981,
+       "logloss_se": 0.3625,
+       "logloss_z": 7.72,
+       "clusters": 72
+      }
+     },
+     "2024": {
+      "n": 82,
+      "played": 0.5,
+      "said": 0.468,
+      "today": {
+       "brier": 0.5,
+       "logloss": 3.4544
+      },
+      "family": {
+       "brier": 0.2491,
+       "logloss": 0.6912
+      },
+      "vs_today": {
+       "brier_gain": 0.2509,
+       "se": 0.051,
+       "z": 4.92,
+       "logloss_gain": 2.7631,
+       "logloss_se": 0.368,
+       "logloss_z": 7.51,
+       "clusters": 70
+      }
+     },
+     "2025": {
+      "n": 92,
+      "played": 0.522,
+      "said": 0.484,
+      "today": {
+       "brier": 0.5217,
+       "logloss": 3.6045
+      },
+      "family": {
+       "brier": 0.2494,
+       "logloss": 0.692
+      },
+      "vs_today": {
+       "brier_gain": 0.2723,
+       "se": 0.0541,
+       "z": 5.04,
+       "logloss_gain": 2.9126,
+       "logloss_se": 0.3825,
+       "logloss_z": 7.61,
+       "clusters": 79
+      }
+     },
+     "2026": {
+      "n": 50,
+      "played": 0.44,
+      "said": 0.49,
+      "today": {
+       "brier": 0.44,
+       "logloss": 3.04
+      },
+      "family": {
+       "brier": 0.2455,
+       "logloss": 0.6841
+      },
+      "vs_today": {
+       "brier_gain": 0.1945,
+       "se": 0.0729,
+       "z": 2.67,
+       "logloss_gain": 2.3559,
+       "logloss_se": 0.5105,
+       "logloss_z": 4.61,
+       "clusters": 43
+      }
+     }
+    }
+   },
+   "TE": {
+    "n": 213,
+    "played": 0.465,
+    "said": 0.461,
+    "today": {
+     "brier": 0.4648,
+     "logloss": 3.2112
+    },
+    "family": {
+     "brier": 0.2488,
+     "logloss": 0.6907
+    },
+    "vs_today": {
+     "brier_gain": 0.216,
+     "se": 0.0317,
+     "z": 6.81,
+     "logloss_gain": 2.5205,
+     "logloss_se": 0.2315,
+     "logloss_z": 10.89,
+     "clusters": 197
+    },
+    "control": 0.0,
+    "reliability": [
+     {
+      "bin": "0.3-0.4",
+      "n": 5,
+      "said": 0.382,
+      "happened": 0.4
+     },
+     {
+      "bin": "0.4-0.5",
+      "n": 196,
+      "said": 0.46,
+      "happened": 0.474
+     },
+     {
+      "bin": "0.5-0.6",
+      "n": 12,
+      "said": 0.518,
+      "happened": 0.333
+     }
+    ],
+    "by_season": {
+     "2021": {
+      "n": 39,
+      "played": 0.59,
+      "said": 0.458,
+      "today": {
+       "brier": 0.5897,
+       "logloss": 4.0742
+      },
+      "family": {
+       "brier": 0.2558,
+       "logloss": 0.7047
+      },
+      "vs_today": {
+       "brier_gain": 0.334,
+       "se": 0.0708,
+       "z": 4.72,
+       "logloss_gain": 3.3695,
+       "logloss_se": 0.5201,
+       "logloss_z": 6.48,
+       "clusters": 36
+      }
+     },
+     "2022": {
+      "n": 43,
+      "played": 0.326,
+      "said": 0.487,
+      "today": {
+       "brier": 0.3256,
+       "logloss": 2.2497
+      },
+      "family": {
+       "brier": 0.2438,
+       "logloss": 0.6807
+      },
+      "vs_today": {
+       "brier_gain": 0.0818,
+       "se": 0.0683,
+       "z": 1.2,
+       "logloss_gain": 1.569,
+       "logloss_se": 0.4789,
+       "logloss_z": 3.28,
+       "clusters": 40
+      }
+     },
+     "2023": {
+      "n": 29,
+      "played": 0.517,
+      "said": 0.426,
+      "today": {
+       "brier": 0.5172,
+       "logloss": 3.5735
+      },
+      "family": {
+       "brier": 0.2535,
+       "logloss": 0.7002
+      },
+      "vs_today": {
+       "brier_gain": 0.2637,
+       "se": 0.0779,
+       "z": 3.39,
+       "logloss_gain": 2.8733,
+       "logloss_se": 0.6027,
+       "logloss_z": 4.77,
+       "clusters": 28
+      }
+     },
+     "2024": {
+      "n": 33,
+      "played": 0.455,
+      "said": 0.466,
+      "today": {
+       "brier": 0.4545,
+       "logloss": 3.1404
+      },
+      "family": {
+       "brier": 0.2432,
+       "logloss": 0.6795
+      },
+      "vs_today": {
+       "brier_gain": 0.2113,
+       "se": 0.085,
+       "z": 2.48,
+       "logloss_gain": 2.4609,
+       "logloss_se": 0.6158,
+       "logloss_z": 4.0,
+       "clusters": 30
+      }
+     },
+     "2025": {
+      "n": 41,
+      "played": 0.415,
+      "said": 0.464,
+      "today": {
+       "brier": 0.4146,
+       "logloss": 2.8648
+      },
+      "family": {
+       "brier": 0.2424,
+       "logloss": 0.678
+      },
+      "vs_today": {
+       "brier_gain": 0.1722,
+       "se": 0.0718,
+       "z": 2.4,
+       "logloss_gain": 2.1868,
+       "logloss_se": 0.5232,
+       "logloss_z": 4.18,
+       "clusters": 39
+      }
+     },
+     "2026": {
+      "n": 28,
+      "played": 0.536,
+      "said": 0.455,
+      "today": {
+       "brier": 0.5357,
+       "logloss": 3.701
+      },
+      "family": {
+       "brier": 0.2575,
+       "logloss": 0.7083
+      },
+      "vs_today": {
+       "brier_gain": 0.2782,
+       "se": 0.0934,
+       "z": 2.98,
+       "logloss_gain": 2.9927,
+       "logloss_se": 0.6898,
+       "logloss_z": 4.34,
+       "clusters": 24
+      }
+     }
+    }
+   }
+  },
+  "by_pos_body": {
+   "RB|ankle": {
+    "n": 62,
+    "played": 0.452,
+    "said": 0.447,
+    "today": {
+     "brier": 0.4516,
+     "logloss": 3.1202
+    },
+    "family": {
+     "brier": 0.2458,
+     "logloss": 0.6847
+    },
+    "vs_today": {
+     "brier_gain": 0.2058,
+     "se": 0.0571,
+     "z": 3.61,
+     "logloss_gain": 2.4355,
+     "logloss_se": 0.4267,
+     "logloss_z": 5.71,
+     "clusters": 62
+    },
+    "control": 0.0
+   },
+   "RB|knee": {
+    "n": 53,
+    "played": 0.434,
+    "said": 0.444,
+    "today": {
+     "brier": 0.434,
+     "logloss": 2.9983
+    },
+    "family": {
+     "brier": 0.2455,
+     "logloss": 0.6842
+    },
+    "vs_today": {
+     "brier_gain": 0.1884,
+     "se": 0.062,
+     "z": 3.04,
+     "logloss_gain": 2.3141,
+     "logloss_se": 0.4661,
+     "logloss_z": 4.97,
+     "clusters": 52
+    },
+    "control": 0.0
+   },
+   "RB|soft": {
+    "n": 37,
+    "played": 0.514,
+    "said": 0.458,
+    "today": {
+     "brier": 0.5135,
+     "logloss": 3.5477
+    },
+    "family": {
+     "brier": 0.2491,
+     "logloss": 0.6914
+    },
+    "vs_today": {
+     "brier_gain": 0.2644,
+     "se": 0.0766,
+     "z": 3.45,
+     "logloss_gain": 2.8563,
+     "logloss_se": 0.5614,
+     "logloss_z": 5.09,
+     "clusters": 37
+    },
+    "control": 0.0
+   },
+   "RB|upper": {
+    "n": 39,
+    "played": 0.692,
+    "said": 0.511,
+    "today": {
+     "brier": 0.6923,
+     "logloss": 4.7826
+    },
+    "family": {
+     "brier": 0.2622,
+     "logloss": 0.7177
+    },
+    "vs_today": {
+     "brier_gain": 0.4301,
+     "se": 0.0825,
+     "z": 5.21,
+     "logloss_gain": 4.0649,
+     "logloss_se": 0.5568,
+     "logloss_z": 7.3,
+     "clusters": 37
+    },
+    "control": 0.0
+   },
+   "WR|ankle": {
+    "n": 63,
+    "played": 0.476,
+    "said": 0.477,
+    "today": {
+     "brier": 0.4762,
+     "logloss": 3.2899
+    },
+    "family": {
+     "brier": 0.2559,
+     "logloss": 0.705
+    },
+    "vs_today": {
+     "brier_gain": 0.2203,
+     "se": 0.0596,
+     "z": 3.7,
+     "logloss_gain": 2.585,
+     "logloss_se": 0.4252,
+     "logloss_z": 6.08,
+     "clusters": 62
+    },
+    "control": 0.0
+   },
+   "WR|concussion": {
+    "n": 60,
+    "played": 0.317,
+    "said": 0.418,
+    "today": {
+     "brier": 0.3167,
+     "logloss": 2.1881
+    },
+    "family": {
+     "brier": 0.2299,
+     "logloss": 0.6525
+    },
+    "vs_today": {
+     "brier_gain": 0.0868,
+     "se": 0.0505,
+     "z": 1.72,
+     "logloss_gain": 1.5357,
+     "logloss_se": 0.3978,
+     "logloss_z": 3.86,
+     "clusters": 60
+    },
+    "control": 0.0
+   },
+   "WR|foot": {
+    "n": 30,
+    "played": 0.533,
+    "said": 0.475,
+    "today": {
+     "brier": 0.5333,
+     "logloss": 3.6846
+    },
+    "family": {
+     "brier": 0.2595,
+     "logloss": 0.7122
+    },
+    "vs_today": {
+     "brier_gain": 0.2739,
+     "se": 0.0883,
+     "z": 3.1,
+     "logloss_gain": 2.9724,
+     "logloss_se": 0.6307,
+     "logloss_z": 4.71,
+     "clusters": 30
+    },
+    "control": 0.0
+   },
+   "WR|hamstring": {
+    "n": 60,
+    "played": 0.367,
+    "said": 0.419,
+    "today": {
+     "brier": 0.3667,
+     "logloss": 2.5335
+    },
+    "family": {
+     "brier": 0.2436,
+     "logloss": 0.6808
+    },
+    "vs_today": {
+     "brier_gain": 0.123,
+     "se": 0.0539,
+     "z": 2.28,
+     "logloss_gain": 1.8527,
+     "logloss_se": 0.424,
+     "logloss_z": 4.37,
+     "clusters": 57
+    },
+    "control": 0.0
+   },
+   "WR|knee": {
+    "n": 55,
+    "played": 0.455,
+    "said": 0.478,
+    "today": {
+     "brier": 0.4545,
+     "logloss": 3.1404
+    },
+    "family": {
+     "brier": 0.2519,
+     "logloss": 0.6971
+    },
+    "vs_today": {
+     "brier_gain": 0.2026,
+     "se": 0.0636,
+     "z": 3.19,
+     "logloss_gain": 2.4434,
+     "logloss_se": 0.4535,
+     "logloss_z": 5.39,
+     "clusters": 54
+    },
+    "control": 0.0
+   },
+   "WR|soft": {
+    "n": 60,
+    "played": 0.417,
+    "said": 0.48,
+    "today": {
+     "brier": 0.4167,
+     "logloss": 2.8788
+    },
+    "family": {
+     "brier": 0.2468,
+     "logloss": 0.6868
+    },
+    "vs_today": {
+     "brier_gain": 0.1698,
+     "se": 0.06,
+     "z": 2.83,
+     "logloss_gain": 2.192,
+     "logloss_se": 0.4282,
+     "logloss_z": 5.12,
+     "clusters": 57
+    },
+    "control": 0.0
+   },
+   "WR|trunk": {
+    "n": 53,
+    "played": 0.566,
+    "said": 0.481,
+    "today": {
+     "brier": 0.566,
+     "logloss": 3.9105
+    },
+    "family": {
+     "brier": 0.2516,
+     "logloss": 0.6963
+    },
+    "vs_today": {
+     "brier_gain": 0.3145,
+     "se": 0.0662,
+     "z": 4.75,
+     "logloss_gain": 3.2142,
+     "logloss_se": 0.4695,
+     "logloss_z": 6.85,
+     "clusters": 53
+    },
+    "control": 0.0
+   },
+   "WR|upper": {
+    "n": 65,
+    "played": 0.585,
+    "said": 0.482,
+    "today": {
+     "brier": 0.5846,
+     "logloss": 4.0388
+    },
+    "family": {
+     "brier": 0.2539,
+     "logloss": 0.7011
+    },
+    "vs_today": {
+     "brier_gain": 0.3307,
+     "se": 0.0585,
+     "z": 5.65,
+     "logloss_gain": 3.3377,
+     "logloss_se": 0.413,
+     "logloss_z": 8.08,
+     "clusters": 62
+    },
+    "control": 0.0
+   },
+   "TE|ankle": {
+    "n": 32,
+    "played": 0.469,
+    "said": 0.451,
+    "today": {
+     "brier": 0.4688,
+     "logloss": 3.2385
+    },
+    "family": {
+     "brier": 0.2531,
+     "logloss": 0.6995
+    },
+    "vs_today": {
+     "brier_gain": 0.2156,
+     "se": 0.0808,
+     "z": 2.67,
+     "logloss_gain": 2.5391,
+     "logloss_se": 0.6011,
+     "logloss_z": 4.22,
+     "clusters": 32
+    },
+    "control": 0.0
+   },
+   "TE|knee": {
+    "n": 39,
+    "played": 0.462,
+    "said": 0.479,
+    "today": {
+     "brier": 0.4615,
+     "logloss": 3.1887
+    },
+    "family": {
+     "brier": 0.2567,
+     "logloss": 0.7065
+    },
+    "vs_today": {
+     "brier_gain": 0.2049,
+     "se": 0.0774,
+     "z": 2.65,
+     "logloss_gain": 2.4822,
+     "logloss_se": 0.5514,
+     "logloss_z": 4.5,
+     "clusters": 39
+    },
+    "control": 0.0
+   },
+   "TE|soft": {
+    "n": 35,
+    "played": 0.486,
+    "said": 0.459,
+    "today": {
+     "brier": 0.4857,
+     "logloss": 3.3557
+    },
+    "family": {
+     "brier": 0.2511,
+     "logloss": 0.6953
+    },
+    "vs_today": {
+     "brier_gain": 0.2347,
+     "se": 0.0789,
+     "z": 2.98,
+     "logloss_gain": 2.6604,
+     "logloss_se": 0.5792,
+     "logloss_z": 4.59,
+     "clusters": 33
+    },
+    "control": 0.0
+   }
+  },
+  "other_stand_ins": {
+   "new_listing": {
+    "every_injury": {
+     "n": 3797,
+     "played": 0.643,
+     "said": 0.458,
+     "today": {
+      "brier": 0.6431,
+      "logloss": 4.443
+     },
+     "family": {
+      "brier": 0.2613,
+      "logloss": 0.716
+     },
+     "vs_today": {
+      "brier_gain": 0.3818,
+      "se": 0.0069,
+      "z": 54.98,
+      "logloss_gain": 3.727,
+      "logloss_se": 0.0509,
+      "logloss_z": 73.23,
+      "clusters": 1326
+     },
+     "control": 0.0
+    },
+    "by_body": {
+     "ankle": {
+      "n": 566,
+      "played": 0.641,
+      "said": 0.457,
+      "today": {
+       "brier": 0.6413,
+       "logloss": 4.4306
+      },
+      "family": {
+       "brier": 0.2641,
+       "logloss": 0.7216
+      },
+      "vs_today": {
+       "brier_gain": 0.3772,
+       "se": 0.0184,
+       "z": 20.51,
+       "logloss_gain": 3.709,
+       "logloss_se": 0.1355,
+       "logloss_z": 27.38,
+       "clusters": 466
+      },
+      "control": 0.0
+     },
+     "concussion": {
+      "n": 254,
+      "played": 0.315,
+      "said": 0.421,
+      "today": {
+       "brier": 0.315,
+       "logloss": 2.1764
+      },
+      "family": {
+       "brier": 0.2269,
+       "logloss": 0.6465
+      },
+      "vs_today": {
+       "brier_gain": 0.088,
+       "se": 0.0246,
+       "z": 3.58,
+       "logloss_gain": 1.5299,
+       "logloss_se": 0.1922,
+       "logloss_z": 7.96,
+       "clusters": 229
+      },
+      "control": 0.0
+     },
+     "foot": {
+      "n": 274,
+      "played": 0.726,
+      "said": 0.473,
+      "today": {
+       "brier": 0.7263,
+       "logloss": 5.0172
+      },
+      "family": {
+       "brier": 0.2651,
+       "logloss": 0.7237
+      },
+      "vs_today": {
+       "brier_gain": 0.4611,
+       "se": 0.026,
+       "z": 17.72,
+       "logloss_gain": 4.2936,
+       "logloss_se": 0.1862,
+       "logloss_z": 23.06,
+       "clusters": 247
+      },
+      "control": 0.0
+     },
+     "hamstring": {
+      "n": 304,
+      "played": 0.418,
+      "said": 0.427,
+      "today": {
+       "brier": 0.4178,
+       "logloss": 2.8864
+      },
+      "family": {
+       "brier": 0.242,
+       "logloss": 0.6769
+      },
+      "vs_today": {
+       "brier_gain": 0.1758,
+       "se": 0.0233,
+       "z": 7.54,
+       "logloss_gain": 2.2095,
+       "logloss_se": 0.18,
+       "logloss_z": 12.28,
+       "clusters": 261
+      },
+      "control": 0.0
+     },
+     "illness": {
+      "n": 285,
+      "played": 0.821,
+      "said": 0.475,
+      "today": {
+       "brier": 0.8211,
+       "logloss": 5.6718
+      },
+      "family": {
+       "brier": 0.268,
+       "logloss": 0.7294
+      },
+      "vs_today": {
+       "brier_gain": 0.5531,
+       "se": 0.0212,
+       "z": 26.1,
+       "logloss_gain": 4.9424,
+       "logloss_se": 0.1515,
+       "logloss_z": 32.63,
+       "clusters": 240
+      },
+      "control": 0.0
+     },
+     "knee": {
+      "n": 491,
+      "played": 0.644,
+      "said": 0.462,
+      "today": {
+       "brier": 0.6436,
+       "logloss": 4.4461
+      },
+      "family": {
+       "brier": 0.2647,
+       "logloss": 0.7228
+      },
+      "vs_today": {
+       "brier_gain": 0.3789,
+       "se": 0.0198,
+       "z": 19.11,
+       "logloss_gain": 3.7233,
+       "logloss_se": 0.1444,
+       "logloss_z": 25.79,
+       "clusters": 417
+      },
+      "control": 0.0
+     },
+     "other": {
+      "n": 58,
+      "played": 0.776,
+      "said": 0.468,
+      "today": {
+       "brier": 0.7759,
+       "logloss": 5.3597
+      },
+      "family": {
+       "brier": 0.2666,
+       "logloss": 0.7265
+      },
+      "vs_today": {
+       "brier_gain": 0.5092,
+       "se": 0.0516,
+       "z": 9.86,
+       "logloss_gain": 4.6332,
+       "logloss_se": 0.374,
+       "logloss_z": 12.39,
+       "clusters": 58
+      },
+      "control": 0.0
+     },
+     "soft": {
+      "n": 611,
+      "played": 0.669,
+      "said": 0.464,
+      "today": {
+       "brier": 0.6694,
+       "logloss": 4.6243
+      },
+      "family": {
+       "brier": 0.266,
+       "logloss": 0.7255
+      },
+      "vs_today": {
+       "brier_gain": 0.4034,
+       "se": 0.018,
+       "z": 22.45,
+       "logloss_gain": 3.8989,
+       "logloss_se": 0.1307,
+       "logloss_z": 29.83,
+       "clusters": 500
+      },
+      "control": 0.0
+     },
+     "trunk": {
+      "n": 387,
+      "played": 0.708,
+      "said": 0.455,
+      "today": {
+       "brier": 0.708,
+       "logloss": 4.8911
+      },
+      "family": {
+       "brier": 0.2714,
+       "logloss": 0.7365
+      },
+      "vs_today": {
+       "brier_gain": 0.4366,
+       "se": 0.0209,
+       "z": 20.92,
+       "logloss_gain": 4.1546,
+       "logloss_se": 0.1539,
+       "logloss_z": 26.99,
+       "clusters": 340
+      },
+      "control": 0.0
+     },
+     "upper": {
+      "n": 567,
+      "played": 0.697,
+      "said": 0.468,
+      "today": {
+       "brier": 0.6966,
+       "logloss": 4.8126
+      },
+      "family": {
+       "brier": 0.2638,
+       "logloss": 0.7212
+      },
+      "vs_today": {
+       "brier_gain": 0.4329,
+       "se": 0.0187,
+       "z": 23.15,
+       "logloss_gain": 4.0914,
+       "logloss_se": 0.1347,
+       "logloss_z": 30.37,
+       "clusters": 459
+      },
+      "control": 0.0
+     }
+    },
+    "by_pos": {
+     "QB": {
+      "n": 428,
+      "played": 0.631,
+      "said": 0.397,
+      "today": {
+       "brier": 0.6308,
+       "logloss": 4.3581
+      },
+      "family": {
+       "brier": 0.288,
+       "logloss": 0.7707
+      },
+      "vs_today": {
+       "brier_gain": 0.3429,
+       "se": 0.0181,
+       "z": 18.99,
+       "logloss_gain": 3.5874,
+       "logloss_se": 0.1473,
+       "logloss_z": 24.36,
+       "clusters": 384
+      },
+      "control": 0.0
+     },
+     "RB": {
+      "n": 920,
+      "played": 0.636,
+      "said": 0.461,
+      "today": {
+       "brier": 0.6359,
+       "logloss": 4.3928
+      },
+      "family": {
+       "brier": 0.2602,
+       "logloss": 0.7136
+      },
+      "vs_today": {
+       "brier_gain": 0.3757,
+       "se": 0.0145,
+       "z": 25.83,
+       "logloss_gain": 3.6792,
+       "logloss_se": 0.1062,
+       "logloss_z": 34.66,
+       "clusters": 697
+      },
+      "control": 0.0
+     },
+     "WR": {
+      "n": 1622,
+      "played": 0.645,
+      "said": 0.47,
+      "today": {
+       "brier": 0.6449,
+       "logloss": 4.455
+      },
+      "family": {
+       "brier": 0.2543,
+       "logloss": 0.7017
+      },
+      "vs_today": {
+       "brier_gain": 0.3906,
+       "se": 0.011,
+       "z": 35.47,
+       "logloss_gain": 3.7534,
+       "logloss_se": 0.0794,
+       "logloss_z": 47.28,
+       "clusters": 969
+      },
+      "control": 0.0
+     },
+     "TE": {
+      "n": 827,
+      "played": 0.654,
+      "said": 0.461,
+      "today": {
+       "brier": 0.6542,
+       "logloss": 4.5192
+      },
+      "family": {
+       "brier": 0.2627,
+       "logloss": 0.7187
+      },
+      "vs_today": {
+       "brier_gain": 0.3914,
+       "se": 0.0149,
+       "z": 26.2,
+       "logloss_gain": 3.8005,
+       "logloss_se": 0.1091,
+       "logloss_z": 34.84,
+       "clusters": 643
+      },
+      "control": 0.0
+     }
+    }
+   },
+   "left_early_status": {
+    "every_injury": {
+     "n": 656,
+     "played": 0.227,
+     "said": 0.453,
+     "today": {
+      "brier": 0.2271,
+      "logloss": 1.5698
+     },
+     "family": {
+      "brier": 0.2261,
+      "logloss": 0.645
+     },
+     "vs_today": {
+      "brier_gain": 0.001,
+      "se": 0.0146,
+      "z": 0.07,
+      "logloss_gain": 0.9247,
+      "logloss_se": 0.1081,
+      "logloss_z": 8.56,
+      "clusters": 530
+     },
+     "control": 0.0
+    },
+    "by_body": {
+     "ankle": {
+      "n": 101,
+      "played": 0.188,
+      "said": 0.456,
+      "today": {
+       "brier": 0.1881,
+       "logloss": 1.3003
+      },
+      "family": {
+       "brier": 0.2259,
+       "logloss": 0.6447
+      },
+      "vs_today": {
+       "brier_gain": -0.0378,
+       "se": 0.0355,
+       "z": -1.06,
+       "logloss_gain": 0.6556,
+       "logloss_se": 0.2616,
+       "logloss_z": 2.51,
+       "clusters": 98
+      },
+      "control": 0.0
+     },
+     "concussion": {
+      "n": 99,
+      "played": 0.192,
+      "said": 0.421,
+      "today": {
+       "brier": 0.1919,
+       "logloss": 1.3265
+      },
+      "family": {
+       "brier": 0.2112,
+       "logloss": 0.6148
+      },
+      "vs_today": {
+       "brier_gain": -0.0192,
+       "se": 0.0335,
+       "z": -0.57,
+       "logloss_gain": 0.7117,
+       "logloss_se": 0.2623,
+       "logloss_z": 2.71,
+       "clusters": 98
+      },
+      "control": 0.0
+     },
+     "foot": {
+      "n": 33,
+      "played": 0.273,
+      "said": 0.472,
+      "today": {
+       "brier": 0.2727,
+       "logloss": 1.8847
+      },
+      "family": {
+       "brier": 0.2409,
+       "logloss": 0.6747
+      },
+      "vs_today": {
+       "brier_gain": 0.0318,
+       "se": 0.0745,
+       "z": 0.43,
+       "logloss_gain": 1.21,
+       "logloss_se": 0.5347,
+       "logloss_z": 2.26,
+       "clusters": 33
+      },
+      "control": 0.0
+     },
+     "hamstring": {
+      "n": 78,
+      "played": 0.154,
+      "said": 0.428,
+      "today": {
+       "brier": 0.1538,
+       "logloss": 1.0636
+      },
+      "family": {
+       "brier": 0.2069,
+       "logloss": 0.6063
+      },
+      "vs_today": {
+       "brier_gain": -0.0531,
+       "se": 0.0356,
+       "z": -1.49,
+       "logloss_gain": 0.4573,
+       "logloss_se": 0.2745,
+       "logloss_z": 1.67,
+       "clusters": 74
+      },
+      "control": 0.0
+     },
+     "illness": {
+      "n": 22,
+      "played": 0.545,
+      "said": 0.478,
+      "today": {
+       "brier": 0.5455,
+       "logloss": 3.7683
+      },
+      "family": {
+       "brier": 0.2536,
+       "logloss": 0.7004
+      },
+      "vs_today": {
+       "brier_gain": 0.2918,
+       "se": 0.104,
+       "z": 2.8,
+       "logloss_gain": 3.0679,
+       "logloss_se": 0.741,
+       "logloss_z": 4.14,
+       "clusters": 22
+      },
+      "control": 0.0
+     },
+     "knee": {
+      "n": 95,
+      "played": 0.232,
+      "said": 0.464,
+      "today": {
+       "brier": 0.2316,
+       "logloss": 1.6005
+      },
+      "family": {
+       "brier": 0.232,
+       "logloss": 0.6569
+      },
+      "vs_today": {
+       "brier_gain": -0.0004,
+       "se": 0.0408,
+       "z": -0.01,
+       "logloss_gain": 0.9435,
+       "logloss_se": 0.2964,
+       "logloss_z": 3.18,
+       "clusters": 93
+      },
+      "control": 0.0
+     },
+     "other": {
+      "n": 3,
+      "played": 0.667,
+      "said": 0.463,
+      "today": {
+       "brier": 0.6667,
+       "logloss": 4.6055
+      },
+      "family": {
+       "brier": 0.2802,
+       "logloss": 0.7539
+      },
+      "vs_today": {
+       "brier_gain": 0.3864,
+       "se": null,
+       "z": null,
+       "logloss_gain": 3.8516,
+       "logloss_se": null,
+       "logloss_z": null,
+       "clusters": 3
+      },
+      "control": 0.0
+     },
+     "soft": {
+      "n": 85,
+      "played": 0.224,
+      "said": 0.464,
+      "today": {
+       "brier": 0.2235,
+       "logloss": 1.5449
+      },
+      "family": {
+       "brier": 0.2311,
+       "logloss": 0.6552
+      },
+      "vs_today": {
+       "brier_gain": -0.0076,
+       "se": 0.0408,
+       "z": -0.19,
+       "logloss_gain": 0.8896,
+       "logloss_se": 0.2981,
+       "logloss_z": 2.98,
+       "clusters": 80
+      },
+      "control": 0.0
+     },
+     "trunk": {
+      "n": 69,
+      "played": 0.261,
+      "said": 0.461,
+      "today": {
+       "brier": 0.2609,
+       "logloss": 1.8028
+      },
+      "family": {
+       "brier": 0.2306,
+       "logloss": 0.654
+      },
+      "vs_today": {
+       "brier_gain": 0.0303,
+       "se": 0.0489,
+       "z": 0.62,
+       "logloss_gain": 1.1488,
+       "logloss_se": 0.3564,
+       "logloss_z": 3.22,
+       "clusters": 67
+      },
+      "control": 0.0
+     },
+     "upper": {
+      "n": 71,
+      "played": 0.239,
+      "said": 0.465,
+      "today": {
+       "brier": 0.2394,
+       "logloss": 1.6547
+      },
+      "family": {
+       "brier": 0.2326,
+       "logloss": 0.6578
+      },
+      "vs_today": {
+       "brier_gain": 0.0068,
+       "se": 0.0486,
+       "z": 0.14,
+       "logloss_gain": 0.9969,
+       "logloss_se": 0.3477,
+       "logloss_z": 2.87,
+       "clusters": 66
+      },
+      "control": 0.0
+     }
+    },
+    "by_pos": {
+     "QB": {
+      "n": 62,
+      "played": 0.145,
+      "said": 0.398,
+      "today": {
+       "brier": 0.1452,
+       "logloss": 1.0036
+      },
+      "family": {
+       "brier": 0.1896,
+       "logloss": 0.5706
+      },
+      "vs_today": {
+       "brier_gain": -0.0445,
+       "se": 0.0362,
+       "z": -1.23,
+       "logloss_gain": 0.433,
+       "logloss_se": 0.2951,
+       "logloss_z": 1.47,
+       "clusters": 59
+      },
+      "control": 0.0
+     },
+     "RB": {
+      "n": 167,
+      "played": 0.228,
+      "said": 0.455,
+      "today": {
+       "brier": 0.2275,
+       "logloss": 1.5726
+      },
+      "family": {
+       "brier": 0.2258,
+       "logloss": 0.6444
+      },
+      "vs_today": {
+       "brier_gain": 0.0018,
+       "se": 0.0295,
+       "z": 0.06,
+       "logloss_gain": 0.9282,
+       "logloss_se": 0.2164,
+       "logloss_z": 4.29,
+       "clusters": 161
+      },
+      "control": 0.0
+     },
+     "WR": {
+      "n": 299,
+      "played": 0.258,
+      "said": 0.46,
+      "today": {
+       "brier": 0.2575,
+       "logloss": 1.7797
+      },
+      "family": {
+       "brier": 0.2335,
+       "logloss": 0.6598
+      },
+      "vs_today": {
+       "brier_gain": 0.0241,
+       "se": 0.0229,
+       "z": 1.05,
+       "logloss_gain": 1.1198,
+       "logloss_se": 0.1677,
+       "logloss_z": 6.68,
+       "clusters": 270
+      },
+      "control": 0.0
+     },
+     "TE": {
+      "n": 128,
+      "played": 0.195,
+      "said": 0.458,
+      "today": {
+       "brier": 0.1953,
+       "logloss": 1.35
+      },
+      "family": {
+       "brier": 0.2272,
+       "logloss": 0.6472
+      },
+      "vs_today": {
+       "brier_gain": -0.0318,
+       "se": 0.0323,
+       "z": -0.99,
+       "logloss_gain": 0.7027,
+       "logloss_se": 0.2366,
+       "logloss_z": 2.97,
+       "clusters": 124
+      },
+      "control": 0.0
+     }
+    }
+   }
+  },
+  "fitted_in_season": {
+   "all": {
+    "n": 1068,
+    "played": 0.463,
+    "said_by_season": 0.457,
+    "said_by_week": 0.442,
+    "brier_by_season": 0.2459,
+    "brier_by_week": 0.2475,
+    "today": 0.4625,
+    "by_week_vs_by_season": {
+     "brier_gain": -0.0017,
+     "se": 0.0019,
+     "z": -0.88
+    },
+    "by_week_vs_today": {
+     "brier_gain": 0.215,
+     "se": 0.0137,
+     "z": 15.74
+    }
+   },
+   "reliability": [
+    {
+     "bin": "0.1-0.2",
+     "n": 8,
+     "said": 0.148,
+     "happened": 0.125
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 26,
+     "said": 0.27,
+     "happened": 0.385
+    },
+    {
+     "bin": "0.3-0.4",
+     "n": 181,
+     "said": 0.375,
+     "happened": 0.409
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 697,
+     "said": 0.451,
+     "happened": 0.468
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 155,
+     "said": 0.524,
+     "happened": 0.535
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 1,
+     "said": 0.645,
+     "happened": 0
+    }
+   ],
+   "by_body": {
+    "ankle": {
+     "n": 166,
+     "played": 0.458,
+     "said_by_season": 0.456,
+     "said_by_week": 0.442,
+     "brier_by_season": 0.2505,
+     "brier_by_week": 0.2555,
+     "today": 0.4578,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.005,
+      "se": 0.0045,
+      "z": -1.11
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2023,
+      "se": 0.0345,
+      "z": 5.86
+     }
+    },
+    "concussion": {
+     "n": 125,
+     "played": 0.328,
+     "said_by_season": 0.421,
+     "said_by_week": 0.419,
+     "brier_by_season": 0.2311,
+     "brier_by_week": 0.2293,
+     "today": 0.328,
+     "by_week_vs_by_season": {
+      "brier_gain": 0.0018,
+      "se": 0.0054,
+      "z": 0.33
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.0987,
+      "se": 0.0358,
+      "z": 2.76
+     }
+    },
+    "foot": {
+     "n": 59,
+     "played": 0.542,
+     "said_by_season": 0.472,
+     "said_by_week": 0.469,
+     "brier_by_season": 0.258,
+     "brier_by_week": 0.2574,
+     "today": 0.5424,
+     "by_week_vs_by_season": {
+      "brier_gain": 0.0006,
+      "se": 0.0061,
+      "z": 0.1
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.285,
+      "se": 0.0627,
+      "z": 4.54
+     }
+    },
+    "hamstring": {
+     "n": 101,
+     "played": 0.327,
+     "said_by_season": 0.427,
+     "said_by_week": 0.409,
+     "brier_by_season": 0.2343,
+     "brier_by_week": 0.227,
+     "today": 0.3267,
+     "by_week_vs_by_season": {
+      "brier_gain": 0.0073,
+      "se": 0.0074,
+      "z": 0.98
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.0997,
+      "se": 0.0401,
+      "z": 2.49
+     }
+    },
+    "illness": {
+     "n": 40,
+     "played": 0.725,
+     "said_by_season": 0.479,
+     "said_by_week": 0.48,
+     "brier_by_season": 0.261,
+     "brier_by_week": 0.2643,
+     "today": 0.725,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0033,
+      "se": 0.0066,
+      "z": -0.5
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.4607,
+      "se": 0.0693,
+      "z": 6.65
+     }
+    },
+    "knee": {
+     "n": 159,
+     "played": 0.434,
+     "said_by_season": 0.461,
+     "said_by_week": 0.436,
+     "brier_by_season": 0.2483,
+     "brier_by_week": 0.2506,
+     "today": 0.434,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0023,
+      "se": 0.005,
+      "z": -0.46
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.1833,
+      "se": 0.0344,
+      "z": 5.34
+     }
+    },
+    "other": {
+     "n": 15,
+     "played": 0.733,
+     "said_by_season": 0.464,
+     "said_by_week": 0.435,
+     "brier_by_season": 0.2683,
+     "brier_by_week": 0.2949,
+     "today": 0.7333,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0265,
+      "se": 0.0183,
+      "z": -1.45
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.4385,
+      "se": 0.1047,
+      "z": 4.19
+     }
+    },
+    "soft": {
+     "n": 138,
+     "played": 0.449,
+     "said_by_season": 0.466,
+     "said_by_week": 0.437,
+     "brier_by_season": 0.2467,
+     "brier_by_week": 0.2476,
+     "today": 0.4493,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0008,
+      "se": 0.0054,
+      "z": -0.15
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2017,
+      "se": 0.0382,
+      "z": 5.29
+     }
+    },
+    "trunk": {
+     "n": 108,
+     "played": 0.481,
+     "said_by_season": 0.467,
+     "said_by_week": 0.45,
+     "brier_by_season": 0.2445,
+     "brier_by_week": 0.2537,
+     "today": 0.4815,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0092,
+      "se": 0.007,
+      "z": -1.32
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2278,
+      "se": 0.0435,
+      "z": 5.24
+     }
+    },
+    "upper": {
+     "n": 157,
+     "played": 0.567,
+     "said_by_season": 0.474,
+     "said_by_week": 0.468,
+     "brier_by_season": 0.2473,
+     "brier_by_week": 0.2469,
+     "today": 0.5669,
+     "by_week_vs_by_season": {
+      "brier_gain": 0.0004,
+      "se": 0.0049,
+      "z": 0.08
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.3199,
+      "se": 0.0379,
+      "z": 8.44
+     }
+    }
+   },
+   "by_pos": {
+    "QB": {
+     "n": 90,
+     "played": 0.267,
+     "said_by_season": 0.398,
+     "said_by_week": 0.398,
+     "brier_by_season": 0.2158,
+     "brier_by_week": 0.2214,
+     "today": 0.2667,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0055,
+      "se": 0.0068,
+      "z": -0.82
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.0453,
+      "se": 0.0373,
+      "z": 1.21
+     }
+    },
+    "RB": {
+     "n": 293,
+     "played": 0.498,
+     "said_by_season": 0.459,
+     "said_by_week": 0.448,
+     "brier_by_season": 0.2476,
+     "brier_by_week": 0.2494,
+     "today": 0.4983,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0018,
+      "se": 0.0034,
+      "z": -0.54
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2489,
+      "se": 0.0268,
+      "z": 9.27
+     }
+    },
+    "WR": {
+     "n": 472,
+     "played": 0.477,
+     "said_by_season": 0.464,
+     "said_by_week": 0.445,
+     "brier_by_season": 0.2492,
+     "brier_by_week": 0.2486,
+     "today": 0.4767,
+     "by_week_vs_by_season": {
+      "brier_gain": 0.0006,
+      "se": 0.0031,
+      "z": 0.2
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2281,
+      "se": 0.021,
+      "z": 10.88
+     }
+    },
+    "TE": {
+     "n": 213,
+     "played": 0.465,
+     "said_by_season": 0.461,
+     "said_by_week": 0.446,
+     "brier_by_season": 0.2488,
+     "brier_by_week": 0.2536,
+     "today": 0.4648,
+     "by_week_vs_by_season": {
+      "brier_gain": -0.0049,
+      "se": 0.0041,
+      "z": -1.2
+     },
+     "by_week_vs_today": {
+      "brier_gain": 0.2111,
+      "se": 0.031,
+      "z": 6.82
+     }
+    }
+   }
+  },
+  "points_week": {
+   "every_injury": {
+    "n": 859,
+    "mae_base": 3.401,
+    "mae_new": 4.144,
+    "gain": -0.7431,
+    "se": 0.1555,
+    "z": -4.78,
+    "pct": -21.8,
+    "n_now": 95,
+    "z_now": -0.8,
+    "control": 0.0
+   },
+   "by_body": {
+    "ankle": {
+     "n": 145,
+     "mae_base": 3.593,
+     "mae_new": 4.769,
+     "gain": -1.1758,
+     "se": 0.4125,
+     "z": -2.85,
+     "pct": -32.7,
+     "n_now": 16,
+     "z_now": -1.9,
+     "control": 0.0
+    },
+    "concussion": {
+     "n": 94,
+     "mae_base": 2.459,
+     "mae_new": 3.485,
+     "gain": -1.0264,
+     "se": 0.4029,
+     "z": -2.55,
+     "pct": -41.7,
+     "n_now": 7,
+     "z_now": 2.68,
+     "control": 0.0
+    },
+    "foot": {
+     "n": 48,
+     "mae_base": 3.425,
+     "mae_new": 4.505,
+     "gain": -1.0796,
+     "se": 0.645,
+     "z": -1.67,
+     "pct": -31.5,
+     "n_now": 7,
+     "z_now": -0.27,
+     "control": 0.0
+    },
+    "hamstring": {
+     "n": 89,
+     "mae_base": 2.334,
+     "mae_new": 4.035,
+     "gain": -1.7002,
+     "se": 0.4984,
+     "z": -3.41,
+     "pct": -72.8,
+     "n_now": 15,
+     "z_now": -1.64,
+     "control": 0.0
+    },
+    "illness": {
+     "n": 31,
+     "mae_base": 3.993,
+     "mae_new": 2.444,
+     "gain": 1.5491,
+     "se": 0.5732,
+     "z": 2.7,
+     "pct": 38.8,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "knee": {
+     "n": 131,
+     "mae_base": 3.312,
+     "mae_new": 4.631,
+     "gain": -1.3186,
+     "se": 0.3735,
+     "z": -3.53,
+     "pct": -39.8,
+     "n_now": 12,
+     "z_now": -1.5,
+     "control": 0.0
+    },
+    "other": {
+     "n": 11,
+     "mae_base": 6.772,
+     "mae_new": 4.216,
+     "gain": 2.5558,
+     "se": 1.0835,
+     "z": 2.36,
+     "pct": 37.7,
+     "n_now": 1,
+     "z_now": null,
+     "control": 0.0
+    },
+    "soft": {
+     "n": 115,
+     "mae_base": 2.997,
+     "mae_new": 3.717,
+     "gain": -0.7194,
+     "se": 0.4132,
+     "z": -1.74,
+     "pct": -24.0,
+     "n_now": 14,
+     "z_now": 0.44,
+     "control": 0.0
+    },
+    "trunk": {
+     "n": 87,
+     "mae_base": 4.257,
+     "mae_new": 4.09,
+     "gain": 0.1667,
+     "se": 0.4832,
+     "z": 0.35,
+     "pct": 3.9,
+     "n_now": 11,
+     "z_now": 0.85,
+     "control": 0.0
+    },
+    "upper": {
+     "n": 108,
+     "mae_base": 4.169,
+     "mae_new": 4.2,
+     "gain": -0.0314,
+     "se": 0.4677,
+     "z": -0.07,
+     "pct": -0.8,
+     "n_now": 12,
+     "z_now": 0.45,
+     "control": 0.0
+    }
+   },
+   "by_pos": {
+    "RB": {
+     "n": 257,
+     "mae_base": 4.547,
+     "mae_new": 5.017,
+     "gain": -0.4701,
+     "se": 0.3399,
+     "z": -1.38,
+     "pct": -10.3,
+     "n_now": 24,
+     "z_now": 0.31,
+     "control": 0.0
+    },
+    "WR": {
+     "n": 414,
+     "mae_base": 3.528,
+     "mae_new": 4.298,
+     "gain": -0.7691,
+     "se": 0.226,
+     "z": -3.4,
+     "pct": -21.8,
+     "n_now": 47,
+     "z_now": -1.03,
+     "control": 0.0
+    },
+    "TE": {
+     "n": 188,
+     "mae_base": 1.555,
+     "mae_new": 2.614,
+     "gain": -1.059,
+     "se": 0.211,
+     "z": -5.02,
+     "pct": -68.1,
+     "n_now": 24,
+     "z_now": -0.43,
+     "control": 0.0
+    }
+   }
+  },
+  "points_later": {
+   "every_injury": {
+    "n": 782,
+    "mae_base": 3.449,
+    "mae_new": 3.809,
+    "gain": -0.3602,
+    "se": 0.0725,
+    "z": -4.97,
+    "pct": -10.4,
+    "n_now": 87,
+    "z_now": -1.68,
+    "control": 0.0
+   },
+   "by_body": {
+    "ankle": {
+     "n": 130,
+     "mae_base": 3.29,
+     "mae_new": 3.858,
+     "gain": -0.568,
+     "se": 0.1944,
+     "z": -2.92,
+     "pct": -17.3,
+     "n_now": 14,
+     "z_now": -1.97,
+     "control": 0.0
+    },
+    "concussion": {
+     "n": 87,
+     "mae_base": 3.494,
+     "mae_new": 3.517,
+     "gain": -0.0234,
+     "se": 0.1794,
+     "z": -0.13,
+     "pct": -0.7,
+     "n_now": 6,
+     "z_now": -0.21,
+     "control": 0.0
+    },
+    "foot": {
+     "n": 44,
+     "mae_base": 3.732,
+     "mae_new": 4.412,
+     "gain": -0.6805,
+     "se": 0.3124,
+     "z": -2.18,
+     "pct": -18.2,
+     "n_now": 6,
+     "z_now": -1.08,
+     "control": 0.0
+    },
+    "hamstring": {
+     "n": 86,
+     "mae_base": 4.358,
+     "mae_new": 4.798,
+     "gain": -0.4402,
+     "se": 0.2353,
+     "z": -1.87,
+     "pct": -10.1,
+     "n_now": 15,
+     "z_now": 0.48,
+     "control": 0.0
+    },
+    "illness": {
+     "n": 24,
+     "mae_base": 2.07,
+     "mae_new": 2.357,
+     "gain": -0.2869,
+     "se": 0.3448,
+     "z": -0.83,
+     "pct": -13.9,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "knee": {
+     "n": 115,
+     "mae_base": 3.315,
+     "mae_new": 4.103,
+     "gain": -0.7882,
+     "se": 0.1908,
+     "z": -4.13,
+     "pct": -23.8,
+     "n_now": 12,
+     "z_now": -1.22,
+     "control": 0.0
+    },
+    "other": {
+     "n": 11,
+     "mae_base": 4.222,
+     "mae_new": 4.17,
+     "gain": 0.0525,
+     "se": 0.5697,
+     "z": 0.09,
+     "pct": 1.2,
+     "n_now": 1,
+     "z_now": null,
+     "control": 0.0
+    },
+    "soft": {
+     "n": 108,
+     "mae_base": 3.15,
+     "mae_new": 3.469,
+     "gain": -0.319,
+     "se": 0.1882,
+     "z": -1.69,
+     "pct": -10.1,
+     "n_now": 13,
+     "z_now": -0.66,
+     "control": 0.0
+    },
+    "trunk": {
+     "n": 81,
+     "mae_base": 3.671,
+     "mae_new": 3.345,
+     "gain": 0.3263,
+     "se": 0.2669,
+     "z": 1.22,
+     "pct": 8.9,
+     "n_now": 11,
+     "z_now": -0.05,
+     "control": 0.0
+    },
+    "upper": {
+     "n": 96,
+     "mae_base": 3.242,
+     "mae_new": 3.586,
+     "gain": -0.3442,
+     "se": 0.2011,
+     "z": -1.71,
+     "pct": -10.6,
+     "n_now": 9,
+     "z_now": -0.48,
+     "control": 0.0
+    }
+   },
+   "by_pos": {
+    "RB": {
+     "n": 232,
+     "mae_base": 3.829,
+     "mae_new": 4.375,
+     "gain": -0.546,
+     "se": 0.1708,
+     "z": -3.2,
+     "pct": -14.3,
+     "n_now": 22,
+     "z_now": -0.24,
+     "control": 0.0
+    },
+    "WR": {
+     "n": 383,
+     "mae_base": 3.771,
+     "mae_new": 4.018,
+     "gain": -0.2471,
+     "se": 0.1054,
+     "z": -2.34,
+     "pct": -6.6,
+     "n_now": 45,
+     "z_now": -1.16,
+     "control": 0.0
+    },
+    "TE": {
+     "n": 167,
+     "mae_base": 2.181,
+     "mae_new": 2.543,
+     "gain": -0.3615,
+     "se": 0.0939,
+     "z": -3.85,
+     "pct": -16.6,
+     "n_now": 20,
+     "z_now": -2.51,
+     "control": 0.0
+    }
+   },
+   "as_served": {
+    "n": 782,
+    "mae_base": 3.449,
+    "mae_new": 3.451,
+    "gain": -0.0026,
+    "se": 0.0199,
+    "z": -0.13,
+    "pct": -0.1,
+    "n_now": 87,
+    "z_now": -0.23,
+    "control": 0.0
+   }
+  },
+  "points_later_join": {
+   "what": "this week by the family, later weeks by today's curve, never under this week's chance (returns.week_only_curve), against today's curve alone; 'mix' joins them by total probability instead",
+   "pooled": {
+    "n": 782,
+    "mae_base": 3.451,
+    "mae_new": 3.47,
+    "gain": -0.0184,
+    "se": 0.0212,
+    "z": -0.87,
+    "pct": -0.5,
+    "n_now": 87,
+    "z_now": 0.43,
+    "control": 0.0
+   },
+   "targeted": {
+    "n": 695,
+    "mae_base": 3.443,
+    "mae_new": 3.464,
+    "gain": -0.0207,
+    "se": 0.0239,
+    "z": -0.87,
+    "pct": -0.6,
+    "n_now": 81,
+    "z_now": 0.43,
+    "control": 0.0
+   },
+   "by_season": {
+    "2021": {
+     "n": 124,
+     "mae_base": 3.571,
+     "mae_new": 3.709,
+     "gain": -0.1385,
+     "se": 0.0449,
+     "z": -3.08,
+     "pct": -3.9,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "2022": {
+     "n": 129,
+     "mae_base": 3.572,
+     "mae_new": 3.547,
+     "gain": 0.0251,
+     "se": 0.028,
+     "z": 0.9,
+     "pct": 0.7,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "2023": {
+     "n": 117,
+     "mae_base": 3.329,
+     "mae_new": 3.291,
+     "gain": 0.0375,
+     "se": 0.0478,
+     "z": 0.78,
+     "pct": 1.1,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "2024": {
+     "n": 116,
+     "mae_base": 3.045,
+     "mae_new": 3.18,
+     "gain": -0.1357,
+     "se": 0.0607,
+     "z": -2.23,
+     "pct": -4.5,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "2025": {
+     "n": 128,
+     "mae_base": 3.514,
+     "mae_new": 3.456,
+     "gain": 0.0579,
+     "se": 0.0718,
+     "z": 0.81,
+     "pct": 1.6,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "2026": {
+     "n": 81,
+     "mae_base": 3.664,
+     "mae_new": 3.621,
+     "gain": 0.043,
+     "se": 0.0995,
+     "z": 0.43,
+     "pct": 1.2,
+     "n_now": 81,
+     "z_now": 0.43,
+     "control": 0.0
+    }
+   },
+   "by_pos": {
+    "RB": {
+     "n": 219,
+     "mae_base": 3.875,
+     "mae_new": 3.871,
+     "gain": 0.0039,
+     "se": 0.0633,
+     "z": 0.06,
+     "pct": 0.1,
+     "n_now": 22,
+     "z_now": 0.86,
+     "control": 0.0
+    },
+    "WR": {
+     "n": 334,
+     "mae_base": 3.709,
+     "mae_new": 3.718,
+     "gain": -0.0091,
+     "se": 0.0322,
+     "z": -0.28,
+     "pct": -0.2,
+     "n_now": 41,
+     "z_now": 0.17,
+     "control": 0.0
+    },
+    "TE": {
+     "n": 142,
+     "mae_base": 2.15,
+     "mae_new": 2.236,
+     "gain": -0.0858,
+     "se": 0.0237,
+     "z": -3.62,
+     "pct": -4.0,
+     "n_now": 18,
+     "z_now": -1.86,
+     "control": 0.0
+    }
+   },
+   "by_body": {
+    "ankle": {
+     "n": 130,
+     "mae_base": 3.29,
+     "mae_new": 3.347,
+     "gain": -0.057,
+     "se": 0.0628,
+     "z": -0.91,
+     "pct": -1.7,
+     "n_now": 14,
+     "z_now": -0.21,
+     "control": 0.0
+    },
+    "foot": {
+     "n": 44,
+     "mae_base": 3.732,
+     "mae_new": 3.828,
+     "gain": -0.0964,
+     "se": 0.0858,
+     "z": -1.12,
+     "pct": -2.6,
+     "n_now": 6,
+     "z_now": -0.58,
+     "control": 0.0
+    },
+    "hamstring": {
+     "n": 86,
+     "mae_base": 4.358,
+     "mae_new": 4.383,
+     "gain": -0.0249,
+     "se": 0.0628,
+     "z": -0.4,
+     "pct": -0.6,
+     "n_now": 15,
+     "z_now": 0.89,
+     "control": 0.0
+    },
+    "illness": {
+     "n": 24,
+     "mae_base": 2.07,
+     "mae_new": 1.98,
+     "gain": 0.09,
+     "se": 0.1136,
+     "z": 0.79,
+     "pct": 4.3,
+     "n_now": 0,
+     "z_now": null,
+     "control": 0.0
+    },
+    "knee": {
+     "n": 115,
+     "mae_base": 3.315,
+     "mae_new": 3.439,
+     "gain": -0.1234,
+     "se": 0.0697,
+     "z": -1.77,
+     "pct": -3.7,
+     "n_now": 12,
+     "z_now": 0.04,
+     "control": 0.0
+    },
+    "other": {
+     "n": 11,
+     "mae_base": 4.222,
+     "mae_new": 4.167,
+     "gain": 0.0553,
+     "se": 0.1147,
+     "z": 0.48,
+     "pct": 1.3,
+     "n_now": 1,
+     "z_now": null,
+     "control": 0.0
+    },
+    "soft": {
+     "n": 108,
+     "mae_base": 3.15,
+     "mae_new": 3.213,
+     "gain": -0.0632,
+     "se": 0.0478,
+     "z": -1.32,
+     "pct": -2.0,
+     "n_now": 13,
+     "z_now": -0.54,
+     "control": 0.0
+    },
+    "trunk": {
+     "n": 81,
+     "mae_base": 3.671,
+     "mae_new": 3.444,
+     "gain": 0.2275,
+     "se": 0.0936,
+     "z": 2.43,
+     "pct": 6.2,
+     "n_now": 11,
+     "z_now": 0.99,
+     "control": 0.0
+    },
+    "upper": {
+     "n": 96,
+     "mae_base": 3.242,
+     "mae_new": 3.25,
+     "gain": -0.008,
+     "se": 0.0558,
+     "z": -0.14,
+     "pct": -0.2,
+     "n_now": 9,
+     "z_now": 0.02,
+     "control": 0.0
+    }
+   },
+   "mix_targeted": {
+    "n": 695,
+    "mae_base": 3.443,
+    "mae_new": 3.736,
+    "gain": -0.293,
+    "se": 0.0656,
+    "z": -4.46,
+    "pct": -8.5,
+    "n_now": 81,
+    "z_now": -1.36,
+    "control": 0.0
+   }
+  },
+  "served": {
+   "stand_in": "left_early",
+   "seasons": "2021-2026",
+   "min_rows": 30,
+   "week": {
+    "rule": "served when the family's Brier is under today's on the group's rows and z >= -1 on 2026; under 30 rows: every injury's verdict",
+    "every_injury": {
+     "n": 1068,
+     "played": 0.463,
+     "said": 0.457,
+     "brier_today": 0.4625,
+     "brier_family": 0.2459,
+     "z": 15.41,
+     "z_now": 4.77,
+     "served": true
+    },
+    "other": true,
+    "body": {
+     "ankle": {
+      "n": 166,
+      "played": 0.458,
+      "said": 0.456,
+      "brier_today": 0.4578,
+      "brier_family": 0.2505,
+      "z": 5.85,
+      "z_now": 1.65,
+      "served": true
+     },
+     "concussion": {
+      "n": 125,
+      "played": 0.328,
+      "said": 0.421,
+      "brier_today": 0.328,
+      "brier_family": 0.2311,
+      "z": 2.72,
+      "z_now": 4.47,
+      "served": true
+     },
+     "foot": {
+      "n": 59,
+      "played": 0.542,
+      "said": 0.472,
+      "brier_today": 0.5424,
+      "brier_family": 0.258,
+      "z": 4.53,
+      "z_now": 0.75,
+      "served": true
+     },
+     "hamstring": {
+      "n": 101,
+      "played": 0.327,
+      "said": 0.427,
+      "brier_today": 0.3267,
+      "brier_family": 0.2343,
+      "z": 2.26,
+      "z_now": 0.18,
+      "served": true
+     },
+     "illness": {
+      "n": 40,
+      "played": 0.725,
+      "said": 0.479,
+      "brier_today": 0.725,
+      "brier_family": 0.261,
+      "z": 6.75,
+      "z_now": null,
+      "served": true
+     },
+     "knee": {
+      "n": 159,
+      "played": 0.434,
+      "said": 0.461,
+      "brier_today": 0.434,
+      "brier_family": 0.2483,
+      "z": 5.1,
+      "z_now": 1.36,
+      "served": true
+     },
+     "other": {
+      "n": 15,
+      "played": 0.733,
+      "said": 0.464,
+      "brier_today": 0.7333,
+      "brier_family": 0.2683,
+      "z": 4.24,
+      "z_now": null,
+      "served": true,
+      "judged": "every injury"
+     },
+     "soft": {
+      "n": 138,
+      "played": 0.449,
+      "said": 0.466,
+      "brier_today": 0.4493,
+      "brier_family": 0.2467,
+      "z": 5.07,
+      "z_now": 1.51,
+      "served": true
+     },
+     "trunk": {
+      "n": 108,
+      "played": 0.481,
+      "said": 0.467,
+      "brier_today": 0.4815,
+      "brier_family": 0.2445,
+      "z": 5.3,
+      "z_now": 4.55,
+      "served": true
+     },
+     "upper": {
+      "n": 157,
+      "played": 0.567,
+      "said": 0.474,
+      "brier_today": 0.5669,
+      "brier_family": 0.2473,
+      "z": 8.28,
+      "z_now": 2.02,
+      "served": true
+     }
+    },
+    "pos": {
+     "QB": {
+      "n": 90,
+      "played": 0.267,
+      "said": 0.398,
+      "brier_today": 0.2667,
+      "brier_family": 0.2158,
+      "z": 1.37,
+      "z_now": -0.24,
+      "served": true
+     },
+     "RB": {
+      "n": 293,
+      "played": 0.498,
+      "said": 0.459,
+      "brier_today": 0.4983,
+      "brier_family": 0.2476,
+      "z": 9.17,
+      "z_now": 2.94,
+      "served": true
+     },
+     "WR": {
+      "n": 472,
+      "played": 0.477,
+      "said": 0.464,
+      "brier_today": 0.4767,
+      "brier_family": 0.2492,
+      "z": 10.46,
+      "z_now": 2.67,
+      "served": true
+     },
+     "TE": {
+      "n": 213,
+      "played": 0.465,
+      "said": 0.461,
+      "brier_today": 0.4648,
+      "brier_family": 0.2488,
+      "z": 6.81,
+      "z_now": 2.98,
+      "served": true
+     }
+    }
+   },
+   "later": {
+    "rule": "passes when the family is not worse than today's curve on later-weeks points (z >= -1) and on 2026 (z >= -1), 30+ rows",
+    "body": [
+     "concussion"
+    ],
+    "table": {
+     "ankle": {
+      "n": 130,
+      "mae_today": 3.29,
+      "mae_family": 3.858,
+      "pct": -17.3,
+      "z": -2.92,
+      "z_now": -1.97,
+      "passes": false
+     },
+     "concussion": {
+      "n": 87,
+      "mae_today": 3.494,
+      "mae_family": 3.517,
+      "pct": -0.7,
+      "z": -0.13,
+      "z_now": -0.21,
+      "passes": true
+     },
+     "foot": {
+      "n": 44,
+      "mae_today": 3.732,
+      "mae_family": 4.412,
+      "pct": -18.2,
+      "z": -2.18,
+      "z_now": -1.08,
+      "passes": false
+     },
+     "hamstring": {
+      "n": 86,
+      "mae_today": 4.358,
+      "mae_family": 4.798,
+      "pct": -10.1,
+      "z": -1.87,
+      "z_now": 0.48,
+      "passes": false
+     },
+     "illness": {
+      "n": 24,
+      "mae_today": 2.07,
+      "mae_family": 2.357,
+      "pct": -13.9,
+      "z": -0.83,
+      "z_now": null,
+      "passes": false
+     },
+     "knee": {
+      "n": 115,
+      "mae_today": 3.315,
+      "mae_family": 4.103,
+      "pct": -23.8,
+      "z": -4.13,
+      "z_now": -1.22,
+      "passes": false
+     },
+     "other": {
+      "n": 11,
+      "mae_today": 4.222,
+      "mae_family": 4.17,
+      "pct": 1.2,
+      "z": 0.09,
+      "z_now": null,
+      "passes": false
+     },
+     "soft": {
+      "n": 108,
+      "mae_today": 3.15,
+      "mae_family": 3.469,
+      "pct": -10.1,
+      "z": -1.69,
+      "z_now": -0.66,
+      "passes": false
+     },
+     "trunk": {
+      "n": 81,
+      "mae_today": 3.671,
+      "mae_family": 3.345,
+      "pct": 8.9,
+      "z": 1.22,
+      "z_now": -0.05,
+      "passes": true
+     },
+     "upper": {
+      "n": 96,
+      "mae_today": 3.242,
+      "mae_family": 3.586,
+      "pct": -10.6,
+      "z": -1.71,
+      "z_now": -0.48,
+      "passes": false
+     }
+    },
+    "passes": [
+     "concussion",
+     "trunk"
+    ]
+   }
+  }
  }
 }

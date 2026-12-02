@@ -481,6 +481,38 @@ def apply_live(U, season: int, week: int, sleeper_players: dict) -> list[dict]:
     return out
 
 
+def out_starter(qc, season: int, wk: int, gsis: str, team: str) -> bool:
+    """True for a QB who is ruled out or doubtful this week (status.expected_out: the report, or
+    Sleeper's live status) but is his team's starter when healthy. Either:
+      (a) with his own status left out he is this week's expected starter (the depth chart's first
+          man who isn't ruled out, else the last game's starter), and not only because a man ahead
+          of him is ruled out too (source "injury report": with the starter and his backup both
+          out, the backup passed this test and got a starter's level), or
+      (b) he was the expected starter, and not as an injury fill-in, for the team's last game he
+          wasn't ruled out for (the last WINDOW team games): a dated depth chart can drop an
+          injured starter down the order while he is out.
+    A backup who is out is neither: the man ahead of him is (a)'s answer, and a fill-in's starts came
+    from the injury report (b). A read-only question: his status is put back, nothing is cached,
+    and nobody's expected starter changes. One rule for his later weeks (model.qb_out_starter,
+    qb_ros) and for this week's value when he was hurt in the game just played (matrix.hurt_this_week)."""
+    key = (season, wk, gsis)
+    if not AV.expected_out(qc.status.get(key)):
+        return False
+    held = qc.status.pop(key)
+    try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
+        healthy, source = qc._expected_starter(team, season, wk)
+    finally:
+        qc.status[key] = held
+    if healthy == gsis and source != "injury report":
+        return True
+    for s, w in qc.team_history(team, season, wk, WINDOW):
+        if AV.expected_out(qc.status.get((s, w, gsis))):
+            continue
+        g, source = qc.expected_starter(team, s, w)
+        return g == gsis and source != "injury report"
+    return False
+
+
 def qb_context(U, season: int, week: int) -> dict[str, dict]:
     """Expected QB situation for every team playing in (season, week), keyed by nflverse team."""
     ctx = context_for(U)

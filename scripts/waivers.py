@@ -381,13 +381,7 @@ def returns_context(ctx: Ctx, inp):
     params = returns.load_params()
     if not params:
         return None
-    live = {}
-    if inp.injury_source == "sleeper":
-        for pid, sp in inp.sleeper_players.items():
-            if sp.get("position") in SKILL and sp.get("injury_status") and sp.get("team"):
-                gsis = ctx.cur.gsis_for(sp)
-                if gsis:
-                    live[gsis] = {"status": sp.get("injury_status"), "body": sp.get("injury_body_part")}
+    live = returns.live_statuses(ctx, inp.sleeper_players) if inp.injury_source == "sleeper" else {}
     return returns.Returns(ctx, params, live)
 
 
@@ -401,9 +395,11 @@ def this_week_chance(p_now: float | None, this_week: float | None, curve_p: floa
 
 
 def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, this_week: float | None = None,
-                   p_now: float | None = None):
+                   p_now: float | None = None, p_basis: str | None = None):
     """(adjusted ros, note) when a return applies, else (ros, None).
     p_now: the matrix's chance of playing this week behind this_week (this_week_chance).
+    p_basis: where p_now comes from; "hurt" when the matrix's hook already priced this week by the
+    hurt family's game 0 (matrix.hurt_this_week), so the words give that chance for this week.
     this_week: our mean x his chance of playing. A player ruled out with no game missed yet keeps
     it as this week's number (the curve prices the weeks after); left out, this week counts by the
     curve's game 0, as for a player who has missed games."""
@@ -416,9 +412,14 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
     own = adj.get("own")
     if own and own["status"] == returns.HURT and this_week is not None and (own.get("games") or [None])[0] == wk:
         # Hurt in the game just played, his team's next game is this week's: this week's number is the
-        # matrix's (this_week), so its chance and its words are the matrix's too (hurt_text `now`).
-        adj = {**adj, "own": {**own, "now": own.get("live_status") or "Out",
-                              "p_back": {**own["p_back"], wk: this_week_chance(p_now, this_week, own["p_back"].get(wk))}}}
+        # matrix's (this_week), so its chance is the matrix's too. Since Dec 2026 the matrix prices it
+        # by the family's game 0 (p_basis "hurt": the same chance the words give); without that hook
+        # (no matrix row, a pregame value) the words say he counts as his status (hurt_text `now`).
+        p_wk = this_week_chance(p_now, this_week, own["p_back"].get(wk))
+        # Hooked: the words read the very number this week uses (the curve's game 0, or a QB's cap).
+        hooked = ({"curve": [p_wk] + list(own.get("curve") or [])[1:]} if p_basis == "hurt"
+                  else {"now": own.get("live_status") or "Out"})
+        adj = {**adj, "own": {**own, **hooked, "p_back": {**own["p_back"], wk: p_wk}}}
     note = returns.note(name, adj, prof["pos"], wk)
     out = {"value": adj["value"], "playoff_avg": adj["playoff_avg"], "byes": adj["byes"], "weekly": adj["weekly"],
            "before_returns": ros["value"], "returns_note": note}
@@ -438,10 +439,13 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
         if adj["own"]["status"] == returns.HURT:
             # Hurt in the game just played, before the week's report: what the reason text says.
             out["hurt"] = {"week": adj["own"]["last_played"], "body": adj["own"]["body"],
+                           "body_text": returns.body_words(adj["own"]["body"], adj["own"].get("body_text")),
                            "games": adj["own"].get("games", [])[:2],
                            "curve": [round(x, 2) for x in adj["own"].get("curve", [])[:2]]}
             if adj["own"].get("now"):
                 out["hurt"]["now"] = adj["own"]["now"]
+            if not (adj["own"].get("hurt_served") or {"later": True})["later"]:
+                out["hurt"]["cautious"] = True      # later weeks: today's curve, not the family's (returns.week_only_curve)
         if adj["own"]["missed"] == 0:
             out["none_missed"] = True
             if this_week is not None and out["weekly"].get(wk) is not None:
@@ -598,23 +602,38 @@ def player_gsis(ctx, pid: str, sp: dict) -> str | None:
 
 
 def hurt_fallback(ret, ctx, pid: str, sp: dict, team: str | None, status: str | None, body: str | None,
-                  from_next: bool = False) -> list[float] | None:
-    """The hurt family's curve for a player no state is built for (a QB, a kicker, no id match) who
-    is where a receiver would be HURT: Out or Doubtful for an injury the family is served for, he
-    played his team's latest game and the coming game's report has not ruled
-    (returns.Returns.hurt_curve). None otherwise: the curve by status, as before. So a QB, a kicker
-    and a receiver in the same spot are read the same way."""
-    if ret is None or status_class(status, body) not in ("Out", "Doubtful"):
+                  from_next: bool = False, week_chance: float | None = None) -> list[float] | None:
+    """The hurt curve for a player no state is built for (a QB, a kicker, no id match) who is where
+    a receiver would be HURT: Out or Doubtful for an injury, his position and injury served by the
+    family (the fit's table: returns.HurtServed), he played his team's latest game and the coming
+    game's report has not ruled (returns.Returns.hurt_curve: the family where his later weeks are
+    served, else the curve by status with the family's game 0 first). None otherwise: the curve by
+    status, as before. So a QB, a kicker and a receiver in the same spot are read the same way.
+    week_chance: this week's chance as the matrix's hook served it (a QB's is capped by his starter
+    certainty): where his later weeks keep the curve by status, they are joined at that chance."""
+    c = status_class(status, body)
+    if ret is None or c not in ("Out", "Doubtful"):
         return None
     fn = getattr(ret, "hurt_curve", None)
-    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next) if fn else None
+    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next, c, week_chance) if fn else None
+
+
+def unhooked_week(ros: dict, status: str | None, wk: int) -> float | None:
+    """This week's number for a player in the hurt state whom our model has no value for this week
+    (no matrix row: matrix.hurt_this_week, the one place the family's game 0 becomes this week's
+    chance, never saw him). Today's reading of that game: his week x the chance by status alone
+    (absent_share game 0: about 0 for Out or Doubtful), as the lineup and bids count him. None on
+    a bye (no game this week)."""
+    v = {int(w): x for w, x in (ros.get("weekly") or {}).items()}.get(wk)
+    return None if v is None else round(v * absent_share(status, 0), 2)
 
 
 def hurt_note(hurt: dict) -> str:
     """The reason text for a player hurt in the game just played (returns.hurt_text)."""
     import returns
-    return returns.hurt_text({"last_played": hurt.get("week"), "body": hurt.get("body")},
-                             hurt.get("curve") or [], hurt.get("games") or [], hurt.get("now"))
+    return returns.hurt_text({"last_played": hurt.get("week"), "body": hurt.get("body"), "body_text": hurt.get("body_text")},
+                             hurt.get("curve") or [], hurt.get("games") or [], hurt.get("now"),
+                             bool(hurt.get("cautious")))
 
 
 # ---------------------------------------------------------------------------
@@ -710,7 +729,13 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
         from matrix import scale
         k = scale(now["base"], mean(now)) if now else 1.0
         new, note = returns_adjust(ret, ctx.profile(pid, sp), ros, k, name, wk, this_week,
-                                   this.get("p_play") if this else None)
+                                   this.get("p_play") if this else None, this.get("p_basis") if this else None)
+        if note and this_week is None and (new.get("hurt") or {}).get("games", [None])[:1] == [wk]:
+            # Hurt, his next game is this week's, and our model has no number for him (no matrix
+            # row, so the hook never saw him): this week is today's reading (unhooked_week), and the
+            # words say so. The family's game 0 becomes a this-week number in one place only.
+            this_week = unhooked_week(ros, status, wk)
+            new, note = returns_adjust(ret, ctx.profile(pid, sp), ros, k, name, wk, this_week)
         if note:
             out = new
             rule = {"source": "own_curve" if new.get("p_back") else "teammate_return", "note": note}
@@ -718,7 +743,10 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
                 rule["hurt"] = new["hurt"]
     if not out.get("p_back"):
         nxt = played_this_week(ret, ctx, pid, sp, team)
-        curve = hurt_fallback(ret, ctx, pid, sp, team, status, body, nxt)
+        curve = hurt_fallback(ret, ctx, pid, sp, team, status, body, nxt,
+                              this.get("p_play") if this and this.get("p_basis") == "hurt" and not nxt else None)
+        if curve and not nxt and this_week is None:
+            this_week = unhooked_week(out, status, wk)     # as above: no number from our model, so today's reading
         fb = absent_ros(ctx, out, status, wk, this_week, body, from_next=nxt, curve=curve)
         if fb is not None:
             out = fb
@@ -726,15 +754,21 @@ def priced_ros(ctx: Ctx, ret, pid: str, sp: dict, ros: dict | None, wk: int, sta
             if curve:
                 import returns
                 last = wk if nxt else next((g["week"] for g in ret.games(player_gsis(ctx, pid, sp), team)[:1]), None)
-                hurt = {"week": last, "body": returns.body_group(body),
+                hurt = {"week": last, "body": returns.body_group(body), "body_text": returns.body_words(None, body),
                         "games": [w for w in sorted(int(x) for x in out["weekly"]) if w >= wk + nxt
                                   and out["weekly"][w] is not None][:2],
                         "curve": [round(x, 2) for x in curve[:2]]}
+                if not (ret.hurt_served(sp.get("position"), body) or {"later": True})["later"]:
+                    hurt["cautious"] = True     # later weeks: the curve by status, not the family's
                 if this_week is not None and hurt["games"][:1] == [wk]:
-                    # His next game is this week's, priced by the matrix (as returns_adjust).
-                    hurt["now"] = status
-                    out["p_back"] = {**out["p_back"], wk: this_week_chance(this.get("p_play") if this else None,
-                                                                          this_week, out["p_back"].get(wk))}
+                    # His next game is this week's, priced by the matrix (as returns_adjust): by the
+                    # family's game 0 when the matrix's hook did it (p_basis "hurt"), else by status.
+                    p_wk = this_week_chance(this.get("p_play") if this else None, this_week, out["p_back"].get(wk))
+                    if this and this.get("p_basis") == "hurt":
+                        hurt["curve"] = [p_wk] + hurt["curve"][1:]     # the words read this week's number
+                    else:
+                        hurt["now"] = status
+                    out["p_back"] = {**out["p_back"], wk: p_wk}
                 text = hurt_note(hurt)
             rule = {"source": "status_curve", "status": status,
                     "note": "; ".join(x for x in ((rule or {}).get("note"), text) if x)}
@@ -859,6 +893,42 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
     return {"id": p["id"], "pos": p["pos"], "weekly": weekly}
 
 
+def hurt_pending_ids(ctx) -> frozenset:
+    """Sleeper ids of players hurt in the game just played whose report hasn't ruled: the matrix gives
+    them a chance this week (model.hurt_pending on matrix_values, the one rule their cards use)."""
+    import model
+    return frozenset(pid for pid, m in (getattr(ctx, "matrix_values", None) or {}).items()
+                     if model.hurt_pending(m))
+
+
+_PENDING = ("hurt pending",)   # mates_out's cache key for hurt_pending_ids (never a team)
+
+
+def mates_out(ctx, inp, team, pos, wk, pid, cache: dict) -> list[dict]:
+    """Players to gamble on: his teammates listed out (spikes.mates_out), in this board's words. A
+    teammate whose card gives him a chance (hurt_pending_ids) is "listed Out, not ruled on yet",
+    never "is out": no two places on a board disagree about a player (review, 2 Dec 2026)."""
+    import spikes
+    if _PENDING not in cache:
+        cache[_PENDING] = hurt_pending_ids(ctx)
+    return spikes.mates_out(ctx.cur, inp.sleeper_players, team, pos, wk, pid, nflverse_team, cache,
+                            pending=cache[_PENDING])
+
+
+def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp: dict, wk: int) -> dict:
+    """A free agent as the planner reads a player (model.planner_player): this week's number as his
+    waiver row shows it, his value if he plays and his listing from the same sources as my own
+    players' cards (matrix_values, model._status), and his team's game."""
+    import model
+    team = nflverse_team(sp.get("team") or (pid if pos == "DEF" else None))
+    g = ctx.cur.games.get((team, wk)) if team else None
+    m = (getattr(ctx, "matrix_values", None) or {}).get(pid) or {}
+    gsis = ctx.cur.gsis_for(sp) if pos not in ("DEF",) else None
+    return model.planner_player(pid, player_name(pid, sp), pos, team, this_week, g,
+                                injury=model._status(inp, sp, gsis), healthy_pts=m.get("healthy"),
+                                mean_pts=m.get("mean"), p_basis=m.get("p_basis"))
+
+
 def cand_entry(pid: str, pos: str, this_week: float | None, weekly: dict, wk: int) -> dict:
     out = {}
     for w in range(wk, LAST_REG_WEEK + 1):
@@ -871,6 +941,13 @@ def rising(weekly: dict, wk: int) -> bool:
     near = [v for w, v in weekly.items() if wk <= w <= wk + 1 and v]
     far = [v for w, v in weekly.items() if w >= wk + 2 and v]
     return bool(near and far) and statistics.mean(far) >= RISING * statistics.mean(near)
+
+
+def future_signal(sp: dict, weekly: dict, wk: int) -> bool:
+    """The breakout sign behind a "future" class (bid_value.future_sign): a rising projection, for
+    any player. Being a rookie is not one: his future is his keeper value, which bid_value counts in
+    dollars (future_dollars), so a rookie with neither is a bench player like anyone else."""
+    return rising(weekly, wk)
 
 
 def my_playoff_prob(ctx: Ctx, inp) -> float | None:
@@ -933,6 +1010,76 @@ def keeper_points(kc: dict | None, inp, pid: str, pos: str, sp: dict) -> float:
 def market_of(bid: dict) -> dict:
     lo, hi = (bid.get("range") or [0, 0])[:2]
     return {"likely": bid.get("likely") or 0, "p25": lo, "p75": hi, "p90": bid.get("p90", hi)}
+
+
+class WeekMoves:
+    """Rule 8, this week (owner, 1 Dec 2026: "When a player is projected higher than a starter of
+    mine, he should be a waiver target, right? Otherwise, if he would replace the auto-sub, still a
+    waiver target. We want the most points."). A pickup helps this week when the lineup is worth
+    more after the move, and the lineup's worth is the board's own: the planner (model.week_planner:
+    the lineup choice, rule 5's auto-subs and each slot's worth, model.lineup_worth) is run on the
+    roster as it is, without the drop, and with the pickup in the drop's place. So he counts when he
+    beats a starter's slot (a starter with an auto-sub is worth his slot, not his own number), when
+    he is a better auto-sub than the one I have, and when the drop is today's sub the cover passes
+    to whoever the planner picks next. One method: the Auto-subs card and this row cannot disagree.
+    plan: model.week_planner(...); players: the board's roster (read, never changed)."""
+
+    def __init__(self, plan, players: list[dict]):
+        self.plan, self.players = plan, players
+        self.by_id = {p["id"]: p for p in players}
+        self._kept: dict = {}
+        self._moves: dict = {}
+
+    def kept(self, drop_id: str | None) -> dict:
+        """The plan for my roster without `drop_id` (None: as it is)."""
+        if drop_id not in self.by_id:
+            drop_id = None
+        if drop_id not in self._kept:
+            self._kept[drop_id] = self.plan([p for p in self.players if p["id"] != drop_id])
+        return self._kept[drop_id]
+
+    def move(self, cand: dict, drop_id: str | None) -> dict:
+        """bid_value.lineup_impact's this-week record for adding `cand` (model.planner_player) and
+        dropping `drop_id`: gain (over today's roster), own_gain (over the roster without the drop,
+        so "he helps" doesn't hinge on the drop), starts, replaces, fills_hole, "cover" when he
+        would sit behind a starter in doubt: {"for", "than", "pts", "than_pts"} (short names), and
+        "sub" when he would start in doubt with an auto-sub of his own: {"name", "slot"}."""
+        key = (cand["id"], round(cand.get("exp_pts") or 0.0, 3), drop_id)
+        if key in self._moves:
+            return self._moves[key]
+        before, mid = self.kept(None), self.kept(drop_id)
+        roster = [p for p in self.players if p["id"] not in (drop_id, cand["id"])] + [cand]
+        after = self.plan(roster, (cand["id"],))
+        if after["worth"] < mid["worth"]:
+            # A pickup I don't use costs nothing this week: the lineup without him is still there.
+            # (Rule 5's manual plan may give up to a point to hold a late backup, which lineup_worth
+            # doesn't count, so one more bench player can make the planner's own total dip.)
+            after = mid
+        net, own = after["worth"] - before["worth"], after["worth"] - mid["worth"]
+        was, now = [pid for _, pid in before["lineup"]], [pid for _, pid in after["lineup"]]
+        starts = cand["id"] in now and own >= bid_value.MIN_START_GAIN
+        import suggestions
+        nm = suggestions.short_names([p["name"] for p in self.players] + [cand["name"]])
+        name = lambda pid: nm(self.by_id[pid]["name"])  # noqa: E731
+        hole = [sl for (sl, a), b in zip(before["lineup"], now) if a is None and b is not None]
+        out = {"gain": net, "own_gain": own, "starts": starts,
+               "replaces": ([self.by_id[x]["name"] for x in was if x and x not in now]
+                            or ["empty " + sl for sl in hole[:1]]) if starts else [],
+               "fills_hole": bool(starts and hole)}
+        behind = self.by_id.get(after["subs"].get(cand["id"])) if starts else None
+        if behind:   # in doubt himself: he starts with an auto-sub of his own, and the slot is worth more than his number
+            out["sub"] = {"name": nm(behind["name"]), "id": behind["id"], "slot": round(after["slots"][cand["id"]], 1)}
+        q = next((q for q, b in after["subs"].items() if b == cand["id"]), None)
+        if q in self.by_id and cand["id"] not in now and own >= bid_value.MIN_START_GAIN and net >= COVER_MIN_GAIN:
+            old = self.by_id.get(before["subs"].get(q))
+            out["cover"] = {"for": name(q), "for_id": q, "pts": round(cand.get("exp_pts") or 0.0, 1),
+                            "than": old and name(old["id"]), "than_id": old and old["id"],
+                            "than_pts": old and round(old.get("exp_pts") or 0.0, 1)}
+        self._moves[key] = out
+        return out
+
+
+COVER_MIN_GAIN = 0.05    # this week's points a better auto-sub must add to be named as one (a rounded +0.1)
 
 
 def clean_importance(imp: dict) -> dict:
@@ -1034,11 +1181,12 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     uncont = (market.get("uncontested") or {}).get("median") or 1
     cont = market.get("contested") or {}
     pivot = by_id.get(pv["player_id"]) if pv else None
-    skipped = []
+    skipped, refused = [], []   # refused: ids the plan weighed and turned down (suggestions.waivers_kdef)
     piv_imp = (pivot or {}).get("importance_pivot")
     if pivot and piv_imp and piv_imp["value_dollars"] < 1:
         # Worth nothing to my lineup (he'd rarely start over mine): no claim.
         skipped.append(f"Switch to {pivot['name']} not claimed: {piv_imp['why']}")
+        refused.append(pivot["player_id"])
         pivot = None
     if pivot:
         # Mine over the same weeks as the switch (kdef_block: from the first week he can play for me).
@@ -1084,7 +1232,10 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     # A one-week stream may only drop a bench player worth no more than what's still on
     # waivers: never a starter or a real contributor for one week of K/DEF. `drops` are the
     # caller's stream-eligible drops (build_plan: stream_caps); replace_ros is an optional extra cap.
+    # A starter's auto-sub is part of that starter's slot this week (model.slot_value, waivers.build
+    # marks him "auto_sub_for"), so he is never a stream drop: the Auto-subs card sets him.
     stream_drop = next((d for d in drops if d["player_id"] not in used_drops and not d.get("starter")
+                        and not d.get("auto_sub_for")
                         and (replace_ros is None or d["ros"] <= replace_ros)), None)
     streams = [c for c in kd.get("stream", []) if c["availability"]["status"] != "free_agent"
                and (not pivot or c["player_id"] != pivot["player_id"])
@@ -1146,7 +1297,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         used_drops.add(stream_drop["player_id"])
     for i, x in enumerate(steps, 1):
         x["order"] = i
-    return {"steps": steps, "alternatives": alternatives, "skipped": skipped}
+    return {"steps": steps, "alternatives": alternatives, "skipped": skipped, "refused": refused}
 
 
 def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None = None) -> dict:
@@ -1164,6 +1315,16 @@ def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None =
                      f"they'd add, whatever similar players cost.")}
 
 
+def board_lineup(players: list[dict], starters) -> set:
+    """Who starts, for the drop list: the board's own suggested lineup (p["suggested"], set by
+    model.build_board before the waivers run), never Sleeper's. A player Sleeper starts and the board
+    benches is a bench player on every other view, so he is one here too; else a stream the board
+    advises finds no drop. Players with no suggestion at all (a caller without a lineup): `starters`."""
+    if any(p.get("suggested") for p in players):
+        return {p["id"] for p in players if p.get("suggested") == "start"}
+    return set(starters)
+
+
 def plan_target(r: dict) -> bool:
     """A RB/WR/TE target worth a step in the plan: he'd add lineup points (by his
     importance) or, without one, the old rest-of-season rule."""
@@ -1175,15 +1336,45 @@ def plan_target(r: dict) -> bool:
     return imp["class"] != "bench" and imp["value_dollars"] >= 1 and imp["pts_over_lineup"] >= MIN_GAIN
 
 
+def depth_target(r: dict) -> bool:
+    """A bench-class row that is still worth a $1 claim: depth worth $1+ to my lineup."""
+    imp = r.get("importance")
+    if r.get("stash") or r["gain"] < MIN_GAIN or imp is None:
+        return False
+    return imp["class"] == "bench" and imp["value_dollars"] >= 1 and imp["pts_over_lineup"] >= MIN_GAIN
+
+
+def plan_top(rows: list[dict], imp_of=None) -> dict | None:
+    """The plan's RB/WR/TE step: the row worth most to my lineup (importance value in $, then
+    rest-of-season gain), whatever its class. A bench-depth row can be it, at $1 (depth_target), so
+    the plan never claims a row worth less while refusing one worth more for "sitting on the bench"."""
+    imp_of = imp_of or (lambda r: r.get("importance"))
+    ok = []
+    for r in rows:
+        q = {**r, "importance": imp_of(r)}
+        if plan_target(q) or depth_target(q):
+            ok.append((((q["importance"] or {}).get("value_dollars") or 0.0, r["gain"]), r))
+    return max(ok, key=lambda x: x[0])[1] if ok else None
+
+
+def is_depth(step_or_row: dict) -> bool:
+    return ((step_or_row or {}).get("importance") or {}).get("class") == "bench"
+
+
 def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dict) -> dict:
-    """Every suggested move in one list: the best RB/WR/TE target (own drop), then
-    the DEF and K moves. Bids never add up to more than the FAAB left."""
+    """Every suggested move in one list: the RB/WR/TE row worth most to my lineup (plan_top, own
+    drop), then the DEF and K moves. A bench-depth row comes after them instead: K and DEF moves
+    have first call on the drops, and he is claimed only if his drop is still there.
+    Bids never add up to more than the FAAB left."""
     my_left = out["faab_left"]
     steps, used = [], set()
-    top = next((r for r in skill_rows if plan_target(r)), None)
-    if top:
+    top = plan_top(skill_rows)
+
+    def skill_step() -> dict:
         b = top["bid"]["suggested"] if top["availability"]["status"] != "free_agent" else None
-        steps.append({"kind": "claim" if b is not None else "now",
+        if b is not None:
+            b = int(max(0, min(b, my_left - sum(s_["bid"] or 0 for s_ in steps if s_["fallback_of"] is None))))
+        return {"kind": "claim" if b is not None else "now",
                       "add": {"id": top["player_id"], "name": top["name"], "pos": top["pos"], "team": top["team"]},
                       "drop": {"id": top["drop"]["player_id"], "name": top["drop"]["name"], "pos": None},
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
@@ -1192,31 +1383,83 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "fallback_of": None, "why": f"{top['gain']:+.1f} points a week for the rest of the season over "
                                                   f"{top['drop']['name']}"
                                                   + (f". {top['importance']['why']}" if top.get("importance") else ""),
-                      "importance": top.get("importance"), "if": None})
+                      "importance": top.get("importance"), "if": None}
+
+    depth = bool(top) and is_depth(top)
+    if top and not depth:
+        steps.append(skill_step())
         used.add(top["drop"]["player_id"])
-    outcomes, alternatives, skipped = [], [], []
-    bench = [r for r in skill_rows if (r.get("importance") or {}).get("class") == "bench" and r["gain"] >= 1.0]
-    if bench and (not top or bench[0]["gain"] > top["gain"]):
-        b0 = max(bench, key=lambda r: r["gain"])
+    skipped = []
+    # The best row left unclaimed, in words and as numbers (suggestions.waivers_plan). A row with a
+    # bigger rest-of-season gain than the claim is explained by what each is worth to the lineup,
+    # never by "he'd sit on your bench": the claim may sit there too (bench depth, an auto-sub).
+    best_unclaimed = None
+    rest = [r for r in skill_rows if r is not top and r.get("importance") and r["gain"] >= 1.0 and not r.get("stash")]
+    over = [r for r in rest if top and r["gain"] > top["gain"]]
+    if over and top.get("importance"):
+        b0 = max(over, key=lambda r: r["gain"])
+        v0, v1 = b0["importance"]["value_dollars"], top["importance"]["value_dollars"]
+        f = ".0f" if round(v0) != round(v1) else ".1f"
         skipped.append(f"{b0['name']} ({b0['gain']:+.1f} a week over {b0['drop']['name']} for the rest of the season) "
-                       f"not claimed: he'd sit on your bench. {b0['importance']['why']}")
+                       f"not claimed: worth ${v0:{f}} to your lineup, less than {top['name']}'s ${v1:{f}}")
+    elif not top and rest:
+        b0 = max(rest, key=lambda r: (r["importance"]["value_dollars"], r["gain"]))
+        i0 = b0["importance"]
+        short_of = ("worth under $1 to your lineup" if i0["value_dollars"] < 1 else
+                    f"he'd add only {max(i0['pts_over_lineup'], 0.0):.1f} lineup points")
+        best_unclaimed = {"name": b0["name"], "gain": round(b0["gain"], 1), "drop": b0["drop"]["name"],
+                          "value_dollars": i0["value_dollars"], "class": i0["class"], "short_of": short_of}
+        skipped.append(f"{b0['name']} ({b0['gain']:+.1f} a week over {b0['drop']['name']} for the rest of the season) "
+                       f"not claimed: {short_of}. {i0['why']}")
     # Streams: a one-week K/DEF stream may only drop a bench player worth no more than the best
     # free agent still on waivers at his position, from the whole pool (CLAUDE.md, Streams);
-    # with no pool there, no stream drop.
-    caps = stream_caps(out.get("_fa_pool") or [], out, {top["player_id"]} if top else set())
-    stream_drops = [d for d in drops if not d.get("starter") and d["pos"] in caps and d["ros"] <= caps[d["pos"]]]
-    for pos, key in (("DEF", "defense"), ("K", "kicker")):
-        kd = out.get(key) or {}
-        p = claim_plan(kd, pos, market.get(pos, {}), my_left - sum(s_["bid"] or 0 for s_ in steps),
-                       stream_drops, used, kd.get("stream", []), out["timing"].get("next_run_sast"), faab=my_left,
-                       tm=out.get("timing"))
-        if not p:
-            continue
-        steps.extend(p["steps"])
-        alternatives += [{**x, "pos": pos} for x in p.get("alternatives", [])]
-        skipped += p.get("skipped", [])
-        if pos == "DEF":
-            outcomes = def_outcomes(kd, p["steps"])
+    # with no pool there, no stream drop. Nor a starter's auto-sub (claim_plan).
+    stream_drops_all = [d for d in drops if not d.get("starter")]
+
+    def kdef_moves(taken: set, claimed: set, spent: float) -> dict:
+        caps = stream_caps(out.get("_fa_pool") or [], out, claimed)
+        stream_drops = [d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]]
+        res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken)}
+        for pos, key in (("DEF", "defense"), ("K", "kicker")):
+            kd = out.get(key) or {}
+            p = claim_plan(kd, pos, market.get(pos, {}), my_left - spent - sum(s_["bid"] or 0 for s_ in res["steps"]),
+                           stream_drops, res["used"], kd.get("stream", []), out["timing"].get("next_run_sast"),
+                           faab=my_left, tm=out.get("timing"))
+            if not p:
+                continue
+            res["steps"].extend(p["steps"])
+            res["alternatives"] += [{**x, "pos": pos} for x in p.get("alternatives", [])]
+            res["skipped"] += p.get("skipped", [])
+            res["refused"] += p.get("refused", [])
+            if pos == "DEF":
+                res["outcomes"] = def_outcomes(kd, p["steps"])
+        return res
+
+    if not depth:
+        kd_ = kdef_moves(used, {top["player_id"]} if top else set(), sum(s_["bid"] or 0 for s_ in steps))
+    else:
+        # A bench-depth claim never costs a K or DEF move its drop: it keeps its own drop when every
+        # K/DEF move is still made beside it from another drop, and he is worth MIN_GAIN more a week
+        # than the best player those moves then drop (else the bench ends up worse for the claim).
+        alone = kdef_moves(set(), set(), 0)
+        beside = kdef_moves({top["drop"]["player_id"]}, {top["player_id"]}, 0)
+        adds = lambda r: [x["add"]["id"] for x in r["steps"]]  # noqa: E731
+        ros_of = {d["player_id"]: d["ros"] for d in drops}
+        worth = ros_of.get(top["drop"]["player_id"], top["drop"].get("ros") or 0.0) + top["gain"]
+        lost = [ros_of.get(x["drop"]["id"], 0.0) for x in beside["steps"]
+                if x["drop"]["id"] not in {y["drop"]["id"] for y in alone["steps"]}]
+        kd_ = beside if adds(beside) == adds(alone) and all(worth - v >= MIN_GAIN for v in lost) else alone
+    steps.extend(kd_["steps"])
+    used = kd_["used"]
+    alternatives, outcomes, refused = kd_["alternatives"], kd_["outcomes"], kd_["refused"]
+    skipped += kd_["skipped"]
+    if depth:                      # after the K and DEF moves: they are worth more this week
+        if kd_ is beside:
+            steps.append(skill_step())
+        else:
+            taker = next((x["add"]["name"] for x in steps if x["drop"]["id"] == top["drop"]["player_id"]), "another move")
+            skipped.append(f"{top['name']} (bench depth, {top['gain']:+.1f} a week over {top['drop']['name']}) not claimed: "
+                           f"{top['drop']['name']} is the drop for {taker}")
     for i, x in enumerate(steps, 1):
         x["order"] = i
         x["add"]["news_url"] = "https://news.google.com/search?q=" + x["add"]["name"].replace(" ", "+") + "+NFL"
@@ -1229,6 +1472,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     return {"run_sast": out["timing"].get("next_run_sast"), "faab_left": my_left, "spend": spend,
             "left_after": round(my_left - spend), "steps": steps, "outcomes": outcomes,
             "alternatives": alternatives, "skipped": skipped,
+            **({"best_unclaimed": best_unclaimed} if best_unclaimed else {}), "refused": refused,
             "later_runs": later_runs(out, steps, skill_rows),
             "notes": ["Sleeper processes claims from the highest bid down; once a drop player is gone, the remaining "
                       "claims with that drop fail, so stacked claims are tried in order.",
@@ -1252,7 +1496,7 @@ def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3)
         for c in (out.get(key) or {}).get("stream", []) + (out.get(key) or {}).get("pivot", []):
             avail.setdefault(c["player_id"], c.get("availability") or {})
     in_plan = {x["add"]["id"] for x in steps}
-    order = {"starter now": 0, "starter soon": 1, "future": 2, "bench": 3}
+    order = {"starter now": 0, "auto-sub": 0.5, "starter soon": 1, "future": 2, "bench": 3}
     pool = sorted([r for r in skill_rows if r["player_id"] not in in_plan
                    and (r.get("importance") or {}).get("class") != "bench"],
                   key=lambda r: (order.get((r.get("importance") or {}).get("class"), 4), -r["gain"]))
@@ -1458,8 +1702,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (the better rest of season), week by week, so it can go for a player.
     drops += spare_kdef(ctx, [as_drop(ctx, p, wk) for p in players], wk)
     drops.sort(key=lambda p: p["ros"]["value"])
+    # This week's auto-subs (model.attach_slot_values): a sub is part of his starter's slot this week,
+    # so a one-week stream never drops him (claim_plan); {sub id: his starter's name}.
+    sub_for = {p["slot_value"]["sub_id"]: p["name"] for p in players if (p.get("slot_value") or {}).get("sub_id")}
+    lineup_ids = board_lineup(players, starters)
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
-                 "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in starters,
+                 "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
+                 **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
                 for p in drops]
@@ -1522,6 +1771,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
+    # This week's auto-subs (model.attach_slot_values): a starter with one counts at his slot's
+    # worth, so "starts for you this week over X" never contradicts the Auto-subs card.
+    covers = {p["id"]: {"sub": p["slot_value"]["sub_id"], "pts": p["slot_value"]["pts"]}
+              for p in players if (p.get("slot_value") or {}).get("sub_id")}
+    # This week is valued by the board's own planner on the roster after the move (WeekMoves, rule 8),
+    # so a better auto-sub is a target too. Without it (no auto-subs here) the covers above stand in.
+    plan_ = getattr(inp, "week_plan", None)
+    moves = WeekMoves(plan_, players) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
     kc = None
@@ -1546,14 +1803,22 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             sims = 0 if weeks is not None and all(w <= wk for w in weeks) else bid_value.N_SIMS
         try:
             fut = keeper_points(kc, inp, pid, pos, sp) if pos in SKILL + ("QB",) else 0.0
-            sig = sp.get("years_exp") == 0 or rising(weekly, wk)
+            sig = future_signal(sp, weekly, wk)
             trend = inp.signals.get("trending", {}).get(pid) or 0
+            planned = None
+            if moves is not None and (weeks is None or wk in weeks):
+                def planned(cand, drop):
+                    try:
+                        return moves.move(pickup_player(ctx, inp, pid, pos, this_week, sp, wk), drop)
+                    except Exception as e:  # noqa: BLE001  (the covers stand in for this row)
+                        imp_errors.append(f"planner: {type(e).__name__}: {e}")
+                        return None
             return bid_value.importance(
                 my_lineup, cand_entry(pid, pos, this_week, weekly, wk), drop_id, slots, wk, my_left, market,
                 playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig,
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
-                replacement=repl or repl_levels, sims=sims)
+                replacement=repl or repl_levels, sims=sims, covers=covers or None, this_week=planned)
         except Exception as e:  # noqa: BLE001  (a row without importance keeps its market bid)
             imp_errors.append(f"{type(e).__name__}: {e}")
             return None
@@ -1687,7 +1952,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     spare = IMPORTANCE_ROWS
     while spare > 0:
         order = sorted(rows, key=rank)
-        top = next((r for r in order if plan_target({**r, "importance": imps.get(r["player_id"])})), None)
+        top = plan_top(order, lambda r: imps.get(r["player_id"]))
         used = [r for r in order[:TARGET_ROWS] + ([top] if top and top not in order[:TARGET_ROWS] else [])
                 if (imps.get(r["player_id"]) or {}).get("quick")]
         if not used:
@@ -1864,8 +2129,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if stash or prof["pos"] not in SKILL:
                 continue
             q = qbc.get(prof["team"] or "") or {}
-            mates = spikes.mates_out(ctx.cur, inp.sleeper_players, prof["team"], prof["pos"], wk, pid,
-                                     nflverse_team, mate_cache)
+            mates = mates_out(ctx, inp, prof["team"], prof["pos"], wk, pid, mate_cache)
             cands.append(spikes.candidate(pid, player_name(pid, sp), prof, ros, this,
                                           inp.signals.get("trending", {}).get(pid), mates,
                                           q.get("starter") if q.get("new_qb") else None, pid in tids,
