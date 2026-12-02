@@ -736,6 +736,10 @@ def waivers_kdef(b: dict) -> list[dict]:
     out = []
     for key, lab in (("defense", "DEF"), ("kicker", "K")):
         for a in (w.get(key) or {}).get("advice") or []:
+            # Never a stream with nobody to drop: a stream is suggested only with the drop the plan
+            # named for it (waivers.kdef_advice_from_plan), never a move that can't be made.
+            if a.get("kind") == "stream" and not a.get("drop"):
+                continue
             if a.get("kind") in ("stream", "pivot") and a.get("player_id") not in planned:
                 cand = next((c for c in (w.get(key) or {}).get(a["kind"] if a["kind"] == "stream" else "pivot") or []
                              if c.get("player_id") == a.get("player_id")), {})
@@ -1019,7 +1023,8 @@ def wrap_challengers(b: dict) -> list[dict]:
     out = []
     for p in c.get("promotions") or []:
         out.append(item(f"Promote {p.get('to')} at {p.get('pos')}",
-                        f"It beat {p.get('from')} by more than 2 SE this season: apply with challengers.py --apply",
+                        f"It passed the adoption rule against {p.get('from')} over 2021-26 ({p.get('path') or '2-SE'} path)."
+                        " Apply with challengers.py --apply",
                         1, "promote"))
     watch = [r for r in c.get("table") or [] if r.get("watch") and not r.get("eligible")]
     if watch:

@@ -326,6 +326,16 @@ def prune_plan(board: dict) -> None:
             r["too_late"] = [x for x in r.get("too_late") or [] if x not in names]
         plan["later_runs"] = [r for r in plan.get("later_runs") or []
                               if r.get("retry") or r.get("too_late") or r.get("alternatives")]
+        # The K/DEF cards follow the plan (waivers.kdef_advice_from_plan ran before this): a stream or switch
+        # that left the plan is a hold with the reason, never "Stream X ...; drop Y" beside "No moves needed".
+        why = {(s.get("add") or {}).get("id"): s.get("not_needed") for s in gone}
+        for key in ("kicker", "defense"):
+            kd = (board.get("waivers") or {}).get(key) or {}
+            kd_adv = kd.get("advice") or []
+            for i, a in enumerate(kd_adv):
+                if a.get("kind") in ("stream", "pivot") and a.get("player_id") in why:
+                    kd_adv[i] = {"kind": "hold", "streamed": a.get("player_id"),
+                                 "text": f"No move needed: {why[a['player_id']]}"}
         plan["spend"] = sum(s.get("bid") or 0 for s in keep if s.get("fallback_of") is None)
         if plan.get("faab_left") is not None:
             plan["left_after"] = plan["faab_left"] - plan["spend"]

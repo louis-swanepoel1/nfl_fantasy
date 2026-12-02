@@ -46,8 +46,20 @@ PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy")
 
 
 def gate_list(yml_text: str) -> list[str]:
-    """The deploy gate's offline test modules: the `python -m unittest` line naming tests.test_offline."""
-    for line in yml_text.splitlines():
+    """The deploy gate's offline test modules: the workflow's OFFLINE_TESTS list (a folded `>-` block),
+    or else the `python -m unittest` line naming tests.test_offline."""
+    lines = yml_text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip().startswith("OFFLINE_TESTS:"):
+            ind = len(line) - len(line.lstrip())
+            mods = [t for t in line.split(":", 1)[1].split() if t.startswith("tests.")]
+            for nxt in lines[i + 1:]:
+                if not nxt.strip() or len(nxt) - len(nxt.lstrip()) <= ind:
+                    break
+                mods += [t for t in nxt.split() if t.startswith("tests.")]
+            if mods:
+                return mods
+    for line in lines:
         if "python -m unittest" in line and "tests.test_offline" in line.split():
             return [t for t in line.split("python -m unittest", 1)[1].split() if t.startswith("tests.")]
     return []

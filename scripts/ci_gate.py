@@ -7,7 +7,10 @@ lets the first one that runs in time build and skips the rest:
 
 - build only if some kickoff today has its inactives out (kickoff - 90 min, + 5 min slack)
   and is still LAST_START_MIN or more away (fast build ~4-7.5 min + deploy + margin);
-- skip if a board build already started after the inactives of every such kickoff;
+- skip if a board build already started after the inactives of every such kickoff; a run
+  counts only if its build job ran and succeeded or is still running (build_start), so a
+  gate-stopped run, a run still waiting on its own gate or a failed build never closes a
+  window;
 - builds here take the fast path (FAST_BUILD=1: the weekly wrap comes from the cache).
 
 Regular crons (minute 10) and pushes don't run this gate. Kickoffs come from the nflverse
@@ -29,6 +32,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 INACTIVES_MIN = 90       # inactives published this long before kickoff
 SLACK_MIN = 5            # ... give or take a few minutes
 LAST_START_MIN = 13      # fast build 4-7.5 min (measured) + deploy ~0.5 + 5 margin
+MIN_WINDOW_CRONS = 3     # window crons each kickoff needs between inactives and the last start
+BUILD_JOB = "build"      # job names in board.yml (the jobs API's "name"): keep them in step
+DEPLOY_JOB = "deploy"
+RECENT = timedelta(hours=4)
 
 
 def open_slots(kickoffs: list[datetime], now: datetime) -> list[datetime]:
@@ -62,17 +69,38 @@ def _when(x: str | None) -> datetime | None:
     return datetime.fromisoformat(x.replace("Z", "+00:00")) if x else None
 
 
+def build_start(jobs: list[dict]) -> datetime | None:
+    """When this run's board build started, if it counts as a build: its build job ran and
+    succeeded or is still running, and its deploy didn't fail. A run still queued or waiting
+    on its own gate, a gate-stopped run (build job skipped) and a failed build don't count."""
+    by = {j.get("name"): j for j in jobs}
+    b = by.get(BUILD_JOB)
+    if not b:
+        return None
+    if not (b.get("conclusion") == "success" or (b.get("status") == "in_progress" and not b.get("conclusion"))):
+        return None
+    d = by.get(DEPLOY_JOB)
+    if d and d.get("conclusion") in ("failure", "cancelled", "timed_out"):
+        return None
+    return _when(b.get("started_at"))
+
+
 def recent_runs(now: datetime) -> list[datetime]:
+    """Start times of the builds that count (build_start) among this workflow's recent runs
+    on main; pull requests and this run are left out."""
     me = os.environ.get("GITHUB_RUN_ID")
     runs = _api("actions/workflows/board.yml/runs?branch=main&per_page=20").get("workflow_runs", [])
     out = []
     for r in runs:
         if str(r.get("id")) == me or r.get("event") == "pull_request":
             continue
-        if r.get("status") in ("queued", "in_progress", "waiting", "pending") or r.get("conclusion") == "success":
-            t = _when(r.get("run_started_at")) or _when(r.get("created_at"))
-            if t and now - t < timedelta(hours=4):
-                out.append(t)
+        t0 = _when(r.get("run_started_at")) or _when(r.get("created_at"))
+        if not t0 or now - t0 >= RECENT:
+            continue
+        jobs = _api(f"actions/runs/{r['id']}/jobs?filter=latest&per_page=100").get("jobs", [])
+        t = build_start(jobs)
+        if t and now - t < RECENT:
+            out.append(t)
     return out
 
 

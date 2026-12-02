@@ -16,7 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
-from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, SKILL, UNAVAILABLE, Ctx, back_by, pct, player_name, recent_team, role,
+from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, UNAVAILABLE, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
 from sources import iso, nflverse_team, sast
 
@@ -995,16 +995,59 @@ def keeper_context(inp, players: list[dict], teams: int) -> dict | None:
         return None
     sps = inp.sleeper_players
     tx = (inp.waiver or {}).get("transactions", [])
-    vals = []
+    mine = {}
     for p in players:
         cost, _ = keepers.keeper_cost(p["id"], inp.roster_id, ki.get("picks") or [], tx)
         v = keepers.player_value(p["id"], p["pos"], sps.get(p["id"], {}), ki["season_points"].get(p["id"]), cost,
                                  inp.season, teams, params).get("value")
         if v is not None:
-            vals.append(v)
-    vals.sort(reverse=True)
+            mine[p["id"]] = v
+    vals = sorted(mine.values(), reverse=True)
     bar = max(vals[KEEPERS - 1], 0.0) if len(vals) >= KEEPERS else 0.0
-    return {"bar": bar, "params": params, "teams": teams}
+    return {"bar": bar, "params": params, "teams": teams, "mine": mine}
+
+
+def keeper_loss(kc: dict | None, pid: str) -> float:
+    """Keeper value (season points) I lose by dropping one of my players: his value over the player
+    who would take his keeper spot, when he is one of my KEEPERS best (keepers.player_value at his
+    own cost, the same values keeper_context ranks); 0 for anyone else, K and DEF included."""
+    vals = (kc or {}).get("mine") or {}
+    v = vals.get(pid)
+    if v is None or v <= 0:
+        return 0.0
+    ranked = sorted(vals.values(), reverse=True)
+    if v < ranked[min(KEEPERS, len(ranked)) - 1]:
+        return 0.0
+    nxt = ranked[KEEPERS] if len(ranked) > KEEPERS else 0.0
+    return round(max(v - max(nxt, 0.0), 0.0), 1)
+
+
+def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0) -> float:
+    """What a one-week stream's drop costs the team, in points: in each week after this one, his priced
+    value (the card's weeks, Ctx.ros_live then the absence rule, or a spare's weeks over the kept one) over
+    `repl`, the free agent likely still there next week (the 4th best at his position, REPL_RANK: the best
+    one is often contested), floored at 0; Weeks 15-17 at 1.5x as rule 8 ranks; plus the keeper value he
+    takes with him (keeper_loss). This week isn't counted: a stream's drop doesn't start this week."""
+    weekly = (ros or {}).get("weekly_over_kept") or (ros or {}).get("weekly") or {}
+    if not weekly and ros and ros.get("value"):
+        weekly = {w: ros["value"] for w in range(wk + 1, LAST_REG_WEEK + 1)}
+    pts = sum(max((v or 0.0) - repl, 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
+              for w, v in weekly.items() if int(w) > wk and v is not None)
+    return round(pts + keeper, 1)
+
+
+def stream_drop_costs(drops: list[dict], caps: dict[str, float]) -> list[dict]:
+    """The stream drops with their cost against `repl`, the free agent likely still there next week at each
+    one's position (drop_cost), as copies. A spare K/DEF's
+    weeks are already over the kept one (spare_kdef), so nothing more comes off them. Drops without
+    their weeks (cost_weeks) keep the cost they carry."""
+    out = []
+    for d in drops:
+        if "cost_weeks" in d:
+            repl = 0.0 if d.get("spare") else caps.get(d["pos"], 0.0)
+            d = {**d, "cost": drop_cost({"weekly": d["cost_weeks"]}, -1, d.get("keeper_loss", 0.0), repl)}
+        out.append(d)
+    return out
 
 
 def keeper_points(kc: dict | None, inp, pid: str, pos: str, sp: dict) -> float:
@@ -1245,9 +1288,9 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     # caller's stream-eligible drops (build_plan: stream_caps); replace_ros is an optional extra cap.
     # A starter's auto-sub is part of that starter's slot this week (model.slot_value, waivers.build
     # marks him "auto_sub_for"), so he is never a stream drop: the Auto-subs card sets him.
-    stream_drop = next((d for d in drops if d["player_id"] not in used_drops and not d.get("starter")
-                        and not d.get("auto_sub_for")
-                        and (replace_ros is None or d["ros"] <= replace_ros)), None)
+    # Each step is measured against the roster after the steps before it: a stream gains only what it
+    # adds this week over the better of mine and a switch claimed above it (base_week), never over mine
+    # alone, so one K or DEF slot is never counted twice.
     streams = [c for c in kd.get("stream", []) if c["availability"]["status"] != "free_agent"
                and (not pivot or c["player_id"] != pivot["player_id"])
                and (c.get("importance_stream") is None or c["importance_stream"]["value_dollars"] >= 1)]
@@ -1256,15 +1299,43 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     fa = next((c for c in free_now if c["availability"]["status"] == "free_agent"
                and (not pivot or c["player_id"] != pivot["player_id"])), None)
     best_claim = max((c["this_week"] or 0 for c in streams), default=0)
-    if st and stream_drop and fa and fa["this_week"] and fa["this_week"] > base_week \
-            and fa["this_week"] >= best_claim - FA_EDGE:
+    best_gain = round(max([best_claim] + [(fa or {}).get("this_week") or 0]) - base_week, 1)
+    # The drop must cost less than the stream gains (drop_cost: his priced rest of season after this
+    # week, Weeks 15-17 at 1.5x, plus the keeper value he takes with him); the cheapest such drop goes.
+    eligible = sorted((d for d in drops if d["player_id"] not in used_drops and not d.get("starter")
+                       and not d.get("auto_sub_for")
+                       and (replace_ros is None or d["ros"] <= replace_ros)),
+                      key=lambda d: (d.get("cost", 0.0), d["ros"]))
+    stream_drop = next((d for d in eligible if d.get("cost", 0.0) < best_gain), None)
+    cost = (stream_drop or {}).get("cost", 0.0)
+    # A stream the K/DEF card would advise but the plan can't make says why (stream_off): no drop cheap
+    # enough, or too little over a switch claimed above it. The card and the suggestions read it, so no
+    # stream is ever advised that the plan doesn't hold (suggestions.waivers_kdef).
+    stream_off = None
+    if st:
+        who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
+        reason = None
+        if best_gain < STREAM_GAIN:
+            reason = (f"only {best_gain:+.1f} this week over {pivot['name']}, the switch claimed above it" if pivot
+                      else f"only {best_gain:+.1f} this week over yours")
+        elif not stream_drop and eligible:
+            d0 = eligible[0]
+            reason = (f"no bench player to drop ({d0['name']}, the cheapest, costs {d0.get('cost', 0.0):.0f} points "
+                      f"rest of season over the free agent likely still there next week; the stream gains {best_gain:+.1f})")
+        elif not stream_drop:
+            reason = "no bench player to drop"
+        if reason:
+            stream_off = {"player_id": st["player_id"], "name": who, "reason": reason}
+            skipped.append(f"Stream {who} not claimed: {reason}")
+    if st and stream_drop and fa and fa["this_week"] and fa["this_week"] - base_week > max(cost, 0.0) \
+            and fa["this_week"] - base_week >= STREAM_GAIN and fa["this_week"] >= best_claim - FA_EDGE:
         # A free agent nearly as good as the best claim: take him now (no bid, no
         # bidding war); the claim stack becomes the alternative.
         steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
                       "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
                       "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
-                      "gain_week": round(fa["this_week"] - (mine.get("this_week") or 0), 1), "gain_ros": None,
-                      "fallback_of": None,
+                      "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
+                      "fallback_of": None, "drop_cost": cost,
                       "why": f"Free agent now: no bid, no bidding war. This week {fa['this_week']} vs {fa['opp']} "
                              f"(best claim {best_claim}); rest of season {fa['ros']:.1f} a week, playoffs {fa['playoff_avg']}"
                              + (f", so with {pivot['name']} you can start the better of the two each week" if pivot else ""),
@@ -1275,10 +1346,11 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
         streams = []
     if st and stream_drop and streams:
         first = len(steps) + 1
+        n0 = len(steps)
         bid0 = int(max(1, min(uncont + 2, left - STREAM_CHAIN)))
         for i, c in enumerate(streams[:STREAM_CHAIN]):
             gw = round((c["this_week"] or 0) - base_week, 1)
-            if gw <= 0:
+            if gw <= max(cost, 0.0) or (i == 0 and gw < STREAM_GAIN):
                 break
             bid = max(1, bid0 - i)
             si = c.get("importance_stream")
@@ -1288,7 +1360,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                           "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
                           "bid": bid, "likely": uncont, "contested": cont.get("p75"),
                           "this_week": c["this_week"], "ros": c["ros"],
-                          "gain_week": round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
+                          "gain_week": gw, "drop_cost": cost,
                           "gain_ros": None, "fallback_of": None if i == 0 else first + i - 1,
                           "this_week_only": True,
                           "why": f"This week {c['this_week']} vs {c['opp']}"
@@ -1296,19 +1368,27 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                                  + (f". A one-week starter worth ${si['value_dollars']:.0f} to your lineup" if si else ""),
                           "importance": si,
                           "if": None if i == 0 else "Only if the claims above it with the same drop fail"})
-        if fa and fa["this_week"] and fa["this_week"] > (mine.get("this_week") or 0):
+        if len(steps) > n0 and fa and fa["this_week"] and fa["this_week"] - base_week > max(cost, 0.0):
             steps.append({"kind": "now", "add": {"id": fa["player_id"], "name": fa["name"], "pos": pos, "team": fa["team"]},
                           "drop": {"id": stream_drop["player_id"], "name": stream_drop["name"], "pos": stream_drop["pos"]},
                           "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
-                          "gain_week": round(fa["this_week"] - (mine.get("this_week") or 0), 1), "gain_ros": None,
-                          "fallback_of": first,
+                          "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
+                          "fallback_of": first, "drop_cost": cost,
                           "why": f"Free agent: no bid, no waiting. This week {fa['this_week']} vs {fa['opp']}; "
                                  f"rest of season {fa['ros']:.1f}.",
                           "if": f"If no stream claim wins, add him after the run ({run_sast}) before his game"})
-        used_drops.add(stream_drop["player_id"])
+        if len(steps) > n0:
+            used_drops.add(stream_drop["player_id"])
+    if st and not stream_off and not any(x.get("this_week_only") or (x["kind"] == "now" and x["drop"]["id"] != mine.get("id"))
+                                         for x in steps):
+        who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
+        stream_off = {"player_id": st["player_id"], "name": who,
+                      "reason": "no claim left that gains more this week than its drop costs"}
+        skipped.append(f"Stream {who} not claimed: {stream_off['reason']}")
     for i, x in enumerate(steps, 1):
         x["order"] = i
-    return {"steps": steps, "alternatives": alternatives, "skipped": skipped, "refused": refused}
+    return {"steps": steps, "alternatives": alternatives, "skipped": skipped, "refused": refused,
+            **({"stream_off": stream_off} if stream_off else {})}
 
 
 def value_block(my_left: float, wk: int, p_po: float | None, repl: dict | None = None) -> dict:
@@ -1427,10 +1507,17 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     # with no pool there, no stream drop. Nor a starter's auto-sub (claim_plan).
     stream_drops_all = [d for d in drops if not d.get("starter")]
 
-    def kdef_moves(taken: set, claimed: set, spent: float) -> dict:
+    def kdef_moves(taken: set, claimed: set, spent: float, extra: dict | None = None) -> dict:
+        """extra: {drop id: points} added to a drop's stream cost (a depth claim that wants the same drop)."""
         caps = stream_caps(out.get("_fa_pool") or [], out, claimed)
-        stream_drops = [d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]]
-        res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken)}
+        # Cost over the free agent likely still there next week (the REPL_RANK-th best at his position,
+        # value_block's replacement), not the best one, who is often contested; the cap where it has none.
+        repl = {**caps, **((out.get("bid_value") or {}).get("replacement") or {})}
+        stream_drops = stream_drop_costs([d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]],
+                                         repl)
+        stream_drops = [{**d, "cost": round(d.get("cost", 0.0) + (extra or {}).get(d["player_id"], 0.0), 1)}
+                        if (extra or {}).get(d["player_id"]) else d for d in stream_drops]
+        res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken), "stream_off": {}}
         for pos, key in (("DEF", "defense"), ("K", "kicker")):
             kd = out.get(key) or {}
             p = claim_plan(kd, pos, market.get(pos, {}), my_left - spent - sum(s_["bid"] or 0 for s_ in res["steps"]),
@@ -1442,6 +1529,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
             res["alternatives"] += [{**x, "pos": pos} for x in p.get("alternatives", [])]
             res["skipped"] += p.get("skipped", [])
             res["refused"] += p.get("refused", [])
+            if p.get("stream_off"):
+                res["stream_off"][pos] = p["stream_off"]
             if pos == "DEF":
                 res["outcomes"] = def_outcomes(kd, p["steps"])
         return res
@@ -1452,7 +1541,14 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         # A bench-depth claim never costs a K or DEF move its drop: it keeps its own drop when every
         # K/DEF move is still made beside it from another drop, and he is worth MIN_GAIN more a week
         # than the best player those moves then drop (else the bench ends up worse for the claim).
-        alone = kdef_moves(set(), set(), 0)
+        # A K/DEF stream that would take the depth claim's drop also costs that claim: its gain a week over
+        # the drop, over the weeks after this one (Weeks 15-17 at 1.5x, drop_cost's units), so the stream
+        # takes another drop or none unless it gains more (rule 8: the drop's roster spot has a better use).
+        wk0 = out.get("_week")      # build sets it; a caller without it adds nothing
+        depth_cost = 0.0 if wk0 is None else top["gain"] * sum(
+            PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
+            for w in range(max(wk0 + 1, top.get("ros_from_week") or wk0 + 1), LAST_REG_WEEK + 1))
+        alone = kdef_moves(set(), set(), 0, {top["drop"]["player_id"]: depth_cost})
         beside = kdef_moves({top["drop"]["player_id"]}, {top["player_id"]}, 0)
         adds = lambda r: [x["add"]["id"] for x in r["steps"]]  # noqa: E731
         ros_of = {d["player_id"]: d["ros"] for d in drops}
@@ -1484,10 +1580,55 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
             "left_after": round(my_left - spend), "steps": steps, "outcomes": outcomes,
             "alternatives": alternatives, "skipped": skipped,
             **({"best_unclaimed": best_unclaimed} if best_unclaimed else {}), "refused": refused,
+            "stream_off": kd_["stream_off"],
             "later_runs": later_runs(out, steps, skill_rows),
             "notes": ["Sleeper processes claims from the highest bid down; once a drop player is gone, the remaining "
                       "claims with that drop fail, so stacked claims are tried in order.",
                       "Spend counts the first claim of each stack (at most one per stack can win)."]}
+
+
+def kdef_advice_from_plan(out: dict) -> None:
+    """The K and DEF cards say what the plan does, on the plan's numbers (one valuation: the plan's steps
+    read kdef_ros_live through kdef_block's candidates). A stream the plan holds names its drop and its gain
+    over the roster after the steps above it; a stream or switch the plan doesn't make becomes a hold
+    with the plan's reason (plan.stream_off, plan.refused), so the card never advises a move the plan
+    can't make or measures one against a K/DEF the plan replaces."""
+    plan = out.get("plan") or {}
+    steps = plan.get("steps") or []
+    off = plan.get("stream_off") or {}
+    for pos, key in (("DEF", "defense"), ("K", "kicker")):
+        kd = out.get(key) or {}
+        mine = kd.get("mine") or {}
+        mine_name = mine.get("name") or "yours"
+        names = {c["player_id"]: c["name"] for c in kd.get("stream", []) + kd.get("pivot", [])}
+        mine_steps = [x for x in steps if x["add"].get("pos") == pos]
+        switch = next((x for x in mine_steps if mine.get("id") and x["drop"]["id"] == mine.get("id")
+                       and x["fallback_of"] is None), None)
+        new = []
+        for a in kd.get("advice") or []:
+            pid, name = a.get("player_id"), names.get(a.get("player_id"), "")
+            step = next((x for x in mine_steps if x["add"]["id"] == pid and x is not switch), None)
+            if a.get("kind") == "stream" and step:
+                ref = (f"{switch['add']['name']} (the switch above)" if switch and switch.get("this_week") is not None
+                       else mine_name + (" (on bye)" if mine.get("bye") else ""))
+                base = round((step["this_week"] or 0) - (step["gain_week"] or 0), 1)
+                new.append({**a, "drop": step["drop"]["name"], "gain_week": step["gain_week"],
+                            "text": f"Stream {name} this week: {step['this_week']} vs {base:.1f} for {ref}; "
+                                    f"drop {step['drop']['name']}"})
+            elif a.get("kind") == "stream":
+                why = (off.get(pos) or {}).get("reason") or "the claim plan doesn't make it"
+                new.append({"kind": "hold", "streamed": pid,
+                            "text": (f"No stream of {name} at {pos}: {why}" if switch else
+                                     f"Keep {mine_name}: no stream of {name}, {why}")})
+            elif a.get("kind") == "pivot" and pid in (plan.get("refused") or []):
+                why = next((x.split(" not claimed: ", 1)[1] for x in plan.get("skipped") or []
+                            if x.startswith(f"Switch to {name} not claimed: ")), "worth under $1 to your lineup")
+                new.append({"kind": "hold", "switched": pid,
+                            "text": f"Keep {mine_name}: switching to {name} isn't worth a claim. {why}"})
+            else:
+                new.append(a)
+        if kd.get("advice") is not None:
+            kd["advice"] = new
 
 
 def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3) -> list[dict]:
@@ -2173,10 +2314,27 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     }
     if imp_errors:
         inp.warnings.append(f"Bid importance unavailable for {len(imp_errors)} players ({imp_errors[0]})")
+    # What each drop costs a one-week stream (drop_cost: rest of season after this week + keeper value).
+    ros_by_id = {p["id"]: p["ros"] for p in drops}
+    for d in drop_all:
+        r_ = ros_by_id.get(d["player_id"]) or {}
+        d["keeper_loss"] = keeper_loss(kc, d["player_id"])
+        d["spare"] = bool(r_.get("weekly_over_kept"))
+        d["cost_weeks"] = ({int(w): v for w, v in (r_.get("weekly_over_kept") or r_.get("weekly") or {}).items()
+                            if int(w) > wk}
+                           or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
+        # Gross (no replacement): the stream's own cost is set over the pool in build_plan (stream_drop_costs).
+        d["cost_gross"] = drop_cost(r_, wk, d["keeper_loss"])
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
+        out["_week"] = wk
         out["plan"] = build_plan(out, drop_all, rows, market)
     except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
+    out.pop("_week", None)
+    try:   # the K/DEF cards' wording: a failure here never costs the plan
+        kdef_advice_from_plan(out)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"K/DEF advice not matched to the plan ({type(e).__name__}: {e})")
     return out

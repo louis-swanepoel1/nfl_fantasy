@@ -1,41 +1,60 @@
-"""Champion and challengers: how the model improves week over week.
+"""Champion and challengers: how our own model learns week to week.
 
-The champion for each position is the live design (reports/design_selection.json).
-Each challenger is the champion plus ONE variable group from
-matrix.CHALLENGER_GROUPS (form against the coming matchup, usage trends,
-man/zone coverage, team situation...), or one of our own designs. Every week
-all are scored walk-forward on identical rows (each week predicted by models
-fitted only on earlier weeks), paired and clustered by team-game
-(stats.paired_diff).
+Champion
+    For every position, the live own_model (scripts/own_model.py: the inputs in
+    own_model.FEATURES, the model data/own_switch.json serves). Owner's rule: the page runs
+    on our own model, so the loop learns about the model the page publishes.
 
-Promotion rule (one place to change it):
-    a challenger replaces the champion for a position only when, with at least
-    MIN_WEEKS graded weeks, it beats the champion over the season so far by more
-    than SE_THRESHOLD standard errors and by MIN_GAIN_PCT% or more, AND its mean
-    gain over the last 4 weeks is positive, AND it is still ahead with its best
-    single week left out (no one-week flukes). At most one promotion per
-    position per week (the highest z). Every decision is appended to LOG.
+Challengers
+    own_model with exactly ONE change: an input group added (a field the rows already carry,
+    matrix.CHALLENGER_GROUPS), an input group removed (one of own_model's named groups), or
+    one setting (ridge strength, the median offsets, plain team shares). A "control" with no
+    change is scored too and must come out exactly 0.
 
-Multi-season gate: season so far is one season, and a promotion bar tested
-on 2022-26 promoted changes that 40% of the time didn't help the next season.
-So a challenger also needs the multi-season evidence: scored rolling-origin
-over 2021-2026 against the same champion, it must clear protocol.adopt
-(pooled > 2 SE and >= 0.5%, wins or ties in 4 of 6 seasons, not worse on the
-current season). select_design.py writes that evidence to EVIDENCE (offline,
-numpy); the weekly loop stays season-so-far, because it is what can see a
-change in this season's game, and reads the evidence as a gate. A challenger
-with no evidence for its champion is never promoted.
+    Champion, control and challengers are recomputed walk-forward on IDENTICAL rows: each week
+    from models fitted only on earlier weeks, on the same training rows, by the same fit
+    (Engine: own_model.fit for many input lists at once; tests check it matches own_model).
+    So the paired statistic (stats.paired_diff, clustered by team-game) only ever compares two
+    own_model variants on the same player-weeks.
 
-Grading uses the published projection from the prediction ledger
-(scripts/ledger.py) when a week has one ("published"), and the point-in-time
-recomputation otherwise ("recomputed").
+Kept apart (never inside the paired statistic)
+    benchmark  the decision matrix's design per position (reports/design_selection.json, the
+               model that uses Sleeper's projection): its error on the same rows and its gap to
+               the champion, as a column. Never a champion or a challenger.
+    published  what the site actually showed before kickoff (prediction ledger) against what
+               was scored: a scorecard of its own.
 
-    python scripts/challengers.py [--week N] [--apply]
+Promotion (CLAUDE.md "How a change is adopted", exactly)
+    Rolling origin 2021-26 on identical rows, either path:
+      2-SE path: pooled gain over 2 SE and >= 0.5% of the error, a win or tie in 4 of 6
+                 seasons, not worse on the current season (protocol.adopt);
+      sound-and-not-harmful path: a change with a stated reason it models something real,
+                 pooled, current-season and targeted-rows z all >= -1 (own_model.adopt_verdict).
+    Seasons 2021 to last season come from the offline evidence run (`python scripts/challengers.py
+    evidence`, numpy: own_model_eval's walk, written to EVIDENCE), the current season from this weekly loop (every
+    graded week so far). The evidence file stores only the per-season comparisons and the
+    targeted subset, never a verdict: the verdict (and whether the sound path is open, SOUND) is
+    worked out from the registry at read time. The comparisons are keyed by model_key(): once
+    own_model changes, old evidence is stale and nothing is promoted until it is re-run. The no-change control must
+    score exactly 0 in both, or nothing at that position is promoted. At most one promotion per
+    position (highest pooled z). Every decision is appended to LOG. own_model's inputs are code,
+    so nothing is applied silently: `--apply` records the approved promotion in PROMOTIONS with
+    the exact change to make in scripts/own_model.py.
+
+Rows graded: played, points known, someone projected 3+ (calibrate.Data.graded, the set every
+offline evaluation grades), so the weekly numbers and the 2021-26 evidence grade the same rows.
+
+    python scripts/challengers.py [--week N] [--apply]        # weekly, live data
+    python scripts/challengers.py evidence                    # offline, numpy: 2021-26 comparisons (EVIDENCE)
+    python scripts/challengers.py offline --week N            # weekly loop on the cached rows
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
+import statistics
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -44,27 +63,160 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import matrix as M  # noqa: E402
+import own_model as OM  # noqa: E402
+import protocol as P  # noqa: E402
 import stats as ST  # noqa: E402
 from sources import ROOT  # noqa: E402
 
-SE_THRESHOLD = 2.0   # standard errors (paired, clustered by team-game) to replace the champion
-WATCH_SE = 1.0       # ahead by 1+ SE over the season: shown as "watch" (no weight until it clears the bar).
-                     # A 1 SE promotion bar was tested on 2022-26 (reports/calibration.md): +0.03%, and
-                     # 40% of what it promoted didn't help the next season, so promotion stays at 2 SE.
-MIN_GAIN_PCT = 0.5   # % of the champion's mean absolute error
-MIN_WEEKS = 4        # graded weeks before any promotion
-RECENT_WEEKS = 4     # "last 4 weeks" window: mean gain must be positive
-MIN_PROJ = 3.0       # rows someone projected for 3+ (matrix.evaluate's rule)
-POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+SE_THRESHOLD = P.SE_BAR        # 2-SE path (protocol.adopt): shown on the page
+MIN_GAIN_PCT = 100 * P.MIN_PCT  # ... and 0.5% of the error
+WATCH_SE = 1.0       # ahead by 1+ SE over the season so far: shown as "watch" (no weight)
+RECENT_WEEKS = 4     # "last 4 weeks" column (display only)
+GRADE_LEVEL = 3.0    # calibrate.Data.graded: someone projected 3+
+POSITIONS = OM.POSITIONS
+CHAMPION = "own_model"
+CONTROL = "control"
 LOG = ROOT / "reports" / "challenger_log.json"
-EVIDENCE = ROOT / "reports" / "protocol.json"
+EVIDENCE = ROOT / "reports" / "challenger_evidence.json"
+PROMOTIONS = ROOT / "reports" / "challenger_promotions.json"
 
 
 # ---------------------------------------------------------------------------
-# Registry
+# Keys: a model change invalidates records and evidence
 # ---------------------------------------------------------------------------
-def registry(choice: dict) -> dict:
-    """{pos: {"champion": design, "challengers": [{"id", "design", "kind", "group"}]}}"""
+def _bytes(p: Path) -> bytes:
+    try:
+        return p.read_bytes()
+    except OSError:
+        return b"-"
+
+
+def model_config() -> dict:
+    """own_model's feature configuration: everything besides its code that shapes a prediction."""
+    import model as MD
+    return {"features": OM.FEATURES, "needs": sorted(OM.NEEDS), "defaults": OM.DEFAULTS,
+            "fallback": OM.FALLBACK, "ridge": OM.RIDGE,
+            "calib": [list(OM.CALIB_EDGES), list(OM.CALIB_POS), OM.CALIB_MIN],
+            "fields_version": OM.FIELDS_VERSION, "qb_layer_pos": list(OM.QB_LAYER_POS),
+            "ramp": [MD.SEASON_SHARE, MD.RAMP_MAX, MD.RAMP_K, MD.RAMP_DECAY]}
+
+
+def model_key() -> str:
+    """The champion's identity: scripts/own_model.py, data/own_switch.json, own_model's feature
+    configuration and the QB-layer parameters. Evidence is valid only for this key."""
+    import qb_quality
+    h = hashlib.sha1(json.dumps(model_config(), sort_keys=True, default=str).encode())
+    for p in (Path(OM.__file__), OM.SWITCH, qb_quality.UPGRADE_PARAMS):
+        h.update(_bytes(p))
+    return h.hexdigest()[:12]
+
+
+def records_key(reg: dict) -> str:
+    """Changes whenever anything that shapes a week's records does: the champion (model_key), the
+    challengers, this file, and the benchmark (matrix.py and the design selection)."""
+    h = hashlib.sha1(json.dumps([model_key(), reg, GRADE_LEVEL], sort_keys=True, default=str).encode())
+    for p in (Path(__file__), Path(M.__file__), M.SELECTION):
+        h.update(_bytes(p))
+    return h.hexdigest()[:12]
+
+
+# ---------------------------------------------------------------------------
+# Registry: the champion and its one-change challengers
+# ---------------------------------------------------------------------------
+def _grp(name: str) -> list[str]:
+    return list(getattr(OM, name, []) or [])
+
+
+def drop_groups() -> dict:
+    """{name: {pos: inputs}}: own_model's named input groups, removable one at a time."""
+    return {
+        "expert_weekly": {p: _grp("_ECR_WK") for p in OM.SKILL},
+        "expert_ros": {p: _grp("_ECR_ROS") for p in OM.SKILL},
+        "expert_preseason": {p: _grp("_ECR_PRE") for p in OM.SKILL},
+        "injury_news": {p: _grp("_NEWS_IN") for p in OM.SKILL},
+        "backfield": {"RB": _grp("_RB_IN")},
+        "breakouts": {"RB": _grp("_TR_RB"), "WR": _grp("_TR_WR"), "TE": _grp("_TR_TE")},
+        "qb_quality_inputs": {"RB": _grp("_QB_IN")},
+        "qb_volume": {"RB": ["om_qvol", "om_qcr"]},
+        "matchup": {p: ["opp_allowed"] for p in OM.POSITIONS},
+        "kicker_tries": {"K": _grp("_K_IN")},
+        "new_qb_opponent": {"DEF": ["def_nq_late"]},
+    }
+
+
+# Add groups with a stated reason that they model something real and measured: these may also
+# take the sound-and-not-harmful path. The reason is the owner's call (CLAUDE.md: "a change that
+# models something real and measured"), so none is set here; everything is 2-SE only until a
+# reason is written in, e.g. {"qb_quality": "why it is real, and the report that measured it"}.
+# A removal or a setting never takes the sound path.
+SOUND: dict[str, str] = {}
+# Settings: one change to how own_model is fitted.
+SETTINGS = {
+    "ridge_half": {"ridge": 0.5, "positions": POSITIONS, "change": "ridge penalty x0.5"},
+    "ridge_double": {"ridge": 2.0, "positions": POSITIONS, "change": "ridge penalty x2"},
+    "no_median_offsets": {"calib": False, "positions": tuple(OM.CALIB_POS), "change": "no median offsets"},
+    "plain_team_shares": {"swap": True, "positions": OM.SKILL,
+                          "change": "plain team shares instead of the teammate-out and QB-specific ones"},
+}
+
+
+def _plain(names: list[str]) -> list[str]:
+    """The conditional / QB-specific context inputs swapped for the plain ones (own_model._CTX)."""
+    plain = _grp("_CTX")
+    swap = {}
+    for alt in (_grp("_CTX_CQ"), _grp("_CTX_Q")):
+        if len(alt) == len(plain):
+            swap.update({a: b for a, b in zip(alt, plain) if a != b})
+    out = []
+    for n in names:
+        n = swap.get(n, n)
+        if n not in out:
+            out.append(n)
+    return out
+
+
+def registry(switch: dict | None = None) -> dict:
+    """{pos: {"champion": "own_model", "served": bool, "challengers": [{"id", "kind", "group",
+    "change", "names", "ridge", "calib", "inputs", "sound"}]}}. `names` is the challenger's full
+    input list: the champion's (own_model.FEATURES) with the one change."""
+    switch = OM.load_switch() if switch is None else switch
+    out = {}
+    for pos in POSITIONS:
+        base = list(OM.FEATURES.get(pos, []))
+        if not base:
+            continue
+        ch = [{"id": CONTROL, "kind": "control", "group": None, "change": "no change (must score exactly 0)",
+               "names": base, "ridge": 1.0, "calib": True, "inputs": [], "sound": None}]
+        for grp, by_pos in drop_groups().items():
+            inputs = [n for n in by_pos.get(pos, []) if n in base]
+            if inputs and len(inputs) == len(by_pos[pos]) and len(inputs) < len(base):
+                ch.append({"id": f"-{grp}", "kind": "drop", "group": grp, "change": f"remove {', '.join(inputs)}",
+                           "names": [n for n in base if n not in inputs], "ridge": 1.0, "calib": True,
+                           "inputs": inputs, "sound": None})
+        for grp, g in M.CHALLENGER_GROUPS.items():
+            if pos not in g["positions"]:
+                continue
+            inputs = [n for n in g["factors"] if n not in base]
+            if inputs:
+                ch.append({"id": f"+{grp}", "kind": "add", "group": grp, "change": f"add {', '.join(inputs)}",
+                           "names": base + inputs, "ridge": 1.0, "calib": True, "inputs": inputs,
+                           "sound": SOUND.get(grp)})
+        for name, s in SETTINGS.items():
+            if pos not in s["positions"]:
+                continue
+            names = _plain(base) if s.get("swap") else base
+            if s.get("swap") and names == base:
+                continue
+            ch.append({"id": name, "kind": "setting", "group": name, "change": s["change"], "names": names,
+                       "ridge": s.get("ridge", 1.0), "calib": s.get("calib", True),
+                       "inputs": [n for n in names if n not in base], "sound": None})
+        out[pos] = {"champion": CHAMPION, "served": bool(switch.get(pos)), "challengers": ch}
+    return out
+
+
+def matrix_registry(choice: dict) -> dict:
+    """The decision matrix's designs plus CHALLENGER_GROUPS (benchmark research only:
+    scripts/arch_eval.py). Never the weekly loop's champion or challengers."""
     out = {}
     for pos in POSITIONS:
         champ = choice.get(pos, "all")
@@ -74,17 +226,206 @@ def registry(choice: dict) -> dict:
             if pos not in g["positions"] or grp in have:
                 continue
             ch.append({"id": f"{champ}+{grp}", "design": f"{champ}+{grp}", "kind": "variable", "group": grp})
-            if M.group_of(pos) == "skill" and not champ.startswith("own"):
-                ch.append({"id": f"own+{grp}", "design": f"own+{grp}", "kind": "own+variable", "group": grp})
-        for d in ("own", "own_split"):
-            if d != champ:
-                ch.append({"id": d, "design": d, "kind": "own", "group": None})
         out[pos] = {"champion": champ, "challengers": ch}
     return out
 
 
 # ---------------------------------------------------------------------------
-# Walk-forward scoring
+# Engine: own_model.fit for many input lists at once (stdlib)
+# ---------------------------------------------------------------------------
+class _Moments:
+    __slots__ = ("n", "sx", "sxx", "sy", "sxy")
+
+    def __init__(self, k: int):
+        self.n, self.sy = 0, 0.0
+        self.sx, self.sxy = [0.0] * k, [0.0] * k
+        self.sxx = [[0.0] * (k - i) for i in range(k)]   # upper triangle: sxx[i][j - i]
+
+    def add(self, d: list[float], y: float) -> None:
+        self.n += 1
+        self.sy += y
+        sx, sxy, sxx = self.sx, self.sxy, self.sxx
+        for i, di in enumerate(d):
+            if di:
+                sx[i] += di
+                sxy[i] += di * y
+                sxx[i] = [a + di * dj for a, dj in zip(sxx[i], d[i:])]
+
+    def merge(self, o: "_Moments") -> None:
+        self.n += o.n
+        self.sy += o.sy
+        self.sx = [a + b for a, b in zip(self.sx, o.sx)]
+        self.sxy = [a + b for a, b in zip(self.sxy, o.sxy)]
+        self.sxx = [[a + b for a, b in zip(r, q)] for r, q in zip(self.sxx, o.sxx)]
+
+
+def _solve(a: list[list[float]], b: list[float]) -> list[float] | None:
+    """model.wls's Gauss-Jordan elimination, on the normal equations."""
+    n = len(b)
+    a = [row[:] for row in a]
+    b = b[:]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(a[r][c]))
+        if abs(a[p][c]) < 1e-12:
+            return None
+        a[c], a[p], b[c], b[p] = a[p], a[c], b[p], b[c]
+        for r in range(n):
+            if r != c:
+                f = a[r][c] / a[c][c]
+                a[r] = [x - f * y for x, y in zip(a[r], a[c])]
+                b[r] -= f * b[c]
+    return [b[i] / a[i][i] for i in range(n)]
+
+
+class Engine:
+    """Every fit own_model.fit would make, from weighted moments kept once: per position, the
+    union of the inputs its champion and challengers use; per season (per week in the season being
+    walked) and per pattern of own_model.NEEDS inputs present. A fit for any input list sums the
+    groups it may train on, applies own_model's ramp weights, standardisation and ridge penalty,
+    and computes the median offsets from the stored rows of this season and last, exactly as
+    own_model.fit (tests/test_challengers_own.py checks they agree). Moments are shifted by each
+    input's first value, so a constant input has exactly zero spread."""
+
+    def __init__(self, season: int, current: int, union: dict[str, list[str]]):
+        self.season, self.current = season, current
+        self.union = {p: list(dict.fromkeys(ns)) for p, ns in union.items()}
+        self.index = {p: {n: i for i, n in enumerate(ns)} for p, ns in self.union.items()}
+        self.needs = {p: [n for n in ns if n in OM.NEEDS] for p, ns in self.union.items()}
+        self.shift: dict[str, list[float]] = {}
+        self.groups: dict[tuple, _Moments] = {}
+        self.calib_rows: dict[str, list[tuple]] = defaultdict(list)
+        self.weeks: dict[tuple, set] = defaultdict(set)   # (pos, pattern) -> this season's weeks
+        self._agg: dict[tuple, list] = {}
+        self._fits: dict[tuple, dict] = {}
+
+    def add(self, rows: list[dict]) -> None:
+        for r in rows:
+            pos = r.get("pos")
+            if pos not in self.union or not r.get("played") or r.get("actual") is None:
+                continue
+            s = int(r["season"])
+            if s > self.season:
+                continue
+            c = OM.clean_row(r)
+            x = [OM.value(c, n) for n in self.union[pos]]
+            sh = self.shift.setdefault(pos, list(x))
+            pattern = frozenset(n for n in self.needs[pos] if c.get(n) is not None)
+            wk = int(r["week"]) if s == self.season else 0
+            key = (pos, pattern, s, wk)
+            g = self.groups.get(key)
+            if g is None:
+                g = self.groups[key] = _Moments(len(x))
+            y = float(r["actual"])
+            g.add([a - b for a, b in zip(x, sh)], y)
+            if s == self.current:
+                self.weeks[(pos, pattern)].add(int(r["week"]))
+            if s >= self.current - 1:
+                self.calib_rows[pos].append((s, wk, pattern, x, y))
+        self._agg.clear()
+        self._fits.clear()
+
+    def _seasons(self, pos: str, need: frozenset, week: int) -> list[tuple[int, _Moments]]:
+        key = (pos, need, week)
+        if key not in self._agg:
+            by = {}
+            for (p, pat, s, wk), g in self.groups.items():
+                if p != pos or not need <= pat or (s == self.season and wk >= week):
+                    continue
+                if s not in by:
+                    by[s] = _Moments(len(self.union[pos]))
+                by[s].merge(g)
+            self._agg[key] = sorted(by.items())
+        return self._agg[key]
+
+    def fit(self, pos: str, names: list[str], week: int, ridge: float = 1.0, calib: bool = True) -> dict:
+        """own_model.fit(rows before `week`, pos, current, names), ridge x `ridge`, offsets if `calib`."""
+        key = (pos, tuple(names), week, ridge, calib)
+        if key in self._fits:
+            return self._fits[key]
+        from model import ramp_share
+        need = frozenset(n for n in names if n in OM.NEEDS)
+        seasons = self._seasons(pos, need, week)
+        n_all = sum(g.n for _, g in seasons)
+        m = {}
+        if n_all >= 30:
+            cur_weeks = len({wk for (p, pat), wks in self.weeks.items() if p == pos and need <= pat
+                             for wk in wks if self.current != self.season or wk < week})
+            idx = [self.index[pos][n] for n in names]
+            k = len(idx)
+            sh = [self.shift[pos][i] for i in idx]
+            wts = [(ramp_share(s, self.current, cur_weeks) / g.n, g) for s, g in seasons]
+            tw = sum(w * g.n for w, g in wts)
+            sx, sy, sxy = [0.0] * k, 0.0, [0.0] * k
+            sxx = [[0.0] * k for _ in range(k)]
+            for w, g in wts:
+                if not w:
+                    continue
+                sy += w * g.sy
+                for a, i in enumerate(idx):
+                    sx[a] += w * g.sx[i]
+                    sxy[a] += w * g.sxy[i]
+                    for b in range(a, k):
+                        j = idx[b]
+                        v = g.sxx[i][j - i] if j >= i else g.sxx[j][i - j]
+                        sxx[a][b] += w * v
+            if tw > 0:
+                mean = [v / tw for v in sx]
+                mu = [s0 + v for s0, v in zip(sh, mean)]
+                sd = [math.sqrt(max(sxx[a][a] / tw - mean[a] ** 2, 0.0)) or 1.0 for a in range(k)]
+                lam = OM.RIDGE.get(pos, 1.0) * ridge * tw / n_all
+                A = [[0.0] * (k + 1) for _ in range(k + 1)]
+                A[0][0] = tw
+                bvec = [sy] + [(sxy[a] - mean[a] * sy) / sd[a] for a in range(k)]
+                for a in range(k):
+                    for b in range(a, k):
+                        v = (sxx[a][b] - tw * mean[a] * mean[b]) / (sd[a] * sd[b])
+                        A[a + 1][b + 1] = A[b + 1][a + 1] = v
+                    A[a + 1][a + 1] += lam
+                beta = _solve(A, bvec)
+                if beta is not None:
+                    m = {"pos": pos, "names": list(names), "mu": mu, "sd": sd, "beta": beta, "n": n_all,
+                         "offsets": {}}
+                    if calib and pos in OM.CALIB_POS:
+                        res = defaultdict(list)
+                        for s, wk, pat, x, y in self.calib_rows[pos]:
+                            if need <= pat and not (s == self.season and wk >= week):
+                                v = OM._ridge(m, [x[i] for i in idx])
+                                res[OM.calib_bin(v)].append(y - v)
+                        m["offsets"] = {b: statistics.median(v) for b, v in res.items() if len(v) >= OM.CALIB_MIN}
+        self._fits[key] = m
+        return m
+
+
+class Variant:
+    """One input list, predicted as own_model.OwnModels does: the model with its NEEDS inputs for a
+    row that has them all, else (or when that model can't be fitted) the model without them."""
+
+    def __init__(self, engine: Engine, week: int, names_by_pos: dict, ridge: dict | None = None,
+                 calib: dict | None = None):
+        self.e, self.week, self.names = engine, week, names_by_pos
+        self.ridge, self.calib = ridge or {}, calib or {}
+
+    def model_for(self, r: dict) -> dict:
+        pos = r.get("pos")
+        names = self.names.get(pos) or []
+        if not names:
+            return {}
+        rd, cb = self.ridge.get(pos, 1.0), self.calib.get(pos, True)
+        lacks = any(r.get(n) is None for n in names if n in OM.NEEDS)
+        m = {} if lacks else self.e.fit(pos, names, self.week, rd, cb)
+        return m or self.e.fit(pos, [n for n in names if n not in OM.NEEDS], self.week, rd, cb)
+
+    def predict(self, r: dict) -> float | None:
+        c = OM.clean_row(r)
+        return OM.predict(self.model_for(c), c)[0]
+
+
+def union_inputs(reg: dict) -> dict:
+    return {pos: list(dict.fromkeys(n for c in info["challengers"] for n in c["names"])) for pos, info in reg.items()}
+
+
+# ---------------------------------------------------------------------------
+# Walk-forward records
 # ---------------------------------------------------------------------------
 def game_keys(schedule: list[dict], season: int) -> dict:
     out = {}
@@ -95,6 +436,105 @@ def game_keys(schedule: list[dict], season: int) -> dict:
     return out
 
 
+def _lvl(v) -> float:
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return 0.0 if math.isnan(v) else v
+
+
+def graded(r: dict) -> bool:
+    """calibrate.Data.graded: he played, his points are known and someone projected 3+ (the set every
+    offline evaluation grades; it selects rows, it is never an input)."""
+    if not r.get("played") or r.get("actual") is None:
+        return False
+    return max(_lvl(r.get("sleeper")), _lvl(M.base_value(r)), _lvl(r.get("recent"))) >= GRADE_LEVEL
+
+
+def _ensure(U, rows: list[dict], warnings: list | None) -> None:
+    """own_model's fields on rows packed before they existed (as matrix._live_models does)."""
+    try:
+        id_map = getattr(U, "id_map", {}) or {}
+        OM.ensure_fields(rows, OM.history_for(U), lambda r: r.get("gsis") or id_map.get(r.get("sleeper_id") or ""))
+    except Exception as e:  # noqa: BLE001  (the rows keep the fields they have)
+        if warnings is not None:
+            warnings.append(f"own_model fields not refilled: {type(e).__name__}: {e}")
+
+
+def walk(U, season: int, weeks: list[int], reg: dict, ledger_dir=None, rows_fn=None, train_fn=None,
+         warnings: list | None = None) -> list[dict]:
+    """One record per graded player-week: {"week", "pos", "actual", "champion", "cluster",
+    "sleeper_id", "pred": {challenger id: value}, "bench": matrix design or None}. Every number is
+    recomputed walk-forward; the ledger is never read here (see published_scorecard)."""
+    rows_fn = rows_fn or M.cached_rows
+    train_fn = train_fn or M.training_rows
+    current = getattr(U, "current", season)
+    games = game_keys(U.schedule, season)
+    key = records_key(reg)
+    champ = {pos: list(OM.FEATURES.get(pos, [])) for pos in reg}
+    out, engine, train, have, bench = [], None, [], None, None
+    choice, helped = M.load_selection()
+    for w in sorted(weeks):
+        # A graded week's records never change (each week is predicted from earlier weeks only),
+        # so they're cached: the weekly build fits only the new week.
+        path = U.f.cache_dir / f"challenger_own_{season}_{w:02d}_{key}.json"
+        try:
+            out.extend(json.loads(path.read_text()))
+            continue
+        except (OSError, ValueError):
+            pass
+        if engine is None:
+            train = list(train_fn(U, season, w))
+            _ensure(U, train, warnings)
+            engine = Engine(season, current, union_inputs(reg))
+            engine.add(train)
+        else:
+            for x in range(have, w):
+                more = list(rows_fn(U, season, x))
+                _ensure(U, more, warnings)
+                engine.add(more)
+                train.extend(more)
+        have = w
+        try:
+            bench = M.Models(train, current, helped)
+        except Exception as e:  # noqa: BLE001  (the benchmark column is left empty)
+            bench = None
+            if warnings is not None:
+                warnings.append(f"benchmark not fitted: {type(e).__name__}: {e}")
+        champion = Variant(engine, w, champ)
+        variants = {pos: {c["id"]: Variant(engine, w, {pos: c["names"]}, {pos: c["ridge"]}, {pos: c["calib"]})
+                          for c in info["challengers"]} for pos, info in reg.items()}
+        week_rows = list(rows_fn(U, season, w))
+        _ensure(U, week_rows, warnings)
+        start = len(out)
+        for r in week_rows:
+            pos = r.get("pos")
+            if pos not in reg or not graded(r):
+                continue
+            v = champion.predict(r)
+            if v is None:
+                continue
+            b = None
+            if bench is not None:
+                try:
+                    bv, bc, _ = bench.predict(r, choice.get(pos, "all"))
+                    b = None if bv is None else M._layers(r, bv, bc)[0]
+                except Exception:  # noqa: BLE001  (benchmark only)
+                    b = None
+            out.append({"week": w, "pos": pos, "actual": r["actual"], "champion": v, "sleeper_id": r.get("sleeper_id"),
+                        "cluster": games.get((w, r.get("team"))) or ST.game_cluster(season, w, r.get("team")),
+                        "pred": {cid: vr.predict(r) for cid, vr in variants[pos].items()}, "bench": b})
+        try:
+            path.write_text(json.dumps(out[start:]))
+        except OSError:
+            pass
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Published scorecard (kept separate)
+# ---------------------------------------------------------------------------
 def published_healthy(ledger_dir, season: int, week: int) -> dict:
     """{sleeper id: healthy projection the board published before kickoff}."""
     if not ledger_dir:
@@ -104,214 +544,261 @@ def published_healthy(ledger_dir, season: int, week: int) -> dict:
             if e.get("healthy_pts") is not None}
 
 
-def walk(U, season: int, weeks: list[int], reg: dict, helped: dict, ledger_dir=None) -> list[dict]:
-    """One record per graded player-week: champion and challenger predictions."""
-    games = game_keys(U.schedule, season)
-    train = M.training_rows(U, season, min(weeks))
-    have = min(weeks)
-    out = []
-    key = records_key(reg, helped)
-    for w in sorted(weeks):
-        for x in range(have, w):
-            train.extend(M.cached_rows(U, season, x))
-        have = w
-        pub = published_healthy(ledger_dir, season, w)
-        # A graded week's records never change (each week is predicted from earlier
-        # weeks only), so they're cached: the weekly build fits only the new week.
-        path = U.f.cache_dir / f"challenger_rec_{season}_{w:02d}_{key}{'_pub' if pub else ''}.json"
-        try:
-            out.extend(json.loads(path.read_text()))
-            continue
-        except (OSError, ValueError):
-            pass
-        start = len(out)
-        models = M.Models(train, season, helped)
-        for r in M.cached_rows(U, season, w):
-            pos = r["pos"]
-            if pos not in reg or not r.get("played") or r.get("actual") is None:
-                continue
-            champ = models.predict(r, reg[pos]["champion"])[0]
-            source = "recomputed"
-            if r.get("sleeper_id") in pub:
-                champ, source = pub[r["sleeper_id"]], "published"
-            if champ is None or max(champ, r.get("sleeper") or 0, M.base_value(r) or 0) < MIN_PROJ:
-                continue
-            out.append({"week": w, "pos": pos, "actual": r["actual"], "champion": champ, "source": source,
-                        "sleeper_id": r.get("sleeper_id"),
-                        "cluster": games.get((w, r["team"])) or ST.game_cluster(season, w, r["team"]),
-                        "pred": {c["id"]: models.predict(r, c["design"])[0] for c in reg[pos]["challengers"]}})
-        try:
-            path.write_text(json.dumps(out[start:]))
-        except OSError:
-            pass
+def published_scorecard(records: list[dict], ledger_dir, season: int) -> dict:
+    """What the site showed before kickoff against what was scored, on the graded rows the ledger
+    has: per position n, error, bias (actual - published), and the recomputed champion's error on
+    the same rows. A scorecard of its own: never inside the paired statistic."""
+    if not ledger_dir:
+        return {"available": False}
+    pub = {}
+    by = defaultdict(list)
+    for r in records:
+        if r["week"] not in pub:
+            try:
+                pub[r["week"]] = published_healthy(ledger_dir, season, r["week"])
+            except Exception:  # noqa: BLE001
+                pub[r["week"]] = {}
+        v = pub[r["week"]].get(r.get("sleeper_id"))
+        if v is not None:
+            by[r["pos"]].append((float(v), r["champion"], r["actual"]))
+    out = {"available": True, "weeks": sorted(w for w, p in pub.items() if p)}
+    for pos, xs in by.items():
+        n = len(xs)
+        out[pos] = {"n": n, "mae_published": round(sum(abs(v - a) for v, _, a in xs) / n, 3),
+                    "bias": round(sum(a - v for v, _, a in xs) / n, 3),
+                    "mae_champion_recomputed": round(sum(abs(c - a) for _, c, a in xs) / n, 3)}
     return out
 
 
-def records_key(reg: dict, helped: dict) -> str:
-    """Changes whenever anything that shapes a week's predictions does: the designs,
-    the factors that helped, the fit settings and the code of matrix.py and this file."""
-    import hashlib
-    h = hashlib.sha1(json.dumps([reg, helped, M.SEASON_RAMP, M.RIDGE,
-                                 M.CALIBRATE_OWN, M.CALIBRATE_POS, MIN_PROJ], sort_keys=True, default=str).encode())
-    for f in (Path(M.__file__), Path(__file__)):
-        h.update(f.read_bytes())
-    return h.hexdigest()[:12]
+# ---------------------------------------------------------------------------
+# Statistics and the rule
+# ---------------------------------------------------------------------------
+def _pairs(rows: list[dict], cid: str) -> list[dict]:
+    return [r for r in rows if r["pred"].get(cid) is not None]
+
+
+def compare(rows: list[dict], cid: str) -> dict:
+    """calibrate.compare's format (gain + = challenger better), champion vs challenger on the rows
+    both predicted: what protocol.adopt and own_model.adopt_verdict read per season."""
+    rows = _pairs(rows, cid)
+    if not rows:
+        return {"n": 0}
+    d = ST.paired_diff([r["champion"] - r["actual"] for r in rows], [r["pred"][cid] - r["actual"] for r in rows],
+                       [r["cluster"] for r in rows])
+    return {"n": d["n"], "mae_a": round(d["loss_a"], 4), "mae_b": round(d["loss_b"], 4),
+            "gain": round(d["mean"], 4), "se": None if d["se"] is None else round(d["se"], 4),
+            "z": None if d["z"] is None else round(d["z"], 2),
+            "pct": round(d["mean"] / d["loss_a"], 4) if d["loss_a"] else None}
 
 
 def _stat(rows: list[dict], cid: str) -> dict | None:
-    rows = [r for r in rows if r["pred"].get(cid) is not None]
+    """Season-so-far display numbers (% of the champion's error)."""
+    c = compare(rows, cid)
+    if not c.get("n"):
+        return None
+    mae = c["mae_a"]
+    return {"n": c["n"], "gain": c["gain"], "gain_pct": round(100 * c["gain"] / mae, 2) if mae else 0.0,
+            "se_pct": round(100 * c["se"] / mae, 2) if (mae and c["se"] is not None) else None,
+            "z": c["z"], "mae_champion": round(mae, 3), "mae_challenger": round(c["mae_b"], 3)}
+
+
+def control_ok(rows: list[dict]) -> bool | None:
+    """The no-change control scores exactly 0 (gain 0, se 0) on every row it shares with the
+    champion, and predicts every row the champion does. None: no rows."""
     if not rows:
         return None
-    d = ST.paired_diff([r["champion"] - r["actual"] for r in rows], [r["pred"][cid] - r["actual"] for r in rows],
+    if any(r["pred"].get(CONTROL) != r["champion"] for r in rows):
+        return False
+    d = ST.paired_diff([r["champion"] - r["actual"] for r in rows], [r["pred"][CONTROL] - r["actual"] for r in rows],
                        [r["cluster"] for r in rows])
-    mae = d["loss_a"]
-    return {"n": d["n"], "n_clusters": d["n_clusters"], "gain": round(d["mean"], 4),
-            "gain_pct": round(100 * d["mean"] / mae, 2) if mae else 0.0,
-            "se_pct": round(100 * d["se"] / mae, 2) if (mae and d["se"] is not None) else None,
-            "z": round(d["z"], 2) if d["z"] is not None else None,
-            "mae_champion": round(mae, 3), "mae_challenger": round(d["loss_b"], 3)}
-
-
-def _without_best_week(rows: list[dict], cid: str) -> float | None:
-    """Mean gain a row with the challenger's single best week left out: a
-    one-week fluke (every game that week went its way) can't carry a promotion."""
-    by = defaultdict(list)
-    for r in rows:
-        if r["pred"].get(cid) is not None:
-            by[r["week"]].append(abs(r["champion"] - r["actual"]) - abs(r["pred"][cid] - r["actual"]))
-    if len(by) < 2:
-        return None
-    best = max(by, key=lambda w: sum(by[w]))
-    rest = [d for w, ds in by.items() if w != best for d in ds]
-    return sum(rest) / len(rest)
+    return d["mean"] == 0.0 and d["se"] == 0.0
 
 
 def load_evidence(path: Path = EVIDENCE) -> dict:
-    """{"pos|champion|design": protocol.adopt verdict} from select_design.py's
-    rolling-origin run; {} when it hasn't been run."""
+    """The offline run's section ({} when it hasn't been run)."""
     try:
-        return (json.loads(path.read_text()).get("challengers") or {}).get("verdicts") or {}
+        return json.loads(path.read_text()) or {}
     except (OSError, ValueError):
         return {}
 
 
-def evidence_for(evidence: dict | None, pos: str, champion: str, design: str) -> dict | None:
-    return (evidence or {}).get(f"{pos}|{champion}|{design}")
+def evidence_for(evidence: dict | None, pos: str, cid: str, key: str | None = None) -> dict | None:
+    """The 2021-26 evidence for this challenger of THIS champion (model_key), else None."""
+    ev = evidence or {}
+    if ev.get("model_key") != (key or model_key()):
+        return None
+    if (ev.get("control") or {}).get(pos) is not True:
+        return None
+    # "verdicts" is the name files written before 2 Dec 2026 used; only the comparisons are read
+    entry = ((ev.get("comparisons") or ev.get("verdicts")) or {}).get(f"{pos}|{cid}")
+    return evidence_entry(entry.get("seasons"), entry.get("subset")) if entry else None
 
 
-def decide(stats_by_challenger: dict, graded_weeks: int, threshold: float = None,
-           evidence: dict | None = None) -> tuple[str | None, list[dict]]:
+EVIDENCE_FIELDS = ("seasons", "subset")
+
+
+def evidence_entry(seasons: dict | None, subset: dict | None) -> dict:
+    """What the evidence file stores per challenger: the per-season comparisons and the targeted
+    subset, never a verdict (adopt / path / sound). The verdict is worked out at read time from
+    the registry (SOUND), so a stated or withdrawn reason never leaves a stale verdict behind."""
+    return {"seasons": seasons or {}, "subset": subset}
+
+
+def _seasons(d: dict) -> dict:
+    return {int(k): v for k, v in (d or {}).items()}
+
+
+def verdict(ev: dict | None, current_season: dict | None, sound: str | None, season: int) -> dict:
+    """CLAUDE.md's adoption rule on 2021 to last season (evidence) plus the current season (the
+    weekly loop's graded weeks; the evidence's own when the loop has none): own_model.adopt_verdict
+    (2-SE path, else the sound path when a reason is stated)."""
+    if not ev:
+        return {"adopt": False, "path": None, "pooled": {}, "reasons":
+                ["no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"]}
+    per = {y: d for y, d in _seasons(ev.get("seasons")).items() if y != season}
+    cur = current_season if current_season and current_season.get("n") else _seasons(ev.get("seasons")).get(season)
+    if cur:
+        per[season] = cur
+    v = OM.adopt_verdict(per, subset=ev.get("subset"), sound=sound, current=season)
+    reasons = []
+    if not v["adopt"]:
+        reasons = [f"2-SE path: {r}" for r in v["two_se"]]
+        reasons += ([f"sound path: {r}" for r in v["reasons"]] if sound else
+                    ["sound path: closed (no stated reason that it models something real)"])
+    return {"adopt": v["adopt"], "path": v["path"], "pooled": v["pooled"], "wins_or_ties": v["wins_or_ties"],
+            "reasons": reasons}
+
+
+def decide(stats_by_challenger: dict, control: bool | None, evidence: dict | None = None,
+           sound: dict | None = None, season: int = P.CURRENT) -> tuple[str | None, list[dict]]:
     """(promoted challenger id or None, per-challenger verdicts). Pure: the rule.
-    `evidence` maps a challenger id to its multi-season verdict (protocol.adopt);
-    a challenger without a passing one is not promoted."""
-    threshold = SE_THRESHOLD if threshold is None else threshold
-    verdicts = []
+    stats_by_challenger: {id: {"current": this season's compare()}}; evidence: {id: offline
+    evidence}; sound: {id: stated reason or None}; control: control_ok() for this position."""
+    out = []
     for cid, st in stats_by_challenger.items():
-        s, l4 = st.get("season"), st.get("last4")
-        reasons = []
-        if graded_weeks < MIN_WEEKS:
-            reasons.append(f"only {graded_weeks} graded weeks (needs {MIN_WEEKS})")
-        if not s or s["z"] is None or s["z"] <= threshold:
-            reasons.append(f"season so far not better by more than {threshold:g} SE")
-        elif s["gain_pct"] < MIN_GAIN_PCT:
-            reasons.append(f"gain under {MIN_GAIN_PCT}%")
-        if not l4 or l4["gain"] <= 0:
-            reasons.append("not ahead over the last 4 weeks")
-        if st.get("without_best_week") is not None and st["without_best_week"] <= 0:
-            reasons.append("the whole gain comes from one week")
-        ev = (evidence or {}).get(cid)
-        if not ev:
-            reasons.append("no multi-season evidence (run scripts/select_design.py)")
-        elif not ev.get("adopt"):
-            reasons.append("not confirmed over 2021-2026: " + "; ".join(ev.get("reasons") or ["fails the adoption rule"]))
-        verdicts.append({"id": cid, "eligible": not reasons, "reasons": reasons})
-    ok = [v["id"] for v in verdicts if v["eligible"]]
-    best = max(ok, key=lambda c: stats_by_challenger[c]["season"]["z"]) if ok else None
-    return best, verdicts
+        if cid == CONTROL:
+            continue
+        v = verdict((evidence or {}).get(cid), st.get("current"), (sound or {}).get(cid), season)
+        reasons = list(v["reasons"])
+        if control is False:
+            reasons.insert(0, "the no-change control did not score exactly 0: the comparison is broken")
+        out.append({"id": cid, "eligible": not reasons, "reasons": reasons, "path": v["path"] if not reasons else None,
+                    "pooled": v.get("pooled") or {}})
+    ok = [v for v in out if v["eligible"]]
+    best = max(ok, key=lambda v: v["pooled"].get("z") or 0.0)["id"] if ok else None
+    return best, out
 
 
-def score(records: list[dict], reg: dict, through_week: int, threshold: float = None,
-          evidence: dict | None = None) -> dict:
+def watch(season_stats: dict) -> bool:
+    """Ahead of the champion by WATCH_SE+ standard errors over the season so far: shown on the
+    Wrap tab, no weight until it clears the adoption rule."""
+    return (season_stats.get("z") or 0) >= WATCH_SE and (season_stats.get("gain_pct") or 0) > 0
+
+
+def _bench(rows: list[dict]) -> dict:
+    """The matrix design's error on the champion's rows and the champion's gain over it (+ = own_model
+    better), paired and clustered: a benchmark column, outside the rule."""
+    rows = [r for r in rows if r.get("bench") is not None]
+    if not rows:
+        return {"n": 0}
+    d = ST.paired_diff([r["bench"] - r["actual"] for r in rows], [r["champion"] - r["actual"] for r in rows],
+                       [r["cluster"] for r in rows])
+    return {"n": d["n"], "mae_matrix": round(d["loss_a"], 3), "mae_champion": round(d["loss_b"], 3),
+            "champion_gain_pct": round(100 * d["mean"] / d["loss_a"], 2) if d["loss_a"] else None,
+            "z": None if d["z"] is None else round(d["z"], 2)}
+
+
+def score(records: list[dict], reg: dict, through_week: int, evidence: dict | None = None,
+          season: int = P.CURRENT, key: str | None = None) -> dict:
     """Pure: tables and decisions from walk() records. `evidence`: load_evidence()."""
     recent = set(range(through_week - RECENT_WEEKS + 1, through_week + 1))
+    key = key or model_key()
     out = {}
     for pos, info in reg.items():
         rows = [r for r in records if r["pos"] == pos]
         weeks = sorted({r["week"] for r in rows})
-        stats = {}
+        ctl = control_ok(rows)
+        stats, ev, snd = {}, {}, {}
         for c in info["challengers"]:
+            if c["id"] == CONTROL:
+                continue
             s = _stat(rows, c["id"])
-            l4 = _stat([r for r in rows if r["week"] in recent], c["id"])
             if s:
-                stats[c["id"]] = {"season": s, "last4": l4, "without_best_week": _without_best_week(rows, c["id"])}
-        ev = {c["id"]: evidence_for(evidence, pos, info["champion"], c["design"]) for c in info["challengers"]}
-        best, verdicts = decide(stats, len(weeks), threshold, {k: v for k, v in ev.items() if v})
-        src = defaultdict(int)
-        for r in rows:
-            src[r["source"]] += 1
-        out[pos] = {"champion": info["champion"], "graded_weeks": len(weeks), "promote": best,
-                    "challengers": [{**c, **stats.get(c["id"], {}), **next(v for v in verdicts if v["id"] == c["id"])}
-                                    for c in info["challengers"] if c["id"] in stats],
-                    "source": dict(src)}
+                stats[c["id"]] = {"season": s, "last4": _stat([r for r in rows if r["week"] in recent], c["id"]),
+                                  "current": compare(rows, c["id"])}
+            ev[c["id"]] = evidence_for(evidence, pos, c["id"], key)
+            snd[c["id"]] = c.get("sound")
+        best, verdicts = decide(stats, ctl, ev, snd, season)
+        byid = {v["id"]: v for v in verdicts}
+        n = len(rows)
+        out[pos] = {"champion": info["champion"], "served": info.get("served"), "graded_weeks": len(weeks),
+                    "promote": best, "control_ok": ctl,
+                    "champion_error": {"n": n, "mae": round(sum(abs(r["champion"] - r["actual"]) for r in rows) / n, 3)
+                                       if n else None},
+                    "benchmark": _bench(rows),
+                    "challengers": [{**{k: c[k] for k in ("id", "kind", "group", "change", "sound")},
+                                     **{k: v for k, v in stats[c["id"]].items() if k != "current"},
+                                     **byid[c["id"]]}
+                                    for c in info["challengers"] if c["id"] in stats]}
     return out
 
 
 # ---------------------------------------------------------------------------
-# Log and selection
+# Log and promotions
 # ---------------------------------------------------------------------------
 def append_log(result: dict, season: int, week: int, path: Path = LOG) -> int:
-    """Append one decision per position for (season, week); a repeat run of the
-    same week adds nothing (the log is append-only and idempotent). Returns the
-    number of entries added."""
+    """Append one decision per position for (season, week); a repeat run of the same week adds
+    nothing (the log is append-only and idempotent). Returns the number of entries added."""
     log = json.loads(path.read_text()) if path.exists() else []
     seen = {(e["season"], e["week"], e["pos"]) for e in log}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     added = 0
+    key = model_key()
     for pos, r in result.items():
         if (season, week, pos) in seen:
             continue
         best = next((c for c in r["challengers"] if c["id"] == r["promote"]), None)
         top = best or max(r["challengers"], key=lambda c: (c.get("season") or {}).get("z") or -99, default=None)
         log.append({"season": season, "week": week, "pos": pos, "logged_at": now, "champion": r["champion"],
-                    "decision": "promote" if best else "keep", "challenger": top["design"] if top else None,
-                    "season_stats": (top or {}).get("season"), "last4_stats": (top or {}).get("last4"),
-                    "reasons": (top or {}).get("reasons", []), "graded_weeks": r["graded_weeks"],
-                    "threshold_se": SE_THRESHOLD, "multi_season_gate": True, "source": r["source"]})
+                    "model_key": key, "decision": "promote" if best else "keep",
+                    "challenger": top["id"] if top else None, "change": (top or {}).get("change"),
+                    "path": (best or {}).get("path"), "season_stats": (top or {}).get("season"),
+                    "last4_stats": (top or {}).get("last4"), "reasons": (top or {}).get("reasons", []),
+                    "graded_weeks": r["graded_weeks"], "control_ok": r.get("control_ok"),
+                    "rule": "CLAUDE.md adoption: 2-SE or sound-and-not-harmful, rolling origin 2021-26"})
         added += 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(log, indent=1))
     return added
 
 
-def apply_promotions(result: dict, season: int, week: int, path: Path = M.SELECTION) -> list[dict]:
-    """Write promoted designs into the selection file (CLI only)."""
-    sel = json.loads(path.read_text()) if path.exists() else {"choice": {}}
+def apply_promotions(result: dict, season: int, week: int, path: Path = PROMOTIONS) -> list[dict]:
+    """CLI only (--apply): record each promotion as approved, with the exact change to make in
+    scripts/own_model.py (own_model's inputs are code: nothing changes the model silently).
+    The history is append-only; the same (season, week, position) is recorded once."""
+    hist = json.loads(path.read_text()) if path.exists() else []
+    seen = {(e["season"], e["week"], e["pos"]) for e in hist}
     done = []
     for pos, r in result.items():
-        if not r["promote"]:
+        if not r["promote"] or (season, week, pos) in seen:
             continue
-        new = next(c["design"] for c in r["challengers"] if c["id"] == r["promote"])
-        done.append({"season": season, "week": week, "pos": pos, "from": sel["choice"].get(pos), "to": new})
-        sel["choice"][pos] = new
+        c = next(c for c in r["challengers"] if c["id"] == r["promote"])
+        done.append({"season": season, "week": week, "pos": pos, "from": r["champion"], "to": c["id"],
+                     "change": c.get("change"), "path": c.get("path"), "model_key": model_key(),
+                     "status": f"approved: in scripts/own_model.py, FEATURES['{pos}'] / settings: {c.get('change')}"})
     if done:
-        sel.setdefault("promotions", []).extend(done)
-        path.write_text(json.dumps(sel, indent=1))
+        path.write_text(json.dumps(hist + done, indent=1))
     return done
 
 
-def watch(season_stats: dict) -> bool:
-    """Ahead of the champion by WATCH_SE+ standard errors over the season so far:
-    shown on the Wrap tab, no weight until it clears the promotion rule."""
-    return (season_stats.get("z") or 0) >= WATCH_SE and (season_stats.get("gain_pct") or 0) > 0
-
-
 def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, apply: bool = False,
-        log_path: Path = LOG) -> dict:
-    """Score every challenger on weeks 2..through_week; log decisions; optionally apply."""
-    choice, helped = M.load_selection()
-    reg = registry(choice)
-    records = walk(U, season, list(range(2, through_week + 1)), reg, helped, ledger_dir)
-    result = score(records, reg, through_week, evidence=load_evidence())
+        log_path: Path = LOG, rows_fn=None, train_fn=None) -> dict:
+    """Score every challenger on weeks 2..through_week; log decisions; optionally record promotions.
+    The wrap (scripts/wrap.py) calls this and shows "table", "promotions" and "champions"."""
+    reg = registry()
+    warnings: list[str] = []
+    records = walk(U, season, list(range(2, through_week + 1)), reg, ledger_dir, rows_fn, train_fn, warnings)
+    result = score(records, reg, through_week, evidence=load_evidence(), season=season)
     if log:
         append_log(result, season, through_week, log_path)
     applied = apply_promotions(result, season, through_week) if apply else []
@@ -319,31 +806,151 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
     for pos, r in result.items():
         for c in r["challengers"]:
             s, l4 = c.get("season") or {}, c.get("last4") or {}
-            table.append({"pos": pos, "champion": r["champion"], "challenger": c["design"], "kind": c["kind"],
-                          "gain_pct": s.get("gain_pct"), "se_pct": s.get("se_pct"), "z": s.get("z"),
-                          "last4_gain_pct": l4.get("gain_pct"), "n": s.get("n"), "eligible": c["eligible"],
-                          "watch": watch(s),
-                          "reasons": c["reasons"]})
+            table.append({"pos": pos, "champion": r["champion"], "challenger": c["id"], "change": c.get("change"),
+                          "kind": c["kind"], "gain_pct": s.get("gain_pct"), "se_pct": s.get("se_pct"),
+                          "z": s.get("z"), "last4_gain_pct": l4.get("gain_pct"), "n": s.get("n"),
+                          "eligible": c["eligible"], "path": c.get("path"), "watch": watch(s),
+                          "pooled_pct": None if (c.get("pooled") or {}).get("pct") is None else round(100 * c["pooled"]["pct"], 2),
+                          "pooled_z": (c.get("pooled") or {}).get("z"), "reasons": c["reasons"]})
     table.sort(key=lambda x: (POSITIONS.index(x["pos"]), -(x["z"] if x["z"] is not None else -99)))
-    return {"season": season, "week": through_week, "rule": {"se_threshold": SE_THRESHOLD, "watch_se": WATCH_SE,
-                                                             "min_gain_pct": MIN_GAIN_PCT,
-                                                             "min_weeks": MIN_WEEKS, "recent_weeks": RECENT_WEEKS,
-                                                             "multi_season": "protocol.adopt over 2021-2026"},
+    choice = M.load_selection()[0]
+    return {"season": season, "week": through_week, "model_key": model_key(),
+            "rule": {"se_threshold": SE_THRESHOLD, "watch_se": WATCH_SE, "min_gain_pct": MIN_GAIN_PCT,
+                     "recent_weeks": RECENT_WEEKS, "min_seasons": P.MIN_SEASONS, "sound_z": OM.SOUND_Z,
+                     "paths": "2-SE or sound-and-not-harmful, rolling origin 2021-26 on identical rows (CLAUDE.md)"},
             "champions": {p: r["champion"] for p, r in result.items()},
+            "served": {p: r.get("served") for p, r in result.items()},
             "graded_weeks": {p: r["graded_weeks"] for p, r in result.items()},
-            "promotions": [{"pos": p, "from": r["champion"],
-                            "to": next(c["design"] for c in r["challengers"] if c["id"] == r["promote"])}
+            "champion_error": {p: r["champion_error"] for p, r in result.items()},
+            "control_ok": {p: r["control_ok"] for p, r in result.items()},
+            "benchmark": {p: {"design": choice.get(p, "all"), **r["benchmark"]} for p, r in result.items()},
+            "published": published_scorecard(records, ledger_dir, season),
+            "promotions": [{"pos": p, "from": r["champion"], "to": r["promote"],
+                            "change": next(c.get("change") for c in r["challengers"] if c["id"] == r["promote"]),
+                            "path": next(c.get("path") for c in r["challengers"] if c["id"] == r["promote"])}
                            for p, r in result.items() if r["promote"]],
-            "applied": applied, "source": {p: r["source"] for p, r in result.items()}, "table": table}
+            "applied": applied, "warnings": warnings, "table": table}
+
+
+# ---------------------------------------------------------------------------
+# Offline: 2021-26 evidence (numpy) and the weekly loop on cached rows
+# ---------------------------------------------------------------------------
+def build_evidence(log=print, positions=POSITIONS) -> dict:
+    """Every challenger of the live own_model, rolling-origin 2021-26 on identical rows against the
+    champion (own_model_eval.walk: own_model.fit vectorised), per season in calibrate.compare's
+    format, plus the rows each change touches (its inputs nonzero) for the sound path."""
+    import time
+    import numpy as np
+    import calibrate as C
+    import own_model_eval as E
+    t = time.time()
+    rows = E.augmented_rows(log)
+    D = C.Data(rows, C.opponents())
+    cols = E.Cols(D)
+    reg = registry()
+    base = E.walk(D, cols, lambda p: OM.FEATURES[p], positions=tuple(p for p in positions if p in reg))
+    log(f"champion walked ({time.time() - t:.0f}s)")
+    out = {"model_key": model_key(), "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "seasons": E.TARGETS, "weeks_current": C.proto_weeks(P.CURRENT), "control": {}, "comparisons": {},
+           "champion_mae": {}}
+    for pos in positions:
+        if pos not in reg:
+            continue
+        for c in reg[pos]["challengers"]:
+            names = c["names"]
+            pred = E.walk(D, cols, lambda p, ns=names: ns, positions=(pos,),
+                          ridge={pos: OM.RIDGE.get(pos, 1.0) * c["ridge"]}, calib=c["calib"])
+            tab = E.by_pos_season(D, base, pred, positions=(pos,))[pos]
+            if c["id"] == CONTROL:
+                ok = all(d.get("gain") == 0 and d.get("se") in (0, 0.0) for d in tab["seasons"].values()) \
+                    and bool(tab["seasons"])
+                out["control"][pos] = ok
+                out["champion_mae"][pos] = tab["pooled"].get("mae_a")
+                log(f"{pos} control: {'exactly 0' if ok else 'NOT 0'}")
+                continue
+            subset = None
+            if c["inputs"]:
+                touch = np.zeros(D.n, bool)
+                for n in c["inputs"]:
+                    touch |= cols.col(n) != 0
+                subset = E.by_pos_season(D, base, pred, positions=(pos,), mask=touch)[pos]["pooled"]
+            seasons = {int(y): d for y, d in tab["seasons"].items()}
+            v = OM.adopt_verdict(seasons, subset=subset, sound=c.get("sound"))
+            out["comparisons"][f"{pos}|{c['id']}"] = evidence_entry(seasons, subset)
+            pl = v["pooled"]
+            log(f"{pos} {c['id']:<22} pooled {100 * (pl.get('pct') or 0):+.2f}% z {pl.get('z')} "
+                f"({v['wins_or_ties']}/6) -> {v['path'] or 'no'} ({time.time() - t:.0f}s)")
+    return out
+
+
+def save_evidence(ev: dict, path: Path = EVIDENCE) -> None:
+    path.write_text(json.dumps(ev, indent=1, default=str))
+
+
+def offline_universe(cache_dir: Path):
+    """A stand-in for matrix.Universe from the cached rows (no network): rows_fn/train_fn read the
+    cached weekly rows, own_model's fields come from the cached nflverse files."""
+    import csv
+    from types import SimpleNamespace
+    import own_model_eval as E
+    from sources import CACHE
+    with (CACHE / "games.csv").open(newline="") as fh:
+        sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG" and int(g["season"]) >= P.FIRST_SEASON]
+    by = defaultdict(list)
+    for r in E.augmented_rows():
+        by[(r["season"], r["week"])].append(r)
+    U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(cache_dir)), schedule=sched, current=P.CURRENT,
+                        id_map=E.sleeper_to_gsis())
+    U._own_history = E.history_from_cache()
+
+    def rows_fn(U_, s, w):
+        if (s, w) not in by:
+            p = CACHE / f"matrix_rows_{s}_{w:02d}.json"
+            by[(s, w)] = json.loads(p.read_text()) if p.exists() else []
+        return by[(s, w)]
+
+    def train_fn(U_, s, w):
+        for x in range(2, w):   # this season's weeks past the packed ones, from the cache
+            rows_fn(U_, s, x)
+        return [r for (y, x), rs in sorted(by.items()) if y < s or (y == s and x < w) for r in rs]
+    return U, rows_fn, train_fn
+
+
+def print_table(res: dict) -> None:
+    for p in res["champions"]:
+        ce, b = res["champion_error"][p], res["benchmark"][p]
+        print(f"{p}: own_model error {ce['mae']} (n {ce['n']}), control {'0' if res['control_ok'][p] else 'NOT 0'}; "
+              f"matrix ({b['design']}) {b.get('mae_matrix')} -> own_model {b.get('champion_gain_pct')}% better z {b.get('z')}")
+    for x in res["table"]:
+        print(f"  {x['pos']:<3} {x['challenger']:<22} {x['gain_pct']:+.2f}% ± {x['se_pct']} z {x['z']} | last 4 "
+              f"{x['last4_gain_pct']} | {'PROMOTE (' + x['path'] + ')' if x['eligible'] else '; '.join(x['reasons'][:2])}")
+    print("promotions:", res["promotions"])
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("mode", nargs="?", default="weekly", choices=("weekly", "evidence", "offline"))
     ap.add_argument("--week", type=int, default=None, help="last graded week (default: last finished)")
-    ap.add_argument("--apply", action="store_true", help="write promotions into design_selection.json")
+    ap.add_argument("--apply", action="store_true", help="record promotions as approved (PROMOTIONS)")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--ledger", default=None)
+    ap.add_argument("--cache-dir", default=None, help="offline: where the weekly records are cached")
     args = ap.parse_args()
+    if args.mode == "evidence":
+        ev = build_evidence()
+        save_evidence(ev)
+        print(f"wrote {EVIDENCE} for model {ev['model_key']}")
+        return
+    if args.mode == "offline":
+        from sources import CACHE
+        U, rows_fn, train_fn = offline_universe(Path(args.cache_dir) if args.cache_dir else CACHE)
+        res = run(U, P.CURRENT, args.week or 12, ledger_dir=args.ledger, log=False, rows_fn=rows_fn,
+                  train_fn=train_fn)
+        print_table(res)
+        out = Path(args.cache_dir or CACHE) / f"challengers_offline_{P.CURRENT}_w{(args.week or 12):02d}.json"
+        out.write_text(json.dumps(res, indent=1, default=str))
+        print(f"wrote {out}")
+        return
     from sources import Fetcher
     M.use_numpy()
     cfg = json.loads((ROOT / "config.json").read_text())
@@ -353,14 +960,10 @@ def main():
     week = args.week
     if week is None:
         from build_board import last_finished_week
-        from datetime import datetime as dt
-        week = last_finished_week(U.schedule, dt.now(timezone.utc))
+        week = last_finished_week(U.schedule, datetime.now(timezone.utc))
     res = run(U, U.current, week, ledger_dir=args.ledger, log=not args.no_log, apply=args.apply)
-    for x in res["table"]:
-        print(f"{x['pos']:<3} {x['challenger']:<28} {x['gain_pct']:+.2f}% ± {x['se_pct']} z {x['z']} "
-              f"| last 4 {x['last4_gain_pct']} | {'ELIGIBLE' if x['eligible'] else '; '.join(x['reasons'])}")
-    print("promotions:", res["promotions"])
-    (ROOT / "reports" / f"challengers_{U.current}_w{week:02d}.json").write_text(json.dumps(res, indent=1))
+    print_table(res)
+    (ROOT / "reports" / f"challengers_{U.current}_w{week:02d}.json").write_text(json.dumps(res, indent=1, default=str))
 
 
 if __name__ == "__main__":
