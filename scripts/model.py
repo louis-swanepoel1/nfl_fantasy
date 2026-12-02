@@ -2311,59 +2311,99 @@ def auto_sub_of(entries) -> dict[str, str]:
             if e.get("kind") == "auto_sub" and (e.get("sub") or {}).get("player_id")}
 
 
-def lineup_worth(lineup, entries, by_id, now=None) -> float:
-    """This week's lineup by slot value (slot_value): what the lineup choice maximises."""
-    subs = auto_sub_of(entries)
+def lineup_worth(lineup, entries, by_id, now=None, set_now: bool = False) -> float:
+    """This week's lineup by slot value (slot_value): what the lineup choice maximises.
+    set_now: count only the auto-subs that can still be set (never a "locked in" pair, which holds
+    only if the manager set it before the sub kicked off)."""
+    subs = auto_sub_of(e for e in entries or [] if not (set_now and e.get("locked_in")))
     return sum(slot_value(by_id[pid], by_id.get(subs.get(pid)), now)["pts"] for _, pid in lineup if pid)
 
 
-def _valued(p: dict) -> bool:
-    """A player the lineup ranks on his points (_score): skill players and QBs our model values."""
-    return p["pos"] in SKILL or (p["pos"] == "QB" and bool(p.get("matrix")))
+def _ranked(p: dict) -> bool:
+    """A player the lineup ranks on his points (_score): skill players, QBs our model values, K and
+    DEF. A QB we can't value keeps Sleeper's order (_keep_qbs) and is never part of a switch."""
+    return p["pos"] in SKILL or p["pos"] in ("K", "DEF") or (p["pos"] == "QB" and bool(p.get("matrix")))
+
+
+_START = 5000.0   # added to a player's number in _fill, it seats him whatever the others score (K/DEF: 1000+)
+
+
+def _switches(players, lineup, slots, fixed, exclude, entries):
+    """Every single start/bench switch an auto-sub could pay for: (x from the bench, s out of the
+    lineup), in roster order. x is expected to play, still to kick off and not locked; s is not
+    locked and is not a starter whose auto-sub pair may already be locked in; both are ranked on
+    points and share a slot in this league. A switch can only gain through a cover, so it is listed
+    when x is in doubt himself (he would start with a sub behind him) or when another starter still
+    to play is in doubt (s, benched, may be the better sub for him); with nobody in doubt, none."""
+    by_id = {p["id"]: p for p in players}
+    started = [pid for _, pid in lineup if pid]
+    pinned = set(fixed.values()) | {e["player_id"] for e in entries or [] if e.get("locked_in")}
+
+    def doubt(p):
+        return bool(AV.is_questionable(p["injury"]["status"]) and p.get("_ko") and not p.get("locked") and _available(p))
+    doubt_in = {pid for pid in started if doubt(by_id[pid])}
+    out = []
+    for x in players:
+        if (x["id"] in started or x["id"] in exclude or x.get("locked") or not x.get("_ko")
+                or not _available(x) or not _ranked(x)):
+            continue
+        for pid in started:
+            s = by_id[pid]
+            if pid in pinned or s.get("locked") or not _ranked(s) or not LU.share_slot(x["pos"], s["pos"], slots):
+                continue
+            if doubt(x) or (doubt_in - {pid}):
+                out.append((x, s))
+    return out
 
 
 def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None):
     """The lineup and the rule-5 plan, with each slot valued as Sleeper will score it.
 
     Pass 1 is the plain lineup (each player's own number) and its plan. Without auto-subs that is
-    all (byte-identical to the plain lineup). With them, the lineup and the plan depend on each other
-    (the sub comes from the bench), so there is exactly one more pass: every player in doubt on the
-    bench is valued as if he started with the best bench player who could be his sub, the lineup is
-    filled again on those numbers and planned again, and the reshaped lineup is kept only when its
-    slot-valued total (lineup_worth) beats the plain one's by SLOT_SWITCH_MIN. A starter's own cover
-    can't change who starts (raising a starter's number never benches anyone), so pass 2 only ever
-    asks whether a benched player in doubt is worth starting with a sub behind him. Two passes,
-    fixed: stable beats the last tenth of a point."""
+    all (byte-identical to the plain lineup). With them the lineup and the plan depend on each other:
+    who starts decides who is left to be a sub, and a sub can make a starter in doubt worth more
+    than the player who would otherwise start. Guessing the sub ahead of the plan missed the common
+    case (the natural sub is the starter he displaces; review, 2 Dec 2026), so nothing is guessed:
+    each single start/bench switch an auto-sub could pay for (_switches) is filled and planned by
+    the planner itself, and valued exactly (lineup_worth). The best one is adopted only when it
+    beats the lineup in hand by SLOT_SWITCH_MIN: stable beats the last tenth of a point. That is
+    one round; there are at most max_subs rounds (each adopted switch rests on an auto-sub, and a
+    team has that many), each starting from the lineup the round before adopted, and the first
+    round that adopts nothing ends it. So: one plain pass, then at most max_subs rounds of at
+    most bench x starters + 1 trials; every round that goes on raises the total by SLOT_SWITCH_MIN.
+    Any position the lineup ranks on points takes part (a QB behind a QB, a K behind a K)."""
     fixed = dict(fixed or {})
     plain = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude)
     swaps, lineup = _plan_late(players, slots, list(plain), starters, first_lock, settings, fixed=fixed, exclude=exclude)
-    if auto_subs_allowed(settings) <= 0:
+    allowed = auto_subs_allowed(settings)
+    if allowed <= 0:
         return swaps, lineup
     by_id = {p["id"]: p for p in players}
-    not_first = sub_must_not_play_first(settings)
-    started = {pid for _, pid in lineup if pid}
-    used = set(auto_sub_of(swaps).values())
-    eff = {}
-    for q in players:
-        if (q["id"] in started or q["id"] in exclude or q.get("locked") or not q.get("_ko") or not _available(q)
-                or not _valued(q) or not AV.is_questionable(q["injury"]["status"])):
-            continue
-        pool = [b for b in _sub_pool(players, started | {q["id"]}, used, exclude)
-                if LU.share_slot(q["pos"], b["pos"], slots) and not (not_first and b["_ko"] < q["_ko"])]
-        if not pool:
-            continue
-        b = max(pool, key=lambda b: (not AV.is_questionable(b["injury"]["status"]), b.get("exp_pts") or 0, b["id"]))
-        v = slot_value(q, b, now)["pts"]
-        if v > (q.get("exp_pts") or 0):
-            eff[q["id"]] = v
-    if not eff:
-        return swaps, lineup
-    lineup1 = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude, value=eff)
-    if {pid for _, pid in lineup1 if pid} == {pid for _, pid in plain if pid}:
-        return swaps, lineup     # the same players start: pass 1's plan stands
-    swaps1, lineup1 = _plan_late(players, slots, lineup1, starters, first_lock, settings, fixed=fixed, exclude=exclude)
-    if lineup_worth(lineup1, swaps1, by_id, now) >= lineup_worth(lineup, swaps, by_id, now) + SLOT_SWITCH_MIN:
-        return swaps1, lineup1
+    ids = lambda lu: {pid for _, pid in lu if pid}  # noqa: E731
+    planned = ids(plain)          # the lineup the plan in hand was made for
+    for _ in range(allowed):
+        worth = lineup_worth(lineup, swaps, by_id, now, set_now=True)
+        now_in = ids(lineup)
+        # The manual plan may have benched a starter to hold him as a backup: planned again on the
+        # lineup it left, he can be the auto-sub instead (an auto-sub beats a manual swap, rule 5).
+        trials = [list(lineup)] if now_in != planned else []
+        for x, s in _switches(players, lineup, slots, fixed, exclude, swaps):
+            # The lineup in hand with x in s's place: its players are seated (_START), best first as
+            # the plain fill seats them, so only the slots can differ.
+            want = (now_in - {s["id"]}) | {x["id"]}
+            lu = _fill(players, slots, set(starters), fixed=fixed, exclude=set(exclude) | {s["id"]},
+                       value={pid: _START + (by_id[pid].get("exp_pts") or 0.0) for pid in want})
+            if ids(lu) == want:   # else he fits no slot the others leave
+                trials.append(lu)
+        best = None
+        for lu in trials:
+            sw1, lu1 = _plan_late(players, slots, lu, starters, first_lock, settings, fixed=fixed, exclude=exclude)
+            w1 = lineup_worth(lu1, sw1, by_id, now, set_now=True)
+            if w1 >= worth + SLOT_SWITCH_MIN and (best is None or w1 > best[0] + 1e-9):
+                best = (w1, sw1, lu1, ids(lu))
+        if best is None:
+            break
+        _, swaps, lineup, planned = best
     return swaps, lineup
 
 

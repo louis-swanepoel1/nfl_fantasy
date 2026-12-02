@@ -139,9 +139,135 @@ class Lineup(unittest.TestCase):
         self.assertIn("McConkey", started(lineup))
         self.assertNotIn("Doubt", started(lineup))
 
-    def test_two_passes_at_most(self):
+    def test_the_starter_he_displaces_is_his_sub_with_nobody_else_on_the_bench(self):
+        """Review, 2 Dec 2026: the natural sub is the starter he would displace. No third bench
+        player: Doubt 13.0 if he plays, 55% (7.2); McConkey 10.4. Doubt with McConkey behind him is
+        0.55 x 13 + 0.45 x 10.4 = 11.83, +1.43 over starting McConkey."""
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
+                                        McConkey={"exp_pts": 10.4, "healthy_pts": 10.4})
+        players = [p for p in players if p["id"] not in ("Etienne", "bTE")]
+        players.append(pl("Doubt", "WR", 13.0, 0.55, LATE, "Questionable"))
+        swaps, lineup = plan(players, starters)
+        self.assertIn("Doubt", started(lineup))
+        e = next(e for e in swaps if e["player_id"] == "Doubt")
+        self.assertEqual(e["kind"], "auto_sub")
+        benched = next(p for p in players if p["id"] not in started(lineup))
+        self.assertEqual((e["sub"]["player_id"], benched["exp_pts"]), (benched["id"], 10.4))
+        by_id = {p["id"]: p for p in players}
+        self.assertAlmostEqual(model.lineup_worth(lineup, swaps, by_id)
+                               - sum(by_id[i]["exp_pts"] for i in starters), 0.55 * 13.0 + 0.45 * 10.4 - 10.4)
+        # A bench player nobody would use as a sub changes nothing (it used to decide the lineup).
+        players.append(pl("spare", "TE", 0.5))
+        self.assertEqual(started(plan(players, starters)[1]), started(lineup))
+
+    def two_qbs(self, healthy=26.0, chance=0.7):
+        """Two QBs, one slot: the bench QB is in doubt, 26.0 if he plays at 70% (18.2), against a
+        sound 20.0 starter. Nobody else is in doubt."""
         players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
-        players.append(pl("Doubt", "WR", 16.0, 0.55, LATE, "Questionable"))
+        for p in players:
+            if p["id"] == "qb":
+                p["matrix"] = {"x": 1}
+        players.append(pl("qb2", "QB", healthy, chance, LATE, "Questionable", matrix={"x": 1}))
+        return players, starters
+
+    def test_a_quarterback_in_doubt_starts_with_the_other_quarterback_behind_him(self):
+        """With two QBs the only possible sub is the one who would otherwise start:
+        0.7 x 26 + 0.3 x 20 = 24.2 against 20.0."""
+        players, starters = self.two_qbs()
+        swaps, lineup = plan(players, starters)
+        self.assertEqual(dict((s, i) for s, i in lineup)["QB"], "qb2")
+        e = next(e for e in swaps if e["player_id"] == "qb2")
+        self.assertEqual((e["kind"], e["sub"]["player_id"]), ("auto_sub", "qb"))
+        model.attach_slot_values(players, swaps)
+        self.assertEqual(next(p for p in players if p["id"] == "qb2")["slot_value"]["pts"], 24.2)
+        # 21 if he plays: 0.7 x 21 + 0.3 x 20 = 20.7, +0.7: still worth it. 20.6: +0.42, not.
+        self.assertEqual(dict(plan(*self.two_qbs(21.0))[1])["QB"], "qb2")
+        self.assertEqual(dict(plan(*self.two_qbs(20.6))[1])["QB"], "qb")
+        # No auto-subs in the league: the sound QB starts.
+        self.assertEqual(dict(plan(*self.two_qbs(), settings=OFF)[1])["QB"], "qb")
+
+    def test_a_quarterback_we_cannot_value_is_never_part_of_a_switch(self):
+        """A QB without a value from our model keeps Sleeper's order (_keep_qbs); the slot rule
+        ranks on points, so it leaves him alone, in the lineup or on the bench."""
+        players, starters = self.two_qbs()
+        for p in players:
+            if p["id"] == "qb":
+                p.pop("matrix")              # Sleeper's starter, no value: he keeps his slot
+        self.assertEqual(dict(plan(players, starters)[1])["QB"], "qb")
+        players, starters = self.two_qbs()
+        for p in players:
+            if p["id"] == "qb2":
+                p.pop("matrix")              # the bench QB has no value: he is not started
+        self.assertEqual(dict(plan(players, starters)[1])["QB"], "qb")
+
+    def test_a_kicker_in_doubt_starts_with_the_other_kicker_behind_him(self):
+        """Any position the lineup ranks on points: K 8.0 at 60% (4.8) with a sound 7.0 K on the
+        roster is 0.6 x 8 + 0.4 x 7 = 7.6, +0.6 over starting the 7.0."""
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
+                                        k={"healthy_pts": 7.0, "exp_pts": 7.0})
+        players.append(pl("k2", "K", 8.0, 0.6, LATE, "Questionable"))
+        swaps, lineup = plan(players, starters)
+        self.assertEqual(dict(lineup)["K"], "k2")
+        self.assertEqual(next(e for e in swaps if e["player_id"] == "k2")["sub"]["player_id"], "k")
+        self.assertEqual(dict(plan(players, starters, OFF)[1])["K"], "k")
+
+    def late_te(self):
+        """The league bars a sub who plays first. The TE in doubt (20 if he plays, 50%: 10.0) plays
+        late in the TE slot; the only other late player is a starter, the FLEX TE (9.0). Benching
+        him for the early WR (8.8) costs 0.2 and buys a 0.5 x 9.0 cover."""
+        ps = [pl("te", "TE", 20.0, 0.5, LATE, "Questionable"), pl("te2", "TE", 9.0, ko=LATE),
+              pl("wr", "WR", 12.0), pl("wrb", "WR", 8.8)]
+        return ps, ["te", "wr", "te2"], ["TE", "WR", "FLEX"]
+
+    def test_a_sound_starter_is_benched_when_he_is_the_only_possible_sub(self):
+        players, starters, slots = self.late_te()
+        rule = {**ON, "sub_start_time_eligibility": 1}
+        swaps, lineup = model._plan_week(players, slots, starters, THU, rule)
+        self.assertEqual(started(lineup), ["te", "wr", "wrb"])
+        e = next(e for e in swaps if e["player_id"] == "te")
+        self.assertEqual((e["kind"], e["sub"]["player_id"]), ("auto_sub", "te2"))
+        # Where a sub may play first, the early WR on the bench covers him: nobody moves.
+        swaps, lineup = model._plan_week(players, slots, starters, THU, ON)
+        self.assertEqual(started(lineup), sorted(starters))
+        self.assertEqual(next(e for e in swaps if e["player_id"] == "te")["sub"]["player_id"], "wrb")
+
+    def test_a_locked_starter_is_never_benched_and_a_locked_player_never_started(self):
+        players, starters, slots = self.late_te()
+        rule = {**ON, "sub_start_time_eligibility": 1}
+        next(p for p in players if p["id"] == "te2")["locked"] = True       # his game has kicked off
+        _, lineup = model._plan_week(players, slots, starters, THU, rule, fixed={2: "te2"})
+        self.assertEqual(started(lineup), sorted(starters))
+        players, starters, slots = self.late_te()
+        next(p for p in players if p["id"] == "wrb")["locked"] = True
+        _, lineup = model._plan_week(players, slots, starters, THU, rule, exclude={"wrb"})
+        self.assertEqual(started(lineup), sorted(starters))
+
+    def test_a_pair_that_can_no_longer_be_set_never_pays_for_a_switch(self):
+        """A bench player in doubt can't lean on a sub whose game has kicked off: that pair could
+        only have been set while both were still to play, and he was on the bench. Doubt, 10.5 if
+        he plays at 55% (5.8): with the weakest starter (McConkey 9.8) behind him 10.2, +0.4, no
+        switch; Etienne's 30 points already scored must not make it 19.3."""
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3},
+                                        Etienne={"_ko": THU, "locked": True, "game_state": "final", "actual_pts": 30.0})
+        players = [p for p in players if p["id"] != "bTE"]
+        players.append(pl("Doubt", "WR", 10.5, 0.55, LATE, "Questionable"))
+        _, lineup = model._plan_week(players, SLOTS, starters, THU, ON, exclude={"Etienne"})
+        self.assertNotIn("Doubt", started(lineup))
+        # The planner would call that pair "locked in" if he were started: that is what is not counted.
+        forced = [(s, "Doubt" if i == "McConkey" else i) for s, i in lineup]
+        sw, lu = model._plan_late(players, SLOTS, forced, starters, THU, ON, exclude={"Etienne"})
+        e = next(e for e in sw if e["player_id"] == "Doubt")
+        self.assertTrue(e["locked_in"])
+        by_id = {p["id"]: p for p in players}
+        self.assertGreater(model.lineup_worth(lu, sw, by_id), model.lineup_worth(lu, sw, by_id, set_now=True) + 5)
+
+    def test_nobody_in_doubt_no_switch_is_tried(self):
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
+        _, lineup = plan(players, starters)
+        self.assertEqual(model._switches(players, lineup, SLOTS, {}, set(), []), [])
+        self.assertEqual(self.plans(players, starters), 1)
+
+    def plans(self, players, starters, settings=ON):
         calls = []
         real = model._plan_late
 
@@ -150,10 +276,34 @@ class Lineup(unittest.TestCase):
             return real(*a, **k)
         model._plan_late = counted
         try:
-            plan(players, starters)
+            plan(players, starters, settings)
         finally:
             model._plan_late = real
-        self.assertEqual(len(calls), 2)
+        return len(calls)
+
+    def test_a_fixed_number_of_rounds(self):
+        """One plain pass, then at most max_subs rounds; a round tries each single start/bench
+        switch once (at most bench x starters) and the first round that adopts nothing is the last."""
+        players, starters = owner_today(Smith={"injury": {"status": None}, "p_play": 1.0, "exp_pts": 13.3})
+        players += [pl("Doubt", "WR", 16.0, 0.55, LATE, "Questionable"),
+                    pl("Doubt2", "RB", 15.0, 0.6, LATE, "Questionable"),
+                    pl("Doubt3", "WR", 14.0, 0.6, LATE, "Questionable")]
+        bench, skill = 5, 6
+        for subs in (1, 2, 3):
+            n = self.plans(players, starters, {**ON, "max_subs": subs})
+            self.assertLessEqual(n, 1 + subs * bench * skill)
+            _, lineup = plan(players, starters, {**ON, "max_subs": subs})
+            new = [x for x in started(lineup) if x not in starters]
+            self.assertLessEqual(len(new), subs)
+        self.assertEqual(sorted(x for x in started(plan(players, starters)[1]) if x not in starters), ["Doubt", "Doubt2"])
+        # Each round's switch must gain SLOT_SWITCH_MIN on the lineup in hand, so the result never
+        # loses to the plain plan, and running it again from the same inputs gives the same lineup.
+        by_id = {p["id"]: p for p in players}
+        s0, l0 = plan(players, starters, OFF)
+        s1, l1 = plan(players, starters)
+        self.assertGreaterEqual(model.lineup_worth(l1, s1, by_id),
+                                model.lineup_worth(l0, [], by_id) + 2 * model.SLOT_SWITCH_MIN)
+        self.assertEqual(plan(players, starters)[1], l1)
 
     def test_one_pass_only_without_auto_subs(self):
         """A league with no auto-subs never reaches the second pass, whoever is in doubt on the bench:
