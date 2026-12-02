@@ -29,6 +29,7 @@ from datetime import datetime
 from itertools import combinations
 from zoneinfo import ZoneInfo
 
+import delivery as DL
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
@@ -592,7 +593,7 @@ def byes_single(b: dict) -> list[dict]:
                     continue
                 if not covers(seats, r.get("player_id"), p.get("pos")):
                     continue                     # no slot he's eligible for, even after a reshuffle
-                v = num(wk_get((p.get("ros") or {}).get("weekly"), w))   # int or str week keys
+                v = num(wk_get(DL.if_plays(p.get("ros")), w))   # int or str week keys; if he plays
                 if v is not None and v > 0:      # a fill-in projected 0.0 covers nothing
                     cover.append((v, p))
             cover.sort(key=lambda x: -x[0])
@@ -614,7 +615,7 @@ def byes_playoffs(b: dict) -> list[dict]:
             continue
         if (p.get("ros") or {}).get("absence_rule"):
             continue   # his weeks rise as he returns (waivers.priced_ros), not with his schedule
-        wk = wk_items((p.get("ros") or {}).get("weekly"))            # int weeks, either key type
+        wk = wk_items(DL.if_plays(p.get("ros")))     # int weeks; if he plays (delivery falls with the horizon)
         po = [num(v) for w, v in wk if w in (15, 16, 17) and v is not None]
         reg = [num(v) for w, v in wk if w < 15 and v is not None]
         if len(po) >= 2 and reg and sum(reg) > 0:
@@ -851,7 +852,7 @@ def _reacquire_list(b: dict) -> list[dict]:
 def trades_keeper_pick(b: dict) -> list[dict]:
     out = []
     for q in _reacquire_list(b):
-        if not q.get("worth"):
+        if not q.get("worth") or q.get("available") is False:     # no team can spare the pick: no suggestion
             continue
         kept = [p for p in q.get("players") or [] if p.get("id") in (q.get("keep") or [])] or (q.get("players") or [])[:1]
         if not kept:
@@ -956,7 +957,8 @@ def league_keepers(b: dict) -> list[dict]:
     mine = {x.get("id"): x for x in K.get("mine") or []}
     best = [mine[i] for i in K.get("best") or [] if i in mine]
     out = []
-    rq = next((q for q in _reacquire_list(b) if q.get("worth")), None)
+    rq = next((q for q in _reacquire_list(b) if q.get("worth") and q.get("available") is not False), None)
+    no = next((q for q in _reacquire_list(b) if q.get("worth") and q.get("available") is False and q.get("players")), None)
     if best:
         names = " and ".join(f"{short(x['name'])} (rd {x.get('cost_round')})" for x in best)
         why = "; ".join(f"{short(x['name'])} {num(x.get('value')) or 0:+.1f} over his pick" for x in best)
@@ -964,6 +966,8 @@ def league_keepers(b: dict) -> list[dict]:
             why += "; no one else beats the pick he'd cost"
         if rq:
             why += f"; with a {_ord(rq['round'])} traded back, {short(rq['players'][0]['name'])} too"
+        elif no:
+            why += f"; no team can spare a {_ord(no['round'])} for {short(no['players'][0]['name'])}"
         out.append(item(f"Keepers for {K.get('season', 'next season')}: {names}", why, 2, "keepers"))
     elif rq:
         out.append(item(f"Keeper: {short(rq['players'][0]['name'])}, if you trade for a {_ord(rq['round'])}",

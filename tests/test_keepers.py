@@ -236,7 +236,7 @@ class Block(unittest.TestCase):
         self.assertEqual(m2["a"]["needs_pick"], 5)
         q = out2["reacquire"][0]
         self.assertEqual((q["round"], q["keep"]), (5, ["a"]))
-        self.assertEqual(q["holders"][0], {"roster_id": 4, "team": None, "n": 2})
+        self.assertEqual(q["holders"][0], {"roster_id": 4, "team": None, "n": 2, "spare": True})
         self.assertIn("Roster 4 holds two", q["text"])
         pv = K.round_value(5, 12, PARAMS)
         self.assertAlmostEqual(q["cost"], round(pv, 1))                 # no pick trades: the chart's value
@@ -446,6 +446,133 @@ class Block(unittest.TestCase):
                 self.assertTrue(set(ex) <= set(m["coef"]), pos)
                 if "dyn_l" in ex:
                     self.assertLess(m["coef"]["dyn_l"], 0, pos)   # a better (lower) dynasty rank projects more
+
+
+class Count(unittest.TestCase):
+    """The keeper count (owner, 2 Dec 2026: "Other teams have keepers and wouldn't trade for both
+    ... Add a count of keeper values"): team_keepers, needs_for, mark_holders, the surplus list."""
+    def league(self, their=("h1", "h2")):
+        ids = ["c1", "k1", "n1", "l1", "g1", "g2", "g3", "z"]
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in ids + ["a", "h1", "h2"]}
+        sp["k1"]["position"] = "K"
+        picks = [{"player_id": "c1", "round": 1, "roster_id": 7}, {"player_id": "k1", "round": 10, "roster_id": 7},
+                 {"player_id": "n1", "round": 5, "roster_id": 7}, {"player_id": "l1", "round": 8, "roster_id": 7, "is_keeper": True},
+                 {"player_id": "g1", "round": 9, "roster_id": 7}, {"player_id": "g2", "round": 12, "roster_id": 7},
+                 {"player_id": "z", "round": 3, "roster_id": 7}, {"player_id": "a", "round": 6, "roster_id": 11},
+                 {"player_id": "h1", "round": 6, "roster_id": 4}, {"player_id": "h2", "round": 6, "roster_id": 4}]
+        pts = {"c1": 25, "k1": 30, "n1": 22, "l1": 22, "g1": 20, "g2": 19, "g3": 18, "z": 3, "a": 18, "h1": 21, "h2": 20}
+        rosters = [{"roster_id": 11, "players": ["a"]}, {"roster_id": 4, "players": list(their)},
+                   {"roster_id": 7, "players": ids}]
+        traded = [{"round": 5, "season": "2027", "roster_id": 11, "owner_id": 4},     # my 5th: roster 4 holds two
+                  {"round": 4, "season": "2027", "roster_id": 7, "owner_id": 99},     # roster 7 has no 4th
+                  {"round": 5, "season": "2027", "roster_id": 7, "owner_id": 99}]     # ... and no 5th
+        return K.keepers_block(2026, rosters, picks, [], {p: {"ppg": float(v), "games": 10} for p, v in pts.items()},
+                               sp, 11, names={4: "Four", 7: "Seven", 11: "Me"}, params=PARAMS,
+                               kept={2025: {"l1"}, 2026: {"l1"}}, traded_picks=traded, rounds=13)
+
+    def test_count_respects_every_keeper_rule(self):
+        out = self.league()
+        t = next(x for x in out["league"] if x["roster_id"] == 7)
+        counted = {p["id"] for p in t["best"] + t["surplus"]}
+        self.assertEqual(counted, {"g1", "g2", "g3"})     # not the first-rounder (c1), the kicker (k1), the one whose
+        self.assertEqual(t["count"], 3)                   # round's pick is gone (n1), the twice-kept (l1), or z (under his pick)
+        self.assertEqual(len(t["best"]), 2)
+        rounds = {p["id"]: p["round"] for p in t["best"] + t["surplus"]}
+        self.assertEqual(rounds, {"g1": 8, "g2": 11, "g3": 7})            # the round before; undrafted costs a 7th
+        self.assertEqual([n["round"] for n in t["needs"]], sorted(p["round"] for p in t["best"]))
+        self.assertNotIn("4", t["held"])
+        self.assertEqual(set(t["spare"]), set(range(1, 14)) - {4, 5} - {p["round"] for p in t["best"]})
+        # Sellers: three or more keeper-worthy players; the third and later are the surplus.
+        self.assertEqual([(s["roster_id"], s["count"], [p["id"] for p in s["players"]]) for s in out["surplus"]],
+                         [(7, 3, [t["surplus"][0]["id"]])])
+        self.assertLess(t["surplus"][0]["value"], t["best"][1]["value"])
+        self.assertEqual(K.league_surplus([{"roster_id": 1, "count": 2, "surplus": []}]), [])
+
+    def test_no_pick_no_count_on_any_rows(self):
+        """The engine's rows carry a value even when the round's pick is gone: the count checks the picks."""
+        rows = [{"id": "x", "name": "X", "pos": "RB", "round": 4, "value": 12.0},
+                {"id": "y", "name": "Y", "pos": "WR", "round": 9, "value": 5.0},
+                {"id": "v", "name": "V", "pos": "WR", "round": 9, "value": -1.0}]
+        t = K.team_keepers(rows, {9: 1, 10: 1})
+        self.assertEqual((t["count"], [p["id"] for p in t["best"]]), (1, ["y"]))
+        self.assertEqual(K.team_keepers(rows, {4: 1, 9: 1})["count"], 2)
+
+    def test_needs_and_spare(self):
+        two = [{"id": "s", "name": "Smith", "pos": "WR", "round": 6, "value": 9.0},
+               {"id": "h", "name": "Hubbard", "pos": "RB", "round": 8, "value": 4.0}]
+        one = K.team_keepers(two, {6: 1, 8: 1, 9: 1})
+        self.assertEqual(K.needs_for(one, 6), ["Smith"])              # its only 6th, for its own keeper
+        self.assertIsNone(K.needs_for(one, 9))                        # no keeper in the round: spare
+        self.assertEqual(one["spare"], [9])
+        self.assertIsNone(K.needs_for(K.team_keepers(two, {6: 2, 8: 1}), 6))      # two picks there: one is spare
+        both = K.team_keepers([two[0], {**two[1], "round": 6}], {6: 2})           # two keepers on its two 6ths
+        self.assertEqual(K.needs_for(both, 6), ["Smith", "Hubbard"])
+        self.assertIsNone(K.needs_for(K.team_keepers(two, None), 6))              # picks not known: no mark
+        # A second keeper on a one-pick round moves a round: that pick is needed too.
+        moved = K.team_keepers([two[0], {**two[1], "round": 6, "value_at": {5: 3.0, 7: 5.0}}], {5: 1, 6: 1, 7: 1})
+        self.assertEqual([(p["id"], p["cost_round"], p["round"]) for p in moved["best"]], [("s", 6, 6), ("h", 6, 5)])
+        self.assertEqual(K.needs_for(moved, 5), ["Hubbard"])
+        # Holders: the ones that need it last, each marked; the rest returned.
+        hs = [{"roster_id": 1, "n": 1}, {"roster_id": 2, "n": 1}, {"roster_id": 3, "n": 1}]
+        free = K.mark_holders(hs, {1: one, 2: K.team_keepers([], {6: 1})}, 6)
+        self.assertEqual([h["roster_id"] for h in hs], [2, 3, 1])
+        self.assertEqual(hs[2]["needs_for"], ["Smith"])
+        self.assertTrue(hs[0]["spare"])
+        self.assertNotIn("spare", hs[1])                              # not in the table: unmarked
+        self.assertEqual([h["roster_id"] for h in free], [2, 3])
+
+    def test_reacquire_names_only_holders_who_can_spare(self):
+        rows = [{"id": "w", "name": "Caleb", "pos": "QB", "keepable": False, "needs_pick": 6, "par": 40.0, "value": None}]
+        owned = {r: 1 for r in range(1, 14) if r != 6}
+        smith = [{"id": "s", "name": "Smith", "pos": "WR", "round": 6, "value": 9.0}]
+        all_ = {11: owned, 4: {6: 2}, 5: {6: 1}}
+        table = {4: K.team_keepers(smith, all_[4]), 5: K.team_keepers(smith, all_[5])}
+        q = K.reacquire(rows, owned, all_, 11, 2026, 12, PARAMS, names={4: "Four", 5: "Five"}, table=table)[0]
+        self.assertTrue(q["worth"] and q["available"])
+        self.assertEqual(q["holders_text"], "Four holds two")                 # Five needs its only one
+        self.assertEqual([(h["roster_id"], h.get("needs_for")) for h in q["holders"]], [(4, None), (5, ["Smith"])])
+        all_[4] = {6: 1}
+        table[4] = K.team_keepers(smith, all_[4])
+        q = K.reacquire(rows, owned, all_, 11, 2026, 12, PARAMS, names={4: "Four", 5: "Five"}, table=table)[0]
+        self.assertTrue(q["worth"])
+        self.assertFalse(q["available"])
+        self.assertEqual(q["holders_text"], K.NO_SPARE)
+        self.assertTrue(q["text"].startswith("No team can spare a 2027 6th to keep Caleb"))
+        self.assertIn("Five needs it for Smith", q["text"])
+
+    def test_verdict_says_when_no_team_can_spare_the_pick(self):
+        out = self.league()                       # roster 4 holds two 5ths and keeps two players on them
+        four = next(x for x in out["league"] if x["roster_id"] == 4)
+        self.assertEqual((four["count"], four["held"]["5"], len(four["needs"][0]["players"])), (2, 2, 2))
+        self.assertNotIn(5, four["spare"])
+        q = out["reacquire"][0]
+        self.assertTrue(q["worth"])
+        self.assertFalse(q["available"])
+        self.assertEqual(out["verdict"], "No team can spare a 5th for Player a: keep nobody.")
+        self.assertFalse(out["mine"][0]["reacquire"]["worth"])
+        ok = self.league(their=("h1",))           # one keeper on two 5ths: one is spare
+        self.assertTrue(ok["reacquire"][0]["available"])
+        self.assertIn(5, next(x for x in ok["league"] if x["roster_id"] == 4)["spare"])
+        self.assertTrue(ok["verdict"].startswith("Keep nobody"))
+        self.assertIn("Four holds two", ok["reacquire"][0]["text"])
+        self.assertEqual(K.verdict([{"name": "Smith"}], [], 2, [{"round": 6, "keep": ["w"], "players": [{"id": "w", "name": "Caleb"}]}]),
+                         "No team can spare a 6th for Caleb: keep Smith; nobody else beats his pick cost, so keep only 1.")
+
+    def test_rows_and_count_built_once_a_build(self):
+        cache = {}
+        a = self.league()
+        sp = {"a": {"position": "WR", "full_name": "Player a"}}
+        out = K.keepers_block(2026, [{"roster_id": 11, "players": ["a"]}], [], [], {}, sp, 11, params=PARAMS, cache=cache)
+        self.assertEqual(set(cache), {"rows", "table"})
+        cache["table"][11]["count"] = 42          # a second team's board reads the shared table
+        again = K.keepers_block(2026, [{"roster_id": 11, "players": ["a"]}], [], [], {}, sp, 11, params=PARAMS,
+                                cache=cache, dynasty={"a": "WR3"})
+        self.assertEqual(again["league"][0]["count"], 42)
+        self.assertEqual(again["mine"][0]["dynasty"], "WR3")
+        self.assertNotIn("dynasty", cache["rows"][11][0])      # the shared rows stay as built
+        self.assertNotIn("dynasty", out["mine"][0])
+        self.assertTrue(a["league"])
 
 
 if __name__ == "__main__":

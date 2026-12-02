@@ -268,3 +268,13 @@ def bid_roster(week: int = 12, rb_out: bool = False, deep: bool = False) -> list
 
 def bid_cand(pid: str = "c", pos: str = "RB", pts: float = 12.0, week: int = 12) -> dict:
     return {"id": pid, "pos": pos, "weekly": {w: pts for w in range(week, 18)}}
+
+
+def if_plays_ros(ros):
+    """A card's rest of season as it was before the delivery factor (waivers.delivered): the
+    invariant "a healthy card is Ctx.ros_live's answer" holds for these if-plays weeks."""
+    if not ros or "delivery" not in ros:
+        return ros
+    out = {k: v for k, v in ros.items() if k not in ("delivery", "weekly_if_plays", "value_if_plays", "playoff_avg_if_plays")}
+    out.update(weekly=ros["weekly_if_plays"], value=ros["value_if_plays"], playoff_avg=ros["playoff_avg_if_plays"])
+    return out

@@ -65,7 +65,7 @@ def universe():
 
 
 CONTRACT = {"deadline_week", "deadline_note", "season", "rules", "my_keepers", "chart", "picks",
-            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt",
+            "faab_value_per_dollar", "targets", "ideas", "past_trades", "notes", "reacquire", "pick_hunt", "keeper_market",
             "deadline_utc", "accept_by_utc"}
 CHART_KEYS = {"id", "name", "pos", "team", "owner_roster", "owner_name", "value", "ros_value", "keeper_value",
               "keep_round", "keepable", "trend", "why"}
@@ -468,6 +468,12 @@ def _collect(me=11, ctx=None, cards=(), ret=None, **kw):
         return T.collect(_inp(sps, me), ctx, list(cards), board={}, trade_inputs={}), ctx
 
 
+def D(v, w, pos="QB"):
+    """A healthy player's later week as trades read it: delivered (delivery.delivery, pooled)."""
+    import delivery
+    return round(v * delivery.delivery(pos, w - WK), 2)
+
+
 def _weeks(u):
     return {pid: x["weekly"] for pid, x in u["players"].items()}
 
@@ -480,7 +486,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             self.assertEqual(set(w[kind + "A"]), set(range(WK, 18)), kind)
         # A QB's later weeks are Ctx.ros_live's (per opponent, anchored on next week), never this
         # week's mean carried flat to Week 17.
-        self.assertEqual({k: w["qbB"][k] for k in LATER}, {k: QB_ROS[k] for k in LATER})
+        self.assertEqual({k: w["qbB"][k] for k in LATER}, {k: D(QB_ROS[k], k) for k in LATER})
         self.assertAlmostEqual(w["qbB"][WK], 24.0 * 0.9)          # this week: mean x chance of playing
 
     def test_same_league_from_two_owners_views(self):
@@ -504,7 +510,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual(len(ctx.calls), n)                       # league-wide: model.shared, once a build
         self.assertEqual(_weeks(first), _weeks(second))
         first["players"]["qbA"]["weekly"][14] = -1.0              # a board can't change the shared values
-        self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], QB_ROS[14])
+        self.assertEqual(_collect(3, ctx=ctx)[0]["players"]["qbA"]["weekly"][14], D(QB_ROS[14], 14))
 
     def test_one_no_timeline_rule_for_mine_and_theirs_qbs_included(self):
         """The no-timeline rule is the measured return by status, game by game, when Out or
@@ -523,7 +529,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             self.assertEqual([w["qo" + x][k] for k in LATER], [5.0, 10.0, 15.0, 17.5])  # QB Out
             self.assertEqual([w["wr" + x][k] for k in LATER], [3.0, 6.0, 9.0, 10.5])    # WR Out
             self.assertEqual([w["wi" + x][k] for k in LATER], [0.0, 0.0, 0.0, 0.0])     # WR on a reserve list
-            self.assertEqual([w["rb" + x][k] for k in LATER], [14.0] * 4)     # healthy: all of it
+            self.assertEqual([w["rb" + x][k] for k in LATER], [D(14.0, k) for k in LATER])   # healthy: delivered
             self.assertEqual(w["wr" + x][WK], 0.0)                            # this week: ruled out
         # trades.py has no rule of its own: breaking the shared one changes both sides alike.
         with mock.patch.object(WV, "absent_share", lambda status, j=1: 1.0):
@@ -548,14 +554,16 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         with mock.patch.object(WV, "returns_context", lambda *_: None):
             u = T.collect(_inp(sps, 11), RosCtx(ros, now, pre=pre, locked={"NYJ"}), [], board={}, trade_inputs={})
         self.assertAlmostEqual(u["players"]["rbB"]["weekly"][WK], 14.0 * 0.9)
-        self.assertEqual(u["players"]["rbB"]["weekly"][15], 14.0)
+        self.assertEqual(u["players"]["rbB"]["weekly"][15], D(14.0, 15))
 
     def test_free_agent_qbs_set_replacement_by_rest_of_season(self):
         u, ctx = _collect()
         # f1 30 this week then 15s (avg 18), f3 on his bye then 17s (avg 17), f2 28 then 14s (avg 16.8):
         # the second best is f3. It was the second-best mean this week: 28, with f3 not counted.
-        self.assertEqual(u["repl"]["QB"], 17.0)
-        self.assertEqual(u["repl"]["WR"], 7.0)
+        # Delivered (Dec 2026): later weeks count 0.919, 0.896, 0.875, 0.854, so f1 16.63, f2 15.52 and
+        # f3 15.06 (four later weeks, none this week): the second best is f2.
+        self.assertEqual(u["repl"]["QB"], round((28.0 + sum(D(14.0, k) for k in LATER)) / 5, 2))
+        self.assertEqual(u["repl"]["WR"], round((7.0 + sum(D(7.0, k, "WR") for k in LATER)) / 5, 2))
         self.assertLessEqual({"f1", "f2", "f3"}, set(ctx.calls))
 
     def test_a_player_we_cannot_value_is_named_not_fatal(self):
@@ -566,7 +574,7 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
             u = T.collect(_inp(sps, 11, warn), ctx, [], board={}, trade_inputs={})
             other = T.collect(_inp(sps, 3, warn), ctx, [], board={}, trade_inputs={})
         self.assertEqual(u["players"]["rbB"]["weekly"], {})
-        self.assertEqual(u["players"]["rbA"]["weekly"][14], 14.0)
+        self.assertEqual(u["players"]["rbA"]["weekly"][14], D(14.0, 14))
         # The failure travels in the universe, on every board built on the same Ctx (the values
         # are league-wide and computed once): the other team's offers count him 0 as well.
         self.assertEqual(len(u["unvalued"]), 1)
@@ -665,6 +673,91 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         self.assertEqual({w: bid[w] for w in range(inp.week, 18)}, {w: hurt["weekly"][w] for w in range(inp.week, 18)})
         self.assertLess(hurt["weekly"][later[0]], 0.5 * raw[later[0]])       # not half of every week
         self.assertGreater(hurt["weekly"][later[-1]], 0.5 * raw[later[-1]])
+
+
+def sixth_keepers(skattle_sixths=2):
+    """no_sixth(), and both other teams have a keeper who costs a 6th."""
+    u = no_sixth()
+    u["rosters"][10]["picks"][6] = skattle_sixths
+    u["players"]["t_rb"].update(keep_round=6, keepable=True, par=30.0)
+    u["players"]["c_rb"].update(keep_round=6, keepable=True, par=40.0)
+    return u
+
+
+class KeeperCount(unittest.TestCase):
+    """Owner, 2 Dec 2026: other teams have keepers and won't trade the pick they need."""
+    def test_holder_who_needs_his_only_pick_ranks_last_and_is_marked(self):
+        b = build(sixth_keepers())
+        six = b["pick_hunt"]["rounds"]["6"]
+        self.assertEqual([t["name"] for t in six["teams"]], ["Skattle Ranch", "Contender"])
+        sk, co = six["teams"]
+        self.assertTrue(sk["spare"])                               # a keeper there, but two picks
+        self.assertEqual((sk["mark"], sk.get("needs_for")), ("spare", None))
+        self.assertEqual((co["needs_for"], co["mark"]), (["C RB"], "needs it for C RB"))
+        self.assertTrue(co["options"])
+        self.assertTrue(all("Contender needs it for C RB" in o["why"] for o in co["options"]))
+        self.assertGreater(co["options"][0]["my_gain"], 0)
+        self.assertIn("to Skattle Ranch", six["head"])
+        q = b["reacquire"][0]
+        self.assertTrue(q["worth"] and q["available"])
+        self.assertEqual(q["holders_text"], "Skattle Ranch holds two")
+        self.assertEqual({o["partner"]["name"] for o in b["ideas"] if o.get("acquire_pick") == 6}, {"Skattle Ranch"})
+        self.assertEqual({o["partner"] for o in q["offers"]}, {"Skattle Ranch"})
+
+    def test_no_keeper_in_the_round_is_spare(self):
+        six = build(no_sixth())["pick_hunt"]["rounds"]["6"]
+        self.assertEqual({t["name"]: t["mark"] for t in six["teams"]}, {"Skattle Ranch": "spare", "Contender": "spare"})
+        self.assertTrue(all(t.get("spare") and not t.get("needs_for") for t in six["teams"]))
+
+    def test_every_holder_needs_it(self):
+        b = build(sixth_keepers(skattle_sixths=1))
+        six = b["pick_hunt"]["rounds"]["6"]
+        self.assertTrue(all(t["mark"].startswith("needs it for ") for t in six["teams"]))
+        self.assertTrue(six["head"].startswith("No team can spare a 2027 6th"))
+        q = b["reacquire"][0]
+        self.assertTrue(q["worth"])
+        self.assertFalse(q["available"])
+        self.assertTrue(q["text"].startswith("No team can spare a 2027 6th to keep My RB1"))
+        self.assertFalse([o for o in b["ideas"] if o.get("acquire_pick") == 6])
+        k = next(x for x in b["my_keepers"] if x["id"] == "m_rb1")
+        self.assertIn("no team can spare one", k["why"])
+        self.assertFalse(k["reacquire"]["worth"])
+
+    def test_sellers_and_the_off_season_offer(self):
+        u = universe()
+        u["players"]["c_rb"].update(keep_round=3, keepable=True, par=50.0)     # +30 over a 3rd
+        u["players"]["c_wr"].update(keep_round=4, keepable=True, par=40.0)     # +25
+        u["players"]["c_te"].update(keep_round=9, keepable=True, par=25.0)     # +18.3: the third, surplus
+        m = build(u)["keeper_market"]
+        self.assertEqual(m["basis"], T.KEEPER_BASIS)
+        self.assertIn("FAAB 0", m["basis"])
+        self.assertEqual([(s["team"], s["count"], [p["id"] for p in s["players"]]) for s in m["sellers"]],
+                         [("Contender", 3, ["c_te"])])
+        p = m["sellers"][0]["players"][0]
+        self.assertEqual((p["round"], p["value"]), (9, 18.3))
+        o = p["offer"]                              # he'd replace My RB2 (+11.4) in my best two: +6.9 before the price
+        self.assertTrue(o["give"] and all(x["kind"] == "pick" for x in o["give"]))
+        self.assertGreater(o["my_gain"], 0)
+        self.assertGreaterEqual(o["their_gain"], 0)
+        self.assertEqual(T.favours(o["my_gain"], o["their_gain"]), "even")
+        paid = sum(60.0 / x["round"] for x in o["give"])
+        self.assertAlmostEqual(o["my_gain"], 6.9 - paid, places=0)             # next-season terms only
+        self.assertAlmostEqual(o["their_gain"], paid, places=0)                # he was worth 0 to them: beyond their two
+        # The cheapest pick isn't always a fair offer: then a dearer one is asked.
+        u["players"]["c_te"]["par"] = 60.0                # now their best; C WR (+25 over a 4th) is the surplus
+        p = build(u)["keeper_market"]["sellers"][0]["players"][0]
+        o = p["offer"]                                    # +13.6 over My RB2: my 13th (4.6) would leave me +9.0 to their +4.6
+        self.assertEqual(p["id"], "c_wr")
+        self.assertEqual(T.favours(o["my_gain"], o["their_gain"]), "even")
+        self.assertEqual([x["round"] for x in o["give"]], [11])                # 5.5: +8.1 to +5.4, inside the even band
+        u["players"]["c_te"]["par"] = 25.0
+        # A surplus player who gains me less than the cheapest pick costs gets no offer.
+        u["players"]["c_te"]["par"] = 15.0                                     # +8.3 < My RB2's +11.4
+        p = build(u)["keeper_market"]["sellers"][0]["players"][0]
+        self.assertIsNone(p["offer"])
+        self.assertEqual(p["offer_note"], "not worth a pick to you")
+        self.assertEqual(build()["keeper_market"]["sellers"], [])              # nobody has three
+
 
 if __name__ == "__main__":
     unittest.main()
