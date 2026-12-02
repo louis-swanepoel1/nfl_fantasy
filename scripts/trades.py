@@ -1498,7 +1498,7 @@ def keeper_market(L: League, me: int) -> dict:
                             "my_gain": round(mg, 1), "their_gain": round(tg, 1)}
             p["offer"] = best
             p["offer_note"] = (None if best else "no fair pick offer" if wanted else
-                               "wouldn't beat your best two")
+                               "not worth a pick to you")
     return {"basis": KEEPER_BASIS, "sellers": sellers}
 
 

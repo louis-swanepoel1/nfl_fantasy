@@ -743,11 +743,19 @@ class KeeperCount(unittest.TestCase):
         paid = sum(60.0 / x["round"] for x in o["give"])
         self.assertAlmostEqual(o["my_gain"], 6.9 - paid, places=0)             # next-season terms only
         self.assertAlmostEqual(o["their_gain"], paid, places=0)                # he was worth 0 to them: beyond their two
-        # A surplus player who wouldn't make my best two gets no offer.
+        # The cheapest pick isn't always a fair offer: then a dearer one is asked.
+        u["players"]["c_te"]["par"] = 60.0                # now their best; C WR (+25 over a 4th) is the surplus
+        p = build(u)["keeper_market"]["sellers"][0]["players"][0]
+        o = p["offer"]                                    # +13.6 over My RB2: my 13th (4.6) would leave me +9.0 to their +4.6
+        self.assertEqual(p["id"], "c_wr")
+        self.assertEqual(T.favours(o["my_gain"], o["their_gain"]), "even")
+        self.assertEqual([x["round"] for x in o["give"]], [11])                # 5.5: +8.1 to +5.4, inside the even band
+        u["players"]["c_te"]["par"] = 25.0
+        # A surplus player who gains me less than the cheapest pick costs gets no offer.
         u["players"]["c_te"]["par"] = 15.0                                     # +8.3 < My RB2's +11.4
         p = build(u)["keeper_market"]["sellers"][0]["players"][0]
         self.assertIsNone(p["offer"])
-        self.assertEqual(p["offer_note"], "wouldn't beat your best two")
+        self.assertEqual(p["offer_note"], "not worth a pick to you")
         self.assertEqual(build()["keeper_market"]["sellers"], [])              # nobody has three
 
 

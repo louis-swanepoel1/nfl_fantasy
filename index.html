@@ -256,7 +256,8 @@ details.row[open] > summary { background: var(--surface-2); }
 .pts b { display: block; font-size: var(--fs-pts); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; }
 .pts b.done { color: var(--good); }
 .pts b.pos-g, b.ph-mark.pos-g { color: var(--good); } .pts b.neg, b.ph-mark.neg { color: var(--bad); }
-table.kteams td.num, table.kteams th:last-child { width: 4.5em; text-align: right; }
+table.league.kteams th:first-child { width: auto; } table.league.kteams td.lt { overflow-wrap: break-word; }
+table.kteams td.num, table.kteams th:last-child { width: 5.5em; text-align: right; }
 .pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; margin-top: 2px; }
 .chev { display: inline-flex; align-items: center; }
 .rowbody { padding: var(--s2) var(--s4) var(--s4); background: var(--surface-2); }
@@ -1783,15 +1784,15 @@ function keepersCard(K) {
   const league = (K.league || []).map(t => `<tr class="kt"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
       <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}`).join(" · ") || "keeps nobody"}</div>
       ${spareNote(t) ? `<div class="meta">${esc(spareNote(t))}</div>` : ""}</td><td class="num"><b>${isNum(t.count) ? t.count : (t.best || []).length}</b></td></tr>`).join("");
-  const offer = p => p.offer ? ` · for your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")} (you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)})` : p.offer_note ? ` · ${esc(p.offer_note)}` : "";
+  const offer = p => p.offer ? ` · for your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")} (you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)})` : "";
   const sellers = (K.surplus || []).filter(t => !t.me);
   const surplus = sellers.map(t => `<div class="meta" style="padding:4px 0"><b>${esc(t.team)}</b>: ${(t.players || []).map(p =>
       `${esc(p.name)} rd ${esc(p.round)} (${sg(p.value)})${offer(p)}`).join("; ")}</div>`).join("");
   note("Keepers", `Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   return `<section class="card" id="keepers"><div class="ch"><h2>Keepers for ${esc(K.season)}</h2><span class="meta">${picks.length ? picks.length + " of " + (K.keep || 2) : "none"}</span></div>
       <div class="flag ${picks.length ? "good" : "info"}" style="margin:0 0 6px"><b>${esc(verdict)}</b></div>
-      ${why}${league ? `<h3>Every team's keepers</h3><table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Worth keeping" : "Kept"}</th></tr>${league}</table>` : ""}
-      ${surplus ? `<details class="plain" id="keeper-sellers"><summary>Teams with keepers to spare (${sellers.length})</summary>${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")}</p></details>` : ""}
+      ${why}${league ? `<h3>Every team's keepers</h3><table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Keepable" : "Kept"}</th></tr>${league}</table>` : ""}
+      ${surplus ? `<details class="plain" id="keeper-sellers"><summary>Teams with keepers to spare (${sellers.length})</summary>${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")} A pick is named only where a fair offer gains you something.</p></details>` : ""}
       ${young ? `<h3>Prospects</h3>${young}` : ""}
       <details class="plain"><summary>All your players</summary>
       <table class="mini league keep"><tr><th>Player</th><th>Pts/g</th><th>Proj</th><th>Value</th></tr>${rows}</table></details>
