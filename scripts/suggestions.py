@@ -38,7 +38,8 @@ MAX_ITEMS = 3
 MAX_WORDS = 12
 CLOSE = 0.9                      # a bench player within 10% of the starter he'd replace (the page's close call)
 SKILL = ("RB", "WR", "TE")
-SUFFIX = {"Jr.", "Jr", "Sr.", "II", "III", "IV", "V"}
+SUFFIX = {"Jr.", "Jr", "Sr.", "Sr", "II", "III", "IV", "V"}
+WHY_MAX = 140                    # a late-swap why keeps the card's cap (model.SAY_MAX), two sentences at most
 SAST = ZoneInfo("Africa/Johannesburg")
 
 
@@ -49,6 +50,46 @@ def short(name: str | None) -> str:
     """Last name ("Travis Etienne Jr." -> "Etienne"; "Tampa Bay Buccaneers" -> "Buccaneers")."""
     parts = [p for p in str(name or "?").split() if p not in SUFFIX]
     return parts[-1] if parts else str(name or "?")
+
+
+def short_names(names):
+    """Short names for the words about one roster or one team: nm = short_names(names); nm(name) is
+    the last name, or the first and last name when two of these players share it. "Auto-sub Washington
+    for Washington" (review, 2 Dec 2026) is "Auto-sub Malik Washington for Parker Washington". The
+    longer form drops full stops ("AJ Brown"), so a name never reads as the end of a sentence. The one
+    place for it: the rule-5 card (model._auto_subs, _late_swaps), its suggestion and the QB-change
+    rows (qb_changes.rows) all call this."""
+    def full(name):
+        return " ".join(p.replace(".", "") for p in str(name).split() if p not in SUFFIX)
+    shared: dict[str, int] = {}
+    for n in {full(n) for n in names if n}:
+        shared[short(n)] = shared.get(short(n), 0) + 1
+    return lambda name: full(name) if name and shared.get(short(name), 0) > 1 else short(name)
+
+
+def _capped(*sentences: str) -> str:
+    """Sentences joined within WHY_MAX characters: the last one gives up its "; " clauses from the
+    end, then goes; a hard cut only when one clause alone is too long."""
+    s = [x.strip().rstrip(".") for x in sentences if x and x.strip()]
+    head, parts = s[:-1], s[-1].split("; ") if s else []
+    while True:
+        text = ". ".join(head + (["; ".join(parts)] if parts else [])) + "."
+        if len(text) <= WHY_MAX or not parts or (len(parts) == 1 and not head):
+            break
+        parts.pop()
+    return text if len(text) <= WHY_MAX else text[:WHY_MAX - 1].rstrip() + "."
+
+
+def _listed(odd: str, base: str) -> str:
+    """The why for a starter whose listing the status table doesn't know: the listing as written and
+    "check news" with the plan, still two sentences within WHY_MAX (review, 2 Dec 2026: it was a
+    third sentence, 150 characters). A one-sentence plan follows the listing; with a two-sentence
+    plan the listing joins the first, and the last numbers give way."""
+    odd = odd[:24].rstrip()
+    first, _, rest = base.strip().partition(". ")
+    if rest:
+        return _capped(f"{first} (listed '{odd}': check news)", rest)
+    return _capped(f"Listed '{odd}', not a status we know: check news", first)
 
 
 def poss(name: str) -> str:
@@ -292,6 +333,7 @@ def week_lineup(b: dict) -> list[dict]:
 
 def week_late_swap(b: dict) -> list[dict]:
     out = []
+    nm = short_names(p.get("name") for p in b.get("players") or [])   # two Washingtons: say which
     P = {p.get("id"): p for p in b.get("players") or []}
     for s in b.get("late_swap") or []:
         if not s.get("in_suggested_lineup", True):
@@ -306,24 +348,28 @@ def week_late_swap(b: dict) -> list[dict]:
         if s.get("locked_in"):   # his sub has kicked off: the pair is locked, nothing left to set
             continue
         if s.get("kind") == "auto_sub" and sub.get("name"):
-            # Sleeper's AutoSubs: his sub comes in by himself if he's inactive (scripts/model._auto_subs).
-            out.append(item(f"Set an auto-sub for {short(s.get('name'))}: {short(sub['name'])}",
+            # Sleeper's AutoSubs (scripts/model._auto_subs). The action, then the card's own two
+            # sentences: seasoned managers, no explaining how it works (owner, 1 Dec 2026).
+            out.append(item(f"Auto-sub {nm(sub['name'])} for {nm(s.get('name'))}",
                             s.get("text") or "", 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):
         # he is not called Questionable, and the why gives the listing as written.
         st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
         odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
-        who = f"{short(s.get('name'))} in doubt" if odd else f"Questionable {short(s.get('name'))}"
-        listed = f"Listed '{odd.strip()}', not a status we know: check news. " if odd else ""
+        who = f"{nm(s.get('name'))} in doubt" if odd else f"Questionable {nm(s.get('name'))}"
         if bk.get("name"):
-            text = f"{who}: {short(bk['name'])} is your late swap"
-            why = (f"{listed}{short(s.get('name'))} kicks off {s.get('kickoff_sast') or sast(s.get('kickoff_utc')) or '?'} SAST "
-                   f"({s.get('hours_after_first_lock', '?')}h after the first lock); inactives ~{s.get('inactives_sast') or '?'}, "
-                   f"then {short(bk['name'])} ({bk.get('kickoff_sast') or '?'}) can take his {bk.get('slot') or 'slot'}")
+            text = f"{who}: {nm(bk['name'])} is your late swap"
+            # One line: his kickoff, then the swap, as day and time ("Sun 06 Dec 20:00" -> "Sun 20:00").
+            # No inactives time (90 minutes before kickoff, as ever); the numbers are on the card.
+            day = lambda t: (lambda x: f"{x[0]} {x[3]}" if len(x) == 4 else str(t or "?"))(str(t or "").split())  # noqa: E731
+            why = _capped(f"{nm(s.get('name'))} kicks off {day(s.get('kickoff_sast') or sast(s.get('kickoff_utc')))} SAST; "
+                          f"if he sits, {nm(bk['name'])} ({day(bk.get('kickoff_sast'))}) at {bk.get('slot') or 'his slot'}")
         else:
             text = f"{who}: no later backup on your bench"
-            why = listed + (s.get("text") or "Decide before the first lock")
+            why = s.get("text") or "Decide before the first lock"
+        if odd:   # the cap holds here too (review, 2 Dec 2026: 150 characters and three sentences)
+            why = _listed(odd.strip(), why)
         out.append(item(text, why, 1, "late_swap", [s.get("player_id"), bk.get("player_id")]))
     return out
 
