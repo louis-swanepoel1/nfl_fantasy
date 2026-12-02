@@ -1904,6 +1904,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             reserved.add(plan["option"]["b"]["id"])
             holder[plan["option"]["b"]["id"]] = q["name"]
     unlocked_kos = [p["_ko"] for p in players if p["_ko"] and not p.get("locked")]
+    nm = _names(players)
     out = []
     for q in players:
         plan = plans.get(q["id"])
@@ -1924,44 +1925,47 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 "kickoff_sast": b["kickoff_sast"], "weekday_et": b["weekday_et"],
                 "game_id": b["game_id"], "cost_pts": max(cost, 0.0),
             }
+            qs, bs = nm(q["name"]), nm(b["name"])
+            swap = f"swap in {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])})"
             # A backup who'd otherwise start is benched to hold him; say so plainly.
-            hold = (f"Benching {b['name']} to hold him as the backup" if b["id"] in plan["was_started"]
-                    else f"Keeping {b['name']} on the bench as the backup")
-            entry["text"] = (
-                ("" if is_starter else f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest starter). If you start him: ")
-                + f"Start {q['name']} at {sl}. If he's inactive (list out ~{entry['inactives_sast']} SAST), "
-                f"swap in {b['name']} ({b['weekday_et']} game, {b['kickoff_sast']} SAST)."
-                + (f" {hold} costs about {cost:.1f} projected points." if cost > 0.05 else ""))
+            hold = ((f"benching {bs} costs {cost:.1f}" if b["id"] in plan["was_started"] else
+                     f"that lineup costs {cost:.1f}") if cost > 0.05 else None)
+            if is_starter:
+                entry["text"] = _say(f"Start {qs} at {sl}", f"if he sits, {swap}", hold, _odds(q, nm))
+            else:
+                call = f"Close call: {qs} {q_val:.1f} if active"
+                entry["text"] = _say([f"{call} vs {weakest:.1f} for your weakest starter", call],
+                                     f"if started at {sl}, {swap} if he sits", extra=hold)
         else:
             # Later players who are already held as another plan's backup.
             held = [p for p in players if p["id"] != q["id"] and p["id"] in holder and p["_ko"]
                     and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
             hold = plan.get("starter_hold")
+            qs = nm(q["name"])
+            lead, why = "no later bench cover", None
             if held:
-                names = ", ".join(p["name"] for p in held)
-                for_whom = ", ".join(dict.fromkeys(holder[p["id"]] for p in held))
-                lead = (f"No free player kicks off after {q['name']}: {names} "
-                        f"{'is' if len(held) == 1 else 'are'} held as the backup for {for_whom}. ")
+                names = ", ".join(nm(p["name"]) for p in held)
+                for_whom = ", ".join(dict.fromkeys(nm(holder[p["id"]]) for p in held))
+                lead = "no late swap left"
+                why = _Named(f"{names} cover{'s' if len(held) == 1 else ''} {for_whom}")
             elif hold:
                 # The only later cover already starts: say so, and what holding him out would cost.
                 hb, hcost = hold["b"], max(hold["cost"], 0.0)
                 entry["later_starter"] = {"player_id": hb["id"], "name": hb["name"], "cost_pts": hcost}
-                lead = (f"No bench player kicks off after {q['name']}. {hb['name']} plays later but already "
-                        f"starts: benching him to hold as the backup would cost about {hcost:.1f} projected "
-                        f"points, so he stays in. ")
-            else:
-                lead = f"No bench player kicks off after {q['name']}. "
+                why = f"holding {nm(hb['name'])} out costs {hcost:.1f}"
             # The deadline is the next lock that hasn't passed: after it, an earlier bench
             # player can no longer come in for him.
             deadline = min(unlocked_kos, default=q["_ko"])
             if is_starter:
-                entry["text"] = (lead + f"If he's ruled out, his slot locks empty: decide before "
-                                 f"{sast(deadline)} SAST or pick up a later free agent.")
+                # The decision first (review, 2 Dec 2026: "Decide by" did not say what): start him
+                # or an earlier bench player, by the next lock.
+                act = f"Start or sit {qs} by {_when(deadline)}"
+                entry["text"] = _say([f"{act}: {lead}", act], _odds(q, nm), why)
             else:
                 # A close call on the bench has no slot to lock: keep the close-call lead-in, and
                 # say what starting him would risk (integration review, 1 Dec 2026).
-                entry["text"] = (f"Close call on the bench ({q_val} if he plays vs {weakest} for the weakest "
-                                 f"starter). " + lead + "If you start him and he's ruled out, that slot locks empty.")
+                entry["text"] = _say(f"Close call: {qs} {q_val:.1f} if active vs {weakest:.1f} for your weakest starter",
+                                     f"{lead} if you start him", why)
         out.append(entry)
     return out, lineup
 
@@ -1990,10 +1994,58 @@ def sub_must_not_play_first(settings: dict | None) -> bool:
     return bool(num((settings or {}).get("sub_start_time_eligibility"), 0))
 
 
-def _last(name: str | None) -> str:
-    """Last name for the second mention ("Travis Etienne Jr." -> "Etienne")."""
-    parts = [x for x in str(name or "?").split() if x not in ("Jr.", "Jr", "Sr.", "II", "III", "IV", "V")]
-    return parts[-1] if parts else str(name or "?")
+def _names(players: list[dict]):
+    """Short names for one roster's words: the last name ("Travis Etienne Jr." -> "Etienne"), or the
+    first and last when two players on the roster share it (suggestions.short_names, the one place)."""
+    from suggestions import short_names
+    return short_names(p.get("name") for p in players)
+
+
+# Rule 5's words are for seasoned fantasy managers (owner, 1 Dec 2026: "Concise with maybe some data
+# to back it up, not a article"): the decision in one sentence, then the numbers behind it. Never
+# how auto-subs, late swap or Sleeper work.
+SAY_MAX = 140      # characters; and at most two sentences (tests/test_auto_sub.py holds every variant to it)
+
+
+class _Named(str):
+    """A clause that opens with a player's name: _say leaves its first letter alone."""
+
+
+def _when(dt: datetime) -> str:
+    """A kickoff or deadline as day and time in SAST ("Sun 20:00")."""
+    t = sast(dt)
+    return f"{t[:3]} {t[-5:]}"
+
+
+def _odds(q: dict, nm=None, named: bool = True) -> str:
+    """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 if active" (nm: the roster's
+    short names, _names)."""
+    pp, val = q.get("p_play"), q.get("healthy_pts") or q.get("exp_pts") or 0
+    bits = [f"{round(100 * pp)}% to play"] if pp is not None and 0.005 <= pp < 0.995 else []
+    bits += [f"{val:.1f} if active"] if val else []
+    text = ", ".join(bits) or f"listed {q['injury']['status']}"
+    return _Named(f"{(nm or _names([q]))(q['name'])} {text}") if named else text
+
+
+def _say(lead, *data, extra: str | None = None) -> str:
+    """One decision sentence, then one sentence of numbers ("; " between them), within SAY_MAX
+    characters. `lead` may list shorter forms: with long names the longer lead gives way first,
+    then the last numbers. `extra` is one more number, added only when everything else fits."""
+    leads = [lead] if isinstance(lead, str) else list(lead)
+    data = [d for d in data if d]
+    for n in range(len(data), -1, -1):
+        rest = "; ".join(data[:n])
+        if rest and not isinstance(data[0], _Named):
+            rest = rest[0].upper() + rest[1:]
+        for i, ld in enumerate(leads):
+            text = f"{ld}. {rest}." if rest else f"{ld}."
+            if len(text) <= SAY_MAX:
+                if extra and i == 0 and n == len(data):          # nothing was given up: room for one more?
+                    more = f"{text[:-1]}; {extra}." if rest else f"{text} {extra[0].upper()}{extra[1:]}."
+                    if len(more) <= SAY_MAX:
+                        return more
+                return text
+    return leads[-1][:SAY_MAX - 1].rstrip() + "."
 
 
 def _sub_pool(players, lineup_ids, used, exclude):
@@ -2136,41 +2188,50 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     # (each auto-subbed or locked-in starter keeps his slot, each sub stays on the bench and backs
     # nobody else).
     keep = set(subs) | set(locked_in)
+    started0 = {pid for _, pid in lineup if pid}      # for the words only: a backup benched to be held
     rest, lineup = _late_swaps(players, slots, lineup, starters, first_lock,
                                fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in keep}},
                                exclude=set(exclude) | used, skip=keep)
     n_used = len(subs) + len(locked_in)
-    named = ", ".join(q["name"] for q in cands if q["id"] in keep)
+    nm = _names(players)
+    named = ", ".join(nm(q["name"]) for q in cands if q["id"] in keep)
     for e in rest:
         e["kind"] = "late_swap"
         e["auto_subs_allowed"], e["auto_subs_used"] = allowed, n_used
-        qn = _last(e["name"])
-        if e["in_suggested_lineup"] and not e["backup"]:
+        qn = nm(e["name"])
+        q, bk = by_id[e["player_id"]], e["backup"]
+        if e["in_suggested_lineup"] and not bk:
             # No bench player can cover him at all. Say that plainly: never the manual "X plays later
             # but already starts" or "decide before the next lock" text (owner, 1 Dec 2026: "No. Just no.").
-            q = by_id[e["player_id"]]
             e["later_starter"] = None
-            e["text"] = (f"Nobody on your bench can take his place. If {qn} is ruled out, his slot stays empty "
-                         + (f"unless you pick up a free agent who plays later and swap him in yourself."
-                            if e["player_id"] in full or len(subs) >= room else
-                            f"unless you pick up a free agent who fits it and set him as {qn}'s auto-sub "
-                            f"before {sast(q['_ko'])} SAST."))
         if not e["in_suggested_lineup"]:   # a close call on the bench (a manual swap may have benched him)
             continue
+        if bk and e["player_id"] not in full and e["player_id"] not in none:
+            continue   # he came into the lineup through a manual swap (never weighed for an auto-sub): its words stand
+        # The action first, then his numbers, then why he has no auto-sub (review, 2 Dec 2026: the
+        # finding led and the action came last, the first thing a long name dropped).
+        why = None
         if e["player_id"] in full:
             e["auto_sub"] = "none_left"
-            e["text"] = (f"Your {allowed} auto-sub{'s are' if allowed != 1 else ' is'} used on {named}, "
-                         f"so plan a late swap for {qn}. " + e["text"])
+            why = f"auto-subs used on {named}"
         elif e["player_id"] in none:
             e["auto_sub"] = "none_eligible"
             held = none[e["player_id"]]
             if held:   # one sub can cover only one starter
-                e["text"] = ("No bench player is left to be " + qn + "'s auto-sub: "
-                             + "; ".join(f"{b['name']} is {holder[b['id']]}'s" for b in held) + ". " + e["text"])
-            else:
-                why = " and kicks off no earlier than him" if not_first else ""
-                e["text"] = (f"No bench player can be {qn}'s auto-sub (nobody who fits his slot{why} "
-                             f"is expected to play). " + e["text"])
+                why = _Named(", ".join(f"{nm(b['name'])} covers {nm(holder[b['id']])}" for b in held))
+        late = " without playing first" if not_first else ""     # the league's game-time rule
+        if bk:
+            b = by_id[bk["player_id"]]
+            bs = nm(b["name"])
+            cost = ((f"benching {bs} costs" if e["apply"] and b["id"] in started0 else "that lineup costs")
+                    + f" {bk['cost_pts']:.1f}") if bk["cost_pts"] > 0.05 else None
+            e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
+                             _odds(q, nm), why or f"no auto-sub fits{late}", extra=cost)
+        elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
+            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"no bench sub fits{late}")
+        else:
+            e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", _odds(q, nm),
+                             why or f"no bench sub fits{late}")
 
     def base(q):
         return {
@@ -2196,20 +2257,15 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         deadline = min(ends)   # the pair locks at the earlier kickoff; a move, at the partner's too
         doubt = not sound(b)
         bpts = round(b["exp_pts"] or 0, 1)
-        qs, bs = _last(q["name"]), _last(b["name"])
+        qs, bs = nm(q["name"]), nm(b["name"])
+        # One action (the sub, his number, the deadline: the pair's earlier kickoff), then the data.
+        sub = f"{bs} ({bpts:.1f}" + (f", {b['injury']['status']}" if doubt else "") + f"), set by {_when(deadline)}"
         if s["from"]:
-            lead = (f"Move {q['name']} to {s['slot']}" + (f" (swap with {r['name']})" if r is not None else "")
-                    + f" and set {b['name']} ({bpts:.1f}) as his auto-sub.")
+            lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub}"] if r is not None
+                    else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub}"]
         else:
-            lead = f"Set {b['name']} ({bpts:.1f}) as {q['name']}'s auto-sub."
-        text = (lead + f" If {qs} is inactive, Sleeper puts {bs} in for you."
-                + (f" {bs} is in doubt himself ({b['injury']['status']}): nobody sounder fits, "
-                   f"so check news on both." if doubt else "")
-                + f" Set it in the Sleeper mobile app before {sast(deadline)} SAST."
-                # The sub plays first: the pair locks at his kickoff, before the starter's inactives.
-                + (f" {bs} plays first, so the pair locks at his kickoff, before {qs}'s inactives are out "
-                   f"(~{sast(q['_ko'] - INACTIVES_BEFORE)} SAST); if {qs} sits, {bs}'s points count."
-                   if b["_ko"] < q["_ko"] else ""))
+            lead = f"Auto-sub: {sub}"
+        text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm))
         auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
@@ -2219,10 +2275,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     left = room - len(subs)
     for qid, s in locked_in.items():
         q, b = s["q"], s["b"]
-        qs, bs = _last(q["name"]), _last(b["name"])
-        text = (f"If you set {b['name']} as {q['name']}'s auto-sub, the pair is locked in since {bs} kicked off "
-                f"({sast(b['_ko'])} SAST): leave {qs} where he is. If {qs} is inactive "
-                f"(list out ~{sast(q['_ko'] - INACTIVES_BEFORE)} SAST), Sleeper puts {bs} in, with the points {bs} scored.")
+        qs, bs = nm(q["name"]), nm(b["name"])
+        other = "if not set, no bench sub is left"
         # If he didn't, a bench player still to play who fits his slot can still be set (if one is left).
         alt = [x for x in fits(q, slot_now.get(qid) or "", pool) if x["id"] not in used] if left > 0 else []
         if alt:
@@ -2230,10 +2284,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             used.add(x["id"])
             left -= 1
             dl = min(q["_ko"], x["_ko"])
-            text += (f" If you didn't set one, set {x['name']} ({round(x['exp_pts'] or 0, 1):.1f}) as his auto-sub "
-                     f"before {sast(dl)} SAST.")
-        else:
-            text += f" If you didn't set one, no bench player can still be his sub."
+            other = f"if not set, auto-sub {nm(x['name'])} ({round(x['exp_pts'] or 0, 1):.1f}) by {_when(dl)}"
+        text = _say(f"Locked if set: {bs} covers {qs}", other, _odds(q, nm))
         auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
                      "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
                      "text": text}

@@ -940,10 +940,22 @@ function renderWeek(b) {
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
   // A team whose game has kicked off since the build is played too (no stale advice).
-  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }))
+  // A change (the expected starter isn't last game's) reads "old → new" with who is out and his
+  // starts in the last six; a check (same starter, Sleeper lists another QB first) reads as its
+  // own line. The same man is never on both sides of the arrow: such a row is a check or nothing.
+  const qbKey = n => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+  const qbLast = n => String(n || "?").split(" ").filter(x => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)).pop() || "?";
+  const qbLine = c => {
+    const chg = (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
+    if (chg) return `${esc(c.old)} → <b>${esc(c.new)}</b>${c.note ? `<div class="meta">${esc(c.note)}</div>` : ""}`;
+    if (c.kind === "check news" && c.note) return esc(c.note);
+    return c.sleeper_qb1 && c.new && qbKey(c.sleeper_qb1) !== qbKey(c.new)
+      ? `Sleeper lists ${esc(qbLast(c.sleeper_qb1))} first; we expect ${esc(qbLast(c.new))}` : "";
+  };
+  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
-    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${esc(c.old || "?")} → <b>${esc(c.new || "?")}</b>
+    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
       ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
@@ -957,13 +969,16 @@ function renderWeek(b) {
   // A late swap is only useful while both he and his backup are still to play.
   // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
   // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
+  // The words (.say) are for seasoned managers: the decision, then the numbers, at most two
+  // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
+  // An auto-sub's line of kickoffs gives his sub's too: the deadline in the words is the earlier one.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
     && !(s.backup && s.backup.player_id && playedP(P[s.backup.player_id]))
     && !(s.sub && s.sub.player_id && !s.locked_in && playedP(P[s.sub.player_id] || { kickoff_utc: s.sub.kickoff_utc })));
   const autoN = ls.filter(s => s.kind === "auto_sub").length;
   const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>${s.kind === "auto_sub" && s.sub ? ` · auto-sub <b>${esc(s.sub.name)}</b>` : ""}
-      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${isNum(s.hours_after_first_lock) ? `, ${esc(s.hours_after_first_lock)}h after the first lock` : ""}</div>
-      <div>${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
+      <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>
+      <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
   const subMeta = autoN ? (() => { const e = ls.find(s => s.kind === "auto_sub");
     return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`

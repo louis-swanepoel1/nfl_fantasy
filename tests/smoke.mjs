@@ -293,6 +293,31 @@ try {
         const e = autoSubs[0];
         if (!ct.includes(`${e.auto_subs_used} of ${e.auto_subs_allowed} used`)) fail.push(`${scheme}/week: the Auto-subs card lacks "${e.auto_subs_used} of ${e.auto_subs_allowed} used"`);
         if (/Late swap/.test(visible.join("|"))) fail.push(`${scheme}/week: auto-subs still titled "Late swap"`);      }
+      if (view === "week") {
+        // QB changes (owner, 1 Dec 2026: "showing a change from and to the same player? Fix it"): a line is
+        // a change ("old → new", two different men) or a check ("Sleeper lists X first; we expect Y").
+        const qbLines = await page.$$eval("#qb-changes .item", els => els.map(e => {
+          const c = e.cloneNode(true);
+          c.querySelectorAll(".meta").forEach(m => m.remove());
+          return c.textContent.replace(/\s+/g, " ").trim();
+        }));
+        const man = n => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+        for (const t of qbLines) {
+          const m = t.match(/^[^:]+:\s*(.+?)\s*→\s*(.+)$/);
+          if (m && man(m[1]) === man(m[2])) fail.push(`${scheme}/week: QB changes has the same man on both sides of the arrow: "${t}"`);
+          if (!m && !/: Sleeper lists .+ first.*; we expect /.test(t)) fail.push(`${scheme}/week: a QB-changes line is neither a change nor a check: "${t}"`);
+        }
+        // Auto-subs / Late swap (same day: "Concise with maybe some data to back it up, not a article"):
+        // each item's words are at most two sentences and 140 characters, and never explain Sleeper.
+        const says = await page.$$eval("#late-swap .item .say", els => els.map(e => e.textContent.trim()));
+        const itemsLS = await page.$$eval("#late-swap .item", els => els.length);
+        if (says.length !== itemsLS) fail.push(`${scheme}/week: ${itemsLS} Auto-subs / Late swap items but ${says.length} texts to check`);
+        for (const t of says) {
+          const n = (t.match(/[.!?](?=\s|$)/g) || []).length;
+          if (t.length > 140 || n > 2) fail.push(`${scheme}/week: an Auto-subs / Late swap item is over the cap (${t.length} characters, ${n} sentences): "${t}"`);
+          if (/Sleeper puts|mobile app|locks at his kickoff/i.test(t)) fail.push(`${scheme}/week: an Auto-subs / Late swap item explains how Sleeper works: "${t}"`);
+        }
+      }
       if (view === "week" && fw.length && !visible.some(x => x === `Week ${fw[0].week} lineup`)) fail.push(`${scheme}/week: no "Week ${fw[0].week} lineup" teaser`);
 
       if (view === "trades") {
