@@ -225,20 +225,47 @@ class Engine(unittest.TestCase):
         return e
 
     def test_fit_matches_own_model(self):
+        """The Engine's model is own_model.fit's, calibration included, in every CALIB_MODE."""
         train = [r for r in self.rows if r["season"] < 2026 or r["week"] < 8]
-        e = self.engine()
-        for names in (SMALL["RB"], ["vol", "recent", "depth1"], ["vol", "recent", "ecr_wk_l", "depth1", "tgt_slope"]):
-            need = [n for n in names if n in OM.NEEDS]
-            rows = [OM.clean_row(r) for r in train if all(r.get(n) is not None for n in need)]
-            want = OM.fit(rows, "RB", 2026, names)
-            got = e.fit("RB", names, 8)
-            self.assertEqual(want["n"], got["n"])
-            for k in ("mu", "sd", "beta"):
-                for a, b in zip(want[k], got[k]):
-                    self.assertAlmostEqual(a, b, places=8, msg=(names, k))
-            self.assertEqual(set(want["offsets"]), set(got["offsets"]))
-            for b in want["offsets"]:
-                self.assertAlmostEqual(want["offsets"][b], got["offsets"][b], places=8)
+        test = [OM.clean_row(r) for r in self.rows if r["season"] == 2026 and r["week"] == 8]
+        live = OM.CALIB_MODE
+        seen = {}
+        try:
+            for mode in OM.CALIB_MODES:
+                OM.CALIB_MODE = mode
+                e = self.engine()
+                for names in (SMALL["RB"], ["vol", "recent", "depth1"],
+                              ["vol", "recent", "ecr_wk_l", "depth1", "tgt_slope"]):
+                    need = [n for n in names if n in OM.NEEDS]
+                    rows = [OM.clean_row(r) for r in train if all(r.get(n) is not None for n in need)]
+                    want = OM.fit(rows, "RB", 2026, names)
+                    got = e.fit("RB", names, 8)
+                    self.assertEqual(want["n"], got["n"])
+                    for k in ("mu", "sd", "beta"):
+                        for a, b in zip(want[k], got[k]):
+                            self.assertAlmostEqual(a, b, places=8, msg=(mode, names, k))
+                    self.assertEqual(want["calib"]["mode"], mode)
+                    self.assertEqual(got["calib"]["mode"], mode, (mode, names))
+                    self.assertEqual(set(want["offsets"]), set(got["offsets"]), mode)
+                    for b in want["offsets"]:
+                        self.assertAlmostEqual(want["offsets"][b], got["offsets"][b], places=8)
+                    kw, kg = want["calib"].get("knots") or [], got["calib"].get("knots") or []
+                    self.assertEqual(len(kw), len(kg), (mode, names))
+                    for a, b in zip(kw, kg):
+                        self.assertAlmostEqual(a[0], b[0], places=8, msg=(mode, names))
+                        self.assertAlmostEqual(a[1], b[1], places=8, msg=(mode, names))
+                    self.assertTrue(want["offsets"] or kw, (mode, names))   # a real calibration
+                    for r in test:
+                        if all(r.get(n) is not None for n in need):
+                            self.assertAlmostEqual(OM.predict(want, r)[0], OM.predict(got, r)[0], places=8,
+                                                   msg=(mode, names))
+                seen[mode] = [OM.predict(e.fit("RB", SMALL["RB"], 8), r)[0] for r in test]
+                # the cache never serves another mode's fit
+                OM.CALIB_MODE = [x for x in OM.CALIB_MODES if x != mode][0]
+                self.assertEqual(e.fit("RB", SMALL["RB"], 8)["calib"]["mode"], OM.CALIB_MODE)
+        finally:
+            OM.CALIB_MODE = live
+        self.assertNotEqual(seen["step"], seen["interp"])   # the modes do differ on these rows
 
     def test_champion_predicts_as_own_models(self):
         train = [r for r in self.rows if r["season"] < 2026 or r["week"] < 8]
@@ -253,8 +280,12 @@ class Engine(unittest.TestCase):
         e = self.engine()
         base = e.fit("RB", SMALL["RB"], 8)
         self.assertNotEqual(base["beta"], e.fit("RB", SMALL["RB"], 8, ridge=2.0)["beta"])
-        self.assertEqual(e.fit("RB", SMALL["RB"], 8, calib=False)["offsets"], {})
-        self.assertTrue(base["offsets"])
+        off = e.fit("RB", SMALL["RB"], 8, calib=False)       # "no_median_offsets": no calibration at all
+        self.assertEqual(off["offsets"], {})
+        self.assertNotIn("calib", off)
+        self.assertEqual(OM.calib_offset(off, 12.0), 0.0)
+        self.assertTrue(base["offsets"] or base["calib"].get("knots"))
+        self.assertEqual(base["calib"]["mode"], OM.CALIB_MODE)
 
     def test_point_in_time(self):
         """A week's fit never reads that week or later: changing later points changes nothing."""

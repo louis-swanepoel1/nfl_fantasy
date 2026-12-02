@@ -153,7 +153,9 @@ def _edges(opts):
 def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opts=None):
     """opts (experiments only; None = own_model.fit exactly): calib_edges [..], calib_tier (a 0/1
     column: offsets per projection bin and tier), calib_back (seasons of offset rows, default 1),
-    calib_max (no offset at or above this projection), ridge_mult."""
+    calib_max (no offset at or above this projection), ridge_mult, calib_mode (own_model.CALIB_MODES;
+    default own_model.CALIB_MODE; the monotone modes use own_model.CALIB_EDGES, and calib_tier
+    keeps the step offsets)."""
     opts = opts or {}
     ridge = ridge * opts.get("ridge_mult", 1.0)
     idx = train & D.trainable & (D.pos == pos)
@@ -173,7 +175,12 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
     m = {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}, "opts": opts}
-    if calib and pos in OM.CALIB_POS:
+    mode = opts.get("calib_mode") or OM.CALIB_MODE
+    if calib and pos in OM.CALIB_POS and mode != "step" and not opts.get("calib_tier"):
+        k = idx & (D.season >= current - opts.get("calib_back", 1))
+        if k.any():   # own_model.calib_fit (the monotone modes): shared with the live fit
+            m["calib"] = OM.calib_fit(_ridge(cols, m, k).tolist(), D.actual[k].tolist(), mode)
+    elif calib and pos in OM.CALIB_POS:
         k = idx & (D.season >= current - opts.get("calib_back", 1))
         if k.any():
             v = _ridge(cols, m, k)
@@ -198,7 +205,13 @@ def _ridge(cols, m, idx):
 
 def predict_np(D, cols, m, idx, pos):
     v = _ridge(cols, m, idx)
-    if m["offsets"]:
+    if m.get("calib"):
+        cal = m["calib"]
+        off = np.array([OM.calib_value(cal, float(x)) for x in v]) - v
+        if (m.get("opts") or {}).get("calib_max") is not None:
+            off = np.where(v >= m["opts"]["calib_max"], 0.0, off)
+        v = np.where(off != 0, np.maximum(v + off, 0.0), v)
+    elif m["offsets"]:
         opts = m.get("opts") or {}
         b = np.searchsorted(_edges(opts), v, side="right")
         t = _tier(cols, opts, idx)

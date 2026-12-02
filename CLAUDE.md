@@ -73,6 +73,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.
+  - **The median shift never reverses** (owner, 2 Dec 2026: "Do the interp"; `own_model.CALIB_MODE = "interp"`, `reports/research_offsets.md`). The shift from mean to median is fitted by projection level and joined by straight lines between band centres, not flat steps, so a higher projection is never published lower. Reversals 2021–26: 7,464 → 85. Sound path: all positions +0.07% (z 1.93), TE +0.23% (z 2.0); no position, 2026 or targeted row worse than z −1. "Isotonic" is worse at QB, RB and WR.
   - Sums use the mean (`mean_pts`): team totals, win %, ranges, league odds.
   - League odds pick each team's best lineup on the raw chance of playing (an Out, Doubtful or reserve-list player counts half in later weeks there, unlike the return curve used everywhere else: `BACKLOG.md`, round B second wave). The learned share of ruled-out starters that managers still start (`lineup_dnp_factor`) applies only to lineups set in Sleeper before kickoff. A starter whose game has kicked off is locked: points so far plus the unplayed share of his range by the clock, nothing more if he's ruled out; points already scored count whether or not he has a projection.
 - **Value** = chance of playing × value if he plays.
@@ -153,6 +154,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 Tests are rolling origin, 2021–26: each week is predicted only from data before it. Rows are compared row by row on identical rows, with paired SEs clustered by team-game. The no-change control must score exactly 0.
 - **2-SE path:** pooled gain over 2 SE and ≥ 0.5% of the error, a win or tie in 4 of 6 seasons, and not worse on 2026.
 - **Sound-and-not-harmful path** (owner, 27 Nov): a change that models something real and measured is adopted when pooled, 2026 and targeted-rows z are all ≥ −1. "If our data makes sense but doesn't approve our rating, it should still be included."
+- **Small wins count** (owner, 2 Dec 2026: "0.23% is something and getting something like that every other day accumulates over time to the best model possible"). A measured gain under 0.5% is not a reason to drop a change. Until the small-win bar is tested (`BACKLOG.md` §3), such a change is adopted on the sound path when it models something real, and is re-checked after 4 graded weeks like every adopted change.
 - **Every evaluation also reports** (`scripts/own_views.py`):
   - **event subsets:** QB change, a teammate out, returners, a new team;
   - **a player-season view:** top and bottom 10% of residuals, and how fast we catch up.

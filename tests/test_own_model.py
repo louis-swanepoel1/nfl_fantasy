@@ -8,6 +8,7 @@ import copy
 import math
 import json
 import random
+import statistics
 import sys
 import tempfile
 import unittest
@@ -607,6 +608,19 @@ class Adoption(unittest.TestCase):
         self.assertEqual(v["path"], "sound")
         self.assertTrue(OM.adopt_verdict(level, None, sound="no subset")["adopt"])
 
+    def test_empty_reason_never_adopts_on_the_sound_path(self):
+        """The sound path needs a stated reason: None, "" or a blank string leaves only the 2-SE path,
+        however harmless the change (reports/research_offsets.md: verdicts had adopted with none)."""
+        level = {s: self.season(0.002, 0.01) for s in range(2021, 2027)}
+        sub = {"n": 300, "gain": 0.01, "se": 0.02, "z": 0.5}
+        for reason in (None, "", "   ", "\n"):
+            v = OM.adopt_verdict(level, sub, sound=reason)
+            self.assertFalse(v["adopt"], repr(reason))
+            self.assertIsNone(v["path"], repr(reason))
+            self.assertIn("no sound-path reason given", v["reasons"], repr(reason))
+            self.assertIsNone(v["sound"], repr(reason))
+        self.assertTrue(OM.adopt_verdict(level, sub, sound="a stated reason")["adopt"])
+
     def test_sound_path_refuses_harm_beyond_noise(self):
         sub = {"n": 300, "gain": 0.0, "se": 0.02, "z": 0.0}
         worse = {s: self.season(-0.012, 0.01) for s in range(2021, 2027)}  # pooled z about -2.9
@@ -685,9 +699,10 @@ class Median(unittest.TestCase):
             under = sum(r["actual"] < om.predict(r)[0] for r in k) / len(k)
             self.assertGreater(under, 0.35, pos)
             self.assertLess(under, 0.65, pos)
-            self.assertTrue(om.model(pos)["offsets"], pos)
+            self.assertTrue(om.model(pos)["calib"]["knots" if OM.CALIB_MODE != "step" else "offsets"], pos)
         self.assertNotIn("K", OM.CALIB_POS)
         self.assertEqual(om.model("K")["offsets"], {})
+        self.assertNotIn("calib", om.model("K"))
 
     def test_mean_value_removes_only_the_offset(self):
         rows = synth()
@@ -1161,11 +1176,169 @@ class BackupQBMean(unittest.TestCase):
         rows = synth()
         om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
         r = dict(next(r for r in rows if r["pos"] == "QB"), season=2025, week=8, qb_start=0.0, qb_own=1.7)
-        om.model("QB")["offsets"] = {b: -4.0 for b in range(10)}   # a large offset, as live QB bins have
+        om.model("QB")["calib"] = {"mode": "step"}               # a large offset, as live QB bins have
+        om.model("QB")["offsets"] = {b: -4.0 for b in range(10)}
         v, contrib = om.predict(r)
         self.assertEqual(v, 1.7)
         self.assertIn("calib", [c["factor"] for c in contrib])
         self.assertEqual(om.mean_value(r), 1.7)
+
+
+class Calibration(unittest.TestCase):
+    """The median calibration (code review OM-4, reports/research_offsets.md): the monotone modes never
+    put a lower ridge value above a higher one; the step mode is the old per-bin offset exactly."""
+
+    @staticmethod
+    def sample(seed, n):
+        rnd = random.Random(seed)
+        vals = [max(0.0, rnd.gauss(8, 5)) * rnd.choice((1, 1, 1, 0.3, 2)) for _ in range(n)]
+        # skewed, noisy actuals with bin-to-bin swings that make the step offsets jump around
+        acts = [max(0.0, v + rnd.choice((-3, 4, -2, 6)) * (int(v) % 3 - 1) + rnd.expovariate(0.2) - 4)
+                for v in vals]
+        return vals, acts
+
+    def test_monotone_modes_never_reverse_on_random_inputs(self):
+        for mode in ("interp", "isotonic"):
+            for seed in range(40):
+                vals, acts = self.sample(seed, random.Random(seed).randint(40, 900))
+                cal = OM.calib_fit(vals, acts, mode)
+                ks = cal["knots"]
+                self.assertTrue(all(b[0] > a[0] for a, b in zip(ks, ks[1:])), (mode, seed))
+                self.assertTrue(all(b[1] >= a[1] for a, b in zip(ks, ks[1:])), (mode, seed))
+                grid = sorted(random.Random(seed + 7).uniform(-1, 45) for _ in range(400)) + [0.0, 3.0, 9.0, 20.0]
+                grid.sort()
+                out = [max(OM.calib_value(cal, v), 0.0) for v in grid]
+                for v0, v1, a, b in zip(grid, grid[1:], out, out[1:]):
+                    self.assertGreaterEqual(b, a - 1e-9, f"{mode} seed {seed}: {v0:.3f}->{a:.3f}, {v1:.3f}->{b:.3f}")
+
+    def test_live_calibration_is_the_adopted_monotone_mode(self):
+        """reports/research_offsets.md: "interp" is adopted on the sound path (owner, 2 Dec 2026): the
+        median must not fall as the projection rises. The step offsets reverse; the live mode must not."""
+        self.assertEqual(OM.CALIB_MODE, "interp")
+
+    def test_fitted_monotone_modes_never_reverse(self):
+        """Every monotone mode, fitted by OwnModels: a higher ridge value is never published lower."""
+        rows = synth(seasons=(2023, 2024, 2025), seed=11)
+        saved = OM.CALIB_MODE
+        try:
+            for mode in OM.CALIB_MODES:
+                if mode == "step":
+                    continue
+                OM.CALIB_MODE = mode
+                om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 6], 2025)
+                for pos in OM.CALIB_POS:
+                    m = om.model(pos)
+                    grid = [i / 20 for i in range(0, 700)]
+                    out = [max(v + OM.calib_offset(m, v), 0.0) for v in grid]
+                    self.assertTrue(all(b >= a - 1e-9 for a, b in zip(out, out[1:])), (mode, pos))
+        finally:
+            OM.CALIB_MODE = saved
+
+    def test_pool_adjacent_violators(self):
+        """Medians 1, 5, 3, 7: the 5 and 3 blocks pool (median of their rows), the rest stay."""
+        blocks = [[[1.0], [1.0]], [[2.0, 2.1], [5.0, 5.0]], [[3.0, 3.1], [2.0, 3.0]], [[4.0], [7.0]]]
+        out = OM._pav_median(blocks)
+        self.assertEqual([statistics.median(b[1]) for b in out], [1.0, 4.0, 7.0])
+        ks = OM._knots(out)
+        self.assertEqual([k[1] for k in ks], [1.0, 4.0, 7.0])
+        # the random samples do produce falling bins before pooling (so the monotone test bites)
+        falls = 0
+        for seed in range(40):
+            vals, acts = self.sample(seed, random.Random(seed).randint(40, 900))
+            st = OM.calib_fit(vals, acts, "step")["offsets"]
+            ys = [(b, OM.CALIB_EDGES[b - 1] if b else 0.0) for b in sorted(st)]
+            falls += any(st[b1] - st[b0] < -(e1 - e0) for (b0, e0), (b1, e1) in zip(ys, ys[1:]))
+        self.assertGreater(falls, 0)
+
+    def test_step_mode_can_reverse(self):
+        """The reason for the monotone modes: a falling offset at a bin edge reverses two players."""
+        m = {"offsets": {3: 1.0, 4: -0.5}}   # bins 7-9 and 9-12
+        self.assertGreater(8.99 + OM.calib_offset(m, 8.99), 9.0 + OM.calib_offset(m, 9.0))
+
+    def test_step_mode_is_the_old_bin_offset(self):
+        vals, acts = self.sample(3, 600)
+        cal = OM.calib_fit(vals, acts, "step")
+        res = {}
+        for v, a in zip(vals, acts):
+            res.setdefault(OM.calib_bin(v), []).append(a - v)
+        self.assertEqual(cal["offsets"], {b: statistics.median(x) for b, x in res.items() if len(x) >= OM.CALIB_MIN})
+        for v in (0.5, 4.0, 8.99, 9.0, 30.0):
+            self.assertEqual(OM.calib_value(cal, v), v + cal["offsets"].get(OM.calib_bin(v), 0.0))
+
+    def test_isotonic_is_the_median_where_flat(self):
+        """Isotonic on data whose median actual is a constant c puts every knot at about c."""
+        rnd = random.Random(1)
+        vals = [rnd.uniform(0, 20) for _ in range(3000)]
+        acts = [10.0 + rnd.choice((-1, 1)) * rnd.expovariate(0.5) for _ in vals]
+        ks = OM.calib_fit(vals, acts, "isotonic")["knots"]
+        self.assertTrue(all(abs(y - 10.0) < 1.5 for _, y in ks))
+
+    def test_extrapolation_keeps_the_end_offsets(self):
+        cal = {"mode": "isotonic", "knots": [[2.0, 1.0], [10.0, 12.0]]}
+        self.assertAlmostEqual(OM.calib_value(cal, 30.0), 32.0)    # top: offset +2 held (slope 1)
+        self.assertAlmostEqual(OM.calib_value(cal, 0.5), -0.5)     # bottom: offset -1 held
+        self.assertAlmostEqual(OM.calib_value(cal, 6.0), 6.5)      # straight line between knots
+
+    def test_unknown_mode_and_too_few_rows(self):
+        with self.assertRaises(ValueError):
+            OM.calib_fit([1.0], [1.0], "bins")
+        self.assertEqual(OM.calib_fit([1.0] * 5, [2.0] * 5, "isotonic")["knots"], [])
+        self.assertEqual(OM.calib_value({"mode": "isotonic", "knots": []}, 4.0), 4.0)
+
+    def test_every_mode_through_the_model(self):
+        """fit + predict in each mode: ridge order kept by the monotone modes, the factor table adds up,
+        and mean_value removes exactly the calibration."""
+        rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        test = [r for r in rows if r["season"] == 2025 and r["week"] == 9 and r["played"]]
+        saved = OM.CALIB_MODE
+        try:
+            for mode in OM.CALIB_MODES:
+                OM.CALIB_MODE = mode
+                om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 9], 2025)
+                for pos in ("RB", "WR", "TE"):
+                    self.assertEqual(om.model(pos)["calib"]["mode"], mode)
+                    out = []
+                    for r in (r for r in test if r["pos"] == pos):
+                        v, contrib = om.predict(r)
+                        base = om.model_for(r)["beta"][0]
+                        if v > 0 and om.mean_value(r) > 0:     # no floor at 0 in play
+                            self.assertAlmostEqual(base + sum(c["points"] for c in contrib), v, places=1)
+                        self.assertAlmostEqual(om.mean_value(r), max(v - sum(c["points"] for c in contrib
+                                                                                 if c["factor"] == "calib"), 0.0))
+                        raw = om.mean_value(r)
+                        mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0)
+                        out.append((raw / mult, v / mult))
+                    if mode != "step":
+                        out.sort()
+                        self.assertTrue(all(b[1] >= a[1] - 1e-6 for a, b in zip(out, out[1:])), (mode, pos))
+        finally:
+            OM.CALIB_MODE = saved
+
+    @NEEDS_NUMPY
+    def test_numpy_twin_in_every_mode(self):
+        import matrix as M
+        M.use_numpy()
+        rows = synth(seasons=(2023, 2024, 2025), seed=4)
+        D = C.Data(rows)
+        cols = E.Cols(D)
+        s, w = 2025, 7
+        train = (D.season < s) | ((D.season == s) & (D.week < w))
+        saved = OM.CALIB_MODE
+        try:
+            for mode in OM.CALIB_MODES:
+                OM.CALIB_MODE = mode
+                om = OM.OwnModels([r for r, k in zip(rows, train) if k], s)
+                for pos in OM.CALIB_POS:
+                    m = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True)
+                    m2 = E.fit_np(D, cols, train, pos, s, OM.FEATURES[pos], OM.RIDGE[pos], True,
+                                  opts={"calib_mode": mode})
+                    test = D.trainable & (D.season == s) & (D.week == w) & (D.pos == pos)
+                    want = [om.predict(rows[i])[0] for i in np.where(test)[0]]
+                    for mm in (m, m2):
+                        np.testing.assert_allclose(E.predict_np(D, cols, mm, test, pos), want, rtol=1e-7, atol=1e-7,
+                                                   err_msg=f"{mode} {pos}")
+        finally:
+            OM.CALIB_MODE = saved
 
 
 if __name__ == "__main__":
