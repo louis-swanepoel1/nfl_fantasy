@@ -736,6 +736,10 @@ def waivers_kdef(b: dict) -> list[dict]:
     out = []
     for key, lab in (("defense", "DEF"), ("kicker", "K")):
         for a in (w.get(key) or {}).get("advice") or []:
+            # Never a stream with nobody to drop: a stream is suggested only with the drop the plan
+            # named for it (waivers.kdef_advice_from_plan), never a move that can't be made.
+            if a.get("kind") == "stream" and not a.get("drop"):
+                continue
             if a.get("kind") in ("stream", "pivot") and a.get("player_id") not in planned:
                 cand = next((c for c in (w.get(key) or {}).get(a["kind"] if a["kind"] == "stream" else "pivot") or []
                              if c.get("player_id") == a.get("player_id")), {})
