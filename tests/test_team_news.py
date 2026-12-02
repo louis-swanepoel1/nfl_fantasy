@@ -77,15 +77,28 @@ KICKOFFS = [
     datetime(2026, 12, 25, 21, 30, tzinfo=UTC),
     datetime(2026, 12, 26, 1, 15, tzinfo=UTC),
 ]
+# US daylight time (ET + 4h): the same weekly slots an hour earlier in UTC (2026 Weeks 2 and
+# 5, and Thursday night before daylight time ends on 7 Nov 2027).
+KICKOFFS_EDT = [
+    datetime(2026, 9, 18, 0, 15, tzinfo=UTC),    # Thursday night
+    datetime(2026, 9, 20, 17, 0, tzinfo=UTC),    # Sunday early
+    datetime(2026, 9, 20, 20, 5, tzinfo=UTC),    # Sunday late
+    datetime(2026, 9, 20, 20, 25, tzinfo=UTC),
+    datetime(2026, 9, 21, 0, 20, tzinfo=UTC),    # Sunday night
+    datetime(2026, 9, 22, 0, 15, tzinfo=UTC),    # Monday night
+    datetime(2026, 10, 4, 17, 0, tzinfo=UTC),
+    datetime(2026, 10, 9, 0, 15, tzinfo=UTC),
+    datetime(2027, 11, 5, 0, 15, tzinfo=UTC),
+]
 
 
 class TeamNewsCrons(unittest.TestCase):
     def test_every_kickoff_has_window_crons_after_inactives_in_time(self):
-        for k in KICKOFFS:
+        for k in KICKOFFS + KICKOFFS_EDT:
             lo = k - timedelta(minutes=ci_gate.INACTIVES_MIN - ci_gate.SLACK_MIN)
             hi = k - timedelta(minutes=ci_gate.LAST_START_MIN)
             ts = _times(lo, hi + timedelta(minutes=1), window_only=True)
-            self.assertGreaterEqual(len(ts), 3, f"kickoff {k}: window crons {ts}")
+            self.assertGreaterEqual(len(ts), ci_gate.MIN_WINDOW_CRONS, f"kickoff {k}: window crons {ts}")
             # ... and the gate would let the first of them build.
             self.assertTrue(ci_gate.decide([k], ts[0], [])[0], k)
 
@@ -101,6 +114,12 @@ class TeamNewsCrons(unittest.TestCase):
         self.assertEqual(len(week), 19)
         win = _times(datetime(2026, 11, 30, tzinfo=UTC), datetime(2026, 12, 7, tzinfo=UTC), window_only=True)
         # ~7 billed minutes a regular build, one ~8-minute build + 1-minute gate stops a window.
+        minutes = 7 * len(week) + 5 * 8 + (len(win) - 5)
+        self.assertLess(minutes * 4.35, 1300, (len(week), len(win)))
+        # A daylight-time week (Sep-Nov) runs both copies of each window.
+        week = _times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC), window_only=False)
+        self.assertEqual(len(week), 19)
+        win = _times(datetime(2026, 9, 14, tzinfo=UTC), datetime(2026, 9, 21, tzinfo=UTC), window_only=True)
         minutes = 7 * len(week) + 5 * 8 + (len(win) - 5)
         self.assertLess(minutes * 4.35, 1300, (len(week), len(win)))
 

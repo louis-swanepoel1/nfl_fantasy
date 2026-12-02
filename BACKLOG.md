@@ -22,7 +22,7 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 10 | Monotone median offsets | Calibration | M left | Medium | Build interrupted (`wf_5e4edaf1-c68-3`) |
 | 11 | Matchup odds: every team's doubtful starter is replaced by that team's best bench player when he sits (today only auto-sub pairs are); and a starter in doubt with no bench cover is counted as mostly replaced by someone as good as himself (§3 "Left by the auto-sub and hurt round") | Odds | M | Medium–high on calibration of team totals | Queued (review finding) |
 | 12 | Own-built indicators, second batch (§3, I5–I12) | Model research | M each | Low–medium each | Queued |
-| 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | Built, needs review (`wf_5e4edaf1-c68-2`) |
+| 13 | CI: numpy job, daylight-time crons, live tests off the deploy path (careful review: it changes the deploy workflow) | CI | S | No model gain; fewer skipped tests and missed builds | **Reviewed** 2 Dec (ok; integrated by its diff, the conflict in the test list resolved into `OFFLINE_TESTS`) |
 | 14 | Test gaps | Tests | S–M left | No model gain; protects rules | Build interrupted (`wf_5e4edaf1-c68-4`) |
 | 15 | Round B second wave and Phases 3–6 waves 2 and 3 (§0) | Tech debt | L | No model gain; removes duplicate rules | Queued |
 | 16 | Draft and rookie prospects | Off-season | L | n/a until the season ends | Owner: not now |
@@ -440,6 +440,12 @@ Left: Coming weeks counts any chance above 0.5% as a full body (a sole TE at 2% 
 
 ### Done 2 Dec: waiver stream drops, K/DEF steps counted once, no stream without a drop (Opus item 3; builder, chief-of-staff redirect on the drop cost, independent review, one fix round)
 Left: the drop cost is value over the 4th-best free agent, not lineup-aware (weeks he'd start or cover); the replacement level ignores the plan's own claims and averages playoff-weighted values against raw weekly ones; team 2 still streams over Jacobs (Out; 1.8 over the replacement against a +2.0 stream); team 10's K card says "starts for you" and "worth $0" together (a 9.2 vs 7.8 a week switch valued at $0: upstream importance oddity); keeper_loss is 0 on every board today, so it is held by tests only.
+
+### Left by the CI review (row 13, 2 Dec 2026)
+- No test checks that every offline test module is in `OFFLINE_TESTS` (a module dropped while resolving a conflict would go unnoticed); `tests.test_waivers` and `tests.test_week11` are outside it today.
+- `ci_gate.decide`'s docstring still says run starts are "runs that succeeded or are still going" (now `build_start`).
+- No crons for a Wednesday opener, London morning games or Thanksgiving/Black Friday (all past for 2026; add before 2027). The EDT copies fire and stop in the gate all November (~1 minute each, ~22 a week).
+- A manual non-fallback run still runs the ~10-minute live tests after the build and holds the pages-main group until they finish, which can delay a team-news cron.
 
 ### Left by the challengers review (row 7, 2 Dec 2026)
 - Nearest misses, none promoted: QB no_median_offsets +0.40% (z 2.03; short of the 0.5% bar), TE -breakouts (2026 z 2.2, pooled z 1.33), DEF +elim_late (pooled z 1.16).
