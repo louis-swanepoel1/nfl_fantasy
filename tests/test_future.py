@@ -239,3 +239,101 @@ class WeekKeys(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+import coming as C  # noqa: E402
+
+
+def doubt_board(te1=None, te2=None, bye14=False):
+    """One TE slot, Week 12 now. te1: the starter this week; te2: an optional second TE.
+    Each is a dict of card fields (ros.weekly priced as chance x value, ros.p_back, p_play, injury)."""
+    weeks = list(range(12, 18))
+    players, rows = [], []
+    for pid, extra in (("te1", te1 or {}), ("te2", te2)):
+        if extra is None:
+            continue
+        p = {"id": pid, "name": "Tight " + pid.upper(), "pos": "TE", "team": "T" + pid,
+             "slot": "TE" if pid == "te1" else "BN", "injury": {}, **extra}
+        players.append(p)
+        rows.append({"player_id": pid, "name": p["name"], "pos": "TE", "team": p["team"], "starter": pid == "te1",
+                     "cells": [{"week": w, "opp": "GB", "bye": bool(bye14 and w == 14 and pid == "te1")} for w in weeks]})
+    return {"week": 12, "players": players, "lineup": [{"slot": "TE", "player_id": "te1"}],
+            "byes": {"weeks": weeks, "rows": rows}, "waivers": {"targets": []}}
+
+
+def hurt(p13=0.46, value=12.0, p_play=0.46, status="Out"):
+    """A TE in doubt: this week p_play, Week 13 back by p13, later weeks back. Weekly = chance x value."""
+    pb = {12: p_play, 13: p13, 14: 0.8, 15: 1.0, 16: 1.0, 17: 1.0}
+    return {"injury": {"status": status}, "p_play": p_play,
+            "ros": {"weekly": {str(w): round(value * c, 2) for w, c in pb.items() if w > 12},
+                    "p_back": {str(w): c for w, c in pb.items() if w > 12}}}
+
+
+class InDoubtIsNotANeed(unittest.TestCase):
+    """Dec 2026 (Loveland TE, 46% to play, started this week but was a need in Coming weeks and
+    benched in Future lineups): every view reads a later week's number as the card's priced weekly
+    value and picks the lineup on it; only a certain absence is a need."""
+
+    def cw(self, b, w):
+        return next(x for x in C.coming_block(b)["weeks"] if x["week"] == w)
+
+    def fw(self, b, w):
+        return next(x for x in F.future_block(b)["weeks"] if x["week"] == w)
+
+    def test_a_starter_at_46_percent_this_week_is_in_doubt_not_a_need(self):
+        c = self.cw(doubt_board(hurt()), 12)
+        self.assertFalse(c["short"], c["text"])
+        self.assertEqual(c["missing"], [])
+        self.assertEqual(c["doubt"], [{"name": "Tight TE1", "pos": "TE", "why": "Out: 46% to play Week 12"}])
+        self.assertIn("in doubt: Tight TE1 (Out: 46% to play Week 12)", c["text"])
+
+    def test_a_player_at_0_on_ir_is_a_need(self):
+        b = doubt_board({"injury": {"status": "IR"}, "p_play": 0.0, "slot": "IR",
+                         "ros": {"weekly": {str(w): 0.0 for w in range(13, 18)}, "p_back": {str(w): 0.0 for w in range(13, 18)}}})
+        for w in (12, 13):
+            c = self.cw(b, w)
+            self.assertTrue(c["short"], (w, c["text"]))
+            self.assertIn("Need 1 TE", c["text"])
+            self.assertEqual(c["doubt"], [])
+        self.assertIsNone(next(l for l in self.fw(b, 13)["lineup"] if l["slot"] == "TE")["id"])
+
+    def test_ruled_out_this_week_with_no_chance_is_a_need(self):
+        c = self.cw(doubt_board(hurt(p_play=0.0)), 12)
+        self.assertTrue(c["short"])
+        self.assertEqual([m["why"] for m in c["missing"]], ["out"])
+
+    def test_a_later_week_at_46_percent_keeps_chance_times_value_and_starts(self):
+        b = doubt_board(hurt())
+        w13 = self.fw(b, 13)
+        te = next(l for l in w13["lineup"] if l["slot"] == "TE")
+        self.assertEqual(te["id"], "te1")
+        self.assertEqual(te["proj"], 5.5)                     # 12 x 0.46 once: not 0, not 12 x 0.46 x 0.46
+        self.assertIsNone(te["out"])
+        self.assertEqual(te["doubt"], "Out: 46% back by Week 13")
+        self.assertEqual(w13["total"], 5.5)
+        self.assertFalse(any(s["kind"] == "hole" for s in w13["suggestions"]))
+        c = self.cw(b, 13)
+        self.assertFalse(c["short"], c["text"])
+        self.assertIn("in doubt: Tight TE1 (Out: 46% back by Week 13)", c["text"])
+
+    def test_a_better_healthy_player_at_the_slot_starts_and_the_doubtful_one_sits(self):
+        flat = {"ros": {"weekly": {str(w): 8.0 for w in range(13, 18)}}}
+        b = doubt_board(hurt(), flat)
+        w13 = self.fw(b, 13)
+        self.assertEqual(next(l for l in w13["lineup"] if l["slot"] == "TE")["id"], "te2")
+        sat = next(q for q in w13["bench"] if q["id"] == "te1")
+        self.assertEqual(sat["proj"], 5.5)
+        c = self.cw(b, 13)
+        self.assertEqual(c["doubt"], [])                    # only a starter in doubt is named
+        self.assertFalse(c["short"])
+        # Week 14 (80% back, 9.6): he is better than the healthy 8.0 and starts again.
+        self.assertEqual(next(l for l in self.fw(b, 14)["lineup"] if l["slot"] == "TE")["id"], "te1")
+
+    def test_a_bye_stays_a_need(self):
+        b = doubt_board({"ros": {"weekly": {str(w): (None if w == 14 else 10.0) for w in range(13, 18)}, "byes": [14]}},
+                        bye14=True)
+        c = self.cw(b, 14)
+        self.assertTrue(c["short"])
+        self.assertEqual(c["missing"], [{"name": "Tight TE1", "pos": "TE", "why": "bye"}])
+        te = next(l for l in self.fw(b, 14)["lineup"] if l["slot"] == "TE")
+        self.assertIsNone(te["id"])

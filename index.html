@@ -1287,7 +1287,7 @@ function futureBody(w) {
   const row = (l, bench) => {
     // The opponent tag sits under the number (a bye already reads "bye" under the name).
     const tag = l.sched && !(l.sched.bye && l.out) ? schedTag(l.sched) : "";
-    const sub = [l.out ? esc(l.out) : tag ? "" : esc(l.opp || ""), bench || l.slot === l.pos || !l.pos ? "" : esc(l.pos)].filter(Boolean).join(" · ");
+    const sub = [l.out ? esc(l.out) : l.doubt ? esc(l.doubt) : tag ? "" : esc(l.opp || ""), bench || l.slot === l.pos || !l.pos ? "" : esc(l.pos)].filter(Boolean).join(" · ");
     return `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
       <span class="who"><span class="n">${esc(l.name || "Empty")}</span>${sub ? `<span class="meta">${sub}</span>` : ""}</span>
       <span class="fw-n"><b class="num">${l.out ? "–" : n1(l.proj)}</b>${tag}</span></div>`;
@@ -1334,7 +1334,7 @@ function renderComing(C, by, F) {
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
       `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
-  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not Out or Doubtful this week) against the slots it needs, flex included. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
+  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the slots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
   el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}

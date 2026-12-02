@@ -13,9 +13,13 @@ and the games behind it. Display only: no count or text here reads them.
 
 A later week reads the player's card (Dec 2026): his rest of season carries the chance he is back by
 each week (ros.p_back, set once by waivers.priced_ros: returns.py's curve, else the curve by
-status), and a week where that chance is under P_BACK_AVAILABLE counts him as missing, with the
-reason ("Out: 24% back by Week 14", or "out" for a certain miss). Future lineups reads the
-same function (week_absence), so the two views agree week by week on who can't play.
+status), already in his weekly number (chance x value). Only a certain absence (a bye, IR or a
+reserve list, out with a chance of ~0: "out") counts him as missing. A chance above that leaves him a
+body: the week's lineup is chosen on the priced numbers (future.week_lineup, as This week's is), and
+a starter in it under even odds (week_absence's reason states the chance, is_chance) is named "in
+doubt" with his chance, not as a need. This week reads This week's lineup the same way: a starter
+listed Out or Doubtful with a chance of playing (p_play) above 0 is in doubt, not missing. Future
+lineups reads the same functions, so the two views agree week by week.
 
     coming.coming_block(board) -> board["coming"]
 """
@@ -28,11 +32,11 @@ from weekkeys import wk_get
 
 BASE = ("QB", "RB", "WR", "TE", "K", "DEF")
 PLAYOFF_WEEKS = (15, 16, 17)
-# A later week whose chance he is back by it is under this counts him as missing, as a Doubtful
-# body counts this week (status.expected_out). The line is half: under it, his likelier outcome
-# is that he doesn't play, and the board grades on the likelier outcome (medians, MAE). His number
-# that week stays the priced one (value x chance); this decides only whether he counts as a body.
+# A later week whose chance he is back by it is under this names him "in doubt" with that chance
+# (week_absence's reason). It decides only the words: his number that week stays the priced one
+# (value x chance), he competes for a slot on it, and he is a body unless the chance is ~0.
 P_BACK_AVAILABLE = 0.5
+SURE_OUT = 0.005     # a chance this small is a certain absence ("out")
 
 
 def week_absence(p: dict, week: int) -> str | None:
@@ -49,7 +53,7 @@ def week_absence(p: dict, week: int) -> str | None:
     hurt = hurt_reason(p, week, v)
     if hurt:
         return hurt
-    if v <= 0.005:
+    if v <= SURE_OUT:
         return "out"
     from model import back_by
     return f"Out: {back_by(v, week)}"
@@ -105,6 +109,33 @@ def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:
     return None
 
 
+def _doubt_now(p: dict, week: int, why: str) -> str | None:
+    """This week: why a player listed Out or Doubtful who still has a chance of playing (p_play) is
+    in doubt, or None when that chance is ~0 (a certain absence)."""
+    try:
+        c = float(p.get("p_play"))
+    except (TypeError, ValueError):
+        return None
+    if c <= SURE_OUT:
+        return None
+    if is_chance(why):
+        return why
+    from model import to_play
+    return f"{why[:1].upper() + why[1:]}: {to_play(c, week)}"
+
+
+def classify(p: dict, week: int, now: int, bye: bool) -> tuple[str | None, str | None]:
+    """(why he is missing, why he is in doubt) for player p in `week`; at most one is set. Missing:
+    a certain absence (a bye, IR or a long-term list, ruled out with a chance of ~0). In doubt: any
+    other reason, a chance of playing above ~0; he stays a body and his number is the priced one."""
+    why = _unavailable(p, week, now, bye)
+    if not why or why == "bye" or AV.is_long_term((p.get("injury") or {}).get("status")) \
+            or p.get("slot") == "IR" or p.get("on_ir"):
+        return why, None
+    maybe = _doubt_now(p, week, why) if week <= now else (why if is_chance(why) else None)
+    return (None, maybe) if maybe else (why, None)
+
+
 def coming_block(board: dict) -> dict | None:
     by = board.get("byes") or {}
     weeks = by.get("weeks") or []
@@ -121,13 +152,23 @@ def coming_block(board: dict) -> dict | None:
     flex_words = "/".join(p for p in BASE if any(p in f for f in flex))      # the positions a flex slot takes
     rows = [r for r in by.get("rows") or [] if r.get("pos") in BASE]
     tab = board.get("sched")
+    now_ids = {l.get("player_id") for l in board.get("lineup") or [] if l.get("player_id")}
+    import future
+    fctx = future.context(board)
     out_weeks = []
     for i, w in enumerate(weeks):
-        avail, missing = {pos: [] for pos in BASE}, []
+        avail, missing, doubt = {pos: [] for pos in BASE}, [], []
+        # Who starts that week: This week's lineup now, else the lineup on that week's priced numbers.
+        starts = now_ids if w <= now else {l["id"] for l in future.week_lineup(board, w, slots, fctx)[0] if l.get("id")}
         for r in rows:
             cell = (r.get("cells") or [])[i] if i < len(r.get("cells") or []) else {}
-            why = _unavailable(players.get(r.get("player_id"), {}), w, now, bool(cell.get("bye")))
-            if why:
+            why, maybe = classify(players.get(r.get("player_id"), {}), w, now, bool(cell.get("bye")))
+            if maybe:
+                # A chance of playing: a body, as in the lineup; named only if that week's lineup starts him.
+                avail[r["pos"]].append(r["name"])
+                if r.get("player_id") in starts:
+                    doubt.append({"name": r["name"], "pos": r["pos"], "why": maybe})
+            elif why:
                 if r.get("starter"):
                     missing.append({"name": r["name"], "pos": r["pos"], "why": why})
                     sc = sched_cell(tab, r.get("team"), r.get("pos"), w)
@@ -161,8 +202,10 @@ def coming_block(board: dict) -> dict | None:
             text = "Covered"
         if missing:
             text += ": " + ", ".join(f"{m['name']} ({m['why']})" for m in missing)
+        if doubt:
+            text += "; in doubt: " + ", ".join(f"{m['name']} ({m['why']})" for m in doubt)
         out_weeks.append({"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
-                          "missing": missing, "short": bool(short), "text": text})
+                          "missing": missing, "doubt": doubt, "short": bool(short), "text": text})
     def rank_of(r: dict, week) -> dict:
         sc = sched_cell(tab, r.get("team"), r.get("pos"), week) or {}
         return {k: sc[k] for k in ("home", "rank", "games") if k in sc}
