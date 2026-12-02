@@ -1,0 +1,223 @@
+"""Offline tests for the shared check tools (scripts/dev/). Synthetic data only: no network, no
+cache, no numpy."""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+DEV = Path(__file__).resolve().parent.parent / "scripts" / "dev"
+
+
+def load(name):
+    """scripts/dev/<name>.py under the private name the tools use for each other."""
+    if "dev_" + name not in sys.modules:
+        spec = importlib.util.spec_from_file_location("dev_" + name, DEV / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["dev_" + name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules["dev_" + name]
+
+
+G, B, M = load("gate"), load("boards"), load("mutate")
+
+LONG = "Auto-sub: Brown (8.0), set by Sun 20:00. " + "Smith is 72% to play and worth 12.1 if he is active. " * 3
+
+
+def board(team, why="Smith 72% to play, 12.1 if active.", extra=None):
+    return {"generated_at": f"2026-12-0{team}T18:00:00Z", "team": {"roster_id": team}, "week": 13,
+            "late_swap": [{"player_id": "7525", "text": "Auto-sub Brown for Smith by Sun 20:00. Smith 72% to play."}],
+            "qb_changes": [{"team": "ARI", "why": "Beck Out (Sleeper), Slovis next on the depth chart"}],
+            "suggestions": {"week": [{"text": "Auto-sub Brown for Smith", "why": why, "kind": "late_swap"}] + (extra or [])},
+            "players": [{"player_id": "7525", "exp_pts": 12.1}]}
+
+
+def write(d, boards):
+    (Path(d) / "boards").mkdir(parents=True)
+    for b in boards:
+        (Path(d) / "boards" / f"{b['team']['roster_id']}.json").write_text(json.dumps(b))
+    return d
+
+
+class Boards(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.a = write(Path(self.tmp.name) / "a", [board(1), board(2)])
+        self.lines = []
+
+    def out(self, line):
+        self.lines.append(line)
+
+    def test_diff_names_sections_and_changed_texts(self):
+        new = board(2, why="Smith 60% to play.", extra=[{"text": "Start Jones at FLEX", "why": "9.9 vs 9.1"}])
+        new["players"][0]["exp_pts"] = 11.0
+        b = write(Path(self.tmp.name) / "b", [board(1), new])
+        self.assertEqual(B.diff(self.a, b, out=self.out), 1)
+        self.assertIn("1 | identical", self.lines)
+        self.assertIn("2 | suggestions 3, players 1", self.lines)
+        self.assertIn("2 | suggestions.week[0].why | Smith 72% to play, 12.1 if active. | Smith 60% to play.", self.lines)
+        self.assertIn("2 | suggestions.week[1].text | <absent> | Start Jones at FLEX", self.lines)
+        self.assertFalse([ln for ln in self.lines if "exp_pts" in ln], "a number is not a changed text")
+        self.assertEqual(self.lines[-1], "1 of 2 identical")
+
+    def test_diff_identical_and_ignore(self):
+        self.assertEqual(B.diff(self.a, self.a, out=self.out), 0)
+        self.assertEqual(self.lines[-1], "2 of 2 identical")
+        later = board(2)
+        later["generated_at"] = "2026-12-09T00:00:00Z"
+        b = write(Path(self.tmp.name) / "b", [board(1), later])
+        self.assertEqual(B.diff(self.a, b, out=self.out), 1)
+        self.assertEqual(B.diff(self.a, b, ignore=("generated_at",), out=self.out), 0)
+
+    def test_diff_cuts_long_texts_and_reports_a_missing_board(self):
+        b = write(Path(self.tmp.name) / "b", [board(1, why=LONG)])
+        self.assertEqual(B.diff(self.a, b, out=self.out), 1)
+        self.assertIn("2 | no board after", self.lines)
+        row = next(ln for ln in self.lines if "suggestions.week[0].why" in ln)
+        self.assertLessEqual(len(row.split(" | ")[-1]), 160)
+        self.assertEqual(self.lines[-1], "0 of 2 identical")
+        self.assertEqual(B.diff(Path(self.tmp.name) / "none", Path(self.tmp.name) / "none2", out=self.out), 2)
+
+    def test_texts_lengths_sentences_and_cap(self):
+        d = write(Path(self.tmp.name) / "t", [board(1), board(2, why=LONG)])
+        self.assertEqual(B.texts(d, cap=140, out=self.out), (5, 1))
+        over = [ln for ln in self.lines if ln.startswith("OVER")]
+        self.assertEqual(len(over), 1)
+        self.assertIn(f"2 | suggestions.week[0].why | why | {len(LONG)} | 4 |", over[0])
+        card = "Auto-sub Brown for Smith by Sun 20:00. Smith 72% to play."
+        self.assertIn(f"ok | all | late_swap[0].text | card | {len(card)} | 2 | {card}", self.lines)
+        self.assertEqual(self.lines[-1], "5 texts on 2 boards, 1 over 140 characters")
+        self.lines.clear()
+        B.texts(d, cap=140, over_only=True, out=self.out)
+        self.assertEqual(len(self.lines), 3)
+
+    def test_sentences_ignore_decimals(self):
+        self.assertEqual(B.sentences("Smith 72% to play, 12.1 if active."), 1)
+        self.assertEqual(B.sentences("Set by Sun 20:00. Check news! Then start him"), 3)
+
+    def test_snapshot_keeps_file_times_and_fixes_the_clock(self):
+        src = Path(self.tmp.name) / "cache"
+        (src / "boards").mkdir(parents=True)
+        (src / "a.json").write_text("{}")
+        (src / "boards" / "1.json").write_text("{}")
+        stamp = B.parse_iso("2026-12-01T17:58:47Z")
+        os.utime(src / "a.json", (stamp, stamp))
+        os.utime(src / "boards" / "1.json", (stamp + 9000, stamp + 9000))     # nested files don't set the clock
+        self.assertEqual(B.iso(B.snapshot_now(src)), "2026-12-01T18:00:00Z")
+        dst = Path(self.tmp.name) / "snap"
+        self.assertEqual(B.snapshot(src, dst, out=self.out), 0)
+        self.assertEqual(json.loads((dst / "SNAPSHOT.json").read_text())["now"], "2026-12-01T18:00:00Z")
+        self.assertEqual((dst / "a.json").stat().st_mtime, stamp)
+        self.assertEqual(B.iso(B.snapshot_now(dst)), "2026-12-01T18:00:00Z")
+        self.assertEqual(B.snapshot(src, dst, out=self.out), 2, "an existing snapshot is never overwritten")
+
+    def test_build_refuses_a_folder_that_is_not_a_checkout(self):
+        self.assertEqual(B.build(self.tmp.name, self.tmp.name, Path(self.tmp.name) / "out", out=self.out), 2)
+        self.assertFalse((Path(self.tmp.name) / "out").exists())
+
+
+YML = """
+      - name: Offline tests
+        run: python -m unittest tests.test_offline tests.test_matrix tests.test_status -v
+      - name: Page
+        run: python -m unittest tests.test_page -v
+"""
+REPORT = """..E.F
+======================================================================
+ERROR: test_slot (tests.test_sub.Slots.test_slot)
+A docstring line
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "x.py", line 3, in test_slot
+NameError: name '_last' is not defined
+
+======================================================================
+FAIL: test_cap (tests.test_cards.Cap.test_cap) (n=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+AssertionError: 150 not less than or equal to 140
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.012s
+
+FAILED (failures=1, errors=1)
+"""
+
+
+class Gate(unittest.TestCase):
+    def test_list_is_the_offline_line_of_the_workflow(self):
+        self.assertEqual(G.gate_list(YML), ["tests.test_offline", "tests.test_matrix", "tests.test_status"])
+        self.assertEqual(G.gate_list("run: python -m unittest tests.test_page -v"), [])
+
+    def test_report_gives_names_and_reasons_only(self):
+        self.assertEqual(G.summary(REPORT), ("Ran 5 tests in 0.012s", "FAILED (failures=1, errors=1)"))
+        self.assertEqual(G.failures(REPORT), [
+            ("ERROR", "tests.test_sub.Slots.test_slot", "NameError: name '_last' is not defined"),
+            ("FAIL", "tests.test_cards.Cap.test_cap", "AssertionError: 150 not less than or equal to 140")])
+        self.assertEqual(G.failures("...\n" + "-" * 70 + "\nRan 3 tests in 0.1s\n\nOK\n"), [])
+
+
+class Mutate(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.tree = Path(self.tmp.name) / "tree"
+        (self.tree / "tests").mkdir(parents=True)
+        (self.tree / "lib.py").write_text("def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n")
+        (self.tree / "tests" / "test_lib.py").write_text(textwrap.dedent("""
+            import socket, unittest
+            import lib
+            class T(unittest.TestCase):
+                def test_add(self):
+                    self.assertEqual(lib.add(2, 3), 5)
+                def test_network_is_blocked(self):
+                    with self.assertRaises(OSError):
+                        socket.create_connection(("example.com", 80), timeout=1)
+                    with socket.socket() as s, self.assertRaises(OSError):
+                        s.connect(("192.0.2.1", 80))
+                def test_numpy_is_hidden(self):
+                    with self.assertRaises(ImportError):
+                        import numpy
+        """))
+
+    def test_one_caught_one_missed_and_the_tree_is_left_alone(self):
+        spec = M.load_spec(json.dumps([
+            {"id": "A", "what": "add subtracts", "file": "lib.py", "old": "return a + b", "new": "return a - b",
+             "tests": ["tests.test_lib"]},
+            {"id": "B", "what": "sub adds (no test)", "file": "lib.py", "old": "return a - b", "new": "return a + b",
+             "tests": "tests.test_lib"},
+            {"id": "C", "what": "old text absent", "file": "lib.py", "old": "return a * b", "new": "return 0",
+             "tests": ["tests.test_lib"]}]))
+        before, lines = (self.tree / "lib.py").read_text(), []
+        self.assertEqual(M.run(self.tree, spec, no_numpy=True, out=lines.append), (1, 3))
+        self.assertEqual(lines, ["A: caught | add subtracts | tests.test_lib.T.test_add",
+                                 "B: MISSED | sub adds (no test) | no test failed",
+                                 "C: MISSED | old text absent | not applied: old text found 0 times in lib.py",
+                                 "1 of 3 caught"])
+        self.assertEqual((self.tree / "lib.py").read_text(), before)
+        self.assertEqual(sorted(p.name for p in self.tree.iterdir()), ["lib.py", "tests"])
+
+    def test_a_test_that_already_fails_is_not_a_catch(self):
+        (self.tree / "tests" / "test_old.py").write_text(
+            "import unittest\nclass Old(unittest.TestCase):\n    def test_broken(self):\n        self.fail('before any mutation')\n")
+        spec = [{"id": "B", "what": "sub adds (no test)", "file": "lib.py", "old": "return a - b", "new": "return a + b",
+                 "tests": ["tests.test_lib", "tests.test_old"]}]
+        lines = []
+        self.assertEqual(M.run(self.tree, spec, no_numpy=True, out=lines.append), (0, 1))
+        self.assertEqual(lines, ["baseline: 1 already failing, not counted: tests.test_old.Old.test_broken",
+                                 "B: MISSED | sub adds (no test) | no test failed", "0 of 1 caught"])
+
+    def test_spec_forms(self):
+        literal = "MUTATIONS = [\n  # a comment\n  ('N1', 'what', 'scripts/x.py', 'old', 'new', ['tests.test_x']),\n]"
+        self.assertEqual(M.load_spec(literal), [{"id": "N1", "what": "what", "file": "scripts/x.py", "old": "old",
+                                                 "new": "new", "tests": ["tests.test_x"]}])
+        with self.assertRaises(ValueError):
+            M.load_spec('[{"id": "N2", "file": "x.py"}]')
+
+
+if __name__ == "__main__":
+    unittest.main()
