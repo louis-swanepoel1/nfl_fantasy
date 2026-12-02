@@ -723,6 +723,7 @@ class Page(unittest.TestCase):
         "a bar that starts at 0, not the floor": (("<i style=\"left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}\"></i>${isNum(r.p50)",
                                                     "<i style=\"left:0%;width:${Math.max(1, x(r.p90))}%${shadeMask(r)}\"></i>${isNum(r.p50)"),
                                                    r"starts at 0.0% of the track, its floor is at"),
+        "a bar for a range with no width": (("isNum(r.p90) && r.p90 > 0 && r.p90 > r.p10;", "isNum(r.p90);"), r"is drawn for a range with no width"),
         "How this works without the shading's line": (("Darker = more likely", "Shaded"), r"How this works doesn't say what the bar's shading means"),
     }
 
@@ -734,6 +735,10 @@ class Page(unittest.TestCase):
             if p.get("exp_pts") is not None and not p.get("bye"):
                 e = p["exp_pts"]
                 p["range"] = {"p10": round(e * 0.35, 1), "p50": round(e * 0.9, 1), "p90": round(e * 1.8, 1)}
+        # A player at 0 (IR, ruled out): a range with no width, which draws no bar.
+        started = {l["player_id"] for l in b["lineup"]}
+        zero = next(p for p in b["players"] if p.get("range") and p["id"] not in started)
+        zero["range"] = {"p10": 0.0, "p50": 0.0, "p90": 0.0, "mean": 0.0}
         return b
 
     def test_range_bars_are_shaded_by_likelihood(self):

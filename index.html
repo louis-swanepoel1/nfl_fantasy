@@ -982,16 +982,18 @@ function shadeMask(r) {
   const g = `linear-gradient(to right, ${stops.map(([x, o]) => `rgba(0,0,0,${o.toFixed(3)}) ${x.toFixed(2)}%`).join(", ")})`;
   return `;-webkit-mask-image:${g};mask-image:${g}`;
 }
+// A range is drawn only when it has a width: a player at 0 (IR, ruled out: floor, median and ceiling all 0)
+// has no bar, closed or opened.
+const rangeDrawn = r => !!r && isNum(r.p10) && isNum(r.p90) && r.p90 > 0 && r.p90 > r.p10;
 // Floor-ceiling bar on a shared scale; `mark` = a dashed line (the starter he'd replace).
 function spanMini(r, max, mark) {
-  if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
+  if (!rangeDrawn(r)) return "";
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
-  if (!(r.p90 > 0)) return "";
   return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${isNum(mark) ? `, starter to beat ${n1(mark)}` : ""}">
       <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div></div>`;
 }
 function rangeBar(r, max) {
-  if (!r || !isNum(r.p10) || !isNum(r.p90)) return "";
+  if (!rangeDrawn(r)) return "";
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
   return `<div class="range"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)} points">
       <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i><b style="left:${x(r.p50)}%"></b></div>

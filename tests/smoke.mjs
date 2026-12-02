@@ -66,6 +66,7 @@ function rangeBarFaults(bars) {
     const m = b.label.match(/^Floor ([\d.]+), median ([\d.]+), ceiling ([\d.]+)/);
     if (!m || b.tick === null) continue;   // a range without a median has nothing to peak at
     const who = `range bar "${m[0]}"`, [F, M, C] = m.slice(1).map(Number);
+    if (!(C > 0 && C > F)) { out.push(`${who} is drawn for a range with no width`); continue; }
     if (!RANGES.has(m.slice(1).join("|"))) out.push(`${who} isn't a range on the board`);
     const stops = [...b.mask.matchAll(/rgba?\(([^)]+)\)\s+([\d.]+)%/g)].map(x => {
       const c = x[1].split(/[,\s\/]+/).filter(Boolean).map(Number);
