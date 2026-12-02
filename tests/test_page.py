@@ -356,6 +356,22 @@ class Page(unittest.TestCase):
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
 
+    def test_a_waiver_row_shows_its_keeper_mark(self):
+        """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
+        closed row carries the chip only when that is above 0."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        tg = b["waivers"]["targets"]
+        self.assertGreaterEqual(len(tg), 2)
+        tg[0]["keeper"] = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10"}
+        tg[1]["keeper"] = {"round": 7, "value": -3.1, "keepable": True, "needs_pick": None, "why": "not drafted: round 7"}
+        for t in tg[2:]:
+            t.pop("keeper", None)
+        self.render(b, "keeper-mark", {
+            "text": {"#adds details.row > summary .chip": ["Keeps rd 10 · +4.2"],
+                     "#adds details.row .rowbody": ["Keeps rd 10 · +4.2 pts over that pick", "Keeps rd 7 · ", "3.1 pts over that pick next season"]},
+            "notext": {"#adds details.row > summary": ["Keeps rd 7"]}})
+
     def test_trades_board(self):
         """The Trades tab without the trade tools: the chart search leads ("Find a trade player"), up to 3
         suggested trades, a watch list (config trade_targets; top 3 offers each), the chart and past trades."""
