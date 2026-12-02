@@ -1046,7 +1046,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
     if pp is not None and 0 < pp < 0.95:
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
-                                   f"{e.get('healthy_pts')} if active"})
+                                   f"{healthy_words(e.get('healthy_pts'))}"})
     return True
 
 
@@ -1330,7 +1330,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                      else "depth chart, status and practice, 2020+" if p["pos"] == "QB"
                      else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
-                               "text": f"{to_play(m['p_play'])} ({basis}): {p['healthy_pts']} if active"})
+                               "text": f"{to_play(m['p_play'])} ({basis}): {healthy_words(p['healthy_pts'])}"})
         if p["team"] in locked_teams:
             # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
             # so today's statuses (a warning says so)
@@ -1470,7 +1470,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["flags"].append({"code": "injury", "level": lvl, "text": txt})
         if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):
             p["flags"].append({"code": "reaggravation", "level": "medium",
-                               "text": f"{body} injury: can still sit after warmups even if active"})
+                               "text": f"{body} injury: can still sit after warmups even when active"})
         if p["id"] in absence_flags:      # the rule that priced his later weeks (waivers.card_flag)
             p["flags"].append(absence_flags[p["id"]])
 
@@ -1979,7 +1979,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             if is_starter:
                 entry["text"] = _say(f"Start {qs} at {sl}", f"if he sits, {swap}", hold, _odds(q, nm))
             else:
-                call = f"Close call: {qs} {q_val:.1f} if active"
+                call = f"Close call: {qs} {healthy_words(q_val)}"
                 entry["text"] = _say([f"{call} vs {weakest:.1f} for your weakest starter", call],
                                      f"if started at {sl}, {swap} if he sits", extra=hold)
         else:
@@ -2011,7 +2011,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             else:
                 # A close call on the bench has no slot to lock: keep the close-call lead-in, and
                 # say what starting him would risk (integration review, 1 Dec 2026).
-                entry["text"] = _say(f"Close call: {qs} {q_val:.1f} if active vs {weakest:.1f} for your weakest starter",
+                entry["text"] = _say(f"Close call: {qs} {healthy_words(q_val)} vs {weakest:.1f} for your weakest starter",
                                      f"{lead} if you start him", why)
         out.append(entry)
     return out, lineup
@@ -2099,12 +2099,21 @@ def _doubt_word(b: dict) -> str:
     return to_play(b["p_play"]) if hurt_pending(b) else str(b["injury"]["status"])
 
 
+HEALTHY = "healthy"   # the one word for a player's number if he plays, wherever a text needs that number
+
+
+def healthy_words(val) -> str:
+    """"12.1 healthy": his value if he plays, in the one wording every built text uses (the page marks
+    a player in doubt with an asterisk on his number; no text says "if active" or "if he plays")."""
+    return f"{val:.1f} {HEALTHY}" if isinstance(val, (int, float)) else f"{val} {HEALTHY}"
+
+
 def _odds(q: dict, nm=None, named: bool = True) -> str:
-    """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 if active" (nm: the roster's
-    short names, _names)."""
+    """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 healthy" (nm: the roster's
+    short names, _names; healthy_words)."""
     pp, val = q.get("p_play"), q.get("healthy_pts") or q.get("exp_pts") or 0
     bits = [to_play(pp)] if pp is not None and 0.005 <= pp < 0.995 else []
-    bits += [f"{val:.1f} if active"] if val else []
+    bits += [healthy_words(val)] if val else []
     text = ", ".join(bits) or f"listed {q['injury']['status']}"
     return _Named(f"{(nm or _names([q]))(q['name'])} {text}") if named else text
 
@@ -2438,12 +2447,13 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         bpts = round(b["exp_pts"] or 0, 1)
         qs, bs = nm(q["name"]), nm(b["name"])
         # One action (the sub, his number, the deadline: the pair's earlier kickoff), then the data.
-        sub = f"{bs} ({bpts:.1f}" + (f", {_doubt_word(b)}" if doubt else "") + f"), set by {_when(deadline)}"
+        sub = f"{bs} ({bpts:.1f}" + (f", {_doubt_word(b)}" if doubt else "") + ")"
+        by = f"by {_when(deadline)}"
         if s["from"]:
-            lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub}"] if r is not None
-                    else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub}"]
+            lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub} {by}"] if r is not None
+                    else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub} {by}"]
         else:
-            lead = f"Auto-sub: {sub}"
+            lead = f"Auto-sub {sub} for {qs} {by}"
         # The slot's worth with the sub behind him is one more number, said when there is room.
         text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm), extra=_slot_words(q, b, now))
         auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
@@ -2539,11 +2549,11 @@ SLOT_SAID_MIN = 0.05   # the slot's worth is said (and counted as a gain) from t
 
 
 def _slot_words(q: dict, b: dict, now=None, cond: str = "") -> str | None:
-    """"slot worth 10.9 (8.6 alone)": the starter's slot with this auto-sub behind him (slot_value)
-    beside his own number, as one clause of the card's numbers sentence (_say, within SAY_MAX).
+    """"slot 10.9": the starter's slot with this auto-sub behind him (slot_value; his own number is
+    on his row), as one clause of the card's numbers sentence (_say, within SAY_MAX).
     None when the sub adds nothing to say. cond: " if set" for a pair that may already be locked."""
     pts, own = round(slot_value(q, b, now)["pts"], 1), q.get("exp_pts") or 0
-    return f"slot worth {pts:.1f}{cond} ({own:.1f} alone)" if pts - own >= SLOT_SAID_MIN else None
+    return f"slot {pts:.1f}{cond}" if pts - own >= SLOT_SAID_MIN else None
 
 
 def auto_sub_of(entries) -> dict[str, str]:
