@@ -823,5 +823,19 @@ class Cap(unittest.TestCase):
                 self.held(t)
 
 
+class KeeperCount(unittest.TestCase):
+    def test_no_keeper_pick_suggestion_when_every_holder_needs_the_pick(self):
+        """Owner, 2 Dec 2026: other teams have keepers and won't trade the pick they need."""
+        b = board()
+        self.assertTrue(any(x["kind"] == "keeper_pick" for x in SG.suggestions(b)["trades"]))
+        b["trades"]["reacquire"][0]["available"] = False
+        b["trades"]["reacquire"][0]["holders_text"] = "no team can spare one"
+        out = SG.suggestions(b)
+        self.assertFalse(any(x["kind"] == "keeper_pick" for x in out["trades"]))
+        k = next(x for x in out["league"] if x["kind"] == "keepers")
+        self.assertIn("no team can spare a 6th for Williams", k["why"])
+        self.assertNotIn("traded back", k["why"])
+
+
 if __name__ == "__main__":
     unittest.main()

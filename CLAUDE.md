@@ -31,6 +31,8 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
     - Held out 2022–25: +9.3% (z 2.2), every season. The keeper error falls 4.45 → 4.11 (carryover 5.46), and draft capital's weight falls again.
     - Unknown inputs read their training mean (`fill`), so in season the off-season inputs sit at the mean until `keepers.set_prospect_offseason` runs.
     - RB with the dynasty rank is only level with the carryover, and TE is worse; both are unchanged. The usage trend, healthy-game share, efficiency, rookie-page rank and QB context added nothing.
+  - **Keeper count** (owner, 2 Dec 2026: "Other teams have keepers ... Add a count of keeper values"; `keepers.team_keepers`, one function, once a build): per team in `keepers.league[]`, the players worth more than their pick who can be kept, the best two with the round each uses, the picks they need, hold and can spare. A team with three or more is a seller: `keepers.surplus[]` lists its third and later, with the cheapest fair pick offer for me on next-season terms only (`trades.keeper_market`, `KEEPER_BASIS`: keeper value over the pick, picks at chart value, FAAB 0, rest of season 0).
+    - **A pick a team needs is not for sale:** under Get a pick, a holder that needs its only pick in the round for one of its own best two keepers is marked "needs it for <player>" and ranks last; the rest are "spare". A pick-back suggestion names only holders who can spare it; when none can, there is no suggestion and the verdict says "No team can spare a 6th for X: keep ...".
 - **Config:** `config.json` holds the league id, my roster id (11, "Questionable at Best") and my `goals` weights.
 
 ## The objective and the model
@@ -213,6 +215,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **This week:** matchup odds, then **Your lineup**: Starters, Bench and IR as labelled bands.
   - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
   - **One number per row, and the rows add to the Starters total** (`rowPts` in `index.html`): what he scored once his game has kicked off; his slot's worth for a starter with an auto-sub still to play (his own number, his chance and a chip naming his sub sit under it; the sub's bench row says "Auto-sub for <starter>"); our projection for everyone else.
+  - **The range bar is shaded by likelihood** (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"): darkest at the median, fading to the 1-in-10 floor and ceiling, each side at its own rate (a two-piece normal read from p10, p50, p90; `shadeMask` in `index.html`). The numbers stay one tap away.
   - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged. The weakest starter is measured on slot worth, and with auto-subs the card never talks of holding a starter out.
   - **After kickoff:** the row shows only what he scored. No injury chip, close call, start/sit, late swap or "check news" mentions him (`suggestions.played`).
 - **Waivers:**

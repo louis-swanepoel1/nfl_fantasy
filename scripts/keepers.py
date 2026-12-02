@@ -176,31 +176,133 @@ def best_pair(rows: list[dict], owned: dict | None, keep: int = 2) -> list[dict]
     return best_keepers(rows, owned, keep)[0]
 
 
+def _rnd_of(x: dict):
+    return x.get("round") or x.get("cost_round")
+
+
+def _assign(combo, owned: dict | None) -> tuple[list[int], float] | None:
+    """(the round each keeper in `combo` uses, their total value), or None when the picks held
+    can't cover them. A second keeper on a round with one pick moves to the nearest round held,
+    at most one away (earlier first)."""
+    used: dict = {}
+    rounds, total = [], 0.0
+    for x in combo:
+        rnd = _rnd_of(x)
+        if owned is not None and used.get(rnd, 0) >= owned.get(rnd, 0):
+            alt = sorted((r for r in owned if used.get(r, 0) < owned[r] and abs(r - rnd) == 1),
+                         key=lambda r: r)
+            if not alt:
+                return None
+            rnd = alt[0]
+        used[rnd] = used.get(rnd, 0) + 1
+        rounds.append(rnd)
+        total += (x.get("value_at") or {}).get(rnd, x["value"])
+    return rounds, total
+
+
 def best_keepers(rows: list[dict], owned: dict | None, keep: int = 2) -> tuple[list[dict], float]:
     """(best_pair(...), their total value)."""
-    def rnd_of(x):
-        return x.get("round") or x.get("cost_round")
+    rnd_of = _rnd_of
     cand = sorted([x for x in rows if x.get("value") is not None and x["value"] > 0 and rnd_of(x)
                    and (owned is None or owned.get(rnd_of(x), 0) > 0)], key=lambda x: -x["value"])[:12]
     best, best_v = [], 0.0
     for k in range(1, keep + 1):
         for combo in itertools.combinations(cand, k):
-            used: dict = {}
-            total, ok = 0.0, True
-            for x in combo:
-                rnd = rnd_of(x)
-                if owned is not None and used.get(rnd, 0) >= owned.get(rnd, 0):
-                    alt = sorted((r for r in owned if used.get(r, 0) < owned[r] and abs(r - rnd) == 1),
-                                 key=lambda r: r)
-                    if not alt:
-                        ok = False
-                        break
-                    rnd = alt[0]
-                used[rnd] = used.get(rnd, 0) + 1
-                total += (x.get("value_at") or {}).get(rnd, x["value"])
-            if ok and total > best_v + 1e-9:
-                best, best_v = list(combo), total
+            got = _assign(combo, owned)
+            if got and got[1] > best_v + 1e-9:
+                best, best_v = list(combo), got[1]
     return best, best_v
+
+
+# ---------------------------------------------------------------------------
+# The keeper count (owner, 2 Dec 2026: "Other teams have keepers and wouldn't trade for both ...
+# Add a count of keeper values"). One function for every team; every view reads its result.
+# ---------------------------------------------------------------------------
+def team_keepers(rows: list[dict], owned: dict | None, keep: int = 2) -> dict:
+    """One team's keeper count for next season.
+
+    rows: its players, [{"id", "name", "pos", "value", "round" or "cost_round", "value_at"?}];
+    value is points over the pick he costs, None when a rule bars him (keep_status: first-rounder,
+    K/DEF, the two-season limit). owned: {round: picks held} next season (None = not checked).
+    Returns
+      count:   players worth more than their pick who can be kept on a pick the team holds;
+      best:    the best `keep` of them, each with "cost_round" (his rule round) and "round" (the
+               pick he uses; a second keeper on a one-pick round moves a round);
+      needs:   [{"round", "players": [{"id", "name"}]}], the picks those keepers use;
+      held:    {"<round>": picks held} (None when not checked);
+      spare:   rounds where it holds more picks than its keepers use (None when not checked);
+      surplus: the keeper-worthy players beyond the best `keep`, best first."""
+    worthy = sorted([x for x in rows if x.get("value") is not None and x["value"] > 0 and _rnd_of(x)
+                     and (owned is None or owned.get(_rnd_of(x), 0) > 0)],
+                    key=lambda x: (-x["value"], str(x.get("name") or x.get("id"))))
+    best, _ = best_keepers(worthy, owned, keep)
+    rounds = (_assign(best, owned) or ([_rnd_of(x) for x in best], 0.0))[0]
+
+    def brief(x, rnd):
+        return {"id": x["id"], "name": x.get("name") or x["id"], "pos": x.get("pos"), "cost_round": _rnd_of(x),
+                "round": rnd, "value": round(x["value"], 1)}
+    needs: dict = {}
+    for x, rnd in zip(best, rounds):
+        needs.setdefault(rnd, []).append({"id": x["id"], "name": x.get("name") or x["id"]})
+    ids = {x["id"] for x in best}
+    return {"count": len(worthy), "best": [brief(x, r) for x, r in zip(best, rounds)],
+            "needs": [{"round": r, "players": ps} for r, ps in sorted(needs.items())],
+            "held": None if owned is None else {str(r): n for r, n in sorted(owned.items()) if n > 0},
+            "spare": None if owned is None else [r for r, n in sorted(owned.items()) if n > len(needs.get(r, []))],
+            "surplus": [brief(x, _rnd_of(x)) for x in worthy if x["id"] not in ids]}
+
+
+def needs_for(entry: dict | None, rnd: int) -> list[str] | None:
+    """The keepers (names) that use every pick this team holds in round `rnd`: it can't spare
+    one. None when it can (two picks there, or no keeper in the round) or its picks aren't known."""
+    if not entry or entry.get("held") is None:
+        return None
+    need = next((n for n in entry.get("needs") or [] if n["round"] == rnd), None)
+    if not need or int(entry["held"].get(str(rnd), 0)) > len(need["players"]):
+        return None
+    return [p["name"] for p in need["players"]]
+
+
+def mark_holders(holders: list[dict], table: dict | None, rnd: int) -> list[dict]:
+    """Marks each holder of a round-`rnd` pick ({"roster_id", ...}) with "needs_for" (it needs its
+    only pick there for that keeper) or "spare", from table = {roster_id: team_keepers(...)}; sorts
+    the ones that need it last (the least likely yes). Returns the holders who don't need it.
+    A team missing from the table is left unmarked and counts as able to spare it."""
+    for h in holders:
+        entry = (table or {}).get(h.get("roster_id", h.get("roster")))
+        nf = needs_for(entry, rnd)
+        if nf:
+            h["needs_for"] = nf
+        elif entry and entry.get("held") is not None:
+            h["spare"] = True
+    holders.sort(key=lambda h: bool(h.get("needs_for")))        # stable: the callers' order within each group
+    return [h for h in holders if not h.get("needs_for")]
+
+
+def needs_text(names: list[str]) -> str:
+    return "needs it for " + " and ".join(names)
+
+
+def attach_market(block: dict, market: dict | None) -> None:
+    """Adds the trade engine's off-season offer (trades.keeper_market) to each surplus player."""
+    offers = {p["id"]: p for t in (market or {}).get("sellers") or [] for p in t.get("players") or []}
+    for t in block.get("surplus") or []:
+        for p in t["players"]:
+            got = offers.get(p["id"]) or {}
+            if "offer" in got:
+                p["offer"], p["offer_note"] = got["offer"], got.get("offer_note")
+    if market and market.get("basis"):
+        block["surplus_basis"] = market["basis"]
+
+
+def league_surplus(league: list[dict], keep: int = 2) -> list[dict]:
+    """Sellers: teams with more keeper-worthy players than they can keep, each with the ones
+    beyond its best `keep` (team_keepers "surplus"), the deepest team first."""
+    out = [{"roster_id": t["roster_id"], "team": t.get("team"), "me": bool(t.get("me")), "count": t["count"],
+            "players": [dict(p) for p in t.get("surplus") or []]}
+           for t in league if t.get("count", 0) > keep and t.get("surplus")]
+    out.sort(key=lambda t: (-t["count"], t["roster_id"]))
+    return out
 
 
 def article(word: str) -> str:
@@ -256,6 +358,18 @@ def pick_cost(rnd: int, teams: int, params: dict | None = None, market: dict | N
             "market_trades": (market or {}).get("n", 0)}
 
 
+NO_SPARE = "no team can spare one"
+
+
+def no_spare_text(nxt, rnd: int, kept: list[dict], holders: list[dict], names: dict | None = None) -> str:
+    """The reacquire text when keeping him on the pick would pay but every holder needs its own."""
+    o = ordinal(rnd)
+    who = "; ".join(f"{h.get('team') or (names or {}).get(h['roster_id']) or 'Roster ' + str(h['roster_id'])} "
+                    f"{needs_text(h['needs_for'])}" for h in holders if h.get("needs_for"))
+    return (f"No team can spare {article(o)} {nxt} {o} to keep {' and '.join(p['name'] for p in kept)}: "
+            f"each holder needs its only one for a keeper of its own ({who}).")
+
+
 def holders_text(holders: list[dict], names: dict | None = None) -> str:
     """'Team X holds two' / 'Team X holds one' / '9 teams hold one'."""
     names = names or {}
@@ -275,7 +389,8 @@ def holders_text(holders: list[dict], names: dict | None = None) -> str:
 
 
 def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, season: int, teams: int,
-              params: dict, market: dict | None = None, names: dict | None = None, keep: int = 2) -> list[dict]:
+              params: dict, market: dict | None = None, names: dict | None = None, keep: int = 2,
+              table: dict | None = None) -> list[dict]:
     """Rounds where a player of mine could be kept if I traded for a pick there.
 
     rows: player_rows(...) for my roster (players with "needs_pick" and "par").
@@ -283,7 +398,9 @@ def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, se
         gain = best keepers with them - best keepers now + k x (pick value - cost)
     The pick's value counts because I'd own it; the cost is what I'd give for it
     (pick_cost: chart x the league's pick price). Worth it when the gain is
-    positive and he makes my best two. Next-season points above replacement."""
+    positive and he makes my best two. Next-season points above replacement.
+    table: {roster_id: team_keepers(...)}; a holder that needs its only pick there for its own
+    keeper isn't named, and when every holder does the round is "available": False."""
     nxt = season + 1
     base_rows = [x for x in rows if x.get("keepable") and x.get("value") is not None]
     _, base_total = best_keepers(base_rows, owned, keep)
@@ -314,10 +431,14 @@ def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, se
                            "keeper_value": round(x["par"] - pv, 1)} for x in xs), key=lambda p: -p["keeper_value"])
         worth = bool(best and best["gain"] > 0)
         o = ordinal(rnd)
-        ht = holders_text(holders, names)
+        free = mark_holders(holders, table, rnd)
+        available = bool(free) or not holders
+        ht = holders_text(free, names) if available else NO_SPARE
         price = ("" if pc["market_trades"] < MARKET_MIN_TRADES else
                  f" (the league's {pc['market_trades']} pick-only trades went at {pc['ratio']:.2f}x the chart)")
-        if worth:
+        if worth and not available:
+            text = no_spare_text(nxt, rnd, [p for p in players if p["id"] in best["who"]], holders, names)
+        elif worth:
             k = best["k"]
             kept = [p for p in players if p["id"] in best["who"]]
             text = (f"Trade for {'a' if k == 1 else 'two'} {nxt} {o}{'' if k == 1 else 's'} ({ht}) — worth it: "
@@ -335,7 +456,7 @@ def reacquire(rows: list[dict], owned: dict, owned_all: dict | None, me: int, se
                     "keep": best["who"] if best else [], "best_with": best["combo"] if best else [],
                     "pick_value": round(pv, 1), "cost": pc["cost"], "chart": pc["chart"], "ratio": pc["ratio"],
                     "market_trades": pc["market_trades"],
-                    "gain": round(best["gain"], 1) if best else None, "worth": worth,
+                    "gain": round(best["gain"], 1) if best else None, "worth": worth, "available": available,
                     "holders": holders, "holders_text": ht, "text": text})
     out.sort(key=lambda r: -(r["gain"] if r["gain"] is not None else -1e9))
     return out
@@ -762,8 +883,16 @@ def player_rows(season: int, roster: dict, picks: list[dict], transactions: list
     return rows
 
 
-def verdict(best: list[dict], rows: list[dict], keep: int = 2) -> str:
-    """One line: whom to keep, or "keep nobody" when no one beats the pick he costs."""
+def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None) -> str:
+    """One line: whom to keep, or "keep nobody" when no one beats the pick he costs.
+    blocked: reacquire rounds that would pay but no team can spare (said first, plainly)."""
+    if blocked:
+        q = blocked[0]
+        o = ordinal(q["round"])
+        who = " and ".join(p["name"] for p in q["players"] if p["id"] in q["keep"]) or q["players"][0]["name"]
+        rest = verdict(best, rows, keep)
+        rest = "keep nobody." if not best else rest[0].lower() + rest[1:]
+        return f"No team can spare {article(o)} {o} for {who}: {rest}"
     if not best:
         top = max((x for x in rows if x.get("value") is not None), key=lambda x: x["value"], default=None)
         return ("Keep nobody: no player is worth more than the pick he'd cost"
@@ -777,7 +906,8 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                   season_pts: dict, sleeper_players: dict, my_roster_id: int, names: dict | None = None,
                   dynasty: dict | None = None, params: dict | None = None, teams: int | None = None,
                   keep: int = 2, kept: dict | None = None, traded_picks: list | None = None,
-                  rounds: int | None = None, pick_trades: list | None = None) -> dict | None:
+                  rounds: int | None = None, pick_trades: list | None = None,
+                  cache: dict | None = None) -> dict | None:
     """board["keepers"]: every rostered player's keeper value for next season.
 
     season: this season. rosters: /league/{id}/rosters. picks: this season's
@@ -788,7 +918,9 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     traded_picks: /league/{id}/traded_picks and rounds: next season's draft rounds
     (a traded-away round can't be used for a keeper; None = not checked).
     pick_trades: the league's past trades (any season), for the price of a pick
-    (pick_market; None = the chart's value)."""
+    (pick_market; None = the chart's value).
+    cache: a dict kept on the build's shared Ctx; every team's rows and keeper count are worked
+    out once a build and read from it by each team's board (model.shared)."""
     params = params if params is not None else load_params()
     if not params.get("carryover") or not params.get("pick_curve"):
         return None
@@ -797,23 +929,27 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     kept = kept if kept is not None else kept_by_season({season: picks})
     owned_all = (picks_owned([r["roster_id"] for r in rosters], season + 1, traded_picks, rounds)
                  if traded_picks is not None and rounds else None)
-    league = []
-    mine, my_owned = [], None
-    for r in rosters:
-        owned = owned_all.get(r["roster_id"]) if owned_all else None
-        rows = player_rows(season, r, picks, transactions, season_pts, sleeper_players, params, teams,
-                           kept, owned, dynasty)
-        best = best_pair(rows, owned, keep)
-        league.append({"roster_id": r["roster_id"], "team": names.get(r["roster_id"], f"Roster {r['roster_id']}"),
-                       "me": r["roster_id"] == my_roster_id,
-                       "best": [{"id": x["id"], "name": x["name"], "pos": x["pos"], "cost_round": x["cost_round"],
-                                 "value": x["value"]} for x in best]})
-        if r["roster_id"] == my_roster_id:
-            mine, my_best, my_owned = rows, best, owned
+    cache = cache if cache is not None else {}
+    if "rows" not in cache:
+        cache["rows"] = {r["roster_id"]: player_rows(season, r, picks, transactions, season_pts, sleeper_players,
+                                                     params, teams, kept,
+                                                     owned_all.get(r["roster_id"]) if owned_all else None)
+                         for r in rosters}
+        cache["table"] = {rid: team_keepers(rows, owned_all.get(rid) if owned_all else None, keep)
+                          for rid, rows in cache["rows"].items()}
+    table = cache["table"]
+    league = [{"roster_id": r["roster_id"], "team": names.get(r["roster_id"], f"Roster {r['roster_id']}"),
+               "me": r["roster_id"] == my_roster_id, **table[r["roster_id"]]} for r in rosters]
+    if my_roster_id not in cache["rows"]:
+        return None
+    mine = [{**x, **({"dynasty": dynasty[x["id"]]} if dynasty and x["id"] in dynasty else {})}
+            for x in cache["rows"][my_roster_id]]       # copies: the shared rows stay as built
+    my_owned = owned_all.get(my_roster_id) if owned_all else None
+    my_best = best_pair(mine, my_owned, keep)
     if not mine:
         return None
     market = pick_market(pick_trades, teams, params) if pick_trades is not None else None
-    re_ = reacquire(mine, my_owned, owned_all, my_roster_id, season, teams, params, market, names, keep) \
+    re_ = reacquire(mine, my_owned, owned_all, my_roster_id, season, teams, params, market, names, keep, table) \
         if my_owned is not None else []
     by_round = {x["round"]: x for x in re_}
     for x in mine:
@@ -821,13 +957,16 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
         if rq:
             pv = next(p for p in rq["players"] if p["id"] == x["id"])
             x["reacquire"] = {"round": rq["round"], "keeper_value": pv["keeper_value"], "cost": rq["cost"],
-                              "pick_value": rq["pick_value"], "worth": rq["worth"] and x["id"] in rq["keep"],
+                              "pick_value": rq["pick_value"],
+                              "worth": rq["worth"] and rq["available"] and x["id"] in rq["keep"],
                               "gain": rq["gain"] if x["id"] in rq["keep"] else None,
                               "holders_text": rq["holders_text"]}
             o = ordinal(rq["round"])
             x["cost_why"] += (f" ({rq['holders_text']}; {article(o)} {o} costs about {rq['cost']:.1f}, "
                               f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
                               f"{' — worth it' if x['reacquire']['worth'] else ''})")
-    return {"season": season + 1, "verdict": verdict(my_best, mine, keep), "reacquire": re_, "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
+    blocked = [q for q in re_ if q["worth"] and not q["available"]]
+    return {"season": season + 1, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
+            "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
             "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}
