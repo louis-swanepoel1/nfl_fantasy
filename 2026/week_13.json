@@ -61,11 +61,11 @@
    }
   ],
   "matchup": {
-   "beat_median_prob": 0.4823,
-   "my_mean": 114.4,
+   "beat_median_prob": 0.4854,
+   "my_mean": 114.5,
    "opponent": "O-Bijan Kenobi",
    "their_mean": 130.9,
-   "win_prob": 0.3262
+   "win_prob": 0.3275
   },
   "model": {
    "choice": {
@@ -77,12 +77,12 @@
     "WR": "all"
    }
   },
-  "published_at": "2026-12-02T20:14:29Z",
+  "published_at": "2026-12-02T21:55:52Z",
   "waiver_targets": [
    {
     "bid": 1,
     "drop": "Brenton Strange",
-    "gain": 1.5,
+    "gain": 1.4,
     "likely": 6,
     "name": "Justice Hill",
     "player_id": "5995",
@@ -94,19 +94,19 @@
    {
     "bid": 0,
     "drop": "Brenton Strange",
-    "gain": 1.1,
+    "gain": 1.0,
     "likely": 3,
     "name": "Kenny Gainwell",
     "player_id": "7567",
     "pos": "RB",
     "ros": 10.05,
-    "sleeper_pts": 6.1,
-    "this_week": 6.3
+    "sleeper_pts": 0.0,
+    "this_week": 6.2
    },
    {
     "bid": 0,
     "drop": "Brenton Strange",
-    "gain": 0.8,
+    "gain": 0.7,
     "likely": 2,
     "name": "Caleb Douglas",
     "player_id": "13296",
@@ -117,7 +117,7 @@
    }
   ]
  },
- "last_build": "2026-12-02T20:14:29Z",
+ "last_build": "2026-12-02T21:55:52Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -179,7 +179,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 1.7,
     "p50": 7.8,
@@ -218,7 +218,7 @@
      "points": -0.5
     }
    ],
-   "exp_pts": 10.7,
+   "exp_pts": 16.7,
    "frozen": false,
    "healthy_pts": 17.5,
    "kickoff_utc": "2026-12-06T18:00:00Z",
@@ -251,8 +251,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.47,
-      "value": -0.47
+      "points": -0.43,
+      "value": -0.43
      },
      {
       "factor": "implied",
@@ -316,15 +316,15 @@
    "opp": "JAX",
    "own_model": true,
    "own_pts": 17.5,
-   "p_play": 0.61,
+   "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
-    "p10": 0.0,
-    "p50": 8.6,
-    "p90": 29.6
+    "p10": 1.7,
+    "p50": 17.1,
+    "p90": 32.2
    },
-   "sleeper_pts": 17.4,
+   "sleeper_pts": 17.3,
    "slot": "BN",
    "suggested": "bench",
    "team": "CHI",
@@ -335,7 +335,7 @@
     {
      "detail": "total 44.5, favoured by 4.5",
      "label": "Game script",
-     "pct": 4.0,
+     "pct": 3.9,
      "points": 0.7
     },
     {
@@ -357,9 +357,9 @@
      "points": -0.2
     }
    ],
-   "exp_pts": 18.0,
+   "exp_pts": 18.1,
    "frozen": false,
-   "healthy_pts": 18.9,
+   "healthy_pts": 19.0,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -390,8 +390,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.47,
-      "value": -0.47
+      "points": -0.34,
+      "value": -0.34
      },
      {
       "factor": "implied",
@@ -454,10 +454,10 @@
    "name": "Jayden Daniels",
    "opp": "TEN",
    "own_model": true,
-   "own_pts": 18.9,
+   "own_pts": 19.0,
    "p_play": 0.954,
    "pos": "QB",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 1.4,
     "p50": 17.9,
@@ -557,16 +557,16 @@
       "value": 0.91
      },
      {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.74,
-      "value": 6.68
-     },
-     {
       "factor": "ecr_wk_l",
       "label": "Expert rank this week (log)",
       "points": -0.74,
       "value": 3.37
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -0.71,
+      "value": 6.59
      },
      {
       "factor": "om_t_form_hot",
@@ -593,16 +593,16 @@
       "value": 11.27
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.56,
-      "value": 11.23
-     },
-     {
       "factor": "ecr_pre_l",
       "label": "Preseason expert rank (log)",
       "points": 0.55,
       "value": 3.37
+     },
+     {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": 0.54,
+      "value": 11.08
      },
      {
       "factor": "om_ppg_prev",
@@ -625,8 +625,8 @@
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 0.3,
-      "value": 12.38
+      "points": 0.29,
+      "value": 12.22
      },
      {
       "factor": "om_td",
@@ -902,13 +902,13 @@
    "own_pts": 9.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 2.8,
     "p50": 9.9,
     "p90": 21.6
    },
-   "sleeper_pts": 13.0,
+   "sleeper_pts": 12.9,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -935,9 +935,9 @@
      "points": -0.3
     }
    ],
-   "exp_pts": 10.3,
+   "exp_pts": 10.4,
    "frozen": false,
-   "healthy_pts": 10.3,
+   "healthy_pts": 10.4,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -1134,6 +1134,12 @@
       "value": 11.64
      },
      {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": 0.1,
+      "value": 7.63
+     },
+     {
       "factor": "om_yrs",
       "label": "Years in the league",
       "points": 0.09,
@@ -1146,22 +1152,16 @@
       "value": 2.0
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.08,
-      "value": 7.49
-     },
-     {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": -0.08,
-      "value": 5.7
-     },
-     {
       "factor": "ecr_pre_na",
       "label": "Not in the preseason ranks",
       "points": 0.08,
       "value": 0.0
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": -0.07,
+      "value": 5.81
      },
      {
       "factor": "om_b_kalo_ad",
@@ -1228,12 +1228,6 @@
       "label": "Drops/game",
       "points": -0.02,
       "value": 0.5
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": 0.02,
-      "value": 3.81
      },
      {
       "factor": "ecr_ros_inv",
@@ -1336,6 +1330,12 @@
       "label": "om_xcar_cq",
       "points": 0.0,
       "value": 0.0
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": 0.0,
+      "value": 3.88
      }
     ],
     "intercept": 7.82
@@ -1344,10 +1344,10 @@
    "name": "Ladd McConkey",
    "opp": "TB",
    "own_model": true,
-   "own_pts": 10.3,
+   "own_pts": 10.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 3.0,
     "p50": 10.4,
@@ -1373,7 +1373,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1395,7 +1395,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 0.0,
     "p50": 0.0,
@@ -1840,7 +1840,7 @@
    "own_pts": 12.0,
    "p_play": 0.723,
    "pos": "WR",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 0.0,
     "p50": 8.4,
@@ -1888,8 +1888,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -1.59,
-      "value": -1.59
+      "points": -1.62,
+      "value": -1.62
      },
      {
       "factor": "ecr_ros_l2",
@@ -2327,7 +2327,7 @@
    "own_pts": 7.8,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 2.4,
     "p50": 8.0,
@@ -2366,9 +2366,9 @@
      "points": 0.2
     }
    ],
-   "exp_pts": 12.5,
+   "exp_pts": 12.4,
    "frozen": false,
-   "healthy_pts": 12.5,
+   "healthy_pts": 12.4,
    "kickoff_utc": "2026-12-08T01:15:00Z",
    "matrix": {
     "factors": [
@@ -2429,8 +2429,8 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -1.38,
-      "value": -1.38
+      "points": -1.47,
+      "value": -1.47
      },
      {
       "factor": "om_ppg",
@@ -2775,10 +2775,10 @@
    "name": "George Pickens",
    "opp": "SEA",
    "own_model": true,
-   "own_pts": 12.5,
+   "own_pts": 12.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 4.2,
     "p50": 13.0,
@@ -2807,13 +2807,13 @@
     {
      "detail": "+0.5 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 4.7,
+     "pct": 4.4,
      "points": 0.5
     }
    ],
-   "exp_pts": 10.0,
+   "exp_pts": 10.7,
    "frozen": false,
-   "healthy_pts": 10.0,
+   "healthy_pts": 10.7,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -2826,8 +2826,8 @@
      {
       "factor": "om_xtgt_q",
       "label": "om_xtgt_q",
-      "points": 2.39,
-      "value": 6.44
+      "points": 2.49,
+      "value": 6.6
      },
      {
       "factor": "ecr_wk_l",
@@ -2838,20 +2838,20 @@
      {
       "factor": "om_xpts_q",
       "label": "om_xpts_q",
-      "points": -1.97,
-      "value": 9.78
-     },
-     {
-      "factor": "calib",
-      "label": "Median calibration",
-      "points": -1.52,
-      "value": -1.52
+      "points": -2.06,
+      "value": 10.02
      },
      {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
       "points": 1.0,
       "value": 2.79
+     },
+     {
+      "factor": "calib",
+      "label": "Median calibration",
+      "points": -0.9,
+      "value": -0.9
      },
      {
       "factor": "snap_x_imp",
@@ -2862,8 +2862,8 @@
      {
       "factor": "om_xpts_imp_q",
       "label": "om_xpts_imp_q",
-      "points": 0.49,
-      "value": 10.89
+      "points": 0.51,
+      "value": 11.16
      },
      {
       "factor": "xfp",
@@ -2884,6 +2884,12 @@
       "value": 7.17
      },
      {
+      "factor": "om_tsh",
+      "label": "Share of targets among those expected to play",
+      "points": 0.36,
+      "value": 0.2
+     },
+     {
       "factor": "om_lead",
       "label": "Lead back/receiver among those expected to play",
       "points": 0.36,
@@ -2894,12 +2900,6 @@
       "label": "Points a game, this and last season (shrunk)",
       "points": 0.35,
       "value": 6.96
-     },
-     {
-      "factor": "om_tsh",
-      "label": "Share of targets among those expected to play",
-      "points": 0.35,
-      "value": 0.2
      },
      {
       "factor": "recent",
@@ -3114,18 +3114,18 @@
     ],
     "intercept": 4.59
    },
-   "mean_pts": 11.5,
+   "mean_pts": 11.6,
    "name": "Chig Okonkwo",
    "opp": "TEN",
    "own_model": true,
-   "own_pts": 10.0,
+   "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "TE",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 3.0,
-    "p50": 9.3,
-    "p90": 19.6
+    "p50": 9.4,
+    "p90": 19.7
    },
    "sleeper_pts": 11.0,
    "slot": "TE",
@@ -3138,7 +3138,7 @@
     {
      "detail": "likely blowout, total 42.5, favoured by 7",
      "label": "Game script",
-     "pct": -1.3,
+     "pct": -1.4,
      "points": -0.2
     },
     {
@@ -3148,9 +3148,9 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 14.7,
+   "exp_pts": 14.6,
    "frozen": false,
-   "healthy_pts": 14.7,
+   "healthy_pts": 14.6,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -3197,16 +3197,16 @@
       "value": 13.27
      },
      {
+      "factor": "calib",
+      "label": "Median calibration",
+      "points": -1.47,
+      "value": -1.47
+     },
+     {
       "factor": "ecr_pre_l",
       "label": "Preseason expert rank (log)",
       "points": 1.33,
       "value": 1.79
-     },
-     {
-      "factor": "calib",
-      "label": "Median calibration",
-      "points": -1.31,
-      "value": -1.31
      },
      {
       "factor": "xfp",
@@ -3593,10 +3593,10 @@
    "name": "Chase Brown",
    "opp": "CLE",
    "own_model": true,
-   "own_pts": 14.7,
+   "own_pts": 14.6,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 6.1,
     "p50": 14.6,
@@ -3623,9 +3623,9 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 5.0,
+   "exp_pts": 5.2,
    "frozen": false,
-   "healthy_pts": 7.0,
+   "healthy_pts": 7.1,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -3636,10 +3636,16 @@
       "value": 6.58
      },
      {
+      "factor": "om_xpts_q",
+      "label": "om_xpts_q",
+      "points": -1.7,
+      "value": 9.05
+     },
+     {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -1.78,
-      "value": -1.78
+      "points": -1.69,
+      "value": -1.69
      },
      {
       "factor": "ecr_wk_l",
@@ -3648,16 +3654,10 @@
       "value": 2.56
      },
      {
-      "factor": "om_xpts_q",
-      "label": "om_xpts_q",
-      "points": -1.47,
-      "value": 8.45
-     },
-     {
       "factor": "om_xtgt_q",
       "label": "om_xtgt_q",
-      "points": 1.18,
-      "value": 4.48
+      "points": 1.38,
+      "value": 4.8
      },
      {
       "factor": "om_shr",
@@ -3692,8 +3692,8 @@
      {
       "factor": "om_xpts_imp_q",
       "label": "om_xpts_imp_q",
-      "points": 0.28,
-      "value": 8.16
+      "points": 0.32,
+      "value": 8.74
      },
      {
       "factor": "om_ntd",
@@ -3704,8 +3704,8 @@
      {
       "factor": "om_tsh",
       "label": "Share of targets among those expected to play",
-      "points": 0.17,
-      "value": 0.14
+      "points": 0.19,
+      "value": 0.15
      },
      {
       "factor": "recent",
@@ -3930,16 +3930,16 @@
    "name": "Brenton Strange",
    "opp": "CHI",
    "own_model": true,
-   "own_pts": 7.0,
+   "own_pts": 7.1,
    "p_play": 0.723,
    "pos": "TE",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 0.0,
     "p50": 4.6,
     "p90": 14.4
    },
-   "sleeper_pts": 9.1,
+   "sleeper_pts": 9.0,
    "slot": "BN",
    "suggested": "bench",
    "team": "JAX",
@@ -4000,13 +4000,13 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-02T20:14:29Z",
+   "published_at": "2026-12-02T21:55:52Z",
    "range": {
     "p10": 1.3,
     "p50": 10.0,
     "p90": 23.4
    },
-   "sleeper_pts": 10.9,
+   "sleeper_pts": 10.8,
    "slot": "DEF",
    "suggested": "start",
    "team": "TB",
@@ -4014,6 +4014,6 @@
   }
  },
  "season": 2026,
- "updates": 11,
+ "updates": 12,
  "week": 13
 }
