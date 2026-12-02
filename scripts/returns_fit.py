@@ -9,6 +9,14 @@
     python scripts/returns_fit.py case        # case studies
     python scripts/returns_fit.py zero        # the no-game-missed state, rolling origin by season 2021-26
     python scripts/returns_fit.py zero --report           # ... and write it into reports/returns.json
+    python scripts/returns_fit.py hurt-rows   # hurt in the game just played: the stand-in rows (cached)
+    python scripts/returns_fit.py hurt        # ... its curve and its points, rolling origin by season 2021-26
+    python scripts/returns_fit.py hurt-now    # ... this week's chance graded as a probability, every injury
+                                              # group and position, and the served table (no refit)
+    python scripts/returns_fit.py hurt-served # ... and write that table into data/returns_params.json
+                                              # ("hurt_served": who reads the family; no cell moves).
+                                              # --later-by-rule: the later-weeks set becomes what the points
+                                              # rule passes (default: the set already served is kept)
 
 Reads the shared .cache read-only; writes its own caches as .cache/ret_* (or under $RET_CACHE).
 """
@@ -1019,9 +1027,16 @@ def hurt_ros(L: Loader, rows: list[dict], main_rows: list[dict], definition: str
                 base = {x: (ctx.skill_week(prof, x) or {}).get("exp_pts") for x in games}
                 if any(v is None for v in base.values()):
                     continue
-                shares = {"hurt": R.by_week(hm.curve(hurt_state(r)), tgw, w),
+                c_h, c_o = hm.curve(hurt_state(r)), om.curve(today_state(r))
+                shares = {"hurt": R.by_week(c_h, tgw, w),
                           "hurt_status": R.by_week(hm.curve({**hurt_state(r), "pos": "?", "body": "?"}), tgw, w),
-                          "today": R.by_week(om.curve(today_state(r)), tgw, w),
+                          "today": R.by_week(c_o, tgw, w),
+                          # This week by the family, later weeks by today's reading, kept coherent
+                          # (returns.week_only_curve: the chance of being back never falls).
+                          "floor": R.by_week(R.week_only_curve(c_h[0], c_o), tgw, w),
+                          # For the record: the same two pieces joined by total probability (he plays
+                          # this week, or he is ruled out and follows the Out curve).
+                          "mix": R.by_week([c_h[0]] + [c_h[0] + (1 - c_h[0]) * x for x in c_o[1:]], tgw, w),
                           "full": {x: 1.0 for x in games}}
                 actual = {x: act.get((gsis, x), 0.0) for x in games}
                 rec = {"season": s, "week": w, "gsis": gsis, "name": r["name"], "pos": r["pos"], "team": team,
@@ -1167,6 +1182,264 @@ def hurt_slim(res: dict) -> dict:
     return out
 
 
+SERVE_MIN_ROWS = 30     # a group with fewer test rows is judged with its parent (every injury)
+
+
+def _prob_vs(sub: list[dict], new: str, base: str = "today") -> dict:
+    cl = [x["cluster"] for x in sub]
+    pb = paired_diff([x[base] - x["y"] for x in sub], [x[new] - x["y"] for x in sub], cl, squared=True)
+    ll = paired_diff([_ll(x[base], x["y"]) for x in sub], [_ll(x[new], x["y"]) for x in sub], cl)
+    r4 = lambda v: None if v is None else round(v, 4)  # noqa: E731
+    return {"brier_gain": r4(pb["mean"]), "se": r4(pb["se"]), "z": pb["z"] and round(pb["z"], 2),
+            "logloss_gain": r4(ll["mean"]), "logloss_se": r4(ll["se"]), "logloss_z": ll["z"] and round(ll["z"], 2),
+            "clusters": pb["n_clusters"]}
+
+
+def _prob_score(sub: list[dict], name: str) -> dict:
+    return {"brier": round(statistics.mean((x[name] - x["y"]) ** 2 for x in sub), 4),
+            "logloss": round(statistics.mean(_ll(x[name], x["y"]) for x in sub), 4)}
+
+
+def _tenths(sub: list[dict], name: str) -> list[dict]:
+    """Reliability by tenths of the chance said: how often it happened in each."""
+    out = []
+    for d in range(10):
+        part = [x for x in sub if d / 10 <= x[name] < (d + 1) / 10 or (d == 9 and x[name] == 1.0)]
+        if part:
+            out.append({"bin": f"{d / 10:.1f}-{(d + 1) / 10:.1f}", "n": len(part),
+                        "said": round(statistics.mean(x[name] for x in part), 3),
+                        "happened": round(statistics.mean(x["y"] for x in part), 3)})
+    return out
+
+
+def _prob_block(sub: list[dict], new: str = "family", seasons: bool = True) -> dict:
+    """One group's game-0 grade: the chance `new` says against today's 0, as a probability."""
+    if len(sub) < 2:
+        return {"n": len(sub)}
+    b = {"n": len(sub), "played": round(statistics.mean(x["y"] for x in sub), 3),
+         "said": round(statistics.mean(x[new] for x in sub), 3),
+         "today": _prob_score(sub, "today"), new: _prob_score(sub, new),
+         "vs_today": _prob_vs(sub, new), "control": _prob_vs(sub, "today")["brier_gain"],
+         "reliability": _tenths(sub, new)}
+    if seasons:
+        b["by_season"] = {s: ({"n": len(ss), "played": round(statistics.mean(x["y"] for x in ss), 3),
+                               "said": round(statistics.mean(x[new] for x in ss), 3),
+                               "today": _prob_score(ss, "today"), new: _prob_score(ss, new),
+                               "vs_today": _prob_vs(ss, new)} if len(ss) >= 2 else {"n": len(ss)})
+                          for s in ZERO_SEASONS for ss in [[x for x in sub if x["season"] == s]]}
+    return b
+
+
+def week_verdict(block: dict) -> bool:
+    """THE rule for this week's chance (Dec 2026): a group reads the family's game 0 when, on its
+    own rows, rolling origin by season 2021-26, the family's Brier score is lower than today's
+    reading (0) and it is not worse on the current season (z >= -1: the not-harmful bar of "How a
+    change is adopted"). A group with fewer than SERVE_MIN_ROWS rows has no verdict of its own
+    (None): hurt_served_table gives it its parent's (every injury)."""
+    if block.get("n", 0) < SERVE_MIN_ROWS:
+        return None
+    z_now = ((block.get("by_season") or {}).get(CURRENT) or {}).get("vs_today", {}).get("z")
+    return block["vs_today"]["brier_gain"] > 0 and (z_now is None or z_now >= -1)
+
+
+def later_verdict(block: dict) -> bool:
+    """THE rule for later weeks (the points rule the concussion curve was adopted on, the
+    sound-and-not-harmful path): on the group's own rows the family is not worse than today's
+    reading on rest-of-season points (z >= -1), nor on the current season (z >= -1). None under
+    SERVE_MIN_ROWS rows: no verdict (not served)."""
+    if block.get("n", 0) < SERVE_MIN_ROWS:
+        return None
+    return block["z"] is not None and block["z"] >= -1 and (block.get("z_now") is None or block["z_now"] >= -1)
+
+
+def _pts_vs(sub: list[dict], new, base, unit: str = "later") -> dict:
+    """Points, absolute error: rule `new` against rule `base` (names of hurt_ros shares, or
+    functions of the record giving the name) on the rows with an outcome for `unit`."""
+    sub = [x for x in sub if x["actual_" + unit] is not None]
+    if len(sub) < 2:
+        return {"n": len(sub)}
+    pick = lambda r, x: x[f"{r(x) if callable(r) else r}_{unit}"]  # noqa: E731
+    old = [pick(base, x) - x["actual_" + unit] for x in sub]
+    nw = [pick(new, x) - x["actual_" + unit] for x in sub]
+    cl = [x["cluster"] for x in sub]
+    pd, ctl = paired_diff(old, nw, cl), paired_diff(old, old, cl)
+    now = [i for i, x in enumerate(sub) if x["season"] == CURRENT]
+    pn = paired_diff([old[i] for i in now], [nw[i] for i in now], [cl[i] for i in now]) if len(now) >= 2 else None
+    return {"n": len(sub), "mae_base": round(pd["loss_a"], 3), "mae_new": round(pd["loss_b"], 3),
+            "gain": round(pd["mean"], 4), "se": pd["se"] and round(pd["se"], 4), "z": pd["z"] and round(pd["z"], 2),
+            "pct": round(100 * pd["mean"] / pd["loss_a"], 1) if pd["loss_a"] else None,
+            "n_now": len(now), "z_now": pn and pn["z"] and round(pn["z"], 2), "control": ctl["mean"]}
+
+
+def hurt_by_week(rows: list[dict]) -> dict:
+    """The family as the board serves it in season: refitted before every week with the season
+    under way at its data-policy weight (returns.fit(rows, s, week)), against the by-season fit the
+    tests use (the season's own rows left out). Game 0, Brier; positive z: the in-season fit is
+    better. The served cells are fitted this way, so this is the check that the by-season test
+    speaks for them."""
+    fit_rows, recs = hurt_select(rows), []
+    for s in ZERO_SEASONS:
+        hs_model = season_model(fit_rows, s)
+        for w in sorted({r["week"] for r in fit_rows if r["season"] == s}):
+            hw = R.ReturnModel(R.fit(fit_rows, s, w))
+            for r in fit_rows:
+                if r["season"] != s or r["week"] != w:
+                    continue
+                lab = R.labels(r) if s < CURRENT else R.labels(r, last_week(s) + 1)
+                if lab[0] is None:
+                    continue
+                st = hurt_state(r)
+                recs.append({"season": s, "y": lab[0], "pos": r["pos"], "body": r["body"], "today": 0.0,
+                             "cluster": game_cluster(s, r["week"], r["team"], r.get("opp")),
+                             "by_week": hw.curve(st)[0], "by_season": hs_model.curve(st)[0]})
+
+    def block(sub: list[dict]) -> dict:
+        if len(sub) < 2:
+            return {"n": len(sub)}
+        return {"n": len(sub), "played": round(statistics.mean(x["y"] for x in sub), 3),
+                "said_by_season": round(statistics.mean(x["by_season"] for x in sub), 3),
+                "said_by_week": round(statistics.mean(x["by_week"] for x in sub), 3),
+                "brier_by_season": _prob_score(sub, "by_season")["brier"],
+                "brier_by_week": _prob_score(sub, "by_week")["brier"], "today": _prob_score(sub, "today")["brier"],
+                "by_week_vs_by_season": {k: v for k, v in _prob_vs(sub, "by_week", "by_season").items()
+                                         if k in ("brier_gain", "se", "z")},
+                "by_week_vs_today": {k: v for k, v in _prob_vs(sub, "by_week").items() if k in ("brier_gain", "se", "z")}}
+
+    return {"all": block(recs), "reliability": _tenths(recs, "by_week"),
+            "by_body": {k: block([x for x in recs if x["body"] == k]) for k in sorted({x["body"] for x in recs})},
+            "by_pos": {k: block([x for x in recs if x["pos"] == k]) for k in HURT_POS}}
+
+
+HURT_POS = ("QB", "RB", "WR", "TE")     # the positions the family is fitted on (hurt_rows)
+
+
+def hurt_now(rows: list[dict], main_rows: list[dict], ros_recs: list[dict] | None = None,
+             later_served: tuple = R.HURT_SERVED) -> dict:
+    """This week's chance of playing for a player hurt in the game just played, graded as a
+    probability (Dec 2026, reports/returns.md, "This week's chance"). Game 0 only (the game the
+    left-over status is about), rolling origin by season on the chosen stand-in, SE clustered by
+    team-game. Rules:
+      today   0 (the matrix's chance for a left-over Out)
+      family  the hurt family's game 0 (returns.Returns.this_week_hurt)
+    Every injury, each injury group and each position, each by season and with reliability by
+    tenths of the chance said; the same on the other stand-ins (how the verdict moves if the
+    stand-in is wrong); the family as fitted in season (hurt_by_week); and the served table
+    (hurt_served_table: the rule, the numbers, the verdict).
+    ros_recs (hurt_ros output, optional): the points views. This week alone (absolute error), for
+    the record; later weeks by group, the unit the later-weeks served set is adopted on; and the
+    join that keeps a week-only player's chance of being back from falling (returns.week_only_curve)."""
+    def game0(test_def: str | None = None) -> list[dict]:
+        return [{**x, "family": x["hurt"], "today": 0.0}
+                for x in hurt_predictions(rows, main_rows, HURT_DEF, test_def) if x["j"] == 0]
+
+    def groups(recs: list[dict], seasons: bool = True) -> dict:
+        return {"every_injury": _prob_block(recs, seasons=seasons),
+                "by_body": {k: _prob_block([x for x in recs if x["body"] == k], seasons=seasons)
+                            for k in sorted({x["body"] for x in recs})},
+                "by_pos": {k: _prob_block([x for x in recs if x["pos"] == k], seasons=seasons) for k in HURT_POS}}
+
+    recs = game0()
+    out = {"stand_in": HURT_DEF, "rows": len(recs), **groups(recs),
+           "by_pos_body": {f"{p}|{k}": {kk: v for kk, v in _prob_block(sub, seasons=False).items() if kk != "reliability"}
+                           for p in HURT_POS for k in sorted({x["body"] for x in recs})
+                           for sub in [[x for x in recs if x["pos"] == p and x["body"] == k]] if len(sub) >= SERVE_MIN_ROWS},
+           # The family tested on the other stand-ins' rows. "left_early_status" keeps only players the
+           # final report then gave a game status (it selects on the outcome: the hardest case for
+           # the family, not a population a board can see); "new_listing" is the broadest.
+           "other_stand_ins": {d: {k: ({g: {kk: vv for kk, vv in b.items() if kk != "reliability"} for g, b in v.items()}
+                                       if k != "every_injury" else {kk: vv for kk, vv in v.items() if kk != "reliability"})
+                                   for k, v in groups(game0(d), seasons=False).items()}
+                               for d in HURT_DEFS if d not in (HURT_DEF, "either")},
+           "fitted_in_season": hurt_by_week(rows)}
+    if ros_recs:
+        bodies = sorted({x["body"] for x in ros_recs})
+        as_served = lambda x: "hurt" if x["body"] in later_served else "today"  # noqa: E731
+        joined = lambda x: "hurt" if x["body"] in later_served else "floor"     # noqa: E731
+        out["points_week"] = {     # this week alone, absolute error: the unit the first verdict used
+            "every_injury": _pts_vs(ros_recs, "hurt", "today", "week"),
+            "by_body": {k: _pts_vs([x for x in ros_recs if x["body"] == k], "hurt", "today", "week") for k in bodies},
+            "by_pos": {k: _pts_vs([x for x in ros_recs if x["pos"] == k], "hurt", "today", "week") for k in SKILL}}
+        out["points_later"] = {    # later weeks, family against today's Out curve: the later-weeks rule
+            "every_injury": _pts_vs(ros_recs, "hurt", "today"),
+            "by_body": {k: _pts_vs([x for x in ros_recs if x["body"] == k], "hurt", "today") for k in bodies},
+            "by_pos": {k: _pts_vs([x for x in ros_recs if x["pos"] == k], "hurt", "today") for k in SKILL},
+            "as_served": _pts_vs(ros_recs, as_served, "today")}
+        if "floor_later" in ros_recs[0]:
+            touched = [x for x in ros_recs if x["body"] not in later_served]
+            out["points_later_join"] = {   # later weeks as served now (week-only groups joined) against before
+                "what": "this week by the family, later weeks by today's curve, never under this week's chance "
+                        "(returns.week_only_curve), against today's curve alone; 'mix' joins them by total "
+                        "probability instead",
+                "pooled": _pts_vs(ros_recs, joined, as_served), "targeted": _pts_vs(touched, "floor", "today"),
+                "by_season": {s: _pts_vs([x for x in touched if x["season"] == s], "floor", "today") for s in ZERO_SEASONS},
+                "by_pos": {k: _pts_vs([x for x in touched if x["pos"] == k], "floor", "today") for k in SKILL},
+                "by_body": {k: _pts_vs([x for x in touched if x["body"] == k], "floor", "today") for k in bodies
+                            if k not in later_served},
+                "mix_targeted": _pts_vs(touched, "mix", "today")}
+    out["served"] = hurt_served_table(out, later_served)
+    return out
+
+
+def hurt_served_table(res: dict, later_keep: tuple | list = R.HURT_SERVED, later_by_rule: bool = False) -> dict:
+    """Who reads the hurt family, as data/returns_params.json carries it ("hurt_served") and
+    returns.HurtServed reads it: the verdict of each rule on each group, with the numbers beside it.
+    No list is written by hand: a group is in because its row passes the rule.
+      week   this week's chance (week_verdict, on calibration): each injury group and each position;
+             a player reads it when his group and his position both pass. `other` is the verdict for
+             a group with too few rows or none (an injury Sleeper doesn't name): every injury's.
+      later  his later weeks (later_verdict, on rest-of-season points). `body` is the served set:
+             the one already adopted (later_keep) unless later_by_rule, when it becomes every group
+             that passes. `passes` says what the rule alone would serve today.
+    res: hurt_now's result."""
+    def row(b: dict, parent: bool | None = None) -> dict:
+        v = week_verdict(b)
+        r = {"n": b.get("n", 0)}
+        if b.get("n", 0) >= 2:
+            z_now = ((b.get("by_season") or {}).get(CURRENT) or {}).get("vs_today", {}).get("z")
+            r.update({"played": b["played"], "said": b["said"], "brier_today": b["today"]["brier"],
+                      "brier_family": b["family"]["brier"], "z": b["vs_today"]["z"], "z_now": z_now})
+        r["served"] = parent if v is None else v
+        if v is None:
+            r["judged"] = "every injury"
+        return r
+
+    every = row(res["every_injury"])
+    week = {"rule": f"served when the family's Brier is under today's on the group's rows and z >= -1 on {CURRENT}; "
+                    f"under {SERVE_MIN_ROWS} rows: every injury's verdict",
+            "every_injury": every, "other": every["served"],
+            "body": {k: row(b, every["served"]) for k, b in res["by_body"].items()},
+            "pos": {k: row(b, False) for k, b in res["by_pos"].items()}}
+    later = {"rule": f"passes when the family is not worse than today's curve on later-weeks points (z >= -1) "
+                     f"and on {CURRENT} (z >= -1), {SERVE_MIN_ROWS}+ rows",
+             "body": sorted(later_keep), "table": {}}
+    for k, b in (res.get("points_later") or {}).get("by_body", {}).items():
+        v = later_verdict(b)
+        later["table"][k] = {"n": b.get("n", 0), **({"mae_today": b["mae_base"], "mae_family": b["mae_new"],
+                                                     "pct": b["pct"], "z": b["z"], "z_now": b["z_now"]}
+                                                    if b.get("n", 0) >= 2 else {}), "passes": bool(v)}
+    later["passes"] = sorted(k for k, r in later["table"].items() if r["passes"])
+    if later_by_rule:
+        later["body"] = later["passes"]
+    return {"stand_in": res["stand_in"], "seasons": f"{ZERO_SEASONS[0]}-{ZERO_SEASONS[-1]}",
+            "min_rows": SERVE_MIN_ROWS, "week": week, "later": later}
+
+
+def write_hurt_served(table: dict, path: Path | None = None) -> dict:
+    """Add (or refresh) "hurt_served" in data/returns_params.json. Nothing else in the file moves:
+    the cells, lam and the fitted block are re-serialised and checked byte for byte."""
+    path = path or ROOT / "data" / "returns_params.json"
+    text = path.read_text()
+    old = json.loads(text)
+    new = {**{k: v for k, v in old.items() if k != "hurt_served"}, "hurt_served": table}
+    dump = lambda o: json.dumps(o, separators=(",", ":"))  # noqa: E731
+    base = dump({k: v for k, v in old.items() if k != "hurt_served"})
+    out = dump(new)
+    if "hurt_served" not in old and base != text:
+        raise SystemExit(f"{path} is not in this script's format: refusing to rewrite it")
+    path.write_text(out)      # base without its closing brace, then the table: nothing before it moves
+    return new
+
+
 def family_identity(old: dict, new: dict) -> dict:
     """The refit against the parameters before it: the cells of the first family (1+ games
     missed) and lam must be what they were; every difference there is listed. Cells of the new
@@ -1290,7 +1563,8 @@ def case(L: Loader, rows, events, s: int, w: int, name: str) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["rows", "calibrate", "ros", "params", "case", "zero", "hurt-rows", "hurt"])
+    ap.add_argument("cmd", choices=["rows", "calibrate", "ros", "params", "case", "zero", "hurt-rows", "hurt",
+                                    "hurt-now", "hurt-served"])
     ap.add_argument("--rebuild", action="store_true")
     ap.add_argument("--weeks")
     ap.add_argument("--season", type=int)
@@ -1300,6 +1574,9 @@ def main():
                          "add (or refresh) only the no-game-missed and reserve-placement cells")
     ap.add_argument("--only-hurt", action="store_true",
                     help="params --add-families: keep every cell in the file and add only the hurt-in-the-game family")
+    ap.add_argument("--later-by-rule", action="store_true",
+                    help="hurt-served: the later-weeks served set becomes every group that passes the points rule "
+                         "(default: the set the file already serves is kept, and the table says what passes)")
     a = ap.parse_args()
     if a.cmd == "hurt-rows":
         print(len(hurt_all_rows(rebuild=True)), "hurt-in-the-game rows (every definition)")
@@ -1379,6 +1656,31 @@ def main():
         print("  vs:", json.dumps(res["calibration"]["game_0"]["vs"]))
         for u in ("later", "week", "all"):
             print(f"points {u}:", json.dumps(res["ros"][u]["all"]))
+    elif a.cmd in ("hurt-now", "hurt-served"):
+        # This week's chance for the hurt-in-the-game state, graded as a probability (no refit of
+        # the cells). hurt-served also writes the served table into data/returns_params.json.
+        rp_ros = OWN / "ret_hurt_ros.json"
+        ros_recs = json.loads(rp_ros.read_text()) if rp_ros.exists() else None
+        if a.cmd == "hurt-served" and not ros_recs:
+            raise SystemExit("hurt-served needs the points records: run `returns_fit.py hurt` first")
+        keep = ((R.load_params() or {}).get("hurt_served") or {}).get("later", {}).get("body") or R.HURT_SERVED
+        res = hurt_now(hurt_all_rows(), rows, ros_recs, tuple(keep))
+        if a.later_by_rule:
+            res["served"] = hurt_served_table(res, keep, later_by_rule=True)
+        (OWN / "ret_hurt_now.json").write_text(json.dumps(res, indent=1))
+        if a.cmd == "hurt-served":
+            write_hurt_served(res["served"])
+        if a.report:
+            rp = OUT / "returns.json"
+            rep = json.loads(rp.read_text()) if rp.exists() else {}
+            rep["hurt_this_week"] = res
+            rp.write_text(json.dumps(rep, indent=1) + "\n")
+        print("every injury", {x: v for x, v in res["every_injury"].items() if x not in ("by_season", "reliability")})
+        sv = res["served"]
+        for g in ("body", "pos"):
+            for k, r in sv["week"][g].items():
+                print(f"  week {g:4} {k:11}", r)
+        print("  later served:", sv["later"]["body"], "| passes the points rule today:", sv["later"]["passes"])
     elif a.cmd == "params":
         hurt = hurt_select(hurt_all_rows()) if (OWN / "ret_hurt_rows.json").exists() else None
         p = write_params(rows, events, a.add_families, hurt=hurt, only_hurt=a.only_hurt)

@@ -50,20 +50,37 @@ def week_absence(p: dict, week: int) -> str | None:
     return f"Out: back about {round(100 * v)}% by Week {week}"
 
 
+def is_chance(reason: str | None) -> bool:
+    """Does this reason state a chance, not a certainty? "Out: back about 24% by Week 14" and "Hurt
+    in Week 12's game (knee): ..." do (week_absence, hurt_reason); "bye", "IR" and "out" don't. So
+    a view can say "can't play" only of the certain ones."""
+    return bool(reason) and reason.startswith(("Out: back about", "Hurt in Week"))
+
+
+def odds_words(v: float) -> str:
+    """A chance in the words of a reason: "about 2 in 5"; "just under 1 in 2" for a chance under
+    even odds that rounds to 1 in 2 (0.45 to 0.5), so the words say which side of the line
+    (P_BACK_AVAILABLE) he is on."""
+    from returns import about, in_words
+    return "just under 1 in 2" if v < P_BACK_AVAILABLE and in_words(v) == "1 in 2" else about(v)
+
+
 def hurt_reason(p: dict, week: int, v: float | None = None) -> str | None:
     """The reason for a player hurt in the game just played whose week's injury report has not ruled
     yet (ros.absence_rule.hurt, set by waivers.priced_ros: returns.HURT), in plain words: "Hurt in
     Week 12's game (concussion): about 1 in 5 play Week 13". None for anyone else. v: the chance he
     is back by `week` (ros.p_back). This week (v None): the curve's first game when he has played
     this week's game is not this week; when it is this week and priced by today's status (hurt.now),
-    "counts as Out until the week's injury report rules"."""
+    "counts as Out until the week's injury report rules". A chance under even odds that rounds to
+    "1 in 2" reads "just under 1 in 2": under a half is the line that counts him missing here
+    (P_BACK_AVAILABLE), and the reason should say which side of it he is on."""
     rule = (p.get("ros") or {}).get("absence_rule") or {}
     hurt = rule.get("hurt")
     if not hurt:
         return None
-    from returns import BODY_WORDS, about
+    from returns import body_words
     games = [int(g) for g in hurt.get("games") or []]
-    body = BODY_WORDS.get(hurt.get("body"), hurt.get("body") or "injury")
+    body = body_words(hurt.get("body"), hurt.get("body_text"))
     if v is None:
         if games and week != games[0]:
             return None      # he has played this week's game: the hurt curve is about the next one
@@ -76,7 +93,7 @@ def hurt_reason(p: dict, week: int, v: float | None = None) -> str | None:
     if v is None:
         return None
     verb = "play" if games and week <= games[0] else "are back by"
-    return f"Hurt in Week {hurt.get('week')}'s game ({body}): {about(float(v))} {verb} Week {week}"
+    return f"Hurt in Week {hurt.get('week')}'s game ({body}): {odds_words(float(v))} {verb} Week {week}"
 
 
 def _unavailable(p: dict, week: int, now: int, bye: bool) -> str | None:

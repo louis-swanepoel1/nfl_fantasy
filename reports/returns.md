@@ -592,7 +592,8 @@ On the Week 13 board, before any Week 13 report, that left-over "Out" was read a
 |---|---|---|
 | A family of its own for "hurt in the game just played", every injury | **Not served** (fitted, in the file) | Far truer on who plays (Brier z +15.0), worse on rest-of-season points: −10.4%, z −5.0; worse in all six seasons |
 | The same, for concussions only | **Adopted, sound-and-not-harmful path** (with a caveat, below) | Later weeks: pooled −0.1% (z −0.13), concussions −0.7% (z −0.13), 2026 −4.2% (z −0.21); chance of being back z +4.9 |
-| This week's chance from the family (lineup, matchup odds) | **Not adopted.** The matrix's number stays (0 when Sleeper says Out) | Points this week, concussions: −41.7%, z −2.6 |
+| Who is served, and where that is written | **Superseded the same day**: the fit's table in the parameter file, this week's chance for every injury and position (see "This week's chance", below) | |
+| This week's chance from the family (lineup, matchup odds) | **Not adopted** here on points; **superseded the same day**: adopted on calibration (see "This week's chance", below) | Points this week, concussions: −41.7%, z −2.6 |
 | This week's chance and words on the card | **Fixed**: they now follow this week's number | Before: 0 points next to "about 1 in 4 play Week 13" and p_back 0.23 |
 
 Code: `scripts/returns.py` (`HURT`, `HURT_SERVED`, `report_pending`, `Returns.pending`, `Returns.hurt_spot`, `Returns.hurt_curve`, `hurt_text`, `about`), `scripts/returns_fit.py` (`listings`, `injury_listings`, `hurt_rows`, `hurt` command, `hurt_slim`, `params --add-families --only-hurt`), `scripts/waivers.py` (`this_week_chance`, `hurt_fallback`, `priced_ros`), `scripts/coming.py` (`hurt_reason`). Numbers: `reports/returns.json` → `hurt_last_game` (headline blocks; the full result is the script's cache, `ret_hurt.json`). Tests: `tests/test_hurt_last_game.py`.
@@ -736,13 +737,13 @@ Under the other stand-ins (concussions, later weeks): new listing −9.9% on 168
 **Caveats, stated plainly.**
 - The concussion split was first seen in the body-part table, so it is a split chosen after looking. Two things support it that are not points: the protocol is pass or fail, and concussions are the one injury where the two stand-ins agree (33% vs 32% next game; every injury together moves 46% → 64%), so the fit is about the live state there and not about a proxy.
 - On points it is "level", not a win, and on the broader stand-in it fails the later-weeks test (z −2.1) while passing as the card publishes (z −0.5).
-- It is one constant to undo (`returns.HURT_SERVED`).
+- It is one entry to undo: the later-weeks set in the parameter file (`hurt_served.later.body`, read by `returns.HurtServed`; `returns.HURT_SERVED` is the set of a file without the table).
 
 ### Where it is served (once, everywhere the absence rule is read)
 
 - **RB, WR, TE:** `Returns.state` builds the HURT state; `waivers.priced_ros` (the one place a card is priced) counts each week from his next game by the family's curve. His card, his value as a drop, bids, free-agent targets and trade weeks all read that priced card.
 - **QB, K, no id match:** the fallback by status reads the same family (`waivers.hurt_fallback` → `Returns.hurt_curve`). A QB, a kicker and a receiver in the same spot are read the same way.
-- **This week** stays our mean × his chance of playing from the matrix (`matrix.merge_live_report`): 0 for a left-over Out. Nothing in `features.py` or `matrix.py` changed, so no training row moves.
+- **This week** stays our mean × his chance of playing from the matrix (`matrix.merge_live_report`): 0 for a left-over Out. Nothing in `features.py` or `matrix.py` changed, so no training row moves. *(Superseded later on 1 Dec: this week's chance is now the family's game 0, from one live-only hook, `matrix.hurt_this_week`; see "This week's chance for a player hurt in the game just played".)*
 - **This week's chance and words follow this week's number (review fix).** When his next game is this week's, `p_back` for this week is the matrix's chance (`waivers.this_week_chance`), not the curve's, and the reason text gives no other chance for it: "Hurt in Week 12's game (concussion), not yet on the week's injury report: Week 13 counts him as Out until that report rules on him; about 2 in 3 are back by Week 14". Coming weeks' first column: "Hurt in Week 12's game (concussion): counts as Out until the week's injury report rules". When his next game is next week's (he has played this week's), the text keeps "about 1 in 2 play Week 14, 2 in 3 are back by Week 15". The owner's premise is met by the hand-over: once the report clears him, today's rules apply and the matrix prices him.
 - Future lineups and Coming weeks say nothing for a week at even odds or better (`coming.P_BACK_AVAILABLE`, unchanged).
 
@@ -793,6 +794,215 @@ Christian Watson's trade-chart value: 6.6 → 11.5 (7.4 → 9.7 points a week). 
 - **A team whose final report lists nobody with a game status** counts as never ruled until kickoff − 24 h. Rare.
 - **Bye week next.** The pending check reads his team's next game's report, so a player whose team is on bye stays in the state through the bye week; the curve counts games, not weeks.
 - **QB calibration** in this family is weak (z +0.8 against today). QBs are served only for concussions.
+
+## This week's chance for a player hurt in the game just played: every injury, every position (1 Dec 2026)
+
+**The problem, stated generally.** A status left over from the game a player was hurt in is not a ruling. He played his team's latest game, Sleeper has said Out or Doubtful since, and the coming game's report has not ruled (`returns.report_pending`). The board read that as "0% this week" for everyone. In 1,068 past cases 46% of them played that next game.
+
+**What was wrong with the first fix.** The owner's example was a tight end with a concussion, and the fix was drawn around concussions: one constant in code (`returns.HURT_SERVED`), this week's chance for concussions only. The owner, 1 Dec: "the examples I give should be used to fix underlying issues and not zone in on a singular player". The error is the same for a knee, a shoulder or a hamstring, and for a back, a receiver or a quarterback.
+
+**What it is now.**
+
+| Question | Answer | The number that decides it |
+|---|---|---|
+| This week's chance from the family, every injury | **Adopted, on calibration (2-SE path)** | Brier 0.463 → 0.246, z +15.4; better in all six seasons; 2026 z +4.8 |
+| Each injury group and each position | **All served**: ten injury groups, QB, RB, WR, TE | Every group beats today's 0 on its own rows (table below); the weakest is QB, z +1.4 |
+| Kickers | **Not served** | The family is not fitted on kickers: no rows, no verdict |
+| Later weeks for the injuries beyond concussions | **Unchanged: today's Out curve**, joined so the chance of being back never falls | The join costs −0.5% on later-weeks points (z −0.9); tight ends −4.0% (z −3.6) |
+| Who decides who is served | **The fit's table in `data/returns_params.json`**, not a list in code | `returns_fit.py hurt-served` writes each verdict with its numbers; a test holds every verdict to its rule |
+
+Code: `scripts/returns.py` (`HurtServed`, `hurt_served_curve`, `week_only_curve`, `Returns.this_week_hurt`, `Returns.hurt_curve`, `hurt_text`, `body_words`), `scripts/returns_fit.py` (`hurt_now`, `week_verdict`, `later_verdict`, `hurt_served_table`, `write_hurt_served`, `hurt_by_week`), `scripts/matrix.py` (`hurt_this_week`, the one live hook), `scripts/waivers.py` (`hurt_fallback`, `unhooked_week`, `priced_ros`), `scripts/coming.py` (`hurt_reason`, `odds_words`, `is_chance`), `scripts/future.py` (the missing-player reason). Numbers: `reports/returns.json` → `hurt_this_week`. Tests: `tests/test_hurt_this_week.py`, `tests/test_hurt_last_game.py`, `tests/test_cards_absence.py`.
+
+### Why the chance is graded as a probability
+
+The first verdict scored this week's chance as a points forecast under absolute error. Under absolute error the best number for anyone whose chance is under a half is 0, whatever the chance: that is how a median works. But the project treats the chance of playing as a probability: learned from 2020+ reports, shown on the card, and multiplied by the value if he plays (CLAUDE.md, "Value"). A Questionable player at 60% is not shown as 0. So the chance is adopted if it is better calibrated than today's 0. His later weeks are a rest-of-season points value, so they stay on the points rule.
+
+### The test (game 0 only; rolling origin by season, 2021–26; SE clustered by team-game)
+
+The stand-in is the one the family is fitted on: he left his last game early and is on the next report, practice-only listings included. "Today" is 0. The no-change control scores exactly 0 in every row of the table. Command: `returns_fit.py hurt-now` (no refit).
+
+| Group | Rows | Played | Family says | Brier: today | Brier: family | z | Seasons better | 2026 z | Served |
+|---|---|---|---|---|---|---|---|---|---|
+| **Every injury** | 1,068 | 46% | 46% | 0.463 | **0.246** | +15.4 | 6 of 6 | +4.8 | yes |
+| Ankle | 166 | 46% | 46% | 0.458 | 0.251 | +5.8 | 6 of 6 | +1.6 | yes |
+| Concussion | 125 | 33% | 42% | 0.328 | 0.231 | +2.7 | 5 of 6 | +4.5 | yes |
+| Foot | 59 | 54% | 47% | 0.542 | 0.258 | +4.5 | 6 of 6 | +0.8 | yes |
+| Hamstring | 101 | 33% | 43% | 0.327 | 0.234 | +2.3 | 6 of 6 | +0.2 | yes |
+| Illness | 40 | 72% | 48% | 0.725 | 0.261 | +6.8 | 5 of 5 | none in 2026 | yes |
+| Knee | 159 | 43% | 46% | 0.434 | 0.248 | +5.1 | 6 of 6 | +1.4 | yes |
+| Soft tissue | 138 | 45% | 47% | 0.449 | 0.247 | +5.1 | 6 of 6 | +1.5 | yes |
+| Trunk (back, neck, ribs, chest) | 108 | 48% | 47% | 0.481 | 0.244 | +5.3 | 6 of 6 | +4.5 | yes |
+| Upper body | 157 | 57% | 47% | 0.567 | 0.247 | +8.3 | 6 of 6 | +2.0 | yes |
+| Other (15 rows: too few) | 15 | 73% | 46% | 0.733 | 0.268 | +4.2 | | | yes, by every injury's verdict |
+| QB | 90 | 27% | 40% | 0.267 | 0.216 | +1.4 | 4 of 6 | −0.2 | yes |
+| RB | 293 | 50% | 46% | 0.498 | 0.248 | +9.2 | 6 of 6 | +2.9 | yes |
+| WR | 472 | 48% | 46% | 0.477 | 0.249 | +10.5 | 6 of 6 | +2.7 | yes |
+| TE | 213 | 46% | 46% | 0.465 | 0.249 | +6.8 | 6 of 6 | +3.0 | yes |
+
+Log loss agrees everywhere (z +4.0 for QB up to +24.4 for every injury). Position × injury cells with 30+ rows (15 of them): all better, z +1.7 (WR concussion) to +5.7 (WR upper body).
+
+**The rule (`returns_fit.week_verdict`).** A group is served when the family's Brier score is lower than today's on the group's own rows and it is not worse on the season under way (z ≥ −1). A group under 30 rows takes every injury's verdict. A player reads the family when his injury group and his position both pass. An injury Sleeper doesn't name takes every injury's verdict. A position with no rows (a kicker) is not served.
+
+Reliability by tenths of the chance said (every injury): said 38% → 35% played (97 rows); said 46% → 47% (836); said 52% → 50% (135).
+
+**What the table also says, plainly.**
+- **The family barely tells injuries apart.** It says 42% to 48% for every group, where 33% (concussion, hamstring) to 57% (upper body) and 72% (illness) played. Each level is pulled toward the one above by 80 pseudo-rows, and one injury group at one position has 30 to 60 rows. So a knee and a concussion get nearly the same number: about 1 in 2. It is far better than 0 for all of them, and it is not yet a number by injury.
+- **Quarterbacks run high:** 40% said, 27% played; in the 40–50% tenth, 42% said and 19% played (42 rows). Still better than 0 (0.216 against 0.267), worse in 2025 (z −2.6) and level in 2026 (z −0.2). A quarterback's chance is also capped by his starter certainty.
+- **Concussions run high by about 9 points** (42% said, 33% played).
+
+**The served cells are fitted in season; the test above leaves the season's own rows out.** Checked: refitted before every week with the season under way at its data-policy weight (`hurt_by_week`), Brier 0.2475 against 0.2459 for the by-season fit (z −0.9: level) and 0.463 for today (z +15.7). Reliability of that fit: said 15% → 13% (8 rows), 27% → 39% (26), 38% → 41% (181), 45% → 47% (697), 52% → 54% (155).
+
+**If the stand-in is wrong.** History has no Sleeper status from the Monday after a game, so the fit uses "left his last game early and is on the next report".
+
+| Tested on | Rows | Played | Brier: today | Brier: family | z | Log-loss z |
+|---|---|---|---|---|---|---|
+| The chosen stand-in | 1,068 | 46% | 0.463 | 0.246 | +15.4 | +24.4 |
+| Any new injury on the report (the broadest) | 3,797 | 64% | 0.643 | 0.261 | +55.0 | +73.2 |
+| Left early AND the final report then gave a game status (the hardest case) | 656 | 23% | 0.227 | 0.226 | +0.1 | +8.6 |
+
+The last row keeps only players the final report went on to list, so it selects on the outcome: no board can see that population on a Monday. It is the floor. There the family is level with 0 on Brier and better on log loss; by group it is behind for hamstrings (z −1.5), QBs (−1.2), ankles (−1.1) and tight ends (−1.0), and ahead for illness (+2.8). The live state lies between the first row and the last. Refit on the ledger's recorded Sleeper statuses after a season (open issue).
+
+**The points view, for the record** (this week alone, absolute error): every injury −21.8% (z −4.8); concussion −41.7%, hamstring −72.8%, knee −39.8%, ankle −32.7%; illness +38.8% (72% play), trunk +3.9%, upper body −0.8%. This is the median rule again, not a calibration result: it favours 0 wherever fewer than half play.
+
+### Later weeks: unchanged for now, and kept coherent
+
+On main the later weeks of every injury but concussions keep the Out curve, because the family loses on rest-of-season points (−10.4%, z −5.0: returners score under their level). Another job is fitting that delivery factor. Until it lands, later weeks stay as they are.
+
+**The later-weeks rule (`returns_fit.later_verdict`), for when the points test is rerun.** A group passes when the family is not worse than today's curve on later-weeks points (z ≥ −1), nor on the season under way (z ≥ −1), with 30+ rows. Today:
+
+| Injury | Rows | Today | Family | Gain | z | 2026 z | Passes | Served later |
+|---|---|---|---|---|---|---|---|---|
+| Concussion | 87 | 3.49 | 3.52 | −0.7% | −0.13 | −0.2 | yes | **yes** |
+| Trunk | 81 | 3.67 | 3.35 | +8.9% | +1.22 | −0.1 | yes | no (held, see below) |
+| Illness | 24 | 2.07 | 2.36 | −13.9% | −0.83 | | too few rows | no |
+| Soft tissue | 108 | 3.15 | 3.47 | −10.1% | −1.69 | −0.7 | no | no |
+| Upper body | 96 | 3.24 | 3.59 | −10.6% | −1.71 | −0.5 | no | no |
+| Hamstring | 86 | 4.36 | 4.80 | −10.1% | −1.87 | +0.5 | no | no |
+| Foot | 44 | 3.73 | 4.41 | −18.2% | −2.18 | −1.1 | no | no |
+| Ankle | 130 | 3.29 | 3.86 | −17.3% | −2.92 | −2.0 | no | no |
+| Knee | 115 | 3.32 | 4.10 | −23.8% | −4.13 | −1.2 | no | no |
+
+- **Trunk passes the rule today and is not served.** The brief for this job keeps later weeks as they are until the delivery factor lands and the test is rerun. It is one of nine groups, picked out after looking, with no mechanism of its own. The table says it; serving it is one command (`returns_fit.py hurt-served --later-by-rule`) and no code change. Left to the chief of staff.
+- **Widening is a data change.** `returns.HurtServed` reads `hurt_served.later.body` from the parameter file. `returns.HURT_SERVED` is only the set a file without the table serves (a file written before 1 Dec: concussions for later weeks, nobody this week, exactly as main).
+
+**The join (`returns.week_only_curve`).** A player served for this week only has this week's chance from the family and later weeks from today's curve. Unjoined, a knee would read 46% to play this week and 24% to be back by next week: a chance of being back that falls. So every later game counts the higher of this week's chance and today's curve. Only the games where today's curve is still under this week's chance move (the next game, as a rule). From there on it is today's curve, unchanged. A quarterback whose chance the matrix capped is joined at the capped chance, so his later weeks move no more than they must.
+
+What the join costs on later-weeks points (the rows it touches: every injury but concussions):
+
+| | Rows | Before | After | Gain | z | 2026 z |
+|---|---|---|---|---|---|---|
+| Every row in the state (pooled) | 782 | 3.451 | 3.470 | −0.5% | −0.87 | +0.43 |
+| The rows it touches | 695 | 3.443 | 3.464 | −0.6% | −0.87 | +0.43 |
+| RB | 219 | 3.875 | 3.871 | +0.1% | +0.06 | +0.86 |
+| WR | 334 | 3.709 | 3.718 | −0.2% | −0.28 | +0.17 |
+| **TE** | 142 | 2.150 | 2.236 | **−4.0%** | **−3.62** | −1.86 |
+
+By season (z): 2021 −3.1, 2022 +0.9, 2023 +0.8, 2024 −2.2, 2025 +0.8, 2026 +0.4. By injury: trunk +6.2% (z +2.4), illness +4.3%, upper body −0.2%, hamstring −0.6%, ankle −1.7%, soft tissue −2.0%, foot −2.6%, knee −3.7% (z −1.8).
+
+- It is within the not-harmful bar pooled, on 2026 and on the rows it touches (z ≥ −1 each). It is not a modelling claim: it is the least that keeps one card from contradicting itself.
+- **Tight ends pay for it** (−0.09 points a week, z −3.6). Their level is the most over-stated when they return. The delivery factor should remove this; it is an open issue until then.
+- Tried and dropped: joining the two by total probability (he plays this week, or he is ruled out and follows the Out curve). That is the family in all but name and loses as it does: −8.5%, z −4.5.
+
+### Where it is served (one hook, live only)
+
+- **`matrix.hurt_this_week`**, called once at the end of `matrix.week_rows`, only when `live` and Sleeper's statuses are given. A row whose status is Out or Doubtful gets `p_play` = `returns.Returns.this_week_hurt` and `p_basis` = "hurt". That function reads the state his later weeks read: an RB, WR or TE by `Returns.state`, anyone else by the fallback (`hurt_curve`). It applies only when his team's first game after his last one is this week's.
+- **His status stays Out.** `model._available` keeps any Out or Doubtful player out of the suggested lineup, the auto-subs and the late swaps, whatever his chance (see open issues: what that does to a slot nobody else can fill).
+- **A quarterback keeps his starter certainty as a cap.**
+- **It runs after `own_model.add_fields`**, so teammates' inputs do not move.
+- **Everything else follows the one number:** his card's chance and projection, the range, `ros.p_back` and this week's value, his value as a drop and in trades, the matchup and league odds, Coming weeks' first column.
+- **One place only.** A card our model has no number for this week (no matrix row) was never hooked. Its week is today's reading (`waivers.unhooked_week`: 0 for an Out) and the words say "counts him as Out until that report rules", as the lineup and bids count him.
+- **The words.** Served this week and later (a concussion): "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2 play Week 13, 2 in 3 are back by Week 14". Served this week only: "Hurt in Week 12's game (knee), not yet on the week's injury report: about 1 in 2 play Week 13. Later weeks are counted cautiously until that report rules (1 in 2 back by Week 14)". The injury is named as the source names it ("chest", "shoulder", "knee - MCL").
+- **Coming weeks and Future lineups count him missing while his chance is under a half** (the line as it stands, `coming.P_BACK_AVAILABLE`), and say which side of it he is on: a chance under a half that rounds to "1 in 2" reads "just under 1 in 2" (`coming.odds_words`). Future lineups says "can't play" only of a certainty (a bye, IR, ruled out); a reason that states a chance reads "is likelier out than in" (`coming.is_chance`). That holds for any Out player on a return curve, not only this state.
+- **The hand-over is unchanged.** Once the week's report lists or clears him, or it is the day before his game, the state ends and the report's chance stands.
+
+### No training row moves; a replay is unchanged
+
+Cached data, network blocked, clock frozen at 1 Dec 18:00 UTC, main and this branch on the same cache copy.
+
+| Check | Result |
+|---|---|
+| `matrix.week_rows` for 12 finished weeks (2026 Weeks 12, 11, 10, 6, 2; 2025 Weeks 17, 14, 5; 2024 Week 9; 2023 Week 12; 2022 Week 7; 2021 Week 3: 5,850 rows) | **Byte-identical** (SHA-256 of every week) |
+| Week 13's rows with `live` off (what a replay reads) | Byte-identical (516 rows) |
+| Week 13's live rows | 11 of 516 differ, in `p_play` and `p_basis` only |
+| `matrix.live` for Week 13 | Importance, design choice and row counts identical. Of 509 values the same 11 differ, in `p_play`, `value` and `p_basis` only; every other player's value, intercept and factor table is the same, so the fitted weights are |
+| `data/returns_params.json` | The old file, then the table: all 498 + 42 cells, λ and the fitted block are byte for byte what they were |
+| Owner's board, `--replay 12` | Identical (5,270 values) |
+| Two builds of main, cold and warm cache, all 12 boards | Identical |
+
+Both row runs used `PYTHONHASHSEED=0`. Without it, main's own rows differ from run to run in two QB inputs (`qb_ps`, `qb_av`): `qb_avail` breaks ties by set order. That is on main and is not this change (open issue).
+
+### Live check (cached data of 1 Dec, network blocked, clock frozen at 1 Dec 18:00 UTC, Week 13, all 12 boards)
+
+Eleven players are in the state today (played Week 12, Out on Sleeper, no Week 13 report yet). Before = main.
+
+| Player | Team (roster) | Injury | Chance this week | This week on the card | Chance back, Weeks 13–17 (after) | A week, rest of season |
+|---|---|---|---|---|---|---|
+| **Brenton Strange** (TE) | 11, bench (owner) | concussion | 0% → **50%** | 0 → 3.8 (7.6 if he plays) | 50, 68, 80, 88, 91% | 6.56 → 7.26 |
+| Christian Watson (WR) | 5, set at WR | concussion | 0% → **48%** | 0 → 6.8 (13.9) | 48, 70, 80, 88, 92% | 10.47 → 11.65 |
+| Colston Loveland (TE) | 1, set at TE | knee | 0% → **46%** | 0 → 4.7 (10.1) | 46, 46, 55, 68, 79% (was 0, 24, 55, 68, 79) | 5.33 → 6.51 |
+| Malik Washington (WR) | 8, set at WR | knee | 0% → **46%** | 0 → 3.2 (6.9) | 46, 46, 54, 69, 80% (was 0, 23, …) | 4.45 → 5.30 |
+| Dallas Goedert (TE) | 9, bench | shoulder | 0% → **49%** | 0 → 3.5 (7.0) | 49, 49, 59, 72, 81% (was 0, 28, …) | 4.77 → 5.74 |
+| Deshaun Watson (QB) | 6, set at QB | knee | 0% → **22%** (capped: starter certainty) | 0 → 0.3 (1.3) | 22, 24, 50, 66, 79% (was 0, 24, …) | 7.24 → 7.29 |
+| Tyler Higbee (TE) | free agent | chest | 0% → 48% | 0 → 2.8 | | 4.07 → 4.92 |
+| Zonovan Knight (RB) | free agent | back | 0% → 54% | 0 → 3.1 | | → 3.51 |
+| Luke McCaffrey (WR) | free agent | neck | 0% → 51% | 0 → 2.0 | | |
+| Derius Davis (WR) | free agent | concussion | 0% → 48% | 0 → 0.8 | | |
+| Jalen Royals (WR) | free agent | ankle | 0% → 44% | 0 → 0.8 | | |
+
+Out players who are not in the state stay at 0 (80 of the 91 Out rows today): they missed their team's last game, are on a reserve list (Davis Allen, IR, though he played Week 12), or are out for a reason that is not an injury.
+
+**The owner's board (roster 11), in full.**
+- **Strange:** as the table. Range 0–0–0 → 0–0–12.9. Weeks 13–17: 0.0, 6.5, 7.5, 8.2, 8.4 → 4.5, 6.5, 7.5, 8.2, 8.4. Words: "…Week 13 counts him as Out until that report rules on him; about 2 in 3 are back by Week 14" → "Hurt in Week 12's game (concussion), not yet on the week's injury report: about 1 in 2 play Week 13, 2 in 3 are back by Week 14". Suggested: bench, as before.
+- **Lineup:** the same nine starters. **Auto-sub card:** the same ("Set an auto-sub for Smith: Etienne").
+- **Matchup:** 49.2% → 48.8% to win; my 116.5 unchanged; the opponent's 117.3 → 117.7, because his set lineup has Malik Washington, who now counts 46% of his points and not 0. Beating the median 64.9% → 64.7%.
+- **Waivers:** the call is the same, "Claim Allgeier for $1, drop Strange". The gain over Strange falls with his value: Allgeier +1.8 → +1.1 a week, Gainwell +3.6 → +2.9, Vele +3.2 → +2.5, Sampson +3.3 → +2.6, Harris +2.8 → +2.1, Hill +2.3 → +2.3. The second-look list reshuffles (Shaheed, Zavion Thomas, Meyers and Keenan Allen in; Singletary, Roman Wilson, Shipley and Jeudy out). Higbee, a free agent, shows "Hurt in Week 12's game (chest)…" at 4.92 a week (was "Ruled out: Out (trunk)", 4.07).
+- **Coming weeks and Future lineups:** the same lineups and verdicts ("Covered, no spare at TE").
+- **League odds:** playoffs 38.6% → 38.2%, last place 10.2% → 10.3%: other teams' Out starters now count their chance.
+- **Suggestions:** the same texts; the waiver "why" reads +1.1 a week.
+
+**The other boards.**
+
+| Roster | What changed |
+|---|---|
+| 1 | Loveland's card. Coming weeks: "Need 1 TE: Colston Loveland (out)" → "(Hurt in Week 12's game (knee): just under 1 in 2 play Week 13)"; Week 14 "(Out: back about 24% by Week 14)" → "(…just under 1 in 2 are back by Week 14)". Future Week 14: still out of the lineup, 2.4 → 4.7, and "Loveland (Out: back about 24% by Week 14) can't play" → "Loveland (Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14) is likelier out than in". Lineup and suggestions the same; win 76.8% → 76.8%. |
+| 5 | C. Watson's card. Coming weeks' reason: "counts as Out until the week's injury report rules" → "just under 1 in 2 play Week 13" (48%). He leaves the top three drops (10.47 → 11.65 a week). |
+| 6 | D. Watson's card (capped at 22%). Coming weeks: "(out)" → "(Hurt in Week 12's game (knee): about 1 in 5 play Week 13)". Future Week 14: "Watson (Out: back about 24% by Week 14) and Jackson (IR) can't play" → "Jackson (IR) can't play; Watson (Hurt in Week 12's game (knee): about 1 in 4 are back by Week 14) is likelier out than in". Win 28.7% → 28.4% (the opponent's Loveland). |
+| 8 | M. Washington's card; Coming weeks and Future Week 14 reasons; as a drop 4.45 → 5.30. |
+| 9 | Goedert's card ("shoulder"); Future Week 14 reason; as a drop 4.77 → 5.74, so every target's gain over him falls by about 1.0. |
+| 10 | No player. Win 79.4% → 78.9% (the opponent's C. Watson). |
+| 2, 3, 4, 7, 12 | No player. Median and league odds move in the third decimal; free agents' values in the waiver lists. |
+
+On every board: the lineups are the same, the auto-sub and late-swap cards are the same, and no suggestion text changed except a rounded win chance (roster 6: "29% to win" → "28% to win").
+
+**Build time:** all 12 boards, fast build: 182.6 s (main) and 179.8 s (this branch).
+
+### What the lineup and the auto-sub planner do with him (checked, not changed)
+
+- **The suggested lineup never starts him**, at any chance: `model._available` drops anyone whose status is Out or Doubtful. Knight, a free agent at 54%, would not start either.
+- **The auto-sub planner ignores him.** It plans for starters in the suggested lineup who are Questionable, and its pool is bench players who are available. A hurt player is neither.
+- **So a slot nobody else can fill is left empty.** Roster 1 has no other tight end: the page says "Start Tyson at FLEX; bench Stevenson and Loveland", with "Projected: … Loveland 4.7; Loveland is out", and the TE slot empty. Rosters 6 (QB) and 8 (WR) read the same way. Before this change that line showed 0.0 for him and cost nothing. Now it benches 4.7 expected points for an empty slot, and "is out" sits beside "about 1 in 2 play" on his card. `model.py` and `suggestions.py` are outside this job; the exact changes are in the open issues.
+
+### Tests and mutation check
+
+- `tests/test_hurt_this_week.py` (22 tests), `tests/test_hurt_last_game.py` (48), `tests/test_cards_absence.py` (22). Synthetic tables with every kind of verdict (served this week and later, this week only, not served, a position with no row, no table at all), on a back, a receiver, a tight end and a quarterback, Out and Doubtful; the fixture board with a concussion and a knee; the real table held to its own numbers.
+- Mutation check, in a scratch copy, one rule broken at a time. First pass: 56 rules (4 of them by editing the data file by hand), 47 caught. Of the 9 survivors, 8 got tests (an unlisted injury's verdict, no table, the Doubtful curve in the join on both paths, the status and the hooked chance reaching the fallback, no number from our model, the row's own status) and 1 was a dead guard in `write_hurt_served`, removed. Final pass: the 58 rules of this change (3 more for the wording in Coming weeks and Future lineups) and one in `model._available` (not edited; the lineup test guards it): all 59 caught.
+- `tests/test_waiver_streams.py` (not this job's file): four tests pinned "a Sleeper Out after his game is a ruling" on the fixture's knee. Their premise is now stated (`_report_rules`: the week's report lists him); no assertion changed.
+- The offline gate plus `tests.test_hurt_this_week`: 1,179 tests pass (2 skipped). With numpy hidden, the nine touched or dependent modules (`test_hurt_this_week`, `test_hurt_last_game`, `test_cards_absence`, `test_matrix`, `test_returns`, `test_switch_inputs`, `test_waiver_streams`, `test_future`, `test_trades`): 308 pass.
+
+### Open issues
+
+- **The lineup line contradicts the card** for a hurt player nobody else can replace (above). Needs `model.py` and `suggestions.py`.
+- **The card's flag names the wrong basis:** "46% chance he plays (status and practice, 2020+ reports)". Needs `model.py`.
+- **The family barely tells injuries apart** (42–48% said, 33–72% played). The cells may not be refitted in this job. A lighter pull toward the parent for game 0, tested the same way, is the next step.
+- **Quarterbacks run high** (40% said, 27% played).
+- **Tight ends lose 4% on later-weeks points from the join.** Expected to go with the delivery factor.
+- **Trunk passes the later-weeks rule today** and is held (above).
+- **The stand-in, not the state.** Refit on the ledger's Sleeper statuses after a season; on the hardest stand-in the family only ties 0.
+- **Kickers:** `KickerModel.p_active` never reads a status, so a kicker listed Out is near 1 this week in the matrix. On main; not this change.
+- **`qb_avail` is not reproducible run to run** (ties broken by set order): on main.
+- **Teammates' inputs** still read him as out (rule 3) while his card says about 1 in 2. Chosen so nobody else moves; a research item.
+- **League odds** pick each team's best lineup on the raw chance, so an Out player at 46% can fill a slot there, unlike the suggested lineup.
+- Carried over: a clock flip with no news at kickoff − 24 hours; a bye week next keeps the state through the bye.
 
 ## Wiring (`scripts/waivers.py`)
 - **Inputs:** `returns_context` loads the parameters and Sleeper's live statuses. It returns None without parameters, and the waivers view is then unchanged (tested).

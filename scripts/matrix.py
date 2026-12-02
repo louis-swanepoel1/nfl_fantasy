@@ -402,6 +402,47 @@ def qb_moved(U: Universe, s: int, w: int, gsis: str, team: str) -> str | None:
     return t if t and t != team else None
 
 
+def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: dict | None = None) -> int:
+    """Live boards only, the one hook: this week's chance of playing for a player hurt in the game
+    just played whose week's injury report has not ruled yet (returns.HURT), whatever the injury and
+    position the family is served for (returns.HurtServed: the fit's table, adopted on calibration).
+    Sleeper's left-over Out or Doubtful is not a ruling, but it made his chance 0 (merge_live_report,
+    features.PlayProbability); it becomes the family's chance that he plays his team's next game
+    (returns.Returns.this_week_hurt: the state his later weeks read). His status stays as it is: the
+    lineup never starts an Out or Doubtful player (model._available), whatever the chance.
+    A QB keeps his starter certainty as a cap (qb_field: his qb_pfield, as for any live status the
+    nflverse report doesn't have yet). Marks the row p_basis "hurt". Returns how many rows moved.
+    Never called for history, replays or the training rows (week_rows with live=False), so no
+    learned table moves; graded as a probability in reports/returns.md ("This week's chance")."""
+    cand = [r for r in rows if r.get("pos") in SKILL + ("QB",) and r.get("gsis")
+            and AV.category(r.get("status")) in (AV.OUT, AV.DOUBTFUL)]
+    if not cand:
+        return 0
+    try:
+        import returns as RT
+        params = RT.load_params()
+        if not params:
+            return 0
+        ret = RT.Returns(ctx, params, RT.live_statuses(ctx, sleeper_players))
+    except Exception:  # noqa: BLE001  (no return model: the chance stays the report's)
+        return 0
+    n = 0
+    for r in cand:
+        sp = sleeper_players.get(r.get("sleeper_id") or "") or {}
+        try:
+            p = ret.this_week_hurt(r["gsis"], r["team"], r["pos"], sp.get("injury_status"),
+                                   sp.get("injury_body_part"))
+        except Exception:  # noqa: BLE001
+            p = None
+        if p is None:
+            continue
+        pf = (qb_field or {}).get(r["gsis"]) if r["pos"] == "QB" else None
+        r["p_play"] = round(min(p, pf) if pf is not None else p, 3)
+        r["p_basis"] = "hurt"
+        n += 1
+    return n
+
+
 def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict:
     """Live boards: {gsis: (report status, practice)} with Sleeper's current statuses merged in
     (in place). The nflverse report isn't out until Thursday/Friday, and game-day downgrades and
@@ -504,6 +545,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 **row}
 
     rows = []
+    qb_field = {}
     # Skill players and QBs: everyone with a game in the last four team weeks.
     recent_players = {}
     for gsis, by_wk in d.rows.items():
@@ -592,6 +634,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             # 2021-2026. Out stays 0. A live status from Sleeper the nflverse report doesn't
             # have yet (qb_avail can't see it) caps it at the status table's value.
             pf = row.pop("qb_pfield", None)
+            if live:
+                qb_field[gsis] = pf      # for the hurt-this-week hook (hurt_this_week)
             if pf is not None and row["p_play"] > 0:
                 capped = row["status"] == "IR (off report)" or (
                     live and status and status != _nflverse_status(U, s, w, gsis))
@@ -649,6 +693,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         own_model.add_fields(rows, own_model.history_for(U))
     except Exception:  # noqa: BLE001  (no history: own_model falls back to stand-ins)
         pass
+    if live and sleeper_players:
+        # After own_model's inputs: only his own chance moves (teammates read rule 3's out_now).
+        hurt_this_week(ctx, rows, sleeper_players, qb_field)
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})
         r["actual"] = score(st, U.scoring) if st else None
@@ -1139,6 +1186,8 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
             "committee": r.get("committee"), "coach": r.get("coach"),
         }
+        if r.get("p_basis"):
+            out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
     return out, {"rows": rows, "importance": models.importance(choice), "choice": choice,
                  "own_switch": {p: bool(v) for p, v in switch.items()}}
