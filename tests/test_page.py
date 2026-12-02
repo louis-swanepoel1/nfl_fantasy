@@ -464,14 +464,101 @@ class Page(unittest.TestCase):
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
                                                                "after the first lock"]}})
 
-    def run_smoke(self, board: dict, label: str, expect: dict | None = None):
-        """The smoke test's own result (render() asserts it passes): for checks that must fail."""
+    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120):
+        """The smoke test's own result (render() asserts it passes): for checks that must fail.
+        page: a function that breaks index.html on purpose (its text in, the broken text out)."""
         with tempfile.TemporaryDirectory() as site:
-            shutil.copy(ROOT / "index.html", site)
+            html = (ROOT / "index.html").read_text()
+            if page:
+                broken = page(html)
+                self.assertNotEqual(broken, html, "the deliberate break changed nothing")
+                html = broken
+            (Path(site) / "index.html").write_text(html)
             (Path(site) / "data").mkdir()
             (Path(site) / "data" / "board.json").write_text(json.dumps(board))
             return subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, label, json.dumps(expect or {})],
-                                  cwd=ROOT, capture_output=True, text=True, timeout=120)
+                                  cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+
+    # ---- Your lineup starts on the first screen: every board shape, and a small phone (360x640) ----
+    SIZES = [[360, 640], [390, 664]]
+
+    def crowded_board(self) -> dict:
+        """What sits above Your lineup, at its longest: a build-problem notice (the taller of the two
+        notices; with the age warning as well a 360x640 phone is 25px short, see BACKLOG), the matchup
+        with a long opponent name and three suggestions of 139 characters each."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["warnings"] = ["Trades: left out of this build"]
+        b["matchup"] = {"opponent": "A Very Long Opponent Team Name That Should Not Overflow", "win_prob": 0.6234,
+                        "my_mean": 118.4, "their_mean": 109.9, "my_p10": 92.1, "my_p90": 146.0,
+                        "their_p10": 84.3, "their_p90": 137.2, "beat_median_prob": 0.571, "n": 20000}
+        long = " ".join(["lineup"] * 20)
+        self.assertEqual(len(long), 139)
+        b["suggestions"]["week"] = [{"text": long, "why": long, "priority": p, "kind": "lineup"} for p in (1, 2, 3)]
+        return b
+
+    def test_lineup_starts_on_the_first_screen_under_three_long_suggestions(self):
+        """The first suggestion shows and "2 more" opens the rest, so Your lineup starts on the first
+        screen at 360x640 and 390x664 even on the most crowded board. With the fold broken on purpose
+        (all three shown), the check fails."""
+        b = self.crowded_board()
+        first = {"firstScreenOnly": True, "firstScreen": {"sizes": self.SIZES}}
+        out = self.run_smoke(b, "first screen (crowded)", first)
+        self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
+        out = self.run_smoke(b, "first screen (fold broken)", first, page=lambda h: h.replace('id="sg-rest-${view}" hidden>', 'id="sg-rest-${view}">'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"first screen/board\.json at 360×640: #compare starts \d+px down")
+        b["warnings"] = []
+        self.render(b, "crowded", {"noLeague": True, "count": {"#sugg-week details.sg": 3, "#sugg-week .sg-more": 1},
+                                   "text": {"#sugg-week .sg-more": ["2 more"]}})
+
+    def test_lineup_starts_on_the_first_screen_on_every_built_board(self):
+        """Every team's board, not only the owner's: each board in data/boards (after a build), or in
+        the folder PAGE_BOARDS names (scripts/dev/boards.py build --out), served as data/board.json at
+        both phone sizes. A dev folder must hold three boards or more, so several shapes are read."""
+        src = Path(os.environ.get("PAGE_BOARDS") or ROOT / "data")
+        boards = sorted((src / "boards").glob("*.json"), key=lambda p: (len(p.stem), p.stem)) if (src / "boards").is_dir() else []
+        if not boards:
+            self.skipTest("no built boards (data/boards, or PAGE_BOARDS=<a build's folder>)")
+        if os.environ.get("PAGE_BOARDS"):
+            self.assertGreaterEqual(len(boards), 3, f"{src}: fewer than three boards")
+        with tempfile.TemporaryDirectory() as site:
+            shutil.copy(ROOT / "index.html", site)
+            (Path(site) / "data" / "boards").mkdir(parents=True)
+            for p in boards:
+                shutil.copy(p, Path(site) / "data" / "boards" / p.name)
+            shutil.copy(boards[0], Path(site) / "data" / "board.json")
+            expect = {"firstScreenOnly": True, "firstScreen": {"boards": [f"boards/{p.name}" for p in boards], "sizes": self.SIZES}}
+            out = subprocess.run(["node", str(ROOT / "tests" / "smoke.mjs"), site, f"first screen ({len(boards)} boards)", json.dumps(expect)],
+                                 cwd=ROOT, capture_output=True, text=True, timeout=600)
+            self.assertEqual(out.returncode, 0, out.stderr or out.stdout)
+
+    def test_every_importance_class_has_a_label(self):
+        """Waivers: the class "auto-sub" reads "Auto-sub" on its chip; a class the page has no label
+        for fails the smoke test (the chip would show the build's raw word)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        imp = b["waivers"]["targets"][0]["importance"]
+        imp["class"] = "auto-sub"
+        self.render(b, "importance label", {"noLeague": True, "text": {"#waivers .chips": ["Auto-sub"]}, "notext": {"#waivers .chips": ["auto-sub"]}})
+        imp["class"] = "mystery"
+        out = self.run_smoke(b, "importance label (missing)", {"noLeague": True})
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn('importance class "mystery" has no label', out.stderr + out.stdout)
+
+    def test_qb_changes_rows_line_up_with_the_header(self):
+        """QB changes: a row starts where the card's header does. With the old full-bleed list put
+        back on purpose (rows 16px to the left), the smoke test fails."""
+        b = build_board(fixtures.inputs())
+        now = datetime.now(timezone.utc)
+        b["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        b["qb_changes"] = [{"team": "AAA", "old": "Sam Star", "new": "Ben Backup Jr.", "change": True, "kind": "change",
+                            "note": "Star Out; 0 starts in last 6", "mine": [], "free_agents": [],
+                            "kickoff_utc": (now + timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")}]
+        self.render(b, "qb rows", {"noLeague": True, "count": {"#week #qb-changes .item": 1}})
+        out = self.run_smoke(b, "qb rows (full bleed)", {"noLeague": True}, page=lambda h: h.replace('<div class="qc-rows">', '<div class="list">'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("QB-changes rows start", out.stderr + out.stdout)
 
     def test_late_swap_words_are_capped_on_the_page(self):
         """No Auto-subs / Late swap item on the page is over two sentences and 140 characters. The

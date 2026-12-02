@@ -779,5 +779,19 @@ class Names(unittest.TestCase):
             self.assertIn("72% to play, 14.0 if active", w)
 
 
+class PageLabels(unittest.TestCase):
+    def test_every_importance_class_has_a_label_on_the_page(self):
+        """Every class bid_value writes ("auto-sub" among them) is a key of index.html's IMP_LABEL, so
+        no waiver chip shows the build's raw word (the browser smoke test checks the loaded board too)."""
+        import re
+        import bid_value
+        html = (Path(__file__).resolve().parent.parent / "index.html").read_text()
+        table = re.search(r"const IMP_LABEL = \{(.*?)\};", html)
+        self.assertIsNotNone(table)
+        keys = set(re.findall(r'(?:"([^"]+)"|\b(\w+))\s*:\s*\[', table.group(1)))
+        keys = {a or b for a, b in keys}
+        self.assertEqual(set(bid_value.CLASSES) - keys, set())
+
+
 if __name__ == "__main__":
     unittest.main()

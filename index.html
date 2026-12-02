@@ -298,16 +298,26 @@ table.league.keep td.lt { white-space: normal; overflow-wrap: anywhere; }
 .item > .meta, .item > div { margin-top: 2px; }
 .item:first-child { border-top: 0; }
 
-/* ---- Suggestions (board.suggestions): up to 3 per view, the why one tap away ---- */
+/* ---- Suggestions (board.suggestions): up to 3 per view; the first shows, the rest open from
+   "N more" in the title row (44px to tap, 22px of the row's height); the why one tap away ---- */
 .sugg { padding: 8px var(--s4) 2px; }
 .sugg .sg-t { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 0 0 4px; }
 .sugg .sg-t svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sugg .sg-more { position: relative; z-index: 1; margin: -8px calc(-1 * var(--s4)) -14px auto; min-width: 44px; height: 44px; padding: 0 var(--s4);
+  border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-s); font-weight: 650; letter-spacing: 0; text-transform: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.sg-more .pdot.p1 { background: var(--accent); }      /* the folded suggestions' dots: a "do now" behind the fold shows */
+.sg-more .pdot.p2 { background: var(--warn); }
+.sg-more .pdot.p3 { background: transparent; border: 2px solid var(--muted); }
+.sg-more[aria-expanded="true"] .pdot { display: none; }
 details.sg { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--s4)); }
 .sg-t + details.sg { border-top: 0; }
 details.sg > summary { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 0 12px; align-items: center; min-height: 44px; padding: 8px var(--s4); }
 details.sg > summary b { display: block; font-size: 15px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 details.sg > summary .meta { display: none; font-size: var(--fs-s); line-height: 1.4; margin-top: 4px; overflow-wrap: anywhere; }
 details[open].sg > summary .meta { display: block; }
+/* A folded line is at most three lines tall (it opens in full with its why), so what sits above a view's decision has a ceiling. */
+details.sg:not([open]) > summary b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .pdot { width: 8px; height: 8px; border-radius: 4px; align-self: center; background: var(--muted); }
 .sg.p1 .pdot { background: var(--accent); }
 .sg.p2 .pdot { background: var(--warn); }
@@ -773,17 +783,29 @@ function render(b, meta = {}) {
 
 // ---- Suggestions (board.suggestions, scripts/suggestions.py) ---------------
 // Up to three per view, most important first: the action in bold, the reason one tap away.
+// The first shows; the rest open from "N more" in the title row, so the view's decision (your lineup,
+// the ranked adds, the trade search) starts on the first screen on every team's board.
 // Dot: filled blue = do now, amber = worth doing, ring = good to know.
 const PRIO = { 1: "Do now", 2: "Worth doing", 3: "Good to know" };
 const SUGG_KEY = { week: "week", waivers: "waivers", trades: "trades", wrap: "wrap", league: "league", coming: "coming" };
 function suggCard(items, view) {
   const xs = (Array.isArray(items) ? items : []).filter(x => x && x.text).slice(0, 3);
   if (!xs.length) return "";
-  return `<section class="card sugg" id="sugg-${view}" aria-label="Suggestions"><div class="sg-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Suggestions</div>${xs.map(x => {
+  const row = x => {
     const p = PRIO[x.priority] ? x.priority : 3;
     return `<details class="sg p${p}"><summary><span class="pdot" aria-hidden="true"></span><span style="min-width:0"><span class="sr">${PRIO[p]}: </span><b>${esc(x.text)}</b>${x.why ? `<span class="meta">${esc(x.why)}</span>` : ""}</span></summary></details>`;
-  }).join("")}</section>`;
+  };
+  const rest = xs.slice(1);
+  const more = rest.length ? `<button type="button" class="sg-more" aria-expanded="false" aria-controls="sg-rest-${view}" data-more="${rest.length} more">${rest.map(x => `<span class="pdot p${PRIO[x.priority] ? x.priority : 3}" aria-hidden="true"></span>`).join("")}<span class="sg-more-t">${rest.length} more</span></button>` : "";
+  return `<section class="card sugg" id="sugg-${view}" aria-label="Suggestions"><div class="sg-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Suggestions${more}</div>${row(xs[0])}${rest.length ? `<div class="sg-rest" id="sg-rest-${view}" hidden>${rest.map(row).join("")}</div>` : ""}</section>`;
 }
+document.addEventListener("click", e => {
+  const m = e.target.closest(".sg-more"), r = m && document.getElementById(m.getAttribute("aria-controls"));
+  if (!r) return;
+  r.hidden = !r.hidden;
+  m.setAttribute("aria-expanded", String(!r.hidden));
+  m.querySelector(".sg-more-t").textContent = r.hidden ? m.dataset.more : "Show less";
+});
 function renderSuggestions(S, b) {
   if (!S || typeof S !== "object") return;
   // An item about a player whose game has kicked off since the build is stale: drop it.
@@ -1016,7 +1038,7 @@ function renderWeek(b) {
   const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
-    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
+    <div class="qc-rows">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
       ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
@@ -1244,7 +1266,8 @@ function renderComing(C, by, F) {
 }
 
 // ---- Waivers -------------------------------------------------------------
-const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], future: ["Future", ""], bench: ["Bench", "warn"] };
+// Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
+const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 function runOf(a, w) {
   if (a && a.status === "free_agent") return "free now";
