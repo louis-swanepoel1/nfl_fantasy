@@ -464,5 +464,10 @@ Owner: "Do the interp, but I think we should incorporate the wins. 0.23% is some
 - Test (Fable, with the model queue): a small-win path with no 0.5% floor, e.g. pooled z ≥ 2, a win or tie in 4 of 6 seasons, 2026 not worse, and the re-check after 4 graded weeks removing it if it turns negative. Replay it over every change tested in `reports/` since 2021 as if adopted in order (rolling origin), and compare the cumulative error of "strict", "small wins" and "sound path only". Adopt the bar that gives the lowest cumulative error; record how many of its adoptions later reversed.
 - Then let the weekly challengers loop (`challengers.py`) promote on that bar.
 
+### A lead back sliding into a 1A/1B split (owner, 2 Dec 2026)
+Owner: "I have a problem with chase brown's prediction. Initially I believe he was RB1, but now it looks like a 1A/1B split with perine. Perine is getting more work in certain weeks, more redzone touches. Could be more in wet/windy games or just the latest trend, but either way our prediction is making a mistake somewhere. Find it and fix it."
+- Today: the board has Brown at 14.5 this week (mean 16.0) and 14.7–14.9 a week for Weeks 14–17. A back's role comes from his share (75% season, 25% last 4), the experts' view of the backfield (`om_rb_esh`) and last game's snap jump; red-zone and goal-line share by recent games is not known to be an input. Already tested and dropped at RB: role offsets, carry-share volatility, pass-down role.
+- Running 2 Dec (Fable): diagnose the CIN backfield by week (snaps, carries, red-zone and inside-the-10 share, residuals), then test the general trigger on every RB week 2021–26: a back whose recent share of carries, snaps or red-zone carries is below (or above) his season share; candidate inputs are a recency-weighted share, last-3 minus season, red-zone share and its change, and the teammate's rising share; weather × share only if the data shows it. Adopt only what passes a path; report `reports/research_backfield_split.md`.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
