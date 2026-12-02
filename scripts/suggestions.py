@@ -347,9 +347,11 @@ def week_lineup(b: dict) -> list[dict]:
         # Not close when he is out: "Smith is out. Close: Etienne over Smith" contradicted itself.
         if a_ and b_ and a_ > 0 and b_ >= CLOSE * a_ and not is_out(q) and sub_of.get(p["id"]) != q["id"]:
             close.append(f"{short(p['name'])} over {short(q['name'])}")
-    # The numbers, then who is out and what is close (model._say: the last clauses give way first,
-    # then the benched players' numbers). Never how or where to set it.
-    why = _say(leads, _Named(f"{_and(hurt)} {are(hurt)} out") if hurt else None,
+    # The numbers, then who is out and what is close (model._say: the last clauses give way; the
+    # benched players' numbers only when the comparison alone is over the cap). Never how or where
+    # to set it.
+    why = _say(leads[0] if len(leads[0]) < WHY_MAX else leads[-1],
+               _Named(f"{_and(hurt)} {are(hurt)} out") if hurt else None,
                _Named(f"{_and(close)} {are(close)} close") if close else None,
                "check news before the lock" if close else None)
     return [item(text, why, 1, "lineup", [p["id"] for p in ins + outs])]
@@ -830,7 +832,7 @@ def trades_keeper_pick(b: dict) -> list[dict]:
             why += f"; skip it if the trade above sends {short(gone[0]['name'])} away"
             pr = 2
         if not open_:
-            why += "; trades reopen after the season, before keepers are due"
+            why += "; trades reopen after the season"
         # What he is worth and what changes the call stay. Over the cap the pointer to the page goes,
         # then who holds the pick, then its cost or the example offer.
         pick = f"a {q['season']} {o}" if q.get("season") else f"{an} {o}"

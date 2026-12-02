@@ -50,7 +50,13 @@ def shorts(names: list[str | None]) -> list[str]:
 
 
 def _and(xs: list[str]) -> str:
-    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    return "" if not xs else xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _more(xs: list[str], keep: int = 2) -> str:
+    """A list that names its first players and counts the rest (suggestions._more)."""
+    from suggestions import _more as more
+    return more(xs, keep)
 
 
 def _num(x) -> float | None:
@@ -156,9 +162,13 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
         start = [f"{short(l['name'])} at {l['slot']}" for l in ins]
         names = shorts([q["name"] for q in outs])
         sit = [n + (f" ({q['out']})" if q.get("out") else "") for n, q in zip(names, outs)]
-        line = lambda sit: ("Start " + _and(start) if start else "") + ("; " if start and sit else "") + \
-            (("bench " if start else "Bench ") + _and(sit) if sit else "")  # noqa: E731
-        text = say_fit(line(sit), line(names), stop=False)     # the reasons in brackets give way first
+        line = lambda start, sit: ("Start " + start if start else "") + ("; " if start and sit else "") + \
+            (("bench " if start else "Bench ") + sit if sit else "")  # noqa: E731
+        ins_ = [short(l["name"]) for l in ins]
+        # Whole within the cap: the reasons in brackets give way first, then the slots, then each
+        # list names two and counts the rest (the same last step as this week's line).
+        text = say_fit(line(_and(start), _and(sit)), line(_and(start), _and(names)), line(_and(ins_), _and(names)),
+                       line(_more(ins_), _more(names)), stop=False)
         why = ("Projected: " + ", ".join(f"{short(l['name'])} {l['proj']:.1f}" for l in ins)
                + (" vs " + ", ".join(f"{short(q['name'])} {q['proj']:.1f}" for q in outs if not q.get("out")) if
                   any(not q.get("out") for q in outs) else ""))

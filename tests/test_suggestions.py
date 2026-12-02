@@ -566,5 +566,250 @@ class ByeCoverEligibility(unittest.TestCase):
         self.assertIn("Williams over Nacua is close", why)
 
 
+# ---------------------------------------------------------------------------
+# The cap: every line, why and flag is at most two sentences and model.SAY_MAX characters
+# (model.say_cap / say_fit / _say), and what gives way is never the important part.
+# ---------------------------------------------------------------------------
+LONG = "Featherstonehaugh-Cholmondeley"
+HURT = "Hurt in Week 12's game (knee): just under 1 in 2 are back by Week 14"
+
+
+def long_names(x, key=None):
+    """The same board with every player's and team's name made long, each still its own."""
+    if isinstance(x, dict):
+        return {k: long_names(v, k) for k, v in x.items()}
+    if isinstance(x, list):
+        return [long_names(v, key) for v in x]
+    if isinstance(x, str) and key == "name" and " " in x and not x[:4].isdigit():
+        first, *rest = x.split()
+        return f"{first} {'-'.join(r.rstrip('.') for r in rest)}-{LONG}"
+    if isinstance(x, str) and key in ("opponent", "opponent_name", "owner_name", "partner", "holders_text"):
+        return f"{x} of the {LONG} Recovery and Redemption Centre"
+    return x
+
+
+def three_benched(b: dict) -> dict:
+    """Two starters come in at FLEX and three sit: both FLEX starters and the TE (his slot is left empty)."""
+    b["lineup"] = [{"slot": l["slot"], "player_id": {"fx1": "bn1", "fx2": "bn2", "te": None}.get(l["player_id"], l["player_id"])}
+                   for l in b["lineup"]]
+    return b
+
+
+def path_board(b: dict) -> dict:
+    b["league_odds"].update(median_game=True, path={"banked": 0, "most": 4, "likely": 3, "safe": 4, "rows": [
+        {"points": k, "p": 0.2, "playoffs": v} for k, v in enumerate((0.01, 0.12, 0.57, 0.92, 1.0))]})
+    b["league_odds"]["teams"][0]["last_prob"] = 0.12
+    return b
+
+
+class Cap(unittest.TestCase):
+    def held(self, text: str, where: str = ""):
+        import re
+        import model
+        self.assertLessEqual(len(text), model.SAY_MAX, (where, text))
+        self.assertLessEqual(len(re.split(r"(?<=[.!?])\s+(?=[A-Z(])", text.strip())), 2, (where, text))
+        self.assertNotRegex(text, r"(?i)[ ,;:](and|or|vs|at|for|to|the|of|with|by|over)[.]?$", where)   # never a cut list
+
+    def test_one_cap(self):
+        import future
+        import model
+        self.assertEqual(SG.WHY_MAX, model.SAY_MAX)
+        self.assertIs(SG.say_cap, model.say_cap)                  # one helper: suggestions and future.py call model's
+        self.assertIs(future.say_cap, model.say_cap)
+
+    def test_say_cap_keeps_what_fits_and_gives_up_the_end(self):
+        import model
+        cap, n = model.say_cap, model.SAY_MAX
+        for fits in ("Bye in Week 9", "One. Two; three.", "Out (Knee); practice: DNP. Check again on Friday",
+                     "Starting Travis Etienne Jr. instead of A.J. Brown (WR) would have added 7.9 points."):
+            self.assertEqual(cap(fits), fits)                     # within the cap: exactly as written
+        self.assertEqual(cap("One. Two. Three."), "One. Two.")    # a third sentence goes
+        a, b_, c = "A" * 60, "b" * 50, "c" * 50
+        self.assertEqual(cap(f"{a}; {b_}; {c}."), f"{a}; {b_}.")                    # the last clause first
+        self.assertEqual(cap(f"{a}. {b_}; {c}"), f"{a}. {b_}")                      # no full stop given, none added
+        self.assertEqual(cap(f"{'A' * 120}. {b_}."), "A" * 120 + ".")               # then the sentence
+        self.assertEqual(len(cap("A" * 300)), n)
+        cut = cap(" ".join(["Gordon,", "Watson"] * 9 + ["and"] + ["Featherstonehaugh"] * 3))
+        self.held(cut)
+        self.assertTrue(cut.endswith("Watson"), cut)              # cut at a word, no "and" or comma left hanging
+        # A full stop inside a name is not the end of a sentence.
+        self.assertEqual(model._sentences("Start A.J. Brown Jr. over Amon-Ra St. Brown. T. Hill is next."),
+                         ["Start A.J. Brown Jr. over Amon-Ra St. Brown", "T. Hill is next"])
+
+    def test_say_fit_takes_the_fullest_wording_that_fits(self):
+        import model
+        long, mid, short_ = "x" * 150, "y" * 100, "z" * 20
+        self.assertEqual(model.say_fit(long, mid, short_), mid)
+        self.assertEqual(model.say_fit(mid, short_), mid)
+        self.assertEqual(len(model.say_fit(long, "w" * 200)), model.SAY_MAX)
+        self.assertEqual(model.say_fit("One. Two. Three.", "One. Two."), "One. Two.")   # two sentences at most
+
+    def test_item_never_ends_a_line_on_a_joining_word(self):
+        """Teams 5 and 6, 2 Dec 2026: "Start Downs at FLEX and Samuel at FLEX; bench Gordon, Watson and"."""
+        x = SG.item("Start Downs at FLEX and Samuel at FLEX; bench Gordon, Watson and Kupp", "Why", 1, "lineup")
+        self.assertEqual(x["text"], "Start Downs at FLEX and Samuel at FLEX; bench Gordon, Watson")
+        self.assertEqual(SG.item("Short line", "One. Two. Three.", 1, "k")["why"], "One. Two.")
+        self.held(SG.item("Line", "; ".join(["a clause of some length"] * 9), 1, "k")["why"])
+
+    def test_lineup_line_with_three_benched_names_them_all(self):
+        ln = SG.week_lineup(three_benched(board()))[0]
+        self.assertEqual(ln["text"], "Start Etienne and Warren; bench Smith, McConkey and Okonkwo")   # the slots gave way
+        self.assertLessEqual(len(ln["text"].split()), SG.MAX_WORDS)
+        self.assertEqual(SG.lineup_line(["A at RB", "B at FLEX"], ["A", "B"], ["C", "D"]), "Start A at RB and B at FLEX; bench C and D")
+        self.assertEqual(SG.lineup_line([f"{x} at FLEX" for x in "ABCDE"], list("ABCDE"), list("FGHIJ")),
+                         "Start A, B and 3 more; bench F, G and 3 more")           # counted, never cut short
+        self.assertEqual(SG.lineup_line([], [], list("FGHIJ")), "Bench F, G, H, I and J")
+        for n_in in range(0, 7):
+            for n_out in range(0, 7):
+                if n_in or n_out:
+                    line = SG.lineup_line([f"P{i} at FLEX" for i in range(n_in)], [f"P{i}" for i in range(n_in)],
+                                          [f"Q{i}" for i in range(n_out)])
+                    self.assertLessEqual(len(line.split()), SG.MAX_WORDS, line)
+                    self.held(line)
+
+    def test_lineup_why_is_two_sentences_and_never_says_where_to_set_it(self):
+        b = three_benched(board())
+        why = SG.week_lineup(b)[0]["why"]
+        self.held(why)
+        # The comparison stays whole; "check news before the lock" is what gave way (it would be 144 characters).
+        self.assertEqual(why, "Projected: Etienne 9.6, Warren 7.0 vs Smith 12.1, McConkey 9.7, Okonkwo 8.8. "
+                              "Etienne over Smith and Warren over Okonkwo are close.")
+        self.assertNotIn("Sleeper", why)
+        next(p for p in b["players"] if p["id"] == "fx1")["injury"]["status"] = "Out"
+        why = SG.week_lineup(b)[0]["why"]
+        self.assertEqual(why, "Projected: Etienne 9.6, Warren 7.0 vs Smith 12.1, McConkey 9.7, Okonkwo 8.8. "
+                              "Smith is out; Warren over Okonkwo is close.")
+        self.held(why)
+        # Long names: the starters' numbers stay, the last clauses give way.
+        why = SG.week_lineup(long_names(b))[0]["why"]
+        self.held(why)
+        self.assertTrue(why.startswith(f"Projected: Etienne-Jr-{LONG} 9.6, Warren-{LONG} 7.0"), why)
+
+    def test_path_text_gives_the_numbers_not_the_rules(self):
+        import league_sim as LS
+        b = path_board(board())
+        t = LS.path_text(b["league_odds"]["path"], True)
+        self.assertEqual(t, "3 of the 4 win points left gets you in about 92% of the time; 2 about 57%; 4+ about 100%")
+        self.assertNotIn("(", t)
+        self.assertNotIn("each count one", t)
+        out = SG.suggestions(b)
+        why = next(x for x in out["week"] if x["kind"] == "matchup")["why"]
+        self.assertEqual(why, "122.8 vs 123.9 projected; " + t + ".")
+        self.assertEqual(next(x for x in out["league"] if x["kind"] == "path")["why"],
+                         t + ". Now 30% to make it (#9); last place 12%.")
+
+    def test_every_suggestion_on_a_long_named_board_is_capped(self):
+        b = path_board(three_benched(board()))
+        b["wrap"]["players"][0]["lesson"].update(
+            text="Volume roughly as expected (14 targets, 0 carries) but little came of it (4.3 yards per target).",
+            watch="Efficiency swings week to week; keep ranking him on volume.")
+        b["trades"]["pick_hunt"] = {"rounds": []}
+        kinds = set()
+        for week in (12, 13):                                     # before and after the trade deadline
+            for make in (lambda x: x, long_names):
+                bb = make(json.loads(json.dumps(b)))
+                bb["week"] = week
+                bb["wrap"]["scenarios"] = [s.replace("Ladd McConkey", f"Ladd McConkey-{LONG}") if make is long_names else s
+                                           for s in bb["wrap"]["scenarios"]]
+                for tab, items in SG.suggestions(bb).items():
+                    for x in items:
+                        kinds.add(x["kind"])
+                        self.held(x["text"], (tab, x["kind"]))
+                        self.held(x["why"], (tab, x["kind"]))
+                        self.assertLessEqual(len(x["text"].split()), SG.MAX_WORDS, x["text"])
+        self.assertLessEqual({"lineup", "matchup", "path", "wrap_bench", "wrap_lesson", "keeper_pick", "trade_idea"}, kinds)
+
+    def test_the_important_part_is_not_what_gets_cut(self):
+        b = long_names(path_board(board()))
+        b["wrap"]["players"][0]["lesson"].update(
+            text="Volume roughly as expected (14 targets, 0 carries) but little came of it (4.3 yards per target).",
+            watch="Efficiency swings week to week; keep ranking him on volume.")
+        out = SG.suggestions(b)
+        bench = next(x for x in out["wrap"] if x["kind"] == "wrap_bench")["why"]
+        self.assertIn("would have added 18.6 points", bench)      # the swap stays; the best lineup's total went
+        self.assertTrue(bench.startswith("Lost 91.5–124.4"), bench)
+        lesson = next(x for x in out["wrap"] if x["kind"] == "wrap_lesson")["why"]
+        self.assertTrue(lesson.endswith("; keep ranking him on volume."), lesson)   # the call stays
+        self.assertIn("4.3 yards per target", lesson)
+        keep = next(x for x in out["trades"] if x["kind"] == "keeper_pick")["why"]
+        self.assertIn("+2.2 over the pick", keep)
+        # After the deadline, with the best trade sending him away: what changes the call stays.
+        late = board()
+        late["trades"]["ideas"][0]["give"] = [{"kind": "player", "name": "Caleb Williams"}]
+        late["week"] = 13
+        keep = next(x for x in SG.suggestions(late)["trades"] if x["kind"] == "keeper_pick")["why"]
+        self.assertEqual(keep, "Williams as a 6th-round keeper is +2.2 over the pick; skip it if the trade above sends Williams "
+                               "away; trades reopen after the season.")
+        self.held(next(x for x in SG.suggestions(long_names(late))["trades"] if x["kind"] == "keeper_pick")["why"])
+        # With room, everything is said (short names, before the deadline).
+        short_board = board()
+        short_board["trades"]["reacquire"][0]["holders_text"] = "Team 4 holds two"
+        keep = next(x for x in SG.suggestions(short_board)["trades"] if x["kind"] == "keeper_pick")["why"]
+        self.assertEqual(keep, "Williams as a 6th-round keeper is +2.2 over the pick; a 6th costs about 14.8 (Team 4 holds two); "
+                               "e.g. Daniels to Joshank Redemption.")
+
+    def test_future_lineups_suggestions_are_capped(self):
+        import future as F
+        hole = {"slot": "TE", "id": None}
+        gone = [{"id": str(i), "name": f"Player Number{i}-{LONG}", "pos": "TE", "out": o, "proj": 0.0}
+                for i, o in enumerate((HURT, "Out: back about 24% by Week 14", "IR"))]
+        fa = {"name": f"Free Agent-{LONG}", "pos": "TE", "importance": {"weeks": [{"week": 14, "starts": True}]}}
+        for bench in (gone[:1], gone[:2], gone):
+            for targets in ([], [fa]):
+                x = F.suggestions(14, [hole], bench, set(), None, targets)[0]
+                self.held(x["text"], "hole")
+                self.held(x["why"], "hole")
+                if len(bench) < 3:                                               # three 38-letter names alone are over it
+                    self.assertIn(f"Number0-{LONG}", x["why"])
+                    self.assertIn("likelier out than in", x["why"])              # who is missing stays; the reasons went
+        one = F.suggestions(14, [hole], [{"id": "0", "name": "Colston Loveland", "pos": "TE", "out": HURT, "proj": 0.0}], set(), None,
+                            [{**fa, "name": "Greg Dulcich"}])[0]["why"]
+        self.assertEqual(one, f"Loveland ({HURT}) is likelier out than in; Dulcich would start that week")
+        # The change line and its why, and a close call, with three long names a side.
+        lineup = [{"slot": "FLEX", "id": f"a{i}", "name": f"Starter In{i}-Smith-Schuster", "pos": "WR", "proj": 9.0 + i, "opp": "vs DAL"}
+                  for i in range(3)] + [{"slot": "TE", "id": "t", "name": f"Tight End-{LONG}", "pos": "TE", "proj": 8.0, "opp": "@ NYG"}]
+        bench = [{"id": f"x{i}", "name": f"Bench Out{i}-Smith-Schuster", "pos": "WR", "proj": 5.0, "out": o}
+                 for i, o in enumerate((HURT, "Out: back about 24% by Week 14", None))]
+        bench.append({"id": "u", "name": f"Other End-{LONG}", "pos": "TE", "proj": 7.9, "opp": "vs SEA"})
+        out = F.suggestions(14, lineup, bench, {"x0", "x1", "x2", "t"}, None, [])
+        self.assertEqual([x["kind"] for x in out], ["lineup", "close_call"])
+        for x in out:
+            self.held(x["text"], x["kind"])
+            self.held(x["why"], x["kind"])
+        # The action is whole: the reasons in brackets gave way, then the slots.
+        self.assertEqual(out[0]["text"], "Start In0-Smith-Schuster, In1-Smith-Schuster and In2-Smith-Schuster; "
+                                         "bench Out0-Smith-Schuster, Out1-Smith-Schuster and Out2-Smith-Schuster")
+        many = F.suggestions(14, lineup, bench + [{**bench[2], "id": "x3", "name": f"Bench Out3-{LONG}"},
+                                                  {**bench[2], "id": "x4", "name": f"Bench Out4-{LONG}"}],
+                             {"x0", "x1", "x2", "x3", "x4", "t"}, None, [])[0]["text"]
+        self.held(many)
+        self.assertTrue(many.endswith("; bench Out0-Smith-Schuster, Out1-Smith-Schuster and 3 more"), many)   # counted, not cut
+
+    def test_flags_are_capped_and_the_hurt_note_is_left_alone(self):
+        import model
+        role = ("Role inflated: Al Bo (Out, upper) ~67% back by Week 15, 85% by Week 17; Cameron's target share "
+                "falls from 20% to ~11% when he returns; more words that take this flag over the cap")
+        absent = ("Absent: Out (hamstring), missed 1 game; ~50% back by Week 14, 74% by Week 15. Rest-of-season value counts "
+                  "each week by his chance of being back")
+        hurt = ("Hurt in Week 12's game (knee), not yet on the week's injury report: about 1 in 2 play Week 13. Later weeks are "
+                "counted cautiously until that report rules. Rest-of-season value counts each week by his chance of being back")
+        players = [
+            {"flags": [{"code": "bye", "text": "Bye in Week 9"}, {"code": "returns", "text": role}], "ros": {"absence_rule": {"note": role}}},
+            {"flags": [{"code": "returns", "text": absent}], "ros": {"absence_rule": {"note": absent}}},
+            {"flags": [{"code": "injury", "text": "Out (Knee). One. Two. Three"}, {"code": "returns", "text": hurt}],
+             "ros": {"absence_rule": {"note": hurt, "hurt": {"week": 12}}}},
+        ]
+        model.cap_flags(players)
+        said = [[f["text"] for f in p["flags"]] for p in players]
+        self.assertEqual(said[0][0], "Bye in Week 9")
+        self.assertEqual(said[0][1], "Role inflated: Al Bo (Out, upper) ~67% back by Week 15, 85% by Week 17; Cameron's "
+                                     "target share falls from 20% to ~11% when he returns")
+        self.assertEqual(said[1][0], "Absent: Out (hamstring), missed 1 game; ~50% back by Week 14, 74% by Week 15")
+        self.assertEqual(said[2], ["Out (Knee). One", hurt])      # the hurt note keeps its words (its own job)
+        for texts_ in said[:2]:
+            for t in texts_:
+                self.held(t)
+
+
 if __name__ == "__main__":
     unittest.main()
