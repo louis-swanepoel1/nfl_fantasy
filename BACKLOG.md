@@ -480,5 +480,12 @@ Owner: "I have a problem with chase brown's prediction. Initially I believe he w
 - [ ] Absolute thresholds tuned on if-plays numbers now bind about 10% tighter (`MIN_GAIN` 0.5 a week, `PIVOT_GAIN` 0.75): re-tune or state them on the delivered basis. FAAB points per dollar on the owner's board 0.214 → 0.14 (FAAB asks in trades rise once trades reopen).
 - [ ] A full check with rows rebuilt and a live replay over earlier weeks.
 
+### Floors in a start/sit call, and check-downs under a new QB (owner, 2 Dec 2026)
+Owner: "Ettiene over brown for this week maybe? I feel the likelyhood/chance of a little points from brown is high. We need something for that? Etienne the lead back and the passing back ... and a new qb. Lot of check downs for new qb's right? Higher floor maybe? Or still Brown?"
+- Today: the lineup is chosen on the median; each row has a floor–ceiling bar (10th to 90th percentile: Brown 6.1 / 14.6 / 26.5, Etienne 2.4 / 8.0 / 18.3 on the 2 Dec board), but nothing states the chance of a bad game, and a close call is flagged only on the median. Ranges cover 67% where they should cover 80% (plan row 9), so floors are too high today.
+- [ ] Show it: on a close call and on an opened row, the chance he scores under a line that matters (e.g. under 8 points, or under the bench alternative's median), from the same range. Do after row 9 fixes the coverage, or the chance will be understated.
+- [ ] Should the lineup ever prefer the higher floor? Only when the matchup odds say so: a favourite wants the floor, an underdog the ceiling. Test on the matchup simulation: choose the lineup that maximises the chance to win (and to beat the median), not the points; measure on graded weeks.
+- [ ] **New QB and running-back targets.** Not known to be tested for backs. The QB-change research covered receivers' roles and efficiency across QBs. Test, rolling origin: a back's target share and receiving points in a new starter's first 1–4 starts against his share under the old QB, by the new QB's experience (first career starts against a veteran), and whether `own_model` under-projects pass-catching backs there.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
