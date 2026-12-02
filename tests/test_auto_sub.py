@@ -161,7 +161,7 @@ class SlotChoice(unittest.TestCase):
         e = next(e for e in entries if e["player_id"] == "qb")
         self.assertEqual(e["kind"], "late_swap")
         self.assertEqual(e["auto_sub"], "none_eligible")
-        self.assertEqual(e["text"], "Auto-sub a free agent for qb by Sun 20:00. qb 20.0 if active; no bench sub fits.")
+        self.assertEqual(e["text"], "Auto-sub a free agent for qb by Sun 20:00. qb 20.0 if active; no bench player fits his slot.")
 
     def test_te_takes_only_a_te_when_no_flex_te_can_trade_places(self):
         players, starters = owner_shape(te={"injury": {"status": "Questionable"}})
@@ -202,7 +202,7 @@ class Sharing(unittest.TestCase):
         self.assertEqual(other["kind"], "late_swap")
         self.assertEqual(other["auto_sub"], "none_eligible")
         # bTE plays as late, but only in a lineup 11.0 worse: a swap rule 5 does not adopt is not named.
-        self.assertEqual(other["text"], "Auto-sub a free agent for wr2 by Sun 20:00. wr2 13.0 if active; no bench sub fits.")
+        self.assertEqual(other["text"], "Auto-sub a free agent for wr2 by Sun 20:00. wr2 13.0 if active; no bench player fits his slot.")
         self.assertIsNone(other["backup"])
         self.assertNotEqual((other.get("backup") or {}).get("player_id"), "Etienne")
 
@@ -381,13 +381,13 @@ class LockedIn(unittest.TestCase):
         self.assertEqual((w["kind"], w["auto_sub"]), ("late_swap", "none_eligible"))
         # No bench cover: said plainly, never "McConkey plays later but already starts".
         self.assertEqual(w["text"], f"Auto-sub a free agent for wr2 by {model._when(LATE)}. wr2 13.0 if active; "
-                         "no bench sub fits.")
+                         "no bench player fits his slot.")
         self.assertIsNone(w["later_starter"])
         # Out of auto-subs: no promise of one.
         _, entries, _ = plan(players, starters, first_lock=THU, settings={**ON, "max_subs": 1})
         w = next(e for e in entries if e["player_id"] == "wr2")
         self.assertEqual(w["auto_sub"], "none_eligible")
-        self.assertEqual(w["text"], "Add a later free agent to late-swap for wr2. wr2 13.0 if active; no bench sub fits.")
+        self.assertEqual(w["text"], "Add a later free agent to late-swap for wr2. wr2 13.0 if active; no bench player fits his slot.")
         self.assertNotIn("already starts", w["text"])
 
     def test_locked_in_pairs_never_exceed_the_allowance(self):
@@ -591,8 +591,8 @@ EXPLAINS = re.compile(r"Sleeper|mobile app|locks at|pair locks|locked in since|p
 
 
 def sentences(text):
-    """Full stops, question and exclamation marks that end a sentence (not the one in 9.6)."""
-    return len(re.findall(r"[.!?](?=\s|$)", text))
+    """Full stops, question and exclamation marks that end a sentence (not the one in 9.6, nor the one in a name: "St. Brown")."""
+    return len(re.findall(r"(?<!\bSt)(?<!\bJr)(?<!\bSr)[.!?](?=\s|$)", text))
 
 
 def within_cap(test, text):
@@ -667,8 +667,20 @@ class Words(unittest.TestCase):
         _, entries, _ = plan(players, starters)
         t = text_of(entries, "Smith")
         # The action first (review, 2 Dec 2026), then his numbers, then why.
-        self.assertEqual(t, "Auto-sub a free agent for Smith by Sun 20:00. Smith 72% to play, 14.0 if active; no bench sub fits.")
+        self.assertEqual(t, "Auto-sub a free agent for Smith by Sun 20:00. Smith 72% to play, 14.0 if active; no bench player fits his slot.")
         within_cap(self, t)
+        # The suggestion's title says the same words as its why (entry "no_cover"), never "no later
+        # backup on your bench" over a why that says nobody fits (review, 2 Dec 2026).
+        import suggestions as SG
+        e = next(x for x in entries if x["name"].split()[-1] == "Smith" and x.get("in_suggested_lineup"))
+        self.assertEqual(e["no_cover"], "no bench player fits his slot")
+        said = SG.week_late_swap({"players": [], "late_swap": [{**e, "kickoff_utc": None}]})[0]
+        self.assertEqual(said["text"], "Questionable Smith: no bench player fits his slot")
+        self.assertIn(e["no_cover"], said["why"])
+        self.assertEqual(SG.week_late_swap({"players": [{"id": e["player_id"], "name": e["name"], "p_basis": "hurt", "p_play": 0.46,
+                                                         "injury": {"status": "Out"}}],
+                                            "late_swap": [{**e, "kickoff_utc": None}]})[0]["text"],
+                         "Smith in doubt: no bench player fits his slot")
         # The league's game-time rule: the reason says a sub would have to play first.
         players, starters = named(Etienne={"_ko": THU + timedelta(hours=1)})
         players = [p for p in players if p["id"] not in ("bWR", "bTE")]
@@ -682,7 +694,7 @@ class Words(unittest.TestCase):
         _, entries, _ = plan(players, starters, settings={**ON, "sub_start_time_eligibility": 1})
         t = text_of(entries, "Smith")
         self.assertEqual(t, "Auto-sub a free agent for Smith by Sun 20:00. Smith 72% to play, 14.0 if active; "
-                            "no bench sub fits without playing first.")
+                            "no bench player fits his slot without playing first.")
         within_cap(self, t)
 
     def test_the_only_sub_covers_another_starter(self):
@@ -725,7 +737,7 @@ class Words(unittest.TestCase):
         players = [p for p in players if p["id"] != "bWR"]
         _, entries, _ = plan(players, starters, settings={**ON, "max_subs": 1})
         t = text_of(entries, "wr2")
-        self.assertEqual(t, "Add a later free agent to late-swap for Pickens. Pickens 13.0 if active; no bench sub fits.")
+        self.assertEqual(t, "Add a later free agent to late-swap for Pickens. Pickens 13.0 if active; no bench player fits his slot.")
         within_cap(self, t)
 
     def test_beyond_the_allowance_a_benched_backup_and_a_starter_the_manual_plan_brought_in(self):
@@ -946,14 +958,16 @@ class Words(unittest.TestCase):
         self.assertEqual([(x["text"], x["why"]) for x in out],
                          [("Auto-sub Etienne for Smith", "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6), set by Sun 20:00. "
                                                          "Smith 72% to play, 14.0 if active.")])
-        # The manual plan: the title as it was, the why one line (his kickoff, then the swap).
+        # The manual plan: the title as it was, the why the card's own words (the action, then his
+        # chance and value; it was a line of kickoff times with neither, review 2 Dec 2026).
         entries = self.manual(players, starters)
         out = SG.week_late_swap({"players": cards, "late_swap": entries, "generated_at": "2026-12-01T16:50:00Z"})
         self.assertEqual([(x["text"], x["why"]) for x in out],
                          [("Questionable Smith: Etienne is your late swap",
-                           "Smith kicks off Sun 20:00 SAST; if he sits, Etienne (Sun 23:25) at FLEX.")])
+                           "Start Smith at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active.")])
+        self.assertEqual(out[0]["why"], text_of(entries, "Smith"))
         self.assertLessEqual(len(out[0]["why"]), CAP)
-        self.assertEqual(sentences(out[0]["why"]), 1)
+        self.assertEqual(sentences(out[0]["why"]), 2)
         self.assertNotRegex(out[0]["why"], r"\d\d (Nov|Dec) ")              # day and time, never the date
 
 
@@ -1008,7 +1022,7 @@ class SharedSurnames(unittest.TestCase):
         # The suggestion: the backup is named in full here too (on the card his name is nowhere else).
         self.assertEqual([(x["text"], x["why"]) for x in suggested(players, entries)],
                          [("Questionable Parker Washington: Malik Washington is your late swap",
-                           "Parker Washington kicks off Sun 20:00 SAST; if he sits, Malik Washington (Sun 23:25) at FLEX.")])
+                           t)])
 
     def test_covers(self):
         q = {"injury": {"status": "Questionable"}}
@@ -1075,16 +1089,17 @@ class UnknownListing(unittest.TestCase):
     def test_no_bench_sub_fits(self):
         players, starters = named(Smith=self.ODD)
         players = [p for p in players if p["id"] not in ("Etienne", "bWR", "bTE")]
+        # With the listing in the action the reason is over the cap and gives way; the suggestion's title says it.
         self.assertEqual(self.why(players, starters), "Auto-sub a free agent for Smith by Sun 20:00 (listed 'Day-To-Day': check news). "
-                                                      "Smith 72% to play, 14.0 if active; no bench sub fits.")
+                                                      "Smith 72% to play, 14.0 if active.")
         self.assertEqual(self.why(players, starters, settings={}),
                          "Start or sit Smith by Sun 20:00: no later bench cover (listed 'Day-To-Day': check news). "
                          "Smith 72% to play, 14.0 if active.")                 # "holding Bowers out costs 9.0" gave way
 
     def test_a_late_swap(self):
         players, starters = named(Smith=self.ODD)
-        self.assertEqual(self.why(players, starters, settings={}), "Listed 'Day-To-Day', not a status we know: check news. "
-                                                                   "Smith kicks off Sun 20:00 SAST; if he sits, Etienne (Sun 23:25) at FLEX.")
+        self.assertEqual(self.why(players, starters, settings={}), "Start Smith at FLEX (listed 'Day-To-Day': check news). "
+                                                                   "If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active.")
 
     def test_long_names_and_a_long_listing(self):
         for names in (LONG, TWINS):

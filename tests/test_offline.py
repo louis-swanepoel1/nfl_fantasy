@@ -1392,13 +1392,13 @@ class LateSwapCoverage(unittest.TestCase):
         import suggestions as SG
         entry = {"player_id": "Q1", "name": "Dee Smith", "in_suggested_lineup": True, "kickoff_utc": None,
                  "backup": None, "later_starter": {"player_id": "M", "name": "Gee Pickens", "cost_pts": 4.8},
-                 "text": "No bench player kicks off after Dee Smith. Gee Pickens plays later but already starts: "
-                         "benching him to hold as the backup would cost about 4.8 projected points, so he stays in. "}
+                 "text": "Start or sit Smith by Sun 20:00: no late swap left. Smith 72% to play, 12.1 if active; "
+                         "holding Pickens out costs 4.8."}      # the card's words (model._late_swaps), within the cap
         out = SG.week_late_swap({"players": [], "late_swap": [entry]})
         self.assertEqual(len(out), 1)
         self.assertIn("no later backup on your bench", out[0]["text"])
         self.assertNotIn("is your late swap", out[0]["text"])
-        self.assertIn("already starts", out[0]["why"])
+        self.assertIn("holding Pickens out costs 4.8", out[0]["why"])
 
     def test_a_bench_close_call_keeps_its_lead_in_when_only_a_starter_is_later(self):
         # A questionable player on the bench, close to the weakest starter, whose only later cover

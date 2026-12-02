@@ -1045,7 +1045,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
     if pp is not None and 0 < pp < 0.95:
         p["flags"].append({"code": "p_play", "level": "medium",
-                           "text": f"{round(pp * 100)}% chance he played, as published before kickoff: "
+                           "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{e.get('healthy_pts')} if active"})
     return True
 
@@ -1330,8 +1330,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                      else "depth chart, status and practice, 2020+" if p["pos"] == "QB"
                      else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
-                               "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
-                                       f"{p['healthy_pts']} if active"})
+                               "text": f"{to_play(m['p_play'])} ({basis}): {p['healthy_pts']} if active"})
         if p["team"] in locked_teams:
             # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
             # so today's statuses (a warning says so)
@@ -1461,8 +1460,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     for p in players:
         st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
         if st:
-            lvl = "high" if AV.expected_out(st) else "medium"
-            txt = f"{st}" + (f" ({body})" if body else "")
+            # Hurt in his last game, not ruled on yet: "Listed Out", in the in-doubt colour (as his chip).
+            lvl = "high" if AV.expected_out(st) and not hurt_pending(p) else "medium"
+            txt = injury_words(p)
             if p["injury"]["practice"]:
                 txt += f"; practice: {p['injury']['practice']}"
             if AV.is_questionable(st):     # the table's word, or a listing nobody has named: in doubt
@@ -1660,6 +1660,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         board["coming"] = coming.coming_block(board)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
+    cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -1980,6 +1981,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                 hb, hcost = hold["b"], max(hold["cost"], 0.0)
                 entry["later_starter"] = {"player_id": hb["id"], "name": hb["name"], "cost_pts": hcost}
                 why = f"holding {nm(hb['name'])} out costs {hcost:.1f}"
+            entry["no_cover"] = lead      # the suggestion's title says the same words (suggestions.week_late_swap)
             # The deadline is the next lock that hasn't passed: after it, an earlier bench
             # player can no longer come in for him.
             deadline = min(unlocked_kos, default=q["_ko"])
@@ -2044,17 +2046,46 @@ def _when(dt: datetime) -> str:
     return f"{t[:3]} {t[-5:]}"
 
 
+def pct(p: float) -> str:
+    """A chance as the page writes it: a whole per cent ("46%")."""
+    return f"{round(100 * float(p))}%"
+
+
+def to_play(p: float, week: int | None = None) -> str:
+    """The one wording for a chance of playing, wherever a card, flag, note, Coming weeks or Future
+    lineups states it: "46% to play"; with the week where it is not plainly this one ("46% to play
+    Week 13"). Never "about 1 in 2" beside it: one number, one wording (owner review, 2 Dec 2026)."""
+    return f"{pct(p)} to play" + ("" if week is None else f" Week {week}")
+
+
+def back_by(p: float, week) -> str:
+    """The one wording for a chance of being back by a week: "67% back by Week 15" (week: its number,
+    or words such as "the game after")."""
+    return f"{pct(p)} back by " + (week if isinstance(week, str) else f"Week {week}")
+
+
+def injury_words(p: dict) -> str:
+    """The listing on a card's injury flag: "Out (Knee)". Hurt in his last game and not ruled on yet
+    (hurt_pending): "Listed Out (knee)", as his chip says, never a plain "Out" beside a chance to
+    play. The page's opened row says the same (index.html injuryWords)."""
+    st, body = p["injury"]["status"], (p["injury"].get("body_part") or "")
+    if hurt_pending(p) and AV.expected_out(st):
+        from returns import body_words
+        return f"Listed {st}" + (f" ({body_words(None, body)})" if body else "")
+    return f"{st}" + (f" ({body})" if body else "")
+
+
 def _doubt_word(b: dict) -> str:
     """Beside the number of a sub in doubt himself: his listing, or his chance when the listing is
     left over from the game he was hurt in (hurt_pending: "Out" would read as ruled out)."""
-    return f"{round(100 * b['p_play'])}% to play" if hurt_pending(b) else str(b["injury"]["status"])
+    return to_play(b["p_play"]) if hurt_pending(b) else str(b["injury"]["status"])
 
 
 def _odds(q: dict, nm=None, named: bool = True) -> str:
     """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 if active" (nm: the roster's
     short names, _names)."""
     pp, val = q.get("p_play"), q.get("healthy_pts") or q.get("exp_pts") or 0
-    bits = [f"{round(100 * pp)}% to play"] if pp is not None and 0.005 <= pp < 0.995 else []
+    bits = [to_play(pp)] if pp is not None and 0.005 <= pp < 0.995 else []
     bits += [f"{val:.1f} if active"] if val else []
     text = ", ".join(bits) or f"listed {q['injury']['status']}"
     return _Named(f"{(nm or _names([q]))(q['name'])} {text}") if named else text
@@ -2078,7 +2109,95 @@ def _say(lead, *data, extra: str | None = None) -> str:
                     if len(more) <= SAY_MAX:
                         return more
                 return text
-    return leads[-1][:SAY_MAX - 1].rstrip() + "."
+    return _cut(leads[-1], True)
+
+
+# Words a line never ends on when it is cut, and full stops that belong to a name.
+_JOINERS = frozenset("and or vs at for to the a an of with by in on over from is are as than".split())
+_NAME_STOPS = frozenset(("Jr.", "Sr.", "St.", "vs.", "Mr.", "Dr."))
+
+
+def _tidy(text: str) -> str:
+    """A cut line without the joining words and punctuation left hanging at its end ("bench Gordon,
+    Watson and" -> "bench Gordon, Watson")."""
+    words = text.rstrip(" ,;:(–-").split(" ")
+    while len(words) > 1 and words[-1].lower().strip(",;:(") in _JOINERS:
+        words.pop()
+    return " ".join(words).rstrip(" ,;:(–-")
+
+
+def _cut(text: str, stop: bool) -> str:
+    """The last resort, when one clause alone is over SAY_MAX: cut at a word, tidied (_tidy)."""
+    room = SAY_MAX - (1 if stop else 0)
+    t = text[:room]
+    if len(text) > room and not text[room].isspace() and " " in t[room // 2:]:
+        t = t[:t.rindex(" ")]
+    return _tidy(t).rstrip(".") + ("." if stop else "")
+
+
+def _sentences(text: str) -> list[str]:
+    """A text's sentences, each without its closing full stop. A full stop inside a name ("Jr.",
+    "A.J.", an initial) or a number never ends one."""
+    out, cur = [], []
+    words = str(text or "").split()
+    for i, w in enumerate(words):
+        cur.append(w)
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        name = w in _NAME_STOPS or (w.endswith(".") and (
+            ("." in w[:-1] and any(c.isalpha() for c in w)) or (len(w) == 2 and w[0].isupper())))
+        if nxt and w[-1] in ".!?" and not name and (nxt[0].isupper() or nxt[0].isdigit() or nxt[0] in "(~<>#+"):
+            out.append(" ".join(cur))
+            cur = []
+    if cur:
+        out.append(" ".join(cur))
+    return [s[:-1] if s.endswith(".") else s for s in out]
+
+
+def say_cap(*sentences: str, stop: bool | None = None) -> str:
+    """The cap as a rule for words written elsewhere (a why, a flag, a note): at most two sentences
+    and SAY_MAX characters. A text within the cap comes back as it is. Over it, the last numbers
+    give way: a third sentence, then the last sentence's "; " clauses from the end, then that
+    sentence; one clause still too long is cut at a word (_cut). `stop`: close with a full stop
+    (default: as the text was given). _say composes a card from parts; this holds everything else
+    to the same cap, so there is one SAY_MAX and one way to shrink (suggestions.item, future.py,
+    cap_flags)."""
+    given = " ".join(x.strip() for x in sentences if x and x.strip())
+    if not given:
+        return ""
+    if stop is None:
+        stop = given[-1] in ".!?"
+    s = [x.split("; ") for arg in sentences if arg and arg.strip() for x in _sentences(arg)][:2]
+
+    def join(parts):
+        t = " ".join(c if c[-1:] in "!?" else c + "." for c in ("; ".join(x) for x in parts))
+        return t if stop or t[-1] != "." else t[:-1]
+    while True:
+        text = join(s)
+        if len(text) <= SAY_MAX or (len(s) == 1 and len(s[0]) == 1):
+            break
+        s[-1].pop()
+        if not s[-1]:
+            s.pop()
+    return text if len(text) <= SAY_MAX else _cut(text, stop)
+
+
+def say_fit(*forms: str, stop: bool | None = None) -> str:
+    """The first of these wordings, fullest first, that is within the cap (two sentences, SAY_MAX
+    characters); none fits: the last one, capped (say_cap). For a line whose important part would
+    be the first to go if it were only cut."""
+    forms = [f for f in forms if f and f.strip()]
+    if not forms:
+        return ""
+    return next((f for f in forms if len(f) <= SAY_MAX and len(_sentences(f)) <= 2), None) or say_cap(forms[-1], stop=stop)
+
+
+def cap_flags(players: list[dict]) -> None:
+    """Every card's flags within the cap (say_cap), in place: no exception (the note for a player
+    hurt in the game just played is composed within it, returns.hurt_text)."""
+    for p in players or []:
+        for f in p.get("flags") or []:
+            if isinstance(f.get("text"), str):
+                f["text"] = say_cap(f["text"])
 
 
 def _sub_pool(players, lineup_ids, used, exclude):
@@ -2256,6 +2375,12 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         late = " without playing first" if not_first else ""     # the league's game-time rule
         if not why and e.get("no_fit") and "auto_sub" not in e:
             why = "no bench player fits his slot"   # never weighed for an auto-sub: only what the manual plan found
+        # One wording for "nobody on the bench can cover him", in the card's why and the suggestion's
+        # title alike (review, 2 Dec 2026: title "no later backup on your bench", why "no bench sub fits").
+        nobody = "no bench player fits his slot"
+        if not bk:
+            e["no_cover"] = ("no auto-sub left" if e["player_id"] in full else
+                             "his bench cover is taken" if why and e["player_id"] in none else nobody)
         if bk:
             b = by_id[bk["player_id"]]
             bs = nm(b["name"])
@@ -2264,10 +2389,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
                              cost, _odds(q, nm), why or f"no auto-sub fits{late}")   # the cost is never the part dropped
         elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
-            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"no bench sub fits{late}")
+            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"{nobody}{late}")
         else:
             e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", _odds(q, nm),
-                             why or f"no bench sub fits{late}")
+                             why or f"{nobody}{late}")
 
     def base(q):
         return {

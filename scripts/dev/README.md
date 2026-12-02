@@ -18,6 +18,7 @@ python3 scripts/dev/boards.py texts OUT/after --max 140 --over
 # 4. A snapshot of a checkout's cache, so builds still work after the scratch folder is cleared
 python3 scripts/dev/boards.py snapshot --from .cache --to SNAPSHOT
 ```
+Every built board's first screen (a dev check; the deploy gate skips it): `PAGE_BOARDS=OUT/after python3 -m unittest tests.test_page.Page.test_lineup_starts_on_the_first_screen_on_every_built_board`.
 A build copies the snapshot (about 1.2 GB) to the temp folder, one copy at a time, and removes it.
 Build "before" from a checkout of the base commit (`git worktree add`), never by stashing.
 
