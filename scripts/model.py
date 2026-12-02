@@ -1736,6 +1736,9 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
         elif label == "Weather" and "wind" in vals:
             detail = f"wind {vals['wind']:.0f} mph"
         out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail})
+        if label == "Weather" and (m or {}).get("wind_dir_deg") is not None:
+            # Where the wind comes from (degrees, 0 = north; Open-Meteo): the page draws the arrow.
+            out[-1]["wind_dir_deg"] = int(round(m["wind_dir_deg"])) % 360
     return out
 
 

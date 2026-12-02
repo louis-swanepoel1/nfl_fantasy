@@ -187,8 +187,8 @@ class Lineup(unittest.TestCase):
         swaps, _ = plan(players, starters)
         e = next(e for e in swaps if e["player_id"] == "Smith")
         want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
-        text = ("Auto-sub: Etienne (8.0), set by Sun 20:00. Smith 65% to play, 13.3 if active; "
-                f"slot worth {want:.1f} (8.6 alone).")
+        text = ("Auto-sub Etienne (8.0) for Smith by Sun 20:00. Smith 65% to play, 13.3 healthy; "
+                f"slot {want:.1f}.")
         self.assertEqual(e["text"], text)
         self.assertLessEqual(len(text), model.SAY_MAX)
         model.attach_slot_values(players, swaps)
@@ -223,10 +223,11 @@ class Lineup(unittest.TestCase):
                 e = es[0]
                 self.assertEqual(bool(e.get("from_slot")), name == "move")
                 self.assertEqual(e["sub"]["in_doubt"], name == "sub in doubt")
-                m = re.search(r"; slot worth (\d+\.\d) \((\d+\.\d) alone\)\.$", e["text"])
+                m = re.search(r"; slot (\d+\.\d)\.$", e["text"])
                 self.assertIsNotNone(m, e["text"])
                 q = next(p for p in players if p["id"] == e["player_id"])
-                self.assertEqual((float(m.group(1)), float(m.group(2))), (e["slot_pts"], q["exp_pts"]))
+                self.assertEqual(float(m.group(1)), e["slot_pts"])
+                self.assertNotIn(f"{q['exp_pts']:.1f} alone", e["text"])     # his own number is on his row, once
                 self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
                 self.assertEqual(len(re.findall(r"[.!?](?=\s|$)", e["text"])), 2, e["text"])
                 self.assertNotIn("is worth about", e["text"])
@@ -242,7 +243,7 @@ class Lineup(unittest.TestCase):
         self.assertEqual(e["from_slot"], "WR")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
         self.assertNotIn("slot worth", e["text"])
-        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown (8.0)", "90% to play, 13.3 if active"):
+        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown (8.0)", "90% to play, 13.3 healthy"):
             self.assertIn(must, e["text"])
         model.attach_slot_values(players, swaps)
         self.assertEqual(e["slot_pts"], round(0.9 * 13.3 + 0.1 * 8.0, 1))     # the number is still attached
@@ -277,8 +278,8 @@ class Lineup(unittest.TestCase):
         left = sim.game_left(ko, SUN)
         self.assertTrue(0.5 < left < 0.9, left)
         want = round(0.65 * 13.3 + 0.35 * (10.0 + left * 8.0), 1)
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. Slot worth {want:.1f} if set (8.6 alone); "
-                                    f"if not set, auto-sub bTE (3.0) by {model._when(SUN)}.")
+        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. Slot {want:.1f} if set; "
+                                    f"if not set, auto-sub bTE (3.0) by {model._when(SUN)}; Smith 65% to play, 13.3 healthy.")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         model.attach_slot_values(players, swaps, SUN)
         self.assertEqual(e["slot_pts"], want)             # the words and the number: one slot_value, one clock
@@ -290,7 +291,7 @@ class Lineup(unittest.TestCase):
         model.attach_slot_values(players, swaps)
         e = next(e for e in swaps if e["player_id"] == "Smith")
         self.assertNotIn("slot worth", e["text"])
-        self.assertTrue(e["text"].endswith("Smith 13.3 if active."), e["text"])
+        self.assertTrue(e["text"].endswith("Smith 13.3 healthy."), e["text"])
 
 
 FLAT = ["QB", "RB", "WR", "TE"]          # a league with no FLEX
@@ -369,7 +370,7 @@ class Switches(unittest.TestCase):
         self.assertEqual(subs, {"qb2": "qb"})
         self.assertAlmostEqual(w - w0, 0.7 * 26.0 + 0.3 * 20.0 - 20.0, places=6)
         e = next(e for e in swaps if e["player_id"] == "qb2")
-        self.assertIn("slot worth 24.2 (18.2 alone)", e["text"])
+        self.assertIn("slot 24.2", e["text"])
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
 
     def test_a_quarterback_switch_needs_the_margin_too(self):
@@ -1190,7 +1191,7 @@ def _late(p):
 
 
 class BenchCloseCallOnSlotWorth(unittest.TestCase):
-    """Review, 2 Dec 2026: "Close call: Strange 7.6 if active vs 8.7 for your weakest starter" beside
+    """Review, 2 Dec 2026: "Close call: Strange 7.6 healthy vs 8.7 for your weakest starter" beside
     a lineup row and an Auto-subs card that put that starter's slot at 11.0. A bench close call is
     measured against each starter's slot worth (model.slot_value), and under auto-subs it never
     talks of holding a starter out (the manual plan's words)."""
@@ -1207,7 +1208,7 @@ class BenchCloseCallOnSlotWorth(unittest.TestCase):
         self.assertEqual(started(lineup), sorted(starters))
         # Without auto-subs Smith's slot is his own 8.6, and 7.6 is a close call against it, as before.
         off = _entry(plan(*self.roster(7.6), settings=OFF)[0], "Strange")
-        self.assertIn("Close call: Strange 7.6 if active vs 8.6 for your weakest starter", off["text"])
+        self.assertIn("Close call: Strange 7.6 healthy vs 8.6 for your weakest starter", off["text"])
 
     def test_a_real_close_call_names_the_weakest_slot(self):
         e = _entry(plan(*self.roster(9.0))[0], "Strange")
@@ -1230,7 +1231,7 @@ class BenchCloseCallOnSlotWorth(unittest.TestCase):
                    pl("Cover", "TE", 5.0), pl("Xback", "RB", 7.0, 0.6, LATE, "Questionable")]
         starters = ["qb", "rb", "wr", "Tight", "flex"]
         entries, lineup = model._plan_week(players, slots, starters, THU, ON)
-        self.assertEqual(model.auto_sub_of(entries), {"Tight": "Cover"})      # slot worth 8.5 (6.0 alone)
+        self.assertEqual(model.auto_sub_of(entries), {"Tight": "Cover"})      # slot 8.5
         self.assertIsNone(_entry(entries, "Xback"))                           # 7.0 < 0.85 x 8.5
         self.assertEqual(started(lineup), sorted(starters))
         off = model._plan_week(players, slots, starters, THU, OFF)[0]
@@ -1308,7 +1309,7 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
         """An older board's entry (a team not rebuilt keeps its last good board)."""
         ps, slots, starters, q, b, _ = self.wr_slot()
         old = {"kind": "late_swap", "player_id": q, "name": q, "in_suggested_lineup": True, "apply": False,
-               "kickoff_utc": LATE.strftime("%Y-%m-%dT%H:%M:%SZ"), "text": "Qwr 46% to play, 6.9 if active.",
+               "kickoff_utc": LATE.strftime("%Y-%m-%dT%H:%M:%SZ"), "text": "Qwr 46% to play, 6.9 healthy.",
                "backup": {"player_id": b, "name": b, "slot": "FLEX", "kickoff_sast": sast(LATE), "cost_pts": 6.3}}
         said = SG.week_late_swap({"players": ps, "late_swap": [old]})[0]
         self.assertEqual(said["text"], "Questionable Qwr: no later backup on your bench")

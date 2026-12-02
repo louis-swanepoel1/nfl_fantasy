@@ -77,7 +77,7 @@ LABELS.update({
     "qb_own": "Our QB projection (components)", "qb_start": "Expected starter",
     "playoff_prob": "Team playoff odds", "late_cold": "Freezing, Week 14+",
     "elim_late": "Team eliminated, Week 13+", "rookie_late": "Rookie, Week 10+",
-    "qb_ps": "Chance he started, if he plays", "qb_av": "Our QB projection x chance he starts",
+    "qb_ps": "Chance he starts when he plays", "qb_av": "Our QB projection x chance he starts",
 })
 # Challenger variable groups (scripts/challengers.py): not in the champion's
 # factors until one beats it walk-forward by the promotion rule.
@@ -616,7 +616,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 "li": math.log(max(imp, 5) / week_avg), "spread": spread or 0.0, "total": (total or 44.0) - 44.0,
                 "opp_allowed": allowed.get((x["opp"], pos), 1.0) if pos in SKILL + ("QB",) else 1.0,
                 "rec_out": vac.get(team, (0, 0, []))[0],
-                "wind": wx["wind"], "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
+                "wind": wx["wind"], "wind_dir_deg": wx.get("wind_dir_deg"),   # the direction is display only
+                "cold": 1.0 if wx["temp_f"] < 32 else 0.0, "dome": 1.0 if x["dome"] else 0.0,
                 "short_rest": 1.0 if rest is not None and rest < 6 else 0.0, "coach": lean.get(team, 0.0),
                 "kickoff": kickoff_utc(g).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "playoff_prob": (tstate.get(team) or {}).get("playoff_prob", 0.5),
@@ -1265,6 +1266,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             "base": base_value(r), "factors": sorted(contrib, key=lambda c: -abs(c["points"])),
             "intercept": intercept, "design": design_note(design), "status": r.get("status"),
             "practice": r.get("practice"), "depth_rank": r.get("depth_rank"), "wind": r.get("wind"),
+            "wind_dir_deg": r.get("wind_dir_deg"),
             "committee": r.get("committee"), "coach": r.get("coach"),
         }
         if r.get("p_basis"):

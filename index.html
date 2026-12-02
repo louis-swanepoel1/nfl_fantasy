@@ -1313,7 +1313,7 @@ function qbMatchup(q) {
 
 // The short mark after an adjustment's number: only what the card doesn't already show. The spread and total
 // are in the tiles, so game script keeps just its word ("shootout"); matchup "1.52× allowed"; weather the wind
-// ("8 mph"; the board has no wind direction); teammates out the points; anything else what follows its colon.
+// ("8 mph"; with a direction windMark draws the arrow); teammates out the points; anything else what follows its colon.
 function adjMark(a) {
   const d = String(a.detail || "").trim(), lab = String(a.label || "").toLowerCase();
   if (!d) return "";
@@ -1324,11 +1324,21 @@ function adjMark(a) {
   if ((m = d.match(/^([+−-])([\d.]+ pts) from teammates out$/))) return (m[1] === "+" ? "+" : "−") + m[2];
   return d.includes(": ") ? d.slice(d.indexOf(": ") + 2) : d;
 }
+// The wind with its direction: an arrow turned to where the wind blows toward, then the speed ("↗ 8 mph").
+// wind_dir_deg is where it comes from (0 = north), so the arrow points the opposite way. "" without a direction.
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+function windMark(a) {
+  const mph = String(a.detail || "").match(/\bwind (\d+(?:\.\d+)?) mph/);
+  if (!mph || !isNum(a.wind_dir_deg)) return "";
+  const from = ((Number(a.wind_dir_deg) % 360) + 360) % 360, to = (from + 180) % 360;
+  return `<span role="img" aria-label="wind ${mph[1]} mph from the ${COMPASS[Math.round(from / 45) % 8]}"><span class="windarrow" aria-hidden="true" style="display:inline-block;transform:rotate(${to}deg)">↑</span> ${mph[1]} mph</span>`;
+}
 // Situational adjustments (game script, matchup, injuries around him, weather) and his quarterback.
 function adjLine(p) {
   const chips = (p.adjustments || []).filter(a => a && a.pct != null).map(a => {
     const m = adjMark(a);
-    return `<span class="chip ${a.pct > 0 ? "up" : "down"}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${m ? ` <span class="meta">· ${esc(m)}</span>` : ""}</span>`;
+    const w = String(a.label || "").toLowerCase() === "weather" ? windMark(a) : "";   // the arrow, when the board has a direction
+    return `<span class="chip ${a.pct > 0 ? "up" : "down"}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${w || m ? ` <span class="meta">· ${w || esc(m)}</span>` : ""}</span>`;
   });
   // His quarterback, on a receiver's or back's row only (a QB's own row never rates himself).
   const q = p.pos === "QB" ? null : p.qb;

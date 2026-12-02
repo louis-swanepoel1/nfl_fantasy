@@ -89,6 +89,21 @@ class StreamsLandBeforeKickoff(unittest.TestCase):
         self.assertFalse(any(a["kind"] == "stream" and a.get("player_id") == "DDD" for a in d["advice"]))
         self.assertNotIn("DDD", [s["add"]["id"] for s in b["waivers"]["plan"]["steps"] if s["drop"]["id"] != "AAA"])
 
+    def test_kdef_rows_say_home_or_away(self):
+        """The page writes "@ TEN" for an away game from the row's `home` (it had none: every game read "vs")."""
+        inp = fixtures.inputs()
+        ctx = Ctx(inp)
+        b = build_board(inp, ctx)
+        rows = [c for k in ("kicker", "defense") for c in b["waivers"][k]["stream"] + b["waivers"][k]["pivot"]]
+        seen = set()
+        for c in rows:
+            g = ctx.cur.games.get((c["team"], inp.week))
+            self.assertIn("home", c)
+            self.assertEqual((c["opp"], c["home"]), (g["opp"], g["home"]) if g else (None, None), c["name"])
+            seen.add(c["home"])
+        self.assertTrue(seen & {True, False}, rows)
+        self.assertTrue(all(isinstance(h, bool) for h in seen - {None}), seen)
+
     def test_switch_compares_mine_over_the_same_weeks(self):
         inp = fixtures.inputs()
         wk = inp.week

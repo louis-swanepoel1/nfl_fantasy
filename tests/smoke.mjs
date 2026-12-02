@@ -46,6 +46,15 @@ await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
 const browser = await chromium.launch();
 const board = JSON.parse(fs.readFileSync(path.join(root, "data", expect.board || "board.json"), "utf8"));
+// No built text says "if active" or "if he plays" (owner, 2 Dec 2026): a player in doubt has an asterisk on his
+// number and one "72% to play" line; a text that needs his number if he plays says "12.1 healthy".
+const IF_PLAYS = /\bif active\b|\bif he (?:plays|does)\b|\bif he(?:'s| is) active\b/i;
+function ifPlaysTexts(o, where = "board", out = []) {
+  if (typeof o === "string") { if (IF_PLAYS.test(o)) out.push(`${where}: "${o.slice(0, 80)}"`); }
+  else if (Array.isArray(o)) o.forEach((v, i) => ifPlaysTexts(v, `${where}[${i}]`, out));
+  else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) ifPlaysTexts(v, `${where}.${k}`, out);
+  return out;
+}
 // A player whose game has kicked off (the page's rule): locked/live/final at the build, or kicked off since.
 const BUILT = Date.parse(board.generated_at);
 const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]));
@@ -493,7 +502,7 @@ try {
         for (const r of marks) {
           const p = PL[r.id];
           if (!p) continue;
-          const said = (r.sum + " " + r.body).match(/if he (?:plays|does)|\d if active/i);   // "can still sit after warmups even if active" is a different note
+          const said = (r.sum + " " + r.body).match(IF_PLAYS);
           if (said) fail.push(`${scheme}/week: ${r.name}'s row says "${said[0].toLowerCase()}"`);
           if (/\bOurs\b|\bown model\b/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row has an "Ours" line`);
           if (/NFL playoff odds/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row says "NFL playoff odds"`);

@@ -510,7 +510,7 @@ def week_risks(b: dict) -> list[dict]:
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif pp is not None and pp < 0.85:
             out.append(item(f"Check news on {short(p['name'])} before his lock",
-                            f"{to_play(pp)}{f' ({st})' if st else ''}; "
+                            f"{to_play(pp)}{f' ({st})' if st else ''}; " +
                             healthy_words(num(p.get('healthy_pts')) or 0), 2, "risk", [p["id"]]))
     return out[:1]
 

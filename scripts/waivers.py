@@ -2268,13 +2268,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if first > wk:
                 this = None
             has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
+            game = ctx.cur.games.get((team, wk)) or {}
             cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
                           "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
                           "ros_from_week": first,
                           "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
-                          "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
+                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
                           "availability": avail, "_weekly": sim_weeks(ros),
                           # replacement level for the simulation: if he plays (someone is always on waivers)
                           "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)

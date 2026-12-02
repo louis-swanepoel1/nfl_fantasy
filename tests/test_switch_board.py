@@ -529,11 +529,11 @@ class LineupLine(unittest.TestCase):
         for st in ("Questionable", "questionable", "Questionable (Knee)", None, ""):
             self.assertEqual(swap(st)["text"], "Questionable McConkey: Warren is your late swap", st)
             # The why has the card's shape, never a line of kickoff times: the action, then his numbers.
-            self.assertEqual(swap(st)["why"], "If McConkey sits, swap in Warren at FLEX. McConkey 9.7 if active.", st)
+            self.assertEqual(swap(st)["why"], "If McConkey sits, swap in Warren at FLEX. McConkey 9.7 healthy.", st)
             self.assertEqual(swap(st, backup=False)["text"], "Questionable McConkey: no later backup on your bench", st)
         x = swap("Day-To-Day")
         self.assertEqual(x["text"], "McConkey in doubt: Warren is your late swap")
-        self.assertEqual(x["why"], "If McConkey sits, swap in Warren at FLEX (listed 'Day-To-Day': check news). McConkey 9.7 if active.")
+        self.assertEqual(x["why"], "If McConkey sits, swap in Warren at FLEX (listed 'Day-To-Day': check news). McConkey 9.7 healthy.")
         x = swap("Day-To-Day", backup=False)
         self.assertEqual(x["text"], "McConkey in doubt: no later backup on your bench")
         self.assertEqual(x["why"], "Listed 'Day-To-Day', not a status we know: check news. No bench player kicks off after Ladd McConkey.")
@@ -764,7 +764,7 @@ class Names(unittest.TestCase):
                          "Start St. Brown at FLEX (listed 'Day-To-Day': check news). If he sits, swap in Etienne (9.6, Sun 23:25).")
 
     def test_a_manual_swap_s_why_is_the_card(self):
-        card = "Start Smith at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 if active."
+        card = "Start Smith at FLEX. If he sits, swap in Etienne (9.6, Sun 23:25); Smith 72% to play, 14.0 healthy."
         entry = {"player_id": "a", "name": "Jo Smith", "in_suggested_lineup": True, "kickoff_sast": "Sun 06 Dec 20:00", "text": card,
                  "backup": {"player_id": "b", "name": "Travis Etienne Jr.", "slot": "FLEX", "kickoff_sast": "Sun 06 Dec 23:25"}}
         players = [{"id": "a", "name": "Jo Smith", "p_play": 0.72, "healthy_pts": 14.0, "injury": {"status": "Questionable"}},
@@ -773,10 +773,10 @@ class Names(unittest.TestCase):
         self.assertEqual(why(entry), card)
         # An entry without the card's words: the same shape from the rows (his chance, then his value).
         bare = {k: v for k, v in entry.items() if k != "text"}
-        self.assertEqual(why(bare), "If Smith sits, swap in Etienne at FLEX. Smith 72% to play, 14.0 if active.")
+        self.assertEqual(why(bare), "If Smith sits, swap in Etienne at FLEX. Smith 72% to play, 14.0 healthy.")
         for w in (why(entry), why(bare)):
             self.assertNotIn("kicks off", w)
-            self.assertIn("72% to play, 14.0 if active", w)
+            self.assertIn("72% to play, 14.0 healthy", w)
 
 
 class PageLabels(unittest.TestCase):
