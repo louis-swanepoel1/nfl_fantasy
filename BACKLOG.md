@@ -13,8 +13,8 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | **Built, reviewed, fixed** 2 Dec (six small jobs, one review, one fix); pull request 42 open |
 | 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | **Built, reviewed, fixed** 2 Dec, same pull request as row 2 |
 | 3a | Shared check tools in `scripts/dev/` (12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked), so no agent writes its own harness again (§2 "Where the tokens go") | Tooling | S | No model gain; cuts every later job's cost | **Built** 2 Dec (18 tool calls); in the same pull request |
-| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards"); and the page items left by rows 2–3 (§3 "Left by the auto-sub and hurt round": the "auto-sub" chip label, the hurt notes over the cap, one wording for one chance) | Page | S–M | Certain | **Built** 2 Dec (three page jobs and one fix, 109 tool calls; reviewed by the chief of staff); own pull request after 42 merges |
-| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
+| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards"); and the page items left by rows 2–3 (§3 "Left by the auto-sub and hurt round": the "auto-sub" chip label, the hurt notes over the cap, one wording for one chance) | Page | S–M | Certain | **Done**, merged 2 Dec (pull request 43) |
+| 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | **Built** 2 Dec (two jobs, 58 tool calls; page reviewed by the chief of staff); pull request open |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
 | 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
 | 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
@@ -434,6 +434,12 @@ Done in that round: every card, flag, suggestion line and why inside 140 charact
 - **Display choices to confirm with the owner:** a hurt-pending player's injury flag is amber ("Listed Out"), no longer red; the "Auto-sub" waiver chip uses the neutral tone.
 - `plan.skipped` and `plan.best_unclaimed` are still not rendered on Waivers. `returns.hurt_text`'s `cautious` argument no longer changes the words and can go.
 - With an unknown listing in the action and long names, the chance and value give way under the cap (synthetic only).
+
+### Left by the schedule-tags round (plan row 5, 2 Dec 2026)
+- Fields on the board the page doesn't show yet: `sched_sum` on Your moves steps, Players to gamble on, Second look, Pushed down by returns, held players and the K/DEF tables; `coming.weeks[].missing[].sched`; `players[].ros_sched` (no view lists a card's weeks).
+- Ties aren't marked ("1st" when three kickers share it); the How-this-works line sits under Coming weeks only and doesn't say a DEF is ranked against the offence.
+- Each board grows about 51 KB (owner's 445 → 496 KB). If that matters on a phone, drop `sched_sum` on the gamble and second-look rows first; `board.sched` can rebuild it.
+- The narrower model test (a capped opponent factor on top of the neutral blend, weeks +2 to +5, by position and on the playoff weeks) is still open in "Later weeks ignore the schedule".
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
