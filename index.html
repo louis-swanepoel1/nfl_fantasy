@@ -940,10 +940,22 @@ function renderWeek(b) {
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
   // A team whose game has kicked off since the build is played too (no stale advice).
-  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }))
+  // A change (the expected starter isn't last game's) reads "old → new" with who is out and his
+  // starts in the last six; a check (same starter, Sleeper lists another QB first) reads as its
+  // own line. The same man is never on both sides of the arrow: such a row is a check or nothing.
+  const qbKey = n => String(n || "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+  const qbLast = n => String(n || "?").split(" ").filter(x => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)).pop() || "?";
+  const qbLine = c => {
+    const chg = (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
+    if (chg) return `${esc(c.old)} → <b>${esc(c.new)}</b>${c.note ? `<div class="meta">${esc(c.note)}</div>` : ""}`;
+    if (c.kind === "check news" && c.note) return esc(c.note);
+    return c.sleeper_qb1 && c.new && qbKey(c.sleeper_qb1) !== qbKey(c.new)
+      ? `Sleeper lists ${esc(qbLast(c.sleeper_qb1))} first; we expect ${esc(qbLast(c.new))}` : "";
+  };
+  const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
-    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${esc(c.old || "?")} → <b>${esc(c.new || "?")}</b>
+    <div class="list">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
       ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>

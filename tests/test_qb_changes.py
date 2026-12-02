@@ -1,0 +1,289 @@
+"""Offline tests for the league-wide QB-change alert (scripts/qb_changes.py).
+
+Owner, 1 Dec 2026: "QB changes showing a change from and to the same player? Fix it." The card
+listed a team whose backup had started last week and starts again as "Backup -> Backup", and
+named the backup as the man ruled out. Synthetic teams only, through the real QB context
+(qb_context.QBContext): the starter who is out, the backup who keeps the job, a real change, a
+benching, and what Sleeper's own depth chart says.
+
+    python -m unittest tests.test_qb_changes -v
+"""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
+
+import qb_changes as QC  # noqa: E402
+import qb_context as Q  # noqa: E402
+from test_qb_context import KO, S, game, league_games, make  # noqa: E402
+
+W = 8
+STAR, BACK, THIRD = "00-STAR", "00-BACK", "00-THRD"
+NAMES = {STAR: "Sam Star", BACK: "Ben Backup Jr.", THIRD: "Tom Third", "00-BBB": "Bee Qb", "00-CCC": "Cee Qb", "00-DDD": "Dee Qb"}
+SNAP = "2026-10-01T10:00:00Z"
+
+
+def chart(*order, team="AAA", when=SNAP):
+    return [(when, team, g, NAMES[g], i + 1) for i, g in enumerate(order)]
+
+
+def ctx(starters, order=(STAR, BACK, THIRD), out=None):
+    """Team AAA: `starters` = who started Weeks 1..7 (a gsis each); `out` = {gsis: report status}."""
+    games = league_games(range(1, W))
+    for w, g in enumerate(starters, start=1):
+        games[(S, w, "AAA")] = game(g)
+    inj = {S: [{"week": str(W), "team": "AAA", "gsis_id": g, "report_status": st} for g, st in (out or {}).items()]}
+    return make(games, {S: chart(*order)}, inj, names=NAMES)
+
+
+def week(c):
+    return {t: c.team_week(t, S, W) for t in ("AAA", "BBB", "CCC", "DDD")}
+
+
+def same_man(a, b):
+    from sources import norm_name
+    return bool(a and b and norm_name(a) == norm_name(b))
+
+
+def no_same_man(test, rows):
+    """The rule itself: no row, anywhere in it, has the same player on both sides."""
+    for r in rows:
+        test.assertFalse(same_man(r["old"], r["new"]), r)
+        test.assertNotRegex(r["text"], r"(\b\w+\b) (?:->|→|in for|starts for) \1\b", r["text"])
+        if r["kind"] == "check news":
+            test.assertIsNone(r["old"], r)
+            test.assertFalse(r["change"], r)
+            test.assertFalse(same_man(r["sleeper_qb1"], r["new"]), r)
+            test.assertNotIn("in for", r["text"])
+        else:
+            test.assertTrue(r["change"], r)
+            test.assertTrue(r["old"] and r["new"], r)
+
+
+class Skipped(unittest.TestCase):
+    """qb_context says who it passed over and on what basis; it never changes who starts."""
+
+    def test_the_starter_ruled_out_is_named(self):
+        c = ctx([STAR] * 6 + [BACK], out={STAR: "Out"})
+        self.assertEqual(c.expected_starter("AAA", S, W), (BACK, "injury report"))
+        self.assertEqual(c.skipped("AAA", S, W), [{"gsis": STAR, "name": "Sam Star", "status": "Out"}])
+        self.assertEqual(c.team_week("AAA", S, W)["skipped"], c.skipped("AAA", S, W))
+
+    def test_nobody_when_the_chart_decides(self):
+        c = ctx([STAR] * 7)
+        self.assertEqual(c.skipped("AAA", S, W), [])                       # QB1 starts
+        c = ctx([BACK] * 7, order=(STAR, BACK), out={BACK: "Out"})          # a backup's listing is not a skip
+        self.assertEqual(c.expected_starter("AAA", S, W), (STAR, "depth chart"))
+        self.assertEqual(c.skipped("AAA", S, W), [])
+
+    def test_two_ruled_out_in_chart_order(self):
+        c = ctx([STAR] * 7, out={STAR: "IR", BACK: "Doubtful"})
+        self.assertEqual(c.expected_starter("AAA", S, W), (THIRD, "injury report"))
+        self.assertEqual([(x["name"], x["status"]) for x in c.skipped("AAA", S, W)],
+                         [("Sam Star", "IR"), ("Ben Backup Jr.", "Doubtful")])
+
+    def test_no_chart_the_last_game_s_starter_ruled_out(self):
+        games = league_games(range(1, W))
+        for w in range(1, W):
+            games[(S, w, "AAA")] = {**game(STAR, db=30), **game(BACK, db=5)}
+        inj = {S: [{"week": str(W), "team": "AAA", "gsis_id": STAR, "report_status": "Out"}]}
+        c = make(games, injuries=inj, names=NAMES)
+        self.assertEqual(c.expected_starter("AAA", S, W), (BACK, "injury report"))
+        self.assertEqual([x["name"] for x in c.skipped("AAA", S, W)], ["Sam Star"])
+        self.assertEqual(make(games, names=NAMES).skipped("AAA", S, W), [])   # healthy: "last game", nobody skipped
+
+    def test_a_lagging_weekly_chart_overruled_names_nobody(self):
+        games = league_games(range(1, W))
+        for w in range(1, W):
+            games[(S, w, "AAA")] = game(BACK)
+        c = make(games, {S: [(W, "AAA", STAR, "Sam Star", 1), (W, "AAA", BACK, "Ben Backup Jr.", 2)]}, names=NAMES)
+        self.assertEqual(c.expected_starter("AAA", S, W), (BACK, "last game"))
+        self.assertEqual(c.skipped("AAA", S, W), [])
+
+    def test_the_view_follows_sleeper_s_live_status(self):
+        c = ctx([STAR] * 7)
+        self.assertEqual(c.skipped("AAA", S, W), [])
+        Q.apply_live_status(c, S, W, {STAR: "Out"})
+        self.assertEqual([(x["name"], x["status"]) for x in c.skipped("AAA", S, W)], [("Sam Star", "Out")])
+
+    def test_team_week_is_otherwise_what_it_was(self):
+        """Every other key of the team week comes from the same calls as before: the starter and
+        the rest are identical with the view removed (the all-seasons proof is in the report)."""
+        for c in (ctx([STAR] * 7), ctx([STAR] * 6 + [BACK], out={STAR: "Out"}), ctx([STAR] * 7, out={STAR: "IR", BACK: "Out"})):
+            tw = c.team_week("AAA", S, W)
+            g, source = c._expected_starter("AAA", S, W)
+            self.assertEqual((tw["starter_gsis"], tw["source"]), (g, source))
+            self.assertEqual(sorted(set(tw) - {"skipped"}), sorted(
+                ["starter", "starter_gsis", "source", "new_qb", "starts_last6", "prev_starter", "qb_quality", "qb_epa",
+                 "qb_dropbacks", "quality_delta", "epa_delta", "qb_form", "qb_form_pts", "form_games"]))
+
+
+class SameStarter(unittest.TestCase):
+    """The owner's case: the starter is out, the backup started last week and starts again."""
+
+    def setUp(self):
+        self.c = ctx([STAR] * 5 + [BACK, BACK], out={STAR: "Out"})
+        self.qbc = week(self.c)
+
+    def test_it_is_not_a_change(self):
+        tw = self.qbc["AAA"]
+        self.assertEqual((tw["starter"], tw["prev_starter"], tw["source"]), ("Ben Backup Jr.", "Ben Backup Jr.", "injury report"))
+        self.assertEqual(QC.rows(self.qbc, [], []), [])                                       # nothing to say
+
+    def test_no_row_when_sleeper_s_qb1_is_the_man_ruled_out(self):
+        # Sleeper still lists the injured starter first: that is not a disagreement.
+        self.assertEqual(QC.rows(self.qbc, [], [], sleeper_qb1={"AAA": "Sam Star"}), [])
+        # ... whatever ruled him out: IR, PUP, suspended, not with the team.
+        for st in ("IR", "PUP", "Sus", "NA", "DNR"):
+            qbc = week(ctx([STAR] * 5 + [BACK, BACK], out={STAR: st}))
+            self.assertEqual(QC.rows(qbc, [], [], sleeper_qb1={"AAA": "Sam Star"}), [], st)
+
+    def test_sleeper_s_own_status_drops_its_qb1(self):
+        # The nflverse report hasn't caught up; Sleeper's own status rules its QB1 out.
+        sp = {"1": {"position": "QB", "team": "AAA", "depth_chart_order": 1, "full_name": "Sam Star", "injury_status": "Out"},
+              "2": {"position": "QB", "team": "AAA", "depth_chart_order": 2, "full_name": "Ben Backup Jr."},
+              "3": {"position": "QB", "team": "BBB", "depth_chart_order": 1, "full_name": "Bee Qb", "injury_status": "Questionable"},
+              "4": {"position": "QB", "team": "CCC", "depth_chart_order": 1, "full_name": "Cee Qb", "status": "Injured Reserve"},
+              "5": {"position": "QB", "team": "DDD", "depth_chart_order": 1, "full_name": "Dee Qb", "injury_status": "Doubtful"}}
+        self.assertEqual(QC.sleeper_qb1(sp, lambda t: t), {"BBB": "Bee Qb", "DDD": "Dee Qb"})
+        qbc = week(ctx([STAR] * 5 + [BACK, BACK]))
+        qbc["AAA"].update(starter="Ben Backup Jr.", prev_starter="Ben Backup Jr.", source="depth chart", skipped=[])
+        self.assertEqual(QC.rows(qbc, [], [], sleeper_qb1=QC.sleeper_qb1(sp, lambda t: t)), [])
+
+    def test_a_real_disagreement_is_a_check_never_a_change(self):
+        rows = QC.rows(self.qbc, [{"id": "m", "name": "My Receiver", "pos": "WR", "team": "AAA"}],
+                       [{"player_id": "f", "name": "Free Agent", "pos": "TE", "team": "AAA", "ros": 5.0}],
+                       sleeper_qb1={"AAA": "Tom Third"})
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["kind"], r["change"], r["old"], r["new"], r["sleeper_qb1"]),
+                         ("check news", False, None, "Ben Backup Jr.", "Tom Third"))
+        self.assertEqual(r["text"], "AAA: Sleeper lists Third first; we expect Backup (2 starts in last 6)")
+        self.assertEqual(r["note"], "Sleeper lists Third first; we expect Backup (2 starts in last 6)")
+        self.assertEqual([m["name"] for m in r["mine"]], ["My Receiver"])                  # what worked is kept
+        self.assertEqual([f["name"] for f in r["free_agents"]], ["Free Agent"])
+        no_same_man(self, rows)
+
+    def test_a_doubtful_qb1_is_a_check_with_his_listing(self):
+        # Doubtful is expected out but not ruled out (status.py): Sleeper listing him first is worth a look.
+        qbc = week(ctx([STAR] * 5 + [BACK, BACK], out={STAR: "Doubtful"}))
+        rows = QC.rows(qbc, [], [], sleeper_qb1={"AAA": "Sam Star"})
+        self.assertEqual([r["text"] for r in rows],
+                         ["AAA: Sleeper lists Star first (Doubtful); we expect Backup (2 starts in last 6)"])
+        no_same_man(self, rows)
+
+    def test_the_reason_never_names_the_starter_as_the_man_ruled_out(self):
+        rows = QC.rows(self.qbc, [], [], sleeper_qb1={"AAA": "Tom Third"})
+        self.assertEqual(rows[0]["source"], "Sam Star Out (injury report)")
+        self.assertEqual(rows[0]["out"], [{"name": "Sam Star", "status": "Out", "basis": "injury report"}])
+        self.assertNotIn("Backup", rows[0]["source"])
+
+    def test_a_suffix_is_not_a_disagreement(self):
+        self.assertEqual(QC.rows(self.qbc, [], [], sleeper_qb1={"AAA": "Ben Backup"}), [])
+
+
+class RealChange(unittest.TestCase):
+    def test_the_starter_out_this_week(self):
+        qbc = week(ctx([STAR] * 7, out={STAR: "Out"}))
+        rows = QC.rows(qbc, [], [], sleeper_qb1={"AAA": "Sam Star"})         # Sleeper's QB1 is the man out: no extra note
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["change"], r["kind"], r["old"], r["new"]), (True, "first start", "Sam Star", "Ben Backup Jr."))
+        self.assertEqual(r["source"], "Sam Star Out (injury report)")
+        self.assertEqual(r["why"], "Star Out")
+        self.assertEqual(r["starts_last6"], 0)
+        self.assertEqual(r["text"], "AAA: Backup in for Star; Star Out; 0 starts in last 6")
+        self.assertEqual(r["note"], "Star Out; 0 starts in last 6")
+        no_same_man(self, rows)
+
+    def test_the_reason_names_the_qb_ruled_out_not_last_game_s_starter(self):
+        # QB1 is out; a third man started last week; the chart's next man starts now.
+        qbc = week(ctx([STAR] * 6 + [THIRD], out={STAR: "Out"}))
+        r = QC.rows(qbc, [], [])[0]
+        self.assertEqual((r["old"], r["new"]), ("Tom Third", "Ben Backup Jr."))
+        self.assertEqual(r["source"], "Sam Star Out (injury report)")           # not "Tom Third ruled out"
+        self.assertNotIn("Third", r["source"])
+        self.assertEqual(r["why"], "Star Out, Backup next on the depth chart")
+        self.assertEqual(r["text"], "AAA: Backup in for Third; Star Out, Backup next on the depth chart; 0 starts in last 6")
+
+    def test_sleeper_s_status_is_the_basis_when_it_moved_first(self):
+        c = ctx([STAR] * 7)
+        ch = Q.apply_live_status(c, S, W, {STAR: "Out"})
+        live = {"AAA": [{**x, "name": "Sam Star", "team": "AAA"} for x in ch]}
+        r = QC.rows(week(c), [], [], live_changes=live)[0]
+        self.assertEqual(r["source"], "Sam Star Out on Sleeper (not on the report yet)")
+        self.assertEqual(r["out"], [{"name": "Sam Star", "status": "Out", "basis": "Sleeper"}])
+        self.assertEqual(r["text"], "AAA: Backup in for Star; Star Out (Sleeper); 0 starts in last 6")
+
+    def test_a_return_or_a_benching_is_the_depth_chart(self):
+        # The starter is back: the backup started the last two, nobody is ruled out.
+        qbc = week(ctx([STAR] * 5 + [BACK, BACK]))
+        r = QC.rows(qbc, [], [])[0]
+        self.assertEqual((r["kind"], r["old"], r["new"]), ("back as starter", "Ben Backup Jr.", "Sam Star"))
+        self.assertEqual((r["source"], r["why"], r["out"]), ("nflverse depth chart", "depth chart", []))
+        self.assertEqual(r["text"], "AAA: Star in for Backup; depth chart; 4 starts in last 6")
+        # A benching: the chart now has the backup first, the old starter healthy.
+        qbc = week(ctx([STAR] * 7, order=(BACK, STAR)))
+        r = QC.rows(qbc, [], [])[0]
+        self.assertEqual(r["text"], "AAA: Backup in for Star; depth chart; 0 starts in last 6")
+
+    def test_a_change_sleeper_disagrees_with_says_so(self):
+        qbc = week(ctx([STAR] * 7, out={STAR: "Out"}))
+        r = QC.rows(qbc, [], [], sleeper_qb1={"AAA": "Tom Third"})[0]
+        self.assertTrue(r["change"])
+        self.assertEqual(r["text"], "AAA: Backup in for Star; Star Out; 0 starts in last 6; Sleeper lists Third first")
+
+    def test_one_start_is_singular(self):
+        qbc = week(ctx([STAR] * 4 + [BACK] + [STAR, STAR], out={STAR: "Out"}))
+        self.assertIn("; 1 start in last 6", QC.rows(qbc, [], [])[0]["text"])
+
+    def test_a_team_week_without_the_view_keeps_the_old_reading(self):
+        # An older caller's team week (no "skipped"): a change on the report names last game's starter.
+        q = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Sam Star", "source": "injury report", "starts_last6": 0}}
+        r = QC.rows(q, [], [])[0]
+        self.assertEqual(r["source"], "Sam Star ruled out (injury report)")
+        # ... and the same starter names nobody.
+        q = {"AAA": {"starter": "Ben Backup Jr.", "prev_starter": "Ben Backup Jr.", "source": "injury report", "starts_last6": 2}}
+        r = QC.rows(q, [], [], sleeper_qb1={"AAA": "Tom Third"})[0]
+        self.assertEqual((r["source"], r["out"]), ("injury report", []))
+
+
+class EveryRow(unittest.TestCase):
+    """All the shapes at once, one per team: no row has the same man twice, changes come first,
+    my players' teams first, played rows are marked, the rows are JSON."""
+
+    def test_league(self):
+        games = league_games(range(1, W), filler=False)
+        depth, inj = [], []
+        shapes = {"AAA": ([STAR] * 5 + [BACK, BACK], {STAR: "Out"}),      # same starter, QB1 out
+                  "BBB": ([STAR] * 7, {STAR: "Out"}),                      # a change
+                  "CCC": ([STAR] * 7, {}),                                 # nothing
+                  "DDD": ([STAR] * 5 + [BACK, BACK], {})}                  # the starter returns
+        names = {}
+        for t, (starters, out) in shapes.items():
+            ids = {g: f"{g}-{t}" for g in (STAR, BACK, THIRD)}
+            names.update({ids[g]: f"{t.title()} {NAMES[g].split()[1]}" for g in ids})
+            for w, g in enumerate(starters, start=1):
+                games[(S, w, t)] = game(ids[g])
+            depth += [(SNAP, t, ids[g], names[ids[g]], i + 1) for i, g in enumerate((STAR, BACK, THIRD))]
+            inj += [{"week": str(W), "team": t, "gsis_id": ids[g], "report_status": st} for g, st in out.items()]
+        c = make(games, {S: depth}, {S: inj}, names=names)
+        qbc = {t: c.team_week(t, S, W) for t in shapes}
+        sleeper = {"AAA": "Aaa Star", "BBB": "Bbb Star", "CCC": "Ccc Third", "DDD": "Ddd Star"}
+        mine = [{"id": "m", "name": "Mine", "pos": "WR", "team": "DDD"}]
+        rows = QC.rows(qbc, mine, [], sleeper_qb1=sleeper, kickoffs={"BBB": KO[W].strftime("%Y-%m-%dT%H:%M:%SZ")},
+                       now_iso="2026-12-31T00:00:00Z")
+        self.assertEqual([(r["team"], r["kind"]) for r in rows],
+                         [("DDD", "back as starter"), ("BBB", "first start"), ("CCC", "check news")])
+        self.assertTrue(next(r for r in rows if r["team"] == "BBB")["played"])
+        no_same_man(self, rows)
+        self.assertEqual(json.loads(json.dumps(rows)), rows)
+        for r in rows:
+            self.assertLessEqual(len(r["text"]), 120, r["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()
