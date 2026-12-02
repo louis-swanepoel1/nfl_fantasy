@@ -98,7 +98,10 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - Matchup only nudges, using the opponent's last 5 games, capped at ±10%.
    - Team volume and catch rate follow the expected starting QB's own career starts.
    - **QB news moves his receivers on the next build.** The expected starter (`qb_context`) skips a QB ruled out by the nflverse report or by Sleeper's current status, whichever is more serious (Sleeper is first with news and inactives). Everything built on it follows: own_model's QB volume and catch rate, the QB-downgrade layer, the QB's chance of playing, "held, don't drop" and the new-QB sign.
-   - **League-wide QB-change alert** (`board.qb_changes`, `scripts/qb_changes.py`): every team whose expected starter isn't its last game's starter, with old → new, the source, my affected players and the free agents on that team. A Sleeper depth chart whose QB1 differs from ours says "check news".
+   - **League-wide QB-change alert** (`board.qb_changes`, `scripts/qb_changes.py`): two kinds of row, never the same man on both sides (owner, 1 Dec 2026: "QB changes showing a change from and to the same player? Fix it").
+     - A **change** (the expected starter isn't the last game's starter) reads old → new, then why and the new man's starts in the last six, with my affected players and that team's free agents. A QB is named as out only when he is listed Out or Doubtful (the report or Sleeper; `qb_context`'s `skipped` and listed view); otherwise the reason is "depth chart". When Sleeper's first healthy QB is someone else, the row adds "Sleeper lists X next".
+     - A **check** (same starter, but Sleeper's depth chart lists another QB first who isn't ruled out) reads "Sleeper lists X first; we expect Y (2 starts in last 6)", with no arrow.
+     - A Sleeper QB1 who is ruled out raises no row.
 2. **Game script.** Pass attempts come from the spread and total. Flag a third WR or second TE on a team favoured by 7+.
 3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
    - It counts fully when that teammate is out again this week (RB, WR).
@@ -109,8 +112,9 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
    - **Where the league has Sleeper's AutoSubs** (`settings.max_subs` > 0, read live; this league 2 a week), each starter in doubt whose game is still to come gets an auto-sub, not a manual swap (`model._auto_subs`). A listing we don't know counts as in doubt.
    - A sub is a bench player expected to play who fits the starter's slot. The starter may trade slots with another starter to reach a better sub (a receiver to FLEX, so a back can cover him); the lineup's players and total stay the same, and Your lineup shows the move.
    - Subs are chosen together: most starters covered, then the most valuable starters (their value if they play), then sound subs, then sub points, then fewest moves. One sub covers one starter. A sub in doubt is used only when no sound one fits, and the text says so.
-   - A sub may play before the starter in this league (owner, 1 Dec: "We do let a sub who plays earlier cover a later starter if set as auto sub prior to their kickoff"; `sub_start_time_eligibility`, read in `model.sub_must_not_play_first`). The pair locks at the earlier kickoff, which is the deadline on the card (the slot-trade partner's kickoff counts too). Set in the Sleeper mobile app.
+   - A sub may play before the starter in this league (owner, 1 Dec: "We do let a sub who plays earlier cover a later starter if set as auto sub prior to their kickoff"; `sub_start_time_eligibility`, read in `model.sub_must_not_play_first`). The pair locks at the earlier kickoff, which is the deadline on the card (the slot-trade partner's kickoff counts too).
    - Once the sub has kicked off and the starter hasn't, the pair is locked in: the card says so and never offers a manual swap. A starter nobody on the bench can cover is told so plainly. The close call for a starter and his own auto-sub is dropped.
+   - **The words** (owner, 1 Dec: "Concise with maybe some data to back it up, not a article"): the action, then the numbers, e.g. "Auto-sub: Etienne (8.0), set by Sun 20:00. Smith 72% to play, 12.1 if active." At most 2 sentences and 140 characters on every variant and its suggestion (`model.SAY_MAX`, `model._say`); with long names the last numbers give way, never the action. Names are last names, with the first name when two players on the roster share one (`suggestions.short_names`, the one place). Nothing explains Sleeper.
    - **Leagues without auto-subs, and starters beyond the allowance,** keep the manual plan: his kickoff against the first lock and a later-game replacement, planned within locks (a locked player never moves), latest kickoff first. Each adopted swap fixes its player and reserves its backup; no backup is named twice and a questionable player is never a backup. A rearrangement is adopted only when it costs 1 projected point or less (each swap). A player who already starts is never named as the backup unless that swap is adopted (`model._swap_plan`, `starter_hold`).
 6. **Byes and playoffs.** Coming weeks shows what each position needs by week (byes, IR, Out) and the Weeks 15–17 opponents. Check both before any waiver bid.
 7. **News is outside the app.** Show when each source was refreshed and link each player's news.
@@ -218,6 +222,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a sideways scroll;
   - a control under 44px;
   - Sleeper numbers outside How this works;
+  - a QB-changes line with the same man on both sides of the arrow, or one that is neither a change nor a check;
+  - an Auto-subs / Late swap item over 2 sentences or 140 characters, or one that explains Sleeper;
   - the lineup comparison, the ranked adds or the trade search starting below the first screen;
   - the team picker flow (`teams.json` and two boards): the owner's board by default with no picker, `?team=`, Switch team, the remembered choice, the stale notice, a missing board's message and `?pick`.
 

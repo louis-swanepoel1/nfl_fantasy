@@ -9,10 +9,10 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 
 | # | Item | Kind | Time | Chance it helps | State |
 |---|---|---|---|---|---|
-| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Running, 2 Dec |
+| 1 | QB changes that aren't changes; Auto-subs / Late swap card in one line plus numbers (§0 "POINT TWO") | Page, simple | S | Certain (owner-reported) | Built, reviewed, fixed; pull request open, 2 Dec |
 | 2 | Hurt in the game just played, every injury: this week's measured chance; lineup line and empty slot agree with the card; QB value if he plays (§0 "FIRST ON RESUME") | Model + page | S left | Certain on calibration (Brier 0.463 → 0.246, z 15) | Built and reviewed; 2 blocking fixes |
 | 3 | Auto-sub priced into the slot, and waiver targets count the auto-sub (rule 8); "future" class and stream-with-no-drop contradictions | Decisions | M left | High: fixes the faulty Waivers reasons | Built and reviewed; 6 blocking fixes |
-| 4 | Concise text on every other card and suggestion, with a length check in the page test | Page | S–M | Certain | Queued |
+| 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards") | Page | S–M | Certain | Queued |
 | 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | Queued |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
 | 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
@@ -355,6 +355,24 @@ Broken into tasks:
     - Page: the latest dated news tag per player (proposal in the report, §6).
 - [ ] Rookie and young-player prospect value for the draft (off-season, owner 30 Nov: not now). Keepers are done above.
 - [ ] Draft functionality (off-season). **Owner, 30 Nov: "Wait with the draft. That is off season work. Not now."** Don't start until the season ends.
+
+### Page faults seen on other teams' boards (review of the QB-changes and Auto-subs job, 2 Dec 2026)
+Found by the independent reviewer on the 12 cache-built boards; all are on main already and none is on the owner's board. They go with row 4 of the plan.
+- **A lineup line that ends in "and".** Teams 5 and 6: "Start Downs at FLEX and Samuel at FLEX; bench Gordon, Watson and". The list of benched players loses its last name. Fix in the line builder (`suggestions.week_lineup`), with a synthetic test of three or more benched players.
+- **Your lineup starts below the first screen when a board has three suggestions.** Teams 5, 6 and 8: "#compare starts 507px down" (519px for team 8) when their board is served as `data/board.json`. CI only smoke-tests the owner's board. Fix: run the smoke test's first-screen check on every built board, and make the suggestions fold so the lineup stays on the first screen.
+- **QB-changes rows sit 17px from the left; the card's header sits at 33px.** Align them.
+- **A manual late-swap suggestion's why is a line of times** ("Smith kicks off Sun 20:00 SAST; inactives ~Sun 18:30, then Etienne (Sun 23:25) at FLEX"), with no chance of playing or value. `tests/test_switch_board.py` fixes its opening words; change both together. This league uses auto-subs, so it shows only for starters beyond the allowance.
+- **Three copies of the last-name helper** (`qb_changes.short`, `model._last`, `suggestions.short`), and all turn "Amon-Ra St. Brown" into "Brown". `suggestions.short_names` is now the one place for a roster's names; move the other callers to it (CLAUDE.md, one method per quantity).
+
+### The expected starter when the depth charts disagree behind an injured QB1 (builder and reviewer, 2 Dec 2026)
+- **Seen on:** Arizona, Week 13. Beck is Out. We expect Kedon Slovis, the next man on the nflverse depth chart. Sleeper's chart has Josh Johnson second: he started the last game and is healthy; Slovis is fourth there.
+- **Today:** `qb_context.expected_starter` follows the nflverse chart. The QB-changes row now adds "Sleeper lists Johnson next", so the page says the sources differ, but the receivers' projections (QB volume, catch rate, the QB-downgrade layer) follow Slovis.
+- **Test:** on every 2020–26 team-week where the QB1 is ruled out and the last game's starter is healthy and is not the chart's next man, who started? Compare three rules on the right-starter rate, then on receiver error for those weeks: the chart's next man (today), the last game's healthy starter, and Sleeper's first healthy QB (live only; the ledger has recorded Sleeper's chart since 1 Dec). General rule for every team; Arizona only checks the live result.
+
+### "Backup QB again" has no line on This week (owner's call, 2 Dec 2026)
+- The QB-changes card used to carry rows for the Chargers and the 49ers ("Your players: Ladd McConkey", "De'Zhaun Stribling") only because Sleeper's chart still listed the injured starter first. Those rows were not changes (the same backup started last week) and are gone.
+- **Today:** nothing on This week says a receiver of mine plays with a backup QB for a second or later week. His projection already counts it (rule 1).
+- **If wanted:** a small standing note on the player's row ("backup QB: Uiagalelei, 2nd start"), from `qb_context`, for every team. Display only.
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
