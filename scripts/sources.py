@@ -166,7 +166,7 @@ class Fetcher:
     def snaps(self, season: int, current: int | None = None) -> list[dict]:
         return self._season_csv("nflverse snap counts", "snap_counts/snap_counts", season,
                                 current or season, keep=SNAP_COLS,
-                                where=lambda r: r["position"] in PLAYER_POSITIONS)
+                                where=lambda r: r["position"] in SNAP_POSITIONS)
 
     def injuries(self, season: int, current: int | None = None) -> list[dict]:
         return self._season_csv("nflverse injury reports", "injuries/injuries", season,
@@ -201,6 +201,10 @@ class Fetcher:
 
 FIRST_SEASON = 2020
 PLAYER_POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
+# Snap counts carry PFR's position labels, not the stats files': some teams' backs are listed "HB"
+# (2025 on). Left out, a back has no snap share at all: the default snap4, no snap step or jump, and
+# no snaps behind "healthy game" or "played" (owner's report, 2 Dec 2026; reports/research_backfield_split.md).
+SNAP_POSITIONS = PLAYER_POSITIONS | {"HB"}
 PLAYER_COLS = (
     "player_id", "player_display_name", "position", "season", "week", "season_type", "game_id",
     "team", "opponent_team", "attempts", "completions", "passing_yards", "passing_tds",

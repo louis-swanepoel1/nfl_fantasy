@@ -187,7 +187,7 @@ class Lab:
         self.D, self.a, self.hist, self.key, self.scored = c.D, c.a, c.hist, c.lab.key, c.scored
         self.results = {}
         self.cols = split_columns(self, zone_dir)
-        self.base_ov = {**c.cols_news, **c.rb, **self.cols}
+        self.base_ov = dict(self.cols)   # only the new columns: the control must score exactly 0
         self.preds = {}
         log(f"lab ready ({time.time() - t:.0f}s)")
 
