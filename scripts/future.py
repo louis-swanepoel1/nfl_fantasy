@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import lineup as LU
 import status as AV
-from coming import week_absence
+from coming import is_chance, week_absence
 from weekkeys import wk_get, wk_has, wk_in, wk_items
 
 LAST_WEEK = 17
@@ -129,8 +129,16 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
             gone = [q for q in bench if q["pos"] in ok and q.get("out")]
             fa = next((t for t in targets if t.get("pos") in ok and any(
                 x.get("starts") and int(x.get("week", -1)) == w for x in (t.get("importance") or {}).get("weeks") or [])), None)
-            why = (f"{_and([n + ' (' + q['out'] + ')' for n, q in zip(shorts([q['name'] for q in gone]), gone)])} can't play" if gone
-                   else "Nobody on your roster can play it")
+            # "Can't play" only of a certainty (a bye, IR, ruled out). A reason that states a chance
+            # (coming.is_chance: "back about 24% by Week 14", hurt in his last game) is likelier out
+            # than in: that is why he doesn't count, and the words shouldn't say more.
+            named = [(n + ' (' + q['out'] + ')', is_chance(q["out"]))
+                     for n, q in zip(shorts([q['name'] for q in gone]), gone)]
+            sure, maybe = [x for x, c in named if not c], [x for x, c in named if c]
+            why = "; ".join(x for x in (
+                f"{_and(sure)} can't play" if sure else "",
+                f"{_and(maybe)} {'is' if len(maybe) == 1 else 'are'} likelier out than in" if maybe else "") if x) \
+                or "Nobody on your roster can play it"
             out.append({"text": f"No {l['slot']} for Week {w}" + (f": claim {short(fa['name'])}" if fa else ": look on waivers"),
                         "why": why + (f"; {fa['name']} would start for you that week" if fa else ""), "priority": 1,
                         "kind": "hole"})

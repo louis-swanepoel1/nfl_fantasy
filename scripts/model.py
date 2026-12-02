@@ -868,37 +868,16 @@ def qb_weekly(level: float, comp: dict[int, float | None], wk: int, byes: set[in
 
 def qb_out_starter(U, season: int, wk: int, gsis: str, team: str) -> bool:
     """True for a QB who is ruled out or doubtful this week (status.expected_out: the report, or
-    Sleeper's live status) but is his team's starter when healthy. Either:
-      (a) with his own status left out he is this week's expected starter (qb_context: the depth
-          chart's first man who isn't ruled out, else the last game's starter), and not only
-          because a man ahead of him is ruled out too (source "injury report": with the starter
-          and his backup both out, the backup passed this test and got a starter's level), or
-      (b) he was the expected starter, and not as an injury fill-in, for the team's last game he
-          wasn't ruled out for (the last qb_context.WINDOW team games): a dated depth chart can drop
-          an injured starter down the order while he is out.
-    A backup who is out is neither: the man ahead of him is (a)'s answer, and a fill-in's starts came
-    from the injury report (b). False without the QB context (no depth charts or play-by-play)."""
+    Sleeper's live status) but is his team's starter when healthy: the depth chart's first man with
+    his own status left out, or the expected starter (not as an injury fill-in) of the team's last
+    game he wasn't ruled out for. The rule itself is qb_context.out_starter (one method: the matrix
+    asks it too, for this week's value of a starter hurt in the game just played). A backup who is
+    out is not one. False without the QB context (no depth charts or play-by-play)."""
     try:
         import qb_context as QC
-        qc = QC.context_for(U)
-        key = (season, wk, gsis)
-        if not AV.expected_out(qc.status.get(key)):
-            return False
-        held = qc.status.pop(key)
-        try:   # the same rule as everyone's expected starter, asked as if he were healthy (uncached)
-            healthy, source = qc._expected_starter(team, season, wk)
-        finally:
-            qc.status[key] = held
-        if healthy == gsis and source != "injury report":
-            return True
-        for s, w in qc.team_history(team, season, wk, QC.WINDOW):
-            if AV.expected_out(qc.status.get((s, w, gsis))):
-                continue
-            g, source = qc.expected_starter(team, s, w)
-            return g == gsis and source != "injury report"
+        return QC.out_starter(QC.context_for(U), season, wk, gsis, team)
     except Exception:  # noqa: BLE001  (no QB context: his rows stand as they are)
-        pass
-    return False
+        return False
 
 
 def _qb_backup_row(v: dict | None) -> bool:
@@ -919,7 +898,10 @@ def qb_ros(ctx: "Ctx", U, season: int, wk: int, p: dict, m: dict | None, nxt: di
     (code review 30 Nov 2026, BM-3: he was worth 0 in trades and missing from Future lineups).
     A starter who is ruled out or doubtful now (qb_out_starter) has a backup's row this week (the
     matrix gives anyone but the expected starter his backup share, about 1 point), and next week's
-    too while his status is carried into that run. His later weeks are anchored on his healthy
+    too while his status is carried into that run. The one exception is this week's row of a
+    starter hurt in the game just played whose report has not ruled (matrix.hurt_this_week): it is
+    already his row as the starter, at the family's chance, so this week reads the same level as
+    the weeks after it. His later weeks are anchored on his healthy
     starter level instead: the component model's projection of him as the starter (qb_proj
     as_starter, the full game matrix.qb_avail_factors already uses) in his team's next game. How
     likely he is to be back is not priced here: waivers.priced_ros prices it once for every view,
@@ -1068,9 +1050,25 @@ def use_published(p: dict, entry: dict | None) -> bool:
     return True
 
 
+def hurt_pending(p: dict) -> bool:
+    """Hurt in the game just played and not ruled on yet: his chance this week comes from the hurt
+    family (matrix.hurt_this_week, p_basis "hurt") and is above 0. His Out or Doubtful is left over
+    from that game, not a ruling, so every lineup rule reads him as a player in doubt (one rule, any
+    chance and any position): the lineup ranks him on his expected points like anyone else (he starts
+    when nobody who fits his slot is worth more, an empty slot included), rule 5 gives him an auto-sub
+    or a late swap, and he is nobody's sound sub or backup. Once the report rules (or he is inactive)
+    p_basis is gone and his status counts again."""
+    return p.get("p_basis") == "hurt" and (p.get("p_play") or 0) > 0
+
+
+def _in_doubt(p: dict) -> bool:
+    """A player rule 5 plans for: Questionable (or a listing nobody has named), or hurt_pending."""
+    return AV.is_questionable(p["injury"]["status"]) or hurt_pending(p)
+
+
 def _available(p: dict) -> bool:
     return not p["bye"] and not p["on_ir"] and not p.get("inactive") \
-        and not AV.expected_out(p["injury"]["status"])
+        and (not AV.expected_out(p["injury"]["status"]) or hurt_pending(p))
 
 
 def player_name(pid: str, sp: dict) -> str:
@@ -1316,6 +1314,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["healthy_pts"] = round(m["healthy"], 1)
         p["mean_pts"] = round(m.get("mean", m["healthy"]), 1)   # for sums: team totals, ranges
         p["p_play"] = m["p_play"]
+        if m.get("p_basis"):
+            p["p_basis"] = m["p_basis"]      # where the chance comes from ("hurt": hurt_pending)
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
@@ -1325,7 +1325,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         if m["p_play"] < 0.95 and m["p_play"] > 0:
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
-            basis = ("depth chart, status and practice, 2020+" if p["pos"] == "QB"
+            # A chance from the hurt family says so: his status is left over from the game.
+            basis = ("players hurt in their last game, 2020+" if m.get("p_basis") == "hurt"
+                     else "depth chart, status and practice, 2020+" if p["pos"] == "QB"
                      else "status and practice, 2020+ reports")
             p["flags"].append({"code": "p_play", "level": "medium",
                                "text": f"{round(m['p_play'] * 100)}% chance he plays ({basis}): "
@@ -1490,11 +1492,15 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     locked_ids = {p["id"] for p in players if p.get("locked")}
     fixed = {i: pid for i, pid in enumerate(inp.starters or []) if i < len(slots) and pid in locked_ids}
     exclude = {pid for pid in locked_ids if pid not in set(fixed.values())}   # locked on my bench: stays there
-    lineup = _fill(players, slots, set(inp.starters), fixed=fixed, exclude=exclude)
     # Rule 5: late swaps are planned within the locks above; adopted ones shape the lineup.
-    # With Sleeper's auto-subs (league settings "max_subs") a starter in doubt gets one instead.
-    swaps, lineup = _plan_late(players, slots, lineup, inp.starters, first_lock, inp.league.get("settings"),
-                               fixed=fixed, exclude=exclude)
+    # With Sleeper's auto-subs (league settings "max_subs") a starter in doubt gets one instead, and
+    # his slot is valued with the sub behind him (_plan_week, slot_value).
+    swaps, lineup = _plan_week(players, slots, inp.starters, first_lock, inp.league.get("settings"),
+                               fixed=fixed, exclude=exclude, now=now_)
+    attach_slot_values(players, swaps, now_)
+    # The same planner, for views that ask what this week is worth after a move (waivers, rule 8).
+    inp.week_plan = week_planner(slots, inp.starters, first_lock, inp.league.get("settings"),
+                                 fixed=fixed, exclude=exclude, now=now_)
     started = {pid for _, pid in lineup if pid}
     for p in players:
         p["suggested"] = "start" if p["id"] in started else "bench"
@@ -1781,12 +1787,16 @@ def _keep_qbs(pool: list[dict], current: set[str]) -> set[str]:
 
 
 def _fill(players: list[dict], slots: list[str], current: set[str],
-          fixed: dict[int, str] | None = None, exclude: set[str] = frozenset()) -> list[tuple[str, str | None]]:
+          fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(),
+          value: dict[str, float] | None = None) -> list[tuple[str, str | None]]:
+    """value: {id: points} in place of a player's own number (_plan_week: a slot with an auto-sub)."""
     fixed = fixed or {}
+    value = value or {}
     pool = [p for p in players if _available(p) and p["id"] not in exclude
             and p["id"] not in fixed.values()]
     keep = _keep_qbs(pool, current)
-    ids = LU.best_lineup(slots, pool, lambda p: _score(p, current, keep), fixed=fixed)   # the one lineup rule
+    ids = LU.best_lineup(slots, pool, lambda p: value[p["id"]] if p["id"] in value else _score(p, current, keep),
+                         fixed=fixed)   # the one lineup rule
     return list(zip(slots, ids))
 
 
@@ -1799,18 +1809,24 @@ SWAP_MAX_COST = 1.0   # rule 5: a late-swap rearrangement is adopted only at thi
 
 
 def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
-               reserved: set[str] = frozenset()) -> dict | None:
+               reserved: set[str] = frozenset(), worth: dict[str, float] | None = None) -> dict | None:
     """Rule 5 for one questionable player: the cheapest later-kickoff backup and the slot
     that lets him replace q, planned within `fixed` (locked starters, earlier adopted swaps)
     and `exclude` (locked bench players, adopted swaps' backups). `reserved` players are
     held as other plans' backups: not offered as backups, but still free to start.
     A backup who already starts is only named when the swap is adopted (benching him to hold
     costs SWAP_MAX_COST or less); otherwise a bench player is, or nobody (plan["starter_hold"]).
+    A starter's backup is named only when his swap is adopted: a rearrangement over SWAP_MAX_COST is
+    not the lineup the page shows, so "X is your late swap at FLEX" could not be made from it
+    (review, 2 Dec 2026); plan["no_fit"] then says no bench player fits his slot.
+    worth: {starter id: his slot's worth with an auto-sub behind him} (slot_value). A bench close
+    call is measured against the weakest slot, not the bare number of a starter who is covered.
     None when q needs no plan."""
     if q["id"] in exclude:
         return None  # locked on the bench, or held as an adopted swap's backup
     started = [pid for _, pid in lineup if pid]
-    weakest = min((by_id[x]["exp_pts"] or 0 for x in started if by_id[x]["pos"] in SKILL), default=0)
+    worth = worth or {}
+    weakest = min((worth.get(x, by_id[x]["exp_pts"] or 0) for x in started if by_id[x]["pos"] in SKILL), default=0)
     is_starter = q["id"] in started
     # A late swap plans for the case where he IS active, so compare his
     # value if he plays, not the value discounted for the injury.
@@ -1826,7 +1842,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
             continue
         if b["_ko"] < q["_ko"]:
             continue  # locked before we learn whether q is active
-        if AV.is_questionable(b["injury"]["status"]):
+        if _in_doubt(b):
             continue  # can't be counted on himself (and has his own plan): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
@@ -1836,7 +1852,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
                 cost = base - _skill_total(lu, by_id)
                 options.append((round(cost, 1), -(b["exp_pts"] or 0), n, i, b, sl, lu))  # ties: roster order
     plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False,
-            "was_started": set(started), "starter_hold": None}
+            "was_started": set(started), "starter_hold": None, "no_fit": False}
     best = min(options, key=lambda o: o[:4]) if options else None
     if best and best[4]["id"] in started and not (is_starter and best[0] <= SWAP_MAX_COST):
         # The cheapest cover is a player who already starts, and benching him to hold costs more than
@@ -1846,6 +1862,12 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
         plan["starter_hold"] = {"b": best[4], "cost": best[0]}
         bench = [o for o in options if o[4]["id"] not in started]
         best = min(bench, key=lambda o: o[:4]) if bench else None
+    if best and is_starter and best[0] > SWAP_MAX_COST:
+        # Rule 5 adopts a rearrangement only at SWAP_MAX_COST or less. One that is not adopted is not
+        # in the lineup the page shows: its backup is not named as the swap (the cheapest costs too
+        # much, so every other one does too).
+        plan["no_fit"] = True
+        best = None
     if best:
         cost, _, _, i, b, sl, lu = best
         plan["option"] = {"cost": cost, "i": i, "b": b, "slot": sl, "lineup": lu}
@@ -1856,7 +1878,7 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
 
 def _late_swaps(players, slots, lineup, starters, first_lock,
                 fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(),
-                skip: set[str] = frozenset()):
+                skip: set[str] = frozenset(), worth: dict[str, float] | None = None):
     """Rule 5: for each questionable starter (or close-call bench player), a
     later-kickoff backup and the slot to put him in so that backup can replace him.
 
@@ -1866,11 +1888,14 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
     player's, so the most constrained one chooses first. Each adopted swap fixes its player
     in his slot and reserves its backup, until no further swap is adopted. The rest are then
     planned against the final lineup, still latest first, and never share a backup.
+    worth: given by _auto_subs only ({starter id: his slot's worth with his auto-sub}; {} when no
+    auto-sub is set). A bench close call is then measured against slot worth, and never talks of
+    holding a starter out (the manual plan's words: the planner has already priced that switch).
     Returns (entries in roster order, final lineup)."""
     by_id = {p["id"]: p for p in players}
     current = set(starters)
     fixed, exclude = dict(fixed or {}), set(exclude)
-    cands = sorted((q for q in players if AV.is_questionable(q["injury"]["status"]) and q["_ko"]
+    cands = sorted((q for q in players if _in_doubt(q) and q["_ko"]
                     and _available(q) and not q.get("locked") and q["id"] not in skip),
                    key=lambda q: (-q["_ko"].timestamp(), -(q.get("healthy_pts") or q["exp_pts"] or 0), q["id"]))
     adopted: dict[str, dict] = {}
@@ -1880,7 +1905,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
         for q in cands:
             if q["id"] in adopted:
                 continue
-            plan = _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id)
+            plan = _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id, worth=worth)
             if plan and plan["apply"]:
                 o = plan["option"]
                 adopted[q["id"]] = plan
@@ -1898,7 +1923,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
     reserved: set[str] = set()
     for q in cands:
         plan = adopted.get(q["id"]) or _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
-                                                  reserved=reserved)
+                                                  reserved=reserved, worth=worth)
         plans[q["id"]] = plan
         if plan and plan["option"] and q["id"] not in adopted:
             reserved.add(plan["option"]["b"]["id"])
@@ -1918,6 +1943,8 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
             "inactives_sast": sast(q["_ko"] - INACTIVES_BEFORE),
             "backup": None, "apply": plan["apply"], "later_starter": None,
         }
+        if plan.get("no_fit"):
+            entry["no_fit"] = True     # a bench player plays later, but not from the lineup shown
         if o:
             b, sl, cost = o["b"], o["slot"], o["cost"]
             entry["backup"] = {
@@ -1942,13 +1969,13 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                     and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
             hold = plan.get("starter_hold")
             qs = nm(q["name"])
-            lead, why = "no later bench cover", None
+            lead, why = ("no bench player fits his slot" if plan.get("no_fit") else "no later bench cover"), None
             if held:
                 names = ", ".join(nm(p["name"]) for p in held)
                 for_whom = ", ".join(dict.fromkeys(nm(holder[p["id"]]) for p in held))
                 lead = "no late swap left"
                 why = _Named(f"{names} cover{'s' if len(held) == 1 else ''} {for_whom}")
-            elif hold:
+            elif hold and worth is None:
                 # The only later cover already starts: say so, and what holding him out would cost.
                 hb, hcost = hold["b"], max(hold["cost"], 0.0)
                 entry["later_starter"] = {"player_id": hb["id"], "name": hb["name"], "cost_pts": hcost}
@@ -2017,6 +2044,12 @@ def _when(dt: datetime) -> str:
     return f"{t[:3]} {t[-5:]}"
 
 
+def _doubt_word(b: dict) -> str:
+    """Beside the number of a sub in doubt himself: his listing, or his chance when the listing is
+    left over from the game he was hurt in (hurt_pending: "Out" would read as ruled out)."""
+    return f"{round(100 * b['p_play'])}% to play" if hurt_pending(b) else str(b["injury"]["status"])
+
+
 def _odds(q: dict, nm=None, named: bool = True) -> str:
     """The numbers behind a starter in doubt: "Smith 72% to play, 12.1 if active" (nm: the roster's
     short names, _names)."""
@@ -2060,7 +2093,7 @@ AUTO_SUB_SEARCH = 20000   # nodes; the first leaf is the greedy plan, so a cut-o
 
 
 def _auto_subs(players, slots, lineup, starters, first_lock, settings,
-               fixed: dict[int, str] | None = None, exclude: set[str] = frozenset()):
+               fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(), now=None):
     """Rule 5 when the league has auto-subs: each starter in doubt gets the best bench player
     Sleeper would accept as his auto-sub, in the slot that makes that sub best, at most max_subs
     of them. Subs are chosen jointly (review, 1 Dec 2026: one at a time left a starter uncovered
@@ -2081,13 +2114,13 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     by_id = {p["id"]: p for p in players}
     order = {p["id"]: n for n, p in enumerate(players)}
     in_lineup = {pid for _, pid in lineup if pid}
-    cands = sorted((q for q in players if q["id"] in in_lineup and AV.is_questionable(q["injury"]["status"])
+    cands = sorted((q for q in players if q["id"] in in_lineup and _in_doubt(q)
                     and q["_ko"] and not q.get("locked") and _available(q)),
                    key=lambda q: (-(q.get("healthy_pts") or q.get("exp_pts") or 0), q["id"]))
     pool = _sub_pool(players, in_lineup, set(), exclude)
 
     def sound(b):
-        return not AV.is_questionable(b["injury"]["status"])
+        return not _in_doubt(b)
 
     def bkey(b):
         return (sound(b), round(b.get("exp_pts") or 0, 1))
@@ -2191,7 +2224,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     started0 = {pid for _, pid in lineup if pid}      # for the words only: a backup benched to be held
     rest, lineup = _late_swaps(players, slots, lineup, starters, first_lock,
                                fixed={**fixed, **{i: pid for i, (_, pid) in enumerate(lineup) if pid in keep}},
-                               exclude=set(exclude) | used, skip=keep)
+                               exclude=set(exclude) | used, skip=keep,
+                               worth={s["q"]["id"]: slot_value(s["q"], s["b"], now)["pts"] for s in subs.values()})
     n_used = len(subs) + len(locked_in)
     nm = _names(players)
     named = ", ".join(nm(q["name"]) for q in cands if q["id"] in keep)
@@ -2220,13 +2254,15 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             if held:   # one sub can cover only one starter
                 why = _Named(", ".join(f"{nm(b['name'])} covers {nm(holder[b['id']])}" for b in held))
         late = " without playing first" if not_first else ""     # the league's game-time rule
+        if not why and e.get("no_fit") and "auto_sub" not in e:
+            why = "no bench player fits his slot"   # never weighed for an auto-sub: only what the manual plan found
         if bk:
             b = by_id[bk["player_id"]]
             bs = nm(b["name"])
             cost = ((f"benching {bs} costs" if e["apply"] and b["id"] in started0 else "that lineup costs")
                     + f" {bk['cost_pts']:.1f}") if bk["cost_pts"] > 0.05 else None
             e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
-                             _odds(q, nm), why or f"no auto-sub fits{late}", extra=cost)
+                             cost, _odds(q, nm), why or f"no auto-sub fits{late}")   # the cost is never the part dropped
         elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
             e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"no bench sub fits{late}")
         else:
@@ -2259,13 +2295,14 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         bpts = round(b["exp_pts"] or 0, 1)
         qs, bs = nm(q["name"]), nm(b["name"])
         # One action (the sub, his number, the deadline: the pair's earlier kickoff), then the data.
-        sub = f"{bs} ({bpts:.1f}" + (f", {b['injury']['status']}" if doubt else "") + f"), set by {_when(deadline)}"
+        sub = f"{bs} ({bpts:.1f}" + (f", {_doubt_word(b)}" if doubt else "") + f"), set by {_when(deadline)}"
         if s["from"]:
             lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub}"] if r is not None
                     else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub}"]
         else:
             lead = f"Auto-sub: {sub}"
-        text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm))
+        # The slot's worth with the sub behind him is one more number, said when there is room.
+        text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm), extra=_slot_words(q, b, now))
         auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
@@ -2285,7 +2322,9 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             left -= 1
             dl = min(q["_ko"], x["_ko"])
             other = f"if not set, auto-sub {nm(x['name'])} ({round(x['exp_pts'] or 0, 1):.1f}) by {_when(dl)}"
-        text = _say(f"Locked if set: {bs} covers {qs}", other, _odds(q, nm))
+        # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
+        # condition too, said before the "if not set" alternative.
+        text = _say(f"Locked if set: {bs} covers {qs}", _slot_words(q, b, now, " if set"), other, _odds(q, nm))
         auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
                      "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
                      "text": text}
@@ -2295,14 +2334,226 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
 
 
 def _plan_late(players, slots, lineup, starters, first_lock, settings,
-               fixed: dict[int, str] | None = None, exclude: set[str] = frozenset()):
+               fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(), now=None):
     """Rule 5: auto-subs where the league has them (_auto_subs), else the manual late-swap plan."""
     if auto_subs_allowed(settings) > 0:
-        return _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed, exclude=exclude)
+        return _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed, exclude=exclude,
+                          now=now)
     out, lineup = _late_swaps(players, slots, lineup, starters, first_lock, fixed=fixed, exclude=exclude)
     for e in out:
         e["kind"] = "late_swap"
     return out, lineup
+
+
+# ---- A lineup slot's worth with an auto-sub behind its starter -------------------------------
+# Sleeper puts the auto-sub in when his starter is inactive, so the SLOT is worth
+#   chance he plays x his value if he plays + (1 - chance) x the sub's number
+# (the sub's number already carries his own chance). Every view that compares or sums a starter's
+# this-week number uses this one function: the lineup choice and its change line and close calls,
+# waiver lineup importance and this week's matchup odds. Later weeks, trades, rest of season and the
+# league odds beyond this week don't: an auto-sub is a this-week thing.
+SLOT_SWITCH_MIN = 0.5   # a lineup reshaped around a possible auto-sub must gain this much over the plain one
+
+
+def _chance(p: dict) -> float:
+    """His chance of playing: the model's, else what his value says (value / value if he plays)."""
+    pp = p.get("p_play")
+    if pp is None:
+        h, e = p.get("healthy_pts"), p.get("exp_pts")
+        pp = (e or 0.0) / h if h else 1.0
+    return max(0.0, min(1.0, float(pp)))
+
+
+def known_pts(b: dict, now=None, mean: bool = False) -> float:
+    """A player's this-week number as a sub: his projection (median, or mean x chance for sums);
+    once his game has kicked off, what is known of him (CLAUDE.md "Games under way or over"):
+    final, his points; under way, his points so far plus the unplayed share of his projection."""
+    proj = ((b.get("mean_pts") or b.get("healthy_pts") or b.get("exp_pts") or 0.0) * _chance(b) if mean
+            else (b.get("exp_pts") or 0.0))
+    if b.get("actual_pts") is None or not (b.get("locked") or b.get("game_state")):
+        return float(proj)
+    import sim   # the one clock for a game under way
+    left = 0.0 if b.get("game_state") == "final" else sim.game_left(b.get("kickoff_utc"), now)
+    return float(b["actual_pts"]) + left * float(proj)
+
+
+def slot_value(q: dict, sub: dict | None, now=None) -> dict:
+    """The lineup slot q starts in, this week: with an auto-sub, chance x his value if he plays +
+    (1 - chance) x the sub's number; without one, his own number. "pts" for the lineup choice (the
+    median, CLAUDE.md "Median, not mean"), "mean" where sums are taken."""
+    if sub is None:
+        mean = (q.get("mean_pts") or q.get("healthy_pts") or q.get("exp_pts") or 0.0) * _chance(q)
+        return {"pts": q.get("exp_pts") or 0.0, "mean": mean, "p_play": _chance(q), "sub_id": None}
+    pp = _chance(q)
+    h = q.get("healthy_pts") or q.get("exp_pts") or 0.0
+    m = q.get("mean_pts") or h
+    return {"pts": pp * h + (1 - pp) * known_pts(sub, now),
+            "mean": pp * m + (1 - pp) * known_pts(sub, now, mean=True),
+            "p_play": pp, "sub_id": sub["id"]}
+
+
+SLOT_SAID_MIN = 0.05   # the slot's worth is said (and counted as a gain) from this many points over his own number
+
+
+def _slot_words(q: dict, b: dict, now=None, cond: str = "") -> str | None:
+    """"slot worth 10.9 (8.6 alone)": the starter's slot with this auto-sub behind him (slot_value)
+    beside his own number, as one clause of the card's numbers sentence (_say, within SAY_MAX).
+    None when the sub adds nothing to say. cond: " if set" for a pair that may already be locked."""
+    pts, own = round(slot_value(q, b, now)["pts"], 1), q.get("exp_pts") or 0
+    return f"slot worth {pts:.1f}{cond} ({own:.1f} alone)" if pts - own >= SLOT_SAID_MIN else None
+
+
+def auto_sub_of(entries) -> dict[str, str]:
+    """{starter id: his auto-sub's id} from the rule-5 entries (kind "auto_sub")."""
+    return {e["player_id"]: e["sub"]["player_id"] for e in entries or []
+            if e.get("kind") == "auto_sub" and (e.get("sub") or {}).get("player_id")}
+
+
+def lineup_worth(lineup, entries, by_id, now=None) -> float:
+    """This week's lineup by slot value (slot_value): what the lineup choice maximises."""
+    subs = auto_sub_of(entries)
+    return sum(slot_value(by_id[pid], by_id.get(subs.get(pid)), now)["pts"] for _, pid in lineup if pid)
+
+
+def _valued(p: dict) -> bool:
+    """A player the lineup ranks on his points (_score): skill players and QBs our model values."""
+    return p["pos"] in SKILL or (p["pos"] == "QB" and bool(p.get("matrix")))
+
+
+def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None):
+    """The lineup and the rule-5 plan, with each slot valued as Sleeper will score it.
+
+    Pass 1 is the plain lineup (each player's own number) and its plan. Without auto-subs that is
+    all (byte-identical to the plain lineup). With them, the lineup and the plan depend on each other
+    (the sub comes from the bench, and a benched starter is a sub too), so pass 2 asks one question
+    of every bench player and every starter, whatever their positions: would starting the one for
+    the other, planned by the same rule 5 (_plan_late), make the lineup worth more by slot value
+    (lineup_worth)? The best such switch is kept when it gains SLOT_SWITCH_MIN, and the question is
+    asked again of the new lineup. Nothing is guessed (review, 2 Dec 2026: valuing a benched player
+    in doubt with a third bench player behind him missed his natural sub, the starter he displaces,
+    and never worked for a QB): every candidate is the planner's own lineup, plan and total. So it
+    covers a bench player in doubt with the starter he displaces behind him, and a sound starter
+    worth more as another starter's sub than in his own slot. It ends: each kept switch adds
+    SLOT_SWITCH_MIN, and there are never more rounds than slots.
+    Rule 5's manual plan can change who starts by itself (a backup benched to be held for a late
+    swap); that lineup is then planned once as it stands, because the benched backup may be the
+    auto-sub.
+    Who may change sides: anyone the lineup ranks on points (not a QB our model can't value:
+    _keep_qbs decides him) whose game is still to come; _fill holds the locks (fixed, exclude).
+    A switch is only tried when the new lineup has a starter in doubt to cover; without one every
+    slot is its own number and the plain lineup is already best."""
+    fixed = dict(fixed or {})
+    plain = _fill(players, slots, set(starters), fixed=fixed, exclude=exclude)
+    swaps, lineup = _plan_late(players, slots, list(plain), starters, first_lock, settings, fixed=fixed,
+                               exclude=exclude, now=now)
+    if auto_subs_allowed(settings) <= 0:
+        return swaps, lineup
+    by_id = {p["id"]: p for p in players}
+    free = {p["id"] for p in players if not p.get("locked") and p.get("_ko") and _available(p)
+            and (_valued(p) or p["pos"] != "QB")}
+    doubt = {pid for pid in free if _in_doubt(by_id[pid])}
+
+    def tried(keep):
+        """(worth, plan, lineup) with exactly `keep` starting, or None when they don't fit the slots."""
+        lu = _fill(players, slots, set(starters), fixed=fixed, exclude=set(exclude) | (set(by_id) - keep))
+        if {pid for _, pid in lu if pid} != keep:
+            return None
+        sw, lu = _plan_late(players, slots, lu, starters, first_lock, settings, fixed=fixed, exclude=exclude,
+                            now=now)
+        return lineup_worth(lu, sw, by_id, now), sw, lu
+
+    worth = lineup_worth(lineup, swaps, by_id, now)
+    planned = {pid for _, pid in plain if pid}
+    for _ in slots:
+        ids = [pid for _, pid in lineup if pid]
+        # The plan's own late swap may have changed who starts (a backup benched to be held): that
+        # lineup is planned once as it stands, since the benched backup may now be an auto-sub.
+        keeps = [set(ids)] if set(ids) != planned else []
+        keeps += [(set(ids) - {y}) | {x["id"]} for x in players if x["id"] in free and x["id"] not in ids
+                  for y in ids if y in free]
+        best = None
+        for keep in keeps:
+            got = tried(keep) if doubt & keep else None
+            if got and got[0] >= worth + SLOT_SWITCH_MIN and (best is None or got[0] > best[0][0]):
+                best = (got, keep)
+        if best is None:
+            break
+        (worth, swaps, lineup), planned = best
+    return swaps, lineup
+
+
+def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
+    """Whether x, from the bench, could be the auto-sub of q sitting in `slot` (the planner's own
+    rule, _sub_pool and _auto_subs.fits): expected to play, game still to come, projected above 0,
+    fits the slot, and (where the league says so) kicks off no earlier than q."""
+    return bool(x["id"] != q["id"] and _available(x) and x.get("_ko") and not x.get("locked")
+                and (x.get("exp_pts") or 0) > 0 and slot and LU.can_start(x["pos"], slot)
+                and not (not_first and q.get("_ko") and x["_ko"] < q["_ko"]))
+
+
+def attach_slot_values(players, entries, now=None) -> None:
+    """Each starter with an auto-sub gets his slot's worth (players[].slot_value, the entry's slot_pts
+    and slot_mean). The card's words already say it, inside the numbers sentence (_auto_subs,
+    _slot_words: the same slot_value at the same clock), so no text is touched here.
+    slot_value["subs_ok"]: everyone else on the roster who could be his auto-sub instead (could_sub),
+    so a view that asks "what if the sub started somewhere?" knows who would take over the cover."""
+    by_id = {p["id"]: p for p in players}
+    for e in entries or []:
+        sid = (e.get("sub") or {}).get("player_id") if e.get("kind") == "auto_sub" else None
+        q, b = by_id.get(e.get("player_id")), by_id.get(sid)
+        if q is None or b is None:
+            continue
+        sv = slot_value(q, b, now)
+        sv = q["slot_value"] = {"pts": round(sv["pts"], 1), "mean": round(sv["mean"], 1),
+                                "p_play": round(sv["p_play"], 3), "sub_id": b["id"], "sub_name": b["name"],
+                                "subs_ok": [x["id"] for x in players if x["id"] != b["id"]
+                                            and could_sub(q, x, e.get("slot"), bool(e.get("sub_not_before_starter")))]}
+        e["slot_pts"], e["slot_mean"] = sv["pts"], sv["mean"]
+
+
+def week_planner(slots, starters, first_lock, settings, fixed=None, exclude=frozenset(), now=None):
+    """The board's own lineup choice and rule-5 plan as a function of the roster, for a view that asks
+    what this week is worth after a move (waivers.WeekMoves, rule 8). None without auto-subs: every
+    slot is then its player's own number and the plain best lineup answers.
+    plan(players, also_set=()) runs _plan_week on that roster with this board's slots, locks and
+    clock and returns {"worth": lineup_worth, "lineup": [(slot, id)], "entries": the rule-5 entries,
+    "subs": {starter id: his auto-sub's id}, "slots": {that starter's id: his slot's worth}}. also_set: ids counted as set in Sleeper's lineup, for
+    the tie-breaks that keep Sleeper's starter (a pickup is compared as if I had set him).
+    It only reads the players; the board's own call above is not touched by it."""
+    if auto_subs_allowed(settings) <= 0:
+        return None
+    fixed, exclude, starters = dict(fixed or {}), set(exclude or ()), list(starters or [])
+
+    def plan(players, also_set=()):
+        ids = {p["id"] for p in players}
+        entries, lineup = _plan_week(players, slots, starters + [x for x in also_set if x not in starters],
+                                     first_lock, settings, fixed={i: pid for i, pid in fixed.items() if pid in ids},
+                                     exclude=exclude & ids, now=now)
+        by_id, subs = {p["id"]: p for p in players}, auto_sub_of(entries)
+        return {"worth": lineup_worth(lineup, entries, by_id, now), "lineup": lineup, "entries": entries, "subs": subs,
+                "slots": {q: slot_value(by_id[q], by_id[b], now)["pts"] for q, b in subs.items()
+                          if q in by_id and b in by_id}}
+    return plan
+
+
+def planner_player(pid, name, pos, team, exp_pts, game, injury=None, healthy_pts=None, mean_pts=None,
+                   p_basis=None) -> dict:
+    """A player who is not on the roster (a waiver pickup), in the shape the planner reads: his
+    number this week (chance of playing x value), his value if he plays, his listing and his team's
+    game this week (Data.games' entry, None on a bye), as the roster's own players carry them.
+    He is on the bench of the roster he is added to; the planner decides the rest."""
+    g = game or {}
+    ko = g.get("kickoff")
+    exp = float(exp_pts or 0.0)
+    h = float(healthy_pts or 0.0) if (healthy_pts or 0.0) >= exp else exp
+    return {"id": pid, "name": name, "pos": pos, "team": team, "slot": "BN", "on_ir": False,
+            "bye": ko is None, "inactive": False, "locked": False,
+            "opp": g.get("opp"), "home": g.get("home"), "game_id": g.get("game_id"),
+            "kickoff_utc": iso(ko) if ko else None, "kickoff_sast": sast(ko) if ko else None,
+            "weekday_et": g.get("weekday_et"),
+            "injury": {"status": None, "body_part": None, "practice": None, **(injury or {})},
+            "exp_pts": exp, "healthy_pts": h, "mean_pts": mean_pts, "p_play": (exp / h if h else 1.0),
+            "p_basis": p_basis, "matrix": {"value": exp}, "flags": [], "_ko": ko}
 
 
 def _bye_grid(d: Data, players: list[dict], week: int, starters: set[str]) -> dict:

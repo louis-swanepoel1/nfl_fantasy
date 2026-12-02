@@ -53,14 +53,23 @@ def _backup_qb(wk):
     return TO.AbsentStarterQB.backup(1.5 if wk == WK else 1.4)
 
 
-def _board(statuses=None, qb_row=_healthy_qb, played=(), with_waivers=False, out_starter=None):
+def _board(statuses=None, qb_row=_healthy_qb, played=(), with_waivers=False, out_starter=None, ruled=None):
     """build_board on the fixture league in Week 12 with our model mocked (test_offline's helper).
-    statuses: {pid: (status, body)}; played: pids who played this week's game (returns.Returns.played_now)."""
+    statuses: {pid: (status, body)}; played: pids who played this week's game (returns.Returns.played_now).
+    ruled: {pid: week} whose final injury report lists him with his status (the report has ruled:
+    without it a status after his last game is left over from that game, returns.HURT)."""
     statuses = statuses or {}
 
     def prep(inp):
         for pid, (st, body) in statuses.items():
             inp.sleeper_players[pid].update(injury_status=st, injury_body_part=body)
+        for pid, week in (ruled or {}).items():
+            name, pos, team = fixtures.PLAYERS[pid]
+            sp = inp.sleeper_players[pid]
+            inp.injuries.append({"season": str(fixtures.SEASON), "week": str(week), "team": team,
+                                 "gsis_id": fixtures.GSIS[pid], "full_name": name, "position": pos,
+                                 "report_primary_injury": sp.get("injury_body_part"),
+                                 "report_status": sp.get("injury_status"), "practice_status": "DNP"})
     real = waivers.returns_context
 
     def rc(ctx, inp):
@@ -163,21 +172,27 @@ class EveryCardIsPricedOnce(unittest.TestCase):
             self.assertEqual(rows["9"]["ros"], card["ros"]["value"])
 
     def test_no_return_state_gets_the_status_curve_once(self):
-        """An RB/WR/TE returns.py can build no state for (no id match): the curve by status."""
+        """An RB/WR/TE returns.py can build no state for (no id match): the curve by status once the
+        week's report has ruled him out; before it rules, the hurt reading by status (this game by
+        the family, later games by that same status curve, never under it)."""
         real = returns.Returns.adjust
 
         def adjust(self, prof, k=1.0):
             return None if prof.get("gsis") == fixtures.GSIS["9"] else real(self, prof, k)
-        with mock.patch.object(returns.Returns, "adjust", adjust):
-            b, ctx, by, tw, raw = _board(with_waivers=True)
-        card = by["9"]
-        self.assertEqual(card["ros"]["absence_rule"]["source"], "status_curve")
-        for w, j in _games(raw["9"]).items():
-            want = raw["9"][w] * waivers.absent_share("Out", j)
-            self.assertAlmostEqual(card["ros"]["weekly"][w], want, delta=0.011)
-        _close(self, _later(card["ros"]["weekly"]), _later(tw["9"]), "card vs trades")
-        bid = waivers.lineup_entry(card, WK, waivers.team_byes(ctx, WK))["weekly"]
-        _close(self, _later(card["ros"]["weekly"]), _later(bid), "card vs bids")
+        family = returns.ReturnModel(returns.load_params()).curve(
+            {"status": returns.HURT, "missed": 0, "ir_served": 0, "pos": "WR", "body": "knee"})
+        for ruled, share in (({"9": WK}, lambda j: waivers.absent_share("Out", j)),
+                             (None, lambda j: max(family[0], waivers.absent_share("Out", j)))):
+            with mock.patch.object(returns.Returns, "adjust", adjust):
+                b, ctx, by, tw, raw = _board(with_waivers=True, ruled=ruled)
+            card = by["9"]
+            self.assertEqual(card["ros"]["absence_rule"]["source"], "status_curve")
+            self.assertEqual(bool(card["ros"]["absence_rule"].get("hurt")), ruled is None)
+            for w, j in _games(raw["9"]).items():
+                self.assertAlmostEqual(card["ros"]["weekly"][w], raw["9"][w] * share(j), delta=0.011, msg=(ruled, w))
+            _close(self, _later(card["ros"]["weekly"]), _later(tw["9"]), "card vs trades")
+            bid = waivers.lineup_entry(card, WK, waivers.team_byes(ctx, WK))["weekly"]
+            _close(self, _later(card["ros"]["weekly"]), _later(bid), "card vs bids")
 
     def test_an_out_kicker_is_priced_by_status(self):
         b, ctx, by, tw, raw = _board({"10": ("Out", "Hamstring")})
@@ -195,14 +210,23 @@ class EveryCardIsPricedOnce(unittest.TestCase):
                                      played=("11", "1"))
         for pid in ("11", "1"):
             self.assertEqual(by[pid]["ros"]["p_back"][WK], 1.0, pid)
-        # A knee: Week 13 is read as ruled out (the Out curve), before and after Dec 2026's hurt family.
-        self.assertEqual(by["11"]["ros"]["weekly"][13], 0.0)
-        self.assertEqual(by["11"]["ros"]["p_back"][13], 0.0)
-        self.assertGreater(by["11"]["ros"]["weekly"][15], 0.0)
-        self.assertAlmostEqual(by["11"]["ros"]["weekly"][15], raw["11"][15] * waivers.absent_share("Out", 1), delta=0.011)
-        # A concussion (Strange's case), before the Week 13 report: the hurt-in-the-game family
-        # (returns.HURT, tests/test_hurt_last_game.py), whose game 0 is Week 13.
         model = returns.ReturnModel(returns.load_params())
+        # A knee, before the Week 13 report: a status left over from the game is not a ruling, for any
+        # injury (returns.HURT). Week 13 by the family's game 0; the weeks after by the Out curve,
+        # never under it (the later-weeks set is concussions: returns.HurtServed).
+        p0 = model.curve({"status": returns.HURT, "missed": 0, "ir_served": 0, "pos": "QB", "body": "knee"})[0]
+        self.assertGreater(p0, 0.2)
+        self.assertEqual(by["11"]["ros"]["p_back"][13], round(p0, 2))
+        self.assertAlmostEqual(by["11"]["ros"]["weekly"][13], raw["11"][13] * p0, delta=0.011)
+        self.assertAlmostEqual(by["11"]["ros"]["weekly"][15],
+                               raw["11"][15] * max(p0, waivers.absent_share("Out", 1)), delta=0.011)
+        # Once the Week 13 report rules him out: Week 13 is 0 and the Out curve prices the rest.
+        ruled = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",), ruled={"11": 13})[2]["11"]["ros"]
+        self.assertEqual((ruled["weekly"][13], ruled["p_back"][13]), (0.0, 0.0))
+        self.assertAlmostEqual(ruled["weekly"][15], raw["11"][15] * waivers.absent_share("Out", 1), delta=0.011)
+        self.assertNotIn("hurt", ruled["absence_rule"])
+        # A concussion (Strange's case), before the Week 13 report: the same family
+        # (tests/test_hurt_last_game.py), whose game 0 is Week 13, and its curve for the weeks after.
         hurt = returns.served_curve(model, {"status": returns.HURT, "missed": 0, "ir_served": 0, "pos": "WR",
                                             "body": "concussion"})
         self.assertGreater(hurt[0], 0.1)
@@ -361,7 +385,8 @@ def _unavailable(b):
 class FutureAndComingReadTheCard(unittest.TestCase):
 
     def test_future_does_not_start_a_qb_his_card_prices_at_0(self):
-        b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",))
+        """Ruled out of Week 13 by its report after playing Week 12: priced at 0 and not started."""
+        b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",), ruled={"11": 13})
         self.assertEqual(by["11"]["ros"]["weekly"][13], 0.0)
         w13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
         qb_slot = next(l for l in w13["lineup"] if l["slot"] == "QB")
@@ -378,6 +403,24 @@ class FutureAndComingReadTheCard(unittest.TestCase):
             self.assertTrue(q["out"].startswith("Out: back about"))
         coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
+
+    def test_future_does_not_start_a_qb_likelier_out_than_in(self):
+        """The same QB before the Week 13 report rules (hurt in Week 12's game, any injury): his
+        Week 13 is priced by his chance (value x chance, not 0), and while that chance is under a
+        half Future lineups and Coming weeks still count him out, with what is known as the reason."""
+        b, ctx, by, tw, raw = _board({"11": ("Out", "Knee")}, qb_row=_backup_qb, played=("11",))
+        ros = by["11"]["ros"]
+        p13 = ros["p_back"][13]
+        self.assertTrue(0.2 < p13 < C.P_BACK_AVAILABLE, p13)
+        self.assertAlmostEqual(ros["weekly"][13], raw["11"][13] * p13, delta=0.1)
+        w13 = next(x for x in b["future"]["weeks"] if x["week"] == 13)
+        self.assertNotEqual(next(l for l in w13["lineup"] if l["slot"] == "QB")["id"], "11")
+        me = next(q for q in w13["bench"] if q["id"] == "11")
+        self.assertEqual(me["out"], f"Hurt in Week 12's game (knee): {C.odds_words(p13)} play Week 13")
+        self.assertGreater(me["proj"], 0.0)
+        coming13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
+        self.assertEqual(next(x for x in coming13["positions"] if x["pos"] == "QB")["have"], 0)
+        self.assertIn(f"(Hurt in Week 12's game (knee): {C.odds_words(p13)} play Week 13)", coming13["text"])
 
     def test_a_partial_chance_counts_as_a_doubtful_body(self):
         p = {"ros": {"p_back": {13: 0.0, 14: 0.24, 15: 0.5, 16: 0.66}}}
@@ -411,7 +454,8 @@ class FutureAndComingReadTheCard(unittest.TestCase):
         c13 = next(x for x in b["coming"]["weeks"] if x["week"] == 13)
         # Hurt in Week 12's game (concussion), before the Week 13 report: the reason says what is
         # known, not "out" (returns.HURT); under even odds he still counts as missing.
-        self.assertIn(f"{by['1']['name']} (Hurt in Week 12's game (concussion): about ", c13["text"])
+        self.assertIn(f"{by['1']['name']} (Hurt in Week 12's game (concussion): "
+                      f"{C.odds_words(by['1']['ros']['p_back'][13])} play Week 13)", c13["text"])
         self.assertIn(" play Week 13)", c13["text"])
 
     def test_json_round_trip_gives_the_same_answers(self):

@@ -263,10 +263,55 @@ try {
             closeCall: e.classList.contains("close-call") };
         }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);
         for (const x of bad) fail.push(`${scheme}/week: played ${x.name} still shows ${x.chips.join(", ") || (x.small ? "a small line under his score" : "a close call")}`);
+        // One number per row, and the rows add to the total (2 Dec 2026: "Starters 105.6" stood over rows
+        // adding to 103.3 once a slot was priced with its auto-sub). What is added is what is shown.
+        const rowsOf = kind => page.$$eval(`#compare details.row[data-kind="${kind}"]`, els => els.map(e => {
+          const s = e.querySelector(":scope > summary"), big = s.querySelector(".pts .v > b"), small = s.querySelector(".pts small");
+          return { id: e.dataset.pid, name: e.querySelector(".n").textContent, n: big ? big.textContent.trim() : "",
+            small: small ? small.textContent.trim() : "", chips: [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()),
+            body: e.querySelector(":scope > .rowbody").textContent.replace(/\s+/g, " ") };
+        }));
+        const startRows = await rowsOf("start"), benchRows = await rowsOf("bench");
+        const nStart = (board.lineup || []).filter(l => PL[String(l.player_id)]).length;
+        if (startRows.length !== nStart) fail.push(`${scheme}/week: ${startRows.length} starter rows, not ${nStart}`);
+        const totalTxt = await page.$eval("#compare #grp-start", e => (e.querySelector(".tn") || { textContent: "" }).textContent.trim());
+        const rowSum = startRows.reduce((t, r) => t + (parseFloat(r.n) || 0), 0);
+        if (totalTxt && !/^\d+\.\d pts$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
+        if (Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051)
+          fail.push(`${scheme}/week: the starters' rows add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${r.n}`).join(", ")})`);
+        // A starter with an auto-sub still to play: his row leads with what his slot counts (slot_value.pts),
+        // his own number small beside it, his sub named on the row; the sub's bench row says who he covers.
+        // Opened, the row gives both numbers. Once he has kicked off the row is his score, like anyone's.
+        const f1 = v => (+v).toFixed(1);
+        for (const r of startRows) {
+          const p = PL[r.id], sv = p && p.slot_value;
+          if (!sv || sv.pts == null || played(p)) { if (r.chips.some(c => /^Auto-sub/.test(c))) fail.push(`${scheme}/week: ${r.name}'s row has an auto-sub chip without a slot to count`); continue; }
+          const sub = PL[String(sv.sub_id)];
+          if (r.n !== f1(sv.pts)) fail.push(`${scheme}/week: ${r.name}'s row shows ${r.n}, but his slot counts ${f1(sv.pts)} with his auto-sub`);
+          if (f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
+          if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
+          if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`) || !r.body.includes(`alone: ${f1(p.exp_pts)}`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
+          const line = (r.body.match(/Slot counts .*?(?: to play| alone: [\d.]+)\./) || [""])[0];
+          if (line.length > 140) fail.push(`${scheme}/week: ${r.name}'s slot line is ${line.length} characters: "${line}"`);
+          const br = benchRows.find(x => x.id === String(sv.sub_id));
+          if (sub && !played(sub) && !(br && br.chips.some(c => /^Auto-sub for /.test(c)))) fail.push(`${scheme}/week: ${sub.name}'s bench row doesn't say he is ${r.name}'s auto-sub`);
+          if (sub && played(sub) && br && br.chips.some(c => /^Auto-sub/.test(c))) fail.push(`${scheme}/week: played ${sub.name} still carries an auto-sub chip`);
+        }
+        const covered = new Set(startRows.map(r => PL[r.id]).filter(p => p && p.slot_value && !played(p)).map(p => String(p.slot_value.sub_id)));
+        for (const r of benchRows) {
+          if (r.chips.some(c => /^Auto-sub for /.test(c)) && !covered.has(r.id)) fail.push(`${scheme}/week: ${r.name}'s bench row says he is an auto-sub, but no starter still to play counts him`);
+          const p = PL[r.id];
+          if (p && !played(p) && p.exp_pts != null && r.n !== f1(p.exp_pts)) fail.push(`${scheme}/week: bench row ${r.name} shows ${r.n}, not his own ${f1(p.exp_pts)}`);
+        }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
-        const adv = await page.$$eval("#week #sugg-week details.sg, #week .item", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
-        for (const t of adv) for (const n of names) if (new RegExp(`(?<![\\w'-])${n}(?![\\w'-])`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()))
+        // The one exception is a locked-in pair's own item on the Auto-subs card: his sub has kicked off, he
+        // hasn't, and the card must still say who is set behind him (CLAUDE.md rule 5).
+        const lastOf = n => String(n || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop();
+        const lockedSubs = Object.fromEntries((board.late_swap || []).filter(s => s.kind === "auto_sub" && s.locked_in && s.sub).map(s => [s.name, lastOf(s.sub.name)]));
+        const advEls = await page.$$eval("#week #sugg-week details.sg, #week .item", els => els.map(e => ({ t: e.textContent.replace(/\s+/g, " "),
+          head: e.closest("#late-swap") && e.querySelector("b") ? e.querySelector("b").textContent : "" })));
+        for (const { t, head } of advEls) for (const n of names) if (new RegExp(`(?<![\\w'-])${n}(?![\\w'-])`).test(t) && !/^Favoured|^Underdog|^Coin flip/.test(t.trim()) && lockedSubs[head] !== n)
           fail.push(`${scheme}/week: advice names ${n}, who has played: "${t.trim().slice(0, 80)}"`);
       }
       // The review is last week's: its heading must say which week (owner, 28 Nov).
