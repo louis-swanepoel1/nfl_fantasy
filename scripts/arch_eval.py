@@ -15,9 +15,10 @@ identical rows and clustered by team-game (stats.paired_diff); a change is
 judged by protocol.adopt (pooled > 2 SE and >= 0.5%, wins or ties in 4 of 6
 seasons, not worse on 2026).
 
-The champion per position is the live design (reports/design_selection.json),
+The champion per position is the matrix's live design (reports/design_selection.json),
 with each season's own "helped" factors (select_factors, rolling), as
-select_design.challenger_evidence scores it.
+select_design.challenger_evidence scores it; its challengers are the matrix designs from
+challengers.matrix_registry (benchmark research: the weekly loop's champion is own_model).
 """
 from __future__ import annotations
 
@@ -60,9 +61,15 @@ def setup():
     roll = {int(k): v for k, v in fsel["rolling"].items()}
     choice, _ = M.load_selection()
     choice = {p: choice.get(p, "all") for p in POSITIONS}
-    reg = CH.registry(choice)
+    reg = design_registry(choice)
     log(f"{D.n} rows ({time.time() - t:.0f}s); champion {choice}")
     return D, roll, choice, reg
+
+
+def design_registry(choice: dict) -> dict:
+    """The matrix designs' challengers (challengers.matrix_registry: each has a "design"). Not
+    challengers.registry, which is own_model's weekly loop (switch dict in, no designs)."""
+    return CH.matrix_registry(choice)
 
 
 def designs_of(reg: dict, choice: dict) -> list[str]:

@@ -1023,7 +1023,8 @@ def wrap_challengers(b: dict) -> list[dict]:
     out = []
     for p in c.get("promotions") or []:
         out.append(item(f"Promote {p.get('to')} at {p.get('pos')}",
-                        f"It beat {p.get('from')} by more than 2 SE this season: apply with challengers.py --apply",
+                        f"It passed the adoption rule against {p.get('from')} over 2021-26 ({p.get('path') or '2-SE'} path)."
+                        " Apply with challengers.py --apply",
                         1, "promote"))
     watch = [r for r in c.get("table") or [] if r.get("watch") and not r.get("eligible")]
     if watch:

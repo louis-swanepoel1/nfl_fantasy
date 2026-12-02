@@ -16,7 +16,7 @@ Owner: "The backlog execution plan should be ranked according to time dependency
 | 4 | Concise text on every other card and suggestion, with a length check in the page test; and the page faults the row-1 review found on other teams' boards (§3 "Page faults seen on other teams' boards"); and the page items left by rows 2–3 (§3 "Left by the auto-sub and hurt round": the "auto-sub" chip label, the hurt notes over the cap, one wording for one chance) | Page | S–M | Certain | **Done**, merged 2 Dec (pull request 43) |
 | 5 | Show each later week's opponent and its rank beside the number (Future lineups, Coming weeks, waiver and drop rows) (§3 "Later weeks ignore the schedule") | Page | S–M | Certain as display; no model claim | **Built** 2 Dec (two jobs, 58 tool calls; page reviewed by the chief of staff); pull request open |
 | 6 | Delivery factor: later weeks count what a player delivers, missed games included; then rerun the hurt family for later weeks (§3) | Model | M left | High: measured 91% next week falling to 78% | Paused build (`wf_97ff02b1-056-1`) |
-| 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | Built, needs review (`wf_5e4edaf1-c68-1`) |
+| 7 | Challengers scored on our own model (review only) | Learning loop | S | Medium: lets tests promote changes on the live model | **Reviewed and fixed** 2 Dec (independent review: stale verdicts in the evidence file, a broken arch_eval call; both fixed); no change promoted now |
 | 8 | Own-built indicators, first batch: estimated routes, route-share jump, routes × targets-per-route in place of the blended target share (§3 "Own-built indicators", I1–I3) | Model research | M | Medium (see the note there on what was already tested) | Queued |
 | 9 | Ranges from role stability; fix the 10–90% coverage (67% against 80% on the ledger) (§3, I4) | Model research | S–M | Medium–high on coverage | Queued |
 | 10 | Monotone median offsets | Calibration | M left | Medium | Build interrupted (`wf_5e4edaf1-c68-3`) |
@@ -440,6 +440,10 @@ Left: Coming weeks counts any chance above 0.5% as a full body (a sole TE at 2% 
 
 ### Done 2 Dec: waiver stream drops, K/DEF steps counted once, no stream without a drop (Opus item 3; builder, chief-of-staff redirect on the drop cost, independent review, one fix round)
 Left: the drop cost is value over the 4th-best free agent, not lineup-aware (weeks he'd start or cover); the replacement level ignores the plan's own claims and averages playoff-weighted values against raw weekly ones; team 2 still streams over Jacobs (Out; 1.8 over the replacement against a +2.0 stream); team 10's K card says "starts for you" and "worth $0" together (a 9.2 vs 7.8 a week switch valued at $0: upstream importance oddity); keeper_loss is 0 on every board today, so it is held by tests only.
+
+### Left by the challengers review (row 7, 2 Dec 2026)
+- Nearest misses, none promoted: QB no_median_offsets +0.40% (z 2.03; short of the 0.5% bar), TE -breakouts (2026 z 2.2, pooled z 1.33), DEF +elim_late (pooled z 1.16).
+- The wrap's watch line still says "promotion needs 2 SE and 0.5%", ignoring the sound path. The graded rows are chosen with Sleeper's projection ≥ 3 (row selection, not an input). Any matrix.py edit throws away the cached weekly records (a cold re-walk, about 2 minutes). No test checks how many rows each challenger covers. The arch_eval registry test is skipped without numpy, so CI never runs it.
 
 ### Left by the schedule-tags round (plan row 5, 2 Dec 2026)
 - Fields on the board the page doesn't show yet: `sched_sum` on Your moves steps, Players to gamble on, Second look, Pushed down by returns, held players and the K/DEF tables; `coming.weeks[].missing[].sched`; `players[].ros_sched` (no view lists a card's weeks).
