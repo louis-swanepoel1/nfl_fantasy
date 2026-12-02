@@ -84,6 +84,8 @@ def engine(L: T.League, chart: dict) -> dict:
     P = {}
     for pid, x in L.P.items():
         row = {"n": x["name"], "p": x["pos"], "t": x.get("team"), "w": [x["weekly"].get(w) for w in W]}
+        if x.get("delivered"):
+            row["d"] = 1      # later weeks carry the delivery factor (Future lineups reads if-plays)
         if x.get("locked"):
             row["lk"] = 1
         if x.get("ir_ok"):

@@ -54,6 +54,7 @@ DRIFT = {
 # Chance a player projected 4+ this week is projected under half a point k weeks
 # later on a week his team plays (injury, benching, release): Sleeper 2023-25.
 # Lineups turn over mostly through these, not through small moves.
+# NOT READ since Dec 2026 (kept for the record): _hazard reads scripts/delivery.py, one table.
 HAZARD = {
     "SKILL": {1: 0.06, 2: 0.09, 3: 0.11, 4: 0.13, 5: 0.14},
     "QB": {1: 0.10, 2: 0.15, 3: 0.18, 4: 0.20, 5: 0.24},
@@ -119,8 +120,12 @@ def _drift(pos: str, k: int) -> float:
 
 
 def _hazard(pos: str, k: int) -> float:
-    t = HAZARD[_group(pos)]
-    return t[min(k, max(t))] if k > 0 else 0.0
+    """The chance a draw of a later week is 0: ONE table with the board's delivery factor
+    (1 - delivery.delivery: the share of a later-week number players don't score because they miss
+    games; a DEF 0). The simulation is fed "if he plays" weeks (delivery.if_plays), so missed games
+    are counted once, here. HAZARD above is the Sleeper-projection measurement it replaced (Dec 2026)."""
+    import delivery
+    return 1.0 - delivery.delivery(pos, k) if k > 0 else 0.0
 
 
 def _z(pid: str, sims: int) -> list[list[tuple[float, float]]]:

@@ -26,6 +26,7 @@ week's games are in the stats.
 """
 from __future__ import annotations
 
+import delivery as DL
 import lineup as LU
 import status as AV
 from coming import is_chance, week_absence
@@ -87,13 +88,17 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
         return 0.0, AV.reason(st) if AV.is_long_term(st) else "IR"
     if wk_in(ros.get("byes"), w) or bye:
         return 0.0, "bye"
-    weekly = ros.get("weekly") or {}
+    # A later week's lineup is chosen on "if he plays" numbers (delivery.if_plays): the delivery factor
+    # (ros.delivery) is for totals, gains and bids. An absence-priced card has only its priced weeks.
+    weekly = DL.if_plays(ros)
     v = _num(wk_get(weekly, w))
     if v is None and engine:
         e = (engine.get("players") or {}).get(p.get("id")) or {}
         weeks = engine.get("weeks") or []
         if w in weeks and len(e.get("w") or []) > weeks.index(w):
             v = _num(e["w"][weeks.index(w)])
+            if v is not None and e.get("d") and weeks:
+                v = v / DL.delivery(e.get("p"), w - weeks[0])   # the engine's weeks are delivered
     if v is None and wk_has(weekly, w):
         return 0.0, "bye"                                   # listed with no value: no game that week
     if v is None:
