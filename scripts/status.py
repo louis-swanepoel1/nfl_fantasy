@@ -241,6 +241,47 @@ def reason(status) -> str | None:
     return "not on the active roster"
 
 
+# Ruled long-term by the words (owner, 3 Dec 2026: "How did we miss the injury/surgery?").
+# Sleeper's injury_status, injury_body_part and injury_notes (and the injury report's text) can
+# say that an absence is longer than the coming game even while the status is a plain Out: a
+# surgery, a reserve-list designation, the season, weeks. Small, explicit and conservative: a
+# body part alone ("Knee", "Knee - Meniscus") stays a knock, and a clause that negates the word
+# ("no surgery", "avoids surgery", "won't need surgery") does not count.
+LONG_TERM_RESERVE_WORDS = ("injured reserve", "reserve list", "reserve/", "designated to return",
+                           "season-ending", "season ending", "for the season", "rest of the season",
+                           "out for season")
+LONG_TERM_RESERVE_TOKENS = ("IR",)        # whole word, upper case: "IR", "placed on IR"
+LONG_TERM_OUT_WORDS = ("surgery", "surgical", "multiple weeks", "several weeks", "weeks")
+LONG_TERM_NEGATIONS = ("no ", "not ", "avoid", "won't", "wont ", "without", "doesn't", "does not",
+                       "ruled out surgery", "rule out surgery")
+
+
+def ruled_long_term(*texts) -> str | None:
+    """Do these texts (Sleeper's injury_status, injury_body_part, injury_notes; the injury
+    report's text) say the absence is longer than the coming game? The verdict:
+    - LONG_TERM  a reserve list or the season (injured reserve, IR, designated to return,
+                 season-ending): priced as a reserve-list player (later weeks 0, returns);
+    - OUT        a surgery or "weeks": ruled out this week, later weeks by his status's curve;
+    - None       nothing says so (a body part alone, an empty note).
+    A ruled verdict is never "hurt in the game just played" (returns.ruled_out_state): the
+    status is a ruling, not left over from the game. One reading for every caller."""
+    import re
+    verdict = None
+    for t in texts:
+        if not isinstance(t, str) or not t.strip():
+            continue
+        for clause in re.split(r"[.;,()]|\s-\s", t):
+            low = " " + clause.lower().strip() + " "
+            if not low.strip() or any(n in low for n in LONG_TERM_NEGATIONS):
+                continue
+            if any(w in low for w in LONG_TERM_RESERVE_WORDS) or any(
+                    re.search(r"\b" + k + r"\b", clause) for k in LONG_TERM_RESERVE_TOKENS):
+                return LONG_TERM
+            if any(re.search(r"\b" + re.escape(w) + r"\b", low) for w in LONG_TERM_OUT_WORDS):
+                verdict = OUT
+    return verdict
+
+
 def ir_slot_ok(status, league_settings: dict | None) -> bool:
     """May he sit in the fantasy IR slot? IR, PUP and NFI always; the others when the league's
     Sleeper setting (reserve_allow_*) is on."""

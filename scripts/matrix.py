@@ -504,7 +504,7 @@ def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: 
         sp = sleeper_players.get(r.get("sleeper_id") or "") or {}
         try:
             p = ret.this_week_hurt(r["gsis"], r["team"], r["pos"], sp.get("injury_status"),
-                                   sp.get("injury_body_part"))
+                                   sp.get("injury_body_part"), sp.get("injury_notes"))
         except Exception:  # noqa: BLE001
             p = None
         if p is None:
@@ -1281,7 +1281,7 @@ def without_statuses(sleeper_players: dict, teams: set) -> dict:
     those whose game has kicked off, so what Sleeper says now (hurt in the game, ruled out
     afterwards) can't reach the projection published for that game."""
     from sources import nflverse_team
-    drop = ("injury_status", "injury_body_part")
+    drop = ("injury_status", "injury_body_part", "injury_notes")
     return {sid: ({k: v for k, v in sp.items() if k not in drop}
                   if nflverse_team(sp.get("team") or (sid if sid.isalpha() else None)) in teams else sp)
             for sid, sp in (sleeper_players or {}).items()}
