@@ -1091,6 +1091,61 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words or r"carries the in-doubt mark with no starter in doubt")
 
+    ELIG = {"QB": ["QB", "SUPER_FLEX"], "RB": ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], "WR": ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
+            "TE": ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], "K": ["K"], "DEF": ["DEF"]}
+
+    def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
+        """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest
+        starter he could replace, at `chance` to play. Returns (board, bench player, that starter's expected points)."""
+        b, q, bn, ok = self.doubt_board()
+        P = {p["id"]: p for p in b["players"]}
+        ref = min(P[l["player_id"]]["exp_pts"] for l in b["lineup"]
+                  if l["slot"] in self.ELIG[bn["pos"]] and P[l["player_id"]].get("exp_pts") is not None)
+        exp = round(ref - short, 1)
+        h = round(exp / chance, 1)
+        bn.update(exp_pts=exp, healthy_pts=h, p_play=chance)
+        bn["range"]["plays"] = {"p10": round(h * 0.3, 1), "p25": round(h * 0.6, 1), "p50": h, "p75": round(h * 1.6, 1), "p90": round(h * ceiling, 1)}
+        return b, bn, ref
+
+    def test_the_starter_to_beat_mark_is_on_the_bars_scale(self):
+        """Owner, 3 Dec 2026: bench close calls stay chance-weighted, "with the mark moved onto the bar's
+        scale". A bench player in doubt shows his healthy number over his range if he plays, so the dashed
+        mark is the score he'd need in that game for his expected points to match the starter's (the
+        starter's ÷ his chance), and the chip says the gap is in expected points. The smoke test checks the
+        mark's place and the chip's number on every board; here the words, the mark beyond his ceiling, and
+        a bench player not in doubt, who is unchanged."""
+        b, bn, ref = self.mark_board()
+        row = f'#compare details.row[data-pid="{bn["id"]}"] > summary'
+        self.render(b, "mark on the bar's scale", {"noLeague": True, "text": {row: [f'{bn["healthy_pts"]:.1f}*', "-0.8 exp vs "]},
+                                                   "attr": {f"{row} .lrange .span": {"aria-label": f"needs {ref / 0.61:.1f} if he plays to match the starter's {ref:.1f}"}}})
+        b, bn, ref = self.mark_board(chance=0.3, short=3.0, ceiling=1.2)  # he'd need more than his ceiling
+        self.render(b, "mark above his ceiling", {"noLeague": True, "attr": {f"{row} .lrange .span": {"aria-label": "above his ceiling"}}})
+        b, bn, ref = self.mark_board()
+        bn.update(healthy_pts=bn["exp_pts"], p_play=1.0, injury={})
+        bn.pop("p_basis")
+        bn["range"] = dict(bn["range"]["plays"], p50=bn["exp_pts"], p90=round(bn["exp_pts"] * 2.5, 1), p_zero=0.0)
+        self.render(b, "mark, not in doubt", {"noLeague": True, "text": {row: ["-0.8 vs "]}, "notext": {row: ["*", " exp "]},
+                                              "attr": {f"{row} .lrange .span": {"aria-label": f"starter to beat {ref:.1f}"}}})
+
+    MARK_BREAKS = {
+        "the mark left on expected points": (("const need = ref / c;", "const need = ref;"),
+                                             r"starter-to-beat mark sits at [\d.]+ on his bar, not [\d.]+ \(the starter's [\d.]+ expected ÷ his 61% to play"),
+        "the chip on the healthy difference": (("target[p.id] = { ...w, close, ref, diff: net - ref };", "target[p.id] = { ...w, close, ref, diff: shownPts(p) - ref };"),
+                                               r"close-call chip says \+?[\d.]+, not the expected-points gap -0\.8"),
+        "the chip silent about expected points": (("const onExp = inDoubt(p) && n1(shownPts(p)) !== n1(p.exp_pts);", "const onExp = false;"),
+                                                  r"doesn't say it compares expected points"),
+    }
+
+    def test_a_mark_or_chip_on_the_wrong_basis_fails_the_smoke_test(self):
+        b, bn, ref = self.mark_board()
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.MARK_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b, f"mark ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+
     # The same rule on the other rows that carry the asterisk: Future lineups and a waiver row's This week tile.
     OTHER_ROW_BREAKS = {
         "a later week's priced number under the asterisk": (("n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj)", "n1(l.proj)"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),

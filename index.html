@@ -1001,12 +1001,25 @@ function shadeMask(r) {
 // A range is drawn only when it has a width: a player at 0 (IR, ruled out: floor, median and ceiling all 0)
 // has no bar, closed or opened.
 const rangeDrawn = r => !!r && isNum(r.p10) && isNum(r.p90) && r.p90 > 0 && r.p90 > r.p10;
-// Floor-ceiling bar on a shared scale; `mark` = a dashed line (the starter he'd replace).
+// The dashed "starter to beat" mark on a bench row, on the bar's own scale (owner, 3 Dec 2026: close calls stay
+// chance-weighted, "with the mark moved onto the bar's scale"). The comparison is expected points against the
+// starter's (ref). A bar drawn on the whole week carries the mark at ref. A player in doubt's bar is his range in
+// a game he plays (range.plays), so there the mark is the score he'd need in that game for his expected points
+// to match the starter's: ref ÷ his chance to play. `say` is the mark's words in the bar's label.
+function benchMark(p, ref) {
+  if (!isNum(ref)) return null;
+  const r = rangeOf(p), c = p.p_play;
+  if (!(inDoubt(p) && r && r === (p.range || {}).plays && isNum(c) && c > 0)) return { at: ref, say: `starter to beat ${n1(ref)}` };
+  const need = ref / c;
+  return { at: need, say: `needs ${n1(need)} if he plays to match the starter's ${n1(ref)}${need > r.p90 ? ", above his ceiling" : ""}` };
+}
+// Floor-ceiling bar on a shared scale; `mark` = a dashed line (benchMark), held at the track's end when beyond it.
 function spanMini(r, max, mark) {
   if (!rangeDrawn(r)) return "";
   const x = v => Math.max(0, Math.min(100, (v / max) * 100));
-  return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${isNum(mark) ? `, starter to beat ${n1(mark)}` : ""}">
-      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${isNum(mark) ? `<u style="left:${x(mark)}%"></u>` : ""}</div></div>`;
+  const at = mark && isNum(mark.at) ? mark.at : null;
+  return `<div class="lrange"><div class="span" role="img" aria-label="Floor ${n1(r.p10)}, median ${n1(r.p50)}, ceiling ${n1(r.p90)}${at != null ? `, ${mark.say}` : ""}">
+      <i style="left:${x(r.p10)}%;width:${Math.max(1, x(r.p90) - x(r.p10))}%${shadeMask(r)}"></i>${isNum(r.p50) ? `<b style="left:${x(r.p50)}%"></b>` : ""}${at != null ? `<u style="left:${x(at)}%"></u>` : ""}</div></div>`;
 }
 function rangeBar(r, max) {
   if (!rangeDrawn(r)) return "";
@@ -1138,12 +1151,16 @@ function renderWeek(b) {
     // Opened, his row says how the big number is made up (the Auto-subs card below has the action).
     const slotLine = sv && subName ? `<div class="meta slotline">Slot counts <b>${n1(sv.pts)}</b> with auto-sub ${esc(subName)}${sub && !playedP(sub) && isNum(sub.exp_pts) ? ` (${n1(sub.exp_pts)})` : ""}. ${esc(noSuffix(p.name))} alone: ${n1(p.exp_pts)}.</div>` : "";
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
-    if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)} over ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
+    // The close-call chip compares expected points. A player in doubt's row shows his healthy number, so his
+    // chip says which points it compares ("-0.8 exp vs J. Daniels"; the slot gives way to keep it on one line).
+    const onExp = inDoubt(p) && n1(shownPts(p)) !== n1(p.exp_pts);
+    if (kind === "bench" && t && t.close) chips.push(chip(t.diff > 0 ? `+${n1(t.diff)}${onExp ? " exp" : ""} over ${esc(abbr(t.p.name))}`
+      : onExp ? `${n1(t.diff)} exp vs ${esc(abbr(t.p.name))}` : `${n1(t.diff)} vs ${esc(abbr(t.p.name))} (${esc(t.slot)})`, "warn"));
     const cls = ["row", kind === "bench" && t && t.close ? "close-call" : "", closeTo[p.id] ? "close-call" : "", kind === "ir" ? "ir" : "", done ? "played" : ""].join(" ");
     const ch = chips.filter(Boolean).join("");
     return `<details class="${cls}" data-pid="${esc(p.id)}" data-kind="${kind}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ? `<span class="chips">${ch}</span>` : ""}
-        ${done ? "" : spanMini(rangeOf(p), max, kind === "bench" && t ? t.ref : null)}</span>
+        ${done ? "" : spanMini(rangeOf(p), max, kind === "bench" && t ? benchMark(p, t.ref) : null)}</span>
       <span class="pts">${projCell(p, sv)}<span class="chev"></span></span></summary>
       <div class="rowbody">${slotLine}${playerDetail(p)}</div></details>`;
   };
@@ -1159,7 +1176,7 @@ function renderWeek(b) {
   // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
-  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his slot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “slot” small under his number: what his slot counts, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his slot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “slot” small under his number: what his slot counts, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
