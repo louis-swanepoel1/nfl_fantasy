@@ -385,6 +385,17 @@ def returns_context(ctx: Ctx, inp):
     return returns.Returns(ctx, params, live)
 
 
+def this_week_healthy(t: dict | None) -> float | None:
+    """A free agent's number this week if he plays, for a row that marks him in doubt (owner, 3 Dec
+    2026: "Show healthy number with asterisk"): the matrix row's healthy value when its chance of
+    playing is above 0 and under 1. Display only; this_week stays value x chance. None otherwise."""
+    t = t or {}
+    h, c = t.get("healthy"), t.get("p_play")
+    if h is None or c is None or not 0 < c < 1:
+        return None
+    return round(h, 1)
+
+
 def this_week_chance(p_now: float | None, this_week: float | None, curve_p: float | None) -> float | None:
     """The chance of playing this week that this week's number uses (the matrix's, p_now), for a
     player whose number this week is not the curve's. Without it: 0 when the number is 0 (a
@@ -1984,7 +1995,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # This week as his card shows it (Ctx.live_values: the value known before kickoff once
             # his game has kicked off), the same source as his priced rest of season's this week.
             t = ctx.live_values(pid, prof["team"])[0] or m
-            this = {**(this or {}), "exp_pts": t["value"]}
+            this = {**(this or {}), "exp_pts": t["value"], "healthy": this_week_healthy(t)}
         # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
         # Then the absence rule my drops get (as_drop), so the two are compared like for like:
         # returns.py's curve where it has a state for him, else the no-timeline rule by status
@@ -2141,6 +2152,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "injury": sp.get("injury_status"),
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
+            "this_week_healthy": (this or {}).get("healthy"),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,

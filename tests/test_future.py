@@ -338,10 +338,27 @@ class InDoubtIsNotANeed(unittest.TestCase):
         self.assertIsNone(te["out"])
         self.assertEqual(te["doubt"], "Out: 46% back by Week 13")
         self.assertEqual(w13["total"], 5.5)
+        # Display only (owner, 3 Dec 2026): his row's number if he plays; the lineup and total stay priced.
+        self.assertEqual(te["healthy"], 12.0)
         self.assertFalse(any(s["kind"] == "hole" for s in w13["suggestions"]))
         c = self.cw(b, 13)
         self.assertFalse(c["short"], c["text"])
         self.assertIn("In doubt: TE1 (TE, 46% back by Week 13)", c["text"])
+
+    def test_only_a_row_in_doubt_carries_a_healthy_number(self):
+        """future.healthy_number: priced week / chance of being back; nothing for a healthy row, a week
+        with no chance on the card, or a week priced 0."""
+        b = doubt_board(hurt(), {"ros": {"weekly": {str(w): 9.0 for w in range(13, 18)}}})
+        w13 = self.fw(b, 13)
+        rows = {l["id"]: l for l in w13["lineup"] + w13["bench"]}
+        self.assertNotIn("healthy", rows["te2"])
+        self.assertEqual(rows["te1"]["healthy"], 12.0)
+        self.assertEqual(rows["te1"]["proj"], 5.5)
+        self.assertEqual(w13["lineup"][0]["id"], "te2")       # chosen on the priced 5.5, not the healthy 12.0
+        self.assertIsNone(F.healthy_number({"ros": {"p_back": {}}}, 13, 5.5))
+        self.assertIsNone(F.healthy_number({"ros": {"p_back": {"13": 0.0}}}, 13, 5.5))
+        self.assertIsNone(F.healthy_number({"ros": {"p_back": {13: 0.5}}}, 13, 0.0))
+        self.assertEqual(F.healthy_number({"ros": {"p_back": {13: 0.5}}}, 13, 5.5), 11.0)
 
     def test_a_better_healthy_player_at_the_slot_starts_and_the_doubtful_one_sits(self):
         flat = {"ros": {"weekly": {str(w): 8.0 for w in range(13, 18)}}}
