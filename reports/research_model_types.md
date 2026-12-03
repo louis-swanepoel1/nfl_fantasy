@@ -5,7 +5,7 @@ The owner asked: "Check and compare other data science models too. I mentioned a
 Code: `scripts/research_models2.py` (offline; scikit-learn 1.9, LightGBM 4.7 and numpy in a private venv; nothing at runtime changed). Numbers: `reports/research_model_types.json`. Round 1: `reports/research_model_structure.md`, `reports/research_median_fit.md`.
 
 ## The answer in five lines
-1. **No, the linear skeleton is not holding us back.** Used as the main model, every heavier type loses to it: boosted trees −0.4% to −1.2%, neural net −0.8%, forests −0.8% to −2.1%, nearest neighbours −1.3% to −1.7%, Gaussian process −1.3% (all four positions pooled; minus = worse than ours).
+1. **No, the linear skeleton is not holding us back.** Used as the main model, every heavier type loses to it: boosted trees −0.4% to −0.9%, neural net −0.9%, forests −0.4% to −2.3%, nearest neighbours −1.3% to −1.8%, Gaussian process −1.3% (all four positions pooled; minus = worse than ours).
 2. **The most a change of model type buys is about half a percent.** A plain average of our model with boosted trees, a neural net and a player-effects model gains +0.44% over QB/RB/WR/TE (z 5.6, all six seasons): RB +0.66%, WR +0.46%, TE +0.67%, QB nothing. That is about 0.02 points a player-week.
 3. **Part of that half percent is round 1's finding again** (fit the median directly, about +0.3%): three of the four blended models are fitted on the median. The two gains should not be added.
 4. **More seasons will not flip it soon.** Trained on 1 to 5 seasons, trees close the gap to ours from −1.2% to −0.6% and then stop closing; ours is still improving too (+0.3% from 3 to 5 seasons).
