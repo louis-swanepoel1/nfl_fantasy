@@ -238,7 +238,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
     - "If he plays" is never written on a row: a player in doubt (a listing, or a chance under 95%) carries an asterisk on his number, and his opened row has one line ("72% to play · Questionable (Back)").
     - Spread and total show once, in one tile: "▲5.5" favoured or "▼3" underdog over "O/U 47.5", with team implied beside it. Adjustment chips are a title and a number, plus a short mark only for a fact not shown elsewhere ("Matchup +3.0% · 1.52× allowed").
     - A QB's quality never shows on his own row; on his receivers it is one line ("QB Milton 0.78× · 16th pct · −1.8 pts"). "Playoff odds", not "NFL playoff odds".
-  - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged. The weakest starter is measured on slot worth, and with auto-subs the card never talks of holding a starter out.
+  - **Close calls:** a bench player within 10% of the weakest starter he could replace is flagged. The weakest starter is measured on slot worth, and with auto-subs the card never talks of holding a starter out. A close call compares expected points; on a bench player in doubt the dashed "starter to beat" mark sits at the score he would need if he plays (the starter's expected points ÷ his chance), and the chip reads "−0.8 exp vs <starter>".
   - **After kickoff:** the row shows only what he scored. No injury chip, close call, start/sit, late swap or "check news" mentions him (`suggestions.played`).
 - **Waivers:**
   - **Best adds** comes first, ranked, one line each. Tapping one shows the drop(s) and the decision: claim now, wait or skip (`stakes`).
