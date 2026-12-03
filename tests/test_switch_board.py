@@ -856,7 +856,7 @@ class SecondWaveAsksTheTable(unittest.TestCase):
                           (WV.build, ("AV.is_out_now(", "AV.ir_slot_ok(", "LU.starting_slots(", "LU.eligible(")),
                           (TR.lineup_points, ("LU.best_total(",)), (TR.collect, ("AV.ir_slot_ok(", "AV.expected_out(",
                                                                                      "LU.starting_slots(")),
-                          (RT.absence, ("AV.is_healthy(", "AV.is_long_term(")), (RT.ruled_out_state, ("AV.is_long_term(",))):
+                          (RT.absence, ("AV.norm(", "AV.category(", "AV.is_long_term(")), (RT.ruled_out_state, ("AV.norm(", "AV.is_long_term("))):
             src = inspect.getsource(fn)
             for c in calls:
                 self.assertTrue(c in src, f"{fn.__qualname__} no longer calls {c}")
@@ -864,7 +864,8 @@ class SecondWaveAsksTheTable(unittest.TestCase):
     def test_status_class_is_the_tables_long_term(self):
         import waivers as WV
         for s in list(AV.STATUS) + ["sus", "OUT", None, "Something new"]:
-            want = "IR" if AV.is_long_term(s) else (s if s in ("Out", "Doubtful") else None)
+            n = AV.norm(s)                       # any letter case: "OUT" reads as Out
+            want = "IR" if AV.is_long_term(s) else (n if n in ("Out", "Doubtful") else None)
             self.assertEqual(WV.status_class(s), want, s)
 
     def test_trade_lineup_points_is_the_old_fill(self):

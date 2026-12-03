@@ -504,6 +504,7 @@ def status_class(status: str | None, body: str | None = None) -> str | None:
     curve was measured on injuries only, so his later weeks count in full. A reserve list or a
     suspension counts 0 whatever the reason."""
     import returns
+    status = AV.norm(status)          # "OUT", "out" -> "Out"
     if AV.is_long_term(status):
         return "IR"
     if status not in ("Out", "Doubtful"):

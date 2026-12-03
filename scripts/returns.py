@@ -99,6 +99,8 @@ def is_injury(text: str | None) -> bool:
 # - Questionable is NOT an absence: 69% played that week and 88% by the next game (1,630 rows),
 #   and this week's chance of playing (features.PlayProbability) already prices him.
 RULED_OUT = ("Out", "Doubtful")
+# Status-table categories that are an injury listing (absence evidence).
+INJURY_CATEGORIES = (AV.QUESTIONABLE, AV.DOUBTFUL, AV.OUT, AV.LONG_TERM)
 
 # Hurt in the game just played (Dec 2026, reports/returns.md, "Hurt in the game just played"). A
 # live board between a player's game and the coming week's final injury report: he played his
@@ -252,12 +254,15 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     if last["team"] != team:
         return None
     listings = [(g["week"], rep.get(gsis, name, team, g["week"], before)) for g in missed + [last]]
-    live_status = (live or {}).get("status")
+    live_status = AV.norm((live or {}).get("status"))      # "OUT" -> "Out", as below
     live_body = (live or {}).get("body")
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
+    # Only an injury listing is evidence: a status the table files as injury-related. Not with the
+    # team (Inactive, Practice Squad, DNR, NA) or a string the table doesn't know ("Personal") is
+    # a healthy scratch or a non-injury absence, which is not an absence (CLAUDE.md).
     evidence = (any(lst and is_injury(lst[1]) for _, lst in listings) or bool(last.get("left_injured"))
-                or not AV.is_healthy(live_status))
+                or (AV.known(live_status) and AV.category(live_status) in INJURY_CATEGORIES))
     if not evidence:
         return None
     served = 0
@@ -310,7 +315,7 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     now = rep.final(gsis, name, team, before)
     if now and not is_injury(now[1]):
         now = None
-    live_status, live_body = (live or {}).get("status"), (live or {}).get("body")
+    live_status, live_body = AV.norm((live or {}).get("status")), (live or {}).get("body")
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
     listed = now[0] if now else None
