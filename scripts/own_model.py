@@ -147,11 +147,19 @@ RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
 # How each position's shown number is fitted (the mean, mean_pts, is the ridge fit in every mode):
 #   "mean_shift"  ridge on squared error, then the median shift (CALIB_MODE);
 #   "median"      a direct median fit: least absolute deviation on the same inputs with the same ridge
-#                 structure (fit_median), no shift on top. TE: +0.67% (z 2.5, all six seasons, 2-SE
-#                 path; reports/research_median_fit.md). RB (+0.39%, z 1.8, worse on 2026) and WR
-#                 (+0.24%, z 1.8) did not pass; QB is worse; K and DEF are level.
+#                 structure (fit_median), no shift on top.
+# RB, WR and TE are on the median fit, adopted on the sound path (owner, 3 Dec 2026: we are graded on
+# absolute error, so fit absolute error; reports/research_median_fit.md). The evidence, as it is:
+#   - the three together +0.36% (z 3.4, all six seasons); expect about +0.3% realised;
+#   - TE +0.67% (z 2.5), but TE was selected on the same rows as the probe: 2024-26 alone +0.35%
+#     (z 1.0), and the gain is on tight ends projected under 6, not among starters;
+#   - RB +0.39% (z 1.8; 2026 z -0.7), WR +0.24% (z 1.8); every event subset z >= -1.
+# QB stays (-0.24%, z -1.1 fails the path); K and DEF are level and stay.
+# A median position's model without its NEEDS inputs (a row with no dated expert rank; next week's
+# rows) stays on the mean fit + shift (uses_median): on all rows it gained nothing.
+# Watch: rows where the median number is 3+ points under the mean (top of the range).
 FIT_MODES = ("mean_shift", "median")
-FIT_MODE = {"QB": "mean_shift", "RB": "mean_shift", "WR": "mean_shift", "TE": "median", "K": "mean_shift",
+FIT_MODE = {"QB": "mean_shift", "RB": "median", "WR": "median", "TE": "median", "K": "mean_shift",
             "DEF": "mean_shift"}
 LAD_EPS = 0.25      # points: a miss smaller than this counts as this size in the working weight
 LAD_ITERS = 30      # reweighting passes from the ridge solution (the tested count; last-pass moves < 0.01)
@@ -1560,6 +1568,24 @@ def median_model(m: dict, beta: list[float]) -> dict:
     return out
 
 
+def uses_median(pos: str, names: list[str]) -> bool:
+    """Whether the model of `pos` on inputs `names` is the median fit: the position is on "median"
+    and the model has every NEEDS input the position uses. The model without them (rows with no
+    dated expert rank, next week's rows) stays on the mean fit + shift: on all rows the no-ranks
+    median fit gained nothing (reports/research_median_fit.md)."""
+    if FIT_MODE.get(pos, "mean_shift") != "median":
+        return False
+    return not any(n in NEEDS and n not in names for n in FEATURES.get(pos, []))
+
+
+def median_cfg(pos: str) -> list:
+    """The constants a cached median fit was made under: a file made under others is never read."""
+    return [FIELDS_VERSION, LAD_EPS, LAD_ITERS, RIDGE.get(pos, 1.0)]
+
+
+FIT_EARLIER = "median_earlier_fit"     # the label of a fast build serving an earlier week's median fit
+
+
 def fit_label(m: dict | None) -> str | None:
     """How a model's shown number was fitted, for the ledger: "mean_shift", "median", or
     FIT_FALLBACK (a median position served by the mean fit + shift: no cached median fit)."""
@@ -1691,7 +1717,7 @@ class OwnModels:
         if key not in self.fitted:
             names = [n for n in FEATURES.get(pos, []) if not (without_needs and n in NEEDS)]
             m = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
-            if m and FIT_MODE.get(pos, "mean_shift") == "median":
+            if m and uses_median(pos, names):
                 m = self._median(m, pos)
             self.fitted[key] = m
         return self.fitted[key]
@@ -1702,20 +1728,37 @@ class OwnModels:
         makes no fit: it takes the cached fit of the same season and weeks even when the data were
         revised since, and without one serves the mean fit + shift (FIT_FALLBACK) with a warning."""
         import hashlib
-        key, path, ent = median_key(m, pos), None, None
+        key, path, ent, earlier = median_key(m, pos), None, None, None
+        cfg = median_cfg(pos)
+
+        def read(f):
+            try:
+                e = json.loads(f.read_text())
+            except (OSError, ValueError):
+                return None
+            ok = (isinstance(e, dict) and isinstance(e.get("beta"), list) and len(e["beta"]) == len(m["beta"])
+                  and e.get("names") == m["names"] and e.get("cfg") == cfg)
+            return e if ok else None       # other inputs, FIELDS_VERSION or constants: never read
+
         if self.cache_dir:
             from pathlib import Path as _Path
             h = hashlib.sha1(json.dumps(m["names"]).encode()).hexdigest()[:8]
             path = _Path(self.cache_dir) / f"own_median_{self.current}_{self.weeks:02d}_{pos}_{h}.json"
-            try:
-                ent = json.loads(path.read_text())
-            except (OSError, ValueError):
-                ent = None
-            if not (isinstance(ent, dict) and isinstance(ent.get("beta"), list) and len(ent["beta"]) == len(m["beta"])
-                    and ent.get("names") == m["names"]):
-                ent = None
+            ent = read(path)
+            if ent is None and self.fast:
+                # no fit for this training set (a week was added since the last full build): the latest
+                # earlier week's median fit for the same inputs, before the mean fit + shift
+                for f in sorted(path.parent.glob(f"own_median_{self.current}_??_{pos}_{h}.json"), reverse=True):
+                    if f.name < path.name:
+                        earlier = read(f)
+                        if earlier:
+                            break
         if ent and (ent.get("key") == key or self.fast):
             return median_model(m, ent["beta"])
+        if earlier:
+            self.warnings.append(f"{pos} projections use the median fit of {earlier.get('weeks')} weeks "
+                                 f"(this build has {self.weeks}; the next full build refits).")
+            return dict(median_model(m, earlier["beta"]), fit_label=FIT_EARLIER)
         beta = None if self.fast else fit_median(self.rows, pos, self.current, m)
         if beta is None:
             why = "no cached median fit on a fast build" if self.fast else "the median fit could not be solved"
@@ -1725,7 +1768,7 @@ class OwnModels:
             try:
                 tmp = path.with_suffix(".tmp")
                 tmp.write_text(json.dumps({"key": key, "names": m["names"], "beta": beta, "n": m["n"],
-                                           "season": self.current, "weeks": self.weeks}))
+                                           "season": self.current, "weeks": self.weeks, "cfg": cfg}))
                 tmp.replace(path)
             except OSError:
                 pass

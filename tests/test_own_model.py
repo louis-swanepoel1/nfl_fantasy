@@ -12,6 +12,7 @@ import statistics
 import sys
 import tempfile
 import unittest
+from unittest import mock  # noqa: E402
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -708,6 +709,9 @@ class Median(unittest.TestCase):
         self.assertNotIn("calib", om.model("K"))
 
     def test_mean_value_removes_only_the_offset(self):
+        p = mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS})   # the mean fit + shift's options
+        p.start()
+        self.addCleanup(p.stop)
         rows = synth()
         om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
         r = next(r for r in rows if r["season"] == 2025 and r["week"] == 8 and r["pos"] == "WR")
@@ -829,6 +833,9 @@ class Experiments(unittest.TestCase):
     @NEEDS_NUMPY
     def test_fit_np_options(self):
         """No options = own_model.fit; calib_tier gives offsets per bin and tier; calib_max drops them."""
+        p = mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS})   # the mean fit + shift's options
+        p.start()
+        self.addCleanup(p.stop)
         rows = synth()
         for r in rows:
             r["om_hiue"] = 1.0 if r["vol"] > 12 else 0.0
@@ -1366,7 +1373,7 @@ class FitMode(unittest.TestCase):
         mean fit + shift. Removing the switch, or moving a position without a full check, fails here."""
         self.assertEqual(set(OM.FIT_MODE), set(OM.POSITIONS))
         self.assertTrue(all(v in OM.FIT_MODES for v in OM.FIT_MODE.values()))
-        self.assertEqual({p for p, v in OM.FIT_MODE.items() if v == "median"}, {"TE"})
+        self.assertEqual({p for p, v in OM.FIT_MODE.items() if v == "median"}, {"RB", "WR", "TE"})
         m = OM.OwnModels(self.train, 2025).model("TE")
         self.assertEqual((m["fit"], OM.fit_label(m)), ("median", "median"))
 
@@ -1404,7 +1411,7 @@ class FitMode(unittest.TestCase):
         than the ridge's, and it has converged."""
         self.mode(TE="median")
         om = OM.OwnModels(self.train, 2025)
-        m = om.model("TE", without_needs=True)
+        m = om.model("TE")
         data, xs = OM._train(om.rows, "TE", m["names"])
         mean = {**m, "beta": m["mean_beta"]}
         lad = [OM._ridge(m, x) for x in xs]
@@ -1477,10 +1484,24 @@ class FitMode(unittest.TestCase):
                 c = OM.OwnModels(rev, 2025, cache_dir=d)
                 self.assertNotEqual(c.model("TE")["beta"], ma["beta"])
                 self.assertEqual(len(fits), 2)
-                # another week's rows never read this week's fit
+                # a week added since the last full build: a fast build serves the latest earlier week's
+                # median fit for the same inputs, labelled, with a warning; a full build fits
                 later = [r for r in self.rows if r["season"] < 2025 or r["week"] < 10]
                 f = OM.OwnModels(later, 2025, cache_dir=d, fast=True)
+                ml = f.model("TE")
+                self.assertEqual((OM.fit_label(ml), ml["fit"], len(fits)), (OM.FIT_EARLIER, "median", 2))
+                self.assertEqual(ml["beta"], c.model("TE")["beta"])
+                self.assertTrue(f.warnings and "median fit of" in f.warnings[0])
+                # never a later week's fit (a replay), and never a fit made under other constants
+                early = [r for r in self.rows if r["season"] < 2025 or r["week"] < 8]
+                f = OM.OwnModels(early, 2025, cache_dir=d, fast=True)
                 self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
+                with mock.patch.object(OM, "LAD_EPS", 0.5):
+                    f = OM.OwnModels(self.train, 2025, cache_dir=d, fast=True)
+                    self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
+                with mock.patch.object(OM, "FIELDS_VERSION", OM.FIELDS_VERSION + 1):
+                    f = OM.OwnModels(later, 2025, cache_dir=d, fast=True)
+                    self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
                 # an unreadable cache file is a miss, never an error
                 for p in Path(d).glob("own_median_*.json"):
                     p.write_text("{broken")
@@ -1491,6 +1512,25 @@ class FitMode(unittest.TestCase):
             self.assertEqual(len(fits), n + 1)
         finally:
             OM.fit_median = real
+
+    def test_the_model_without_ranks_stays_on_the_mean_fit(self):
+        """A median position's model without its NEEDS inputs (no dated expert rank; next week's rows)
+        is the mean fit + shift: the no-ranks median fit gained nothing on all rows."""
+        self.mode(TE="median", QB="median")
+        om = OM.OwnModels(self.train, 2025)
+        self.assertEqual(om.model("TE")["fit"], "median")
+        plain = om.model("TE", without_needs=True)
+        self.assertEqual(OM.fit_label(plain), "mean_shift")
+        self.assertIn("calib", plain)
+        r = dict(next(r for r in self.test if r["pos"] == "TE"))
+        for n in OM.FEATURES["TE"]:
+            if n in OM.NEEDS:
+                r[n] = None
+        self.assertIs(om.model_for(r), plain)
+        self.assertTrue(OM.uses_median("TE", OM.FEATURES["TE"]))
+        self.assertFalse(OM.uses_median("TE", [n for n in OM.FEATURES["TE"] if n not in OM.NEEDS]))
+        self.assertTrue(OM.uses_median("QB", OM.FEATURES["QB"]))      # a position with no NEEDS inputs: one model
+        self.assertEqual(om.model("QB", without_needs=True)["fit"], "median")
 
     def test_stdlib_only(self):
         """The median fit runs without numpy (CI has none): the module never imports it."""
@@ -1504,10 +1544,12 @@ class FitMode(unittest.TestCase):
         self.mode(TE="median")
         D = C.Data(self.rows, None)
         cols = E.Cols(D)
-        train = (D.season < 2025) | (D.week < 9)
-        names = [n for n in OM.FEATURES["TE"] if n not in OM.NEEDS]
+        names = OM.FEATURES["TE"]
+        train = ((D.season < 2025) | (D.week < 9)) & cols.present([n for n in names if n in OM.NEEDS])
         got = E.fit_np(D, cols, train, "TE", 2025, names)
-        want = OM.OwnModels(self.train, 2025).model("TE", without_needs=True)
+        want = OM.OwnModels(self.train, 2025).model("TE")
+        # the model without the NEEDS inputs stays on the mean fit + shift in the walker too
+        self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, [n for n in names if n not in OM.NEEDS], plain=True))
         self.assertNotIn("calib", got)
         for a, b in zip(want["beta"], got["beta"]):
             self.assertAlmostEqual(a, float(b), places=6)

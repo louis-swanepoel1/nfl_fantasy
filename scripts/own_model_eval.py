@@ -151,7 +151,7 @@ def _edges(opts):
     return np.array((opts or {}).get("calib_edges") or OM.CALIB_EDGES, float)
 
 
-def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opts=None):
+def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opts=None, plain=False):
     """opts (experiments only; None = own_model.fit exactly): calib_edges [..], calib_tier (a 0/1
     column: offsets per projection bin and tier), calib_back (seasons of offset rows, default 1),
     calib_max (no offset at or above this projection), ridge_mult, calib_mode (own_model.CALIB_MODES;
@@ -175,7 +175,8 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
-    if calib and (opts.get("fit_mode") or OM.FIT_MODE.get(pos, "mean_shift")) == "median":
+    # plain: the model without the NEEDS inputs, which stays on the mean fit + shift (own_model.uses_median)
+    if calib and (opts.get("fit_mode") or (OM.FIT_MODE.get(pos, "mean_shift") if not plain else "mean_shift")) == "median":
         # own_model.fit_median vectorised: the shown number is the direct median fit, no shift on top.
         # calib=False asks for the mean (the range table, mean_pts), which is the ridge fit in every mode.
         for _ in range(OM.LAD_ITERS):
@@ -266,7 +267,7 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                 rest = test & np.isnan(out)
                 if need and rest.any():
                     m0 = fit_np(D, cols, train, pos, s, [n for n in names if n not in OM.NEEDS],
-                                (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                                (ridge or OM.RIDGE).get(pos, 1.0), calib, opts, plain=True)
                     if m0 is not None:
                         out[rest] = predict_np(D, cols, m0, rest, pos)
     return out
