@@ -222,7 +222,10 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Type scale:** 12/13/16/18/20px; line-height 1.5, 1.4 for secondary text.
 - **This week:** matchup odds, then **Your lineup**: Starters, Bench and IR as labelled bands.
   - Each row has a slot badge (a FLEX shows his position), the name and the big projection, with a floor–ceiling bar. Matchup, kickoff and injury are one tap away.
-  - **One number per row, and the rows add to the Starters total** (`rowPts` in `index.html`): what he scored once his game has kicked off; his slot's worth for a starter with an auto-sub still to play (his own number, his chance and a chip naming his sub sit under it; the sub's bench row says "Auto-sub for <starter>"); our projection for everyone else.
+  - **One number per row; the Starters total is expected points** (`rowPts`, `shownPts` in `index.html`). The total adds what each starter counts: what he scored once his game has kicked off; his slot's worth for a starter with an auto-sub still to play; our projection × his chance for everyone else. A row shows that same number, except a player in doubt.
+    - **A player in doubt shows his healthy number with the asterisk (owner, 3 Dec 2026: "Show healthy number with asterisk").** Value × chance ("3.7*" at 50%) is a score he almost never posts; his row shows `healthy_pts` ("7.4*"), and his bar, closed and opened, is his range in a game he plays (`range.plays`, median on that number; `rangeOf`). His chance stays in the opened row's one line. Same on Future lineups rows (`healthy`, `future.healthy_number`) and a waiver row's This week tile (`this_week_healthy`). Older boards without those fields keep the priced number and bar.
+    - **The total says so with one mark:** "105.8 pts*" when a starter is in doubt (`AST_SUM`: it counts each player in doubt at his chance to play, so it is less than the rows added up); Future lineups' "projected*" likewise. The lineup is still chosen on expected points and slot worth; no board number changed.
+    - A starter in doubt with an auto-sub: his healthy number, "slot 11.0" small under it (what the total counts) and a chip naming his sub; opened, "Slot counts 11.0 with auto-sub …". The sub's bench row says "Auto-sub for <starter>".
   - **The range bar is shaded by likelihood** (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"): darkest at the median, fading to the 1-in-10 floor and ceiling, each side at its own rate (a two-piece normal read from p10, p50, p90; `shadeMask` in `index.html`). The numbers stay one tap away.
   - **One fact, one place, in the fewest marks** (owner, 2 Dec 2026: "Conciseness. Better design. ... find all the places in the app it happens and fix it"). Nothing Sleeper already shows; symbols before sentences.
     - Weather: the chip shows an arrow turned to where the wind blows toward, then the speed ("↗ 8 mph", aria-label "wind 8 mph from the south-west"), when the adjustment carries `wind_dir_deg` (Open-Meteo `wind_direction_10m`, where it comes from; display only, never an input; nflverse's recorded wind has no direction).
@@ -274,7 +277,8 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a QB-changes line with the same man on both sides of the arrow, or one that is neither a change nor a check;
   - an Auto-subs / Late swap item over 2 sentences or 140 characters, or one that explains Sleeper;
   - the lineup comparison, the ranked adds or the trade search starting below the first screen;
-  - starter rows that don't add to the Starters total, or a covered starter's row without his slot's worth, his own number and his sub;
+  - starters' expected points (the board's numbers) that don't add to the Starters total, a total with or without its in-doubt mark wrongly, or a covered starter's row without his slot's worth and his sub;
+  - a player in doubt whose row isn't his healthy number, or whose bar's median isn't on it (lineup, Future lineups, the waiver This week tile);
   - the team picker flow (`teams.json` and two boards): the owner's board by default with no picker, `?team=`, Switch team, the remembered choice, the stale notice, a missing board's message and `?pick`.
 
 ## Build and deploy
