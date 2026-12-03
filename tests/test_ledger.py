@@ -190,7 +190,7 @@ class GradeLedger(unittest.TestCase):
                      frozen=True, left_roster=False, name=f"T{i}", slot="BN", suggested="bench")
                 for i, f in enumerate(("median", "median", "mean_shift", "mean_shift_fallback", None))]
         for i, r in enumerate(rows):
-            r["cluster"] = f"g{i}"
+            r.update(cluster=f"g{i}", sleeper_src="ledger")
         by = G.grade(rows)["by_model"]["TE"]
         self.assertEqual(by["own_model"]["n"], 5)
         self.assertEqual((by["own_model (median)"]["n"], by["own_model (mean_shift)"]["n"],
