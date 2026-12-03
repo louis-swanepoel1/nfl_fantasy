@@ -1134,6 +1134,39 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     return kept["values"], notes
 
 
+def _shows_healthy(p: dict) -> bool:
+    """The page's inDoubt: a row in doubt shows his healthy number (index.html shownPts)."""
+    c = p.get("p_play")
+    if c is not None:
+        return c > 0 and (c < 0.95 or bool((p.get("injury") or {}).get("status")))
+    return AV.category((p.get("injury") or {}).get("status")) in (AV.QUESTIONABLE, AV.DOUBTFUL)
+
+
+def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locked_teams: set, warnings: list) -> None:
+    """Display only (scripts/with_without.py): a player whose key teammate is in doubt gets his
+    this-week number if that teammate sits and if he plays (players[].with_without), in the unit his
+    row shows. Computed once per build on the shared Ctx; nothing else reads it."""
+    if inp.matrix is None or inp.injury_source != "sleeper" or not ctx.matrix_values:
+        return
+    import matrix as M
+    import with_without as WW
+    try:
+        raw = shared(ctx, ("with_without", wk), lambda: WW.compute(
+            lambda force, only: M.live(inp.matrix, inp.season, wk, inp.sleeper_players, only=only, force=force)[0],
+            ctx.cur, inp.sleeper_players, ctx.matrix_values, inp.matrix.id_map, wk, frozenset(locked_teams)))
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"With/without lines unavailable ({type(e).__name__}: {e})")
+        return
+    for p in players:
+        if p["id"] not in raw or p["team"] in locked_teams or p.get("bye") or "healthy_pts" not in p:
+            continue
+        healthy = _shows_healthy(p)
+        rows = WW.rows_for(raw[p["id"]], lambda v: v["healthy"] if healthy else v["value"],
+                           p["healthy_pts"] if healthy else p.get("exp_pts"))
+        if rows:
+            p["with_without"] = rows
+
+
 def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
@@ -1335,6 +1368,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             # recomputed: the pre-game report and Sleeper's pre-kickoff line; "now": that failed,
             # so today's statuses (a warning says so)
             p["pregame"] = {"source": "recomputed" if (pre or inp.injury_source != "sleeper") else "now"}
+    with_without_rows(ctx, inp, wk, players, locked_teams, warnings)
     # A QB our model has no value for while it values others ranks under them (_score): say so.
     for p in players:
         if (p["pos"] == "QB" and ctx.matrix_values and not p.get("matrix") and _available(p)
