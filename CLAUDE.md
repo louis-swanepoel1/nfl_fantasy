@@ -170,7 +170,11 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 Tests are rolling origin, 2021–26: each week is predicted only from data before it. Rows are compared row by row on identical rows, with paired SEs clustered by team-game. The no-change control must score exactly 0.
 - **2-SE path:** pooled gain over 2 SE and ≥ 0.5% of the error, a win or tie in 4 of 6 seasons, and not worse on 2026.
 - **Sound-and-not-harmful path** (owner, 27 Nov): a change that models something real and measured is adopted when pooled, 2026 and targeted-rows z are all ≥ −1. "If our data makes sense but doesn't approve our rating, it should still be included."
-- **Small wins count** (owner, 2 Dec 2026: "0.23% is something and getting something like that every other day accumulates over time to the best model possible"). A measured gain under 0.5% is not a reason to drop a change. Until the small-win bar is tested (`BACKLOG.md` §3), such a change is adopted on the sound path when it models something real, and is re-checked after 4 graded weeks like every adopted change.
+- **Small-win path** (owner, 2–3 Dec 2026: "0.23% is something and getting something like that every other day accumulates over time to the best model possible"; rule agreed 3 Dec; `reports/research_small_wins.md`, 873 tests in 167 ideas replayed season by season). A change is adopted with no size floor when its pooled gain is over 2 SE, it wins or ties 4 of 6 seasons and the latest season is not worse.
+  - **Book it honestly:** a small win realises about a fifth of its measured size (+0.05% a season against +0.33% measured; 43% end at zero or worse). Reports state the expected realised gain, not the measured one.
+  - **Keep or remove:** a change stays while its pooled z with the new data is 1 or more; one bad season does not remove it (that rule removed good changes on noise).
+  - **z 1.5–2 is a watch list:** not adopted, re-run at season end.
+  - **One variant per idea, named before the run;** every variant run is reported. Picking the best of several versions is where most false wins come from.
 - **Every evaluation also reports** (`scripts/own_views.py`):
   - **event subsets:** QB change, a teammate out, returners, a new team;
   - **a player-season view:** top and bottom 10% of residuals, and how fast we catch up.
