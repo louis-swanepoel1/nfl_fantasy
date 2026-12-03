@@ -53,6 +53,43 @@ const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_stat
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
 
+// Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
+// (.span > i, with its median tick b) is masked by a linear-gradient: strongest at the median's position
+// (within 1% of the track), never rising again on the way to either end, weaker at both ends than at the
+// median (so one flat colour fails), and still running from the floor (p10) to the ceiling (p90) of a range
+// the board holds, on the track's scale.
+const one = v => (+v).toFixed(1);
+const RANGES = new Set((board.players || []).filter(p => p.range).map(p => [p.range.p10, p.range.p50, p.range.p90].map(one).join("|")));
+function rangeBarFaults(bars) {
+  const out = [];
+  for (const b of bars) {
+    const m = b.label.match(/^Floor ([\d.]+), median ([\d.]+), ceiling ([\d.]+)/);
+    if (!m || b.tick === null) continue;   // a range without a median has nothing to peak at
+    const who = `range bar "${m[0]}"`, [F, M, C] = m.slice(1).map(Number);
+    if (!(C > 0 && C > F)) { out.push(`${who} is drawn for a range with no width`); continue; }
+    if (!RANGES.has(m.slice(1).join("|"))) out.push(`${who} isn't a range on the board`);
+    const stops = [...b.mask.matchAll(/rgba?\(([^)]+)\)\s+([\d.]+)%/g)].map(x => {
+      const c = x[1].split(/[,\s\/]+/).filter(Boolean).map(Number);
+      return { at: +x[2], a: c.length > 3 ? c[3] : 1 };
+    });
+    const peak = Math.max(...stops.map(s => s.a)), pk = stops.findIndex(s => s.a === peak);
+    if (!/linear-gradient/.test(b.mask) || stops.length < 3 || !(stops[0].a < peak) || !(stops[stops.length - 1].a < peak)) {
+      out.push(`${who} is one flat colour, not shaded by likelihood`); continue;
+    }
+    const at = b.left + b.width * stops[pk].at / 100;
+    if (Math.abs(at - b.tick) > 1) out.push(`${who} is strongest at ${at.toFixed(1)}% of the track, the median tick is at ${b.tick.toFixed(1)}%`);
+    if (stops.some((s, i) => i && (s.at < stops[i - 1].at || (i <= pk ? s.a < stops[i - 1].a : s.a > stops[i - 1].a)))) out.push(`${who}: the shading doesn't fade steadily from the median to each end`);
+    // Ends: the scale is the ceiling's place on the track (unless clipped at its end, or a 1%-wide stub).
+    const right = b.left + b.width;
+    if (C > 0 && right < 99.9 && b.width > 1.01) {
+      const s = right / C;
+      if (Math.abs(b.left - F * s) > 1.5) out.push(`${who} starts at ${b.left.toFixed(1)}% of the track, its floor is at ${(F * s).toFixed(1)}%`);
+      if (Math.abs(b.tick - M * s) > 1.5) out.push(`${who}: the tick is at ${b.tick.toFixed(1)}% of the track, its median at ${(M * s).toFixed(1)}%`);
+    }
+  }
+  return out;
+}
+
 // Schedule tags (board.sched; owner, 1 Dec 2026: "upcoming schedule makes me think Okonkwo can be dropped next
 // week instead of Strange"): wherever the page shows a later week's number, the opponent and its rank against
 // his position show beside it, e.g. "@DAL 22nd". What a tag must read is worked out here from the board, not
@@ -435,6 +472,53 @@ try {
           const p = PL[r.id];
           if (p && !played(p) && p.exp_pts != null && r.n !== f1(p.exp_pts)) fail.push(`${scheme}/week: bench row ${r.name} shows ${r.n}, not his own ${f1(p.exp_pts)}`);
         }
+        // Concise rows (owner, 2 Dec 2026: one fact, one place, in the fewest marks). The opponent sits beside the
+        // name ("@TEN", "vs TEN", "bye"); no position · matchup · kickoff line and no "Ours" line; the spread and
+        // total show once, in one tile ("▲5.5" over "O/U 47.5"), never again in a chip; a QB's own row doesn't rate
+        // his quarterback; a player in doubt has an asterisk on his number and, opened, one line with his chance.
+        const marks = await page.$$eval("#compare details.row", els => els.map(e => {
+          const s = e.querySelector(":scope > summary"), b = e.querySelector(":scope > .rowbody"), flat = x => (x ? x.textContent : "").replace(/\s+/g, " ").trim();
+          const opp = s.querySelector(".nm > .n + .opp");
+          return { id: e.dataset.pid, name: e.querySelector(".n").textContent, opp: opp ? flat(opp) : null, sum: flat(s), body: flat(b),
+            sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
+            posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
+            lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
+            chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length };
+        }));
+        const num = v => typeof v === "number" && isFinite(v);
+        const doubtful = p => {
+          if (!p || played(p) || !num(p.exp_pts)) return false;
+          const st = p.injury && p.injury.status;
+          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+        };
+        for (const r of marks) {
+          const p = PL[r.id];
+          if (!p) continue;
+          const said = (r.sum + " " + r.body).match(/if he (?:plays|does)|\d if active/i);   // "can still sit after warmups even if active" is a different note
+          if (said) fail.push(`${scheme}/week: ${r.name}'s row says "${said[0].toLowerCase()}"`);
+          if (/\bOurs\b|\bown model\b/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row has an "Ours" line`);
+          if (/NFL playoff odds/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row says "NFL playoff odds"`);
+          if (r.posLine) fail.push(`${scheme}/week: ${r.name}'s row, opened, still has the position · matchup · kickoff line`);
+          if (/% to play/.test(r.sum)) fail.push(`${scheme}/week: ${r.name}'s closed row spells out his chance instead of the asterisk`);
+          if (p.pos === "QB" && (r.qbline || /quality|\bQB:? [A-Z][\w.'-]+ \d\.\d\d×/.test(r.body))) fail.push(`${scheme}/week: QB ${r.name}'s own row rates his quarterback`);
+          const again = r.chips.find(c => /\btotal \d|favoured by|underdog by|O\/U|opponent allows|\bwind\b/i.test(c));
+          if (again) fail.push(`${scheme}/week: ${r.name}'s chip "${again}" repeats the spread or total from the tiles, or is a sentence`);
+          const hasLine = num(p.spread) || num(p.total);
+          if (r.lines !== (hasLine ? 1 : 0)) fail.push(`${scheme}/week: ${r.name}'s row shows the game line in ${r.lines} tiles, not ${hasLine ? 1 : 0}`);
+          if (r.tiles.some(t => /Spread/i.test(t))) fail.push(`${scheme}/week: ${r.name}'s row still has a "Spread / total" tile`);
+          if (num(p.spread) && p.spread !== 0 && !r.tiles.some(t => t.startsWith((p.spread > 0 ? "▲" : "▼") + Math.abs(p.spread))))
+            fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${p.spread > 0 ? "▲" : "▼"}${Math.abs(p.spread)} (${r.tiles.join(" | ")})`);
+          if (num(p.total) && !r.tiles.some(t => t.includes(`O/U ${p.total}`))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks O/U ${p.total}`);
+          if (p.opp || !played(p)) {
+            const want = p.opp ? (p.home ? "vs " : "@") + p.opp : r.sumChips.includes("Bye") ? null : "bye";
+            if (r.opp !== want) fail.push(`${scheme}/week: ${r.name}'s row shows "${r.opp ?? "nothing"}" beside his name, not "${want ?? "nothing"}"`);
+          }
+          const d = doubtful(p);
+          if (d && !r.ast) fail.push(`${scheme}/week: ${r.name} is in doubt but his number has no asterisk`);
+          if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
+          if (d && num(p.p_play) && !r.doubt.includes(`${Math.round(p.p_play * 100)}% to play`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, lacks his chance line ("${r.doubt}")`);
+          if (d && p.injury && p.injury.status && !r.doubt.includes(p.injury.status)) fail.push(`${scheme}/week: ${r.name}'s chance line lacks his listing (${p.injury.status})`);
+        }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
         // The one exception is a locked-in pair's own item on the Auto-subs card: his sub has kicked off, he
@@ -517,6 +601,12 @@ try {
           .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
         for (const [t, w, h] of tiny) fail.push(`${scheme}/Trades: control "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
         // Get a pick (owner, 29 Nov): any round can be chosen, each shows the teams holding it.
+        // Keepers table (owner, 2 Dec): one row a team once the board carries the keeper count.
+        const kl = ((board.keepers || {}).league || []);
+        if ((board.keepers || {}).mine && kl.length && kl.every(t => typeof t.count === "number")) {
+          const kn = await page.$$eval("#keepers table.kteams tr.kt", els => els.length);
+          if (kn !== kl.length) fail.push(`${scheme}/League: the keepers table has ${kn} rows for ${kl.length} teams`);
+        }
         const ph = (board.trades || {}).pick_hunt;
         const phRounds = Object.values((ph && ph.rounds) || {}).filter(r => r && (r.teams || []).length);
         if (phRounds.length) {
@@ -526,6 +616,12 @@ try {
               await page.selectOption("#ph-round", String(r.round));
               const n = await page.$$eval("#ph-body details.row", els => els.length);
               if (n !== r.teams.length) fail.push(`${scheme}/Trades: Get a pick round ${r.round} shows ${n} teams, not ${r.teams.length}`);
+              // Each holder says whether it needs the pick for its own keeper or can spare it (owner, 2 Dec).
+              if (r.teams.every(t => t.mark)) {
+                const marks = await page.$$eval("#ph-body details.row > summary", els => els.map(e => [...e.querySelectorAll(".ph-mark")].map(m => m.textContent)));
+                const bad = marks.filter(m => m.length !== 1 || !/^(Spare$|Needs it for \S)/.test(m[0])).length;
+                if (bad) fail.push(`${scheme}/Trades: Get a pick round ${r.round}: ${bad} holder row(s) without "needs it for <player>" or "spare"`);
+              }
             }
             if (ph.default != null) await page.selectOption("#ph-round", String(ph.default));
           }
@@ -639,6 +735,17 @@ try {
       if (view === "week" && await page.$("#qb-changes .item")) {
         const [hx, rx] = await page.$eval("#qb-changes", e => [e.querySelector(".ch h2"), e.querySelector(".item")].map(x => Math.round(x.getBoundingClientRect().left)));
         if (Math.abs(hx - rx) > 1) fail.push(`${scheme}/week: QB-changes rows start ${rx}px from the left, the card's header at ${hx}px`);
+      }
+      if (view === "week") {
+        const bars = await page.$$eval("#week .span", els => els.map(e => {
+          const i = e.querySelector("i"), b = e.querySelector("b");
+          if (!i) return null;
+          const cs = getComputedStyle(i), mk = [cs.maskImage, cs.webkitMaskImage].find(x => x && x !== "none") || "";
+          return { label: e.getAttribute("aria-label") || "", left: parseFloat(i.style.left), width: parseFloat(i.style.width), tick: b ? parseFloat(b.style.left) : null, mask: mk };
+        }).filter(Boolean));
+        for (const msg of rangeBarFaults(bars)) fail.push(`${scheme}/week: ${msg}`);
+        if (bars.some(b => b.tick !== null) && !/Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week/.test(await page.textContent("body")))
+          fail.push(`${scheme}/week: How this works doesn't say what the bar's shading means`);
       }
       // The decision starts on the first screen.
       await page.evaluate(() => window.scrollTo(0, 0));

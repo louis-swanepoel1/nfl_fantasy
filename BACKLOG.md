@@ -513,5 +513,13 @@ Owner: "Ettiene over brown for this week maybe? I feel the likelyhood/chance of 
 - [ ] Should the lineup ever prefer the higher floor? Only when the matchup odds say so: a favourite wants the floor, an underdog the ceiling. Test on the matchup simulation: choose the lineup that maximises the chance to win (and to beat the median), not the points; measure on graded weeks.
 - [ ] **New QB and running-back targets.** Not known to be tested for backs. The QB-change research covered receivers' roles and efficiency across QBs. Test, rolling origin: a back's target share and receiving points in a new starter's first 1–4 starts against his share under the old QB, by the new QB's experience (first career starts against a veteran), and whether `own_model` under-projects pass-catching backs there.
 
+### Left by the concise redesign, the keeper counts and the range bar (2 Dec 2026)
+- [ ] Build-side texts still say "if active" (the Auto-subs card "Smith 72% to play, 12.1 if active", close calls, the this-week suggestion): reword in `model.py`/`suggestions.py` to the asterisk convention. The hurt flag repeats the chance beside the new chance line.
+- [ ] No wind direction on the board (the chip shows "8 mph" with no arrow): carry direction from the weather source. K/DEF stream rows have no `home` field, so the page prints "vs" for away games.
+- [ ] The sweep outside This week was light: the bid-reasoning sentence on waiver rows ("This week +0.0 pts (+0.0% to win ...); later weeks +2.6 pts ...") should be marks; Coming weeks, Wrap review, Trades and League were not changed.
+- [ ] Owner to confirm: the asterisk rule (a listing, or under 95%); the team prefix kept before "Playoff odds"; matchup-card sentences folded under "How it's built"; the QB line keeps both the multiplier and the percentile although they can disagree (0.84× but 52nd percentile).
+- [ ] Range bar: no tails beyond p10/p90 and no "chance under X" figure until the board carries more percentiles (with plan row 9).
+- [ ] Keeper counts: the off-season offer is picks only and splits the surplus evenly although a third keeper is worth 0 to the seller; a holder whose keeper could move to an adjacent round still counts as needing the pick; the "no team can spare" case is held by tests only.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
