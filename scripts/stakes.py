@@ -223,25 +223,35 @@ def _poss(name: str) -> str:
     return name + ("'" if name.endswith("s") else "'s")
 
 
+def marks(st: dict) -> str:
+    """The stakes as marks, zero items left out: "Now +0.3 pts, win +1.2% · Later +2.6 pts, playoffs +0.6%,
+    title +0.4%" (owner, 2 Dec: one fact once, marks before sentences). A part with nothing in it reads "0"."""
+    def part(label, pts, odds):
+        items = [f"{name} {100 * v:+.1f}%" for name, v in odds if round(100 * v, 1) != 0]
+        head = f"{label} {pts:+.1f} pts" if round(pts, 1) != 0 else (label if items else f"{label} 0")
+        return head + (", " if round(pts, 1) != 0 and items else " " if items else "") + ", ".join(items)
+    now = part("Now", st["pts_now"], [("win", st["win_now"]), ("playoffs", st["playoff_now"]),
+                                      ("avoid last", st["last_now"])])
+    later = part("Later", st["pts_later"], [("playoffs", st["playoff_later"]), ("title", st["title_later"]),
+                                            ("avoid last", st["last_later"])])
+    return f"{now} · {later}"
+
+
 def text(st: dict, step: dict) -> str:
-    """One line for Your moves: the numbers, then the decision."""
-    add = (step.get("add") or {}).get("name") or "him"
+    """One line for Your moves: the marks, then the decision only where the verdict pill can't say it
+    (wait's run and the claim risk against its break-even)."""
     drop = (step.get("drop") or {}).get("name")
-    pct = lambda x: f"{100 * x:+.1f}%"  # noqa: E731
-    head = (f"This week {st['pts_now']:+.1f} pts ({pct(st['win_now'])} to win, {pct(st['playoff_now'])} playoffs, "
-            f"{pct(st['last_now'])} to avoid last); later weeks {st['pts_later']:+.1f} pts "
-            f"({pct(st['playoff_later'])} playoffs, {pct(st['title_later'])} title, {pct(st['last_later'])} to avoid last).")
+    head = marks(st)
     p = st.get("p_taken")
     if st.get("when") == "after_drop_plays":
-        return (head + f" Wait: claim {add} at the {st.get('run_sast')} run, after {_poss(drop)} game. The chance "
-                f"someone claims him first is about {round(100 * p)}%, under the {round(100 * st['breakeven_risk'])}% "
-                f"that would make claiming now better.")
+        return (head + f". Wait for the {st.get('run_sast')} run, after {_poss(drop)} game: "
+                f"{round(100 * p)}% he's taken first (break-even {round(100 * st['breakeven_risk'])}%).")
     if st.get("verdict") == "not worth it":
-        return head + " Not worth it: this week matters more than what he adds later."
+        return head + ". This week matters more."
     if p is not None and st.get("breakeven_risk") is not None:
-        return (head + f" Claim now: the chance someone takes him before {_poss(drop)} game is about "
-                f"{round(100 * p)}%, above the {round(100 * st['breakeven_risk'])}% break-even.")
-    return head + " Worth it now."
+        return (head + f". {round(100 * p)}% he's taken before {_poss(drop)} game "
+                f"(break-even {round(100 * st['breakeven_risk'])}%).")
+    return head + "."
 
 
 MIN_HELP = 0.005   # a move for this week must add 0.5 points of win (or beat-the-median) chance
