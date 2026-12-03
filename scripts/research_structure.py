@@ -1,7 +1,7 @@
 """Is the skeleton right? Probes of other model families against the champion (offline; numpy).
 Writes reports/research_model_structure.json (the report is reports/research_model_structure.md).
 
-    python scripts/research_structure.py [--only lad tweedie gam two_part eb gbm stack diag]
+    python scripts/research_structure.py [--only control diag lad hurdle corr tweedie gam two_part eb gbm stack]
 
 Research only: nothing here is read at runtime. Rows are the rebuilt rows of the last full check
 (.cache/full_checks_rows.json.gz; scripts/research_full_checks.py), the champion is own_model.FEATURES
@@ -30,6 +30,11 @@ setting was tuned on the results):
   gbm            least-absolute-deviation boosted trees (depth 2, 40 trees, rate 0.15, leaves of 200+
                  rows; QB 60+) on the champion's training residuals, refitted every 4 weeks, added to
                  the champion
+  lad_5it        lad stopped after 5 reweighting passes (what a stdlib fit in CI could afford)
+  hurdle         zero-inflated two-part: chance of a result above 0 (ridge logistic) x points when above 0
+                 (ridge), then the median shift (RB, WR, TE)
+  stack_lad_gbm  final model over three: champion, lad_cal and gbm, weights on a 0.1 grid summing to 1,
+                 chosen each week on all earlier walk-forward predictions
   stack_<alt>    final model: champion and one alternative blended, the weight (0, 0.1 .. 1) chosen each
                  week on all earlier walk-forward predictions (0 until 300 rows)
   avg_all        champion and every alternative core averaged with equal weights (no fitted weights)
@@ -112,6 +117,27 @@ def core_lad(X, y, w, ctx, iters=30, eps=0.25):
         a = w / np.maximum(np.abs(y - Z @ beta), eps)
         beta = _ridge_beta(Z, y, a, lam * a.sum() / w.sum())
     return lambda Xn: np.maximum(_design(Xn, mu, sd) @ beta, 0.0)
+
+
+def core_lad5(X, y, w, ctx):
+    return core_lad(X, y, w, ctx, iters=5)
+
+
+def core_hurdle(X, y, w, ctx, iters=12):
+    mu, sd = _std(X, w)
+    Z = _design(X, mu, sd)
+    lam = OM.RIDGE.get(ctx["pos"], 1.0) * w.sum() / len(y)
+    hit = (y > 0).astype(float)
+    beta = np.zeros(Z.shape[1])
+    beta[0] = np.log(np.average(hit, weights=w) / (1 - np.average(hit, weights=w)))
+    for _ in range(iters):
+        eta = np.clip(Z @ beta, -8, 8)
+        p = 1 / (1 + np.exp(-eta))
+        W = np.maximum(w * p * (1 - p), 1e-12)
+        beta = _ridge_beta(Z, eta + (hit - p) / np.maximum(p * (1 - p), 1e-6), W, lam * W.sum() / w.sum())
+    k = y > 0
+    f = core_ridge(X[k], y[k], w[k], ctx)
+    return lambda Xn: f(Xn) / (1 + np.exp(-np.clip(_design(Xn, mu, sd) @ beta, -8, 8)))
 
 
 def core_tweedie(power):
@@ -458,6 +484,46 @@ def stack(lab, alt):
     return out, path
 
 
+def stack3(lab, a1, a2):
+    D, base = lab.D, lab.base
+    out = base.copy()
+    grid = [(i / 10, j / 10) for i in range(11) for j in range(11 - i)]
+    path = {}
+    for pos in MAIN:
+        ii = np.where(D.graded & (D.pos == pos) & ~np.isnan(base) & ~np.isnan(a1) & ~np.isnan(a2) & np.isin(D.season, E.TARGETS))[0]
+        ii = ii[np.lexsort((D.week[ii], D.season[ii]))]
+        blend = np.column_stack([(1 - a - b) * base[ii] + a * a1[ii] + b * a2[ii] for a, b in grid])
+        cum = np.vstack([np.zeros(len(grid)), np.cumsum(np.abs(D.actual[ii][:, None] - blend), 0)])
+        sw = D.season[ii] * 100 + D.week[ii]
+        ws = []
+        for v in np.unique(sw):
+            first = int(np.searchsorted(sw, v))
+            g = int(np.argmin(cum[first])) if first >= STACK_MIN else 0
+            out[ii[sw == v]] = blend[sw == v, g]
+            ws.append(grid[g])
+        path[pos] = {"mean_weights": [round(float(x), 3) for x in np.mean(ws, 0)], "last_weights": list(ws[-1])}
+    return out, path
+
+
+def teammate_corr(lab):
+    """Correlation of the champion's misses between two players in the same team-game (2021-26, graded rows)."""
+    D, base = lab.D, lab.base
+    m = D.graded & np.isin(D.season, E.TARGETS) & ~np.isnan(base)
+    g = defaultdict(list)
+    for i in np.where(m)[0]:
+        r = D.rows[i]
+        g[(r["season"], r["week"], r["team"])].append((r["pos"], float(D.actual[i] - base[i])))
+    sd = {p: float(np.std((D.actual - base)[m & (D.pos == p)])) for p in ALL}
+    mu = {p: float(np.mean((D.actual - base)[m & (D.pos == p)])) for p in ALL}
+    acc = defaultdict(list)
+    for v in g.values():
+        for a in range(len(v)):
+            for b in range(a + 1, len(v)):
+                k = "-".join(sorted((v[a][0], v[b][0])))
+                acc[k].append((v[a][1] - mu[v[a][0]]) / sd[v[a][0]] * (v[b][1] - mu[v[b][0]]) / sd[v[b][0]])
+    return {k: {"pairs": len(x), "corr": round(float(np.mean(x)), 3)} for k, x in sorted(acc.items()) if len(x) >= 300}
+
+
 def diagnostics(lab, keys):
     D, base = lab.D, lab.base
     out = {}
@@ -536,6 +602,15 @@ def main():
     if want("lad"):
         keep("lad", lab.full(lab.walk(core_lad, ALL, calib=False), ALL), ALL)
         keep("lad_cal", lab.full(lab.walk(core_lad, ALL), ALL), ALL)
+        keep("lad_5it", lab.full(lab.walk(core_lad5, ALL, calib=False), ALL), ALL)
+    if want("hurdle"):
+        keep("hurdle", lab.full(lab.walk(core_hurdle, SKILL), SKILL), SKILL)
+    if want("corr"):
+        res["teammate_corr"] = teammate_corr(lab)
+        t = time.time()
+        m = OM.fit(lab.rows, "WR", P.CURRENT)
+        res["stdlib_fit_seconds_WR"] = round(time.time() - t, 1)
+        log(json.dumps(res["teammate_corr"]), "stdlib WR fit s:", res["stdlib_fit_seconds_WR"], len(m.get("names", [])))
     if want("tweedie"):
         keep("tweedie15", lab.full(lab.walk(core_tweedie(1.5), MAIN), MAIN), MAIN)
         keep("poisson", lab.full(lab.walk(core_tweedie(1.0), MAIN), MAIN), MAIN)
@@ -556,6 +631,9 @@ def main():
         for n in alts:
             pred, path = stack(lab, preds[n])
             keep(f"stack_{n}", pred, MAIN, {"weights": path})
+        if "lad_cal" in preds and "gbm" in preds:
+            pred, path = stack3(lab, preds["lad_cal"], preds["gbm"])
+            keep("stack_lad_gbm", pred, MAIN, {"weights": path})
         if alts:
             keep("avg_all", np.mean([base] + [preds[n] for n in alts], 0), MAIN, {"members": ["champion"] + alts})
     log(f"wrote {OUT} ({time.time() - t0:.0f}s)")
