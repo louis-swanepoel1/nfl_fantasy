@@ -54,7 +54,6 @@ PARAMS_PATH = ROOT / "data" / "returns_params.json"
 
 HORIZON = 8              # team games ahead the return curve covers (j = 0..HORIZON)
 SHRINK = 80.0            # pseudo-rows pulling a cell toward its parent (chosen on 2025)
-LIVE_IR = {"IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"}
 NOT_INJURY = ("not injury related", "coach", "personal", "resting", "rest")
 # Pre-injury role that makes a player the "first choice", and the jump in a
 # fill-in's share that counts as an inflated role. Opportunity = carry share
@@ -100,6 +99,8 @@ def is_injury(text: str | None) -> bool:
 # - Questionable is NOT an absence: 69% played that week and 88% by the next game (1,630 rows),
 #   and this week's chance of playing (features.PlayProbability) already prices him.
 RULED_OUT = ("Out", "Doubtful")
+# Status-table categories that are an injury listing (absence evidence).
+INJURY_CATEGORIES = (AV.QUESTIONABLE, AV.DOUBTFUL, AV.OUT, AV.LONG_TERM)
 
 # Hurt in the game just played (Dec 2026, reports/returns.md, "Hurt in the game just played"). A
 # live board between a player's game and the coming week's final injury report: he played his
@@ -253,12 +254,15 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     if last["team"] != team:
         return None
     listings = [(g["week"], rep.get(gsis, name, team, g["week"], before)) for g in missed + [last]]
-    live_status = (live or {}).get("status")
+    live_status = AV.norm((live or {}).get("status"))      # "OUT" -> "Out", as below
     live_body = (live or {}).get("body")
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
+    # Only an injury listing is evidence: a status the table files as injury-related. Not with the
+    # team (Inactive, Practice Squad, DNR, NA) or a string the table doesn't know ("Personal") is
+    # a healthy scratch or a non-injury absence, which is not an absence (CLAUDE.md).
     evidence = (any(lst and is_injury(lst[1]) for _, lst in listings) or bool(last.get("left_injured"))
-                or live_status in LIVE_IR | {"Out", "Doubtful", "Questionable"})
+                or (AV.known(live_status) and AV.category(live_status) in INJURY_CATEGORIES))
     if not evidence:
         return None
     served = 0
@@ -268,7 +272,7 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     status = "IR" if latest is None else (latest[0] or "None")
     if status not in ("Out", "Doubtful", "Questionable", "IR"):
         status = "None"
-    confirmed = live_status in LIVE_IR
+    confirmed = AV.is_long_term(live_status)
     if confirmed:
         status = "IR"
     elif live_status in ("Out", "Doubtful", "Questionable") and status != "IR":
@@ -311,7 +315,7 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     now = rep.final(gsis, name, team, before)
     if now and not is_injury(now[1]):
         now = None
-    live_status, live_body = (live or {}).get("status"), (live or {}).get("body")
+    live_status, live_body = AV.norm((live or {}).get("status")), (live or {}).get("body")
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
     listed = now[0] if now else None
@@ -321,7 +325,7 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     # keeps his status's curve (Out|0 by position and body part).
     lt = AV.ruled_long_term(*((live_status, live_body, (live or {}).get("notes")) if live_status else ()),
                             *((now[0], now[1]) if now else ()))
-    confirmed = live_status in LIVE_IR or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
+    confirmed = AV.is_long_term(live_status) or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
     prev = rep.get(gsis, name, team, last["week"], before)   # hurt in a game he had been listed for
     body = (now[1] if now else None) or (live_body if live_status else None) or (
         prev[1] if prev and is_injury(prev[1]) else None)

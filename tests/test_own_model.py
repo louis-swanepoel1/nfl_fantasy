@@ -1513,6 +1513,33 @@ class FitMode(unittest.TestCase):
         finally:
             OM.fit_median = real
 
+    def test_one_warning_line_per_reason(self):
+        """Positions falling back for one reason share one line, named in POSITIONS order (a fast
+        build without a cached fit showed one near-identical line per position)."""
+        self.mode(RB="median", WR="median", TE="median")
+        f = OM.OwnModels(self.train, 2025, fast=True)
+        for pos in ("TE", "WR", "RB"):
+            self.assertEqual(OM.fit_label(f.model(pos)), OM.FIT_FALLBACK)
+        self.assertEqual(f.warnings, ["RB, WR and TE use the mean fit + median shift on this build "
+                                      "(no cached median fit on a fast build)."])
+        two = OM.OwnModels(self.train, 2025, fast=True)
+        two.model("WR"), two.model("RB")
+        self.assertEqual(len(two.warnings), 1)
+        self.assertTrue(two.warnings[0].startswith("RB and WR use the mean fit"))
+        one = OM.OwnModels(self.train, 2025, fast=True)
+        one.model("TE")
+        self.assertTrue(one.warnings[0].startswith("TE uses the mean fit"))
+        # the earlier-fit case: one line per number of weeks, each reason once
+        f._fit_notes.update(DEF=("earlier", 11), WR=("earlier", 11), K=("earlier", 10))
+        w = f.warnings
+        self.assertEqual(len(w), 3)
+        self.assertIn("RB and TE use the mean fit + median shift", w[0])
+        self.assertTrue(w[1].startswith("WR and DEF use the median fit of 11 weeks (this build has"))
+        self.assertTrue(w[2].startswith("K uses the median fit of 10 weeks"))
+        f._fit_notes.update({p: ("fallback", "the median fit could not be solved") for p in OM.POSITIONS})
+        self.assertEqual(len(f.warnings), 1)
+        self.assertLessEqual(max(len(x) for x in f.warnings), 140)
+
     def test_the_model_without_ranks_stays_on_the_mean_fit(self):
         """A median position's model without its NEEDS inputs (no dated expert rank; next week's rows)
         is the mean fit + shift: the no-ranks median fit gained nothing on all rows."""

@@ -329,6 +329,16 @@ class TwoPlayersOneSurname(unittest.TestCase):
         self.assertEqual(F.shorts(["Malik Washington", "Darnell Washington", "Tee Higgins"]),
                          ["Malik Washington", "Darnell Washington", "Higgins"])
         self.assertEqual(F.shorts(["Marvin Harrison Jr.", "Tee Higgins"]), ["Harrison", "Higgins"])
+
+    def test_the_shared_last_name_rule(self):
+        """Future lineups reads suggestions.last_name: never "Brown" for St. Brown or "Noy" for Van Noy."""
+        for name, want in (("Amon-Ra St. Brown", "St. Brown"), ("Kyle Van Noy", "Van Noy"),
+                           ("Travis Etienne Jr.", "Etienne"), ("Van Jefferson", "Jefferson"), (None, "")):
+            self.assertEqual(F.short(name), want, name)
+        self.assertEqual(F.shorts(["Amon-Ra St. Brown", "Kyle Van Noy", "Travis Etienne Jr."]),
+                         ["St. Brown", "Van Noy", "Etienne"])
+        self.assertEqual(F.shorts(["Malik Washington", "Darnell Washington"]),
+                         ["Malik Washington", "Darnell Washington"])
         bench = [{"id": "a", "name": "Malik Washington", "pos": "WR", "out": "out"},
                  {"id": "b", "name": "Darnell Washington", "pos": "TE", "out": "IR"}]
         lineup = [{"slot": "FLEX", "id": None, "name": None, "pos": None, "proj": 0.0}]

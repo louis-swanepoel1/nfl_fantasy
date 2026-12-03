@@ -50,6 +50,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import keepers as KP
+import lineup as LU
+import status as AV
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = ROOT / "reports" / "trades.json"
@@ -58,9 +60,6 @@ PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5
 LAST_WEEK = 17
 TRADE_POS = ("QB", "RB", "WR", "TE")          # K/DEF are streamed, not traded
-SLOT_ELIGIBLE = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"},
-                 "FLEX": {"RB", "WR", "TE"}, "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"},
-                 "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
 TOL_MIN = 3.0          # the other side may lose at most this many points ...
 TOL_PCT = 0.05         # ... or this share of what they give, whichever is larger
 CHART_MIN = 5.0        # ... and on the neutral chart at most this many points ...
@@ -130,25 +129,12 @@ def week_weight(w: int) -> float:
     return PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0
 
 
-def lineup_points(cands: list[tuple[str, float]], slots: list[str], repl: dict) -> float:
+def lineup_points(cands: list[tuple[str, float]], slots: list[str], repl: dict, floors=None) -> float:
     """Best lineup's points from (pos, points) candidates; any slot can take a
-    waiver pickup at replacement level instead. Fixed slots first."""
-    pool = sorted((c for c in cands if c[1] is not None and c[1] > 0), key=lambda c: -c[1])
-    used = [False] * len(pool)
-    total = 0.0
-    for s in sorted(slots, key=lambda s: len(SLOT_ELIGIBLE.get(s, ()))):
-        ok = SLOT_ELIGIBLE.get(s)
-        if not ok:
-            continue
-        r = max((repl.get(p, 0.0) for p in ok), default=0.0)
-        for i, (pos, pts) in enumerate(pool):
-            if not used[i] and pos in ok:
-                if pts >= r:
-                    used[i] = True
-                    r = pts
-                break
-        total += r
-    return total
+    waiver pickup at replacement level instead (lineup.py: the league's one lineup rule).
+    floors: LU.slot_floors(slots, repl), when the caller keeps it."""
+    good = [c for c in cands if c[1] is not None and c[1] > 0]
+    return LU.best_total(slots, [c[0] for c in good], [c[1] for c in good], repl, floors)
 
 
 class League:
@@ -177,6 +163,7 @@ class League:
         self.cur = u["week"]
         self.slots = u["slots"]
         self.repl = u["repl"]
+        self.floors = LU.slot_floors(self.slots, self.repl)
         self.delta = u["delta"]
         self.c = {int(k): v for k, v in u["c"].items()}
         self.pv = {int(k): v for k, v in u["pick_value"].items()}
@@ -195,7 +182,7 @@ class League:
             ros = current if (w == self.cur and current is not None) else roster
             cands = [(self.P[p]["pos"], (self.P[p]["weekly"].get(w) if isinstance(self.P[p]["weekly"], dict) else None))
                      for p in ros if p in self.P and self.P[p]["pos"] in TRADE_POS]
-            total += week_weight(w) * lineup_points(cands, self.slots, self.repl)
+            total += week_weight(w) * lineup_points(cands, self.slots, self.repl, self.floors)
         self._lu[key] = total
         return total
 
@@ -643,9 +630,6 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     mv = getattr(ctx, "matrix_values", None) or {}
     nv = getattr(ctx, "next_values", None) or {}
     weeks = list(range(wk, LAST_WEEK + 1))
-    ir_ok_status = {"IR"} | {s for s, k in (("Out", "reserve_allow_out"), ("Doubtful", "reserve_allow_doubtful"),
-                                             ("COV", "reserve_allow_cov"), ("Sus", "reserve_allow_sus"),
-                                             ("NA", "reserve_allow_na"), ("DNR", "reserve_allow_dnr")) if st.get(k)}
     import waivers
     # League-wide: a player's weeks don't depend on whose board this is, so the 12-team build
     # (league_boards.py, one shared Ctx) computes the return timelines and each player once.
@@ -702,7 +686,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
                 "name": MD.player_name(pid, sp), "pos": pos, "team": team, "weekly": weekly,
                 "delivered": pid in delivered,
                 "locked": bool(g and g["kickoff"] <= clears),
-                "status": sp.get("injury_status"), "ir_ok": sp.get("injury_status") in ir_ok_status,
+                "status": sp.get("injury_status"), "ir_ok": AV.ir_slot_ok(sp.get("injury_status"), st),
                 "keep_round": stt["round"], "keepable": stt["keepable"], "keep_why": stt["why"],
                 "par": kv.get("par") or 0.0, "proj_next": kv.get("proj_pts"),
                 "age": kv.get("age"), "ppg": kv.get("ppg"),
@@ -713,7 +697,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     recent_cut = wk - 3
     for pid, sp in sps.items():
         pos = sp.get("position")
-        if pos not in fa or pid in owned or not sp.get("team") or sp.get("injury_status") in waivers.LONG_OUT:
+        if pos not in fa or pid in owned or not sp.get("team") or AV.expected_out(sp.get("injury_status")):
             continue
         if pos == "QB":
             # A free-agent QB's rest of season, as a rostered QB's (it was this week's mean, flat).
@@ -737,8 +721,8 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
     delta, delta_source = calibrated_delta(load_report(), sims)
     # FAAB: what a dollar has bought on this week's waiver targets.
     fpd = faab_value(board.get("waivers"), weeks)
-    slots = [s for s in inp.league["roster_positions"] if s not in ("BN", "IR", "K", "DEF", "TAXI")]
-    active_max = len([s for s in inp.league["roster_positions"] if s not in ("IR", "TAXI")])
+    slots = LU.starting_slots(inp.league["roster_positions"], skip=("K", "DEF"))
+    active_max = len(LU.starting_slots(inp.league["roster_positions"])) + inp.league["roster_positions"].count("BN")
     lo = board.get("league_odds") or {}
     odds = {t["roster_id"]: t for t in lo.get("teams", [])}
     out_rosters = {}
@@ -837,7 +821,7 @@ def contention(inp, ctx, league_odds: dict | None, n: int = SIM_N, seed: int = 1
         results, remaining = LS.schedule_from_matchups(inp.matchups_by_week, inp.week, start - 1)
         if not params.get("marginals") or not remaining or not teams:
             raise ValueError("no simulation inputs")
-        slots = [s for s in inp.league.get("roster_positions") or [] if s not in ("BN", "IR", "TAXI")]
+        slots = LU.starting_slots(inp.league.get("roster_positions"))
         d = ctx.cur
         tl = {t for (t, w) in d.games}
         byes = {t: {w for w in range(1, 19) if (t, w) not in d.games} for t in tl}

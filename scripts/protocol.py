@@ -29,10 +29,20 @@ Adoption (`adopt`): any change to what the board uses (a factor, a design, a
 
 The owner's rule: a design that is only Sleeper's number (raw_sleeper,
 sleeper) is scored as the benchmark but never chosen (SLEEPER_ONLY).
+
+Pre-registration (`Registry`, `registry_table`): "one variant per idea, named before the run,
+every variant reported". A run registers each variant (idea, variant, spec, time, git commit) in
+a JSON-lines file under reports/registry/ before any result exists, then records results against
+it. One primary variant per idea; others are diagnostics, reported and never adopted. verdict()
+given a registry_entry refuses anything but the idea's primary registered before its result.
 """
 from __future__ import annotations
 
+import datetime
+import json
 import math
+import subprocess
+from pathlib import Path
 
 FIRST_SEASON = 2020
 FIRST_SCORED = 2021
@@ -136,6 +146,9 @@ def wins_or_ties(d: dict | None) -> bool:
     return z is not None and z >= -TIE_SE
 
 
+_ABSENT = object()   # verdict() called without a registry entry: the rule unchanged
+
+
 def _conditions(per_season: dict, current: int, seasons, pooling: str | None) -> dict:
     """The measured conditions every path reads: pooled gain, seasons won or tied, the latest season."""
     have = {s: per_season.get(s) for s in seasons if per_season.get(s) and per_season[s].get("n")}
@@ -160,7 +173,7 @@ def _conditions(per_season: dict, current: int, seasons, pooling: str | None) ->
 
 
 def verdict(per_season: dict, subset: dict | None = None, sound: str | None = None, current: int = CURRENT,
-            seasons=ADOPT_SEASONS, pooling: str | None = None) -> dict:
+            seasons=ADOPT_SEASONS, pooling: str | None = None, registry_entry=_ABSENT) -> dict:
     """THE adoption rule (CLAUDE.md "How a change is adopted"): the one implementation. adopt(),
     own_model.adopt_verdict and the challengers loop all call it.
     per_season: {season: paired comparison of A and the change B on identical rows, gain + = B better}.
@@ -173,7 +186,11 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
       "sound"      a stated reason, and pooled, latest-season and targeted-rows z all >= SOUND_Z.
     Returns {"adopt", "path", "two_se" (why the strict path failed), "small_win" (why the small-win
     path failed), "reasons" (why the sound path failed), "watch", "expected_realised",
-    "realised_factor", "pooled", "wins_or_ties", "seasons", "subset", "sound"}."""
+    "realised_factor", "pooled", "wins_or_ties", "seasons", "subset", "sound"}.
+    registry_entry: optional, Registry.entry(idea, variant) (None there, an unregistered variant,
+    refuses). Given, the change adopts only when it is
+    the idea's pre-registered primary variant, registered before its result (else adopt False, path
+    None, "registry" says why). Absent: the rule above unchanged, "registry" None."""
     c = _conditions(per_season, current, seasons, pooling)
     p = c["pooled"]
     small = [r for r in [c["z_fail"]] if r] + c["season_fails"]
@@ -206,6 +223,11 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
         out["reasons"] = reasons
         if not reasons:
             out.update(adopt=True, path=PATH_SOUND)
+    out["registry"] = None
+    if registry_entry is not _ABSENT:
+        why = registry_refusal(registry_entry)
+        if why:
+            out.update(adopt=False, path=None, registry=why)
     # Watch list: the seasons conditions hold and the pooled gain is WATCH_Z to SE_BAR SE. Never an adoption.
     out["watch"] = bool(not out["adopt"] and not c["season_fails"] and p["z"] is not None
                         and WATCH_Z <= p["z"] <= SE_BAR)
@@ -213,6 +235,117 @@ def verdict(per_season: dict, subset: dict | None = None, sound: str | None = No
     out["realised_factor"] = f
     out["expected_realised"] = None if p["pct"] is None else round(p["pct"] * f, 5)
     return out
+
+
+NOT_PRIMARY = "not the pre-registered primary variant"
+REGISTRY_DIR = Path(__file__).resolve().parent.parent / "reports" / "registry"
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="microseconds")
+
+
+def _commit() -> str | None:
+    try:
+        r = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10,
+                           cwd=Path(__file__).resolve().parent)
+        return r.stdout.strip() or None if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def registry_refusal(entry) -> str | None:
+    """Why a registry entry may not be adopted (None: it may). Adoptable only when it is the idea's
+    primary, has a registration time, and that time is not after its result's."""
+    if not isinstance(entry, dict) or not entry.get("registered_at"):
+        return f"{NOT_PRIMARY} (no registration)"
+    if entry.get("primary") is not True:
+        return f"{NOT_PRIMARY} (diagnostic variant)"
+    if entry.get("result_at") and entry["result_at"] < entry["registered_at"]:
+        return f"{NOT_PRIMARY} (registered after its result)"
+    return None
+
+
+class Registry:
+    """Pre-registration for one research run: a JSON-lines file (one per run, path from the caller,
+    normally under REGISTRY_DIR). register() before running, record() after; both append a line.
+    Rules: exactly one primary per idea (a second raises), a variant is registered once, a result
+    for an unregistered variant raises. Diagnostic variants (primary=False) must be registered too
+    and are never adoptable (registry_refusal)."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self._reg: dict[tuple[str, str], dict] = {}
+        self._res: dict[tuple[str, str], dict] = {}
+        if self.path.exists():                       # a resumed run keeps its registrations
+            for line in self.path.read_text().splitlines():
+                if line.strip():
+                    e = json.loads(line)
+                    (self._reg if e.get("kind") == "register" else self._res)[(e["idea"], e["variant"])] = e
+
+    def _append(self, e: dict):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a") as f:
+            f.write(json.dumps(e, default=str, sort_keys=True) + "\n")
+
+    def primary(self, idea: str) -> str | None:
+        return next((v for (i, v), e in self._reg.items() if i == idea and e["primary"]), None)
+
+    def register(self, idea: str, variant: str, spec: str, primary: bool = True) -> dict:
+        idea, variant = str(idea), str(variant)
+        if (idea, variant) in self._reg:
+            raise ValueError(f"{idea!r} / {variant!r} is already registered")
+        if primary and self.primary(idea) is not None:
+            raise ValueError(f"idea {idea!r} already has a primary variant ({self.primary(idea)!r}); "
+                             f"register {variant!r} with primary=False (a diagnostic, never adopted)")
+        e = {"kind": "register", "idea": idea, "variant": variant, "spec": str(spec), "primary": bool(primary),
+             "at": _now(), "commit": _commit()}
+        self._append(e)
+        self._reg[(idea, variant)] = e
+        return e
+
+    def record(self, idea: str, variant: str, result) -> dict:
+        key = (str(idea), str(variant))
+        if key not in self._reg:
+            raise KeyError(f"{key[0]!r} / {key[1]!r} was not registered before its result")
+        e = {"kind": "result", "idea": key[0], "variant": key[1], "primary": self._reg[key]["primary"],
+             "registered_at": self._reg[key]["at"], "at": _now(), "result": result}
+        self._append(e)
+        self._res[key] = e
+        return e
+
+    def entry(self, idea: str, variant: str) -> dict | None:
+        """The registration with its result: what verdict(registry_entry=...) reads."""
+        r = self._reg.get((str(idea), str(variant)))
+        if r is None:
+            return None
+        res = self._res.get((str(idea), str(variant)))
+        return {"idea": r["idea"], "variant": r["variant"], "spec": r["spec"], "primary": r["primary"],
+                "registered_at": r["at"], "commit": r.get("commit"),
+                "result": None if res is None else res["result"], "result_at": None if res is None else res["at"]}
+
+    def entries(self) -> list[dict]:
+        return [self.entry(i, v) for (i, v) in self._reg]
+
+
+def _result_cell(res) -> str:
+    if res is None:
+        return "not run"
+    if isinstance(res, dict) and "summary" in res:
+        res = res["summary"]
+    txt = res if isinstance(res, str) else json.dumps(res, default=str, separators=(",", ":"))
+    return txt.replace("|", "/").replace("\n", " ")
+
+
+def registry_table(path) -> str:
+    """Every registered variant of a run, in registration order, with its result or "not run"."""
+    rows = Registry(path).entries()
+    out = ["| Idea | Variant | Role | Spec | Registered | Result |", "|---|---|---|---|---|---|"]
+    for e in rows:
+        out.append("| " + " | ".join(str(x).replace("|", "/") for x in (
+            e["idea"], e["variant"], "primary" if e["primary"] else "diagnostic", e["spec"],
+            e["registered_at"][:19], _result_cell(e["result"]))) + " |")
+    return "\n".join(out)
 
 
 def adopt(per_season: dict, current: int = CURRENT, seasons=ADOPT_SEASONS, pooling: str | None = None) -> dict:

@@ -39,18 +39,19 @@ CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 
 
 def short(name: str | None) -> str:
-    parts = [w for w in str(name or "").split() if w.rstrip(".") not in ("Jr", "Sr", "II", "III", "IV", "V")]
-    return parts[-1] if parts else str(name or "")
+    """A player's last name: the shared rule (suggestions.last_name), so "Amon-Ra St. Brown" is
+    "St. Brown" here as on every other line."""
+    from suggestions import last_name
+    return last_name(name) if name else ""
 
 
 def shorts(names: list[str | None]) -> list[str]:
     """Each name short (surname), unless two in the list share it: those keep their full names
-    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons)."""
-    pairs = [(short(n), str(n or "")) for n in names]
-    count = {}
-    for n, _ in pairs:
-        count[n] = count.get(n, 0) + 1
-    return [n if count[n] == 1 else full for n, full in pairs]
+    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons).
+    The shared rule: suggestions.short_names."""
+    from suggestions import short_names
+    nm = short_names(names)
+    return [nm(n) if n else short(n) for n in names]
 
 
 def _and(xs: list[str]) -> str:

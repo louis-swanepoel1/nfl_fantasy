@@ -610,6 +610,11 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - Noise ceiling: for steady-role players we already match a forecaster who knew the season level; knowing the game's real workload would cut the error 25–32%. The gap is role information.
 - **Queue:** full check of the WR player effect (seen in two rounds, three forms, +0.13% to +0.28%, six seasons each); QB ranges from quantile trees (+15% on a crude table: a lead only).
 
+### Fable paused until Saturday 5 Dec; Opus work only (owner, 3 Dec 2026)
+- **His words:** "Fable is 99% used. When limiting, might be best to stop and only do opus work until Saturday".
+- **Paused (Fable, resume Saturday):** WR player-effect full check (branch `wreffect-round`, WIP checkpoint; brief: point-in-time shrunk residual effect, k = 30, on top of the median fit); chance-weighted teammate mix; Monday level for a just-hurt player; delivery factor before/after the report; blend on top of the median fit.
+- **Opus queue meanwhile (page, wiring, tests):** rebuild the other teams' boards on every merge to main (if the owner says yes); the median fit's fallback warnings as one line, not one per position; Future lineups' own last-name helper; second wave of `lineup.py`/`status.py` in `waivers.py`, `trades.py`, `returns.py`; "one variant per idea" enforced in the harness; schedule the 4-graded-weeks re-checks.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 

@@ -3,6 +3,7 @@ selection scripts built on it. Synthetic data, no network.
     python -m unittest tests.test_protocol -v
 """
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -255,6 +256,98 @@ class Selection(unittest.TestCase):
         self.assertFalse(P.keep_factor({2021: 0.001, 2022: 0.001, 2023: 0.001}, ss)["keep"])   # under TOL
         self.assertFalse(P.keep_factor({2021: 0.03, 2022: -0.001, 2023: -0.001}, ss)["keep"])  # hurts in 2 of 3
         self.assertFalse(P.keep_factor({}, ss)["keep"])
+
+
+class PreRegistration(unittest.TestCase):
+    """One variant per idea, named before the run, every variant reported (protocol.Registry)."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "registry" / "run.jsonl"
+        self.reg = P.Registry(self.path)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_second_primary_for_one_idea_raises(self):
+        self.reg.register("form", "ewp2", "add om_ewp2")
+        with self.assertRaises(ValueError):
+            self.reg.register("form", "ewp3", "add om_ewp3")
+        self.reg.register("form", "ewp3", "add om_ewp3", primary=False)   # a diagnostic is fine
+        self.reg.register("qb", "all", "add the QB inputs")               # another idea has its own
+        self.assertEqual(self.reg.primary("form"), "ewp2")
+        with self.assertRaises(ValueError):                                # survives a reload
+            P.Registry(self.path).register("form", "ewp4", "add om_ewp4")
+
+    def test_a_variant_is_registered_once(self):
+        self.reg.register("form", "ewp2", "add om_ewp2", primary=False)
+        with self.assertRaises(ValueError):
+            self.reg.register("form", "ewp2", "add om_ewp2", primary=False)
+
+    def test_a_result_for_an_unregistered_variant_raises(self):
+        with self.assertRaisesRegex(KeyError, "not registered"):
+            self.reg.record("form", "ewp2", {"z": 3.0})
+        self.reg.register("form", "ewp2", "add om_ewp2")
+        with self.assertRaises(KeyError):
+            self.reg.record("form", "ewp9", {"z": 3.0})
+        e = self.reg.record("form", "ewp2", {"z": 3.0})
+        self.assertLessEqual(e["registered_at"], e["at"])
+
+    def test_registration_is_written_before_any_result(self):
+        self.reg.register("form", "ewp2", "add om_ewp2")
+        lines = [json.loads(x) for x in self.path.read_text().splitlines()]
+        self.assertEqual([(x["kind"], x["idea"], x["variant"]) for x in lines], [("register", "form", "ewp2")])
+        self.assertIn("commit", lines[0])
+        self.assertIn("at", lines[0])
+
+    def test_only_the_primary_adopts(self):
+        self.reg.register("form", "ewp2", "add om_ewp2")
+        self.reg.register("form", "ewp3", "add om_ewp3", primary=False)
+        for v in ("ewp2", "ewp3"):
+            self.reg.record("form", v, "done")
+        winner = seasons()
+        self.assertTrue(P.verdict(winner)["adopt"])
+        ok = P.verdict(winner, registry_entry=self.reg.entry("form", "ewp2"))
+        self.assertEqual((ok["adopt"], ok["path"], ok["registry"]), (True, "2-SE", None))
+        for entry in (self.reg.entry("form", "ewp3"), self.reg.entry("form", "nope"), {}):
+            v = P.verdict(winner, registry_entry=entry)
+            self.assertFalse(v["adopt"])
+            self.assertIsNone(v["path"])
+            self.assertIn(P.NOT_PRIMARY, v["registry"])
+        v = P.verdict(winner, sound="real", registry_entry=self.reg.entry("form", "ewp3"))   # nor on the sound path
+        self.assertFalse(v["adopt"])
+
+    def test_registered_after_its_result_refuses(self):
+        late = {"primary": True, "registered_at": "2026-12-03T10:00:01", "result_at": "2026-12-03T10:00:00"}
+        self.assertFalse(P.verdict(seasons(), registry_entry=late)["adopt"])
+        self.assertIsNone(P.registry_refusal({**late, "result_at": "2026-12-03T10:00:02"}))
+
+    def test_verdict_without_the_argument_is_unchanged(self):
+        for per in (seasons(), self.flat_level(), seasons(s2026=cmp(-0.01, 0.02))):
+            a = P.verdict(per)
+            self.assertIsNone(a["registry"])
+            self.assertFalse(P.verdict(per, registry_entry=None)["adopt"])   # looked up and not registered
+            self.assertEqual({k: v for k, v in a.items() if k != "registry"},
+                             {k: v for k, v in P.verdict(per, None, None).items() if k != "registry"})
+        self.assertEqual(P.verdict(seasons())["path"], "2-SE")
+
+    @staticmethod
+    def flat_level():
+        return {s: cmp(0.0, 0.02) for s in P.ADOPT_SEASONS}
+
+    def test_the_table_reports_every_variant(self):
+        self.reg.register("form", "ewp2", "add om_ewp2")
+        self.reg.register("form", "ewp3", "add om_ewp3 | half-life 3", primary=False)
+        self.reg.record("form", "ewp2", {"summary": "RB +0.12% z 1.3"})
+        t = P.registry_table(self.path)
+        rows = [x for x in t.splitlines() if x.startswith("| form")]
+        self.assertEqual(len(rows), 2)
+        self.assertIn("RB +0.12% z 1.3", rows[0])
+        self.assertIn("primary", rows[0])
+        self.assertIn("not run", rows[1])
+        self.assertIn("diagnostic", rows[1])
+        self.assertEqual(rows[1].count("|"), 7)                 # a pipe in the spec doesn't break the table
 
 
 @NEEDS_NUMPY
