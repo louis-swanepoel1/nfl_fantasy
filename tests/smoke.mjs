@@ -344,7 +344,7 @@ try {
       }
     })(board.waivers, "waivers");
     for (const x of (board.waivers && board.waivers.second_look) || [])
-      if (/Sleeper\s*[\d(]|Sleeper [\d.]/.test(String(x.note || "")) || /Sleeper/.test(String(x.note || "")))
+      if (/Sleeper/.test(String(x.note || "")))
         fail.push(`${scheme}/waivers: second_look note for ${x.name} carries a Sleeper number: "${x.note}"`);
 
     const hasTrades = !!(board.trades && typeof board.trades === "object");
