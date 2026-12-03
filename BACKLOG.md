@@ -574,6 +574,12 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Today:** per position, a ridge-style linear model on shrunk component inputs, fitted to points with a median calibration; separate pieces for the chance of playing, return curves, delivery, ranges and the season simulation.
 - **Asked for:** research first (frequency × severity, credibility, hurdle and mixture models, survival curves, hierarchical/state-space, boosted trees, stacking), with a small rolling-origin test of each family on our rows; then a discussion with him before any implementation. Report: `reports/research_model_structure.md`.
 
+### Model-structure research, 3 Dec 2026 (`reports/research_model_structure.md`; quick probes, nothing adopted)
+- 19 named variants from 8 families on the full check's rows. Frequency × severity, Tweedie/log-link, hurdle and splines: level or worse (−0.1% to −1.8%). The skeleton stays.
+- **One real swap: fit the median directly** (not the mean, then shifted): RB +0.39%, WR +0.24%, TE +0.67% (z 2.5, 6 of 6); QB −0.24%, K level. A blend of champion + direct median + small trees: +0.27% over QB/RB/WR/TE (z 4.6, every season).
+- **Next (awaiting the owner's go):** full check of the direct median fit at TE, then RB and WR (keep today's fit for `mean_pts`; ranges refit; fit cached daily, ~30 passes); then a guarded blend. Watch items, pre-named: WR player effect shrunk at k = 30 (+0.28%, z 3.0), trees at TE as one row (+0.38%).
+- **Owner, 3 Dec, on Caleb Douglas:** "caleb douglas bid upped to 11? Getting him feels huge". The board says bench, worth $0, keeper value −9.1 at a round-10 cost; it counts no upside from a QB change next season (see §4, keeper upside when a team's QB may change).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
