@@ -38,6 +38,7 @@ import calibrate as C  # noqa: E402
 import matrix as M  # noqa: E402
 import own_model as OM  # noqa: E402
 import protocol as P  # noqa: E402
+import sources  # noqa: E402
 from sources import CACHE, ROOT, PLAYER_POSITIONS  # noqa: E402
 
 OUT_JSON = ROOT / "reports" / "own_model.json"
@@ -61,13 +62,13 @@ def history_from_cache() -> OM.History:
                           if r["position"] in PLAYER_POSITIONS]
     with (CACHE / "games.csv").open(newline="") as fh:
         sched = [g for g in csv.DictReader(fh) if g["game_type"] == "REG" and int(g["season"]) >= P.FIRST_SEASON]
-    snaps = {}
+    snaps = {}   # the live rule (sources.Fetcher.snaps): the same labels, so tests see what the board sees
     for s in SEASONS:
         p = CACHE / f"snap_counts_{s}.csv"
         if p.exists():
             with p.open(newline="") as fh:
                 snaps[s] = [{k: r.get(k) for k in ("player", "team", "week", "game_type", "offense_pct")}
-                            for r in csv.DictReader(fh)]
+                            for r in csv.DictReader(fh) if sources.snap_label_kept(r.get("position"))]
     h = OM.History(seasons, sched, OM.load_draft(CACHE / "db_playerids.csv"), snaps)
     import news
     h.news = news.News.from_cache(CACHE, SEASONS)   # injury reports + weekly rosters (scripts/news.py)
