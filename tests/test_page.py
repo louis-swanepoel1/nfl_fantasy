@@ -912,7 +912,7 @@ class Page(unittest.TestCase):
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
                                                   '#compare details.row[data-pid="6"] > summary': ["11.2*", "slot 13.0", "Auto-sub: R. Hotel"],
-                                                  '#compare details.row[data-pid="6"] .slotline': ["Slot counts 13.0 with auto-sub R. Hotel (10.0). Q. Foxtrot alone: 9.0"],
+                                                  '#compare details.row[data-pid="6"] .slotline': ["Slot counts 13.0 with auto-sub R. Hotel (10.0)."],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
                                          "count": {"#compare .slotline": 1},
@@ -965,10 +965,10 @@ class Page(unittest.TestCase):
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
                     "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "slot 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
-                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1."],
+                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)."],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
-                    "notext": {"#compare .chip": ["Jr."]}})
+                    "notext": {"#compare .chip": ["Jr."], f"{row} .slotline": ["alone"]}})
         # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
