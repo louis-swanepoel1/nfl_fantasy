@@ -146,7 +146,7 @@ def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, n
                      "p_play": e.get("p_play"), "p10": rng.get("p10"), "p90": rng.get("p90"),
                      "healthy_pts": e.get("healthy_pts"), "sleeper": slp, "sleeper_src": slp_src,
                      "own_pts": e.get("own_pts"), "mean_pts": e.get("mean_pts"),
-                     "own_model": on_own_model(e), "published_at": e.get("published_at"),
+                     "own_model": on_own_model(e), "own_fit": e.get("own_fit"), "published_at": e.get("published_at"),
                      "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
                      # Not frozen after kickoff: he had left the board (dropped) before his game.
                      "left_roster": not e.get("frozen"),
@@ -196,6 +196,9 @@ def grade(rows: list[dict]) -> dict:
             model[pos] = {lab: summarize([r for r in sub if r["own_model"] is flag])
                           for lab, flag in (("matrix", False), ("own_model", True))
                           if any(r["own_model"] is flag for r in sub)}
+            # our model's rows by how the number was fitted (ledger own_fit; own_model.FIT_MODE)
+            for f in sorted({r.get("own_fit") for r in sub if r["own_model"] and r.get("own_fit")}):
+                model[pos][f"own_model ({f})"] = summarize([r for r in sub if r["own_model"] and r.get("own_fit") == f])
     return {"overall": summarize(rows), "positions": pos_order(by(lambda r: r["pos"])),
             "weeks": by(lambda r: r["week"]), "by_model": model,
             "median_positions": summarize([r for r in rows if r["pos"] in MEDIAN_POS]),

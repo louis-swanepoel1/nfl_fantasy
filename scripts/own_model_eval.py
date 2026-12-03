@@ -175,6 +175,12 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
+    if (opts.get("fit_mode") or OM.FIT_MODE.get(pos, "mean_shift")) == "median":
+        # own_model.fit_median vectorised: the shown number is the direct median fit, no shift on top
+        for _ in range(OM.LAD_ITERS):
+            a = w / np.maximum(np.abs(y - Z @ beta), OM.LAD_EPS)
+            beta = np.linalg.solve(Z.T @ (a[:, None] * Z) + Pm * (a.sum() / tw), Z.T @ (a * y))
+        return {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}, "opts": opts}
     m = {"names": list(names), "mu": mu, "sd": sd, "beta": beta, "offsets": {}, "opts": opts}
     mode = opts.get("calib_mode") or OM.CALIB_MODE
     if calib and pos in OM.CALIB_POS and mode != "step" and not opts.get("calib_tier"):
