@@ -500,6 +500,46 @@ try {
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
           fail.push(`${scheme}/week: the Starters total "${totalTxt}" ${anyDoubt ? "lacks the mark that it counts a starter in doubt at his chance" : "carries the in-doubt mark with no starter in doubt"}`);
+        // The dashed "starter to beat" mark on a bench row sits on the bar's own scale (owner, 3 Dec 2026: close
+        // calls stay chance-weighted, "with the mark moved onto the bar's scale"). The comparison is expected
+        // points against the weakest starter he could replace. On a whole-week bar the mark is that starter's
+        // expected points; on a player in doubt's bar (his range if he plays) it is the score he'd need for his
+        // expected points to match: the starter's ÷ his chance to play. The chip's number stays the
+        // expected-points gap, and says "exp" when the row's number is his healthy one.
+        {
+          const ELIG = { QB: ["QB", "SUPER_FLEX"], RB: ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], WR: ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
+            TE: ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], K: ["K"], DEF: ["DEF"] };
+          const worth = p => (p.slot_value && num(p.slot_value.pts) ? +p.slot_value.pts : p.exp_pts);
+          const live = (board.lineup || []).map(l => ({ slot: l.slot, p: PL[String(l.player_id)] })).filter(s => s.p && !played(s.p));
+          const bars = await page.$$eval('#compare details.row[data-kind="bench"]', els => els.map(e => {
+            const s = e.querySelector(":scope > summary .lrange .span"), left = q => { const n = s && s.querySelector(q); return n ? parseFloat(n.style.left) : null; };
+            return { id: e.dataset.pid, name: e.querySelector(".n").textContent, bar: !!s, u: left("u"), b: left("b"), label: s ? s.getAttribute("aria-label") || "" : "",
+              chips: [...e.querySelectorAll(":scope > summary .chip")].map(c => c.textContent.trim()) };
+          }));
+          for (const m of bars) {
+            const p = PL[m.id];
+            if (!p || played(p) || !num(p.exp_pts) || p.exp_pts <= 0 || p.slot === "IR" || p.on_ir) continue;
+            const pool = live.filter(s => (ELIG[p.pos] || []).includes(s.slot) && num(worth(s.p)));
+            if (!pool.length) continue;
+            const ref = worth(pool.reduce((a, c) => (worth(c.p) < worth(a.p) ? c : a)).p);
+            const q = p.range && p.range.plays, onPlays = doubtful(p) && !!q && num(q.p10) && num(q.p50) && num(q.p90) && num(p.p_play) && p.p_play > 0;
+            const r = onPlays ? q : p.range;
+            if (m.bar && r && num(r.p50) && r.p50 > 0 && m.b > 0) {
+              const want = onPlays ? ref / p.p_play : ref, at = Math.min(100, want * m.b / r.p50);
+              if (m.u == null || Math.abs(m.u - at) > 0.015 * Math.max(at, 1))
+                fail.push(`${scheme}/week: ${m.name}'s starter-to-beat mark sits at ${m.u == null ? "nothing" : f1(m.u * r.p50 / m.b)} on his bar, not ${f1(want)} (${onPlays
+                  ? `the starter's ${f1(ref)} expected ÷ his ${Math.round(p.p_play * 100)}% to play: his bar is his range if he plays` : "the starter's expected points"})`);
+              if (onPlays && want > r.p90 !== /above his ceiling/.test(m.label)) fail.push(`${scheme}/week: ${m.name}'s bar label "${m.label}" ${want > r.p90 ? "doesn't say the score he needs is above his ceiling" : "says above his ceiling when it isn't"}`);
+            }
+            // A bench player who is a starter's auto-sub is compared net of the cover he'd take away: not checked here.
+            const c = m.chips.map(t => t.match(/^([+-]?\d+\.\d)( exp)? (?:vs|over) /)).find(Boolean);
+            if (c && !live.some(s => s.p.slot_value && String(s.p.slot_value.sub_id) === m.id)) {
+              if (Math.abs(parseFloat(c[1]) - (p.exp_pts - ref)) > 0.051) fail.push(`${scheme}/week: ${m.name}'s close-call chip says ${c[1]}, not the expected-points gap ${f1(p.exp_pts - ref)} (${f1(p.exp_pts)} against the starter's ${f1(ref)})`);
+              const healthyShown = doubtful(p) && f1(shown(p)) !== f1(p.exp_pts);
+              if (healthyShown !== !!c[2]) fail.push(`${scheme}/week: ${m.name}'s close-call chip "${c[0].trim()}" ${healthyShown ? "doesn't say it compares expected points (his row shows his healthy number)" : "says exp on a row that already shows expected points"}`);
+            }
+          }
+        }
         // Every row still to play: a player in doubt shows his healthy number with the asterisk, and his bar
         // (closed and opened) is his range if he plays, its median on that number; anyone else shows what he
         // counts, on the whole-week range.
@@ -848,6 +888,13 @@ try {
     for (const [sel, subs] of Object.entries(expect.notext || {})) {
       const txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
       for (const s of subs) if (txt.includes(s)) fail.push(`${scheme}: "${sel}" shows "${s}"`);
+    }
+    // attr: { selector: { attribute: a substring every match's attribute must hold } }
+    for (const [sel, attrs] of Object.entries(expect.attr || {})) {
+      for (const [name, s] of Object.entries(attrs)) {
+        const got = await page.$$eval(sel, (els, n) => els.map(e => e.getAttribute(n) || ""), name);
+        if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
+      }
     }
     await ctx.close();
     if (expect.multi) await multiFlow(scheme, expect.multi);
