@@ -217,6 +217,10 @@ class Engine(unittest.TestCase):
         p = mock.patch.dict(OM.FEATURES, SMALL)
         p.start()
         self.addCleanup(p.stop)
+        # the engine is the mean fit + shift: compared with own_model on that mode
+        q = mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS})
+        q.start()
+        self.addCleanup(q.stop)
 
     def engine(self, week=8, rows=None):
         rows = rows if rows is not None else self.rows
@@ -298,6 +302,21 @@ class Engine(unittest.TestCase):
 
 
 class Registry(unittest.TestCase):
+    def test_median_fit_position_is_not_served_or_promotable(self):
+        """The engine's champion is the mean fit + shift. Where the shown number is the median fit
+        (own_model.FIT_MODE) a result is research only, and the fit mode is part of the model key."""
+        on = {p: True for p in OM.POSITIONS}
+        with mock.patch.dict(OM.FIT_MODE, {"RB": "median", "WR": "mean_shift"}):
+            reg = CH.registry(on)
+            self.assertEqual((reg["RB"]["served"], reg["RB"]["comparable"]), (False, False))
+            self.assertEqual((reg["WR"]["served"], reg["WR"]["comparable"]), (True, True))
+            k = CH.model_key()
+        with mock.patch.dict(OM.FIT_MODE, {"RB": "mean_shift", "WR": "mean_shift"}):
+            self.assertNotEqual(CH.model_key(), k)                 # old evidence goes stale
+            self.assertTrue(CH.registry(on)["RB"]["served"])
+        src = (ROOT / "scripts" / "challengers.py").read_text()
+        self.assertIn('"promote": best if info.get("comparable", True) else None', src)
+
     def test_champion_is_own_model_and_each_challenger_one_change(self):
         reg = CH.registry({p: True for p in OM.POSITIONS})
         self.assertEqual(set(reg), {p for p in OM.POSITIONS if OM.FEATURES.get(p)})

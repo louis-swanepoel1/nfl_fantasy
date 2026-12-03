@@ -144,6 +144,26 @@ FALLBACK = {"xfp": ("vol", "recent", "om_shr"), "recent": ("vol", "om_shr"), "qb
             "opp_x_imp": ("om_opp_x_imp",)}
 
 RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
+# How each position's shown number is fitted (the mean, mean_pts, is the ridge fit in every mode):
+#   "mean_shift"  ridge on squared error, then the median shift (CALIB_MODE);
+#   "median"      a direct median fit: least absolute deviation on the same inputs with the same ridge
+#                 structure (fit_median), no shift on top.
+# RB, WR and TE are on the median fit, adopted on the sound path (owner, 3 Dec 2026: we are graded on
+# absolute error, so fit absolute error; reports/research_median_fit.md). The evidence, as it is:
+#   - the three together +0.36% (z 3.4, all six seasons); expect about +0.3% realised;
+#   - TE +0.67% (z 2.5), but TE was selected on the same rows as the probe: 2024-26 alone +0.35%
+#     (z 1.0), and the gain is on tight ends projected under 6, not among starters;
+#   - RB +0.39% (z 1.8; 2026 z -0.7), WR +0.24% (z 1.8); every event subset z >= -1.
+# QB stays (-0.24%, z -1.1 fails the path); K and DEF are level and stay.
+# A median position's model without its NEEDS inputs (a row with no dated expert rank; next week's
+# rows) stays on the mean fit + shift (uses_median): on all rows it gained nothing.
+# Watch: rows where the median number is 3+ points under the mean (top of the range).
+FIT_MODES = ("mean_shift", "median")
+FIT_MODE = {"QB": "mean_shift", "RB": "median", "WR": "median", "TE": "median", "K": "mean_shift",
+            "DEF": "mean_shift"}
+LAD_EPS = 0.25      # points: a miss smaller than this counts as this size in the working weight
+LAD_ITERS = 30      # reweighting passes from the ridge solution (the tested count; last-pass moves < 0.01)
+FIT_FALLBACK = "mean_shift_fallback"   # the label of a median position served by the mean fit + shift
 CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
 CALIB_POS = ("QB", "RB", "WR", "TE", "DEF")   # median offsets (MAE); K: none (see report)
 CALIB_MIN = 30
@@ -1472,17 +1492,123 @@ def _shares(rows: list[dict], current: int) -> list[float]:
     return [ramp_share(r["season"], current, cur_weeks) / count[r["season"]] for r in rows]
 
 
+def _train(rows: list[dict], pos: str, names: list[str]) -> tuple[list[dict], list[list[float]]]:
+    """The rows a model with these inputs is fitted on (games he played, every NEEDS input present)
+    and their input vectors."""
+    need = [n for n in names if n in NEEDS]
+    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None
+            and all(r.get(n) is not None for n in need)]
+    return data, [vector(r, names) for r in data]
+
+
+def _solve_ridge(X: list[list[float]], y: list[float], w: list[float], lam: float) -> list[float] | None:
+    """Weighted least squares with a ridge penalty lam on every coefficient but the first (the
+    intercept). The normal equations are accumulated over the upper triangle only: one pass costs
+    about a twentieth of model.wls with penalty rows (0.4 s for TE's 8,900 rows x 48 inputs)."""
+    n = len(X[0])
+    A = [[0.0] * n for _ in range(n)]
+    b = [0.0] * n
+    for r, yy, ww in zip(X, y, w):
+        for i in range(n):
+            wi = ww * r[i]
+            if wi:
+                Ai = A[i]
+                b[i] += wi * yy
+                for j in range(i, n):
+                    Ai[j] += wi * r[j]
+    for i in range(n):
+        for j in range(i):
+            A[i][j] = A[j][i]
+        if i:
+            A[i][i] += lam
+    for c in range(n):
+        p = max(range(c, n), key=lambda k: abs(A[k][c]))
+        if abs(A[p][c]) < 1e-12:
+            return None
+        A[c], A[p], b[c], b[p] = A[p], A[c], b[p], b[c]
+        for k in range(n):
+            if k != c:
+                f = A[k][c] / A[c][c]
+                if f:
+                    A[k] = [x - f * z for x, z in zip(A[k], A[c])]
+                    b[k] -= f * b[c]
+    return [b[i] / A[i][i] for i in range(n)]
+
+
+def fit_median(rows: list[dict], pos: str, current: int, m: dict, iters: int | None = None) -> list[float] | None:
+    """The direct median fit's coefficients for mean model m (fit()'s, same rows): least absolute
+    deviation on m's standardised inputs by iteratively reweighted least squares, from the ridge
+    solution. Each pass weights a row by its data weight / max(|miss|, LAD_EPS), and the penalty
+    keeps the ridge fit's ratio to the total weight (lam x sum(a) / sum(w)): the rule named before
+    the full check, never tuned. None when a pass can't be solved."""
+    names = m["names"]
+    data, xs = _train(rows, pos, names)
+    if len(data) != m["n"]:
+        return None
+    wts = _shares(data, current)
+    tw = sum(wts)
+    k = len(names)
+    X = [[1.0] + [(x[i] - m["mu"][i]) / m["sd"][i] for i in range(k)] for x in xs]
+    y = [float(r["actual"]) for r in data]
+    lam = RIDGE.get(pos, 1.0) * tw / len(data)
+    beta = list(m["beta"])
+    for _ in range(LAD_ITERS if iters is None else iters):
+        a = [w / max(abs(yy - sum(b * z for b, z in zip(beta, r))), LAD_EPS) for r, yy, w in zip(X, y, wts)]
+        beta = _solve_ridge(X, y, a, lam * sum(a) / tw)
+        if beta is None:
+            return None
+    return beta
+
+
+def median_model(m: dict, beta: list[float]) -> dict:
+    """Mean model m with the median fit's coefficients for the shown number: no median shift (the
+    fit is the median), and the ridge coefficients kept for the mean (mean_of)."""
+    out = {k: v for k, v in m.items() if k != "calib"}
+    out.update(beta=list(beta), mean_beta=list(m["beta"]), offsets={}, fit="median")
+    return out
+
+
+def uses_median(pos: str, names: list[str]) -> bool:
+    """Whether the model of `pos` on inputs `names` is the median fit: the position is on "median"
+    and the model has every NEEDS input the position uses. The model without them (rows with no
+    dated expert rank, next week's rows) stays on the mean fit + shift: on all rows the no-ranks
+    median fit gained nothing (reports/research_median_fit.md)."""
+    if FIT_MODE.get(pos, "mean_shift") != "median":
+        return False
+    return not any(n in NEEDS and n not in names for n in FEATURES.get(pos, []))
+
+
+def median_cfg(pos: str) -> list:
+    """The constants a cached median fit was made under: a file made under others is never read."""
+    return [FIELDS_VERSION, LAD_EPS, LAD_ITERS, RIDGE.get(pos, 1.0)]
+
+
+FIT_EARLIER = "median_earlier_fit"     # the label of a fast build serving an earlier week's median fit
+
+
+def fit_label(m: dict | None) -> str | None:
+    """How a model's shown number was fitted, for the ledger: "mean_shift", "median", or
+    FIT_FALLBACK (a median position served by the mean fit + shift: no cached median fit)."""
+    return None if not m else m.get("fit_label") or m.get("fit") or "mean_shift"
+
+
+def median_key(m: dict, pos: str) -> str:
+    """Fingerprint of a median fit's training data and settings: the ridge solution (a function of
+    every training row and weight), the inputs and the fit's constants."""
+    import hashlib
+    blob = json.dumps([FIELDS_VERSION, pos, m["names"], m["n"], LAD_EPS, LAD_ITERS, RIDGE.get(pos, 1.0),
+                       [round(b, 9) for b in m["beta"]]])
+    return hashlib.sha1(blob.encode()).hexdigest()
+
+
 def fit(rows: list[dict], pos: str, current: int, names: list[str] | None = None) -> dict:
     """Ridge on standardised inputs, rows weighted by the data policy's ramp (as matrix.fit),
     only games he played. Then median offsets per projection bin (this season and last)."""
     from model import wls
     names = list(names or FEATURES[pos])
-    need = [n for n in names if n in NEEDS]
-    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None
-            and all(r.get(n) is not None for n in need)]
+    data, xs = _train(rows, pos, names)
     if len(data) < 30:
         return {}
-    xs = [vector(r, names) for r in data]
     wts = _shares(data, current)
     tw = sum(wts)
     k = len(names)
@@ -1575,17 +1701,82 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
 class OwnModels:
     """One fitted model per position, fitted lazily on rows known before the week."""
 
-    def __init__(self, rows: list[dict], current: int):
+    def __init__(self, rows: list[dict], current: int, cache_dir=None, fast: bool = False):
+        """cache_dir: where median fits are kept between builds (None: every fit is made here).
+        fast: a team-news build, which never makes a median fit: it reads the cache, or serves the
+        mean fit + shift and says so in self.warnings."""
         self.rows = [clean_row(r) for r in rows]
         self.current = current
         self.fitted: dict[str, dict] = {}
+        self.cache_dir, self.fast = cache_dir, fast
+        self.warnings: list[str] = []
+        self.weeks = len({r["week"] for r in self.rows if r.get("season") == current})
 
     def model(self, pos: str, without_needs: bool = False) -> dict:
         key = (pos, without_needs)
         if key not in self.fitted:
             names = [n for n in FEATURES.get(pos, []) if not (without_needs and n in NEEDS)]
-            self.fitted[key] = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
+            m = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
+            if m and uses_median(pos, names):
+                m = self._median(m, pos)
+            self.fitted[key] = m
         return self.fitted[key]
+
+    def _median(self, m: dict, pos: str) -> dict:
+        """m with the median fit's coefficients (FIT_MODE "median"). One fit per training set: a
+        build with a cache reuses the fit whose fingerprint (median_key) matches. A fast build
+        makes no fit: it takes the cached fit of the same season and weeks even when the data were
+        revised since, and without one serves the mean fit + shift (FIT_FALLBACK) with a warning."""
+        import hashlib
+        key, path, ent, earlier = median_key(m, pos), None, None, None
+        cfg = median_cfg(pos)
+
+        def read(f):
+            try:
+                e = json.loads(f.read_text())
+            except (OSError, ValueError):
+                return None
+            ok = (isinstance(e, dict) and isinstance(e.get("beta"), list) and len(e["beta"]) == len(m["beta"])
+                  and e.get("names") == m["names"] and e.get("cfg") == cfg)
+            return e if ok else None       # other inputs, FIELDS_VERSION or constants: never read
+
+        if self.cache_dir:
+            from pathlib import Path as _Path
+            h = hashlib.sha1(json.dumps(m["names"]).encode()).hexdigest()[:8]
+            path = _Path(self.cache_dir) / f"own_median_{self.current}_{self.weeks:02d}_{pos}_{h}.json"
+            ent = read(path)
+            if ent is None and self.fast:
+                # no fit for this training set (a week was added since the last full build): the latest
+                # earlier week's median fit for the same inputs, before the mean fit + shift
+                for f in sorted(path.parent.glob(f"own_median_{self.current}_??_{pos}_{h}.json"), reverse=True):
+                    if f.name < path.name:
+                        earlier = read(f)
+                        if earlier:
+                            break
+        if ent and (ent.get("key") == key or self.fast):
+            return median_model(m, ent["beta"])
+        if earlier:
+            self.warnings.append(f"{pos} projections use the median fit of {earlier.get('weeks')} weeks "
+                                 f"(this build has {self.weeks}; the next full build refits).")
+            return dict(median_model(m, earlier["beta"]), fit_label=FIT_EARLIER)
+        beta = None if self.fast else fit_median(self.rows, pos, self.current, m)
+        if beta is None:
+            why = "no cached median fit on a fast build" if self.fast else "the median fit could not be solved"
+            self.warnings.append(f"{pos} projections use the mean fit with the median shift on this build ({why}).")
+            return dict(m, fit_label=FIT_FALLBACK)
+        if path is not None:
+            try:
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"key": key, "names": m["names"], "beta": beta, "n": m["n"],
+                                           "season": self.current, "weeks": self.weeks, "cfg": cfg}))
+                tmp.replace(path)
+            except OSError:
+                pass
+        return median_model(m, beta)
+
+    def mean_for(self, r: dict, v: float, contrib: list[dict]) -> float:
+        """The mean behind prediction (v, contrib) of row r (mean_of with the row's model)."""
+        return mean_of(v, contrib, self.model_for(r), clean_row(r))
 
     def model_for(self, r: dict) -> dict:
         """The model a row runs on: without the NEEDS inputs when the row lacks one (no dated expert
@@ -1604,16 +1795,23 @@ class OwnModels:
         v, contrib = self.predict(r)
         if v is None:
             return None
-        return mean_of(v, contrib)
+        return self.mean_for(r, v, contrib)
 
 
-def mean_of(v: float, contrib: list[dict]) -> float:
+def mean_of(v: float, contrib: list[dict], m: dict | None = None, r: dict | None = None) -> float:
     """A prediction without its median offset (the QB layer's multiplier kept). A QB who isn't the
     expected starter is valued at his backup share of a full game (qb_backup), which replaces the
-    model's value, so the offset and layer before it played no part: his value is his mean."""
+    model's value, so the offset and layer before it played no part: his value is his mean.
+    A median-fit model (m["fit"] == "median", with row r) has no offset to take off: its mean is
+    the ridge fit it carries (mean_beta), times the same QB-layer multiplier."""
     if any(c["factor"] == "qb_backup" for c in contrib):
         return max(v, 0.0)
     mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0) or 1.0
+    if m and m.get("fit") == "median" and r is not None:
+        x = vector(r, m["names"])
+        b = m["mean_beta"]
+        raw = b[0] + sum(b[i + 1] * (x[i] - m["mu"][i]) / m["sd"][i] for i in range(len(x)))
+        return max(raw, 0.0) * mult
     calib = sum(c["points"] for c in contrib if c["factor"] == "calib")
     return max((v / mult - calib) * mult, 0.0)
 

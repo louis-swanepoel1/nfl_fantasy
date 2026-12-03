@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import statistics
 import sys
 import time
@@ -1199,7 +1200,11 @@ def _live_models(U: Universe, season: int, week: int, helped: dict):
         switch = own_model.load_switch()
         own_model.ensure_fields(train, own_model.history_for(U),
                                 lambda r: r.get("gsis") or U.id_map.get(r.get("sleeper_id") or ""))
-        own_models = own_model.OwnModels(train, U.current)
+        from sources import CACHE
+        # Median fits (own_model.FIT_MODE) are made once per training set and kept in the cache; a
+        # fast team-news build only reads them (own_model.OwnModels._median).
+        own_models = own_model.OwnModels(train, U.current, cache_dir=CACHE,
+                                         fast=os.environ.get("FAST_BUILD") == "1")
     except Exception:  # noqa: BLE001  (no history: own_pts falls back to the matrix's own design)
         own_models, switch = None, {}
     memo[key] = (models, own_models, switch)
@@ -1238,7 +1243,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         if own_models is not None and om_v is not None and r["pos"] in later_weeks.POSITIONS:
             try:
                 nv_, nc_ = own_models.predict(later_weeks.neutral_row(r))
-                neutral = None if nv_ is None else own_model.mean_of(nv_, nc_)
+                neutral = None if nv_ is None else own_models.mean_for(later_weeks.neutral_row(r), nv_, nc_)
             except Exception:  # noqa: BLE001  (later weeks then hold next week's value)
                 neutral = None
         if switched:
@@ -1265,7 +1270,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in med_pos else 0.0
         mean_v = max(v - calib_pts, 0.0)
         if switched and r["pos"] in med_pos:
-            mean_v = own_model.mean_of(v, contrib)   # the QB layer's multiplier kept
+            mean_v = own_models.mean_for(r, v, contrib)   # the QB layer's multiplier kept; a median fit's own mean
         out[r["sleeper_id"]] = {
             "healthy": round(v, 2), "p_play": r["p_play"], "value": round(v * r["p_play"], 2),
             "mean": round(mean_v, 2),   # before the median offset: for sums
@@ -1280,9 +1285,13 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         }
         if r.get("p_basis"):
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
+        if switched:
+            out[r["sleeper_id"]]["fit"] = own_model.fit_label(m_)   # the ledger's own_fit
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
     return out, {"rows": rows, "importance": models.importance(choice), "choice": choice,
-                 "own_switch": {p: bool(v) for p, v in switch.items()}}
+                 "own_switch": {p: bool(v) for p, v in switch.items()},
+                 "own_fit": dict(own_model.FIT_MODE) if own_models is not None else {},
+                 "own_fit_warnings": list(own_models.warnings) if own_models is not None else []}
 
 
 def without_statuses(sleeper_players: dict, teams: set) -> dict:

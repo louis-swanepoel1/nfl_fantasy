@@ -12,6 +12,7 @@ import statistics
 import sys
 import tempfile
 import unittest
+from unittest import mock  # noqa: E402
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -699,12 +700,18 @@ class Median(unittest.TestCase):
             under = sum(r["actual"] < om.predict(r)[0] for r in k) / len(k)
             self.assertGreater(under, 0.35, pos)
             self.assertLess(under, 0.65, pos)
-            self.assertTrue(om.model(pos)["calib"]["knots" if OM.CALIB_MODE != "step" else "offsets"], pos)
+            if OM.FIT_MODE[pos] == "median":      # fitted as the median: no shift on top
+                self.assertNotIn("calib", om.model(pos))
+            else:
+                self.assertTrue(om.model(pos)["calib"]["knots" if OM.CALIB_MODE != "step" else "offsets"], pos)
         self.assertNotIn("K", OM.CALIB_POS)
         self.assertEqual(om.model("K")["offsets"], {})
         self.assertNotIn("calib", om.model("K"))
 
     def test_mean_value_removes_only_the_offset(self):
+        p = mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS})   # the mean fit + shift's options
+        p.start()
+        self.addCleanup(p.stop)
         rows = synth()
         om = OM.OwnModels([r for r in rows if r["week"] < 8], 2025)
         r = next(r for r in rows if r["season"] == 2025 and r["week"] == 8 and r["pos"] == "WR")
@@ -826,6 +833,9 @@ class Experiments(unittest.TestCase):
     @NEEDS_NUMPY
     def test_fit_np_options(self):
         """No options = own_model.fit; calib_tier gives offsets per bin and tier; calib_max drops them."""
+        p = mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS})   # the mean fit + shift's options
+        p.start()
+        self.addCleanup(p.stop)
         rows = synth()
         for r in rows:
             r["om_hiue"] = 1.0 if r["vol"] > 12 else 0.0
@@ -1295,7 +1305,7 @@ class Calibration(unittest.TestCase):
             for mode in OM.CALIB_MODES:
                 OM.CALIB_MODE = mode
                 om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 9], 2025)
-                for pos in ("RB", "WR", "TE"):
+                for pos in (p for p in ("RB", "WR", "TE") if OM.FIT_MODE[p] == "mean_shift"):
                     self.assertEqual(om.model(pos)["calib"]["mode"], mode)
                     out = []
                     for r in (r for r in test if r["pos"] == pos):
@@ -1339,6 +1349,216 @@ class Calibration(unittest.TestCase):
                                                    err_msg=f"{mode} {pos}")
         finally:
             OM.CALIB_MODE = saved
+
+
+class FitMode(unittest.TestCase):
+    """own_model.FIT_MODE: one table says how each position's shown number is fitted. "median" is a
+    direct median fit (fit_median) with no shift on top; the mean stays the ridge fit."""
+
+    def setUp(self):
+        self.saved = dict(OM.FIT_MODE)
+        self.rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        self.train = [r for r in self.rows if r["season"] < 2025 or r["week"] < 9]
+        self.test = [r for r in self.rows if r["season"] == 2025 and r["week"] == 9 and r["played"]]
+
+    def tearDown(self):
+        OM.FIT_MODE.clear()
+        OM.FIT_MODE.update(self.saved)
+
+    def mode(self, **kw):
+        OM.FIT_MODE.update(kw)
+
+    def test_the_table(self):
+        """The adopted modes (reports/research_median_fit.md): TE on the median fit, the rest on the
+        mean fit + shift. Removing the switch, or moving a position without a full check, fails here."""
+        self.assertEqual(set(OM.FIT_MODE), set(OM.POSITIONS))
+        self.assertTrue(all(v in OM.FIT_MODES for v in OM.FIT_MODE.values()))
+        self.assertEqual({p for p, v in OM.FIT_MODE.items() if v == "median"}, {"RB", "WR", "TE"})
+        m = OM.OwnModels(self.train, 2025).model("TE")
+        self.assertEqual((m["fit"], OM.fit_label(m)), ("median", "median"))
+
+    def test_the_switch_is_general(self):
+        """Any position can be switched: the same code path, no position named in the logic."""
+        for pos in ("RB", "WR", "TE", "QB", "DEF"):
+            self.mode(**{p: "mean_shift" for p in OM.POSITIONS})
+            a = OM.OwnModels(self.train, 2025)
+            self.assertIn("calib", a.model(pos))
+            self.assertEqual(OM.fit_label(a.model(pos)), "mean_shift")
+            self.mode(**{pos: "median"})
+            b = OM.OwnModels(self.train, 2025)
+            m = b.model(pos)
+            self.assertEqual(m["fit"], "median")
+            self.assertNotIn("calib", m)
+            self.assertEqual(m["offsets"], {})
+            self.assertEqual(m["mean_beta"], a.model(pos)["beta"])
+            self.assertNotEqual(m["beta"], m["mean_beta"])
+            rows = [r for r in self.test if r["pos"] == pos and r.get("qb_start", 1.0) != 0.0]
+            self.assertTrue(any(abs(a.predict(r)[0] - b.predict(r)[0]) > 0.05 for r in rows), pos)
+            for r in rows:
+                v, contrib = b.predict(r)
+                self.assertFalse([c for c in contrib if c["factor"] == "calib"])     # no shift row
+                if v > 0:                                                             # the table adds up
+                    self.assertAlmostEqual(m["beta"][0] + sum(c["points"] for c in contrib), v, places=1)
+                # the mean is the ridge fit's, layer multiplier kept: the mean model's value before its shift
+                mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0)
+                va, ca = a.predict(r)
+                multa = next((c["value"] for c in ca if c["factor"] == "qb_change"), 1.0)
+                if va > 0:       # (the mean model's own mean is rebuilt from its rounded shift row)
+                    self.assertAlmostEqual(b.mean_value(r) / mult, a.mean_value(r) / multa, delta=0.02)
+
+    def test_it_is_a_median_fit(self):
+        """About half the training results fall under the median fit, its absolute error is no worse
+        than the ridge's, and it has converged."""
+        self.mode(TE="median")
+        om = OM.OwnModels(self.train, 2025)
+        m = om.model("TE")
+        data, xs = OM._train(om.rows, "TE", m["names"])
+        mean = {**m, "beta": m["mean_beta"]}
+        lad = [OM._ridge(m, x) for x in xs]
+        rdg = [OM._ridge(mean, x) for x in xs]
+        y = [r["actual"] for r in data]
+        under = sum(a < v for a, v in zip(y, lad)) / len(y)
+        self.assertGreater(under, 0.44)
+        self.assertLess(under, 0.56)
+        self.assertLessEqual(sum(abs(a - v) for a, v in zip(y, lad)), sum(abs(a - v) for a, v in zip(y, rdg)))
+        more = OM.fit_median(om.rows, "TE", 2025, mean, iters=OM.LAD_ITERS + 10)
+        self.assertLess(max(abs(a - b) for a, b in zip(more, m["beta"])), 0.05)
+        self.assertEqual(OM.fit_median(om.rows, "TE", 2025, mean, iters=0), m["mean_beta"])   # starts at the ridge
+
+    def test_one_pass_is_the_named_rule(self):
+        """The rule named before the full check, pinned without numpy: a row's working weight is its
+        data weight / max(|miss|, LAD_EPS), and the penalty keeps the ridge fit's ratio to the total
+        weight (lam x sum(a) / sum(w)). One pass from the ridge solution, solved here by model.wls."""
+        from model import wls
+        self.mode(TE="mean_shift")
+        om = OM.OwnModels(self.train, 2025)
+        m = om.model("TE", without_needs=True)
+        data, xs = OM._train(om.rows, "TE", m["names"])
+        w = OM._shares(data, 2025)
+        k = len(m["names"])
+        X = [[1.0] + [(x[i] - m["mu"][i]) / m["sd"][i] for i in range(k)] for x in xs]
+        y = [float(r["actual"]) for r in data]
+        a = [wi / max(abs(yi - sum(b * z for b, z in zip(m["beta"], r))), OM.LAD_EPS) for r, yi, wi in zip(X, y, w)]
+        lam = OM.RIDGE["TE"] * sum(w) / len(data) * sum(a) / sum(w)
+        pen = [[1.0 if j == i + 1 else 0.0 for j in range(k + 1)] for i in range(k)]
+        want = wls(X + pen, y + [0.0] * k, a + [lam] * k)
+        got = OM.fit_median(om.rows, "TE", 2025, m, iters=1)
+        for p, q in zip(want, got):
+            self.assertAlmostEqual(p, q, places=7)
+        self.assertEqual((OM.LAD_EPS, OM.LAD_ITERS), (0.25, 30))       # the tested constants
+
+    def test_cache_and_fast_build_fallback(self):
+        self.mode(TE="median")
+        fits = []
+        real = OM.fit_median
+        OM.fit_median = lambda *a, **k: (fits.append(1), real(*a, **k))[1]
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                # a fast build with no cached fit: the mean fit + shift, labelled, with a warning
+                f = OM.OwnModels(self.train, 2025, cache_dir=d, fast=True)
+                m = f.model("TE")
+                self.assertEqual((fits, OM.fit_label(m)), ([], OM.FIT_FALLBACK))
+                self.assertIn("calib", m)
+                self.assertNotIn("mean_beta", m)
+                self.assertTrue(f.warnings and "TE" in f.warnings[0] and "mean fit" in f.warnings[0])
+                self.mode(TE="mean_shift")
+                plain = OM.OwnModels(self.train, 2025)
+                r = next(r for r in self.test if r["pos"] == "TE")
+                self.assertEqual(f.predict(r), plain.predict(r))
+                self.assertAlmostEqual(f.mean_value(r), plain.mean_value(r))
+                self.mode(TE="median")
+                # a full build fits once and keeps it; the next build with the same rows reads it
+                a = OM.OwnModels(self.train, 2025, cache_dir=d)
+                ma = a.model("TE")
+                self.assertEqual((len(fits), ma["fit"], a.warnings), (1, "median", []))
+                b = OM.OwnModels(self.train, 2025, cache_dir=d)
+                self.assertEqual((b.model("TE")["beta"], len(fits)), (ma["beta"], 1))
+                f = OM.OwnModels(self.train, 2025, cache_dir=d, fast=True)
+                self.assertEqual((f.model("TE")["beta"], len(fits), f.warnings), (ma["beta"], 1, []))
+                # revised data, same week: a full build refits; a fast build keeps the week's cached fit
+                rev = [dict(r, actual=r["actual"] + 1.0) if r.get("actual") is not None and r["pos"] == "TE"
+                       and r["week"] == 5 else r for r in self.train]
+                f = OM.OwnModels(rev, 2025, cache_dir=d, fast=True)
+                self.assertEqual((f.model("TE")["beta"], len(fits), f.warnings), (ma["beta"], 1, []))
+                self.assertNotEqual(f.model("TE")["mean_beta"], ma["mean_beta"])
+                c = OM.OwnModels(rev, 2025, cache_dir=d)
+                self.assertNotEqual(c.model("TE")["beta"], ma["beta"])
+                self.assertEqual(len(fits), 2)
+                # a week added since the last full build: a fast build serves the latest earlier week's
+                # median fit for the same inputs, labelled, with a warning; a full build fits
+                later = [r for r in self.rows if r["season"] < 2025 or r["week"] < 10]
+                f = OM.OwnModels(later, 2025, cache_dir=d, fast=True)
+                ml = f.model("TE")
+                self.assertEqual((OM.fit_label(ml), ml["fit"], len(fits)), (OM.FIT_EARLIER, "median", 2))
+                self.assertEqual(ml["beta"], c.model("TE")["beta"])
+                self.assertTrue(f.warnings and "median fit of" in f.warnings[0])
+                # never a later week's fit (a replay), and never a fit made under other constants
+                early = [r for r in self.rows if r["season"] < 2025 or r["week"] < 8]
+                f = OM.OwnModels(early, 2025, cache_dir=d, fast=True)
+                self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
+                with mock.patch.object(OM, "LAD_EPS", 0.5):
+                    f = OM.OwnModels(self.train, 2025, cache_dir=d, fast=True)
+                    self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
+                with mock.patch.object(OM, "FIELDS_VERSION", OM.FIELDS_VERSION + 1):
+                    f = OM.OwnModels(later, 2025, cache_dir=d, fast=True)
+                    self.assertEqual(OM.fit_label(f.model("TE")), OM.FIT_FALLBACK)
+                # an unreadable cache file is a miss, never an error
+                for p in Path(d).glob("own_median_*.json"):
+                    p.write_text("{broken")
+                self.assertEqual(OM.OwnModels(self.train, 2025, cache_dir=d).model("TE")["fit"], "median")
+            # without a cache folder every fit is made in place
+            n = len(fits)
+            self.assertEqual(OM.OwnModels(self.train, 2025).model("TE")["fit"], "median")
+            self.assertEqual(len(fits), n + 1)
+        finally:
+            OM.fit_median = real
+
+    def test_the_model_without_ranks_stays_on_the_mean_fit(self):
+        """A median position's model without its NEEDS inputs (no dated expert rank; next week's rows)
+        is the mean fit + shift: the no-ranks median fit gained nothing on all rows."""
+        self.mode(TE="median", QB="median")
+        om = OM.OwnModels(self.train, 2025)
+        self.assertEqual(om.model("TE")["fit"], "median")
+        plain = om.model("TE", without_needs=True)
+        self.assertEqual(OM.fit_label(plain), "mean_shift")
+        self.assertIn("calib", plain)
+        r = dict(next(r for r in self.test if r["pos"] == "TE"))
+        for n in OM.FEATURES["TE"]:
+            if n in OM.NEEDS:
+                r[n] = None
+        self.assertIs(om.model_for(r), plain)
+        self.assertTrue(OM.uses_median("TE", OM.FEATURES["TE"]))
+        self.assertFalse(OM.uses_median("TE", [n for n in OM.FEATURES["TE"] if n not in OM.NEEDS]))
+        self.assertTrue(OM.uses_median("QB", OM.FEATURES["QB"]))      # a position with no NEEDS inputs: one model
+        self.assertEqual(om.model("QB", without_needs=True)["fit"], "median")
+
+    def test_stdlib_only(self):
+        """The median fit runs without numpy (CI has none): the module never imports it."""
+        src = (ROOT / "scripts" / "own_model.py").read_text()
+        self.assertNotIn("import numpy", src)
+        self.assertNotIn("np.", src)
+
+    @NEEDS_NUMPY
+    def test_matches_the_numpy_twin(self):
+        """own_model_eval.fit_np (the full checks' walker) fits the same median model."""
+        self.mode(TE="median")
+        D = C.Data(self.rows, None)
+        cols = E.Cols(D)
+        names = OM.FEATURES["TE"]
+        train = ((D.season < 2025) | (D.week < 9)) & cols.present([n for n in names if n in OM.NEEDS])
+        got = E.fit_np(D, cols, train, "TE", 2025, names)
+        want = OM.OwnModels(self.train, 2025).model("TE")
+        # the model without the NEEDS inputs stays on the mean fit + shift in the walker too
+        self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, [n for n in names if n not in OM.NEEDS], plain=True))
+        self.assertNotIn("calib", got)
+        for a, b in zip(want["beta"], got["beta"]):
+            self.assertAlmostEqual(a, float(b), places=6)
+        # asked for the mean (calib=False: the range table's projection), it is the ridge fit in every mode
+        mean = E.fit_np(D, cols, train, "TE", 2025, names, calib=False)
+        for a, b in zip(want["mean_beta"], mean["beta"]):
+            self.assertAlmostEqual(a, float(b), places=8)
+        self.mode(TE="mean_shift")
+        self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, names))
 
 
 if __name__ == "__main__":
