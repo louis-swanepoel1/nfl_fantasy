@@ -77,6 +77,12 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 - **Recent games matter most.** Players have good and bad spells; follow a hot or cold patch only as far as the data shows it lasts.
   - Usage persists (RB half-life about 2 games). Points barely do.
 - **Median, not mean,** at QB/RB/WR/TE, because we're graded on MAE.
+  - **RB, WR and TE fit the median directly** (owner, 3 Dec 2026, sound path: "we are graded on absolute error, so fit absolute error"; `own_model.FIT_MODE`, `fit_median`, `reports/research_median_fit.md`). The shown number is a least-absolute-error ridge fit, with no median shift on top; `mean_pts` stays the mean fit.
+    - As one change: +0.37% (z 3.46, all six seasons); expect about +0.3%. TE alone +0.69% (z 2.55) was selected on the probe's rows (2024–26 +0.35%, z 1.04; the gain is on tight ends projected under 6). RB vs the matrix −0.57% → −0.15%, so every position passes `switch_verdict`.
+    - QB (−0.24%, z −1.08), K and DEF stay on the mean fit + interp shift. So does a switched position's no-ranks model (`without_needs`; next week's numbers), where the median fit gains nothing or loses.
+    - A full build fits once per training set and caches it (about 80 s more on the first); a fast build only reads the cache, else the latest earlier fit (`median_earlier_fit`), else the mean fit + shift, each labelled with a page warning. The ledger records `own_fit`.
+    - The challengers loop cannot fit a median: at RB, WR and TE it is research only (never promotes) until its engine can.
+    - Watch: rows where the median number is 3+ under the mean; re-check each position after 4 graded weeks and at season end.
   - **The median shift never reverses** (owner, 2 Dec 2026: "Do the interp"; `own_model.CALIB_MODE = "interp"`, `reports/research_offsets.md`). The shift from mean to median is fitted by projection level and joined by straight lines between band centres, not flat steps, so a higher projection is never published lower. Reversals 2021–26: 7,464 → 85. Sound path: all positions +0.07% (z 1.93), TE +0.23% (z 2.0); no position, 2026 or targeted row worse than z −1. "Isotonic" is worse at QB, RB and WR.
   - Sums use the mean (`mean_pts`): team totals, win %, ranges, league odds.
   - **The range on a card has its own spread** (3 Dec 2026, `reports/research_ranges.md`, `sim.published_range`, `data/range_params.json`). Floor and ceiling (p10, p25, p75, p90) come from results around our own model's projection; the chance of playing stays the simulator's.
