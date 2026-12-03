@@ -1406,6 +1406,7 @@ function futureCard(F) {
   const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
   if (!W.length) return "";
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
+  note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. A player in doubt shows his healthy number with an asterisk.");
   const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
   return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
     ${F.path ? `<div class="flag info" style="margin-top:0">${esc(F.path[0].toUpperCase() + F.path.slice(1))}.</div>` : ""}
@@ -1445,6 +1446,11 @@ function wireFuture(root, F) {
 }
 
 // ---- Coming weeks (board.coming, scripts/coming.py) ----------------------
+// A week's need line under its chip: the chip already says "Covered", so the line keeps only who is missing.
+function weekText(t) {
+  const x = String(t || "").replace(/^Covered(?::\s*|,\s*)?/, "");
+  return x ? `<div class="meta" style="white-space:normal">${esc(x[0].toUpperCase() + x.slice(1))}</div>` : "";
+}
 function renderComing(C, by, F) {
   const el = document.getElementById("coming");
   const fut = futureCard(F);
@@ -1464,7 +1470,7 @@ function renderComing(C, by, F) {
     ${posList.map(pos => `<div class="rw"><span>${esc(pos)}</span>${W.map(w => cell(w, pos)).join("")}</div>`).join("")}</div>`;
   const list = W.map(w => `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(w.week)}${w.playoff ? " · playoffs" : ""}</b>
       <span class="chip ${w.short ? "bad" : (w.positions || []).some(x => x.state === "thin") ? "warn" : "good"}">${w.short ? "Need a player" : (w.positions || []).some(x => x.state === "thin") ? "No spare" : "Covered"}</span></div>
-      <div class="meta" style="white-space:normal">${esc(w.text)}</div></div>`).join("");
+      ${weekText(w.text)}</div>`).join("");
   const po = (C.playoffs || []).filter(r => r.starter || r.pos === "QB");
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>

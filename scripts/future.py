@@ -288,7 +288,5 @@ def future_block(board: dict) -> dict | None:
     except Exception:  # noqa: BLE001
         path = None
     return {"from_week": now, "weeks": weeks, "path": path,
-            "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
-                     "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
-                     "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week, "
-                     "shown beside a player in doubt, whose row shows his healthy number), 0 on a bye or a long absence.")}
+            # The card's one line; how the numbers are made is in How this works (index.html).
+            "note": f"These update once Week {now}'s games are in."}
