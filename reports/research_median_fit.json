@@ -5198,5 +5198,158 @@
    "own_model_fit_s": 22.5,
    "one_pass_upper_triangle_s": 1.2
   }
+ },
+ "wired_check": {
+  "wired_walk_vs_tested_lad_max_abs_diff_TE": 4.805045250577678e-13,
+  "rows": 5051,
+  "same_rows": true
+ },
+ "stdlib_fit": {
+  "TE": {
+   "rows": 8877,
+   "inputs": 48,
+   "mean_fit_s": 3.8,
+   "median_fit_30_passes_s": 16.5,
+   "stdlib_vs_numpy_max_coef_diff": 1.71949121607895e-11
+  },
+  "RB": {
+   "rows": 8825,
+   "inputs": 71,
+   "mean_fit_s": 10.1,
+   "median_fit_30_passes_s": 32.2,
+   "stdlib_vs_numpy_max_coef_diff": 5.42601519271102e-11
+  },
+  "WR": {
+   "rows": 14923,
+   "inputs": 65,
+   "mean_fit_s": 16.9,
+   "median_fit_30_passes_s": 44.9,
+   "stdlib_vs_numpy_max_coef_diff": 2.012859323663463e-11
+  }
+ },
+ "replay_week11_2026_TE": [
+  {
+   "name": "Chig Okonkwo",
+   "champion": 8.4,
+   "median_fit": 9.6,
+   "mean": 10.4,
+   "actual": 10.6
+  },
+  {
+   "name": "Tyler Warren",
+   "champion": 11.8,
+   "median_fit": 10.7,
+   "mean": 12.7,
+   "actual": 3.2
+  },
+  {
+   "name": "Gavin Bartholomew",
+   "champion": 2.9,
+   "median_fit": 1.8,
+   "mean": 3.9,
+   "actual": 1.5
+  },
+  {
+   "name": "Brenton Strange",
+   "champion": 8.0,
+   "median_fit": 9.1,
+   "mean": 9.9,
+   "actual": 4.6
+  },
+  {
+   "name": "Travis Kelce",
+   "champion": 10.8,
+   "median_fit": 11.8,
+   "mean": 12.0,
+   "actual": 25.4
+  },
+  {
+   "name": "Mike Gesicki",
+   "champion": 6.9,
+   "median_fit": 7.9,
+   "mean": 8.1,
+   "actual": 12.7
+  },
+  {
+   "name": "Oronde Gadsden II",
+   "champion": 5.3,
+   "median_fit": 4.4,
+   "mean": 6.3,
+   "actual": 0
+  },
+  {
+   "name": "Mark Andrews",
+   "champion": 7.6,
+   "median_fit": 8.4,
+   "mean": 9.1,
+   "actual": 3.4
+  },
+  {
+   "name": "Tanner Koziol",
+   "champion": 1.2,
+   "median_fit": 0.5,
+   "mean": 2.1,
+   "actual": 0
+  },
+  {
+   "name": "Isaiah Likely",
+   "champion": 9.8,
+   "median_fit": 10.5,
+   "mean": 11.4,
+   "actual": 4.5
+  },
+  {
+   "name": "Charlie Kolar",
+   "champion": 4.7,
+   "median_fit": 4.1,
+   "mean": 5.7,
+   "actual": 1.8
+  },
+  {
+   "name": "T.J. Hockenson",
+   "champion": 7.6,
+   "median_fit": 8.2,
+   "mean": 9.2,
+   "actual": 11.5
+  }
+ ],
+ "wired": {
+  "positions": [
+   "TE"
+  ],
+  "switch": "own_model.FIT_MODE",
+  "verdict_path": "2-SE",
+  "replay_week13_board": {
+   "Brenton Strange (healthy)": [
+    7.4,
+    8.3
+   ],
+   "Chig Okonkwo": [
+    10.0,
+    9.9
+   ],
+   "Nate Boerkircher": [
+    3.2,
+    2.9
+   ],
+   "AJ Barner": [
+    7.5,
+    7.8
+   ],
+   "Colby Parkinson": [
+    6.2,
+    6.4
+   ],
+   "mean_pts_changed": false,
+   "lineup_changed": false,
+   "full_build": "TE labelled median, no warning",
+   "fast_build_with_cache": "same numbers",
+   "fast_build_empty_cache": "old numbers, label mean_shift_fallback, warning shown"
+  },
+  "gate": {
+   "numpy": "1644 tests OK (before the last pin test; the four touched suites, 176 tests, OK after it)",
+   "no_numpy": "1645 tests OK (33 skipped)"
+  },
+  "mutations": "7 of 7 caught (switch removed, fast-build fallback, shift kept, mean from median coefficients, ledger label, penalty rule, stale cache)"
  }
 }

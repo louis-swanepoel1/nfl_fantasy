@@ -1418,6 +1418,28 @@ class FitMode(unittest.TestCase):
         self.assertLess(max(abs(a - b) for a, b in zip(more, m["beta"])), 0.05)
         self.assertEqual(OM.fit_median(om.rows, "TE", 2025, mean, iters=0), m["mean_beta"])   # starts at the ridge
 
+    def test_one_pass_is_the_named_rule(self):
+        """The rule named before the full check, pinned without numpy: a row's working weight is its
+        data weight / max(|miss|, LAD_EPS), and the penalty keeps the ridge fit's ratio to the total
+        weight (lam x sum(a) / sum(w)). One pass from the ridge solution, solved here by model.wls."""
+        from model import wls
+        self.mode(TE="mean_shift")
+        om = OM.OwnModels(self.train, 2025)
+        m = om.model("TE", without_needs=True)
+        data, xs = OM._train(om.rows, "TE", m["names"])
+        w = OM._shares(data, 2025)
+        k = len(m["names"])
+        X = [[1.0] + [(x[i] - m["mu"][i]) / m["sd"][i] for i in range(k)] for x in xs]
+        y = [float(r["actual"]) for r in data]
+        a = [wi / max(abs(yi - sum(b * z for b, z in zip(m["beta"], r))), OM.LAD_EPS) for r, yi, wi in zip(X, y, w)]
+        lam = OM.RIDGE["TE"] * sum(w) / len(data) * sum(a) / sum(w)
+        pen = [[1.0 if j == i + 1 else 0.0 for j in range(k + 1)] for i in range(k)]
+        want = wls(X + pen, y + [0.0] * k, a + [lam] * k)
+        got = OM.fit_median(om.rows, "TE", 2025, m, iters=1)
+        for p, q in zip(want, got):
+            self.assertAlmostEqual(p, q, places=7)
+        self.assertEqual((OM.LAD_EPS, OM.LAD_ITERS), (0.25, 30))       # the tested constants
+
     def test_cache_and_fast_build_fallback(self):
         self.mode(TE="median")
         fits = []

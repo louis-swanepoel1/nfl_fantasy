@@ -20,6 +20,10 @@ Rows are rebuilt from raw data, rolling origin 2021-26, identical graded rows, p
 team-game, seasons pooled equally. The no-change control must be 0, a second champion walk identical,
 and this script's walker with the ridge core must reproduce the champion. Judged by protocol.verdict
 with no sound-path reason. The mean (mean_pts) stays today's ridge fit throughout.
+
+After this check TE was wired (own_model.FIT_MODE["TE"] = "median"), so the champion walk now IS the median
+fit at TE: a re-run shows TE `lad` at 0 and the ridge replica differing at TE. The numbers in the report
+are from the commit before the wiring.
 """
 from __future__ import annotations
 
