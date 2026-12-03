@@ -203,8 +203,8 @@ class Table(unittest.TestCase):
         self.assertTrue(AV.is_out_now("out"))
         self.assertEqual(AV.report_status("doubtful"), "Doubtful")
         self.assertEqual(AV.reason("SUSPENDED"), "suspended")
-        self.assertTrue(AV.ir_slot_ok("pup", {}))
-        self.assertTrue(AV.ir_slot_ok("out", {"reserve_allow_out": 1}))
+        self.assertTrue(AV.ir_slot_ok("pup", {"reserve_slots": 1}))
+        self.assertTrue(AV.ir_slot_ok("out", {"reserve_allow_out": 1, "reserve_slots": 1}))
         # Two spellings that differ only by case must mean the same thing.
         by_fold = {}
         for s, cat in AV.STATUS.items():
@@ -338,14 +338,18 @@ class Rules(unittest.TestCase):
         on = {"reserve_allow_out": 1, "reserve_allow_doubtful": 1, "reserve_allow_cov": 1,
               "reserve_allow_sus": 0, "reserve_allow_na": 0, "reserve_allow_dnr": 0}
         for s in ("IR", "PUP", "NFI"):
-            self.assertTrue(AV.ir_slot_ok(s, {}), s)
+            self.assertTrue(AV.ir_slot_ok(s, {"reserve_slots": 1}), s)
             self.assertTrue(AV.ir_slot_ok(s, None), s)
+            self.assertFalse(AV.ir_slot_ok(s, {"reserve_slots": 0}), s)     # a league with no IR slot
+            self.assertFalse(AV.ir_slot_ok(s, {}), s)                       # none listed: none
+        on["reserve_slots"] = 1
         for s, ok in (("Out", True), ("Doubtful", True), ("COV", True), ("Sus", False), ("Suspended", False),
                       ("NA", False), ("DNR", False), ("Questionable", False), (None, False)):
             self.assertEqual(AV.ir_slot_ok(s, on), ok, s)
             self.assertFalse(AV.ir_slot_ok(s, {}), s)
-        self.assertTrue(AV.ir_slot_ok("Sus", {"reserve_allow_sus": 1}))
-        self.assertTrue(AV.ir_slot_ok("Suspended", {"reserve_allow_sus": 1}))
+        self.assertTrue(AV.ir_slot_ok("Sus", {"reserve_allow_sus": 1, "reserve_slots": 1}))
+        self.assertTrue(AV.ir_slot_ok("Suspended", {"reserve_allow_sus": 1, "reserve_slots": 1}))
+        self.assertFalse(AV.ir_slot_ok("Out", {"reserve_allow_out": 1, "reserve_slots": 0}))
 
 
 class Practice(unittest.TestCase):
