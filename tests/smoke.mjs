@@ -399,6 +399,10 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      // Owner, 3 Dec 2026: "slot" reads as a slot receiver; no user-facing text says it (an auto-sub's
+      // worth is "with Etienne 11.0"). Folded text counts too (textContent).
+      const SLOTW = /\bslots?\b/i;
+      if (SLOTW.test(txt)) fail.push(`${scheme}/${view}: says "slot" ("…${txt.slice(Math.max(0, txt.search(SLOTW) - 40), txt.search(SLOTW) + 30)}…")`);
       if (view === "waivers") {
         // A waiver row's This week tile: a player in doubt (Questionable or Doubtful) shows his number if he
         // plays with the asterisk (this_week_healthy; an older board: this_week), anyone else this_week.

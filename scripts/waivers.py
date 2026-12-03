@@ -2131,7 +2131,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if rnote:
             notes.append(rnote)
         if stash:
-            notes.append("Stash: he can go in the IR slot while he's out" if sp.get("injury_status") in ("IR", "PUP")
+            notes.append("Stash: he can go on IR while he's out" if sp.get("injury_status") in ("IR", "PUP")
                          else "Stash: a bench spot while he's out")
         if bye and clash_weeks.get(bye):
             notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")

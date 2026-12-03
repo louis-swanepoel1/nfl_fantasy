@@ -394,7 +394,7 @@ def _swap_why(s: dict, bk: dict, q: dict, nm) -> str:
     14.0 healthy." (model._odds: one wording). The numbers are left out when his row has none."""
     who, pp, val = nm(s.get("name")), num(q.get("p_play")), num(q.get("healthy_pts")) or num(q.get("exp_pts"))
     has = val or (pp is not None and 0.005 <= pp < 0.995)
-    return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his slot'}",
+    return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his spot'}",
                 _odds({"name": s.get("name"), "p_play": pp, "healthy_pts": val}, nm) if has else None)
 
 
@@ -605,7 +605,7 @@ def byes_single(b: dict) -> list[dict]:
                     cover.append((v, p))
             cover.sort(key=lambda x: -x[0])
             why = (f"{short(cover[0][1]['name'])} projects {cover[0][0]:.1f} that week as the fill-in"
-                   if cover else "No bench player can fill his slot that week: look on waivers")
+                   if cover else "No bench player can fill his spot that week: look on waivers")
             out.append(item(f"Week {w}: cover {poss(short(r.get('name')))} bye", why, 2 if cover else 1, "bye"))
     return out[:1]
 

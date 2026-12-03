@@ -569,7 +569,7 @@ class LineupLine(unittest.TestCase):
 
 
 class ByeCover(unittest.TestCase):
-    NONE = "No bench player can fill his slot that week: look on waivers"
+    NONE = "No bench player can fill his spot that week: look on waivers"
 
     def with_bench(self, *players, bye=("wr1", 14), make=sg_board):
         b = make()

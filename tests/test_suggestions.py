@@ -543,7 +543,7 @@ class ByeCoverEligibility(unittest.TestCase):
             b = self.bench(make(), pl("qb2", "Jayden Daniels", "QB", "BN", 17.6))
             bye = bye_item(b)
             self.assertNotIn("Daniels", bye["why"])
-            self.assertIn("No bench player can fill his slot", bye["why"])
+            self.assertIn("No bench player can fill his spot", bye["why"])
             self.assertEqual(bye["priority"], 1)
 
     def test_qb_covers_when_the_league_has_superflex(self):
@@ -560,7 +560,7 @@ class ByeCoverEligibility(unittest.TestCase):
         for p in b["players"]:
             if p["id"] in ("fx1", "fx2"):
                 p["pos"] = "RB"
-        self.assertIn("No bench player can fill his slot", bye_item(b)["why"])
+        self.assertIn("No bench player can fill his spot", bye_item(b)["why"])
         # A bench WR always does, and the best eligible cover is the one named.
         b["players"].append(pl("bn3", "Jalen Coker", "WR", "BN", 6.0))
         self.assertIn("Coker projects 6.0", bye_item(b)["why"])
