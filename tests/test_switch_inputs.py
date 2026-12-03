@@ -352,7 +352,7 @@ class ExpectedStartingQB(unittest.TestCase):
         self.assertEqual((tw["starter"], tw["prev_starter"], tw["new_qb"], tw["starts_last6"]), ("Back", "Star", 1, 0))
         self.assertLess(tw["quality_delta"], 0)                                # a downgrade for his receivers
         live = {"AAA": [{**c, "name": "Star", "team": "AAA"} for c in ch]}
-        rows = QCH.rows({"AAA": tw, "BBB": ctx.team_week("BBB", S, W)}, [], [], live_changes=live)
+        rows = QCH.league_rows({"AAA": tw, "BBB": ctx.team_week("BBB", S, W)}, [], live_changes=live)
         self.assertEqual([(r["team"], r["old"], r["new"], r["kind"]) for r in rows], [("AAA", "Star", "Back", "first start")])
         self.assertIn("Star", rows[0]["source"])                               # why: Sleeper ruled him out,
         self.assertIn("on Sleeper", rows[0]["source"])                         # before the report did

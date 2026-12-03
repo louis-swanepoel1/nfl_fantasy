@@ -71,6 +71,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
         if prev and prev.get("frozen"):
             continue
         entry = {k: p.get(k) for k in PLAYER_KEYS}
+        # How our number was fitted (own_model.fit_label: "mean_shift", "median", or the fallback), so
+        # the grader can tell the fits apart; None on entries from before the fit was recorded.
+        entry["own_fit"] = (p.get("matrix") or {}).get("fit")
         if entry["matrix"]:
             entry["matrix"] = {k: entry["matrix"].get(k) for k in MATRIX_KEYS}
         entry["own_model"] = switch.get(p.get("pos")) if switch else None

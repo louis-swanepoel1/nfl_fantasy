@@ -1298,6 +1298,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             ctx.matrix_values, msum = shared(ctx, ("live", wk), lambda: M.live(
                 inp.matrix, inp.season, wk, inp.sleeper_players if inp.injury_source == "sleeper" else None))
             ctx.matrix_summary = msum
+            # a median-fit position served by the mean fit + shift on this build (own_model.FIT_FALLBACK)
+            warnings.extend(w for w in (msum.get("own_fit_warnings") or []) if w not in warnings)
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
     # Next week from our own model run on that week's game (its lines are out a week ahead): the
@@ -1352,6 +1354,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         # Rule 4: before inactives, rank on value x chance of playing.
         p["exp_pts"] = round(m["value"], 1)
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
+        if m.get("fit"):
+            p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
@@ -1553,8 +1557,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     elif inp.waiver:
         warnings.append("Waivers view unavailable: kicker/defense models failed")
 
-    # League-wide QB changes (scripts/qb_changes.py): any team whose expected starter this
-    # week isn't its last game's starter, with my players and free agents it touches.
+    # QB changes (scripts/qb_changes.py): a team whose expected starter this week isn't its last
+    # game's starter, when one of my players is on it or my DEF plays against it. Nothing else.
     qb_changes = []
     if qc:
         try:
@@ -1563,7 +1567,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             for c in (getattr(inp.matrix, "qb_live_changes", {}) or {}).get((inp.season, wk), []):
                 live_ch.setdefault(c.get("team"), []).append(c)
             kos = {t: iso(g["kickoff"]) for (t, w_), g in d.games.items() if w_ == wk and g.get("kickoff")}
-            qb_changes = QC.rows(qc, players, (wv or {}).get("_fa_pool") or [],
+            qb_changes = QC.rows(qc, players, opponents={t: g["opp"] for (t, w_), g in d.games.items() if w_ == wk},
                                  sleeper_qb1=QC.sleeper_qb1(inp.sleeper_players, nflverse_team) if inp.injury_source == "sleeper" else None,
                                  live_changes=live_ch, kickoffs=kos, now_iso=iso(inp.now or datetime.now(timezone.utc)))
         except Exception as e:  # noqa: BLE001

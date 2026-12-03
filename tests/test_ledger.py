@@ -145,6 +145,7 @@ class Ledger(unittest.TestCase):
         b = board(10.0, 12.0)
         b["players"][0].update(sleeper_pts=11.5, own_pts=9.8, mean_pts=11.0)
         b["model"] = {"matrix": {"own_switch": {"WR": True, "RB": False}}}
+        b["players"][0]["matrix"] = {"intercept": 1.0, "factors": [], "fit": "median"}   # own_model.fit_label
         b["waivers"] = {"targets": [{"player_id": "t", "name": "Tgt", "pos": "TE", "this_week": 8.3,
                                      "sleeper_pts": 10.6, "gain": 1.2, "bid": {"suggested": 3}}]}
         with tempfile.TemporaryDirectory() as d:
@@ -152,6 +153,8 @@ class Ledger(unittest.TestCase):
             a, bb = rec["players"]["a"], rec["players"]["b"]
             self.assertEqual((a["sleeper_pts"], a["own_pts"], a["mean_pts"]), (11.5, 9.8, 11.0))
             self.assertIs(a["own_model"], True)
+            self.assertEqual((a["own_fit"], bb["own_fit"]), ("median", None))     # how our number was fitted
+            self.assertNotIn("fit", a["matrix"])
             self.assertIs(bb["own_model"], False)
             t = rec["decisions"]["waiver_targets"][0]
             self.assertEqual((t["pos"], t["this_week"], t["sleeper_pts"], t["bid"]), ("TE", 8.3, 10.6, 3))
@@ -177,6 +180,21 @@ class GradeLedger(unittest.TestCase):
              "suggested": "bench"}
         e.update(kw)
         return e
+
+    def test_grades_our_model_by_fit(self):
+        """The ledger's own_fit splits our model's rows, so a median fit is graded apart from the mean
+        fit + shift (and from a fallback build)."""
+        import grade_ledger as G
+        rows = [dict(pos="TE", week=12, projection=8.0, actual=6.0 + i, played=True, own_model=True, own_fit=f,
+                     p_play=1.0, p10=2.0, p90=15.0, healthy_pts=8.0, sleeper=7.0, own_pts=8.0, mean_pts=9.0,
+                     frozen=True, left_roster=False, name=f"T{i}", slot="BN", suggested="bench")
+                for i, f in enumerate(("median", "median", "mean_shift", "mean_shift_fallback", None))]
+        for i, r in enumerate(rows):
+            r.update(cluster=f"g{i}", sleeper_src="ledger")
+        by = G.grade(rows)["by_model"]["TE"]
+        self.assertEqual(by["own_model"]["n"], 5)
+        self.assertEqual((by["own_model (median)"]["n"], by["own_model (mean_shift)"]["n"],
+                          by["own_model (mean_shift_fallback)"]["n"]), (2, 1, 1))
 
     def test_rows_score_actuals_pending_dnp_and_benchmark(self):
         import grade_ledger as G

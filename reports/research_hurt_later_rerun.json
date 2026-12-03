@@ -1,0 +1,5521 @@
+{
+ "rows": 800,
+ "training_rows_2020": 161,
+ "old_level_control": {
+  "n": 2813,
+  "max_abs": 0.984014384911239,
+  "over_1e6": 2776
+ },
+ "k": {
+  "old": {
+   "2021": 0.984,
+   "2022": 0.937,
+   "2023": 0.976,
+   "2024": 0.993,
+   "2025": 0.98,
+   "2026": 0.973
+  },
+  "ranks": {
+   "2021": 0.873,
+   "2022": 0.81,
+   "2023": 0.845,
+   "2024": 0.865,
+   "2025": 0.854,
+   "2026": 0.843
+  },
+  "rebuilt": {
+   "2021": 0.984,
+   "2022": 0.937,
+   "2023": 0.976,
+   "2024": 0.993,
+   "2025": 0.98,
+   "2026": 0.973
+  },
+  "pit": {
+   "2021": 0.887,
+   "2022": 0.819,
+   "2023": 0.854,
+   "2024": 0.873,
+   "2025": 0.861,
+   "2026": 0.85
+  }
+ },
+ "k_all_seasons": {
+  "old": 0.977,
+  "ranks": 0.844,
+  "rebuilt": 0.977,
+  "pit": 0.852
+ },
+ "scored": 5.44,
+ "level": {
+  "old": 6.63,
+  "ranks": 7.63,
+  "rebuilt": 6.63,
+  "pit": 7.57
+ },
+ "level_by_listing": {
+  "Doubtful": {
+   "n": 30,
+   "old": 6.87,
+   "ranks": 8.03,
+   "rebuilt": 6.87,
+   "pit": 8.05,
+   "scored": 5.52
+  },
+  "None": {
+   "n": 302,
+   "old": 7.02,
+   "ranks": 7.32,
+   "rebuilt": 7.02,
+   "pit": 7.25,
+   "scored": 5.99
+  },
+  "Out": {
+   "n": 268,
+   "old": 5.71,
+   "ranks": 7.49,
+   "rebuilt": 5.71,
+   "pit": 7.47,
+   "scored": 3.95
+  },
+  "Questionable": {
+   "n": 200,
+   "old": 7.23,
+   "ranks": 8.21,
+   "rebuilt": 7.23,
+   "pit": 8.1,
+   "scored": 6.61
+  }
+ },
+ "leak_audit_rows": {
+  "rows": 800,
+  "weekly_rank_scrape_after_the_cut": 733,
+  "ros_rank_scrape_after_the_cut": 733,
+  "either": 733,
+  "old_row_used_the_rank_inputs": 800,
+  "pit_row_used_the_rank_inputs": 738,
+  "weekly_rank_input_changed": 638,
+  "old_row_status_from_week_W_report": {
+   "Doubtful": 30,
+   "None": 302,
+   "Out": 268,
+   "Questionable": 200
+  },
+  "depth_rank_changed": 64
+ },
+ "PRIMARY_pit_family_x_k": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.285,
+    "err_new": 3.284,
+    "rows_pct": 0.03,
+    "rows_z": 0.04,
+    "pooled_pct": -0.14,
+    "pooled_z": -0.18,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -1.48,
+      -1.15,
+      139
+     ],
+     "2022": [
+      2.08,
+      1.37,
+      159
+     ],
+     "2023": [
+      2.66,
+      1.37,
+      138
+     ],
+     "2024": [
+      -1.83,
+      -0.89,
+      133
+     ],
+     "2025": [
+      -0.6,
+      -0.34,
+      144
+     ],
+     "2026": [
+      -1.64,
+      -0.63,
+      87
+     ]
+    },
+    "pct_2026": -1.64,
+    "z_2026": -0.63,
+    "bias_today": -0.26,
+    "bias_new": -0.05,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.18)",
+      "pooled gain under 0.5% of the error (-0.14%)",
+      "worse on 2026 (-0.0550)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.18)",
+      "worse on 2026 (-0.0550)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.676,
+    "err_new": 4.603,
+    "rows_pct": 3.07,
+    "rows_z": 1.73,
+    "pooled_pct": 3.33,
+    "pooled_z": 1.64,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.12,
+      0.04,
+      139
+     ],
+     "2022": [
+      4.18,
+      1.3,
+      159
+     ],
+     "2023": [
+      5.92,
+      1.22,
+      138
+     ],
+     "2024": [
+      -2.83,
+      -0.62,
+      133
+     ],
+     "2025": [
+      4.18,
+      1.09,
+      144
+     ],
+     "2026": [
+      6.86,
+      1.04,
+      87
+     ]
+    },
+    "pct_2026": 6.86,
+    "z_2026": 1.04,
+    "bias_today": -0.26,
+    "bias_new": -0.05,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.64)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.64)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.588,
+    "err_new": 3.564,
+    "rows_pct": 0.67,
+    "rows_z": 0.81,
+    "pooled_pct": 0.55,
+    "pooled_z": 0.62,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.25,
+      -0.87,
+      112
+     ],
+     "2022": [
+      2.6,
+      1.58,
+      120
+     ],
+     "2023": [
+      3.02,
+      1.45,
+      113
+     ],
+     "2024": [
+      -1.06,
+      -0.44,
+      106
+     ],
+     "2025": [
+      0.46,
+      0.22,
+      113
+     ],
+     "2026": [
+      -0.5,
+      -0.17,
+      66
+     ]
+    },
+    "pct_2026": -0.5,
+    "z_2026": -0.17,
+    "bias_today": -0.32,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.62)",
+      "worse on 2026 (-0.0189)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.62)",
+      "worse on 2026 (-0.0189)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 5.003,
+    "err_new": 4.898,
+    "rows_pct": 4.15,
+    "rows_z": 2.11,
+    "pooled_pct": 4.47,
+    "pooled_z": 1.94,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      1.16,
+      0.38,
+      112
+     ],
+     "2022": [
+      4.77,
+      1.35,
+      120
+     ],
+     "2023": [
+      6.21,
+      1.21,
+      113
+     ],
+     "2024": [
+      -1.05,
+      -0.2,
+      106
+     ],
+     "2025": [
+      5.53,
+      1.33,
+      113
+     ],
+     "2026": [
+      7.79,
+      1.07,
+      66
+     ]
+    },
+    "pct_2026": 7.79,
+    "z_2026": 1.07,
+    "bias_today": -0.32,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.94)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.94)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.162,
+    "err_new": 2.247,
+    "rows_pct": -3.94,
+    "rows_z": -2.49,
+    "pooled_pct": -4.17,
+    "pooled_z": -2.5,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      -2.85,
+      -1.06,
+      27
+     ],
+     "2022": [
+      -0.95,
+      -0.28,
+      39
+     ],
+     "2023": [
+      0.28,
+      0.06,
+      25
+     ],
+     "2024": [
+      -6.13,
+      -1.65,
+      27
+     ],
+     "2025": [
+      -8.22,
+      -2.34,
+      31
+     ],
+     "2026": [
+      -8.5,
+      -1.38,
+      21
+     ]
+    },
+    "pct_2026": -8.5,
+    "z_2026": -1.38,
+    "bias_today": -0.06,
+    "bias_new": -0.01,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.5)",
+      "pooled gain under 0.5% of the error (-4.17%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1685)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.5)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1685)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.5)",
+      "2026 worse beyond noise (z -1.3811650965877205)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.183,
+    "err_new": 3.289,
+    "rows_pct": -6.81,
+    "rows_z": -2.09,
+    "pooled_pct": -7.05,
+    "pooled_z": -2.08,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -7.85,
+      -1.11,
+      27
+     ],
+     "2022": [
+      -0.88,
+      -0.16,
+      39
+     ],
+     "2023": [
+      2.6,
+      0.25,
+      25
+     ],
+     "2024": [
+      -12.35,
+      -1.52,
+      27
+     ],
+     "2025": [
+      -14.51,
+      -2.0,
+      31
+     ],
+     "2026": [
+      -7.77,
+      -0.9,
+      21
+     ]
+    },
+    "pct_2026": -7.77,
+    "z_2026": -0.9,
+    "bias_today": -0.06,
+    "bias_new": -0.01,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.08)",
+      "pooled gain under 0.5% of the error (-7.05%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.5943)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.08)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.5943)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.08)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.569,
+    "err_new": 3.575,
+    "rows_pct": -0.17,
+    "rows_z": -0.05,
+    "pooled_pct": -2.14,
+    "pooled_z": -0.57,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.31,
+      0.05,
+      14
+     ],
+     "2022": [
+      4.73,
+      0.54,
+      22
+     ],
+     "2023": [
+      -2.89,
+      -0.35,
+      17
+     ],
+     "2024": [
+      2.41,
+      0.6,
+      16
+     ],
+     "2025": [
+      -5.79,
+      -0.43,
+      12
+     ],
+     "2026": [
+      -14.3,
+      -0.97,
+      6
+     ]
+    },
+    "pct_2026": -14.3,
+    "z_2026": -0.97,
+    "bias_today": -0.28,
+    "bias_new": -1.21,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.57)",
+      "pooled gain under 0.5% of the error (-2.14%)",
+      "worse on 2026 (-0.5433)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.57)",
+      "worse on 2026 (-0.5433)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.584,
+    "err_new": 5.74,
+    "rows_pct": -5.68,
+    "rows_z": -1.2,
+    "pooled_pct": -9.09,
+    "pooled_z": -1.39,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      8.95,
+      0.84,
+      14
+     ],
+     "2022": [
+      -8.16,
+      -0.79,
+      22
+     ],
+     "2023": [
+      -9.19,
+      -0.75,
+      17
+     ],
+     "2024": [
+      -1.04,
+      -0.17,
+      16
+     ],
+     "2025": [
+      -4.87,
+      -0.2,
+      12
+     ],
+     "2026": [
+      -44.49,
+      -1.29,
+      6
+     ]
+    },
+    "pct_2026": -44.49,
+    "z_2026": -1.29,
+    "bias_today": -0.28,
+    "bias_new": -1.21,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.39)",
+      "pooled gain under 0.5% of the error (-9.09%)",
+      "worse on 2026 (-12.4552)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.39)",
+      "worse on 2026 (-12.4552)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.39)",
+      "2026 worse beyond noise (z -1.2946914413839896)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.251,
+    "err_new": 3.249,
+    "rows_pct": 0.06,
+    "rows_z": 0.08,
+    "pooled_pct": -0.02,
+    "pooled_z": -0.03,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -1.67,
+      -1.32,
+      125
+     ],
+     "2022": [
+      1.7,
+      1.39,
+      137
+     ],
+     "2023": [
+      3.33,
+      1.72,
+      121
+     ],
+     "2024": [
+      -3.06,
+      -1.36,
+      117
+     ],
+     "2025": [
+      -0.23,
+      -0.14,
+      132
+     ],
+     "2026": [
+      -0.57,
+      -0.22,
+      81
+     ]
+    },
+    "pct_2026": -0.57,
+    "z_2026": -0.22,
+    "bias_today": -0.26,
+    "bias_new": 0.09,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.03)",
+      "pooled gain under 0.5% of the error (-0.02%)",
+      "worse on 2026 (-0.0188)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.03)",
+      "worse on 2026 (-0.0188)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.553,
+    "err_new": 4.445,
+    "rows_pct": 4.68,
+    "rows_z": 2.52,
+    "pooled_pct": 5.1,
+    "pooled_z": 2.43,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -0.72,
+      -0.24,
+      125
+     ],
+     "2022": [
+      6.01,
+      1.79,
+      137
+     ],
+     "2023": [
+      9.12,
+      1.92,
+      121
+     ],
+     "2024": [
+      -4.21,
+      -0.72,
+      117
+     ],
+     "2025": [
+      4.52,
+      1.15,
+      132
+     ],
+     "2026": [
+      10.29,
+      1.57,
+      81
+     ]
+    },
+    "pct_2026": 10.29,
+    "z_2026": 1.57,
+    "bias_today": -0.26,
+    "bias_new": 0.09,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.648,
+    "err_new": 3.627,
+    "rows_pct": 0.58,
+    "rows_z": 0.42,
+    "pooled_pct": 0.86,
+    "pooled_z": 0.58,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -0.7,
+      -0.27,
+      49
+     ],
+     "2022": [
+      4.14,
+      1.5,
+      42
+     ],
+     "2023": [
+      3.38,
+      1.09,
+      41
+     ],
+     "2024": [
+      -6.81,
+      -1.8,
+      43
+     ],
+     "2025": [
+      1.65,
+      0.38,
+      38
+     ],
+     "2026": [
+      2.73,
+      0.58,
+      22
+     ]
+    },
+    "pct_2026": 2.73,
+    "z_2026": 0.58,
+    "bias_today": -0.6,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.58)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.58)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.959,
+    "err_new": 4.852,
+    "rows_pct": 4.28,
+    "rows_z": 1.25,
+    "pooled_pct": 5.57,
+    "pooled_z": 1.26,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.77,
+      0.12,
+      49
+     ],
+     "2022": [
+      4.79,
+      1.52,
+      42
+     ],
+     "2023": [
+      7.39,
+      1.16,
+      41
+     ],
+     "2024": [
+      -7.06,
+      -0.73,
+      43
+     ],
+     "2025": [
+      8.7,
+      1.12,
+      38
+     ],
+     "2026": [
+      12.5,
+      0.92,
+      22
+     ]
+    },
+    "pct_2026": 12.5,
+    "z_2026": 0.92,
+    "bias_today": -0.6,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.26)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.26)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.553,
+    "err_new": 3.526,
+    "rows_pct": 0.73,
+    "rows_z": 0.64,
+    "pooled_pct": 0.51,
+    "pooled_z": 0.43,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.74,
+      -0.81,
+      63
+     ],
+     "2022": [
+      1.82,
+      0.85,
+      78
+     ],
+     "2023": [
+      2.76,
+      0.75,
+      72
+     ],
+     "2024": [
+      2.88,
+      0.98,
+      63
+     ],
+     "2025": [
+      -0.03,
+      -0.01,
+      75
+     ],
+     "2026": [
+      -2.28,
+      -0.6,
+      44
+     ]
+    },
+    "pct_2026": -2.28,
+    "z_2026": -0.6,
+    "bias_today": -0.15,
+    "bias_new": 0.03,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.43)",
+      "worse on 2026 (-0.0835)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.43)",
+      "worse on 2026 (-0.0835)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.029,
+    "err_new": 4.925,
+    "rows_pct": 4.08,
+    "rows_z": 1.65,
+    "pooled_pct": 4.07,
+    "pooled_z": 1.51,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      1.54,
+      0.38,
+      63
+     ],
+     "2022": [
+      4.77,
+      0.99,
+      78
+     ],
+     "2023": [
+      5.25,
+      0.62,
+      72
+     ],
+     "2024": [
+      2.6,
+      0.48,
+      63
+     ],
+     "2025": [
+      4.54,
+      0.89,
+      75
+     ],
+     "2026": [
+      4.87,
+      0.59,
+      44
+     ]
+    },
+    "pct_2026": 4.87,
+    "z_2026": 0.59,
+    "bias_today": -0.15,
+    "bias_new": 0.03,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.51)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.51)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "D1_ranks_only_level": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.295,
+    "err_new": 3.29,
+    "rows_pct": 0.16,
+    "rows_z": 0.21,
+    "pooled_pct": -0.01,
+    "pooled_z": -0.01,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -0.76,
+      -0.59,
+      139
+     ],
+     "2022": [
+      2.22,
+      1.44,
+      159
+     ],
+     "2023": [
+      2.47,
+      1.29,
+      138
+     ],
+     "2024": [
+      -2.24,
+      -1.1,
+      133
+     ],
+     "2025": [
+      -0.37,
+      -0.21,
+      144
+     ],
+     "2026": [
+      -1.42,
+      -0.54,
+      87
+     ]
+    },
+    "pct_2026": -1.42,
+    "z_2026": -0.54,
+    "bias_today": -0.22,
+    "bias_new": -0.07,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.01)",
+      "pooled gain under 0.5% of the error (-0.01%)",
+      "worse on 2026 (-0.0472)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.01)",
+      "worse on 2026 (-0.0472)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.673,
+    "err_new": 4.599,
+    "rows_pct": 3.14,
+    "rows_z": 1.77,
+    "pooled_pct": 3.39,
+    "pooled_z": 1.67,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      1.27,
+      0.46,
+      139
+     ],
+     "2022": [
+      3.82,
+      1.18,
+      159
+     ],
+     "2023": [
+      5.5,
+      1.15,
+      138
+     ],
+     "2024": [
+      -2.55,
+      -0.57,
+      133
+     ],
+     "2025": [
+      4.32,
+      1.17,
+      144
+     ],
+     "2026": [
+      6.83,
+      1.0,
+      87
+     ]
+    },
+    "pct_2026": 6.83,
+    "z_2026": 1.0,
+    "bias_today": -0.22,
+    "bias_new": -0.07,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.67)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.67)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.593,
+    "err_new": 3.564,
+    "rows_pct": 0.82,
+    "rows_z": 0.99,
+    "pooled_pct": 0.7,
+    "pooled_z": 0.8,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -0.44,
+      -0.31,
+      112
+     ],
+     "2022": [
+      2.74,
+      1.63,
+      120
+     ],
+     "2023": [
+      2.81,
+      1.36,
+      113
+     ],
+     "2024": [
+      -1.6,
+      -0.67,
+      106
+     ],
+     "2025": [
+      0.7,
+      0.35,
+      113
+     ],
+     "2026": [
+      -0.13,
+      -0.04,
+      66
+     ]
+    },
+    "pct_2026": -0.13,
+    "z_2026": -0.04,
+    "bias_today": -0.27,
+    "bias_new": -0.08,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.8)",
+      "worse on 2026 (-0.0048)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.8)",
+      "worse on 2026 (-0.0048)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 4.995,
+    "err_new": 4.889,
+    "rows_pct": 4.21,
+    "rows_z": 2.15,
+    "pooled_pct": 4.51,
+    "pooled_z": 1.96,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      2.42,
+      0.8,
+      112
+     ],
+     "2022": [
+      4.39,
+      1.24,
+      120
+     ],
+     "2023": [
+      5.72,
+      1.12,
+      113
+     ],
+     "2024": [
+      -0.76,
+      -0.14,
+      106
+     ],
+     "2025": [
+      5.63,
+      1.41,
+      113
+     ],
+     "2026": [
+      7.76,
+      1.03,
+      66
+     ]
+    },
+    "pct_2026": 7.76,
+    "z_2026": 1.03,
+    "bias_today": -0.27,
+    "bias_new": -0.08,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.96)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.96)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.189,
+    "err_new": 2.274,
+    "rows_pct": -3.86,
+    "rows_z": -2.45,
+    "pooled_pct": -4.12,
+    "pooled_z": -2.49,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      -2.68,
+      -1.02,
+      27
+     ],
+     "2022": [
+      -0.77,
+      -0.21,
+      39
+     ],
+     "2023": [
+      0.18,
+      0.04,
+      25
+     ],
+     "2024": [
+      -5.8,
+      -1.62,
+      27
+     ],
+     "2025": [
+      -7.98,
+      -2.45,
+      31
+     ],
+     "2026": [
+      -8.87,
+      -1.43,
+      21
+     ]
+    },
+    "pct_2026": -8.87,
+    "z_2026": -1.43,
+    "bias_today": -0.04,
+    "bias_new": -0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.49)",
+      "pooled gain under 0.5% of the error (-4.12%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1803)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.49)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1803)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.49)",
+      "2026 worse beyond noise (z -1.4287210385710856)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.209,
+    "err_new": 3.312,
+    "rows_pct": -6.49,
+    "rows_z": -2.04,
+    "pooled_pct": -6.69,
+    "pooled_z": -2.02,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -7.51,
+      -1.16,
+      27
+     ],
+     "2022": [
+      -0.94,
+      -0.17,
+      39
+     ],
+     "2023": [
+      2.93,
+      0.3,
+      25
+     ],
+     "2024": [
+      -12.0,
+      -1.5,
+      27
+     ],
+     "2025": [
+      -13.83,
+      -2.12,
+      31
+     ],
+     "2026": [
+      -6.68,
+      -0.77,
+      21
+     ]
+    },
+    "pct_2026": -6.68,
+    "z_2026": -0.77,
+    "bias_today": -0.04,
+    "bias_new": -0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.02)",
+      "pooled gain under 0.5% of the error (-6.69%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.5272)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.02)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.5272)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.02)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.609,
+    "err_new": 3.596,
+    "rows_pct": 0.34,
+    "rows_z": 0.1,
+    "pooled_pct": -1.76,
+    "pooled_z": -0.44,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.44,
+      0.06,
+      14
+     ],
+     "2022": [
+      5.73,
+      0.64,
+      22
+     ],
+     "2023": [
+      -1.24,
+      -0.15,
+      17
+     ],
+     "2024": [
+      2.64,
+      0.62,
+      16
+     ],
+     "2025": [
+      -6.2,
+      -0.44,
+      12
+     ],
+     "2026": [
+      -14.2,
+      -0.92,
+      6
+     ]
+    },
+    "pct_2026": -14.2,
+    "z_2026": -0.92,
+    "bias_today": -0.22,
+    "bias_new": -1.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.44)",
+      "pooled gain under 0.5% of the error (-1.76%)",
+      "worse on 2026 (-0.5531)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.44)",
+      "worse on 2026 (-0.5531)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.628,
+    "err_new": 5.779,
+    "rows_pct": -5.44,
+    "rows_z": -1.09,
+    "pooled_pct": -8.92,
+    "pooled_z": -1.29,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      9.71,
+      0.83,
+      14
+     ],
+     "2022": [
+      -8.26,
+      -0.74,
+      22
+     ],
+     "2023": [
+      -9.32,
+      -0.72,
+      17
+     ],
+     "2024": [
+      -0.57,
+      -0.09,
+      16
+     ],
+     "2025": [
+      -4.96,
+      -0.19,
+      12
+     ],
+     "2026": [
+      -45.13,
+      -1.25,
+      6
+     ]
+    },
+    "pct_2026": -45.13,
+    "z_2026": -1.25,
+    "bias_today": -0.22,
+    "bias_new": -1.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.29)",
+      "pooled gain under 0.5% of the error (-8.92%)",
+      "worse on 2026 (-12.8212)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.29)",
+      "worse on 2026 (-12.8212)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.29)",
+      "2026 worse beyond noise (z -1.252653661013572)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.257,
+    "err_new": 3.252,
+    "rows_pct": 0.13,
+    "rows_z": 0.19,
+    "pooled_pct": 0.06,
+    "pooled_z": 0.08,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -0.89,
+      -0.72,
+      125
+     ],
+     "2022": [
+      1.72,
+      1.38,
+      137
+     ],
+     "2023": [
+      2.92,
+      1.58,
+      121
+     ],
+     "2024": [
+      -3.68,
+      -1.69,
+      117
+     ],
+     "2025": [
+      0.05,
+      0.03,
+      132
+     ],
+     "2026": [
+      -0.3,
+      -0.11,
+      81
+     ]
+    },
+    "pct_2026": -0.3,
+    "z_2026": -0.11,
+    "bias_today": -0.22,
+    "bias_new": 0.08,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.08)",
+      "pooled gain under 0.5% of the error (0.06%)",
+      "worse on 2026 (-0.0097)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.08)",
+      "worse on 2026 (-0.0097)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.543,
+    "err_new": 4.434,
+    "rows_pct": 4.75,
+    "rows_z": 2.61,
+    "pooled_pct": 5.17,
+    "pooled_z": 2.49,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.47,
+      0.16,
+      125
+     ],
+     "2022": [
+      5.61,
+      1.69,
+      137
+     ],
+     "2023": [
+      8.66,
+      1.9,
+      121
+     ],
+     "2024": [
+      -4.12,
+      -0.74,
+      117
+     ],
+     "2025": [
+      4.67,
+      1.25,
+      132
+     ],
+     "2026": [
+      10.49,
+      1.56,
+      81
+     ]
+    },
+    "pct_2026": 10.49,
+    "z_2026": 1.56,
+    "bias_today": -0.22,
+    "bias_new": 0.08,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.64,
+    "err_new": 3.626,
+    "rows_pct": 0.39,
+    "rows_z": 0.29,
+    "pooled_pct": 0.76,
+    "pooled_z": 0.52,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -0.48,
+      -0.19,
+      49
+     ],
+     "2022": [
+      4.15,
+      1.44,
+      42
+     ],
+     "2023": [
+      3.15,
+      1.07,
+      41
+     ],
+     "2024": [
+      -8.38,
+      -2.28,
+      43
+     ],
+     "2025": [
+      1.58,
+      0.39,
+      38
+     ],
+     "2026": [
+      3.71,
+      0.75,
+      22
+     ]
+    },
+    "pct_2026": 3.71,
+    "z_2026": 0.75,
+    "bias_today": -0.52,
+    "bias_new": -0.21,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.922,
+    "err_new": 4.821,
+    "rows_pct": 4.06,
+    "rows_z": 1.18,
+    "pooled_pct": 5.47,
+    "pooled_z": 1.21,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.84,
+      0.13,
+      49
+     ],
+     "2022": [
+      3.63,
+      1.12,
+      42
+     ],
+     "2023": [
+      7.25,
+      1.19,
+      41
+     ],
+     "2024": [
+      -7.34,
+      -0.8,
+      43
+     ],
+     "2025": [
+      8.44,
+      1.13,
+      38
+     ],
+     "2026": [
+      13.84,
+      0.92,
+      22
+     ]
+    },
+    "pct_2026": 13.84,
+    "z_2026": 0.92,
+    "bias_today": -0.52,
+    "bias_new": -0.21,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.21)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.21)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.565,
+    "err_new": 3.527,
+    "rows_pct": 1.07,
+    "rows_z": 0.95,
+    "pooled_pct": 0.86,
+    "pooled_z": 0.73,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -0.4,
+      -0.18,
+      63
+     ],
+     "2022": [
+      2.02,
+      0.94,
+      78
+     ],
+     "2023": [
+      2.56,
+      0.71,
+      72
+     ],
+     "2024": [
+      3.03,
+      1.06,
+      63
+     ],
+     "2025": [
+      0.35,
+      0.13,
+      75
+     ],
+     "2026": [
+      -2.16,
+      -0.58,
+      44
+     ]
+    },
+    "pct_2026": -2.16,
+    "z_2026": -0.58,
+    "bias_today": -0.12,
+    "bias_new": 0.0,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.73)",
+      "worse on 2026 (-0.0791)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.73)",
+      "worse on 2026 (-0.0791)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.038,
+    "err_new": 4.929,
+    "rows_pct": 4.3,
+    "rows_z": 1.76,
+    "pooled_pct": 4.27,
+    "pooled_z": 1.6,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      3.97,
+      0.97,
+      63
+     ],
+     "2022": [
+      4.68,
+      0.97,
+      78
+     ],
+     "2023": [
+      4.5,
+      0.54,
+      72
+     ],
+     "2024": [
+      3.26,
+      0.59,
+      63
+     ],
+     "2025": [
+      4.74,
+      0.97,
+      75
+     ],
+     "2026": [
+      4.28,
+      0.53,
+      44
+     ]
+    },
+    "pct_2026": 4.28,
+    "z_2026": 0.53,
+    "bias_today": -0.12,
+    "bias_new": 0.0,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.6)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.6)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "D2_rebuilt_level": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.236,
+    "err_new": 3.242,
+    "rows_pct": -0.19,
+    "rows_z": -0.16,
+    "pooled_pct": -0.09,
+    "pooled_z": -0.07,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -6.54,
+      -2.79,
+      139
+     ],
+     "2022": [
+      3.7,
+      1.92,
+      159
+     ],
+     "2023": [
+      6.19,
+      2.01,
+      138
+     ],
+     "2024": [
+      -5.15,
+      -1.65,
+      133
+     ],
+     "2025": [
+      -2.63,
+      -0.93,
+      144
+     ],
+     "2026": [
+      2.95,
+      0.72,
+      87
+     ]
+    },
+    "pct_2026": 2.95,
+    "z_2026": 0.72,
+    "bias_today": -0.92,
+    "bias_new": -0.09,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.07)",
+      "pooled gain under 0.5% of the error (-0.09%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.07)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.716,
+    "err_new": 4.527,
+    "rows_pct": 7.85,
+    "rows_z": 2.97,
+    "pooled_pct": 8.55,
+    "pooled_z": 2.79,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.54,
+      -0.32,
+      139
+     ],
+     "2022": [
+      11.43,
+      2.64,
+      159
+     ],
+     "2023": [
+      16.85,
+      2.7,
+      138
+     ],
+     "2024": [
+      -3.96,
+      -0.76,
+      133
+     ],
+     "2025": [
+      4.02,
+      0.61,
+      144
+     ],
+     "2026": [
+      17.44,
+      1.7,
+      87
+     ]
+    },
+    "pct_2026": 17.44,
+    "z_2026": 1.7,
+    "bias_today": -0.92,
+    "bias_new": -0.09,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.553,
+    "err_new": 3.527,
+    "rows_pct": 0.74,
+    "rows_z": 0.57,
+    "pooled_pct": 0.99,
+    "pooled_z": 0.71,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -7.44,
+      -2.74,
+      112
+     ],
+     "2022": [
+      5.01,
+      2.46,
+      120
+     ],
+     "2023": [
+      6.78,
+      2.1,
+      113
+     ],
+     "2024": [
+      -4.24,
+      -1.18,
+      106
+     ],
+     "2025": [
+      -1.4,
+      -0.44,
+      113
+     ],
+     "2026": [
+      5.38,
+      1.14,
+      66
+     ]
+    },
+    "pct_2026": 5.38,
+    "z_2026": 1.14,
+    "bias_today": -1.06,
+    "bias_new": -0.12,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.71)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.71)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 5.062,
+    "err_new": 4.832,
+    "rows_pct": 8.85,
+    "rows_z": 3.04,
+    "pooled_pct": 9.76,
+    "pooled_z": 2.82,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.65,
+      -0.3,
+      112
+     ],
+     "2022": [
+      12.36,
+      2.68,
+      120
+     ],
+     "2023": [
+      17.24,
+      2.7,
+      113
+     ],
+     "2024": [
+      -4.05,
+      -0.64,
+      106
+     ],
+     "2025": [
+      5.03,
+      0.72,
+      113
+     ],
+     "2026": [
+      19.13,
+      1.71,
+      66
+     ]
+    },
+    "pct_2026": 19.13,
+    "z_2026": 1.71,
+    "bias_today": -1.06,
+    "bias_new": -0.12,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.061,
+    "err_new": 2.187,
+    "rows_pct": -6.1,
+    "rows_z": -2.78,
+    "pooled_pct": -6.28,
+    "pooled_z": -2.75,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -1.92,
+      -0.56,
+      27
+     ],
+     "2022": [
+      -3.9,
+      -0.93,
+      39
+     ],
+     "2023": [
+      1.66,
+      0.21,
+      25
+     ],
+     "2024": [
+      -10.89,
+      -2.14,
+      27
+     ],
+     "2025": [
+      -12.34,
+      -2.07,
+      31
+     ],
+     "2026": [
+      -12.49,
+      -1.78,
+      21
+     ]
+    },
+    "pct_2026": -12.49,
+    "z_2026": -1.78,
+    "bias_today": -0.41,
+    "bias_new": 0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.75)",
+      "pooled gain under 0.5% of the error (-6.28%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2464)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.75)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2464)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.75)",
+      "2026 worse beyond noise (z -1.7782817457237396)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.117,
+    "err_new": 3.148,
+    "rows_pct": -1.99,
+    "rows_z": -0.6,
+    "pooled_pct": -2.29,
+    "pooled_z": -0.69,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -0.81,
+      -0.12,
+      27
+     ],
+     "2022": [
+      2.45,
+      0.29,
+      39
+     ],
+     "2023": [
+      10.05,
+      0.59,
+      25
+     ],
+     "2024": [
+      -3.49,
+      -1.3,
+      27
+     ],
+     "2025": [
+      -12.23,
+      -1.07,
+      31
+     ],
+     "2026": [
+      -10.72,
+      -0.99,
+      21
+     ]
+    },
+    "pct_2026": -10.72,
+    "z_2026": -0.99,
+    "bias_today": -0.41,
+    "bias_new": 0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.69)",
+      "pooled gain under 0.5% of the error (-2.29%)",
+      "worse on 2026 (-0.8077)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.69)",
+      "worse on 2026 (-0.8077)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.604,
+    "err_new": 3.656,
+    "rows_pct": -1.43,
+    "rows_z": -2.15,
+    "pooled_pct": -1.12,
+    "pooled_z": -1.85,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -0.12,
+      -0.12,
+      14
+     ],
+     "2022": [
+      -4.75,
+      -1.7,
+      22
+     ],
+     "2023": [
+      -1.4,
+      -1.21,
+      17
+     ],
+     "2024": [
+      -0.13,
+      -0.69,
+      16
+     ],
+     "2025": [
+      -1.16,
+      -1.06,
+      12
+     ],
+     "2026": [
+      -0.57,
+      -0.31,
+      6
+     ]
+    },
+    "pct_2026": -0.57,
+    "z_2026": -0.31,
+    "bias_today": -1.27,
+    "bias_new": -1.43,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.85)",
+      "pooled gain under 0.5% of the error (-1.12%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0283)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.85)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0283)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.85)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.82,
+    "err_new": 5.866,
+    "rows_pct": -1.59,
+    "rows_z": -2.34,
+    "pooled_pct": -1.8,
+    "pooled_z": -2.06,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      0.92,
+      0.62,
+      14
+     ],
+     "2022": [
+      -4.37,
+      -1.45,
+      22
+     ],
+     "2023": [
+      -1.56,
+      -1.03,
+      17
+     ],
+     "2024": [
+      -0.2,
+      -0.78,
+      16
+     ],
+     "2025": [
+      -3.97,
+      -1.7,
+      12
+     ],
+     "2026": [
+      -3.43,
+      -1.2,
+      6
+     ]
+    },
+    "pct_2026": -3.43,
+    "z_2026": -1.2,
+    "bias_today": -1.27,
+    "bias_new": -1.43,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.06)",
+      "pooled gain under 0.5% of the error (-1.8%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9442)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.06)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9442)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.06)",
+      "2026 worse beyond noise (z -1.1951460281337594)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.191,
+    "err_new": 3.192,
+    "rows_pct": -0.01,
+    "rows_z": -0.01,
+    "pooled_pct": 0.11,
+    "pooled_z": 0.08,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -7.28,
+      -2.8,
+      125
+     ],
+     "2022": [
+      4.83,
+      2.24,
+      137
+     ],
+     "2023": [
+      7.12,
+      2.06,
+      121
+     ],
+     "2024": [
+      -6.63,
+      -1.64,
+      117
+     ],
+     "2025": [
+      -2.75,
+      -0.9,
+      132
+     ],
+     "2026": [
+      3.33,
+      0.73,
+      81
+     ]
+    },
+    "pct_2026": 3.33,
+    "z_2026": 0.73,
+    "bias_today": -0.88,
+    "bias_new": 0.07,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.08)",
+      "pooled gain under 0.5% of the error (0.11%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.08)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.563,
+    "err_new": 4.336,
+    "rows_pct": 9.72,
+    "rows_z": 3.08,
+    "pooled_pct": 10.53,
+    "pooled_z": 2.93,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.79,
+      -0.34,
+      125
+     ],
+     "2022": [
+      13.74,
+      2.81,
+      137
+     ],
+     "2023": [
+      20.94,
+      2.77,
+      121
+     ],
+     "2024": [
+      -6.68,
+      -0.74,
+      117
+     ],
+     "2025": [
+      4.39,
+      0.64,
+      132
+     ],
+     "2026": [
+      20.33,
+      1.75,
+      81
+     ]
+    },
+    "pct_2026": 20.33,
+    "z_2026": 1.75,
+    "bias_today": -0.88,
+    "bias_new": 0.07,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.551,
+    "err_new": 3.53,
+    "rows_pct": 0.6,
+    "rows_z": 0.26,
+    "pooled_pct": 1.07,
+    "pooled_z": 0.42,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -2.59,
+      -0.57,
+      49
+     ],
+     "2022": [
+      6.17,
+      2.04,
+      42
+     ],
+     "2023": [
+      6.94,
+      1.36,
+      41
+     ],
+     "2024": [
+      -11.23,
+      -1.81,
+      43
+     ],
+     "2025": [
+      0.21,
+      0.03,
+      38
+     ],
+     "2026": [
+      4.29,
+      0.48,
+      22
+     ]
+    },
+    "pct_2026": 4.29,
+    "z_2026": 0.48,
+    "bias_today": -1.28,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.42)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.42)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.954,
+    "err_new": 4.678,
+    "rows_pct": 10.81,
+    "rows_z": 2.0,
+    "pooled_pct": 12.65,
+    "pooled_z": 1.72,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      9.34,
+      1.08,
+      49
+     ],
+     "2022": [
+      15.21,
+      3.2,
+      42
+     ],
+     "2023": [
+      16.12,
+      1.63,
+      41
+     ],
+     "2024": [
+      -10.39,
+      -0.75,
+      43
+     ],
+     "2025": [
+      4.74,
+      0.34,
+      38
+     ],
+     "2026": [
+      25.05,
+      1.01,
+      22
+     ]
+    },
+    "pct_2026": 25.05,
+    "z_2026": 1.01,
+    "bias_today": -1.28,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.72)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.72)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.555,
+    "err_new": 3.525,
+    "rows_pct": 0.82,
+    "rows_z": 0.48,
+    "pooled_pct": 0.93,
+    "pooled_z": 0.52,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -11.96,
+      -3.52,
+      63
+     ],
+     "2022": [
+      4.4,
+      1.6,
+      78
+     ],
+     "2023": [
+      6.67,
+      1.28,
+      72
+     ],
+     "2024": [
+      0.15,
+      0.03,
+      63
+     ],
+     "2025": [
+      -2.07,
+      -0.55,
+      75
+     ],
+     "2026": [
+      5.89,
+      1.01,
+      44
+     ]
+    },
+    "pct_2026": 5.89,
+    "z_2026": 1.01,
+    "bias_today": -0.93,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.125,
+    "err_new": 4.922,
+    "rows_pct": 7.77,
+    "rows_z": 2.25,
+    "pooled_pct": 8.12,
+    "pooled_z": 2.15,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -14.89,
+      -1.93,
+      63
+     ],
+     "2022": [
+      11.13,
+      1.77,
+      78
+     ],
+     "2023": [
+      18.11,
+      2.09,
+      72
+     ],
+     "2024": [
+      -0.57,
+      -0.1,
+      63
+     ],
+     "2025": [
+      5.11,
+      0.61,
+      75
+     ],
+     "2026": [
+      16.1,
+      1.43,
+      44
+     ]
+    },
+    "pct_2026": 16.1,
+    "z_2026": 1.43,
+    "bias_today": -0.93,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "D3_old_level": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.236,
+    "err_new": 3.242,
+    "rows_pct": -0.18,
+    "rows_z": -0.16,
+    "pooled_pct": -0.08,
+    "pooled_z": -0.07,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -6.54,
+      -2.79,
+      139
+     ],
+     "2022": [
+      3.7,
+      1.92,
+      159
+     ],
+     "2023": [
+      6.21,
+      2.02,
+      138
+     ],
+     "2024": [
+      -5.15,
+      -1.65,
+      133
+     ],
+     "2025": [
+      -2.63,
+      -0.93,
+      144
+     ],
+     "2026": [
+      2.95,
+      0.72,
+      87
+     ]
+    },
+    "pct_2026": 2.95,
+    "z_2026": 0.72,
+    "bias_today": -0.92,
+    "bias_new": -0.09,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.07)",
+      "pooled gain under 0.5% of the error (-0.08%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.07)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.716,
+    "err_new": 4.527,
+    "rows_pct": 7.85,
+    "rows_z": 2.97,
+    "pooled_pct": 8.55,
+    "pooled_z": 2.79,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.53,
+      -0.32,
+      139
+     ],
+     "2022": [
+      11.43,
+      2.64,
+      159
+     ],
+     "2023": [
+      16.85,
+      2.7,
+      138
+     ],
+     "2024": [
+      -3.96,
+      -0.76,
+      133
+     ],
+     "2025": [
+      4.02,
+      0.61,
+      144
+     ],
+     "2026": [
+      17.44,
+      1.7,
+      87
+     ]
+    },
+    "pct_2026": 17.44,
+    "z_2026": 1.7,
+    "bias_today": -0.92,
+    "bias_new": -0.09,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.553,
+    "err_new": 3.527,
+    "rows_pct": 0.74,
+    "rows_z": 0.57,
+    "pooled_pct": 1.0,
+    "pooled_z": 0.72,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -7.44,
+      -2.74,
+      112
+     ],
+     "2022": [
+      5.01,
+      2.46,
+      120
+     ],
+     "2023": [
+      6.8,
+      2.11,
+      113
+     ],
+     "2024": [
+      -4.24,
+      -1.18,
+      106
+     ],
+     "2025": [
+      -1.4,
+      -0.44,
+      113
+     ],
+     "2026": [
+      5.38,
+      1.14,
+      66
+     ]
+    },
+    "pct_2026": 5.38,
+    "z_2026": 1.14,
+    "bias_today": -1.06,
+    "bias_new": -0.12,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.72)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.72)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 5.062,
+    "err_new": 4.832,
+    "rows_pct": 8.85,
+    "rows_z": 3.04,
+    "pooled_pct": 9.76,
+    "pooled_z": 2.82,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.64,
+      -0.3,
+      112
+     ],
+     "2022": [
+      12.36,
+      2.68,
+      120
+     ],
+     "2023": [
+      17.24,
+      2.7,
+      113
+     ],
+     "2024": [
+      -4.05,
+      -0.64,
+      106
+     ],
+     "2025": [
+      5.03,
+      0.72,
+      113
+     ],
+     "2026": [
+      19.13,
+      1.71,
+      66
+     ]
+    },
+    "pct_2026": 19.13,
+    "z_2026": 1.71,
+    "bias_today": -1.06,
+    "bias_new": -0.12,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.061,
+    "err_new": 2.187,
+    "rows_pct": -6.1,
+    "rows_z": -2.78,
+    "pooled_pct": -6.28,
+    "pooled_z": -2.75,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -1.92,
+      -0.56,
+      27
+     ],
+     "2022": [
+      -3.9,
+      -0.93,
+      39
+     ],
+     "2023": [
+      1.66,
+      0.21,
+      25
+     ],
+     "2024": [
+      -10.9,
+      -2.15,
+      27
+     ],
+     "2025": [
+      -12.34,
+      -2.07,
+      31
+     ],
+     "2026": [
+      -12.49,
+      -1.78,
+      21
+     ]
+    },
+    "pct_2026": -12.49,
+    "z_2026": -1.78,
+    "bias_today": -0.41,
+    "bias_new": 0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.75)",
+      "pooled gain under 0.5% of the error (-6.28%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2463)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.75)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2463)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.75)",
+      "2026 worse beyond noise (z -1.7782718545476128)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.117,
+    "err_new": 3.148,
+    "rows_pct": -1.99,
+    "rows_z": -0.61,
+    "pooled_pct": -2.3,
+    "pooled_z": -0.69,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -0.81,
+      -0.12,
+      27
+     ],
+     "2022": [
+      2.45,
+      0.29,
+      39
+     ],
+     "2023": [
+      10.05,
+      0.59,
+      25
+     ],
+     "2024": [
+      -3.51,
+      -1.31,
+      27
+     ],
+     "2025": [
+      -12.23,
+      -1.07,
+      31
+     ],
+     "2026": [
+      -10.72,
+      -0.99,
+      21
+     ]
+    },
+    "pct_2026": -10.72,
+    "z_2026": -0.99,
+    "bias_today": -0.41,
+    "bias_new": 0.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.69)",
+      "pooled gain under 0.5% of the error (-2.3%)",
+      "worse on 2026 (-0.8075)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.69)",
+      "worse on 2026 (-0.8075)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.604,
+    "err_new": 3.655,
+    "rows_pct": -1.41,
+    "rows_z": -2.12,
+    "pooled_pct": -1.1,
+    "pooled_z": -1.82,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -0.12,
+      -0.12,
+      14
+     ],
+     "2022": [
+      -4.75,
+      -1.7,
+      22
+     ],
+     "2023": [
+      -1.24,
+      -1.06,
+      17
+     ],
+     "2024": [
+      -0.13,
+      -0.69,
+      16
+     ],
+     "2025": [
+      -1.16,
+      -1.05,
+      12
+     ],
+     "2026": [
+      -0.57,
+      -0.31,
+      6
+     ]
+    },
+    "pct_2026": -0.57,
+    "z_2026": -0.31,
+    "bias_today": -1.27,
+    "bias_new": -1.43,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.82)",
+      "pooled gain under 0.5% of the error (-1.1%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0283)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.82)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0283)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.82)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.82,
+    "err_new": 5.866,
+    "rows_pct": -1.59,
+    "rows_z": -2.34,
+    "pooled_pct": -1.8,
+    "pooled_z": -2.06,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      0.92,
+      0.62,
+      14
+     ],
+     "2022": [
+      -4.37,
+      -1.45,
+      22
+     ],
+     "2023": [
+      -1.56,
+      -1.02,
+      17
+     ],
+     "2024": [
+      -0.2,
+      -0.78,
+      16
+     ],
+     "2025": [
+      -3.98,
+      -1.7,
+      12
+     ],
+     "2026": [
+      -3.44,
+      -1.2,
+      6
+     ]
+    },
+    "pct_2026": -3.44,
+    "z_2026": -1.2,
+    "bias_today": -1.27,
+    "bias_new": -1.43,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.06)",
+      "pooled gain under 0.5% of the error (-1.8%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9469)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.06)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9469)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.06)",
+      "2026 worse beyond noise (z -1.195173626935602)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.191,
+    "err_new": 3.192,
+    "rows_pct": -0.01,
+    "rows_z": -0.01,
+    "pooled_pct": 0.11,
+    "pooled_z": 0.08,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -7.28,
+      -2.8,
+      125
+     ],
+     "2022": [
+      4.83,
+      2.24,
+      137
+     ],
+     "2023": [
+      7.12,
+      2.06,
+      121
+     ],
+     "2024": [
+      -6.64,
+      -1.64,
+      117
+     ],
+     "2025": [
+      -2.75,
+      -0.9,
+      132
+     ],
+     "2026": [
+      3.33,
+      0.73,
+      81
+     ]
+    },
+    "pct_2026": 3.33,
+    "z_2026": 0.73,
+    "bias_today": -0.88,
+    "bias_new": 0.07,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.08)",
+      "pooled gain under 0.5% of the error (0.11%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.08)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.563,
+    "err_new": 4.336,
+    "rows_pct": 9.72,
+    "rows_z": 3.08,
+    "pooled_pct": 10.53,
+    "pooled_z": 2.93,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -1.78,
+      -0.33,
+      125
+     ],
+     "2022": [
+      13.74,
+      2.81,
+      137
+     ],
+     "2023": [
+      20.94,
+      2.77,
+      121
+     ],
+     "2024": [
+      -6.69,
+      -0.74,
+      117
+     ],
+     "2025": [
+      4.39,
+      0.64,
+      132
+     ],
+     "2026": [
+      20.33,
+      1.75,
+      81
+     ]
+    },
+    "pct_2026": 20.33,
+    "z_2026": 1.75,
+    "bias_today": -0.88,
+    "bias_new": 0.07,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.551,
+    "err_new": 3.529,
+    "rows_pct": 0.61,
+    "rows_z": 0.27,
+    "pooled_pct": 1.08,
+    "pooled_z": 0.43,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -2.59,
+      -0.57,
+      49
+     ],
+     "2022": [
+      6.17,
+      2.04,
+      42
+     ],
+     "2023": [
+      6.99,
+      1.37,
+      41
+     ],
+     "2024": [
+      -11.23,
+      -1.81,
+      43
+     ],
+     "2025": [
+      0.21,
+      0.03,
+      38
+     ],
+     "2026": [
+      4.29,
+      0.48,
+      22
+     ]
+    },
+    "pct_2026": 4.29,
+    "z_2026": 0.48,
+    "bias_today": -1.28,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.43)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.43)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.954,
+    "err_new": 4.678,
+    "rows_pct": 10.81,
+    "rows_z": 2.0,
+    "pooled_pct": 12.65,
+    "pooled_z": 1.72,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      9.34,
+      1.08,
+      49
+     ],
+     "2022": [
+      15.21,
+      3.2,
+      42
+     ],
+     "2023": [
+      16.13,
+      1.63,
+      41
+     ],
+     "2024": [
+      -10.39,
+      -0.75,
+      43
+     ],
+     "2025": [
+      4.74,
+      0.34,
+      38
+     ],
+     "2026": [
+      25.05,
+      1.01,
+      22
+     ]
+    },
+    "pct_2026": 25.05,
+    "z_2026": 1.01,
+    "bias_today": -1.28,
+    "bias_new": -0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.72)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.72)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.555,
+    "err_new": 3.525,
+    "rows_pct": 0.82,
+    "rows_z": 0.48,
+    "pooled_pct": 0.93,
+    "pooled_z": 0.52,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -11.96,
+      -3.52,
+      63
+     ],
+     "2022": [
+      4.4,
+      1.6,
+      78
+     ],
+     "2023": [
+      6.67,
+      1.29,
+      72
+     ],
+     "2024": [
+      0.14,
+      0.03,
+      63
+     ],
+     "2025": [
+      -2.07,
+      -0.55,
+      75
+     ],
+     "2026": [
+      5.89,
+      1.01,
+      44
+     ]
+    },
+    "pct_2026": 5.89,
+    "z_2026": 1.01,
+    "bias_today": -0.93,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.52)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.125,
+    "err_new": 4.922,
+    "rows_pct": 7.77,
+    "rows_z": 2.25,
+    "pooled_pct": 8.12,
+    "pooled_z": 2.15,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -14.88,
+      -1.93,
+      63
+     ],
+     "2022": [
+      11.12,
+      1.77,
+      78
+     ],
+     "2023": [
+      18.1,
+      2.09,
+      72
+     ],
+     "2024": [
+      -0.57,
+      -0.1,
+      63
+     ],
+     "2025": [
+      5.11,
+      0.61,
+      75
+     ],
+     "2026": [
+      16.1,
+      1.43,
+      44
+     ]
+    },
+    "pct_2026": 16.1,
+    "z_2026": 1.43,
+    "bias_today": -0.93,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "D4_pit_family_no_constant": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.285,
+    "err_new": 3.41,
+    "rows_pct": -3.81,
+    "rows_z": -2.71,
+    "pooled_pct": -4.11,
+    "pooled_z": -2.76,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      -10.06,
+      -4.04,
+      139
+     ],
+     "2022": [
+      1.77,
+      0.65,
+      159
+     ],
+     "2023": [
+      4.27,
+      1.1,
+      138
+     ],
+     "2024": [
+      -7.99,
+      -2.27,
+      133
+     ],
+     "2025": [
+      -6.39,
+      -1.84,
+      144
+     ],
+     "2026": [
+      -6.11,
+      -1.17,
+      87
+     ]
+    },
+    "pct_2026": -6.11,
+    "z_2026": -1.17,
+    "bias_today": -0.26,
+    "bias_new": 0.84,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.76)",
+      "pooled gain under 0.5% of the error (-4.11%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2050)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.76)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2050)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.76)",
+      "2026 worse beyond noise (z -1.1659860369915478)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.676,
+    "err_new": 4.664,
+    "rows_pct": 0.5,
+    "rows_z": 0.16,
+    "pooled_pct": 1.25,
+    "pooled_z": 0.36,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -16.2,
+      -2.9,
+      139
+     ],
+     "2022": [
+      8.38,
+      1.36,
+      159
+     ],
+     "2023": [
+      12.08,
+      1.57,
+      138
+     ],
+     "2024": [
+      -12.29,
+      -1.99,
+      133
+     ],
+     "2025": [
+      -2.86,
+      -0.35,
+      144
+     ],
+     "2026": [
+      12.2,
+      1.07,
+      87
+     ]
+    },
+    "pct_2026": 12.2,
+    "z_2026": 1.07,
+    "bias_today": -0.26,
+    "bias_new": 0.84,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.36)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.36)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.588,
+    "err_new": 3.691,
+    "rows_pct": -2.87,
+    "rows_z": -1.83,
+    "pooled_pct": -3.05,
+    "pooled_z": -1.81,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -11.35,
+      -4.06,
+      112
+     ],
+     "2022": [
+      3.48,
+      1.22,
+      120
+     ],
+     "2023": [
+      5.27,
+      1.26,
+      113
+     ],
+     "2024": [
+      -6.9,
+      -1.65,
+      106
+     ],
+     "2025": [
+      -5.25,
+      -1.35,
+      113
+     ],
+     "2026": [
+      -3.66,
+      -0.61,
+      66
+     ]
+    },
+    "pct_2026": -3.66,
+    "z_2026": -0.61,
+    "bias_today": -0.32,
+    "bias_new": 0.93,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.81)",
+      "pooled gain under 0.5% of the error (-3.05%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1388)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.81)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.1388)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.81)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 5.003,
+    "err_new": 4.951,
+    "rows_pct": 2.08,
+    "rows_z": 0.6,
+    "pooled_pct": 3.12,
+    "pooled_z": 0.78,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -16.91,
+      -2.86,
+      112
+     ],
+     "2022": [
+      10.28,
+      1.57,
+      120
+     ],
+     "2023": [
+      14.04,
+      1.75,
+      113
+     ],
+     "2024": [
+      -12.17,
+      -1.62,
+      106
+     ],
+     "2025": [
+      -0.99,
+      -0.11,
+      113
+     ],
+     "2026": [
+      14.63,
+      1.16,
+      66
+     ]
+    },
+    "pct_2026": 14.63,
+    "z_2026": 1.16,
+    "bias_today": -0.32,
+    "bias_new": 0.93,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.78)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.78)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.162,
+    "err_new": 2.37,
+    "rows_pct": -9.61,
+    "rows_z": -3.44,
+    "pooled_pct": -9.9,
+    "pooled_z": -3.48,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      -2.42,
+      -0.5,
+      27
+     ],
+     "2022": [
+      -8.14,
+      -1.29,
+      39
+     ],
+     "2023": [
+      -2.38,
+      -0.29,
+      25
+     ],
+     "2024": [
+      -14.11,
+      -2.28,
+      27
+     ],
+     "2025": [
+      -14.62,
+      -1.96,
+      31
+     ],
+     "2026": [
+      -20.85,
+      -2.34,
+      21
+     ]
+    },
+    "pct_2026": -20.85,
+    "z_2026": -2.34,
+    "bias_today": -0.06,
+    "bias_new": 0.53,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -3.48)",
+      "pooled gain under 0.5% of the error (-9.9%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.4134)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -3.48)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.4134)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -3.48)",
+      "2026 worse beyond noise (z -2.340356985316386)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.183,
+    "err_new": 3.397,
+    "rows_pct": -13.94,
+    "rows_z": -2.36,
+    "pooled_pct": -14.47,
+    "pooled_z": -2.43,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -10.71,
+      -0.69,
+      27
+     ],
+     "2022": [
+      -7.79,
+      -0.54,
+      39
+     ],
+     "2023": [
+      -10.59,
+      -0.48,
+      25
+     ],
+     "2024": [
+      -12.92,
+      -1.86,
+      27
+     ],
+     "2025": [
+      -28.76,
+      -1.65,
+      31
+     ],
+     "2026": [
+      -25.97,
+      -1.74,
+      21
+     ]
+    },
+    "pct_2026": -25.97,
+    "z_2026": -1.74,
+    "bias_today": -0.06,
+    "bias_new": 0.53,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.43)",
+      "pooled gain under 0.5% of the error (-14.47%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9853)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.43)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-1.9853)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.43)",
+      "2026 worse beyond noise (z -1.7434873960164676)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.569,
+    "err_new": 3.569,
+    "rows_pct": 0.0,
+    "rows_z": 0.0,
+    "pooled_pct": 0.0,
+    "pooled_z": 0.0,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0,
+      14
+     ],
+     "2022": [
+      0.0,
+      0.0,
+      22
+     ],
+     "2023": [
+      0.0,
+      0.0,
+      17
+     ],
+     "2024": [
+      0.0,
+      0.0,
+      16
+     ],
+     "2025": [
+      0.0,
+      0.0,
+      12
+     ],
+     "2026": [
+      0.0,
+      0.0,
+      6
+     ]
+    },
+    "pct_2026": 0.0,
+    "z_2026": 0.0,
+    "bias_today": -0.28,
+    "bias_new": -0.28,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.0)",
+      "pooled gain under 0.5% of the error (0.0%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.0)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.584,
+    "err_new": 5.584,
+    "rows_pct": 0.0,
+    "rows_z": 0.0,
+    "pooled_pct": 0.0,
+    "pooled_z": 0.0,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0,
+      14
+     ],
+     "2022": [
+      0.0,
+      0.0,
+      22
+     ],
+     "2023": [
+      0.0,
+      0.0,
+      17
+     ],
+     "2024": [
+      0.0,
+      0.0,
+      16
+     ],
+     "2025": [
+      0.0,
+      0.0,
+      12
+     ],
+     "2026": [
+      0.0,
+      0.0,
+      6
+     ]
+    },
+    "pct_2026": 0.0,
+    "z_2026": 0.0,
+    "bias_today": -0.28,
+    "bias_new": -0.28,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.0)",
+      "pooled gain under 0.5% of the error (0.0%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.0)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.251,
+    "err_new": 3.391,
+    "rows_pct": -4.32,
+    "rows_z": -2.71,
+    "pooled_pct": -4.56,
+    "pooled_z": -2.73,
+    "wins_or_ties": "2 of 6",
+    "seasons": {
+     "2021": [
+      -11.13,
+      -4.07,
+      125
+     ],
+     "2022": [
+      2.02,
+      0.65,
+      137
+     ],
+     "2023": [
+      4.79,
+      1.1,
+      121
+     ],
+     "2024": [
+      -10.32,
+      -2.26,
+      117
+     ],
+     "2025": [
+      -6.84,
+      -1.85,
+      132
+     ],
+     "2026": [
+      -6.63,
+      -1.16,
+      81
+     ]
+    },
+    "pct_2026": -6.63,
+    "z_2026": -1.16,
+    "bias_today": -0.26,
+    "bias_new": 0.98,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.73)",
+      "pooled gain under 0.5% of the error (-4.56%)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2202)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.73)",
+      "wins or ties in 2 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2202)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.73)",
+      "2026 worse beyond noise (z -1.1633524202315906)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.553,
+    "err_new": 4.539,
+    "rows_pct": 0.6,
+    "rows_z": 0.16,
+    "pooled_pct": 1.45,
+    "pooled_z": 0.36,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -17.73,
+      -2.91,
+      125
+     ],
+     "2022": [
+      9.62,
+      1.37,
+      137
+     ],
+     "2023": [
+      14.64,
+      1.58,
+      121
+     ],
+     "2024": [
+      -21.81,
+      -1.98,
+      117
+     ],
+     "2025": [
+      -2.96,
+      -0.35,
+      132
+     ],
+     "2026": [
+      13.01,
+      1.07,
+      81
+     ]
+    },
+    "pct_2026": 13.01,
+    "z_2026": 1.07,
+    "bias_today": -0.26,
+    "bias_new": 0.98,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.36)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.36)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.648,
+    "err_new": 3.726,
+    "rows_pct": -2.11,
+    "rows_z": -0.76,
+    "pooled_pct": -1.5,
+    "pooled_z": -0.5,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -8.37,
+      -1.7,
+      49
+     ],
+     "2022": [
+      8.17,
+      1.45,
+      42
+     ],
+     "2023": [
+      6.31,
+      0.96,
+      41
+     ],
+     "2024": [
+      -15.43,
+      -2.24,
+      43
+     ],
+     "2025": [
+      -3.85,
+      -0.42,
+      38
+     ],
+     "2026": [
+      2.01,
+      0.2,
+      22
+     ]
+    },
+    "pct_2026": 2.01,
+    "z_2026": 0.2,
+    "bias_today": -0.6,
+    "bias_new": 0.77,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.5)",
+      "pooled gain under 0.5% of the error (-1.5%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.5)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.959,
+    "err_new": 4.89,
+    "rows_pct": 2.77,
+    "rows_z": 0.44,
+    "pooled_pct": 5.36,
+    "pooled_z": 0.67,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -9.38,
+      -0.82,
+      49
+     ],
+     "2022": [
+      16.28,
+      1.85,
+      42
+     ],
+     "2023": [
+      13.34,
+      1.08,
+      41
+     ],
+     "2024": [
+      -20.52,
+      -1.3,
+      43
+     ],
+     "2025": [
+      -4.1,
+      -0.24,
+      38
+     ],
+     "2026": [
+      19.19,
+      0.79,
+      22
+     ]
+    },
+    "pct_2026": 19.19,
+    "z_2026": 0.79,
+    "bias_today": -0.6,
+    "bias_new": 0.77,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.67)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.67)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.553,
+    "err_new": 3.671,
+    "rows_pct": -3.33,
+    "rows_z": -1.65,
+    "pooled_pct": -3.78,
+    "pooled_z": -1.78,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -13.96,
+      -3.9,
+      63
+     ],
+     "2022": [
+      1.09,
+      0.34,
+      78
+     ],
+     "2023": [
+      4.52,
+      0.71,
+      72
+     ],
+     "2024": [
+      -1.07,
+      -0.21,
+      63
+     ],
+     "2025": [
+      -5.82,
+      -1.25,
+      75
+     ],
+     "2026": [
+      -6.78,
+      -0.9,
+      44
+     ]
+    },
+    "pct_2026": -6.78,
+    "z_2026": -0.9,
+    "bias_today": -0.15,
+    "bias_new": 1.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -1.78)",
+      "pooled gain under 0.5% of the error (-3.78%)",
+      "worse on 2026 (-0.2487)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -1.78)",
+      "worse on 2026 (-0.2487)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -1.78)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.029,
+    "err_new": 4.986,
+    "rows_pct": 1.68,
+    "rows_z": 0.4,
+    "pooled_pct": 1.9,
+    "pooled_z": 0.42,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -24.43,
+      -3.32,
+      63
+     ],
+     "2022": [
+      7.97,
+      0.96,
+      78
+     ],
+     "2023": [
+      14.6,
+      1.31,
+      72
+     ],
+     "2024": [
+      -7.11,
+      -1.0,
+      63
+     ],
+     "2025": [
+      -0.01,
+      -0.0,
+      75
+     ],
+     "2026": [
+      11.8,
+      0.84,
+      44
+     ]
+    },
+    "pct_2026": 11.8,
+    "z_2026": 0.84,
+    "bias_today": -0.15,
+    "bias_new": 1.02,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.42)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.42)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "continuity_first_run_old_level_family_no_constant": {
+  "all": {
+   "abs": {
+    "n": 800,
+    "err_today": 3.236,
+    "err_new": 3.239,
+    "rows_pct": -0.07,
+    "rows_z": -0.06,
+    "pooled_pct": -0.02,
+    "pooled_z": -0.02,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -7.48,
+      -2.88,
+      139
+     ],
+     "2022": [
+      5.34,
+      2.03,
+      159
+     ],
+     "2023": [
+      6.62,
+      1.93,
+      138
+     ],
+     "2024": [
+      -5.4,
+      -1.67,
+      133
+     ],
+     "2025": [
+      -3.27,
+      -1.06,
+      144
+     ],
+     "2026": [
+      2.89,
+      0.64,
+      87
+     ]
+    },
+    "pct_2026": 2.89,
+    "z_2026": 0.64,
+    "bias_today": -0.92,
+    "bias_new": 0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.02)",
+      "pooled gain under 0.5% of the error (-0.02%)",
+      "wins or ties in 3 of 6 seasons (needs 4)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.02)",
+      "wins or ties in 3 of 6 seasons (needs 4)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 800,
+    "err_today": 4.716,
+    "err_new": 4.507,
+    "rows_pct": 8.65,
+    "rows_z": 2.97,
+    "pooled_pct": 9.35,
+    "pooled_z": 2.8,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -2.71,
+      -0.51,
+      139
+     ],
+     "2022": [
+      14.41,
+      2.68,
+      159
+     ],
+     "2023": [
+      18.21,
+      2.67,
+      138
+     ],
+     "2024": [
+      -4.27,
+      -0.79,
+      133
+     ],
+     "2025": [
+      3.64,
+      0.51,
+      144
+     ],
+     "2026": [
+      18.79,
+      1.69,
+      87
+     ]
+    },
+    "pct_2026": 18.79,
+    "z_2026": 1.69,
+    "bias_today": -0.92,
+    "bias_new": 0.06,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "ex-TE": {
+   "abs": {
+    "n": 630,
+    "err_today": 3.553,
+    "err_new": 3.518,
+    "rows_pct": 1.0,
+    "rows_z": 0.68,
+    "pooled_pct": 1.21,
+    "pooled_z": 0.78,
+    "wins_or_ties": "4 of 6",
+    "seasons": {
+     "2021": [
+      -8.57,
+      -2.85,
+      112
+     ],
+     "2022": [
+      7.23,
+      2.65,
+      120
+     ],
+     "2023": [
+      7.33,
+      2.05,
+      113
+     ],
+     "2024": [
+      -4.48,
+      -1.21,
+      106
+     ],
+     "2025": [
+      -2.0,
+      -0.58,
+      113
+     ],
+     "2026": [
+      5.53,
+      1.06,
+      66
+     ]
+    },
+    "pct_2026": 5.53,
+    "z_2026": 1.06,
+    "bias_today": -1.06,
+    "bias_new": 0.04,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.78)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.78)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 630,
+    "err_today": 5.062,
+    "err_new": 4.808,
+    "rows_pct": 9.78,
+    "rows_z": 3.05,
+    "pooled_pct": 10.71,
+    "pooled_z": 2.84,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -3.07,
+      -0.52,
+      112
+     ],
+     "2022": [
+      15.73,
+      2.77,
+      120
+     ],
+     "2023": [
+      18.73,
+      2.69,
+      113
+     ],
+     "2024": [
+      -4.45,
+      -0.69,
+      106
+     ],
+     "2025": [
+      4.67,
+      0.61,
+      113
+     ],
+     "2026": [
+      20.66,
+      1.7,
+      66
+     ]
+    },
+    "pct_2026": 20.66,
+    "z_2026": 1.7,
+    "bias_today": -1.06,
+    "bias_new": 0.04,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "TE": {
+   "abs": {
+    "n": 170,
+    "err_today": 2.061,
+    "err_new": 2.204,
+    "rows_pct": -6.91,
+    "rows_z": -2.7,
+    "pooled_pct": -7.04,
+    "pooled_z": -2.73,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -1.85,
+      -0.49,
+      27
+     ],
+     "2022": [
+      -5.55,
+      -0.9,
+      39
+     ],
+     "2023": [
+      1.14,
+      0.14,
+      25
+     ],
+     "2024": [
+      -11.21,
+      -2.13,
+      27
+     ],
+     "2025": [
+      -13.31,
+      -2.04,
+      31
+     ],
+     "2026": [
+      -13.91,
+      -1.77,
+      21
+     ]
+    },
+    "pct_2026": -13.91,
+    "z_2026": -1.77,
+    "bias_today": -0.41,
+    "bias_new": 0.12,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -2.73)",
+      "pooled gain under 0.5% of the error (-7.04%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2743)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -2.73)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.2743)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "pooled worse beyond noise (z -2.73)",
+      "2026 worse beyond noise (z -1.7749820682708732)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 170,
+    "err_today": 3.117,
+    "err_new": 3.155,
+    "rows_pct": -2.42,
+    "rows_z": -0.61,
+    "pooled_pct": -2.73,
+    "pooled_z": -0.71,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -0.44,
+      -0.06,
+      27
+     ],
+     "2022": [
+      1.55,
+      0.13,
+      39
+     ],
+     "2023": [
+      9.16,
+      0.49,
+      25
+     ],
+     "2024": [
+      -3.38,
+      -1.22,
+      27
+     ],
+     "2025": [
+      -13.03,
+      -1.04,
+      31
+     ],
+     "2026": [
+      -12.5,
+      -1.03,
+      21
+     ]
+    },
+    "pct_2026": -12.5,
+    "z_2026": -1.03,
+    "bias_today": -0.41,
+    "bias_new": 0.12,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z -0.71)",
+      "pooled gain under 0.5% of the error (-2.73%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.9417)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z -0.71)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.9417)"
+     ],
+     "sound_fails_besides_the_reason": [
+      "2026 worse beyond noise (z -1.0291252057776843)"
+     ],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "concussion": {
+   "abs": {
+    "n": 87,
+    "err_today": 3.604,
+    "err_new": 3.604,
+    "rows_pct": 0.0,
+    "rows_z": 0.0,
+    "pooled_pct": 0.0,
+    "pooled_z": 0.0,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0,
+      14
+     ],
+     "2022": [
+      0.0,
+      0.0,
+      22
+     ],
+     "2023": [
+      0.0,
+      0.0,
+      17
+     ],
+     "2024": [
+      0.0,
+      0.0,
+      16
+     ],
+     "2025": [
+      0.0,
+      0.0,
+      12
+     ],
+     "2026": [
+      0.0,
+      0.0,
+      6
+     ]
+    },
+    "pct_2026": 0.0,
+    "z_2026": 0.0,
+    "bias_today": -1.27,
+    "bias_new": -1.27,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.0)",
+      "pooled gain under 0.5% of the error (0.0%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.0)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 87,
+    "err_today": 5.82,
+    "err_new": 5.82,
+    "rows_pct": 0.0,
+    "rows_z": 0.0,
+    "pooled_pct": 0.0,
+    "pooled_z": 0.0,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0,
+      14
+     ],
+     "2022": [
+      0.0,
+      0.0,
+      22
+     ],
+     "2023": [
+      0.0,
+      0.0,
+      17
+     ],
+     "2024": [
+      0.0,
+      0.0,
+      16
+     ],
+     "2025": [
+      0.0,
+      0.0,
+      12
+     ],
+     "2026": [
+      0.0,
+      0.0,
+      6
+     ]
+    },
+    "pct_2026": 0.0,
+    "z_2026": 0.0,
+    "bias_today": -1.27,
+    "bias_new": -1.27,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.0)",
+      "pooled gain under 0.5% of the error (0.0%)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.0)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "other": {
+   "abs": {
+    "n": 713,
+    "err_today": 3.191,
+    "err_new": 3.194,
+    "rows_pct": -0.09,
+    "rows_z": -0.06,
+    "pooled_pct": 0.02,
+    "pooled_z": 0.01,
+    "wins_or_ties": "3 of 6",
+    "seasons": {
+     "2021": [
+      -8.34,
+      -2.89,
+      125
+     ],
+     "2022": [
+      6.06,
+      2.03,
+      137
+     ],
+     "2023": [
+      7.43,
+      1.94,
+      121
+     ],
+     "2024": [
+      -7.0,
+      -1.67,
+      117
+     ],
+     "2025": [
+      -3.52,
+      -1.06,
+      132
+     ],
+     "2026": [
+      3.2,
+      0.64,
+      81
+     ]
+    },
+    "pct_2026": 3.2,
+    "z_2026": 0.64,
+    "bias_today": -0.88,
+    "bias_new": 0.22,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.01)",
+      "pooled gain under 0.5% of the error (0.02%)",
+      "wins or ties in 3 of 6 seasons (needs 4)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.01)",
+      "wins or ties in 3 of 6 seasons (needs 4)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 713,
+    "err_today": 4.563,
+    "err_new": 4.32,
+    "rows_pct": 10.37,
+    "rows_z": 2.97,
+    "pooled_pct": 11.17,
+    "pooled_z": 2.84,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      -2.99,
+      -0.51,
+      125
+     ],
+     "2022": [
+      16.51,
+      2.7,
+      137
+     ],
+     "2023": [
+      22.25,
+      2.69,
+      121
+     ],
+     "2024": [
+      -7.36,
+      -0.79,
+      117
+     ],
+     "2025": [
+      3.81,
+      0.51,
+      132
+     ],
+     "2026": [
+      21.39,
+      1.69,
+      81
+     ]
+    },
+    "pct_2026": 21.39,
+    "z_2026": 1.69,
+    "bias_today": -0.88,
+    "bias_new": 0.22,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  },
+  "RB": {
+   "abs": {
+    "n": 235,
+    "err_today": 3.551,
+    "err_new": 3.523,
+    "rows_pct": 0.79,
+    "rows_z": 0.31,
+    "pooled_pct": 1.28,
+    "pooled_z": 0.46,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -3.3,
+      -0.67,
+      49
+     ],
+     "2022": [
+      8.33,
+      1.98,
+      42
+     ],
+     "2023": [
+      7.19,
+      1.27,
+      41
+     ],
+     "2024": [
+      -11.66,
+      -1.82,
+      43
+     ],
+     "2025": [
+      -0.43,
+      -0.05,
+      38
+     ],
+     "2026": [
+      4.56,
+      0.46,
+      22
+     ]
+    },
+    "pct_2026": 4.56,
+    "z_2026": 0.46,
+    "bias_today": -1.28,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.46)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.46)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 235,
+    "err_today": 4.954,
+    "err_new": 4.646,
+    "rows_pct": 12.02,
+    "rows_z": 2.04,
+    "pooled_pct": 13.89,
+    "pooled_z": 1.74,
+    "wins_or_ties": "6 of 6",
+    "seasons": {
+     "2021": [
+      9.41,
+      1.02,
+      49
+     ],
+     "2022": [
+      20.85,
+      3.14,
+      42
+     ],
+     "2023": [
+      17.33,
+      1.59,
+      41
+     ],
+     "2024": [
+      -11.06,
+      -0.78,
+      43
+     ],
+     "2025": [
+      3.05,
+      0.2,
+      38
+     ],
+     "2026": [
+      26.48,
+      0.98,
+      22
+     ]
+    },
+    "pct_2026": 26.48,
+    "z_2026": 0.98,
+    "bias_today": -1.28,
+    "bias_new": -0.06,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 1.74)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 1.74)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": true
+    },
+    "control": 0.0
+   }
+  },
+  "WR": {
+   "abs": {
+    "n": 395,
+    "err_today": 3.555,
+    "err_new": 3.515,
+    "rows_pct": 1.12,
+    "rows_z": 0.58,
+    "pooled_pct": 1.15,
+    "pooled_z": 0.57,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -13.49,
+      -3.6,
+      63
+     ],
+     "2022": [
+      6.65,
+      1.85,
+      78
+     ],
+     "2023": [
+      7.43,
+      1.31,
+      72
+     ],
+     "2024": [
+      0.02,
+      0.0,
+      63
+     ],
+     "2025": [
+      -2.65,
+      -0.64,
+      75
+     ],
+     "2026": [
+      5.99,
+      0.93,
+      44
+     ]
+    },
+    "pct_2026": 5.99,
+    "z_2026": 0.93,
+    "bias_today": -0.93,
+    "bias_new": 0.1,
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se_fails": [
+      "pooled gain not above 2 SE (z 0.57)"
+     ],
+     "small_win_fails": [
+      "pooled gain not above 2 SE (z 0.57)"
+     ],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   },
+   "sq": {
+    "n": 395,
+    "err_today": 5.125,
+    "err_new": 4.901,
+    "rows_pct": 8.54,
+    "rows_z": 2.24,
+    "pooled_pct": 8.89,
+    "pooled_z": 2.15,
+    "wins_or_ties": "5 of 6",
+    "seasons": {
+     "2021": [
+      -18.09,
+      -2.15,
+      63
+     ],
+     "2022": [
+      13.53,
+      1.78,
+      78
+     ],
+     "2023": [
+      19.81,
+      2.14,
+      72
+     ],
+     "2024": [
+      -0.82,
+      -0.13,
+      63
+     ],
+     "2025": [
+      5.15,
+      0.57,
+      75
+     ],
+     "2026": [
+      17.69,
+      1.44,
+      44
+     ]
+    },
+    "pct_2026": 17.69,
+    "z_2026": 1.44,
+    "bias_today": -0.93,
+    "bias_new": 0.1,
+    "verdict": {
+     "adopt": true,
+     "path": "2-SE",
+     "two_se_fails": [],
+     "small_win_fails": [],
+     "sound_fails_besides_the_reason": [],
+     "watch": false
+    },
+    "control": 0.0
+   }
+  }
+ },
+ "D5_delivery_factor_rb_wr_te": {
+  "rows_joined": 36197,
+  "factor": {
+   "fit: week-W report population, first run's level": {
+    "1": {
+     "n": 20645,
+     "d": 0.917
+    },
+    "2": {
+     "n": 18969,
+     "d": 0.8922
+    },
+    "3": {
+     "n": 17313,
+     "d": 0.8666
+    },
+    "4": {
+     "n": 15919,
+     "d": 0.8467
+    },
+    "5": {
+     "n": 14535,
+     "d": 0.8404
+    }
+   },
+   "same population, level rebuilt today": {
+    "1": {
+     "n": 20645,
+     "d": 0.9168
+    },
+    "2": {
+     "n": 18969,
+     "d": 0.892
+    },
+    "3": {
+     "n": 17313,
+     "d": 0.8664
+    },
+    "4": {
+     "n": 15919,
+     "d": 0.8465
+    },
+    "5": {
+     "n": 14535,
+     "d": 0.8402
+    }
+   },
+   "same population, Monday level": {
+    "1": {
+     "n": 20645,
+     "d": 0.9248
+    },
+    "2": {
+     "n": 18969,
+     "d": 0.8991
+    },
+    "3": {
+     "n": 17313,
+     "d": 0.8766
+    },
+    "4": {
+     "n": 15919,
+     "d": 0.8565
+    },
+    "5": {
+     "n": 14535,
+     "d": 0.8502
+    }
+   },
+   "Monday population, Monday level": {
+    "1": {
+     "n": 21719,
+     "d": 0.8815
+    },
+    "2": {
+     "n": 19934,
+     "d": 0.8643
+    },
+    "3": {
+     "n": 18135,
+     "d": 0.8472
+    },
+    "4": {
+     "n": 16662,
+     "d": 0.8335
+    },
+    "5": {
+     "n": 15197,
+     "d": 0.832
+    }
+   },
+   "Monday population only (level rebuilt today)": {
+    "1": {
+     "n": 21719,
+     "d": 0.8861
+    },
+    "2": {
+     "n": 19934,
+     "d": 0.8694
+    },
+    "3": {
+     "n": 18135,
+     "d": 0.8491
+    },
+    "4": {
+     "n": 16662,
+     "d": 0.8352
+    },
+    "5": {
+     "n": 15197,
+     "d": 0.8335
+    }
+   },
+   "RETURNERS fit: week-W report population, first run's level": {
+    "1": {
+     "n": 3544,
+     "d": 0.8462
+    },
+    "2": {
+     "n": 3187,
+     "d": 0.8378
+    },
+    "3": {
+     "n": 2845,
+     "d": 0.8116
+    },
+    "4": {
+     "n": 2580,
+     "d": 0.7937
+    },
+    "5": {
+     "n": 2264,
+     "d": 0.7725
+    }
+   },
+   "RETURNERS same population, level rebuilt today": {
+    "1": {
+     "n": 3544,
+     "d": 0.8461
+    },
+    "2": {
+     "n": 3187,
+     "d": 0.8377
+    },
+    "3": {
+     "n": 2845,
+     "d": 0.8113
+    },
+    "4": {
+     "n": 2580,
+     "d": 0.7934
+    },
+    "5": {
+     "n": 2264,
+     "d": 0.7722
+    }
+   },
+   "RETURNERS same population, Monday level": {
+    "1": {
+     "n": 3544,
+     "d": 0.8739
+    },
+    "2": {
+     "n": 3187,
+     "d": 0.862
+    },
+    "3": {
+     "n": 2845,
+     "d": 0.8401
+    },
+    "4": {
+     "n": 2580,
+     "d": 0.8195
+    },
+    "5": {
+     "n": 2264,
+     "d": 0.798
+    }
+   },
+   "RETURNERS Monday population, Monday level": {
+    "1": {
+     "n": 4267,
+     "d": 0.72
+    },
+    "2": {
+     "n": 3838,
+     "d": 0.738
+    },
+    "3": {
+     "n": 3394,
+     "d": 0.7279
+    },
+    "4": {
+     "n": 3053,
+     "d": 0.7285
+    },
+    "5": {
+     "n": 2674,
+     "d": 0.7315
+    }
+   },
+   "RETURNERS Monday population only (level rebuilt today)": {
+    "1": {
+     "n": 4267,
+     "d": 0.7338
+    },
+    "2": {
+     "n": 3838,
+     "d": 0.7541
+    },
+    "3": {
+     "n": 3394,
+     "d": 0.7389
+    },
+    "4": {
+     "n": 3053,
+     "d": 0.7389
+    },
+    "5": {
+     "n": 2674,
+     "d": 0.7409
+    }
+   }
+  }
+ }
+}

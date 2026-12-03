@@ -102,7 +102,7 @@ def model_config() -> dict:
     """own_model's feature configuration: everything besides its code that shapes a prediction."""
     import model as MD
     return {"features": OM.FEATURES, "needs": sorted(OM.NEEDS), "defaults": OM.DEFAULTS,
-            "fallback": OM.FALLBACK, "ridge": OM.RIDGE,
+            "fallback": OM.FALLBACK, "ridge": OM.RIDGE, "fit_mode": OM.FIT_MODE,
             "calib": [list(OM.CALIB_EDGES), list(OM.CALIB_POS), OM.CALIB_MIN, OM.CALIB_MODE,
                       OM.CALIB_ISO_BLOCK],
             "fields_version": OM.FIELDS_VERSION, "qb_layer_pos": list(OM.QB_LAYER_POS),
@@ -218,7 +218,12 @@ def registry(switch: dict | None = None) -> dict:
             ch.append({"id": name, "kind": "setting", "group": name, "change": s["change"], "names": names,
                        "ridge": s.get("ridge", 1.0), "calib": s.get("calib", True),
                        "inputs": [n for n in names if n not in base], "sound": None})
-        out[pos] = {"champion": CHAMPION, "served": bool(switch.get(pos)), "challengers": ch}
+        # The engine fits the mean (ridge from stored moments) + shift. At a position whose shown number
+        # is the median fit (own_model.FIT_MODE) its champion is not the served model: results there
+        # are research on inputs only, never "served" and never a promotion.
+        mean_fit = OM.FIT_MODE.get(pos, "mean_shift") == "mean_shift"
+        out[pos] = {"champion": CHAMPION, "served": bool(switch.get(pos)) and mean_fit, "comparable": mean_fit,
+                    "challengers": ch}
     return out
 
 
@@ -757,7 +762,8 @@ def score(records: list[dict], reg: dict, through_week: int, evidence: dict | No
         byid = {v["id"]: v for v in verdicts}
         n = len(rows)
         out[pos] = {"champion": info["champion"], "served": info.get("served"), "graded_weeks": len(weeks),
-                    "promote": best, "control_ok": ctl,
+                    "promote": best if info.get("comparable", True) else None,
+                    "comparable": info.get("comparable", True), "control_ok": ctl,
                     "champion_error": {"n": n, "mae": round(sum(abs(r["champion"] - r["actual"]) for r in rows) / n, 3)
                                        if n else None},
                     "benchmark": _bench(rows),
