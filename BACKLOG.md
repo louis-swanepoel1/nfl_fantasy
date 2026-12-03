@@ -585,6 +585,12 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Today:** the first round probed 8 families (19 variants) as swaps for the final model only.
 - **Queued, in order:** (1) full check of the direct median fit, TE then RB and WR, rows rebuilt, every view, ranges and `mean_pts` kept; (2) a second, wider round: full-strength boosted trees and random forests on all inputs (not only on our misses), neural nets, nearest-neighbour/similar-player models, Gaussian processes, mixed-effects and Bayesian hierarchical models, state-space role tracking, per-part swaps (volume, efficiency, TDs) and not only the final model, sequence models on game logs, ensembles. Each named before it runs, same rolling-origin test, with the cost to the stdlib runtime and the factor table stated.
 
+### Hurt-family later weeks, rerun on a Monday level (3 Dec 2026, `reports/research_hurt_later_rerun.md`): not adopted
+- The leak was real: 733 of 800 test rows read a rank scrape dated after the day after the game he left. On the honest level the pooled rule (family for every injury × a return-level constant, k ≈ 0.85) is level on absolute error (−0.14%, z −0.18) and +3.3% on squared error (z 1.6); TE loses (−4.2%, z −2.5). Nothing wired. Watch list on squared error, ex-TE.
+- **New, to test:** on a Monday the "weekly" expert rank is last week's, so a just-hurt player's level is 7.57 a week against 5.44 scored. Test a rank input that knows its age (or drops the weekly rank when it predates his last game) for players hurt in that game.
+- **New, to test:** the delivery factor is fitted on who the final report leaves in, but is also served on Monday/Tuesday boards, where the measured ratio is 0.881 at one week ahead against 0.917 served (later weeks 0.86–0.83 against 0.89–0.84). Test a day-of-week (before/after the report) factor as a change, rolling origin.
+- `returns_fit.py hurt`: its level's `Ctx` carries week W's report (0.06 a week); `zero` is clean.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
