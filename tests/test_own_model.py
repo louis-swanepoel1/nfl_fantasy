@@ -1489,6 +1489,10 @@ class FitMode(unittest.TestCase):
         self.assertNotIn("calib", got)
         for a, b in zip(want["beta"], got["beta"]):
             self.assertAlmostEqual(a, float(b), places=6)
+        # asked for the mean (calib=False: the range table's projection), it is the ridge fit in every mode
+        mean = E.fit_np(D, cols, train, "TE", 2025, names, calib=False)
+        for a, b in zip(want["mean_beta"], mean["beta"]):
+            self.assertAlmostEqual(a, float(b), places=8)
         self.mode(TE="mean_shift")
         self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, names))
 
