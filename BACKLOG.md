@@ -595,6 +595,7 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **His words:** "QB changes should only show when it actually affects your team, or your defence who plays against them".
 - **Today:** `board.qb_changes` lists every team whose expected starter changed, league-wide, with my players and that team's free agents (`qb_changes.rows`, sorted mine first).
 - **Change:** each board shows a row only when a rostered player of that board's team is on the changed team, or its DEF plays that team this week. The league-wide list and the free agents on it are no longer shown (a free agent helped by a new QB already surfaces under Players to gamble on). Same rule on every team's board; test with a synthetic league; smoke-test fixture updated. Small page-and-rows job, first in line after the running model job.
+- **Owner, later on 3 Dec:** "I want opponent qb change in. Indicate it as an opponent qb change." Built as a follow-up: a row also shows when a player on this week's fantasy opponent's roster is on the changed team, labelled as the opponent's.
 - **Also from 3 Dec (Antonio Williams still starting on another team's page):** the fix was live, the other team's board was older than the merge. Offered: rebuild the other teams' boards on every merge to main (~2 Actions minutes each); awaiting his answer.
 
 ## 4. Future
