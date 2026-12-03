@@ -1178,6 +1178,7 @@ function renderWeek(b) {
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
   note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “with &lt;sub&gt;” small under his number: what his spot is worth, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
@@ -1247,6 +1248,12 @@ function lineTile(p) {
   return [`<i class="ln" role="img" aria-label="${words}">${mark}</i>`, isNum(t) ? `<span class="nw">O/U ${t}</span>` : "Line"];
 }
 
+// With / without a key teammate in doubt (players[].with_without, scripts/with_without.py; owner, 3 Dec 2026, on
+// Rodriguez and Tuten): opened row only, one line a teammate, "If Tuten sits 14.2 · plays 9.1 (Tuten 60% to play)".
+// Display only: the row's number stays; when it is the "sits" number while he may play, the line says so.
+const wwLines = p => (Array.isArray(p.with_without) ? p.with_without : []).filter(w => isNum(w.if_sits) && isNum(w.if_plays))
+  .map(w => `<div class="meta ww">If ${esc(w.teammate)} sits ${n1(w.if_sits)} · plays ${n1(w.if_plays)} (${esc(w.teammate)} ${Math.round(w.chance * 100)}% to play${w.row_assumes === "sits" ? "; shown as if he sits" : ""})</div>`).join("");
+
 function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
   const done = playedP(p);
@@ -1289,7 +1296,7 @@ function playerDetail(p) {
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
   return `${head}
-    ${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
+    ${done ? "" : wwLines(p)}${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
     ${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}
     ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
     ${flags.map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
