@@ -720,7 +720,7 @@ class Page(unittest.TestCase):
         "a tile for points if he plays": (('[n1(p.implied), "Team implied"] : null;', '[n1(p.healthy_pts), "Pts if he plays"] : null;'), r"row says \"if he plays\""),
         "the game line in two tiles": (('[n1(p.exp_targets), "Exp targets"], line, imp]', '[n1(p.exp_targets), "Exp targets"], line, line]'), r"shows the game line in 2 tiles, not 1"),
         "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
-        "the chance spelled out on the closed row": (('${sv ? `<small>slot ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+        "the chance spelled out on the closed row": (('${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
@@ -977,7 +977,7 @@ class Page(unittest.TestCase):
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
         b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
-                                                      "Slot worth 9.9 if set (5.1 alone).")
+                                                      f"With {sub['name'].split()[-1]} 9.9 if set (5.1 alone).")
         self.render(b, "rows add up (sub played)", {
             "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
