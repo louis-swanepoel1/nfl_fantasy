@@ -54,12 +54,11 @@ def stream_record(pos: str, season: int | None = None, path: Path | None = None)
     if hit is None or ppw is None:
         return None
     weak = hit < 0.5 or ppw <= 0
-    text = (f"Defense streams have been weak in {seasons[0]}: {round(hit * 100)}% of {cur['streams']} backtested streams "
-            f"beat the defense they replaced ({ppw:+.2f} pts per team-week)"
-            + (f", against {round(prev['stream_hit_rate'] * 100)}% in {seasons[1]}" if prev else "")
-            + ". Only stream on a clear edge." if weak else
-            f"Defense streams in {seasons[0]}: {round(hit * 100)}% of {cur['streams']} backtested streams beat the defense "
-            f"they replaced ({ppw:+.2f} pts per team-week).")
+    # Marks (sweep, 3 Dec 2026): "Weak stream year: 42% of 26 beat the defense replaced (76% in 2025). Stream only on a clear edge."
+    text = (f"Weak stream year: {round(hit * 100)}% of {cur['streams']} beat the defense replaced ({ppw:+.2f}/wk)"
+            + (f", {round(prev['stream_hit_rate'] * 100)}% in {seasons[1]}" if prev else "")
+            + ". Stream only on a clear edge." if weak else
+            f"Streams in {seasons[0]}: {round(hit * 100)}% of {cur['streams']} beat the defense replaced ({ppw:+.2f}/wk).")
     return {"season": int(seasons[0]), "streams": cur["streams"], "hit_rate": hit, "points_per_week": ppw,
             "weak": weak, "text": text}
 
@@ -626,7 +625,8 @@ def hurt_fallback(ret, ctx, pid: str, sp: dict, team: str | None, status: str | 
     if ret is None or c not in ("Out", "Doubtful"):
         return None
     fn = getattr(ret, "hurt_curve", None)
-    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next, c, week_chance) if fn else None
+    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next, c, week_chance,
+              sp.get("injury_notes")) if fn else None
 
 
 def unhooked_week(ros: dict, status: str | None, wk: int) -> float | None:
@@ -1242,8 +1242,7 @@ def apply_importance(row: dict, imp: dict) -> None:
     free = (row.get("availability") or {}).get("status") == "free_agent"
     if free:
         imp = {**imp, "suggested": 0, "verdict": "free agent",
-               "why": imp["why"].split(". ")[0] + (". Free agent: add him now, no bid." if imp["class"] != "bench"
-                                                   else ". Free agent, but he'd sit on your bench.")}
+               "why": imp["why"].split(". ")[0] + "."}   # "Free" and "Add now" are on the row
     row["importance"] = imp = clean_importance(imp)
     b = row.get("bid")
     if b is not None:
@@ -1415,8 +1414,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       else f"only {best_gain:+.1f} this week over yours")
         elif not stream_drop and eligible:
             d0 = eligible[0]
-            reason = (f"no bench player to drop ({d0['name']}, the cheapest, costs {d0.get('cost', 0.0):.0f} points "
-                      f"rest of season over the free agent likely still there next week; the stream gains {best_gain:+.1f})")
+            reason = (f"no bench player to drop (the cheapest, {d0['name']}, costs {d0.get('cost', 0.0):.0f} rest of season; "
+                      f"the stream gains {best_gain:+.1f})")
         elif not stream_drop:
             reason = "no bench player to drop"
         if reason:
@@ -1566,9 +1565,9 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
                       "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
                       "from_week": top.get("ros_from_week"), "this_week_only": False,
-                      "fallback_of": None, "why": f"{top['gain']:+.1f} points a week, counting missed games, over "
-                                                  f"{top['drop']['name']}"
-                                                  + (f". {top['importance']['why']}" if top.get("importance") else ""),
+                      # The step already shows the gain a week and the drop: the why is the importance's marks.
+                      "fallback_of": None, "why": (top.get("importance") or {}).get("why")
+                                                  or f"{top['gain']:+.1f}/wk over {top['drop']['name']}",
                       "importance": top.get("importance"), "if": None}
 
     depth = bool(top) and is_depth(top)
@@ -1709,7 +1708,7 @@ def kdef_advice_from_plan(out: dict) -> None:
                        else mine_name + (" (on bye)" if mine.get("bye") else ""))
                 base = round((step["this_week"] or 0) - (step["gain_week"] or 0), 1)
                 new.append({**a, "drop": step["drop"]["name"], "gain_week": step["gain_week"],
-                            "text": f"Stream {name} this week: {step['this_week']} vs {base:.1f} for {ref}; "
+                            "text": f"Stream {name}: {step['this_week']} vs {base:.1f} for {ref}; "
                                     f"drop {step['drop']['name']}"})
             elif a.get("kind") == "stream":
                 why = (off.get(pos) or {}).get("reason") or "the claim plan doesn't make it"
@@ -1720,7 +1719,7 @@ def kdef_advice_from_plan(out: dict) -> None:
                 why = next((x.split(" not claimed: ", 1)[1] for x in plan.get("skipped") or []
                             if x.startswith(f"Switch to {name} not claimed: ")), "worth under $1 to your lineup")
                 new.append({"kind": "hold", "switched": pid,
-                            "text": f"Keep {mine_name}: switching to {name} isn't worth a claim. {why}"})
+                            "text": f"Keep {mine_name}: switching to {name} isn't worth a claim. {why.rsplit('. ', 1)[-1]}"})   # its worth only, not the row's marks again
             else:
                 new.append(a)
         if kd.get("advice") is not None:
@@ -1865,9 +1864,9 @@ def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
                         "spare_of": kept["name"],
                         "flags": list(sp_.get("flags") or []) + [{
                             "code": "spare", "level": "info",
-                            "text": f"spare {pos}: {kept['name']} is better for the rest of the season; "
+                            "text": f"spare {pos}: {kept['name']} is better; "
                                     f"{sp_['name']} adds {r['value']:.1f} a week over him"
-                                    + (f" (Weeks {', '.join(map(str, add_w))})" if add_w else "")}]})
+                                    + (f" (W{', W'.join(map(str, add_w))})" if add_w else "")}]})
     return out
 
 
@@ -2113,9 +2112,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            "availability": availability(ctx, prof["team"], pid, tx, tm, now),
                            "bid": bids.suggest(prof["pos"], volume_value(ctx, ctx.cur, sp, prof["pos"], wk),
                                                usage - drops[0]["ros"]["value"], my_left, avg_left_now, lefts),
-                           "note": ("Back from injury in his last game. " if back else "")
-                                   + f"Our usage model: {usage:.1f} a week; blended with the other factors "
-                                     f"(Sleeper {m['sleeper'] if m and m.get('sleeper') is not None else '–'}): {ros['value']:.1f}."})
+                           "note": ("Back from injury. " if back else "")      # no Sleeper number (page rule)
+                                   + f"Usage model {usage:.1f}/wk · blended {ros['value']:.1f}/wk."})
             second_jobs.append((second[-1], pid, sp, prof, ros, this))
         if drop is None or gain < MIN_GAIN:
             # Would he have been a target if nobody came back? Say why he isn't.
@@ -2134,7 +2132,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if rnote:
             notes.append(rnote)
         if stash:
-            notes.append("Stash: he can go in the IR slot while he's out" if sp.get("injury_status") in ("IR", "PUP")
+            notes.append("Stash: he can go on IR while he's out" if sp.get("injury_status") in ("IR", "PUP")
                          else "Stash: a bench spot while he's out")
         if bye and clash_weeks.get(bye):
             notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")
@@ -2327,14 +2325,13 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if stream and stream[0]["this_week"] - my_this >= STREAM_GAIN:
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],
-                                  "text": f"Stream {c['name']} this week: {c['this_week']} vs {my_this:.1f} projected"
+                                  "text": f"Stream {c['name']}: {c['this_week']} vs {my_this:.1f} for yours"
                                           + (" (yours is on bye)" if mine_p and mine_p["bye"] else "")})
         if pivot and pivot[0]["ros"] - pivot[0]["my_ros"] >= PIVOT_GAIN:
             c = pivot[0]
             frm = f" from Week {c['ros_from_week']}" if c["ros_from_week"] > wk else ""
             out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
-                                  "text": f"Switch to {c['name']} for the rest of the season: "
-                                          f"{c['ros']:.1f} vs {c['my_ros']:.1f} a week{frm} (playoff weeks count 1.5x)"})
+                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week rest of season{frm}"})
         if not out["advice"]:
             out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
                                                           f"no free agent is clearly better"})

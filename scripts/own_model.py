@@ -1680,51 +1680,25 @@ def switch_verdict(per_season: dict, current: int | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Adopting a change to own_model: two paths (owner, 27 Nov 2026)
+# Adopting a change to own_model (owner, 27 Nov and 3 Dec 2026)
 # ---------------------------------------------------------------------------
-# 1. "2-SE" (protocol.adopt): pooled gain > 2 SE and >= 0.5% of the error, wins or ties in
-#    4 of 6 seasons, not worse on the current season.
-# 2. "sound and not harmful": a change that models something real and measured (the caller
-#    names it: `sound` is the reason, with the measurement) is adopted when, rolling-origin
-#    2021-26 on identical rows, it is not worse beyond noise:
-#      pooled z >= SOUND_Z, the current season z >= SOUND_Z, and on the event subset it targets
-#      z >= SOUND_Z. "If our data makes sense but doesn't approve our rating, it should still
-#      be included. It just means we are still missing things."
-SOUND_Z = -1.0
+# The rule itself lives in ONE place, protocol.verdict (CLAUDE.md "How a change is adopted"):
+#   "2-SE"       pooled gain > 2 SE and >= 0.5% of the error, wins or ties in 4 of 6 seasons, not
+#                worse on the current season;
+#   "small win"  the same with no size floor (owner, 3 Dec 2026, reports/research_small_wins.md);
+#   "sound"      a change that models something real and measured (the caller names it: `sound`
+#                is the reason, with the measurement), not worse beyond noise: pooled, current
+#                season and targeted-rows z all >= SOUND_Z. "If our data makes sense but doesn't
+#                approve our rating, it should still be included. It just means we are still
+#                missing things."
+import protocol as _P  # noqa: E402
+
+SOUND_Z = _P.SOUND_Z
 
 
 def adopt_verdict(per_season: dict, subset: dict | None = None, sound: str | None = None,
                   current: int | None = None) -> dict:
-    """per_season: {season: paired comparison, own_model (A) vs the change (B), gain + = B better}.
-    subset: the same comparison pooled over the rows the change targets ({gain, se, z, n}).
-    sound: why the change is logically right (None: only the 2-SE path is open).
-    Returns {"adopt", "path" ("2-SE" / "sound" / None), "reasons", "two_se", "pooled", ...}."""
-    import protocol as P
-    current = current or P.CURRENT
-    two = P.adopt(per_season, current)
-    out = {"adopt": two["adopt"], "path": "2-SE" if two["adopt"] else None, "two_se": two["reasons"],
-           "pooled": two["pooled"], "wins_or_ties": two["wins_or_ties"], "seasons": two["seasons"],
-           "subset": subset, "sound": sound, "reasons": []}
-    if two["adopt"]:
-        return out
-    reasons = []
-    if not isinstance(sound, str) or not sound.strip():     # an empty or blank reason is no reason
-        sound = None
-        out["sound"] = None
-        reasons.append("no sound-path reason given")
-    pz = two["pooled"].get("z")
-    if pz is None or pz < SOUND_Z:
-        reasons.append(f"pooled worse beyond noise (z {pz})")
-    cz = P._z(per_season.get(current))
-    if cz is None or cz < SOUND_Z:
-        reasons.append(f"{current} worse beyond noise (z {cz})")
-    if subset is not None and subset.get("n"):
-        sz = subset.get("z")
-        if sz is None or sz < SOUND_Z:
-            reasons.append(f"worse on the rows it targets (z {sz}, n {subset['n']})")
-    elif subset is not None and sound:
-        reasons.append("no rows in the subset it targets")
-    out["reasons"] = reasons
-    if not reasons:
-        out.update(adopt=True, path="sound")
-    return out
+    """protocol.verdict for a change to own_model (A = own_model, B = the change, gain + = B better).
+    Returns {"adopt", "path" ("2-SE" / "small win" / "sound" / None), "reasons", "two_se",
+    "small_win", "watch", "expected_realised", "pooled", ...}."""
+    return _P.verdict(per_season, subset, sound, current or _P.CURRENT)

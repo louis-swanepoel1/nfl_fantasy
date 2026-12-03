@@ -332,6 +332,20 @@ try {
       }
     })(board.waivers);
     for (const c of classes) if (!labels.includes(c)) fail.push(`${scheme}/waivers: importance class "${c}" has no label (IMP_LABEL): its chip would show the raw word`);
+    // One label (sweep, 3 Dec 2026): every importance why on the board leads with its chip's words
+    // (auto-sub leads with its cover line instead), and no second-look note carries a Sleeper number.
+    const leads = await page.evaluate(() => Object.fromEntries(Object.entries(IMP_LABEL).map(([k, v]) => [k, v[0]])));
+    (function walkWhy(o, path) {
+      if (Array.isArray(o)) o.forEach((x, i) => walkWhy(x, `${path}[${i}]`));
+      else if (o && typeof o === "object") {
+        if (o.class && typeof o.why === "string" && leads[o.class] && o.class !== "auto-sub" && !o.why.startsWith(leads[o.class]))
+          fail.push(`${scheme}/waivers: ${path} why "${o.why.slice(0, 40)}" doesn't lead with its chip "${leads[o.class]}"`);
+        for (const [k, v] of Object.entries(o)) walkWhy(v, `${path}.${k}`);
+      }
+    })(board.waivers, "waivers");
+    for (const x of (board.waivers && board.waivers.second_look) || [])
+      if (/Sleeper/.test(String(x.note || "")))
+        fail.push(`${scheme}/waivers: second_look note for ${x.name} carries a Sleeper number: "${x.note}"`);
 
     const hasTrades = !!(board.trades && typeof board.trades === "object");
     const tradesShown = await page.isVisible('nav [data-view="trades"]');
@@ -385,6 +399,10 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      // Owner, 3 Dec 2026: "slot" reads as a slot receiver; no user-facing text says it (an auto-sub's
+      // worth is "with Etienne 11.0"). Folded text counts too (textContent).
+      const SLOTW = /\bslots?\b/i;
+      if (SLOTW.test(txt)) fail.push(`${scheme}/${view}: says "slot" ("…${txt.slice(Math.max(0, txt.search(SLOTW) - 40), txt.search(SLOTW) + 30)}…")`);
       if (view === "waivers") {
         // A waiver row's This week tile: a player in doubt (Questionable or Doubtful) shows his number if he
         // plays with the asterisk (this_week_healthy; an older board: this_week), anyone else this_week.
@@ -500,6 +518,46 @@ try {
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
           fail.push(`${scheme}/week: the Starters total "${totalTxt}" ${anyDoubt ? "lacks the mark that it counts a starter in doubt at his chance" : "carries the in-doubt mark with no starter in doubt"}`);
+        // The dashed "starter to beat" mark on a bench row sits on the bar's own scale (owner, 3 Dec 2026: close
+        // calls stay chance-weighted, "with the mark moved onto the bar's scale"). The comparison is expected
+        // points against the weakest starter he could replace. On a whole-week bar the mark is that starter's
+        // expected points; on a player in doubt's bar (his range if he plays) it is the score he'd need for his
+        // expected points to match: the starter's ÷ his chance to play. The chip's number stays the
+        // expected-points gap, and says "exp" when the row's number is his healthy one.
+        {
+          const ELIG = { QB: ["QB", "SUPER_FLEX"], RB: ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], WR: ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
+            TE: ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], K: ["K"], DEF: ["DEF"] };
+          const worth = p => (p.slot_value && num(p.slot_value.pts) ? +p.slot_value.pts : p.exp_pts);
+          const live = (board.lineup || []).map(l => ({ slot: l.slot, p: PL[String(l.player_id)] })).filter(s => s.p && !played(s.p));
+          const bars = await page.$$eval('#compare details.row[data-kind="bench"]', els => els.map(e => {
+            const s = e.querySelector(":scope > summary .lrange .span"), left = q => { const n = s && s.querySelector(q); return n ? parseFloat(n.style.left) : null; };
+            return { id: e.dataset.pid, name: e.querySelector(".n").textContent, bar: !!s, u: left("u"), b: left("b"), label: s ? s.getAttribute("aria-label") || "" : "",
+              chips: [...e.querySelectorAll(":scope > summary .chip")].map(c => c.textContent.trim()) };
+          }));
+          for (const m of bars) {
+            const p = PL[m.id];
+            if (!p || played(p) || !num(p.exp_pts) || p.exp_pts <= 0 || p.slot === "IR" || p.on_ir) continue;
+            const pool = live.filter(s => (ELIG[p.pos] || []).includes(s.slot) && num(worth(s.p)));
+            if (!pool.length) continue;
+            const ref = worth(pool.reduce((a, c) => (worth(c.p) < worth(a.p) ? c : a)).p);
+            const q = p.range && p.range.plays, onPlays = doubtful(p) && !!q && num(q.p10) && num(q.p50) && num(q.p90) && num(p.p_play) && p.p_play > 0;
+            const r = onPlays ? q : p.range;
+            if (m.bar && r && num(r.p50) && r.p50 > 0 && m.b > 0) {
+              const want = onPlays ? ref / p.p_play : ref, at = Math.min(100, want * m.b / r.p50);
+              if (m.u == null || Math.abs(m.u - at) > 0.015 * Math.max(at, 1))
+                fail.push(`${scheme}/week: ${m.name}'s starter-to-beat mark sits at ${m.u == null ? "nothing" : f1(m.u * r.p50 / m.b)} on his bar, not ${f1(want)} (${onPlays
+                  ? `the starter's ${f1(ref)} expected ÷ his ${Math.round(p.p_play * 100)}% to play: his bar is his range if he plays` : "the starter's expected points"})`);
+              if (onPlays && want > r.p90 !== /above his ceiling/.test(m.label)) fail.push(`${scheme}/week: ${m.name}'s bar label "${m.label}" ${want > r.p90 ? "doesn't say the score he needs is above his ceiling" : "says above his ceiling when it isn't"}`);
+            }
+            // A bench player who is a starter's auto-sub is compared net of the cover he'd take away: not checked here.
+            const c = m.chips.map(t => t.match(/^([+-]?\d+\.\d)( exp)? (?:vs|over) /)).find(Boolean);
+            if (c && !live.some(s => s.p.slot_value && String(s.p.slot_value.sub_id) === m.id)) {
+              if (Math.abs(parseFloat(c[1]) - (p.exp_pts - ref)) > 0.051) fail.push(`${scheme}/week: ${m.name}'s close-call chip says ${c[1]}, not the expected-points gap ${f1(p.exp_pts - ref)} (${f1(p.exp_pts)} against the starter's ${f1(ref)})`);
+              const healthyShown = doubtful(p) && f1(shown(p)) !== f1(p.exp_pts);
+              if (healthyShown !== !!c[2]) fail.push(`${scheme}/week: ${m.name}'s close-call chip "${c[0].trim()}" ${healthyShown ? "doesn't say it compares expected points (his row shows his healthy number)" : "says exp on a row that already shows expected points"}`);
+            }
+          }
+        }
         // Every row still to play: a player in doubt shows his healthy number with the asterisk, and his bar
         // (closed and opened) is his range if he plays, its median on that number; anyone else shows what he
         // counts, on the whole-week range.
@@ -509,7 +567,7 @@ try {
           const d = doubtful(p), sv = starter ? p.slot_value : null, hasSv = sv && sv.pts != null;
           const want = d ? f1(shown(p)) : hasSv ? f1(sv.pts) : f1(p.exp_pts);
           if (row.n !== want) fail.push(`${scheme}/week: ${row.name}'s row shows ${row.n}, not ${d ? `his healthy ${want} (he is in doubt)` : hasSv ? `his slot's ${want}` : `his ${want}`}`);
-          if (d && hasSv && row.small !== `slot ${f1(sv.pts)}`) fail.push(`${scheme}/week: ${row.name}'s row doesn't give what his slot counts (slot ${f1(sv.pts)}) under his healthy number ("${row.small}")`);
+          if (d && hasSv && !new RegExp(`^with \\S+ ${f1(sv.pts).replace(".", "\\.")}$`).test(row.small || "")) fail.push(`${scheme}/week: ${row.name}'s row doesn't give his spot's worth with his auto-sub ("with <sub> ${f1(sv.pts)}") under his healthy number ("${row.small}")`);
           const rg = p.range, pl = rg && rg.plays;
           const useR = d && pl && num(pl.p10) && num(pl.p50) && num(pl.p90) ? pl : rg;
           if (useR && num(useR.p10) && num(useR.p90) && useR.p90 > 0 && useR.p90 > useR.p10 && num(useR.p50)) {
@@ -528,8 +586,10 @@ try {
           const sub = PL[String(sv.sub_id)];
           if (!doubtful(p) && f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
           if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
-          if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`) || !r.body.includes(`alone: ${f1(p.exp_pts)}`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
-          const line = (r.body.match(/Slot counts .*?(?: to play| alone: [\d.]+)\./) || [""])[0];
+          if (!r.body.includes(`as auto-sub this spot is worth ${f1(sv.pts)}.`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
+          // His own number is on the row (healthy with the asterisk, or small beside the slot): never again as "alone:".
+          if (/alone: [\d.]+/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row, opened, repeats his number as "alone:"`);
+          const line = (r.body.match(/Slot counts [^.]*\.\d[^.]*\./) || [""])[0];
           if (line.length > 140) fail.push(`${scheme}/week: ${r.name}'s slot line is ${line.length} characters: "${line}"`);
           const br = benchRows.find(x => x.id === String(sv.sub_id));
           if (sub && !played(sub) && !(br && br.chips.some(c => /^Auto-sub for /.test(c)))) fail.push(`${scheme}/week: ${sub.name}'s bench row doesn't say he is ${r.name}'s auto-sub`);
@@ -550,7 +610,8 @@ try {
             sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
             posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
-            chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length };
+            chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length,
+            ww: [...b.querySelectorAll(".ww")].map(flat), wwSum: s.querySelectorAll(".ww").length + (/\bsits \d/.test(flat(s)) ? 1 : 0) };
         }));
         for (const r of marks) {
           const p = PL[r.id];
@@ -574,6 +635,13 @@ try {
             const want = p.opp ? (p.home ? "vs " : "@") + p.opp : r.sumChips.includes("Bye") ? null : "bye";
             if (r.opp !== want) fail.push(`${scheme}/week: ${r.name}'s row shows "${r.opp ?? "nothing"}" beside his name, not "${want ?? "nothing"}"`);
           }
+          // With / without a key teammate in doubt (owner, 3 Dec 2026, Rodriguez and Tuten): opened row only, one
+          // line a teammate with the board's numbers, nothing on the closed row, none without the field.
+          const wwWant = played(p) ? [] : (p.with_without || []).filter(w => num(w.if_sits) && num(w.if_plays))
+            .map(w => `If ${w.teammate} sits ${f1(w.if_sits)} · plays ${f1(w.if_plays)} (${w.teammate} ${Math.round(w.chance * 100)}% to play${w.row_assumes === "sits" ? "; shown as if he sits" : ""})`);
+          if (r.wwSum) fail.push(`${scheme}/week: ${r.name}'s closed row shows a with/without number`);
+          if (JSON.stringify(r.ww) !== JSON.stringify(wwWant)) fail.push(`${scheme}/week: ${r.name}'s with/without lines ${JSON.stringify(r.ww)}, not ${JSON.stringify(wwWant)}`);
+          if (r.ww.some(t => t.length > 140 || t.includes("*"))) fail.push(`${scheme}/week: ${r.name}'s with/without line is over 140 characters or carries an asterisk`);
           const d = doubtful(p);
           if (d && !r.ast) fail.push(`${scheme}/week: ${r.name} is in doubt but his number has no asterisk`);
           if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
@@ -834,6 +902,15 @@ try {
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) .sg-rest").forEach(r => { r.hidden = false; }));
       overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${scheme}/${view}: page scrolls sideways by ${overflow}px with every section open`);
+      // One fact once, in marks (owner, 2 Dec): no zero items in the stakes, no number said twice in an opened add.
+      const said = await page.evaluate(() => ({ all: document.querySelector("main > .view:not([hidden])").textContent,
+        adds: [...document.querySelectorAll("#adds details.row .rowbody")].map(e => e.textContent) }));
+      for (const [re, what] of [[/[+-]0\.0%/, "a zero item in a stakes line"], [/\(\+0\.0% to win/, "the old stakes sentence"],
+        [/alone: [\d.]+/, "an \"alone:\" number"], [/Likely winning bid/, "the market said twice"], [/Worth \$\d+ to you/, "the old bid sentence"],
+        // (The wrap is cached on live boards until its next rebuild, so its old words aren't checked here.)
+        ...(view === "wrap" ? [] : [[/if he play(s|ed)/i, "\"if he plays\""]])])
+        if (re.test(said.all)) fail.push(`${scheme}/${view}: ${what}: "${(said.all.match(re) || [""])[0]}"`);
+      for (const t of said.adds) if ((t.match(/[Ww]orth \$\d+/g) || []).length > 1) fail.push(`${scheme}/${view}: an opened add says its worth twice`);
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = false; }));
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) .sg-rest").forEach(r => { r.hidden = true; }));
     }
@@ -848,6 +925,13 @@ try {
     for (const [sel, subs] of Object.entries(expect.notext || {})) {
       const txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ")).join(" | "));
       for (const s of subs) if (txt.includes(s)) fail.push(`${scheme}: "${sel}" shows "${s}"`);
+    }
+    // attr: { selector: { attribute: a substring every match's attribute must hold } }
+    for (const [sel, attrs] of Object.entries(expect.attr || {})) {
+      for (const [name, s] of Object.entries(attrs)) {
+        const got = await page.$$eval(sel, (els, n) => els.map(e => e.getAttribute(n) || ""), name);
+        if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
+      }
     }
     await ctx.close();
     if (expect.multi) await multiFlow(scheme, expect.multi);

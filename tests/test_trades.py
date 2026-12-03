@@ -115,7 +115,7 @@ class Keepers(unittest.TestCase):
         self.assertNotIn("c_wr3", L.keepers_of(L.R[3]["players"], L.R[3]["picks"]))
         chart = {r["id"]: r for r in build()["chart"]}
         self.assertFalse(chart["c_wr3"]["keepable"])
-        self.assertIn("not keepable", chart["c_wr3"]["why"])
+        self.assertIn("back in the draft pool", chart["c_wr3"]["why"])  # the why says why
 
     def test_douglas_original_round_and_limit_through_keepers(self):
         # Drafted round 11 by roster 11, dropped Week 3, claimed by roster 10 Week 7 ($26).

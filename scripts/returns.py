@@ -46,6 +46,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from model import SKILL, PLAYOFF_WEEKS, back_by, pct, player_games, say_fit, season_share, to_play
+import status as AV
 from sources import norm_name, num
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -314,13 +315,19 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
     listed = now[0] if now else None
-    confirmed = live_status in LIVE_IR
+    # Ruled long-term by the words (status.ruled_long_term: a surgery, a reserve list, the season,
+    # weeks): a ruling, never a status left over from the game, so never HURT. A reserve list or
+    # the season is priced as a reserve-list player (IR, 0 served, confirmed); a surgery or weeks
+    # keeps his status's curve (Out|0 by position and body part).
+    lt = AV.ruled_long_term(*((live_status, live_body, (live or {}).get("notes")) if live_status else ()),
+                            *((now[0], now[1]) if now else ()))
+    confirmed = live_status in LIVE_IR or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
     prev = rep.get(gsis, name, team, last["week"], before)   # hurt in a game he had been listed for
     body = (now[1] if now else None) or (live_body if live_status else None) or (
         prev[1] if prev and is_injury(prev[1]) else None)
     if confirmed:
         status = "IR"
-    elif pending and not listed and live_status in RULED_OUT and (served or HurtServed()).flags(pos, body_group(body)):
+    elif pending and not listed and not lt and live_status in RULED_OUT and (served or HurtServed()).flags(pos, body_group(body)):
         status = HURT
     else:
         status = next((s for s in ("Out", "Doubtful", "Questionable") if s in (listed, live_status)), None)
@@ -639,7 +646,8 @@ def live_statuses(ctx, sleeper_players: dict | None) -> dict:
         if sp.get("position") in SKILL and sp.get("injury_status") and sp.get("team"):
             gsis = ctx.cur.gsis_for(sp)
             if gsis:
-                live[gsis] = {"status": sp.get("injury_status"), "body": sp.get("injury_body_part")}
+                live[gsis] = {"status": sp.get("injury_status"), "body": sp.get("injury_body_part"),
+                              "notes": sp.get("injury_notes")}
     return live
 
 
@@ -748,7 +756,7 @@ class Returns:
 
     def hurt_curve(self, gsis: str | None, team: str | None, pos: str | None, body: str | None,
                    played_now: bool = False, status: str | None = None,
-                   week_chance: float | None = None) -> list[float] | None:
+                   week_chance: float | None = None, notes: str | None = None) -> list[float] | None:
         """The curve of a player with no state of his own (a QB, a kicker, no id match) who is in
         the hurt spot (hurt_spot) and whose position and injury the family is served for
         (hurt_served), by his position and body part as far as the cells go (a kicker reads the
@@ -761,6 +769,8 @@ class Returns:
         is joined to today's curve at THAT chance: his later weeks move no more than keeping the
         chance of being back from falling needs."""
         served = self.hurt_served(pos, body)
+        if AV.ruled_long_term(status, body, notes):
+            return None                       # ruled long-term by the words: not left over from the game
         if not served or not self.hurt_spot(gsis, team, played_now):
             return None
         family = self.model.curve({"status": HURT, "missed": 0, "ir_served": 0, "pos": pos or "?",
@@ -771,7 +781,7 @@ class Returns:
         return hurt_served_curve(family, today, served)
 
     def this_week_hurt(self, gsis: str | None, team: str | None, pos: str | None, status: str | None = None,
-                       body: str | None = None) -> float | None:
+                       body: str | None = None, notes: str | None = None) -> float | None:
         """This week's chance of playing for a player hurt in the game just played (Dec 2026,
         reports/returns.md, "This week's chance"): the family's chance that he plays his team's next
         game (its game 0), when that game is this week's and his position and injury are served
@@ -794,7 +804,7 @@ class Returns:
             s = (status or "").split(" (")[0].strip()
             if s not in RULED_OUT or (body and not is_injury(body)) or not (self.hurt_served(pos, body) or {}).get("week"):
                 return None
-            curve = self.hurt_curve(gsis, team, pos, body, status=s)
+            curve = self.hurt_curve(gsis, team, pos, body, status=s, notes=notes)
             games = self.games(gsis, team)
             last = games[0]["week"] if games else None
         # Game 0 is his team's first game after his last one: this week's, or not at all (a bye this
@@ -982,7 +992,7 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     # His last name, unless it is this card's own ("Washington out" on a Washington's card).
     who = L["name"] if last_name(L["name"]) == last_name(name) else last_name(L["name"])
     share = (f"{'Carry' if k == 'carry_share' else 'Target'} share {round(100 * (L['split'][f'during_{k}'] or 0))}% "
-             f"falls to ~{round(100 * (L['post'][k] or 0))}%")
+             f"→ ~{round(100 * (L['post'][k] or 0))}%")
     more = f", and {len(leaders) - 1} more" if len(leaders) > 1 else ""
     if st.get("returned"):
         forms = [f"Role inflated: {who} is back (played Week {st['start']}){m}. {share} with him." for m in (more, "")]

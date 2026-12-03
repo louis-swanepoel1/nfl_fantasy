@@ -1386,6 +1386,9 @@ class ImportanceIsBounded(unittest.TestCase):
             self.assertNotIn("quick", row["importance"])                      # the bid shown: the full simulation
             self.assertEqual(row["bid"]["suggested"], row["importance"]["suggested"])
             self.assertIs(row["importance_usage"]["quick"], True)             # the summary nobody reads: the short one
+            # No Sleeper number in the board JSON outside How this works, even unrendered (sweep, 3 Dec 2026).
+            self.assertNotIn("Sleeper", row["note"])
+            self.assertRegex(row["note"], r"^(Back from injury\. )?Usage model \d+\.\d/wk · blended \d+\.\d/wk\.$")
             self.assertEqual([c["sims"] for c in calls if c["id"] == "21"], [bid_value.N_SIMS, waivers.QUICK_SIMS])
             inp, live = self.second_look_inputs()
             w, calls, _ = self.build(inp=inp, second_look=0)                  # none shown: none computed

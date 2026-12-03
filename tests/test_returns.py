@@ -611,7 +611,7 @@ class TestAdjust(unittest.TestCase):
         self.assertLess(adj["value"], base)
         self.assertGreater(adj["value"], 30 * 0.09 * 0.3 + 20 * 0.16)  # never below his old role
         txt = R.note("Xavier Fill", adj, "RB", 8)
-        self.assertEqual(txt, "Role inflated: A on IR, 100% back by Week 15. Carry share 62% falls to ~25% when he returns.")
+        self.assertEqual(txt, "Role inflated: A on IR, 100% back by Week 15. Carry share 62% → ~25% when he returns.")
 
     def test_absent_player_counts_his_chance_of_being_back(self):
         ret = R.Returns(self.ctx, self.params)
@@ -651,10 +651,10 @@ class TestNoteWords(unittest.TestCase):
         back = {w: 0.5 for w in range(13, 15)} | {15: 0.67, 16: 0.8, 17: 0.85}
         one = {"leaders": [self.leader("Parker Washington", "Out", 0.20, 0.11, back)]}
         t = R.note("Cam Little", one, "WR", 13)
-        self.assertEqual(t, "Role inflated: Washington out, 67% back by Week 15. Target share 20% falls to ~11% when he returns.")
+        self.assertEqual(t, "Role inflated: Washington out, 67% back by Week 15. Target share 20% → ~11% when he returns.")
         self.held(t)
         self.assertEqual(R.note("Cam Little", one, "RB", 13),
-                         "Role inflated: Washington out, 67% back by Week 15. Carry share 20% falls to ~11% when he returns.")
+                         "Role inflated: Washington out, 67% back by Week 15. Carry share 20% → ~11% when he returns.")
         # Two players of one surname: his card names the teammate in full.
         self.assertTrue(R.note("Malik Washington", one, "WR", 13).startswith("Role inflated: Parker Washington out, 67% back"))
         # Once the playoffs are near, the week quoted moves on (never this week's own).
@@ -663,23 +663,23 @@ class TestNoteWords(unittest.TestCase):
         two = {"leaders": [self.leader("Puka Nacua", "IR", 0.13, 0.11, {15: 0.0, 17: 0.62}),
                            self.leader("Davante Adams", "IR", 0.13, 0.09, {15: 0.41, 17: 0.68})]}
         t = R.note("Konata Mumpfield", two, "WR", 13)
-        self.assertEqual(t, "Role inflated: Adams on IR, 41% back by Week 15, and 1 more. Target share 13% falls to ~9% when he returns.")
+        self.assertEqual(t, "Role inflated: Adams on IR, 41% back by Week 15, and 1 more. Target share 13% → ~9% when he returns.")
         self.held(t)
         # A week he can't be back by (0%) says nothing: the last week instead.
         self.assertEqual(R.note("Konata Mumpfield", {"leaders": two["leaders"][:1]}, "WR", 13),
-                         "Role inflated: Nacua on IR, 62% back by Week 17. Target share 13% falls to ~11% when he returns.")
+                         "Role inflated: Nacua on IR, 62% back by Week 17. Target share 13% → ~11% when he returns.")
         three = {"leaders": two["leaders"] + [self.leader("Al Bo", "Doubtful", 0.13, 0.12, {15: 0.9})]}
         self.assertIn("Adams on IR, 41% back by Week 15, and 2 more.", R.note("Konata Mumpfield", three, "WR", 13))
         # Back already: no chance to quote.
         back_now = {"leaders": [self.leader("Kenneth Walker III", "Out", 0.8, 0.19, {}, returned=True, start=12)]}
         self.assertEqual(R.note("Jo Fill", back_now, "RB", 13),
-                         "Role inflated: Walker is back (played Week 12). Carry share 80% falls to ~19% with him.")
+                         "Role inflated: Walker is back (played Week 12). Carry share 80% → ~19% with him.")
         # A long name keeps the share that falls.
         long = {"leaders": [self.leader("Maximilian Featherstonehaugh-Cholmondeley-Smythe", "Out", 0.2, 0.11, back),
                             self.leader("Al Bo", "Out", 0.2, 0.15, back)]}
         t = R.note("Cam Little", long, "WR", 13)
         self.held(t)
-        self.assertIn("Target share 20% falls to ~11% when he returns.", t)
+        self.assertIn("Target share 20% → ~11% when he returns.", t)
         self.assertIsNone(R.note("Cam Little", {"leaders": []}, "WR", 13))
 
     def test_absent_says_the_chances_as_they_are_and_nothing_about_value(self):
@@ -830,7 +830,7 @@ class TestLeaderBackThisWeek(unittest.TestCase):
         self.assertEqual(set(adj["weekly"].values()), {want})      # every week from this one: he is back
         self.assertLess(adj["value"], 30 * 0.09 + 20 * 0.62 - 5)   # well under his share without A
         txt = R.note("Xavier Fill", adj, "RB", 9)
-        self.assertEqual(txt, "Role inflated: A is back (played Week 9). Carry share 61% falls to ~25% with him.")
+        self.assertEqual(txt, "Role inflated: A is back (played Week 9). Carry share 61% → ~25% with him.")
 
     def test_only_on_a_live_board_after_his_game(self):
         self.ctx.locked_teams = set()                              # before kickoff: still absent, on his curve
@@ -869,7 +869,7 @@ class TestWaiversWiring(unittest.TestCase):
         b = self.board(params)
         lima = next(t for t in b["waivers"]["targets"] + b["waivers"]["returns_demoted"] if t["name"] == "Free Lima")
         self.assertLess(lima["ros"], lima["ros_before_returns"])
-        self.assertIn("Role inflated: Foxtrot out, 100% back by Week 15. Target share 42% falls to ~27% when he returns.", " ".join(lima.get("notes") or [lima.get("note", "")]))
+        self.assertIn("Role inflated: Foxtrot out, 100% back by Week 15. Target share 42% → ~27% when he returns.", " ".join(lima.get("notes") or [lima.get("note", "")]))
         quest = next(p for p in b["players"] if p["name"] == "Quest Foxtrot")
         self.assertTrue(any(f["code"] == "returns" for f in quest["flags"]))
         self.assertLess(quest["ros"]["value"], quest["ros"]["before_returns"])

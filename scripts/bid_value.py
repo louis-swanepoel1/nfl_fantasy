@@ -73,6 +73,10 @@ FUTURE_CAP = 0.25           # the keeper component never uses more than this sha
 FUTURE_DISCOUNT = 0.5       # next season's points, this season's money: counted at half
 HOT_ADDS = 100_000          # Sleeper trending adds that make a bidding war likely
 CLASSES = ("starter now", "auto-sub", "starter soon", "future", "bench")
+# One label per class (sweep, 3 Dec 2026): the waiver chip (index.html IMP_LABEL) and the lead of the
+# why (impact()) and suggestions read the same words; test_switch_board pins the page to this table.
+LABELS = {"starter now": "Starts now", "auto-sub": "Auto-sub", "starter soon": "Starts soon",
+          "future": "Future", "bench": "Bench"}
 
 
 # ---------------------------------------------------------------------------
@@ -345,26 +349,27 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
         next run), all capped at value."""
     v = max(0.0, min(value, faab_left))
     likely, p75, p90 = market.get("likely") or 0, market.get("p75") or 0, market.get("p90") or 0
+    # Words are marks (owner, 2 Dec: one fact once): "worth $2 · market $6 · bid $1"; the reason
+    # for the bid's size goes in brackets only where the bid isn't the market's.
     if v < 1:
-        return 0, "skip", f"worth ${v:.0f} to you: not worth a claim"
+        return 0, "skip", f"worth ${v:.0f} · no claim"
     if v < likely:
-        return 1, "below market", (f"worth ${v:.0f} to you; similar players went for ${likely:.0f}: "
-                                   f"not worth chasing ($1 in case nobody else claims him)")
+        return 1, "below market", f"worth ${v:.0f} · market ${likely:.0f} · bid $1"
     if need:
-        target, how = max(p90, p75, likely) + 1, "fills an empty lineup slot: bid to win (90th percentile of similar wins)"
+        target, how = max(p90, p75, likely) + 1, "to win: fills an empty spot"
     elif cls in ("starter now", "auto-sub"):
-        target, how = max(p75, likely) + 1, (("starts for you now" if cls == "starter now" else "helps this week as your auto-sub")
-                                             + ": bid above 75% of similar winning bids")
+        target, how = max(p75, likely) + 1, ("over 75% of similar wins" + (" and contested claims" if hot and contested else "")
+                                             + ("" if cls == "starter now" else ": helps this week as your auto-sub"))
         if hot and contested:
-            target, how = max(target, contested + 1), how + " and this season's contested claims"
+            target = max(target, contested + 1)
     else:
-        target, how = math.ceil(likely * 1.1 + 0.5), "a touch over the likely winner (no rush: he can come back next run)"
+        target, how = math.ceil(likely * 1.1 + 0.5), "no rush"
     target = max(target, math.ceil(likely) + 1) if likely >= 1 else max(target, 1)
     sug = int(min(math.floor(v), target, faab_left))
     capped = sug < target
     return sug, ("value-capped" if capped else "bid to win"), (
-        f"worth ${v:.0f} to you, likely winner ${likely:.0f}: {how}"
-        + (f"; capped at your value (winning may take ${target:.0f})" if capped else ""))
+        f"worth ${v:.0f} · market ${likely:.0f} · bid ${sug} ({how})"
+        + (f" · winning may take ${target:.0f}" if capped else ""))
 
 
 def cover_words(this: dict | None) -> str | None:
@@ -412,26 +417,27 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
     cover = cover_words(this) if cls == "auto-sub" else None
     if cls == "bench" and sug > 1:
         sug, verdict = 1, "bench"
+        why = f"worth ${max(0.0, min(value, faab_left)):.0f} · market ${market.get('likely') or 0:.0f} · bid $1"
     start_weeks = [x["week"] for x in wk if x["starts"]]
-    lead = {"starter now": "Starts for you this week", "auto-sub": cover, "starter soon": "Starts for you later",
-            "future": "A future piece", "bench": "Would sit on your bench"}[cls]
+    lead = cover if cls == "auto-sub" else LABELS[cls]
     detail = []
     if this and this["starts"]:
-        detail.append(f"{this['gain']:+.1f} this week over {', '.join(this['replaces']) or 'your lineup'}")
+        detail.append(f"{this['gain']:+.1f} over {', '.join(this['replaces']) or 'your lineup'}")
         if this.get("sub"):   # a pickup in doubt: the slot counts his auto-sub, so it beats his own number
-            detail.append(f"slot worth {this['sub']['slot']:.1f} with {this['sub']['name']} as his auto-sub")
+            detail.append(f"with {this['sub']['name']} as auto-sub {this['sub']['slot']:.1f}")
     later = [x["week"] for x in wk if x["week"] > current and (x["starts"] or x["p_start"] >= SOON_P)]
     if later:
-        detail.append("starts Weeks " + ", ".join(map(str, later)))
+        # "Starts soon · W14, W16": the lead already says he starts; "also" after a start this week.
+        detail.append({"starter soon": "", "starter now": "also "}.get(cls, "starts ") + "W" + ", W".join(map(str, later)))
     if need_weeks:
-        detail.append(f"fills an empty slot in Week {need_weeks[0]}")
+        detail.append(f"fills W{need_weeks[0]}'s empty spot")
     kn = future_note or "keeper value"       # "keeps at a 10th (+4.2)", the round and points over its pick
     if fut >= 1:
         detail.append(f"{kn} ${fut:.0f}" if not future_note else f"{kn}, ${fut:.0f} of it")
     elif cls == "future" and round(fut, 1) > 0:
         detail.append(f"{kn} under $1" if not future_note else kn)
     if cls == "future" and future_signal:
-        detail.append("his projection rises in later weeks")
+        detail.append("projection rising")
     return {
         "class": cls,
         "start_weeks": start_weeks,
@@ -445,7 +451,7 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
         "dollars_per_point": round(dpp, 2),
         "market_likely": market.get("likely"), "market_range": [market.get("p25"), market.get("p75")],
         "suggested": sug, "verdict": verdict,
-        "why": f"{lead}" + (f" ({'; '.join(detail)})" if detail else "") + f". {why[0].upper() + why[1:]}.",
+        "why": " · ".join([lead] + detail) + f". {why[0].upper() + why[1:]}.",
         "weeks": wk,
     }
 

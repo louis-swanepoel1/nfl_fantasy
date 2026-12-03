@@ -504,7 +504,7 @@ def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: 
         sp = sleeper_players.get(r.get("sleeper_id") or "") or {}
         try:
             p = ret.this_week_hurt(r["gsis"], r["team"], r["pos"], sp.get("injury_status"),
-                                   sp.get("injury_body_part"))
+                                   sp.get("injury_body_part"), sp.get("injury_notes"))
         except Exception:  # noqa: BLE001
             p = None
         if p is None:
@@ -559,8 +559,11 @@ def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
 
 
 def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
-              only: set[str] | None = None, live: bool = False) -> list[dict]:
-    """One row per projectable player for (season, week): factors + actual."""
+              only: set[str] | None = None, live: bool = False, force: dict | None = None) -> list[dict]:
+    """One row per projectable player for (season, week): factors + actual.
+    force: {gsis: "Out" | None} sets those players' report entries after Sleeper's merge, for the
+    page's with/without line (scripts/with_without.py): "Out" rules him out, None clears his
+    listing (he plays). Display only: the board's own values never pass it."""
     inp = U.inputs(s, w)
     inp.id_map = U.id_map
     ctx = Ctx(inp, cache=U.cache)
@@ -587,6 +590,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
     if live and sleeper_players:
         merge_live_report(report, sleeper_players, U.id_map)
+    for g, st in (force or {}).items():
+        if st is None:
+            report.pop(g, None)
+        else:
+            report[g] = (st, None)
     prev_xfp = U.xfp.get(s - 1)
     try:  # team situation before this week (scripts/team_state.py); neutral if unavailable
         import team_state as TS
@@ -1199,7 +1207,7 @@ def _live_models(U: Universe, season: int, week: int, helped: dict):
 
 
 def live(U: Universe, season: int, week: int, sleeper_players: dict | None = None,
-         only: set | None = None) -> tuple[dict, dict]:
+         only: set | None = None, force: dict | None = None) -> tuple[dict, dict]:
     """Matrix values for every projectable player this week, keyed by Sleeper id,
     using the design chosen per position by select_design.py. only: just these Sleeper ids."""
     choice, helped = load_selection()
@@ -1212,7 +1220,8 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
     if own_models is not None:
         import own_model
     out = {}
-    for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True, only=only):
+    for r in week_rows(U, season, week, sleeper_players=sleeper_players, live=True, only=only,
+                       force=force):
         if not r.get("sleeper_id"):
             continue
         design = choice.get(r["pos"], "all")
@@ -1281,7 +1290,7 @@ def without_statuses(sleeper_players: dict, teams: set) -> dict:
     those whose game has kicked off, so what Sleeper says now (hurt in the game, ruled out
     afterwards) can't reach the projection published for that game."""
     from sources import nflverse_team
-    drop = ("injury_status", "injury_body_part")
+    drop = ("injury_status", "injury_body_part", "injury_notes")
     return {sid: ({k: v for k, v in sp.items() if k not in drop}
                   if nflverse_team(sp.get("team") or (sid if sid.isalpha() else None)) in teams else sp)
             for sid, sp in (sleeper_players or {}).items()}

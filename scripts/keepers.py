@@ -975,10 +975,10 @@ def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dic
         return f"No team can spare {article(o)} {o} for {who}: {rest}"
     if not best:
         top = max((x for x in rows if x.get("value") is not None), key=lambda x: x["value"], default=None)
-        return ("Keep nobody: no player is worth more than the pick he'd cost"
-                + (f" (closest: {top['name']}, {top['value']:+.0f})" if top else "") + ".")
+        return ("Keep nobody: no one beats his pick"
+                + (f" (closest: {top['name']} {top['value']:+.0f})" if top else "") + ".")
     names = " and ".join(x["name"] for x in best)
-    tail = "" if len(best) == keep else f"; nobody else beats his pick cost, so keep only {len(best)}"
+    tail = "" if len(best) == keep else " only; no one else beats his pick"
     return f"Keep {names}{tail}."
 
 

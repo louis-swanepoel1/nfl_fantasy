@@ -76,6 +76,110 @@ class Adoption(unittest.TestCase):
         self.assertTrue(P.adopt({**strong, 2022: lose, 2024: lose})["adopt"])               # 4 of 6
         self.assertFalse(P.adopt({**strong, 2022: lose, 2023: lose, 2024: lose})["adopt"])  # 3 of 6
 
+    # --- the whole rule (protocol.verdict): 2-SE, small win, sound; watch; booking; keep or remove ---
+    @staticmethod
+    def flat(gain, se, mae=4.0, **over):
+        return seasons(**{**{f"y{s}": cmp(gain, se, mae) for s in P.ADOPT_SEASONS}, **over})
+
+    def test_z_boundary_just_under_and_over_two(self):
+        # six equal seasons: pooled z = sqrt(6) x a season's z
+        se = 0.01
+        over = self.flat(2.02 * se / 6 ** 0.5, se)
+        under = self.flat(1.98 * se / 6 ** 0.5, se)
+        self.assertGreater(P.verdict(over)["pooled"]["z"], P.SE_BAR)
+        self.assertLess(P.verdict(under)["pooled"]["z"], P.SE_BAR)
+        self.assertEqual((P.verdict(over)["adopt"], P.verdict(over)["path"]), (True, "small win"))
+        v = P.verdict(under)
+        self.assertEqual((v["adopt"], v["path"]), (False, None))
+        self.assertIn("SE", v["small_win"][0])
+
+    def test_small_gain_is_adopted_only_on_the_small_win_path(self):
+        tiny = self.flat(0.01, 0.002)                    # +0.25% of the error, z about 12
+        v = P.verdict(tiny)
+        self.assertLess(v["pooled"]["pct"], P.MIN_PCT)
+        self.assertEqual((v["adopt"], v["path"], v["small_win"]), (True, "small win", []))
+        self.assertIn("0.5%", v["two_se"][0])            # the strict path still says why it failed
+        strict = P.adopt(tiny)                           # ... and keeps its name and result
+        self.assertEqual((strict["adopt"], strict["small_win"], strict["path"]), (False, True, "small win"))
+        big = P.verdict(seasons())                       # 1.25%: reported as 2-SE, never as a small win
+        self.assertEqual((big["adopt"], big["path"]), (True, "2-SE"))
+        self.assertEqual((P.adopt(seasons())["adopt"], P.adopt(seasons())["small_win"]), (True, False))
+
+    def test_seasons_conditions_bind_the_small_win_path(self):
+        lose = cmp(-0.01, 0.002)
+        three = self.flat(0.01, 0.002, y2022=lose, y2023=lose, y2024=lose)
+        three[2021] = three[2025] = three[2026] = cmp(0.05, 0.002)
+        v = P.verdict(three)
+        self.assertGreater(v["pooled"]["z"], P.SE_BAR)
+        self.assertEqual((v["adopt"], v["wins_or_ties"]), (False, 3))
+        self.assertIn("3 of 6", v["small_win"][0])
+        four = {y: (lose if y in (2022, 2023) else cmp(0.02, 0.002)) for y in P.ADOPT_SEASONS}   # 4 of 6, +0.25%
+        self.assertEqual(P.verdict(four)["path"], "small win")
+        worse = self.flat(0.01, 0.002, y2026=cmp(-0.001, 0.002))     # latest season worse (a tie, z -0.5)
+        v = P.verdict(worse)
+        self.assertFalse(v["adopt"])
+        self.assertEqual(len(v["small_win"]), 1)
+        self.assertIn("worse on 2026", v["small_win"][0])
+
+    def test_sound_path_needs_a_stated_reason(self):
+        level = self.flat(0.0, 0.02)
+        for reason in (None, "", "   ", 0, []):
+            v = P.verdict(level, sound=reason)
+            self.assertFalse(v["adopt"], repr(reason))
+            self.assertIn("no sound-path reason given", v["reasons"])
+        v = P.verdict(level, sound="models something real")
+        self.assertEqual((v["adopt"], v["path"]), (True, "sound"))
+        self.assertFalse(P.verdict(self.flat(-0.02, 0.02), sound="real")["adopt"])   # pooled z -2.4
+
+    def test_watch_band(self):
+        se = 0.01
+        z = lambda v: self.flat(v * se / 6 ** 0.5, se)   # noqa: E731
+        for zz, want in ((1.45, False), (1.55, True), (1.95, True), (2.05, False)):
+            v = P.verdict(z(zz))
+            self.assertEqual(v["watch"], want, zz)
+            if want:
+                self.assertFalse(v["adopt"])             # on watch is never an adoption
+        self.assertTrue(P.verdict(z(2.05))["adopt"])
+        # in the band but the seasons conditions fail: not on watch
+        late = P.verdict({**z(1.9), 2026: cmp(-0.0001, se)})
+        self.assertTrue(P.WATCH_Z <= late["pooled"]["z"] < P.SE_BAR)
+        self.assertFalse(late["watch"])
+        # adopted on the sound path: not "watch"
+        v = P.verdict(z(1.7), sound="real")
+        self.assertEqual((v["path"], v["watch"]), ("sound", False))
+
+    def test_every_verdict_books_the_expected_realised_gain(self):
+        for per, path in ((seasons(), "2-SE"), (self.flat(0.01, 0.002), "small win"), (self.flat(0.0, 0.02), None)):
+            for v in (P.verdict(per), P.adopt(per)):
+                self.assertEqual(v["path"], path)
+                f = P.REALISED[path or "small win"]
+                self.assertEqual(v["realised_factor"], f)
+                self.assertAlmostEqual(v["expected_realised"], v["pooled"]["pct"] * f, delta=1e-5)
+        self.assertLess(P.REALISED["small win"], 0.25)   # a small win is booked at about a fifth or less
+        self.assertLess(P.REALISED["small win"], P.REALISED["2-SE"])
+        self.assertLess(P.REALISED["2-SE"], 1.0)
+        v = P.verdict(self.flat(0.01, 0.002))
+        t = P.promotion_text("WR", "add " + ", ".join(f"input_number_{i}" for i in range(20)), v)
+        self.assertLessEqual(len(t), P.PROMOTION_CHARS)
+        self.assertEqual(P.PROMOTION_CHARS, 140)
+        self.assertIn(f"expect {100 * v['expected_realised']:+.2f}%", t)
+        self.assertIn("small win path", t)
+
+    def test_still_holds_reads_the_pooled_z_not_one_season(self):
+        good = self.flat(0.02, 0.01)                                   # pooled z 4.9
+        self.assertTrue(P.still_holds(good))
+        one_bad = {**good, 2026: cmp(-0.03, 0.01)}               # a season at z -3; pooled z 2.9
+        self.assertFalse(P.wins_or_ties(one_bad[2026]))
+        self.assertTrue(P.still_holds(one_bad))
+        se = 0.01
+        self.assertTrue(P.still_holds(self.flat(1.05 * se / 6 ** 0.5, se)))
+        self.assertFalse(P.still_holds(self.flat(0.95 * se / 6 ** 0.5, se)))
+        self.assertTrue(P.still_holds({}))                             # nothing measured: nothing removed
+        # reverse(): a removal's comparisons read as the adopted change's
+        r = P.reverse(self.flat(-0.02, 0.01))
+        self.assertAlmostEqual(P.pooled(r)["z"], P.pooled(good)["z"], places=2)
+        self.assertAlmostEqual(r[2026]["mae_a"], 4.02)
+
     def test_control_is_zero_and_never_adopted(self):
         v = P.adopt({s: cmp(0.0, 0.0) for s in P.ADOPT_SEASONS})
         self.assertEqual((v["pooled"]["gain"], v["pooled"]["se"], v["pooled"]["z"]), (0.0, 0.0, 0.0))

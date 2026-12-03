@@ -395,6 +395,75 @@ class Rule(unittest.TestCase):
         bad_subset = {"+form": dict(ev["+form"], subset={"n": 300, "gain": -0.05, "se": 0.02, "z": -2.5})}
         self.assertIsNone(CH.decide(cur, True, bad_subset, {"+form": "real"})[0])
 
+    def test_one_implementation_of_the_rule(self):
+        # own_model's verdict and the weekly loop both go through protocol.verdict, and the bars
+        # are written nowhere else.
+        e = evidence()["comparisons"]["WR|+form"]
+        with mock.patch.object(P, "verdict", wraps=P.verdict) as spy:
+            OM.adopt_verdict(e["seasons"])
+            self.assertEqual(spy.call_count, 1)
+            CH.decide({"+form": {"current": comp(0.05, 0.02)}}, True, {"+form": e})
+            self.assertEqual(spy.call_count, 2)
+            P.adopt(e["seasons"])
+            self.assertEqual(spy.call_count, 3)
+        sentinel = dict(P.verdict(e["seasons"]), adopt=True, path="sentinel")
+        with mock.patch.object(P, "verdict", return_value=sentinel):
+            self.assertEqual(OM.adopt_verdict({})["path"], "sentinel")
+            self.assertEqual(CH.decide({"+form": {"current": comp(0, 1)}}, True, {"+form": e})[1][0]["path"], "sentinel")
+        self.assertEqual((CH.SE_THRESHOLD, CH.MIN_GAIN_PCT, OM.SOUND_Z), (P.SE_BAR, 100 * P.MIN_PCT, P.SOUND_Z))
+        import inspect
+        for fn in (OM.adopt_verdict, CH.verdict, CH.decide):
+            src = inspect.getsource(fn)
+            for word in ("SE_BAR", "MIN_PCT", "MIN_SEASONS", "wins_or_ties(", "0.005", "> 2"):
+                self.assertNotIn(word, src, fn.__name__)
+
+    def test_small_win_is_promoted_and_says_what_to_expect(self):
+        small = evidence(gain=0.01, se=0.002)["comparisons"]["WR|+form"]      # +0.2%, z 12
+        best, v = CH.decide({"+form": {"current": comp(0.01, 0.002)}}, True, {"+form": small})
+        self.assertEqual((best, v[0]["path"]), ("+form", "small win"))
+        self.assertAlmostEqual(v[0]["expected_realised"], 0.002 * P.REALISED["small win"], delta=1e-5)
+        res = {"WR": dict(CH.score(recs(), REG, 9, evidence(), key="k1")["WR"])}
+        c = next(c for c in res["WR"]["challengers"] if c["id"] == res["WR"]["promote"])
+        t = P.promotion_text("WR", c["change"], c)
+        self.assertLessEqual(len(t), 140)
+        self.assertIn("expect", t)
+        self.assertIn("2-SE path", t)
+
+    def test_watch_list_comes_from_the_rule_and_never_promotes(self):
+        se = 0.02
+        g = 1.7 * se / 6 ** 0.5                                               # pooled z 1.7
+        e = evidence(gain=g, se=se)["comparisons"]["WR|+form"]
+        best, v = CH.decide({"+form": {"current": comp(g, se)}}, True, {"+form": e})
+        self.assertIsNone(best)
+        self.assertTrue(v[0]["pooled_watch"])
+        self.assertFalse(v[0]["eligible"])
+        g = 1.9 * se / 6 ** 0.5
+        e = evidence(gain=g, se=se)["comparisons"]["WR|+form"]
+        best, v = CH.decide({"+form": {"current": comp(-0.0001, se)}}, True, {"+form": e})  # this season worse
+        self.assertGreaterEqual(v[0]["pooled"]["z"], P.WATCH_Z)
+        self.assertFalse(v[0]["pooled_watch"])
+
+    def test_a_removal_is_promoted_only_when_the_adopted_change_no_longer_holds(self):
+        kinds = {"-grp": "drop"}
+        # the adopted group is clearly bad everywhere: its removal clears the rule and it no longer holds
+        bad = {"seasons": {y: comp(0.05, 0.015) for y in P.ADOPT_SEASONS}, "subset": None}
+        best, v = CH.decide({"-grp": {"current": comp(0.05, 0.015)}}, True, {"-grp": bad}, kinds=kinds)
+        self.assertEqual(best, "-grp")
+        self.assertFalse(v[0]["holds"])
+        # one bad season for the adopted group (removal +, z 3 this season), fine pooled: kept
+        good = {"seasons": {y: comp(-0.03, 0.015) for y in P.ADOPT_SEASONS}, "subset": None}
+        best, v = CH.decide({"-grp": {"current": comp(0.045, 0.015)}}, True, {"-grp": good}, kinds=kinds)
+        self.assertIsNone(best)
+        self.assertTrue(v[0]["holds"])
+        self.assertGreaterEqual(v[0]["adopted_z"], P.HOLD_Z)
+        # the gate itself: a removal verdict that passes while the change still holds is refused
+        with mock.patch.object(P, "still_holds", return_value=True):
+            best, v = CH.decide({"-grp": {"current": comp(0.05, 0.015)}}, True, {"-grp": bad}, kinds=kinds)
+        self.assertIsNone(best)
+        self.assertIn("still holds", v[0]["reasons"][0])
+        # an "add" challenger is not re-checked this way
+        self.assertNotIn("holds", CH.decide({"+form": {"current": comp(0.05, 0.015)}}, True, {"+form": bad})[1][0])
+
     def test_evidence_is_for_this_champion_only(self):
         e = evidence(key="k1")
         self.assertIsNotNone(CH.evidence_for(e, "WR", "+form", "k1"))
@@ -455,10 +524,10 @@ class Rule(unittest.TestCase):
         self.assertAlmostEqual(b["benchmark"]["mae_matrix"], 0.1)
         self.assertLess(b["benchmark"]["champion_gain_pct"], 0)     # the matrix "wins": shown, nothing else
 
-    def test_watch(self):
-        self.assertTrue(CH.watch({"z": 1.2, "gain_pct": 0.4}))
-        self.assertFalse(CH.watch({"z": 0.9, "gain_pct": 0.4}))
-        self.assertFalse(CH.watch({"z": None, "gain_pct": None}))
+    def test_ahead_is_display_only(self):
+        self.assertTrue(CH.ahead({"z": 1.2, "gain_pct": 0.4}))
+        self.assertFalse(CH.ahead({"z": 0.9, "gain_pct": 0.4}))
+        self.assertFalse(CH.ahead({"z": None, "gain_pct": None}))
 
     def test_log_and_promotions_history(self):
         res = CH.score(recs(), REG, 9, evidence(), key="k1")

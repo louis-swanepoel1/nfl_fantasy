@@ -188,7 +188,7 @@ class Lineup(unittest.TestCase):
         e = next(e for e in swaps if e["player_id"] == "Smith")
         want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
         text = ("Auto-sub Etienne (8.0) for Smith by Sun 20:00. Smith 65% to play, 13.3 healthy; "
-                f"slot {want:.1f}.")
+                f"with Etienne {want:.1f}.")
         self.assertEqual(e["text"], text)
         self.assertLessEqual(len(text), model.SAY_MAX)
         model.attach_slot_values(players, swaps)
@@ -223,7 +223,7 @@ class Lineup(unittest.TestCase):
                 e = es[0]
                 self.assertEqual(bool(e.get("from_slot")), name == "move")
                 self.assertEqual(e["sub"]["in_doubt"], name == "sub in doubt")
-                m = re.search(r"; slot (\d+\.\d)\.$", e["text"])
+                m = re.search(r"; with \S+ (\d+\.\d)\.$", e["text"])
                 self.assertIsNotNone(m, e["text"])
                 q = next(p for p in players if p["id"] == e["player_id"])
                 self.assertEqual(float(m.group(1)), e["slot_pts"])
@@ -278,7 +278,7 @@ class Lineup(unittest.TestCase):
         left = sim.game_left(ko, SUN)
         self.assertTrue(0.5 < left < 0.9, left)
         want = round(0.65 * 13.3 + 0.35 * (10.0 + left * 8.0), 1)
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. Slot {want:.1f} if set; "
+        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. With Etienne {want:.1f} if set; "
                                     f"if not set, auto-sub bTE (3.0) by {model._when(SUN)}; Smith 65% to play, 13.3 healthy.")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         model.attach_slot_values(players, swaps, SUN)
@@ -370,7 +370,8 @@ class Switches(unittest.TestCase):
         self.assertEqual(subs, {"qb2": "qb"})
         self.assertAlmostEqual(w - w0, 0.7 * 26.0 + 0.3 * 20.0 - 20.0, places=6)
         e = next(e for e in swaps if e["player_id"] == "qb2")
-        self.assertIn("slot 24.2", e["text"])
+        self.assertIn("24.2", e["text"])
+        self.assertNotIn("slot", e["text"])
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
 
     def test_a_quarterback_switch_needs_the_margin_too(self):
@@ -1145,8 +1146,7 @@ class WaiverCover(unittest.TestCase):
         imp = imp_of(players, starters, fa("Allgeier", "RB", 9.4), "bTE")
         row = {"availability": {"status": "free_agent"}}
         waivers.apply_importance(row, imp)
-        self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week. "
-                                                   "Free agent: add him now, no bid.")
+        self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week.")
         target = {"gain": 1.0, "importance": {**imp, "value_dollars": 3.0, "pts_over_lineup": 0.6}}
         self.assertTrue(waivers.plan_target(target))             # he can be the plan's claim
         self.assertFalse(waivers.plan_target({**target, "importance": {**target["importance"], "class": "bench"}}))
@@ -1171,7 +1171,7 @@ class WaiverCover(unittest.TestCase):
         self.assertEqual(imp["replaces_now"], ["McConkey"])
         want = 0.6 * 14.0 + 0.4 * 9.8                                      # McConkey (9.8) sits behind him
         self.assertAlmostEqual(imp["pts_over_lineup_week"], round(want - 9.8, 2))
-        self.assertIn(f"+2.5 this week over McConkey; slot worth {want:.1f} with McConkey as his auto-sub", imp["why"])
+        self.assertIn(f"+2.5 over McConkey · with McConkey as auto-sub {want:.1f}", imp["why"])
 
     def test_classes(self):
         wk = lambda **kw: {"week": 13, "starts": False, "p_start": 0.0, "gain": 0.5, **kw}  # noqa: E731
@@ -1265,7 +1265,7 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
 
     def test_a_costly_rearrangement_names_no_backup(self):
         for shape in (self.wr_slot, self.te_slot):
-            for settings, words in ((OFF, "no bench player fits his slot"), (ON, "no bench player fits his slot")):
+            for settings, words in ((OFF, "no bench player can cover him"), (ON, "no bench player can cover him")):
                 ps, slots, starters, q, b, where = shape()
                 entries, lineup = model._plan_week(ps, slots, starters, THU, settings)
                 e = _entry(entries, q)

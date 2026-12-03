@@ -113,7 +113,7 @@ env:
     tests.test_news_text tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views
     tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate
-    tests.test_qb_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_dev_tools tests.test_sched_view
+    tests.test_qb_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
     tests.test_delivery
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
 
