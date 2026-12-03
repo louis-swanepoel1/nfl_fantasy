@@ -523,3 +523,10 @@ Owner: "Ettiene over brown for this week maybe? I feel the likelyhood/chance of 
 
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
+
+### A free agent's keeper upside when his team's QB may change (owner, 2 Dec 2026)
+Owner: "caleb douglas dropped in waivers today. Get him and maybe keep for a 10th next year? Could be really good if they get a qb next season".
+- **Today:** every listed free agent carries the roster's keeper row (`keepers.pickup`: round, value over that pick, pick held) and the bid counts what he adds to my best keepers. Douglas keeps at a 10th; on the 1 Dec cache his next-season points over replacement are 1.1 against 10.2 for a 10th-round pick, so about −9 and no keeper dollars.
+- **Not taken into account:** a likely QB upgrade next season. The prospect model's QB context was tested and added nothing (`reports/research_prospects_2026_12.md`), and the off-season inputs sit at their mean until `keepers.set_prospect_offseason` runs.
+- **Test:** an expected QB change (a starter on an expiring deal, a top-5 pick's team) as a dated off-season input for WR, rolling origin 2022–25 on keeper error. **Display meanwhile:** the row could say "off-season inputs not in yet" beside a keeper value in season.
+- **Left by this job:** a free agent worth keeping who doesn't beat his drop this season isn't listed at all (targets need a rest-of-season gain); a traded-away round counts 0 in the bid rather than the cost of getting the pick back (`keepers.reacquire`); the page's keeper mark isn't on K/DEF rows by rule; a rostered player with no weeks at all (but no error) is on the chart at 0 without a note.
