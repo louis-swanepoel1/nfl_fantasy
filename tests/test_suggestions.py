@@ -738,7 +738,10 @@ class Cap(unittest.TestCase):
             watch="Efficiency swings week to week; keep ranking him on volume.")
         out = SG.suggestions(b)
         bench = next(x for x in out["wrap"] if x["kind"] == "wrap_bench")["why"]
-        self.assertIn("Ladd McConkey instead of Ryan Flournoy (WR): +18.6", bench)      # the swap stays; the best lineup's total went
+        self.assertIn("Ladd McConkey instead of Ryan Flournoy (WR): +18.6", bench)
+        b["wrap"]["scenarios"] = ["Starting Ladd McConkey instead of Ryan Flournoy (WR) would have added 18.6 points."]
+        old = next(x for x in SG.suggestions(b)["wrap"] if x["kind"] == "wrap_bench")["why"]   # a wrap cached before 3 Dec
+        self.assertIn("Ladd McConkey instead of Ryan Flournoy (WR): +18.6", old)      # the swap stays; the best lineup's total went
         self.assertTrue(bench.startswith("Lost 91.5–124.4"), bench)
         lesson = next(x for x in out["wrap"] if x["kind"] == "wrap_lesson")["why"]
         self.assertTrue(lesson.endswith("; keep ranking him on volume."), lesson)   # the call stays
