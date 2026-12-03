@@ -34,9 +34,7 @@ PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
 SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
                "abdom", "pectoral", "chest", "achilles", "core")
-UNAVAILABLE = frozenset(s for s in AV.STATUS if AV.is_out_now(s))   # alias: waivers.py imports it until its rows S19b and S20
 SKILL = ("RB", "WR", "TE")
-SLOT_ELIGIBLE = LU.SLOT_ELIGIBLE     # alias: wrap.py and backtest.py import it until their rows L10 and L11
 
 # Share of total weight each season gets in a fitted model, by years back.
 # The current season always gets the most, however few games it has so far.

@@ -74,12 +74,11 @@ def card(pid, pos, pts, status=None, **kw):
 # No private lists left (acceptance 5) and the two names kept for other files
 # ---------------------------------------------------------------------------
 class OneTableOneRule(unittest.TestCase):
-    ALIASES = {"model.py": ["UNAVAILABLE = frozenset(s for s in AV.STATUS if AV.is_out_now(s))",
-                            "SLOT_ELIGIBLE = LU.SLOT_ELIGIBLE"]}
+    ALIASES: dict = {}     # model.UNAVAILABLE and model.SLOT_ELIGIBLE went with the second wave
 
     def test_no_status_list_or_slot_table_of_their_own(self):
-        """The four modules keep no status list, slot table or fill of their own: the only hits
-        for the old names are model.py's two aliases, kept while other files import them."""
+        """The four modules keep no status list, slot table or fill of their own: no line uses
+        the old names (the two aliases model.py kept went once nothing read them)."""
         for fname in MY_SCRIPTS:
             hits = [l.strip() for l in (ROOT / "scripts" / fname).read_text().splitlines() if OLD_LISTS.search(l)]
             allowed = self.ALIASES.get(fname, [])
@@ -87,13 +86,11 @@ class OneTableOneRule(unittest.TestCase):
             for line, want in zip(hits, allowed):
                 self.assertTrue(line.startswith(want), f"{fname}: {line}")
 
-    def test_the_aliases_are_the_shared_modules(self):
-        self.assertIs(model.SLOT_ELIGIBLE, LU.SLOT_ELIGIBLE)
-        self.assertEqual(model.UNAVAILABLE, {s for s in AV.STATUS if AV.is_out_now(s)})
-        # Every string the old list held is still in it (waivers.py reads it until its own rows).
-        self.assertLessEqual({"Out", "IR", "PUP", "Sus", "Suspended", "NA", "DNR", "COV"}, model.UNAVAILABLE)
-        self.assertNotIn("Doubtful", model.UNAVAILABLE)
-        self.assertNotIn("Questionable", model.UNAVAILABLE)
+    def test_the_aliases_are_gone(self):
+        """Nothing reads model.UNAVAILABLE or model.SLOT_ELIGIBLE: ask status.py (AV) and
+        lineup.py (LU) instead."""
+        for name in ("UNAVAILABLE", "SLOT_ELIGIBLE"):
+            self.assertFalse(hasattr(model, name), f"model.{name} is back")
 
     def test_the_import_convention(self):
         """Always `import lineup as LU` and `import status as AV`: the bare names are locals in
@@ -806,6 +803,103 @@ class PageLabels(unittest.TestCase):
         self.assertIn("LABELS[cls]", src)                   # the why's lead is read from the same table
         for old in ("Starter now", "Starts later", "Future piece", "Bench depth"):
             self.assertNotIn(f'"{old}"', src + html)
+
+
+# ---------------------------------------------------------------------------
+# The second wave: waivers.py, trades.py and returns.py ask the same two modules
+# ---------------------------------------------------------------------------
+SECOND_WAVE = ("waivers.py", "trades.py", "returns.py")
+# Strings only a list of "out" statuses would hold; a literal with two or more of them is a copy.
+AWAY = {s for s in AV.STATUS if AV.is_long_term(s)}
+
+
+class SecondWaveAsksTheTable(unittest.TestCase):
+    def test_no_old_names(self):
+        for fname in SECOND_WAVE:
+            hits = [f"{i}: {l.strip()}" for i, l in enumerate((ROOT / "scripts" / fname).read_text().splitlines(), 1)
+                    if OLD_LISTS.search(l)]
+            self.assertEqual(hits, [], fname)
+
+    def test_no_status_set_or_slot_list_written_out(self):
+        """No literal status set (two or more reserve-list / not-with-team strings, as
+        ("IR", "PUP") or {"IR", "PUP", "NFI", ...}) and no slot list or table ("BN", "FLEX")
+        in these files: AV and LU answer those questions."""
+        import ast
+        for fname in SECOND_WAVE:
+            tree = ast.parse((ROOT / "scripts" / fname).read_text())
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
+                    elts = node.elts
+                elif isinstance(node, ast.Dict):
+                    elts = [k for k in node.keys if k is not None]
+                else:
+                    continue
+                strs = {e.value for e in elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+                self.assertLess(len(strs & AWAY), 2, f"{fname}:{node.lineno}: a status list of its own {sorted(strs)}")
+                self.assertFalse(strs & {"BN", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX", "TAXI"},
+                                 f"{fname}:{node.lineno}: a slot list of its own {sorted(strs)}")
+
+    def test_the_import_convention(self):
+        for fname in SECOND_WAVE:
+            text = (ROOT / "scripts" / fname).read_text()
+            self.assertIn("import status as AV\n", text, fname)
+            self.assertIsNone(re.search(r"^\s*(import (status|lineup)\s*$|from (status|lineup) import)", text, re.M), fname)
+            if fname != "returns.py":
+                self.assertIn("import lineup as LU\n", text, fname)
+
+    def test_the_switched_sites_ask_the_modules(self):
+        import inspect
+        import returns as RT
+        import trades as TR
+        import waivers as WV
+        for fn, calls in ((WV.status_class, ("AV.is_long_term(",)), (WV.lineup_entry, ("AV.expected_out(",)),
+                          (WV.build, ("AV.is_out_now(", "AV.ir_slot_ok(", "LU.starting_slots(", "LU.eligible(")),
+                          (TR.lineup_points, ("LU.best_total(",)), (TR.collect, ("AV.ir_slot_ok(", "AV.expected_out(",
+                                                                                     "LU.starting_slots(")),
+                          (RT.absence, ("AV.is_healthy(", "AV.is_long_term(")), (RT.ruled_out_state, ("AV.is_long_term(",))):
+            src = inspect.getsource(fn)
+            for c in calls:
+                self.assertTrue(c in src, f"{fn.__qualname__} no longer calls {c}")
+
+    def test_status_class_is_the_tables_long_term(self):
+        import waivers as WV
+        for s in list(AV.STATUS) + ["sus", "OUT", None, "Something new"]:
+            want = "IR" if AV.is_long_term(s) else (s if s in ("Out", "Doubtful") else None)
+            self.assertEqual(WV.status_class(s), want, s)
+
+    def test_trade_lineup_points_is_the_old_fill(self):
+        """trades.lineup_points on lineup.py: the same float as the greedy fill it replaced, with
+        replacement floors, ties, players worth nothing and a K slot the trade view skips."""
+        import trades as TR
+        old = {"QB": {"QB"}, "RB": {"RB"}, "WR": {"WR"}, "TE": {"TE"}, "FLEX": {"RB", "WR", "TE"},
+               "WRRB_FLEX": {"RB", "WR"}, "REC_FLEX": {"WR", "TE"}, "SUPER_FLEX": {"QB", "RB", "WR", "TE"}}
+
+        def greedy_points(cands, slots, repl):
+            pool = sorted((c for c in cands if c[1] is not None and c[1] > 0), key=lambda c: -c[1])
+            used, total = [False] * len(pool), 0.0
+            for s in sorted(slots, key=lambda s: len(old.get(s, ()))):
+                ok = old.get(s)
+                if not ok:
+                    continue
+                r = max((repl.get(p, 0.0) for p in ok), default=0.0)
+                for i, (pos, pts) in enumerate(pool):
+                    if not used[i] and pos in ok:
+                        if pts >= r:
+                            used[i], r = True, pts
+                        break
+                total += r
+            return total
+
+        rng = random.Random(7)
+        for slots in (["QB", "RB", "WR", "WR", "TE", "FLEX", "FLEX"], ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "SUPER_FLEX"],
+                      ["QB", "RB", "WR", "TE", "WRRB_FLEX", "K"]):
+            for _ in range(300):
+                cands = [(rng.choice(("QB", "RB", "WR", "TE")), rng.choice([None, 0.0, 7.0, round(rng.uniform(-1, 25), 1)]))
+                         for _ in range(rng.randint(0, 14))]
+                repl = rng.choice([{}, {"QB": 12.0, "RB": 6.5, "WR": 7.0, "TE": 5.0}])
+                want = greedy_points(cands, slots, repl)
+                self.assertEqual(TR.lineup_points(cands, slots, repl), want)
+                self.assertEqual(TR.lineup_points(cands, slots, repl, LU.slot_floors(slots, repl)), want)
 
 
 if __name__ == "__main__":
