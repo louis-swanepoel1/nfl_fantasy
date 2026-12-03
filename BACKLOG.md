@@ -598,6 +598,11 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Owner, later on 3 Dec:** "I want opponent qb change in. Indicate it as an opponent qb change.", then "Actually no. Leave it out". Not built: opponent QB changes stay off the page.
 - **Also from 3 Dec (Antonio Williams still starting on another team's page):** the fix was live, the other team's board was older than the merge. Offered: rebuild the other teams' boards on every merge to main (~2 Actions minutes each); awaiting his answer.
 
+### Median fit adopted on the sound path; RB and WR too if they meet it (owner, 3 Dec 2026)
+- **His words:** "Yes. Adopt now on the sound path." and "With this successful test on TE, it seems as though it was correct for all seasons on all positions. Should we not incorporate it? If not, we must find the similar success of other positions".
+- **Evidence (`reports/research_median_fit.md`, independent review):** TE +0.67% (z 2.48) but selected on the same rows; 2024–26 +0.35% (z 1.04); RB+WR+TE as one change +0.36% (z 3.36, six seasons); expect about +0.3%. RB +0.39% (2026 −0.33%), WR +0.24%. QB −0.24% (z −1.08): stays on the mean fit + shift, so QB needs its own answer (the wider model comparison covers it).
+- **To do after merge:** re-check each switched position after 4 graded weeks (`grade_ledger` `own_fit` split) and at season end; watch rows where the median number is 3+ under the mean; the challengers engine cannot fit a median (its champion at a switched position is not the served model).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
