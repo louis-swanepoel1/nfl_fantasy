@@ -603,6 +603,13 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Evidence (`reports/research_median_fit.md`, independent review):** TE +0.67% (z 2.48) but selected on the same rows; 2024–26 +0.35% (z 1.04); RB+WR+TE as one change +0.36% (z 3.36, six seasons); expect about +0.3%. RB +0.39% (2026 −0.33%), WR +0.24%. QB −0.24% (z −1.08): stays on the mean fit + shift, so QB needs its own answer (the wider model comparison covers it).
 - **To do after merge:** re-check each switched position after 4 graded weeks (`grade_ledger` `own_fit` split) and at season end; watch rows where the median number is 3+ under the mean; the challengers engine cannot fit a median (its champion at a switched position is not the served model).
 
+### Model types, round 2 (3 Dec 2026, `reports/research_model_types.md`; probes): the linear skeleton is not holding us back
+- As the main model every heavier type loses over QB/RB/WR/TE: boosted trees −0.4% to −0.9%, neural net −0.9%, forests −0.4% to −2.3%, nearest neighbours −1.3% to −1.8%, Gaussian process −1.3%. Kalman share levels, a separate TD part and tree-built parts: level or worse.
+- A plain average of ours + trees + neural net + player effects (named in advance): +0.44% (z 5.6, six seasons), mostly on players projected under 6, and overlapping the direct median fit now adopted. Not shipped (non-stdlib fit, no factor table). **Re-test on top of the median fit.**
+- Learning curve: trees close from −1.2% to −0.6% with 1→5 seasons and stall; ours still improves. Re-run each off-season.
+- Noise ceiling: for steady-role players we already match a forecaster who knew the season level; knowing the game's real workload would cut the error 25–32%. The gap is role information.
+- **Queue:** full check of the WR player effect (seen in two rounds, three forms, +0.13% to +0.28%, six seasons each); QB ranges from quantile trees (+15% on a crude table: a lead only).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
