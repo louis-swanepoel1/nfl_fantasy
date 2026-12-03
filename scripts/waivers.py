@@ -1242,8 +1242,7 @@ def apply_importance(row: dict, imp: dict) -> None:
     free = (row.get("availability") or {}).get("status") == "free_agent"
     if free:
         imp = {**imp, "suggested": 0, "verdict": "free agent",
-               "why": imp["why"].split(". ")[0] + (". Free agent: add him now, no bid." if imp["class"] != "bench"
-                                                   else ". Free agent, but he'd sit on your bench.")}
+               "why": imp["why"].split(". ")[0] + "."}   # "Free" and "Add now" are on the row
     row["importance"] = imp = clean_importance(imp)
     b = row.get("bid")
     if b is not None:
@@ -1566,9 +1565,9 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "bid": b, "likely": top["bid"]["likely"], "contested": None,
                       "this_week": top["this_week"], "ros": top["ros"], "gain_week": None, "gain_ros": top["gain"],
                       "from_week": top.get("ros_from_week"), "this_week_only": False,
-                      "fallback_of": None, "why": f"{top['gain']:+.1f} points a week, counting missed games, over "
-                                                  f"{top['drop']['name']}"
-                                                  + (f". {top['importance']['why']}" if top.get("importance") else ""),
+                      # The step already shows the gain a week and the drop: the why is the importance's marks.
+                      "fallback_of": None, "why": (top.get("importance") or {}).get("why")
+                                                  or f"{top['gain']:+.1f}/wk over {top['drop']['name']}",
                       "importance": top.get("importance"), "if": None}
 
     depth = bool(top) and is_depth(top)

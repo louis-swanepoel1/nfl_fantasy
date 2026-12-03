@@ -568,8 +568,10 @@ try {
           const sub = PL[String(sv.sub_id)];
           if (!doubtful(p) && f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
           if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
-          if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`) || !r.body.includes(`alone: ${f1(p.exp_pts)}`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
-          const line = (r.body.match(/Slot counts .*?(?: to play| alone: [\d.]+)\./) || [""])[0];
+          if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
+          // His own number is on the row (healthy with the asterisk, or small beside the slot): never again as "alone:".
+          if (/alone: [\d.]+/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row, opened, repeats his number as "alone:"`);
+          const line = (r.body.match(/Slot counts [^.]*\.\d[^.]*\./) || [""])[0];
           if (line.length > 140) fail.push(`${scheme}/week: ${r.name}'s slot line is ${line.length} characters: "${line}"`);
           const br = benchRows.find(x => x.id === String(sv.sub_id));
           if (sub && !played(sub) && !(br && br.chips.some(c => /^Auto-sub for /.test(c)))) fail.push(`${scheme}/week: ${sub.name}'s bench row doesn't say he is ${r.name}'s auto-sub`);
@@ -874,6 +876,15 @@ try {
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) .sg-rest").forEach(r => { r.hidden = false; }));
       overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${scheme}/${view}: page scrolls sideways by ${overflow}px with every section open`);
+      // One fact once, in marks (owner, 2 Dec): no zero items in the stakes, no number said twice in an opened add.
+      const said = await page.evaluate(() => ({ all: document.querySelector("main > .view:not([hidden])").textContent,
+        adds: [...document.querySelectorAll("#adds details.row .rowbody")].map(e => e.textContent) }));
+      for (const [re, what] of [[/[+-]0\.0%/, "a zero item in a stakes line"], [/\(\+0\.0% to win/, "the old stakes sentence"],
+        [/alone: [\d.]+/, "an \"alone:\" number"], [/Likely winning bid/, "the market said twice"], [/Worth \$\d+ to you/, "the old bid sentence"],
+        // (The wrap is cached on live boards until its next rebuild, so its old words aren't checked here.)
+        ...(view === "wrap" ? [] : [[/if he play(s|ed)/i, "\"if he plays\""]])])
+        if (re.test(said.all)) fail.push(`${scheme}/${view}: ${what}: "${(said.all.match(re) || [""])[0]}"`);
+      for (const t of said.adds) if ((t.match(/[Ww]orth \$\d+/g) || []).length > 1) fail.push(`${scheme}/${view}: an opened add says its worth twice`);
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = false; }));
       await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) .sg-rest").forEach(r => { r.hidden = true; }));
     }

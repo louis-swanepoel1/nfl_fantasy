@@ -1145,8 +1145,7 @@ class WaiverCover(unittest.TestCase):
         imp = imp_of(players, starters, fa("Allgeier", "RB", 9.4), "bTE")
         row = {"availability": {"status": "free_agent"}}
         waivers.apply_importance(row, imp)
-        self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week. "
-                                                   "Free agent: add him now, no bid.")
+        self.assertEqual(row["importance"]["why"], "Better auto-sub for Smith than Etienne: 9.4 v 8.0, +0.5 this week.")
         target = {"gain": 1.0, "importance": {**imp, "value_dollars": 3.0, "pts_over_lineup": 0.6}}
         self.assertTrue(waivers.plan_target(target))             # he can be the plan's claim
         self.assertFalse(waivers.plan_target({**target, "importance": {**target["importance"], "class": "bench"}}))
@@ -1171,7 +1170,7 @@ class WaiverCover(unittest.TestCase):
         self.assertEqual(imp["replaces_now"], ["McConkey"])
         want = 0.6 * 14.0 + 0.4 * 9.8                                      # McConkey (9.8) sits behind him
         self.assertAlmostEqual(imp["pts_over_lineup_week"], round(want - 9.8, 2))
-        self.assertIn(f"+2.5 this week over McConkey; slot worth {want:.1f} with McConkey as his auto-sub", imp["why"])
+        self.assertIn(f"+2.5 over McConkey · slot {want:.1f} with McConkey as auto-sub", imp["why"])
 
     def test_classes(self):
         wk = lambda **kw: {"week": 13, "starts": False, "p_start": 0.0, "gain": 0.5, **kw}  # noqa: E731

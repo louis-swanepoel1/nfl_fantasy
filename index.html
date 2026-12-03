@@ -1149,7 +1149,7 @@ function renderWeek(b) {
     if (sv && subName) chips.push(chip(`Auto-sub: ${esc(subName)}`, "acc"));
     if (kind === "bench" && subFor[p.id] && !done) chips.push(chip(`Auto-sub for ${esc(noSuffix(subFor[p.id].name))}`, "acc"));
     // Opened, his row says how the big number is made up (the Auto-subs card below has the action).
-    const slotLine = sv && subName ? `<div class="meta slotline">Slot counts <b>${n1(sv.pts)}</b> with auto-sub ${esc(subName)}${sub && !playedP(sub) && isNum(sub.exp_pts) ? ` (${n1(sub.exp_pts)})` : ""}. ${esc(noSuffix(p.name))} alone: ${n1(p.exp_pts)}.</div>` : "";
+    const slotLine = sv && subName ? `<div class="meta slotline">Slot counts <b>${n1(sv.pts)}</b> with auto-sub ${esc(subName)}${sub && !playedP(sub) && isNum(sub.exp_pts) ? ` (${n1(sub.exp_pts)})` : ""}.</div>` : "";
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     // The close-call chip compares expected points. A player in doubt's row shows his healthy number, so his
     // chip says which points it compares ("-0.8 exp vs J. Daniels"; the slot gives way to keep it on one line).
@@ -1406,6 +1406,7 @@ function futureCard(F) {
   const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
   if (!W.length) return "";
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
+  note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. A player in doubt shows his healthy number with an asterisk.");
   const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
   return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
     ${F.path ? `<div class="flag info" style="margin-top:0">${esc(F.path[0].toUpperCase() + F.path.slice(1))}.</div>` : ""}
@@ -1445,6 +1446,11 @@ function wireFuture(root, F) {
 }
 
 // ---- Coming weeks (board.coming, scripts/coming.py) ----------------------
+// A week's need line under its chip: the chip already says "Covered", so the line keeps only who is missing.
+function weekText(t) {
+  const x = String(t || "").replace(/^Covered(?::\s*|,\s*)?/, "");
+  return x ? `<div class="meta" style="white-space:normal">${esc(x[0].toUpperCase() + x.slice(1))}</div>` : "";
+}
 function renderComing(C, by, F) {
   const el = document.getElementById("coming");
   const fut = futureCard(F);
@@ -1464,7 +1470,7 @@ function renderComing(C, by, F) {
     ${posList.map(pos => `<div class="rw"><span>${esc(pos)}</span>${W.map(w => cell(w, pos)).join("")}</div>`).join("")}</div>`;
   const list = W.map(w => `<div class="item"><div class="ch" style="margin:0"><b>Week ${esc(w.week)}${w.playoff ? " · playoffs" : ""}</b>
       <span class="chip ${w.short ? "bad" : (w.positions || []).some(x => x.state === "thin") ? "warn" : "good"}">${w.short ? "Need a player" : (w.positions || []).some(x => x.state === "thin") ? "No spare" : "Covered"}</span></div>
-      <div class="meta" style="white-space:normal">${esc(w.text)}</div></div>`).join("");
+      ${weekText(w.text)}</div>`).join("");
   const po = (C.playoffs || []).filter(r => r.starter || r.pos === "QB");
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
@@ -1505,12 +1511,18 @@ function decisionOf(x, step) {
   if (v) return { cls: "", label: "Claim", why: (x.importance || {}).why };
   return (x.bid && x.bid.suggested > 0) ? { cls: "", label: "Claim", why: "" } : { cls: "skip", label: "Skip", why: "" };
 }
-function impLine(imp) {
-  if (!imp || !imp.class) return "";
+// One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench depth. Worth $2 ·
+// market $6 · bid $1."), its class, worth, market and start weeks aren't repeated here; the winning-bid
+// range is said once, as marks.
+function impLine(imp, bid, inWhy) {
+  const range = bid && Array.isArray(bid.range) ? `winning bids ${money(bid.range[0])}–${money(bid.range[1])}${bid.short_of_likely ? " · more than you have left" : ""}` : "";
+  if (!imp || !imp.class) return range ? `<div class="meta">${range[0].toUpperCase() + range.slice(1)}</div>` : "";
   const [lab, tone] = IMP_LABEL[imp.class] || [imp.class, ""];
-  const weeks = (imp.start_weeks || []).length ? ` · starts W${imp.start_weeks.join(", W")}` : "";
-  return `<div class="chips">${chip(esc(lab), tone)}${imp.need ? chip("Fills an empty slot", "warn") : ""}</div>
-    <div class="meta">Worth ${money(imp.value_dollars)} to you${isNum(imp.market_likely) ? ` · market ~${money(imp.market_likely)}` : ""}${weeks}${isNum(imp.pts_over_lineup) ? ` · ${plus(imp.pts_over_lineup)} pts over your lineup` : ""}</div>`;
+  const weeks = (imp.start_weeks || []).length ? `starts W${imp.start_weeks.join(", W")}` : "";
+  const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
+    .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
+  const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty slot", "warn") : "");   // the class is a mark, always
+  return `${chips ? `<div class="chips">${chips}</div>` : ""}${parts.length ? `<div class="meta">${parts.join(" · ").replace(/^./, c => c.toUpperCase())}</div>` : ""}`;
 }
 // A free agent's keeper fact (waivers row.keeper, keepers.pickup): "Keeps rd 10 · +4.2", points over that round's pick.
 function keepMark(k) {
@@ -1573,9 +1585,8 @@ function addsCard(w) {
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-        ${impLine(x.importance)}
+        ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why))}
         ${keepLine(x.keeper)}
-        ${x.bid && isNum(x.bid.likely) ? `<div class="meta">Likely winning bid ~${money(x.bid.likely)}${x.bid.range ? ` (range ${money(x.bid.range[0])}–${money(x.bid.range[1])})` : ""}${x.bid.short_of_likely ? " · more than you have left" : ""}</div>` : ""}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
         ${x.replacement ? `<div class="flag medium">Injury replacement: a teammate at his position is out. This league has paid far more than usual for these (e.g. $46, $52); the bid guide can't see that coming.</div>` : ""}
@@ -1716,7 +1727,7 @@ function renderWaivers(w, b) {
   const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
     `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}
       <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
-      <div class="meta">If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div>${keepLine(x.keeper)}</div>`).join("")) : "";
+      <div class="meta">On usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? ` · bid ${money(x.bid.suggested)}` : ""}</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   el.innerHTML = addsCard(w) + moves + spikesCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
 }
@@ -1779,12 +1790,12 @@ function renderWrap(w, b) {
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${posTag(p.pos)}${p.started ? '<span class="badge start">STARTED</span>' : ""}</span>
         <span class="meta">${esc(ls.reason || "")}${p.projected != null ? ` · projected ${n1(p.projected)}` : ""}</span></span>
       <span class="pts"><span class="v"><b>${n1(p.actual)}</b>${miss != null ? `<small><span class="delta ${big ? (miss > 0 ? "up" : "down") : ""}">${miss > 0 ? "+" : miss < 0 ? "−" : ""}${Math.abs(miss).toFixed(1)}</span></small>` : ""}</span><span class="chev"></span></span></summary>
-      <div class="rowbody">${reviewTable(p.review)}<div class="flag ${lvl}">${esc(ls.text)}</div>${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
+      <div class="rowbody">${reviewTable(p.review)}${ls.text ? `<div class="flag ${lvl}">${esc(ls.text)}</div>` : ""}${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
   }).join("");
   note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). ▲/▼ mark a clear gap.");
   const review = `<section class="card" id="review"><div class="ch"><h2>Week ${esc(w.week)} player review</h2><span class="meta">projected vs scored</span></div><div class="list">${rows}</div></section>`;
   const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
-  const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson?.text)}</div></div>`).join("");
+  const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span>${m.lesson?.text ? `<div class="meta">${esc(m.lesson.text)}</div>` : ""}</div>`).join("");
   const exps = w.experiments || [];
   const recs = exps.filter(e => e.recommend);
   const others = exps.filter(e => !e.recommend).slice(0, 5);

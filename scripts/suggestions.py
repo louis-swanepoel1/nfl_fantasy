@@ -996,12 +996,19 @@ def wrap_result(b: dict) -> list[dict]:
     res = (f"{'Won' if L.get('result') == 'won' else 'Lost' if L.get('result') == 'lost' else 'Scored'} "
            f"{L['started_points']:.1f}–{num(L.get('opponent_points')) or 0:.1f}"
            + (f" vs {L['opponent']}" if L.get("opponent") else ""))
-    scen = next((s for s in w.get("scenarios") or [] if s.startswith("Starting")), None)
+    # A swap: "Etienne instead of Brown (RB): +7.9" (wrap.py).
+    # A wrap cached before 3 Dec still reads "Starting Etienne instead of Brown (RB) would have added 7.9 points.".
+    scen = next((s for s in w.get("scenarios") or [] if " instead of " in s and "): +" in s), None)
+    old = next((s for s in w.get("scenarios") or [] if s.startswith("Starting ")), None)
+    if scen is None and old:
+        import re as _re
+        m = _re.match(r"Starting (.+) instead of (.+) \((\w+)\) would have added ([\d.]+) points\.?$", old)
+        scen = f"{m[1]} instead of {m[2]} ({m[3]}): +{m[4]}" if m else old[0].lower() + old[1:]
     if bench >= 5:
         # The swap that cost the most is what to learn from: it stays, and the best lineup's total
         # (the line already says what was left on the bench), then the opponent's name, give way.
         best = f"; best lineup {num(L.get('best_points')) or 0:.1f}"
-        swap = f"; {scen[0].lower() + scen[1:].rstrip('.')}" if scen else ""
+        swap = f"; {scen.rstrip('.')}" if scen else ""
         score = res.split(" vs ")[0]
         return [item(f"Week {w.get('week')}: {bench:.1f} points left on your bench",
                      say_fit(res + swap + best, res + swap, score + swap, stop=False), 2, "wrap_bench")]

@@ -146,7 +146,7 @@ def rank(cands: list[dict], n: int = MAX_ROWS) -> list[dict]:
         rows.append({
             "player_id": c.get("id"), "name": c.get("name"), "pos": c.get("pos"), "team": c.get("team"),
             "score": s, "reasons": [x["text"] for x in trig], "codes": [x["code"] for x in trig],
-            "why": lead["text"] + (f"; {len(trig) - 1} more sign{'s' if len(trig) > 2 else ''}" if len(trig) > 1 else ""),
+            "why": lead["text"],          # the row's "3 signs" counts them; opened, each is listed
             "history": (f"Players with this sign beat their level over the next 4 games {round(lead['rate'] * 100)}% of the time"
                         if lead.get("rate") else "No history to test market interest alone"),
             "rate": lead.get("rate"), "ros": c.get("ros"), "this_week": c.get("this_week"), "trending": c.get("trending"),
