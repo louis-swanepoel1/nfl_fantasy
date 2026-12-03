@@ -968,12 +968,13 @@ const oppTag = p => p.opp ? `<span class="opp">${p.home ? "vs " : "@"}${esc(p.op
 // Big number = our projection; for a player in doubt, his healthy number with the asterisk (shownPts), and when
 // he is a starter with an auto-sub (sv, rowSlot) what his slot counts small under it ("slot 10.9"). A covered
 // starter who isn't in doubt leads with what his slot counts, his own number small under it.
-function projCell(p, sv) {
+function projCell(p, sv, subName) {
+  const by = subName ? String(subName).split(" ").filter(x => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(x)).pop() : "";
   // Game played or in progress: just what he scored (the projection is in his detail).
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
   if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
-  if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}${sv ? `<small>slot ${n1(sv.pts)}</small>` : ""}</span>`;
+  if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;
   if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small></span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}</span>`;
 }
@@ -1149,7 +1150,7 @@ function renderWeek(b) {
     if (sv && subName) chips.push(chip(`Auto-sub: ${esc(subName)}`, "acc"));
     if (kind === "bench" && subFor[p.id] && !done) chips.push(chip(`Auto-sub for ${esc(noSuffix(subFor[p.id].name))}`, "acc"));
     // Opened, his row says how the big number is made up (the Auto-subs card below has the action).
-    const slotLine = sv && subName ? `<div class="meta slotline">Slot counts <b>${n1(sv.pts)}</b> with auto-sub ${esc(subName)}${sub && !playedP(sub) && isNum(sub.exp_pts) ? ` (${n1(sub.exp_pts)})` : ""}.</div>` : "";
+    const slotLine = sv && subName ? `<div class="meta slotline">With ${esc(subName)} as auto-sub this spot is worth <b>${n1(sv.pts)}</b>.</div>` : "";
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     // The close-call chip compares expected points. A player in doubt's row shows his healthy number, so his
     // chip says which points it compares ("-0.8 exp vs J. Daniels"; the slot gives way to keep it on one line).
@@ -1161,7 +1162,7 @@ function renderWeek(b) {
     return `<details class="${cls}" data-pid="${esc(p.id)}" data-kind="${kind}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ? `<span class="chips">${ch}</span>` : ""}
         ${done ? "" : spanMini(rangeOf(p), max, kind === "bench" && t ? benchMark(p, t.ref) : null)}</span>
-      <span class="pts">${projCell(p, sv)}<span class="chev"></span></span></summary>
+      <span class="pts">${projCell(p, sv, subName)}<span class="chev"></span></span></summary>
       <div class="rowbody">${slotLine}${playerDetail(p)}</div></details>`;
   };
 
@@ -1176,7 +1177,7 @@ function renderWeek(b) {
   // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
-  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his slot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “slot” small under his number: what his slot counts, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “with &lt;sub&gt;” small under his number: what his spot is worth, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
@@ -1475,7 +1476,7 @@ function renderComing(C, by, F) {
   const poWeeks = [15, 16, 17];
   const poTable = po.length ? `<table class="mini po"><tr><th>Starter</th>${poWeeks.map(w => `<th>W${w}</th>`).join("")}</tr>${po.map(r =>
       `<tr><td>${esc(abbr(r.name))} <span class="meta">${esc(r.pos)}</span></td>${poWeeks.map(w => { const o = (r.opps || []).find(x => x.week === w); return o && !o.opp ? `<td class="opp bye">BYE</td>` : `<td class="opp">${o ? schedTag(o) || esc(o.opp) : "–"}</td>`; }).join("")}</tr>`).join("")}</table>` : `<p class="empty">No playoff schedule yet.</p>`;
-  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the slots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a slot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
+  note("Coming weeks", "For each week to Week 17: how many rostered players can play each lineup position (not on bye, not on IR, not ruled out) against the spots it needs, flex included. A player with a chance of playing counts, priced at that chance; a starter under even odds is named “in doubt” with his chance. Red = a spot you can't fill; amber = covered with no spare. Weeks 15–17 are the fantasy playoffs.");
   if (C.summary) document.getElementById("mi-coming").textContent = C.summary;
   el.innerHTML = fut + `<section class="card"><div class="ch"><h2>What you need</h2><span class="meta">have / need</span></div>
       <div class="flag ${W.some(w => w.short) ? "medium" : "good"}" style="margin:0 0 10px">${esc(C.summary || "")}</div>${grid}
@@ -1488,7 +1489,8 @@ function renderComing(C, by, F) {
 
 // ---- Waivers -------------------------------------------------------------
 // Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
-const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
+// The words are bid_value.LABELS (the why's lead says the same; test_switch_board pins it).
+const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 function runOf(a, w) {
   if (a && a.status === "free_agent") return "free now";
@@ -1511,7 +1513,7 @@ function decisionOf(x, step) {
   if (v) return { cls: "", label: "Claim", why: (x.importance || {}).why };
   return (x.bid && x.bid.suggested > 0) ? { cls: "", label: "Claim", why: "" } : { cls: "skip", label: "Skip", why: "" };
 }
-// One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench depth. Worth $2 ·
+// One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench. Worth $2 ·
 // market $6 · bid $1."), its class, worth, market and start weeks aren't repeated here; the winning-bid
 // range is said once, as marks.
 function impLine(imp, bid, inWhy) {
@@ -1521,7 +1523,7 @@ function impLine(imp, bid, inWhy) {
   const weeks = (imp.start_weeks || []).length ? `starts W${imp.start_weeks.join(", W")}` : "";
   const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
     .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
-  const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty slot", "warn") : "");   // the class is a mark, always
+  const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty spot", "warn") : "");   // the class is a mark, always
   return `${chips ? `<div class="chips">${chips}</div>` : ""}${parts.length ? `<div class="meta">${parts.join(" · ").replace(/^./, c => c.toUpperCase())}</div>` : ""}`;
 }
 // A free agent's keeper fact (waivers row.keeper, keepers.pickup): "Keeps rd 10 · +4.2", points over that round's pick.
@@ -1682,7 +1684,7 @@ function renderWaivers(w, b) {
 
   const dem = w.returns_demoted || [];
   const demoted = dem.length ? fold("Pushed down by returns", `${dem.length} player${dem.length > 1 ? "s" : ""}`, dem.map(d =>
-    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk (${n1(d.ros_before_returns)} before the return)</span>
+    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk, ${n1(d.ros_before_returns)} before returns</span>
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
@@ -1693,7 +1695,8 @@ function renderWaivers(w, b) {
 
   const kd = (label, k, pos) => {
     if (!k) return "";
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    // Marks, in the tables' own column words (Wk · ROS · Playoffs).
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · Wk ${n1(k.mine.this_week)} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const advice = (k.advice || []).filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     const comp = c => c.def_card && c.def_card.components ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
     const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div>${comp(c)}</td>
@@ -1896,7 +1899,7 @@ function keepersCard(K) {
   const picks = K.mine.filter(x => best.has(x.id) && !noKeep(x));
   const verdict = K.verdict || (picks.length ? `Keep ${picks.map(x => x.name).join(" and ")}.` : "Keep nobody: no player is worth more than the pick he'd cost.");
   const why = picks.map(x => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${chip(`Round ${esc(x.cost_round)}`, "good")}</span>
-      <span class="meta">${esc(x.cost_why || "")}${isNum(x.par) ? ` · ${Math.round(x.par)} pts above replacement expected vs ${Math.round(x.pick_value ?? 0)} for that pick` : ""}${x.basis ? ` · ${esc(x.basis)}` : ""}</span></div>
+      <span class="meta">${esc(String(x.cost_why || "").replace(/: round \d+$/, ""))}${isNum(x.par) ? ` · ${Math.round(x.par)} pts vs the pick's ${Math.round(x.pick_value ?? 0)}` : ""}${x.basis ? ` · ${esc(x.basis)}` : ""}</span></div>
       <div class="pts"><span class="v"><b>${sg(x.value)}</b><small>over the pick</small></span></div></div>`).join("");
   const young = K.mine.filter(x => x.basis && !best.has(x.id)).map(x => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${chip("Prospect", "acc")}</span>
       <span class="meta">${esc(x.basis)} · projects ${Math.round(x.proj_pts ?? 0)} pts in Weeks 1–14 next season; ${x.cost_round ? `round ${esc(x.cost_round)} costs ${Math.round(x.pick_value ?? 0)}` : esc(x.cost_why || "")}</span></div>
@@ -1909,16 +1912,19 @@ function keepersCard(K) {
     if (!t.held) return "";
     const used = (t.needs || []).filter(n => (t.held[n.round] || 0) <= (n.players || []).length).map(n => n.round);
     const twos = Object.keys(t.held).map(Number).filter(r => t.held[r] > 1 && (t.spare || []).includes(r));
-    return (used.length ? `Can spare all but rd ${used.join(", ")}` : "Can spare any round") + (twos.length ? ` · two ${twos.map(ord).join(", ")}s` : "");
+    // The best line already names the rounds it uses: nothing more unless a round differs or is doubled.
+    const bestRds = new Set((t.best || []).map(b => Number(b.round ?? b.cost_round)));
+    const same = used.length && used.length === bestRds.size && used.every(r => bestRds.has(Number(r)));
+    return [same ? "" : used.length ? `Spares all but rd ${used.join(", ")}` : "Spares any round", twos.length ? `two ${twos.map(ord).join(", ")}s` : ""].filter(Boolean).join(" · ");
   };
   const counted = (K.league || []).some(t => isNum(t.count));
   const league = (K.league || []).map(t => `<tr class="kt"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
       <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}`).join(" · ") || "keeps nobody"}</div>
       ${spareNote(t) ? `<div class="meta">${esc(spareNote(t))}</div>` : ""}</td><td class="num"><b>${isNum(t.count) ? t.count : (t.best || []).length}</b></td></tr>`).join("");
-  const offer = p => p.offer ? ` · for your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")} (you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)})` : "";
+  const offer = p => p.offer ? ` · your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")}: you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)}` : "";
   const sellers = (K.surplus || []).filter(t => !t.me);
   const surplus = sellers.map(t => `<div class="meta" style="padding:4px 0"><b>${esc(t.team)}</b>: ${(t.players || []).map(p =>
-      `${esc(p.name)} rd ${esc(p.round)} (${sg(p.value)})${offer(p)}`).join("; ")}</div>`).join("");
+      `${esc(p.name)} rd ${esc(p.round)} ${sg(p.value)}${offer(p)}`).join("; ")}</div>`).join("");
   note("Keepers", `Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   return `<section class="card" id="keepers"><div class="ch"><h2>Keepers for ${esc(K.season)}</h2><span class="meta">${picks.length ? picks.length + " of " + (K.keep || 2) : "none"}</span></div>
       <div class="flag ${picks.length ? "good" : "info"}" style="margin:0 0 6px"><b>${esc(verdict)}</b></div>
@@ -2637,7 +2643,7 @@ function renderTradeTools(T, b) {
     if (!(s.give.length + s.get.length + s.mp.length + s.tp.length) && !s.mf && !s.tf) { result.innerHTML = `<p class="empty">Nothing picked yet.</p>`; return; }
     const a = eng.analyse(s.team, s.give, s.get, s.mp, s.tp, s.mf, s.tf);
     if (!a.legal) {
-      result.innerHTML = `<div class="flag high"><b>Not a legal trade.</b> A roster couldn't fill its starting QB, RB, WR and TE slots, or a pick or FAAB isn't there to send.</div>`;
+      result.innerHTML = `<div class="flag high"><b>Not a legal trade.</b> A roster couldn't fill its starting QB, RB, WR and TE spots, or a pick or FAAB isn't there to send.</div>`;
       return;
     }
     const nm = teamName(s.team);

@@ -29,6 +29,7 @@ from datetime import datetime
 from itertools import combinations
 from zoneinfo import ZoneInfo
 
+import bid_value as BV    # LABELS: the importance words the waiver chip uses
 import delivery as DL
 import lineup as LU
 import status as AV
@@ -393,7 +394,7 @@ def _swap_why(s: dict, bk: dict, q: dict, nm) -> str:
     14.0 healthy." (model._odds: one wording). The numbers are left out when his row has none."""
     who, pp, val = nm(s.get("name")), num(q.get("p_play")), num(q.get("healthy_pts")) or num(q.get("exp_pts"))
     has = val or (pp is not None and 0.005 <= pp < 0.995)
-    return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his slot'}",
+    return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his spot'}",
                 _odds({"name": s.get("name"), "p_play": pp, "healthy_pts": val}, nm) if has else None)
 
 
@@ -604,7 +605,7 @@ def byes_single(b: dict) -> list[dict]:
                     cover.append((v, p))
             cover.sort(key=lambda x: -x[0])
             why = (f"{short(cover[0][1]['name'])} projects {cover[0][0]:.1f} that week as the fill-in"
-                   if cover else "No bench player can fill his slot that week: look on waivers")
+                   if cover else "No bench player can fill his spot that week: look on waivers")
             out.append(item(f"Week {w}: cover {poss(short(r.get('name')))} bye", why, 2 if cover else 1, "bye"))
     return out[:1]
 
@@ -702,12 +703,12 @@ def waivers_plan(b: dict) -> list[dict]:
                     else f"Claim {short(add)} for ${s.get('bid', 0):g}")
         if imp.get("class") == "bench" and num(s.get("gain_ros")) is not None:
             # The best step is bench depth: say so first, and why the bid is $1 (bid_value caps it).
-            out.append(item(text, "Bench depth: he wouldn't start" + ("" if now else ", so $1 at most")
+            out.append(item(text, f"{BV.LABELS['bench']}: he wouldn't start" + ("" if now else ", so $1 at most")
                             + f". {s['gain_ros']:+.1f} a week over {short(drop)} rest of season", 1, "claim"))
             continue
         bits = []
         if imp.get("class"):
-            bits.append(f"{imp['class'][0].upper() + imp['class'][1:]}")
+            bits.append(BV.LABELS.get(imp["class"]) or imp["class"].capitalize())
         if num(s.get("gain_week")) is not None:
             bits.append(f"{s['gain_week']:+.1f} this week")
         if num(s.get("gain_ros")) is not None:
@@ -967,19 +968,20 @@ def league_keepers(b: dict) -> list[dict]:
     no = next((q for q in _reacquire_list(b) if q.get("worth") and q.get("available") is False and q.get("players")), None)
     if best:
         names = " and ".join(f"{short(x['name'])} (rd {x.get('cost_round')})" for x in best)
-        why = "; ".join(f"{short(x['name'])} {num(x.get('value')) or 0:+.1f} over his pick" for x in best)
+        # Marks (sweep, 3 Dec 2026): "Over the pick: Smith +13.3 · no one else · Williams with a 6th back".
+        why = "Over the pick: " + " · ".join(f"{short(x['name'])} {num(x.get('value')) or 0:+.1f}" for x in best)
         if len(best) < (K.get("keep") or 2):
-            why += "; no one else beats the pick he'd cost"
+            why += " · no one else"
         if rq:
-            why += f"; with a {_ord(rq['round'])} traded back, {short(rq['players'][0]['name'])} too"
+            why += f" · {short(rq['players'][0]['name'])} with a {_ord(rq['round'])} back"
         elif no:
-            why += f"; no team can spare a {_ord(no['round'])} for {short(no['players'][0]['name'])}"
+            why += f" · no team spares a {_ord(no['round'])} for {short(no['players'][0]['name'])}"
         out.append(item(f"Keepers for {K.get('season', 'next season')}: {names}", why, 2, "keepers"))
     elif rq:
         out.append(item(f"Keeper: {short(rq['players'][0]['name'])}, if you trade for a {_ord(rq['round'])}",
                         rq.get("text") or "", 2, "keepers"))
     elif K.get("mine"):
-        out.append(item("Keep nobody: no one beats his pick cost", "Every keepable player is worth less than the pick he would cost",
+        out.append(item("Keep nobody: no one beats his pick cost", "Every keepable player is worth less than his pick",
                         3, "keepers"))
     return out
 

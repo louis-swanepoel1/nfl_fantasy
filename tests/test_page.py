@@ -248,8 +248,8 @@ class Page(unittest.TestCase):
         self.render(b, "matchup + league", {
             "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
-                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "Can spare all but rd 6", "two 9ths",
-                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 (+6) · for your 12th (you +2.1, them +4.6)"]},
+                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
+                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6"]},
             "notext": {"#league": ["must-win"]},
             "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12,
                       "#league table.path tr": 8,
@@ -720,7 +720,7 @@ class Page(unittest.TestCase):
         "a tile for points if he plays": (('[n1(p.implied), "Team implied"] : null;', '[n1(p.healthy_pts), "Pts if he plays"] : null;'), r"row says \"if he plays\""),
         "the game line in two tiles": (('[n1(p.exp_targets), "Exp targets"], line, imp]', '[n1(p.exp_targets), "Exp targets"], line, line]'), r"shows the game line in 2 tiles, not 1"),
         "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
-        "the chance spelled out on the closed row": (('${sv ? `<small>slot ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+        "the chance spelled out on the closed row": (('${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
@@ -910,11 +910,11 @@ class Page(unittest.TestCase):
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
         # He is in doubt: his row leads with his healthy 11.2*, the 13.0 the total counts small under it
-        # ("slot 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
+        # ("with Hotel 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
-                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "slot 13.0", "Auto-sub: R. Hotel"],
-                                                  '#compare details.row[data-pid="6"] .slotline': ["Slot counts 13.0 with auto-sub R. Hotel (10.0)."],
+                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "with Hotel 13.0", "Auto-sub: R. Hotel"],
+                                                  '#compare details.row[data-pid="6"] .slotline': ["With R. Hotel as auto-sub this spot is worth 13.0."],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
                                          "count": {"#compare .slotline": 1},
@@ -948,7 +948,7 @@ class Page(unittest.TestCase):
         b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
                            "slot": starter_slot, "auto_subs_used": 1, "auto_subs_allowed": 2, "in_suggested_lineup": True,
                            "sub": {"player_id": sub["id"], "name": sub["name"], "kickoff_utc": sub.get("kickoff_utc")},
-                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; slot 9.9."}]
+                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; with {sub['name'].split()[-1]} 9.9."}]
         b["suggestions"] = {}
         return b, q, sub
 
@@ -966,8 +966,8 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "slot 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
-                             f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)."],
+                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
+                             f"{row} .slotline": ["as auto-sub this spot is worth 9.9."],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
                     "notext": {"#compare .chip": ["Jr."], f"{row} .slotline": ["alone"]}})
@@ -977,9 +977,9 @@ class Page(unittest.TestCase):
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
         b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
-                                                      "Slot worth 9.9 if set (5.1 alone).")
+                                                      f"With {sub['name'].split()[-1]} 9.9 if set (5.1 alone).")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "slot 9.9", "Auto-sub: "],
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],

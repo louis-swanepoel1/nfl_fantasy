@@ -332,6 +332,20 @@ try {
       }
     })(board.waivers);
     for (const c of classes) if (!labels.includes(c)) fail.push(`${scheme}/waivers: importance class "${c}" has no label (IMP_LABEL): its chip would show the raw word`);
+    // One label (sweep, 3 Dec 2026): every importance why on the board leads with its chip's words
+    // (auto-sub leads with its cover line instead), and no second-look note carries a Sleeper number.
+    const leads = await page.evaluate(() => Object.fromEntries(Object.entries(IMP_LABEL).map(([k, v]) => [k, v[0]])));
+    (function walkWhy(o, path) {
+      if (Array.isArray(o)) o.forEach((x, i) => walkWhy(x, `${path}[${i}]`));
+      else if (o && typeof o === "object") {
+        if (o.class && typeof o.why === "string" && leads[o.class] && o.class !== "auto-sub" && !o.why.startsWith(leads[o.class]))
+          fail.push(`${scheme}/waivers: ${path} why "${o.why.slice(0, 40)}" doesn't lead with its chip "${leads[o.class]}"`);
+        for (const [k, v] of Object.entries(o)) walkWhy(v, `${path}.${k}`);
+      }
+    })(board.waivers, "waivers");
+    for (const x of (board.waivers && board.waivers.second_look) || [])
+      if (/Sleeper/.test(String(x.note || "")))
+        fail.push(`${scheme}/waivers: second_look note for ${x.name} carries a Sleeper number: "${x.note}"`);
 
     const hasTrades = !!(board.trades && typeof board.trades === "object");
     const tradesShown = await page.isVisible('nav [data-view="trades"]');
@@ -385,6 +399,10 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      // Owner, 3 Dec 2026: "slot" reads as a slot receiver; no user-facing text says it (an auto-sub's
+      // worth is "with Etienne 11.0"). Folded text counts too (textContent).
+      const SLOTW = /\bslots?\b/i;
+      if (SLOTW.test(txt)) fail.push(`${scheme}/${view}: says "slot" ("…${txt.slice(Math.max(0, txt.search(SLOTW) - 40), txt.search(SLOTW) + 30)}…")`);
       if (view === "waivers") {
         // A waiver row's This week tile: a player in doubt (Questionable or Doubtful) shows his number if he
         // plays with the asterisk (this_week_healthy; an older board: this_week), anyone else this_week.
@@ -549,7 +567,7 @@ try {
           const d = doubtful(p), sv = starter ? p.slot_value : null, hasSv = sv && sv.pts != null;
           const want = d ? f1(shown(p)) : hasSv ? f1(sv.pts) : f1(p.exp_pts);
           if (row.n !== want) fail.push(`${scheme}/week: ${row.name}'s row shows ${row.n}, not ${d ? `his healthy ${want} (he is in doubt)` : hasSv ? `his slot's ${want}` : `his ${want}`}`);
-          if (d && hasSv && row.small !== `slot ${f1(sv.pts)}`) fail.push(`${scheme}/week: ${row.name}'s row doesn't give what his slot counts (slot ${f1(sv.pts)}) under his healthy number ("${row.small}")`);
+          if (d && hasSv && !new RegExp(`^with \\S+ ${f1(sv.pts).replace(".", "\\.")}$`).test(row.small || "")) fail.push(`${scheme}/week: ${row.name}'s row doesn't give his spot's worth with his auto-sub ("with <sub> ${f1(sv.pts)}") under his healthy number ("${row.small}")`);
           const rg = p.range, pl = rg && rg.plays;
           const useR = d && pl && num(pl.p10) && num(pl.p50) && num(pl.p90) ? pl : rg;
           if (useR && num(useR.p10) && num(useR.p90) && useR.p90 > 0 && useR.p90 > useR.p10 && num(useR.p50)) {
@@ -568,7 +586,7 @@ try {
           const sub = PL[String(sv.sub_id)];
           if (!doubtful(p) && f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
           if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
-          if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
+          if (!r.body.includes(`as auto-sub this spot is worth ${f1(sv.pts)}.`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
           // His own number is on the row (healthy with the asterisk, or small beside the slot): never again as "alone:".
           if (/alone: [\d.]+/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row, opened, repeats his number as "alone:"`);
           const line = (r.body.match(/Slot counts [^.]*\.\d[^.]*\./) || [""])[0];

@@ -1988,7 +1988,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
                     and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
             hold = plan.get("starter_hold")
             qs = nm(q["name"])
-            lead, why = ("no bench player fits his slot" if plan.get("no_fit") else "no later bench cover"), None
+            lead, why = ("no bench player can cover him" if plan.get("no_fit") else "no later bench cover"), None
             if held:
                 names = ", ".join(nm(p["name"]) for p in held)
                 for_whom = ", ".join(dict.fromkeys(nm(holder[p["id"]]) for p in held))
@@ -2401,10 +2401,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                 why = _Named(", ".join(f"{nm(b['name'])} covers {nm(holder[b['id']])}" for b in held))
         late = " without playing first" if not_first else ""     # the league's game-time rule
         if not why and e.get("no_fit") and "auto_sub" not in e:
-            why = "no bench player fits his slot"   # never weighed for an auto-sub: only what the manual plan found
+            why = "no bench player can cover him"   # never weighed for an auto-sub: only what the manual plan found
         # One wording for "nobody on the bench can cover him", in the card's why and the suggestion's
         # title alike (review, 2 Dec 2026: title "no later backup on your bench", why "no bench sub fits").
-        nobody = "no bench player fits his slot"
+        nobody = "no bench player can cover him"
         if not bk:
             e["no_cover"] = ("no auto-sub left" if e["player_id"] in full else
                              "his bench cover is taken" if why and e["player_id"] in none else nobody)
@@ -2460,7 +2460,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
                      "deadline_utc": iso(deadline), "deadline_sast": sast(deadline), "text": text}
-    # Locked in: say what holds if he set it; never a manual swap or "his slot locks empty".
+    # Locked in: say what holds if he set it; never a manual swap or "his spot locks empty".
     slot_now = {pid: sl for sl, pid in lineup if pid}
     left = room - len(subs)
     for qid, s in locked_in.items():
@@ -2549,11 +2549,14 @@ SLOT_SAID_MIN = 0.05   # the slot's worth is said (and counted as a gain) from t
 
 
 def _slot_words(q: dict, b: dict, now=None, cond: str = "") -> str | None:
-    """"slot 10.9": the starter's slot with this auto-sub behind him (slot_value; his own number is
+    """"with Etienne 10.9": the starter's spot with this auto-sub behind him (never the word "slot" on
+    the page: owner, 3 Dec 2026, it reads as a slot receiver) (slot_value; his own number is
     on his row), as one clause of the card's numbers sentence (_say, within SAY_MAX).
     None when the sub adds nothing to say. cond: " if set" for a pair that may already be locked."""
     pts, own = round(slot_value(q, b, now)["pts"], 1), q.get("exp_pts") or 0
-    return f"slot {pts:.1f}{cond}" if pts - own >= SLOT_SAID_MIN else None
+    parts = [x for x in (b.get("name") or "").split() if x.rstrip(".").lower() not in ("jr", "sr", "ii", "iii", "iv", "v")]
+    who = parts[-1] if parts else "the sub"
+    return f"with {who} {pts:.1f}{cond}" if pts - own >= SLOT_SAID_MIN else None
 
 
 def auto_sub_of(entries) -> dict[str, str]:

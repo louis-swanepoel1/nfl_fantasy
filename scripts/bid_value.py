@@ -73,6 +73,10 @@ FUTURE_CAP = 0.25           # the keeper component never uses more than this sha
 FUTURE_DISCOUNT = 0.5       # next season's points, this season's money: counted at half
 HOT_ADDS = 100_000          # Sleeper trending adds that make a bidding war likely
 CLASSES = ("starter now", "auto-sub", "starter soon", "future", "bench")
+# One label per class (sweep, 3 Dec 2026): the waiver chip (index.html IMP_LABEL) and the lead of the
+# why (impact()) and suggestions read the same words; test_switch_board pins the page to this table.
+LABELS = {"starter now": "Starts now", "auto-sub": "Auto-sub", "starter soon": "Starts soon",
+          "future": "Future", "bench": "Bench"}
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +356,7 @@ def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bo
     if v < likely:
         return 1, "below market", f"worth ${v:.0f} · market ${likely:.0f} · bid $1"
     if need:
-        target, how = max(p90, p75, likely) + 1, "to win: fills an empty slot"
+        target, how = max(p90, p75, likely) + 1, "to win: fills an empty spot"
     elif cls in ("starter now", "auto-sub"):
         target, how = max(p75, likely) + 1, ("over 75% of similar wins" + (" and contested claims" if hot and contested else "")
                                              + ("" if cls == "starter now" else ": helps this week as your auto-sub"))
@@ -415,18 +419,18 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
         sug, verdict = 1, "bench"
         why = f"worth ${max(0.0, min(value, faab_left)):.0f} · market ${market.get('likely') or 0:.0f} · bid $1"
     start_weeks = [x["week"] for x in wk if x["starts"]]
-    lead = {"starter now": "Starts now", "auto-sub": cover, "starter soon": "Starts later",
-            "future": "Future piece", "bench": "Bench depth"}[cls]
+    lead = cover if cls == "auto-sub" else LABELS[cls]
     detail = []
     if this and this["starts"]:
         detail.append(f"{this['gain']:+.1f} over {', '.join(this['replaces']) or 'your lineup'}")
         if this.get("sub"):   # a pickup in doubt: the slot counts his auto-sub, so it beats his own number
-            detail.append(f"slot {this['sub']['slot']:.1f} with {this['sub']['name']} as auto-sub")
+            detail.append(f"with {this['sub']['name']} as auto-sub {this['sub']['slot']:.1f}")
     later = [x["week"] for x in wk if x["week"] > current and (x["starts"] or x["p_start"] >= SOON_P)]
     if later:
-        detail.append("starts W" + ", W".join(map(str, later)))
+        # "Starts soon · W14, W16": the lead already says he starts; "also" after a start this week.
+        detail.append({"starter soon": "", "starter now": "also "}.get(cls, "starts ") + "W" + ", W".join(map(str, later)))
     if need_weeks:
-        detail.append(f"fills W{need_weeks[0]}'s empty slot")
+        detail.append(f"fills W{need_weeks[0]}'s empty spot")
     kn = future_note or "keeper value"       # "keeps at a 10th (+4.2)", the round and points over its pick
     if fut >= 1:
         detail.append(f"{kn} ${fut:.0f}" if not future_note else f"{kn}, ${fut:.0f} of it")

@@ -276,7 +276,7 @@ class Block(unittest.TestCase):
         self.assertEqual(out["best"], [])
         self.assertTrue(out["verdict"].startswith("Keep nobody"), out["verdict"])
         self.assertIn("Keep nobody", K.verdict([], out["mine"]))
-        self.assertTrue(K.verdict([{"name": "A"}], [], 2).startswith("Keep A;"))
+        self.assertTrue(K.verdict([{"name": "A"}], [], 2).startswith("Keep A only;"))
 
     def test_prospect_model(self):
         """A rookie's keeper projection comes from the prospect model (draft capital, team scoring,
@@ -557,7 +557,7 @@ class Count(unittest.TestCase):
         self.assertTrue(ok["verdict"].startswith("Keep nobody"))
         self.assertIn("Four holds two", ok["reacquire"][0]["text"])
         self.assertEqual(K.verdict([{"name": "Smith"}], [], 2, [{"round": 6, "keep": ["w"], "players": [{"id": "w", "name": "Caleb"}]}]),
-                         "No team can spare a 6th for Caleb: keep Smith; nobody else beats his pick cost, so keep only 1.")
+                         "No team can spare a 6th for Caleb: keep Smith only; no one else beats his pick.")
 
     def test_rows_and_count_built_once_a_build(self):
         cache = {}

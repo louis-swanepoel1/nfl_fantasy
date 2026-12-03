@@ -209,7 +209,7 @@ def swaps(slots, starters, bench, actual, pos, names) -> list[dict]:
             continue
         for b in bench:
             if LU.can_start(pos.get(b), slots[i]) and actual.get(b, 0) > actual.get(s, 0) + 0.05:
-                out.append({"start": names[b], "instead_of": names.get(s) or "an empty slot", "slot": slots[i],
+                out.append({"start": names[b], "instead_of": names.get(s) or "an empty spot", "slot": slots[i],
                             "gain": round(actual.get(b, 0) - actual.get(s, 0), 1)})
     best = {}
     for x in sorted(out, key=lambda x: -x["gain"]):
