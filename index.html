@@ -1488,7 +1488,8 @@ function renderComing(C, by, F) {
 
 // ---- Waivers -------------------------------------------------------------
 // Every importance class the build writes has a label here (the smoke test fails on one without: the chip showed the raw word).
-const IMP_LABEL = { "starter now": ["Starter now", "acc"], "starter soon": ["Starter soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
+// The words are bid_value.LABELS (the why's lead says the same; test_switch_board pins it).
+const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 function runOf(a, w) {
   if (a && a.status === "free_agent") return "free now";
@@ -1511,7 +1512,7 @@ function decisionOf(x, step) {
   if (v) return { cls: "", label: "Claim", why: (x.importance || {}).why };
   return (x.bid && x.bid.suggested > 0) ? { cls: "", label: "Claim", why: "" } : { cls: "skip", label: "Skip", why: "" };
 }
-// One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench depth. Worth $2 ·
+// One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench. Worth $2 ·
 // market $6 · bid $1."), its class, worth, market and start weeks aren't repeated here; the winning-bid
 // range is said once, as marks.
 function impLine(imp, bid, inWhy) {
@@ -1682,7 +1683,7 @@ function renderWaivers(w, b) {
 
   const dem = w.returns_demoted || [];
   const demoted = dem.length ? fold("Pushed down by returns", `${dem.length} player${dem.length > 1 ? "s" : ""}`, dem.map(d =>
-    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk (${n1(d.ros_before_returns)} before the return)</span>
+    `<div class="item"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} ${esc(d.team)} · ${n1(d.ros)}/wk, ${n1(d.ros_before_returns)} before returns</span>
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
@@ -1693,7 +1694,8 @@ function renderWaivers(w, b) {
 
   const kd = (label, k, pos) => {
     if (!k) return "";
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · this week ${n1(k.mine.this_week)} · rest of season ${n1(k.mine.ros)}/wk · playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    // Marks, in the tables' own column words (Wk · ROS · Playoffs).
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · Wk ${n1(k.mine.this_week)} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const advice = (k.advice || []).filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     const comp = c => c.def_card && c.def_card.components ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
     const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div>${comp(c)}</td>
@@ -1896,7 +1898,7 @@ function keepersCard(K) {
   const picks = K.mine.filter(x => best.has(x.id) && !noKeep(x));
   const verdict = K.verdict || (picks.length ? `Keep ${picks.map(x => x.name).join(" and ")}.` : "Keep nobody: no player is worth more than the pick he'd cost.");
   const why = picks.map(x => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${chip(`Round ${esc(x.cost_round)}`, "good")}</span>
-      <span class="meta">${esc(x.cost_why || "")}${isNum(x.par) ? ` · ${Math.round(x.par)} pts above replacement expected vs ${Math.round(x.pick_value ?? 0)} for that pick` : ""}${x.basis ? ` · ${esc(x.basis)}` : ""}</span></div>
+      <span class="meta">${esc(String(x.cost_why || "").replace(/: round \d+$/, ""))}${isNum(x.par) ? ` · ${Math.round(x.par)} pts vs the pick's ${Math.round(x.pick_value ?? 0)}` : ""}${x.basis ? ` · ${esc(x.basis)}` : ""}</span></div>
       <div class="pts"><span class="v"><b>${sg(x.value)}</b><small>over the pick</small></span></div></div>`).join("");
   const young = K.mine.filter(x => x.basis && !best.has(x.id)).map(x => `<div class="kp"><div class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${chip("Prospect", "acc")}</span>
       <span class="meta">${esc(x.basis)} · projects ${Math.round(x.proj_pts ?? 0)} pts in Weeks 1–14 next season; ${x.cost_round ? `round ${esc(x.cost_round)} costs ${Math.round(x.pick_value ?? 0)}` : esc(x.cost_why || "")}</span></div>
@@ -1909,16 +1911,19 @@ function keepersCard(K) {
     if (!t.held) return "";
     const used = (t.needs || []).filter(n => (t.held[n.round] || 0) <= (n.players || []).length).map(n => n.round);
     const twos = Object.keys(t.held).map(Number).filter(r => t.held[r] > 1 && (t.spare || []).includes(r));
-    return (used.length ? `Can spare all but rd ${used.join(", ")}` : "Can spare any round") + (twos.length ? ` · two ${twos.map(ord).join(", ")}s` : "");
+    // The best line already names the rounds it uses: "Spares the rest" unless a held round differs.
+    const bestRds = new Set((t.best || []).map(b => Number(b.round ?? b.cost_round)));
+    const same = used.length && used.length === bestRds.size && used.every(r => bestRds.has(Number(r)));
+    return (same ? "Spares the rest" : used.length ? `Spares all but rd ${used.join(", ")}` : "Spares any round") + (twos.length ? ` · two ${twos.map(ord).join(", ")}s` : "");
   };
   const counted = (K.league || []).some(t => isNum(t.count));
   const league = (K.league || []).map(t => `<tr class="kt"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
       <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}`).join(" · ") || "keeps nobody"}</div>
       ${spareNote(t) ? `<div class="meta">${esc(spareNote(t))}</div>` : ""}</td><td class="num"><b>${isNum(t.count) ? t.count : (t.best || []).length}</b></td></tr>`).join("");
-  const offer = p => p.offer ? ` · for your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")} (you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)})` : "";
+  const offer = p => p.offer ? ` · your ${(p.offer.give || []).map(g => ord(g.round)).join(" + ")}: you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)}` : "";
   const sellers = (K.surplus || []).filter(t => !t.me);
   const surplus = sellers.map(t => `<div class="meta" style="padding:4px 0"><b>${esc(t.team)}</b>: ${(t.players || []).map(p =>
-      `${esc(p.name)} rd ${esc(p.round)} (${sg(p.value)})${offer(p)}`).join("; ")}</div>`).join("");
+      `${esc(p.name)} rd ${esc(p.round)} ${sg(p.value)}${offer(p)}`).join("; ")}</div>`).join("");
   note("Keepers", `Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). Value = expected points above replacement minus what the pick he costs usually returns (this league's 2023–25 drafts), with its uncertainty. Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   return `<section class="card" id="keepers"><div class="ch"><h2>Keepers for ${esc(K.season)}</h2><span class="meta">${picks.length ? picks.length + " of " + (K.keep || 2) : "none"}</span></div>
       <div class="flag ${picks.length ? "good" : "info"}" style="margin:0 0 6px"><b>${esc(verdict)}</b></div>

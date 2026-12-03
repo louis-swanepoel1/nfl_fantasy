@@ -265,7 +265,7 @@ class Waivers(unittest.TestCase):
         b["waivers"]["defense"]["advice"] = [{"kind": "pivot", "player_id": "TB", "text": "Switch to Tampa Bay"}]
         out = SG.suggestions(b)["waivers"]
         self.assertEqual(out[0]["text"], "Claim Buccaneers for $16, drop Browns")
-        self.assertIn("Starter now", out[0]["why"])
+        self.assertIn("Starts now", out[0]["why"])
         self.assertIn("likely winning bid $6", out[0]["why"])
         self.assertFalse(any("Commanders" in t for t in texts(out)))    # a fallback isn't a separate move
         self.assertFalse(any(x["kind"].startswith("def_") for x in out))  # the plan already has the switch
@@ -284,12 +284,12 @@ class Waivers(unittest.TestCase):
              "importance": {"class": "bench", "value_dollars": 2.1}}]
         out = SG.suggestions(b)["waivers"]
         self.assertEqual(out[0]["text"], "Claim Gainwell for $1, drop Strange")
-        self.assertEqual(out[0]["why"], "Bench depth: he wouldn't start, so $1 at most. +2.9 a week over Strange rest of season.")
+        self.assertEqual(out[0]["why"], "Bench: he wouldn't start, so $1 at most. +2.9 a week over Strange rest of season.")
         self.held(out[0])
         b["waivers"]["plan"]["steps"][0].update(kind="now", bid=None)         # a free agent: no bid to explain
         out = SG.suggestions(b)["waivers"]
         self.assertEqual((out[0]["text"], out[0]["why"]), ("Add Gainwell now, drop Strange",
-                         "Bench depth: he wouldn't start. +2.9 a week over Strange rest of season."))
+                         "Bench: he wouldn't start. +2.9 a week over Strange rest of season."))
 
     def test_nothing_to_claim_names_the_best_row_left(self):
         b = board()
@@ -394,7 +394,7 @@ class League(unittest.TestCase):
         self.assertIn("57% with a win, 9% with a loss", out[0]["why"])
         k = next(x for x in out if x["kind"] == "keepers")
         self.assertEqual(k["text"], "Keepers for 2027: Buccaneers (rd 7)")
-        self.assertIn("with a 6th traded back, Williams too", k["why"])
+        self.assertIn("Williams with a 6th back", k["why"])
 
     def test_decided_week_is_not_a_must_win(self):
         """Owner, 28 Nov: This week said 100% to win while League said 'must-win, 46% to win'.
@@ -817,7 +817,7 @@ class Cap(unittest.TestCase):
         """Every flag is held to the cap, the note for a player hurt in the game just played too (no
         exemption: returns.hurt_text composes it within the cap, and a composer's extra sentence goes)."""
         import model
-        role = ("Role inflated: Al Bo out, 67% back by Week 15. Target share 20% falls to ~11% when he returns. "
+        role = ("Role inflated: Al Bo out, 67% back by Week 15. Target share 20% → ~11% when he returns. "
                 "More words that take this flag over the cap, well over it, in a third sentence.")
         absent = "Absent: Out (hamstring), missed 1 game. 55% back by Week 14, 74% by Week 15."
         hurt = ("Hurt in Week 12 (knee), not ruled on yet: 46% to play Week 13. 50% back by Week 14. Rest-of-season value "
@@ -831,7 +831,7 @@ class Cap(unittest.TestCase):
         model.cap_flags(players)
         said = [[f["text"] for f in p["flags"]] for p in players]
         self.assertEqual(said[0][0], "Bye in Week 9")
-        self.assertEqual(said[0][1], "Role inflated: Al Bo out, 67% back by Week 15. Target share 20% falls to ~11% when he returns.")
+        self.assertEqual(said[0][1], "Role inflated: Al Bo out, 67% back by Week 15. Target share 20% → ~11% when he returns.")
         self.assertEqual(said[1][0], absent)                      # within the cap: as written
         self.assertEqual(said[2], ["Out (Knee). One", "Hurt in Week 12 (knee), not ruled on yet: 46% to play Week 13. 50% back by Week 14."])
         for texts_ in said:
@@ -849,7 +849,7 @@ class KeeperCount(unittest.TestCase):
         out = SG.suggestions(b)
         self.assertFalse(any(x["kind"] == "keeper_pick" for x in out["trades"]))
         k = next(x for x in out["league"] if x["kind"] == "keepers")
-        self.assertIn("no team can spare a 6th for Williams", k["why"])
+        self.assertIn("no team spares a 6th for Williams", k["why"])
         self.assertNotIn("traded back", k["why"])
 
 

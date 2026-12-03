@@ -982,7 +982,7 @@ def note(name: str, adj: dict, pos: str, first_week: int) -> str | None:
     # His last name, unless it is this card's own ("Washington out" on a Washington's card).
     who = L["name"] if last_name(L["name"]) == last_name(name) else last_name(L["name"])
     share = (f"{'Carry' if k == 'carry_share' else 'Target'} share {round(100 * (L['split'][f'during_{k}'] or 0))}% "
-             f"falls to ~{round(100 * (L['post'][k] or 0))}%")
+             f"→ ~{round(100 * (L['post'][k] or 0))}%")
     more = f", and {len(leaders) - 1} more" if len(leaders) > 1 else ""
     if st.get("returned"):
         forms = [f"Role inflated: {who} is back (played Week {st['start']}){m}. {share} with him." for m in (more, "")]

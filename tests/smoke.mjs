@@ -332,6 +332,20 @@ try {
       }
     })(board.waivers);
     for (const c of classes) if (!labels.includes(c)) fail.push(`${scheme}/waivers: importance class "${c}" has no label (IMP_LABEL): its chip would show the raw word`);
+    // One label (sweep, 3 Dec 2026): every importance why on the board leads with its chip's words
+    // (auto-sub leads with its cover line instead), and no second-look note carries a Sleeper number.
+    const leads = await page.evaluate(() => Object.fromEntries(Object.entries(IMP_LABEL).map(([k, v]) => [k, v[0]])));
+    (function walkWhy(o, path) {
+      if (Array.isArray(o)) o.forEach((x, i) => walkWhy(x, `${path}[${i}]`));
+      else if (o && typeof o === "object") {
+        if (o.class && typeof o.why === "string" && leads[o.class] && o.class !== "auto-sub" && !o.why.startsWith(leads[o.class]))
+          fail.push(`${scheme}/waivers: ${path} why "${o.why.slice(0, 40)}" doesn't lead with its chip "${leads[o.class]}"`);
+        for (const [k, v] of Object.entries(o)) walkWhy(v, `${path}.${k}`);
+      }
+    })(board.waivers, "waivers");
+    for (const x of (board.waivers && board.waivers.second_look) || [])
+      if (/Sleeper\s*[\d(]|Sleeper [\d.]/.test(String(x.note || "")) || /Sleeper/.test(String(x.note || "")))
+        fail.push(`${scheme}/waivers: second_look note for ${x.name} carries a Sleeper number: "${x.note}"`);
 
     const hasTrades = !!(board.trades && typeof board.trades === "object");
     const tradesShown = await page.isVisible('nav [data-view="trades"]');

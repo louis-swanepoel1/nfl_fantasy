@@ -792,6 +792,21 @@ class PageLabels(unittest.TestCase):
         keys = {a or b for a, b in keys}
         self.assertEqual(set(bid_value.CLASSES) - keys, set())
 
+    def test_chip_and_why_lead_use_the_same_words(self):
+        """One label (sweep, 3 Dec 2026): the waiver chip (IMP_LABEL) says what the why's lead says
+        (bid_value.LABELS), so "Starter now" can't sit beside "Starts now". A relabel on one side fails."""
+        import re
+        import bid_value
+        html = (Path(__file__).resolve().parent.parent / "index.html").read_text()
+        table = re.search(r"const IMP_LABEL = \{(.*?)\};", html).group(1)
+        page = {a or b: lab for a, b, lab in re.findall(r'(?:"([^"]+)"|\b(\w+))\s*:\s*\["([^"]*)"', table)}
+        self.assertEqual(page, bid_value.LABELS)
+        import inspect
+        src = inspect.getsource(bid_value.importance)
+        self.assertIn("LABELS[cls]", src)                   # the why's lead is read from the same table
+        for old in ("Starter now", "Starts later", "Future piece", "Bench depth"):
+            self.assertNotIn(f'"{old}"', src + html)
+
 
 if __name__ == "__main__":
     unittest.main()
