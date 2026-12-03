@@ -86,6 +86,8 @@ Its median fit against its own mean fit + shift, on all rows (it serves 20 RB, 3
 - **`mean_pts` is unchanged for every player; the lineup is unchanged; no QB, K or DEF number moved.**
 - Best adds: the same six players and the same drop; Dylan Sampson and Devaughn Vele trade third and fourth place.
 
+- **Gate after round 2:** 1,649 tests OK with numpy (2 skipped) and 1,649 OK with numpy hidden (33 skipped).
+
 The sections below are the first round (TE's full check), kept as run.
 
 ## Results
