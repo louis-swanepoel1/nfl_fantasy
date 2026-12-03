@@ -385,6 +385,17 @@ def returns_context(ctx: Ctx, inp):
     return returns.Returns(ctx, params, live)
 
 
+def this_week_healthy(t: dict | None) -> float | None:
+    """A free agent's number this week if he plays, for a row that marks him in doubt (owner, 3 Dec
+    2026: "Show healthy number with asterisk"): the matrix row's healthy value when its chance of
+    playing is above 0 and under 1. Display only; this_week stays value x chance. None otherwise."""
+    t = t or {}
+    h, c = t.get("healthy"), t.get("p_play")
+    if h is None or c is None or not 0 < c < 1:
+        return None
+    return round(h, 1)
+
+
 def this_week_chance(p_now: float | None, this_week: float | None, curve_p: float | None) -> float | None:
     """The chance of playing this week that this week's number uses (the matrix's, p_now), for a
     player whose number this week is not the curve's. Without it: 0 when the number is 0 (a
@@ -1040,28 +1051,17 @@ def my_playoff_prob(ctx: Ctx, inp) -> float | None:
     return odds.get(inp.roster_id)
 
 
-def keeper_context(inp, players: list[dict], teams: int) -> dict | None:
-    """The keeper value a pickup has to beat to be one of my two keepers next
-    season (scripts/keepers.py's public functions)."""
-    ki = inp.keeper_inputs
-    if not ki:
-        return None
+def keeper_context(inp, players: list[dict], teams: int, ctx=None) -> dict | None:
+    """My keepers as the keeper block has them (keepers.league_context: the same rows, picks held
+    and kept seasons, from the build's shared cache), for what a drop loses (keeper_loss) and what
+    a pickup adds (keeper_facts)."""
     import keepers
-    params = keepers.load_params()
-    if not params:
+    import model as MD
+    kc = keepers.league_context(inp, MD.shared(ctx, "keeper_rows", dict) if ctx is not None else {})
+    if not kc:
         return None
-    sps = inp.sleeper_players
-    tx = (inp.waiver or {}).get("transactions", [])
-    mine = {}
-    for p in players:
-        cost, _ = keepers.keeper_cost(p["id"], inp.roster_id, ki.get("picks") or [], tx)
-        v = keepers.player_value(p["id"], p["pos"], sps.get(p["id"], {}), ki["season_points"].get(p["id"]), cost,
-                                 inp.season, teams, params).get("value")
-        if v is not None:
-            mine[p["id"]] = v
-    vals = sorted(mine.values(), reverse=True)
-    bar = max(vals[KEEPERS - 1], 0.0) if len(vals) >= KEEPERS else 0.0
-    return {"bar": bar, "params": params, "teams": teams, "mine": mine}
+    mine = {x["id"]: x["value"] for x in kc["rows"] if x.get("value") is not None}
+    return {**kc, "mine": mine, "fa": {}}
 
 
 def keeper_loss(kc: dict | None, pid: str) -> float:
@@ -1117,15 +1117,43 @@ def stream_drop_costs(drops: list[dict], caps: dict[str, float], wk: int | None 
     return out
 
 
-def keeper_points(kc: dict | None, inp, pid: str, pos: str, sp: dict) -> float:
-    """Next-season keeper value (season points) over my current second keeper,
-    at a waiver pickup's cost (round 7)."""
+def keeper_facts(kc: dict | None, pid: str, sp: dict) -> dict | None:
+    """A free agent's keeper facts for my team (keepers.pickup, the roster's own row): the round he
+    keeps at, his value over that pick, whether I hold it, and "gain", what he adds to my best
+    keepers. Worked out once a player a build."""
     if not kc:
-        return 0.0
+        return None
+    if pid not in kc["fa"]:
+        import keepers
+        kc["fa"][pid] = keepers.pickup(pid, sp, kc["rows"], kc["owned"], kc["picks"], kc["transactions"],
+                                       kc["season_points"], kc["season"], kc["teams"], kc["params"], kc["kept"],
+                                       kc["keep"])
+    return kc["fa"][pid]
+
+
+def keeper_points(kc: dict | None, pid: str, sp: dict) -> float:
+    """Next-season keeper value (season points) a pickup adds to my keepers: keeper_facts' gain,
+    0 unless he beats my second keeper (or fills an empty spot) at his own round, on a pick I hold."""
+    return (keeper_facts(kc, pid, sp) or {}).get("gain") or 0.0
+
+
+def keeper_mark(k: dict | None) -> str | None:
+    """"keeps at a 10th (+4.2)": the keeper fact in a bid's reason, for a player worth more than
+    the pick he costs on a pick I hold."""
+    if not k or not k.get("keepable") or (k.get("value") or 0) <= 0:
+        return None
     import keepers
-    v = keepers.player_value(pid, pos, sp, inp.keeper_inputs["season_points"].get(pid), keepers.FA_ROUND,
-                             inp.season, kc["teams"], kc["params"]).get("value")
-    return max((v or 0.0) - kc["bar"], 0.0)
+    o = keepers.ordinal(k["round"])
+    return f"keeps at {keepers.article(o)} {o} ({k['value']:+.1f})"
+
+
+def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
+    """row["keeper"] on every listed free agent but K and DEF: {round, value, keepable, needs_pick, why}."""
+    for r in rows:
+        pid = r.get("player_id")
+        k = keeper_facts(kc, pid, sps.get(pid) or {}) if pid and r.get("pos") in SKILL + ("QB",) else None
+        if k:
+            r["keeper"] = {x: k.get(x) for x in ("round", "value", "keepable", "needs_pick", "why")}
 
 
 def market_of(bid: dict) -> dict:
@@ -1967,7 +1995,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # This week as his card shows it (Ctx.live_values: the value known before kickoff once
             # his game has kicked off), the same source as his priced rest of season's this week.
             t = ctx.live_values(pid, prof["team"])[0] or m
-            this = {**(this or {}), "exp_pts": t["value"]}
+            this = {**(this or {}), "exp_pts": t["value"], "healthy": this_week_healthy(t)}
         # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
         # Then the absence rule my drops get (as_drop), so the two are compared like for like:
         # returns.py's curve where it has a state for him, else the no-timeline rule by status
@@ -2007,7 +2035,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
     kc = None
     try:
-        kc = keeper_context(inp, players, len(w["rosters"]))
+        kc = keeper_context(inp, players, len(w["rosters"]), ctx)
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Keeper values for waiver bids unavailable ({type(e).__name__})")
     imp_errors = []
@@ -2027,7 +2055,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if sims is None:
             sims = 0 if weeks is not None and all(w <= wk for w in weeks) else bid_value.N_SIMS
         try:
-            fut = keeper_points(kc, inp, pid, pos, sp) if pos in SKILL + ("QB",) else 0.0
+            kf = keeper_facts(kc, pid, sp) if pos in SKILL + ("QB",) else None
+            fut = (kf or {}).get("gain") or 0.0
             sig = future_signal(sp, weekly, wk)
             trend = inp.signals.get("trending", {}).get(pid) or 0
             planned = None
@@ -2040,7 +2069,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                         return None
             return bid_value.importance(
                 my_lineup, cand_entry(pid, pos, this_week, weekly, wk), drop_id, slots, wk, my_left, market,
-                playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig,
+                playoff_prob=p_po, weeks=weeks, future_pts=fut, future_signal=sig, future_note=keeper_mark(kf),
                 hot=trend >= bid_value.HOT_ADDS,
                 contested=((pos_market.get(pos) or {}).get("contested") or {}).get("p75"), names=names_by_id,
                 replacement=repl or repl_levels, sims=sims, covers=covers or None, this_week=planned)
@@ -2123,6 +2152,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "injury": sp.get("injury_status"),
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
+            "this_week_healthy": (this or {}).get("healthy"),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,
@@ -2268,13 +2298,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             if first > wk:
                 this = None
             has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
+            game = ctx.cur.games.get((team, wk)) or {}
             cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
                           "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
                           "ros_from_week": first,
                           "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
                           "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
                           "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
-                          "opp": (ctx.cur.games.get((team, wk)) or {}).get("opp"),
+                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
                           "availability": avail, "_weekly": sim_weeks(ros),
                           # replacement level for the simulation: if he plays (someone is always on waivers)
                           "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
@@ -2376,6 +2407,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     except Exception as e:  # noqa: BLE001  (display only)
         inp.warnings.append(f"Could-spike list unavailable ({type(e).__name__}: {e})")
 
+    try:
+        mark_keepers(kc, rows[:TARGET_ROWS] + second + list(spike_rows or []), sps)
+    except Exception as e:  # noqa: BLE001  (display only; the bids above already counted it or failed aloud)
+        inp.warnings.append(f"Keeper marks on waiver rows unavailable ({type(e).__name__}: {e})")
     out = {
         "timing": tm,
         "spikes": spike_rows,

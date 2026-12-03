@@ -49,7 +49,7 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
                    watch="Check his practice reports midweek before trusting him again.")
         return out
     if abs(err) < 3:
-        out["text"] = f"Within 3 points of the {proj:.1f} projected if he played."
+        out["text"] = f"Within 3 points of the {proj:.1f} projected."
         return out
     if pos in SKILL and box:
         tds = num(box.get("receiving_tds")) + num(box.get("rushing_tds"))

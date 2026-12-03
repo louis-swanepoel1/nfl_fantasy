@@ -313,6 +313,17 @@ class OneThisWeekPerTarget(unittest.TestCase):
                 self.assertEqual(r["this_week"], 6.5, pid)
 
 
+class ThisWeekHealthy(unittest.TestCase):
+    """Owner, 3 Dec 2026 ("Show healthy number with asterisk"): a waiver row's This week tile shows a
+    player in doubt's number if he plays. waivers.this_week_healthy reads it from the matrix row."""
+
+    def test_only_a_chance_between_0_and_1_gives_a_healthy_number(self):
+        self.assertEqual(waivers.this_week_healthy({"healthy": 8.44, "p_play": 0.72, "value": 6.08}), 8.4)
+        for t in (None, {}, {"healthy": 8.44, "p_play": 1.0}, {"healthy": 8.44, "p_play": 0.0},
+                  {"healthy": 8.44}, {"p_play": 0.5}):
+            self.assertIsNone(waivers.this_week_healthy(t), t)
+
+
 class TwoPlayersOneSurname(unittest.TestCase):
     def test_a_shared_surname_keeps_full_names(self):
         self.assertEqual(F.shorts(["Malik Washington", "Darnell Washington", "Tee Higgins"]),

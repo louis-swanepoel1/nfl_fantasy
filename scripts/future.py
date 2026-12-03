@@ -112,6 +112,17 @@ def split_reason(why: str | None) -> tuple[str | None, str | None]:
     return (None, why) if is_chance(why) else (why, None)
 
 
+def healthy_number(p: dict, w: int, pts: float) -> float | None:
+    """A player in doubt's number for week w if he plays: his priced week (chance x value) over the
+    chance he is back by it (ros.p_back). Display only (owner, 3 Dec 2026: "Show healthy number with
+    asterisk"): the row shows it, the lineup and the week's total stay on the priced number. None when
+    the card has no chance for that week, so the row keeps the priced number."""
+    pb = _num(wk_get((p.get("ros") or {}).get("p_back"), w))
+    if pb is None or not 0 < pb <= 1 or not pts:
+        return None
+    return round(pts / pb, 1)
+
+
 def context(board: dict) -> dict:
     """What every week's pool reads from the board once: the trade engine (fallback values), each
     player's opponent by week and the bye grid."""
@@ -139,6 +150,9 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
                      "proj": round(pts, 1), "out": out, "opp": ctx["opp"].get((p["id"], w))})
         if doubt:
             pool[-1]["doubt"] = doubt
+            h = healthy_number(p, w, pts)
+            if h is not None:
+                pool[-1]["healthy"] = h           # display only: the lineup is still chosen on proj
         sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
         if sc:
             pool[-1]["sched"] = sc
@@ -277,4 +291,4 @@ def future_block(board: dict) -> dict | None:
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
                      "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week, "
-                     "shown beside a player in doubt), 0 on a bye or a long absence.")}
+                     "shown beside a player in doubt, whose row shows his healthy number), 0 on a bye or a long absence.")}

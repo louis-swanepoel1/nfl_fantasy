@@ -77,6 +77,49 @@ class Sources(unittest.TestCase):
         self.assertEqual(calls["n"], 1)
 
 
+class SnapPositions(unittest.TestCase):
+    """nflverse snap counts label some teams' backs "HB": they are backs, and their snap rows count
+    (reports/research_backfield_split.md). Dropping "HB" from sources.SNAP_POSITIONS must fail here."""
+
+    def test_a_back_listed_hb_keeps_his_snaps(self):
+        import csv
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            f = sources.Fetcher(Path(tmp))
+            cols = ["game_type", "week", "player", "team", "position", "offense_pct"]
+            rows = [["REG", "1", "Back Listed Hb", "AAA", "HB", "0.7"], ["REG", "1", "Back Listed Rb", "AAA", "RB", "0.3"],
+                    ["REG", "1", "A Guard", "AAA", "G", "1"], ["REG", "1", "A Corner", "AAA", "CB", "0.01"],
+                    ["REG", "1", "Wideout Returner", "AAA", "WR/R", "0.4"], ["REG", "1", "A Lineman", "AAA", "G/T", "1"]]
+            with (Path(tmp) / "snap_counts_2026.csv").open("w", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(cols)
+                w.writerows(rows)
+            got = {r["player"]: r["offense_pct"] for r in f.snaps(2026)}
+        self.assertEqual(got, {"Back Listed Hb": "0.7", "Back Listed Rb": "0.3"})
+
+    def test_labels_are_a_whitelist(self):
+        """Only our positions' labels and "HB" count. A defender's or a lineman's never does: a back and
+        a cornerback of the same name on one team would share a snap row (name, team and week)."""
+        for label, kept in (("RB", True), ("HB", True), ("WR", True), ("TE", True), ("QB", True), ("FB", True), ("K", True),
+                            ("CB", False), ("WR/R", False), ("LB/F", False), ("G/T", False), ("T", False), ("", False), (None, False)):
+            self.assertEqual(sources.snap_label_kept(label), kept, label)
+
+    def test_offline_history_reads_snaps_by_the_live_rule(self):
+        """own_model_eval.history_from_cache filters snap rows as Fetcher.snaps does: read unfiltered,
+        the tests had snap shares the board did not (how the "HB" fault stayed hidden)."""
+        src = (Path(sources.__file__).parent / "own_model_eval.py").read_text()
+        self.assertIn('if sources.snap_label_kept(r.get("position"))', src)
+
+    def test_the_hb_back_gets_a_snap_share_in_the_history(self):
+        import own_model as OM
+        pw = [{"player_id": "g1", "player_display_name": "Back Listed Hb", "position": "RB", "season": 2026, "week": 1,
+               "season_type": "REG", "team": "AAA", "carries": 10, "targets": 2}]
+        kept = [r for r in [{"player": "Back Listed Hb", "team": "AAA", "week": "1", "game_type": "REG",
+                             "position": "HB", "offense_pct": "0.7"}] if sources.snap_label_kept(r["position"])]
+        h = OM.History({2026: pw}, [], {}, {2026: kept})
+        self.assertEqual(h.extra.get(("g1", 2026, 1), {}).get("snap"), 0.7)
+
+
 class DataPolicy(unittest.TestCase):
     def test_current_season_weighted_most(self):
         shares = [season_share(y, 2026) for y in range(2020, 2027)]
@@ -1363,7 +1406,7 @@ class LateSwapCoverage(unittest.TestCase):
             self.assertNotIn("no later bench cover", s["text"])
             val = {"Q1": 13.0, "Q2": 11.0, "Q3": 12.0}[s["name"]]
             self.assertEqual(s["text"], f"Start or sit {s['name']} by {model._when(self.THU)}: no late swap left. "
-                                        f"{s['name']} {val:.1f} if active; bWR covers {holder}.")
+                                        f"{s['name']} {val:.1f} healthy; bWR covers {holder}.")
         self.assert_no_shared_backup(swaps)
         LateSwapPlanning.assert_matches_final(self, swaps, final)
 
@@ -1396,7 +1439,7 @@ class LateSwapCoverage(unittest.TestCase):
         import suggestions as SG
         entry = {"player_id": "Q1", "name": "Dee Smith", "in_suggested_lineup": True, "kickoff_utc": None,
                  "backup": None, "later_starter": {"player_id": "M", "name": "Gee Pickens", "cost_pts": 4.8},
-                 "text": "Start or sit Smith by Sun 20:00: no late swap left. Smith 72% to play, 12.1 if active; "
+                 "text": "Start or sit Smith by Sun 20:00: no late swap left. Smith 72% to play, 12.1 healthy; "
                          "holding Pickens out costs 4.8."}      # the card's words (model._late_swaps), within the cap
         out = SG.week_late_swap({"players": [], "late_swap": [entry]})
         self.assertEqual(len(out), 1)
@@ -1418,7 +1461,7 @@ class LateSwapCoverage(unittest.TestCase):
         self.assertFalse(sw["in_suggested_lineup"])
         self.assertIsNone(sw["backup"])
         self.assertEqual(sw["later_starter"]["player_id"], "M")
-        self.assertEqual(sw["text"], "Close call: QT 8.5 if active vs 9.0 for your weakest starter. "
+        self.assertEqual(sw["text"], "Close call: QT 8.5 healthy vs 9.0 for your weakest starter. "
                                      f"No later bench cover if you start him; holding M out costs {sw['later_starter']['cost_pts']:.1f}.")
         self.assertNotIn("Start or sit", sw["text"])                   # no slot of his to lock
         self.assertNotIn("swap in", sw["text"])
@@ -1456,7 +1499,7 @@ class LateSwapCoverage(unittest.TestCase):
         self.assertEqual(sw["backup"]["player_id"], "M")
         self.assertNotIn("M", [pid for _, pid in final])               # held on the bench
         self.assertIn("bEarly", [pid for _, pid in final])
-        self.assertEqual(sw["text"], "Start Q1 at WR. If he sits, swap in M (10.0, Mon 20:00); benching M costs 0.5; Q1 13.0 if active.")
+        self.assertEqual(sw["text"], "Start Q1 at WR. If he sits, swap in M (10.0, Mon 20:00); benching M costs 0.5; Q1 13.0 healthy.")
         LateSwapPlanning.assert_matches_final(self, swaps, final)
 
     def test_no_backup_deadline_is_the_next_lock(self):
@@ -1470,7 +1513,7 @@ class LateSwapCoverage(unittest.TestCase):
         _, swaps, _ = self.plan(players, starters, thu)
         sw = next(s for s in swaps if s["player_id"] == "Q")
         self.assertIsNone(sw["backup"])
-        self.assertEqual(sw["text"], "Start or sit Q by Sun 20:00: no later bench cover. Q 12.0 if active.")   # SAST
+        self.assertEqual(sw["text"], "Start or sit Q by Sun 20:00: no later bench cover. Q 12.0 healthy.")   # SAST
         self.assertNotIn("Thu", sw["text"])
 
 

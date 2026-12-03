@@ -257,7 +257,7 @@ class TestMatrixHook(unittest.TestCase):
 
 class TestQBInTheState(unittest.TestCase):
     """The chance multiplies his value if he plays, so that value must be the one he plays at
-    (review, 2 Dec 2026: a starting QB's card read "22% chance he plays: 1.3 if active", a backup's
+    (review, 2 Dec 2026: a starting QB's card read "22% chance he plays: 1.3 healthy", a backup's
     level, because qb_context skips a ruled-out QB; and the same game had 38% as next week's game).
     One rule for any QB in the state, on synthetic players: his team's starter when healthy
     (qb_context.out_starter, the test his later weeks use) is priced as the starter at the family's
@@ -710,7 +710,7 @@ class TestLineupRule(unittest.TestCase):
         self.assertFalse(SG.hurt_pending({"p_play": 0.46, "injury": {"status": "Out"}}))
 
     def test_somebody_else_can_fill_the_slot_expected_points_decide(self):
-        """A TE slot: the hurt tight end (10.1 if active) against a bench tight end worth 6.0."""
+        """A TE slot: the hurt tight end (10.1 healthy) against a bench tight end worth 6.0."""
         for chance, starts in ((0.46, "bTE"), (0.75, "te"), (0.05, "bTE")):       # 4.6, 7.6 and 0.5 against 6.0
             players, starters = _roster(_hurt("te", "TE", 10.1, chance), bench=[pl("bTE", "TE", 6.0)])
             _, lineup = _plan(players, starters)

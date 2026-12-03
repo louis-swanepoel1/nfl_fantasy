@@ -384,12 +384,14 @@ def cover_words(this: dict | None) -> str | None:
 def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[str], current: int,
                faab_left: float, market: dict, playoff_prob: float | None = None, weeks: list[int] | None = None,
                future_pts: float = 0.0, future_signal: bool = False, hot: bool = False,
-               contested: float | None = None, names: dict | None = None, sims: int = N_SIMS,
+               future_note: str | None = None, contested: float | None = None, names: dict | None = None, sims: int = N_SIMS,
                replacement: dict | None = None, covers: dict | None = None, this_week=None) -> dict:
     """The waiver row's "importance" block: class, weeks he'd start, points over the
     lineup player he'd replace, value to me in $, the market's likely winner, the
-    suggested bid and why. future_pts: next-season keeper points over my current
-    keepers (0 if none); future_signal: a rising projection (waivers.rising);
+    suggested bid and why. future_pts: next-season keeper points he adds to my best
+    keepers (keepers.pickup's gain; 0 if none), in dollars at this season's dollars a lineup point,
+    halved (FUTURE_DISCOUNT) and capped at FUTURE_CAP of my FAAB; future_note: that fact in words;
+    future_signal: a rising projection (waivers.rising);
     replacement: {pos: points} still on waivers in later weeks; covers: this week's
     auto-subs, {starter id: {"sub": id, "pts": his slot's worth}} (covered_lineup); this_week: the
     board's planner on the roster after the move (lineup_impact), which then decides this week.
@@ -423,10 +425,11 @@ def importance(roster: list[dict], cand: dict, drop_id: str | None, slots: list[
         detail.append("starts Weeks " + ", ".join(map(str, later)))
     if need_weeks:
         detail.append(f"fills an empty slot in Week {need_weeks[0]}")
+    kn = future_note or "keeper value"       # "keeps at a 10th (+4.2)", the round and points over its pick
     if fut >= 1:
-        detail.append(f"keeper value ${fut:.0f}")
+        detail.append(f"{kn} ${fut:.0f}" if not future_note else f"{kn}, ${fut:.0f} of it")
     elif cls == "future" and round(fut, 1) > 0:
-        detail.append("keeper value under $1")
+        detail.append(f"{kn} under $1" if not future_note else kn)
     if cls == "future" and future_signal:
         detail.append("his projection rises in later weeks")
     return {

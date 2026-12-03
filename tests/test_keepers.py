@@ -575,5 +575,73 @@ class Count(unittest.TestCase):
         self.assertTrue(a["league"])
 
 
+class Pickup(unittest.TestCase):
+    """A free agent's keeper facts for the team that would add him (owner, 2 Dec 2026: "Get him and
+    maybe keep for a 10th next year?"): keepers.pickup, the row a rostered player gets."""
+    FA_PICKS = PICKS + [{"player_id": "fa11", "round": 11, "roster_id": 4, "is_keeper": False},
+                        {"player_id": "fa1", "round": 1, "roster_id": 4, "is_keeper": False},
+                        {"player_id": "fa5", "round": 5, "roster_id": 4, "is_keeper": False}]
+    SP = {"position": "WR", "team": "MIA", "full_name": "Free Agent", "birth_date": "2003-01-01"}
+    PTS = {"fa11": {"ppg": 17.0, "games": 12}, "fa1": {"ppg": 17.0, "games": 12}, "fau": {"ppg": 17.0, "games": 12},
+           "fa5": {"ppg": 17.0, "games": 12}, "k": {"ppg": 9.0, "games": 12}}
+    OWNED = {r: 1 for r in range(1, 14)}
+
+    def pick(self, pid, rows=(), owned=OWNED, sp=None, kept=None, tx=TX):
+        return K.pickup(pid, sp or self.SP, list(rows), owned, self.FA_PICKS, tx, self.PTS, 2026, 12, PARAMS, kept)
+
+    def mine(self, *values):
+        return [{"id": f"m{i}", "name": f"M{i}", "pos": "WR", "value": v, "cost_round": 3 + i, "keepable": True}
+                for i, v in enumerate(values)]
+
+    def test_round_11_keeps_at_10_and_the_round_survives_the_drop(self):
+        tx = TX + [{"status": "complete", "type": "waiver", "leg": 3, "adds": {"fa11": 4}},
+                   {"status": "complete", "type": "free_agent", "leg": 9, "drops": {"fa11": 4}, "adds": None}]
+        k = self.pick("fa11", tx=tx)
+        self.assertEqual((k["round"], k["keepable"], k["needs_pick"]), (10, True, None))
+        self.assertIn("drafted in round 11", k["why"])
+        # The roster's own value: player_value at a round-10 pick.
+        v = K.player_value("fa11", "WR", self.SP, self.PTS["fa11"], 10, 2026, 12, PARAMS)["value"]
+        self.assertEqual(k["value"], v)
+        self.assertGreater(v, 0)
+
+    def test_undrafted_keeps_at_7(self):
+        k = self.pick("fau")
+        self.assertEqual((k["round"], k["keepable"]), (K.FA_ROUND, True))
+        self.assertLess(k["value"], self.pick("fa11")["value"])        # a 7th costs more than a 10th
+
+    def test_a_first_rounder_and_a_kicker_are_not_keepable(self):
+        k = self.pick("fa1")
+        self.assertEqual((k["round"], k["value"], k["keepable"], k["gain"]), (None, None, False, 0.0))
+        k = self.pick("k", sp={"position": "K", "team": "MIA"})
+        self.assertEqual((k["round"], k["keepable"], k["gain"]), (None, False, 0.0))
+
+    def test_the_two_season_limit_follows_him(self):
+        k = self.pick("fa11", kept={2025: {"fa11"}, 2026: {"fa11"}})
+        self.assertFalse(k["keepable"])
+        self.assertEqual(k["gain"], 0.0)
+
+    def test_gain_only_over_my_second_keeper(self):
+        v = self.pick("fa11")["value"]
+        self.assertEqual(self.pick("fa11")["gain"], v)                               # two empty spots
+        self.assertEqual(self.pick("fa11", self.mine(v + 30))["gain"], v)            # one empty spot
+        self.assertEqual(self.pick("fa11", self.mine(v + 30, v + 5))["gain"], 0.0)   # doesn't beat my second
+        self.assertEqual(self.pick("fa11", self.mine(v + 30, v - 5))["gain"], 5.0)   # beats him by 5
+        self.assertEqual(self.pick("fa11", self.mine(v + 30, -4.0))["gain"], v)      # my "second" isn't worth his pick
+
+    def test_gain_needs_the_pick(self):
+        owned = {r: 1 for r in range(1, 14) if r != 10}
+        k = self.pick("fa11", owned=owned)
+        self.assertEqual((k["round"], k["keepable"], k["needs_pick"], k["gain"]), (10, False, 10, 0.0))
+        self.assertEqual(k["value"], self.pick("fa11")["value"])     # still said: what a 10th would be worth
+        self.assertIn("traded away", k["why"])
+
+    def test_the_roster_row_and_the_free_agent_row_are_one_function(self):
+        roster = {"roster_id": 4, "players": ["fa5"]}
+        sps = {"fa5": self.SP}
+        row = K.player_rows(2026, roster, self.FA_PICKS, TX, self.PTS, sps, PARAMS, 12, None, self.OWNED)[0]
+        k = self.pick("fa5")
+        self.assertEqual((k["round"], k["value"]), (row["cost_round"], row["value"]))
+
+
 if __name__ == "__main__":
     unittest.main()

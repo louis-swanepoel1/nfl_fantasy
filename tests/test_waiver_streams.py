@@ -89,6 +89,21 @@ class StreamsLandBeforeKickoff(unittest.TestCase):
         self.assertFalse(any(a["kind"] == "stream" and a.get("player_id") == "DDD" for a in d["advice"]))
         self.assertNotIn("DDD", [s["add"]["id"] for s in b["waivers"]["plan"]["steps"] if s["drop"]["id"] != "AAA"])
 
+    def test_kdef_rows_say_home_or_away(self):
+        """The page writes "@ TEN" for an away game from the row's `home` (it had none: every game read "vs")."""
+        inp = fixtures.inputs()
+        ctx = Ctx(inp)
+        b = build_board(inp, ctx)
+        rows = [c for k in ("kicker", "defense") for c in b["waivers"][k]["stream"] + b["waivers"][k]["pivot"]]
+        seen = set()
+        for c in rows:
+            g = ctx.cur.games.get((c["team"], inp.week))
+            self.assertIn("home", c)
+            self.assertEqual((c["opp"], c["home"]), (g["opp"], g["home"]) if g else (None, None), c["name"])
+            seen.add(c["home"])
+        self.assertTrue(seen & {True, False}, rows)
+        self.assertTrue(all(isinstance(h, bool) for h in seen - {None}), seen)
+
     def test_switch_compares_mine_over_the_same_weeks(self):
         inp = fixtures.inputs()
         wk = inp.week
@@ -1376,6 +1391,60 @@ class ImportanceIsBounded(unittest.TestCase):
             w, calls, _ = self.build(inp=inp, second_look=0)                  # none shown: none computed
             self.assertEqual(w["second_look"], [])
             self.assertEqual([c for c in calls if c["id"] == "21"], [])
+
+
+class KeeperOnAWaiverRow(unittest.TestCase):
+    """A listed free agent carries his keeper facts and the bid counts what he adds to my keepers
+    (owner, 2 Dec 2026). The facts are keepers.pickup's; nothing is valued twice here."""
+
+    def kc(self, fa):
+        return {"fa": dict(fa)}
+
+    def test_rows_carry_the_mark_but_k_and_def_do_not(self):
+        facts = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10",
+                 "gain": 4.2}
+        rows = [{"player_id": "w", "pos": "WR"}, {"player_id": "k", "pos": "K"}, {"player_id": "HOU", "pos": "DEF"}]
+        waivers.mark_keepers(self.kc({"w": facts, "k": facts, "HOU": facts}), rows, {})
+        self.assertEqual(rows[0]["keeper"], {k: facts[k] for k in ("round", "value", "keepable", "needs_pick", "why")})
+        self.assertNotIn("keeper", rows[1])
+        self.assertNotIn("keeper", rows[2])
+        waivers.mark_keepers(None, rows, {})                       # no keeper inputs: no mark, no error
+
+    def test_the_words(self):
+        k = {"round": 10, "value": 4.2, "keepable": True}
+        self.assertEqual(waivers.keeper_mark(k), "keeps at a 10th (+4.2)")
+        self.assertEqual(waivers.keeper_mark({**k, "round": 8}), "keeps at an 8th (+4.2)")
+        self.assertIsNone(waivers.keeper_mark({**k, "value": -1.0}))
+        self.assertIsNone(waivers.keeper_mark({**k, "keepable": False}))
+        self.assertIsNone(waivers.keeper_mark(None))
+
+    def test_the_bid_counts_the_gain_not_the_value(self):
+        import bid_value
+        slots = ["QB", "RB", "WR", "TE", "FLEX"]
+        roster = [{"id": i, "pos": pos, "weekly": {13: v, 14: v}, "p_play": 1.0, "sd": 1.0}
+                  for i, pos, v in (("q", "QB", 20.0), ("r", "RB", 15.0), ("w", "WR", 14.0), ("t", "TE", 12.0),
+                                    ("f", "WR", 13.0), ("d", "WR", 3.0))]
+        cand = {"id": "c", "pos": "WR", "weekly": {13: 5.0, 14: 5.0}, "p_play": 1.0, "sd": 1.0}
+        kw = dict(drop_id="d", slots=slots, current=13, faab_left=100, market={"likely": 2, "p25": 0, "p75": 4}, sims=0)
+        note = waivers.keeper_mark({"round": 10, "value": 4.2, "keepable": True})
+        none = bid_value.importance(roster, cand, future_pts=0.0, future_note=note, **kw)     # doesn't beat my second
+        some = bid_value.importance(roster, cand, future_pts=4.2, future_note=note, **kw)
+        self.assertEqual((none["class"], none["future_dollars"]), ("bench", 0.0))
+        self.assertNotIn("keeps at", none["why"])
+        self.assertEqual(some["class"], "future")
+        # Dollars: points x this season's dollars a lineup point x FUTURE_DISCOUNT, capped at FUTURE_CAP of FAAB.
+        self.assertAlmostEqual(some["future_dollars"],
+                               round(min(4.2 * some["dollars_per_point"] * bid_value.FUTURE_DISCOUNT,
+                                         bid_value.FUTURE_CAP * 100), 1), delta=0.11)
+        self.assertGreater(some["value_dollars"], none["value_dollars"])
+        self.assertGreaterEqual(some["suggested"], none["suggested"])
+        self.assertIn("keeps at a 10th (+4.2)", some["why"])
+
+    def test_keeper_points_is_the_gain(self):
+        kc = self.kc({"a": {"gain": 3.5}, "b": {"gain": 0.0}})
+        self.assertEqual(waivers.keeper_points(kc, "a", {}), 3.5)
+        self.assertEqual(waivers.keeper_points(kc, "b", {}), 0.0)
+        self.assertEqual(waivers.keeper_points(None, "a", {}), 0.0)
 
 
 if __name__ == "__main__":

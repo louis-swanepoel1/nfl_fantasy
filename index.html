@@ -925,9 +925,11 @@ function accNote(pos, A) {
     ? ` (${Math.abs(g).toFixed(Math.abs(g) < 10 ? 1 : 0)}% ${g >= 0 ? "better" : "worse"})` : ""}`;
 }
 
-// One number per lineup row, and the Starters total is those numbers added up (rowPts): what he scored once
-// his game has kicked off; a starter with an auto-sub still to play, what his slot counts (rowSlot:
-// players[].slot_value, scripts/model.slot_value); otherwise our projection. (Owner's board, 2 Dec 2026:
+// What a starter counts in the Starters total (rowPts), always expected points: what he scored once his game
+// has kicked off; a starter with an auto-sub still to play, what his slot counts (rowSlot: players[].slot_value,
+// scripts/model.slot_value); otherwise our projection × his chance to play (exp_pts). A row shows that same
+// number, except a player in doubt, whose row shows his healthy number with an asterisk (shownPts); the total
+// then carries the mark too (AST_SUM) and a covered starter's small line gives what his slot counts. (Owner's board, 2 Dec 2026:
 // "Starters 105.6" stood over rows adding to 103.3, the slot's worth counted in the total and shown nowhere.)
 const rowSlot = p => (p && !playedP(p) && p.slot_value && isNum(p.slot_value.pts) ? p.slot_value : null);
 const rowPts = (p, starter) => {
@@ -947,19 +949,33 @@ const inDoubt = p => {
   return /^(Questionable|Doubtful)$/.test(st || "");
 };
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
+// The number a row shows (owner, 3 Dec 2026: "Show healthy number with asterisk"): a player in doubt shows
+// what he scores if he plays (healthy_pts), a score he can post, not value × chance (Strange "3.7*" at 50%).
+// His chance stays in the opened row's one line. Everyone else, and a board without healthy_pts: exp_pts.
+const shownPts = p => (inDoubt(p) && isNum(p.healthy_pts) ? p.healthy_pts : p.exp_pts);
+// His range bar goes with that number: range.plays (the spread if he plays, median = his healthy number) for a
+// player in doubt, so the tick sits on the row's number; the chance of a zero is the chance line's. A board
+// without range.plays keeps the whole-week range.
+const rangeOf = p => {
+  const r = p && p.range, q = r && r.plays;
+  return r && inDoubt(p) && q && isNum(q.p10) && isNum(q.p50) && isNum(q.p90) ? q : r;
+};
+// The one mark on a total that counts a player in doubt at his chance to play while his row shows him healthy.
+const AST_SUM = `<span class="ast" title="Counts each player in doubt at his chance to play">*<span class="sr"> counts each player in doubt at his chance to play</span></span>`;
 // Beside the name: "@TEN" away, "vs TEN" home, "bye" (unless the Bye chip already says so).
 const oppTag = p => p.opp ? `<span class="opp">${p.home ? "vs " : "@"}${esc(p.opp)}</span>`
   : (p.flags || []).some(f => f.code === "bye" && (f.level === "high" || f.level === "medium")) && !playedP(p) ? "" : `<span class="opp">bye</span>`;
-// Big number = our projection (healthy points × his chance to play). A starter's row with an auto-sub
-// (sv, rowSlot) leads with what his slot counts, his own number small under it.
+// Big number = our projection; for a player in doubt, his healthy number with the asterisk (shownPts), and when
+// he is a starter with an auto-sub (sv, rowSlot) what his slot counts small under it ("slot 10.9"). A covered
+// starter who isn't in doubt leads with what his slot counts, his own number small under it.
 function projCell(p, sv) {
   // Game played or in progress: just what he scored (the projection is in his detail).
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
   if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
-  const ast = inDoubt(p) && isNum(v) ? AST : "", vc = ast ? "v q" : "v";
-  if (sv && n1(sv.pts) !== n1(v)) return `<span class="${vc}"><b>${n1(sv.pts)}</b>${ast}<small>${n1(v)} alone</small></span>`;
-  return `<span class="${vc}">${isNum(v) ? `<b>${n1(v)}</b>${ast}` : '<b class="meta">kept</b>'}</span>`;
+  if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}${sv ? `<small>slot ${n1(sv.pts)}</small>` : ""}</span>`;
+  if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small></span>`;
+  return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}</span>`;
 }
 
 // Likelihood shading of a floor-ceiling bar (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?").
@@ -1065,7 +1081,7 @@ function renderWeek(b) {
   const lineup = b.lineup || [];
   const cur = new Set(players.filter(p => !["BN", "IR"].includes(p.slot)).map(p => p.id));
   const started = new Set(lineup.map(l => l.player_id));
-  const max = Math.max(1, ...players.map(p => (p.range && isNum(p.range.p90) ? +p.range.p90 : 0)), ...players.map(p => +p.exp_pts || 0));
+  const max = Math.max(1, ...players.map(p => { const r = rangeOf(p); return r && isNum(r.p90) ? +r.p90 : 0; }), ...players.map(p => +shownPts(p) || 0));
 
   // Close calls: each bench player against the weakest starter in a slot he could fill.
   // Played games are out of it: a starter who has played can't be swapped, a bench player who has can't come in.
@@ -1127,7 +1143,7 @@ function renderWeek(b) {
     const ch = chips.filter(Boolean).join("");
     return `<details class="${cls}" data-pid="${esc(p.id)}" data-kind="${kind}"><summary>${badge(kind === "start" ? slot : p.pos, p)}
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ? `<span class="chips">${ch}</span>` : ""}
-        ${done ? "" : spanMini(p.range, max, kind === "bench" && t ? t.ref : null)}</span>
+        ${done ? "" : spanMini(rangeOf(p), max, kind === "bench" && t ? t.ref : null)}</span>
       <span class="pts">${projCell(p, sv)}<span class="chev"></span></span></summary>
       <div class="rowbody">${slotLine}${playerDetail(p)}</div></details>`;
   };
@@ -1138,10 +1154,12 @@ function renderWeek(b) {
     .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
   const nClose = Object.values(target).filter(t => t.close).length;
-  // The total is the starters' rows added up, each as shown (rowPts): scored once his game has kicked off,
-  // the slot's worth for a starter with an auto-sub, our projection for the rest.
+  // The total is the starters' expected points added up (rowPts): scored once his game has kicked off, the
+  // slot's worth for a starter with an auto-sub, our projection × his chance for the rest. A starter in doubt
+  // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
-  note("Lineup", "Big number = our projection, already scaled by his chance to play; once his game kicks off, what he scored (green), with no more advice or injury notes for him. A starter with an auto-sub shows what his slot counts: his own points when he's active, his sub's when he isn't, each by its chance; his own number is the small “alone” under it, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. The Starters total is the rows above it added up. <b>*</b> on a number = in doubt (a listing, or under 95% to play): tap him for his chance. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
+  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his slot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “slot” small under his number: what his slot counts, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup slot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his slot's worth). <b>Close call</b> = a bench player within 10% of that starter. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
 
   // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
   // the ones that touch my players first.
@@ -1167,7 +1185,7 @@ function renderWeek(b) {
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
-      <div class="grp" id="grp-start"><span>Starters</span>${sumStart ? `<span class="tn">${n1(sumStart)} pts</span>` : ""}</div>${startRows}
+      <div class="grp" id="grp-start"><span>Starters</span>${sumStart ? `<span class="tn">${n1(sumStart)} pts${sumMark}</span>` : ""}</div>${startRows}
       ${benchPl.length ? `<div class="grp" id="grp-bench"><span>Bench</span><span>${benchPl.length}</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
       ${irPl.length ? `<div class="grp" id="grp-ir"><span>IR</span><span>${irPl.length}</span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
     </div></section>`;
@@ -1240,7 +1258,7 @@ function playerDetail(p) {
   const fsAll = p.matrix && Array.isArray(p.matrix.factors) ? p.matrix.factors : [];
   const hidden = fsAll.filter(isSl).reduce((t, f) => t + (+f.points || 0), 0);
   const fs = fsAll.filter(f => !isSl(f) && Math.abs(f.points) >= 0.05);
-  const why = p.matrix && Array.isArray(p.matrix.factors) ? `<details class="plain"><summary>Why ${n1(p.exp_pts)} pts</summary>
+  const why = p.matrix && Array.isArray(p.matrix.factors) ? `<details class="plain"><summary>Why ${n1(shownPts(p))} pts</summary>
       <table class="mini"><tr><th>Factor</th><th>Value</th><th>Points</th></tr>
       <tr><td>Average ${esc(p.pos)} who plays</td><td></td><td class="num">${n1(p.matrix.intercept)}</td></tr>
       ${fs.map(f => `<tr><td>${esc(f.label)}</td>
@@ -1254,7 +1272,7 @@ function playerDetail(p) {
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
   return `${head}
     ${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
-    ${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}
+    ${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}
     ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
     ${flags.map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
     ${extra ? `<div class="meta" style="margin-top:6px">${extra}</div>` : ""}
@@ -1315,7 +1333,7 @@ function qbMatchup(q) {
 
 // The short mark after an adjustment's number: only what the card doesn't already show. The spread and total
 // are in the tiles, so game script keeps just its word ("shootout"); matchup "1.52× allowed"; weather the wind
-// ("8 mph"; the board has no wind direction); teammates out the points; anything else what follows its colon.
+// ("8 mph"; with a direction windMark draws the arrow); teammates out the points; anything else what follows its colon.
 function adjMark(a) {
   const d = String(a.detail || "").trim(), lab = String(a.label || "").toLowerCase();
   if (!d) return "";
@@ -1326,11 +1344,21 @@ function adjMark(a) {
   if ((m = d.match(/^([+−-])([\d.]+ pts) from teammates out$/))) return (m[1] === "+" ? "+" : "−") + m[2];
   return d.includes(": ") ? d.slice(d.indexOf(": ") + 2) : d;
 }
+// The wind with its direction: an arrow turned to where the wind blows toward, then the speed ("↗ 8 mph").
+// wind_dir_deg is where it comes from (0 = north), so the arrow points the opposite way. "" without a direction.
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+function windMark(a) {
+  const mph = String(a.detail || "").match(/\bwind (\d+(?:\.\d+)?) mph/);
+  if (!mph || !isNum(a.wind_dir_deg)) return "";
+  const from = ((Number(a.wind_dir_deg) % 360) + 360) % 360, to = (from + 180) % 360;
+  return `<span role="img" aria-label="wind ${mph[1]} mph from the ${COMPASS[Math.round(from / 45) % 8]}"><span class="windarrow" aria-hidden="true" style="display:inline-block;transform:rotate(${to}deg)">↑</span> ${mph[1]} mph</span>`;
+}
 // Situational adjustments (game script, matchup, injuries around him, weather) and his quarterback.
 function adjLine(p) {
   const chips = (p.adjustments || []).filter(a => a && a.pct != null).map(a => {
     const m = adjMark(a);
-    return `<span class="chip ${a.pct > 0 ? "up" : "down"}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${m ? ` <span class="meta">· ${esc(m)}</span>` : ""}</span>`;
+    const w = String(a.label || "").toLowerCase() === "weather" ? windMark(a) : "";   // the arrow, when the board has a direction
+    return `<span class="chip ${a.pct > 0 ? "up" : "down"}">${esc(a.label)} ${a.pct > 0 ? "+" : "−"}${Math.abs(a.pct).toFixed(1)}%${w || m ? ` <span class="meta">· ${w || esc(m)}</span>` : ""}</span>`;
   });
   // His quarterback, on a receiver's or back's row only (a QB's own row never rates himself).
   const q = p.pos === "QB" ? null : p.qb;
@@ -1380,9 +1408,9 @@ function futureBody(w) {
     const sub = [l.out ? esc(l.out) : l.doubt ? esc(l.doubt) : tag ? "" : esc(l.opp || ""), bench || l.slot === l.pos || !l.pos ? "" : esc(l.pos)].filter(Boolean).join(" · ");
     return `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
       <span class="who"><span class="n">${esc(l.name || "Empty")}</span>${sub ? `<span class="meta">${sub}</span>` : ""}</span>
-      <span class="fw-n"><b class="num">${l.out ? "–" : n1(l.proj) + (l.doubt ? AST : "")}</b>${tag}</span></div>`;
+      <span class="fw-n"><b class="num">${l.out ? "–" : n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj) + (l.doubt ? AST : "")}</b>${tag}</span></div>`;
   };
-  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected</span></div>
+  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}</span></div>
     ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
     <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
     <details class="plain"><summary>Bench (${(w.bench || []).length})</summary><div class="fw-list">${(w.bench || []).map(l => row(l, true)).join("")}</div></details>`;
@@ -1467,6 +1495,15 @@ function impLine(imp) {
   return `<div class="chips">${chip(esc(lab), tone)}${imp.need ? chip("Fills an empty slot", "warn") : ""}</div>
     <div class="meta">Worth ${money(imp.value_dollars)} to you${isNum(imp.market_likely) ? ` · market ~${money(imp.market_likely)}` : ""}${weeks}${isNum(imp.pts_over_lineup) ? ` · ${plus(imp.pts_over_lineup)} pts over your lineup` : ""}</div>`;
 }
+// A free agent's keeper fact (waivers row.keeper, keepers.pickup): "Keeps rd 10 · +4.2", points over that round's pick.
+function keepMark(k) {
+  if (!k || !isNum(k.round)) return "";
+  if (k.needs_pick) return `Keeps rd ${k.round} · pick traded away`;
+  if (!k.keepable) return "";
+  return `Keeps rd ${k.round}${isNum(k.value) ? ` · ${plus(k.value)}` : ""}`;
+}
+const keepChip = k => k && k.keepable && k.value > 0 ? chip(esc(keepMark(k)), "good") : "";
+const keepLine = k => keepMark(k) ? `<div class="meta" title="${esc(k.why || "")}">${esc(keepMark(k))} pts over that pick next season</div>` : "";
 const BAR_MAX = 30;
 function spark(vals) {
   const xs = (vals || []).filter(isNum).slice(0, 8);
@@ -1507,9 +1544,10 @@ function addsCard(w) {
     }
     // His opponents sit right above his drop's, week under week, so the two schedules compare by eye.
     const strip = schedStrip(x.sched_sum);
-    const tiles = [[n1(x.this_week) + (x.injury && /^(Questionable|Doubtful)$/.test(x.injury) ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
+    const wkDoubt = x.injury && /^(Questionable|Doubtful)$/.test(x.injury);
+    const tiles = [[n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
-        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}</span>
+        <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
         <span class="addbox"><b>${r.run === "free now" && !(r.bid > 0) ? "Free" : money(r.bid ?? 0)}</b><small>${esc(d.label)}</small></span></summary>
       <div class="rowbody">
@@ -1519,6 +1557,7 @@ function addsCard(w) {
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
         ${impLine(x.importance)}
+        ${keepLine(x.keeper)}
         ${x.bid && isNum(x.bid.likely) ? `<div class="meta">Likely winning bid ~${money(x.bid.likely)}${x.bid.range ? ` (range ${money(x.bid.range[0])}–${money(x.bid.range[1])})` : ""}${x.bid.short_of_likely ? " · more than you have left" : ""}</div>` : ""}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
@@ -1533,11 +1572,12 @@ function addsCard(w) {
 
 const spikeRow = x => `
     <details class="row noslot" data-pid="${esc(x.player_id)}"><summary>
-      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}</span>
+      <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${x.is_target ? chip("Top add", "acc") : ""}${keepChip(x.keeper)}</span>
         <span class="meta">${esc(x.team || "")} · ${esc(x.why || "")}</span></span>
       <span class="pts"><span class="v"><b>${(x.codes || []).length} sign${(x.codes || []).length === 1 ? "" : "s"}</b><small>${isNum(x.rate) ? `hit ${Math.round(x.rate * 100)}%` : "market buzz"}</small></span><span class="chev"></span></span></summary>
       <div class="rowbody"><ul class="tt-why">${(x.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
+        ${keepLine(x.keeper)}
         <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
           <div class="tile"><b>${x.availability && x.availability.status === "free_agent" ? "Free" : esc(runShort((x.availability || {}).clears_sast || "–"))}</b><span>Claimable</span></div></div></div></details>`;
 // Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
@@ -1659,7 +1699,7 @@ function renderWaivers(w, b) {
   const second = sl.length ? fold("Second look", `${sl.length} the models disagree on`, sl.map(x =>
     `<div class="item"><b>${esc(x.name)}</b> <span class="meta">${esc(x.pos)} ${esc(x.team)}</span>${x.returned ? ' <span class="chip">back from injury</span>' : ""}
       <div class="meta">Usage model <b>${n1(x.usage_ros)}</b>/wk · blended ${n1(x.blended_ros)}/wk${isNum(x.carry_share) && x.carry_share > 0.05 ? ` · ${Math.round(x.carry_share * 100)}% of carries` : ""}</div>
-      <div class="meta">If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div></div>`).join("")) : "";
+      <div class="meta">If you trust the usage: ${x.usage_gain > 0 ? "+" : ""}${n1(x.usage_gain)}/wk over ${esc(x.drop)}${x.bid ? `, bid about ${money(x.bid.suggested)}` : ""}.</div>${keepLine(x.keeper)}</div>`).join("")) : "";
   note("Waivers", "Second look: players our usage model (his role over his last four healthy games × team volume) rates above your weakest bench player while the full blend doesn't. In testing, the blend under-projects players back from an absence by about 1.3 points.");
   el.innerHTML = addsCard(w) + moves + spikesCard(w) + second + demoted + kd("Kicker", w.kicker, "K") + kd("Defense", w.defense, "DEF") + drops + league + sched;
 }
