@@ -460,13 +460,13 @@ class TestFallbackWiring(unittest.TestCase):
     def test_the_status_and_the_hooked_chance_reach_the_curve(self):
         hooked = {"healthy": 20.0, "mean": 20.0, "p_play": 0.2, "p_basis": "hurt", "value": 4.0, "base": 20.0}
         out, ret = self.priced(hooked, "Doubtful", curve=(0.2, 0.39, 0.62, 0.76))
-        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Doubtful", 0.2)
+        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Doubtful", 0.2, None)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (4.0, 0.2))        # our mean x the hooked chance
         self.assertIn("20% to play Week 12. 39% back by Week 13.", out["absence_rule"]["note"])
         # Not hooked (the matrix left his chance alone): no chance handed on, and the status wording.
         plain = {**hooked, "p_play": 0.0, "value": 0.0, "p_basis": None}
         out, ret = self.priced(plain)
-        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None)
+        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None, None)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
         self.assertIn("counts as Out in Week 12", out["absence_rule"]["note"])
 

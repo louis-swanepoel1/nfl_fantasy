@@ -626,7 +626,8 @@ def hurt_fallback(ret, ctx, pid: str, sp: dict, team: str | None, status: str | 
     if ret is None or c not in ("Out", "Doubtful"):
         return None
     fn = getattr(ret, "hurt_curve", None)
-    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next, c, week_chance) if fn else None
+    return fn(player_gsis(ctx, pid, sp), team, sp.get("position"), body, from_next, c, week_chance,
+              sp.get("injury_notes")) if fn else None
 
 
 def unhooked_week(ros: dict, status: str | None, wk: int) -> float | None:
