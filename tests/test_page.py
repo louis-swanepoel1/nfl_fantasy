@@ -1031,6 +1031,24 @@ class Page(unittest.TestCase):
         b["late_swap"], b["suggestions"] = [], {}
         return b, q, bn, ok
 
+    def test_with_without_line_only_in_the_opened_row(self):
+        """Owner, 3 Dec 2026 (Rodriguez, Tuten Questionable): a player whose key teammate is in doubt gets one line
+        in his opened row, "If Tuten sits 14.2 · plays 9.1 (Tuten 60% to play)", from players[].with_without;
+        nothing on the closed row, the row's number unchanged, and no line for a player without the field.
+        smoke.mjs checks every board's lines against the field."""
+        b, q, bn, ok = self.doubt_board()
+        P = {p["id"]: p for p in b["players"]}
+        P[ok["id"]]["with_without"] = [{"teammate_id": "x", "teammate": "Tuten", "chance": 0.6,
+                                        "if_sits": 14.2, "if_plays": 9.1, "row_assumes": "plays"}]
+        P[bn["id"]]["with_without"] = [{"teammate_id": "y", "teammate": "Smith", "chance": 0.5,
+                                        "if_sits": 8.0, "if_plays": 6.5, "row_assumes": "sits"}]
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
+        self.render(b, "with/without", {"noLeague": True,
+            "text": {f"{row(ok)} .ww": ["If Tuten sits 14.2 · plays 9.1 (Tuten 60% to play)"],
+                     f"{row(ok)} > summary": [f'{P[ok["id"]]["exp_pts"]:.1f}'],
+                     f"{row(bn)} .ww": ["If Smith sits 8.0 · plays 6.5 (Smith 50% to play; shown as if he sits)"]},
+            "count": {f"{row(ok)} > summary .ww": 0, f"{row(q)} .ww": 0, "#compare .ww": 2}})
+
     def test_a_player_in_doubt_shows_his_healthy_number(self):
         """Owner, 3 Dec 2026 ("Show healthy number with asterisk"): Strange at 50% to play showed "3.7*", a
         score he will almost never post, over a bar reading "Median 0.0". His row now shows 7.4*, his bar

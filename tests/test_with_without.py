@@ -48,7 +48,7 @@ def fake_run(calls):
     def run(force, only):
         calls.append((dict(force), set(only)))
         out = "Out" in force.values()
-        return {pid: {"healthy": (14.2 if out else 9.1) if pid == "11" else 10.0,
+        return {pid: {"healthy": (15.0 if out else 10.0) if pid == "11" else 10.0,
                       "value": (14.2 if out else 9.1) if pid == "11" else 10.0, "p_play": 1.0} for pid in only}
     return run
 
@@ -79,6 +79,10 @@ class Compute(unittest.TestCase):
         sp["10"]["injury_status"] = "Out"            # ruled out: not in doubt, the row already has it
         v["10"]["p_play"] = 0.0
         self.assertEqual(WW.compute(fake_run([]), team_data(SHARES), sp, v, IDS, 5), {})
+        sp["10"]["injury_status"] = "Questionable"   # listed, but inactive (chance 0) or cleared (1): nothing open
+        for p in (0.0, 1.0):
+            v["10"]["p_play"] = p
+            self.assertEqual(WW.compute(fake_run([]), team_data(SHARES), sp, v, IDS, 5), {})
 
     def test_hurt_pending_counts_and_row_assumes_sits(self):
         sp = copy.deepcopy(SP)
