@@ -1521,7 +1521,7 @@ function impLine(imp, bid, inWhy) {
   const weeks = (imp.start_weeks || []).length ? `starts W${imp.start_weeks.join(", W")}` : "";
   const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
     .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
-  const chips = (inWhy ? "" : chip(esc(lab), tone)) + (imp.need ? chip("Fills an empty slot", "warn") : "");
+  const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty slot", "warn") : "");   // the class is a mark, always
   return `${chips ? `<div class="chips">${chips}</div>` : ""}${parts.length ? `<div class="meta">${parts.join(" · ").replace(/^./, c => c.toUpperCase())}</div>` : ""}`;
 }
 // A free agent's keeper fact (waivers row.keeper, keepers.pickup): "Keeps rd 10 · +4.2", points over that round's pick.
