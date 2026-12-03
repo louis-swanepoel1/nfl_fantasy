@@ -21,6 +21,10 @@ distribution. Games are independent, so each game is its own small block.
     sim.simulate_matchup(mine, theirs, league, n=20000, seed=7)
 
 Fitted by scripts/sim_fit.py into data/sim_params.json (committed).
+
+The range on a player's card (published_range) keeps the simulator's median and takes its floor
+and ceiling side from data/range_params.json: the same fit on our own model's projection
+(scripts/research_ranges.py params; reports/research_ranges.md). The simulations don't read it.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ import status as AV
 
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS_PATH = ROOT / "data" / "sim_params.json"
+RANGE_PATH = ROOT / "data" / "range_params.json"   # the published range's own distributions
 
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 ORDER = {p: i for i, p in enumerate(POSITIONS)}
@@ -301,15 +306,21 @@ def _marginal(pos: str, params: dict) -> Marginal | None:
     return Marginal(m, params.get("spread", {}).get(pos, 1.0)) if m and m.get("buckets") else None
 
 
-def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict | None = None) -> dict:
-    """10th, 50th and 90th percentile and mean of his points this week,
-    including the chance he doesn't play (a zero)."""
+RANGE_TAUS = (0.10, 0.25, 0.50, 0.75, 0.90)
+
+
+def player_quantiles(pos: str, proj: float, p_play: float | None = 1.0, params: dict | None = None,
+                     taus=RANGE_TAUS, sits: dict | None = None) -> dict | None:
+    """Quantiles (at `taus`) and mean of his points this week from the simulator's own
+    distribution, including the chance he doesn't play (a zero). None without a distribution.
+    sits: other parameters to take the chance a healthy-looking player sits from (default params)."""
     params = _params(params)
     m = _marginal(pos, params)
     if m is None or proj is None:
-        return {"p10": None, "p50": None, "p90": None, "mean": None}
+        return None
     q = m.healthy(proj)
-    pp = play_prob(p_play, m.dnp(proj))
+    ms = (_marginal(pos, sits) if sits else None) or m
+    pp = play_prob(p_play, ms.dnp(proj))
     below0 = bisect.bisect_left(q, 0.0) / NQ
     upto0 = bisect.bisect_right(q, 0.0) / NQ
 
@@ -322,8 +333,56 @@ def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict
             return 0.0
         return _qinterp(q, (t - (1 - pp)) / pp)
 
-    return {"p10": round(mix(0.10), 2), "p50": round(mix(0.50), 2), "p90": round(mix(0.90), 2),
-            "mean": round(pp * sum(q) / NQ, 2), "p_play": round(pp, 3)}
+    return {"q": [mix(t) for t in taus], "mean": pp * sum(q) / NQ, "p_play": pp}
+
+
+def player_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict | None = None) -> dict:
+    """10th, 50th and 90th percentile and mean of his points this week,
+    including the chance he doesn't play (a zero)."""
+    r = player_quantiles(pos, proj, p_play, params, (0.10, 0.50, 0.90))
+    if r is None:
+        return {"p10": None, "p50": None, "p90": None, "mean": None}
+    p10, p50, p90 = r["q"]
+    return {"p10": round(p10, 2), "p50": round(p50, 2), "p90": round(p90, 2),
+            "mean": round(r["mean"], 2), "p_play": round(r["p_play"], 3)}
+
+
+def load_range_params(path: Path | None = None) -> dict:
+    """The distributions behind the published range (data/range_params.json): sim.fit on our own
+    model's walk-forward projections (scripts/research_ranges.py params). {} without the file."""
+    return load_params(path or RANGE_PATH)
+
+
+def _r1(x: float) -> float:
+    return round(round(x, 2), 1)
+
+
+def published_range(pos: str, proj: float, p_play: float | None = 1.0, params: dict | None = None,
+                    range_params: dict | None = None) -> dict | None:
+    """The range a player's card shows: 10th, 25th, 50th, 75th and 90th percentile of his points
+    this week, the chance he doesn't play included.
+
+    The median is the simulator's (params), as before. The floor and ceiling side come from
+    range_params: the same kind of distribution, fitted on the projection we publish (our own
+    model's), because results spread differently around it than around the decision matrix's
+    (reports/research_ranges.md). The chance that a healthy-looking player sits stays the
+    simulator's. Only the published range reads range_params; the matchup and
+    league simulations draw from params. Without range_params for the position, every quantile
+    is the simulator's. Always p10 <= p25 <= p50 <= p75 <= p90. None without a distribution."""
+    base = player_quantiles(pos, proj, p_play, _params(params))
+    if base is None:
+        return None
+    q = list(base["q"])
+    rp = load_range_params() if range_params is None else range_params
+    own = (player_quantiles(pos, proj, p_play, rp, sits=_params(params))
+           if (rp.get("marginals") or {}).get(pos) else None)
+    if own is not None:
+        q = [own["q"][0], own["q"][1], q[2], own["q"][3], own["q"][4]]
+        q[1] = min(q[1], q[2])
+        q[0] = min(q[0], q[1])
+        q[3] = max(q[3], q[2])
+        q[4] = max(q[4], q[3])
+    return {k: _r1(v) for k, v in zip(("p10", "p25", "p50", "p75", "p90"), q)}
 
 
 def _outcomes(p: dict, params: dict) -> list[tuple[float, float]] | None:
@@ -634,8 +693,10 @@ def board_player(p: dict, now=None) -> dict | None:
 def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_players: dict,
                   team_opp: dict | None = None, names: dict | None = None, fallback: dict | None = None,
                   params: dict | None = None, n: int = 20000, seed: int = 7,
-                  done_teams: set | None = None, kickoffs: dict | None = None, now=None) -> dict | None:
-    """Fill players[].range in `board` and return the "matchup" block.
+                  done_teams: set | None = None, kickoffs: dict | None = None, now=None,
+                  range_params: dict | None = None) -> dict | None:
+    """Fill players[].range in `board` (published_range; range_params default data/range_params.json)
+    and return the "matchup" block. The simulation itself reads only `params`.
 
     matchups: Sleeper /league/{id}/matchups/{week} (every roster's starters, matchup_id).
     values: decision-matrix values by Sleeper id ({"healthy", "p_play"}, as matrix.live returns).
@@ -654,8 +715,9 @@ def matchup_block(board: dict, matchups: list[dict], values: dict, sleeper_playe
         if (p.get("pregame") or {}).get("range"):
             p["range"] = p["pregame"]["range"]      # his game kicked off: the range published before it
         elif sp:
-            r = player_range(sp["pos"], sp["proj"], sp["p_play"], params)
-            p["range"] = {"p10": round(r["p10"], 1), "p50": round(r["p50"], 1), "p90": round(r["p90"], 1)}
+            r = published_range(sp["pos"], sp["proj"], sp["p_play"], params, range_params)
+            if r:
+                p["range"] = r
     full_schedule = bool(team_opp)
     team_opp = dict(team_opp or {})
     for p in board.get("players", []):

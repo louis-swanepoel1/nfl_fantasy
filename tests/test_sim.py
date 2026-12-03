@@ -253,7 +253,7 @@ class Board(unittest.TestCase):
         rng = {p["id"]: p.get("range") for p in b["players"]}
         self.assertIsNone(rng["9"])               # bye: no range
         self.assertEqual(rng["0"]["p10"] <= rng["0"]["p50"] <= rng["0"]["p90"], True)
-        self.assertEqual(set(rng["1"]), {"p10", "p50", "p90"})
+        self.assertEqual(set(rng["1"]), {"p10", "p25", "p50", "p75", "p90"})
 
     def test_unknown_opponent_lineup_gives_no_odds(self):
         matchups = [{"roster_id": 1, "matchup_id": 3, "starters": ["0"]},
