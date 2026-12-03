@@ -286,7 +286,7 @@ class PreRegistration(unittest.TestCase):
             self.reg.register("form", "ewp2", "add om_ewp2", primary=False)
 
     def test_a_result_for_an_unregistered_variant_raises(self):
-        with self.assertRaises(KeyError):
+        with self.assertRaisesRegex(KeyError, "not registered"):
             self.reg.record("form", "ewp2", {"z": 3.0})
         self.reg.register("form", "ewp2", "add om_ewp2")
         with self.assertRaises(KeyError):
