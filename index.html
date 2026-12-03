@@ -1180,8 +1180,9 @@ function renderWeek(b) {
   note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “with &lt;sub&gt;” small under his number: what his spot is worth, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: ▲ favoured by, ▼ underdog by, O/U the game's total, and each adjustment's effect on his number. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
 
-  // League-wide QB changes (board.qb_changes, scripts/qb_changes.py): games still to come,
-  // the ones that touch my players first.
+  // QB changes (board.qb_changes, scripts/qb_changes.py): only the teams that touch this board's
+  // roster (a player of mine on the team, or my DEF playing against it), games still to come,
+  // my players' teams first. No such team: no section at all.
   // A team whose game has kicked off since the build is played too (no stale advice).
   // A change (the expected starter isn't last game's) reads "old → new" with who is out and his
   // starts in the last six; a check (same starter, Sleeper lists another QB first) reads as its
@@ -1197,10 +1198,13 @@ function renderWeek(b) {
   };
   const qcs = (b.qb_changes || []).filter(c => c && !c.played && !playedP({ kickoff_utc: c.kickoff_utc }) && qbLine(c))
     .sort((x, y) => ((y.mine || []).length - (x.mine || []).length));
+  const qbDef = c => { const t = (c.my_def || {}).team || (c.my_def || {}).name; if (!t) return "";
+    const chg = (c.change ?? (c.kind !== "check news")) && c.old && c.new && qbKey(c.old) !== qbKey(c.new);
+    return `<div class="meta">Your defence: ${esc(t)} faces ${chg ? `${esc(c.my_def.faces || qbLast(c.new))} (new QB)` : esc(c.team)}</div>`; };
   const qbAlert = qcs.length ? `<section class="card" id="qb-changes"><div class="ch"><h2>QB changes</h2><span class="meta">${qcs.length} team${qcs.length > 1 ? "s" : ""}</span></div>
     <div class="qc-rows">${qcs.map(c => `<div class="item"><b>${esc(c.team)}</b>: ${qbLine(c)}
       ${(c.mine || []).length ? `<div class="meta">Your players: ${c.mine.map(m => esc(m.name)).join(", ")}</div>` : ""}
-      ${(c.free_agents || []).length ? `<div class="meta">On waivers: ${c.free_agents.map(f => esc(f.name)).join(", ")}</div>` : ""}</div>`).join("")}</div></section>` : "";
+      ${qbDef(c)}</div>`).join("")}</div></section>` : "";
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">

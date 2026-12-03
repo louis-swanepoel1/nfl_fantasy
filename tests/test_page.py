@@ -799,7 +799,7 @@ class Page(unittest.TestCase):
         now = datetime.now(timezone.utc)
         b["generated_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         b["qb_changes"] = [{"team": "AAA", "old": "Sam Star", "new": "Ben Backup Jr.", "change": True, "kind": "change",
-                            "note": "Star Out; 0 starts in last 6", "mine": [], "free_agents": [],
+                            "note": "Star Out; 0 starts in last 6", "mine": [{"name": "My Receiver"}],
                             "kickoff_utc": (now + timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")}]
         self.render(b, "qb rows", {"noLeague": True, "count": {"#week #qb-changes .item": 1}})
         out = self.run_smoke(b, "qb rows (full bleed)", {"noLeague": True}, page=lambda h: h.replace('<div class="qc-rows">', '<div class="list">'))
@@ -852,7 +852,9 @@ class Page(unittest.TestCase):
         """QB changes: a change reads "old → new" with who is out and his starts; a check (the same
         starter, Sleeper lists another QB first) reads as its own line; no line repeats a name around
         the arrow (owner, 1 Dec 2026). The rows are qb_changes.rows' own, plus the rows an older board
-        still holds (the same man as old and new)."""
+        still holds (the same man as old and new). Only the teams that touch the roster are there (owner,
+        3 Dec 2026): my receiver's (AAA, CCC) and the one my defence faces (EEE, "Your defence: FFF faces
+        ..."); no free agents are listed; and with no such team there is no QB-changes section at all."""
         import qb_changes as QC
         b = build_board(fixtures.inputs())
         now = datetime.now(timezone.utc)
@@ -868,25 +870,33 @@ class Page(unittest.TestCase):
                # The chart's QB1 is back and last game's starter is listed Out: he is named (review, 2 Dec 2026).
                "EEE": {"starter": "Eli Allen", "prev_starter": "Kyle Allen", "source": "depth chart", "starts_last6": 4,
                        "skipped": [], "listed": [{"name": "Kyle Allen", "status": "Out"}]}}
-        rows = QC.rows(qbc, [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"}],
-                       [{"player_id": "f", "name": "Free Agent", "pos": "TE", "team": "CCC", "ros": 5.0}],
+        roster = [{"id": "1", "name": "My Receiver", "pos": "WR", "team": "AAA"},
+                  {"id": "2", "name": "My Back", "pos": "RB", "team": "CCC"},
+                  {"id": "FFF", "name": "FFF Defense", "pos": "DEF", "team": "FFF"}]
+        rows = QC.rows(qbc, roster, opponents={"FFF": "EEE", "EEE": "FFF"},
                        sleeper_qb1={"AAA": "Sam Star", "BBB": "Hurt Starter", "CCC": "Rookie Arm", "DDD": "Dee Starter"},
                        kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"])
         self.assertEqual([(r["team"], r["kind"]) for r in rows],
                          [("AAA", "first start"), ("EEE", "back as starter"), ("CCC", "check news")])
         old = [{"team": "LAC", "old": "DJ Uiagalelei", "new": "DJ Uiagalelei", "kind": "check news", "sleeper_qb1": "Justin Herbert",
-                "played": False, "kickoff_utc": ko, "mine": [], "free_agents": [],
+                "played": False, "kickoff_utc": ko, "mine": [{"name": "Old Row"}],
                 "text": "LAC: Sleeper's depth chart has Justin Herbert first, we expect DJ Uiagalelei"},
                {"team": "SF", "old": "Mac Jones", "new": "Mac Jones", "kind": "first start", "sleeper_qb1": "Mac Jones",
-                "played": False, "kickoff_utc": ko, "mine": [], "free_agents": []}]
+                "played": False, "kickoff_utc": ko, "mine": [{"name": "Old Row"}]}]
+        # Nobody of mine on those teams and no defence against them: the board has no rows, the page no section.
+        self.assertEqual(QC.rows(qbc, [{"id": "9", "name": "Elsewhere", "pos": "WR", "team": "ZZZ"}], opponents={"FFF": "EEE"},
+                                 kickoffs={t: ko for t in qbc}, now_iso=b["generated_at"]), [])
+        b["qb_changes"] = []
+        self.render(b, "no qb changes", {"notext": {"#week": ["QB changes", "Your defence:"]}})
         b["qb_changes"] = rows + old
         self.render(b, "qb changes", {
             "count": {"#week #qb-changes .item": 4},
             "text": {"#week #qb-changes": ["AAA: Sam Star → Ben Backup Jr.", "Star Out; 0 starts in last 6", "Your players: My Receiver",
                                            "EEE: Kyle Allen → Eli Allen", "Kyle Allen Out; 4 starts in last 6",
-                                           "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "On waivers: Free Agent",
+                                           "CCC: Sleeper lists Arm first; we expect Qb (6 starts in last 6)", "Your players: My Back",
+                                           "Your defence: FFF faces Eli Allen (new QB)",
                                            "LAC: Sleeper lists Herbert first; we expect Uiagalelei", "4 teams"]},
-            "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →"]}})
+            "notext": {"#week #qb-changes": ["Uiagalelei →", "→ DJ", "Mac Jones", "SF", "BBB", "DDD", "Cee Qb →", "On waivers"]}})
 
     def test_auto_sub_slot_board(self):
         """The lineup rows judge close calls and the Starters total on a covered starter's slot worth
@@ -1267,10 +1277,9 @@ class Page(unittest.TestCase):
         # QB changes: a team whose game kicked off since the build drops out of the alert (29 Nov: Warren,
         # McConkey and Stribling still listed under QB changes after their games had started).
         b["qb_changes"] = [{"team": "LAC", "old": "Justin Herbert", "new": "DJ Uiagalelei", "played": False,
-                            "kickoff_utc": iso(now - timedelta(hours=1)), "mine": [{"name": since["name"]}],
-                            "free_agents": [{"name": "Tre' Harris"}]},
+                            "kickoff_utc": iso(now - timedelta(hours=1)), "mine": [{"name": since["name"]}]},
                            {"team": "SEA", "old": "Drew Lock", "new": "Sam Darnold", "played": False,
-                            "kickoff_utc": iso(now + timedelta(hours=3)), "mine": [], "free_agents": [{"name": "Rashid Shaheed"}]}]
+                            "kickoff_utc": iso(now + timedelta(hours=3)), "mine": [], "my_def": {"name": "Denver Broncos", "team": "DEN", "faces": "Darnold"}}]
         self.render(b, "played", {
             "count": {"#week #compare details.row.played": 2, "#sugg-week details.sg": 1, "#compare #grp-bench": 1,
                       "#week #qb-changes .item": 1},

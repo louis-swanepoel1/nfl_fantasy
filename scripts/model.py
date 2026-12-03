@@ -1553,8 +1553,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     elif inp.waiver:
         warnings.append("Waivers view unavailable: kicker/defense models failed")
 
-    # League-wide QB changes (scripts/qb_changes.py): any team whose expected starter this
-    # week isn't its last game's starter, with my players and free agents it touches.
+    # QB changes (scripts/qb_changes.py): a team whose expected starter this week isn't its last
+    # game's starter, when one of my players is on it or my DEF plays against it. Nothing else.
     qb_changes = []
     if qc:
         try:
@@ -1563,7 +1563,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             for c in (getattr(inp.matrix, "qb_live_changes", {}) or {}).get((inp.season, wk), []):
                 live_ch.setdefault(c.get("team"), []).append(c)
             kos = {t: iso(g["kickoff"]) for (t, w_), g in d.games.items() if w_ == wk and g.get("kickoff")}
-            qb_changes = QC.rows(qc, players, (wv or {}).get("_fa_pool") or [],
+            qb_changes = QC.rows(qc, players, opponents={t: g["opp"] for (t, w_), g in d.games.items() if w_ == wk},
                                  sleeper_qb1=QC.sleeper_qb1(inp.sleeper_players, nflverse_team) if inp.injury_source == "sleeper" else None,
                                  live_changes=live_ch, kickoffs=kos, now_iso=iso(inp.now or datetime.now(timezone.utc)))
         except Exception as e:  # noqa: BLE001

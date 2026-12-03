@@ -291,26 +291,27 @@ class QBChangeAlert(unittest.TestCase):
         mine = [{"id": "m1", "name": "My Receiver", "pos": "WR", "team": "AAA"},
                 {"id": "m2", "name": "My QB", "pos": "QB", "team": "AAA"},
                 {"id": "m3", "name": "Other", "pos": "WR", "team": "BBB"}]
-        fas = [{"player_id": "f1", "name": "AAA TE", "pos": "TE", "team": "AAA", "ros": 6.0},
-               {"player_id": "f2", "name": "CCC WR", "pos": "WR", "team": "CCC", "ros": 4.0}]
         live = {"AAA": [{"name": "Third Stringer", "sleeper": "IR", "report": None},
                         {"name": "Star Arm", "sleeper": "Out", "report": None}]}
-        rows = QC.rows(self.QBC, mine, fas, live_changes=live,
-                       kickoffs={"AAA": "2026-11-29T21:05:00Z", "CCC": "2026-11-27T20:00:00Z"},
-                       now_iso="2026-11-28T12:00:00Z")
+        rows = QC.league_rows(self.QBC, mine, live_changes=live,
+                              kickoffs={"AAA": "2026-11-29T21:05:00Z", "CCC": "2026-11-27T20:00:00Z"},
+                              now_iso="2026-11-28T12:00:00Z")
         self.assertEqual([r["team"] for r in rows], ["AAA", "CCC"])        # BBB unchanged; mine first
         a = rows[0]
         self.assertEqual((a["old"], a["new"], a["kind"]), ("Star Arm", "Back Up", "first start"))
         self.assertEqual(a["source"], "Star Arm Out on Sleeper (not on the report yet)")   # not the third stringer
         self.assertEqual([m["name"] for m in a["mine"]], ["My Receiver", "My QB"])
-        self.assertEqual([f["name"] for f in a["free_agents"]], ["AAA TE"])
+        self.assertNotIn("free_agents", a)                                 # not listed (owner, 3 Dec 2026)
+        # The board's list: only the team with my players (CCC touches nobody of mine).
+        board = QC.rows(self.QBC, mine, live_changes=live)
+        self.assertEqual([r["team"] for r in board], ["AAA"])
         self.assertTrue(rows[1]["played"])
         self.assertEqual(rows[1]["source"], "nflverse depth chart")
 
     def test_sleeper_depth_disagreement_says_check_news_but_not_for_a_suffix(self):
-        rows = QC.rows({"BBB": self.QBC["BBB"]}, [], [], sleeper_qb1={"BBB": "Rookie Arm"})
+        rows = QC.league_rows({"BBB": self.QBC["BBB"]}, [], sleeper_qb1={"BBB": "Rookie Arm"})
         self.assertEqual(rows[0]["kind"], "check news")
-        self.assertEqual(QC.rows({"BBB": self.QBC["BBB"]}, [], [], sleeper_qb1={"BBB": "Bee Qb Jr."}), [])
+        self.assertEqual(QC.league_rows({"BBB": self.QBC["BBB"]}, [], sleeper_qb1={"BBB": "Bee Qb Jr."}), [])
 
     def test_sleeper_qb1(self):
         sp = {"1": {"position": "QB", "team": "JAC", "depth_chart_order": 2, "full_name": "B"},

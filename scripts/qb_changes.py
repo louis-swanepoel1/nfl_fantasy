@@ -1,10 +1,16 @@
-"""League-wide QB-change alert (standard library only).
+"""QB-change alert (standard library only).
 
 Whenever a team's expected starting QB this week isn't the man who started its last game,
-the board says so: board.qb_changes, one row per team, with who's in and out, what the
-board based it on, and the players it touches on my roster and on waivers. A change moves
+league_rows has a row for it: who's in and out and what the board based it on. A change moves
 every receiver on that team at once (own_model's QB-specific volume and catch rate, the
 QB-downgrade layer, the "held, don't drop" rule), so it's worth a look before any lock or bid.
+
+**A board holds only the rows that touch its team** (owner, 3 Dec 2026: "QB changes should only
+show when it actually affects your team, or your defence who plays against them"): board.qb_changes
+is rows(), league_rows filtered by `touches`: one of the roster's QB/RB/WR/TE plays for the changed
+team ("mine"), or a DEF on the roster plays against it this week ("my_def"). Every team's board
+uses the same rule with its own roster. Free agents are not listed: a free agent with a new QB
+surfaces under Players to gamble on (spikes.py reads qb_context itself, not these rows).
 
 The expected starter is qb_context.QBContext.expected_starter: the nflverse depth chart
 dated before kickoff, skipping anyone ruled out (Out, Doubtful, IR, PUP, suspended) by the
@@ -25,7 +31,8 @@ the same player? Fix it"):
 No row carries the same man as "old" and "new". Two QBs on a team with one surname are named in
 full (suggestions.short_names, the one short-name helper).
 
-    qb_changes.rows(qbc, ...)      # pure: rows from qb_context.qb_context's team weeks
+    qb_changes.rows(qbc, my_players, opponents=...)   # pure: the rows that touch this roster
+    qb_changes.league_rows(qbc, my_players, ...)      # pure: every team's row, unfiltered
 """
 from __future__ import annotations
 
@@ -34,7 +41,6 @@ from suggestions import short_names
 
 SKILL = ("RB", "WR", "TE")
 MINE = ("QB",) + SKILL   # my QB losing or gaining the job is affected too
-MAX_FA = 4
 
 
 class SleeperQB1(dict):
@@ -67,15 +73,28 @@ def _starts(n: int) -> str:
     return f"{n} start{'' if n == 1 else 's'} in last 6"
 
 
-def rows(qbc: dict, my_players: list[dict], free_agents: list[dict], *, sleeper_qb1: dict | None = None,
-         live_changes: dict | None = None, kickoffs: dict | None = None, now_iso: str | None = None) -> list[dict]:
+def touches(row: dict) -> bool:
+    """The one rule for what a board shows: the row names one of the roster's players on the
+    changed team, or a DEF on the roster that plays against it this week."""
+    return bool(row.get("mine") or row.get("my_def"))
+
+
+def rows(qbc: dict, my_players: list[dict], **kw) -> list[dict]:
+    """board.qb_changes: league_rows' rows that touch this roster (`touches`). Same arguments."""
+    return [r for r in league_rows(qbc, my_players, **kw) if touches(r)]
+
+
+def league_rows(qbc: dict, my_players: list[dict], *, opponents: dict | None = None, sleeper_qb1: dict | None = None,
+                live_changes: dict | None = None, kickoffs: dict | None = None, now_iso: str | None = None) -> list[dict]:
     """One row per team whose expected starter changed, or whose Sleeper depth chart disagrees.
 
     qbc: {team: qb_context team_week} ("starter", "prev_starter", "source", "starts_last6",
          "quality_delta", "skipped": the QBs passed over as ruled out, [{"name", "status"}],
          "listed": the team's QBs with a listing this week, same shape);
-    my_players: board players ({"id", "name", "pos", "team"});
-    free_agents: [{"player_id", "name", "pos", "team", "ros"}] (waivers' pool);
+    my_players: board players ({"id", "name", "pos", "team"}), DEF included;
+    opponents: {team: this week's opponent} (the schedule's, as sim.matchup_block's team_opp):
+         a DEF of mine whose opponent is the row's team is its "my_def" ({"player_id", "name", "team",
+         "faces": the expected starter's short name});
     sleeper_qb1: {team: name} (sleeper_qb1(): with `.order`); live_changes: {team: [{"name", "sleeper", "report"}]}, the QB
     statuses Sleeper made more serious than the report (qb_context.apply_live);
     kickoffs: {team: ISO UTC kickoff}."""
@@ -154,16 +173,16 @@ def rows(qbc: dict, my_players: list[dict], free_agents: list[dict], *, sleeper_
         ko = (kickoffs or {}).get(team)
         mine = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"]}
                 for p in my_players if p.get("team") == team and p.get("pos") in MINE]
-        fas = sorted((f for f in free_agents or [] if f.get("team") == team and f.get("pos") in SKILL),
-                     key=lambda f: -(f.get("ros") or 0.0))[:MAX_FA]
+        my_def = next(({"player_id": p["id"], "name": p["name"], "team": p["team"], "faces": short(new)} for p in my_players
+                       if p.get("pos") == "DEF" and p.get("team") and (opponents or {}).get(p["team"]) == team), None)
         out.append({
             "team": team, "change": changed, "old": old if changed else None, "new": new, "kind": kind,
             "source": source, "why": why, "out": [{k: g[k] for k in ("name", "status", "basis")} for g in gone],
             "starts_last6": starts, "sleeper_qb1": sl, "sleeper_next": nxt,
             "quality_delta": q.get("quality_delta"), "kickoff_utc": ko, "played": bool(ko and now_iso and ko <= now_iso),
-            "mine": mine, "free_agents": [{k: f.get(k) for k in ("player_id", "name", "pos", "ros")} for f in fas],
+            "mine": mine, "my_def": my_def,
             "note": note, "text": text,
         })
-    # Changes before disagreements; my players' teams first.
-    out.sort(key=lambda r: (r["kind"] == "check news", r["played"], not r["mine"], r["team"]))
+    # Changes before disagreements; my players' teams first, then my defence's opponent.
+    out.sort(key=lambda r: (r["kind"] == "check news", r["played"], not r["mine"], not r["my_def"], r["team"]))
     return out
