@@ -25,11 +25,18 @@ Kept apart (never inside the paired statistic)
                was scored: a scorecard of its own.
 
 Promotion (CLAUDE.md "How a change is adopted", exactly)
-    Rolling origin 2021-26 on identical rows, either path:
+    Rolling origin 2021-26 on identical rows. The rule is protocol.verdict, the one implementation
+    (reached through own_model.adopt_verdict), first path that passes:
       2-SE path: pooled gain over 2 SE and >= 0.5% of the error, a win or tie in 4 of 6
-                 seasons, not worse on the current season (protocol.adopt);
+                 seasons, not worse on the current season;
+      small-win path: the same with no size floor (reports/research_small_wins.md);
       sound-and-not-harmful path: a change with a stated reason it models something real,
-                 pooled, current-season and targeted-rows z all >= -1 (own_model.adopt_verdict).
+                 pooled, current-season and targeted-rows z all >= -1.
+    Every verdict books the expected realised gain (measured x protocol.REALISED), and a
+    promotion's text says it. Pooled z 1.5 to 2 with the seasons conditions met is "watch", never
+    a promotion. A "remove a group" challenger re-checks an adopted change: it is promoted only
+    when it clears the rule AND the adopted change no longer holds (protocol.still_holds: its
+    pooled z, all seasons and this one, under 1); one bad season alone never removes.
     Seasons 2021 to last season come from the offline evidence run (`python scripts/challengers.py
     evidence`, numpy: own_model_eval's walk, written to EVIDENCE), the current season from this weekly loop (every
     graded week so far). The evidence file stores only the per-season comparisons and the
@@ -68,9 +75,9 @@ import protocol as P  # noqa: E402
 import stats as ST  # noqa: E402
 from sources import ROOT  # noqa: E402
 
-SE_THRESHOLD = P.SE_BAR        # 2-SE path (protocol.adopt): shown on the page
-MIN_GAIN_PCT = 100 * P.MIN_PCT  # ... and 0.5% of the error
-WATCH_SE = 1.0       # ahead by 1+ SE over the season so far: shown as "watch" (no weight)
+SE_THRESHOLD = P.SE_BAR        # pooled gain over this many SE (protocol.verdict): shown on the page
+MIN_GAIN_PCT = 100 * P.MIN_PCT  # the "2-SE" label's 0.5% of the error (no floor on the small-win path)
+AHEAD_SE = 1.0       # ahead by 1+ SE over the season so far: the "ahead" column (display, no weight)
 RECENT_WEEKS = 4     # "last 4 weeks" column (display only)
 GRADE_LEVEL = 3.0    # calibrate.Data.graded: someone projected 3+
 POSITIONS = OM.POSITIONS
@@ -648,12 +655,16 @@ def _seasons(d: dict) -> dict:
     return {int(k): v for k, v in (d or {}).items()}
 
 
-def verdict(ev: dict | None, current_season: dict | None, sound: str | None, season: int) -> dict:
+def verdict(ev: dict | None, current_season: dict | None, sound: str | None, season: int,
+            kind: str | None = None) -> dict:
     """CLAUDE.md's adoption rule on 2021 to last season (evidence) plus the current season (the
-    weekly loop's graded weeks; the evidence's own when the loop has none): own_model.adopt_verdict
-    (2-SE path, else the sound path when a reason is stated)."""
+    weekly loop's graded weeks; the evidence's own when the loop has none): own_model.adopt_verdict,
+    i.e. protocol.verdict (2-SE, small win, or the sound path when a reason is stated).
+    kind "drop" (a removal of an adopted group) is also a keep-or-remove re-check: "holds" is
+    protocol.still_holds on the adopted change (these comparisons reversed), and while it holds
+    the removal is not promoted."""
     if not ev:
-        return {"adopt": False, "path": None, "pooled": {}, "reasons":
+        return {"adopt": False, "path": None, "pooled": {}, "watch": False, "expected_realised": None, "reasons":
                 ["no 2021-26 evidence for the current own_model (run: python scripts/challengers.py evidence)"]}
     per = {y: d for y, d in _seasons(ev.get("seasons")).items() if y != season}
     cur = current_season if current_season and current_season.get("n") else _seasons(ev.get("seasons")).get(season)
@@ -662,37 +673,50 @@ def verdict(ev: dict | None, current_season: dict | None, sound: str | None, sea
     v = OM.adopt_verdict(per, subset=ev.get("subset"), sound=sound, current=season)
     reasons = []
     if not v["adopt"]:
-        reasons = [f"2-SE path: {r}" for r in v["two_se"]]
+        reasons = [f"small-win path: {r}" for r in v["small_win"]]
         reasons += ([f"sound path: {r}" for r in v["reasons"]] if sound else
                     ["sound path: closed (no stated reason that it models something real)"])
-    return {"adopt": v["adopt"], "path": v["path"], "pooled": v["pooled"], "wins_or_ties": v["wins_or_ties"],
-            "reasons": reasons}
+    out = {"adopt": v["adopt"], "path": v["path"], "pooled": v["pooled"], "wins_or_ties": v["wins_or_ties"],
+           "watch": v["watch"], "expected_realised": v["expected_realised"],
+           "realised_factor": v["realised_factor"], "reasons": reasons}
+    if kind == "drop":
+        was = P.reverse(per)                       # the adopted change against the model without it
+        out["holds"] = P.still_holds(was)
+        out["adopted_z"] = P.pooled({s: d for s, d in was.items() if d.get("n")})["z"]
+        if out["holds"] and v["adopt"]:
+            out.update(adopt=False, path=None)
+            out["reasons"] = [f"the adopted change still holds (pooled z {out['adopted_z']}, kept at {P.HOLD_Z:g}+)"]
+    return out
 
 
 def decide(stats_by_challenger: dict, control: bool | None, evidence: dict | None = None,
-           sound: dict | None = None, season: int = P.CURRENT) -> tuple[str | None, list[dict]]:
+           sound: dict | None = None, season: int = P.CURRENT, kinds: dict | None = None) -> tuple[str | None, list[dict]]:
     """(promoted challenger id or None, per-challenger verdicts). Pure: the rule.
     stats_by_challenger: {id: {"current": this season's compare()}}; evidence: {id: offline
-    evidence}; sound: {id: stated reason or None}; control: control_ok() for this position."""
+    evidence}; sound: {id: stated reason or None}; control: control_ok() for this position;
+    kinds: {id: the challenger's kind} ("drop" is re-checked by keep-or-remove, verdict())."""
     out = []
     for cid, st in stats_by_challenger.items():
         if cid == CONTROL:
             continue
-        v = verdict((evidence or {}).get(cid), st.get("current"), (sound or {}).get(cid), season)
+        v = verdict((evidence or {}).get(cid), st.get("current"), (sound or {}).get(cid), season,
+                    (kinds or {}).get(cid))
         reasons = list(v["reasons"])
         if control is False:
             reasons.insert(0, "the no-change control did not score exactly 0: the comparison is broken")
         out.append({"id": cid, "eligible": not reasons, "reasons": reasons, "path": v["path"] if not reasons else None,
-                    "pooled": v.get("pooled") or {}})
+                    "pooled": v.get("pooled") or {}, "pooled_watch": bool(v.get("watch")) and control is not False,
+                    "expected_realised": v.get("expected_realised"),
+                    **{k: v[k] for k in ("holds", "adopted_z") if k in v}})
     ok = [v for v in out if v["eligible"]]
     best = max(ok, key=lambda v: v["pooled"].get("z") or 0.0)["id"] if ok else None
     return best, out
 
 
-def watch(season_stats: dict) -> bool:
-    """Ahead of the champion by WATCH_SE+ standard errors over the season so far: shown on the
-    Wrap tab, no weight until it clears the adoption rule."""
-    return (season_stats.get("z") or 0) >= WATCH_SE and (season_stats.get("gain_pct") or 0) > 0
+def ahead(season_stats: dict) -> bool:
+    """Ahead of the champion by AHEAD_SE+ standard errors over the season so far: a display
+    column with no weight. The watch list is the rule's own (protocol.verdict "watch")."""
+    return (season_stats.get("z") or 0) >= AHEAD_SE and (season_stats.get("gain_pct") or 0) > 0
 
 
 def _bench(rows: list[dict]) -> dict:
@@ -718,7 +742,7 @@ def score(records: list[dict], reg: dict, through_week: int, evidence: dict | No
         rows = [r for r in records if r["pos"] == pos]
         weeks = sorted({r["week"] for r in rows})
         ctl = control_ok(rows)
-        stats, ev, snd = {}, {}, {}
+        stats, ev, snd, kinds = {}, {}, {}, {}
         for c in info["challengers"]:
             if c["id"] == CONTROL:
                 continue
@@ -728,7 +752,8 @@ def score(records: list[dict], reg: dict, through_week: int, evidence: dict | No
                                   "current": compare(rows, c["id"])}
             ev[c["id"]] = evidence_for(evidence, pos, c["id"], key)
             snd[c["id"]] = c.get("sound")
-        best, verdicts = decide(stats, ctl, ev, snd, season)
+            kinds[c["id"]] = c.get("kind")
+        best, verdicts = decide(stats, ctl, ev, snd, season, kinds)
         byid = {v["id"]: v for v in verdicts}
         n = len(rows)
         out[pos] = {"champion": info["champion"], "served": info.get("served"), "graded_weeks": len(weeks),
@@ -765,7 +790,8 @@ def append_log(result: dict, season: int, week: int, path: Path = LOG) -> int:
                     "path": (best or {}).get("path"), "season_stats": (top or {}).get("season"),
                     "last4_stats": (top or {}).get("last4"), "reasons": (top or {}).get("reasons", []),
                     "graded_weeks": r["graded_weeks"], "control_ok": r.get("control_ok"),
-                    "rule": "CLAUDE.md adoption: 2-SE or sound-and-not-harmful, rolling origin 2021-26"})
+                    "expected_realised": (best or {}).get("expected_realised"),
+                    "rule": "CLAUDE.md adoption: 2-SE, small win or sound-and-not-harmful, rolling origin 2021-26"})
         added += 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(log, indent=1))
@@ -784,7 +810,8 @@ def apply_promotions(result: dict, season: int, week: int, path: Path = PROMOTIO
             continue
         c = next(c for c in r["challengers"] if c["id"] == r["promote"])
         done.append({"season": season, "week": week, "pos": pos, "from": r["champion"], "to": c["id"],
-                     "change": c.get("change"), "path": c.get("path"), "model_key": model_key(),
+                     "change": c.get("change"), "path": c.get("path"),
+                     "expected_realised": c.get("expected_realised"), "model_key": model_key(),
                      "status": f"approved: in scripts/own_model.py, FEATURES['{pos}'] / settings: {c.get('change')}"})
     if done:
         path.write_text(json.dumps(hist + done, indent=1))
@@ -809,15 +836,20 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
             table.append({"pos": pos, "champion": r["champion"], "challenger": c["id"], "change": c.get("change"),
                           "kind": c["kind"], "gain_pct": s.get("gain_pct"), "se_pct": s.get("se_pct"),
                           "z": s.get("z"), "last4_gain_pct": l4.get("gain_pct"), "n": s.get("n"),
-                          "eligible": c["eligible"], "path": c.get("path"), "watch": watch(s),
+                          "eligible": c["eligible"], "path": c.get("path"),
+                          "watch": bool(c.get("pooled_watch")), "ahead": ahead(s),
+                          "expected_realised_pct": None if c.get("expected_realised") is None
+                          else round(100 * c["expected_realised"], 3),
+                          **{k: c[k] for k in ("holds", "adopted_z") if k in c},
                           "pooled_pct": None if (c.get("pooled") or {}).get("pct") is None else round(100 * c["pooled"]["pct"], 2),
                           "pooled_z": (c.get("pooled") or {}).get("z"), "reasons": c["reasons"]})
     table.sort(key=lambda x: (POSITIONS.index(x["pos"]), -(x["z"] if x["z"] is not None else -99)))
     choice = M.load_selection()[0]
     return {"season": season, "week": through_week, "model_key": model_key(),
-            "rule": {"se_threshold": SE_THRESHOLD, "watch_se": WATCH_SE, "min_gain_pct": MIN_GAIN_PCT,
-                     "recent_weeks": RECENT_WEEKS, "min_seasons": P.MIN_SEASONS, "sound_z": OM.SOUND_Z,
-                     "paths": "2-SE or sound-and-not-harmful, rolling origin 2021-26 on identical rows (CLAUDE.md)"},
+            "rule": {"se_threshold": SE_THRESHOLD, "watch_z": P.WATCH_Z, "hold_z": P.HOLD_Z, "ahead_se": AHEAD_SE,
+                     "min_gain_pct": MIN_GAIN_PCT, "realised": P.REALISED,
+                     "recent_weeks": RECENT_WEEKS, "min_seasons": P.MIN_SEASONS, "sound_z": P.SOUND_Z,
+                     "paths": "2-SE, small win or sound-and-not-harmful, rolling origin 2021-26 on identical rows (CLAUDE.md)"},
             "champions": {p: r["champion"] for p, r in result.items()},
             "served": {p: r.get("served") for p, r in result.items()},
             "graded_weeks": {p: r["graded_weeks"] for p, r in result.items()},
@@ -825,10 +857,11 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
             "control_ok": {p: r["control_ok"] for p, r in result.items()},
             "benchmark": {p: {"design": choice.get(p, "all"), **r["benchmark"]} for p, r in result.items()},
             "published": published_scorecard(records, ledger_dir, season),
-            "promotions": [{"pos": p, "from": r["champion"], "to": r["promote"],
-                            "change": next(c.get("change") for c in r["challengers"] if c["id"] == r["promote"]),
-                            "path": next(c.get("path") for c in r["challengers"] if c["id"] == r["promote"])}
-                           for p, r in result.items() if r["promote"]],
+            "promotions": [{"pos": p, "from": r["champion"], "to": r["promote"], "change": c.get("change"),
+                            "path": c.get("path"), "expected_realised": c.get("expected_realised"),
+                            "text": P.promotion_text(p, c.get("change") or r["promote"], c)}
+                           for p, r in result.items() if r["promote"]
+                           for c in r["challengers"] if c["id"] == r["promote"]],
             "applied": applied, "warnings": warnings, "table": table}
 
 

@@ -1032,16 +1032,20 @@ def wrap_challengers(b: dict) -> list[dict]:
     c = (b.get("wrap") or {}).get("challengers") or {}
     out = []
     for p in c.get("promotions") or []:
+        # the promotion's own line (challengers.run, protocol.promotion_text): the path and the
+        # expected realised gain, never the measured one alone
         out.append(item(f"Promote {p.get('to')} at {p.get('pos')}",
-                        f"It passed the adoption rule against {p.get('from')} over 2021-26 ({p.get('path') or '2-SE'} path)."
-                        " Apply with challengers.py --apply",
+                        p.get("text") or f"It passed the adoption rule against {p.get('from')} over 2021-26"
+                                         f" ({p.get('path') or '2-SE'} path).",
                         1, "promote"))
+    # On watch: the rule's own list (protocol.verdict "watch": pooled z 1.5 to 2 over 2021-26, seasons
+    # conditions met). Not adopted; re-run at season end.
     watch = [r for r in c.get("table") or [] if r.get("watch") and not r.get("eligible")]
     if watch:
-        r = max(watch, key=lambda r: num(r.get("gain_pct")) or 0)
+        r = max(watch, key=lambda r: num(r.get("pooled_z")) or 0)
         out.append(item(f"On watch: {r.get('challenger')} at {r.get('pos')}",
-                        f"{num(r.get('gain_pct')) or 0:+.2f}% ± {num(r.get('se_pct')) or 0:.2f}% so far (z {num(r.get('z')) or 0:.1f});"
-                        f" promotion needs 2 SE and 0.5%", 3, "watch"))
+                        f"{num(r.get('pooled_pct')) or 0:+.2f}% over 2021-26 (z {num(r.get('pooled_z')) or 0:.2f});"
+                        f" promotion needs over 2 SE. Re-run at season end", 3, "watch"))
     warn = ((b.get("wrap") or {}).get("scorecard") or {}).get("warnings") or []
     if warn and not out:
         x = warn[0]

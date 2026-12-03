@@ -1,5 +1,5 @@
 {
- "model_key": "b6cd8b426628",
+ "model_key": "31730dd5a9fe",
  "generated_at": "2026-12-02T20:32:22Z",
  "seasons": [
   2021,
@@ -3897,5 +3897,11 @@
   "TE": 3.7455,
   "K": 3.7072,
   "DEF": 4.9051
+ },
+ "rekeyed": {
+  "from": "b6cd8b426628",
+  "to": "31730dd5a9fe",
+  "on": "2026-12-03",
+  "why": "scripts/own_model.py changed only in adopt_verdict (now a call to protocol.verdict); no input, fit or prediction changed, so the 2 Dec comparisons stand. Not re-run."
  }
 }

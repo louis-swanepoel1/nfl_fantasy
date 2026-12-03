@@ -160,10 +160,12 @@ class Page(unittest.TestCase):
             {"k": "TDs", "exp": 0.4, "act": 0, "fmt": "n1", "gap": None},
             {"k": "Points", "exp": 12.0, "act": 19.2, "fmt": "n1", "gap": "up"}]
         inp.wrap["challengers"] = {
-            "season": 2026, "week": 10, "rule": {"se_threshold": 2.0, "watch_se": 1.0, "min_gain_pct": 0.5,
+            "season": 2026, "week": 10, "rule": {"se_threshold": 2.0, "watch_z": 1.5, "hold_z": 1.0, "min_gain_pct": 0.5,
+                                                 "realised": {"2-SE": 0.69, "small win": 0.15, "sound": 0.16}, "min_seasons": 4,
                                                  "min_weeks": 4, "recent_weeks": 4},
             "champions": {"QB": "raw_sleeper", "RB": "sleeper", "WR": "all", "TE": "raw_sleeper", "K": "raw_model", "DEF": "own"},
-            "promotions": [{"pos": "TE", "from": "raw_sleeper", "to": "own_split"}],
+            "promotions": [{"pos": "TE", "from": "raw_sleeper", "to": "own_split", "path": "small win",
+                            "text": "TE: add split (small win path): expect +0.05% of the error a season (measured +0.33%)."}],
             "table": [{"pos": "TE", "challenger": "own_split", "gain_pct": 3.7, "se_pct": 1.2, "z": 3.1, "last4_gain_pct": 2.0,
                        "eligible": True, "watch": True},
                       {"pos": "WR", "challenger": "all+form_against_a_very_long_matchup_name", "gain_pct": 0.4, "se_pct": 0.3,

@@ -441,6 +441,19 @@ class Wrap(unittest.TestCase):
         self.assertIn("Lost 91.5–124.4 vs Tee'z Nuts", out[0]["why"])
         self.assertIn("his role shrank", out[1]["why"])
         self.assertEqual(out[2]["text"], "On watch: own_split at TE")
+        self.assertIn("over 2021-26", out[2]["why"])       # the rule's watch list (pooled), not this season's lead
+        b = board()
+        for r in b["wrap"]["challengers"]["table"]:
+            r["watch"] = False                              # ahead this season is not "on watch"
+        self.assertFalse([x for x in SG.suggestions(b)["wrap"] if x["kind"] == "watch"])
+
+    def test_promotion_says_the_expected_realised_gain(self):
+        b = board()
+        text = "TE: add split (small win path): expect +0.05% of the error a season (measured +0.33%)."
+        b["wrap"]["challengers"]["promotions"] = [{"pos": "TE", "from": "split", "to": "own_split", "text": text}]
+        out = SG.suggestions(b)["wrap"]
+        self.assertEqual(out[0]["why"], text)
+        self.assertLessEqual(len(out[0]["why"]), 140)
 
     def test_promotion_comes_first(self):
         b = board()

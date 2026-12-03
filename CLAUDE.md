@@ -174,6 +174,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - **Book it honestly:** a small win realises about a fifth of its measured size (+0.05% a season against +0.33% measured; 43% end at zero or worse). Reports state the expected realised gain, not the measured one.
   - **Keep or remove:** a change stays while its pooled z with the new data is 1 or more; one bad season does not remove it (that rule removed good changes on noise).
   - **z 1.5–2 is a watch list:** not adopted, re-run at season end.
+  - **In code:** one implementation, `protocol.verdict` (`own_model.adopt_verdict` and the challengers loop call it; `protocol.adopt` reports the strict 2-SE result). Verdicts carry `path` ("2-SE", "small win", "sound"), `watch` and `expected_realised` (measured × `protocol.REALISED`: 0.69 strict, 0.15 small win); `protocol.still_holds` is the keep-or-remove check. A removal challenger is promoted only when it clears the rule and the change it removes no longer holds.
   - **One variant per idea, named before the run;** every variant run is reported. Picking the best of several versions is where most false wins come from.
 - **Every evaluation also reports** (`scripts/own_views.py`):
   - **event subsets:** QB change, a teammate out, returners, a new team;
