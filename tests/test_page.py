@@ -248,8 +248,8 @@ class Page(unittest.TestCase):
         self.render(b, "matchup + league", {
             "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
-                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "Can spare all but rd 6", "two 9ths",
-                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 (+6) · for your 12th (you +2.1, them +4.6)"]},
+                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
+                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6"]},
             "notext": {"#league": ["must-win"]},
             "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12,
                       "#league table.path tr": 8,

@@ -1911,10 +1911,10 @@ function keepersCard(K) {
     if (!t.held) return "";
     const used = (t.needs || []).filter(n => (t.held[n.round] || 0) <= (n.players || []).length).map(n => n.round);
     const twos = Object.keys(t.held).map(Number).filter(r => t.held[r] > 1 && (t.spare || []).includes(r));
-    // The best line already names the rounds it uses: "Spares the rest" unless a held round differs.
+    // The best line already names the rounds it uses: nothing more unless a round differs or is doubled.
     const bestRds = new Set((t.best || []).map(b => Number(b.round ?? b.cost_round)));
     const same = used.length && used.length === bestRds.size && used.every(r => bestRds.has(Number(r)));
-    return (same ? "Spares the rest" : used.length ? `Spares all but rd ${used.join(", ")}` : "Spares any round") + (twos.length ? ` · two ${twos.map(ord).join(", ")}s` : "");
+    return [same ? "" : used.length ? `Spares all but rd ${used.join(", ")}` : "Spares any round", twos.length ? `two ${twos.map(ord).join(", ")}s` : ""].filter(Boolean).join(" · ");
   };
   const counted = (K.league || []).some(t => isNum(t.count));
   const league = (K.league || []).map(t => `<tr class="kt"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
