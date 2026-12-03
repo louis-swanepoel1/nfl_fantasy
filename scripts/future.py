@@ -291,4 +291,4 @@ def future_block(board: dict) -> dict | None:
             "note": (f"Projected before Week {now}'s games are all in; these update once they are. "
                      "Projections are each player's rest-of-season weekly value, with each week's opponent and game "
                      "(QBs too: model.qb_ros), priced for an absence (the chance he is back by that week, "
-                     "shown beside a player in doubt, whose row gives his number if he plays), 0 on a bye or a long absence.")}
+                     "shown beside a player in doubt, whose row shows his healthy number), 0 on a bye or a long absence.")}
