@@ -580,6 +580,11 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Next (awaiting the owner's go):** full check of the direct median fit at TE, then RB and WR (keep today's fit for `mean_pts`; ranges refit; fit cached daily, ~30 passes); then a guarded blend. Watch items, pre-named: WR player effect shrunk at k = 30 (+0.28%, z 3.0), trees at TE as one row (+0.38%).
 - **Owner, 3 Dec, on Caleb Douglas:** "caleb douglas bid upped to 11? Getting him feels huge". The board says bench, worth $0, keeper value −9.1 at a round-10 cost; it counts no upside from a QB change next season (see §4, keeper upside when a team's QB may change).
 
+### Full check the median fit; compare every other model type (owner, 3 Dec 2026)
+- **His words:** "Yes, full check the median fit. What are trees at TE? Check and compare other data science models too. I mentioned actuarial science because they use a lot of data, but it doesn't help we use a model that is not ideal for what we want, because then improving becomes all the more difficult. Any other models which could improve our predictions should be researched."
+- **Today:** the first round probed 8 families (19 variants) as swaps for the final model only.
+- **Queued, in order:** (1) full check of the direct median fit, TE then RB and WR, rows rebuilt, every view, ranges and `mean_pts` kept; (2) a second, wider round: full-strength boosted trees and random forests on all inputs (not only on our misses), neural nets, nearest-neighbour/similar-player models, Gaussian processes, mixed-effects and Bayesian hierarchical models, state-space role tracking, per-part swaps (volume, efficiency, TDs) and not only the final model, sequence models on game logs, ensembles. Each named before it runs, same rolling-origin test, with the cost to the stdlib runtime and the factor table stated.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
