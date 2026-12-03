@@ -54,7 +54,6 @@ PARAMS_PATH = ROOT / "data" / "returns_params.json"
 
 HORIZON = 8              # team games ahead the return curve covers (j = 0..HORIZON)
 SHRINK = 80.0            # pseudo-rows pulling a cell toward its parent (chosen on 2025)
-LIVE_IR = {"IR", "PUP", "NFI", "Sus", "Suspended", "COV", "DNR", "NA"}
 NOT_INJURY = ("not injury related", "coach", "personal", "resting", "rest")
 # Pre-injury role that makes a player the "first choice", and the jump in a
 # fill-in's share that counts as an inflated role. Opportunity = carry share
@@ -258,7 +257,7 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     if live_body and not is_injury(live_body):
         live_status = None  # e.g. Sleeper "Out (Coach's Decision)": not an injury
     evidence = (any(lst and is_injury(lst[1]) for _, lst in listings) or bool(last.get("left_injured"))
-                or live_status in LIVE_IR | {"Out", "Doubtful", "Questionable"})
+                or not AV.is_healthy(live_status))
     if not evidence:
         return None
     served = 0
@@ -268,7 +267,7 @@ def absence(games: list[dict], rep: Reports, gsis: str | None, name: str, team: 
     status = "IR" if latest is None else (latest[0] or "None")
     if status not in ("Out", "Doubtful", "Questionable", "IR"):
         status = "None"
-    confirmed = live_status in LIVE_IR
+    confirmed = AV.is_long_term(live_status)
     if confirmed:
         status = "IR"
     elif live_status in ("Out", "Doubtful", "Questionable") and status != "IR":
@@ -321,7 +320,7 @@ def ruled_out_state(last: dict, rep: Reports, gsis: str | None, name: str, team:
     # keeps his status's curve (Out|0 by position and body part).
     lt = AV.ruled_long_term(*((live_status, live_body, (live or {}).get("notes")) if live_status else ()),
                             *((now[0], now[1]) if now else ()))
-    confirmed = live_status in LIVE_IR or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
+    confirmed = AV.is_long_term(live_status) or (lt == AV.LONG_TERM and (live_status in RULED_OUT or listed in RULED_OUT))
     prev = rep.get(gsis, name, team, last["week"], before)   # hurt in a game he had been listed for
     body = (now[1] if now else None) or (live_body if live_status else None) or (
         prev[1] if prev and is_injury(prev[1]) else None)
