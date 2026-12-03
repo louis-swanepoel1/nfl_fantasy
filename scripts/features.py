@@ -339,16 +339,31 @@ def _forecast(stadium_id: str, kickoff: datetime) -> dict | None:
         return None
     lat, lon = STADIUMS[stadium_id]
     day = kickoff.strftime("%Y-%m-%d")
-    url = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=wind_speed_10m,"
-           f"precipitation,temperature_2m&wind_speed_unit=mph&timezone=UTC&start_date={day}&end_date={day}")
     try:
-        body, _ = _get(url, tries=2)
+        body, _ = _get(forecast_url(lat, lon, day), tries=2)
     except Exception:  # noqa: BLE001
         return None
+    return parse_forecast(body, kickoff)
+
+
+def forecast_url(lat, lon, day: str) -> str:
+    """Open-Meteo's hourly forecast for one day: wind speed (mph) and the direction it blows from
+    (degrees, 0 = north), rain and temperature."""
+    return (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=wind_speed_10m,"
+            f"wind_direction_10m,precipitation,temperature_2m&wind_speed_unit=mph&timezone=UTC"
+            f"&start_date={day}&end_date={day}")
+
+
+def parse_forecast(body, kickoff: datetime) -> dict:
+    """The kickoff hour of an Open-Meteo response. wind_dir_deg: where the wind comes from (the
+    meteorological convention), None when the response has no direction; display only, never an input."""
     h = json.loads(body)["hourly"]
     i = min(kickoff.hour, len(h["time"]) - 1)
+    dirs = h.get("wind_direction_10m") or []
+    deg = num(dirs[i], None) if i < len(dirs) else None
     return {"wind": h["wind_speed_10m"][i], "rain_mm": h["precipitation"][i],
-            "temp_f": h["temperature_2m"][i] * 9 / 5 + 32}
+            "temp_f": h["temperature_2m"][i] * 9 / 5 + 32,
+            "wind_dir_deg": None if deg is None else round(deg) % 360}
 
 
 def game_weather(game: dict, live: bool) -> dict:

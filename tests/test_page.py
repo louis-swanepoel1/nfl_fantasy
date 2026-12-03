@@ -356,6 +356,22 @@ class Page(unittest.TestCase):
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
 
+    def test_a_waiver_row_shows_its_keeper_mark(self):
+        """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
+        closed row carries the chip only when that is above 0."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        tg = b["waivers"]["targets"]
+        self.assertGreaterEqual(len(tg), 2)
+        tg[0]["keeper"] = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10"}
+        tg[1]["keeper"] = {"round": 7, "value": -3.1, "keepable": True, "needs_pick": None, "why": "not drafted: round 7"}
+        for t in tg[2:]:
+            t.pop("keeper", None)
+        self.render(b, "keeper-mark", {
+            "text": {"#adds details.row > summary .chip": ["Keeps rd 10 · +4.2"],
+                     "#adds details.row .rowbody": ["Keeps rd 10 · +4.2 pts over that pick", "Keeps rd 7 · ", "3.1 pts over that pick next season"]},
+            "notext": {"#adds details.row > summary": ["Keeps rd 7"]}})
+
     def test_trades_board(self):
         """The Trades tab without the trade tools: the chart search leads ("Find a trade player"), up to 3
         suggested trades, a watch list (config trade_targets; top 3 offers each), the chart and past trades."""
@@ -467,7 +483,7 @@ class Page(unittest.TestCase):
         self.assertTrue(a)
         # The words are for seasoned managers (owner, 1 Dec 2026): the action and the numbers, as the
         # board wrote them; nothing about how Sleeper works. smoke.mjs holds every item to the cap.
-        self.assertRegex(a[0]["text"], r"^(Auto-sub: |Move \w+ to \w+)")
+        self.assertRegex(a[0]["text"], r"^(Auto-sub \w|Move \w+ to \w+)")
         # The line of kickoffs gives his sub's too (the deadline in the words is the earlier of the two).
         self.render(b, "auto-subs", {"text": {"#late-swap": ["Auto-subs", a[0]["sub"]["name"], "1 of 2 used", a[0]["text"], " · sub "]},
                                      "count": {"#late-swap .item .say": len(b["late_swap"])},
@@ -660,11 +676,11 @@ class Page(unittest.TestCase):
                   team_state={"playoff_prob": 0.23, "eliminated": False, "clinched": False})
         wr.update(game, home=True, spread=-3.0, exp_pts=8.7, healthy_pts=12.1, p_play=0.723, slot_value=None,
                   injury={"status": "Questionable", "body_part": "Back", "practice": None},
-                  flags=[{"code": "p_play", "level": "medium", "text": "72% to play (status and practice, 2020+ reports): 12.1 if active"},
+                  flags=[{"code": "p_play", "level": "medium", "text": "72% to play (status and practice, 2020+ reports): 12.1 healthy"},
                          {"code": "injury", "level": "medium", "text": "Questionable (Back). Ranked on his healthy role"}],
                   adjustments=[{"label": "Game script", "pct": 7.6, "points": 1.2, "detail": "shootout, total 47.5, underdog by 3"},
                                {"label": "Matchup", "pct": 3.0, "points": 0.4, "detail": "opponent allows 1.52x average to the position"},
-                               {"label": "Weather", "pct": -0.9, "points": -0.1, "detail": "wind 8 mph"}],
+                               {"label": "Weather", "pct": -0.9, "points": -0.1, "detail": "wind 8 mph", "wind_dir_deg": 225}],
                   qb={"starter": "J.Daniels", "new_qb": False, "quality": 0.84, "good_pct": 52, "pts_effect": 0.4})
         b["late_swap"], b["suggestions"] = [], {}
         self.qb_row, self.wr_row = (f'#compare details.row[data-pid="{p["id"]}"]' for p in (qb, wr))
@@ -681,9 +697,11 @@ class Page(unittest.TestCase):
                      f"{q} .rowbody": ["Playoff odds 23%"],
                      f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["8.7*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["▼3", "O/U 47.5"],
-                     f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
+                     f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
                      "#about": ["* on a number = in doubt", "▲ favoured by, ▼ underdog by"]},
-            "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1},
+            "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1,
+                      # from the south-west (225°): the arrow points where it blows, north-east (45°)
+                      f'{w} .rowbody [aria-label="wind 8 mph from the south-west"] .windarrow[style*="rotate(45deg)"]': 1},
             "notext": {f"{q} .rowbody": ["QB:", "quality", "0.84×", "Ours", "own model", "to play", "SAST", "Spread", "NFL"],
                        f"{q} > summary": ["*"],
                        f"{w} .rowbody": ["if active", "if he", "total 47.5", "underdog by", "opponent allows", "wind", "quality", "Ours", "SAST", "Ranked on his healthy role"],
@@ -927,7 +945,7 @@ class Page(unittest.TestCase):
         b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
                            "slot": starter_slot, "auto_subs_used": 1, "auto_subs_allowed": 2, "in_suggested_lineup": True,
                            "sub": {"player_id": sub["id"], "name": sub["name"], "kickoff_utc": sub.get("kickoff_utc")},
-                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; slot worth 9.9 (5.1 alone)."}]
+                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; slot 9.9."}]
         b["suggestions"] = {}
         return b, q, sub
 

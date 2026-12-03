@@ -33,7 +33,7 @@ import delivery as DL
 import lineup as LU
 import status as AV
 from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a suggestion's text and its why
-from model import _Named, _say, _sentences, _tidy, say_cap, say_fit, to_play
+from model import _Named, _odds, _say, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
 TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
@@ -390,11 +390,11 @@ def week_lineup(b: dict) -> list[dict]:
 def _swap_why(s: dict, bk: dict, q: dict, nm) -> str:
     """A manual late swap's why when its entry carries no card text (a board from an older build):
     the card's shape from the two rows, "If Smith sits, swap in Etienne at FLEX. Smith 72% to play,
-    14.0 if active." The numbers are left out when his row has none."""
+    14.0 healthy." (model._odds: one wording). The numbers are left out when his row has none."""
     who, pp, val = nm(s.get("name")), num(q.get("p_play")), num(q.get("healthy_pts")) or num(q.get("exp_pts"))
-    bits = ([to_play(pp)] if pp is not None and 0.005 <= pp < 0.995 else []) + ([f"{val:.1f} if active"] if val else [])
+    has = val or (pp is not None and 0.005 <= pp < 0.995)
     return _say(f"If {who} sits, swap in {nm(bk['name'])} at {bk.get('slot') or 'his slot'}",
-                _Named(f"{who} {', '.join(bits)}") if bits else None)
+                _odds({"name": s.get("name"), "p_play": pp, "healthy_pts": val}, nm) if has else None)
 
 
 def week_late_swap(b: dict) -> list[dict]:
@@ -416,8 +416,14 @@ def week_late_swap(b: dict) -> list[dict]:
         if s.get("kind") == "auto_sub" and sub.get("name"):
             # Sleeper's AutoSubs (scripts/model._auto_subs). The action, then the card's own two
             # sentences: seasoned managers, no explaining how it works (owner, 1 Dec 2026).
-            out.append(item(f"Auto-sub {nm(sub['name'])} for {nm(s.get('name'))}",
-                            s.get("text") or "", 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
+            # One fact, one place (owner, 2 Dec 2026): when the card's first sentence is the plain
+            # decision ("Auto-sub Etienne (7.8) for Smith by Sun 20:00") it is the title, and the why
+            # is only its numbers; a card that opens with a slot move keeps the short title.
+            title, why = f"Auto-sub {nm(sub['name'])} for {nm(s.get('name'))}", s.get("text") or ""
+            parts = _sentences(why)
+            if len(parts) == 2 and parts[0].startswith("Auto-sub ") and len(parts[0].split()) <= MAX_WORDS:
+                title, why = parts
+            out.append(item(title, why, 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):
         # he is not called Questionable, and the why gives the listing as written.
@@ -504,8 +510,8 @@ def week_risks(b: dict) -> list[dict]:
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
         elif pp is not None and pp < 0.85:
             out.append(item(f"Check news on {short(p['name'])} before his lock",
-                            f"{to_play(pp)}{f' ({st})' if st else ''}; "
-                            f"healthy he projects {num(p.get('healthy_pts')) or 0:.1f}", 2, "risk", [p["id"]]))
+                            f"{to_play(pp)}{f' ({st})' if st else ''}; " +
+                            healthy_words(num(p.get('healthy_pts')) or 0), 2, "risk", [p["id"]]))
     return out[:1]
 
 

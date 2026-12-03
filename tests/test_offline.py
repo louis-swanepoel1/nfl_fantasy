@@ -1363,7 +1363,7 @@ class LateSwapCoverage(unittest.TestCase):
             self.assertNotIn("no later bench cover", s["text"])
             val = {"Q1": 13.0, "Q2": 11.0, "Q3": 12.0}[s["name"]]
             self.assertEqual(s["text"], f"Start or sit {s['name']} by {model._when(self.THU)}: no late swap left. "
-                                        f"{s['name']} {val:.1f} if active; bWR covers {holder}.")
+                                        f"{s['name']} {val:.1f} healthy; bWR covers {holder}.")
         self.assert_no_shared_backup(swaps)
         LateSwapPlanning.assert_matches_final(self, swaps, final)
 
@@ -1396,7 +1396,7 @@ class LateSwapCoverage(unittest.TestCase):
         import suggestions as SG
         entry = {"player_id": "Q1", "name": "Dee Smith", "in_suggested_lineup": True, "kickoff_utc": None,
                  "backup": None, "later_starter": {"player_id": "M", "name": "Gee Pickens", "cost_pts": 4.8},
-                 "text": "Start or sit Smith by Sun 20:00: no late swap left. Smith 72% to play, 12.1 if active; "
+                 "text": "Start or sit Smith by Sun 20:00: no late swap left. Smith 72% to play, 12.1 healthy; "
                          "holding Pickens out costs 4.8."}      # the card's words (model._late_swaps), within the cap
         out = SG.week_late_swap({"players": [], "late_swap": [entry]})
         self.assertEqual(len(out), 1)
@@ -1418,7 +1418,7 @@ class LateSwapCoverage(unittest.TestCase):
         self.assertFalse(sw["in_suggested_lineup"])
         self.assertIsNone(sw["backup"])
         self.assertEqual(sw["later_starter"]["player_id"], "M")
-        self.assertEqual(sw["text"], "Close call: QT 8.5 if active vs 9.0 for your weakest starter. "
+        self.assertEqual(sw["text"], "Close call: QT 8.5 healthy vs 9.0 for your weakest starter. "
                                      f"No later bench cover if you start him; holding M out costs {sw['later_starter']['cost_pts']:.1f}.")
         self.assertNotIn("Start or sit", sw["text"])                   # no slot of his to lock
         self.assertNotIn("swap in", sw["text"])
@@ -1456,7 +1456,7 @@ class LateSwapCoverage(unittest.TestCase):
         self.assertEqual(sw["backup"]["player_id"], "M")
         self.assertNotIn("M", [pid for _, pid in final])               # held on the bench
         self.assertIn("bEarly", [pid for _, pid in final])
-        self.assertEqual(sw["text"], "Start Q1 at WR. If he sits, swap in M (10.0, Mon 20:00); benching M costs 0.5; Q1 13.0 if active.")
+        self.assertEqual(sw["text"], "Start Q1 at WR. If he sits, swap in M (10.0, Mon 20:00); benching M costs 0.5; Q1 13.0 healthy.")
         LateSwapPlanning.assert_matches_final(self, swaps, final)
 
     def test_no_backup_deadline_is_the_next_lock(self):
@@ -1470,7 +1470,7 @@ class LateSwapCoverage(unittest.TestCase):
         _, swaps, _ = self.plan(players, starters, thu)
         sw = next(s for s in swaps if s["player_id"] == "Q")
         self.assertIsNone(sw["backup"])
-        self.assertEqual(sw["text"], "Start or sit Q by Sun 20:00: no later bench cover. Q 12.0 if active.")   # SAST
+        self.assertEqual(sw["text"], "Start or sit Q by Sun 20:00: no later bench cover. Q 12.0 healthy.")   # SAST
         self.assertNotIn("Thu", sw["text"])
 
 
