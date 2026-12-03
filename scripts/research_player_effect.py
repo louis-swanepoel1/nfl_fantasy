@@ -1,7 +1,8 @@
 """A point-in-time player effect on today's champion: full check (offline; numpy).
 Writes reports/research_player_effect.json (the report is reports/research_player_effect.md).
 
-    python scripts/research_player_effect.py
+    python scripts/research_player_effect.py          # the full check
+    python scripts/research_player_effect.py pack     # the runtime's residual history (own_model.PE_PACK)
 
 Research only: nothing here is read at runtime. Background: reports/research_model_structure.md (eb30)
 and reports/research_model_types.md (mix_int, mix_slope) found a heavily shrunk per-player effect at WR
@@ -59,7 +60,6 @@ import model as M  # noqa: E402
 import own_model as OM  # noqa: E402
 import own_model_eval as E  # noqa: E402
 import own_views as V  # noqa: E402
-import protocol as P  # noqa: E402
 import research_full_checks as FC  # noqa: E402
 from sources import CACHE, ROOT  # noqa: E402
 
@@ -280,5 +280,53 @@ def main():
     log(f"wrote {OUT} ({time.time() - t0:.0f}s)")
 
 
+def pack():
+    """Write own_model.PE_PACK: the champion's walk-forward residuals (before the effect) of this season
+    and last, by position and gsis, for own_model.Residuals. Then check the runtime's effect against
+    this script's on every current-season row. Run after each week's results and after any model change."""
+    t0 = time.time()
+    rows = FC.rebuilt_rows(True)
+    E.augmented_rows = lambda log=print: rows
+    import own_model_exp2 as X2
+    lab = X2.Lab(lambda *x: None)
+    D, base = lab.D, lab.R.base
+    gsis = [r.get("gsis") or lab.ids.get(r.get("sleeper_id") or "") or None for r in D.rows]
+    resid = {p: defaultdict(list) for p in CELLS}
+    through, skipped = (0, 0), 0
+    for i in np.where(D.graded & np.isin(D.pos, CELLS) & ~np.isnan(base) & (D.season >= P_CURRENT - 1))[0]:
+        if not gsis[i]:
+            skipped += 1
+            continue
+        s, w = int(D.season[i]), int(D.week[i])
+        resid[str(D.pos[i])][gsis[i]].append([s, w, round(float(D.actual[i] - base[i]), 3)])
+        through = max(through, (s, w))
+    doc = {"what": "actual - the champion's walk-forward shown number, before the player effect (graded rows)",
+           "made_by": "scripts/research_player_effect.py pack", "through": list(through),
+           "cfg": {p: OM.pe_cfg(p) for p in CELLS}, "resid": {p: dict(sorted(d.items())) for p, d in resid.items()}}
+    OM.PE_PACK.write_bytes(gzip.compress(json.dumps(doc, separators=(",", ":")).encode(), 9, mtime=0))
+    res = OM.Residuals.load()
+    e30, _ = effect(D, base, lab.key, K)
+    worst, n, nokey = 0.0, 0, 0
+    for i in np.where(np.isin(D.pos, CELLS) & (D.season == P_CURRENT))[0]:
+        if not gsis[i]:
+            nokey += 1
+            continue
+        if str(D.pos[i]) == "QB" and D.qb_backup[i]:
+            continue
+        worst = max(worst, abs(res.effect(str(D.pos[i]), gsis[i], int(D.season[i]), int(D.week[i]))[0] - e30[i]))
+        n += 1
+    out = {"file": str(OM.PE_PACK.relative_to(ROOT)), "bytes": OM.PE_PACK.stat().st_size, "through": list(through),
+           "players": {p: len(d) for p, d in resid.items()}, "graded_rows_without_gsis_skipped": skipped,
+           "runtime_vs_offline": {"season": P_CURRENT, "rows_compared": n, "rows_without_gsis": nokey,
+                                  "max_abs_difference": round(worst, 5)}}
+    log(json.dumps(out), f"({time.time() - t0:.0f}s)")
+    if OUT.exists():
+        d = json.loads(OUT.read_text())
+        d["pack"] = out
+        OUT.write_text(json.dumps(d, indent=1, default=str))
+
+
+P_CURRENT = E.TARGETS[-1]
+
 if __name__ == "__main__":
-    main()
+    pack() if sys.argv[1:] == ["pack"] else main()

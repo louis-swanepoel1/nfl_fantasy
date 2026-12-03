@@ -326,6 +326,83 @@ class MedianFitWiring(unittest.TestCase):
         self.assertEqual((rec["players"]["1"]["own_fit"], rec["players"]["6"]["own_fit"]), ("median", None))
 
 
+class PlayerEffectWiring(unittest.TestCase):
+    """own_model.PLAYER_EFFECT from the pack to matrix.live (reports/research_player_effect.md), on
+    synthetic rows with any position switched: the residual history is read (Residuals.load), players
+    are matched by gsis through the id map, the shown number and its factor table carry the effect,
+    and the mean and the neutral-game mean never move. No pack: the number before, with a warning."""
+
+    def live(self, res, on=True):
+        import os
+        import tempfile
+        import types
+        import own_model as OM
+        import sources
+        from test_own_model import synth
+        rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        train = [r for r in rows if r["season"] < 2025 or r["week"] < 9]
+        week = [dict(r) for r in rows if r["season"] == 2025 and r["week"] == 9 and r["pos"] == "RB"]
+
+        class Models:
+            fitted = {}
+
+            def __init__(self, *a):
+                pass
+
+            def predict(self, r, design):
+                return 10.0, [], 0.0
+
+            def importance(self, choice):
+                return {}
+        U = types.SimpleNamespace(current=2025, id_map={r["sleeper_id"]: "g" + r["sleeper_id"] for r in week})
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(OM.PLAYER_EFFECT, {**{k: False for k in OM.POSITIONS}, "RB": on}), \
+                mock.patch.object(OM.Residuals, "load", classmethod(lambda cls, path=None: res)), \
+                mock.patch.dict(os.environ), mock.patch.object(sources, "CACHE", Path(d)), \
+                mock.patch.object(M, "training_rows", return_value=train), mock.patch.object(M, "Models", Models), \
+                mock.patch.object(M, "load_selection", return_value=({}, {})), \
+                mock.patch.object(M, "week_rows", return_value=week), \
+                mock.patch.object(OM, "ensure_fields", return_value=0), mock.patch.object(OM, "history_for", return_value=None), \
+                mock.patch.object(OM, "load_switch", return_value={k: True for k in OM.POSITIONS}):
+            os.environ.pop("FAST_BUILD", None)
+            vals, meta = M.live(U, 2025, 9, {})
+        return OM, week, vals, meta
+
+    def test_the_effect_reaches_the_board_values(self):
+        import own_model as OM
+        ids = [f"p{i}" for i in range(0, 96, 6)]                      # synth's RBs
+        res = OM.Residuals({"RB": {"g" + sid: [[2024, 6, 9.0 * (-1) ** j], [2025, 8, 6.0 * (-1) ** j], [2025, 9, 800.0]]
+                                   for j, sid in enumerate(ids[:-1])}})
+        _, week, off, meta0 = self.live(res, on=False)
+        _, _, none, meta_none = self.live(None)
+        OM, week, vals, meta = self.live(res)
+        self.assertEqual((meta["own_player_effect"]["RB"], meta0["own_player_effect"]["RB"]), (True, False))
+        self.assertEqual(none, off)                                   # no pack: the number before the effect ...
+        self.assertTrue(any("no player effect" in w for w in meta_none["own_fit_warnings"]))   # ... and it says so
+        self.assertFalse([w for w in meta["own_fit_warnings"] + meta0["own_fit_warnings"] if "player effect" in w])
+        moved = 0
+        for r in week:
+            sid = r["sleeper_id"]
+            a, b = off[sid], vals[sid]
+            pe = [c for c in b["factors"] if c["factor"] == OM.PE_FACTOR]
+            self.assertFalse([c for c in a["factors"] if c["factor"] == OM.PE_FACTOR])
+            self.assertEqual((b["mean"], b["neutral"]), (a["mean"], a["neutral"]))      # the mean never moves
+            if sid == ids[-1]:
+                self.assertEqual(b, a)                                # nobody's history: untouched
+                continue
+            e, n = res.effect("RB", "g" + sid, 2025, 9)
+            self.assertAlmostEqual(n, 1.7)
+            self.assertEqual(len(pe), 1)
+            self.assertAlmostEqual(b["healthy"], max(a["healthy"] + e, 0.0), delta=0.011)
+            # the table adds up exactly as well as it did before the effect (a floor at 0 has no row)
+            self.assertAlmostEqual(sum(c["points"] for c in b["factors"]) - b["healthy"],
+                                   sum(c["points"] for c in a["factors"]) - a["healthy"], delta=0.021)
+            self.assertEqual(b["intercept"], a["intercept"])
+            self.assertAlmostEqual(b["value"], b["healthy"] * b["p_play"], delta=0.011)
+            moved += abs(b["healthy"] - a["healthy"]) > 0.1
+        self.assertGreater(moved, len(week) // 2)
+
+
 class Board(unittest.TestCase):
     def test_matrix_values_drive_the_board(self):
         """With matrix values present, the board ranks on value x chance of
