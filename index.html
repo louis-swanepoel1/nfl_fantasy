@@ -1294,8 +1294,8 @@ function playerDetail(p) {
   // Played: the game's result and the projection; flags and injury notes are stale, so they go.
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
-  return `${head}${done ? "" : wwLines(p)}
-    ${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
+  return `${head}
+    ${done ? "" : wwLines(p)}${tiles.length ? `<div class="tiles${tiles.length === 3 ? " t3" : tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>` : ""}
     ${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}
     ${adjLine(p)}${qbMatchup(p.qb_matchup)}${defCard(p.def_card)}
     ${flags.map(f => `<div class="flag ${esc(f.level)}">${esc(f.text)}</div>`).join("")}
