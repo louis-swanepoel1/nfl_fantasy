@@ -3,13 +3,90 @@
 Code: `scripts/research_median_fit.py` (offline, numpy). Numbers: `reports/research_median_fit.json`. The probe that led here: `reports/research_model_structure.md` (variant `lad`).
 
 ## The answer
-1. **TE passes and is wired.** The number shown for a tight end is now a direct median fit: +0.67% of the error (z 2.5), better in all six seasons, 2026 +0.84%. It passes the 2-SE path of `protocol.verdict`. Expect about +0.46% a season realised (the rule's 0.69 factor).
-2. **RB and WR do not pass and are unchanged.** RB +0.39% (z 1.8) and worse on 2026; WR +0.24% (z 1.8). WR is on the watch list.
-3. **QB, K and DEF stay as they are.** QB −0.24%, K 0.00%, DEF +0.16% (z 1.0).
-4. **The full check reproduces the probe exactly.** The rebuilt rows are identical to the last full check's (0 of 54,369 rows differ), so every pooled number matches the quick probe.
-5. **Nothing else had to change.** `mean_pts` is still today's mean fit; the published ranges are drawn around the mean, so they need no refit.
+1. **RB, WR and TE now show a direct median fit; it was adopted on the sound path, not proven on the 2-SE path.** The owner's reason (3 Dec 2026): we are graded on absolute error, so fit absolute error. Expect about +0.3% of the error, not the measured figures below.
+2. **The family test is the evidence to trust:** RB, WR and TE together +0.36% (z 3.4), better in all six seasons (as wired: +0.37%, z 3.5).
+3. **TE's +0.67% (z 2.5) is selected.** TE and this variant were picked from the probe on these same rows, and the full check reproduces the probe exactly. On 2024–26 alone TE is +0.35% (z 1.04). The gain is on tight ends projected under 6 (+1.64%); among starters (10+) it is −0.20%.
+4. **RB and WR meet the sound path's conditions** (pooled, 2026 and every event subset z ≥ −1): RB +0.42% (z 2.0; 2026 z −0.65), WR +0.23% (z 1.7; worst subset returners, z −0.77). Neither passes the 2-SE or small-win path.
+5. **RB now passes the matrix benchmark:** −0.57% → −0.15% (z −0.3), so `switch_verdict` holds at every position.
+6. **QB, K and DEF stay on the mean fit + shift.** QB is −0.24% (z −1.08), which fails the sound path; K and DEF are level.
+7. **A model without expert ranks stays on the mean fit + shift.** That model serves rows with no dated rank and next week's numbers; its median fit gained nothing on all rows.
+8. **`mean_pts` and the published ranges are unchanged.** Ranges are drawn around the mean, so they need no refit.
+9. **Watch item:** rows where the median number is 3 or more points under the mean (RB 161 rows, WR 92, TE 41 over six seasons; almost none before). Error on those rows is better at RB and slightly worse at WR and TE.
 
-One variant per position was named before any run, with its penalty rule: the penalty keeps the champion's ratio to the total weight at every reweighting pass. Nothing was tuned on results.
+One variant per position was named before any run, with its penalty rule: the penalty keeps the champion's ratio to the total weight at every reweighting pass. Nothing was tuned on results. The independent review confirmed the rule doesn't matter (other floors, pass counts and fixed penalties give +0.59% to +0.68% at TE).
+
+## Round 2: the sound path at RB and WR, and the model as wired (3 Dec 2026)
+Code: `scripts/research_median_round2.py`; numbers under `round2` in the JSON. No new variant. "As wired" is the median fit where the model has its expert ranks and the mean fit + shift on the few rows without them; "before" is the mean fit + shift everywhere.
+
+| Position | Pooled % | Pooled z | 2026 z | QB change z | Teammate out z | Returners z | New team z | Sound path | Switched |
+|---|---|---|---|---|---|---|---|---|---|
+| RB | +0.42 | 1.97 | −0.65 | 2.07 | 1.31 | 1.40 | 1.52 | met | yes |
+| WR | +0.23 | 1.68 | 1.40 | 0.61 | 1.27 | −0.77 | 0.95 | met | yes |
+| TE | +0.69 | 2.55 | 1.36 | 2.30 | 1.11 | 1.27 | 1.12 | met | yes |
+| QB | −0.24 | −1.08 | −0.91 | n/a | n/a | 0.66 | n/a | not met (pooled) | no |
+
+- **By season, RB:** +1.55, +0.42, +0.29, +0.32, +0.23, −0.33%. **WR:** −0.22, +0.97, −0.32, +0.39, +0.13, +0.40%.
+- **Player-season view (not a path condition):** RB and WR are slower on both tails. RB: over-performers −0.27 points late in the season (z −2.5), over-rated players −0.09 (z −1.2). WR: −0.17 (z −2.5) and −0.15 (z −2.5). TE: −0.19 (z −1.5) and +0.26 (z 2.8).
+- **Family as wired:** +0.37% (z 3.46); seasons +0.63, +0.69, +0.12, +0.32, +0.17, +0.27%.
+- **Against the matrix, as wired:** RB −0.15% (z −0.3, passes), WR +1.48% (z 4.8), TE +2.54% (z 5.2). QB, K and DEF are unchanged.
+
+### The model without expert ranks
+Its median fit against its own mean fit + shift, on all rows (it serves 20 RB, 31 WR and 14 TE graded rows, and next week's numbers):
+
+| Position | Pooled % | z | 2026 z | Worst event subset | Sound path |
+|---|---|---|---|---|---|
+| RB | +0.14 | 0.64 | −0.70 | teammate out, z −0.26 | met, but no gain |
+| WR | −0.26 | −1.85 | −1.05 | returners, z −2.93 | not met |
+| TE | +0.16 | 0.54 | 0.67 | returners, z −1.87 | not met |
+
+**All three keep the mean fit + shift there** (`own_model.uses_median`, mirrored in `own_model_eval.fit_np`). RB meets the conditions but gains nothing, so one rule for the three is simpler.
+
+### Rows where the median number is 3+ under the mean
+| Position | Rows (before) | In 2026 | Error on those rows, before → after |
+|---|---|---|---|
+| RB | 161 (4) | 0 | 6.08 → 5.86 |
+| WR | 92 (14) | 1 | 6.60 → 6.76 |
+| TE | 41 (0) | 0 | 5.01 → 5.14 |
+
+### Review fixes
+- **Challengers:** `FIT_MODE` is in `challengers.model_config`, so the model key changed and old evidence is stale. The engine fits the mean from stored moments and cannot make a median fit, so RB, WR and TE are no longer labelled served and never promote. **The weekly loop is research-only at those three positions until its engine can make a median fit.**
+- **Wiring tests:** `tests/test_matrix.py` (`MedianFitWiring`) runs a switched position through `matrix.live`, `model.build_board` and the ledger. The review's mutations R6, R7, R8, R10 and R13 are caught; 19 of 20 run. R14's text no longer exists after the no-ranks change, so it was not applied; N6 covers the walker's no-ranks rule.
+- **Cache:** the file stores the constants it was made under (`FIELDS_VERSION`, floor, passes, ridge) and is refused on a mismatch. A fast build with no fit for this training set serves the latest earlier week's median fit for the same inputs (label `median_earlier_fit`, with a warning) before falling back to the mean fit + shift.
+
+### Build time (Week 13 owner board, offline)
+| Build | Seconds |
+|---|---|
+| Full build, no cached fits (three fits: RB, WR, TE) | 264 |
+| Full build, fits cached | 183 |
+| Fast build, fits cached | 103 |
+
+- **The first full build of a training set costs about 81 s more**, under the 2-minute line. Later full builds of the same week read the cache.
+- A fast build never fits. With the cache it showed the same numbers as the full build; with none it serves the earlier week's fit or the mean fit + shift, labelled, with a warning.
+
+### Week 13 owner board, before → after (every shown number that moves 0.3 or more)
+| Player | Before | After |
+|---|---|---|
+| George Pickens (WR, starter) | 12.3 | 11.3 |
+| Brenton Strange (TE, if he plays) | 7.4 | 8.3 |
+| Chase Brown (RB, starter) | 15.1 | 15.6 |
+| Ladd McConkey (WR, starter) | 9.8 | 10.1 |
+| Devaughn Vele (WR, free agent) | 7.9 | 6.9 |
+| Savion Williams (WR, free agent) | 6.4 | 5.6 |
+| Ameer Abdullah (RB, free agent) | 6.9 | 7.7 |
+| LeQuint Allen Jr. (RB, free agent) | 4.4 | 3.7 |
+| Tylan Wallace (WR, free agent) | 1.1 | 0.5 |
+| Zavion Thomas (WR, free agent) | 6.5 | 7.1 |
+| Makai Lemon (WR, free agent) | 7.5 | 8.0 |
+| Kaleb Johnson (RB, free agent) | 7.1 | 7.5 |
+| Rico Dowdle (RB, free agent) | 7.4 | 7.0 |
+| Dohnte Meyers (WR, free agent) | 6.3 | 6.7 |
+| Cooper Kupp (WR, free agent) | 5.5 | 5.9 |
+| Nate Boerkircher (TE, free agent) | 3.2 | 2.9 |
+
+- **`mean_pts` is unchanged for every player; the lineup is unchanged; no QB, K or DEF number moved.**
+- Best adds: the same six players and the same drop; Dylan Sampson and Devaughn Vele trade third and fourth place.
+
+The sections below are the first round (TE's full check), kept as run.
 
 ## Results
 Rows rebuilt from raw data, rolling origin 2021–26, identical graded rows, paired SEs clustered by team-game, seasons pooled equally. Control: the no-change comparison is exactly 0, a second champion walk is identical, and this script's walker with the ridge core matches the champion to 2e-14. "+" means the median fit beats the champion (mean fit + interp shift).
@@ -114,7 +191,7 @@ TE by season: 2021 +1.43%, 2022 +0.42%, 2023 +1.11%, 2024 +0.11%, 2025 +0.08%, 2
 - **Cost:** up to two TE fits a training set (with and without expert ranks), about 15–35 s on the first full build of a week.
 
 ## What was wired
-- `own_model.FIT_MODE`: one table, a mode per position (`mean_shift` or `median`); only TE is `median`. No position is named in the logic; a test switches each position in turn.
+- `own_model.FIT_MODE`: one table, a mode per position (`mean_shift` or `median`); TE was `median` after this round, RB and WR after round 2. No position is named in the logic; a test switches each position in turn.
 - `own_model.fit_median`, `median_model`, `OwnModels._median` (cache and fallback), and `mean_of` reading the ridge coefficients a median model carries.
 - `matrix.live`: the mean comes from the model (`OwnModels.mean_for`); each player's value carries `fit`; the summary carries `own_fit` and any fallback warning, which `model.build_board` adds to `inp.warnings`.
 - Ledger: each entry records `own_fit`; `grade_ledger` grades our model's rows by fit beside the existing split.
@@ -147,9 +224,9 @@ Biggest movers on the last graded week (2026 Week 11, 50 tight ends; mean move �
 
 ## Doubts for the reviewer
 - **Selection.** TE's direct median fit was picked from a 19-variant probe on these same rows, and the full check reproduces the probe exactly because the rebuilt rows are identical. So the full check adds the views, the control and the downstream work, but it is not independent evidence. With three positions tested, one z of 2.5 is not rare. The gain is front-loaded (2021 and 2023; about +0.1% in 2024 and 2025).
-- **Champions and challengers.** The weekly loop's engine fits from stored moments, which cannot do a median fit. For TE it still compares input sets under the mean fit + shift, so its TE champion is no longer the served model.
+- **Champions and challengers.** The weekly loop's engine fits from stored moments, which cannot do a median fit. At RB, WR and TE it is now research-only (round 2); giving the engine a median fit is open work.
 - **The shift helps nowhere on top** (TE +0.47% with it against +0.67% without), which supports "no shift" but was seen on the same rows.
 - **The 15–20 band** at TE is 65% under on 63 rows.
 - **Cache key.** The fingerprint is the ridge solution plus the inputs and constants. Two different training sets with the same ridge solution to nine decimals would share a fit; that is not a realistic case.
 - **Replays share the cache folder.** A replay of another week writes its own file (the file name carries the season and weeks), so it cannot overwrite the live week's fit.
-- **Not edited here** (outside this job's files): `CLAUDE.md` (the TE fit and `FIT_MODE`), `BACKLOG.md` (retest RB and WR at season end; the challengers engine), and How this works on the page, which still describes a median shift at every position.
+- **Not edited here** (outside this job's files): `CLAUDE.md` (the median fit at RB, WR and TE, `FIT_MODE`, the cache and fallback, the no-ranks rule), `BACKLOG.md` (re-check each position after 4 graded weeks with `grade_ledger`'s `own_fit` split and at season end; the challengers engine; the 3-under-the-mean watch item), and How this works on the page, which still describes a median shift at every position.

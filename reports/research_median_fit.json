@@ -5315,10 +5315,12 @@
  ],
  "wired": {
   "positions": [
+   "RB",
+   "WR",
    "TE"
   ],
   "switch": "own_model.FIT_MODE",
-  "verdict_path": "2-SE",
+  "verdict_path": "sound (owner, 3 Dec 2026)",
   "replay_week13_board": {
    "Brenton Strange (healthy)": [
     7.4,
@@ -5351,5 +5353,1004 @@
    "no_numpy": "1645 tests OK (33 skipped)"
   },
   "mutations": "7 of 7 caught (switch removed, fast-build fallback, shift kept, mean from median coefficients, ledger label, penalty rule, stale cache)"
+ },
+ "round2": {
+  "fit_mode": {
+   "QB": "mean_shift",
+   "RB": "median",
+   "WR": "median",
+   "TE": "median",
+   "K": "mean_shift",
+   "DEF": "mean_shift"
+  },
+  "reason": "we are graded on absolute error, so fit absolute error (owner, 3 Dec 2026)",
+  "positions": {
+   "QB": {
+    "pct": 0.0,
+    "z": 0.0,
+    "mae_before": 7.9128,
+    "mae_after": 7.9128,
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0
+     ],
+     "2022": [
+      0.0,
+      0.0
+     ],
+     "2023": [
+      0.0,
+      0.0
+     ],
+     "2024": [
+      0.0,
+      0.0
+     ],
+     "2025": [
+      0.0,
+      0.0
+     ],
+     "2026": [
+      0.0,
+      0.0
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "teammate_out": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "returner": {
+      "n": 316,
+      "pct": 0.0,
+      "z": 0.0
+     },
+     "new_team": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     },
+     "under": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 0.0,
+      "2026": 0.0,
+      "event:returner": 0.0
+     },
+     "meets": true,
+     "worst": [
+      "pooled",
+      0.0
+     ]
+    },
+    "rows": 2918,
+    "rows_on_the_no_ranks_model": 0,
+    "median_3_below_mean": {
+     "rows": 27,
+     "before_rows": 27,
+     "in_2026": 0,
+     "mae_before": 8.202,
+     "mae_after": 8.202
+    }
+   },
+   "RB": {
+    "pct": 0.0042,
+    "z": 1.97,
+    "mae_before": 4.7379,
+    "mae_after": 4.718,
+    "seasons": {
+     "2021": [
+      0.0155,
+      2.15
+     ],
+     "2022": [
+      0.0042,
+      0.86
+     ],
+     "2023": [
+      0.0029,
+      0.57
+     ],
+     "2024": [
+      0.0032,
+      0.78
+     ],
+     "2025": [
+      0.0023,
+      0.56
+     ],
+     "2026": [
+      -0.0033,
+      -0.65
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 697,
+      "pct": 0.0163,
+      "z": 2.07
+     },
+     "teammate_out": {
+      "n": 1930,
+      "pct": 0.0053,
+      "z": 1.31
+     },
+     "returner": {
+      "n": 696,
+      "pct": 0.014,
+      "z": 1.4
+     },
+     "new_team": {
+      "n": 360,
+      "pct": 0.0177,
+      "z": 1.52
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.266,
+      "late_se": 0.105,
+      "late_z": -2.54
+     },
+     "under": {
+      "late_gain": -0.089,
+      "late_se": 0.074,
+      "late_z": -1.21
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 1.97,
+      "2026": -0.65,
+      "event:qb_change": 2.07,
+      "event:teammate_out": 1.31,
+      "event:returner": 1.4,
+      "event:new_team": 1.52
+     },
+     "meets": true,
+     "worst": [
+      "2026",
+      -0.65
+     ]
+    },
+    "rows": 6812,
+    "rows_on_the_no_ranks_model": 20,
+    "median_3_below_mean": {
+     "rows": 161,
+     "before_rows": 4,
+     "in_2026": 0,
+     "mae_before": 6.083,
+     "mae_after": 5.862
+    }
+   },
+   "WR": {
+    "pct": 0.0023,
+    "z": 1.68,
+    "mae_before": 4.797,
+    "mae_after": 4.7859,
+    "seasons": {
+     "2021": [
+      -0.0022,
+      -0.58
+     ],
+     "2022": [
+      0.0097,
+      2.92
+     ],
+     "2023": [
+      -0.0032,
+      -0.99
+     ],
+     "2024": [
+      0.0039,
+      1.0
+     ],
+     "2025": [
+      0.0013,
+      0.45
+     ],
+     "2026": [
+      0.004,
+      1.4
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 1020,
+      "pct": 0.0029,
+      "z": 0.61
+     },
+     "teammate_out": {
+      "n": 3222,
+      "pct": 0.0032,
+      "z": 1.27
+     },
+     "returner": {
+      "n": 1188,
+      "pct": -0.0041,
+      "z": -0.77
+     },
+     "new_team": {
+      "n": 636,
+      "pct": 0.006,
+      "z": 0.95
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.166,
+      "late_se": 0.067,
+      "late_z": -2.49
+     },
+     "under": {
+      "late_gain": -0.145,
+      "late_se": 0.057,
+      "late_z": -2.53
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 1.68,
+      "2026": 1.4,
+      "event:qb_change": 0.61,
+      "event:teammate_out": 1.27,
+      "event:returner": -0.77,
+      "event:new_team": 0.95
+     },
+     "meets": true,
+     "worst": [
+      "event:returner",
+      -0.77
+     ]
+    },
+    "rows": 11099,
+    "rows_on_the_no_ranks_model": 31,
+    "median_3_below_mean": {
+     "rows": 92,
+     "before_rows": 14,
+     "in_2026": 1,
+     "mae_before": 6.595,
+     "mae_after": 6.757
+    }
+   },
+   "TE": {
+    "pct": 0.0069,
+    "z": 2.55,
+    "mae_before": 3.7455,
+    "mae_after": 3.7198,
+    "seasons": {
+     "2021": [
+      0.0143,
+      1.78
+     ],
+     "2022": [
+      0.0039,
+      0.51
+     ],
+     "2023": [
+      0.0113,
+      2.0
+     ],
+     "2024": [
+      0.0015,
+      0.25
+     ],
+     "2025": [
+      0.0016,
+      0.29
+     ],
+     "2026": [
+      0.0084,
+      1.36
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 380,
+      "pct": 0.0251,
+      "z": 2.3
+     },
+     "teammate_out": {
+      "n": 1488,
+      "pct": 0.0061,
+      "z": 1.11
+     },
+     "returner": {
+      "n": 729,
+      "pct": 0.0123,
+      "z": 1.27
+     },
+     "new_team": {
+      "n": 237,
+      "pct": 0.0191,
+      "z": 1.12
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.19,
+      "late_se": 0.129,
+      "late_z": -1.48
+     },
+     "under": {
+      "late_gain": 0.256,
+      "late_se": 0.091,
+      "late_z": 2.81
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": "2-SE",
+    "sound": {
+     "z": {
+      "pooled": 2.55,
+      "2026": 1.36,
+      "event:qb_change": 2.3,
+      "event:teammate_out": 1.11,
+      "event:returner": 1.27,
+      "event:new_team": 1.12
+     },
+     "meets": true,
+     "worst": [
+      "event:teammate_out",
+      1.11
+     ]
+    },
+    "rows": 5051,
+    "rows_on_the_no_ranks_model": 14,
+    "median_3_below_mean": {
+     "rows": 41,
+     "before_rows": 0,
+     "in_2026": 0,
+     "mae_before": 5.012,
+     "mae_after": 5.135
+    }
+   },
+   "K": {
+    "pct": 0.0,
+    "z": 0.0,
+    "mae_before": 3.7072,
+    "mae_after": 3.7072,
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0
+     ],
+     "2022": [
+      0.0,
+      0.0
+     ],
+     "2023": [
+      0.0,
+      0.0
+     ],
+     "2024": [
+      0.0,
+      0.0
+     ],
+     "2025": [
+      0.0,
+      0.0
+     ],
+     "2026": [
+      0.0,
+      0.0
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "teammate_out": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "returner": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "new_team": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     },
+     "under": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 0.0,
+      "2026": 0.0
+     },
+     "meets": true,
+     "worst": [
+      "pooled",
+      0.0
+     ]
+    },
+    "rows": 2565,
+    "rows_on_the_no_ranks_model": 0,
+    "median_3_below_mean": {
+     "rows": 0,
+     "before_rows": 0,
+     "in_2026": 0,
+     "mae_before": null,
+     "mae_after": null
+    }
+   },
+   "DEF": {
+    "pct": 0.0,
+    "z": 0.0,
+    "mae_before": 4.9051,
+    "mae_after": 4.9051,
+    "seasons": {
+     "2021": [
+      0.0,
+      0.0
+     ],
+     "2022": [
+      0.0,
+      0.0
+     ],
+     "2023": [
+      0.0,
+      0.0
+     ],
+     "2024": [
+      0.0,
+      0.0
+     ],
+     "2025": [
+      0.0,
+      0.0
+     ],
+     "2026": [
+      0.0,
+      0.0
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "teammate_out": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "returner": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     },
+     "new_team": {
+      "n": 0,
+      "pct": null,
+      "z": null
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     },
+     "under": {
+      "late_gain": 0.0,
+      "late_se": 0.0,
+      "late_z": null
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 0.0,
+      "2026": 0.0
+     },
+     "meets": true,
+     "worst": [
+      "pooled",
+      0.0
+     ]
+    },
+    "rows": 2685,
+    "rows_on_the_no_ranks_model": 0,
+    "median_3_below_mean": {
+     "rows": 0,
+     "before_rows": 0,
+     "in_2026": 0,
+     "mae_before": null,
+     "mae_after": null
+    }
+   }
+  },
+  "family": {
+   "pooled": {
+    "gain": 0.0167,
+    "se": 0.0048,
+    "z": 3.46,
+    "pct": 0.0037,
+    "mae_a": 4.547,
+    "mae_b": 4.5302,
+    "n": 22962,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": [
+     0.0063,
+     1.92
+    ],
+    "2022": [
+     0.0069,
+     2.54
+    ],
+    "2023": [
+     0.0012,
+     0.49
+    ],
+    "2024": [
+     0.0032,
+     1.31
+    ],
+    "2025": [
+     0.0017,
+     0.74
+    ],
+    "2026": [
+     0.0027,
+     1.14
+    ]
+   }
+  },
+  "no_ranks_model_all_rows": {
+   "RB": {
+    "pct": 0.0014,
+    "z": 0.64,
+    "mae_before": 4.8176,
+    "mae_after": 4.8107,
+    "seasons": {
+     "2021": [
+      0.0117,
+      1.49
+     ],
+     "2022": [
+      -0.003,
+      -0.59
+     ],
+     "2023": [
+      0.0016,
+      0.31
+     ],
+     "2024": [
+      0.0042,
+      0.93
+     ],
+     "2025": [
+      -0.0029,
+      -0.86
+     ],
+     "2026": [
+      -0.0035,
+      -0.7
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 697,
+      "pct": 0.0007,
+      "z": 0.08
+     },
+     "teammate_out": {
+      "n": 1930,
+      "pct": -0.0011,
+      "z": -0.26
+     },
+     "returner": {
+      "n": 696,
+      "pct": -0.0022,
+      "z": -0.19
+     },
+     "new_team": {
+      "n": 360,
+      "pct": 0.0006,
+      "z": 0.05
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.413,
+      "late_se": 0.102,
+      "late_z": -4.05
+     },
+     "under": {
+      "late_gain": -0.121,
+      "late_se": 0.097,
+      "late_z": -1.24
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 0.64,
+      "2026": -0.7,
+      "event:qb_change": 0.08,
+      "event:teammate_out": -0.26,
+      "event:returner": -0.19,
+      "event:new_team": 0.05
+     },
+     "meets": true,
+     "worst": [
+      "2026",
+      -0.7
+     ]
+    }
+   },
+   "WR": {
+    "pct": -0.0026,
+    "z": -1.85,
+    "mae_before": 4.8631,
+    "mae_after": 4.8756,
+    "seasons": {
+     "2021": [
+      -0.0061,
+      -1.65
+     ],
+     "2022": [
+      0.0054,
+      1.75
+     ],
+     "2023": [
+      -0.009,
+      -2.83
+     ],
+     "2024": [
+      0.0002,
+      0.05
+     ],
+     "2025": [
+      -0.0029,
+      -0.88
+     ],
+     "2026": [
+      -0.0033,
+      -1.05
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 1020,
+      "pct": -0.0016,
+      "z": -0.31
+     },
+     "teammate_out": {
+      "n": 3222,
+      "pct": -0.0005,
+      "z": -0.18
+     },
+     "returner": {
+      "n": 1188,
+      "pct": -0.0177,
+      "z": -2.93
+     },
+     "new_team": {
+      "n": 636,
+      "pct": -0.0055,
+      "z": -0.78
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.115,
+      "late_se": 0.071,
+      "late_z": -1.63
+     },
+     "under": {
+      "late_gain": -0.096,
+      "late_se": 0.06,
+      "late_z": -1.6
+     }
+    },
+    "wins_or_ties": 3,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": -1.85,
+      "2026": -1.05,
+      "event:qb_change": -0.31,
+      "event:teammate_out": -0.18,
+      "event:returner": -2.93,
+      "event:new_team": -0.78
+     },
+     "meets": false,
+     "worst": [
+      "event:returner",
+      -2.93
+     ]
+    }
+   },
+   "TE": {
+    "pct": 0.0016,
+    "z": 0.54,
+    "mae_before": 3.7826,
+    "mae_after": 3.7765,
+    "seasons": {
+     "2021": [
+      0.0084,
+      1.03
+     ],
+     "2022": [
+      0.0053,
+      0.82
+     ],
+     "2023": [
+      0.0023,
+      0.39
+     ],
+     "2024": [
+      -0.0072,
+      -0.91
+     ],
+     "2025": [
+      -0.0039,
+      -0.47
+     ],
+     "2026": [
+      0.0049,
+      0.67
+     ]
+    },
+    "events": {
+     "qb_change": {
+      "n": 380,
+      "pct": 0.0223,
+      "z": 1.9
+     },
+     "teammate_out": {
+      "n": 1488,
+      "pct": 0.0032,
+      "z": 0.56
+     },
+     "returner": {
+      "n": 729,
+      "pct": -0.0204,
+      "z": -1.87
+     },
+     "new_team": {
+      "n": 237,
+      "pct": -0.0035,
+      "z": -0.2
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.487,
+      "late_se": 0.134,
+      "late_z": -3.63
+     },
+     "under": {
+      "late_gain": 0.205,
+      "late_se": 0.123,
+      "late_z": 1.67
+     }
+    },
+    "wins_or_ties": 6,
+    "path_without_reason": null,
+    "sound": {
+     "z": {
+      "pooled": 0.54,
+      "2026": 0.67,
+      "event:qb_change": 1.9,
+      "event:teammate_out": 0.56,
+      "event:returner": -1.87,
+      "event:new_team": -0.2
+     },
+     "meets": false,
+     "worst": [
+      "event:returner",
+      -1.87
+     ]
+    }
+   }
+  },
+  "vs_matrix": {
+   "before": {
+    "QB": {
+     "pct": 0.0011,
+     "z": 0.19,
+     "switch": true,
+     "reasons": []
+    },
+    "RB": {
+     "pct": -0.0057,
+     "z": -1.19,
+     "switch": false,
+     "reasons": [
+      "pooled loss over 0.5% of the error (-0.57%)"
+     ]
+    },
+    "WR": {
+     "pct": 0.0125,
+     "z": 4.08,
+     "switch": true,
+     "reasons": []
+    },
+    "TE": {
+     "pct": 0.0187,
+     "z": 4.12,
+     "switch": true,
+     "reasons": []
+    },
+    "K": {
+     "pct": 0.001,
+     "z": 0.35,
+     "switch": true,
+     "reasons": []
+    },
+    "DEF": {
+     "pct": 0.0021,
+     "z": 1.11,
+     "switch": true,
+     "reasons": []
+    }
+   },
+   "as_wired": {
+    "QB": {
+     "pct": 0.0011,
+     "z": 0.19,
+     "switch": true,
+     "reasons": []
+    },
+    "RB": {
+     "pct": -0.0015,
+     "z": -0.33,
+     "switch": true,
+     "reasons": []
+    },
+    "WR": {
+     "pct": 0.0148,
+     "z": 4.78,
+     "switch": true,
+     "reasons": []
+    },
+    "TE": {
+     "pct": 0.0254,
+     "z": 5.24,
+     "switch": true,
+     "reasons": []
+    },
+    "K": {
+     "pct": 0.001,
+     "z": 0.35,
+     "switch": true,
+     "reasons": []
+    },
+    "DEF": {
+     "pct": 0.0021,
+     "z": 1.11,
+     "switch": true,
+     "reasons": []
+    }
+   }
+  },
+  "build_seconds": {
+   "full_no_cached_fits": 264,
+   "full_fits_cached": 183,
+   "fast_fits_cached": 103,
+   "added_first_full_build": 81
+  },
+  "replay_week13_movers_0.3": {
+   "George Pickens": [
+    12.3,
+    11.3
+   ],
+   "Brenton Strange (healthy)": [
+    7.4,
+    8.3
+   ],
+   "Chase Brown": [
+    15.1,
+    15.6
+   ],
+   "Ladd McConkey": [
+    9.8,
+    10.1
+   ],
+   "Devaughn Vele": [
+    7.9,
+    6.9
+   ],
+   "Savion Williams": [
+    6.4,
+    5.6
+   ],
+   "Ameer Abdullah": [
+    6.9,
+    7.7
+   ],
+   "LeQuint Allen Jr.": [
+    4.4,
+    3.7
+   ],
+   "Tylan Wallace": [
+    1.1,
+    0.5
+   ],
+   "Zavion Thomas": [
+    6.5,
+    7.1
+   ],
+   "Makai Lemon": [
+    7.5,
+    8.0
+   ],
+   "Kaleb Johnson": [
+    7.1,
+    7.5
+   ],
+   "Rico Dowdle": [
+    7.4,
+    7.0
+   ],
+   "Dohnte Meyers": [
+    6.3,
+    6.7
+   ],
+   "Cooper Kupp": [
+    5.5,
+    5.9
+   ],
+   "Nate Boerkircher": [
+    3.2,
+    2.9
+   ],
+   "mean_pts_changed": false,
+   "lineup_changed": false,
+   "non_switched_positions_changed": false
+  },
+  "mutations": "19 of 20 caught (the reviewer's 14 plus 6 new); R14 not applied: its text no longer exists"
  }
 }
