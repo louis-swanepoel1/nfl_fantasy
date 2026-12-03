@@ -1,0 +1,342 @@
+{
+ "variants": {},
+ "learning_curve": {
+  "best": "gbm_l1",
+  "test_seasons": [
+   2025,
+   2026
+  ],
+  "table": {
+   "QB": {
+    "n": 832,
+    "ridge": {
+     "1": 8.06,
+     "2": 8.0399,
+     "3": 8.0168,
+     "4": 8.0251,
+     "5": 8.001
+    },
+    "ridge_5_vs_3": {
+     "n": 832,
+     "pct": 0.002,
+     "z": 1.29,
+     "mae_champion": 8.0168,
+     "mae_variant": 8.0009
+    },
+    "ridge_5_vs_4": {
+     "n": 832,
+     "pct": 0.003,
+     "z": 1.92,
+     "mae_champion": 8.0251,
+     "mae_variant": 8.0009
+    },
+    "best": {
+     "1": 8.461,
+     "2": 8.3298,
+     "3": 8.2315,
+     "4": 8.1476,
+     "5": 8.1382
+    },
+    "best_5_vs_3": {
+     "n": 832,
+     "pct": 0.0113,
+     "z": 2.17,
+     "mae_champion": 8.2315,
+     "mae_variant": 8.1382
+    },
+    "best_5_vs_4": {
+     "n": 832,
+     "pct": 0.0012,
+     "z": 0.26,
+     "mae_champion": 8.1476,
+     "mae_variant": 8.1382
+    },
+    "best_vs_ridge_at_1": {
+     "n": 832,
+     "pct": -0.0498,
+     "z": -4.48,
+     "mae_champion": 8.06,
+     "mae_variant": 8.461
+    },
+    "best_vs_ridge_at_3": {
+     "n": 832,
+     "pct": -0.0268,
+     "z": -2.42,
+     "mae_champion": 8.0168,
+     "mae_variant": 8.2315
+    },
+    "best_vs_ridge_at_5": {
+     "n": 832,
+     "pct": -0.0172,
+     "z": -1.64,
+     "mae_champion": 8.0009,
+     "mae_variant": 8.1382
+    }
+   },
+   "RB": {
+    "n": 1910,
+    "ridge": {
+     "1": 5.0424,
+     "2": 4.9701,
+     "3": 4.9655,
+     "4": 4.9516,
+     "5": 4.9443
+    },
+    "ridge_5_vs_3": {
+     "n": 1910,
+     "pct": 0.0043,
+     "z": 2.14,
+     "mae_champion": 4.9656,
+     "mae_variant": 4.9443
+    },
+    "ridge_5_vs_4": {
+     "n": 1910,
+     "pct": 0.0015,
+     "z": 1.53,
+     "mae_champion": 4.9516,
+     "mae_variant": 4.9443
+    },
+    "best": {
+     "1": 5.0286,
+     "2": 4.9894,
+     "3": 4.9912,
+     "4": 4.969,
+     "5": 4.9975
+    },
+    "best_5_vs_3": {
+     "n": 1910,
+     "pct": -0.0013,
+     "z": -0.41,
+     "mae_champion": 4.9912,
+     "mae_variant": 4.9974
+    },
+    "best_5_vs_4": {
+     "n": 1910,
+     "pct": -0.0057,
+     "z": -2.3,
+     "mae_champion": 4.969,
+     "mae_variant": 4.9974
+    },
+    "best_vs_ridge_at_1": {
+     "n": 1910,
+     "pct": 0.0027,
+     "z": 0.34,
+     "mae_champion": 5.0424,
+     "mae_variant": 5.0286
+    },
+    "best_vs_ridge_at_3": {
+     "n": 1910,
+     "pct": -0.0052,
+     "z": -0.83,
+     "mae_champion": 4.9656,
+     "mae_variant": 4.9912
+    },
+    "best_vs_ridge_at_5": {
+     "n": 1910,
+     "pct": -0.0108,
+     "z": -1.96,
+     "mae_champion": 4.9443,
+     "mae_variant": 4.9974
+    }
+   },
+   "WR": {
+    "n": 3170,
+    "ridge": {
+     "1": 4.8557,
+     "2": 4.8281,
+     "3": 4.8241,
+     "4": 4.8183,
+     "5": 4.8101
+    },
+    "ridge_5_vs_3": {
+     "n": 3170,
+     "pct": 0.0029,
+     "z": 3.0,
+     "mae_champion": 4.8241,
+     "mae_variant": 4.8101
+    },
+    "ridge_5_vs_4": {
+     "n": 3170,
+     "pct": 0.0017,
+     "z": 2.95,
+     "mae_champion": 4.8183,
+     "mae_variant": 4.8101
+    },
+    "best": {
+     "1": 4.875,
+     "2": 4.8362,
+     "3": 4.8083,
+     "4": 4.7984,
+     "5": 4.8065
+    },
+    "best_5_vs_3": {
+     "n": 3170,
+     "pct": 0.0004,
+     "z": 0.18,
+     "mae_champion": 4.8082,
+     "mae_variant": 4.8065
+    },
+    "best_5_vs_4": {
+     "n": 3170,
+     "pct": -0.0017,
+     "z": -0.99,
+     "mae_champion": 4.7984,
+     "mae_variant": 4.8065
+    },
+    "best_vs_ridge_at_1": {
+     "n": 3170,
+     "pct": -0.004,
+     "z": -0.68,
+     "mae_champion": 4.8558,
+     "mae_variant": 4.875
+    },
+    "best_vs_ridge_at_3": {
+     "n": 3170,
+     "pct": 0.0033,
+     "z": 0.74,
+     "mae_champion": 4.8241,
+     "mae_variant": 4.8082
+    },
+    "best_vs_ridge_at_5": {
+     "n": 3170,
+     "pct": 0.0007,
+     "z": 0.19,
+     "mae_champion": 4.8101,
+     "mae_variant": 4.8065
+    }
+   },
+   "TE": {
+    "n": 1463,
+    "ridge": {
+     "1": 3.9346,
+     "2": 3.9241,
+     "3": 3.9077,
+     "4": 3.9001,
+     "5": 3.8895
+    },
+    "ridge_5_vs_3": {
+     "n": 1463,
+     "pct": 0.0046,
+     "z": 1.87,
+     "mae_champion": 3.9077,
+     "mae_variant": 3.8895
+    },
+    "ridge_5_vs_4": {
+     "n": 1463,
+     "pct": 0.0027,
+     "z": 1.16,
+     "mae_champion": 3.9001,
+     "mae_variant": 3.8895
+    },
+    "best": {
+     "1": 3.9946,
+     "2": 3.9637,
+     "3": 3.9401,
+     "4": 3.9115,
+     "5": 3.9098
+    },
+    "best_5_vs_3": {
+     "n": 1463,
+     "pct": 0.0077,
+     "z": 2.2,
+     "mae_champion": 3.9401,
+     "mae_variant": 3.9098
+    },
+    "best_5_vs_4": {
+     "n": 1463,
+     "pct": 0.0004,
+     "z": 0.14,
+     "mae_champion": 3.9115,
+     "mae_variant": 3.9098
+    },
+    "best_vs_ridge_at_1": {
+     "n": 1463,
+     "pct": -0.0153,
+     "z": -1.8,
+     "mae_champion": 3.9346,
+     "mae_variant": 3.9946
+    },
+    "best_vs_ridge_at_3": {
+     "n": 1463,
+     "pct": -0.0083,
+     "z": -1.12,
+     "mae_champion": 3.9077,
+     "mae_variant": 3.9401
+    },
+    "best_vs_ridge_at_5": {
+     "n": 1463,
+     "pct": -0.0052,
+     "z": -0.68,
+     "mae_champion": 3.8895,
+     "mae_variant": 3.9098
+    }
+   },
+   "ALL4": {
+    "n": 7375,
+    "ridge": {
+     "1": 5.0818,
+     "2": 5.0471,
+     "3": 5.0384,
+     "4": 5.0317,
+     "5": 5.0215
+    },
+    "ridge_5_vs_3": {
+     "n": 7375,
+     "pct": 0.0033,
+     "z": 3.99,
+     "mae_champion": 5.0383,
+     "mae_variant": 5.0214
+    },
+    "ridge_5_vs_4": {
+     "n": 7375,
+     "pct": 0.002,
+     "z": 3.8,
+     "mae_champion": 5.0316,
+     "mae_variant": 5.0214
+    },
+    "best": {
+     "1": 5.1435,
+     "2": 5.0962,
+     "3": 5.0687,
+     "4": 5.0437,
+     "5": 5.0531
+    },
+    "best_5_vs_3": {
+     "n": 7375,
+     "pct": 0.0031,
+     "z": 1.97,
+     "mae_champion": 5.0687,
+     "mae_variant": 5.0531
+    },
+    "best_5_vs_4": {
+     "n": 7375,
+     "pct": -0.0019,
+     "z": -1.44,
+     "mae_champion": 5.0438,
+     "mae_variant": 5.0531
+    },
+    "best_vs_ridge_at_1": {
+     "n": 7375,
+     "pct": -0.0121,
+     "z": -3.16,
+     "mae_champion": 5.0818,
+     "mae_variant": 5.1434
+    },
+    "best_vs_ridge_at_3": {
+     "n": 7375,
+     "pct": -0.006,
+     "z": -1.8,
+     "mae_champion": 5.0383,
+     "mae_variant": 5.0687
+    },
+    "best_vs_ridge_at_5": {
+     "n": 7375,
+     "pct": -0.0063,
+     "z": -2.12,
+     "mae_champion": 5.0214,
+     "mae_variant": 5.0531
+    }
+   }
+  }
+ }
+}

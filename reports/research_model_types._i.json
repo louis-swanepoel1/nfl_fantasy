@@ -1,0 +1,175 @@
+{
+ "variants": {},
+ "quantile_ranges": {
+  "QB": {
+   "n": 2393,
+   "pinball_gbm_q": 2.5272,
+   "pinball_published": 2.5486,
+   "pinball_walkforward_table": 2.9722,
+   "vs_published": {
+    "pct": 0.0084,
+    "z": 0.92
+   },
+   "vs_walkforward_table": {
+    "pct": 0.1497,
+    "z": 9.66
+   },
+   "share_under_10_25_75_90": {
+    "gbm_q": [
+     0.142,
+     0.29,
+     0.703,
+     0.842
+    ],
+    "published": [
+     0.116,
+     0.214,
+     0.674,
+     0.868
+    ],
+    "walkforward_table": [
+     0.103,
+     0.239,
+     0.758,
+     0.906
+    ]
+   }
+  },
+  "RB": {
+   "n": 5587,
+   "pinball_gbm_q": 1.4847,
+   "pinball_published": 1.5258,
+   "pinball_walkforward_table": 1.4715,
+   "vs_published": {
+    "pct": 0.0269,
+    "z": 5.75
+   },
+   "vs_walkforward_table": {
+    "pct": -0.009,
+    "z": -2.05
+   },
+   "share_under_10_25_75_90": {
+    "gbm_q": [
+     0.126,
+     0.285,
+     0.723,
+     0.866
+    ],
+    "published": [
+     0.043,
+     0.131,
+     0.625,
+     0.827
+    ],
+    "walkforward_table": [
+     0.057,
+     0.191,
+     0.734,
+     0.887
+    ]
+   }
+  },
+  "WR": {
+   "n": 9028,
+   "pinball_gbm_q": 1.5163,
+   "pinball_published": 1.5726,
+   "pinball_walkforward_table": 1.5138,
+   "vs_published": {
+    "pct": 0.0358,
+    "z": 9.68
+   },
+   "vs_walkforward_table": {
+    "pct": -0.0016,
+    "z": -0.58
+   },
+   "share_under_10_25_75_90": {
+    "gbm_q": [
+     0.127,
+     0.285,
+     0.738,
+     0.876
+    ],
+    "published": [
+     0.031,
+     0.114,
+     0.615,
+     0.832
+    ],
+    "walkforward_table": [
+     0.042,
+     0.195,
+     0.74,
+     0.891
+    ]
+   }
+  },
+  "TE": {
+   "n": 4136,
+   "pinball_gbm_q": 1.1688,
+   "pinball_published": 1.2002,
+   "pinball_walkforward_table": 1.1674,
+   "vs_published": {
+    "pct": 0.0261,
+    "z": 4.78
+   },
+   "vs_walkforward_table": {
+    "pct": -0.0012,
+    "z": -0.26
+   },
+   "share_under_10_25_75_90": {
+    "gbm_q": [
+     0.109,
+     0.287,
+     0.729,
+     0.868
+    ],
+    "published": [
+     0.035,
+     0.101,
+     0.639,
+     0.834
+    ],
+    "walkforward_table": [
+     0.037,
+     0.142,
+     0.726,
+     0.878
+    ]
+   }
+  },
+  "ALL": {
+   "n": 21144,
+   "pinball_gbm_q": 1.5544,
+   "pinball_published": 1.5979,
+   "pinball_walkforward_table": 1.5999,
+   "vs_published": {
+    "pct": 0.0272,
+    "z": 9.93
+   },
+   "vs_walkforward_table": {
+    "pct": 0.0285,
+    "z": 7.71
+   },
+   "share_under_10_25_75_90": {
+    "gbm_q": [
+     0.125,
+     0.286,
+     0.728,
+     0.868
+    ],
+    "published": [
+     0.045,
+     0.127,
+     0.629,
+     0.835
+    ],
+    "walkforward_table": [
+     0.052,
+     0.189,
+     0.737,
+     0.889
+    ]
+   }
+  }
+ }
+}
