@@ -34,6 +34,10 @@ NAMED BEFORE ANY RUN (nothing below was changed after seeing a result)
                     first run read differ from a rebuild; this separates that drift from the leak)
       D3 the primary rule on the first run's level "old" (what the leaky harness says of this rule)
       D4 the family without the constant, on "pit" (curve and constant apart)
+      D5 (`dlv`, the second check; named after the primary was scored, before it was run) the
+         delivery factor for RB/WR/TE, scored / published by weeks ahead, on the level and the
+         population of a Monday board against the fit's (week W's ranks and final report), all
+         rows and the returner cell
 
     HURT2=dir RET_CACHE=dir DELIVERY_CACHE=dir python scripts/research_hurt_later_rerun.py build --seasons 2020,2021
     ... python scripts/research_hurt_later_rerun.py score [--out reports/research_hurt_later_rerun.json]
@@ -181,7 +185,9 @@ class LagDepth:
         return self.real.rank(gsis, week - 1, min(cut, kickoff))
 
 
-def build(seasons: list[int]) -> None:
+def build(seasons: list[int], everyone: bool = False) -> None:
+    """everyone: every RB/WR/TE row of every origin week, levels "rebuilt" and "pit" only (the delivery
+    factor's leak check, `dlv`); else the stand-in cases with all four levels."""
     import numpy as np
     import calibrate as C
     import matrix as MX
@@ -280,8 +286,13 @@ def build(seasons: list[int]) -> None:
         for r in hurt_all:
             if r["season"] == s and r["week"] <= 17:
                 by_week[r["week"]].append(r)
-        for w0 in sorted(by_week):
-            cases = [r for r in by_week[w0] if r["pos"] in SKILL and (s, w0, r["gsis"]) in at]
+        for w0 in (range(2, last) if everyone else sorted(by_week)):
+            cached_week = [D.rows[i] for i in np.where((D.season == s) & (D.week == w0))[0]]
+            if everyone:
+                cases = [{"gsis": key[at[(s, w0, k)]], "pos": r["pos"], "team": r["team"]} for r in cached_week
+                         for k in [r.get("gsis") or ids.get(r.get("sleeper_id") or "")] if r["pos"] in SKILL and (s, w0, k) in at]
+            else:
+                cases = [r for r in by_week[w0] if r["pos"] in SKILL and (s, w0, r["gsis"]) in at]
             if not cases or w0 >= last + 1:
                 continue
             hurt = {r["gsis"] for r in by_week[w0]}
@@ -301,7 +312,6 @@ def build(seasons: list[int]) -> None:
             if not k_out.any():
                 k_out = (D.season == s) & np.isin(D.pos, SKILL) & (cols.col("dome") == 0)
             wind_avg = (float(cols.col("wind")[k_out].mean()), float(cols.col("cold")[k_out].mean()))
-            cached_week = [D.rows[i] for i in np.where((D.season == s) & (D.week == w0))[0]]
 
             def state(patched: bool):
                 """(rows by gsis, the volume model's Ctx) with the real report or the left-over one."""
@@ -340,7 +350,7 @@ def build(seasons: list[int]) -> None:
                        "scrape_old": {k: ecr.scrape(k, pos, pd[1]) if ecr else None for k in ("wk", "ros")},
                        "scrape_pit": {k: scrape_asof(ecr, k, pos, cut, pd[1]) if ecr else None for k in ("wk", "ros")},
                        "levels": {}}
-                for name in LEVELS:
+                for name in (LEVELS[2:] if everyone else LEVELS):
                     row = sets[name].get(g)
                     if not row or row.get("team") != team or row.get("pos") != pos:
                         continue
@@ -349,7 +359,7 @@ def build(seasons: list[int]) -> None:
                                al_pit if pit else al_real, imp_pit if pit else imp_real, wind_avg)
                     if lv:
                         lv.update(status=row.get("status"), depth=row.get("depth_rank"), wk=row.get("ecr_wk_l"),
-                                  ros=row.get("ecr_ros_l"), vol=row.get("vol"))
+                                  ros=row.get("ecr_ros_l"), vol=row.get("vol"), pp=row.get("p_play"))
                         rec["levels"][name] = lv
                 dr = drows.get((s, w0, g))
                 if dr and "old" in rec["levels"]:    # the harness control: the first run's level, reproduced
@@ -363,7 +373,7 @@ def build(seasons: list[int]) -> None:
             print(f"{s} W{w0}: {len(out)} cases ({time.time() - t0:.0f}s) control {check}", flush=True)
     import ecr_hist
     tag = "_".join(str(x) for x in seasons)
-    (OWN / f"hurt2_levels_{tag}.json").write_text(json.dumps({"rows": out, "check": check, "max_age": ecr_hist.MAX_AGE}))
+    (OWN / f"hurt2_{'dlv' if everyone else 'levels'}_{tag}.json").write_text(json.dumps({"rows": out, "check": check, "max_age": ecr_hist.MAX_AGE}))
 
 
 # ---------------------------------------------------------------------------
@@ -544,13 +554,68 @@ def score(out: str | None) -> None:
                       f" sound-nums-fail {len(c['verdict']['sound_fails_besides_the_reason'])} ctl {c['control']}")
 
 
+def dlv_score(out: str | None) -> None:
+    """The delivery factor's leak check (RB/WR/TE): scored / published by weeks ahead, on the level
+    and the population a Monday board has, against the fit's (week W's ranks and final report)."""
+    import delivery as DL
+    lv = {}
+    for p in sorted(OWN.glob("hurt2_dlv_*.json")):
+        for r in json.loads(p.read_text())["rows"]:
+            lv[(r["s"], r["w0"], r["key"])] = r["levels"]
+    absent = ("Out", "Doubtful", "IR")
+    sums = defaultdict(lambda: [[0.0, 0.0, 0] for _ in range(6)])
+    n = 0
+    drows = [d for d in json.loads(gzip.decompress(DROWS.read_bytes())) if d["pos"] in SKILL]
+    back = {(d["s"], d["key"], w) for d in drows if d.get("back") == 1.0 for w in d["weeks"][:DL.RETURN_GAMES]}
+    for d in drows:
+        ret = (d["s"], d["key"], d["w0"]) in back      # research_delivery.Cells' returner
+        got = lv.get((d["s"], d["w0"], d["key"]))
+        if not got or "pit" not in got or "rebuilt" not in got:
+            continue
+        n += 1
+        pp = d.get("p_play")
+        fit_pop = (d["L"] >= DL.MIN_LEVEL and (1.0 if pp is None else pp) >= DL.MIN_P_PLAY and not (
+            d.get("listed") in absent or (d.get("state") or {}).get("status") in absent or d.get("placed")))
+        pit = got["pit"]
+        ppm = pit.get("pp")
+        mon_pop = pit["L"] >= DL.MIN_LEVEL and (1.0 if ppm is None else ppm) >= DL.MIN_P_PLAY and not (
+            str(pit.get("status") or "").startswith(("Out", "Doubtful", "IR")))
+        pubs = {"first_run": published(d, d["w0"], d["weeks"]), "rebuilt": published(got["rebuilt"], d["w0"], d["weeks"]),
+                "pit": published(pit, d["w0"], d["weeks"])}
+        for name, pop, pub in (("fit: week-W report population, first run's level", fit_pop, pubs["first_run"]),
+                               ("same population, level rebuilt today", fit_pop, pubs["rebuilt"]),
+                               ("same population, Monday level", fit_pop, pubs["pit"]),
+                               ("Monday population, Monday level", mon_pop, pubs["pit"]),
+                               ("Monday population only (level rebuilt today)", mon_pop, pubs["rebuilt"])):
+            if not pop:
+                continue
+            for i, w in enumerate(d["weeks"]):
+                h = w - d["w0"]
+                if 1 <= h <= 5:
+                    for c in [sums[name][h]] + ([sums["RETURNERS " + name][h]] if ret else []):
+                        c[0] += d["act"][i]
+                        c[1] += pub[i]
+                        c[2] += 1
+    res = {"rows_joined": n, "factor": {k: {h: {"n": v[h][2], "d": round(v[h][0] / v[h][1], 4) if v[h][1] else None} for h in range(1, 6)}
+                                        for k, v in sums.items()}}
+    if out:
+        Path(out).write_text(json.dumps(res, indent=1))
+    print("rows", n)
+    for k, v in res["factor"].items():
+        print(f"{k:52}", " ".join(f"h{h} {c['d']:.3f} ({c['n']})" for h, c in v.items()))
+
+
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("build", "score"))
+    ap.add_argument("cmd", choices=("build", "score", "dlv", "dlv-score"))
     ap.add_argument("--seasons", default=",".join(str(s) for s in range(P.FIRST_SEASON, P.CURRENT + 1)))
     ap.add_argument("--out")
     a = ap.parse_args()
-    if a.cmd == "build":
-        build([int(x) for x in a.seasons.split(",")])
+    if a.cmd in ("build", "dlv"):
+        build([int(x) for x in a.seasons.split(",")], a.cmd == "dlv")
+    elif a.cmd == "dlv-score":
+        dlv_score(a.out)
     else:
         score(a.out)
