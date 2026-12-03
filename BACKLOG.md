@@ -546,6 +546,11 @@ Owner: "Ettiene over brown for this week maybe? I feel the likelyhood/chance of 
   - [ ] The same leak applies to any research that prices a player at origin week W with W's expert rank when the question is what we knew before W's report: check the delivery factor's hurt/returner cells and the return-curve tests for it.
   - [ ] Whether a later-weeks chance can be adopted on calibration alone is the owner's call (the stated exception covers this week's chance only).
 
+### Adopted groups whose evidence has faded below z 1 (found 3 Dec 2026, rule in code)
+The agreed rule keeps a change while its pooled z is 1 or more. Applied literally to groups adopted before the rule (several on the sound path or in a bundle), 11 would be removed today: QB matchup (z −1.31), WR matchup (−0.60), DEF new_qb_opponent (−0.20), WR expert_ros (−0.16), TE breakouts (−0.01), RB expert_preseason (0.02), RB qb_volume (0.10), RB breakouts (0.37), TE matchup (0.37), WR breakouts (0.88), RB matchup (0.94). As coded, a removal challenger is promoted only when it clears the adoption rule itself and the change no longer holds, so nothing is removed on this list alone.
+- [ ] (Fable) Full check of each: remove one at a time on the current champion, rolling origin, and decide by the rule; sound-path adoptions keep their stated reason unless the evidence now says harmful (z under −1). Run with the small-win candidates.
+- [ ] Schedule the re-check after 4 graded weeks and at season end (today `still_holds` runs only inside the weekly removal challengers). Enforce "one variant per idea, named before the run" in the research harness (a pre-registered name in the variant registry).
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
