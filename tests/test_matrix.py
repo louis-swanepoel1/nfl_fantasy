@@ -232,6 +232,100 @@ class PreKickoffStatuses(unittest.TestCase):
         self.assertEqual(seen[0][1], {"4", "JAX"})          # only the players whose game kicked off
 
 
+class MedianFitWiring(unittest.TestCase):
+    """own_model.FIT_MODE "median" from the model to the board and the ledger (review, 3 Dec 2026), on
+    synthetic rows with any position switched: matrix.live's mean and neutral-game mean are the ridge
+    fit's (never the median number), a fast build never fits and says so, and the fit label and the
+    fallback warning reach the board, the page's warnings and the ledger."""
+
+    def live(self, d, fast):
+        import os
+        import types
+        import own_model as OM
+        import sources
+        from test_own_model import synth
+        rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        train = [r for r in rows if r["season"] < 2025 or r["week"] < 9]
+        week = [dict(r) for r in rows if r["season"] == 2025 and r["week"] == 9 and r["pos"] == "RB"]
+
+        class Models:
+            fitted = {}
+
+            def __init__(self, *a):
+                pass
+
+            def predict(self, r, design):
+                return 10.0, [], 0.0
+
+            def importance(self, choice):
+                return {}
+        U = types.SimpleNamespace(current=2025, id_map={})
+        env = {"FAST_BUILD": "1"} if fast else {}
+        with mock.patch.dict(OM.FIT_MODE, {**{k: "mean_shift" for k in OM.POSITIONS}, "RB": "median"}), \
+                mock.patch.dict(os.environ, env), mock.patch.object(sources, "CACHE", Path(d)), \
+                mock.patch.object(M, "training_rows", return_value=train), mock.patch.object(M, "Models", Models), \
+                mock.patch.object(M, "load_selection", return_value=({}, {})), \
+                mock.patch.object(M, "week_rows", return_value=week), \
+                mock.patch.object(OM, "ensure_fields", return_value=0), mock.patch.object(OM, "history_for", return_value=None), \
+                mock.patch.object(OM, "load_switch", return_value={k: True for k in OM.POSITIONS}):
+            if not fast:
+                os.environ.pop("FAST_BUILD", None)
+            vals, meta = M.live(U, 2025, 9, {})
+        return OM, train, week, vals, meta
+
+    def test_live_mean_label_and_fast_build(self):
+        import tempfile
+        import later_weeks
+        with tempfile.TemporaryDirectory() as d:
+            # a fast build with no cached fit never fits: the mean fit + shift, labelled, with the warning
+            OM, train, week, vals, meta = self.live(d, fast=True)
+            self.assertEqual({v["fit"] for v in vals.values()}, {OM.FIT_FALLBACK})
+            self.assertTrue(meta["own_fit_warnings"] and "RB" in meta["own_fit_warnings"][0])
+            self.assertFalse(list(Path(d).glob("own_median_*")))
+            # a full build fits, keeps the fit and labels the rows
+            OM, train, week, vals, meta = self.live(d, fast=False)
+            self.assertEqual(({v["fit"] for v in vals.values()}, meta["own_fit_warnings"]), ({"median"}, []))
+            self.assertEqual(meta["own_fit"]["RB"], "median")
+            self.assertTrue(list(Path(d).glob("own_median_*_RB_*.json")))
+            # the mean and the neutral-game mean are the ridge fit's: what the mean fit + shift calls its mean
+            with mock.patch.dict(OM.FIT_MODE, {k: "mean_shift" for k in OM.POSITIONS}):
+                plain = OM.OwnModels(train, 2025)
+                apart = 0
+                for r in week:
+                    v = vals[r["sleeper_id"]]
+                    self.assertAlmostEqual(v["mean"], plain.mean_value(r), delta=0.03)
+                    self.assertIsNotNone(v["neutral"])
+                    self.assertAlmostEqual(v["neutral"], plain.mean_value(later_weeks.neutral_row(r)), delta=0.03)
+                    self.assertFalse([c for c in v["factors"] if c["factor"] == "calib"])
+                    apart += abs(v["mean"] - v["healthy"]) > 0.1
+                self.assertGreater(apart, len(week) // 2)       # the median number is not the mean
+            # the next fast build reads the fit: the same numbers, no warning
+            again = self.live(d, fast=True)
+            self.assertEqual(({k: v["healthy"] for k, v in again[3].items()}, again[4]["own_fit_warnings"]),
+                             ({k: v["healthy"] for k, v in vals.items()}, []))
+
+    def test_label_and_warning_reach_the_board_and_the_ledger(self):
+        import tempfile
+        import ledger
+        inp = fixtures.inputs()
+        fake = {"1": {"healthy": 20.0, "p_play": 1.0, "value": 20.0, "mean": 21.5, "base": 18.0, "intercept": 9.0,
+                      "factors": [], "fit": "median"},
+                "6": {"healthy": 16.0, "p_play": 1.0, "value": 16.0, "base": 14.0, "intercept": 9.0, "factors": []}}
+        warn = "RB projections use the mean fit with the median shift on this build (no cached median fit on a fast build)."
+        inp.matrix = object()
+        meta = {"rows": 1, "importance": {}, "choice": {}, "own_fit_warnings": [warn]}
+        with mock.patch("matrix.live", return_value=(fake, meta)):
+            b = model.build_board(inp)
+        p = {x["id"]: x for x in b["players"]}
+        self.assertEqual(p["1"]["matrix"]["fit"], "median")
+        self.assertNotIn("fit", p["6"]["matrix"])
+        self.assertEqual(p["1"]["mean_pts"], 21.5)
+        self.assertEqual(b["warnings"].count(warn), 1)
+        with tempfile.TemporaryDirectory() as d:
+            rec = ledger.update(b, Path(d))
+        self.assertEqual((rec["players"]["1"]["own_fit"], rec["players"]["6"]["own_fit"]), ("median", None))
+
+
 class Board(unittest.TestCase):
     def test_matrix_values_drive_the_board(self):
         """With matrix values present, the board ranks on value x chance of
