@@ -1,0 +1,2175 @@
+{
+ "protocol": "rows rebuilt from raw data (own_model.add_fields on every week); rolling origin 2021-26, each week from a model fitted on earlier weeks only; identical graded rows; paired SEs clustered by team-game; seasons pooled with equal weights",
+ "rows_vs_cache": {
+  "cached": true,
+  "rows": 54369,
+  "fields_differing": {}
+ },
+ "control": {
+  "zero": true,
+  "second_walk_identical": true,
+  "champion_mae": {
+   "QB": 7.9128,
+   "RB": 4.7379,
+   "WR": 4.797,
+   "TE": 3.7455,
+   "K": 3.7072,
+   "DEF": 4.9051
+  },
+  "rows": {
+   "QB": 2918,
+   "RB": 6812,
+   "WR": 11099,
+   "TE": 5051,
+   "K": 2565,
+   "DEF": 2685
+  },
+  "features": {
+   "QB": [
+    "recent",
+    "xfp",
+    "implied",
+    "coach",
+    "wind",
+    "short_rest",
+    "li",
+    "spread",
+    "total",
+    "opp_allowed",
+    "rec_out",
+    "qb_own",
+    "qb_start"
+   ],
+   "RB": [
+    "vol",
+    "recent",
+    "xfp",
+    "rz",
+    "gl",
+    "implied",
+    "coach",
+    "depth1",
+    "depth3p",
+    "short_rest",
+    "wind",
+    "cold",
+    "committee",
+    "yac",
+    "broken",
+    "drops",
+    "li",
+    "spread",
+    "total",
+    "opp_allowed",
+    "vacated",
+    "snap4",
+    "snap_x_imp",
+    "opp_x_imp",
+    "om_ppg",
+    "om_g",
+    "om_ppg_prev",
+    "om_shr",
+    "om_l2",
+    "om_ntd",
+    "om_td",
+    "om_miss",
+    "om_back",
+    "om_rookie",
+    "om_pick",
+    "om_yrs",
+    "om_csh_c",
+    "om_tsh_c",
+    "om_xcar_cq",
+    "om_xtgt_cq",
+    "om_xpts_cq",
+    "om_xpts_imp_cq",
+    "om_lead",
+    "qb_good",
+    "qb_good_delta",
+    "qb_up",
+    "om_qbdown",
+    "om_newqb",
+    "om_qvol",
+    "om_qcr",
+    "om_b_snap_step",
+    "om_b_step",
+    "om_b_kal",
+    "om_b_eff",
+    "om_b_kalo",
+    "om_b_kalo_ad",
+    "ecr_wk_l",
+    "ecr_wk_l2",
+    "ecr_wk_inv",
+    "ecr_wk_na",
+    "ecr_ros_l",
+    "ecr_ros_l2",
+    "ecr_ros_inv",
+    "ecr_ros_na",
+    "ecr_pre_l",
+    "ecr_pre_na",
+    "ecr_pre_fade",
+    "nw_r_inj",
+    "nw_r_inj_shr",
+    "om_rb_esh",
+    "om_b_snap_jump"
+   ],
+   "WR": [
+    "vol",
+    "recent",
+    "xfp",
+    "rz",
+    "gl",
+    "implied",
+    "coach",
+    "depth1",
+    "depth3p",
+    "short_rest",
+    "wind",
+    "cold",
+    "committee",
+    "yac",
+    "broken",
+    "drops",
+    "li",
+    "spread",
+    "total",
+    "opp_allowed",
+    "vacated",
+    "snap4",
+    "snap_x_imp",
+    "opp_x_imp",
+    "om_ppg",
+    "om_g",
+    "om_ppg_prev",
+    "om_shr",
+    "om_l2",
+    "om_ntd",
+    "om_td",
+    "om_miss",
+    "om_back",
+    "om_rookie",
+    "om_pick",
+    "om_yrs",
+    "om_csh_c",
+    "om_tsh_c",
+    "om_xcar_cq",
+    "om_xtgt_cq",
+    "om_xpts_cq",
+    "om_xpts_imp_cq",
+    "om_lead",
+    "om_b_snap_step",
+    "om_b_kalo",
+    "om_b_kalo_ad",
+    "om_b_new_ramp",
+    "om_b_rook_ramp",
+    "om_t_pass_rate",
+    "om_t_pass_rate_x",
+    "om_t_form_hot",
+    "om_t_form_hot_x",
+    "ecr_wk_l",
+    "ecr_wk_l2",
+    "ecr_wk_inv",
+    "ecr_wk_na",
+    "ecr_ros_l",
+    "ecr_ros_l2",
+    "ecr_ros_inv",
+    "ecr_ros_na",
+    "ecr_pre_l",
+    "ecr_pre_na",
+    "ecr_pre_fade",
+    "nw_r_inj",
+    "nw_r_inj_shr"
+   ],
+   "TE": [
+    "vol",
+    "recent",
+    "xfp",
+    "rz",
+    "gl",
+    "implied",
+    "coach",
+    "depth1",
+    "depth3p",
+    "short_rest",
+    "wind",
+    "cold",
+    "committee",
+    "yac",
+    "broken",
+    "drops",
+    "li",
+    "spread",
+    "total",
+    "opp_allowed",
+    "vacated",
+    "snap4",
+    "snap_x_imp",
+    "opp_x_imp",
+    "om_ppg",
+    "om_g",
+    "om_ppg_prev",
+    "om_shr",
+    "om_l2",
+    "om_ntd",
+    "om_td",
+    "om_miss",
+    "om_back",
+    "om_rookie",
+    "om_pick",
+    "om_yrs",
+    "om_csh",
+    "om_tsh",
+    "om_xcar_q",
+    "om_xtgt_q",
+    "om_xpts_q",
+    "om_xpts_imp_q",
+    "om_lead",
+    "om_b_snap_step",
+    "ecr_wk_l",
+    "ecr_wk_l2",
+    "ecr_wk_inv",
+    "ecr_wk_na"
+   ],
+   "K": [
+    "model",
+    "implied",
+    "dome",
+    "wind",
+    "cold",
+    "om_k_imp2",
+    "om_k_ppa"
+   ],
+   "DEF": [
+    "model",
+    "opp_implied",
+    "wind",
+    "def_nq_late"
+   ]
+  },
+  "calib_mode": "interp"
+ },
+ "A": {
+  "candidates": {
+   "te_yacoe": {
+    "pos": "TE",
+    "pooled": {
+     "gain": 0.0092,
+     "se": 0.0051,
+     "z": 1.8,
+     "pct": 0.0025,
+     "mae_a": 3.7455,
+     "mae_b": 3.7363,
+     "n": 5051,
+     "seasons": 6
+    },
+    "seasons": {
+     "2021": {
+      "n": 915,
+      "gain": -0.0036,
+      "se": 0.0132,
+      "z": -0.27,
+      "pct": -0.001,
+      "mae_a": 3.7992,
+      "mae_b": 3.8028
+     },
+     "2022": {
+      "n": 938,
+      "gain": 0.0015,
+      "se": 0.0097,
+      "z": 0.15,
+      "pct": 0.0004,
+      "mae_a": 3.5486,
+      "mae_b": 3.5471
+     },
+     "2023": {
+      "n": 872,
+      "gain": 0.0182,
+      "se": 0.0096,
+      "z": 1.9,
+      "pct": 0.0051,
+      "mae_a": 3.5889,
+      "mae_b": 3.5707
+     },
+     "2024": {
+      "n": 863,
+      "gain": 0.0234,
+      "se": 0.0128,
+      "z": 1.82,
+      "pct": 0.0063,
+      "mae_a": 3.7347,
+      "mae_b": 3.7113
+     },
+     "2025": {
+      "n": 913,
+      "gain": -0.0099,
+      "se": 0.0109,
+      "z": -0.91,
+      "pct": -0.0026,
+      "mae_a": 3.8144,
+      "mae_b": 3.8243
+     },
+     "2026": {
+      "n": 550,
+      "gain": 0.0256,
+      "se": 0.0173,
+      "z": 1.48,
+      "pct": 0.0064,
+      "mae_a": 3.987,
+      "mae_b": 3.9614
+     }
+    },
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z 1.8)",
+      "pooled gain under 0.5% of the error (0.25%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 1.8)"
+     ],
+     "watch": true,
+     "wins_or_ties": 6,
+     "expected_realised": 0.00038,
+     "realised_factor": 0.15
+    },
+    "still_holds": true,
+    "events": {
+     "qb_change": {
+      "n": 380,
+      "pct": -0.001,
+      "z": -0.19
+     },
+     "teammate_out": {
+      "n": 1488,
+      "pct": 0.003,
+      "z": 1.31
+     },
+     "returner": {
+      "n": 729,
+      "pct": 0.0025,
+      "z": 0.71
+     },
+     "new_team": {
+      "n": 237,
+      "pct": 0.0054,
+      "z": 0.86
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.055,
+      "late_se": 0.063,
+      "late_z": 0.88
+     },
+     "under": {
+      "late_gain": -0.047,
+      "late_se": 0.042,
+      "late_z": -1.12
+     }
+    },
+    "rows_changed": 4933,
+    "rows": 5351,
+    "inputs": [
+     "ngs_yacoe"
+    ]
+   },
+   "te_return": {
+    "pos": "TE",
+    "pooled": {
+     "gain": 0.0037,
+     "se": 0.0029,
+     "z": 1.29,
+     "pct": 0.001,
+     "mae_a": 3.7455,
+     "mae_b": 3.7417,
+     "n": 5051,
+     "seasons": 6
+    },
+    "seasons": {
+     "2021": {
+      "n": 915,
+      "gain": 0.0208,
+      "se": 0.0075,
+      "z": 2.77,
+      "pct": 0.0055,
+      "mae_a": 3.7992,
+      "mae_b": 3.7784
+     },
+     "2022": {
+      "n": 938,
+      "gain": 0.0072,
+      "se": 0.0073,
+      "z": 0.98,
+      "pct": 0.002,
+      "mae_a": 3.5486,
+      "mae_b": 3.5414
+     },
+     "2023": {
+      "n": 872,
+      "gain": -0.0142,
+      "se": 0.0063,
+      "z": -2.26,
+      "pct": -0.004,
+      "mae_a": 3.5889,
+      "mae_b": 3.6032
+     },
+     "2024": {
+      "n": 863,
+      "gain": 0.0015,
+      "se": 0.0037,
+      "z": 0.4,
+      "pct": 0.0004,
+      "mae_a": 3.7347,
+      "mae_b": 3.7332
+     },
+     "2025": {
+      "n": 913,
+      "gain": 0.0013,
+      "se": 0.0045,
+      "z": 0.29,
+      "pct": 0.0003,
+      "mae_a": 3.8144,
+      "mae_b": 3.8131
+     },
+     "2026": {
+      "n": 550,
+      "gain": 0.0059,
+      "se": 0.0109,
+      "z": 0.54,
+      "pct": 0.0015,
+      "mae_a": 3.987,
+      "mae_b": 3.981
+     }
+    },
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z 1.29)",
+      "pooled gain under 0.5% of the error (0.1%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 1.29)"
+     ],
+     "watch": false,
+     "wins_or_ties": 5,
+     "expected_realised": 0.00015,
+     "realised_factor": 0.15
+    },
+    "still_holds": true,
+    "events": {
+     "qb_change": {
+      "n": 380,
+      "pct": -0.0002,
+      "z": -0.07
+     },
+     "teammate_out": {
+      "n": 1488,
+      "pct": 0.0021,
+      "z": 1.67
+     },
+     "returner": {
+      "n": 729,
+      "pct": 0.0001,
+      "z": 0.05
+     },
+     "new_team": {
+      "n": 237,
+      "pct": 0.0013,
+      "z": 0.36
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.002,
+      "late_se": 0.015,
+      "late_z": 0.16
+     },
+     "under": {
+      "late_gain": -0.025,
+      "late_se": 0.023,
+      "late_z": -1.11
+     }
+    },
+    "rows_changed": 4934,
+    "rows": 5351,
+    "inputs": [
+     "rr_on",
+     "rr_since"
+    ]
+   },
+   "rb_3d": {
+    "pos": "RB",
+    "pooled": {
+     "gain": 0.0003,
+     "se": 0.0009,
+     "z": 0.28,
+     "pct": 0.0001,
+     "mae_a": 4.7379,
+     "mae_b": 4.7376,
+     "n": 6812,
+     "seasons": 6
+    },
+    "seasons": {
+     "2021": {
+      "n": 1225,
+      "gain": 0.0019,
+      "se": 0.003,
+      "z": 0.65,
+      "pct": 0.0004,
+      "mae_a": 5.0057,
+      "mae_b": 5.0037
+     },
+     "2022": {
+      "n": 1297,
+      "gain": 0.0015,
+      "se": 0.0019,
+      "z": 0.79,
+      "pct": 0.0003,
+      "mae_a": 4.5361,
+      "mae_b": 4.5346
+     },
+     "2023": {
+      "n": 1203,
+      "gain": -0.0021,
+      "se": 0.0018,
+      "z": -1.22,
+      "pct": -0.0005,
+      "mae_a": 4.3981,
+      "mae_b": 4.4002
+     },
+     "2024": {
+      "n": 1177,
+      "gain": -0.0012,
+      "se": 0.0014,
+      "z": -0.88,
+      "pct": -0.0003,
+      "mae_a": 4.6188,
+      "mae_b": 4.62
+     },
+     "2025": {
+      "n": 1219,
+      "gain": -0.0013,
+      "se": 0.002,
+      "z": -0.68,
+      "pct": -0.0003,
+      "mae_a": 4.976,
+      "mae_b": 4.9773
+     },
+     "2026": {
+      "n": 691,
+      "gain": 0.0027,
+      "se": 0.0025,
+      "z": 1.06,
+      "pct": 0.0005,
+      "mae_a": 4.8926,
+      "mae_b": 4.8899
+     }
+    },
+    "verdict": {
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z 0.28)",
+      "pooled gain under 0.5% of the error (0.01%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 0.28)"
+     ],
+     "watch": false,
+     "wins_or_ties": 5,
+     "expected_realised": 2e-05,
+     "realised_factor": 0.15
+    },
+    "still_holds": false,
+    "events": {
+     "qb_change": {
+      "n": 697,
+      "pct": 0.0009,
+      "z": 1.46
+     },
+     "teammate_out": {
+      "n": 1930,
+      "pct": 0.0,
+      "z": 0.1
+     },
+     "returner": {
+      "n": 696,
+      "pct": -0.0002,
+      "z": -0.17
+     },
+     "new_team": {
+      "n": 360,
+      "pct": 0.0001,
+      "z": 0.11
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": -0.0,
+      "late_se": 0.005,
+      "late_z": -0.03
+     },
+     "under": {
+      "late_gain": 0.008,
+      "late_se": 0.009,
+      "late_z": 0.96
+     }
+    },
+    "rows_changed": 6688,
+    "rows": 7233,
+    "inputs": [
+     "rb_3d"
+    ]
+   },
+   "te_interp": {
+    "pos": "TE",
+    "pooled": {
+     "gain": 0.0087,
+     "se": 0.0043,
+     "z": 2.03,
+     "pct": 0.0023,
+     "mae_a": 3.7541,
+     "mae_b": 3.7455,
+     "n": 5051,
+     "seasons": 6
+    },
+    "seasons": {
+     "2021": {
+      "n": 915,
+      "gain": 0.0063,
+      "se": 0.0068,
+      "z": 0.92,
+      "pct": 0.0016,
+      "mae_a": 3.8054,
+      "mae_b": 3.7992
+     },
+     "2022": {
+      "n": 938,
+      "gain": 0.0078,
+      "se": 0.0073,
+      "z": 1.07,
+      "pct": 0.0022,
+      "mae_a": 3.5564,
+      "mae_b": 3.5486
+     },
+     "2023": {
+      "n": 872,
+      "gain": 0.0161,
+      "se": 0.0059,
+      "z": 2.72,
+      "pct": 0.0045,
+      "mae_a": 3.605,
+      "mae_b": 3.5889
+     },
+     "2024": {
+      "n": 863,
+      "gain": 0.0144,
+      "se": 0.0056,
+      "z": 2.55,
+      "pct": 0.0038,
+      "mae_a": 3.7491,
+      "mae_b": 3.7347
+     },
+     "2025": {
+      "n": 913,
+      "gain": -0.0095,
+      "se": 0.0082,
+      "z": -1.17,
+      "pct": -0.0025,
+      "mae_a": 3.8049,
+      "mae_b": 3.8144
+     },
+     "2026": {
+      "n": 550,
+      "gain": 0.017,
+      "se": 0.0206,
+      "z": 0.82,
+      "pct": 0.0042,
+      "mae_a": 4.004,
+      "mae_b": 3.987
+     }
+    },
+    "verdict": {
+     "adopt": true,
+     "path": "small win",
+     "two_se": [
+      "pooled gain under 0.5% of the error (0.23%)"
+     ],
+     "small_win": [],
+     "watch": false,
+     "wins_or_ties": 5,
+     "expected_realised": 0.00034,
+     "realised_factor": 0.15
+    },
+    "still_holds": true,
+    "events": {
+     "qb_change": {
+      "n": 380,
+      "pct": 0.0022,
+      "z": 0.53
+     },
+     "teammate_out": {
+      "n": 1488,
+      "pct": 0.0025,
+      "z": 1.69
+     },
+     "returner": {
+      "n": 729,
+      "pct": 0.0036,
+      "z": 1.52
+     },
+     "new_team": {
+      "n": 237,
+      "pct": 0.0051,
+      "z": 1.06
+     }
+    },
+    "player_season": {
+     "over": {
+      "late_gain": 0.01,
+      "late_se": 0.022,
+      "late_z": 0.43
+     },
+     "under": {
+      "late_gain": 0.06,
+      "late_se": 0.039,
+      "late_z": 1.55
+     }
+    },
+    "rows_changed": 4431,
+    "rows": 5351,
+    "inputs": [
+     "CALIB_MODE interp (champion) vs step"
+    ]
+   }
+  },
+  "order": [],
+  "stack": {},
+  "held": {}
+ },
+ "B": {
+  "QB|matchup": {
+   "pos": "QB",
+   "pooled": {
+    "gain": -0.0096,
+    "se": 0.0074,
+    "z": -1.31,
+    "pct": -0.0012,
+    "mae_a": 7.9032,
+    "mae_b": 7.9128,
+    "n": 2918,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 525,
+     "gain": -0.0035,
+     "se": 0.0269,
+     "z": -0.13,
+     "pct": -0.0004,
+     "mae_a": 8.1955,
+     "mae_b": 8.199
+    },
+    "2022": {
+     "n": 497,
+     "gain": -0.0113,
+     "se": 0.0218,
+     "z": -0.52,
+     "pct": -0.0015,
+     "mae_a": 7.5546,
+     "mae_b": 7.5658
+    },
+    "2023": {
+     "n": 533,
+     "gain": -0.0052,
+     "se": 0.0131,
+     "z": -0.39,
+     "pct": -0.0007,
+     "mae_a": 7.8437,
+     "mae_b": 7.8488
+    },
+    "2024": {
+     "n": 531,
+     "gain": -0.0187,
+     "se": 0.0108,
+     "z": -1.73,
+     "pct": -0.0024,
+     "mae_a": 7.9056,
+     "mae_b": 7.9243
+    },
+    "2025": {
+     "n": 526,
+     "gain": -0.0157,
+     "se": 0.0101,
+     "z": -1.56,
+     "pct": -0.002,
+     "mae_a": 7.912,
+     "mae_b": 7.9277
+    },
+    "2026": {
+     "n": 306,
+     "gain": -0.0035,
+     "se": 0.0193,
+     "z": -0.18,
+     "pct": -0.0004,
+     "mae_a": 8.0078,
+     "mae_b": 8.0113
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -1.31)",
+     "pooled gain under 0.5% of the error (-0.12%)",
+     "worse on 2026 (-0.0035)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -1.31)",
+     "worse on 2026 (-0.0035)"
+    ],
+    "watch": false,
+    "wins_or_ties": 4,
+    "expected_realised": -0.00018,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    },
+    "teammate_out": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    },
+    "returner": {
+     "n": 316,
+     "pct": -0.0018,
+     "z": -1.43
+    },
+    "new_team": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.028,
+     "late_se": 0.038,
+     "late_z": 0.73
+    },
+    "under": {
+     "late_gain": -0.055,
+     "late_se": 0.042,
+     "late_z": -1.32
+    }
+   },
+   "rows_changed": 2516,
+   "rows": 3103,
+   "inputs": [
+    "opp_allowed"
+   ],
+   "adopted_on": "original design (matrix QB inputs; never tested alone)",
+   "source": "reports/own_model.md"
+  },
+  "WR|matchup": {
+   "pos": "WR",
+   "pooled": {
+    "gain": -0.0007,
+    "se": 0.0013,
+    "z": -0.53,
+    "pct": -0.0001,
+    "mae_a": 4.7963,
+    "mae_b": 4.797,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": -0.0007,
+     "se": 0.0009,
+     "z": -0.82,
+     "pct": -0.0002,
+     "mae_a": 4.819,
+     "mae_b": 4.8197
+    },
+    "2022": {
+     "n": 1945,
+     "gain": -0.003,
+     "se": 0.0012,
+     "z": -2.5,
+     "pct": -0.0006,
+     "mae_a": 4.8398,
+     "mae_b": 4.8428
+    },
+    "2023": {
+     "n": 1995,
+     "gain": 0.0014,
+     "se": 0.0047,
+     "z": 0.3,
+     "pct": 0.0003,
+     "mae_a": 4.6226,
+     "mae_b": 4.6212
+    },
+    "2024": {
+     "n": 1918,
+     "gain": 0.0007,
+     "se": 0.0059,
+     "z": 0.12,
+     "pct": 0.0001,
+     "mae_a": 4.8939,
+     "mae_b": 4.8932
+    },
+    "2025": {
+     "n": 1971,
+     "gain": -0.0034,
+     "se": 0.0016,
+     "z": -2.18,
+     "pct": -0.0007,
+     "mae_a": 4.7048,
+     "mae_b": 4.7082
+    },
+    "2026": {
+     "n": 1199,
+     "gain": 0.0008,
+     "se": 0.0012,
+     "z": 0.64,
+     "pct": 0.0002,
+     "mae_a": 4.8975,
+     "mae_b": 4.8967
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -0.53)",
+     "pooled gain under 0.5% of the error (-0.01%)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -0.53)"
+    ],
+    "watch": false,
+    "wins_or_ties": 4,
+    "expected_realised": -2e-05,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": 0.0004,
+     "z": 0.53
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": -0.0002,
+     "z": -0.27
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0007,
+     "z": 0.92
+    },
+    "new_team": {
+     "n": 636,
+     "pct": 0.0018,
+     "z": 2.17
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.002,
+     "late_se": 0.009,
+     "late_z": 0.24
+    },
+    "under": {
+     "late_gain": 0.004,
+     "late_se": 0.005,
+     "late_z": 0.83
+    }
+   },
+   "rows_changed": 10972,
+   "rows": 11761,
+   "inputs": [
+    "opp_allowed"
+   ],
+   "adopted_on": "original design (_SKILL_BASE)",
+   "source": "reports/own_model.md"
+  },
+  "DEF|new_qb_opponent": {
+   "pos": "DEF",
+   "pooled": {
+    "gain": -0.0009,
+    "se": 0.0043,
+    "z": -0.2,
+    "pct": -0.0002,
+    "mae_a": 4.9042,
+    "mae_b": 4.9051,
+    "n": 2685,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 478,
+     "gain": 0.013,
+     "se": 0.0116,
+     "z": 1.12,
+     "pct": 0.0025,
+     "mae_a": 5.104,
+     "mae_b": 5.091
+    },
+    "2022": {
+     "n": 478,
+     "gain": -0.0102,
+     "se": 0.0091,
+     "z": -1.12,
+     "pct": -0.0022,
+     "mae_a": 4.6811,
+     "mae_b": 4.6913
+    },
+    "2023": {
+     "n": 480,
+     "gain": -0.0003,
+     "se": 0.0037,
+     "z": -0.08,
+     "pct": -0.0001,
+     "mae_a": 5.2039,
+     "mae_b": 5.2041
+    },
+    "2024": {
+     "n": 479,
+     "gain": 0.0004,
+     "se": 0.0015,
+     "z": 0.24,
+     "pct": 0.0001,
+     "mae_a": 4.8361,
+     "mae_b": 4.8358
+    },
+    "2025": {
+     "n": 478,
+     "gain": 0.0005,
+     "se": 0.0094,
+     "z": 0.06,
+     "pct": 0.0001,
+     "mae_a": 5.0688,
+     "mae_b": 5.0683
+    },
+    "2026": {
+     "n": 292,
+     "gain": -0.0086,
+     "se": 0.0184,
+     "z": -0.47,
+     "pct": -0.0019,
+     "mae_a": 4.5313,
+     "mae_b": 4.54
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -0.2)",
+     "pooled gain under 0.5% of the error (-0.02%)",
+     "worse on 2026 (-0.0086)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -0.2)",
+     "worse on 2026 (-0.0086)"
+    ],
+    "watch": false,
+    "wins_or_ties": 5,
+    "expected_realised": -3e-05,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    },
+    "teammate_out": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    },
+    "returner": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    },
+    "new_team": {
+     "n": 0,
+     "pct": null,
+     "z": null
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.002,
+     "late_se": 0.009,
+     "late_z": -0.24
+    },
+    "under": {
+     "late_gain": 0.01,
+     "late_se": 0.006,
+     "late_z": 1.78
+    }
+   },
+   "rows_changed": 2684,
+   "rows": 2844,
+   "inputs": [
+    "def_nq_late"
+   ],
+   "adopted_on": "sound",
+   "source": "reports/def_newqb.json"
+  },
+  "WR|expert_ros": {
+   "pos": "WR",
+   "pooled": {
+    "gain": -0.0007,
+    "se": 0.0032,
+    "z": -0.22,
+    "pct": -0.0001,
+    "mae_a": 4.7963,
+    "mae_b": 4.797,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": 0.0004,
+     "se": 0.0092,
+     "z": 0.05,
+     "pct": 0.0001,
+     "mae_a": 4.8202,
+     "mae_b": 4.8197
+    },
+    "2022": {
+     "n": 1945,
+     "gain": -0.0068,
+     "se": 0.0073,
+     "z": -0.94,
+     "pct": -0.0014,
+     "mae_a": 4.836,
+     "mae_b": 4.8428
+    },
+    "2023": {
+     "n": 1995,
+     "gain": -0.0007,
+     "se": 0.009,
+     "z": -0.08,
+     "pct": -0.0002,
+     "mae_a": 4.6205,
+     "mae_b": 4.6212
+    },
+    "2024": {
+     "n": 1918,
+     "gain": 0.0036,
+     "se": 0.0086,
+     "z": 0.42,
+     "pct": 0.0007,
+     "mae_a": 4.8968,
+     "mae_b": 4.8932
+    },
+    "2025": {
+     "n": 1971,
+     "gain": 0.0006,
+     "se": 0.0054,
+     "z": 0.11,
+     "pct": 0.0001,
+     "mae_a": 4.7088,
+     "mae_b": 4.7082
+    },
+    "2026": {
+     "n": 1199,
+     "gain": -0.0012,
+     "se": 0.0063,
+     "z": -0.19,
+     "pct": -0.0002,
+     "mae_a": 4.8955,
+     "mae_b": 4.8967
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -0.22)",
+     "pooled gain under 0.5% of the error (-0.01%)",
+     "worse on 2026 (-0.0012)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -0.22)",
+     "worse on 2026 (-0.0012)"
+    ],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": -2e-05,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": -0.0031,
+     "z": -1.37
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": 0.0007,
+     "z": 0.51
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0022,
+     "z": 0.81
+    },
+    "new_team": {
+     "n": 636,
+     "pct": 0.0016,
+     "z": 0.62
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.005,
+     "late_se": 0.028,
+     "late_z": 0.19
+    },
+    "under": {
+     "late_gain": -0.005,
+     "late_se": 0.023,
+     "late_z": -0.22
+    }
+   },
+   "rows_changed": 10953,
+   "rows": 11761,
+   "inputs": [
+    "ecr_ros_l",
+    "ecr_ros_l2",
+    "ecr_ros_inv",
+    "ecr_ros_na"
+   ],
+   "adopted_on": "2-SE (the set of three, chosen rolling origin)",
+   "source": "reports/research_2026_11_29.md"
+  },
+  "TE|breakouts": {
+   "pos": "TE",
+   "pooled": {
+    "gain": -0.0001,
+    "se": 0.0045,
+    "z": -0.01,
+    "pct": -0.0,
+    "mae_a": 3.7454,
+    "mae_b": 3.7455,
+    "n": 5051,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 915,
+     "gain": -0.0039,
+     "se": 0.0145,
+     "z": -0.27,
+     "pct": -0.001,
+     "mae_a": 3.7953,
+     "mae_b": 3.7992
+    },
+    "2022": {
+     "n": 938,
+     "gain": 0.0122,
+     "se": 0.0099,
+     "z": 1.24,
+     "pct": 0.0034,
+     "mae_a": 3.5608,
+     "mae_b": 3.5486
+    },
+    "2023": {
+     "n": 872,
+     "gain": 0.0071,
+     "se": 0.0081,
+     "z": 0.88,
+     "pct": 0.002,
+     "mae_a": 3.5961,
+     "mae_b": 3.5889
+    },
+    "2024": {
+     "n": 863,
+     "gain": -0.0054,
+     "se": 0.0079,
+     "z": -0.68,
+     "pct": -0.0014,
+     "mae_a": 3.7293,
+     "mae_b": 3.7347
+    },
+    "2025": {
+     "n": 913,
+     "gain": -0.0016,
+     "se": 0.009,
+     "z": -0.18,
+     "pct": -0.0004,
+     "mae_a": 3.8128,
+     "mae_b": 3.8144
+    },
+    "2026": {
+     "n": 550,
+     "gain": -0.0088,
+     "se": 0.0142,
+     "z": -0.62,
+     "pct": -0.0022,
+     "mae_a": 3.9782,
+     "mae_b": 3.987
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -0.01)",
+     "pooled gain under 0.5% of the error (-0.0%)",
+     "worse on 2026 (-0.0088)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -0.01)",
+     "worse on 2026 (-0.0088)"
+    ],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": -0.0,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 380,
+     "pct": -0.0001,
+     "z": -0.01
+    },
+    "teammate_out": {
+     "n": 1488,
+     "pct": 0.0007,
+     "z": 0.34
+    },
+    "returner": {
+     "n": 729,
+     "pct": 0.0018,
+     "z": 0.46
+    },
+    "new_team": {
+     "n": 237,
+     "pct": -0.0009,
+     "z": -0.18
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.021,
+     "late_se": 0.032,
+     "late_z": 0.66
+    },
+    "under": {
+     "late_gain": 0.014,
+     "late_se": 0.04,
+     "late_z": 0.36
+    }
+   },
+   "rows_changed": 4940,
+   "rows": 5351,
+   "inputs": [
+    "om_b_snap_step"
+   ],
+   "adopted_on": "sound",
+   "source": "reports/own_model_breakout.json"
+  },
+  "RB|expert_preseason": {
+   "pos": "RB",
+   "pooled": {
+    "gain": -0.0009,
+    "se": 0.0043,
+    "z": -0.2,
+    "pct": -0.0002,
+    "mae_a": 4.737,
+    "mae_b": 4.7379,
+    "n": 6812,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 1225,
+     "gain": -0.0115,
+     "se": 0.0118,
+     "z": -0.97,
+     "pct": -0.0023,
+     "mae_a": 4.9941,
+     "mae_b": 5.0057
+    },
+    "2022": {
+     "n": 1297,
+     "gain": 0.0145,
+     "se": 0.0102,
+     "z": 1.42,
+     "pct": 0.0032,
+     "mae_a": 4.5506,
+     "mae_b": 4.5361
+    },
+    "2023": {
+     "n": 1203,
+     "gain": -0.0071,
+     "se": 0.0136,
+     "z": -0.52,
+     "pct": -0.0016,
+     "mae_a": 4.391,
+     "mae_b": 4.3981
+    },
+    "2024": {
+     "n": 1177,
+     "gain": -0.011,
+     "se": 0.009,
+     "z": -1.22,
+     "pct": -0.0024,
+     "mae_a": 4.6078,
+     "mae_b": 4.6188
+    },
+    "2025": {
+     "n": 1219,
+     "gain": 0.0165,
+     "se": 0.0081,
+     "z": 2.05,
+     "pct": 0.0033,
+     "mae_a": 4.9925,
+     "mae_b": 4.976
+    },
+    "2026": {
+     "n": 691,
+     "gain": -0.0067,
+     "se": 0.0098,
+     "z": -0.68,
+     "pct": -0.0014,
+     "mae_a": 4.8859,
+     "mae_b": 4.8926
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z -0.2)",
+     "pooled gain under 0.5% of the error (-0.02%)",
+     "worse on 2026 (-0.0067)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z -0.2)",
+     "worse on 2026 (-0.0067)"
+    ],
+    "watch": false,
+    "wins_or_ties": 5,
+    "expected_realised": -3e-05,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 697,
+     "pct": 0.0021,
+     "z": 0.7
+    },
+    "teammate_out": {
+     "n": 1930,
+     "pct": 0.0008,
+     "z": 0.48
+    },
+    "returner": {
+     "n": 696,
+     "pct": -0.0025,
+     "z": -0.7
+    },
+    "new_team": {
+     "n": 360,
+     "pct": -0.0016,
+     "z": -0.36
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.001,
+     "late_se": 0.037,
+     "late_z": -0.02
+    },
+    "under": {
+     "late_gain": -0.157,
+     "late_se": 0.059,
+     "late_z": -2.68
+    }
+   },
+   "rows_changed": 6678,
+   "rows": 7233,
+   "inputs": [
+    "ecr_pre_l",
+    "ecr_pre_na",
+    "ecr_pre_fade"
+   ],
+   "adopted_on": "2-SE (the set of three, chosen rolling origin)",
+   "source": "reports/research_2026_11_29.md"
+  },
+  "RB|qb_volume": {
+   "pos": "RB",
+   "pooled": {
+    "gain": 0.0001,
+    "se": 0.0024,
+    "z": 0.06,
+    "pct": 0.0,
+    "mae_a": 4.738,
+    "mae_b": 4.7379,
+    "n": 6812,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 1225,
+     "gain": -0.0055,
+     "se": 0.0068,
+     "z": -0.81,
+     "pct": -0.0011,
+     "mae_a": 5.0001,
+     "mae_b": 5.0057
+    },
+    "2022": {
+     "n": 1297,
+     "gain": 0.0005,
+     "se": 0.0062,
+     "z": 0.09,
+     "pct": 0.0001,
+     "mae_a": 4.5367,
+     "mae_b": 4.5361
+    },
+    "2023": {
+     "n": 1203,
+     "gain": 0.0041,
+     "se": 0.0033,
+     "z": 1.26,
+     "pct": 0.0009,
+     "mae_a": 4.4022,
+     "mae_b": 4.3981
+    },
+    "2024": {
+     "n": 1177,
+     "gain": 0.0017,
+     "se": 0.0048,
+     "z": 0.35,
+     "pct": 0.0004,
+     "mae_a": 4.6204,
+     "mae_b": 4.6188
+    },
+    "2025": {
+     "n": 1219,
+     "gain": -0.0036,
+     "se": 0.0052,
+     "z": -0.68,
+     "pct": -0.0007,
+     "mae_a": 4.9724,
+     "mae_b": 4.976
+    },
+    "2026": {
+     "n": 691,
+     "gain": 0.0036,
+     "se": 0.008,
+     "z": 0.45,
+     "pct": 0.0007,
+     "mae_a": 4.8961,
+     "mae_b": 4.8926
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z 0.06)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z 0.06)"
+    ],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.0,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 697,
+     "pct": -0.0011,
+     "z": -0.43
+    },
+    "teammate_out": {
+     "n": 1930,
+     "pct": -0.0012,
+     "z": -1.25
+    },
+    "returner": {
+     "n": 696,
+     "pct": -0.0005,
+     "z": -0.25
+    },
+    "new_team": {
+     "n": 360,
+     "pct": -0.0029,
+     "z": -0.84
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.017,
+     "late_se": 0.013,
+     "late_z": -1.35
+    },
+    "under": {
+     "late_gain": 0.011,
+     "late_se": 0.012,
+     "late_z": 0.95
+    }
+   },
+   "rows_changed": 6704,
+   "rows": 7233,
+   "inputs": [
+    "om_qvol",
+    "om_qcr"
+   ],
+   "adopted_on": "sound",
+   "source": "reports/own_model_exp2.json"
+  },
+  "RB|breakouts": {
+   "pos": "RB",
+   "pooled": {
+    "gain": 0.0035,
+    "se": 0.0049,
+    "z": 0.71,
+    "pct": 0.0007,
+    "mae_a": 4.7413,
+    "mae_b": 4.7379,
+    "n": 6812,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 1225,
+     "gain": -0.012,
+     "se": 0.0146,
+     "z": -0.82,
+     "pct": -0.0024,
+     "mae_a": 4.9937,
+     "mae_b": 5.0057
+    },
+    "2022": {
+     "n": 1297,
+     "gain": 0.0183,
+     "se": 0.0115,
+     "z": 1.6,
+     "pct": 0.004,
+     "mae_a": 4.5544,
+     "mae_b": 4.5361
+    },
+    "2023": {
+     "n": 1203,
+     "gain": 0.0079,
+     "se": 0.0118,
+     "z": 0.67,
+     "pct": 0.0018,
+     "mae_a": 4.406,
+     "mae_b": 4.3981
+    },
+    "2024": {
+     "n": 1177,
+     "gain": 0.0166,
+     "se": 0.0114,
+     "z": 1.45,
+     "pct": 0.0036,
+     "mae_a": 4.6353,
+     "mae_b": 4.6188
+    },
+    "2025": {
+     "n": 1219,
+     "gain": -0.0005,
+     "se": 0.0113,
+     "z": -0.04,
+     "pct": -0.0001,
+     "mae_a": 4.9755,
+     "mae_b": 4.976
+    },
+    "2026": {
+     "n": 691,
+     "gain": -0.0094,
+     "se": 0.0113,
+     "z": -0.83,
+     "pct": -0.0019,
+     "mae_a": 4.8832,
+     "mae_b": 4.8926
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z 0.71)",
+     "pooled gain under 0.5% of the error (0.07%)",
+     "worse on 2026 (-0.0094)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z 0.71)",
+     "worse on 2026 (-0.0094)"
+    ],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.0001,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 697,
+     "pct": -0.0015,
+     "z": -0.44
+    },
+    "teammate_out": {
+     "n": 1930,
+     "pct": 0.0,
+     "z": 0.02
+    },
+    "returner": {
+     "n": 696,
+     "pct": -0.0,
+     "z": -0.0
+    },
+    "new_team": {
+     "n": 360,
+     "pct": -0.0025,
+     "z": -0.43
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.024,
+     "late_se": 0.054,
+     "late_z": 0.45
+    },
+    "under": {
+     "late_gain": 0.0,
+     "late_se": 0.038,
+     "late_z": 0.01
+    }
+   },
+   "rows_changed": 6708,
+   "rows": 7233,
+   "inputs": [
+    "om_b_snap_step",
+    "om_b_step",
+    "om_b_kal",
+    "om_b_eff",
+    "om_b_kalo",
+    "om_b_kalo_ad"
+   ],
+   "adopted_on": "sound",
+   "source": "reports/own_model_breakout.json"
+  },
+  "TE|matchup": {
+   "pos": "TE",
+   "pooled": {
+    "gain": 0.0018,
+    "se": 0.0046,
+    "z": 0.39,
+    "pct": 0.0005,
+    "mae_a": 3.7472,
+    "mae_b": 3.7455,
+    "n": 5051,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 915,
+     "gain": 0.0031,
+     "se": 0.0154,
+     "z": 0.2,
+     "pct": 0.0008,
+     "mae_a": 3.8023,
+     "mae_b": 3.7992
+    },
+    "2022": {
+     "n": 938,
+     "gain": 0.0286,
+     "se": 0.0151,
+     "z": 1.89,
+     "pct": 0.008,
+     "mae_a": 3.5772,
+     "mae_b": 3.5486
+    },
+    "2023": {
+     "n": 872,
+     "gain": -0.0085,
+     "se": 0.0068,
+     "z": -1.25,
+     "pct": -0.0024,
+     "mae_a": 3.5804,
+     "mae_b": 3.5889
+    },
+    "2024": {
+     "n": 863,
+     "gain": -0.008,
+     "se": 0.0063,
+     "z": -1.25,
+     "pct": -0.0021,
+     "mae_a": 3.7267,
+     "mae_b": 3.7347
+    },
+    "2025": {
+     "n": 913,
+     "gain": -0.0099,
+     "se": 0.0058,
+     "z": -1.72,
+     "pct": -0.0026,
+     "mae_a": 3.8045,
+     "mae_b": 3.8144
+    },
+    "2026": {
+     "n": 550,
+     "gain": 0.0055,
+     "se": 0.0132,
+     "z": 0.41,
+     "pct": 0.0014,
+     "mae_a": 3.9924,
+     "mae_b": 3.987
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z 0.39)",
+     "pooled gain under 0.5% of the error (0.05%)",
+     "wins or ties in 3 of 6 seasons (needs 4)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z 0.39)",
+     "wins or ties in 3 of 6 seasons (needs 4)"
+    ],
+    "watch": false,
+    "wins_or_ties": 3,
+    "expected_realised": 7e-05,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 380,
+     "pct": -0.0004,
+     "z": -0.08
+    },
+    "teammate_out": {
+     "n": 1488,
+     "pct": 0.0003,
+     "z": 0.15
+    },
+    "returner": {
+     "n": 729,
+     "pct": 0.0008,
+     "z": 0.2
+    },
+    "new_team": {
+     "n": 237,
+     "pct": 0.0008,
+     "z": 0.11
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.009,
+     "late_se": 0.015,
+     "late_z": -0.6
+    },
+    "under": {
+     "late_gain": 0.101,
+     "late_se": 0.034,
+     "late_z": 3.03
+    }
+   },
+   "rows_changed": 4940,
+   "rows": 5351,
+   "inputs": [
+    "opp_allowed"
+   ],
+   "adopted_on": "original design (_SKILL_BASE)",
+   "source": "reports/own_model.md"
+  },
+  "WR|breakouts": {
+   "pos": "WR",
+   "pooled": {
+    "gain": 0.004,
+    "se": 0.0046,
+    "z": 0.87,
+    "pct": 0.0008,
+    "mae_a": 4.801,
+    "mae_b": 4.797,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": 0.0117,
+     "se": 0.0129,
+     "z": 0.91,
+     "pct": 0.0024,
+     "mae_a": 4.8314,
+     "mae_b": 4.8197
+    },
+    "2022": {
+     "n": 1945,
+     "gain": -0.0098,
+     "se": 0.0132,
+     "z": -0.74,
+     "pct": -0.002,
+     "mae_a": 4.8329,
+     "mae_b": 4.8428
+    },
+    "2023": {
+     "n": 1995,
+     "gain": 0.0024,
+     "se": 0.0104,
+     "z": 0.23,
+     "pct": 0.0005,
+     "mae_a": 4.6236,
+     "mae_b": 4.6212
+    },
+    "2024": {
+     "n": 1918,
+     "gain": -0.009,
+     "se": 0.0099,
+     "z": -0.91,
+     "pct": -0.0019,
+     "mae_a": 4.8841,
+     "mae_b": 4.8932
+    },
+    "2025": {
+     "n": 1971,
+     "gain": 0.0079,
+     "se": 0.0073,
+     "z": 1.08,
+     "pct": 0.0017,
+     "mae_a": 4.7161,
+     "mae_b": 4.7082
+    },
+    "2026": {
+     "n": 1199,
+     "gain": 0.0211,
+     "se": 0.0131,
+     "z": 1.61,
+     "pct": 0.0043,
+     "mae_a": 4.9178,
+     "mae_b": 4.8967
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z 0.87)",
+     "pooled gain under 0.5% of the error (0.08%)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z 0.87)"
+    ],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.00012,
+    "realised_factor": 0.15
+   },
+   "still_holds": false,
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": 0.0003,
+     "z": 0.1
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": -0.0007,
+     "z": -0.42
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0046,
+     "z": 1.35
+    },
+    "new_team": {
+     "n": 636,
+     "pct": -0.0027,
+     "z": -0.61
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.004,
+     "late_se": 0.053,
+     "late_z": -0.08
+    },
+    "under": {
+     "late_gain": 0.063,
+     "late_se": 0.029,
+     "late_z": 2.16
+    }
+   },
+   "rows_changed": 11002,
+   "rows": 11761,
+   "inputs": [
+    "om_b_snap_step",
+    "om_b_kalo",
+    "om_b_kalo_ad",
+    "om_b_new_ramp",
+    "om_b_rook_ramp",
+    "om_t_pass_rate",
+    "om_t_pass_rate_x",
+    "om_t_form_hot",
+    "om_t_form_hot_x"
+   ],
+   "adopted_on": "sound",
+   "source": "reports/own_model_breakout.json"
+  },
+  "RB|matchup": {
+   "pos": "RB",
+   "pooled": {
+    "gain": 0.0049,
+    "se": 0.0045,
+    "z": 1.08,
+    "pct": 0.001,
+    "mae_a": 4.7427,
+    "mae_b": 4.7379,
+    "n": 6812,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 1225,
+     "gain": 0.0143,
+     "se": 0.0162,
+     "z": 0.88,
+     "pct": 0.0028,
+     "mae_a": 5.0199,
+     "mae_b": 5.0057
+    },
+    "2022": {
+     "n": 1297,
+     "gain": 0.0034,
+     "se": 0.0079,
+     "z": 0.43,
+     "pct": 0.0007,
+     "mae_a": 4.5395,
+     "mae_b": 4.5361
+    },
+    "2023": {
+     "n": 1203,
+     "gain": -0.002,
+     "se": 0.0119,
+     "z": -0.17,
+     "pct": -0.0005,
+     "mae_a": 4.3961,
+     "mae_b": 4.3981
+    },
+    "2024": {
+     "n": 1177,
+     "gain": 0.0117,
+     "se": 0.0093,
+     "z": 1.25,
+     "pct": 0.0025,
+     "mae_a": 4.6304,
+     "mae_b": 4.6188
+    },
+    "2025": {
+     "n": 1219,
+     "gain": 0.0121,
+     "se": 0.0098,
+     "z": 1.24,
+     "pct": 0.0024,
+     "mae_a": 4.9881,
+     "mae_b": 4.976
+    },
+    "2026": {
+     "n": 691,
+     "gain": -0.0103,
+     "se": 0.0093,
+     "z": -1.11,
+     "pct": -0.0021,
+     "mae_a": 4.8822,
+     "mae_b": 4.8926
+    }
+   },
+   "verdict": {
+    "adopt": false,
+    "path": null,
+    "two_se": [
+     "pooled gain not above 2 SE (z 1.08)",
+     "pooled gain under 0.5% of the error (0.1%)",
+     "worse on 2026 (-0.0103)"
+    ],
+    "small_win": [
+     "pooled gain not above 2 SE (z 1.08)",
+     "worse on 2026 (-0.0103)"
+    ],
+    "watch": false,
+    "wins_or_ties": 5,
+    "expected_realised": 0.00015,
+    "realised_factor": 0.15
+   },
+   "still_holds": true,
+   "events": {
+    "qb_change": {
+     "n": 697,
+     "pct": 0.0008,
+     "z": 0.24
+    },
+    "teammate_out": {
+     "n": 1930,
+     "pct": 0.0007,
+     "z": 0.43
+    },
+    "returner": {
+     "n": 696,
+     "pct": -0.0021,
+     "z": -0.5
+    },
+    "new_team": {
+     "n": 360,
+     "pct": 0.0025,
+     "z": 0.51
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": -0.013,
+     "late_se": 0.026,
+     "late_z": -0.5
+    },
+    "under": {
+     "late_gain": 0.038,
+     "late_se": 0.024,
+     "late_z": 1.57
+    }
+   },
+   "rows_changed": 6710,
+   "rows": 7233,
+   "inputs": [
+    "opp_allowed"
+   ],
+   "adopted_on": "original design (_SKILL_BASE)",
+   "source": "reports/own_model.md"
+  }
+ }
+}
