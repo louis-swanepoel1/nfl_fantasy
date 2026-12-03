@@ -209,3 +209,59 @@ Other players move in the second decimal (this season's rows for three backs cha
 **CLAUDE.md**, under "RB backups are ranked by the experts' view of the backfield": "A back losing or gaining share (2 Dec 2026, `reports/research_backfield_split.md`): we don't over-project backs whose carry share has just fallen (45.8% under our median, n 384) and about 60% of a step lasts. Last 2/3/4 minus season share, a half-life-2 share, red-zone and inside-10 carry shares, the teammate's rise and a faster usage half-life are all level or worse (−0.02% to −0.10%); none adopted. Snap counts list some teams' backs as "HB": `sources.SNAP_POSITIONS` keeps them."
 
 **BACKLOG.md §3:** (1) Owner, 2 Dec: "Perine is getting more work in certain weeks, more redzone touches. Could be more in wet/windy games or just the latest trend". Today: red-zone and goal-line touches a game are inputs, a share is not; tested here, no gain; weather × share has no support league-wide. Open: `matrix._window_mean` skips games with no red-zone touch; test a zero-counting `rz`/`gl` with a full check. (2) WR target share, last 3 minus season: +0.03% (z 1.2, six of six seasons level or better) on a quick check; run the full check. (3) Rebuild the packed and cached rows for the backs listed "HB" at the next full check.
+
+## 6. Full check of the snap-label fix (3 Dec 2026)
+
+Code and numbers: `reports/snap_labels_check/` (`scope.py`, `rebuild.py`, `diff.py`, `apply.py`, `arm.py`, `compare2.py`, `full_check.json`). Rows were rebuilt from raw data (`matrix.week_rows`, every season 2020–26, offline from the 1 Dec snapshot) once with the old label rule and once with the new one; only what differs between the two went into `data/training`, so nothing else that has drifted since the rows were packed moved.
+
+**Scope: labels the old filter dropped** (regular season, offensive snaps > 0):
+
+| Label | Team-seasons | Player-weeks | Players |
+|---|---|---|---|
+| HB | CIN 2020 | 41 | Mixon, Bernard, Perine, T. Williams |
+| HB | CIN 2025 | 39 | Brown, Perine, Brooks |
+| HB | CIN 2026 | 26 | Brown, Perine, Brooks |
+| WR/R, RB/W (dual, 2020 only) | BAL, NO, DET, MIA | 40 | Snead 9, Harty 8, Agnew 14, M. Perry 9 |
+| FB/D, FB/R, LB/F, DE, LB (fullbacks) | BAL, TEN, DET 2020; PHI 2024 | 25 | Ricard 9, Blasingame 5, Cabinda 9, VanSumeren 2 |
+| CB | GB 2025 | 10 | Bo Melton (a receiver listed at cornerback) |
+| (blank) | BAL 2026 | 1 | Fagnano (QB) |
+
+- **HB is the only label that needs the fix today.** The dual labels are 2020 only. Keeping them was tested (below): WR +0.04% (z 1.5), TE level, RB a little worse; not adopted, a one-line change in `sources.snap_label_kept` if wanted.
+- **Keeping every label is wrong.** Snaps join on name, team and week, so a defender of the same name takes a back's row (Michael Carter the back and Michael Carter II the cornerback, Jets 2021); 109 rows disappear. The label stays a whitelist. Melton and a blank label can only be reached by joining on player id (the snap file has PFR ids, `Fetcher.pfr_map` maps them): proposed for the queue.
+- **The offline history read snaps with no filter** (`own_model_eval.history_from_cache`), so every offline test had these backs' snap step and jump while the board had 0, and it had the name collisions above. It now uses the same rule as the board (`sources.snap_label_kept`), with a test.
+
+**Rows changed** (old rule → HB kept, 54,997 rebuilt rows):
+
+- 218 skill rows: CIN backs 2020 (42), 2021 (43, their 2020 games carry over), 2025 (32), 2026 (20); CIN receivers and tight ends 2020 and 2025 (65: team shares); TB backs 2021 (16: Bernard's history).
+- 41 rows removed: fringe CIN backs whose snaps now show they had no role (Perine early 2020, T. Williams, Brooks, Brightwell), as for every other team's fringe backs.
+- 1,655 QB rows 2024–26: `qb_ps`/`qb_av` by at most 0.002/0.044 (the chance-of-playing fit now counts HB backs who took snaps as having played). No QB projection moves.
+- Written to `data/training`: 2020 62 rows (10 removed), 2021 25, 2024 595, 2025 772 (21 removed). The 2026 weekly rows live in `.cache` and are rebuilt by age (6 hours) on the next live build; CI rebuilds them on every run.
+
+Inputs on the HB backs' rows, before → after:
+
+| Season | Rows | `snap4` at the 0.60 default | Mean `snap4` | Snap step non-zero | Snap jump non-zero | `vol` changed (healthy-game flags) | Mean `vol` |
+|---|---|---|---|---|---|---|---|
+| 2020 | 42 | 42 → 0 | 0.600 → 0.518 | 0 → 34 | 0 → 31 | 19 | 10.90 → 11.75 |
+| 2021 | 59 | 11 → 0 | 0.475 → 0.430 | 37 → 46 | 40 → 44 | 18 | 9.32 → 10.44 |
+| 2025 | 32 | 26 → 0 | 0.600 → 0.536 | 0 → 28 | 0 → 30 | 6 | 11.57 → 11.78 |
+| 2026 | 18 | 18 → 0 | 0.600 → 0.523 | 0 → 14 | 0 → 18 | 0 | 11.48 → 11.48 |
+
+**Full check.** own_model, rolling origin 2021–26, the committed rows before against the rebuilt rows after, identical graded rows, paired and clustered by team-game. The history reads snaps by the old rule before and the new rule after, as the board did and does. Control (the unchanged rows run a second time in a separate process): exactly 0.
+
+| Rule | Pos | n | Pooled | z | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2026 z | HB backs: n, change, z |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| HB kept (adopted) | RB | 6,810 | −0.03% | −1.02 | −0.10% | +0.04% | −0.01% | +0.02% | +0.01% | −0.15% | −1.27 | 89, −1.40%, −1.43 |
+| HB kept | WR, TE, QB, K, DEF | | 0.00% | 0.0 | | | | | | | | |
+| HB + dual labels (tested) | RB | 6,810 | −0.04% | −1.21 | −0.09% | +0.03% | −0.03% | +0.01% | +0.02% | −0.16% | −1.39 | 89, −1.40%, −1.43 |
+| HB + dual labels | WR | 11,099 | +0.04% | 1.54 | +0.05% | +0.14% | 0.00% | −0.01% | +0.01% | +0.02% | 0.87 | |
+| HB + dual labels | TE | 5,051 | 0.00% | 1.15 | | | | | | | −0.37 | |
+
+HB backs by season (MAE 5.08 → 5.15 overall): 2021 n 43, −3.2% (z −2.7); 2025 n 28, +2.4% (z 1.0); 2026 n 18, −1.5% (z −1.2). Every other back: −0.01% (z −0.4).
+
+- **By the letter it misses the not-harmful bar at RB**: pooled z −1.02, 2026 z −1.27, targeted z −1.43, against −1. The size is 0.03% of the RB error (about 0.002 points a row), all of it on 89 rows of one team, and most of that in 2021 (Mixon, Perine and T. Williams priced from their 2020 snaps).
+- It is a correction of wrong data, not a model choice: the alternative is to keep feeding three backs a made-up 60% snap share. The rows are in; the call on the bar is the owner's.
+- A first pass that patched rows in memory and left the 41 removed rows in place read −0.02% (z −0.8), 2026 z −0.4, targeted z −1.4: the removed rows matter (a team's backs share the experts' backfield input), so the table above is the one that matches the committed pack.
+
+**James Cook and Pat Freiermuth at exactly 0.60: their true value.** Both names match in both files and both have snap rows every week. Cook's last four healthy games are 0.64, 0.61, 0.53, 0.62 and Freiermuth's 0.53, 0.54, 0.58, 0.75: each sums to 2.40. Their snap slope, step and jump are non-zero, which a missing join would not give. No join fault.
+
+**Board** (all 12 teams, 1 Dec snapshot with its 2026 rows rebuilt the same way; before = the keepcount round's build from the same snapshot): Chase Brown 15.1 → 15.1 (mean 16.5 → 16.5), Samaje Perine 6.3 → 6.8 (mean 8.1 → 8.5); Brooks is on no roster. Of 145 rostered players with a number, 6 move by 0.1 or more, none by more than 0.5.
