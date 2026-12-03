@@ -1,0 +1,9663 @@
+{
+ "protocol": "rolling origin 2021-26; each week from a model fitted on earlier weeks only; identical graded rows; paired SEs clustered by team-game; seasons pooled with equal weights",
+ "miss": "actual minus our walk-forward median, played weeks; running miss = mean of the last N before this week",
+ "primary": "offset = b x n/(n+c) x last-6 mean, (b, c) per position by MAE on earlier seasons",
+ "control_zero": true,
+ "flagged_share": {
+  "QB": 0.16,
+  "RB": 0.129,
+  "WR": 0.129,
+  "TE": 0.097,
+  "K": 0.036,
+  "DEF": 0.0
+ },
+ "measure": {
+  "model as is": {
+   "QB": {
+    "last3": {
+     "n": 2538,
+     "slope": -0.0073,
+     "se": 0.0308,
+     "z": -0.24,
+     "corr": -0.0048
+    },
+    "last3_n3": {
+     "n": 1899,
+     "slope": 0.0259,
+     "se": 0.0413,
+     "z": 0.63,
+     "corr": 0.0147
+    },
+    "last4": {
+     "n": 2538,
+     "slope": -0.034,
+     "se": 0.0329,
+     "z": -1.03,
+     "corr": -0.0206
+    },
+    "last4_n3": {
+     "n": 1899,
+     "slope": -0.014,
+     "se": 0.0471,
+     "z": -0.3,
+     "corr": -0.007
+    },
+    "last6": {
+     "n": 2538,
+     "slope": -0.0591,
+     "se": 0.035,
+     "z": -1.69,
+     "corr": -0.0331
+    },
+    "last6_n3": {
+     "n": 1899,
+     "slope": -0.062,
+     "se": 0.0547,
+     "z": -1.13,
+     "corr": -0.0262
+    },
+    "last8": {
+     "n": 2538,
+     "slope": -0.0553,
+     "se": 0.0358,
+     "z": -1.54,
+     "corr": -0.0299
+    },
+    "last8_n3": {
+     "n": 1899,
+     "slope": -0.053,
+     "se": 0.0586,
+     "z": -0.9,
+     "corr": -0.0206
+    },
+    "season": {
+     "n": 2538,
+     "slope": -0.0564,
+     "se": 0.0367,
+     "z": -1.54,
+     "corr": -0.0299
+    },
+    "season_n3": {
+     "n": 1899,
+     "slope": -0.0557,
+     "se": 0.0622,
+     "z": -0.89,
+     "corr": -0.0206
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1468,
+      "slope": -0.0892,
+      "se": 0.0619,
+      "z": -1.44,
+      "corr": -0.0377,
+      "under_share": 0.501,
+      "median_miss": -0.03,
+      "mean_x": 4.74,
+      "mean_miss": 0.55
+     },
+     "under us (running miss < 0)": {
+      "n": 1070,
+      "slope": 0.0134,
+      "se": 0.0927,
+      "z": 0.14,
+      "corr": 0.0045,
+      "under_share": 0.517,
+      "median_miss": -0.3,
+      "mean_x": -3.6,
+      "mean_miss": 1.05
+     },
+     "n 1-2": {
+      "n": 639,
+      "slope": -0.0571,
+      "se": 0.0454,
+      "z": -1.26,
+      "corr": -0.052,
+      "under_share": 0.523,
+      "median_miss": -0.47,
+      "mean_x": 1.41,
+      "mean_miss": 0.85
+     },
+     "n 3-5": {
+      "n": 723,
+      "slope": -0.156,
+      "se": 0.0811,
+      "z": -1.92,
+      "corr": -0.0718,
+      "under_share": 0.497,
+      "median_miss": 0.06,
+      "mean_x": 1.23,
+      "mean_miss": 1.24
+     },
+     "n 6": {
+      "n": 1176,
+      "slope": 0.008,
+      "se": 0.0731,
+      "z": 0.11,
+      "corr": 0.0032,
+      "under_share": 0.507,
+      "median_miss": -0.22,
+      "mean_x": 1.11,
+      "mean_miss": 0.41
+     },
+     "3+ games, running miss under -4.4 (1 SD)": {
+      "n": 183,
+      "slope": 0.0819,
+      "se": 0.4766,
+      "z": 0.17,
+      "corr": 0.0134,
+      "under_share": 0.596,
+      "median_miss": -1.88,
+      "mean_x": -6.48,
+      "mean_miss": -0.43
+     },
+     "3+ games, running miss over +4.4 (1 SD)": {
+      "n": 400,
+      "slope": -0.1323,
+      "se": 0.1981,
+      "z": -0.67,
+      "corr": -0.0323,
+      "under_share": 0.51,
+      "median_miss": -0.36,
+      "mean_x": 7.37,
+      "mean_miss": 0.08
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 34,
+      "slope": 1.1659,
+      "se": 0.7646,
+      "z": 1.52,
+      "corr": 0.235,
+      "under_share": 0.5,
+      "median_miss": 0.04,
+      "mean_x": -6.87,
+      "mean_miss": -0.21
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 167,
+      "slope": 0.1922,
+      "se": 0.3275,
+      "z": 0.59,
+      "corr": 0.0481,
+      "under_share": 0.473,
+      "median_miss": 0.79,
+      "mean_x": 7.67,
+      "mean_miss": 0.03
+     },
+     "projection under 14.3": {
+      "n": 846,
+      "slope": 0.0529,
+      "se": 0.0626,
+      "z": 0.85,
+      "corr": 0.03,
+      "under_share": 0.505,
+      "median_miss": -0.11,
+      "mean_x": -0.11,
+      "mean_miss": 1.76
+     },
+     "projection 14.3-18.4": {
+      "n": 846,
+      "slope": -0.116,
+      "se": 0.0588,
+      "z": -1.97,
+      "corr": -0.0641,
+      "under_share": 0.493,
+      "median_miss": 0.14,
+      "mean_x": 1.2,
+      "mean_miss": 0.8
+     },
+     "projection 18.4+": {
+      "n": 846,
+      "slope": -0.0262,
+      "se": 0.0626,
+      "z": -0.42,
+      "corr": -0.0141,
+      "under_share": 0.526,
+      "median_miss": -0.56,
+      "mean_x": 2.57,
+      "mean_miss": -0.28
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 6092,
+     "slope": 0.0068,
+     "se": 0.0223,
+     "z": 0.3,
+     "corr": 0.0043
+    },
+    "last3_n3": {
+     "n": 4752,
+     "slope": -0.0034,
+     "se": 0.0291,
+     "z": -0.12,
+     "corr": -0.002
+    },
+    "last4": {
+     "n": 6092,
+     "slope": 0.0245,
+     "se": 0.0239,
+     "z": 1.03,
+     "corr": 0.0145
+    },
+    "last4_n3": {
+     "n": 4752,
+     "slope": 0.0236,
+     "se": 0.033,
+     "z": 0.72,
+     "corr": 0.012
+    },
+    "last6": {
+     "n": 6092,
+     "slope": 0.0234,
+     "se": 0.0253,
+     "z": 0.93,
+     "corr": 0.0129
+    },
+    "last6_n3": {
+     "n": 4752,
+     "slope": 0.0217,
+     "se": 0.0371,
+     "z": 0.58,
+     "corr": 0.0097
+    },
+    "last8": {
+     "n": 6092,
+     "slope": 0.031,
+     "se": 0.026,
+     "z": 1.19,
+     "corr": 0.0166
+    },
+    "last8_n3": {
+     "n": 4752,
+     "slope": 0.0367,
+     "se": 0.0391,
+     "z": 0.94,
+     "corr": 0.0156
+    },
+    "season": {
+     "n": 6092,
+     "slope": 0.0311,
+     "se": 0.0263,
+     "z": 1.18,
+     "corr": 0.0164
+    },
+    "season_n3": {
+     "n": 4752,
+     "slope": 0.0374,
+     "se": 0.0404,
+     "z": 0.93,
+     "corr": 0.0153
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 3860,
+      "slope": -0.0352,
+      "se": 0.0391,
+      "z": -0.9,
+      "corr": -0.0157,
+      "under_share": 0.482,
+      "median_miss": 0.2,
+      "mean_x": 3.37,
+      "mean_miss": 1.46
+     },
+     "under us (running miss < 0)": {
+      "n": 2219,
+      "slope": 0.0339,
+      "se": 0.0748,
+      "z": 0.45,
+      "corr": 0.01,
+      "under_share": 0.53,
+      "median_miss": -0.27,
+      "mean_x": -1.88,
+      "mean_miss": 1.04
+     },
+     "n 1-2": {
+      "n": 1340,
+      "slope": 0.0269,
+      "se": 0.0347,
+      "z": 0.77,
+      "corr": 0.0228,
+      "under_share": 0.481,
+      "median_miss": 0.05,
+      "mean_x": 1.28,
+      "mean_miss": 1.5
+     },
+     "n 3-5": {
+      "n": 1736,
+      "slope": 0.0191,
+      "se": 0.0517,
+      "z": 0.37,
+      "corr": 0.0101,
+      "under_share": 0.505,
+      "median_miss": -0.04,
+      "mean_x": 1.57,
+      "mean_miss": 1.18
+     },
+     "n 6": {
+      "n": 3016,
+      "slope": 0.0244,
+      "se": 0.0525,
+      "z": 0.46,
+      "corr": 0.0099,
+      "under_share": 0.502,
+      "median_miss": -0.02,
+      "mean_x": 1.45,
+      "mean_miss": 1.29
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 197,
+      "slope": -0.1819,
+      "se": 0.3541,
+      "z": -0.51,
+      "corr": -0.0294,
+      "under_share": 0.503,
+      "median_miss": -0.08,
+      "mean_x": -4.35,
+      "mean_miss": 1.74
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1278,
+      "slope": -0.0372,
+      "se": 0.1177,
+      "z": -0.32,
+      "corr": -0.0105,
+      "under_share": 0.481,
+      "median_miss": 0.28,
+      "mean_x": 5.4,
+      "mean_miss": 1.24
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 53,
+      "slope": -0.8437,
+      "se": 0.9631,
+      "z": -0.88,
+      "corr": -0.0938,
+      "under_share": 0.453,
+      "median_miss": 0.81,
+      "mean_x": -4.25,
+      "mean_miss": 1.9
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 516,
+      "slope": -0.1338,
+      "se": 0.1927,
+      "z": -0.69,
+      "corr": -0.0337,
+      "under_share": 0.521,
+      "median_miss": -0.34,
+      "mean_x": 5.68,
+      "mean_miss": 0.78
+     },
+     "projection under 4.3": {
+      "n": 2031,
+      "slope": 0.1333,
+      "se": 0.041,
+      "z": 3.25,
+      "corr": 0.0805,
+      "under_share": 0.486,
+      "median_miss": 0.0,
+      "mean_x": 0.54,
+      "mean_miss": 1.39
+     },
+     "projection 4.3-10.2": {
+      "n": 2030,
+      "slope": -0.0081,
+      "se": 0.0402,
+      "z": -0.2,
+      "corr": -0.0043,
+      "under_share": 0.498,
+      "median_miss": 0.02,
+      "mean_x": 1.39,
+      "mean_miss": 1.4
+     },
+     "projection 10.2+": {
+      "n": 2031,
+      "slope": 0.0208,
+      "se": 0.0414,
+      "z": 0.5,
+      "corr": 0.011,
+      "under_share": 0.512,
+      "median_miss": -0.19,
+      "mean_x": 2.41,
+      "mean_miss": 1.13
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9922,
+     "slope": 0.0443,
+     "se": 0.0173,
+     "z": 2.56,
+     "corr": 0.0295
+    },
+    "last3_n3": {
+     "n": 7730,
+     "slope": 0.0634,
+     "se": 0.0219,
+     "z": 2.9,
+     "corr": 0.0371
+    },
+    "last4": {
+     "n": 9922,
+     "slope": 0.0415,
+     "se": 0.0186,
+     "z": 2.23,
+     "corr": 0.0258
+    },
+    "last4_n3": {
+     "n": 7730,
+     "slope": 0.0633,
+     "se": 0.0249,
+     "z": 2.55,
+     "corr": 0.0331
+    },
+    "last6": {
+     "n": 9922,
+     "slope": 0.041,
+     "se": 0.0201,
+     "z": 2.04,
+     "corr": 0.0238
+    },
+    "last6_n3": {
+     "n": 7730,
+     "slope": 0.0689,
+     "se": 0.0288,
+     "z": 2.39,
+     "corr": 0.0316
+    },
+    "last8": {
+     "n": 9922,
+     "slope": 0.0405,
+     "se": 0.0208,
+     "z": 1.95,
+     "corr": 0.0229
+    },
+    "last8_n3": {
+     "n": 7730,
+     "slope": 0.0714,
+     "se": 0.0307,
+     "z": 2.32,
+     "corr": 0.0309
+    },
+    "season": {
+     "n": 9922,
+     "slope": 0.0456,
+     "se": 0.0208,
+     "z": 2.19,
+     "corr": 0.0254
+    },
+    "season_n3": {
+     "n": 7730,
+     "slope": 0.0848,
+     "se": 0.0309,
+     "z": 2.74,
+     "corr": 0.0356
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 6105,
+      "slope": 0.0353,
+      "se": 0.0307,
+      "z": 1.15,
+      "corr": 0.017,
+      "under_share": 0.493,
+      "median_miss": 0.07,
+      "mean_x": 3.5,
+      "mean_miss": 1.28
+     },
+     "under us (running miss < 0)": {
+      "n": 3816,
+      "slope": 0.0236,
+      "se": 0.0699,
+      "z": 0.34,
+      "corr": 0.0068,
+      "under_share": 0.526,
+      "median_miss": -0.27,
+      "mean_x": -1.93,
+      "mean_miss": 1.01
+     },
+     "n 1-2": {
+      "n": 2192,
+      "slope": 0.0122,
+      "se": 0.0277,
+      "z": 0.44,
+      "corr": 0.0112,
+      "under_share": 0.492,
+      "median_miss": 0.0,
+      "mean_x": 1.68,
+      "mean_miss": 1.27
+     },
+     "n 3-5": {
+      "n": 2840,
+      "slope": 0.0269,
+      "se": 0.0435,
+      "z": 0.62,
+      "corr": 0.0141,
+      "under_share": 0.505,
+      "median_miss": -0.06,
+      "mean_x": 1.51,
+      "mean_miss": 1.22
+     },
+     "n 6": {
+      "n": 4890,
+      "slope": 0.1018,
+      "se": 0.0374,
+      "z": 2.72,
+      "corr": 0.0428,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": 1.24,
+      "mean_miss": 1.1
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 354,
+      "slope": 0.0029,
+      "se": 0.3488,
+      "z": 0.01,
+      "corr": 0.0005,
+      "under_share": 0.54,
+      "median_miss": -0.54,
+      "mean_x": -4.31,
+      "mean_miss": 0.59
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1911,
+      "slope": 0.0248,
+      "se": 0.0791,
+      "z": 0.31,
+      "corr": 0.0073,
+      "under_share": 0.473,
+      "median_miss": 0.49,
+      "mean_x": 5.53,
+      "mean_miss": 1.57
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 137,
+      "slope": -0.0828,
+      "se": 0.6242,
+      "z": -0.13,
+      "corr": -0.0119,
+      "under_share": 0.562,
+      "median_miss": -2.16,
+      "mean_x": -4.4,
+      "mean_miss": 0.41
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 723,
+      "slope": 0.0019,
+      "se": 0.1218,
+      "z": 0.02,
+      "corr": 0.0005,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 5.62,
+      "mean_miss": 1.04
+     },
+     "projection under 4.2": {
+      "n": 3307,
+      "slope": 0.2102,
+      "se": 0.0343,
+      "z": 6.13,
+      "corr": 0.1217,
+      "under_share": 0.488,
+      "median_miss": 0.0,
+      "mean_x": 0.58,
+      "mean_miss": 1.4
+     },
+     "projection 4.2-9.2": {
+      "n": 3307,
+      "slope": 0.1245,
+      "se": 0.0303,
+      "z": 4.1,
+      "corr": 0.0744,
+      "under_share": 0.508,
+      "median_miss": -0.11,
+      "mean_x": 1.58,
+      "mean_miss": 1.28
+     },
+     "projection 9.2+": {
+      "n": 3308,
+      "slope": -0.0418,
+      "se": 0.0334,
+      "z": -1.25,
+      "corr": -0.0234,
+      "under_share": 0.52,
+      "median_miss": -0.38,
+      "mean_x": 2.08,
+      "mean_miss": 0.84
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4479,
+     "slope": -0.0295,
+     "se": 0.0263,
+     "z": -1.12,
+     "corr": -0.0184
+    },
+    "last3_n3": {
+     "n": 3440,
+     "slope": -0.0037,
+     "se": 0.0317,
+     "z": -0.12,
+     "corr": -0.0022
+    },
+    "last4": {
+     "n": 4479,
+     "slope": -0.0259,
+     "se": 0.0289,
+     "z": -0.9,
+     "corr": -0.0147
+    },
+    "last4_n3": {
+     "n": 3440,
+     "slope": 0.0106,
+     "se": 0.0363,
+     "z": 0.29,
+     "corr": 0.0054
+    },
+    "last6": {
+     "n": 4479,
+     "slope": -0.046,
+     "se": 0.0318,
+     "z": -1.45,
+     "corr": -0.0238
+    },
+    "last6_n3": {
+     "n": 3440,
+     "slope": -0.0116,
+     "se": 0.0432,
+     "z": -0.27,
+     "corr": -0.0051
+    },
+    "last8": {
+     "n": 4479,
+     "slope": -0.0516,
+     "se": 0.0332,
+     "z": -1.56,
+     "corr": -0.0255
+    },
+    "last8_n3": {
+     "n": 3440,
+     "slope": -0.0163,
+     "se": 0.0469,
+     "z": -0.35,
+     "corr": -0.0066
+    },
+    "season": {
+     "n": 4479,
+     "slope": -0.0558,
+     "se": 0.034,
+     "z": -1.64,
+     "corr": -0.0268
+    },
+    "season_n3": {
+     "n": 3440,
+     "slope": -0.0205,
+     "se": 0.0495,
+     "z": -0.41,
+     "corr": -0.0078
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2865,
+      "slope": -0.0868,
+      "se": 0.0466,
+      "z": -1.86,
+      "corr": -0.0353,
+      "under_share": 0.498,
+      "median_miss": 0.0,
+      "mean_x": 2.61,
+      "mean_miss": 1.05
+     },
+     "under us (running miss < 0)": {
+      "n": 1587,
+      "slope": -0.094,
+      "se": 0.1044,
+      "z": -0.9,
+      "corr": -0.0257,
+      "under_share": 0.512,
+      "median_miss": -0.11,
+      "mean_x": -1.55,
+      "mean_miss": 1.07
+     },
+     "n 1-2": {
+      "n": 1039,
+      "slope": -0.093,
+      "se": 0.0461,
+      "z": -2.02,
+      "corr": -0.0704,
+      "under_share": 0.519,
+      "median_miss": -0.13,
+      "mean_x": 0.82,
+      "mean_miss": 1.04
+     },
+     "n 3-5": {
+      "n": 1343,
+      "slope": -0.1193,
+      "se": 0.0659,
+      "z": -1.81,
+      "corr": -0.0544,
+      "under_share": 0.474,
+      "median_miss": 0.0,
+      "mean_x": 1.16,
+      "mean_miss": 1.35
+     },
+     "n 6": {
+      "n": 2097,
+      "slope": 0.0617,
+      "se": 0.0565,
+      "z": 1.09,
+      "corr": 0.0262,
+      "under_share": 0.508,
+      "median_miss": -0.09,
+      "mean_x": 1.25,
+      "mean_miss": 0.88
+     },
+     "3+ games, running miss under -2.4 (1 SD)": {
+      "n": 171,
+      "slope": 0.5175,
+      "se": 0.5902,
+      "z": 0.88,
+      "corr": 0.0691,
+      "under_share": 0.526,
+      "median_miss": -0.23,
+      "mean_x": -3.59,
+      "mean_miss": 1.21
+     },
+     "3+ games, running miss over +2.4 (1 SD)": {
+      "n": 922,
+      "slope": -0.0665,
+      "se": 0.1228,
+      "z": -0.54,
+      "corr": -0.0171,
+      "under_share": 0.501,
+      "median_miss": -0.02,
+      "mean_x": 4.29,
+      "mean_miss": 0.98
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 77,
+      "slope": 0.1466,
+      "se": 1.2808,
+      "z": 0.11,
+      "corr": 0.0165,
+      "under_share": 0.558,
+      "median_miss": -1.2,
+      "mean_x": -3.53,
+      "mean_miss": 0.4
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 395,
+      "slope": 0.1336,
+      "se": 0.2041,
+      "z": 0.65,
+      "corr": 0.0318,
+      "under_share": 0.527,
+      "median_miss": -0.44,
+      "mean_x": 4.6,
+      "mean_miss": 0.55
+     },
+     "projection under 2.6": {
+      "n": 1493,
+      "slope": 0.0295,
+      "se": 0.0402,
+      "z": 0.73,
+      "corr": 0.0172,
+      "under_share": 0.5,
+      "median_miss": 0.0,
+      "mean_x": 0.51,
+      "mean_miss": 1.03
+     },
+     "projection 2.6-6.8": {
+      "n": 1493,
+      "slope": 0.0027,
+      "se": 0.0497,
+      "z": 0.05,
+      "corr": 0.0013,
+      "under_share": 0.474,
+      "median_miss": 0.29,
+      "mean_x": 1.08,
+      "mean_miss": 1.53
+     },
+     "projection 6.8+": {
+      "n": 1493,
+      "slope": -0.0781,
+      "se": 0.0527,
+      "z": -1.48,
+      "corr": -0.0387,
+      "under_share": 0.526,
+      "median_miss": -0.4,
+      "mean_x": 1.77,
+      "mean_miss": 0.61
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 2332,
+     "slope": -0.0255,
+     "se": 0.0339,
+     "z": -0.75,
+     "corr": -0.0161
+    },
+    "last3_n3": {
+     "n": 1890,
+     "slope": -0.0024,
+     "se": 0.0407,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "last4": {
+     "n": 2332,
+     "slope": -0.0277,
+     "se": 0.0373,
+     "z": -0.74,
+     "corr": -0.0161
+    },
+    "last4_n3": {
+     "n": 1890,
+     "slope": 0.0013,
+     "se": 0.0469,
+     "z": 0.03,
+     "corr": 0.0006
+    },
+    "last6": {
+     "n": 2332,
+     "slope": -0.0404,
+     "se": 0.0405,
+     "z": -1.0,
+     "corr": -0.0214
+    },
+    "last6_n3": {
+     "n": 1890,
+     "slope": -0.0125,
+     "se": 0.0542,
+     "z": -0.23,
+     "corr": -0.0053
+    },
+    "last8": {
+     "n": 2332,
+     "slope": -0.0444,
+     "se": 0.0426,
+     "z": -1.04,
+     "corr": -0.0227
+    },
+    "last8_n3": {
+     "n": 1890,
+     "slope": -0.0163,
+     "se": 0.0594,
+     "z": -0.27,
+     "corr": -0.0064
+    },
+    "season": {
+     "n": 2332,
+     "slope": -0.0389,
+     "se": 0.0435,
+     "z": -0.89,
+     "corr": -0.0194
+    },
+    "season_n3": {
+     "n": 1890,
+     "slope": -0.0008,
+     "se": 0.0622,
+     "z": -0.01,
+     "corr": -0.0003
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1223,
+      "slope": -0.0676,
+      "se": 0.0752,
+      "z": -0.9,
+      "corr": -0.0261,
+      "under_share": 0.527,
+      "median_miss": -0.32,
+      "mean_x": 1.99,
+      "mean_miss": 0.06
+     },
+     "under us (running miss < 0)": {
+      "n": 1109,
+      "slope": 0.0268,
+      "se": 0.1046,
+      "z": 0.26,
+      "corr": 0.0082,
+      "under_share": 0.515,
+      "median_miss": -0.23,
+      "mean_x": -1.7,
+      "mean_miss": 0.22
+     },
+     "n 1-2": {
+      "n": 442,
+      "slope": -0.0698,
+      "se": 0.0598,
+      "z": -1.17,
+      "corr": -0.0584,
+      "under_share": 0.52,
+      "median_miss": -0.25,
+      "mean_x": 0.28,
+      "mean_miss": 0.13
+     },
+     "n 3-5": {
+      "n": 594,
+      "slope": -0.0402,
+      "se": 0.0875,
+      "z": -0.46,
+      "corr": -0.019,
+      "under_share": 0.539,
+      "median_miss": -0.55,
+      "mean_x": 0.38,
+      "mean_miss": 0.1
+     },
+     "n 6": {
+      "n": 1296,
+      "slope": 0.0073,
+      "se": 0.0683,
+      "z": 0.11,
+      "corr": 0.0029,
+      "under_share": 0.513,
+      "median_miss": -0.21,
+      "mean_x": 0.15,
+      "mean_miss": 0.15
+     },
+     "3+ games, running miss under -2.0 (1 SD)": {
+      "n": 243,
+      "slope": 0.1718,
+      "se": 0.4056,
+      "z": 0.42,
+      "corr": 0.0254,
+      "under_share": 0.535,
+      "median_miss": -0.45,
+      "mean_x": -2.78,
+      "mean_miss": 0.07
+     },
+     "3+ games, running miss over +2.0 (1 SD)": {
+      "n": 339,
+      "slope": -0.2191,
+      "se": 0.2622,
+      "z": -0.84,
+      "corr": -0.0509,
+      "under_share": 0.528,
+      "median_miss": -0.27,
+      "mean_x": 3.19,
+      "mean_miss": 0.23
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 41,
+      "slope": -0.5612,
+      "se": 1.3644,
+      "z": -0.41,
+      "corr": -0.0677,
+      "under_share": 0.585,
+      "median_miss": -0.54,
+      "mean_x": -2.6,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 113,
+      "slope": -0.7438,
+      "se": 0.5728,
+      "z": -1.3,
+      "corr": -0.1597,
+      "under_share": 0.496,
+      "median_miss": 0.07,
+      "mean_x": 2.99,
+      "mean_miss": 0.03
+     },
+     "projection under 7.5": {
+      "n": 777,
+      "slope": -0.0542,
+      "se": 0.073,
+      "z": -0.74,
+      "corr": -0.0286,
+      "under_share": 0.529,
+      "median_miss": -0.31,
+      "mean_x": -0.21,
+      "mean_miss": 0.3
+     },
+     "projection 7.5-8.1": {
+      "n": 777,
+      "slope": -0.0161,
+      "se": 0.0699,
+      "z": -0.23,
+      "corr": -0.008,
+      "under_share": 0.512,
+      "median_miss": -0.49,
+      "mean_x": 0.19,
+      "mean_miss": 0.04
+     },
+     "projection 8.1+": {
+      "n": 778,
+      "slope": -0.0342,
+      "se": 0.067,
+      "z": -0.51,
+      "corr": -0.0186,
+      "under_share": 0.522,
+      "median_miss": -0.24,
+      "mean_x": 0.73,
+      "mean_miss": 0.06
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 2493,
+     "slope": 0.0413,
+     "se": 0.0315,
+     "z": 1.31,
+     "corr": 0.0264
+    },
+    "last3_n3": {
+     "n": 2109,
+     "slope": 0.0731,
+     "se": 0.0379,
+     "z": 1.93,
+     "corr": 0.043
+    },
+    "last4": {
+     "n": 2493,
+     "slope": 0.0254,
+     "se": 0.0338,
+     "z": 0.75,
+     "corr": 0.015
+    },
+    "last4_n3": {
+     "n": 2109,
+     "slope": 0.0577,
+     "se": 0.042,
+     "z": 1.37,
+     "corr": 0.03
+    },
+    "last6": {
+     "n": 2493,
+     "slope": -0.003,
+     "se": 0.0373,
+     "z": -0.08,
+     "corr": -0.0016
+    },
+    "last6_n3": {
+     "n": 2109,
+     "slope": 0.0207,
+     "se": 0.0495,
+     "z": 0.42,
+     "corr": 0.0093
+    },
+    "last8": {
+     "n": 2493,
+     "slope": -0.0184,
+     "se": 0.0388,
+     "z": -0.47,
+     "corr": -0.0094
+    },
+    "last8_n3": {
+     "n": 2109,
+     "slope": -0.0033,
+     "se": 0.0532,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "season": {
+     "n": 2493,
+     "slope": -0.0157,
+     "se": 0.04,
+     "z": -0.39,
+     "corr": -0.0077
+    },
+    "season_n3": {
+     "n": 2109,
+     "slope": 0.0041,
+     "se": 0.0562,
+     "z": 0.07,
+     "corr": 0.0016
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1502,
+      "slope": -0.0819,
+      "se": 0.0625,
+      "z": -1.31,
+      "corr": -0.0336,
+      "under_share": 0.494,
+      "median_miss": 0.13,
+      "mean_x": 3.04,
+      "mean_miss": 1.04
+     },
+     "under us (running miss < 0)": {
+      "n": 991,
+      "slope": 0.0286,
+      "se": 0.1067,
+      "z": 0.27,
+      "corr": 0.0076,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": -2.04,
+      "mean_miss": 0.81
+     },
+     "n 1-2": {
+      "n": 384,
+      "slope": -0.0362,
+      "se": 0.0572,
+      "z": -0.63,
+      "corr": -0.0313,
+      "under_share": 0.5,
+      "median_miss": -0.0,
+      "mean_x": 1.12,
+      "mean_miss": 0.92
+     },
+     "n 3-5": {
+      "n": 576,
+      "slope": -0.0061,
+      "se": 0.0814,
+      "z": -0.07,
+      "corr": -0.0031,
+      "under_share": 0.502,
+      "median_miss": -0.05,
+      "mean_x": 0.97,
+      "mean_miss": 1.03
+     },
+     "n 6": {
+      "n": 1533,
+      "slope": 0.0353,
+      "se": 0.0622,
+      "z": 0.57,
+      "corr": 0.0148,
+      "under_share": 0.5,
+      "median_miss": -0.01,
+      "mean_x": 1.02,
+      "mean_miss": 0.92
+     },
+     "3+ games, running miss under -2.8 (1 SD)": {
+      "n": 157,
+      "slope": -0.5415,
+      "se": 0.5945,
+      "z": -0.91,
+      "corr": -0.0665,
+      "under_share": 0.465,
+      "median_miss": 0.55,
+      "mean_x": -3.71,
+      "mean_miss": 0.67
+     },
+     "3+ games, running miss over +2.8 (1 SD)": {
+      "n": 532,
+      "slope": -0.1017,
+      "se": 0.1766,
+      "z": -0.58,
+      "corr": -0.0266,
+      "under_share": 0.524,
+      "median_miss": -0.32,
+      "mean_x": 4.69,
+      "mean_miss": 0.79
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 29
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 186,
+      "slope": 0.2373,
+      "se": 0.3626,
+      "z": 0.65,
+      "corr": 0.0533,
+      "under_share": 0.522,
+      "median_miss": -0.3,
+      "mean_x": 4.62,
+      "mean_miss": 0.98
+     },
+     "projection under 5.8": {
+      "n": 831,
+      "slope": -0.0029,
+      "se": 0.0584,
+      "z": -0.05,
+      "corr": -0.0016,
+      "under_share": 0.499,
+      "median_miss": 0.01,
+      "mean_x": 0.48,
+      "mean_miss": 0.85
+     },
+     "projection 5.8-7.8": {
+      "n": 831,
+      "slope": 0.0307,
+      "se": 0.0619,
+      "z": 0.5,
+      "corr": 0.0169,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 1.04,
+      "mean_miss": 1.03
+     },
+     "projection 7.8+": {
+      "n": 831,
+      "slope": -0.0419,
+      "se": 0.0704,
+      "z": -0.6,
+      "corr": -0.0203,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 1.55,
+      "mean_miss": 0.96
+     }
+    }
+   }
+  },
+  "without the form inputs": {
+   "QB": {
+    "last3": {
+     "n": 2538,
+     "slope": 0.0143,
+     "se": 0.0305,
+     "z": 0.47,
+     "corr": 0.0094
+    },
+    "last3_n3": {
+     "n": 1899,
+     "slope": 0.0551,
+     "se": 0.0407,
+     "z": 1.35,
+     "corr": 0.0316
+    },
+    "last4": {
+     "n": 2538,
+     "slope": -0.0075,
+     "se": 0.0326,
+     "z": -0.23,
+     "corr": -0.0046
+    },
+    "last4_n3": {
+     "n": 1899,
+     "slope": 0.0267,
+     "se": 0.0463,
+     "z": 0.58,
+     "corr": 0.0135
+    },
+    "last6": {
+     "n": 2538,
+     "slope": -0.0323,
+     "se": 0.0347,
+     "z": -0.93,
+     "corr": -0.0182
+    },
+    "last6_n3": {
+     "n": 1899,
+     "slope": -0.0147,
+     "se": 0.0537,
+     "z": -0.27,
+     "corr": -0.0063
+    },
+    "last8": {
+     "n": 2538,
+     "slope": -0.0299,
+     "se": 0.0355,
+     "z": -0.84,
+     "corr": -0.0163
+    },
+    "last8_n3": {
+     "n": 1899,
+     "slope": -0.0058,
+     "se": 0.0575,
+     "z": -0.1,
+     "corr": -0.0023
+    },
+    "season": {
+     "n": 2538,
+     "slope": -0.032,
+     "se": 0.0363,
+     "z": -0.88,
+     "corr": -0.0171
+    },
+    "season_n3": {
+     "n": 1899,
+     "slope": -0.0085,
+     "se": 0.061,
+     "z": -0.14,
+     "corr": -0.0032
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1465,
+      "slope": -0.0418,
+      "se": 0.0609,
+      "z": -0.69,
+      "corr": -0.0178,
+      "under_share": 0.502,
+      "median_miss": -0.07,
+      "mean_x": 4.85,
+      "mean_miss": 0.62
+     },
+     "under us (running miss < 0)": {
+      "n": 1073,
+      "slope": 0.067,
+      "se": 0.0942,
+      "z": 0.71,
+      "corr": 0.0225,
+      "under_share": 0.509,
+      "median_miss": -0.23,
+      "mean_x": -3.58,
+      "mean_miss": 1.07
+     },
+     "n 1-2": {
+      "n": 639,
+      "slope": -0.0474,
+      "se": 0.0453,
+      "z": -1.05,
+      "corr": -0.0432,
+      "under_share": 0.523,
+      "median_miss": -0.36,
+      "mean_x": 1.5,
+      "mean_miss": 0.86
+     },
+     "n 3-5": {
+      "n": 723,
+      "slope": -0.123,
+      "se": 0.0805,
+      "z": -1.53,
+      "corr": -0.0572,
+      "under_share": 0.494,
+      "median_miss": 0.12,
+      "mean_x": 1.29,
+      "mean_miss": 1.26
+     },
+     "n 6": {
+      "n": 1176,
+      "slope": 0.0636,
+      "se": 0.071,
+      "z": 0.9,
+      "corr": 0.026,
+      "under_share": 0.503,
+      "median_miss": -0.07,
+      "mean_x": 1.17,
+      "mean_miss": 0.51
+     },
+     "3+ games, running miss under -4.5 (1 SD)": {
+      "n": 188,
+      "slope": -0.1115,
+      "se": 0.4776,
+      "z": -0.23,
+      "corr": -0.0183,
+      "under_share": 0.601,
+      "median_miss": -2.25,
+      "mean_x": -6.46,
+      "mean_miss": -0.67
+     },
+     "3+ games, running miss over +4.5 (1 SD)": {
+      "n": 407,
+      "slope": -0.0705,
+      "se": 0.1934,
+      "z": -0.36,
+      "corr": -0.0175,
+      "under_share": 0.489,
+      "median_miss": 0.27,
+      "mean_x": 7.5,
+      "mean_miss": 0.51
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 38,
+      "slope": 0.7408,
+      "se": 0.8247,
+      "z": 0.9,
+      "corr": 0.1391,
+      "under_share": 0.526,
+      "median_miss": -0.8,
+      "mean_x": -6.76,
+      "mean_miss": -0.34
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 159,
+      "slope": 0.2297,
+      "se": 0.3665,
+      "z": 0.63,
+      "corr": 0.0544,
+      "under_share": 0.465,
+      "median_miss": 0.98,
+      "mean_x": 7.65,
+      "mean_miss": 0.22
+     },
+     "projection under 14.2": {
+      "n": 846,
+      "slope": 0.056,
+      "se": 0.0644,
+      "z": 0.87,
+      "corr": 0.0314,
+      "under_share": 0.507,
+      "median_miss": -0.21,
+      "mean_x": 0.07,
+      "mean_miss": 1.64
+     },
+     "projection 14.2-18.3": {
+      "n": 846,
+      "slope": -0.0557,
+      "se": 0.0565,
+      "z": -0.99,
+      "corr": -0.032,
+      "under_share": 0.485,
+      "median_miss": 0.33,
+      "mean_x": 1.4,
+      "mean_miss": 1.05
+     },
+     "projection 18.3+": {
+      "n": 846,
+      "slope": -0.0219,
+      "se": 0.0616,
+      "z": -0.36,
+      "corr": -0.0119,
+      "under_share": 0.524,
+      "median_miss": -0.7,
+      "mean_x": 2.39,
+      "mean_miss": -0.26
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 6092,
+     "slope": 0.0296,
+     "se": 0.0222,
+     "z": 1.33,
+     "corr": 0.0191
+    },
+    "last3_n3": {
+     "n": 4752,
+     "slope": 0.0263,
+     "se": 0.0289,
+     "z": 0.91,
+     "corr": 0.0154
+    },
+    "last4": {
+     "n": 6092,
+     "slope": 0.0463,
+     "se": 0.0239,
+     "z": 1.93,
+     "corr": 0.0276
+    },
+    "last4_n3": {
+     "n": 4752,
+     "slope": 0.053,
+     "se": 0.0328,
+     "z": 1.62,
+     "corr": 0.0274
+    },
+    "last6": {
+     "n": 6092,
+     "slope": 0.0413,
+     "se": 0.0252,
+     "z": 1.64,
+     "corr": 0.023
+    },
+    "last6_n3": {
+     "n": 4752,
+     "slope": 0.046,
+     "se": 0.0367,
+     "z": 1.25,
+     "corr": 0.021
+    },
+    "last8": {
+     "n": 6092,
+     "slope": 0.0487,
+     "se": 0.026,
+     "z": 1.88,
+     "corr": 0.0263
+    },
+    "last8_n3": {
+     "n": 4752,
+     "slope": 0.0613,
+     "se": 0.0388,
+     "z": 1.58,
+     "corr": 0.0264
+    },
+    "season": {
+     "n": 6092,
+     "slope": 0.0495,
+     "se": 0.0263,
+     "z": 1.88,
+     "corr": 0.0263
+    },
+    "season_n3": {
+     "n": 4752,
+     "slope": 0.0639,
+     "se": 0.0401,
+     "z": 1.6,
+     "corr": 0.0266
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 3874,
+      "slope": -0.0101,
+      "se": 0.0387,
+      "z": -0.26,
+      "corr": -0.0046,
+      "under_share": 0.479,
+      "median_miss": 0.24,
+      "mean_x": 3.39,
+      "mean_miss": 1.51
+     },
+     "under us (running miss < 0)": {
+      "n": 2203,
+      "slope": 0.037,
+      "se": 0.075,
+      "z": 0.49,
+      "corr": 0.0109,
+      "under_share": 0.533,
+      "median_miss": -0.23,
+      "mean_x": -1.9,
+      "mean_miss": 1.02
+     },
+     "n 1-2": {
+      "n": 1340,
+      "slope": 0.0374,
+      "se": 0.0348,
+      "z": 1.08,
+      "corr": 0.0317,
+      "under_share": 0.485,
+      "median_miss": 0.0,
+      "mean_x": 1.27,
+      "mean_miss": 1.52
+     },
+     "n 3-5": {
+      "n": 1736,
+      "slope": 0.0468,
+      "se": 0.0515,
+      "z": 0.91,
+      "corr": 0.0251,
+      "under_share": 0.501,
+      "median_miss": -0.02,
+      "mean_x": 1.58,
+      "mean_miss": 1.22
+     },
+     "n 6": {
+      "n": 3016,
+      "slope": 0.0457,
+      "se": 0.0515,
+      "z": 0.89,
+      "corr": 0.0189,
+      "under_share": 0.502,
+      "median_miss": -0.03,
+      "mean_x": 1.5,
+      "mean_miss": 1.32
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 193,
+      "slope": -0.2814,
+      "se": 0.3614,
+      "z": -0.78,
+      "corr": -0.0439,
+      "under_share": 0.518,
+      "median_miss": -0.11,
+      "mean_x": -4.39,
+      "mean_miss": 1.53
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1253,
+      "slope": 0.0426,
+      "se": 0.1146,
+      "z": 0.37,
+      "corr": 0.0122,
+      "under_share": 0.48,
+      "median_miss": 0.26,
+      "mean_x": 5.55,
+      "mean_miss": 1.31
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 56,
+      "slope": -0.9054,
+      "se": 0.8876,
+      "z": -1.02,
+      "corr": -0.0985,
+      "under_share": 0.482,
+      "median_miss": 0.22,
+      "mean_x": -4.22,
+      "mean_miss": 1.73
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 527,
+      "slope": -0.0847,
+      "se": 0.1783,
+      "z": -0.48,
+      "corr": -0.022,
+      "under_share": 0.528,
+      "median_miss": -0.4,
+      "mean_x": 5.8,
+      "mean_miss": 0.87
+     },
+     "projection under 4.3": {
+      "n": 2031,
+      "slope": 0.1334,
+      "se": 0.0403,
+      "z": 3.31,
+      "corr": 0.0809,
+      "under_share": 0.483,
+      "median_miss": 0.0,
+      "mean_x": 0.54,
+      "mean_miss": 1.39
+     },
+     "projection 4.3-10.2": {
+      "n": 2030,
+      "slope": 0.0231,
+      "se": 0.0399,
+      "z": 0.58,
+      "corr": 0.0123,
+      "under_share": 0.5,
+      "median_miss": -0.01,
+      "mean_x": 1.4,
+      "mean_miss": 1.45
+     },
+     "projection 10.2+": {
+      "n": 2031,
+      "slope": 0.0391,
+      "se": 0.041,
+      "z": 0.95,
+      "corr": 0.0209,
+      "under_share": 0.512,
+      "median_miss": -0.19,
+      "mean_x": 2.47,
+      "mean_miss": 1.15
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9922,
+     "slope": 0.053,
+     "se": 0.0172,
+     "z": 3.09,
+     "corr": 0.0354
+    },
+    "last3_n3": {
+     "n": 7730,
+     "slope": 0.0784,
+     "se": 0.0216,
+     "z": 3.63,
+     "corr": 0.0461
+    },
+    "last4": {
+     "n": 9922,
+     "slope": 0.06,
+     "se": 0.0186,
+     "z": 3.23,
+     "corr": 0.0374
+    },
+    "last4_n3": {
+     "n": 7730,
+     "slope": 0.0974,
+     "se": 0.0246,
+     "z": 3.96,
+     "corr": 0.0511
+    },
+    "last6": {
+     "n": 9922,
+     "slope": 0.0571,
+     "se": 0.0201,
+     "z": 2.85,
+     "corr": 0.0333
+    },
+    "last6_n3": {
+     "n": 7730,
+     "slope": 0.1024,
+     "se": 0.0285,
+     "z": 3.59,
+     "corr": 0.0474
+    },
+    "last8": {
+     "n": 9922,
+     "slope": 0.0567,
+     "se": 0.0207,
+     "z": 2.74,
+     "corr": 0.0321
+    },
+    "last8_n3": {
+     "n": 7730,
+     "slope": 0.1074,
+     "se": 0.0304,
+     "z": 3.53,
+     "corr": 0.0467
+    },
+    "season": {
+     "n": 9922,
+     "slope": 0.0613,
+     "se": 0.0208,
+     "z": 2.94,
+     "corr": 0.0341
+    },
+    "season_n3": {
+     "n": 7730,
+     "slope": 0.1211,
+     "se": 0.0309,
+     "z": 3.92,
+     "corr": 0.0509
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 6074,
+      "slope": 0.0398,
+      "se": 0.031,
+      "z": 1.29,
+      "corr": 0.0192,
+      "under_share": 0.483,
+      "median_miss": 0.17,
+      "mean_x": 3.57,
+      "mean_miss": 1.36
+     },
+     "under us (running miss < 0)": {
+      "n": 3846,
+      "slope": 0.0604,
+      "se": 0.0703,
+      "z": 0.86,
+      "corr": 0.0173,
+      "under_share": 0.53,
+      "median_miss": -0.3,
+      "mean_x": -1.92,
+      "mean_miss": 0.95
+     },
+     "n 1-2": {
+      "n": 2192,
+      "slope": 0.0101,
+      "se": 0.0275,
+      "z": 0.37,
+      "corr": 0.0093,
+      "under_share": 0.49,
+      "median_miss": 0.0,
+      "mean_x": 1.74,
+      "mean_miss": 1.28
+     },
+     "n 3-5": {
+      "n": 2840,
+      "slope": 0.0471,
+      "se": 0.0434,
+      "z": 1.08,
+      "corr": 0.0246,
+      "under_share": 0.501,
+      "median_miss": -0.02,
+      "mean_x": 1.54,
+      "mean_miss": 1.25
+     },
+     "n 6": {
+      "n": 4890,
+      "slope": 0.1446,
+      "se": 0.0366,
+      "z": 3.95,
+      "corr": 0.0617,
+      "under_share": 0.507,
+      "median_miss": -0.09,
+      "mean_x": 1.25,
+      "mean_miss": 1.13
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 361,
+      "slope": 0.3741,
+      "se": 0.3304,
+      "z": 1.13,
+      "corr": 0.0624,
+      "under_share": 0.554,
+      "median_miss": -0.93,
+      "mean_x": -4.35,
+      "mean_miss": 0.42
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1933,
+      "slope": 0.0614,
+      "se": 0.0824,
+      "z": 0.74,
+      "corr": 0.0178,
+      "under_share": 0.459,
+      "median_miss": 0.57,
+      "mean_x": 5.56,
+      "mean_miss": 1.67
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 149,
+      "slope": 0.5863,
+      "se": 0.5127,
+      "z": 1.14,
+      "corr": 0.094,
+      "under_share": 0.537,
+      "median_miss": -0.97,
+      "mean_x": -4.53,
+      "mean_miss": 0.36
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 705,
+      "slope": -0.0928,
+      "se": 0.1312,
+      "z": -0.71,
+      "corr": -0.0233,
+      "under_share": 0.494,
+      "median_miss": 0.1,
+      "mean_x": 5.55,
+      "mean_miss": 0.95
+     },
+     "projection under 4.1": {
+      "n": 3307,
+      "slope": 0.2905,
+      "se": 0.0338,
+      "z": 8.6,
+      "corr": 0.1737,
+      "under_share": 0.478,
+      "median_miss": 0.01,
+      "mean_x": 0.73,
+      "mean_miss": 1.49
+     },
+     "projection 4.1-9.1": {
+      "n": 3307,
+      "slope": 0.1568,
+      "se": 0.0308,
+      "z": 5.09,
+      "corr": 0.0949,
+      "under_share": 0.514,
+      "median_miss": -0.19,
+      "mean_x": 1.56,
+      "mean_miss": 1.23
+     },
+     "projection 9.1+": {
+      "n": 3308,
+      "slope": -0.0648,
+      "se": 0.0326,
+      "z": -1.99,
+      "corr": -0.036,
+      "under_share": 0.512,
+      "median_miss": -0.25,
+      "mean_x": 2.05,
+      "mean_miss": 0.87
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4479,
+     "slope": -0.0314,
+     "se": 0.0262,
+     "z": -1.2,
+     "corr": -0.0197
+    },
+    "last3_n3": {
+     "n": 3440,
+     "slope": -0.0103,
+     "se": 0.0315,
+     "z": -0.33,
+     "corr": -0.006
+    },
+    "last4": {
+     "n": 4479,
+     "slope": -0.0283,
+     "se": 0.0288,
+     "z": -0.98,
+     "corr": -0.0161
+    },
+    "last4_n3": {
+     "n": 3440,
+     "slope": 0.0018,
+     "se": 0.0363,
+     "z": 0.05,
+     "corr": 0.0009
+    },
+    "last6": {
+     "n": 4479,
+     "slope": -0.0456,
+     "se": 0.0318,
+     "z": -1.43,
+     "corr": -0.0236
+    },
+    "last6_n3": {
+     "n": 3440,
+     "slope": -0.0178,
+     "se": 0.0432,
+     "z": -0.41,
+     "corr": -0.0078
+    },
+    "last8": {
+     "n": 4479,
+     "slope": -0.0495,
+     "se": 0.0331,
+     "z": -1.49,
+     "corr": -0.0245
+    },
+    "last8_n3": {
+     "n": 3440,
+     "slope": -0.0204,
+     "se": 0.0468,
+     "z": -0.44,
+     "corr": -0.0082
+    },
+    "season": {
+     "n": 4479,
+     "slope": -0.0509,
+     "se": 0.034,
+     "z": -1.5,
+     "corr": -0.0245
+    },
+    "season_n3": {
+     "n": 3440,
+     "slope": -0.0201,
+     "se": 0.0494,
+     "z": -0.41,
+     "corr": -0.0077
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2861,
+      "slope": -0.0777,
+      "se": 0.0468,
+      "z": -1.66,
+      "corr": -0.0316,
+      "under_share": 0.497,
+      "median_miss": 0.0,
+      "mean_x": 2.61,
+      "mean_miss": 1.05
+     },
+     "under us (running miss < 0)": {
+      "n": 1594,
+      "slope": -0.0958,
+      "se": 0.1041,
+      "z": -0.92,
+      "corr": -0.0263,
+      "under_share": 0.504,
+      "median_miss": -0.04,
+      "mean_x": -1.54,
+      "mean_miss": 1.09
+     },
+     "n 1-2": {
+      "n": 1039,
+      "slope": -0.0839,
+      "se": 0.0461,
+      "z": -1.82,
+      "corr": -0.0636,
+      "under_share": 0.51,
+      "median_miss": -0.08,
+      "mean_x": 0.81,
+      "mean_miss": 1.04
+     },
+     "n 3-5": {
+      "n": 1343,
+      "slope": -0.1155,
+      "se": 0.0653,
+      "z": -1.77,
+      "corr": -0.0529,
+      "under_share": 0.471,
+      "median_miss": 0.02,
+      "mean_x": 1.16,
+      "mean_miss": 1.36
+     },
+     "n 6": {
+      "n": 2097,
+      "slope": 0.0496,
+      "se": 0.0568,
+      "z": 0.87,
+      "corr": 0.021,
+      "under_share": 0.506,
+      "median_miss": -0.07,
+      "mean_x": 1.24,
+      "mean_miss": 0.88
+     },
+     "3+ games, running miss under -2.4 (1 SD)": {
+      "n": 175,
+      "slope": -0.4108,
+      "se": 0.5477,
+      "z": -0.75,
+      "corr": -0.0588,
+      "under_share": 0.537,
+      "median_miss": -0.42,
+      "mean_x": -3.55,
+      "mean_miss": 0.73
+     },
+     "3+ games, running miss over +2.4 (1 SD)": {
+      "n": 930,
+      "slope": -0.1367,
+      "se": 0.122,
+      "z": -1.12,
+      "corr": -0.0352,
+      "under_share": 0.492,
+      "median_miss": 0.1,
+      "mean_x": 4.28,
+      "mean_miss": 1.05
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 77,
+      "slope": -1.193,
+      "se": 1.1316,
+      "z": -1.05,
+      "corr": -0.156,
+      "under_share": 0.597,
+      "median_miss": -1.61,
+      "mean_x": -3.57,
+      "mean_miss": -0.37
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 397,
+      "slope": 0.0107,
+      "se": 0.2026,
+      "z": 0.05,
+      "corr": 0.0025,
+      "under_share": 0.516,
+      "median_miss": -0.21,
+      "mean_x": 4.6,
+      "mean_miss": 0.65
+     },
+     "projection under 2.6": {
+      "n": 1493,
+      "slope": 0.0397,
+      "se": 0.0404,
+      "z": 0.98,
+      "corr": 0.0232,
+      "under_share": 0.496,
+      "median_miss": 0.0,
+      "mean_x": 0.54,
+      "mean_miss": 1.01
+     },
+     "projection 2.6-6.8": {
+      "n": 1493,
+      "slope": -0.0029,
+      "se": 0.0491,
+      "z": -0.06,
+      "corr": -0.0014,
+      "under_share": 0.474,
+      "median_miss": 0.32,
+      "mean_x": 1.07,
+      "mean_miss": 1.5
+     },
+     "projection 6.8+": {
+      "n": 1493,
+      "slope": -0.0816,
+      "se": 0.0527,
+      "z": -1.55,
+      "corr": -0.0403,
+      "under_share": 0.521,
+      "median_miss": -0.37,
+      "mean_x": 1.75,
+      "mean_miss": 0.68
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 2332,
+     "slope": -0.0255,
+     "se": 0.0339,
+     "z": -0.75,
+     "corr": -0.0161
+    },
+    "last3_n3": {
+     "n": 1890,
+     "slope": -0.0024,
+     "se": 0.0407,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "last4": {
+     "n": 2332,
+     "slope": -0.0277,
+     "se": 0.0373,
+     "z": -0.74,
+     "corr": -0.0161
+    },
+    "last4_n3": {
+     "n": 1890,
+     "slope": 0.0013,
+     "se": 0.0469,
+     "z": 0.03,
+     "corr": 0.0006
+    },
+    "last6": {
+     "n": 2332,
+     "slope": -0.0404,
+     "se": 0.0405,
+     "z": -1.0,
+     "corr": -0.0214
+    },
+    "last6_n3": {
+     "n": 1890,
+     "slope": -0.0125,
+     "se": 0.0542,
+     "z": -0.23,
+     "corr": -0.0053
+    },
+    "last8": {
+     "n": 2332,
+     "slope": -0.0444,
+     "se": 0.0426,
+     "z": -1.04,
+     "corr": -0.0227
+    },
+    "last8_n3": {
+     "n": 1890,
+     "slope": -0.0163,
+     "se": 0.0594,
+     "z": -0.27,
+     "corr": -0.0064
+    },
+    "season": {
+     "n": 2332,
+     "slope": -0.0389,
+     "se": 0.0435,
+     "z": -0.89,
+     "corr": -0.0194
+    },
+    "season_n3": {
+     "n": 1890,
+     "slope": -0.0008,
+     "se": 0.0622,
+     "z": -0.01,
+     "corr": -0.0003
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1223,
+      "slope": -0.0676,
+      "se": 0.0752,
+      "z": -0.9,
+      "corr": -0.0261,
+      "under_share": 0.527,
+      "median_miss": -0.32,
+      "mean_x": 1.99,
+      "mean_miss": 0.06
+     },
+     "under us (running miss < 0)": {
+      "n": 1109,
+      "slope": 0.0268,
+      "se": 0.1046,
+      "z": 0.26,
+      "corr": 0.0082,
+      "under_share": 0.515,
+      "median_miss": -0.23,
+      "mean_x": -1.7,
+      "mean_miss": 0.22
+     },
+     "n 1-2": {
+      "n": 442,
+      "slope": -0.0698,
+      "se": 0.0598,
+      "z": -1.17,
+      "corr": -0.0584,
+      "under_share": 0.52,
+      "median_miss": -0.25,
+      "mean_x": 0.28,
+      "mean_miss": 0.13
+     },
+     "n 3-5": {
+      "n": 594,
+      "slope": -0.0402,
+      "se": 0.0875,
+      "z": -0.46,
+      "corr": -0.019,
+      "under_share": 0.539,
+      "median_miss": -0.55,
+      "mean_x": 0.38,
+      "mean_miss": 0.1
+     },
+     "n 6": {
+      "n": 1296,
+      "slope": 0.0073,
+      "se": 0.0683,
+      "z": 0.11,
+      "corr": 0.0029,
+      "under_share": 0.513,
+      "median_miss": -0.21,
+      "mean_x": 0.15,
+      "mean_miss": 0.15
+     },
+     "3+ games, running miss under -2.0 (1 SD)": {
+      "n": 243,
+      "slope": 0.1718,
+      "se": 0.4056,
+      "z": 0.42,
+      "corr": 0.0254,
+      "under_share": 0.535,
+      "median_miss": -0.45,
+      "mean_x": -2.78,
+      "mean_miss": 0.07
+     },
+     "3+ games, running miss over +2.0 (1 SD)": {
+      "n": 339,
+      "slope": -0.2191,
+      "se": 0.2622,
+      "z": -0.84,
+      "corr": -0.0509,
+      "under_share": 0.528,
+      "median_miss": -0.27,
+      "mean_x": 3.19,
+      "mean_miss": 0.23
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 41,
+      "slope": -0.5612,
+      "se": 1.3644,
+      "z": -0.41,
+      "corr": -0.0677,
+      "under_share": 0.585,
+      "median_miss": -0.54,
+      "mean_x": -2.6,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 113,
+      "slope": -0.7438,
+      "se": 0.5728,
+      "z": -1.3,
+      "corr": -0.1597,
+      "under_share": 0.496,
+      "median_miss": 0.07,
+      "mean_x": 2.99,
+      "mean_miss": 0.03
+     },
+     "projection under 7.5": {
+      "n": 777,
+      "slope": -0.0542,
+      "se": 0.073,
+      "z": -0.74,
+      "corr": -0.0286,
+      "under_share": 0.529,
+      "median_miss": -0.31,
+      "mean_x": -0.21,
+      "mean_miss": 0.3
+     },
+     "projection 7.5-8.1": {
+      "n": 777,
+      "slope": -0.0161,
+      "se": 0.0699,
+      "z": -0.23,
+      "corr": -0.008,
+      "under_share": 0.512,
+      "median_miss": -0.49,
+      "mean_x": 0.19,
+      "mean_miss": 0.04
+     },
+     "projection 8.1+": {
+      "n": 778,
+      "slope": -0.0342,
+      "se": 0.067,
+      "z": -0.51,
+      "corr": -0.0186,
+      "under_share": 0.522,
+      "median_miss": -0.24,
+      "mean_x": 0.73,
+      "mean_miss": 0.06
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 2493,
+     "slope": 0.0413,
+     "se": 0.0315,
+     "z": 1.31,
+     "corr": 0.0264
+    },
+    "last3_n3": {
+     "n": 2109,
+     "slope": 0.0731,
+     "se": 0.0379,
+     "z": 1.93,
+     "corr": 0.043
+    },
+    "last4": {
+     "n": 2493,
+     "slope": 0.0254,
+     "se": 0.0338,
+     "z": 0.75,
+     "corr": 0.015
+    },
+    "last4_n3": {
+     "n": 2109,
+     "slope": 0.0577,
+     "se": 0.042,
+     "z": 1.37,
+     "corr": 0.03
+    },
+    "last6": {
+     "n": 2493,
+     "slope": -0.003,
+     "se": 0.0373,
+     "z": -0.08,
+     "corr": -0.0016
+    },
+    "last6_n3": {
+     "n": 2109,
+     "slope": 0.0207,
+     "se": 0.0495,
+     "z": 0.42,
+     "corr": 0.0093
+    },
+    "last8": {
+     "n": 2493,
+     "slope": -0.0184,
+     "se": 0.0388,
+     "z": -0.47,
+     "corr": -0.0094
+    },
+    "last8_n3": {
+     "n": 2109,
+     "slope": -0.0033,
+     "se": 0.0532,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "season": {
+     "n": 2493,
+     "slope": -0.0157,
+     "se": 0.04,
+     "z": -0.39,
+     "corr": -0.0077
+    },
+    "season_n3": {
+     "n": 2109,
+     "slope": 0.0041,
+     "se": 0.0562,
+     "z": 0.07,
+     "corr": 0.0016
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1502,
+      "slope": -0.0819,
+      "se": 0.0625,
+      "z": -1.31,
+      "corr": -0.0336,
+      "under_share": 0.494,
+      "median_miss": 0.13,
+      "mean_x": 3.04,
+      "mean_miss": 1.04
+     },
+     "under us (running miss < 0)": {
+      "n": 991,
+      "slope": 0.0286,
+      "se": 0.1067,
+      "z": 0.27,
+      "corr": 0.0076,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": -2.04,
+      "mean_miss": 0.81
+     },
+     "n 1-2": {
+      "n": 384,
+      "slope": -0.0362,
+      "se": 0.0572,
+      "z": -0.63,
+      "corr": -0.0313,
+      "under_share": 0.5,
+      "median_miss": -0.0,
+      "mean_x": 1.12,
+      "mean_miss": 0.92
+     },
+     "n 3-5": {
+      "n": 576,
+      "slope": -0.0061,
+      "se": 0.0814,
+      "z": -0.07,
+      "corr": -0.0031,
+      "under_share": 0.502,
+      "median_miss": -0.05,
+      "mean_x": 0.97,
+      "mean_miss": 1.03
+     },
+     "n 6": {
+      "n": 1533,
+      "slope": 0.0353,
+      "se": 0.0622,
+      "z": 0.57,
+      "corr": 0.0148,
+      "under_share": 0.5,
+      "median_miss": -0.01,
+      "mean_x": 1.02,
+      "mean_miss": 0.92
+     },
+     "3+ games, running miss under -2.8 (1 SD)": {
+      "n": 157,
+      "slope": -0.5415,
+      "se": 0.5945,
+      "z": -0.91,
+      "corr": -0.0665,
+      "under_share": 0.465,
+      "median_miss": 0.55,
+      "mean_x": -3.71,
+      "mean_miss": 0.67
+     },
+     "3+ games, running miss over +2.8 (1 SD)": {
+      "n": 532,
+      "slope": -0.1017,
+      "se": 0.1766,
+      "z": -0.58,
+      "corr": -0.0266,
+      "under_share": 0.524,
+      "median_miss": -0.32,
+      "mean_x": 4.69,
+      "mean_miss": 0.79
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 29
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 186,
+      "slope": 0.2373,
+      "se": 0.3626,
+      "z": 0.65,
+      "corr": 0.0533,
+      "under_share": 0.522,
+      "median_miss": -0.3,
+      "mean_x": 4.62,
+      "mean_miss": 0.98
+     },
+     "projection under 5.8": {
+      "n": 831,
+      "slope": -0.0029,
+      "se": 0.0584,
+      "z": -0.05,
+      "corr": -0.0016,
+      "under_share": 0.499,
+      "median_miss": 0.01,
+      "mean_x": 0.48,
+      "mean_miss": 0.85
+     },
+     "projection 5.8-7.8": {
+      "n": 831,
+      "slope": 0.0307,
+      "se": 0.0619,
+      "z": 0.5,
+      "corr": 0.0169,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 1.04,
+      "mean_miss": 1.03
+     },
+     "projection 7.8+": {
+      "n": 831,
+      "slope": -0.0419,
+      "se": 0.0704,
+      "z": -0.6,
+      "corr": -0.0203,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 1.55,
+      "mean_miss": 0.96
+     }
+    }
+   }
+  },
+  "without expert ranks": {
+   "QB": {
+    "last3": {
+     "n": 2538,
+     "slope": -0.0073,
+     "se": 0.0308,
+     "z": -0.24,
+     "corr": -0.0048
+    },
+    "last3_n3": {
+     "n": 1899,
+     "slope": 0.0259,
+     "se": 0.0413,
+     "z": 0.63,
+     "corr": 0.0147
+    },
+    "last4": {
+     "n": 2538,
+     "slope": -0.034,
+     "se": 0.0329,
+     "z": -1.03,
+     "corr": -0.0206
+    },
+    "last4_n3": {
+     "n": 1899,
+     "slope": -0.014,
+     "se": 0.0471,
+     "z": -0.3,
+     "corr": -0.007
+    },
+    "last6": {
+     "n": 2538,
+     "slope": -0.0591,
+     "se": 0.035,
+     "z": -1.69,
+     "corr": -0.0331
+    },
+    "last6_n3": {
+     "n": 1899,
+     "slope": -0.062,
+     "se": 0.0547,
+     "z": -1.13,
+     "corr": -0.0262
+    },
+    "last8": {
+     "n": 2538,
+     "slope": -0.0553,
+     "se": 0.0358,
+     "z": -1.54,
+     "corr": -0.0299
+    },
+    "last8_n3": {
+     "n": 1899,
+     "slope": -0.053,
+     "se": 0.0586,
+     "z": -0.9,
+     "corr": -0.0206
+    },
+    "season": {
+     "n": 2538,
+     "slope": -0.0564,
+     "se": 0.0367,
+     "z": -1.54,
+     "corr": -0.0299
+    },
+    "season_n3": {
+     "n": 1899,
+     "slope": -0.0557,
+     "se": 0.0622,
+     "z": -0.89,
+     "corr": -0.0206
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1468,
+      "slope": -0.0892,
+      "se": 0.0619,
+      "z": -1.44,
+      "corr": -0.0377,
+      "under_share": 0.501,
+      "median_miss": -0.03,
+      "mean_x": 4.74,
+      "mean_miss": 0.55
+     },
+     "under us (running miss < 0)": {
+      "n": 1070,
+      "slope": 0.0134,
+      "se": 0.0927,
+      "z": 0.14,
+      "corr": 0.0045,
+      "under_share": 0.517,
+      "median_miss": -0.3,
+      "mean_x": -3.6,
+      "mean_miss": 1.05
+     },
+     "n 1-2": {
+      "n": 639,
+      "slope": -0.0571,
+      "se": 0.0454,
+      "z": -1.26,
+      "corr": -0.052,
+      "under_share": 0.523,
+      "median_miss": -0.47,
+      "mean_x": 1.41,
+      "mean_miss": 0.85
+     },
+     "n 3-5": {
+      "n": 723,
+      "slope": -0.156,
+      "se": 0.0811,
+      "z": -1.92,
+      "corr": -0.0718,
+      "under_share": 0.497,
+      "median_miss": 0.06,
+      "mean_x": 1.23,
+      "mean_miss": 1.24
+     },
+     "n 6": {
+      "n": 1176,
+      "slope": 0.008,
+      "se": 0.0731,
+      "z": 0.11,
+      "corr": 0.0032,
+      "under_share": 0.507,
+      "median_miss": -0.22,
+      "mean_x": 1.11,
+      "mean_miss": 0.41
+     },
+     "3+ games, running miss under -4.4 (1 SD)": {
+      "n": 183,
+      "slope": 0.0819,
+      "se": 0.4766,
+      "z": 0.17,
+      "corr": 0.0134,
+      "under_share": 0.596,
+      "median_miss": -1.88,
+      "mean_x": -6.48,
+      "mean_miss": -0.43
+     },
+     "3+ games, running miss over +4.4 (1 SD)": {
+      "n": 400,
+      "slope": -0.1323,
+      "se": 0.1981,
+      "z": -0.67,
+      "corr": -0.0323,
+      "under_share": 0.51,
+      "median_miss": -0.36,
+      "mean_x": 7.37,
+      "mean_miss": 0.08
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 34,
+      "slope": 1.1659,
+      "se": 0.7646,
+      "z": 1.52,
+      "corr": 0.235,
+      "under_share": 0.5,
+      "median_miss": 0.04,
+      "mean_x": -6.87,
+      "mean_miss": -0.21
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 167,
+      "slope": 0.1922,
+      "se": 0.3275,
+      "z": 0.59,
+      "corr": 0.0481,
+      "under_share": 0.473,
+      "median_miss": 0.79,
+      "mean_x": 7.67,
+      "mean_miss": 0.03
+     },
+     "projection under 14.3": {
+      "n": 846,
+      "slope": 0.0529,
+      "se": 0.0626,
+      "z": 0.85,
+      "corr": 0.03,
+      "under_share": 0.505,
+      "median_miss": -0.11,
+      "mean_x": -0.11,
+      "mean_miss": 1.76
+     },
+     "projection 14.3-18.4": {
+      "n": 846,
+      "slope": -0.116,
+      "se": 0.0588,
+      "z": -1.97,
+      "corr": -0.0641,
+      "under_share": 0.493,
+      "median_miss": 0.14,
+      "mean_x": 1.2,
+      "mean_miss": 0.8
+     },
+     "projection 18.4+": {
+      "n": 846,
+      "slope": -0.0262,
+      "se": 0.0626,
+      "z": -0.42,
+      "corr": -0.0141,
+      "under_share": 0.526,
+      "median_miss": -0.56,
+      "mean_x": 2.57,
+      "mean_miss": -0.28
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 6092,
+     "slope": 0.0181,
+     "se": 0.0225,
+     "z": 0.81,
+     "corr": 0.0117
+    },
+    "last3_n3": {
+     "n": 4752,
+     "slope": 0.0179,
+     "se": 0.0287,
+     "z": 0.63,
+     "corr": 0.0104
+    },
+    "last4": {
+     "n": 6092,
+     "slope": 0.0392,
+     "se": 0.0242,
+     "z": 1.62,
+     "corr": 0.0234
+    },
+    "last4_n3": {
+     "n": 4752,
+     "slope": 0.0535,
+     "se": 0.0323,
+     "z": 1.66,
+     "corr": 0.0274
+    },
+    "last6": {
+     "n": 6092,
+     "slope": 0.0345,
+     "se": 0.0256,
+     "z": 1.35,
+     "corr": 0.0193
+    },
+    "last6_n3": {
+     "n": 4752,
+     "slope": 0.0486,
+     "se": 0.036,
+     "z": 1.35,
+     "corr": 0.0222
+    },
+    "last8": {
+     "n": 6092,
+     "slope": 0.0421,
+     "se": 0.0261,
+     "z": 1.62,
+     "corr": 0.0228
+    },
+    "last8_n3": {
+     "n": 4752,
+     "slope": 0.0653,
+     "se": 0.0373,
+     "z": 1.75,
+     "corr": 0.0282
+    },
+    "season": {
+     "n": 6092,
+     "slope": 0.0398,
+     "se": 0.0263,
+     "z": 1.51,
+     "corr": 0.0212
+    },
+    "season_n3": {
+     "n": 4752,
+     "slope": 0.0622,
+     "se": 0.0382,
+     "z": 1.63,
+     "corr": 0.0259
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 3892,
+      "slope": -0.0311,
+      "se": 0.0391,
+      "z": -0.8,
+      "corr": -0.0138,
+      "under_share": 0.466,
+      "median_miss": 0.45,
+      "mean_x": 3.47,
+      "mean_miss": 1.68
+     },
+     "under us (running miss < 0)": {
+      "n": 2188,
+      "slope": -0.061,
+      "se": 0.0775,
+      "z": -0.79,
+      "corr": -0.0187,
+      "under_share": 0.532,
+      "median_miss": -0.31,
+      "mean_x": -1.91,
+      "mean_miss": 1.06
+     },
+     "n 1-2": {
+      "n": 1340,
+      "slope": 0.0198,
+      "se": 0.0363,
+      "z": 0.55,
+      "corr": 0.0169,
+      "under_share": 0.487,
+      "median_miss": 0.02,
+      "mean_x": 1.2,
+      "mean_miss": 1.56
+     },
+     "n 3-5": {
+      "n": 1736,
+      "slope": 0.0368,
+      "se": 0.0497,
+      "z": 0.74,
+      "corr": 0.0197,
+      "under_share": 0.493,
+      "median_miss": 0.0,
+      "mean_x": 1.63,
+      "mean_miss": 1.34
+     },
+     "n 6": {
+      "n": 3016,
+      "slope": 0.0584,
+      "se": 0.051,
+      "z": 1.15,
+      "corr": 0.024,
+      "under_share": 0.489,
+      "median_miss": 0.0,
+      "mean_x": 1.62,
+      "mean_miss": 1.48
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 178,
+      "slope": 0.2698,
+      "se": 0.3978,
+      "z": 0.68,
+      "corr": 0.0432,
+      "under_share": 0.5,
+      "median_miss": 0.0,
+      "mean_x": -4.42,
+      "mean_miss": 1.84
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1320,
+      "slope": -0.0952,
+      "se": 0.1078,
+      "z": -0.88,
+      "corr": -0.027,
+      "under_share": 0.458,
+      "median_miss": 0.75,
+      "mean_x": 5.56,
+      "mean_miss": 1.69
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 44,
+      "slope": 0.2207,
+      "se": 1.5397,
+      "z": 0.14,
+      "corr": 0.0208,
+      "under_share": 0.5,
+      "median_miss": 0.3,
+      "mean_x": -4.24,
+      "mean_miss": 2.49
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 542,
+      "slope": -0.1779,
+      "se": 0.1779,
+      "z": -1.0,
+      "corr": -0.0467,
+      "under_share": 0.513,
+      "median_miss": -0.32,
+      "mean_x": 5.85,
+      "mean_miss": 0.95
+     },
+     "projection under 4.1": {
+      "n": 2031,
+      "slope": 0.2409,
+      "se": 0.0449,
+      "z": 5.37,
+      "corr": 0.129,
+      "under_share": 0.47,
+      "median_miss": 0.0,
+      "mean_x": 0.41,
+      "mean_miss": 1.49
+     },
+     "projection 4.1-10.0": {
+      "n": 2030,
+      "slope": 0.0623,
+      "se": 0.0436,
+      "z": 1.43,
+      "corr": 0.0349,
+      "under_share": 0.491,
+      "median_miss": 0.09,
+      "mean_x": 1.46,
+      "mean_miss": 1.62
+     },
+     "projection 10.0+": {
+      "n": 2031,
+      "slope": -0.0177,
+      "se": 0.0401,
+      "z": -0.44,
+      "corr": -0.0094,
+      "under_share": 0.508,
+      "median_miss": -0.15,
+      "mean_x": 2.72,
+      "mean_miss": 1.26
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9922,
+     "slope": 0.0555,
+     "se": 0.0173,
+     "z": 3.2,
+     "corr": 0.0374
+    },
+    "last3_n3": {
+     "n": 7730,
+     "slope": 0.0852,
+     "se": 0.0218,
+     "z": 3.9,
+     "corr": 0.0503
+    },
+    "last4": {
+     "n": 9922,
+     "slope": 0.0533,
+     "se": 0.0188,
+     "z": 2.84,
+     "corr": 0.0337
+    },
+    "last4_n3": {
+     "n": 7730,
+     "slope": 0.0888,
+     "se": 0.0252,
+     "z": 3.53,
+     "corr": 0.0469
+    },
+    "last6": {
+     "n": 9922,
+     "slope": 0.0502,
+     "se": 0.0203,
+     "z": 2.48,
+     "corr": 0.0297
+    },
+    "last6_n3": {
+     "n": 7730,
+     "slope": 0.0926,
+     "se": 0.0291,
+     "z": 3.18,
+     "corr": 0.0431
+    },
+    "last8": {
+     "n": 9922,
+     "slope": 0.0509,
+     "se": 0.0209,
+     "z": 2.44,
+     "corr": 0.0293
+    },
+    "last8_n3": {
+     "n": 7730,
+     "slope": 0.0993,
+     "se": 0.0311,
+     "z": 3.19,
+     "corr": 0.0436
+    },
+    "season": {
+     "n": 9922,
+     "slope": 0.0549,
+     "se": 0.021,
+     "z": 2.61,
+     "corr": 0.0311
+    },
+    "season_n3": {
+     "n": 7730,
+     "slope": 0.1111,
+     "se": 0.0314,
+     "z": 3.54,
+     "corr": 0.0473
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 6226,
+      "slope": 0.0319,
+      "se": 0.0309,
+      "z": 1.03,
+      "corr": 0.0156,
+      "under_share": 0.479,
+      "median_miss": 0.29,
+      "mean_x": 3.61,
+      "mean_miss": 1.46
+     },
+     "under us (running miss < 0)": {
+      "n": 3696,
+      "slope": 0.058,
+      "se": 0.0693,
+      "z": 0.84,
+      "corr": 0.0172,
+      "under_share": 0.527,
+      "median_miss": -0.32,
+      "mean_x": -1.95,
+      "mean_miss": 1.08
+     },
+     "n 1-2": {
+      "n": 2192,
+      "slope": 0.009,
+      "se": 0.0275,
+      "z": 0.33,
+      "corr": 0.0084,
+      "under_share": 0.505,
+      "median_miss": -0.05,
+      "mean_x": 1.72,
+      "mean_miss": 1.27
+     },
+     "n 3-5": {
+      "n": 2840,
+      "slope": 0.0501,
+      "se": 0.0448,
+      "z": 1.12,
+      "corr": 0.0266,
+      "under_share": 0.493,
+      "median_miss": 0.06,
+      "mean_x": 1.57,
+      "mean_miss": 1.36
+     },
+     "n 6": {
+      "n": 4890,
+      "slope": 0.1266,
+      "se": 0.0375,
+      "z": 3.38,
+      "corr": 0.0542,
+      "under_share": 0.496,
+      "median_miss": 0.02,
+      "mean_x": 1.43,
+      "mean_miss": 1.31
+     },
+     "3+ games, running miss under -3.2 (1 SD)": {
+      "n": 308,
+      "slope": 0.0623,
+      "se": 0.3355,
+      "z": 0.19,
+      "corr": 0.0101,
+      "under_share": 0.506,
+      "median_miss": -0.09,
+      "mean_x": -4.37,
+      "mean_miss": 0.75
+     },
+     "3+ games, running miss over +3.2 (1 SD)": {
+      "n": 1992,
+      "slope": 0.0778,
+      "se": 0.0836,
+      "z": 0.93,
+      "corr": 0.0229,
+      "under_share": 0.457,
+      "median_miss": 0.68,
+      "mean_x": 5.66,
+      "mean_miss": 1.8
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 115,
+      "slope": 0.1087,
+      "se": 0.5888,
+      "z": 0.18,
+      "corr": 0.0152,
+      "under_share": 0.504,
+      "median_miss": -0.55,
+      "mean_x": -4.35,
+      "mean_miss": 0.47
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 738,
+      "slope": 0.0421,
+      "se": 0.1265,
+      "z": 0.33,
+      "corr": 0.0111,
+      "under_share": 0.486,
+      "median_miss": 0.2,
+      "mean_x": 5.79,
+      "mean_miss": 1.26
+     },
+     "projection under 3.9": {
+      "n": 3307,
+      "slope": 0.2831,
+      "se": 0.0366,
+      "z": 7.74,
+      "corr": 0.1563,
+      "under_share": 0.481,
+      "median_miss": 0.09,
+      "mean_x": 0.52,
+      "mean_miss": 1.48
+     },
+     "projection 3.9-8.9": {
+      "n": 3307,
+      "slope": 0.1237,
+      "se": 0.0311,
+      "z": 3.98,
+      "corr": 0.0753,
+      "under_share": 0.507,
+      "median_miss": -0.1,
+      "mean_x": 1.72,
+      "mean_miss": 1.46
+     },
+     "projection 8.9+": {
+      "n": 3308,
+      "slope": -0.0391,
+      "se": 0.0321,
+      "z": -1.22,
+      "corr": -0.0224,
+      "under_share": 0.504,
+      "median_miss": -0.07,
+      "mean_x": 2.37,
+      "mean_miss": 1.01
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4479,
+     "slope": -0.0029,
+     "se": 0.026,
+     "z": -0.11,
+     "corr": -0.0019
+    },
+    "last3_n3": {
+     "n": 3440,
+     "slope": 0.0278,
+     "se": 0.0313,
+     "z": 0.89,
+     "corr": 0.0166
+    },
+    "last4": {
+     "n": 4479,
+     "slope": 0.0015,
+     "se": 0.0285,
+     "z": 0.05,
+     "corr": 0.0008
+    },
+    "last4_n3": {
+     "n": 3440,
+     "slope": 0.045,
+     "se": 0.0358,
+     "z": 1.26,
+     "corr": 0.0232
+    },
+    "last6": {
+     "n": 4479,
+     "slope": -0.0149,
+     "se": 0.0315,
+     "z": -0.47,
+     "corr": -0.0078
+    },
+    "last6_n3": {
+     "n": 3440,
+     "slope": 0.0316,
+     "se": 0.0426,
+     "z": 0.74,
+     "corr": 0.014
+    },
+    "last8": {
+     "n": 4479,
+     "slope": -0.0217,
+     "se": 0.0327,
+     "z": -0.66,
+     "corr": -0.0109
+    },
+    "last8_n3": {
+     "n": 3440,
+     "slope": 0.0269,
+     "se": 0.0461,
+     "z": 0.58,
+     "corr": 0.011
+    },
+    "season": {
+     "n": 4479,
+     "slope": -0.0272,
+     "se": 0.0336,
+     "z": -0.81,
+     "corr": -0.0133
+    },
+    "season_n3": {
+     "n": 3440,
+     "slope": 0.022,
+     "se": 0.0487,
+     "z": 0.45,
+     "corr": 0.0085
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2810,
+      "slope": -0.0486,
+      "se": 0.0469,
+      "z": -1.04,
+      "corr": -0.0199,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 2.62,
+      "mean_miss": 1.04
+     },
+     "under us (running miss < 0)": {
+      "n": 1645,
+      "slope": -0.0344,
+      "se": 0.0997,
+      "z": -0.34,
+      "corr": -0.0096,
+      "under_share": 0.526,
+      "median_miss": -0.2,
+      "mean_x": -1.65,
+      "mean_miss": 0.98
+     },
+     "n 1-2": {
+      "n": 1039,
+      "slope": -0.0799,
+      "se": 0.0452,
+      "z": -1.77,
+      "corr": -0.0614,
+      "under_share": 0.519,
+      "median_miss": -0.16,
+      "mean_x": 0.6,
+      "mean_miss": 0.97
+     },
+     "n 3-5": {
+      "n": 1343,
+      "slope": -0.0731,
+      "se": 0.0673,
+      "z": -1.09,
+      "corr": -0.0335,
+      "under_share": 0.478,
+      "median_miss": 0.01,
+      "mean_x": 1.06,
+      "mean_miss": 1.36
+     },
+     "n 6": {
+      "n": 2097,
+      "slope": 0.1035,
+      "se": 0.0546,
+      "z": 1.9,
+      "corr": 0.045,
+      "under_share": 0.519,
+      "median_miss": -0.14,
+      "mean_x": 1.23,
+      "mean_miss": 0.81
+     },
+     "3+ games, running miss under -2.5 (1 SD)": {
+      "n": 175,
+      "slope": 0.4742,
+      "se": 0.5222,
+      "z": 0.91,
+      "corr": 0.0616,
+      "under_share": 0.583,
+      "median_miss": -1.15,
+      "mean_x": -3.66,
+      "mean_miss": 0.67
+     },
+     "3+ games, running miss over +2.5 (1 SD)": {
+      "n": 883,
+      "slope": -0.108,
+      "se": 0.1216,
+      "z": -0.89,
+      "corr": -0.0278,
+      "under_share": 0.485,
+      "median_miss": 0.19,
+      "mean_x": 4.42,
+      "mean_miss": 1.16
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 79,
+      "slope": 0.0647,
+      "se": 1.0459,
+      "z": 0.06,
+      "corr": 0.0071,
+      "under_share": 0.633,
+      "median_miss": -2.13,
+      "mean_x": -3.68,
+      "mean_miss": -0.53
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 372,
+      "slope": 0.0549,
+      "se": 0.1956,
+      "z": 0.28,
+      "corr": 0.014,
+      "under_share": 0.519,
+      "median_miss": -0.27,
+      "mean_x": 4.76,
+      "mean_miss": 0.49
+     },
+     "projection under 2.5": {
+      "n": 1493,
+      "slope": 0.0343,
+      "se": 0.0426,
+      "z": 0.81,
+      "corr": 0.0207,
+      "under_share": 0.511,
+      "median_miss": -0.05,
+      "mean_x": 0.35,
+      "mean_miss": 0.92
+     },
+     "projection 2.5-6.8": {
+      "n": 1493,
+      "slope": 0.061,
+      "se": 0.0498,
+      "z": 1.22,
+      "corr": 0.031,
+      "under_share": 0.477,
+      "median_miss": 0.33,
+      "mean_x": 1.01,
+      "mean_miss": 1.58
+     },
+     "projection 6.8+": {
+      "n": 1493,
+      "slope": -0.0567,
+      "se": 0.0527,
+      "z": -1.08,
+      "corr": -0.0284,
+      "under_share": 0.532,
+      "median_miss": -0.44,
+      "mean_x": 1.73,
+      "mean_miss": 0.53
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 2332,
+     "slope": -0.0255,
+     "se": 0.0339,
+     "z": -0.75,
+     "corr": -0.0161
+    },
+    "last3_n3": {
+     "n": 1890,
+     "slope": -0.0024,
+     "se": 0.0407,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "last4": {
+     "n": 2332,
+     "slope": -0.0277,
+     "se": 0.0373,
+     "z": -0.74,
+     "corr": -0.0161
+    },
+    "last4_n3": {
+     "n": 1890,
+     "slope": 0.0013,
+     "se": 0.0469,
+     "z": 0.03,
+     "corr": 0.0006
+    },
+    "last6": {
+     "n": 2332,
+     "slope": -0.0404,
+     "se": 0.0405,
+     "z": -1.0,
+     "corr": -0.0214
+    },
+    "last6_n3": {
+     "n": 1890,
+     "slope": -0.0125,
+     "se": 0.0542,
+     "z": -0.23,
+     "corr": -0.0053
+    },
+    "last8": {
+     "n": 2332,
+     "slope": -0.0444,
+     "se": 0.0426,
+     "z": -1.04,
+     "corr": -0.0227
+    },
+    "last8_n3": {
+     "n": 1890,
+     "slope": -0.0163,
+     "se": 0.0594,
+     "z": -0.27,
+     "corr": -0.0064
+    },
+    "season": {
+     "n": 2332,
+     "slope": -0.0389,
+     "se": 0.0435,
+     "z": -0.89,
+     "corr": -0.0194
+    },
+    "season_n3": {
+     "n": 1890,
+     "slope": -0.0008,
+     "se": 0.0622,
+     "z": -0.01,
+     "corr": -0.0003
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1223,
+      "slope": -0.0676,
+      "se": 0.0752,
+      "z": -0.9,
+      "corr": -0.0261,
+      "under_share": 0.527,
+      "median_miss": -0.32,
+      "mean_x": 1.99,
+      "mean_miss": 0.06
+     },
+     "under us (running miss < 0)": {
+      "n": 1109,
+      "slope": 0.0268,
+      "se": 0.1046,
+      "z": 0.26,
+      "corr": 0.0082,
+      "under_share": 0.515,
+      "median_miss": -0.23,
+      "mean_x": -1.7,
+      "mean_miss": 0.22
+     },
+     "n 1-2": {
+      "n": 442,
+      "slope": -0.0698,
+      "se": 0.0598,
+      "z": -1.17,
+      "corr": -0.0584,
+      "under_share": 0.52,
+      "median_miss": -0.25,
+      "mean_x": 0.28,
+      "mean_miss": 0.13
+     },
+     "n 3-5": {
+      "n": 594,
+      "slope": -0.0402,
+      "se": 0.0875,
+      "z": -0.46,
+      "corr": -0.019,
+      "under_share": 0.539,
+      "median_miss": -0.55,
+      "mean_x": 0.38,
+      "mean_miss": 0.1
+     },
+     "n 6": {
+      "n": 1296,
+      "slope": 0.0073,
+      "se": 0.0683,
+      "z": 0.11,
+      "corr": 0.0029,
+      "under_share": 0.513,
+      "median_miss": -0.21,
+      "mean_x": 0.15,
+      "mean_miss": 0.15
+     },
+     "3+ games, running miss under -2.0 (1 SD)": {
+      "n": 243,
+      "slope": 0.1718,
+      "se": 0.4056,
+      "z": 0.42,
+      "corr": 0.0254,
+      "under_share": 0.535,
+      "median_miss": -0.45,
+      "mean_x": -2.78,
+      "mean_miss": 0.07
+     },
+     "3+ games, running miss over +2.0 (1 SD)": {
+      "n": 339,
+      "slope": -0.2191,
+      "se": 0.2622,
+      "z": -0.84,
+      "corr": -0.0509,
+      "under_share": 0.528,
+      "median_miss": -0.27,
+      "mean_x": 3.19,
+      "mean_miss": 0.23
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 41,
+      "slope": -0.5612,
+      "se": 1.3644,
+      "z": -0.41,
+      "corr": -0.0677,
+      "under_share": 0.585,
+      "median_miss": -0.54,
+      "mean_x": -2.6,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 113,
+      "slope": -0.7438,
+      "se": 0.5728,
+      "z": -1.3,
+      "corr": -0.1597,
+      "under_share": 0.496,
+      "median_miss": 0.07,
+      "mean_x": 2.99,
+      "mean_miss": 0.03
+     },
+     "projection under 7.5": {
+      "n": 777,
+      "slope": -0.0542,
+      "se": 0.073,
+      "z": -0.74,
+      "corr": -0.0286,
+      "under_share": 0.529,
+      "median_miss": -0.31,
+      "mean_x": -0.21,
+      "mean_miss": 0.3
+     },
+     "projection 7.5-8.1": {
+      "n": 777,
+      "slope": -0.0161,
+      "se": 0.0699,
+      "z": -0.23,
+      "corr": -0.008,
+      "under_share": 0.512,
+      "median_miss": -0.49,
+      "mean_x": 0.19,
+      "mean_miss": 0.04
+     },
+     "projection 8.1+": {
+      "n": 778,
+      "slope": -0.0342,
+      "se": 0.067,
+      "z": -0.51,
+      "corr": -0.0186,
+      "under_share": 0.522,
+      "median_miss": -0.24,
+      "mean_x": 0.73,
+      "mean_miss": 0.06
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 2493,
+     "slope": 0.0413,
+     "se": 0.0315,
+     "z": 1.31,
+     "corr": 0.0264
+    },
+    "last3_n3": {
+     "n": 2109,
+     "slope": 0.0731,
+     "se": 0.0379,
+     "z": 1.93,
+     "corr": 0.043
+    },
+    "last4": {
+     "n": 2493,
+     "slope": 0.0254,
+     "se": 0.0338,
+     "z": 0.75,
+     "corr": 0.015
+    },
+    "last4_n3": {
+     "n": 2109,
+     "slope": 0.0577,
+     "se": 0.042,
+     "z": 1.37,
+     "corr": 0.03
+    },
+    "last6": {
+     "n": 2493,
+     "slope": -0.003,
+     "se": 0.0373,
+     "z": -0.08,
+     "corr": -0.0016
+    },
+    "last6_n3": {
+     "n": 2109,
+     "slope": 0.0207,
+     "se": 0.0495,
+     "z": 0.42,
+     "corr": 0.0093
+    },
+    "last8": {
+     "n": 2493,
+     "slope": -0.0184,
+     "se": 0.0388,
+     "z": -0.47,
+     "corr": -0.0094
+    },
+    "last8_n3": {
+     "n": 2109,
+     "slope": -0.0033,
+     "se": 0.0532,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "season": {
+     "n": 2493,
+     "slope": -0.0157,
+     "se": 0.04,
+     "z": -0.39,
+     "corr": -0.0077
+    },
+    "season_n3": {
+     "n": 2109,
+     "slope": 0.0041,
+     "se": 0.0562,
+     "z": 0.07,
+     "corr": 0.0016
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1502,
+      "slope": -0.0819,
+      "se": 0.0625,
+      "z": -1.31,
+      "corr": -0.0336,
+      "under_share": 0.494,
+      "median_miss": 0.13,
+      "mean_x": 3.04,
+      "mean_miss": 1.04
+     },
+     "under us (running miss < 0)": {
+      "n": 991,
+      "slope": 0.0286,
+      "se": 0.1067,
+      "z": 0.27,
+      "corr": 0.0076,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": -2.04,
+      "mean_miss": 0.81
+     },
+     "n 1-2": {
+      "n": 384,
+      "slope": -0.0362,
+      "se": 0.0572,
+      "z": -0.63,
+      "corr": -0.0313,
+      "under_share": 0.5,
+      "median_miss": -0.0,
+      "mean_x": 1.12,
+      "mean_miss": 0.92
+     },
+     "n 3-5": {
+      "n": 576,
+      "slope": -0.0061,
+      "se": 0.0814,
+      "z": -0.07,
+      "corr": -0.0031,
+      "under_share": 0.502,
+      "median_miss": -0.05,
+      "mean_x": 0.97,
+      "mean_miss": 1.03
+     },
+     "n 6": {
+      "n": 1533,
+      "slope": 0.0353,
+      "se": 0.0622,
+      "z": 0.57,
+      "corr": 0.0148,
+      "under_share": 0.5,
+      "median_miss": -0.01,
+      "mean_x": 1.02,
+      "mean_miss": 0.92
+     },
+     "3+ games, running miss under -2.8 (1 SD)": {
+      "n": 157,
+      "slope": -0.5415,
+      "se": 0.5945,
+      "z": -0.91,
+      "corr": -0.0665,
+      "under_share": 0.465,
+      "median_miss": 0.55,
+      "mean_x": -3.71,
+      "mean_miss": 0.67
+     },
+     "3+ games, running miss over +2.8 (1 SD)": {
+      "n": 532,
+      "slope": -0.1017,
+      "se": 0.1766,
+      "z": -0.58,
+      "corr": -0.0266,
+      "under_share": 0.524,
+      "median_miss": -0.32,
+      "mean_x": 4.69,
+      "mean_miss": 0.79
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 29
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 186,
+      "slope": 0.2373,
+      "se": 0.3626,
+      "z": 0.65,
+      "corr": 0.0533,
+      "under_share": 0.522,
+      "median_miss": -0.3,
+      "mean_x": 4.62,
+      "mean_miss": 0.98
+     },
+     "projection under 5.8": {
+      "n": 831,
+      "slope": -0.0029,
+      "se": 0.0584,
+      "z": -0.05,
+      "corr": -0.0016,
+      "under_share": 0.499,
+      "median_miss": 0.01,
+      "mean_x": 0.48,
+      "mean_miss": 0.85
+     },
+     "projection 5.8-7.8": {
+      "n": 831,
+      "slope": 0.0307,
+      "se": 0.0619,
+      "z": 0.5,
+      "corr": 0.0169,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 1.04,
+      "mean_miss": 1.03
+     },
+     "projection 7.8+": {
+      "n": 831,
+      "slope": -0.0419,
+      "se": 0.0704,
+      "z": -0.6,
+      "corr": -0.0203,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 1.55,
+      "mean_miss": 0.96
+     }
+    }
+   }
+  },
+  "without the median offsets": {
+   "QB": {
+    "last3": {
+     "n": 2538,
+     "slope": -0.014,
+     "se": 0.0308,
+     "z": -0.46,
+     "corr": -0.0092
+    },
+    "last3_n3": {
+     "n": 1899,
+     "slope": 0.02,
+     "se": 0.0414,
+     "z": 0.48,
+     "corr": 0.0113
+    },
+    "last4": {
+     "n": 2538,
+     "slope": -0.041,
+     "se": 0.0328,
+     "z": -1.25,
+     "corr": -0.0247
+    },
+    "last4_n3": {
+     "n": 1899,
+     "slope": -0.0204,
+     "se": 0.0474,
+     "z": -0.43,
+     "corr": -0.0101
+    },
+    "last6": {
+     "n": 2538,
+     "slope": -0.0653,
+     "se": 0.035,
+     "z": -1.87,
+     "corr": -0.0364
+    },
+    "last6_n3": {
+     "n": 1899,
+     "slope": -0.0671,
+     "se": 0.0553,
+     "z": -1.21,
+     "corr": -0.028
+    },
+    "last8": {
+     "n": 2538,
+     "slope": -0.0604,
+     "se": 0.0358,
+     "z": -1.69,
+     "corr": -0.0325
+    },
+    "last8_n3": {
+     "n": 1899,
+     "slope": -0.0554,
+     "se": 0.0593,
+     "z": -0.93,
+     "corr": -0.0213
+    },
+    "season": {
+     "n": 2538,
+     "slope": -0.061,
+     "se": 0.0366,
+     "z": -1.67,
+     "corr": -0.0322
+    },
+    "season_n3": {
+     "n": 1899,
+     "slope": -0.0563,
+     "se": 0.0626,
+     "z": -0.9,
+     "corr": -0.0206
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1376,
+      "slope": -0.0974,
+      "se": 0.0638,
+      "z": -1.53,
+      "corr": -0.0407,
+      "under_share": 0.523,
+      "median_miss": -0.46,
+      "mean_x": 4.58,
+      "mean_miss": 0.14
+     },
+     "under us (running miss < 0)": {
+      "n": 1162,
+      "slope": 0.0001,
+      "se": 0.0885,
+      "z": 0.0,
+      "corr": 0.0,
+      "under_share": 0.519,
+      "median_miss": -0.36,
+      "mean_x": -3.66,
+      "mean_miss": 0.68
+     },
+     "n 1-2": {
+      "n": 639,
+      "slope": -0.0638,
+      "se": 0.0451,
+      "z": -1.41,
+      "corr": -0.0582,
+      "under_share": 0.546,
+      "median_miss": -0.61,
+      "mean_x": 0.99,
+      "mean_miss": 0.36
+     },
+     "n 3-5": {
+      "n": 723,
+      "slope": -0.1565,
+      "se": 0.0825,
+      "z": -1.9,
+      "corr": -0.0711,
+      "under_share": 0.51,
+      "median_miss": -0.25,
+      "mean_x": 0.74,
+      "mean_miss": 0.81
+     },
+     "n 6": {
+      "n": 1176,
+      "slope": 0.0015,
+      "se": 0.0738,
+      "z": 0.02,
+      "corr": 0.0006,
+      "under_share": 0.514,
+      "median_miss": -0.3,
+      "mean_x": 0.75,
+      "mean_miss": 0.14
+     },
+     "3+ games, running miss under -4.4 (1 SD)": {
+      "n": 220,
+      "slope": 0.3721,
+      "se": 0.4236,
+      "z": 0.88,
+      "corr": 0.0606,
+      "under_share": 0.545,
+      "median_miss": -1.56,
+      "mean_x": -6.43,
+      "mean_miss": -0.1
+     },
+     "3+ games, running miss over +4.4 (1 SD)": {
+      "n": 343,
+      "slope": -0.0499,
+      "se": 0.2259,
+      "z": -0.22,
+      "corr": -0.0117,
+      "under_share": 0.519,
+      "median_miss": -0.51,
+      "mean_x": 7.35,
+      "mean_miss": -0.37
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 35,
+      "slope": 0.8419,
+      "se": 0.908,
+      "z": 0.93,
+      "corr": 0.1564,
+      "under_share": 0.486,
+      "median_miss": 0.1,
+      "mean_x": -6.83,
+      "mean_miss": -0.34
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 157,
+      "slope": 0.2073,
+      "se": 0.3596,
+      "z": 0.58,
+      "corr": 0.0493,
+      "under_share": 0.471,
+      "median_miss": 0.64,
+      "mean_x": 7.56,
+      "mean_miss": -0.09
+     },
+     "projection under 14.8": {
+      "n": 846,
+      "slope": 0.0648,
+      "se": 0.0631,
+      "z": 1.03,
+      "corr": 0.0361,
+      "under_share": 0.527,
+      "median_miss": -0.44,
+      "mean_x": -0.69,
+      "mean_miss": 1.15
+     },
+     "projection 14.8-18.8": {
+      "n": 846,
+      "slope": -0.1268,
+      "se": 0.0593,
+      "z": -2.14,
+      "corr": -0.069,
+      "under_share": 0.517,
+      "median_miss": -0.22,
+      "mean_x": 0.7,
+      "mean_miss": 0.35
+     },
+     "projection 18.8+": {
+      "n": 846,
+      "slope": -0.0559,
+      "se": 0.0628,
+      "z": -0.89,
+      "corr": -0.0299,
+      "under_share": 0.519,
+      "median_miss": -0.57,
+      "mean_x": 2.41,
+      "mean_miss": -0.34
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 6092,
+     "slope": 0.0126,
+     "se": 0.0221,
+     "z": 0.57,
+     "corr": 0.0081
+    },
+    "last3_n3": {
+     "n": 4752,
+     "slope": 0.0077,
+     "se": 0.0288,
+     "z": 0.27,
+     "corr": 0.0044
+    },
+    "last4": {
+     "n": 6092,
+     "slope": 0.0313,
+     "se": 0.0238,
+     "z": 1.31,
+     "corr": 0.0185
+    },
+    "last4_n3": {
+     "n": 4752,
+     "slope": 0.0378,
+     "se": 0.0328,
+     "z": 1.15,
+     "corr": 0.0192
+    },
+    "last6": {
+     "n": 6092,
+     "slope": 0.0309,
+     "se": 0.0252,
+     "z": 1.23,
+     "corr": 0.0171
+    },
+    "last6_n3": {
+     "n": 4752,
+     "slope": 0.0392,
+     "se": 0.0368,
+     "z": 1.06,
+     "corr": 0.0177
+    },
+    "last8": {
+     "n": 6092,
+     "slope": 0.0377,
+     "se": 0.0259,
+     "z": 1.45,
+     "corr": 0.0202
+    },
+    "last8_n3": {
+     "n": 4752,
+     "slope": 0.0536,
+     "se": 0.0389,
+     "z": 1.38,
+     "corr": 0.0228
+    },
+    "season": {
+     "n": 6092,
+     "slope": 0.0377,
+     "se": 0.0263,
+     "z": 1.43,
+     "corr": 0.0199
+    },
+    "season_n3": {
+     "n": 4752,
+     "slope": 0.055,
+     "se": 0.0402,
+     "z": 1.37,
+     "corr": 0.0226
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2883,
+      "slope": -0.056,
+      "se": 0.0459,
+      "z": -1.22,
+      "corr": -0.024,
+      "under_share": 0.559,
+      "median_miss": -0.86,
+      "mean_x": 3.06,
+      "mean_miss": 0.29
+     },
+     "under us (running miss < 0)": {
+      "n": 3205,
+      "slope": 0.0592,
+      "se": 0.0594,
+      "z": 1.0,
+      "corr": 0.0185,
+      "under_share": 0.621,
+      "median_miss": -1.36,
+      "mean_x": -2.39,
+      "mean_miss": -0.14
+     },
+     "n 1-2": {
+      "n": 1340,
+      "slope": 0.0229,
+      "se": 0.0346,
+      "z": 0.66,
+      "corr": 0.0195,
+      "under_share": 0.591,
+      "median_miss": -0.96,
+      "mean_x": 0.03,
+      "mean_miss": 0.25
+     },
+     "n 3-5": {
+      "n": 1736,
+      "slope": 0.0296,
+      "se": 0.0518,
+      "z": 0.57,
+      "corr": 0.0156,
+      "under_share": 0.59,
+      "median_miss": -1.25,
+      "mean_x": 0.3,
+      "mean_miss": -0.06
+     },
+     "n 6": {
+      "n": 3016,
+      "slope": 0.0475,
+      "se": 0.0517,
+      "z": 0.92,
+      "corr": 0.0194,
+      "under_share": 0.593,
+      "median_miss": -1.21,
+      "mean_x": 0.2,
+      "mean_miss": 0.06
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 531,
+      "slope": -0.3692,
+      "se": 0.215,
+      "z": -1.72,
+      "corr": -0.0674,
+      "under_share": 0.605,
+      "median_miss": -1.63,
+      "mean_x": -4.37,
+      "mean_miss": -0.28
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 779,
+      "slope": -0.0225,
+      "se": 0.1516,
+      "z": -0.15,
+      "corr": -0.0061,
+      "under_share": 0.56,
+      "median_miss": -0.76,
+      "mean_x": 5.32,
+      "mean_miss": 0.04
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 137,
+      "slope": -0.6694,
+      "se": 0.5274,
+      "z": -1.27,
+      "corr": -0.0863,
+      "under_share": 0.577,
+      "median_miss": -1.22,
+      "mean_x": -4.35,
+      "mean_miss": -0.3
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 343,
+      "slope": -0.1626,
+      "se": 0.2344,
+      "z": -0.69,
+      "corr": -0.0405,
+      "under_share": 0.595,
+      "median_miss": -1.33,
+      "mean_x": 5.55,
+      "mean_miss": -0.37
+     },
+     "projection under 5.8": {
+      "n": 2031,
+      "slope": 0.1428,
+      "se": 0.0419,
+      "z": 3.41,
+      "corr": 0.0867,
+      "under_share": 0.618,
+      "median_miss": -0.93,
+      "mean_x": -0.73,
+      "mean_miss": 0.18
+     },
+     "projection 5.8-11.3": {
+      "n": 2030,
+      "slope": -0.002,
+      "se": 0.0397,
+      "z": -0.05,
+      "corr": -0.0011,
+      "under_share": 0.595,
+      "median_miss": -1.47,
+      "mean_x": 0.06,
+      "mean_miss": -0.01
+     },
+     "projection 11.3+": {
+      "n": 2031,
+      "slope": 0.024,
+      "se": 0.0413,
+      "z": 0.58,
+      "corr": 0.0126,
+      "under_share": 0.562,
+      "median_miss": -1.32,
+      "mean_x": 1.25,
+      "mean_miss": 0.03
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9922,
+     "slope": 0.0424,
+     "se": 0.0173,
+     "z": 2.45,
+     "corr": 0.0282
+    },
+    "last3_n3": {
+     "n": 7730,
+     "slope": 0.0648,
+     "se": 0.0219,
+     "z": 2.96,
+     "corr": 0.0379
+    },
+    "last4": {
+     "n": 9922,
+     "slope": 0.0388,
+     "se": 0.0186,
+     "z": 2.09,
+     "corr": 0.0241
+    },
+    "last4_n3": {
+     "n": 7730,
+     "slope": 0.0643,
+     "se": 0.0248,
+     "z": 2.59,
+     "corr": 0.0335
+    },
+    "last6": {
+     "n": 9922,
+     "slope": 0.0368,
+     "se": 0.0201,
+     "z": 1.83,
+     "corr": 0.0213
+    },
+    "last6_n3": {
+     "n": 7730,
+     "slope": 0.0679,
+     "se": 0.0288,
+     "z": 2.36,
+     "corr": 0.0311
+    },
+    "last8": {
+     "n": 9922,
+     "slope": 0.0365,
+     "se": 0.0207,
+     "z": 1.76,
+     "corr": 0.0205
+    },
+    "last8_n3": {
+     "n": 7730,
+     "slope": 0.0712,
+     "se": 0.0307,
+     "z": 2.32,
+     "corr": 0.0307
+    },
+    "season": {
+     "n": 9922,
+     "slope": 0.0422,
+     "se": 0.0208,
+     "z": 2.03,
+     "corr": 0.0233
+    },
+    "season_n3": {
+     "n": 7730,
+     "slope": 0.0862,
+     "se": 0.031,
+     "z": 2.78,
+     "corr": 0.036
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 4348,
+      "slope": 0.0253,
+      "se": 0.0365,
+      "z": 0.69,
+      "corr": 0.0118,
+      "under_share": 0.572,
+      "median_miss": -1.11,
+      "mean_x": 3.27,
+      "mean_miss": -0.01
+     },
+     "under us (running miss < 0)": {
+      "n": 5574,
+      "slope": 0.0213,
+      "se": 0.0527,
+      "z": 0.4,
+      "corr": 0.0064,
+      "under_share": 0.632,
+      "median_miss": -1.57,
+      "mean_x": -2.46,
+      "mean_miss": -0.28
+     },
+     "n 1-2": {
+      "n": 2192,
+      "slope": 0.005,
+      "se": 0.0276,
+      "z": 0.18,
+      "corr": 0.0046,
+      "under_share": 0.609,
+      "median_miss": -1.29,
+      "mean_x": 0.29,
+      "mean_miss": -0.11
+     },
+     "n 3-5": {
+      "n": 2840,
+      "slope": 0.0266,
+      "se": 0.0433,
+      "z": 0.61,
+      "corr": 0.0139,
+      "under_share": 0.603,
+      "median_miss": -1.39,
+      "mean_x": 0.13,
+      "mean_miss": -0.13
+     },
+     "n 6": {
+      "n": 4890,
+      "slope": 0.1004,
+      "se": 0.0373,
+      "z": 2.69,
+      "corr": 0.0422,
+      "under_share": 0.606,
+      "median_miss": -1.45,
+      "mean_x": -0.1,
+      "mean_miss": -0.21
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 1017,
+      "slope": 0.1276,
+      "se": 0.2011,
+      "z": 0.63,
+      "corr": 0.0205,
+      "under_share": 0.614,
+      "median_miss": -1.74,
+      "mean_x": -4.31,
+      "mean_miss": -0.3
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1130,
+      "slope": -0.1236,
+      "se": 0.1104,
+      "z": -1.12,
+      "corr": -0.0332,
+      "under_share": 0.535,
+      "median_miss": -0.67,
+      "mean_x": 5.4,
+      "mean_miss": 0.51
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 287,
+      "slope": 0.6288,
+      "se": 0.3923,
+      "z": 1.6,
+      "corr": 0.0881,
+      "under_share": 0.551,
+      "median_miss": -1.39,
+      "mean_x": -4.51,
+      "mean_miss": 0.16
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 475,
+      "slope": -0.2472,
+      "se": 0.1599,
+      "z": -1.55,
+      "corr": -0.0603,
+      "under_share": 0.547,
+      "median_miss": -1.02,
+      "mean_x": 5.42,
+      "mean_miss": 0.38
+     },
+     "projection under 5.7": {
+      "n": 3307,
+      "slope": 0.1972,
+      "se": 0.0339,
+      "z": 5.81,
+      "corr": 0.1144,
+      "under_share": 0.64,
+      "median_miss": -1.24,
+      "mean_x": -0.87,
+      "mean_miss": 0.02
+     },
+     "projection 5.7-10.3": {
+      "n": 3307,
+      "slope": 0.1205,
+      "se": 0.0305,
+      "z": 3.95,
+      "corr": 0.0711,
+      "under_share": 0.606,
+      "median_miss": -1.61,
+      "mean_x": 0.11,
+      "mean_miss": -0.21
+     },
+     "projection 10.3+": {
+      "n": 3308,
+      "slope": -0.0498,
+      "se": 0.0332,
+      "z": -1.5,
+      "corr": -0.0275,
+      "under_share": 0.572,
+      "median_miss": -1.51,
+      "mean_x": 0.92,
+      "mean_miss": -0.3
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4479,
+     "slope": -0.0241,
+     "se": 0.0263,
+     "z": -0.92,
+     "corr": -0.0151
+    },
+    "last3_n3": {
+     "n": 3440,
+     "slope": 0.0013,
+     "se": 0.0316,
+     "z": 0.04,
+     "corr": 0.0008
+    },
+    "last4": {
+     "n": 4479,
+     "slope": -0.0204,
+     "se": 0.029,
+     "z": -0.7,
+     "corr": -0.0116
+    },
+    "last4_n3": {
+     "n": 3440,
+     "slope": 0.0158,
+     "se": 0.0365,
+     "z": 0.43,
+     "corr": 0.008
+    },
+    "last6": {
+     "n": 4479,
+     "slope": -0.04,
+     "se": 0.0321,
+     "z": -1.25,
+     "corr": -0.0207
+    },
+    "last6_n3": {
+     "n": 3440,
+     "slope": -0.0057,
+     "se": 0.0434,
+     "z": -0.13,
+     "corr": -0.0025
+    },
+    "last8": {
+     "n": 4479,
+     "slope": -0.0464,
+     "se": 0.0335,
+     "z": -1.39,
+     "corr": -0.023
+    },
+    "last8_n3": {
+     "n": 3440,
+     "slope": -0.0118,
+     "se": 0.0472,
+     "z": -0.25,
+     "corr": -0.0048
+    },
+    "season": {
+     "n": 4479,
+     "slope": -0.0511,
+     "se": 0.0343,
+     "z": -1.49,
+     "corr": -0.0246
+    },
+    "season_n3": {
+     "n": 3440,
+     "slope": -0.0172,
+     "se": 0.0498,
+     "z": -0.35,
+     "corr": -0.0066
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2131,
+      "slope": -0.0539,
+      "se": 0.0573,
+      "z": -0.94,
+      "corr": -0.0209,
+      "under_share": 0.584,
+      "median_miss": -0.99,
+      "mean_x": 2.38,
+      "mean_miss": 0.0
+     },
+     "under us (running miss < 0)": {
+      "n": 2346,
+      "slope": -0.005,
+      "se": 0.0795,
+      "z": -0.06,
+      "corr": -0.0014,
+      "under_share": 0.601,
+      "median_miss": -0.9,
+      "mean_x": -1.86,
+      "mean_miss": 0.18
+     },
+     "n 1-2": {
+      "n": 1039,
+      "slope": -0.0868,
+      "se": 0.0468,
+      "z": -1.86,
+      "corr": -0.0659,
+      "under_share": 0.611,
+      "median_miss": -1.0,
+      "mean_x": -0.12,
+      "mean_miss": 0.08
+     },
+     "n 3-5": {
+      "n": 1343,
+      "slope": -0.0953,
+      "se": 0.0673,
+      "z": -1.42,
+      "corr": -0.0435,
+      "under_share": 0.579,
+      "median_miss": -0.74,
+      "mean_x": 0.19,
+      "mean_miss": 0.39
+     },
+     "n 6": {
+      "n": 2097,
+      "slope": 0.056,
+      "se": 0.0563,
+      "z": 1.0,
+      "corr": 0.0239,
+      "under_share": 0.592,
+      "median_miss": -1.04,
+      "mean_x": 0.28,
+      "mean_miss": -0.08
+     },
+     "3+ games, running miss under -2.4 (1 SD)": {
+      "n": 377,
+      "slope": 0.0342,
+      "se": 0.2937,
+      "z": 0.12,
+      "corr": 0.0054,
+      "under_share": 0.605,
+      "median_miss": -1.26,
+      "mean_x": -3.57,
+      "mean_miss": 0.03
+     },
+     "3+ games, running miss over +2.4 (1 SD)": {
+      "n": 562,
+      "slope": -0.1037,
+      "se": 0.1791,
+      "z": -0.58,
+      "corr": -0.0237,
+      "under_share": 0.577,
+      "median_miss": -1.03,
+      "mean_x": 4.24,
+      "mean_miss": 0.09
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 128,
+      "slope": -0.2411,
+      "se": 0.6531,
+      "z": -0.37,
+      "corr": -0.0321,
+      "under_share": 0.609,
+      "median_miss": -1.79,
+      "mean_x": -3.69,
+      "mean_miss": -0.83
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 278,
+      "slope": -0.1132,
+      "se": 0.2653,
+      "z": -0.43,
+      "corr": -0.0253,
+      "under_share": 0.565,
+      "median_miss": -1.03,
+      "mean_x": 4.44,
+      "mean_miss": 0.01
+     },
+     "projection under 3.7": {
+      "n": 1493,
+      "slope": 0.0378,
+      "se": 0.0394,
+      "z": 0.96,
+      "corr": 0.0226,
+      "under_share": 0.63,
+      "median_miss": -0.86,
+      "mean_x": -0.42,
+      "mean_miss": 0.14
+     },
+     "projection 3.7-7.7": {
+      "n": 1493,
+      "slope": 0.0168,
+      "se": 0.0498,
+      "z": 0.34,
+      "corr": 0.0084,
+      "under_share": 0.575,
+      "median_miss": -0.93,
+      "mean_x": -0.05,
+      "mean_miss": 0.29
+     },
+     "projection 7.7+": {
+      "n": 1493,
+      "slope": -0.0828,
+      "se": 0.0542,
+      "z": -1.53,
+      "corr": -0.0402,
+      "under_share": 0.573,
+      "median_miss": -1.14,
+      "mean_x": 0.96,
+      "mean_miss": -0.13
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 2332,
+     "slope": -0.0255,
+     "se": 0.0339,
+     "z": -0.75,
+     "corr": -0.0161
+    },
+    "last3_n3": {
+     "n": 1890,
+     "slope": -0.0024,
+     "se": 0.0407,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "last4": {
+     "n": 2332,
+     "slope": -0.0277,
+     "se": 0.0373,
+     "z": -0.74,
+     "corr": -0.0161
+    },
+    "last4_n3": {
+     "n": 1890,
+     "slope": 0.0013,
+     "se": 0.0469,
+     "z": 0.03,
+     "corr": 0.0006
+    },
+    "last6": {
+     "n": 2332,
+     "slope": -0.0404,
+     "se": 0.0405,
+     "z": -1.0,
+     "corr": -0.0214
+    },
+    "last6_n3": {
+     "n": 1890,
+     "slope": -0.0125,
+     "se": 0.0542,
+     "z": -0.23,
+     "corr": -0.0053
+    },
+    "last8": {
+     "n": 2332,
+     "slope": -0.0444,
+     "se": 0.0426,
+     "z": -1.04,
+     "corr": -0.0227
+    },
+    "last8_n3": {
+     "n": 1890,
+     "slope": -0.0163,
+     "se": 0.0594,
+     "z": -0.27,
+     "corr": -0.0064
+    },
+    "season": {
+     "n": 2332,
+     "slope": -0.0389,
+     "se": 0.0435,
+     "z": -0.89,
+     "corr": -0.0194
+    },
+    "season_n3": {
+     "n": 1890,
+     "slope": -0.0008,
+     "se": 0.0622,
+     "z": -0.01,
+     "corr": -0.0003
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1223,
+      "slope": -0.0676,
+      "se": 0.0752,
+      "z": -0.9,
+      "corr": -0.0261,
+      "under_share": 0.527,
+      "median_miss": -0.32,
+      "mean_x": 1.99,
+      "mean_miss": 0.06
+     },
+     "under us (running miss < 0)": {
+      "n": 1109,
+      "slope": 0.0268,
+      "se": 0.1046,
+      "z": 0.26,
+      "corr": 0.0082,
+      "under_share": 0.515,
+      "median_miss": -0.23,
+      "mean_x": -1.7,
+      "mean_miss": 0.22
+     },
+     "n 1-2": {
+      "n": 442,
+      "slope": -0.0698,
+      "se": 0.0598,
+      "z": -1.17,
+      "corr": -0.0584,
+      "under_share": 0.52,
+      "median_miss": -0.25,
+      "mean_x": 0.28,
+      "mean_miss": 0.13
+     },
+     "n 3-5": {
+      "n": 594,
+      "slope": -0.0402,
+      "se": 0.0875,
+      "z": -0.46,
+      "corr": -0.019,
+      "under_share": 0.539,
+      "median_miss": -0.55,
+      "mean_x": 0.38,
+      "mean_miss": 0.1
+     },
+     "n 6": {
+      "n": 1296,
+      "slope": 0.0073,
+      "se": 0.0683,
+      "z": 0.11,
+      "corr": 0.0029,
+      "under_share": 0.513,
+      "median_miss": -0.21,
+      "mean_x": 0.15,
+      "mean_miss": 0.15
+     },
+     "3+ games, running miss under -2.0 (1 SD)": {
+      "n": 243,
+      "slope": 0.1718,
+      "se": 0.4056,
+      "z": 0.42,
+      "corr": 0.0254,
+      "under_share": 0.535,
+      "median_miss": -0.45,
+      "mean_x": -2.78,
+      "mean_miss": 0.07
+     },
+     "3+ games, running miss over +2.0 (1 SD)": {
+      "n": 339,
+      "slope": -0.2191,
+      "se": 0.2622,
+      "z": -0.84,
+      "corr": -0.0509,
+      "under_share": 0.528,
+      "median_miss": -0.27,
+      "mean_x": 3.19,
+      "mean_miss": 0.23
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 41,
+      "slope": -0.5612,
+      "se": 1.3644,
+      "z": -0.41,
+      "corr": -0.0677,
+      "under_share": 0.585,
+      "median_miss": -0.54,
+      "mean_x": -2.6,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 113,
+      "slope": -0.7438,
+      "se": 0.5728,
+      "z": -1.3,
+      "corr": -0.1597,
+      "under_share": 0.496,
+      "median_miss": 0.07,
+      "mean_x": 2.99,
+      "mean_miss": 0.03
+     },
+     "projection under 7.5": {
+      "n": 777,
+      "slope": -0.0542,
+      "se": 0.073,
+      "z": -0.74,
+      "corr": -0.0286,
+      "under_share": 0.529,
+      "median_miss": -0.31,
+      "mean_x": -0.21,
+      "mean_miss": 0.3
+     },
+     "projection 7.5-8.1": {
+      "n": 777,
+      "slope": -0.0161,
+      "se": 0.0699,
+      "z": -0.23,
+      "corr": -0.008,
+      "under_share": 0.512,
+      "median_miss": -0.49,
+      "mean_x": 0.19,
+      "mean_miss": 0.04
+     },
+     "projection 8.1+": {
+      "n": 778,
+      "slope": -0.0342,
+      "se": 0.067,
+      "z": -0.51,
+      "corr": -0.0186,
+      "under_share": 0.522,
+      "median_miss": -0.24,
+      "mean_x": 0.73,
+      "mean_miss": 0.06
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 2493,
+     "slope": 0.0426,
+     "se": 0.0314,
+     "z": 1.35,
+     "corr": 0.0272
+    },
+    "last3_n3": {
+     "n": 2109,
+     "slope": 0.0761,
+     "se": 0.0376,
+     "z": 2.03,
+     "corr": 0.0449
+    },
+    "last4": {
+     "n": 2493,
+     "slope": 0.0258,
+     "se": 0.0336,
+     "z": 0.77,
+     "corr": 0.0152
+    },
+    "last4_n3": {
+     "n": 2109,
+     "slope": 0.06,
+     "se": 0.0417,
+     "z": 1.44,
+     "corr": 0.0313
+    },
+    "last6": {
+     "n": 2493,
+     "slope": -0.0037,
+     "se": 0.0372,
+     "z": -0.1,
+     "corr": -0.002
+    },
+    "last6_n3": {
+     "n": 2109,
+     "slope": 0.0223,
+     "se": 0.0491,
+     "z": 0.45,
+     "corr": 0.01
+    },
+    "last8": {
+     "n": 2493,
+     "slope": -0.0192,
+     "se": 0.0387,
+     "z": -0.5,
+     "corr": -0.0098
+    },
+    "last8_n3": {
+     "n": 2109,
+     "slope": -0.0012,
+     "se": 0.0527,
+     "z": -0.02,
+     "corr": -0.0005
+    },
+    "season": {
+     "n": 2493,
+     "slope": -0.0159,
+     "se": 0.0399,
+     "z": -0.4,
+     "corr": -0.0078
+    },
+    "season_n3": {
+     "n": 2109,
+     "slope": 0.0076,
+     "se": 0.0557,
+     "z": 0.14,
+     "corr": 0.0029
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1146,
+      "slope": -0.1274,
+      "se": 0.0751,
+      "z": -1.7,
+      "corr": -0.05,
+      "under_share": 0.567,
+      "median_miss": -1.12,
+      "mean_x": 2.71,
+      "mean_miss": -0.03
+     },
+     "under us (running miss < 0)": {
+      "n": 1347,
+      "slope": 0.0393,
+      "se": 0.0823,
+      "z": 0.48,
+      "corr": 0.0115,
+      "under_share": 0.573,
+      "median_miss": -1.18,
+      "mean_x": -2.46,
+      "mean_miss": -0.23
+     },
+     "n 1-2": {
+      "n": 384,
+      "slope": -0.0407,
+      "se": 0.0574,
+      "z": -0.71,
+      "corr": -0.0347,
+      "under_share": 0.581,
+      "median_miss": -1.25,
+      "mean_x": -0.02,
+      "mean_miss": -0.22
+     },
+     "n 3-5": {
+      "n": 576,
+      "slope": 0.0029,
+      "se": 0.0813,
+      "z": 0.04,
+      "corr": 0.0015,
+      "under_share": 0.571,
+      "median_miss": -1.06,
+      "mean_x": -0.15,
+      "mean_miss": -0.05
+     },
+     "n 6": {
+      "n": 1533,
+      "slope": 0.0329,
+      "se": 0.0615,
+      "z": 0.54,
+      "corr": 0.0139,
+      "under_share": 0.568,
+      "median_miss": -1.18,
+      "mean_x": -0.07,
+      "mean_miss": -0.15
+     },
+     "3+ games, running miss under -2.8 (1 SD)": {
+      "n": 364,
+      "slope": -0.284,
+      "se": 0.3412,
+      "z": -0.83,
+      "corr": -0.0419,
+      "under_share": 0.596,
+      "median_miss": -1.39,
+      "mean_x": -3.96,
+      "mean_miss": -0.57
+     },
+     "3+ games, running miss over +2.8 (1 SD)": {
+      "n": 317,
+      "slope": -0.1803,
+      "se": 0.2466,
+      "z": -0.73,
+      "corr": -0.0433,
+      "under_share": 0.58,
+      "median_miss": -1.32,
+      "mean_x": 4.53,
+      "mean_miss": -0.35
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 63,
+      "slope": -0.596,
+      "se": 1.2848,
+      "z": -0.46,
+      "corr": -0.0666,
+      "under_share": 0.571,
+      "median_miss": -1.8,
+      "mean_x": -3.92,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 110,
+      "slope": 0.102,
+      "se": 0.5165,
+      "z": 0.2,
+      "corr": 0.0216,
+      "under_share": 0.555,
+      "median_miss": -0.87,
+      "mean_x": 4.46,
+      "mean_miss": 0.16
+     },
+     "projection under 7.0": {
+      "n": 831,
+      "slope": -0.028,
+      "se": 0.0575,
+      "z": -0.49,
+      "corr": -0.016,
+      "under_share": 0.569,
+      "median_miss": -1.22,
+      "mean_x": -0.65,
+      "mean_miss": -0.23
+     },
+     "projection 7.0-8.9": {
+      "n": 831,
+      "slope": 0.0478,
+      "se": 0.0642,
+      "z": 0.74,
+      "corr": 0.026,
+      "under_share": 0.581,
+      "median_miss": -1.2,
+      "mean_x": -0.04,
+      "mean_miss": -0.18
+     },
+     "projection 8.9+": {
+      "n": 831,
+      "slope": -0.0411,
+      "se": 0.0692,
+      "z": -0.59,
+      "corr": -0.02,
+      "under_share": 0.561,
+      "median_miss": -1.04,
+      "mean_x": 0.44,
+      "mean_miss": -0.0
+     }
+    }
+   }
+  },
+  "model as is, flagged misses left out": {
+   "QB": {
+    "last3": {
+     "n": 2453,
+     "slope": -0.0019,
+     "se": 0.0313,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "last3_n3": {
+     "n": 1793,
+     "slope": 0.0222,
+     "se": 0.0414,
+     "z": 0.54,
+     "corr": 0.0127
+    },
+    "last4": {
+     "n": 2453,
+     "slope": -0.032,
+     "se": 0.0335,
+     "z": -0.96,
+     "corr": -0.0196
+    },
+    "last4_n3": {
+     "n": 1793,
+     "slope": -0.0285,
+     "se": 0.048,
+     "z": -0.59,
+     "corr": -0.0143
+    },
+    "last6": {
+     "n": 2453,
+     "slope": -0.0362,
+     "se": 0.0356,
+     "z": -1.02,
+     "corr": -0.0205
+    },
+    "last6_n3": {
+     "n": 1793,
+     "slope": -0.0369,
+     "se": 0.0554,
+     "z": -0.67,
+     "corr": -0.0157
+    },
+    "last8": {
+     "n": 2453,
+     "slope": -0.0378,
+     "se": 0.0365,
+     "z": -1.04,
+     "corr": -0.0207
+    },
+    "last8_n3": {
+     "n": 1793,
+     "slope": -0.0411,
+     "se": 0.059,
+     "z": -0.7,
+     "corr": -0.0162
+    },
+    "season": {
+     "n": 2453,
+     "slope": -0.0365,
+     "se": 0.0372,
+     "z": -0.98,
+     "corr": -0.0196
+    },
+    "season_n3": {
+     "n": 1793,
+     "slope": -0.0383,
+     "se": 0.0623,
+     "z": -0.61,
+     "corr": -0.0144
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1463,
+      "slope": 0.0077,
+      "se": 0.062,
+      "z": 0.12,
+      "corr": 0.0034,
+      "under_share": 0.506,
+      "median_miss": -0.16,
+      "mean_x": 4.97,
+      "mean_miss": 0.4
+     },
+     "under us (running miss < 0)": {
+      "n": 990,
+      "slope": 0.0106,
+      "se": 0.0986,
+      "z": 0.11,
+      "corr": 0.0033,
+      "under_share": 0.511,
+      "median_miss": -0.24,
+      "mean_x": -3.48,
+      "mean_miss": 1.08
+     },
+     "n 1-2": {
+      "n": 660,
+      "slope": -0.0343,
+      "se": 0.0461,
+      "z": -0.74,
+      "corr": -0.0305,
+      "under_share": 0.536,
+      "median_miss": -0.65,
+      "mean_x": 2.12,
+      "mean_miss": 0.53
+     },
+     "n 3-5": {
+      "n": 705,
+      "slope": -0.0948,
+      "se": 0.0813,
+      "z": -1.17,
+      "corr": -0.0444,
+      "under_share": 0.472,
+      "median_miss": 0.7,
+      "mean_x": 1.65,
+      "mean_miss": 1.49
+     },
+     "n 6": {
+      "n": 1088,
+      "slope": -0.0019,
+      "se": 0.0754,
+      "z": -0.02,
+      "corr": -0.0007,
+      "under_share": 0.514,
+      "median_miss": -0.33,
+      "mean_x": 1.16,
+      "mean_miss": 0.23
+     },
+     "3+ games, running miss under -4.5 (1 SD)": {
+      "n": 158,
+      "slope": 0.3944,
+      "se": 0.5286,
+      "z": 0.75,
+      "corr": 0.0594,
+      "under_share": 0.614,
+      "median_miss": -2.47,
+      "mean_x": -6.41,
+      "mean_miss": -0.44
+     },
+     "3+ games, running miss over +4.5 (1 SD)": {
+      "n": 389,
+      "slope": -0.0682,
+      "se": 0.1801,
+      "z": -0.38,
+      "corr": -0.0191,
+      "under_share": 0.488,
+      "median_miss": 0.29,
+      "mean_x": 7.57,
+      "mean_miss": 0.47
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 33,
+      "slope": 1.2994,
+      "se": 0.8353,
+      "z": 1.56,
+      "corr": 0.233,
+      "under_share": 0.485,
+      "median_miss": 0.34,
+      "mean_x": -6.68,
+      "mean_miss": 0.17
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 157,
+      "slope": 0.1427,
+      "se": 0.2825,
+      "z": 0.51,
+      "corr": 0.0413,
+      "under_share": 0.478,
+      "median_miss": 0.54,
+      "mean_x": 7.92,
+      "mean_miss": -0.01
+     },
+     "projection under 14.5": {
+      "n": 818,
+      "slope": 0.1038,
+      "se": 0.0601,
+      "z": 1.73,
+      "corr": 0.0605,
+      "under_share": 0.5,
+      "median_miss": 0.03,
+      "mean_x": 0.28,
+      "mean_miss": 1.65
+     },
+     "projection 14.5-18.5": {
+      "n": 817,
+      "slope": -0.1112,
+      "se": 0.0586,
+      "z": -1.9,
+      "corr": -0.0624,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 1.59,
+      "mean_miss": 0.59
+     },
+     "projection 18.5+": {
+      "n": 818,
+      "slope": -0.0241,
+      "se": 0.0669,
+      "z": -0.36,
+      "corr": -0.013,
+      "under_share": 0.524,
+      "median_miss": -0.54,
+      "mean_x": 2.8,
+      "mean_miss": -0.22
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 5978,
+     "slope": -0.0066,
+     "se": 0.0227,
+     "z": -0.29,
+     "corr": -0.0043
+    },
+    "last3_n3": {
+     "n": 4511,
+     "slope": -0.0188,
+     "se": 0.0303,
+     "z": -0.62,
+     "corr": -0.0108
+    },
+    "last4": {
+     "n": 5978,
+     "slope": 0.0188,
+     "se": 0.0241,
+     "z": 0.78,
+     "corr": 0.0112
+    },
+    "last4_n3": {
+     "n": 4511,
+     "slope": 0.0235,
+     "se": 0.0343,
+     "z": 0.69,
+     "corr": 0.0119
+    },
+    "last6": {
+     "n": 5978,
+     "slope": 0.0136,
+     "se": 0.0253,
+     "z": 0.54,
+     "corr": 0.0076
+    },
+    "last6_n3": {
+     "n": 4511,
+     "slope": 0.0148,
+     "se": 0.038,
+     "z": 0.39,
+     "corr": 0.0066
+    },
+    "last8": {
+     "n": 5978,
+     "slope": 0.0161,
+     "se": 0.0257,
+     "z": 0.63,
+     "corr": 0.0088
+    },
+    "last8_n3": {
+     "n": 4511,
+     "slope": 0.0205,
+     "se": 0.0397,
+     "z": 0.52,
+     "corr": 0.0087
+    },
+    "season": {
+     "n": 5978,
+     "slope": 0.0214,
+     "se": 0.0261,
+     "z": 0.82,
+     "corr": 0.0116
+    },
+    "season_n3": {
+     "n": 4511,
+     "slope": 0.0324,
+     "se": 0.0412,
+     "z": 0.79,
+     "corr": 0.0135
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 3903,
+      "slope": -0.046,
+      "se": 0.0379,
+      "z": -1.21,
+      "corr": -0.0213,
+      "under_share": 0.48,
+      "median_miss": 0.21,
+      "mean_x": 3.48,
+      "mean_miss": 1.46
+     },
+     "under us (running miss < 0)": {
+      "n": 2059,
+      "slope": -0.0572,
+      "se": 0.084,
+      "z": -0.68,
+      "corr": -0.0164,
+      "under_share": 0.542,
+      "median_miss": -0.36,
+      "mean_x": -1.84,
+      "mean_miss": 0.98
+     },
+     "n 1-2": {
+      "n": 1467,
+      "slope": 0.0129,
+      "se": 0.0338,
+      "z": 0.38,
+      "corr": 0.0107,
+      "under_share": 0.49,
+      "median_miss": 0.0,
+      "mean_x": 1.59,
+      "mean_miss": 1.49
+     },
+     "n 3-5": {
+      "n": 1828,
+      "slope": 0.0116,
+      "se": 0.0514,
+      "z": 0.23,
+      "corr": 0.0062,
+      "under_share": 0.505,
+      "median_miss": -0.05,
+      "mean_x": 1.74,
+      "mean_miss": 1.05
+     },
+     "n 6": {
+      "n": 2683,
+      "slope": 0.02,
+      "se": 0.0571,
+      "z": 0.35,
+      "corr": 0.0079,
+      "under_share": 0.504,
+      "median_miss": -0.04,
+      "mean_x": 1.6,
+      "mean_miss": 1.35
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 162,
+      "slope": 0.2354,
+      "se": 0.4363,
+      "z": 0.54,
+      "corr": 0.0329,
+      "under_share": 0.5,
+      "median_miss": -0.04,
+      "mean_x": -4.19,
+      "mean_miss": 2.44
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1272,
+      "slope": -0.0924,
+      "se": 0.1193,
+      "z": -0.77,
+      "corr": -0.0265,
+      "under_share": 0.48,
+      "median_miss": 0.28,
+      "mean_x": 5.48,
+      "mean_miss": 1.26
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 45,
+      "slope": 0.7162,
+      "se": 1.815,
+      "z": 0.39,
+      "corr": 0.0522,
+      "under_share": 0.4,
+      "median_miss": 2.14,
+      "mean_x": -3.9,
+      "mean_miss": 4.03
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 479,
+      "slope": -0.1741,
+      "se": 0.1941,
+      "z": -0.9,
+      "corr": -0.0454,
+      "under_share": 0.516,
+      "median_miss": -0.18,
+      "mean_x": 5.77,
+      "mean_miss": 0.9
+     },
+     "projection under 4.3": {
+      "n": 1993,
+      "slope": 0.1504,
+      "se": 0.0396,
+      "z": 3.8,
+      "corr": 0.0951,
+      "under_share": 0.492,
+      "median_miss": 0.0,
+      "mean_x": 0.71,
+      "mean_miss": 1.35
+     },
+     "projection 4.3-10.2": {
+      "n": 1992,
+      "slope": -0.0022,
+      "se": 0.0401,
+      "z": -0.05,
+      "corr": -0.0012,
+      "under_share": 0.498,
+      "median_miss": 0.02,
+      "mean_x": 1.61,
+      "mean_miss": 1.41
+     },
+     "projection 10.2+": {
+      "n": 1993,
+      "slope": -0.0104,
+      "se": 0.0421,
+      "z": -0.25,
+      "corr": -0.0056,
+      "under_share": 0.513,
+      "median_miss": -0.22,
+      "mean_x": 2.6,
+      "mean_miss": 1.11
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9739,
+     "slope": 0.0416,
+     "se": 0.0176,
+     "z": 2.37,
+     "corr": 0.0284
+    },
+    "last3_n3": {
+     "n": 7341,
+     "slope": 0.0642,
+     "se": 0.0228,
+     "z": 2.82,
+     "corr": 0.0382
+    },
+    "last4": {
+     "n": 9739,
+     "slope": 0.0384,
+     "se": 0.0188,
+     "z": 2.04,
+     "corr": 0.0246
+    },
+    "last4_n3": {
+     "n": 7341,
+     "slope": 0.064,
+     "se": 0.0255,
+     "z": 2.51,
+     "corr": 0.034
+    },
+    "last6": {
+     "n": 9739,
+     "slope": 0.0455,
+     "se": 0.02,
+     "z": 2.28,
+     "corr": 0.0275
+    },
+    "last6_n3": {
+     "n": 7341,
+     "slope": 0.0861,
+     "se": 0.0288,
+     "z": 2.99,
+     "corr": 0.0406
+    },
+    "last8": {
+     "n": 9739,
+     "slope": 0.0428,
+     "se": 0.0205,
+     "z": 2.09,
+     "corr": 0.0253
+    },
+    "last8_n3": {
+     "n": 7341,
+     "slope": 0.0842,
+     "se": 0.0304,
+     "z": 2.77,
+     "corr": 0.0379
+    },
+    "season": {
+     "n": 9739,
+     "slope": 0.0462,
+     "se": 0.0206,
+     "z": 2.24,
+     "corr": 0.027
+    },
+    "season_n3": {
+     "n": 7341,
+     "slope": 0.0944,
+     "se": 0.0309,
+     "z": 3.06,
+     "corr": 0.0414
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 6144,
+      "slope": 0.0284,
+      "se": 0.0298,
+      "z": 0.95,
+      "corr": 0.0144,
+      "under_share": 0.49,
+      "median_miss": 0.1,
+      "mean_x": 3.67,
+      "mean_miss": 1.31
+     },
+     "under us (running miss < 0)": {
+      "n": 3589,
+      "slope": 0.0348,
+      "se": 0.0709,
+      "z": 0.49,
+      "corr": 0.0102,
+      "under_share": 0.534,
+      "median_miss": -0.33,
+      "mean_x": -1.95,
+      "mean_miss": 0.94
+     },
+     "n 1-2": {
+      "n": 2398,
+      "slope": 0.0082,
+      "se": 0.0265,
+      "z": 0.31,
+      "corr": 0.0076,
+      "under_share": 0.494,
+      "median_miss": 0.0,
+      "mean_x": 1.86,
+      "mean_miss": 1.26
+     },
+     "n 3-5": {
+      "n": 3014,
+      "slope": 0.055,
+      "se": 0.0416,
+      "z": 1.32,
+      "corr": 0.0299,
+      "under_share": 0.507,
+      "median_miss": -0.1,
+      "mean_x": 1.72,
+      "mean_miss": 1.24
+     },
+     "n 6": {
+      "n": 4327,
+      "slope": 0.1149,
+      "se": 0.0398,
+      "z": 2.89,
+      "corr": 0.0485,
+      "under_share": 0.512,
+      "median_miss": -0.16,
+      "mean_x": 1.37,
+      "mean_miss": 1.08
+     },
+     "3+ games, running miss under -3.2 (1 SD)": {
+      "n": 293,
+      "slope": 0.2791,
+      "se": 0.3813,
+      "z": 0.73,
+      "corr": 0.0445,
+      "under_share": 0.546,
+      "median_miss": -0.71,
+      "mean_x": -4.44,
+      "mean_miss": 0.43
+     },
+     "3+ games, running miss over +3.2 (1 SD)": {
+      "n": 1873,
+      "slope": 0.0713,
+      "se": 0.0821,
+      "z": 0.87,
+      "corr": 0.0217,
+      "under_share": 0.481,
+      "median_miss": 0.32,
+      "mean_x": 5.76,
+      "mean_miss": 1.56
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 119,
+      "slope": 0.0938,
+      "se": 0.6356,
+      "z": 0.15,
+      "corr": 0.0138,
+      "under_share": 0.563,
+      "median_miss": -1.79,
+      "mean_x": -4.64,
+      "mean_miss": 0.56
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 698,
+      "slope": 0.0182,
+      "se": 0.1251,
+      "z": 0.15,
+      "corr": 0.005,
+      "under_share": 0.496,
+      "median_miss": 0.12,
+      "mean_x": 5.8,
+      "mean_miss": 1.21
+     },
+     "projection under 4.2": {
+      "n": 3246,
+      "slope": 0.2158,
+      "se": 0.0341,
+      "z": 6.32,
+      "corr": 0.1283,
+      "under_share": 0.491,
+      "median_miss": 0.0,
+      "mean_x": 0.69,
+      "mean_miss": 1.4
+     },
+     "projection 4.2-9.2": {
+      "n": 3246,
+      "slope": 0.1222,
+      "se": 0.0305,
+      "z": 4.0,
+      "corr": 0.0753,
+      "under_share": 0.507,
+      "median_miss": -0.1,
+      "mean_x": 1.76,
+      "mean_miss": 1.29
+     },
+     "projection 9.2+": {
+      "n": 3247,
+      "slope": -0.0305,
+      "se": 0.032,
+      "z": -0.95,
+      "corr": -0.0178,
+      "under_share": 0.521,
+      "median_miss": -0.38,
+      "mean_x": 2.34,
+      "mean_miss": 0.82
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4429,
+     "slope": -0.0155,
+     "se": 0.027,
+     "z": -0.57,
+     "corr": -0.0097
+    },
+    "last3_n3": {
+     "n": 3305,
+     "slope": 0.0265,
+     "se": 0.0325,
+     "z": 0.82,
+     "corr": 0.0155
+    },
+    "last4": {
+     "n": 4429,
+     "slope": -0.019,
+     "se": 0.029,
+     "z": -0.65,
+     "corr": -0.0109
+    },
+    "last4_n3": {
+     "n": 3305,
+     "slope": 0.0339,
+     "se": 0.0362,
+     "z": 0.94,
+     "corr": 0.0173
+    },
+    "last6": {
+     "n": 4429,
+     "slope": -0.047,
+     "se": 0.0316,
+     "z": -1.49,
+     "corr": -0.0249
+    },
+    "last6_n3": {
+     "n": 3305,
+     "slope": -0.0003,
+     "se": 0.0427,
+     "z": -0.01,
+     "corr": -0.0002
+    },
+    "last8": {
+     "n": 4429,
+     "slope": -0.0495,
+     "se": 0.0325,
+     "z": -1.52,
+     "corr": -0.0253
+    },
+    "last8_n3": {
+     "n": 3305,
+     "slope": 0.0023,
+     "se": 0.0453,
+     "z": 0.05,
+     "corr": 0.0009
+    },
+    "season": {
+     "n": 4429,
+     "slope": -0.0516,
+     "se": 0.0331,
+     "z": -1.56,
+     "corr": -0.0258
+    },
+    "season_n3": {
+     "n": 3305,
+     "slope": 0.0025,
+     "se": 0.0468,
+     "z": 0.05,
+     "corr": 0.001
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2863,
+      "slope": -0.0938,
+      "se": 0.0452,
+      "z": -2.08,
+      "corr": -0.0395,
+      "under_share": 0.496,
+      "median_miss": 0.0,
+      "mean_x": 2.75,
+      "mean_miss": 1.08
+     },
+     "under us (running miss < 0)": {
+      "n": 1538,
+      "slope": -0.1491,
+      "se": 0.1193,
+      "z": -1.25,
+      "corr": -0.0401,
+      "under_share": 0.518,
+      "median_miss": -0.16,
+      "mean_x": -1.51,
+      "mean_miss": 1.04
+     },
+     "n 1-2": {
+      "n": 1124,
+      "slope": -0.1022,
+      "se": 0.0458,
+      "z": -2.23,
+      "corr": -0.0772,
+      "under_share": 0.52,
+      "median_miss": -0.14,
+      "mean_x": 1.06,
+      "mean_miss": 1.1
+     },
+     "n 3-5": {
+      "n": 1416,
+      "slope": -0.0627,
+      "se": 0.06,
+      "z": -1.04,
+      "corr": -0.0299,
+      "under_share": 0.483,
+      "median_miss": 0.0,
+      "mean_x": 1.33,
+      "mean_miss": 1.14
+     },
+     "n 6": {
+      "n": 1889,
+      "slope": 0.0522,
+      "se": 0.0612,
+      "z": 0.85,
+      "corr": 0.022,
+      "under_share": 0.502,
+      "median_miss": -0.0,
+      "mean_x": 1.32,
+      "mean_miss": 0.98
+     },
+     "3+ games, running miss under -2.5 (1 SD)": {
+      "n": 143,
+      "slope": 0.6943,
+      "se": 0.8114,
+      "z": 0.86,
+      "corr": 0.0846,
+      "under_share": 0.49,
+      "median_miss": 0.13,
+      "mean_x": -3.57,
+      "mean_miss": 1.31
+     },
+     "3+ games, running miss over +2.5 (1 SD)": {
+      "n": 942,
+      "slope": -0.0446,
+      "se": 0.1178,
+      "z": -0.38,
+      "corr": -0.0117,
+      "under_share": 0.502,
+      "median_miss": -0.03,
+      "mean_x": 4.37,
+      "mean_miss": 1.01
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 65,
+      "slope": 0.4371,
+      "se": 1.6526,
+      "z": 0.26,
+      "corr": 0.0444,
+      "under_share": 0.508,
+      "median_miss": -0.23,
+      "mean_x": -3.51,
+      "mean_miss": 0.73
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 383,
+      "slope": 0.1541,
+      "se": 0.1989,
+      "z": 0.77,
+      "corr": 0.0381,
+      "under_share": 0.535,
+      "median_miss": -0.67,
+      "mean_x": 4.6,
+      "mean_miss": 0.38
+     },
+     "projection under 2.6": {
+      "n": 1476,
+      "slope": 0.0289,
+      "se": 0.0385,
+      "z": 0.75,
+      "corr": 0.0173,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 0.56,
+      "mean_miss": 1.04
+     },
+     "projection 2.6-6.8": {
+      "n": 1476,
+      "slope": 0.0622,
+      "se": 0.0505,
+      "z": 1.23,
+      "corr": 0.0316,
+      "under_share": 0.476,
+      "median_miss": 0.28,
+      "mean_x": 1.19,
+      "mean_miss": 1.52
+     },
+     "projection 6.8+": {
+      "n": 1477,
+      "slope": -0.1122,
+      "se": 0.0526,
+      "z": -2.13,
+      "corr": -0.0568,
+      "under_share": 0.526,
+      "median_miss": -0.4,
+      "mean_x": 2.01,
+      "mean_miss": 0.63
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 2322,
+     "slope": -0.0358,
+     "se": 0.0344,
+     "z": -1.04,
+     "corr": -0.0224
+    },
+    "last3_n3": {
+     "n": 1874,
+     "slope": -0.0076,
+     "se": 0.0414,
+     "z": -0.18,
+     "corr": -0.0043
+    },
+    "last4": {
+     "n": 2322,
+     "slope": -0.0408,
+     "se": 0.0377,
+     "z": -1.08,
+     "corr": -0.0235
+    },
+    "last4_n3": {
+     "n": 1874,
+     "slope": -0.0069,
+     "se": 0.0477,
+     "z": -0.14,
+     "corr": -0.0034
+    },
+    "last6": {
+     "n": 2322,
+     "slope": -0.0507,
+     "se": 0.0413,
+     "z": -1.23,
+     "corr": -0.0266
+    },
+    "last6_n3": {
+     "n": 1874,
+     "slope": -0.0129,
+     "se": 0.0557,
+     "z": -0.23,
+     "corr": -0.0054
+    },
+    "last8": {
+     "n": 2322,
+     "slope": -0.0638,
+     "se": 0.0431,
+     "z": -1.48,
+     "corr": -0.0322
+    },
+    "last8_n3": {
+     "n": 1874,
+     "slope": -0.0342,
+     "se": 0.0607,
+     "z": -0.56,
+     "corr": -0.0133
+    },
+    "season": {
+     "n": 2322,
+     "slope": -0.0559,
+     "se": 0.0441,
+     "z": -1.27,
+     "corr": -0.0275
+    },
+    "season_n3": {
+     "n": 1874,
+     "slope": -0.0131,
+     "se": 0.0635,
+     "z": -0.21,
+     "corr": -0.0048
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1220,
+      "slope": -0.0536,
+      "se": 0.077,
+      "z": -0.7,
+      "corr": -0.0206,
+      "under_share": 0.525,
+      "median_miss": -0.31,
+      "mean_x": 1.97,
+      "mean_miss": 0.06
+     },
+     "under us (running miss < 0)": {
+      "n": 1102,
+      "slope": -0.0544,
+      "se": 0.1078,
+      "z": -0.5,
+      "corr": -0.0164,
+      "under_share": 0.515,
+      "median_miss": -0.22,
+      "mean_x": -1.67,
+      "mean_miss": 0.23
+     },
+     "n 1-2": {
+      "n": 448,
+      "slope": -0.0904,
+      "se": 0.0611,
+      "z": -1.48,
+      "corr": -0.0742,
+      "under_share": 0.516,
+      "median_miss": -0.23,
+      "mean_x": 0.27,
+      "mean_miss": 0.21
+     },
+     "n 3-5": {
+      "n": 596,
+      "slope": -0.069,
+      "se": 0.089,
+      "z": -0.78,
+      "corr": -0.0323,
+      "under_share": 0.544,
+      "median_miss": -0.58,
+      "mean_x": 0.37,
+      "mean_miss": 0.05
+     },
+     "n 6": {
+      "n": 1278,
+      "slope": 0.0274,
+      "se": 0.0712,
+      "z": 0.39,
+      "corr": 0.0108,
+      "under_share": 0.511,
+      "median_miss": -0.19,
+      "mean_x": 0.17,
+      "mean_miss": 0.16
+     },
+     "3+ games, running miss under -1.9 (1 SD)": {
+      "n": 239,
+      "slope": 0.051,
+      "se": 0.4314,
+      "z": 0.12,
+      "corr": 0.0073,
+      "under_share": 0.54,
+      "median_miss": -0.5,
+      "mean_x": -2.74,
+      "mean_miss": 0.08
+     },
+     "3+ games, running miss over +1.9 (1 SD)": {
+      "n": 337,
+      "slope": -0.1975,
+      "se": 0.2625,
+      "z": -0.75,
+      "corr": -0.0461,
+      "under_share": 0.522,
+      "median_miss": -0.24,
+      "mean_x": 3.17,
+      "mean_miss": 0.24
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 41,
+      "slope": -0.5612,
+      "se": 1.3644,
+      "z": -0.41,
+      "corr": -0.0677,
+      "under_share": 0.585,
+      "median_miss": -0.54,
+      "mean_x": -2.6,
+      "mean_miss": -0.32
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 116,
+      "slope": -0.7393,
+      "se": 0.5843,
+      "z": -1.27,
+      "corr": -0.1547,
+      "under_share": 0.5,
+      "median_miss": -0.02,
+      "mean_x": 2.94,
+      "mean_miss": -0.04
+     },
+     "projection under 7.5": {
+      "n": 774,
+      "slope": -0.0811,
+      "se": 0.074,
+      "z": -1.1,
+      "corr": -0.042,
+      "under_share": 0.528,
+      "median_miss": -0.3,
+      "mean_x": -0.21,
+      "mean_miss": 0.3
+     },
+     "projection 7.5-8.1": {
+      "n": 774,
+      "slope": -0.0075,
+      "se": 0.071,
+      "z": -0.11,
+      "corr": -0.0037,
+      "under_share": 0.512,
+      "median_miss": -0.48,
+      "mean_x": 0.22,
+      "mean_miss": 0.05
+     },
+     "projection 8.1+": {
+      "n": 774,
+      "slope": -0.0464,
+      "se": 0.0681,
+      "z": -0.68,
+      "corr": -0.025,
+      "under_share": 0.521,
+      "median_miss": -0.24,
+      "mean_x": 0.71,
+      "mean_miss": 0.07
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 2493,
+     "slope": 0.0413,
+     "se": 0.0315,
+     "z": 1.31,
+     "corr": 0.0264
+    },
+    "last3_n3": {
+     "n": 2109,
+     "slope": 0.0731,
+     "se": 0.0379,
+     "z": 1.93,
+     "corr": 0.043
+    },
+    "last4": {
+     "n": 2493,
+     "slope": 0.0254,
+     "se": 0.0338,
+     "z": 0.75,
+     "corr": 0.015
+    },
+    "last4_n3": {
+     "n": 2109,
+     "slope": 0.0577,
+     "se": 0.042,
+     "z": 1.37,
+     "corr": 0.03
+    },
+    "last6": {
+     "n": 2493,
+     "slope": -0.003,
+     "se": 0.0373,
+     "z": -0.08,
+     "corr": -0.0016
+    },
+    "last6_n3": {
+     "n": 2109,
+     "slope": 0.0207,
+     "se": 0.0495,
+     "z": 0.42,
+     "corr": 0.0093
+    },
+    "last8": {
+     "n": 2493,
+     "slope": -0.0184,
+     "se": 0.0388,
+     "z": -0.47,
+     "corr": -0.0094
+    },
+    "last8_n3": {
+     "n": 2109,
+     "slope": -0.0033,
+     "se": 0.0532,
+     "z": -0.06,
+     "corr": -0.0013
+    },
+    "season": {
+     "n": 2493,
+     "slope": -0.0157,
+     "se": 0.04,
+     "z": -0.39,
+     "corr": -0.0077
+    },
+    "season_n3": {
+     "n": 2109,
+     "slope": 0.0041,
+     "se": 0.0562,
+     "z": 0.07,
+     "corr": 0.0016
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 1502,
+      "slope": -0.0819,
+      "se": 0.0625,
+      "z": -1.31,
+      "corr": -0.0336,
+      "under_share": 0.494,
+      "median_miss": 0.13,
+      "mean_x": 3.04,
+      "mean_miss": 1.04
+     },
+     "under us (running miss < 0)": {
+      "n": 991,
+      "slope": 0.0286,
+      "se": 0.1067,
+      "z": 0.27,
+      "corr": 0.0076,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": -2.04,
+      "mean_miss": 0.81
+     },
+     "n 1-2": {
+      "n": 384,
+      "slope": -0.0362,
+      "se": 0.0572,
+      "z": -0.63,
+      "corr": -0.0313,
+      "under_share": 0.5,
+      "median_miss": -0.0,
+      "mean_x": 1.12,
+      "mean_miss": 0.92
+     },
+     "n 3-5": {
+      "n": 576,
+      "slope": -0.0061,
+      "se": 0.0814,
+      "z": -0.07,
+      "corr": -0.0031,
+      "under_share": 0.502,
+      "median_miss": -0.05,
+      "mean_x": 0.97,
+      "mean_miss": 1.03
+     },
+     "n 6": {
+      "n": 1533,
+      "slope": 0.0353,
+      "se": 0.0622,
+      "z": 0.57,
+      "corr": 0.0148,
+      "under_share": 0.5,
+      "median_miss": -0.01,
+      "mean_x": 1.02,
+      "mean_miss": 0.92
+     },
+     "3+ games, running miss under -2.8 (1 SD)": {
+      "n": 157,
+      "slope": -0.5415,
+      "se": 0.5945,
+      "z": -0.91,
+      "corr": -0.0665,
+      "under_share": 0.465,
+      "median_miss": 0.55,
+      "mean_x": -3.71,
+      "mean_miss": 0.67
+     },
+     "3+ games, running miss over +2.8 (1 SD)": {
+      "n": 532,
+      "slope": -0.1017,
+      "se": 0.1766,
+      "z": -0.58,
+      "corr": -0.0266,
+      "under_share": 0.524,
+      "median_miss": -0.32,
+      "mean_x": 4.69,
+      "mean_miss": 0.79
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 29
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 186,
+      "slope": 0.2373,
+      "se": 0.3626,
+      "z": 0.65,
+      "corr": 0.0533,
+      "under_share": 0.522,
+      "median_miss": -0.3,
+      "mean_x": 4.62,
+      "mean_miss": 0.98
+     },
+     "projection under 5.8": {
+      "n": 831,
+      "slope": -0.0029,
+      "se": 0.0584,
+      "z": -0.05,
+      "corr": -0.0016,
+      "under_share": 0.499,
+      "median_miss": 0.01,
+      "mean_x": 0.48,
+      "mean_miss": 0.85
+     },
+     "projection 5.8-7.8": {
+      "n": 831,
+      "slope": 0.0307,
+      "se": 0.0619,
+      "z": 0.5,
+      "corr": 0.0169,
+      "under_share": 0.499,
+      "median_miss": 0.0,
+      "mean_x": 1.04,
+      "mean_miss": 1.03
+     },
+     "projection 7.8+": {
+      "n": 831,
+      "slope": -0.0419,
+      "se": 0.0704,
+      "z": -0.6,
+      "corr": -0.0203,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 1.55,
+      "mean_miss": 0.96
+     }
+    }
+   }
+  },
+  "model as is, rows with expert ranks": {
+   "QB": {
+    "last3": {
+     "n": 0
+    },
+    "last3_n3": {
+     "n": 0
+    },
+    "last4": {
+     "n": 0
+    },
+    "last4_n3": {
+     "n": 0
+    },
+    "last6": {
+     "n": 0
+    },
+    "last6_n3": {
+     "n": 0
+    },
+    "last8": {
+     "n": 0
+    },
+    "last8_n3": {
+     "n": 0
+    },
+    "season": {
+     "n": 0
+    },
+    "season_n3": {
+     "n": 0
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 0
+     },
+     "under us (running miss < 0)": {
+      "n": 0
+     },
+     "n 1-2": {
+      "n": 0
+     },
+     "n 3-5": {
+      "n": 0
+     },
+     "n 6": {
+      "n": 0
+     }
+    }
+   },
+   "RB": {
+    "last3": {
+     "n": 6092,
+     "slope": 0.0068,
+     "se": 0.0223,
+     "z": 0.3,
+     "corr": 0.0043
+    },
+    "last3_n3": {
+     "n": 4752,
+     "slope": -0.0034,
+     "se": 0.0291,
+     "z": -0.12,
+     "corr": -0.002
+    },
+    "last4": {
+     "n": 6092,
+     "slope": 0.0245,
+     "se": 0.0239,
+     "z": 1.03,
+     "corr": 0.0145
+    },
+    "last4_n3": {
+     "n": 4752,
+     "slope": 0.0236,
+     "se": 0.033,
+     "z": 0.72,
+     "corr": 0.012
+    },
+    "last6": {
+     "n": 6092,
+     "slope": 0.0234,
+     "se": 0.0253,
+     "z": 0.93,
+     "corr": 0.0129
+    },
+    "last6_n3": {
+     "n": 4752,
+     "slope": 0.0217,
+     "se": 0.0371,
+     "z": 0.58,
+     "corr": 0.0097
+    },
+    "last8": {
+     "n": 6092,
+     "slope": 0.031,
+     "se": 0.026,
+     "z": 1.19,
+     "corr": 0.0166
+    },
+    "last8_n3": {
+     "n": 4752,
+     "slope": 0.0367,
+     "se": 0.0391,
+     "z": 0.94,
+     "corr": 0.0156
+    },
+    "season": {
+     "n": 6092,
+     "slope": 0.0311,
+     "se": 0.0263,
+     "z": 1.18,
+     "corr": 0.0164
+    },
+    "season_n3": {
+     "n": 4752,
+     "slope": 0.0374,
+     "se": 0.0404,
+     "z": 0.93,
+     "corr": 0.0153
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 3860,
+      "slope": -0.0352,
+      "se": 0.0391,
+      "z": -0.9,
+      "corr": -0.0157,
+      "under_share": 0.482,
+      "median_miss": 0.2,
+      "mean_x": 3.37,
+      "mean_miss": 1.46
+     },
+     "under us (running miss < 0)": {
+      "n": 2219,
+      "slope": 0.0339,
+      "se": 0.0748,
+      "z": 0.45,
+      "corr": 0.01,
+      "under_share": 0.53,
+      "median_miss": -0.27,
+      "mean_x": -1.88,
+      "mean_miss": 1.04
+     },
+     "n 1-2": {
+      "n": 1340,
+      "slope": 0.0269,
+      "se": 0.0347,
+      "z": 0.77,
+      "corr": 0.0228,
+      "under_share": 0.481,
+      "median_miss": 0.05,
+      "mean_x": 1.28,
+      "mean_miss": 1.5
+     },
+     "n 3-5": {
+      "n": 1736,
+      "slope": 0.0191,
+      "se": 0.0517,
+      "z": 0.37,
+      "corr": 0.0101,
+      "under_share": 0.505,
+      "median_miss": -0.04,
+      "mean_x": 1.57,
+      "mean_miss": 1.18
+     },
+     "n 6": {
+      "n": 3016,
+      "slope": 0.0244,
+      "se": 0.0525,
+      "z": 0.46,
+      "corr": 0.0099,
+      "under_share": 0.502,
+      "median_miss": -0.02,
+      "mean_x": 1.45,
+      "mean_miss": 1.29
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 197,
+      "slope": -0.1819,
+      "se": 0.3541,
+      "z": -0.51,
+      "corr": -0.0294,
+      "under_share": 0.503,
+      "median_miss": -0.08,
+      "mean_x": -4.35,
+      "mean_miss": 1.74
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1278,
+      "slope": -0.0372,
+      "se": 0.1177,
+      "z": -0.32,
+      "corr": -0.0105,
+      "under_share": 0.481,
+      "median_miss": 0.28,
+      "mean_x": 5.4,
+      "mean_miss": 1.24
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 53,
+      "slope": -0.8437,
+      "se": 0.9631,
+      "z": -0.88,
+      "corr": -0.0938,
+      "under_share": 0.453,
+      "median_miss": 0.81,
+      "mean_x": -4.25,
+      "mean_miss": 1.9
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 516,
+      "slope": -0.1338,
+      "se": 0.1927,
+      "z": -0.69,
+      "corr": -0.0337,
+      "under_share": 0.521,
+      "median_miss": -0.34,
+      "mean_x": 5.68,
+      "mean_miss": 0.78
+     },
+     "projection under 4.3": {
+      "n": 2031,
+      "slope": 0.1333,
+      "se": 0.041,
+      "z": 3.25,
+      "corr": 0.0805,
+      "under_share": 0.486,
+      "median_miss": 0.0,
+      "mean_x": 0.54,
+      "mean_miss": 1.39
+     },
+     "projection 4.3-10.2": {
+      "n": 2030,
+      "slope": -0.0081,
+      "se": 0.0402,
+      "z": -0.2,
+      "corr": -0.0043,
+      "under_share": 0.498,
+      "median_miss": 0.02,
+      "mean_x": 1.39,
+      "mean_miss": 1.4
+     },
+     "projection 10.2+": {
+      "n": 2031,
+      "slope": 0.0208,
+      "se": 0.0414,
+      "z": 0.5,
+      "corr": 0.011,
+      "under_share": 0.512,
+      "median_miss": -0.19,
+      "mean_x": 2.41,
+      "mean_miss": 1.13
+     }
+    }
+   },
+   "WR": {
+    "last3": {
+     "n": 9922,
+     "slope": 0.0443,
+     "se": 0.0173,
+     "z": 2.56,
+     "corr": 0.0295
+    },
+    "last3_n3": {
+     "n": 7730,
+     "slope": 0.0634,
+     "se": 0.0219,
+     "z": 2.9,
+     "corr": 0.0371
+    },
+    "last4": {
+     "n": 9922,
+     "slope": 0.0415,
+     "se": 0.0186,
+     "z": 2.23,
+     "corr": 0.0258
+    },
+    "last4_n3": {
+     "n": 7730,
+     "slope": 0.0633,
+     "se": 0.0249,
+     "z": 2.55,
+     "corr": 0.0331
+    },
+    "last6": {
+     "n": 9922,
+     "slope": 0.041,
+     "se": 0.0201,
+     "z": 2.04,
+     "corr": 0.0238
+    },
+    "last6_n3": {
+     "n": 7730,
+     "slope": 0.0689,
+     "se": 0.0288,
+     "z": 2.39,
+     "corr": 0.0316
+    },
+    "last8": {
+     "n": 9922,
+     "slope": 0.0405,
+     "se": 0.0208,
+     "z": 1.95,
+     "corr": 0.0229
+    },
+    "last8_n3": {
+     "n": 7730,
+     "slope": 0.0714,
+     "se": 0.0307,
+     "z": 2.32,
+     "corr": 0.0309
+    },
+    "season": {
+     "n": 9922,
+     "slope": 0.0456,
+     "se": 0.0208,
+     "z": 2.19,
+     "corr": 0.0254
+    },
+    "season_n3": {
+     "n": 7730,
+     "slope": 0.0848,
+     "se": 0.0309,
+     "z": 2.74,
+     "corr": 0.0356
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 6105,
+      "slope": 0.0353,
+      "se": 0.0307,
+      "z": 1.15,
+      "corr": 0.017,
+      "under_share": 0.493,
+      "median_miss": 0.07,
+      "mean_x": 3.5,
+      "mean_miss": 1.28
+     },
+     "under us (running miss < 0)": {
+      "n": 3816,
+      "slope": 0.0236,
+      "se": 0.0699,
+      "z": 0.34,
+      "corr": 0.0068,
+      "under_share": 0.526,
+      "median_miss": -0.27,
+      "mean_x": -1.93,
+      "mean_miss": 1.01
+     },
+     "n 1-2": {
+      "n": 2192,
+      "slope": 0.0122,
+      "se": 0.0277,
+      "z": 0.44,
+      "corr": 0.0112,
+      "under_share": 0.492,
+      "median_miss": 0.0,
+      "mean_x": 1.68,
+      "mean_miss": 1.27
+     },
+     "n 3-5": {
+      "n": 2840,
+      "slope": 0.0269,
+      "se": 0.0435,
+      "z": 0.62,
+      "corr": 0.0141,
+      "under_share": 0.505,
+      "median_miss": -0.06,
+      "mean_x": 1.51,
+      "mean_miss": 1.22
+     },
+     "n 6": {
+      "n": 4890,
+      "slope": 0.1018,
+      "se": 0.0374,
+      "z": 2.72,
+      "corr": 0.0428,
+      "under_share": 0.511,
+      "median_miss": -0.15,
+      "mean_x": 1.24,
+      "mean_miss": 1.1
+     },
+     "3+ games, running miss under -3.1 (1 SD)": {
+      "n": 354,
+      "slope": 0.0029,
+      "se": 0.3488,
+      "z": 0.01,
+      "corr": 0.0005,
+      "under_share": 0.54,
+      "median_miss": -0.54,
+      "mean_x": -4.31,
+      "mean_miss": 0.59
+     },
+     "3+ games, running miss over +3.1 (1 SD)": {
+      "n": 1911,
+      "slope": 0.0248,
+      "se": 0.0791,
+      "z": 0.31,
+      "corr": 0.0073,
+      "under_share": 0.473,
+      "median_miss": 0.49,
+      "mean_x": 5.53,
+      "mean_miss": 1.57
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 137,
+      "slope": -0.0828,
+      "se": 0.6242,
+      "z": -0.13,
+      "corr": -0.0119,
+      "under_share": 0.562,
+      "median_miss": -2.16,
+      "mean_x": -4.4,
+      "mean_miss": 0.41
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 723,
+      "slope": 0.0019,
+      "se": 0.1218,
+      "z": 0.02,
+      "corr": 0.0005,
+      "under_share": 0.503,
+      "median_miss": -0.14,
+      "mean_x": 5.62,
+      "mean_miss": 1.04
+     },
+     "projection under 4.2": {
+      "n": 3307,
+      "slope": 0.2102,
+      "se": 0.0343,
+      "z": 6.13,
+      "corr": 0.1217,
+      "under_share": 0.488,
+      "median_miss": 0.0,
+      "mean_x": 0.58,
+      "mean_miss": 1.4
+     },
+     "projection 4.2-9.2": {
+      "n": 3307,
+      "slope": 0.1245,
+      "se": 0.0303,
+      "z": 4.1,
+      "corr": 0.0744,
+      "under_share": 0.508,
+      "median_miss": -0.11,
+      "mean_x": 1.58,
+      "mean_miss": 1.28
+     },
+     "projection 9.2+": {
+      "n": 3308,
+      "slope": -0.0418,
+      "se": 0.0334,
+      "z": -1.25,
+      "corr": -0.0234,
+      "under_share": 0.52,
+      "median_miss": -0.38,
+      "mean_x": 2.08,
+      "mean_miss": 0.84
+     }
+    }
+   },
+   "TE": {
+    "last3": {
+     "n": 4479,
+     "slope": -0.0295,
+     "se": 0.0263,
+     "z": -1.12,
+     "corr": -0.0184
+    },
+    "last3_n3": {
+     "n": 3440,
+     "slope": -0.0037,
+     "se": 0.0317,
+     "z": -0.12,
+     "corr": -0.0022
+    },
+    "last4": {
+     "n": 4479,
+     "slope": -0.0259,
+     "se": 0.0289,
+     "z": -0.9,
+     "corr": -0.0147
+    },
+    "last4_n3": {
+     "n": 3440,
+     "slope": 0.0106,
+     "se": 0.0363,
+     "z": 0.29,
+     "corr": 0.0054
+    },
+    "last6": {
+     "n": 4479,
+     "slope": -0.046,
+     "se": 0.0318,
+     "z": -1.45,
+     "corr": -0.0238
+    },
+    "last6_n3": {
+     "n": 3440,
+     "slope": -0.0116,
+     "se": 0.0432,
+     "z": -0.27,
+     "corr": -0.0051
+    },
+    "last8": {
+     "n": 4479,
+     "slope": -0.0516,
+     "se": 0.0332,
+     "z": -1.56,
+     "corr": -0.0255
+    },
+    "last8_n3": {
+     "n": 3440,
+     "slope": -0.0163,
+     "se": 0.0469,
+     "z": -0.35,
+     "corr": -0.0066
+    },
+    "season": {
+     "n": 4479,
+     "slope": -0.0558,
+     "se": 0.034,
+     "z": -1.64,
+     "corr": -0.0268
+    },
+    "season_n3": {
+     "n": 3440,
+     "slope": -0.0205,
+     "se": 0.0495,
+     "z": -0.41,
+     "corr": -0.0078
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 2865,
+      "slope": -0.0868,
+      "se": 0.0466,
+      "z": -1.86,
+      "corr": -0.0353,
+      "under_share": 0.498,
+      "median_miss": 0.0,
+      "mean_x": 2.61,
+      "mean_miss": 1.05
+     },
+     "under us (running miss < 0)": {
+      "n": 1587,
+      "slope": -0.094,
+      "se": 0.1044,
+      "z": -0.9,
+      "corr": -0.0257,
+      "under_share": 0.512,
+      "median_miss": -0.11,
+      "mean_x": -1.55,
+      "mean_miss": 1.07
+     },
+     "n 1-2": {
+      "n": 1039,
+      "slope": -0.093,
+      "se": 0.0461,
+      "z": -2.02,
+      "corr": -0.0704,
+      "under_share": 0.519,
+      "median_miss": -0.13,
+      "mean_x": 0.82,
+      "mean_miss": 1.04
+     },
+     "n 3-5": {
+      "n": 1343,
+      "slope": -0.1193,
+      "se": 0.0659,
+      "z": -1.81,
+      "corr": -0.0544,
+      "under_share": 0.474,
+      "median_miss": 0.0,
+      "mean_x": 1.16,
+      "mean_miss": 1.35
+     },
+     "n 6": {
+      "n": 2097,
+      "slope": 0.0617,
+      "se": 0.0565,
+      "z": 1.09,
+      "corr": 0.0262,
+      "under_share": 0.508,
+      "median_miss": -0.09,
+      "mean_x": 1.25,
+      "mean_miss": 0.88
+     },
+     "3+ games, running miss under -2.4 (1 SD)": {
+      "n": 171,
+      "slope": 0.5175,
+      "se": 0.5902,
+      "z": 0.88,
+      "corr": 0.0691,
+      "under_share": 0.526,
+      "median_miss": -0.23,
+      "mean_x": -3.59,
+      "mean_miss": 1.21
+     },
+     "3+ games, running miss over +2.4 (1 SD)": {
+      "n": 922,
+      "slope": -0.0665,
+      "se": 0.1228,
+      "z": -0.54,
+      "corr": -0.0171,
+      "under_share": 0.501,
+      "median_miss": -0.02,
+      "mean_x": 4.29,
+      "mean_miss": 0.98
+     },
+     "5+ games, 1 SD under, top third of projections": {
+      "n": 77,
+      "slope": 0.1466,
+      "se": 1.2808,
+      "z": 0.11,
+      "corr": 0.0165,
+      "under_share": 0.558,
+      "median_miss": -1.2,
+      "mean_x": -3.53,
+      "mean_miss": 0.4
+     },
+     "5+ games, 1 SD over, top third of projections": {
+      "n": 395,
+      "slope": 0.1336,
+      "se": 0.2041,
+      "z": 0.65,
+      "corr": 0.0318,
+      "under_share": 0.527,
+      "median_miss": -0.44,
+      "mean_x": 4.6,
+      "mean_miss": 0.55
+     },
+     "projection under 2.6": {
+      "n": 1493,
+      "slope": 0.0295,
+      "se": 0.0402,
+      "z": 0.73,
+      "corr": 0.0172,
+      "under_share": 0.5,
+      "median_miss": 0.0,
+      "mean_x": 0.51,
+      "mean_miss": 1.03
+     },
+     "projection 2.6-6.8": {
+      "n": 1493,
+      "slope": 0.0027,
+      "se": 0.0497,
+      "z": 0.05,
+      "corr": 0.0013,
+      "under_share": 0.474,
+      "median_miss": 0.29,
+      "mean_x": 1.08,
+      "mean_miss": 1.53
+     },
+     "projection 6.8+": {
+      "n": 1493,
+      "slope": -0.0781,
+      "se": 0.0527,
+      "z": -1.48,
+      "corr": -0.0387,
+      "under_share": 0.526,
+      "median_miss": -0.4,
+      "mean_x": 1.77,
+      "mean_miss": 0.61
+     }
+    }
+   },
+   "K": {
+    "last3": {
+     "n": 0
+    },
+    "last3_n3": {
+     "n": 0
+    },
+    "last4": {
+     "n": 0
+    },
+    "last4_n3": {
+     "n": 0
+    },
+    "last6": {
+     "n": 0
+    },
+    "last6_n3": {
+     "n": 0
+    },
+    "last8": {
+     "n": 0
+    },
+    "last8_n3": {
+     "n": 0
+    },
+    "season": {
+     "n": 0
+    },
+    "season_n3": {
+     "n": 0
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 0
+     },
+     "under us (running miss < 0)": {
+      "n": 0
+     },
+     "n 1-2": {
+      "n": 0
+     },
+     "n 3-5": {
+      "n": 0
+     },
+     "n 6": {
+      "n": 0
+     }
+    }
+   },
+   "DEF": {
+    "last3": {
+     "n": 0
+    },
+    "last3_n3": {
+     "n": 0
+    },
+    "last4": {
+     "n": 0
+    },
+    "last4_n3": {
+     "n": 0
+    },
+    "last6": {
+     "n": 0
+    },
+    "last6_n3": {
+     "n": 0
+    },
+    "last8": {
+     "n": 0
+    },
+    "last8_n3": {
+     "n": 0
+    },
+    "season": {
+     "n": 0
+    },
+    "season_n3": {
+     "n": 0
+    },
+    "cells": {
+     "beat us (running miss > 0)": {
+      "n": 0
+     },
+     "under us (running miss < 0)": {
+      "n": 0
+     },
+     "n 1-2": {
+      "n": 0
+     },
+     "n 3-5": {
+      "n": 0
+     },
+     "n 6": {
+      "n": 0
+     }
+    }
+   }
+  }
+ },
+ "target_sd": {
+  "QB": 4.45,
+  "RB": 3.08,
+  "WR": 3.12,
+  "TE": 2.43,
+  "K": 1.95,
+  "DEF": 2.81
+ },
+ "variants": {
+  "PRIMARY offset last 6": {
+   "QB": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 583,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0001,
+    "z": 0.14,
+    "gain": 0.0004,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0014,
+     "2023": 0.0007,
+     "2024": 0.0005,
+     "2025": 0.0003,
+     "2026": 0.0003
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0003,
+    "cur_z": 0.22,
+    "target": {
+     "n": 1475,
+     "pct": -0.0021,
+     "z": -1.05
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.14)",
+     "pooled gain under 0.5% of the error (0.01%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "worse on the rows it targets (z -1.05, n 1475)"
+    ]
+   },
+   "WR": {
+    "pooled_pct": 0.0001,
+    "z": 0.19,
+    "gain": 0.0004,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0011,
+     "2023": -0.0004,
+     "2024": 0.0006,
+     "2025": 0.0016,
+     "2026": -0.0002
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0002,
+    "cur_z": -0.13,
+    "target": {
+     "n": 2265,
+     "pct": 0.0011,
+     "z": 0.83
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.19)",
+     "pooled gain under 0.5% of the error (0.01%)",
+     "worse on 2026 (-0.0008)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0004,
+    "z": -1.32,
+    "gain": -0.0013,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0006,
+     "2024": 0.0001,
+     "2025": 0.0001,
+     "2026": -0.0028
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.0028,
+    "cur_z": -2.68,
+    "target": {
+     "n": 1093,
+     "pct": -0.0007,
+     "z": -0.81
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -1.32)",
+     "pooled gain under 0.5% of the error (-0.04%)",
+     "worse on 2026 (-0.0111)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -1.32)",
+     "2026 worse beyond noise (z -2.68)"
+    ]
+   },
+   "K": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 582,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "DEF": {
+    "pooled_pct": -0.0006,
+    "z": -2.38,
+    "gain": -0.0027,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": -0.0032,
+     "2026": 0.0
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 689,
+     "pct": -0.0018,
+     "z": -2.7
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -2.38)",
+     "pooled gain under 0.5% of the error (-0.06%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -2.38)",
+     "worse on the rows it targets (z -2.7, n 689)"
+    ]
+   },
+   "ALL": {
+    "pooled_pct": -0.0,
+    "z": -0.2,
+    "gain": -0.0002,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0007,
+     "2023": 0.0001,
+     "2024": 0.0004,
+     "2025": 0.0003,
+     "2026": -0.0004
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0004,
+    "cur_z": -0.67,
+    "target": {
+     "n": 6687,
+     "pct": -0.0003,
+     "z": -0.5
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.2)",
+     "pooled gain under 0.5% of the error (-0.0%)",
+     "worse on 2026 (-0.0018)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "S2 offset season to date": {
+   "QB": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 583,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0003,
+    "z": 0.67,
+    "gain": 0.0016,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0001,
+     "2023": 0.0019,
+     "2024": 0.0,
+     "2025": 0.0002,
+     "2026": 0.0002
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0002,
+    "cur_z": 0.15,
+    "target": {
+     "n": 1475,
+     "pct": -0.0005,
+     "z": -0.3
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.67)",
+     "pooled gain under 0.5% of the error (0.03%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "WR": {
+    "pooled_pct": 0.0002,
+    "z": 0.37,
+    "gain": 0.0009,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0004,
+     "2023": -0.0009,
+     "2024": 0.0004,
+     "2025": 0.0019,
+     "2026": -0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0,
+    "cur_z": -0.02,
+    "target": {
+     "n": 2265,
+     "pct": 0.0013,
+     "z": 0.97
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.37)",
+     "pooled gain under 0.5% of the error (0.02%)",
+     "worse on 2026 (-0.0001)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0004,
+    "z": -1.62,
+    "gain": -0.0016,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0001,
+     "2023": 0.0,
+     "2024": 0.0001,
+     "2025": 0.0002,
+     "2026": -0.0026
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.0026,
+    "cur_z": -2.65,
+    "target": {
+     "n": 1093,
+     "pct": -0.0008,
+     "z": -1.11
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -1.62)",
+     "pooled gain under 0.5% of the error (-0.04%)",
+     "worse on 2026 (-0.0105)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -1.62)",
+     "2026 worse beyond noise (z -2.65)",
+     "worse on the rows it targets (z -1.11, n 1093)"
+    ]
+   },
+   "K": {
+    "pooled_pct": -0.0001,
+    "z": -0.66,
+    "gain": -0.0005,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": -0.0008,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 582,
+     "pct": -0.0009,
+     "z": -1.61
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.66)",
+     "pooled gain under 0.5% of the error (-0.01%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "worse on the rows it targets (z -1.61, n 582)"
+    ]
+   },
+   "DEF": {
+    "pooled_pct": -0.0005,
+    "z": -2.41,
+    "gain": -0.0024,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": -0.0029,
+     "2026": 0.0
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 689,
+     "pct": -0.0015,
+     "z": -2.7
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -2.41)",
+     "pooled gain under 0.5% of the error (-0.05%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -2.41)",
+     "worse on the rows it targets (z -2.7, n 689)"
+    ]
+   },
+   "ALL": {
+    "pooled_pct": 0.0,
+    "z": 0.13,
+    "gain": 0.0001,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0002,
+     "2023": 0.0,
+     "2024": 0.0002,
+     "2025": 0.0005,
+     "2026": -0.0003
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0003,
+    "cur_z": -0.64,
+    "target": {
+     "n": 6687,
+     "pct": 0.0001,
+     "z": 0.1
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.13)",
+     "pooled gain under 0.5% of the error (0.0%)",
+     "worse on 2026 (-0.0016)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "S3 offset asymmetric": {
+   "QB": {
+    "pooled_pct": 0.0001,
+    "z": 0.43,
+    "gain": 0.0007,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.001,
+     "2023": 0.0,
+     "2024": -0.0,
+     "2025": 0.0005,
+     "2026": 0.0011
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0011,
+    "cur_z": 1.06,
+    "target": {
+     "n": 583,
+     "pct": 0.0013,
+     "z": 1.81
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.43)",
+     "pooled gain under 0.5% of the error (0.01%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0,
+    "z": 0.05,
+    "gain": 0.0001,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0006,
+     "2023": -0.0002,
+     "2024": 0.0012,
+     "2025": -0.0002,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.03,
+    "target": {
+     "n": 1475,
+     "pct": -0.0034,
+     "z": -1.98
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.05)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "worse on the rows it targets (z -1.98, n 1475)"
+    ]
+   },
+   "WR": {
+    "pooled_pct": 0.0003,
+    "z": 0.47,
+    "gain": 0.0012,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0,
+     "2023": -0.0011,
+     "2024": 0.001,
+     "2025": 0.0017,
+     "2026": -0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0,
+    "cur_z": -0.04,
+    "target": {
+     "n": 2265,
+     "pct": 0.0008,
+     "z": 0.61
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.47)",
+     "pooled gain under 0.5% of the error (0.03%)",
+     "worse on 2026 (-0.0002)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0004,
+    "z": -0.92,
+    "gain": -0.0016,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0003,
+     "2023": 0.0004,
+     "2024": -0.0012,
+     "2025": 0.0001,
+     "2026": -0.002
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.002,
+    "cur_z": -1.99,
+    "target": {
+     "n": 1093,
+     "pct": -0.0008,
+     "z": -0.65
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.92)",
+     "pooled gain under 0.5% of the error (-0.04%)",
+     "worse on 2026 (-0.0081)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "2026 worse beyond noise (z -1.99)"
+    ]
+   },
+   "K": {
+    "pooled_pct": 0.0001,
+    "z": 0.07,
+    "gain": 0.0002,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0008,
+     "2023": -0.0001,
+     "2024": 0.001,
+     "2025": -0.0007,
+     "2026": 0.001
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.001,
+    "cur_z": 0.52,
+    "target": {
+     "n": 582,
+     "pct": 0.0007,
+     "z": 0.28
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.07)",
+     "pooled gain under 0.5% of the error (0.01%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "DEF": {
+    "pooled_pct": -0.0007,
+    "z": -2.31,
+    "gain": -0.0035,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": -0.0032,
+     "2026": -0.0012
+    },
+    "wins_or_ties": 4,
+    "cur_pct": -0.0012,
+    "cur_z": -1.02,
+    "target": {
+     "n": 689,
+     "pct": -0.0023,
+     "z": -2.82
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -2.31)",
+     "pooled gain under 0.5% of the error (-0.07%)",
+     "worse on 2026 (-0.0052)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -2.31)",
+     "2026 worse beyond noise (z -1.02)",
+     "worse on the rows it targets (z -2.82, n 689)"
+    ]
+   },
+   "ALL": {
+    "pooled_pct": -0.0,
+    "z": -0.03,
+    "gain": -0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0003,
+     "2023": -0.0004,
+     "2024": 0.0005,
+     "2025": 0.0003,
+     "2026": -0.0002
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0002,
+    "cur_z": -0.28,
+    "target": {
+     "n": 6687,
+     "pct": -0.0006,
+     "z": -0.91
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.03)",
+     "pooled gain under 0.5% of the error (-0.0%)",
+     "worse on 2026 (-0.0008)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "S4 offset gated on slope z > 2": {
+   "QB": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 583,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 1475,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "WR": {
+    "pooled_pct": -0.0002,
+    "z": -0.5,
+    "gain": -0.001,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0011,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": -0.0002
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0002,
+    "cur_z": -0.13,
+    "target": {
+     "n": 2265,
+     "pct": -0.0,
+     "z": -0.02
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.5)",
+     "pooled gain under 0.5% of the error (-0.02%)",
+     "worse on 2026 (-0.0008)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 1093,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "K": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 582,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "DEF": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 689,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "ALL": {
+    "pooled_pct": -0.0001,
+    "z": -0.5,
+    "gain": -0.0003,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0004,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": -0.0001
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0001,
+    "cur_z": -0.13,
+    "target": {
+     "n": 6687,
+     "pct": -0.0,
+     "z": -0.02
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.5)",
+     "pooled gain under 0.5% of the error (-0.01%)",
+     "worse on 2026 (-0.0003)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "S1 input inside the fit": {
+   "QB": {
+    "pooled_pct": -0.0025,
+    "z": -1.39,
+    "gain": -0.0196,
+    "seasons": {
+     "2021": -0.004,
+     "2022": -0.0016,
+     "2023": -0.0045,
+     "2024": -0.0039,
+     "2025": -0.0002,
+     "2026": -0.0006
+    },
+    "wins_or_ties": 4,
+    "cur_pct": -0.0006,
+    "cur_z": -0.36,
+    "target": {
+     "n": 583,
+     "pct": -0.0063,
+     "z": -1.04
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -1.39)",
+     "pooled gain under 0.5% of the error (-0.25%)",
+     "worse on 2026 (-0.0048)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -1.39)",
+     "worse on the rows it targets (z -1.04, n 583)"
+    ]
+   },
+   "RB": {
+    "pooled_pct": 0.0005,
+    "z": 0.69,
+    "gain": 0.0024,
+    "seasons": {
+     "2021": 0.0012,
+     "2022": -0.0003,
+     "2023": -0.0015,
+     "2024": 0.0013,
+     "2025": 0.0003,
+     "2026": 0.002
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.002,
+    "cur_z": 0.96,
+    "target": {
+     "n": 1475,
+     "pct": 0.0009,
+     "z": 0.4
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.69)",
+     "pooled gain under 0.5% of the error (0.05%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "WR": {
+    "pooled_pct": 0.0005,
+    "z": 1.12,
+    "gain": 0.0025,
+    "seasons": {
+     "2021": 0.0011,
+     "2022": 0.0005,
+     "2023": 0.0004,
+     "2024": -0.0,
+     "2025": 0.0016,
+     "2026": -0.0004
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0004,
+    "cur_z": -0.34,
+    "target": {
+     "n": 2265,
+     "pct": 0.0015,
+     "z": 1.23
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 1.12)",
+     "pooled gain under 0.5% of the error (0.05%)",
+     "worse on 2026 (-0.0018)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0008,
+    "z": -0.78,
+    "gain": -0.003,
+    "seasons": {
+     "2021": -0.0042,
+     "2022": -0.0032,
+     "2023": -0.0004,
+     "2024": -0.0001,
+     "2025": -0.001,
+     "2026": 0.0038
+    },
+    "wins_or_ties": 4,
+    "cur_pct": 0.0038,
+    "cur_z": 1.05,
+    "target": {
+     "n": 1093,
+     "pct": -0.0015,
+     "z": -0.74
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.78)",
+     "pooled gain under 0.5% of the error (-0.08%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "K": {
+    "pooled_pct": -0.001,
+    "z": -1.08,
+    "gain": -0.0038,
+    "seasons": {
+     "2021": -0.0032,
+     "2022": -0.0024,
+     "2023": 0.0017,
+     "2024": 0.0004,
+     "2025": -0.0013,
+     "2026": -0.0014
+    },
+    "wins_or_ties": 4,
+    "cur_pct": -0.0014,
+    "cur_z": -0.87,
+    "target": {
+     "n": 582,
+     "pct": -0.0031,
+     "z": -1.07
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -1.08)",
+     "pooled gain under 0.5% of the error (-0.1%)",
+     "worse on 2026 (-0.0054)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -1.08)",
+     "worse on the rows it targets (z -1.07, n 582)"
+    ]
+   },
+   "DEF": {
+    "pooled_pct": 0.0003,
+    "z": 0.21,
+    "gain": 0.0013,
+    "seasons": {
+     "2021": -0.0042,
+     "2022": 0.0006,
+     "2023": 0.0009,
+     "2024": 0.0052,
+     "2025": -0.001,
+     "2026": 0.0005
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0005,
+    "cur_z": 0.13,
+    "target": {
+     "n": 689,
+     "pct": 0.0016,
+     "z": 0.6
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.21)",
+     "pooled gain under 0.5% of the error (0.03%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "ALL": {
+    "pooled_pct": -0.0002,
+    "z": -0.58,
+    "gain": -0.0011,
+    "seasons": {
+     "2021": -0.001,
+     "2022": -0.0006,
+     "2023": -0.0007,
+     "2024": 0.0001,
+     "2025": 0.0003,
+     "2026": 0.0007
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0007,
+    "cur_z": 0.9,
+    "target": {
+     "n": 6687,
+     "pct": -0.0003,
+     "z": -0.32
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.58)",
+     "pooled gain under 0.5% of the error (-0.02%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "L1 primary, flagged misses left out": {
+   "QB": {
+    "pooled_pct": 0.0001,
+    "z": 0.92,
+    "gain": 0.0008,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0006
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0006,
+    "cur_z": 0.92,
+    "target": {
+     "n": 583,
+     "pct": 0.0003,
+     "z": 1.17
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.92)",
+     "pooled gain under 0.5% of the error (0.01%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0004,
+    "z": 0.7,
+    "gain": 0.0021,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0006,
+     "2023": 0.0006,
+     "2024": 0.0004,
+     "2025": 0.0005,
+     "2026": 0.0004
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0004,
+    "cur_z": 0.24,
+    "target": {
+     "n": 1475,
+     "pct": -0.0009,
+     "z": -0.48
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.7)",
+     "pooled gain under 0.5% of the error (0.04%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "WR": {
+    "pooled_pct": 0.0003,
+    "z": 0.72,
+    "gain": 0.0012,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0001,
+     "2023": -0.0003,
+     "2024": 0.0005,
+     "2025": 0.0016,
+     "2026": -0.0004
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0004,
+    "cur_z": -0.32,
+    "target": {
+     "n": 2265,
+     "pct": 0.0011,
+     "z": 1.17
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.72)",
+     "pooled gain under 0.5% of the error (0.03%)",
+     "worse on 2026 (-0.0020)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0002,
+    "z": -1.68,
+    "gain": -0.0008,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0001,
+     "2025": -0.0,
+     "2026": -0.0013
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.0013,
+    "cur_z": -2.55,
+    "target": {
+     "n": 1093,
+     "pct": -0.0005,
+     "z": -1.33
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -1.68)",
+     "pooled gain under 0.5% of the error (-0.02%)",
+     "worse on 2026 (-0.0051)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -1.68)",
+     "2026 worse beyond noise (z -2.55)",
+     "worse on the rows it targets (z -1.33, n 1093)"
+    ]
+   },
+   "K": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 582,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "DEF": {
+    "pooled_pct": -0.0006,
+    "z": -2.38,
+    "gain": -0.0027,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": -0.0032,
+     "2026": 0.0
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 689,
+     "pct": -0.0018,
+     "z": -2.7
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -2.38)",
+     "pooled gain under 0.5% of the error (-0.06%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -2.38)",
+     "worse on the rows it targets (z -2.7, n 689)"
+    ]
+   },
+   "ALL": {
+    "pooled_pct": 0.0001,
+    "z": 0.65,
+    "gain": 0.0006,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0002,
+     "2023": -0.0,
+     "2024": 0.0003,
+     "2025": 0.0004,
+     "2026": -0.0001
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0001,
+    "cur_z": -0.23,
+    "target": {
+     "n": 6687,
+     "pct": -0.0,
+     "z": -0.01
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.65)",
+     "pooled gain under 0.5% of the error (0.01%)",
+     "worse on 2026 (-0.0007)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": []
+   }
+  },
+  "L2 primary on the model without expert ranks (vs that model)": {
+   "QB": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 583,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "RB": {
+    "pooled_pct": 0.0011,
+    "z": 1.02,
+    "gain": 0.0053,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0016,
+     "2023": 0.0029,
+     "2024": 0.0014,
+     "2025": 0.0017,
+     "2026": -0.0007
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0007,
+    "cur_z": -0.24,
+    "target": {
+     "n": 1475,
+     "pct": -0.0033,
+     "z": -0.98
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 1.02)",
+     "pooled gain under 0.5% of the error (0.11%)",
+     "worse on 2026 (-0.0034)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "WR": {
+    "pooled_pct": 0.0004,
+    "z": 0.5,
+    "gain": 0.0017,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0019,
+     "2023": -0.0002,
+     "2024": 0.0015,
+     "2025": 0.0033,
+     "2026": -0.0005
+    },
+    "wins_or_ties": 6,
+    "cur_pct": -0.0005,
+    "cur_z": -0.26,
+    "target": {
+     "n": 2265,
+     "pct": 0.0012,
+     "z": 0.52
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.5)",
+     "pooled gain under 0.5% of the error (0.04%)",
+     "worse on 2026 (-0.0025)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "TE": {
+    "pooled_pct": -0.0006,
+    "z": -0.93,
+    "gain": -0.0023,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0019,
+     "2024": 0.0001,
+     "2025": -0.0002,
+     "2026": -0.005
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.005,
+    "cur_z": -2.55,
+    "target": {
+     "n": 1093,
+     "pct": -0.0021,
+     "z": -1.02
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -0.93)",
+     "pooled gain under 0.5% of the error (-0.06%)",
+     "worse on 2026 (-0.0204)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "2026 worse beyond noise (z -2.55)",
+     "worse on the rows it targets (z -1.02, n 1093)"
+    ]
+   },
+   "K": {
+    "pooled_pct": 0.0,
+    "z": 0.0,
+    "gain": 0.0,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": 0.0,
+     "2026": 0.0
+    },
+    "wins_or_ties": 6,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 582,
+     "pct": 0.0,
+     "z": 0.0
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.0)",
+     "pooled gain under 0.5% of the error (0.0%)"
+    ],
+    "path": "sound",
+    "adopt": true,
+    "reasons": []
+   },
+   "DEF": {
+    "pooled_pct": -0.0006,
+    "z": -2.38,
+    "gain": -0.0027,
+    "seasons": {
+     "2021": 0.0,
+     "2022": 0.0,
+     "2023": 0.0,
+     "2024": 0.0,
+     "2025": -0.0032,
+     "2026": 0.0
+    },
+    "wins_or_ties": 5,
+    "cur_pct": 0.0,
+    "cur_z": 0.0,
+    "target": {
+     "n": 689,
+     "pct": -0.0018,
+     "z": -2.7
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z -2.38)",
+     "pooled gain under 0.5% of the error (-0.06%)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "pooled worse beyond noise (z -2.38)",
+     "worse on the rows it targets (z -2.7, n 689)"
+    ]
+   },
+   "ALL": {
+    "pooled_pct": 0.0002,
+    "z": 0.69,
+    "gain": 0.0012,
+    "seasons": {
+     "2021": 0.0,
+     "2022": -0.0003,
+     "2023": 0.0007,
+     "2024": 0.0008,
+     "2025": 0.0012,
+     "2026": -0.001
+    },
+    "wins_or_ties": 5,
+    "cur_pct": -0.001,
+    "cur_z": -1.13,
+    "target": {
+     "n": 6687,
+     "pct": -0.0008,
+     "z": -0.67
+    },
+    "two_se_fails": [
+     "pooled gain not above 2 SE (z 0.69)",
+     "pooled gain under 0.5% of the error (0.02%)",
+     "worse on 2026 (-0.0050)"
+    ],
+    "path": null,
+    "adopt": false,
+    "reasons": [
+     "2026 worse beyond noise (z -1.13)"
+    ]
+   }
+  }
+ },
+ "primary_params": {
+  "QB": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.0,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  },
+  "RB": {
+   "2021": null,
+   "2022": [
+    0.25,
+    4.0
+   ],
+   "2023": [
+    0.1,
+    1.0
+   ],
+   "2024": [
+    0.1,
+    1.0
+   ],
+   "2025": [
+    0.1,
+    2.0
+   ],
+   "2026": [
+    0.1,
+    2.0
+   ]
+  },
+  "WR": {
+   "2021": null,
+   "2022": [
+    0.1,
+    0.0
+   ],
+   "2023": [
+    0.05,
+    0.0
+   ],
+   "2024": [
+    0.1,
+    4.0
+   ],
+   "2025": [
+    0.15,
+    8.0
+   ],
+   "2026": [
+    0.2,
+    8.0
+   ]
+  },
+  "TE": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.05,
+    8.0
+   ],
+   "2024": [
+    0.1,
+    8.0
+   ],
+   "2025": [
+    0.1,
+    8.0
+   ],
+   "2026": [
+    0.1,
+    8.0
+   ]
+  },
+  "K": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.0,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  },
+  "DEF": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.05,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "S2_params": {
+  "QB": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.0,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  },
+  "RB": {
+   "2021": null,
+   "2022": [
+    0.1,
+    1.0
+   ],
+   "2023": [
+    0.1,
+    1.0
+   ],
+   "2024": [
+    0.1,
+    1.0
+   ],
+   "2025": [
+    0.1,
+    2.0
+   ],
+   "2026": [
+    0.15,
+    8.0
+   ]
+  },
+  "WR": {
+   "2021": null,
+   "2022": [
+    0.1,
+    0.0
+   ],
+   "2023": [
+    0.1,
+    1.0
+   ],
+   "2024": [
+    0.05,
+    1.0
+   ],
+   "2025": [
+    0.1,
+    4.0
+   ],
+   "2026": [
+    0.2,
+    8.0
+   ]
+  },
+  "TE": {
+   "2021": null,
+   "2022": [
+    0.05,
+    8.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.1,
+    8.0
+   ],
+   "2025": [
+    0.1,
+    8.0
+   ],
+   "2026": [
+    0.1,
+    8.0
+   ]
+  },
+  "K": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.05,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.0,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  },
+  "DEF": {
+   "2021": null,
+   "2022": [
+    0.0,
+    0.0
+   ],
+   "2023": [
+    0.0,
+    0.0
+   ],
+   "2024": [
+    0.0,
+    0.0
+   ],
+   "2025": [
+    0.05,
+    0.0
+   ],
+   "2026": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "S3_params": {
+  "QB": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.15,
+     8.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.0,
+     0.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.1,
+     8.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.1,
+     8.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.2,
+     8.0
+    ]
+   }
+  },
+  "RB": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.1,
+     1.0
+    ],
+    "under": [
+     0.5,
+     4.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.05,
+     0.0
+    ],
+    "under": [
+     0.65,
+     8.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.05,
+     0.0
+    ],
+    "under": [
+     0.35,
+     8.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.05,
+     1.0
+    ],
+    "under": [
+     0.5,
+     8.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.05,
+     1.0
+    ],
+    "under": [
+     0.4,
+     8.0
+    ]
+   }
+  },
+  "WR": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.1,
+     1.0
+    ],
+    "under": [
+     0.25,
+     0.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.05,
+     4.0
+    ],
+    "under": [
+     0.2,
+     0.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.05,
+     4.0
+    ],
+    "under": [
+     0.15,
+     0.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.1,
+     8.0
+    ],
+    "under": [
+     0.15,
+     0.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.05,
+     1.0
+    ],
+    "under": [
+     0.45,
+     8.0
+    ]
+   }
+  },
+  "TE": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.55,
+     8.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.3,
+     8.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.05,
+     8.0
+    ],
+    "under": [
+     0.15,
+     0.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.05,
+     8.0
+    ],
+    "under": [
+     0.05,
+     0.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.05,
+     8.0
+    ],
+    "under": [
+     0.3,
+     8.0
+    ]
+   }
+  },
+  "K": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.15,
+     0.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.1,
+     0.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.1,
+     0.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.15,
+     0.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.35,
+     8.0
+    ]
+   }
+  },
+  "DEF": {
+   "2021": null,
+   "2022": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.0,
+     0.0
+    ]
+   },
+   "2023": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.0,
+     0.0
+    ]
+   },
+   "2024": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.0,
+     0.0
+    ]
+   },
+   "2025": {
+    "beat": [
+     0.05,
+     0.0
+    ],
+    "under": [
+     0.1,
+     1.0
+    ]
+   },
+   "2026": {
+    "beat": [
+     0.0,
+     0.0
+    ],
+    "under": [
+     0.2,
+     8.0
+    ]
+   }
+  }
+ },
+ "S4_params": {
+  "QB": {
+   "2021": null,
+   "2022": {
+    "gated": -2.21
+   },
+   "2023": {
+    "gated": -1.94
+   },
+   "2024": {
+    "gated": -2.02
+   },
+   "2025": {
+    "gated": -2.57
+   },
+   "2026": {
+    "gated": -2.12
+   }
+  },
+  "RB": {
+   "2021": null,
+   "2022": {
+    "gated": 1.36
+   },
+   "2023": {
+    "gated": 0.6
+   },
+   "2024": {
+    "gated": 0.7
+   },
+   "2025": {
+    "gated": 0.9
+   },
+   "2026": {
+    "gated": 0.95
+   }
+  },
+  "WR": {
+   "2021": null,
+   "2022": [
+    0.1,
+    0.0
+   ],
+   "2023": {
+    "gated": 0.84
+   },
+   "2024": {
+    "gated": 1.35
+   },
+   "2025": {
+    "gated": 1.56
+   },
+   "2026": [
+    0.2,
+    8.0
+   ]
+  },
+  "TE": {
+   "2021": null,
+   "2022": {
+    "gated": 0.29
+   },
+   "2023": {
+    "gated": -0.55
+   },
+   "2024": {
+    "gated": -0.12
+   },
+   "2025": {
+    "gated": -0.04
+   },
+   "2026": {
+    "gated": -0.77
+   }
+  },
+  "K": {
+   "2021": null,
+   "2022": {
+    "gated": -0.88
+   },
+   "2023": {
+    "gated": 0.01
+   },
+   "2024": {
+    "gated": -0.57
+   },
+   "2025": {
+    "gated": -0.87
+   },
+   "2026": {
+    "gated": -1.13
+   }
+  },
+  "DEF": {
+   "2021": null,
+   "2022": {
+    "gated": -0.5
+   },
+   "2023": {
+    "gated": 0.3
+   },
+   "2024": {
+    "gated": 0.37
+   },
+   "2025": {
+    "gated": 1.18
+   },
+   "2026": {
+    "gated": 0.14
+   }
+  }
+ },
+ "player_season": {
+  "primary": {
+   "QB": {
+    "player_seasons": 187,
+    "over": {
+     "n": 19,
+     "late_resid_control": 5.816,
+     "late_resid_variant": 5.816,
+     "late_abs_control": 5.842,
+     "late_abs_variant": 5.842,
+     "late_gain": 0.0,
+     "late_z": null,
+     "bias_by_game_control": {
+      "1-4": 5.98,
+      "5-8": 7.24,
+      "9-12": 3.86,
+      "13-+": 6.98
+     },
+     "bias_by_game_variant": {
+      "1-4": 5.98,
+      "5-8": 7.24,
+      "9-12": 3.86,
+      "13-+": 6.98
+     }
+    },
+    "under": {
+     "n": 19,
+     "late_resid_control": -4.597,
+     "late_resid_variant": -4.597,
+     "late_abs_control": 4.859,
+     "late_abs_variant": 4.859,
+     "late_gain": 0.0,
+     "late_z": null,
+     "bias_by_game_control": {
+      "1-4": -3.08,
+      "5-8": -5.03,
+      "9-12": -4.8,
+      "13-+": -4.43
+     },
+     "bias_by_game_variant": {
+      "1-4": -3.08,
+      "5-8": -5.03,
+      "9-12": -4.8,
+      "13-+": -4.43
+     }
+    }
+   },
+   "RB": {
+    "player_seasons": 464,
+    "over": {
+     "n": 46,
+     "late_resid_control": 5.334,
+     "late_resid_variant": 4.966,
+     "late_abs_control": 5.375,
+     "late_abs_variant": 5.055,
+     "late_gain": 0.32,
+     "late_z": 7.21,
+     "bias_by_game_control": {
+      "1-4": 5.22,
+      "5-8": 5.21,
+      "9-12": 5.79,
+      "13-+": 3.8
+     },
+     "bias_by_game_variant": {
+      "1-4": 5.04,
+      "5-8": 4.84,
+      "9-12": 5.39,
+      "13-+": 3.41
+     }
+    },
+    "under": {
+     "n": 46,
+     "late_resid_control": -1.92,
+     "late_resid_variant": -1.785,
+     "late_abs_control": 2.017,
+     "late_abs_variant": 1.905,
+     "late_gain": 0.112,
+     "late_z": 5.64,
+     "bias_by_game_control": {
+      "1-4": -1.93,
+      "5-8": -1.72,
+      "9-12": -1.69,
+      "13-+": -2.59
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.85,
+      "5-8": -1.61,
+      "9-12": -1.56,
+      "13-+": -2.41
+     }
+    }
+   },
+   "WR": {
+    "player_seasons": 769,
+    "over": {
+     "n": 77,
+     "late_resid_control": 6.136,
+     "late_resid_variant": 5.86,
+     "late_abs_control": 6.197,
+     "late_abs_variant": 5.935,
+     "late_gain": 0.261,
+     "late_z": 9.47,
+     "bias_by_game_control": {
+      "1-4": 5.48,
+      "5-8": 5.24,
+      "9-12": 5.43,
+      "13-+": 6.67
+     },
+     "bias_by_game_variant": {
+      "1-4": 5.29,
+      "5-8": 4.97,
+      "9-12": 5.19,
+      "13-+": 6.43
+     }
+    },
+    "under": {
+     "n": 77,
+     "late_resid_control": -1.985,
+     "late_resid_variant": -1.884,
+     "late_abs_control": 2.114,
+     "late_abs_variant": 2.045,
+     "late_gain": 0.069,
+     "late_z": 5.48,
+     "bias_by_game_control": {
+      "1-4": -1.76,
+      "5-8": -2.08,
+      "9-12": -2.15,
+      "13-+": -2.0
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.73,
+      "5-8": -1.99,
+      "9-12": -2.04,
+      "13-+": -1.9
+     }
+    }
+   },
+   "TE": {
+    "player_seasons": 348,
+    "over": {
+     "n": 35,
+     "late_resid_control": 4.03,
+     "late_resid_variant": 3.911,
+     "late_abs_control": 4.116,
+     "late_abs_variant": 4.009,
+     "late_gain": 0.107,
+     "late_z": 5.7,
+     "bias_by_game_control": {
+      "1-4": 3.92,
+      "5-8": 4.35,
+      "9-12": 4.1,
+      "13-+": 3.58
+     },
+     "bias_by_game_variant": {
+      "1-4": 3.89,
+      "5-8": 4.26,
+      "9-12": 3.99,
+      "13-+": 3.46
+     }
+    },
+    "under": {
+     "n": 35,
+     "late_resid_control": -2.091,
+     "late_resid_variant": -2.067,
+     "late_abs_control": 2.143,
+     "late_abs_variant": 2.12,
+     "late_gain": 0.023,
+     "late_z": 3.1,
+     "bias_by_game_control": {
+      "1-4": -0.57,
+      "5-8": -2.08,
+      "9-12": -2.08,
+      "13-+": -0.96
+     },
+     "bias_by_game_variant": {
+      "1-4": -0.56,
+      "5-8": -2.07,
+      "9-12": -2.04,
+      "13-+": -0.91
+     }
+    }
+   },
+   "K": {
+    "player_seasons": 177,
+    "over": {
+     "n": 18,
+     "late_resid_control": 2.415,
+     "late_resid_variant": 2.415,
+     "late_abs_control": 2.769,
+     "late_abs_variant": 2.769,
+     "late_gain": 0.0,
+     "late_z": null,
+     "bias_by_game_control": {
+      "1-4": 1.95,
+      "5-8": 1.9,
+      "9-12": 3.09,
+      "13-+": 1.79
+     },
+     "bias_by_game_variant": {
+      "1-4": 1.95,
+      "5-8": 1.9,
+      "9-12": 3.09,
+      "13-+": 1.79
+     }
+    },
+    "under": {
+     "n": 18,
+     "late_resid_control": -2.653,
+     "late_resid_variant": -2.653,
+     "late_abs_control": 2.653,
+     "late_abs_variant": 2.653,
+     "late_gain": 0.0,
+     "late_z": null,
+     "bias_by_game_control": {
+      "1-4": -1.58,
+      "5-8": -2.2,
+      "9-12": -2.59,
+      "13-+": -2.05
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.58,
+      "5-8": -2.2,
+      "9-12": -2.59,
+      "13-+": -2.05
+     }
+    }
+   },
+   "DEF": {
+    "player_seasons": 192,
+    "over": {
+     "n": 19,
+     "late_resid_control": 4.544,
+     "late_resid_variant": 4.532,
+     "late_abs_control": 4.544,
+     "late_abs_variant": 4.532,
+     "late_gain": 0.012,
+     "late_z": 1.22,
+     "bias_by_game_control": {
+      "1-4": 3.21,
+      "5-8": 4.91,
+      "9-12": 3.93,
+      "13-+": 3.72
+     },
+     "bias_by_game_variant": {
+      "1-4": 3.18,
+      "5-8": 4.89,
+      "9-12": 3.93,
+      "13-+": 3.7
+     }
+    },
+    "under": {
+     "n": 19,
+     "late_resid_control": -2.338,
+     "late_resid_variant": -2.326,
+     "late_abs_control": 2.413,
+     "late_abs_variant": 2.4,
+     "late_gain": 0.012,
+     "late_z": 2.01,
+     "bias_by_game_control": {
+      "1-4": -2.46,
+      "5-8": -0.8,
+      "9-12": -1.76,
+      "13-+": -3.63
+     },
+     "bias_by_game_variant": {
+      "1-4": -2.45,
+      "5-8": -0.78,
+      "9-12": -1.75,
+      "13-+": -3.61
+     }
+    }
+   }
+  },
+  "S1": {
+   "QB": {
+    "player_seasons": 187,
+    "over": {
+     "n": 19,
+     "late_resid_control": 5.85,
+     "late_resid_variant": 6.314,
+     "late_abs_control": 5.875,
+     "late_abs_variant": 6.337,
+     "late_gain": -0.462,
+     "late_z": -2.71,
+     "bias_by_game_control": {
+      "1-4": 5.7,
+      "5-8": 7.37,
+      "9-12": 4.19,
+      "13-+": 6.19
+     },
+     "bias_by_game_variant": {
+      "1-4": 6.06,
+      "5-8": 7.93,
+      "9-12": 4.89,
+      "13-+": 6.51
+     }
+    },
+    "under": {
+     "n": 19,
+     "late_resid_control": -4.259,
+     "late_resid_variant": -4.703,
+     "late_abs_control": 4.868,
+     "late_abs_variant": 5.135,
+     "late_gain": -0.267,
+     "late_z": -1.64,
+     "bias_by_game_control": {
+      "1-4": -3.66,
+      "5-8": -4.81,
+      "9-12": -4.16,
+      "13-+": -4.83
+     },
+     "bias_by_game_variant": {
+      "1-4": -3.87,
+      "5-8": -5.21,
+      "9-12": -4.66,
+      "13-+": -5.82
+     }
+    }
+   },
+   "RB": {
+    "player_seasons": 464,
+    "over": {
+     "n": 46,
+     "late_resid_control": 5.27,
+     "late_resid_variant": 5.058,
+     "late_abs_control": 5.301,
+     "late_abs_variant": 5.096,
+     "late_gain": 0.205,
+     "late_z": 4.89,
+     "bias_by_game_control": {
+      "1-4": 5.42,
+      "5-8": 5.2,
+      "9-12": 5.49,
+      "13-+": 3.8
+     },
+     "bias_by_game_variant": {
+      "1-4": 5.33,
+      "5-8": 4.94,
+      "9-12": 5.2,
+      "13-+": 3.59
+     }
+    },
+    "under": {
+     "n": 46,
+     "late_resid_control": -2.021,
+     "late_resid_variant": -1.898,
+     "late_abs_control": 2.117,
+     "late_abs_variant": 2.041,
+     "late_gain": 0.076,
+     "late_z": 2.21,
+     "bias_by_game_control": {
+      "1-4": -1.64,
+      "5-8": -1.83,
+      "9-12": -1.83,
+      "13-+": -2.98
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.51,
+      "5-8": -1.67,
+      "9-12": -1.78,
+      "13-+": -2.94
+     }
+    }
+   },
+   "WR": {
+    "player_seasons": 769,
+    "over": {
+     "n": 77,
+     "late_resid_control": 6.022,
+     "late_resid_variant": 5.887,
+     "late_abs_control": 6.083,
+     "late_abs_variant": 5.948,
+     "late_gain": 0.135,
+     "late_z": 5.69,
+     "bias_by_game_control": {
+      "1-4": 5.6,
+      "5-8": 5.29,
+      "9-12": 5.24,
+      "13-+": 6.72
+     },
+     "bias_by_game_variant": {
+      "1-4": 5.5,
+      "5-8": 5.12,
+      "9-12": 5.14,
+      "13-+": 6.55
+     }
+    },
+    "under": {
+     "n": 77,
+     "late_resid_control": -1.984,
+     "late_resid_variant": -1.89,
+     "late_abs_control": 2.112,
+     "late_abs_variant": 2.029,
+     "late_gain": 0.083,
+     "late_z": 5.19,
+     "bias_by_game_control": {
+      "1-4": -1.76,
+      "5-8": -2.08,
+      "9-12": -2.11,
+      "13-+": -2.01
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.69,
+      "5-8": -1.97,
+      "9-12": -2.03,
+      "13-+": -1.94
+     }
+    }
+   },
+   "TE": {
+    "player_seasons": 348,
+    "over": {
+     "n": 35,
+     "late_resid_control": 3.929,
+     "late_resid_variant": 3.94,
+     "late_abs_control": 4.015,
+     "late_abs_variant": 4.019,
+     "late_gain": -0.004,
+     "late_z": -0.16,
+     "bias_by_game_control": {
+      "1-4": 4.15,
+      "5-8": 4.22,
+      "9-12": 4.12,
+      "13-+": 3.27
+     },
+     "bias_by_game_variant": {
+      "1-4": 4.25,
+      "5-8": 4.22,
+      "9-12": 4.1,
+      "13-+": 3.25
+     }
+    },
+    "under": {
+     "n": 35,
+     "late_resid_control": -2.091,
+     "late_resid_variant": -2.087,
+     "late_abs_control": 2.143,
+     "late_abs_variant": 2.147,
+     "late_gain": -0.004,
+     "late_z": -0.18,
+     "bias_by_game_control": {
+      "1-4": -0.57,
+      "5-8": -2.08,
+      "9-12": -2.08,
+      "13-+": -0.96
+     },
+     "bias_by_game_variant": {
+      "1-4": -0.63,
+      "5-8": -2.07,
+      "9-12": -2.06,
+      "13-+": -0.97
+     }
+    }
+   },
+   "K": {
+    "player_seasons": 177,
+    "over": {
+     "n": 18,
+     "late_resid_control": 2.404,
+     "late_resid_variant": 2.553,
+     "late_abs_control": 2.759,
+     "late_abs_variant": 2.89,
+     "late_gain": -0.131,
+     "late_z": -4.16,
+     "bias_by_game_control": {
+      "1-4": 1.92,
+      "5-8": 2.01,
+      "9-12": 3.2,
+      "13-+": 1.55
+     },
+     "bias_by_game_variant": {
+      "1-4": 1.91,
+      "5-8": 2.11,
+      "9-12": 3.35,
+      "13-+": 1.72
+     }
+    },
+    "under": {
+     "n": 18,
+     "late_resid_control": -2.653,
+     "late_resid_variant": -2.797,
+     "late_abs_control": 2.653,
+     "late_abs_variant": 2.797,
+     "late_gain": -0.144,
+     "late_z": -4.84,
+     "bias_by_game_control": {
+      "1-4": -1.58,
+      "5-8": -2.2,
+      "9-12": -2.59,
+      "13-+": -2.05
+     },
+     "bias_by_game_variant": {
+      "1-4": -1.65,
+      "5-8": -2.36,
+      "9-12": -2.76,
+      "13-+": -2.17
+     }
+    }
+   },
+   "DEF": {
+    "player_seasons": 192,
+    "over": {
+     "n": 19,
+     "late_resid_control": 4.544,
+     "late_resid_variant": 4.577,
+     "late_abs_control": 4.544,
+     "late_abs_variant": 4.577,
+     "late_gain": -0.033,
+     "late_z": -0.82,
+     "bias_by_game_control": {
+      "1-4": 3.21,
+      "5-8": 4.91,
+      "9-12": 3.93,
+      "13-+": 3.72
+     },
+     "bias_by_game_variant": {
+      "1-4": 3.27,
+      "5-8": 4.91,
+      "9-12": 4.03,
+      "13-+": 3.66
+     }
+    },
+    "under": {
+     "n": 19,
+     "late_resid_control": -2.175,
+     "late_resid_variant": -2.247,
+     "late_abs_control": 2.209,
+     "late_abs_variant": 2.263,
+     "late_gain": -0.054,
+     "late_z": -1.19,
+     "bias_by_game_control": {
+      "1-4": -2.48,
+      "5-8": -1.05,
+      "9-12": -1.67,
+      "13-+": -3.43
+     },
+     "bias_by_game_variant": {
+      "1-4": -2.44,
+      "5-8": -1.07,
+      "9-12": -1.77,
+      "13-+": -3.47
+     }
+    }
+   }
+  }
+ }
+}
