@@ -43,13 +43,12 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
     if not row.get("played"):
         pp = row.get("p_play", 1.0)
         out.update(reason="inactive",
-                   text=f"Didn't play. Before kickoff he was {('listed ' + row['status'].lower()) if row.get('status') else 'not on the injury report'}"
-                        f"{practice_words(row.get('practice'))}; "
-                        f"we gave him {round(pp * 100)}% to play.",
+                   text=f"Didn't play: {('listed ' + row['status'].lower()) if row.get('status') else 'not on the injury report'}"
+                        f"{practice_words(row.get('practice'))}; {round(pp * 100)}% to play.",
                    watch="Check his practice reports midweek before trusting him again.")
         return out
     if abs(err) < 3:
-        out["text"] = f"Within 3 points of the {proj:.1f} projected."
+        out["text"] = ""      # the row shows the projection and the miss (one fact once)
         return out
     if pos in SKILL and box:
         tds = num(box.get("receiving_tds")) + num(box.get("rushing_tds"))
@@ -59,23 +58,22 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
         team_att = num(team_box.get("attempts")) if team_box else None
         if tds and abs(err) <= tds * 6 + 2 and (err > 0):
             out.update(reason="touchdowns",
-                       text=f"{int(tds)} TD{'s' if tds > 1 else ''} supplied {int(tds) * 6} of his {actual:.1f}. "
-                            + (f"Volume was {int(tgts)} targets vs {exp_t:.1f} expected." if exp_t is not None else ""),
+                       text=f"{int(tds)} TD{'s' if tds > 1 else ''}: {int(tds) * 6} of his {actual:.1f}"
+                            + (f" · {int(tgts)} targets ({exp_t:.1f} expected)" if exp_t is not None else ""),
                        watch="Don't chase it: touchdowns rarely repeat week to week unless his red-zone role grew.")
             return out
         if win_share is not None and pos in ("WR", "TE") and abs(share - win_share) >= 0.08:
             up = share > win_share
             out.update(reason="role change",
-                       text=f"Target share {share:.0%} vs {win_share:.0%} over his last four healthy games "
-                            f"({int(tgts)} targets).",
+                       text=f"Target share {share:.0%} vs {win_share:.0%} last 4 healthy ({int(tgts)} targets)",
                        watch=("His role grew: if it holds another week, he moves up." if up else
                               "His role shrank: check the depth chart and who returned from injury."))
             return out
         if team_att is not None and team_att_proj and abs(team_att - team_att_proj) >= 8:
             more = team_att > team_att_proj
             out.update(reason="game script",
-                       text=f"His team threw {int(team_att)} passes vs {team_att_proj:.0f} projected "
-                            f"({'chasing the game' if more else 'leaning on the run'}).",
+                       text=f"Team threw {int(team_att)} passes vs {team_att_proj:.0f} projected "
+                            f"({'chasing the game' if more else 'leaning on the run'})",
                        watch="One game's script; the role is what to judge him on.")
             return out
         carries = num(box.get("carries"))
@@ -85,9 +83,9 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
             rate = f"{yds / touches:.1f} yards per touch" if touches else "no touches"
         else:
             rate = f"{num(box.get('receiving_yards')) / tgts:.1f} yards per target" if tgts else "no targets"
+        # The review table has his targets and carries against expected: the words say what decided it.
         out.update(reason="efficiency",
-                   text=f"Volume roughly as expected ({int(tgts)} targets, {int(carries)} carries) "
-                        f"but {'big plays' if err > 0 else 'little came of it'} ({rate}).",
+                   text=f"Volume as expected; {'big plays' if err > 0 else 'little came of it'} ({rate})",
                    watch="Efficiency swings week to week; keep ranking him on volume.")
         return out
     if pos == "QB" and box:
@@ -101,15 +99,14 @@ def lesson(row: dict, proj: float, actual: float, box: dict | None, team_box: di
             bits.append(f"{round(num(box.get('rushing_yards')))} rushing yards"
                         + (f" and {int(num(box.get('rushing_tds')))} rushing TD" if num(box.get("rushing_tds")) else ""))
         reason = "touchdowns" if ptd >= 3 and err > 0 or ptd == 0 and err < 0 else "efficiency"
-        out.update(reason=reason, text=f"{', '.join(bits)}: {'above' if err > 0 else 'below'} projection by {abs(err):.1f}.",
+        out.update(reason=reason, text=", ".join(bits),       # the row shows the miss
                    watch="QB weeks swing on touchdowns; judge him on volume, rushing and the matchup.")
         return out
     if pos in ("K", "DEF"):
-        out.update(reason="variance", text=f"{'Above' if err > 0 else 'Below'} projection by {abs(err):.1f}: "
-                                            f"{'kickers' if pos == 'K' else 'defenses'} swing on a few plays.",
+        out.update(reason="variance", text=f"{'Kickers' if pos == 'K' else 'Defenses'} swing on a few plays",
                    watch="Judge on matchup and implied points, not last week.")
         return out
-    out.update(reason="variance", text=f"{'Beat' if err > 0 else 'Missed'} projection by {abs(err):.1f}.")
+    out.update(reason="variance", text="")
     return out
 
 
@@ -584,17 +581,17 @@ def build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: dic
         scen = []
         for s in swaps(slots, [mine["starters"][i] if i < len(mine["starters"] or []) else None for i in range(len(slots))],
                        bench, pts, pos, names)[:4]:
-            scen.append(f"Starting {s['start']} instead of {s['instead_of']} ({s['slot']}) would have added {s['gain']} points.")
+            scen.append(f"{s['start']} instead of {s['instead_of']} ({s['slot']}): +{s['gain']}")
         if opp_pts is not None:
             if lineup["result"] == "lost" and best_pts > opp_pts:
-                scen.append(f"The best lineup from your roster ({best_pts}) would have beaten {lineup['opponent']} ({opp_pts}).")
+                scen.append(f"Your best lineup ({best_pts}) would have won.")
             if lineup["result"] == "lost" and board_pts > opp_pts:
                 scen.append(f"The board's lineup ({board_pts}) would have won the matchup.")
             if lineup["result"] == "won" and board_pts < opp_pts:
                 scen.append(f"The board's lineup ({board_pts}) would have lost; your call won it.")
         for p in players:
             if p["started"] and p["lesson"]["reason"] == "inactive":
-                scen.append(f"{p['name']} was inactive in your lineup: a later-kickoff backup in that slot would have saved the week.")
+                scen.append(f"{p['name']} was inactive in your lineup: a later backup would have saved the week.")
         return lineup, players, scen
 
     lineup, players, scen = roster_part(roster_id)

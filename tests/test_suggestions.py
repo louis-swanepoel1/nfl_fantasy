@@ -79,7 +79,7 @@ def board() -> dict:
                                   "players": [{"id": "k", "name": "Jake Bates", "keeper_value": -3.1}]}]},
         "wrap": {"week": 11, "lineup": {"started_points": 91.46, "best_points": 116.74, "left_on_bench": 25.3,
                                         "opponent_points": 124.4, "opponent": "Tee'z Nuts", "result": "lost"},
-                 "scenarios": ["Starting Ladd McConkey instead of Ryan Flournoy (WR) would have added 18.6 points."],
+                 "scenarios": ["Ladd McConkey instead of Ryan Flournoy (WR): +18.6"],
                  "players": [{"name": "Ryan Flournoy", "started": True,
                               "lesson": {"miss": -9.4, "reason": "role change", "text": "Target share 3% vs 12%.",
                                          "watch": "His role shrank: check the depth chart."}},
@@ -738,7 +738,7 @@ class Cap(unittest.TestCase):
             watch="Efficiency swings week to week; keep ranking him on volume.")
         out = SG.suggestions(b)
         bench = next(x for x in out["wrap"] if x["kind"] == "wrap_bench")["why"]
-        self.assertIn("would have added 18.6 points", bench)      # the swap stays; the best lineup's total went
+        self.assertIn("Ladd McConkey instead of Ryan Flournoy (WR): +18.6", bench)      # the swap stays; the best lineup's total went
         self.assertTrue(bench.startswith("Lost 91.5–124.4"), bench)
         lesson = next(x for x in out["wrap"] if x["kind"] == "wrap_lesson")["why"]
         self.assertTrue(lesson.endswith("; keep ranking him on volume."), lesson)   # the call stays

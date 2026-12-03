@@ -1784,12 +1784,12 @@ function renderWrap(w, b) {
       <span class="who"><span class="nm"><span class="n">${esc(p.name)}</span>${posTag(p.pos)}${p.started ? '<span class="badge start">STARTED</span>' : ""}</span>
         <span class="meta">${esc(ls.reason || "")}${p.projected != null ? ` · projected ${n1(p.projected)}` : ""}</span></span>
       <span class="pts"><span class="v"><b>${n1(p.actual)}</b>${miss != null ? `<small><span class="delta ${big ? (miss > 0 ? "up" : "down") : ""}">${miss > 0 ? "+" : miss < 0 ? "−" : ""}${Math.abs(miss).toFixed(1)}</span></small>` : ""}</span><span class="chev"></span></span></summary>
-      <div class="rowbody">${reviewTable(p.review)}<div class="flag ${lvl}">${esc(ls.text)}</div>${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
+      <div class="rowbody">${reviewTable(p.review)}${ls.text ? `<div class="flag ${lvl}">${esc(ls.text)}</div>` : ""}${ls.watch ? `<div class="meta" style="margin-top:4px"><b>Next:</b> ${esc(ls.watch)}</div>` : ""}</div></details>`;
   }).join("");
   note("Wrap", "Projections in the wrap are what the board would have shown before kickoff (matrix fitted only on earlier weeks); actuals are the league's scoring on Sleeper's stat lines. Player review: expected volume is the board's (expected targets and carries, last-4 snap share); expected rates are his own over this season's earlier games (catch rate, yards per touch, touchdowns a game). ▲/▼ mark a clear gap.");
   const review = `<section class="card" id="review"><div class="ch"><h2>Week ${esc(w.week)} player review</h2><span class="meta">projected vs scored</span></div><div class="list">${rows}</div></section>`;
   const reasons = Object.entries(w.error_by_reason_pct || {}).map(([r, pc]) => `<div class="barrow"><span>${esc(r)}</span><div class="bar"><i style="width:${Math.min(100, pc)}%"></i></div><span class="num">${pc}%</span></div>`).join("");
-  const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span><div class="meta">${esc(m.lesson?.text)}</div></div>`).join("");
+  const misses = (w.biggest_misses || []).map(m => `<div class="item"><b>${esc(m.name)}</b> <span class="meta">${esc(m.pos)} ${esc(m.team)} · ${n1(m.actual)} vs ${n1(m.projected)} projected</span>${m.lesson?.text ? `<div class="meta">${esc(m.lesson.text)}</div>` : ""}</div>`).join("");
   const exps = w.experiments || [];
   const recs = exps.filter(e => e.recommend);
   const others = exps.filter(e => !e.recommend).slice(0, 5);
