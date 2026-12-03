@@ -1091,6 +1091,43 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words or r"carries the in-doubt mark with no starter in doubt")
 
+    # The same rule on the other rows that carry the asterisk: Future lineups and a waiver row's This week tile.
+    OTHER_ROW_BREAKS = {
+        "a later week's priced number under the asterisk": (("n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj)", "n1(l.proj)"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),
+        "a later week's total without its mark": (('${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}', ""), r"total \".*\" lacks the mark that it counts a starter in doubt"),
+        "value x chance on the waiver tile": (("n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week)", "n1(x.this_week)"), r"This week tile shows \"6\.1\* in doubt\", not \"8\.4\* in doubt\""),
+    }
+
+    def other_rows_board(self):
+        """A later week's starter in doubt (priced 5.5, 12.0 if he plays) and a Questionable waiver target
+        (6.1 this week, 8.4 if he plays)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        w = next(x for x in b["future"]["weeks"] if x.get("lineup"))
+        l = next(x for x in w["lineup"] if x.get("id") and not x.get("out"))
+        w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
+        l.update(proj=5.5, healthy=12.0, doubt=f"Out: 46% back by Week {w['week']}")
+        t = b["waivers"]["targets"][0]
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        return b, w, l, t
+
+    def test_future_and_waiver_rows_show_the_healthy_number_in_doubt(self):
+        b, w, l, t = self.other_rows_board()
+        self.render(b, "healthy number (other rows)", {"noLeague": True,
+            "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["8.4*"]},
+            "notext": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1"]}})
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.OTHER_ROW_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b, f"healthy number ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
+        # An older board (no healthy on the row, no this_week_healthy): the priced numbers, still marked.
+        del l["healthy"], t["this_week_healthy"]
+        self.render(b, "healthy number (other rows, old board)", {"noLeague": True,
+            "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1*"]}})
+
     def test_hurt_in_his_last_game_is_listed_not_out(self):
         """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
         above 0): the lineup starts him as a player in doubt, so his row can't carry a red "Out" beside

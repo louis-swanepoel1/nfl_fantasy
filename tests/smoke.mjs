@@ -386,6 +386,22 @@ try {
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
       if (view === "waivers") {
+        // A waiver row's This week tile: a player in doubt (Questionable or Doubtful) shows his number if he
+        // plays with the asterisk (this_week_healthy; an older board: this_week), anyone else this_week.
+        {
+          const tiles = await page.$$eval("#adds details.row", els => els.map(e => {
+            const t = [...e.querySelectorAll(".rowbody .tile")].find(x => /This week$/.test(x.textContent.trim()));
+            return { pid: e.dataset.pid, name: e.querySelector(".n").textContent, v: t ? t.querySelector("b").textContent.replace(/\s+/g, " ").trim() : null };
+          }));
+          const TG = Object.fromEntries((((board.waivers || {}).targets) || []).map(t => [String(t.player_id), t]));
+          for (const r of tiles) {
+            const t = TG[r.pid];
+            if (!t || r.v === null || typeof t.this_week !== "number") continue;
+            const d = /^(Questionable|Doubtful)$/.test(t.injury || "");
+            const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
+            if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
+          }
+        }
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
         else {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
@@ -595,6 +611,19 @@ try {
           const all = [...(w.lineup || []), ...(w.bench || [])];
           if (got.length !== all.length) fail.push(`${scheme}/coming: Week ${w.week} shows ${got.length} rows, not ${all.length}`);
           else all.forEach((l, i) => checkTag(`${scheme}/coming Future lineups Week ${w.week}`, l.name || l.slot || "a row", l.sched, got[i]));
+          // A row in doubt shows his number if he plays with the asterisk (l.healthy; an older board: his priced
+          // number); the week's total stays on priced numbers and carries the one mark when a starter is in doubt.
+          const nums = await page.$$eval("#fw-body .fw-row .fw-n > b.num", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+          const n1f = v => (+v).toFixed(1), isN = v => typeof v === "number" && isFinite(v);
+          if (nums.length === all.length) all.forEach((l, i) => {
+            const want = l.out ? "–" : l.doubt ? `${n1f(isN(l.healthy) ? l.healthy : l.proj)}* in doubt` : n1f(l.proj);
+            if (nums[i] !== want) fail.push(`${scheme}/coming: Future lineups Week ${w.week}: ${l.name || l.slot}'s row shows "${nums[i]}", not "${want}"`);
+          });
+          const fwHead = await page.$eval("#fw-body", e => ([...e.querySelectorAll(".ch .meta")].map(m => m.textContent.replace(/\s+/g, " ").trim()).find(t => /projected/.test(t)) || ""));
+          const fwDoubt = (w.lineup || []).some(l => l.doubt && !l.out);
+          if (fwHead && !fwHead.includes(`${n1f(w.total)} projected`)) fail.push(`${scheme}/coming: Week ${w.week}'s total reads "${fwHead}", not ${n1f(w.total)} projected`);
+          if (fwHead && fwDoubt !== /projected\* counts each player in doubt at his chance to play$/.test(fwHead))
+            fail.push(`${scheme}/coming: Week ${w.week}'s total "${fwHead}" ${fwDoubt ? "lacks the mark that it counts a starter in doubt at his chance" : "carries the in-doubt mark with no starter in doubt"}`);
         }
         await page.click(`#future [data-fw="${fw[0].week}"]`);
       }
