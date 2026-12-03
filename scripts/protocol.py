@@ -40,8 +40,21 @@ CURRENT = 2026
 WARMUP = 2020
 ADOPT_SEASONS = tuple(range(FIRST_SCORED, CURRENT + 1))   # 2021-2026
 
-SE_BAR = 2.0         # pooled gain must exceed this many standard errors
-MIN_PCT = 0.005      # ... and 0.5% of the error
+SE_BAR = 2.0         # pooled gain must exceed this many standard errors (strict and small-win paths)
+MIN_PCT = 0.005      # the strict "2-SE" label also needs 0.5% of the error; the small-win path has no floor
+SOUND_Z = -1.0       # sound path: pooled, latest-season and targeted-rows z at least this
+WATCH_Z = 1.5        # watch list: pooled z from here to SE_BAR with the seasons conditions met; never adopted
+HOLD_Z = 1.0         # keep or remove: an adopted change stays while its pooled z is at least this
+PATH_STRICT, PATH_SMALL, PATH_SOUND = "2-SE", "small win", "sound"
+# Honest booking: expected realised gain = measured pooled gain x the share that showed up in
+# later seasons (reports/research_small_wins.md, "The replay": per season held / measured when passed).
+REALISED = {
+    PATH_STRICT: 0.69,   # bar A: +0.742% a season held against +1.07% measured
+    PATH_SMALL: 0.15,    # "only B adds": +0.051% against +0.33% (CLAUDE.md's "about a fifth")
+    PATH_SOUND: 0.16,    # bar S, the sound path's numbers alone: +0.011% against +0.07%; the judgement
+                         # that a change models something real could not be replayed
+}                        # a verdict that adopts nothing is booked at the small-win share
+PROMOTION_CHARS = 140    # a promotion line, expected realised gain included, fits in this
 TIE_SE = 1.0         # within this many SE of zero counts as a tie
 MIN_SEASONS = 4      # wins or ties in at least 4 of the 6 seasons
 POOLING = "equal"    # "equal" (each season the same weight) or "policy" (each past season 0.7 of the next)
@@ -123,30 +136,136 @@ def wins_or_ties(d: dict | None) -> bool:
     return z is not None and z >= -TIE_SE
 
 
-def adopt(per_season: dict, current: int = CURRENT, seasons=ADOPT_SEASONS, pooling: str | None = None) -> dict:
-    """The adoption rule for any change (B replaces A). `per_season` maps each
-    season to a paired comparison of A and B on identical rows (gain + = B better).
-    Returns {"adopt": bool, "reasons": [...], "pooled": {...}, "wins_or_ties": k, ...}."""
+def _conditions(per_season: dict, current: int, seasons, pooling: str | None) -> dict:
+    """The measured conditions every path reads: pooled gain, seasons won or tied, the latest season."""
     have = {s: per_season.get(s) for s in seasons if per_season.get(s) and per_season[s].get("n")}
-    weights = season_weights(have, current + 1, pooling)
-    p = pooled(have, weights)
-    reasons = []
+    p = pooled(have, season_weights(have, current + 1, pooling))
+    z_fail = size_fail = None
     if p["z"] is None or p["z"] <= SE_BAR:
-        reasons.append(f"pooled gain not above {SE_BAR:g} SE (z {p['z']})")
+        z_fail = f"pooled gain not above {SE_BAR:g} SE (z {p['z']})"
     if p["pct"] is None or p["pct"] < MIN_PCT:
-        reasons.append(f"pooled gain under {100 * MIN_PCT:g}% of the error ({None if p['pct'] is None else round(100 * p['pct'], 2)}%)")
+        size_fail = (f"pooled gain under {100 * MIN_PCT:g}% of the error "
+                     f"({None if p['pct'] is None else round(100 * p['pct'], 2)}%)")
     k = sum(1 for s in have if wins_or_ties(have[s]))
     need = MIN_SEASONS if len(seasons) >= MIN_SEASONS else len(seasons)
+    season_fails = []
     if k < need:
-        reasons.append(f"wins or ties in {k} of {len(seasons)} seasons (needs {need})")
+        season_fails.append(f"wins or ties in {k} of {len(seasons)} seasons (needs {need})")
     cur = per_season.get(current)
     if not cur or not cur.get("n"):
-        reasons.append(f"no {current} rows")
+        season_fails.append(f"no {current} rows")
     elif cur["gain"] < 0:
-        reasons.append(f"worse on {current} ({cur['gain']:+.4f})")
-    return {"adopt": not reasons, "reasons": reasons, "pooled": p, "wins_or_ties": k,
-            "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": _z(d), "pct": d.get("pct"), "n": d["n"]}
-                        for s, d in sorted(have.items())}}
+        season_fails.append(f"worse on {current} ({cur['gain']:+.4f})")
+    return {"have": have, "pooled": p, "k": k, "z_fail": z_fail, "size_fail": size_fail, "season_fails": season_fails}
+
+
+def verdict(per_season: dict, subset: dict | None = None, sound: str | None = None, current: int = CURRENT,
+            seasons=ADOPT_SEASONS, pooling: str | None = None) -> dict:
+    """THE adoption rule (CLAUDE.md "How a change is adopted"): the one implementation. adopt(),
+    own_model.adopt_verdict and the challengers loop all call it.
+    per_season: {season: paired comparison of A and the change B on identical rows, gain + = B better}.
+    subset: the same comparison pooled over the rows the change targets ({gain, se, z, n}).
+    sound: the stated reason the change models something real (None or blank: the sound path is closed).
+    Paths, first that passes:
+      "2-SE"       pooled gain over SE_BAR SE and MIN_PCT of the error, wins or ties in MIN_SEASONS
+                   seasons, the latest season not worse;
+      "small win"  the same with no size floor;
+      "sound"      a stated reason, and pooled, latest-season and targeted-rows z all >= SOUND_Z.
+    Returns {"adopt", "path", "two_se" (why the strict path failed), "small_win" (why the small-win
+    path failed), "reasons" (why the sound path failed), "watch", "expected_realised",
+    "realised_factor", "pooled", "wins_or_ties", "seasons", "subset", "sound"}."""
+    c = _conditions(per_season, current, seasons, pooling)
+    p = c["pooled"]
+    small = [r for r in [c["z_fail"]] if r] + c["season_fails"]
+    two = [r for r in (c["z_fail"], c["size_fail"]) if r] + c["season_fails"]
+    out = {"adopt": False, "path": None, "two_se": two, "small_win": small, "reasons": [],
+           "pooled": p, "wins_or_ties": c["k"], "subset": subset, "sound": sound,
+           "seasons": {s: {"gain": d["gain"], "se": d.get("se"), "z": _z(d), "pct": d.get("pct"), "n": d["n"]}
+                       for s, d in sorted(c["have"].items())}}
+    if not two:
+        out.update(adopt=True, path=PATH_STRICT)
+    elif not small:
+        out.update(adopt=True, path=PATH_SMALL)
+    else:
+        reasons = []
+        if not isinstance(sound, str) or not sound.strip():     # an empty or blank reason is no reason
+            sound = out["sound"] = None
+            reasons.append("no sound-path reason given")
+        pz = p.get("z")
+        if pz is None or pz < SOUND_Z:
+            reasons.append(f"pooled worse beyond noise (z {pz})")
+        cz = _z(per_season.get(current))
+        if cz is None or cz < SOUND_Z:
+            reasons.append(f"{current} worse beyond noise (z {cz})")
+        if subset is not None and subset.get("n"):
+            sz = subset.get("z")
+            if sz is None or sz < SOUND_Z:
+                reasons.append(f"worse on the rows it targets (z {sz}, n {subset['n']})")
+        elif subset is not None and sound:
+            reasons.append("no rows in the subset it targets")
+        out["reasons"] = reasons
+        if not reasons:
+            out.update(adopt=True, path=PATH_SOUND)
+    # Watch list: the seasons conditions hold and the pooled gain is WATCH_Z to SE_BAR SE. Never an adoption.
+    out["watch"] = bool(not out["adopt"] and not c["season_fails"] and p["z"] is not None
+                        and WATCH_Z <= p["z"] <= SE_BAR)
+    f = REALISED.get(out["path"], REALISED[PATH_SMALL])
+    out["realised_factor"] = f
+    out["expected_realised"] = None if p["pct"] is None else round(p["pct"] * f, 5)
+    return out
+
+
+def adopt(per_season: dict, current: int = CURRENT, seasons=ADOPT_SEASONS, pooling: str | None = None) -> dict:
+    """The strict 2-SE path alone, for reporting: {"adopt": the strict path passed, "reasons": why
+    not, ...}, read from verdict(). "path" says what the whole rule gives without a stated reason
+    ("2-SE", "small win" or None); "small_win", "watch" and "expected_realised" as in verdict()."""
+    v = verdict(per_season, None, None, current, seasons, pooling)
+    return {"adopt": v["path"] == PATH_STRICT, "reasons": v["two_se"], "pooled": v["pooled"],
+            "wins_or_ties": v["wins_or_ties"], "seasons": v["seasons"], "path": v["path"],
+            "small_win": v["path"] == PATH_SMALL, "watch": v["watch"],
+            "expected_realised": v["expected_realised"], "realised_factor": v["realised_factor"]}
+
+
+def reverse(per_season: dict) -> dict:
+    """The same comparisons read the other way (B against A): a "remove it" test becomes the
+    evidence for the change it would remove."""
+    out = {}
+    for s, d in (per_season or {}).items():
+        if not d:
+            continue
+        r = dict(d, gain=-d["gain"], mae_a=d.get("mae_b"), mae_b=d.get("mae_a"))
+        if d.get("z") is not None:
+            r["z"] = -d["z"]
+        if d.get("mae_b"):
+            r["pct"] = -d["gain"] / d["mae_b"]
+        elif d.get("pct") is not None:
+            r["pct"] = -d["pct"]
+        out[s] = r
+    return out
+
+
+def still_holds(seasons_with_new_data: dict, seasons=None, pooling: str | None = None) -> bool:
+    """Keep or remove an adopted change: it stays while its pooled z over every season, the new
+    data included, is HOLD_Z or more. One bad season alone never removes it (only the pooled z is
+    read). No rows: nothing to judge, so it stays."""
+    have = {s: d for s, d in (seasons_with_new_data or {}).items()
+            if d and d.get("n") and (seasons is None or s in seasons)}
+    z = pooled(have, season_weights(have, pooling=pooling) if have else None)["z"]
+    return z is None or z >= HOLD_Z
+
+
+def promotion_text(pos: str, change: str, v: dict) -> str:
+    """The line that announces a promotion: the path and the expected realised gain (never the
+    measured one alone), within PROMOTION_CHARS characters."""
+    er, pct = v.get("expected_realised"), (v.get("pooled") or {}).get("pct")
+    book = "" if er is None else f": expect {100 * er:+.2f}% of the error a season" + \
+        ("" if pct is None else f" (measured {100 * pct:+.2f}%)")
+    tail = f" ({v.get('path')} path){book}."
+    head = f"{pos}: {change}"
+    room = PROMOTION_CHARS - len(tail)
+    if len(head) > room:
+        head = head[:max(room - 1, 0)].rstrip(" ,;") + "…"
+    return (head + tail)[:PROMOTION_CHARS]
 
 
 def choose(mae: dict, beats: dict, seasons, candidates, Y: int | None = None, pooling: str | None = None) -> dict:
