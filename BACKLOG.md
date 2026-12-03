@@ -591,6 +591,12 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **New, to test:** the delivery factor is fitted on who the final report leaves in, but is also served on Monday/Tuesday boards, where the measured ratio is 0.881 at one week ahead against 0.917 served (later weeks 0.86–0.83 against 0.89–0.84). Test a day-of-week (before/after the report) factor as a change, rolling origin.
 - `returns_fit.py hurt`: its level's `Ctx` carries week W's report (0.06 a week); `zero` is clean.
 
+### QB changes: show only what touches my team (owner, 3 Dec 2026)
+- **His words:** "QB changes should only show when it actually affects your team, or your defence who plays against them".
+- **Today:** `board.qb_changes` lists every team whose expected starter changed, league-wide, with my players and that team's free agents (`qb_changes.rows`, sorted mine first).
+- **Change:** each board shows a row only when a rostered player of that board's team is on the changed team, or its DEF plays that team this week. The league-wide list and the free agents on it are no longer shown (a free agent helped by a new QB already surfaces under Players to gamble on). Same rule on every team's board; test with a synthetic league; smoke-test fixture updated. Small page-and-rows job, first in line after the running model job.
+- **Also from 3 Dec (Antonio Williams still starting on another team's page):** the fix was live, the other team's board was older than the merge. Offered: rebuild the other teams' boards on every merge to main (~2 Actions minutes each); awaiting his answer.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
