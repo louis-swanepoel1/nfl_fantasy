@@ -6,7 +6,7 @@ Code: `scripts/research_structure.py` (offline, numpy; nothing at runtime change
 
 ## The answer in five lines
 1. **We already have the setup you describe**: separate models for the parts (volume and role, efficiency, QB components, kicker tries, chance of playing, return curves, ranges, teammate correlation) and one final model per position that weighs them.
-2. **The skeleton is close to its ceiling.** Of 21 named variants from 9 model families, the textbook actuarial ones (frequency × severity, Tweedie/log-link, hurdle, splines) are level or worse: −0.1% to −1.8%.
+2. **The skeleton is close to its ceiling.** Of 19 named variants from 8 model families, the textbook actuarial ones (frequency × severity, Tweedie/log-link, hurdle, splines) are level or worse: −0.1% to −1.8%.
 3. **One swap shows a real, small gain: fit the median directly** instead of fitting the average and shifting it. RB +0.39%, WR +0.24%, TE +0.67% (TE: z 2.5, better in all six seasons). QB is worse (−0.24%), K level.
 4. **A final blend of our model, the direct-median fit and small trees** reaches +0.27% over all four positions (z 4.6, every season); TE +0.54%. That is about 0.013 points a player-week: real, but a tenth of what the expert ranks gave.
 5. **So model type is not where the points are.** The gaps left are information (role news), not mathematics. The actuarial toolkit earns its place in the decision layer (ranges, absences, odds), and most of it is already there.
@@ -90,7 +90,7 @@ Rolling origin 2021–26, each week fitted only on earlier weeks, identical grad
 
 How to read it:
 - **Only TE's direct median fit clears the 2-SE bar on this quick check** (+0.67%, z 2.5, 6 of 6, 2026 +0.8%). Its gain is front-loaded: +1.4% in 2021 and +1.1% in 2023, about +0.1% in 2024 and 2025. RB is +0.39% pooled but −0.3% on 2026.
-- With about 20 variants at four positions, one or two results at z 2.5 are expected by luck alone. The direct-median result is believable because it shows at three positions and in the blend, not because of any single z.
+- With 19 variants at up to six positions, one or two results at z 2.5 are expected by luck alone. The direct-median result is believable because it shows at three positions and in the blend, not because of any single z.
 - The learned blend weights say the same thing: by 2026 the blend puts 50–70% on the direct-median fit at RB, WR and TE, 30–50% on the trees, and nothing on either at QB.
 - The trees mostly split on our own projection (the "champion" input: 250–510 of the splits a position), which means they are re-doing the median shift with a finer brush, not finding hidden interactions.
 
@@ -116,6 +116,7 @@ What should **not** be done:
 - Adopt anything from this report without its full check: these are probes.
 
 ## Doubts and limits
+- Three variants (lad_5it, hurdle, stack_lad_gbm) were named in a second batch, after the first batch's results were seen; each was named before it ran.
 - Quick checks on the last full check's rows; no event subsets, player-season view or live replay were run.
 - The direct median fit's penalty is scaled by rule of thumb, not matched exactly to the ridge's; a different strength could move it either way. Nothing was tuned.
 - The two-part model here is deliberately plain (four ridge fits). A richer one might lose less, but December's RB two-stage model lost more.
