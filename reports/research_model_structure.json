@@ -1,0 +1,173 @@
+{
+ "protocol": "rows of the last full check (rebuilt from raw data); rolling origin 2021-26, each week from fits on earlier weeks only; identical graded rows; paired SEs clustered by team-game; seasons pooled with equal weights; + = the variant beats the champion (own_model.FEATURES, median shift as live)",
+ "variants": {
+  "ridge_replica": {
+   "positions": {
+    "QB": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 7.9128,
+     "mae_variant": 7.9128,
+     "n": 2918,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": -0.0
+     },
+     "passes_2se": false
+    },
+    "RB": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 4.7379,
+     "mae_variant": 4.7379,
+     "n": 6812,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": -0.0,
+      "2022": -0.0,
+      "2023": 0.0,
+      "2024": 0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "passes_2se": false
+    },
+    "WR": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 4.797,
+     "mae_variant": 4.797,
+     "n": 11099,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "passes_2se": false
+    },
+    "TE": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 3.7455,
+     "mae_variant": 3.7455,
+     "n": 5051,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "passes_2se": false
+    },
+    "K": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 3.7072,
+     "mae_variant": 3.7072,
+     "n": 2565,
+     "wins_or_ties": 4,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": -0.0,
+      "2022": -0.0,
+      "2023": -0.0,
+      "2024": -0.0,
+      "2025": -0.0,
+      "2026": -0.0
+     },
+     "passes_2se": false
+    },
+    "DEF": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 4.9051,
+     "mae_variant": 4.9051,
+     "n": 2685,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": -0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "passes_2se": false
+    },
+    "ALL": {
+     "pct": 0.0,
+     "z": 0.0,
+     "gain": 0.0,
+     "se": 0.0,
+     "mae_champion": 4.8244,
+     "mae_variant": 4.8244,
+     "n": 31130,
+     "wins_or_ties": 6,
+     "seasons_better": 0,
+     "seasons": {
+      "2021": 0.0,
+      "2022": 0.0,
+      "2023": 0.0,
+      "2024": -0.0,
+      "2025": 0.0,
+      "2026": 0.0
+     },
+     "passes_2se": false
+    }
+   }
+  }
+ },
+ "control": {
+  "zero": true,
+  "second_walk_identical": true,
+  "ridge_replica_max_abs_diff": 1.7763568394002505e-14,
+  "ridge_replica_nan_match": true,
+  "champion_mae": {
+   "QB": 7.9128,
+   "RB": 4.7379,
+   "WR": 4.797,
+   "TE": 3.7455,
+   "K": 3.7072,
+   "DEF": 4.9051
+  },
+  "rows": {
+   "QB": 2918,
+   "RB": 6812,
+   "WR": 11099,
+   "TE": 5051,
+   "K": 2565,
+   "DEF": 2685
+  },
+  "calib_mode": "interp",
+  "fields_version": 12
+ }
+}
