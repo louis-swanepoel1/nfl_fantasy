@@ -1064,17 +1064,18 @@ def chart_rows(L: League, prev: dict, ctx_names: dict) -> list[dict]:
         ws = [v for w, v in x["weekly"].items() if v is not None] if isinstance(x["weekly"], dict) else []
         pw = round(statistics.mean(ws), 1) if ws else 0.0
         p0 = prev.get(pid)
-        why = [f"{pw:.1f} pts a week rest of season, {ros:.0f} over a waiver pickup in an average lineup"]
+        # The row's columns show the value, rest of season and keeper points, and its meta the keep
+        # round or "not keepable": the why says only what they don't (one fact once, owner 2 Dec).
+        why = [f"{pw:.1f} pts a week"]
         if x.get("keepable") and x.get("keep_round"):
-            why.append(f"keepable as a round-{x['keep_round']} pick: {kv:.0f} next-season points over that pick"
-                       f" (x{L.delta:.2f} = {L.delta * kv:.0f} now)" if kv > 0 else
-                       f"keepable in round {x['keep_round']} but not worth that pick")
+            why.append(f"keeper points ×{L.delta:.2f} now = {L.delta * kv:.0f}" if kv > 0 else
+                       f"not worth his round-{x['keep_round']} pick")
         elif x.get("keep_why"):
-            why.append(f"not keepable: {x['keep_why']}")
+            why.append(x["keep_why"])
         rows.append({"id": pid, "name": x["name"], "pos": x["pos"], "team": x["team"], "owner_roster": owner,
                      "owner_name": L.R[owner]["name"], "value": round(val, 1), "ros_value": round(ros, 1),
                      "keeper_value": round(kv, 1), "keep_round": x.get("keep_round"), "keepable": bool(x.get("keepable")),
-                     "trend": None if p0 is None else round(val - p0[0], 1), "why": "; ".join(why) + ".",
+                     "trend": None if p0 is None else round(val - p0[0], 1), "why": " · ".join(why),
                      "ros_pw": pw})
     rows.sort(key=lambda r: -r["value"])
     return rows
@@ -1555,8 +1556,7 @@ def pick_hunt(L: League, me: int, rnd: int, chart: dict, context: dict, open_: b
     elif not free:
         head = f"No team can spare a {nxt} {o}: each holder needs its only one for a keeper of its own."
     elif not open_:
-        head = (f"Trades are closed until the off-season; {held} {nxt} {o}{'s are' if held > 1 else ' is'} held by "
-                f"other teams. Sleeper reopens trading after the season, before keepers are due.")
+        head = f"Closed until the off-season; {held} {nxt} {o}{'s' if held > 1 else ''} held by other teams."
     elif best:
         b0 = best["options"][0]
         give = " + ".join(x["name"] for x in b0["give"]) or "nothing"
