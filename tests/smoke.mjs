@@ -68,7 +68,8 @@ const playedIds = (board.players || []).filter(played).map(p => String(p.id));
 // median (so one flat colour fails), and still running from the floor (p10) to the ceiling (p90) of a range
 // the board holds, on the track's scale.
 const one = v => (+v).toFixed(1);
-const RANGES = new Set((board.players || []).filter(p => p.range).map(p => [p.range.p10, p.range.p50, p.range.p90].map(one).join("|")));
+// (the whole week's, or a player in doubt's range if he plays: range.plays; which one a row draws is checked per row)
+const RANGES = new Set((board.players || []).filter(p => p.range).flatMap(p => [p.range, p.range.plays].filter(Boolean)).map(r => [r.p10, r.p50, r.p90].map(one).join("|")));
 function rangeBarFaults(bars) {
   const out = [];
   for (const b of bars) {
@@ -441,32 +442,75 @@ try {
             closeCall: e.classList.contains("close-call") };
         }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);
         for (const x of bad) fail.push(`${scheme}/week: played ${x.name} still shows ${x.chips.join(", ") || (x.small ? "a small line under his score" : "a close call")}`);
-        // One number per row, and the rows add to the total (2 Dec 2026: "Starters 105.6" stood over rows
-        // adding to 103.3 once a slot was priced with its auto-sub). What is added is what is shown.
+        // One number per row, and the total is the starters' expected points (2 Dec 2026: "Starters 105.6"
+        // stood over rows adding to 103.3 once a slot was priced with its auto-sub). Since 3 Dec 2026 (owner:
+        // "Show healthy number with asterisk") a player in doubt's row shows his healthy number, so the rule is
+        // on the board's numbers: each starter counts what he scored (played), his slot's worth (auto-sub) or
+        // exp_pts; a row without an asterisk shows exactly that; a row with one shows healthy_pts, and the
+        // total then carries the one mark that says it counts him at his chance.
+        const num = v => typeof v === "number" && isFinite(v);
+        const doubtful = p => {
+          if (!p || played(p) || !num(p.exp_pts)) return false;
+          const st = p.injury && p.injury.status;
+          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+        };
+        const f1 = v => (+v).toFixed(1);
+        const shown = p => (doubtful(p) && num(p.healthy_pts) ? p.healthy_pts : p.exp_pts);
+        const median = t => { const m = (t || "").match(/median (-?[\d.]+)/i); return m ? m[1] : null; };
         const rowsOf = kind => page.$$eval(`#compare details.row[data-kind="${kind}"]`, els => els.map(e => {
           const s = e.querySelector(":scope > summary"), big = s.querySelector(".pts .v > b"), small = s.querySelector(".pts small");
           return { id: e.dataset.pid, name: e.querySelector(".n").textContent, n: big ? big.textContent.trim() : "",
             small: small ? small.textContent.trim() : "", chips: [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()),
+            ast: s.querySelectorAll(".pts .ast").length, bar: (s.querySelector(".lrange .span") || { getAttribute: () => "" }).getAttribute("aria-label") || "",
+            openBar: (e.querySelector(":scope > .rowbody .range .span") || { getAttribute: () => "" }).getAttribute("aria-label") || "",
+            openLine: (e.querySelector(":scope > .rowbody .range .meta") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim(),
             body: e.querySelector(":scope > .rowbody").textContent.replace(/\s+/g, " ") };
         }));
         const startRows = await rowsOf("start"), benchRows = await rowsOf("bench");
         const nStart = (board.lineup || []).filter(l => PL[String(l.player_id)]).length;
         if (startRows.length !== nStart) fail.push(`${scheme}/week: ${startRows.length} starter rows, not ${nStart}`);
         const totalTxt = await page.$eval("#compare #grp-start", e => (e.querySelector(".tn") || { textContent: "" }).textContent.trim());
-        const rowSum = startRows.reduce((t, r) => t + (parseFloat(r.n) || 0), 0);
-        if (totalTxt && !/^\d+\.\d pts$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
+        // What each starter counts, from the board (a played row's score is the page's own, checked elsewhere).
+        const counts = r => {
+          const p = PL[r.id], sv = p && p.slot_value;
+          if (!p || played(p)) return parseFloat(r.n) || 0;
+          return +f1(sv && sv.pts != null ? sv.pts : p.exp_pts || 0);
+        };
+        const rowSum = startRows.reduce((t, r) => t + counts(r), 0);
+        const SUM_MARK = "* counts each player in doubt at his chance to play";
+        if (totalTxt && !/^\d+\.\d pts(\*.*)?$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
         if (Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051)
-          fail.push(`${scheme}/week: the starters' rows add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${r.n}`).join(", ")})`);
+          fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
+        const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
+        if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
+          fail.push(`${scheme}/week: the Starters total "${totalTxt}" ${anyDoubt ? "lacks the mark that it counts a starter in doubt at his chance" : "carries the in-doubt mark with no starter in doubt"}`);
+        // Every row still to play: a player in doubt shows his healthy number with the asterisk, and his bar
+        // (closed and opened) is his range if he plays, its median on that number; anyone else shows what he
+        // counts, on the whole-week range.
+        for (const r of [...startRows.map(r => [r, true]), ...benchRows.map(r => [r, false])]) {
+          const [row, starter] = r, p = PL[row.id];
+          if (!p || played(p) || !num(p.exp_pts)) continue;
+          const d = doubtful(p), sv = starter ? p.slot_value : null, hasSv = sv && sv.pts != null;
+          const want = d ? f1(shown(p)) : hasSv ? f1(sv.pts) : f1(p.exp_pts);
+          if (row.n !== want) fail.push(`${scheme}/week: ${row.name}'s row shows ${row.n}, not ${d ? `his healthy ${want} (he is in doubt)` : hasSv ? `his slot's ${want}` : `his ${want}`}`);
+          if (d && hasSv && row.small !== `slot ${f1(sv.pts)}`) fail.push(`${scheme}/week: ${row.name}'s row doesn't give what his slot counts (slot ${f1(sv.pts)}) under his healthy number ("${row.small}")`);
+          const rg = p.range, pl = rg && rg.plays;
+          const useR = d && pl && num(pl.p10) && num(pl.p50) && num(pl.p90) ? pl : rg;
+          if (useR && num(useR.p10) && num(useR.p90) && useR.p90 > 0 && useR.p90 > useR.p10 && num(useR.p50)) {
+            for (const [where, label] of [["closed", row.bar], ["opened", row.openBar]])
+              if (median(label) !== f1(useR.p50)) fail.push(`${scheme}/week: ${row.name}'s ${where} bar has its median at ${median(label) ?? "nothing"}, not ${f1(useR.p50)}${useR === pl ? " (his range if he plays)" : ""}`);
+            if (!row.openLine.includes(`Median ${f1(useR.p50)}`)) fail.push(`${scheme}/week: ${row.name}'s range line reads "${row.openLine}", not Median ${f1(useR.p50)}`);
+            if (useR === pl && f1(pl.p50) === f1(shown(p)) && median(row.openBar) !== row.n) fail.push(`${scheme}/week: ${row.name}'s bar median ${median(row.openBar)} isn't his row's ${row.n}`);
+          }
+        }
         // A starter with an auto-sub still to play: his row leads with what his slot counts (slot_value.pts),
         // his own number small beside it, his sub named on the row; the sub's bench row says who he covers.
         // Opened, the row gives both numbers. Once he has kicked off the row is his score, like anyone's.
-        const f1 = v => (+v).toFixed(1);
         for (const r of startRows) {
           const p = PL[r.id], sv = p && p.slot_value;
           if (!sv || sv.pts == null || played(p)) { if (r.chips.some(c => /^Auto-sub/.test(c))) fail.push(`${scheme}/week: ${r.name}'s row has an auto-sub chip without a slot to count`); continue; }
           const sub = PL[String(sv.sub_id)];
-          if (r.n !== f1(sv.pts)) fail.push(`${scheme}/week: ${r.name}'s row shows ${r.n}, but his slot counts ${f1(sv.pts)} with his auto-sub`);
-          if (f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
+          if (!doubtful(p) && f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
           if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
           if (!r.body.includes(`Slot counts ${f1(sv.pts)} with auto-sub`) || !r.body.includes(`alone: ${f1(p.exp_pts)}`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
           const line = (r.body.match(/Slot counts .*?(?: to play| alone: [\d.]+)\./) || [""])[0];
@@ -478,8 +522,6 @@ try {
         const covered = new Set(startRows.map(r => PL[r.id]).filter(p => p && p.slot_value && !played(p)).map(p => String(p.slot_value.sub_id)));
         for (const r of benchRows) {
           if (r.chips.some(c => /^Auto-sub for /.test(c)) && !covered.has(r.id)) fail.push(`${scheme}/week: ${r.name}'s bench row says he is an auto-sub, but no starter still to play counts him`);
-          const p = PL[r.id];
-          if (p && !played(p) && p.exp_pts != null && r.n !== f1(p.exp_pts)) fail.push(`${scheme}/week: bench row ${r.name} shows ${r.n}, not his own ${f1(p.exp_pts)}`);
         }
         // Concise rows (owner, 2 Dec 2026: one fact, one place, in the fewest marks). The opponent sits beside the
         // name ("@TEN", "vs TEN", "bye"); no position · matchup · kickoff line and no "Ours" line; the spread and
@@ -494,12 +536,6 @@ try {
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
             chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length };
         }));
-        const num = v => typeof v === "number" && isFinite(v);
-        const doubtful = p => {
-          if (!p || played(p) || !num(p.exp_pts)) return false;
-          const st = p.injury && p.injury.status;
-          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
-        };
         for (const r of marks) {
           const p = PL[r.id];
           if (!p) continue;

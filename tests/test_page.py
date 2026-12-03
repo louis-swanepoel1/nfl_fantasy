@@ -709,7 +709,7 @@ class Page(unittest.TestCase):
 
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {
-        "no asterisk on a player in doubt": (('const ast = inDoubt(p) && isNum(v) ? AST : "", vc', 'const ast = "", vc'), r"is in doubt but his number has no asterisk"),
+        "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}${sv ?", "<b>${n1(shownPts(p))}</b>${sv ?"), r"is in doubt but his number has no asterisk"),
         "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
         "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
         "a chip repeating the tiles": (("const m = adjMark(a);", "const m = a.detail;"), r"repeats the spread or total from the tiles"),
@@ -718,7 +718,7 @@ class Page(unittest.TestCase):
         "a tile for points if he plays": (('[n1(p.implied), "Team implied"] : null;', '[n1(p.healthy_pts), "Pts if he plays"] : null;'), r"row says \"if he plays\""),
         "the game line in two tiles": (('[n1(p.exp_targets), "Exp targets"], line, imp]', '[n1(p.exp_targets), "Exp targets"], line, line]'), r"shows the game line in 2 tiles, not 1"),
         "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
-        "the chance spelled out on the closed row": (('<small>${n1(v)} alone</small></span>`;', '<small>${n1(v)} alone</small></span>`;\n  if (ast) return `<span class="${vc}"><b>${n1(v)}</b>${ast}<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+        "the chance spelled out on the closed row": (('${sv ? `<small>slot ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
@@ -900,17 +900,18 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         P = {p["id"]: p for p in b["players"]}
         self.assertEqual(P["6"]["slot_value"]["sub_id"], "8")
-        P["6"]["exp_pts"] = 9.0
+        P["6"].update(exp_pts=9.0, healthy_pts=11.2)
         P["6"]["slot_value"]["pts"] = 13.0
         P["9"]["exp_pts"] = 9.8                  # close to the weakest slot, Bravo's 10.8 (not Foxtrot's 13.0)
         P["8"]["exp_pts"] = 10.0                 # Foxtrot's sub: 10.0, but 6.0 net of the 4.0 cover he gives
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # His row leads with the 13.0 the total counts, his own 9.0 small under it and his sub named; the
-        # sub's bench row says who he covers (smoke.mjs adds up every board's rows against its total).
-        self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts"],
-                                                  '#compare details.row[data-pid="6"] > summary': ["13.0", "9.0 alone", "Auto-sub: R. Hotel"],
+        # He is in doubt: his row leads with his healthy 11.2*, the 13.0 the total counts small under it
+        # ("slot 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
+        # board's expected points against its total, which carries the mark).
+        self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
+                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "slot 13.0", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="6"] .slotline': ["Slot counts 13.0 with auto-sub R. Hotel (10.0). Q. Foxtrot alone: 9.0"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
@@ -939,7 +940,7 @@ class Page(unittest.TestCase):
             sub["pos"] = sub_pos
         if not keep_bench:      # a thin bench: the sub is the only player on it
             b["players"] = [p for p in b["players"] if p["id"] in started or p["id"] == sub["id"]]
-        q.update(exp_pts=5.1, healthy_pts=12.75, p_play=0.4, injury={"status": "Questionable", "body_part": "Knee", "practice": None})
+        q.update(exp_pts=5.1, healthy_pts=12.7, p_play=0.4, injury={"status": "Questionable", "body_part": "Knee", "practice": None})
         sub["exp_pts"] = 8.0
         q["slot_value"] = {"pts": 9.9, "mean": 10.3, "p_play": 0.4, "sub_id": sub["id"], "sub_name": sub["name"], "subs_ok": []}
         b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
@@ -952,8 +953,9 @@ class Page(unittest.TestCase):
     def test_rows_add_to_the_starters_total(self):
         """One number per row that adds to the total (owner's board, 2 Dec 2026: "Starters 105.6 pts" over
         nine rows adding to 103.3; the 2.3 was Smith's slot with his auto-sub, counted and never shown).
-        A starter with an auto-sub leads with what his slot counts, his own number small under it and his
-        sub named; the sub's bench row says who he covers. Any slot: a QB, a TE with the only bench player
+        A starter in doubt with an auto-sub leads with his healthy number and the asterisk (owner, 3 Dec),
+        what his slot counts small under it ("slot 9.9") and his sub named; the total counts the slot and
+        carries the mark; the sub's bench row says who he covers. Any slot: a QB, a TE with the only bench player
         behind him. smoke.mjs adds the shown rows against the shown total on every board."""
         for slot, sub_pos, keep in (("QB", "QB", True), ("TE", "TE", False), ("FLEX", None, True)):
             with self.subTest(slot=slot):
@@ -962,7 +964,7 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts"], f"{row} > summary": ["9.9*", "5.1 alone", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
+                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "slot 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
                              f"{row} .slotline": ["Slot counts 9.9 with auto-sub", "(8.0)", "alone: 5.1."],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
                     "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
@@ -975,7 +977,7 @@ class Page(unittest.TestCase):
         b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
                                                       "Slot worth 9.9 if set (5.1 alone).")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["9.9", "5.1 alone", "Auto-sub: "],
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "slot 9.9", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
@@ -1001,6 +1003,94 @@ class Page(unittest.TestCase):
         self.render(b, "rows add up (live game)", {
             "text": {"#grp-start": [f"{total:.1f} pts"], f'#compare details.row[data-pid="{live["id"]}"] > summary': ["4.3", "Live"]}})
 
+    # ---- A player in doubt shows his healthy number (owner's decision, 3 Dec 2026) ----
+    def doubt_board(self):
+        """A WR starter and a bench player in doubt, no auto-subs: value x chance on the board (exp_pts),
+        the healthy number beside it, and both ranges (the whole week's, and range.plays if he plays).
+        Returns (board, starter, bench player, a healthy starter)."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        started = {l["player_id"] for l in b["lineup"]}
+        q = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "TE")]
+        ok = P[next(l["player_id"] for l in b["lineup"] if l["slot"] == "RB")]
+        bn = next(p for p in b["players"] if p["id"] not in started and p["slot"] != "IR" and p.get("exp_pts"))
+        for p in b["players"]:
+            p["injury"] = {}                         # nobody else is listed: these two are the only doubts
+        for p, exp, h, c, st in ((q, 3.7, 7.4, 0.4959, "Out"), (bn, 2.9, 5.8, 0.5, "Questionable")):
+            p.pop("slot_value", None)
+            p.update(exp_pts=exp, healthy_pts=h, p_play=c, p_basis="hurt", injury={"status": st, "body_part": "Concussion", "practice": None},
+                     range={"p10": 0.0, "p25": 0.0, "p50": 0.0, "p75": round(h, 1), "p90": round(h * 1.8, 1), "p_zero": round(1 - c, 3),
+                            "plays": {"p10": round(h * 0.2, 1), "p25": round(h * 0.5, 1), "p50": h, "p75": round(h * 1.7, 1), "p90": round(h * 2.5, 1)}})
+        ok.pop("slot_value", None)
+        ok.update(exp_pts=12.3, healthy_pts=12.3, p_play=1.0, injury={},
+                  range={"p10": 4.0, "p25": 8.0, "p50": 11.6, "p75": 16.0, "p90": 22.0, "p_zero": 0.0,
+                         "plays": {"p10": 4.0, "p25": 8.0, "p50": 11.6, "p75": 16.0, "p90": 22.0}})
+        b["late_swap"], b["suggestions"] = [], {}
+        return b, q, bn, ok
+
+    def test_a_player_in_doubt_shows_his_healthy_number(self):
+        """Owner, 3 Dec 2026 ("Show healthy number with asterisk"): Strange at 50% to play showed "3.7*", a
+        score he will almost never post, over a bar reading "Median 0.0". His row now shows 7.4*, his bar
+        is his range if he plays (range.plays, median 7.4), and his chance stays in the opened row's one
+        line. The Starters total still adds expected points (3.7 for him) and says so with one mark. A
+        healthy player is unchanged; a board without healthy_pts or range.plays keeps the old row and bar."""
+        b, q, bn, ok = self.doubt_board()
+        P = {p["id"]: p for p in b["players"]}
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"])
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
+        self.render(b, "healthy number in doubt", {"noLeague": True,
+            "text": {"#grp-start": [f"{total:.1f} pts*", "counts each player in doubt at his chance to play"],
+                     f"{row(q)} > summary": ["7.4*"], f"{row(q)} .doubt": ["50% to play", "Listed Out (concussion)"],
+                     f"{row(q)} .range": ["Floor 1.5", "Median 7.4", "Ceiling 18.5"],
+                     f"{row(bn)} > summary": ["5.8*"], f"{row(bn)} .range": ["Median 5.8"],
+                     f"{row(ok)} > summary": ["12.3"], f"{row(ok)} .range": ["Floor 4.0", "Median 11.6", "Ceiling 22.0"]},
+            "count": {f"{row(q)} > summary .pts small": 0, f"{row(ok)} > summary .ast": 0},
+            "notext": {f"{row(q)} > summary": ["3.7", "% to play", "slot"], f"{row(q)} .range": ["Median 0.0"],
+                       f"{row(ok)} > summary": ["*"]}})
+        # Nobody in doubt: no mark on the total.
+        for p in (q, bn):
+            p.update(exp_pts=p["healthy_pts"], p_play=1.0, injury={})
+            p.pop("p_basis")
+        total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"])
+        self.render(b, "healthy number, nobody in doubt", {"noLeague": True, "text": {"#grp-start": [f"{total:.1f} pts"]},
+                                                           "count": {"#compare .ast": 0}, "notext": {"#grp-start": ["*"]}})
+        # An older board (no healthy_pts, no range.plays): today's row and bar, still with the asterisk.
+        b, q, bn, ok = self.doubt_board()
+        for p in (q, bn):
+            del p["healthy_pts"], p["range"]["plays"]
+        self.render(b, "healthy number (old board)", {"noLeague": True,
+            "text": {f"{row(q)} > summary": ["3.7*"], f"{row(q)} .range": ["Median 0.0"]}})
+
+    # Each rule broken on purpose in index.html, and the smoke test's words for it.
+    HEALTHY_BREAKS = {
+        "value x chance on the row": (("const shownPts = p => (inDoubt(p) && isNum(p.healthy_pts) ? p.healthy_pts : p.exp_pts);", "const shownPts = p => p.exp_pts;"),
+                                      r"row shows 3\.7, not his healthy 7\.4 \(he is in doubt\)"),
+        "the whole-week bar under a healthy number": (("return r && inDoubt(p) && q && isNum(q.p10) && isNum(q.p50) && isNum(q.p90) ? q : r;", "return r;"),
+                                                      r"closed bar has its median at 0\.0, not 7\.4 \(his range if he plays\)"),
+        "the opened bar left on the whole week": (("${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}", "${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}"),
+                                                  r"opened bar has its median at 0\.0, not 7\.4"),
+        "a total of healthy numbers": (("s + rowPts(P[l.player_id], true), 0);\n  const sumMark", "s + (+shownPts(P[l.player_id]) || 0), 0);\n  const sumMark"),
+                                       r"starters' expected points add to [\d.]+ but the Starters total says"),
+        "a total without its mark": (("pts${sumMark}</span>", "pts</span>"), r"lacks the mark that it counts a starter in doubt at his chance"),
+        "the mark on every total": (("&& isNum(P[l.player_id].exp_pts)) ? AST_SUM : \"\";", "&& isNum(P[l.player_id].exp_pts)) || true ? AST_SUM : \"\";"), None),
+    }
+
+    def test_a_wrong_number_bar_or_total_for_a_player_in_doubt_fails_the_smoke_test(self):
+        b, q, bn, ok = self.doubt_board()
+        calm = self.doubt_board()[0]
+        for p in calm["players"]:                       # the same board with nobody in doubt
+            if p.get("p_basis") == "hurt":
+                p.update(exp_pts=p["healthy_pts"], p_play=1.0, injury={})
+                p.pop("p_basis")
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.HEALTHY_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b if words else calm, f"healthy number ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words or r"carries the in-doubt mark with no starter in doubt")
+
     def test_hurt_in_his_last_game_is_listed_not_out(self):
         """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
         above 0): the lineup starts him as a player in doubt, so his row can't carry a red "Out" beside
@@ -1020,7 +1110,7 @@ class Page(unittest.TestCase):
         row = lambda p: f'#compare details.row[data-pid="{p["id"]}"] > summary'  # noqa: E731
         body = lambda p: f'#compare details.row[data-pid="{p["id"]}"] .rowbody'  # noqa: E731
         self.render(b, "listed, not out", {
-            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["4.7*"],
+            "text": {f"{row(te)} .chip.warn": ["Listed Out"], row(te): ["10.1*"],
                      f"{row(bench[0])} .chip.warn": ["Listed Doubtful"], f"{row(bench[1])} .chip.bad": ["Out"],
                      body(te): ["Listed Out (knee)", "46% to play"], body(bench[0]): ["Listed Doubtful (concussion)"],
                      body(bench[1]): ["Out (Ankle)"]},
