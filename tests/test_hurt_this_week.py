@@ -466,7 +466,7 @@ class TestFallbackWiring(unittest.TestCase):
         # Not hooked (the matrix left his chance alone): no chance handed on, and the status wording.
         plain = {**hooked, "p_play": 0.0, "value": 0.0, "p_basis": None}
         out, ret = self.priced(plain)
-        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None)
+        ret.hurt_curve.assert_called_once_with("Q", "AAA", "QB", "Knee", False, "Out", None, None)
         self.assertEqual((out["weekly"][12], out["p_back"][12]), (0.0, 0.0))
         self.assertIn("counts as Out in Week 12", out["absence_rule"]["note"])
 
