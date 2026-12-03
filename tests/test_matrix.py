@@ -332,7 +332,7 @@ class PlayerEffectWiring(unittest.TestCase):
     are matched by gsis through the id map, the shown number and its factor table carry the effect,
     and the mean and the neutral-game mean never move. No pack: the number before, with a warning."""
 
-    def live(self, res, on=True):
+    def live(self, res, on=True, pos="RB"):
         import os
         import tempfile
         import types
@@ -341,7 +341,7 @@ class PlayerEffectWiring(unittest.TestCase):
         from test_own_model import synth
         rows = synth(seasons=(2023, 2024, 2025), seed=9)
         train = [r for r in rows if r["season"] < 2025 or r["week"] < 9]
-        week = [dict(r) for r in rows if r["season"] == 2025 and r["week"] == 9 and r["pos"] == "RB"]
+        week = [dict(r) for r in rows if r["season"] == 2025 and r["week"] == 9 and r["pos"] == pos]
 
         class Models:
             fitted = {}
@@ -356,7 +356,7 @@ class PlayerEffectWiring(unittest.TestCase):
                 return {}
         U = types.SimpleNamespace(current=2025, id_map={r["sleeper_id"]: "g" + r["sleeper_id"] for r in week})
         with tempfile.TemporaryDirectory() as d, \
-                mock.patch.dict(OM.PLAYER_EFFECT, {**{k: False for k in OM.POSITIONS}, "RB": on}), \
+                mock.patch.dict(OM.PLAYER_EFFECT, {**{k: False for k in OM.POSITIONS}, pos: on}), \
                 mock.patch.object(OM.Residuals, "load", classmethod(lambda cls, path=None: res)), \
                 mock.patch.dict(os.environ), mock.patch.object(sources, "CACHE", Path(d)), \
                 mock.patch.object(M, "training_rows", return_value=train), mock.patch.object(M, "Models", Models), \
@@ -401,6 +401,19 @@ class PlayerEffectWiring(unittest.TestCase):
             self.assertAlmostEqual(b["value"], b["healthy"] * b["p_play"], delta=0.011)
             moved += abs(b["healthy"] - a["healthy"]) > 0.1
         self.assertGreater(moved, len(week) // 2)
+
+    def test_the_mean_never_moves_at_any_position(self):
+        """A switched position outside the median list (K: its mean is its value) keeps its mean too."""
+        import own_model as OM
+        for pos, first in (("K", 4), ("QB", 3), ("DEF", 5)):
+            ids = [f"p{i}" for i in range(first, 96, 6)]
+            res = OM.Residuals({pos: {"g" + sid: [[2025, 7, 8.0 * (-1) ** j], [2025, 8, 6.0 * (-1) ** j]]
+                                      for j, sid in enumerate(ids)}})
+            _, week, off, _ = self.live(res, on=False, pos=pos)
+            _, _, vals, _ = self.live(res, pos=pos)
+            for k in off:        # (to the cent: the effect's row is rounded to 2 places)
+                self.assertAlmostEqual(vals[k]["mean"], off[k]["mean"], delta=0.011, msg=pos)
+            self.assertGreater(sum(abs(vals[k]["healthy"] - off[k]["healthy"]) > 0.1 for k in off), len(off) // 2, pos)
 
 
 class Board(unittest.TestCase):
