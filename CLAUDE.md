@@ -192,6 +192,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - when a quick result is within 1 SE of a bar;
   - for each adopted change after 4 graded weeks and at season end;
   - for everything monthly in season and once in the off-season.
+- **Pre-registered variants** (3 Dec 2026, `protocol.Registry`): each idea's one primary variant is registered (spec, time, commit) before any result; other variants are diagnostics and never adopt; a result for an unregistered variant raises; `verdict(..., registry_entry=...)` refuses anything but the pre-registered primary; `registry_table` reports every variant, run or not. `own_model_exp.py` registers what it runs (`--primary FAMILY="variant"`).
 - **Record everything:** tried-and-dropped ideas go in `reports/`, and the evidence goes in the report each change points to.
 
 ## Data (all free)
