@@ -51,6 +51,25 @@ class Future(unittest.TestCase):
     def wk(self, b, w):
         return next(x for x in F.future_block(b)["weeks"] if x["week"] == w)
 
+    def test_ir_is_its_own_band_and_the_bench_keeps_the_rest(self):
+        """Owner, 4 Dec 2026: "For future weeks: show the bench. Basically same view as lineup": each week has
+        Starters (lineup), Bench and IR. The IR-slot player is in ir, not bench; nobody is in two lists or
+        missing, and the numbers are the week's (Stribling 0 on IR)."""
+        b = board()
+        for w in F.future_block(b)["weeks"]:
+            self.assertEqual([q["id"] for q in w["ir"]], ["ir"])
+            self.assertEqual(w["ir"][0]["out"], "IR")
+            self.assertEqual(w["ir"][0]["proj"], 0.0)
+            self.assertNotIn("ir", [q["id"] for q in w["bench"]])
+            ids = [l["id"] for l in w["lineup"] if l["id"]] + [q["id"] for q in w["bench"] + w["ir"]]
+            self.assertEqual(sorted(ids), sorted(p["id"] for p in b["players"]))
+        # on_ir counts too, and the split never moves a starter.
+        b2 = board()
+        next(p for p in b2["players"] if p["id"] == "bn1")["on_ir"] = True
+        w13 = self.wk(b2, 13)
+        self.assertIn("bn1", [q["id"] for q in w13["ir"]])
+        self.assertNotIn("bn1", [q["id"] for q in w13["bench"]])
+
     def test_every_week_after_this_one(self):
         f = F.future_block(board())
         self.assertEqual([w["week"] for w in f["weeks"]], [13, 14, 15, 16, 17])
@@ -66,7 +85,7 @@ class Future(unittest.TestCase):
                          next(l["opp"] for l in w13["lineup"] if l["id"] == "wr1"), "@DET")
         warren = next(q for q in w13["bench"] if q["id"] == "te2")
         self.assertEqual((warren["proj"], warren["out"]), (0.0, "bye"))
-        self.assertEqual(next(q for q in w13["bench"] if q["id"] == "ir")["out"], "IR")
+        self.assertEqual(next(q for q in w13["ir"] if q["id"] == "ir")["out"], "IR")   # its own band since 4 Dec
         self.assertAlmostEqual(w13["total"], sum(l["proj"] for l in w13["lineup"]), places=1)
 
     def test_bye_week_changes_and_must_win(self):
@@ -345,6 +364,7 @@ class InDoubtIsNotANeed(unittest.TestCase):
         self.assertEqual(w13["total"], 5.5)
         # Display only (owner, 3 Dec 2026): his row's number if he plays; the lineup and total stay priced.
         self.assertEqual(te["healthy"], 12.0)
+        self.assertEqual(te["chance"], 0.46)                  # the asterisk in words (owner, 4 Dec 2026)
         self.assertFalse(any(s["kind"] == "hole" for s in w13["suggestions"]))
         c = self.cw(b, 13)
         self.assertFalse(c["short"], c["text"])

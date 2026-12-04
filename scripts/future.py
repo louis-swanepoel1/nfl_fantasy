@@ -154,6 +154,9 @@ def week_lineup(board: dict, w: int, slots: list[str], ctx: dict | None = None) 
             h = healthy_number(p, w, pts)
             if h is not None:
                 pool[-1]["healthy"] = h           # display only: the lineup is still chosen on proj
+                # The chance behind it (ros.p_back for that week), for the row's asterisk in words
+                # (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for each player").
+                pool[-1]["chance"] = round(_num(wk_get(p["ros"]["p_back"], w)), 2)
         sc = sched_cell(board.get("sched"), p.get("team"), p.get("pos"), w)   # display only
         if sc:
             pool[-1]["sched"] = sc
@@ -169,6 +172,15 @@ def best_lineup(slots: list[str], pool: list[dict]) -> tuple[list[dict], list[di
               for s, i in zip(slots, ids)]
     bench = sorted(LU.bench(pool, ids), key=lambda q: -q["proj"])
     return lineup, bench
+
+
+def split_ir(board: dict, bench: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(bench, ir): the week's bench without the players in my IR slot, and those players, so Future
+    lineups shows Starters, Bench and IR as This week does (owner, 4 Dec 2026: "For future weeks: show the
+    bench. Basically same view as lineup"). The IR slot is the board's (players[].slot "IR" or on_ir); the
+    weekly values are week_lineup's, unchanged."""
+    on_ir = {p.get("id") for p in board.get("players") or [] if p.get("slot") == "IR" or p.get("on_ir")}
+    return [q for q in bench if q["id"] not in on_ir], [q for q in bench if q["id"] in on_ir]
 
 
 def _matchup(board: dict, w: int) -> dict | None:
@@ -278,8 +290,9 @@ def future_block(board: dict) -> dict | None:
     for w in range(now + 1, last + 1):
         lineup, bench = week_lineup(board, w, slots, ctx)
         mu = _matchup(board, w)
+        bn, ir = split_ir(board, bench)
         weeks.append({"week": w, "playoff": bool(mu and mu.get("playoff")) or w >= 15,
-                      "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bench,
+                      "total": round(sum(l["proj"] for l in lineup), 1), "lineup": lineup, "bench": bn, "ir": ir,
                       "matchup": mu,
                       "suggestions": suggestions(w, lineup, bench, now_ids, mu, targets)})
     if not weeks:
