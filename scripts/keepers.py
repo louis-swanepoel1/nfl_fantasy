@@ -1095,16 +1095,14 @@ def gamble_odds(p: float | None, rnd: int | None) -> str:
 
 
 def gamble_list(mine: list[dict], free_agents: list[dict] | None, keep: int = 2,
-                n: int = GAMBLE_MAX) -> list[dict] | None:
-    """The gamble-on list, or None when `keep` or more of my rows are possible keepers (the list is
-    for a thin keeper class). mine: my keeper rows; free_agents: free agents' rows for my team
+                n: int = GAMBLE_MAX) -> list[dict]:
+    """The gamble-on list, always built (the page opens it when gamble_open(), else folds it).
+    mine: my keeper rows; free_agents: free agents' rows for my team
     (player_row with roster None, as pickup). A row qualifies when it is keepable on a pick I hold
     (not blocked by the two-season limit, a traded pick or a first round), not K/DEF, keeps at round
     GAMBLE_MIN_ROUND or later, and, on my roster, is not already a possible keeper (those are the
     candidates; a free agent who is one stays: nothing else lists him).
     Ranked by option (then p_worth, then name); at most n rows."""
-    if sum(1 for x in mine if x.get("possible")) >= keep:
-        return None
     out = []
     for src, rows in (("mine", mine), ("fa", free_agents or [])):
         for x in rows:
@@ -1120,6 +1118,12 @@ def gamble_list(mine: list[dict], free_agents: list[dict] | None, keep: int = 2,
                         "odds": gamble_odds(x.get("p_worth"), rnd)})
     out.sort(key=lambda r: (-(r["option"] or 0.0), -(r["p_worth"] or 0.0), r["name"]))
     return out[:n]
+
+
+def gamble_open(mine: list[dict], keep: int = 2) -> bool:
+    """True when fewer than `keep` of my rows are possible keepers (needs-a-pick ones count): the
+    gamble list opens; otherwise it sits folded under the candidates."""
+    return sum(1 for x in mine if x.get("possible")) < keep
 
 
 def free_agent_pool(rosters: list[dict], sleeper_players: dict, season_pts: dict, season: int) -> list[str]:
@@ -1157,8 +1161,8 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
 
 
 GAMBLE_NOTE = ("A long-shot list, not advice to keep: late-round keeps (a 7th or later), mostly unlikely to beat "
-               "the pick, but a hit costs little. Shown because fewer than {keep} of your players are possible "
-               "keepers. Free agents keep at their draft round less one, or a 7th undrafted; a few games make "
+               "the pick, but a hit costs little. Open when fewer than {keep} of your players are possible "
+               "keepers, folded otherwise. Free agents keep at their draft round less one, or a 7th undrafted; a few games make "
                "a shaky projection.")
 
 
@@ -1244,12 +1248,11 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     for x in mine:
         if x["id"] in losses:
             x["keeper_loss"] = losses[x["id"]]
-    gamble = None
-    if sum(1 for x in mine if x.get("possible")) < keep:
-        fa = free_agent_rows(cache, rosters, picks, transactions, season_pts, sleeper_players, season, teams,
-                             params, kept, my_owned)
-        gamble = gamble_list(mine, fa, keep)
-    return {**({"gamble": gamble, "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
+    fa = free_agent_rows(cache, rosters, picks, transactions, season_pts, sleeper_players, season, teams,
+                         params, kept, my_owned)
+    gamble = gamble_list(mine, fa, keep)
+    return {**({"gamble": gamble, "gamble_open": gamble_open(mine, keep),
+                "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
             "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
             "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,

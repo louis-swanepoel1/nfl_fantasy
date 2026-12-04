@@ -2018,10 +2018,11 @@ function renderKeepers(K) {
     .sort((a, c) => order(a) - order(c) || (c.option || 0) - (a.option || 0) || String(a.name).localeCompare(String(c.name)));
   const nPossible = cands.filter(x => x.possible).length;
   const G = (K.gamble || []).filter(Boolean);
+  const gOpen = K.gamble_open !== false;
   const mi = document.getElementById("mi-keepers");
   if (mi) mi.textContent = picks.length ? `Keep ${picks.map(x => String(x.name).split(" ").slice(-1)[0]).join(", ")}` : "Keep nobody yet";
   const sub = picks.length ? picks.map(x => `${esc(x.name)} rd ${esc(x.cost_round)}`).join(" · ")
-    : `${nPossible ? nPossible + " possible keeper" + (nPossible > 1 ? "s" : "") : "No possible keepers"}${G.length ? " · long shots below" : ""}`;
+    : `${nPossible ? nPossible + " possible keeper" + (nPossible > 1 ? "s" : "") : "No possible keepers"}${G.length && gOpen ? " · long shots below" : ""}`;
   const hero = `<section class="card hero keep-hero" id="keep-hero"><div style="min-width:0"><div class="eyebrow">Keepers for ${esc(K.season)}</div>
       <h2 class="kv">${esc(verdict)}</h2><div class="meta">${sub}</div></div></section>`;
   const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
@@ -2054,9 +2055,12 @@ function renderKeepers(K) {
         <div class="meta">${esc(x.why || "")}${x.src === "fa" ? " · a free agent: add him first" : ""}</div>
         <div class="meta">${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games · on the mean ${ksg(x.margin)} against the pick</div>
         ${x.basis ? `<div class="meta">${esc(x.basis)}</div>` : ""}</div></details>`;
-  const gamble = G.length ? `<section class="card" id="keep-gamble"><div class="ch"><h2>Gamble on</h2><span class="meta">long shots</span></div>
-      <p class="meta" style="margin:0 0 6px">${esc(K.gamble_note || "A long-shot list: late-round keeps whose odds of beating the pick are small, but a hit costs little.")}</p>
-      <div class="list">${G.map(gRow).join("")}</div></section>` : "";
+  // Always built (coordinator, 4 Dec 2026): open when fewer than K.keep are possible keepers (K.gamble_open),
+  // else folded under the candidates as "Long shots (N)".
+  const gNote = `<p class="meta" style="margin:0 0 6px">${esc(K.gamble_note || "A long-shot list: late-round keeps whose odds of beating the pick are small, but a hit costs little.")}</p>`;
+  const gamble = !G.length ? "" : gOpen ? `<section class="card" id="keep-gamble"><div class="ch"><h2>Gamble on</h2><span class="meta">long shots</span></div>
+      ${gNote}<div class="list">${G.map(gRow).join("")}</div></section>`
+    : fold(`Long shots (${G.length})`, "gamble on", `${gNote}<div class="list">${G.map(gRow).join("")}</div>`, false, ' id="keep-gamble"');
   // Every team's keeper count (board.keepers.league, keepers.team_keepers; owner, 2 Dec 2026): how many
   // players beat their pick, the best two with the round each uses, and the rounds it can spare.
   const last = n => String(n || "").split(" ").slice(1).join(" ") || String(n || "");
@@ -2085,7 +2089,7 @@ function renderKeepers(K) {
       <td class="num">${x.proj_pts == null ? "–" : Math.round(x.proj_pts)}</td>
       <td class="num"><b>${KNOKEEP(x) ? "–" : ksg(x.value)}</b>${x.sd != null && !KNOKEEP(x) ? `<div class="meta">±${Math.round(x.sd)}</div>` : ""}</td></tr>`).join("");
   note("Keepers", `Your candidates are ranked by option: what the right (not the duty) to keep him is worth now, in next season's points over the pick he costs: his upside if he beats it, nothing if he doesn't, since you only keep him next August if he still looks worth it. "Worth it" is his chance to beat that pick. A possible keeper has ${pct(K.possible_p ?? 0.25)} or more, and is never a drop candidate. Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). The verdict uses the mean: expected points above replacement minus what the pick usually returns (this league's 2023–25 drafts). Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
-  if (G.length) note("Keepers", `Gamble on: shown when fewer than ${esc(K.keep || 2)} of your players are possible keepers. Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict.`);
+  if (G.length) note("Keepers", `Gamble on: open when fewer than ${esc(K.keep || 2)} of your players are possible keepers (one who needs a traded pick back counts), otherwise folded under your candidates as "Long shots". Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict.`);
   el.innerHTML = hero + candCard + gamble
     + (league ? fold("Every team's keepers", `${(K.league || []).length} teams`, `<table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Keepable" : "Kept"}</th></tr>${league}</table>`, false, ' id="keep-teams"') : "")
     + (surplus ? fold("Teams with keepers to spare", `${sellers.length}`, `${surplus}<p class="meta">${esc(K.surplus_basis || "A third keeper-worthy player can't be kept: he may be had for a pick after the season.")} A pick is named only where a fair offer gains you something.</p>`, false, ' id="keeper-sellers"') : "")

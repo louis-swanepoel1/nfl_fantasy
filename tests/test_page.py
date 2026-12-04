@@ -391,14 +391,21 @@ class Page(unittest.TestCase):
                                     "odds": "about 6% to beat a 10th-round pick"},
                                    {**{k: mine[0][k] for k in ("id", "name", "pos", "team")}, "src": "mine", "round": 9,
                                     "option": 3.0, "p_worth": 0.05, "odds": "about 5% to beat a 9th-round pick"}],
-                        "gamble_note": "A long-shot list, not advice to keep."}
+                        "gamble_open": True, "gamble_note": "A long-shot list, not advice to keep."}
         self.render(b, "keepers-gamble", {
             "views": [["keepers", ["Keep nobody", "Your candidates", "Gamble on"]]],
-            "text": {"#keepers #keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
-                                               "A long-shot list"],
+            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
+                                                      "A long-shot list"],
                      "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
-            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"]},
-            "count": {"#keepers #keep-gamble details.row": 2, "#keepers #keep-cands details.row": 3}})
+            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots ("]},
+            "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 3}})
+        # 2+ possible keepers (a needs-a-pick one counts): still listed, folded as "Long shots (N)".
+        b["keepers"]["gamble_open"] = False
+        self.render(b, "keepers-gamble-folded", {
+            "views": [["keepers", ["Your candidates", "Long shots (2)"]]],
+            "text": {"#keepers details#keep-gamble": ["Caleb Douglas", "about 6% to beat a 10th-round pick"]},
+            "notext": {"#keepers #keep-hero": ["long shots below"]},
+            "count": {"#keepers details#keep-gamble:not([open]) details.row": 2}})
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the

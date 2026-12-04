@@ -731,13 +731,17 @@ class Gamble(unittest.TestCase):
         return {"id": pid, "name": f"P {pid}", "pos": pos, "keep_round": rnd, "keepable": True,
                 "option": option, "p_worth": p, "possible": p >= K.POSSIBLE_P, **kw}
 
-    def test_shown_only_with_fewer_possible_keepers_than_spots(self):
+    def test_open_below_two_possible_keepers_folded_at_two(self):
+        """Always built; open with fewer possible keepers than spots, folded at 2+ (a needs-a-pick
+        possible keeper counts toward the 2)."""
         late = [self.row("a", 10, 3.0), self.row("b", 7, 5.0)]
-        self.assertIsNotNone(K.gamble_list(late, []))
+        self.assertTrue(K.gamble_open(late))
         one = late + [self.row("p1", 5, 30.0, p=0.6)]
+        self.assertTrue(K.gamble_open(one))
         self.assertEqual([x["id"] for x in K.gamble_list(one, [])], ["b", "a"])       # the possible one isn't listed
-        two = one + [self.row("p2", 9, 25.0, p=0.4)]
-        self.assertIsNone(K.gamble_list(two, [self.row("f", 12, 9.0)]))
+        two = one + [self.row("p2", 6, 25.0, p=0.4, keepable=False, needs_pick=6)]
+        self.assertFalse(K.gamble_open(two))
+        self.assertEqual([x["id"] for x in K.gamble_list(two, [self.row("f", 12, 9.0)])], ["f", "b", "a"])
 
     def test_excludes_kdef_early_rounds_and_blocked(self):
         mine = [self.row("k", 10, 9.0, pos="K"), self.row("d", 10, 9.0, pos="DEF"), self.row("r6", 6, 9.0),
@@ -779,6 +783,7 @@ class Gamble(unittest.TestCase):
         self.assertEqual((fa11["round"], fa11["option"], fa11["p_worth"]), (10, k["option"], k["p_worth"]))
         self.assertEqual([x["option"] for x in g], sorted((x["option"] for x in g), reverse=True))
         self.assertIn("long-shot", out["gamble_note"])
+        self.assertTrue(out["gamble_open"])
 
 
 if __name__ == "__main__":

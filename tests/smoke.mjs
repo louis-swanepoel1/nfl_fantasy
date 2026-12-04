@@ -852,6 +852,12 @@ try {
         const g = (board.keepers || {}).gamble || [];
         const gn = await page.$$eval("#keep-gamble details.row", els => els.length);
         if (gn !== g.length) fail.push(`${scheme}/Keepers: the gamble-on list shows ${gn} rows for ${g.length}`);
+        // Open (a card) with fewer than 2 possible keepers, folded ("Long shots (N)") at 2+.
+        if (g.length) {
+          const tag = await page.$eval("#keep-gamble", e => e.tagName);
+          const want = board.keepers.gamble_open === false ? "DETAILS" : "SECTION";
+          if (tag !== want) fail.push(`${scheme}/Keepers: the gamble-on list is ${tag === "DETAILS" ? "folded" : "open"} with gamble_open ${board.keepers.gamble_open}`);
+        }
       }
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
