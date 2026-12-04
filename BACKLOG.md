@@ -412,8 +412,7 @@ Opus, plain fixes, in order:
     - [ ] The "no backup named twice" rule for unadopted plans (`reserved`) has no test that fails when it's removed. Add one.
 - [ ] **M4 Free-agent QBs on Waivers:** `waivers.build` ranks only RB/WR/TE (K and DEF have their own section). QB bye cover and new-starter adds are never ranked or bid on. Rule 8 has no position limit.
 - [ ] **M5 and P8 IR slot in later weeks:** league odds (`league_sim.league_block`), Future lineups and Coming weeks count a player in the IR slot as 0 for every week, even one listed Out with a return curve due back for the playoffs. Use the absence rule (`waivers.priced_ros`).
-- **P4 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-up:
-    - [ ] The median win point is priced with the head-to-head gaps (a win point moves the standings like a win). Done in review (4 Dec): `league_sim` swing `gap_h`/`gap_m`, each win point priced with the other game held fixed.
+- **P4 done 4 Dec** (archived in `reports/backlog_archive.md`; review fixes the same day).
 - [ ] **M9 Status merge everywhere:** the board's "out this week" set for rule 3 and the trade replacement pool read Sleeper only. Use the more serious of the nflverse report and Sleeper (`matrix.merge_live_report`).
 - **P5 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-up:
     - [ ] `model.out_now_from_statuses`' "moved" set compares a player's current team with the last team he played for, so a teammate traded away who has already played for his new team isn't gone for his old team (rule 3 in the projections, and key_mate_out, which reads that set). Make it team-relative (played for this team this season, now elsewhere) in `model.py`.
