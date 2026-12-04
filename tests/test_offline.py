@@ -254,6 +254,12 @@ class DataPolicy(unittest.TestCase):
             self.assertTrue(noise(out_now={"WR1"})["noise"])             # a position not switched on
         self.assertEqual(noise(out_now={"WR1"})["noise"], [])            # as merged: on for WR
 
+    def test_half_weight_games_are_not_flagged_as_left_out(self):
+        """Rule 3's games count at NOISE_WEIGHT, so no "left out of averages" flag (owner, 4 Dec 2026)."""
+        src = (Path(__file__).resolve().parent.parent / "scripts" / "model.py").read_text()
+        self.assertNotIn("left out of averages", src)
+        self.assertNotIn('"code": "noise"', src)
+
     def test_out_now_from_statuses(self):
         """Rule 3's out_now on the board: Sleeper's statuses live (ruled out or Doubtful: status.out_now;
         every status is in tests/test_switch_board.py), the report in a replay."""
@@ -327,7 +333,8 @@ class Rules(unittest.TestCase):
         self.assertIn(3, p["window_weeks"])
         i3, i4 = p["window_weeks"].index(3), p["window_weeks"].index(4)
         self.assertLess(p["window_weights"][i3], p["window_weights"][i4] * model.NOISE_WEIGHT * 1.6)
-        self.assertIn("noise", self.codes("1"))
+        self.assertNotIn("noise", self.codes("1"))                 # half weight, not "left out": no flag
+        self.assertIn(3, [e["week"] for e in p["excluded_games"]])  # the data stays
         with mock.patch.object(model, "NOISE_WEIGHT", 0.0):      # 0 = left out, as before
             old = next(x for x in build_board(fixtures.inputs())["players"] if x["id"] == "1")
         self.assertNotIn(3, old["window_weeks"])
@@ -339,8 +346,8 @@ class Rules(unittest.TestCase):
 
     def test_rule4_injury_flags(self):
         self.assertIn("injury", self.codes("6"))
-        self.assertIn("reaggravation", self.codes("6"))  # hamstring
-        self.assertNotIn("reaggravation", self.codes("9"))  # Out: not active anyway
+        self.assertNotIn("reaggravation", self.codes("6"))  # hamstring: no flag (owner, 4 Dec 2026)
+        self.assertNotIn("reaggravation", self.codes("9"))
         self.assertEqual(self.p["9"]["suggested"], "bench")  # Out never starts
 
     def test_rule5_late_swap_finds_monday_backup(self):
