@@ -355,10 +355,24 @@ class League:
         return statistics.mean(gains) if gains else 0.0
 
     def keeper_value(self, pid: str) -> float:
+        """A player's keeper worth in a this-season trade: the option on keeping him next August
+        (keepers.option_value on his margin over his round's pick, reports/research_keeper_option.md),
+        not max(0, mean surplus). Offers' team keeper totals (next_value, best two given the picks)
+        stay on the mean, like the keeper verdict."""
         x = self.P[pid]
         if not x.get("keepable") or x.get("keep_round") is None:
             return 0.0
-        return max(0.0, x["par"] - self.pv.get(x["keep_round"], 0.0))
+        pv = self.pv.get(x["keep_round"], 0.0)
+        if x.get("proj_par") is None or x.get("sd_proj") is None:     # a values file from before the option
+            return max(0.0, x["par"] - pv)
+        return KP.option_value(x["proj_par"] - pv, x["sd_proj"])
+
+    def keeper_p(self, pid: str) -> float | None:
+        """His chance to beat his round's pick next season (keepers.p_worth), None when not known."""
+        x = self.P[pid]
+        if not x.get("keepable") or x.get("keep_round") is None or x.get("proj_par") is None or not x.get("sd_proj"):
+            return None
+        return KP.p_worth(x["proj_par"] - self.pv.get(x["keep_round"], 0.0), x["sd_proj"])
 
     def owner(self, pid: str) -> int | None:
         if not hasattr(self, "_own"):
@@ -547,9 +561,11 @@ def describe(L: League, me: int, them: int, o: dict, chart: dict, context: dict)
     for p in o["_get"]:
         x = L.P[p]
         kv = L.keeper_value(p)
-        if x.get("keepable") and x.get("keep_round") and kv > 0:
+        if x.get("keepable") and x.get("keep_round") and kv >= 0.5:
             held = ev[me]["owned"].get(x["keep_round"], 0) > 0
-            bits.append(f"{x['name']} would be a round-{x['keep_round']} keeper for you (+{kv:.0f} over that pick)"
+            pw = L.keeper_p(p)
+            bits.append(f"{x['name']} would be a round-{x['keep_round']} keeper option for you ("
+                        + (f"{pw:.0%} to beat that pick, " if pw is not None else "") + f"worth +{kv:.0f} now)"
                         + ("" if held else f", but you'd need a {nxt} round-{x['keep_round']} pick"))
         elif not x.get("keepable") and x.get("keep_why") and "draft pool" in x["keep_why"]:
             bits.append(f"{x['name']} isn't keepable ({x['keep_why'].split(':')[0]})")
@@ -689,6 +705,7 @@ def collect(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None 
                 "status": sp.get("injury_status"), "ir_ok": AV.ir_slot_ok(sp.get("injury_status"), st),
                 "keep_round": stt["round"], "keepable": stt["keepable"], "keep_why": stt["why"],
                 "par": kv.get("par") or 0.0, "proj_next": kv.get("proj_pts"),
+                "proj_par": kv.get("proj_par"), "sd_proj": kv.get("sd_proj"),
                 "age": kv.get("age"), "ppg": kv.get("ppg"),
             }
     # Replacement: the second-best free agent at each position (rest-of-season points a week).
@@ -1052,7 +1069,7 @@ def chart_rows(L: League, prev: dict, ctx_names: dict) -> list[dict]:
         # round or "not keepable": the why says only what they don't (one fact once, owner 2 Dec).
         why = [f"{pw:.1f} pts a week"]
         if x.get("keepable") and x.get("keep_round"):
-            why.append(f"keeper points ×{L.delta:.2f} now = {L.delta * kv:.0f}" if kv > 0 else
+            why.append(f"keeper points ×{L.delta:.2f} now = {L.delta * kv:.0f}" if L.delta * kv >= 0.5 else
                        f"not worth his round-{x['keep_round']} pick")
         elif x.get("keep_why"):
             why.append(x["keep_why"])
