@@ -321,7 +321,13 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
     - Then a ranked list of my keeper candidates, one line each: round, chance to be worth the pick, option. Tap for the detail.
     - Then **Gamble on**: when fewer than two of my players are possible keepers, the best late-round options (cost round 7 or later) on my roster and on waivers (an undrafted pickup costs a 7th), ranked by option over the pick. Their low hit rate is stated plainly ("about 1 in 10 at a 10th").
     - Keepers are removed from League, Trades and player cards. Waivers keeps one small mention per row ("Keeps rd 10, 4%"). Get a pick stays under Trades, because it is a trade tool; it links to the tab.
-  - [ ] **Research: physical profile in the prospect model** (height, weight, BMI, 40 time, speed score; nflverse combine data, free; RB/WR/TE). Rolling origin on keeper error, pre-registered, through the same adoption paths as the WR dynasty rank. Test it by role too: big-bodied WRs in red-zone-heavy offences (owner: "his profile … could be very useful in that offense").
+  - [x] **Research: physical profile in the prospect model, tested 4 Dec, not adopted** (`reports/research_prospect_profile.md`).
+    - Size (primary, WR): −1.8% pooled, −3.5% on late picks (z −2.1). Speed score and size × role: no pooled gain.
+    - Height terciles, rookie WRs picked 50–150: tall players hit no more often (short 0/13, middle 2/15, tall 1/24).
+    - Douglas: about 4–7.5% to beat a 10th under every variant.
+  - [ ] **Follow-up: red-zone share and aDOT as WR prospect inputs** (the part of size × role that helped: +1.1% WR, +6.1% on late rows, z 1.3). Run it as its own pre-registered test.
+  - [ ] **Check: Douglas's projection is 84.4 on the board but 93.3 rebuilt from the same stored coefficients.** The gap is in the build's season inputs. Find out which input differs, and whether it's stale or wrong for every prospect.
+  - (was) **Research: physical profile in the prospect model** (height, weight, BMI, 40 time, speed score; nflverse combine data, free; RB/WR/TE). Rolling origin on keeper error, pre-registered, through the same adoption paths as the WR dynasty rank. Test it by role too: big-bodied WRs in red-zone-heavy offences (owner: "his profile … could be very useful in that offense").
 - **Keeper option, done 4 Dec (built and reviewed):**
   - `keepers.option_value`, `p_worth` and `keeper_loss`; `trades.keeper_value` reads the option.
   - [ ] **Wire it into `waivers.py`** after the drop-ranking job: `keeper_loss` from `keepers.keeper_loss`, drop exclusion via `keepers.is_possible_keeper`, `mark_keepers` copies `p_worth`/`option`/`possible`. Page: "X% to be worth a 10th" instead of the raw value.
