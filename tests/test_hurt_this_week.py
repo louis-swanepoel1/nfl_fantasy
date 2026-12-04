@@ -763,7 +763,8 @@ class TestLineupRule(unittest.TestCase):
                     who = "Smith" if name == "FLEX" else "te"
                     e = next(e for e in got[0] if e["player_id"] == who)
                     self.assertTrue(e["in_suggested_lineup"])
-                    self.assertIn("to play", e["text"])
+                    if settings == OFF:   # an auto-sub card has no numbers (owner, 5 Dec 2026)
+                        self.assertIn("to play", e["text"])
                     self.assertNotRegex(e["text"], r"\bOut\b|Doubtful|listed")
                     if settings == ON:
                         self.assertEqual(e["kind"], "auto_sub")

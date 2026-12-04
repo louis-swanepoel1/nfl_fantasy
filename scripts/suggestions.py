@@ -430,6 +430,8 @@ def week_late_swap(b: dict) -> list[dict]:
             parts = _sentences(why)
             if len(parts) == 2 and parts[0].startswith("Auto-sub ") and len(parts[0].split()) <= MAX_WORDS:
                 title, why = parts
+            elif len(parts) == 1 and parts[0].startswith("Auto-sub ") and len(parts[0].split()) <= MAX_WORDS:
+                title, why = parts[0].rstrip("."), parts[0]   # the card is the recommendation alone (5 Dec 2026)
             out.append(item(title, why, 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):

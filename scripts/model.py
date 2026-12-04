@@ -2470,10 +2470,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
                              cost, _odds(q, nm), why or f"no auto-sub fits{late}")   # the cost is never the part dropped
         elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
-            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"{nobody}{late}")
+            # No numbers on an auto-sub league's card (owner, 5 Dec 2026: "Remove the numbers of the auto sub").
+            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", why or f"{nobody}{late}")
         else:
-            e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", _odds(q, nm),
-                             why or f"{nobody}{late}")
+            e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", why or f"{nobody}{late}")
 
     def base(q):
         return {
@@ -2508,8 +2508,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                     else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub} {by}"]
         else:
             lead = f"Auto-sub {sub} for {qs} {by}"
-        # The slot's worth with the sub behind him is one more number, said when there is room.
-        text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm), extra=_slot_words(q, b, now))
+        # Just the recommendation and the deadline (owner, 5 Dec 2026: "How can you add two scores to
+        # determine the outcome? Two different players. Remove the numbers of the auto sub. Just
+        # recommend an auto sub."): no chance, healthy number or spot's worth on the card.
+        text = _say(lead, "no sound sub fits" if doubt else None)
         auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
@@ -2531,7 +2533,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             other = f"if not set, auto-sub {nm(x['name'])} by {_when(dl)}"
         # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
         # condition too, said before the "if not set" alternative.
-        text = _say(f"Locked if set: {bs} covers {qs}", _slot_words(q, b, now, " if set"), other, _odds(q, nm))
+        text = _say(f"Locked if set: {bs} covers {qs}", other)       # no numbers (owner, 5 Dec 2026)
         auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
                      "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
                      "text": text}
@@ -2600,17 +2602,6 @@ def slot_value(q: dict, sub: dict | None, now=None) -> dict:
 
 
 SLOT_SAID_MIN = 0.05   # the slot's worth is said (and counted as a gain) from this many points over his own number
-
-
-def _slot_words(q: dict, b: dict, now=None, cond: str = "") -> str | None:
-    """"with Etienne 10.9": the starter's spot with this auto-sub behind him (never the word "slot" on
-    the page: owner, 3 Dec 2026, it reads as a slot receiver) (slot_value; his own number is
-    on his row), as one clause of the card's numbers sentence (_say, within SAY_MAX).
-    None when the sub adds nothing to say. cond: " if set" for a pair that may already be locked."""
-    pts, own = round(slot_value(q, b, now)["pts"], 1), q.get("exp_pts") or 0
-    parts = [x for x in (b.get("name") or "").split() if x.rstrip(".").lower() not in ("jr", "sr", "ii", "iii", "iv", "v")]
-    who = parts[-1] if parts else "the sub"
-    return f"with {who} {pts:.1f}{cond}" if pts - own >= SLOT_SAID_MIN else None
 
 
 def auto_sub_of(entries) -> dict[str, str]:
@@ -2705,7 +2696,7 @@ def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
 def attach_slot_values(players, entries, now=None) -> None:
     """Each starter with an auto-sub gets his slot's worth (players[].slot_value, the entry's slot_pts
     and slot_mean). The card's words already say it, inside the numbers sentence (_auto_subs,
-    _slot_words: the same slot_value at the same clock), so no text is touched here.
+    no numbers on the card since 5 Dec 2026), so no text is touched here.
     slot_value["subs_ok"]: everyone else on the roster who could be his auto-sub instead (could_sub),
     so a view that asks "what if the sub started somewhere?" knows who would take over the cover."""
     by_id = {p["id"]: p for p in players}
