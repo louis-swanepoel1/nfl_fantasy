@@ -645,7 +645,7 @@ class Page(unittest.TestCase):
 
     # Each rule of the tags, broken on purpose in index.html: what the page loses, and the smoke test's words.
     SCHED_BREAKS = {
-        "a Future-lineups row without its tag": (("</b>${tag}</span></div>`;", "</b></span></div>`;"),
+        "a Future-lineups row without its tag": (("</b>${tag}</span></summary>", "</b></span></summary>"),
                                                  r"Future lineups Week \d+: .+ plays @DAL but shows no opponent tag"),
         "a tag without its rank": (('<span class="r">${ordinal(c.rank)}</span>', ""), r"tag \"@DAL\" has no rank number \(the board ranks that opponent 22nd\)"),
         "the thirds moved": (('fromTough <= k ? "tough"', 'fromTough < k ? "tough"'), r"tag \"KC 10th\" is coloured \"mid\", not \"tough\""),
@@ -701,7 +701,7 @@ class Page(unittest.TestCase):
         self.render(b, "concise rows", {
             "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["Team 26.5", "O/U 47.5"],
                      f"{q} .rowbody": ["Playoff odds 23%"],
-                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
+                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
                      f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
                      "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
@@ -1192,7 +1192,7 @@ class Page(unittest.TestCase):
 
     # The same rule on the other rows that carry the asterisk: Future lineups and a waiver row's This week tile.
     OTHER_ROW_BREAKS = {
-        "a later week's priced number under the asterisk": (("n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj)", "n1(l.proj)"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),
+        "a later week's priced number under the asterisk": (("const shown = star && isNum(l.healthy) ? l.healthy : l.proj;", "const shown = l.proj;"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),
         "a later week's total without its mark": (('${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}', ""), r"total \".*\" lacks the mark that it counts a starter in doubt"),
         "value x chance on the waiver tile": (("n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week)", "n1(x.this_week)"), r"This week tile shows \"6\.1\* in doubt\", not \"8\.4\* in doubt\""),
     }
@@ -1226,6 +1226,61 @@ class Page(unittest.TestCase):
         del l["healthy"], t["this_week_healthy"]
         self.render(b, "healthy number (other rows, old board)", {"noLeague": True,
             "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1*"]}})
+
+    # ---- Owner, 4 Dec 2026 (BACKLOG §3, five items, 1-3): the asterisk in words, no "Low total", Future lineups
+    # with Starters / Bench / IR bands, and no "Week N lineup" teaser on This week.
+    def dec4_board(self):
+        """mark_board (a bench player in doubt at 61% on This week) plus other_rows_board's later-week starter
+        in doubt and Questionable waiver target, a game-script adjustment with the "low total" word, and a
+        player in my IR slot (Future lineups' IR band)."""
+        b, bn, _ = self.mark_board()
+        w = next(x for x in b["future"]["weeks"] if x.get("lineup"))
+        l = next(x for x in w["lineup"] if x.get("id") and not x.get("out"))
+        w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
+        l.update(proj=5.5, healthy=12.0, chance=0.46, doubt=f"Out: 46% back by Week {w['week']}")
+        t = b["waivers"]["targets"][0]
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        gs = next(p for p in b["players"] if p.get("id") and p["id"] != bn["id"] and p.get("exp_pts"))
+        gs["adjustments"] = [{"label": "Game script", "pct": 3.2, "points": 0.4, "detail": "low total, total 38.5, favoured by 4.5"}]
+        for x in b["future"]["weeks"]:
+            if not x.get("ir"):
+                x["ir"] = [{"id": "irx", "name": "Ira Reserve", "pos": "WR", "team": "SF", "proj": 0.0, "out": "IR", "opp": None}]
+            if not x.get("bench"):
+                x["bench"] = [{"id": "bnx", "name": "Ben Ch", "pos": "RB", "team": "SF", "proj": 4.2, "out": None, "opp": "LA"}]
+        return b, bn, w, l, t, gs
+
+    def test_dec4_page_changes(self):
+        b, bn, w, l, t, gs = self.dec4_board()
+        self.render(b, "4 Dec page changes", {"noLeague": True,
+            "text": {f'#compare details.row[data-pid="{bn["id"]}"] .rowbody .astx': [f'* 61% to play; {bn["healthy_pts"]:.1f} is his healthy number'],
+                     f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .astx': ["* Questionable; 8.4 is his healthy number"],
+                     f'#compare details.row[data-pid="{gs["id"]}"] .rowbody .chips': ["Game script +3.2%"],
+                     "#fw-body .fw-list": ["Starters", "Bench", "IR"],
+                     f'#fw-body .fw-row[data-pid="{l["id"]}"] .rowbody .astx': ["* 46% to play; 12.0 is his healthy number"]},
+            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup"]}})
+
+    DEC4_BREAKS = {
+        "no asterisk explainer on This week": (("const starred = !done && inDoubt(p) && isNum(p.exp_pts);", "const starred = false;"),
+                                               r"/week: .+'s row, opened, explains the asterisk as .null."),
+        "no asterisk explainer on a waiver row": (("${wkDoubt && !r.gone ? `<div class=\"meta astx\">", "${false ? `<div class=\"meta astx\">"),
+                                                  r"/waivers: .+'s starred row, opened, explains the asterisk as .null."),
+        "no asterisk explainer in Future lineups": (('star ? `<div class="meta doubt"><span class="astx">', 'false ? `<div class="meta doubt"><span class="astx">'),
+                                                    r"Future lineups Week \d+: .+'s row explains its asterisk as .null."),
+        "the low-total word back": (("|low total\\b|high total\\b)/i", ")/i"), r"/week: says .low total."),
+        "Future lineups without the Bench band": (('${bench.length ? band("fw-bench"', '${false ? band("fw-bench"'), r"Future lineups Week \d+ has bands \[.Starters.,.IR.\]"),
+        "the Week N lineup teaser back": (('const ahead = hasFuture ? ""', 'const ahead = hasFuture ? `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`'),
+                                          r"/week: still has the .Week N lineup. teaser"),
+    }
+
+    def test_dec4_changes_reverted_fail_the_smoke_test(self):
+        b = self.dec4_board()[0]
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.DEC4_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b, f"4 Dec ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
 
     def test_hurt_in_his_last_game_is_listed_not_out(self):
         """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
