@@ -864,7 +864,8 @@ class Shadow(unittest.TestCase):
         with mock.patch.dict(OM.FEATURES, feats), mock.patch.dict(OM.FIT_MODE, {"WR": "mean_shift"}), \
                 mock.patch.dict(OM.PLAYER_EFFECT, {"WR": True}), tempfile.TemporaryDirectory() as d:
             U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[], current=2026, id_map={})
-            big = OM.Residuals({"WR": {r["sleeper_id"]: [(2026, 2, 40.0)] for r in rows}}, cfg=None)
+            big = OM.Residuals({"WR": {r["sleeper_id"]: [(2026, 2, 40.0 if r["sleeper_id"][-1] in "02468" else -40.0)]
+                                       for r in rows}}, cfg=None)   # a large effect, were it applied
             recs = CH.shadow_walk(U, 2026, [6, 7], rows_fn, train_fn, models_fn=lambda t: OM.OwnModels(
                 t, 2026, residuals=big, key_of=lambda r: r.get("sleeper_id")))
             self.assertTrue(recs)
