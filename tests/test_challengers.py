@@ -878,6 +878,26 @@ class Shadow(unittest.TestCase):
                 for k, v in got.items():
                     self.assertAlmostEqual(v, want[k], places=9)
 
+    def test_walk_never_writes_the_live_median_cache(self):
+        """A fast build serves the latest earlier median fit in the live cache: the shadow's own fits go elsewhere."""
+        rows = syn_rows(seasons=(2025, 2026), pos="WR")
+        train = [r for r in rows if r["season"] < 2026 or r["week"] < 7]
+        with mock.patch.dict(OM.FEATURES, {"WR": ["vol", "recent", "depth1"]}), \
+                mock.patch.dict(OM.FIT_MODE, {"WR": "median"}), tempfile.TemporaryDirectory() as d:
+            live, own = Path(d) / "live", Path(d) / "own"
+            live.mkdir()
+            om = CH.shadow_models(train, 2026, live_dir=live, own_dir=own)
+            r = next(x for x in rows if x["season"] == 2026 and x["week"] == 7)
+            v = OM.predict(om.model_for(OM.clean_row(r)), OM.clean_row(r))[0]
+            self.assertIsNotNone(v)
+            self.assertEqual(list(live.iterdir()), [])                       # nothing written to the live cache
+            made = sorted(own.glob("own_median_*_WR_*.json"))
+            self.assertEqual(len(made), 1)
+            (own / made[0].name).unlink()                                     # a live fit of the same set is reused
+            (live / made[0].name).write_text(made[0].name and json.dumps({"stale": True}))
+            CH.shadow_models(train, 2026, live_dir=live, own_dir=own)
+            self.assertTrue((own / made[0].name).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

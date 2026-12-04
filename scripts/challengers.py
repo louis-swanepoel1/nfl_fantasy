@@ -586,6 +586,28 @@ def shadow_key() -> str:
     return h.hexdigest()[:12]
 
 
+def shadow_models(train: list[dict], current: int, positions=("WR",), live_dir=None, own_dir=None):
+    """own_model.OwnModels for the shadow walk. Its median fits are kept in their own folder (own_dir,
+    default .cache/shadow_median) and NEVER written to the live cache (live_dir): a fast team-news build
+    serves the latest earlier week's fit it finds there (OwnModels._median), so a fit written by this
+    walk would change board numbers. A live fit of the same training set is copied in and reused when
+    its key still matches (OwnModels re-checks it)."""
+    import shutil
+    from sources import CACHE
+    live = Path(live_dir or CACHE)
+    own = Path(own_dir or live / "shadow_median")
+    own.mkdir(parents=True, exist_ok=True)
+    om = OM.OwnModels(train, current, cache_dir=own)
+    for pos in positions:
+        for f in live.glob(f"own_median_{current}_{om.weeks:02d}_{pos}_*.json"):
+            if not (own / f.name).exists():
+                try:
+                    shutil.copyfile(f, own / f.name)
+                except OSError:
+                    pass
+    return om
+
+
 def shadow_walk(U, season: int, weeks: list[int], rows_fn=None, train_fn=None, warnings: list | None = None,
                 positions=("WR",), models_fn=None) -> list[dict]:
     """One record per graded row of `positions`: {"week", "pos", "actual", "champion", "cluster",
@@ -598,10 +620,8 @@ def shadow_walk(U, season: int, weeks: list[int], rows_fn=None, train_fn=None, w
     id_map = getattr(U, "id_map", {}) or {}
     key_of = lambda r: r.get("gsis") or id_map.get(r.get("sleeper_id") or "") or None  # noqa: E731
     if models_fn is None:
-        from sources import CACHE
-
         def models_fn(train):
-            return OM.OwnModels(train, current, cache_dir=CACHE)
+            return shadow_models(train, current, positions)
     games = game_keys(U.schedule, season)
     skey = shadow_key()
     out, train, have = [], None, None
