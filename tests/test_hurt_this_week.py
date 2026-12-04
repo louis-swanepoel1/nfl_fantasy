@@ -921,3 +921,36 @@ class TestBoardTeammateWords(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSumsReadTheChance(unittest.TestCase):
+    """Sums (team totals, matchup odds, waiver importance) read the slot's mean through
+    model.slot_value: mean if he plays x his chance. A served hurt player's chance is the family's
+    game 0 (Returns.this_week_hurt), so he adds mean x that chance; a player whose injury the table
+    does not serve, or whose report has ruled, keeps the matrix's 0 and adds nothing. Pre-registered
+    and graded on expected points too (reports/research_hurt_this_week.md)."""
+
+    def _row(self, chance):
+        return pl("h", "WR", 12.0, chance if chance is not None else 0.0, SUN, "Out",
+                  mean_pts=13.0, **({"p_basis": "hurt"} if chance else {}))
+
+    def test_served_case_sums_use_the_familys_chance(self):
+        p = _ret().this_week_hurt("A", TEAM, "RB", "Out", "Concussion")
+        self.assertIsNotNone(p)
+        self.assertEqual(p, _game0())
+        self.assertGreater(p, 0.0)
+        row = self._row(p)
+        self.assertTrue(model.hurt_pending(row))
+        self.assertAlmostEqual(model.slot_value(row, None)["mean"], 13.0 * p, places=6)
+        sub = pl("s", "WR", 8.0, 1.0, SUN)
+        v = model.slot_value(row, sub)
+        self.assertAlmostEqual(v["mean"], p * 13.0 + (1 - p) * model.known_pts(sub, mean=True), places=6)
+
+    def test_unserved_or_ruled_case_adds_nothing(self):
+        no_body = _params(served={"week": {"pos": {"RB": {"served": True}}, "body": {"concussion": {"served": True}},
+                                           "other": False}, "later": {"body": []}})
+        self.assertIsNone(_ret(KNEE, params=no_body).this_week_hurt("A", TEAM, "RB", "Out", "Knee"))
+        self.assertIsNone(_ret(injuries=[_inj("A", 6, "Out", "Concussion")]).this_week_hurt("A", TEAM, "RB", "Out"))
+        row = self._row(None)
+        self.assertFalse(model.hurt_pending(row))
+        self.assertEqual(model.slot_value(row, None)["mean"], 0.0)
