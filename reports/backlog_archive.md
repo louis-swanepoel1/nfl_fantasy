@@ -375,3 +375,6 @@ Owner: "For Antonio Williams, he should be out of the lineup. How did we miss th
 
 ### The game tile: team points and the total, no spread (owner, 4 Dec 2026)
 - **His words:** "Plus and minus for over/under is confusing." Asked how it should read, he chose "Team points only": drop the spread; the tile reads "Team 26.5" over "O/U 47.5". Reverses the ± spread of earlier today; the separate "Team implied" tile merges into it. Opus page job now.
+
+## §6 Coverage audit, done items
+- [x] (built: scripts/model.py _swap_plan via could_sub, _lineup_total; tests/test_auto_sub.py AnyPosition; reviewed 4 Dec) **P3 Manual late swap at every position:** `model._swap_plan` only names and costs RB/WR/TE backups. A QB, K or DEF starter in doubt gets "no later bench cover" when a bench QB or K fits. Use `lineup.py` slot rules, as the auto-sub path does.

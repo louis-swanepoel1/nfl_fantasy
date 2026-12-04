@@ -362,7 +362,10 @@ Evidence is in `reports/audit_coverage_model_2026_12_04.md` (M) and `reports/aud
 Opus, plain fixes, in order:
 - [ ] **P1 Waivers after kickoff:** a free agent or K/DEF stream still shows "free now / Add now" after his game starts. Waiver suggestions carry no player ids, so the page filter can't drop them. Apply `suggestions.played` to the Waivers view and give its suggestions ids.
 - [ ] **P2 One "in doubt" definition:** today there are three. The page uses under 95% or listed, the auto-sub planner uses listed only, and the risk suggestion uses under 85%. Okonkwo (92%, unlisted) is starred but never offered an auto-sub. Put one rule in `status.py` and make all three read it.
-- [ ] **P3 Manual late swap at every position:** `model._swap_plan` only names and costs RB/WR/TE backups. A QB, K or DEF starter in doubt gets "no later bench cover" when a bench QB or K fits. Use `lineup.py` slot rules, as the auto-sub path does.
+- **P3 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review:
+    - [ ] A later bench player projected None or ≤0 isn't a backup, yet the card says "no later bench cover". Reword it as "only X (no projection)".
+    - [ ] A bench K/DEF close call can show a clamped 0.0 cost (`KDEF_KEEP` in `_fill` vs raw sums in `_lineup_total`).
+    - [ ] The "no backup named twice" rule for unadopted plans (`reserved`) has no test that fails when it's removed. Add one.
 - [ ] **M4 Free-agent QBs on Waivers:** `waivers.build` ranks only RB/WR/TE (K and DEF have their own section). QB bye cover and new-starter adds are never ranked or bid on. Rule 8 has no position limit.
 - [ ] **M5 and P8 IR slot in later weeks:** league odds (`league_sim.league_block`), Future lineups and Coming weeks count a player in the IR slot as 0 for every week, even one listed Out with a return curve due back for the playoffs. Use the absence rule (`waivers.priced_ros`).
 - [ ] **P4 Claim / wait / skip counts the median game:** `stakes.week_values` ignores the league-median game, while `week_help` in the same module counts it. Extra points are undervalued, so "wait" can wrongly beat "claim now".
