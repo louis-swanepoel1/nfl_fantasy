@@ -1414,10 +1414,11 @@ class KeeperOnAWaiverRow(unittest.TestCase):
 
     def test_rows_carry_the_mark_but_k_and_def_do_not(self):
         facts = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10",
-                 "gain": 4.2}
+                 "gain": 4.2, "p_worth": 0.62, "option": 5.1, "possible": True}
         rows = [{"player_id": "w", "pos": "WR"}, {"player_id": "k", "pos": "K"}, {"player_id": "HOU", "pos": "DEF"}]
         waivers.mark_keepers(self.kc({"w": facts, "k": facts, "HOU": facts}), rows, {})
-        self.assertEqual(rows[0]["keeper"], {k: facts[k] for k in ("round", "value", "keepable", "needs_pick", "why")})
+        self.assertEqual(rows[0]["keeper"], {k: facts[k] for k in ("round", "value", "keepable", "needs_pick", "why",
+                                                                   "p_worth", "option", "possible")})
         self.assertNotIn("keeper", rows[1])
         self.assertNotIn("keeper", rows[2])
         waivers.mark_keepers(None, rows, {})                       # no keeper inputs: no mark, no error
@@ -1498,8 +1499,9 @@ class StreamCostsAndOneSlot(unittest.TestCase):
         self.assertIn("Star", p["stream_off"]["reason"])
 
     def test_a_keeper_valued_bench_player_is_not_a_stream_drop(self):
-        kc = {"mine": {"A": 40.0, "B": 25.0, "K1": 0.0, "C": 10.0}}
-        self.assertEqual(waivers.keeper_loss(kc, "B"), 15.0)   # one of my two keepers: over the next, C
+        # keepers.keeper_loss, the option (worked out once a context: _losses).
+        kc = {"rows": [], "_losses": {"B": 15.0}}
+        self.assertEqual(waivers.keeper_loss(kc, "B"), 15.0)
         self.assertEqual(waivers.keeper_loss(kc, "C"), 0.0)
         self.assertEqual(waivers.keeper_loss(None, "B"), 0.0)
         cost = waivers.drop_cost({"weekly": {13: 1.0, 14: 0.5, 15: 0.0, 16: 0.0, 17: 0.0}}, 13, waivers.keeper_loss(kc, "B"))

@@ -1075,19 +1075,15 @@ def keeper_context(inp, players: list[dict], teams: int, ctx=None) -> dict | Non
     return {**kc, "mine": mine, "fa": {}}
 
 
+def keepers_mod():
+    import keepers
+    return keepers
+
+
 def keeper_loss(kc: dict | None, pid: str) -> float:
-    """Keeper value (season points) I lose by dropping one of my players: his value over the player
-    who would take his keeper spot, when he is one of my KEEPERS best (keepers.player_value at his
-    own cost, the same values keeper_context ranks); 0 for anyone else, K and DEF included."""
-    vals = (kc or {}).get("mine") or {}
-    v = vals.get(pid)
-    if v is None or v <= 0:
-        return 0.0
-    ranked = sorted(vals.values(), reverse=True)
-    if v < ranked[min(KEEPERS, len(ranked)) - 1]:
-        return 0.0
-    nxt = ranked[KEEPERS] if len(ranked) > KEEPERS else 0.0
-    return round(max(v - max(nxt, 0.0), 0.0), 1)
+    """Keeper value (season points) I lose by dropping one of my players: keepers.keeper_loss, the
+    option (his chance to be worth his pick next August, among my best KEEPERS). The one method."""
+    return keepers_mod().keeper_loss(kc, pid)
 
 
 def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0,
@@ -1132,9 +1128,10 @@ class DropCost:
       drop's rank (key) and every place a drop is chosen (best_drop) read it."""
 
     def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
-                 this_week: dict | None = None, locked=()):
+                 this_week: dict | None = None, locked=(), keeper: dict | None = None):
         import weekkeys as WKK
         self.slots = list(slots)
+        self.keeper = dict(keeper or {})      # {id: keeper_loss}: a drop row's own keeper_loss wins
         self.wk = wk
         self.weeks = [w for w in range(wk + 1, LAST_REG_WEEK + 1)]
         self.all_weeks = ([wk] if this_week is not None else []) + self.weeks
@@ -1199,7 +1196,7 @@ class DropCost:
         pid = d.get("player_id", d.get("id"))
         ros = d.get("ros")
         ros = ros.get("value") if isinstance(ros, dict) else ros
-        return (self.loss(pid, add, now) + (d.get("keeper_loss") or 0.0), bool(d.get("starter")), ros or 0.0,
+        return (self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
                 d.get("name") or "")
 
     def best_drop(self, drops: list[dict], add=None, now: bool = False) -> dict | None:
@@ -1210,8 +1207,14 @@ class DropCost:
         """A drop row's lineup facts: start_weeks (weeks after this one he starts) and lineup_cost
         (the weeks after this one, plus keeper value: the candidates' rank and a stream's cost)."""
         d["start_weeks"] = self.starts(d["player_id"])
-        d["lineup_cost"] = round(self.loss(d["player_id"]) + (d.get("keeper_loss") or 0.0), 1)
+        d["lineup_cost"] = round(self.loss(d["player_id"]) + self.kl(d), 1)
         return d
+
+    def kl(self, d: dict) -> float:
+        """The keeper value he takes with him: the row's keeper_loss, else the one DropCost was given."""
+        if d.get("keeper_loss") is not None:
+            return d["keeper_loss"]
+        return self.keeper.get(d.get("player_id", d.get("id")), 0.0)
 
 
 def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
@@ -1303,12 +1306,14 @@ def keeper_mark(k: dict | None) -> str | None:
 
 
 def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
-    """row["keeper"] on every listed free agent but K and DEF: {round, value, keepable, needs_pick, why}."""
+    """row["keeper"] on every listed free agent but K and DEF: {round, value, keepable, needs_pick, why,
+    p_worth, option, possible} (keepers.pickup)."""
     for r in rows:
         pid = r.get("player_id")
         k = keeper_facts(kc, pid, sps.get(pid) or {}) if pid and r.get("pos") in SKILL + ("QB",) else None
         if k:
-            r["keeper"] = {x: k.get(x) for x in ("round", "value", "keepable", "needs_pick", "why")}
+            r["keeper"] = {x: k.get(x) for x in ("round", "value", "keepable", "needs_pick", "why",
+                                                 "p_worth", "option", "possible")}
 
 
 def market_of(bid: dict) -> dict:
@@ -2109,7 +2114,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     held_ids = {h["player_id"] for h in held}
     # The ONE place a drop's value is set: as_drop (absent with no return timeline of his own:
     # absent_ros, as targets, trades and bids), for my RB/WR/TE and the K/DEF a spare is measured against.
-    drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids]
+    kc = None
+    try:
+        kc = keeper_context(inp, players, len(w["rosters"]), ctx)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Keeper values for waiver bids unavailable ({type(e).__name__})")
+    # Possible keepers are never drops (owner, 4 Dec 2026: "Possible keepers should not be a drop
+    # candidate"; keepers.is_possible_keeper): not a candidate, a plan step, a later run, a second
+    # look, a stream's drop or a target's drop, since every one of those reads `drops`.
+    kept_ids = {p["id"] for p in my_skill if keepers_mod().is_possible_keeper(kc, p["id"])}
+    drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids
+             and p["id"] not in kept_ids]
     # A second K or DEF is a spare: worth only what it adds over the one I'd keep
     # (the better rest of season), week by week, so it can go for a player.
     priced = [as_drop(ctx, p, wk) for p in players]
@@ -2203,11 +2218,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     moves = WeekMoves(plan_, players) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
-    kc = None
-    try:
-        kc = keeper_context(inp, players, len(w["rosters"]), ctx)
-    except Exception as e:  # noqa: BLE001
-        inp.warnings.append(f"Keeper values for waiver bids unavailable ({type(e).__name__})")
     imp_errors = []
     # Replacement level: what's still on waivers in a later week (the REPL_RANK-th best
     # free agent's rest of season at the position). Depth is worth only what it adds over him.
@@ -2346,7 +2356,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
     this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in players}
     locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
-    dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids)
+    dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops})
     drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
     rank_ = {p["id"]: i for i, p in enumerate(drops)}
     drop_all.sort(key=lambda d: rank_[d["player_id"]])
@@ -2643,7 +2654,10 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     ros_by_id = {p["id"]: p["ros"] for p in drops}
     for d in drop_all:
         r_ = ros_by_id.get(d["player_id"]) or {}
-        d["keeper_loss"] = keeper_loss(kc, d["player_id"])
+        d["keeper_loss"] = dcost.kl(d)
+        kf = keepers_mod().option_facts(kc, d["player_id"])
+        if kf:
+            d["keeper"] = kf
         d["spare"] = bool(r_.get("weekly_over_kept"))
         d["cost_weeks"] = ({int(w): v for w, v in (r_.get("weekly_over_kept") or r_.get("weekly") or {}).items()
                             if int(w) > wk}

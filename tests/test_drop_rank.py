@@ -216,5 +216,56 @@ class DropCostRank(unittest.TestCase):
         self.assertEqual([d["player_id"] for d in rows], before)   # the plan reads it
 
 
+class BuildReadsDropCost(unittest.TestCase):
+    """waivers.build on the fixture board: DropCost gets the waiver floors, each target's drop is
+    chosen with the pickup in his place, and a possible keeper is never a drop anywhere."""
+
+    @staticmethod
+    def build(**patches):
+        from unittest import mock
+        from test_waiver_streams import ImportanceIsBounded
+        made, adds = [], []
+        real_init, real_best = waivers.DropCost.__init__, waivers.DropCost.best_drop
+
+        def init(self, *a, **kw):
+            real_init(self, *a, **kw)
+            made.append(self)
+
+        def best(self, drops, add=None, now=False):
+            adds.append(add)
+            return real_best(self, drops, add, now)
+        import contextlib
+        with contextlib.ExitStack() as st:
+            st.enter_context(mock.patch.object(waivers.DropCost, "__init__", init))
+            st.enter_context(mock.patch.object(waivers.DropCost, "best_drop", best))
+            for k, v in patches.items():
+                st.enter_context(mock.patch(k, v))
+            w, _, _ = ImportanceIsBounded.build()
+        return w, made, adds
+
+    def test_floors_and_the_pickup_in_place(self):
+        w, made, adds = self.build()
+        self.assertEqual(len(made), 1)
+        dc = made[0]
+        later = [dc.floors[x] for x in dc.weeks]
+        self.assertTrue(later and all(f is not None and max(f) > 0 for f in later), later)   # M6: no floors
+        self.assertTrue(w["targets"])
+        self.assertTrue(adds and all(a is not None and a[0] in ("RB", "WR", "TE") for a in adds), adds)   # M8
+
+    def test_a_possible_keeper_is_never_a_drop(self):
+        base, _, _ = self.build()
+        first = base["drop_candidates"][0]["player_id"]
+        self.assertIn(first, [t["drop"]["player_id"] for t in base["targets"]])
+        w, _, _ = self.build(**{"keepers.is_possible_keeper": lambda kc, pid: pid == first})
+        name = base["drop_candidates"][0]["name"]
+        self.assertNotIn(first, [d["player_id"] for d in w["drop_candidates"]])
+        self.assertNotIn(first, [t["drop"]["player_id"] for t in w["targets"]])
+        self.assertNotIn(name, [s.get("drop") for s in w["second_look"]])
+        steps = w["plan"].get("steps") or []
+        self.assertNotIn(first, [str((s.get("drop") or {}).get("id")) for s in steps])
+        runs = [x.get("drop") for r in w["plan"].get("later_runs") or [] for x in r.get("retry", []) + r.get("alternatives", [])]
+        self.assertNotIn(name, runs)
+
+
 if __name__ == "__main__":
     unittest.main()
