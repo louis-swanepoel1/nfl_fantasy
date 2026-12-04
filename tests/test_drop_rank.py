@@ -164,6 +164,27 @@ class DropCostRank(unittest.TestCase):
         d = dc.mark({"player_id": "k2", "name": "K2", "pos": "K", "ros": 7.0, "starter": False})
         self.assertTrue(waivers.bench_drop(d))
 
+    def test_a_pickup_who_plays_this_week_counts_this_week(self):
+        """N1: X, a back who starts only this week (the other back is on bye), costs nothing after
+        it, so on the later weeks alone he is the drop. For a free agent who plays this week the
+        claim lands before X's game: losing X this week costs more than losing Y, a bench back who
+        starts later weeks only as a flex."""
+        rb1 = card("rb1", "RB", {WK: None, **{w: 14.0 for w in LATER}})
+        x = card("x", "RB", flat(5.0, this=10.0))
+        y = card("y", "RB", flat(6.0, this=1.0))
+        cards = [rb1, x, y]
+        this = {"rb1": 0.0, "x": 10.0, "y": 1.0}
+        dc = waivers.DropCost(["RB", "FLEX"], cards, WK, this_week=this)
+        fa = ("WR", {WK: 8.0, **{w: 4.0 for w in LATER}})
+        rows = [{"player_id": "x", "name": "X", "ros": 6.0, "starter": True},
+                {"player_id": "y", "name": "Y", "ros": 5.0, "starter": False}]
+        self.assertEqual(dc.best_drop(rows, fa)["player_id"], "x")              # later weeks only
+        self.assertEqual(dc.best_drop(rows, fa, now=True)["player_id"], "y")    # this week counts
+        self.assertAlmostEqual(dc.loss("x", fa, now=True), 2.0)                 # 11 -> 9 this week
+        # Once X's game has kicked off his points are banked: this week costs nothing for him.
+        locked = waivers.DropCost(["RB", "FLEX"], cards, WK, this_week=this, locked={"x"})
+        self.assertEqual(locked.best_drop(rows, fa, now=True)["player_id"], "x")
+
     def test_number_shown_is_the_ranking_number(self):
         out = waivers.drop_candidates_by_cost(list(self.rows), WK)
         weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in LATER)
