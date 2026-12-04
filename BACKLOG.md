@@ -632,6 +632,9 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Model (Fable, after Saturday):** Warren's later weeks are held flat at next week's 11.9. Today a teammate gone for good (Downs, Allen not on the Colts' depth chart) counts as out and the games his absence inflated count fully, and the QB's volume follows the expected starter, but nothing lets a role keep growing after a WR1/WR2 leave or as a new QB settles in. Test: role-trend inputs after a permanent departure (targets share in games since he left vs before), and a QB-settling path for receivers (the 30 Nov QB-progression work), rolling origin, pre-registered.
 - **Page text (Opus job now):** drop "X is next" from a QB close call when he is the only other QB; no points in the auto-sub line.
 
+### The game tile: team points and the total, no spread (owner, 4 Dec 2026)
+- **His words:** "Plus and minus for over/under is confusing." Asked how it should read, he chose "Team points only": drop the spread; the tile reads "Team 26.5" over "O/U 47.5". Reverses the ± spread of earlier today; the separate "Team implied" tile merges into it. Opus page job now.
+
 ### Defence nicknames and LAR (owner, 4 Dec 2026)
 - **His words:** "Change defense names to team name excluding city, i.e. buccaneers. Also, in schedules there's LA. I need it to be LAR or LAC".
 - **Found:** nflverse codes the Rams "LA" (Sleeper "LAR"), and the board passes it through in schedules, Coming weeks and opponents. DEF names are Sleeper's full "City Nickname". **Opus page job now:** one display name for a DEF (nickname) and one display mapping for team codes (LA → LAR), internal join codes unchanged.
