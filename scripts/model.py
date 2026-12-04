@@ -32,8 +32,6 @@ INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
-SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
-               "abdom", "pectoral", "chest", "achilles", "core")
 SKILL = ("RB", "WR", "TE")
 
 # Share of total weight each season gets in a fitted model, by years back.
@@ -1493,7 +1491,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- rule 4: injuries ---------------------------------------------------
     for p in players:
-        st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
+        st = p["injury"]["status"]
         if st:
             # Hurt in his last game, not ruled on yet: "Listed Out", in the in-doubt colour (as his chip).
             lvl = "high" if AV.expected_out(st) and not hurt_pending(p) else "medium"
@@ -1503,9 +1501,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             if AV.is_questionable(st):     # the table's word, or a listing nobody has named: in doubt
                 txt += ". Ranked on his healthy role; check inactives 90 min before kickoff"
             p["flags"].append({"code": "injury", "level": lvl, "text": txt})
-        if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):
-            p["flags"].append({"code": "reaggravation", "level": "medium",
-                               "text": f"{body} injury: can still sit after warmups even when active"})
+        # No re-aggravation flag (owner, 4 Dec 2026: "remove re-aggravation note from player lineup").
         if p["id"] in absence_flags:      # the rule that priced his later weeks (waivers.card_flag)
             p["flags"].append(absence_flags[p["id"]])
 

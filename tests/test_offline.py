@@ -346,8 +346,8 @@ class Rules(unittest.TestCase):
 
     def test_rule4_injury_flags(self):
         self.assertIn("injury", self.codes("6"))
-        self.assertIn("reaggravation", self.codes("6"))  # hamstring
-        self.assertNotIn("reaggravation", self.codes("9"))  # Out: not active anyway
+        self.assertNotIn("reaggravation", self.codes("6"))  # hamstring: no flag (owner, 4 Dec 2026)
+        self.assertNotIn("reaggravation", self.codes("9"))
         self.assertEqual(self.p["9"]["suggested"], "bench")  # Out never starts
 
     def test_rule5_late_swap_finds_monday_backup(self):

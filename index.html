@@ -565,7 +565,7 @@ const POS_ORDER = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
 const ELIG = { QB: ["QB", "SUPER_FLEX"], RB: ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], WR: ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
   TE: ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], K: ["K"], DEF: ["DEF"] };
 const FLAG_LABEL = { volume_risk: "Volume risk", inactive: "Inactive", prev_season: "Last season's games",
-  injury: "Injury", reaggravation: "Re-aggravation", unmatched: "Unmatched", bye: "Bye" };
+  injury: "Injury", unmatched: "Unmatched", bye: "Bye" };
 const chip = (html, cls = "") => `<span class="chip ${cls}">${html}</span>`;
 const posTag = p => `<span class="pos ${esc(p || "")}">${esc(p || "?")}</span>`;
 // A card whose body is one tap away; the heading stays visible (progressive disclosure).
