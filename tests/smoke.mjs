@@ -647,12 +647,16 @@ try {
           if (p.pos === "QB" && (r.qbline || /quality|\bQB:? [A-Z][\w.'-]+ \d\.\d\d×/.test(r.body))) fail.push(`${scheme}/week: QB ${r.name}'s own row rates his quarterback`);
           const again = r.chips.find(c => /\btotal \d|favoured by|underdog by|O\/U|opponent allows|\bwind\b/i.test(c));
           if (again) fail.push(`${scheme}/week: ${r.name}'s chip "${again}" repeats the spread or total from the tiles, or is a sentence`);
-          const hasLine = num(p.spread) || num(p.total);
+          const hasLine = num(p.implied) || num(p.total);
           if (r.lines !== (hasLine ? 1 : 0)) fail.push(`${scheme}/week: ${r.name}'s row shows the game line in ${r.lines} tiles, not ${hasLine ? 1 : 0}`);
           if (r.tiles.some(t => /Spread/i.test(t))) fail.push(`${scheme}/week: ${r.name}'s row still has a "Spread / total" tile`);
-          // The spread as sportsbooks show it (owner, 4 Dec 2026): "−5.5" favoured, "+3" underdog, no arrows.
-          const sp = num(p.spread) && p.spread !== 0 ? (p.spread > 0 ? "−" : "+") + Math.abs(p.spread) : null;
-          if (sp && !r.tiles.some(t => t.startsWith(sp))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${sp} (${r.tiles.join(" | ")})`);
+          // His team's implied points over the total (owner, 4 Dec 2026): "Team 26.5" / "O/U 47.5"; no spread, no ± or arrows.
+          if (hasLine) {
+            const team = "Team " + (num(p.implied) ? p.implied.toFixed(1) : "–");
+            if (!r.tiles.some(t => t.startsWith(team))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${team} (${r.tiles.join(" | ")})`);
+          }
+          if (r.tiles.some(t => /^[−+]\d|^PK\b|±/.test(t))) fail.push(`${scheme}/week: ${r.name}'s line tile shows the spread (${r.tiles.join(" | ")})`);
+          if (r.tiles.some(t => /Team implied/.test(t))) fail.push(`${scheme}/week: ${r.name}'s row has a separate "Team implied" tile`);
           if (r.tiles.some(t => /[▲▼]/.test(t))) fail.push(`${scheme}/week: ${r.name}'s line tile still has an arrow`);
           if (num(p.total) && !r.tiles.some(t => t.includes(`O/U ${p.total}`))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks O/U ${p.total}`);
           if (p.opp || !played(p)) {
