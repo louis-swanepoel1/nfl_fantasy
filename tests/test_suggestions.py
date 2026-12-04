@@ -119,7 +119,7 @@ class Contract(unittest.TestCase):
         for k in ("byes", "waivers", "trades", "keepers", "league_odds", "wrap", "matchup"):
             b.pop(k)
         out = SG.suggestions(b)
-        for t in ("coming", "waivers", "trades", "league", "wrap"):
+        for t in ("coming", "waivers", "trades", "league", "keepers", "wrap"):
             self.assertEqual(out[t], [], t)
         self.assertTrue(out["week"])            # the lineup still has a close call
 
@@ -474,10 +474,12 @@ class Trades(unittest.TestCase):
 
 class League(unittest.TestCase):
     def test_swing_and_keepers(self):
-        out = SG.suggestions(board())["league"]
+        sg = SG.suggestions(board())
+        out = sg["league"]
         self.assertEqual(out[0]["text"], "Week 12 vs Joshank Redemption is a must-win")
         self.assertIn("57% with a win, 9% with a loss", out[0]["why"])
-        k = next(x for x in out if x["kind"] == "keepers")
+        self.assertFalse(any(x["kind"] == "keepers" for x in out))      # keepers have their own view (4 Dec 2026)
+        k = next(x for x in sg["keepers"] if x["kind"] == "keepers")
         self.assertEqual(k["text"], "Keepers for 2027: Buccaneers (rd 7)")
         self.assertIn("Williams with a 6th back", k["why"])
 
@@ -933,7 +935,7 @@ class KeeperCount(unittest.TestCase):
         b["trades"]["reacquire"][0]["holders_text"] = "no team can spare one"
         out = SG.suggestions(b)
         self.assertFalse(any(x["kind"] == "keeper_pick" for x in out["trades"]))
-        k = next(x for x in out["league"] if x["kind"] == "keepers")
+        k = next(x for x in out["keepers"] if x["kind"] == "keepers")
         self.assertIn("no team spares a 6th for Williams", k["why"])
         self.assertNotIn("traded back", k["why"])
 

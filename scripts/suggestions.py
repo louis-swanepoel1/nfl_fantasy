@@ -2,7 +2,8 @@
 (standard library only; no new modelling, every number is already on the board).
 
     suggestions.suggestions(board) -> {"week": [...], "coming": [...], "waivers": [...],
-                                       "trades": [...], "league": [...], "wrap": [...]}
+                                       "trades": [...], "league": [...], "keepers": [...],
+                                       "wrap": [...]}
 
 Each item: {"text": short imperative (12 words at most), "why": one sentence with
 the number behind it, "priority": 1 (act now) / 2 (worth doing) / 3 (good to know),
@@ -41,7 +42,7 @@ from model import SAY_MAX as WHY_MAX      # one cap for a card, a flag, a sugges
 from model import _Named, _odds, _say, healthy_words, _sentences, _tidy, say_cap, say_fit, to_play
 from weekkeys import wk_get, wk_items
 
-TABS = ("week", "coming", "waivers", "trades", "league", "wrap")
+TABS = ("week", "coming", "waivers", "trades", "league", "keepers", "wrap")
 MAX_ITEMS = 3
 MAX_WORDS = 12
 CLOSE = 0.9                      # a bench player within 10% of the starter he'd replace (the page's close call)
@@ -1169,7 +1170,8 @@ RULES = {
     "coming": [byes_clashes, byes_single, byes_playoffs],
     "waivers": [waivers_plan, waivers_kdef, waivers_timing],
     "trades": [trades_deadline, trades_offers, trades_keeper_pick],
-    "league": [league_odds, league_keepers],
+    "league": [league_odds],
+    "keepers": [league_keepers],          # the Keepers view under More (owner, 4 Dec 2026)
     "wrap": [wrap_result, wrap_lesson, wrap_challengers],
 }
 

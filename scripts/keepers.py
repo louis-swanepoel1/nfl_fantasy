@@ -1072,6 +1072,94 @@ def league_context(inp, cache: dict, keep: int = 2) -> dict | None:
             "owned": owned_all.get(inp.roster_id) if owned_all else None}
 
 
+# ---------------------------------------------------------------------------
+# Gamble on (owner, 4 Dec 2026: "if not many keepers are viable, there can also be a gamble on list.
+# This is where my gamble a 10th on Douglas comes from. Little hit in late rounds"). A long-shot list,
+# shown only when I have fewer possible keepers than keeper spots: late-round keeps (round FA_ROUND or
+# later: a 7th, the undrafted price, and below), on my roster or free, ranked by the option on the
+# margin (option_value, the candidates' own math). Display only: it changes no verdict, bid or drop.
+# ---------------------------------------------------------------------------
+GAMBLE_MIN_ROUND = FA_ROUND
+GAMBLE_MAX = 8
+GAMBLE_POS = ("QB", "RB", "WR", "TE")
+
+
+def gamble_odds(p: float | None, rnd: int | None) -> str:
+    """"about 6% to beat a 10th-round pick": a gamble line's honest odds (p_worth, rounded)."""
+    if p is None or rnd is None:
+        return ""
+    pc = round(100 * p)
+    pc_txt = "under 1%" if pc < 1 else f"about {pc}%"
+    o = ordinal(rnd)
+    return f"{pc_txt} to beat {article(o)} {o}-round pick"
+
+
+def gamble_list(mine: list[dict], free_agents: list[dict] | None, keep: int = 2,
+                n: int = GAMBLE_MAX) -> list[dict] | None:
+    """The gamble-on list, or None when `keep` or more of my rows are possible keepers (the list is
+    for a thin keeper class). mine: my keeper rows; free_agents: free agents' rows for my team
+    (player_row with roster None, as pickup). A row qualifies when it is keepable on a pick I hold
+    (not blocked by the two-season limit, a traded pick or a first round), not K/DEF, keeps at round
+    GAMBLE_MIN_ROUND or later, and is not already a possible keeper (those are the candidates).
+    Ranked by option (then p_worth, then name); at most n rows."""
+    if sum(1 for x in mine if x.get("possible")) >= keep:
+        return None
+    out = []
+    for src, rows in (("mine", mine), ("fa", free_agents or [])):
+        for x in rows:
+            rnd = x.get("keep_round")
+            if (x.get("pos") not in GAMBLE_POS or not x.get("keepable") or rnd is None or rnd < GAMBLE_MIN_ROUND
+                    or x.get("possible") or x.get("option") is None):
+                continue
+            out.append({"id": x["id"], "name": x["name"], "pos": x["pos"], "team": x.get("team"), "src": src,
+                        "round": rnd, "option": x["option"], "p_worth": x.get("p_worth"),
+                        "margin": x.get("margin"), "proj_pts": x.get("proj_pts"), "pick_value": x.get("pick_value"),
+                        "ppg": x.get("ppg"), "games": x.get("games"), "why": x.get("cost_why"),
+                        **({"basis": x["basis"]} if x.get("basis") else {}),
+                        "odds": gamble_odds(x.get("p_worth"), rnd)})
+    out.sort(key=lambda r: (-(r["option"] or 0.0), -(r["p_worth"] or 0.0), r["name"]))
+    return out[:n]
+
+
+def free_agent_pool(rosters: list[dict], sleeper_players: dict, season_pts: dict, season: int) -> list[str]:
+    """Free agents worth a keeper look: not on any roster (players, reserve, taxi), a skill position or
+    QB, on an NFL team, and with a game this season or drafted this year (a rookie). Sorted ids."""
+    rostered = {pid for r in rosters for k in ("players", "reserve", "taxi") for pid in (r.get(k) or [])}
+    draft = _PROSPECT.get("draft") or {}
+    out = []
+    for pid, sp in (sleeper_players or {}).items():
+        if pid in rostered or (sp or {}).get("position") not in GAMBLE_POS or not sp.get("team"):
+            continue
+        if (season_pts.get(pid) or {}).get("games") or (draft.get(pid) or (None,))[0] == season:
+            out.append(pid)
+    return sorted(out)
+
+
+def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transactions: list[dict],
+                    season_pts: dict, sleeper_players: dict, season: int, teams: int, params: dict,
+                    kept: dict | None, owned: dict | None) -> list[dict]:
+    """Free agents' keeper rows for a team holding `owned` (player_row with roster None: the row
+    pickup reads). Worked out once a build per set of picks held, in `cache` (the shared one)."""
+    key = tuple(sorted((owned or {}).items())) if owned is not None else None
+    store = cache.setdefault("fa_rows", {})
+    if key not in store:
+        if "fa_pool" not in cache:
+            cache["fa_pool"] = free_agent_pool(rosters, sleeper_players, season_pts, season)
+        rows = []
+        for pid in cache["fa_pool"]:
+            x = player_row(pid, None, sleeper_players.get(pid) or {}, picks, transactions, season_pts, season,
+                           teams, params, kept, owned)
+            if x is not None and x.get("keep_round") is not None and x["keep_round"] >= GAMBLE_MIN_ROUND:
+                rows.append(x)
+        store[key] = rows
+    return store[key]
+
+
+GAMBLE_NOTE = ("A long-shot list, not advice to keep: late-round keeps (a 7th or later) whose odds of beating "
+               "the pick are small, but where a hit costs little. Shown because fewer than {keep} of your "
+               "players are possible keepers. Free agents keep at their draft round less one, or a 7th undrafted.")
+
+
 def verdict(best: list[dict], rows: list[dict], keep: int = 2, blocked: list[dict] | None = None) -> str:
     """One line: whom to keep, or "keep nobody" when no one beats the pick he costs.
     blocked: reacquire rounds that would pay but no team can spare (said first, plainly)."""
@@ -1154,7 +1242,13 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
     for x in mine:
         if x["id"] in losses:
             x["keeper_loss"] = losses[x["id"]]
-    return {"season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
+    gamble = None
+    if sum(1 for x in mine if x.get("possible")) < keep:
+        fa = free_agent_rows(cache, rosters, picks, transactions, season_pts, sleeper_players, season, teams,
+                             params, kept, my_owned)
+        gamble = gamble_list(mine, fa, keep)
+    return {**({"gamble": gamble, "gamble_note": GAMBLE_NOTE.format(keep=keep)} if gamble else {}),
+            "season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
             "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
