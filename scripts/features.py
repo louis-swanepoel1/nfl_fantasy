@@ -205,12 +205,13 @@ def live_news(players: dict, fresh: dict | None = None) -> dict:
 def live_signals(f: Fetcher, players: dict | None = None, season: int | None = None,
                  week: int | None = None) -> dict:
     """Signals that only exist "right now", so they can't be validated on past
-    weeks and get no weight in the matrix. Shown next to our numbers:
-      - FantasyPros consensus ranks (weekly, rest of season, dynasty) via DynastyProcess
+    weeks and get no weight in the matrix:
+      - FantasyPros consensus ranks via DynastyProcess: recorded in the prediction ledger only
+        (`ecr`: numeric weekly and ROS ranks, with the scrape date and fetch time). Never an input,
+        a value or a page number (owner, 5 Dec 2026: expert rankings left the model; `experts`
+        stays an empty dict for old readers).
       - Sleeper trending adds: how many Sleeper users added a player in the last 24 hours
-    Both are also recorded each build in the prediction ledger (`ecr`: numeric weekly and ROS
-    ranks of every ranked player, with the scrape date and fetch time; trending with its fetch
-    time), so later seasons can test them point-in-time (scripts/ledger.py update_signals).
+        (display; recorded in the ledger with its fetch time, scripts/ledger.py update_signals).
     With `players` (Sleeper's /players/nfl), Sleeper's news state too (`news`, live_news).
     """
     out = {"experts": {}, "trending": {}, "experts_date": None, "ecr": {}, "experts_fetched_at": None,
@@ -226,18 +227,15 @@ def live_signals(f: Fetcher, players: dict | None = None, season: int | None = N
         out["experts_fetched_at"] = (f.refreshed.get(label) or {}).get("fetched_at")
         for r in rows:
             kind = r["page_type"].split("-")[0]
-            if kind not in ("weekly", "redraft", "dynasty") or r["page_type"].endswith(("overall", "op", "idp")):
+            if kind not in ("weekly", "redraft") or r["page_type"].endswith(("overall", "op", "idp")):
                 continue
             # The numeric record (weekly and ROS, defenses by team) for the ledger.
             pid = (ecr_team(r.get("team")) if r["pos"] in ("DST", "DEF") else fp_to_sleeper.get(r["id"]))
             if pid and kind in ("weekly", "redraft") and num(r["ecr"], None) is not None:
                 e = out["ecr"].setdefault(pid, {"pos": "DEF" if r["pos"] == "DST" else r["pos"]})
                 e["wk" if kind == "weekly" else "ros"] = num(r["ecr"])
-            sid = fp_to_sleeper.get(r["id"])
-            if not sid:
-                continue
-            out["experts"].setdefault(sid, {})[{"redraft": "ros"}.get(kind, kind)] = f"{r['pos']}{round(num(r['ecr']))}"
-            out["experts_date"] = r["scrape_date"]
+            if pid and kind in ("weekly", "redraft"):
+                out["experts_date"] = r["scrape_date"]
     except Exception:  # noqa: BLE001
         pass
     try:

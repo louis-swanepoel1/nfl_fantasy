@@ -2453,7 +2453,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "bid": bids.suggest(prof["pos"], value_now, gain, my_left, avg_left_now, lefts),
             "trending_adds": inp.signals.get("trending", {}).get(pid),
             "replacement": replacement(ctx, inp.season, wk, sp, prof["pos"]),
-            "experts": inp.signals.get("experts", {}).get(pid),
             "news_url": f"https://news.google.com/search?q={player_name(pid, sp).replace(' ', '+')}+NFL",
         })
         jobs.append((rows[-1], dict(

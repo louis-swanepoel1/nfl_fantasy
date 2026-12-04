@@ -1122,7 +1122,7 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
                   report=load_report())
     try:  # suggested trades, search and the analyser's data (scripts/trade_tools.py)
         import trade_tools
-        block.update(trade_tools.tools_block(u, block, (getattr(inp, "signals", None) or {}).get("experts"),
+        block.update(trade_tools.tools_block(u, block,
                                              **({"budget": tools_budget} if tools_budget is not None else {})))
     except Exception as e:  # noqa: BLE001 - the rest of the tab still shows
         block.setdefault("notes", []).append(f"Trade tools unavailable ({type(e).__name__}: {e})")

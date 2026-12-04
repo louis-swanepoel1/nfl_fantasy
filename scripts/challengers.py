@@ -137,9 +137,6 @@ def _grp(name: str) -> list[str]:
 def drop_groups() -> dict:
     """{name: {pos: inputs}}: own_model's named input groups, removable one at a time."""
     return {
-        "expert_weekly": {p: _grp("_ECR_WK") for p in OM.SKILL},
-        "expert_ros": {p: _grp("_ECR_ROS") for p in OM.SKILL},
-        "expert_preseason": {p: _grp("_ECR_PRE") for p in OM.SKILL},
         "injury_news": {p: _grp("_NEWS_IN") for p in OM.SKILL},
         "backfield": {"RB": _grp("_RB_IN")},
         "breakouts": {"RB": _grp("_TR_RB"), "WR": _grp("_TR_WR"), "TE": _grp("_TR_TE")},
@@ -422,6 +419,7 @@ class Variant:
         if not names:
             return {}
         rd, cb = self.ridge.get(pos, 1.0), self.calib.get(pos, True)
+        # own_model.NEEDS is empty since the expert ranks left (5 Dec 2026): one model per input list
         lacks = any(r.get(n) is None for n in names if n in OM.NEEDS)
         m = {} if lacks else self.e.fit(pos, names, self.week, rd, cb)
         return m or self.e.fit(pos, [n for n in names if n not in OM.NEEDS], self.week, rd, cb)
