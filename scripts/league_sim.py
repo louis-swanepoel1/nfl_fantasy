@@ -25,6 +25,7 @@ Simulates the rest of the regular season week by week, then the playoffs:
 """
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import random
@@ -287,35 +288,12 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
     return {w: {t: (mu + shift.get(t, 0.0), sd) for t, (mu, sd) in d.items()} for w, d in dists.items()}
 
 
-def _gap_within(flags: list, a: list, b: list) -> float | None:
-    """What one win point in game `a` does to P(flag), holding game `b`'s result fixed:
-    P(flag | a won, b) − P(flag | a lost, b), averaged over b's outcomes by how often each
-    happens. With a median game the head-to-head and median results are correlated (both follow
-    my score), so a gap conditioned on one game alone also carries part of the other's win point
-    (stakes prices each game's win point once). A stratum missing either cell is left out; no
-    usable stratum (a decided week) gives None."""
-    tot = wsum = 0.0
-    for bv in (0.0, 1.0):
-        cw = cl = nw = nl = 0
-        for f, x, y in zip(flags, a, b):
-            if y != bv:
-                continue
-            if x == 1.0:
-                nw += 1
-                cw += f
-            elif x == 0.0:
-                nl += 1
-                cl += f
-        if nw and nl:
-            wt = nw + nl
-            tot += wt * (cw / nw - cl / nl)
-            wsum += wt
-    return round(tot / wsum, 4) if wsum else None
+CF_KEYS = ("playoff", "title", "last")
 
 
 def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: list, my_last: list,
             my_po: list, my_wins: list, w_now: float, n: int, start: int, median: bool,
-            my_med: dict | None = None) -> dict:
+            my_med: dict | None = None, cf: dict | None = None) -> dict:
     """One team's view of a simulation: its win path, what each remaining week's game does to
     its playoff, title and last-place odds, and the same for its playoff-week games."""
     out = {"path": win_path(my_wins, w_now, my_made, my_last, len(schedule) * (2 if median else 1))}
@@ -334,13 +312,15 @@ def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: li
                       "playoff_if_win": cond(my_made, 1.0), "playoff_if_lose": cond(my_made, 0.0),
                       "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
                       "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
+        # What one win point that week does to my odds, by the exact counterfactual (simulate's cf).
+        g = (cf or {}).get(wk["week"]) or {}
+        if "h" in g:
+            swing[-1]["gap_h"] = {k_: round(v / n, 4) for k_, v in zip(CF_KEYS, g["h"])}
         mres = (my_med or {}).get(wk["week"])
         if mres:                         # my chance of beating that week's league median (stakes)
             swing[-1]["median_prob"] = round(sum(mres) / n, 3)
-            swing[-1]["gap_h"] = {k_: _gap_within(f, res, mres) for k_, f in
-                                  (("playoff", my_made), ("title", my_title), ("last", my_last))}
-            swing[-1]["gap_m"] = {k_: _gap_within(f, mres, res) for k_, f in
-                                  (("playoff", my_made), ("title", my_title), ("last", my_last))}
+            if "m" in g:
+                swing[-1]["gap_m"] = {k_: round(v / n, 4) for k_, v in zip(CF_KEYS, g["m"])}
     out["swing"] = swing
     # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
     # title and last-place odds (the toilet bowl's loser advances toward last).
@@ -443,23 +423,83 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     my_title = {t: [0] * n for t in mys}
     my_last = {t: [0] * n for t in mys}
     my_po = {t: [[None] * n for _ in range(3)] for t in mys}   # playoff-week games (either bracket): 1 won, 0 lost
-    for s in range(n):
-        order = sorted(teams, key=lambda t: (-wins[idx[t]][s], -pf[idx[t]][s]))
+    # Counterfactual draws (a bracket the real standings never produced) come from their own
+    # stream, so the simulation itself is unchanged by them.
+    rng_cf = random.Random(seed * 7919 + 1)
+
+    def scores_cf(rnd, t, s):
+        key = (rnd, t, s)
+        if key not in cache:
+            mu, sd = dists.get(po_weeks[rnd], {}).get(t, (0.0, 1.0))
+            cache[key] = mu + offset[idx[t]][s] + sd * rng_cf.gauss(0.0, 1.0)
+        return cache[key]
+
+    def finish(order, s, sc_fn, games=None):
+        """Seeds, champion, round-1 teams and the last-place team from a final standings order."""
         seeds = order[:n_po]
-        games = [] if mys else None
-        champ, first = playoffs(seeds, scores, s, reseed, games)
-        firsts = set(first)
+        champ, first = playoffs(seeds, sc_fn, s, reseed, games)
         # Toilet bowl: the rest play a mirror bracket where the LOSER advances (Sleeper's
         # losers_bracket). The worst records get its byes; the loser of its final is last.
         bottom = order[n_po:]
         if toilet and len(bottom) >= 2:
-            tgames = [] if mys else None
-            loser, _ = playoffs(list(reversed(bottom)), lambda r, t, s_: -scores(r, t, s_), s, reseed, tgames)
-            if mys:
+            tgames = [] if games is not None else None
+            loser, _ = playoffs(list(reversed(bottom)), lambda r, t, s_: -sc_fn(r, t, s_), s, reseed, tgames)
+            if games is not None:
                 # In the toilet a "win" in the log is the lower score: flip to my real result.
                 games += [(r, a, b, b if w == a else a) for r, a, b, w in tgames]
         else:
             loser = order[-1]
+        return seeds, champ, first, loser
+
+    # cf[team][week] = {"h": [Δplayoff, Δtitle, Δlast] summed over sims, "m": the same}: one win
+    # point that week, by the exact counterfactual. In each sim only my result that week flips
+    # (head to head: my opponent's flips with it; median: mine alone), the standings are
+    # re-ranked (tiebreaks included) and the brackets replayed on the same scores. Conditioning
+    # on outcomes instead would pick sims where I'm strong all season (the strength offset).
+    cf = {t: {w: ({"h": [0.0, 0.0, 0.0], "m": [0.0, 0.0, 0.0]} if median else {"h": [0.0, 0.0, 0.0]})
+              for w in my_week[t]} for t in mys}
+    for s in range(n):
+        order = sorted(teams, key=lambda t: (-wins[idx[t]][s], -pf[idx[t]][s]))
+        games = [] if mys else None
+        seeds, champ, first, loser = finish(order, s, scores, games)
+        firsts = set(first)
+        if mys:
+            memo = {tuple(order): (seeds, champ, loser)}
+            keys = [(-wins[idx[t]][s], -pf[idx[t]][s]) for t in order]
+
+            def flags(m_, adj):
+                # Re-rank only the teams whose wins change (the rest keep their order).
+                o, ks = list(order), list(keys)
+                for t, dv in adj.items():
+                    j = o.index(t)
+                    k0 = ks.pop(j)
+                    o.pop(j)
+                    k1 = (k0[0] - dv, k0[1])
+                    j = bisect.bisect_right(ks, k1) if dv < 0 else bisect.bisect_left(ks, k1)
+                    ks.insert(j, k1)
+                    o.insert(j, t)
+                key = tuple(o)
+                if key not in memo:
+                    sd_, ch_, _, lo_ = finish(o, s, scores_cf)
+                    memo[key] = (sd_, ch_, lo_)
+                sd_, ch_, lo_ = memo[key]
+                return (1.0 if m_ in sd_ else 0.0, 1.0 if ch_ == m_ else 0.0, 1.0 if lo_ == m_ else 0.0)
+            for m_ in mys:
+                base = (1.0 if m_ in seeds else 0.0, 1.0 if champ == m_ else 0.0, 1.0 if loser == m_ else 0.0)
+                for w_, acc in cf[m_].items():
+                    opp, res = my_week[m_][w_]
+                    won = res[s] == 1.0
+                    d = -1.0 if won else 1.0
+                    alt = flags(m_, {m_: d, opp: -d})
+                    hi, lo2 = (base, alt) if won else (alt, base)
+                    for j in range(3):
+                        acc["h"][j] += hi[j] - lo2[j]
+                    if "m" in acc:
+                        mwon = my_med[m_][w_][s] == 1.0
+                        alt = flags(m_, {m_: -1.0 if mwon else 1.0})
+                        hi, lo2 = (base, alt) if mwon else (alt, base)
+                        for j in range(3):
+                            acc["m"][j] += hi[j] - lo2[j]
         for k, t in enumerate(seeds):
             i = idx[t]
             made[i] += 1
@@ -482,7 +522,7 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
     extras = {t: _extras(t, schedule, my_week[t], my_made[t], my_title[t], my_last[t], my_po[t], wins[idx[t]],
-                         w0[t], n, start, median, my_med[t]) for t in mys}
+                         w0[t], n, start, median, my_med[t], cf[t]) for t in mys}
     if my is not None:
         out.update(extras[my])
     if views:

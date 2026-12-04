@@ -11,8 +11,8 @@ of not finishing last, weighted, week by week.
   playoff, title and last-place odds between winning and losing that week (league_sim swing).
   Where the league plays a median game (league_average_match), a point also moves the chance
   of beating the median (slope at that week's median chance, on my own score's spread), a second
-  win point (median_slope, shared with week_help). Each win point is priced by its own gap with
-  the other game's result held fixed (league_sim swing gap_h / gap_m), so neither counts twice.
+  win point (median_slope, shared with week_help). Each win point is priced by what it alone does
+  to my odds (league_sim swing gap_h / gap_m: the exact counterfactual), so neither counts twice.
 - Playoff week: either bracket (league_sim playoff_swing). In the championship bracket a
   win moves my title odds; in the toilet bowl the loser advances and the loser of its final
   is last, so a point there lowers my last-place odds. Each is weighted by how often I play
@@ -122,14 +122,15 @@ def week_values(board: dict) -> dict:
         # A decided week has no "if you lose" (or "if you win") case: no swing then.
         gap = lambda a, b: 0.0 if s.get(a) is None or s.get(b) is None else s[a] - s[b]  # noqa: E731
         gh, gm = s.get("gap_h"), s.get("gap_m")
-        km = median_slope(board, pm) if gh and gm else 0.0
-        if km:
-            # With a median game a point buys two win points: k × the head-to-head win's gap (the
-            # median result held fixed) + km × the median win's gap (the head-to-head held fixed),
-            # league_sim._gap_within, so neither win point is counted twice. Empty cells: 0.
-            d = lambda key: (k * (gh.get(key) or 0.0) + km * (gm.get(key) or 0.0))  # noqa: E731
+        km = median_slope(board, pm) if gm else 0.0
+        if gh:
+            # A point buys k of a head-to-head win point and, with a median game, km of a median
+            # win point. Each is priced by what that one win point does to my odds (league_sim's
+            # exact counterfactual: only my result that week flips, the standings re-ranked), so
+            # neither is counted twice and season-long strength doesn't leak in.
+            d = lambda key: k * (gh.get(key) or 0.0) + km * ((gm or {}).get(key) or 0.0)  # noqa: E731
             v = {"win": k, "median": km, "title": d("title"), "playoff": d("playoff"), "last": -d("last")}
-        else:
+        else:                            # an older board: the gap between the if-win and if-lose odds
             v = {"win": k, "median": 0.0,
                  "title": k * gap("title_if_win", "title_if_lose"),
                  "playoff": k * gap("playoff_if_win", "playoff_if_lose"),

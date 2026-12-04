@@ -94,7 +94,7 @@ class Stakes(unittest.TestCase):
 
     def test_median_game_counts_a_second_win_point(self):
         """Audit P4: with league_average_match on, a point also buys a chance of beating the median.
-        Each win point is priced once, by its own gap with the other game held fixed (league_sim
+        Each win point is priced once, by what it alone does to my odds (league_sim's counterfactual
         gap_h / gap_m): k·Δh + km·Δm. week_values and week_help share median_slope; off, nothing changes."""
         GH = {"playoff": 0.30, "title": 0.08, "last": -0.04}
         GM = {"playoff": 0.20, "title": 0.05, "last": -0.03}
@@ -120,8 +120,15 @@ class Stakes(unittest.TestCase):
         # This week: the matchup's and the median's chance per point equal week_help's view.
         self.assertAlmostEqual(on[12]["win"] + on[12]["median"], stakes.week_help(med(True), 1.0), places=9)
         self.assertAlmostEqual(off[12]["win"], stakes.week_help(med(False), 1.0), places=9)
-        # Median off: identical to a board that never had a median (the no-change control).
-        self.assertEqual(off, plain)
+        # Median off: identical to the same board without any median fields (the no-change control),
+        # and a board without the counterfactual gaps keeps the if-win / if-lose gaps.
+        bare = med(False)
+        for sw in bare["league_odds"]["swing"]:
+            sw.pop("median_prob"), sw.pop("gap_m")
+        bare["matchup"].pop("beat_median_prob")
+        self.assertEqual(off, stakes.week_values(bare))
+        self.assertAlmostEqual(off[12]["playoff"], off[12]["win"] * GH["playoff"], places=12)
+        self.assertAlmostEqual(plain[12]["playoff"], plain[12]["win"] * (0.58 - 0.09), places=12)
         # A decided cell (no gap) counts 0, not the head-to-head-only gap.
         b = med(True)
         b["league_odds"]["swing"][1]["gap_m"] = {"playoff": None, "title": None, "last": None}
