@@ -1,58 +1,165 @@
-"""Drop candidates are ranked on the weeks a claim affects (owner, 4 Dec 2026: "How in the world is
-tyler warren the drop candidate?"). A player on bye this week has a low rest of season counting this
-week, but a claim's drop only costs the weeks after it (waivers.drop_cost, cost_gross)."""
+"""Drops are ranked on what the best lineup loses without them (waivers.DropCost), in the weeks after
+this one, Weeks 15-17 at 1.5x (owner, 4 Dec 2026: "Drop warren is still a suggestion in waivers. This
+is wrong ... He is the Te to play for me rest of season, right?"). Warren was on bye in Week 13, so
+the board's lineup benched him that week and every drop rule read "this week's starter" only: a TE
+who starts every week after his bye read as a bench player. A player who starts in any week left is
+never a stream's bench drop (waivers.bench_drop), and every drop choice reads the same method."""
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+sys.path.insert(0, os.path.dirname(__file__))
 import waivers  # noqa: E402
 from model import LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT  # noqa: E402
 
 WK = 13
+LATER = range(WK + 1, LAST_REG_WEEK + 1)
+SLOTS = ["QB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"]
 
 
-def row(pid, name, weekly):
-    ros = {"weekly": weekly, "value": round(sum(weekly.values()) / len(weekly), 2)}
-    return {"player_id": pid, "name": name, "pos": "TE", "ros": ros["value"], "keeper_loss": 0.0,
-            "cost_gross": waivers.drop_cost(ros, WK, 0.0)}
+def card(pid, pos, weekly):
+    vals = [v or 0.0 for v in weekly.values()]
+    return {"id": pid, "name": pid.upper(), "pos": pos,
+            "ros": {"weekly": weekly, "value": round(sum(vals) / len(vals), 2), "byes": []}}
 
 
-class DropRank(unittest.TestCase):
+def flat(v, this=None):
+    return {WK: v if this is None else this, **{w: v for w in LATER}}
+
+
+def roster(te_bye=11.0, te_backup=9.0, wr_bench=8.0):
+    """Two TEs: one on bye this week who starts every week after it, one who starts this week only;
+    a WR who never starts. The flex is taken by a better back."""
+    return [card("qb", "QB", flat(18.0)), card("rb1", "RB", flat(14.0)), card("rb2", "RB", flat(12.0)),
+            card("wr1", "WR", flat(13.0)), card("wr2", "WR", flat(12.0)),
+            card("te_bye", "TE", {WK: None, **{w: te_bye for w in LATER}}),
+            card("te_now", "TE", flat(te_backup, this=10.0)),
+            card("wr_bench", "WR", flat(wr_bench)),
+            card("k", "K", flat(8.0)), card("def", "DEF", flat(7.0))]
+
+
+def drop_rows(cards, dc, this_week_lineup=("te_now",)):
+    rows = []
+    for c in cards:
+        if c["pos"] not in ("RB", "WR", "TE"):
+            continue
+        rows.append(dc.mark({"player_id": c["id"], "name": c["name"], "pos": c["pos"], "ros": c["ros"]["value"],
+                             "starter": c["id"] in this_week_lineup, "keeper_loss": 0.0}))
+    return rows
+
+
+class DropCostRank(unittest.TestCase):
     def setUp(self):
-        later = range(WK + 1, LAST_REG_WEEK + 1)
-        # On bye this week (0), 11 a week after: rest of season 8.8, the lowest of the three.
-        self.bye = row("te1", "Bye Guy", {WK: 0.0, **{w: 11.0 for w in later}})
-        self.mid = row("te2", "Mid Guy", {WK: 10.0, **{w: 9.5 for w in later}})
-        self.low = row("te3", "Low Guy", {WK: 12.0, **{w: 8.5 for w in later}})
-        self.rows = [self.bye, self.mid, self.low]
-        self.assertLess(self.bye["ros"], self.mid["ros"])            # the old order put him first
+        self.cards = roster()
+        self.dc = waivers.DropCost(SLOTS, self.cards, WK)
+        self.rows = drop_rows(self.cards, self.dc)
+        self.by = {d["player_id"]: d for d in self.rows}
+        # The bye costs him rest of season: he reads lower than the TE who starts this week.
+        self.assertLess(self.by["te_bye"]["ros"], self.by["te_now"]["ros"] + 0.5)
 
-    def test_ranked_by_cost_not_ros(self):
+    def test_a_te_on_bye_who_starts_later_is_not_the_first_drop(self):
         out = waivers.drop_candidates_by_cost(list(self.rows), WK)
-        self.assertEqual([d["player_id"] for d in out], ["te3", "te2", "te1"])
+        ids = [d["player_id"] for d in out]
+        self.assertEqual(ids[0], "wr_bench")
+        self.assertLess(ids.index("te_now"), ids.index("te_bye"))
+        self.assertEqual(self.by["te_bye"]["start_weeks"], list(LATER))
+        self.assertEqual(self.by["te_now"]["start_weeks"], [])
+        # Losing him puts the other TE in: 2 a week, playoff weeks 1.5x.
+        weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in LATER)
+        self.assertAlmostEqual(self.by["te_bye"]["lineup_cost"], round(2.0 * weeks, 1))
+
+    def test_a_bench_player_who_never_starts_is_still_the_first_drop(self):
+        d = self.by["wr_bench"]
+        self.assertEqual(d["start_weeks"], [])
+        self.assertEqual(d["lineup_cost"], 0.0)
+        self.assertTrue(waivers.bench_drop(d))
+        self.assertEqual(waivers.drop_candidates_by_cost(list(self.rows), WK)[0]["player_id"], "wr_bench")
+
+    def test_never_a_stream_drop(self):
+        """Rule 8: a one-week stream drops a bench player only, and bench means every week left."""
+        self.assertFalse(waivers.bench_drop(self.by["te_bye"]))     # not this week's starter, but starts later
+        self.assertFalse(self.by["te_bye"]["starter"])
+        self.assertFalse(waivers.bench_drop(self.by["te_now"]))     # this week's starter
+        self.assertTrue(waivers.bench_drop(self.by["wr_bench"]))
+        self.assertFalse(waivers.bench_drop({**self.by["wr_bench"], "auto_sub_for": "X"}))
+
+    def test_the_plan_never_streams_over_him(self):
+        """build_plan's one-week DEF stream (the bench drop rule, then claim_plan): a back on bye this
+        week who starts in weeks to come is never its drop; the same back with no start weeks is."""
+        from test_waiver_streams import StreamDrops
+        sd = StreamDrops()
+        pool = [{"player_id": "51", "pos": "RB", "ros": 8.0}]
+        later = {"player_id": "78", "name": "Bye Back", "pos": "RB", "ros": 7.5, "starter": False,
+                 "start_weeks": list(LATER)}
+        p = sd.plan(pool, [later])
+        self.assertEqual([s["drop"]["name"] for s in p["steps"] if s["add"]["pos"] == "DEF"], [])
+        p = sd.plan(pool, [{**later, "start_weeks": []}])
+        self.assertEqual([s["drop"]["name"] for s in p["steps"] if s["add"]["pos"] == "DEF"], ["Bye Back"])
+        # claim_plan on its own refuses him too.
+        blk = sd.out(pool)["defense"]
+        cp = waivers.claim_plan(blk, "DEF", sd.market, 48, [{**later, "cost": 0.0}], set(), blk["stream"], "Wed")
+        self.assertEqual(cp["steps"], [])
+
+    def test_a_target_takes_the_drop_the_lineup_misses_least(self):
+        """A TE pickup better than both: the bye TE's drop costs nothing once the pickup starts in
+        his place, but the bench WR still costs less (nobody starts there)."""
+        te = ("TE", {w: 12.0 for w in LATER})
+        cands = [self.by["te_bye"], self.by["te_now"], self.by["wr_bench"]]
+        self.assertEqual(self.dc.best_drop(cands, te)["player_id"], "wr_bench")
+        # Without the bench WR, either TE leaves a 12 TE in his place: the same loss, and the tie
+        # goes to the player who isn't in this week's lineup.
+        self.assertAlmostEqual(self.dc.loss("te_bye", te), self.dc.loss("te_now", te), places=6)
+        self.assertEqual(self.dc.best_drop(cands[:2], te)["player_id"], "te_bye")
+        # A pickup who never starts: never the TE who starts later.
+        rb = ("RB", {w: 5.0 for w in LATER})
+        self.assertEqual(self.dc.best_drop([self.by["te_bye"], self.by["te_now"]], rb)["player_id"], "te_now")
+
+    def test_playoff_weeks_count_one_and_a_half(self):
+        """Two bench backs who each start one week: the one who starts in a playoff week costs more."""
+        po, reg = PLAYOFF_WEEKS[0], min(LATER)
+        self.assertNotIn(reg, PLAYOFF_WEEKS)
+        cards = [card("rb1", "RB", flat(14.0)), card("rb2", "RB", flat(10.0)),
+                 card("a", "RB", {w: (12.0 if w == reg else 1.0) for w in [WK, *LATER]}),
+                 card("b", "RB", {w: (12.0 if w == po else 1.0) for w in [WK, *LATER]})]
+        dc = waivers.DropCost(["RB", "FLEX"], cards, WK)
+        # Each is 2 over rb2 in his one week, with the same rest of season: only the weight differs.
+        self.assertAlmostEqual(dc.loss("a"), 2.0)
+        self.assertAlmostEqual(dc.loss("b"), 2.0 * PLAYOFF_WEIGHT)
+        rows = [r for r in drop_rows(cards, dc, ()) if r["player_id"] in ("a", "b")]
+        self.assertEqual(rows[0]["ros"], rows[1]["ros"])
+        rows.sort(key=lambda r: r["name"], reverse=True)         # b first going in: the weight decides
+        self.assertEqual([d["player_id"] for d in waivers.drop_candidates_by_cost(rows, WK)], ["a", "b"])
 
     def test_number_shown_is_the_ranking_number(self):
         out = waivers.drop_candidates_by_cost(list(self.rows), WK)
-        weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(WK + 1, LAST_REG_WEEK + 1))
+        weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in LATER)
         for d in out:
-            self.assertAlmostEqual(d["cost_wk"], d["cost_gross"] / weeks, places=2)
+            self.assertAlmostEqual(d["cost_wk"], d["lineup_cost"] / weeks, places=2)
             self.assertEqual(d["cost_from"], WK + 1)
         self.assertEqual([d["cost_wk"] for d in out], sorted(d["cost_wk"] for d in out))
-        self.assertAlmostEqual(out[-1]["cost_wk"], 11.0, places=1)
+
+    def test_keeper_value_counts(self):
+        d = {**self.by["wr_bench"], "keeper_loss": 30.0}
+        self.dc.mark(d)
+        self.assertEqual(d["lineup_cost"], 30.0)
+        out = waivers.drop_candidates_by_cost([d, self.by["te_now"], self.by["te_bye"]], WK)
+        self.assertEqual(out[-1]["player_id"], "wr_bench")
 
     def test_ties_and_missing_cost(self):
-        a = {**self.mid, "player_id": "a", "name": "A", "ros": 9.0}
-        b = {**self.mid, "player_id": "b", "name": "B", "ros": 8.0}
-        none = {**self.low, "player_id": "n", "name": "N", "cost_gross": None}
-        out = waivers.drop_candidates_by_cost([none, a, b], WK)
-        self.assertEqual([d["player_id"] for d in out], ["b", "a", "n"])   # tie by ros; no cost last
+        a = {**self.by["wr_bench"], "player_id": "a", "name": "A", "ros": 9.0}
+        b = {**self.by["wr_bench"], "player_id": "b", "name": "B", "ros": 8.0}
+        s = {**self.by["wr_bench"], "player_id": "s", "name": "S", "ros": 1.0, "starter": True}
+        none = {**self.by["wr_bench"], "player_id": "n", "name": "N", "lineup_cost": None}
+        out = waivers.drop_candidates_by_cost([none, s, a, b], WK, n=4)
+        self.assertEqual([d["player_id"] for d in out], ["b", "a", "s", "n"])   # this week's starter after
         self.assertIsNone(out[-1]["cost_wk"])
 
     def test_keeps_the_input_order(self):
         rows = list(self.rows)
+        before = [d["player_id"] for d in rows]
         waivers.drop_candidates_by_cost(rows, WK)
-        self.assertEqual([d["player_id"] for d in rows], ["te1", "te2", "te3"])   # the plan reads it
+        self.assertEqual([d["player_id"] for d in rows], before)   # the plan reads it
 
 
 if __name__ == "__main__":
