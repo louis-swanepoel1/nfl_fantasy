@@ -395,6 +395,7 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **His words:** "Let's stop suggesting specific player auto-subs and rather add a tag like "auto sub candidate" or something similar to the players on bench if questionables in lineup. I want the player rows clean, not swamped with info".
 - **Today:** with AutoSubs on (`settings.max_subs`), `model._auto_subs` names a sub for each starter in doubt, with slot trades, deadlines and a suggestion line per pair (rule 5).
 - **Change (in the P2 job, `indoubt-round`):** no named pairs; each bench player who could cover a starter in doubt (shared in-doubt rule, slot fit) gets one small chip on his row; at most one short suggestion overall. Leagues without auto-subs keep the manual plan.
+- **Withdrawn (owner, same night):** "Actually, scratch my auto sub idea. Good as is for noe". Named auto-subs stay as they are; nothing built.
 
 ## 6. Coverage audit: rules that skip positions, statuses or data (owner, 4 Dec 2026)
 Owner: "We have many rules in the ui and model and in the past we saw we missed some positions or data points for certain things or not taking it into account mistakenly. Check if we did that anywhere else and add to backlog is fixes are required".
