@@ -615,6 +615,12 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Paused (Fable, resume Saturday):** WR player-effect full check (branch `wreffect-round`, WIP checkpoint; brief: point-in-time shrunk residual effect, k = 30, on top of the median fit); chance-weighted teammate mix; Monday level for a just-hurt player; delivery factor before/after the report; blend on top of the median fit.
 - **Opus queue meanwhile (page, wiring, tests):** rebuild the other teams' boards on every merge to main (if the owner says yes); the median fit's fallback warnings as one line, not one per position; Future lineups' own last-name helper; second wave of `lineup.py`/`status.py` in `waivers.py`, `trades.py`, `returns.py`; "one variant per idea" enforced in the harness; schedule the 4-graded-weeks re-checks.
 
+### Shorter suggestions; Warren as a drop candidate (owner, 4 Dec 2026)
+- **His words:** "Close call at QB: start Daniels, Williams is next — Obviously Williams is next. Remove that part." "Auto-sub Etienne (7.7) for Smith by Sun 20:00 — Leave out points of auto sub." "How in the world is tyler warren the drop candidate? New qb, got so much usage. Should increase as qb improves. Downs & allen (wr 1 & 2) gone. Come on. These things should be taken into account."
+- **Found (4 Dec live board):** the plan drops Douglas, not Warren. But Drop candidates is sorted by rest-of-season value counting this week, and Warren is on bye in Week 13, so his 8.89 ranks under Okonkwo (9.62) and next to Douglas (8.62) although over the weeks a claim affects (14–17) he is worth 57.8 against Okonkwo's 50.9 and Douglas's 47.6. A ranking bug for every player on bye; Opus job now: rank by the weeks the claim covers (`cost_gross`), the number the plan uses.
+- **Model (Fable, after Saturday):** Warren's later weeks are held flat at next week's 11.9. Today a teammate gone for good (Downs, Allen not on the Colts' depth chart) counts as out and the games his absence inflated count fully, and the QB's volume follows the expected starter, but nothing lets a role keep growing after a WR1/WR2 leave or as a new QB settles in. Test: role-trend inputs after a permanent departure (targets share in games since he left vs before), and a QB-settling path for receivers (the 30 Nov QB-progression work), rolling origin, pre-registered.
+- **Page text (Opus job now):** drop "X is next" from a QB close call when he is the only other QB; no points in the auto-sub line.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
