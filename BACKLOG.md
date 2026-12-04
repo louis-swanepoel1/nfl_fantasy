@@ -97,6 +97,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   | I13 | **Spike-week index:** target depth × targets per route × implied total → chance of a 20+ game | I1, play by play | Adds a ceiling for underdog weeks | S–M | Medium for the range's top; no MAE claim | Brier on 20+ games |
   | I14 | **Line health for the run game:** starters missing on the offensive line × carries | Depth charts, statuses | Adds (already used for DEF) | M | Low–medium | RB yards per carry, RB points |
 
+- [ ] **Catching news mid-week (owner, 5 Dec 2026: "Again, etienne is fine. You missed news again. How can we get better at catching news and updating? That means etienne should be the sub.").** Done: a practice line with no game status before his team's final report reads the no-listing chance (`matrix.midweek_lines`, `reports/research_midweek_practice.md`). Etienne went 70% → 100%; the sub for Smith is still Douglas, 7.8 vs Etienne 7.7 (a healthy-value call, not news). Left, ranked:
+  - [ ] **Non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury related"): a no-status Friday DNP plays 90% resting or personal vs 29% injured (pooled 70%). Rolling origin 2021–26: Brier 0.1228 → 0.1204, every season; log loss 5 of 6. It changes training `p_play` (teammates' roles), so it needs a full check.
+  - [ ] **Record nflverse's in-week practice lines in the ledger** (first seen, day), then fit the mid-week chance by day and reason, and Sleeper's mid-week Questionable (not an official designation; today read as a final Q, 42% with a DNP). After about 6 recorded weeks.
+  - [ ] **A rest / personal / not-injury phrase rule in `news_text`**, so the signals collect; test with the other news-text signals.
+  - [ ] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
+  - [ ] **More Thu/Fri evening builds:** low value now (the 22:10 Friday build already follows the final report).
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] A body-part level across positions in the no-game-missed ladder: Brier +0.7% (z 2.5, 5 of 6 seasons); concussions 74% → 77% said against 83% back. Points test not run.
   - [ ] QBs and kickers are on the status fallback (`Returns.adjust` serves RB/WR/TE only); a QB out for weeks restarts the four-game count each week.
