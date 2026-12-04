@@ -1069,7 +1069,8 @@ def _available(p: dict) -> bool:
 
 def player_name(pid: str, sp: dict) -> str:
     if sp.get("position") == "DEF" or pid.isalpha():
-        return f"{sp.get('first_name', '')} {sp.get('last_name', '')}".strip() or pid
+        from display import def_name
+        return def_name(sp, pid)   # the nickname: "Buccaneers" (owner, 4 Dec 2026)
     return sp.get("full_name") or pid
 
 

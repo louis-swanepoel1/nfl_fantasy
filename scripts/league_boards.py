@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from display import page_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import CACHE, iso  # noqa: E402
 
@@ -104,7 +105,7 @@ def _clear(old) -> None:
 def write_board(board: dict, rid: int, out_dir: Path, store: Path | None) -> None:
     """data/boards/{rid}.json (compact), and the last-good copy in the store."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(board, separators=(",", ":"))
+    text = json.dumps(page_board(board), separators=(",", ":"))   # team codes as the page shows them
     (out_dir / f"{rid}.json").write_text(text)
     if store is not None:
         try:
