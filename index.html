@@ -1570,7 +1570,7 @@ function addsCard(w) {
     rows.push({ id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
       unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
   }
-  note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
+  note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week; playoff weeks 1.5×, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
   for (const r of rows) { r.d = decisionOf(r.x, r.step); if (r.run === "free now" && /^Claim/.test(r.d.label)) r.d.label = "Add now"; }
   const live = rows.filter(r => r.d.cls !== "skip"), skip = rows.filter(r => r.d.cls === "skip");
@@ -1700,7 +1700,7 @@ function renderWaivers(w, b) {
 
   const dc = w.drop_candidates || [];
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${n1(d.ros)}/wk · ${n1(d.this_week)} this wk${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`} · ${n1(d.this_week)} this wk${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + ((w.held || []).length ? `<h3>Held this week</h3>` + w.held.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 

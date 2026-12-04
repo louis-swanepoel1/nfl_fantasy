@@ -2480,10 +2480,11 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         ends = [q["_ko"], b["_ko"]] + ([r["_ko"]] if r is not None and r.get("_ko") else [])
         deadline = min(ends)   # the pair locks at the earlier kickoff; a move, at the partner's too
         doubt = not sound(b)
-        bpts = round(b["exp_pts"] or 0, 1)
         qs, bs = nm(q["name"]), nm(b["name"])
-        # One action (the sub, his number, the deadline: the pair's earlier kickoff), then the data.
-        sub = f"{bs} ({bpts:.1f}" + (f", {_doubt_word(b)}" if doubt else "") + ")"
+        # One action (the sub and the deadline: the pair's earlier kickoff), then the data. No points
+        # for the sub here (owner, 4 Dec 2026): his row and the slot's worth already show them.
+        # No points for the sub in the line (owner, 4 Dec 2026): his row shows them.
+        sub = bs + (f" ({_doubt_word(b)})" if doubt else "")
         by = f"by {_when(deadline)}"
         if s["from"]:
             lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub} {by}"] if r is not None
@@ -2510,7 +2511,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             used.add(x["id"])
             left -= 1
             dl = min(q["_ko"], x["_ko"])
-            other = f"if not set, auto-sub {nm(x['name'])} ({round(x['exp_pts'] or 0, 1):.1f}) by {_when(dl)}"
+            other = f"if not set, auto-sub {nm(x['name'])} by {_when(dl)}"
         # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
         # condition too, said before the "if not set" alternative.
         text = _say(f"Locked if set: {bs} covers {qs}", _slot_words(q, b, now, " if set"), other, _odds(q, nm))

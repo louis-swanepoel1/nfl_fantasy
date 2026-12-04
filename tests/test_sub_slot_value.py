@@ -187,7 +187,7 @@ class Lineup(unittest.TestCase):
         swaps, _ = plan(players, starters)
         e = next(e for e in swaps if e["player_id"] == "Smith")
         want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
-        text = ("Auto-sub Etienne (8.0) for Smith by Sun 20:00. Smith 65% to play, 13.3 healthy; "
+        text = ("Auto-sub Etienne for Smith by Sun 20:00. Smith 65% to play, 13.3 healthy; "
                 f"with Etienne {want:.1f}.")
         self.assertEqual(e["text"], text)
         self.assertLessEqual(len(text), model.SAY_MAX)
@@ -243,7 +243,7 @@ class Lineup(unittest.TestCase):
         self.assertEqual(e["from_slot"], "WR")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
         self.assertNotIn("slot worth", e["text"])
-        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown (8.0)", "90% to play, 13.3 healthy"):
+        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown", "90% to play, 13.3 healthy"):
             self.assertIn(must, e["text"])
         model.attach_slot_values(players, swaps)
         self.assertEqual(e["slot_pts"], round(0.9 * 13.3 + 0.1 * 8.0, 1))     # the number is still attached
@@ -279,7 +279,7 @@ class Lineup(unittest.TestCase):
         self.assertTrue(0.5 < left < 0.9, left)
         want = round(0.65 * 13.3 + 0.35 * (10.0 + left * 8.0), 1)
         self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. With Etienne {want:.1f} if set; "
-                                    f"if not set, auto-sub bTE (3.0) by {model._when(SUN)}; Smith 65% to play, 13.3 healthy.")
+                                    f"if not set, auto-sub bTE by {model._when(SUN)}; Smith 65% to play, 13.3 healthy.")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         model.attach_slot_values(players, swaps, SUN)
         self.assertEqual(e["slot_pts"], want)             # the words and the number: one slot_value, one clock

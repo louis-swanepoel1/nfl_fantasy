@@ -110,7 +110,7 @@ class OwnerShape(unittest.TestCase):
         self.assertNotIn("Etienne", slot_of)                       # the sub stays on the bench
 
     def test_text(self):
-        self.assertEqual(self.e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6) by Sun 20:00. "
+        self.assertEqual(self.e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne by Sun 20:00. "
                                          "Smith 14.0 healthy.")
         self.assertNotIn("swap in", self.e["text"])
 
@@ -141,7 +141,7 @@ class SlotChoice(unittest.TestCase):
         self.assertIsNone(e["swap_with"])
         self.assertEqual((e["slot"], e["sub"]["player_id"]), ("WR", "bWR"))
         self.assertEqual(final, before)
-        self.assertEqual(e["text"], "Auto-sub bWR (10.0) for Smith by Sun 20:00. Smith 14.0 healthy.")
+        self.assertEqual(e["text"], "Auto-sub bWR for Smith by Sun 20:00. Smith 14.0 healthy.")
 
     def test_a_tie_keeps_him_where_he_is(self):
         players, starters = owner_shape(bWR={"exp_pts": 9.6, "healthy_pts": 9.6})
@@ -275,7 +275,7 @@ class SubInDoubt(unittest.TestCase):
         e = next(e for e in entries if e["player_id"] == "Smith")
         self.assertEqual(e["sub"]["player_id"], "Etienne")
         self.assertTrue(e["sub"]["in_doubt"])
-        self.assertEqual(e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6, Questionable) by Sun 20:00. "
+        self.assertEqual(e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (Questionable) by Sun 20:00. "
                                     "No sound sub fits; Smith 14.0 healthy.")
 
     def test_ruled_out_ir_bye_and_zero_are_never_subs(self):
@@ -354,7 +354,7 @@ class LockedIn(unittest.TestCase):
         _, entries, _ = plan(players, starters, first_lock=THU)
         e = next(e for e in entries if e["player_id"] == "Smith")
         self.assertTrue(e["locked_in"])
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. If not set, auto-sub bWR (6.0) by {model._when(LATE)}; "
+        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. If not set, auto-sub bWR by {model._when(LATE)}; "
                                     "Smith 14.0 healthy.")
 
     def test_a_better_live_sub_is_planned_as_usual(self):
@@ -465,7 +465,7 @@ class Deadline(unittest.TestCase):
         _, entries, _ = plan(players, starters)
         e = next(e for e in entries if e["player_id"] == "Smith")
         self.assertEqual(e["deadline_utc"], model.iso(SUN))
-        self.assertEqual(e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6) by Sun 20:00. "
+        self.assertEqual(e["text"], "Move Smith to FLEX, McConkey to WR; auto-sub Etienne by Sun 20:00. "
                                     "Smith 14.0 healthy.")
         for said in ("plays first", "locks", "inactives", "points count"):
             self.assertNotIn(said, e["text"])
@@ -549,7 +549,7 @@ class OnTheBoard(unittest.TestCase):
             self.assertNotIn(e["sub"]["player_id"], slot_of)
         self.assertEqual(json.loads(json.dumps(self.on["late_swap"])), self.on["late_swap"])
         names = [s["text"] for s in self.on["suggestions"]["week"]]
-        self.assertIn("Auto-sub Hotel (7.5) for Foxtrot by Sun 19:00", names)   # the card's decision is the title
+        self.assertIn("Auto-sub Hotel for Foxtrot by Sun 19:00", names)   # the card's decision is the title
         self.assertFalse(any("is your late swap" in t for t in names), names)
 
 
@@ -642,13 +642,13 @@ class Words(unittest.TestCase):
         players, starters = named(Etienne={"pos": "WR", "exp_pts": 8.0, "healthy_pts": 8.0, "_ko": SUN}, bWR={"exp_pts": 5.0},
                                   Smith={"_ko": LATE, "p_play": 0.72, "healthy_pts": 12.1, "exp_pts": 8.7})
         _, entries, _ = plan(players, starters)
-        self.assertEqual(text_of(entries, "Smith"), "Auto-sub Etienne (8.0) for Smith by Sun 20:00. Smith 72% to play, 12.1 healthy; "
+        self.assertEqual(text_of(entries, "Smith"), "Auto-sub Etienne for Smith by Sun 20:00. Smith 72% to play, 12.1 healthy; "
                          "with Etienne 11.0.")
 
     def test_a_slot_trade(self):
         _, entries, _ = plan(*named())
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6) by Sun 20:00. "
+        self.assertEqual(t, "Move Smith to FLEX, McConkey to WR; auto-sub Etienne by Sun 20:00. "
                             "Smith 72% to play, 14.0 healthy.")
         within_cap(self, t)
 
@@ -657,7 +657,7 @@ class Words(unittest.TestCase):
         players = [p for p in players if p["id"] not in ("bWR", "bTE")]
         _, entries, _ = plan(players, starters)
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6, Questionable) by Sun 20:00. "
+        self.assertEqual(t, "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (Questionable) by Sun 20:00. "
                             "No sound sub fits; Smith 72% to play, 14.0 healthy.")     # 136: the shorter lead leaves room for "McConkey to WR"
         within_cap(self, t)
 
@@ -709,7 +709,7 @@ class Words(unittest.TestCase):
         players, starters = named(Etienne={"_ko": SUN, "locked": True}, Smith={"_ko": LATE}, McConkey={"_ko": MON})
         _, entries, _ = plan(players, starters, first_lock=THU)
         t = text_of(entries, "Smith")
-        self.assertEqual(t, "Locked if set: Etienne covers Smith. If not set, auto-sub Warren (6.0) by Sun 23:25; "
+        self.assertEqual(t, "Locked if set: Etienne covers Smith. If not set, auto-sub Warren by Sun 23:25; "
                             "Smith 72% to play, 14.0 healthy.")
         within_cap(self, t)
         players = [p for p in players if p["id"] not in ("bWR", "bTE")]
@@ -956,7 +956,7 @@ class Words(unittest.TestCase):
         cards = [{k: v for k, v in p.items() if k != "_ko"} for p in players]
         out = SG.week_late_swap({"players": cards, "late_swap": entries, "generated_at": "2026-12-01T16:50:00Z"})
         self.assertEqual([(x["text"], x["why"]) for x in out],
-                         [("Auto-sub Etienne for Smith", "Move Smith to FLEX, McConkey to WR; auto-sub Etienne (9.6) by Sun 20:00. "
+                         [("Auto-sub Etienne for Smith", "Move Smith to FLEX, McConkey to WR; auto-sub Etienne by Sun 20:00. "
                                                          "Smith 72% to play, 14.0 healthy.")])
         # The manual plan: the title as it was, the why the card's own words (the action, then his
         # chance and value; it was a line of kickoff times with neither, review 2 Dec 2026).
@@ -1001,14 +1001,14 @@ class SharedSurnames(unittest.TestCase):
                                   Smith={"_ko": LATE})
         _, entries, _ = plan(players, starters)
         self.assertEqual(text_of(entries, "Smith"),
-                         "Auto-sub Malik Washington (8.0) for Parker Washington by Sun 20:00. Parker Washington 72% to play, 14.0 healthy.")
-        self.assertEqual([x["text"] for x in suggested(players, entries)], ["Auto-sub Malik Washington (8.0) for Parker Washington by Sun 20:00"])
+                         "Auto-sub Malik Washington for Parker Washington by Sun 20:00. Parker Washington 72% to play, 14.0 healthy.")
+        self.assertEqual([x["text"] for x in suggested(players, entries)], ["Auto-sub Malik Washington for Parker Washington by Sun 20:00"])
 
     def test_the_slot_trade(self):
         # The starter and the man he trades slots with share a surname; the sub does not.
         players, starters = named({**REAL, "Smith": "Abe Brown", "McConkey": "Cal Brown", "rb2": "Ray Stone"})
         _, entries, _ = plan(players, starters)
-        self.assertEqual(text_of(entries, "Smith"), "Move Abe Brown to FLEX, Cal Brown to WR; auto-sub Etienne (9.6) by Sun 20:00. "
+        self.assertEqual(text_of(entries, "Smith"), "Move Abe Brown to FLEX, Cal Brown to WR; auto-sub Etienne by Sun 20:00. "
                                                     "Abe Brown 72% to play, 14.0 healthy.")
         within_cap(self, text_of(entries, "Smith"))
 
