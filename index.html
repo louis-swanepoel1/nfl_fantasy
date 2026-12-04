@@ -901,11 +901,17 @@ function renderSuggestions(S, b) {
   if (!S || typeof S !== "object") return;
   // An item about a player whose game has kicked off since the build is stale: drop it.
   const P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
-  const fresh = x => !(Array.isArray(x.players) && x.players.some(id => playedP(P[String(id)])));
+  // A waiver item names its own deadline instead (kickoff_utc: the add's kickoff, or a stream's slot lock;
+  // null: never stale) and its words after it (after_kickoff; none: hidden), since a claim for later weeks
+  // outlives this week's game (suggestions.waiver_item, BACKLOG §6 P1).
+  const fresh = x => {
+    if ("kickoff_utc" in x) return !playedP({ kickoff_utc: x.kickoff_utc }) ? x : x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
+    return Array.isArray(x.players) && x.players.some(id => playedP(P[String(id)])) ? null : x;
+  };
   for (const [view, key] of Object.entries(SUGG_KEY)) {
     const el = document.getElementById(view);
     if (!el || el.dataset.off === "1" || !el.innerHTML.trim()) continue;
-    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).filter(x => x && fresh(x)), view);
+    const html = suggCard((S[key] || (key === "coming" ? S.byes : null) || []).map(x => x && fresh(x)).filter(Boolean), view);
     if (!html) continue;
     // Right under the view's hero (the matchup, the wrap result) when it has one, else first.
     const hero = el.querySelector(":scope > .hero");
@@ -1503,8 +1509,31 @@ function renderComing(C, by, F) {
 // The words are bid_value.LABELS (the why's lead says the same; test_switch_board pins it).
 const IMP_LABEL = { "starter now": ["Starts now", "acc"], "starter soon": ["Starts soon", "acc"], "auto-sub": ["Auto-sub", ""], future: ["Future", ""], bench: ["Bench", "warn"] };
 const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
+// After kickoff on the Waivers view (BACKLOG §6 P1; the same rule as This week's playedP): a player whose
+// game has kicked off since the build can't be added for this week, so no "free now" / "Add now" for him,
+// a this-week-only move (a K/DEF stream, or one my slot's lock has closed) is hidden, and a move valued on
+// later weeks stays as a claim without this week's numbers. KO: id -> this week's kickoff, from every
+// waiver row (availability.kickoff_utc), plan step adds and my roster; SLOT_KO: my K/DEF slot's lock.
+let KO = {}, SLOT_KO = {};
+function waiverKickoffs(w, b) {
+  const out = {}, put = (id, ko) => { if (id != null && ko) out[String(id)] = ko; };
+  for (const p of (b && b.players) || []) put(p.id, p.kickoff_utc);
+  const rows = [].concat(w.targets || [], w.spikes || [], ...["kicker", "defense"].flatMap(k => [((w[k] || {}).stream) || [], ((w[k] || {}).pivot) || []]));
+  for (const r of rows) if (r) put(r.player_id, (r.availability || {}).kickoff_utc);
+  for (const s of [].concat((w.plan && w.plan.steps) || [], (w.plan && w.plan.not_needed) || [])) if (s && s.add) put(s.add.id, s.add.kickoff_utc);
+  const P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
+  const slot = {};
+  for (const l of (b && b.lineup) || []) if (["K", "DEF"].includes(l.slot) && P[String(l.player_id)]) slot[l.slot] = P[String(l.player_id)].kickoff_utc;
+  return [out, slot];
+}
+const koGone = ko => !!ko && playedP({ kickoff_utc: ko });
+const addGone = id => koGone(KO[String(id)]);
+const weekOnly = s => !!s.this_week_only || !(isNum(s.gain_ros) && s.gain_ros > 0.05);
+// A plan step that only helps this week and can't any more: his game, or my K/DEF slot, has kicked off.
+const streamStale = (a, pos) => a.kind === "stream" && (addGone(a.player_id) || koGone(SLOT_KO[pos]));
+const stepStale = s => weekOnly(s) && (addGone((s.add || {}).id) || (["K", "DEF"].includes((s.add || {}).pos) && koGone(SLOT_KO[s.add.pos])));
 function runOf(a, w) {
-  if (a && a.status === "free_agent") return "free now";
+  if (a && a.status === "free_agent" && !koGone(a.kickoff_utc)) return "free now";
   const r = (a && a.clears_sast) || (w.timing && w.timing.next_run_sast) || "";
   return r ? runShort(r) : "next run";
 }
@@ -1561,18 +1590,24 @@ function addsCard(w) {
   const tg = (w.targets || []).filter(Boolean);
   const dc = (w.drop_candidates || []).filter(Boolean);
   const rows = tg.map(x => ({ id: x.player_id, name: x.name, pos: x.pos, team: x.team, gain: x.gain, unit: "/wk", bid: (x.importance && isNum(x.importance.suggested)) ? x.importance.suggested : x.bid && x.bid.suggested,
-    run: runOf(x.availability, w), x, step: stepOf(x.player_id) }));
+    run: runOf(x.availability, w), x, step: stepOf(x.player_id), gone: addGone(x.player_id) || koGone((x.availability || {}).kickoff_utc) }))
+    .filter(r => !(r.step && stepStale(r.step)));
   // K/DEF moves from the plan that aren't RB/WR/TE targets.
   for (const s of steps) {
     const a = s.add || {};
     if (!a.name || rows.some(r => String(r.id) === String(a.id)) || s.fallback_of != null) continue;
-    if (!["K", "DEF"].includes(a.pos)) continue;
-    rows.push({ id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
-      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
+    if (!["K", "DEF"].includes(a.pos) || stepStale(s)) continue;
+    const gone = addGone(a.id);
+    rows.push({ gone, id: a.id, name: a.name, pos: a.pos, team: a.team, gain: isNum(s.gain_ros) && s.gain_ros > 0.05 ? s.gain_ros : s.gain_week,
+      unit: isNum(s.gain_ros) && s.gain_ros > 0.05 ? "/wk" : " this wk", bid: s.kind === "now" ? 0 : s.bid, run: s.kind === "now" && !gone ? "free now" : runShort(w.plan.run_sast || ""), x: { drop: s.drop ? { name: s.drop.name, sched_sum: s.drop.sched_sum } : null, sched_sum: a.sched_sum, this_week: s.this_week, ros: s.ros, importance: s.importance }, step: s, kdef: true });
   }
   note("Waivers", "Best adds are ranked by what each is worth to your lineup (points over the player he'd push out of it, playoff weeks 1.5×), then by rest-of-season gain over the drop. Drop candidates are ranked by what dropping each costs from next week on (a claim can’t cover this week; playoff weeks 1.5×, plus keeper value), shown a week, so a player on bye this week isn’t cheaper for it. Bids come from this league's winning claims since 2023, scaled to how much FAAB the league has left now, and are capped at what he's worth to you. A bench player is a $1 flyer at most.");
   // Claimable adds first (ranked); those not worth a claim now fold away underneath.
-  for (const r of rows) { r.d = decisionOf(r.x, r.step); if (r.run === "free now" && /^Claim/.test(r.d.label)) r.d.label = "Add now"; }
+  for (const r of rows) {
+    r.d = decisionOf(r.x, r.step);
+    if (r.run === "free now" && /^Claim/.test(r.d.label)) r.d.label = "Add now";
+    if (r.gone && r.d.label === "Add now") r.d = { ...r.d, label: "Claim" };   // kicked off: a claim at the next run
+  }
   const live = rows.filter(r => r.d.cls !== "skip"), skip = rows.filter(r => r.d.cls === "skip");
   const ordered = (live.length ? live : rows.slice(0, 3)).concat(live.length ? skip : rows.slice(3));
   const nTop = live.length ? Math.min(live.length, 6) : Math.min(3, rows.length);
@@ -1587,7 +1622,7 @@ function addsCard(w) {
     // His opponents sit right above his drop's, week under week, so the two schedules compare by eye.
     const strip = schedStrip(x.sched_sum);
     const wkDoubt = x.injury && /^(Questionable|Doubtful)$/.test(x.injury);
-    const tiles = [[n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
+    const tiles = [r.gone ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], [n1(x.ros), "Rest of season/wk"]].concat(r.kdef ? [] : [[n1(x.playoff_avg), "Playoff avg"], [pct(x.share_l4), "Target share L4"]]);
     return `<details class="row rank" data-pid="${esc(r.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(r.name)}</span>${x.injury ? chip(esc(x.injury), "warn") : ""}${x.replacement ? chip("Injury fill-in", "warn") : ""}${keepChip(x.keeper)}</span>
           <span class="meta">${esc(r.pos)} ${esc(r.team || "")} · <b style="color:var(--good)">${plus(r.gain)}${r.unit}</b> · ${esc(r.run)}</span></span>
@@ -1622,7 +1657,7 @@ const spikeRow = x => `
         ${x.history ? `<div class="meta" style="margin-top:4px">${esc(x.history)}</div>` : ""}
         ${keepLine(x.keeper)}
         <div class="tiles t3"><div class="tile"><b>${n1(x.this_week)}</b><span>This week</span></div><div class="tile"><b>${n1(x.ros)}</b><span>Rest of season/wk</span></div>
-          <div class="tile"><b>${x.availability && x.availability.status === "free_agent" ? "Free" : esc(runShort((x.availability || {}).clears_sast || "–"))}</b><span>Claimable</span></div></div></div></details>`;
+          <div class="tile"><b>${x.availability && x.availability.status === "free_agent" && !koGone(x.availability.kickoff_utc) ? "Free" : esc(runShort((x.availability || {}).clears_sast || (koGone((x.availability || {}).kickoff_utc) ? "next run" : "–")))}</b><span>Claimable</span></div></div></div></details>`;
 // Players to gamble on (waivers.spikes, scripts/spikes.py): free agents whose role just changed.
 function spikesCard(w) {
   const S = (w.spikes || []).filter(Boolean);
@@ -1643,18 +1678,24 @@ function decidedLine(P, w) {
 
 // The claim plan (board.waivers.plan): ordered steps, what each costs and gains, and what you end up with.
 function planCard(P, w) {
-  const steps = (P.steps || []).slice().sort((a, c) => (a.order ?? 0) - (c.order ?? 0));
+  // A this-week-only step that can't help any more goes, and its fallbacks with it.
+  const stale = new Set();
+  const steps = (P.steps || []).slice().sort((a, c) => (a.order ?? 0) - (c.order ?? 0)).filter(s => {
+    if (stepStale(s) || (s.fallback_of != null && stale.has(s.fallback_of))) { stale.add(s.order); return false; }
+    return true;
+  });
   const li = s => {
     const add = s.add || {};
-    const now = s.kind === "now";
-    const gains = [isNum(s.gain_week) ? `${plus(s.gain_week)} this week` : "", isNum(s.gain_ros) ? `${plus(s.gain_ros)}/wk rest of season` : ""].filter(Boolean).join(" · ");
+    const gone = addGone(add.id), free = s.kind === "now";
+    const now = free && !gone;
+    const gains = [isNum(s.gain_week) && !gone ? `${plus(s.gain_week)} this week` : "", isNum(s.gain_ros) ? `${plus(s.gain_ros)}/wk rest of season` : ""].filter(Boolean).join(" · ");
     return `<li class="plan-step${s.fallback_of != null ? " fallback" : ""}"><span class="ord">${esc(s.order ?? "")}</span>
       <div style="min-width:0"><div class="act">${now ? "Add" : "Claim"} ${esc(add.name || "?")}${now ? " now" : ""} <span class="meta">${esc(add.pos || "")} ${esc(add.team || "")}</span></div>
         <div class="meta">${s.drop ? `drop <span class="drop">${esc(s.drop.name)}</span> ${esc(s.drop.pos || "")}` : "no drop needed"}</div>
         ${gains ? `<div class="meta tn">${gains}</div>` : ""}
         <div class="chips">${s.fallback_of != null ? chip(`Fallback for #${esc(s.fallback_of)}`, "acc") : ""}${s.if ? chip(esc(s.if), "warn") : ""}</div>
         ${s.stakes && s.stakes.text ? `<details class="plain"><summary>Why</summary><div class="meta">${esc(s.why || "")}</div><div class="flag ${s.stakes.when === "after_drop_plays" || s.stakes.verdict === "not worth it" ? "medium" : "info"}">${esc(s.stakes.text)}</div>${decisionTable(s.stakes)}</details>` : s.why ? `<div class="meta">${esc(s.why)}</div>` : ""}</div>
-      <div class="bidbox">${now ? `<b>Free</b><small>add in Sleeper</small>` : `<b>${money(s.bid)}</b>${isNum(s.likely) ? `<small>likely ${money(s.likely)}</small>` : ""}${isNum(s.contested) ? `<small>contested ${money(s.contested)}</small>` : ""}`}</div></li>`;
+      <div class="bidbox">${now ? `<b>Free</b><small>add in Sleeper</small>` : free ? `<b>Claim</b><small>next run</small>` : `<b>${money(s.bid)}</b>${isNum(s.likely) ? `<small>likely ${money(s.likely)}</small>` : ""}${isNum(s.contested) ? `<small>contested ${money(s.contested)}</small>` : ""}`}</div></li>`;
   };
   const outs = (P.outcomes || []).length ? `<details class="plain"><summary>What you end up with</summary>
       <table class="mini"><tr><th>If</th><th>Start DEF</th><th>Week</th></tr>${P.outcomes.map(o => `<tr><td>${esc(o.if)}<div class="meta">${esc(o.roster || "")}</div></td>
@@ -1677,10 +1718,10 @@ function planCard(P, w) {
 // Without a backend plan: the best target and K/DEF advice, so the view still leads with a decision.
 function movesFallback(w) {
   const t = (w.targets || [])[0];
-  const adv = [["Defense", w.defense], ["Kicker", w.kicker]].filter(([, k]) => k).flatMap(([lab, k]) => (k.advice || []).filter(a => a.kind !== "hold").map(a => ({ ...a, lab })));
+  const adv = [["Defense", w.defense], ["Kicker", w.kicker]].filter(([, k]) => k).flatMap(([lab, k]) => (k.advice || []).filter(a => a.kind !== "hold" && !streamStale(a, lab === "Kicker" ? "K" : "DEF")).map(a => ({ ...a, lab })));
   const items = [];
   if (t) items.push(`<div class="item"><b>Add ${esc(t.name)}</b> <span class="meta">${esc(t.pos)} ${esc(t.team)}</span>, drop <span class="drop">${esc(t.drop?.name || "?")}</span>
-      <div class="meta tn">${plus(t.gain)}/wk rest of season${t.bid ? ` · bid ${money(t.bid.suggested)} (likely ${money(t.bid.likely)})` : ""}${t.availability?.status === "free_agent" ? " · free agent now" : ""}</div></div>`);
+      <div class="meta tn">${plus(t.gain)}/wk rest of season${t.bid ? ` · bid ${money(t.bid.suggested)} (likely ${money(t.bid.likely)})` : ""}${t.availability?.status === "free_agent" && !koGone(t.availability.kickoff_utc) ? " · free agent now" : ""}</div></div>`);
   for (const a of adv) items.push(`<div class="item"><span class="badge">${a.lab === "Kicker" ? "K" : "DEF"}</span> ${esc(a.text)}</div>`);
   const t0 = w.timing || {};
   return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">next run ${t0.next_run_utc ? when(t0.next_run_utc) : "–"} SAST</span></div>
@@ -1690,6 +1731,7 @@ function movesFallback(w) {
 function renderWaivers(w, b) {
   const el = document.getElementById("waivers");
   if (!w) { el.innerHTML = `<section class="card" id="adds"><h2>Best adds</h2><p class="empty">No waiver data in this build.</p></section>`; return; }
+  [KO, SLOT_KO] = waiverKickoffs(w, b);
   const t = w.timing || {};
   const lg = w.league || [];
   const me = lg.find(x => x.me) || {};
@@ -1710,17 +1752,18 @@ function renderWaivers(w, b) {
     if (!k) return "";
     // Marks, in the tables' own column words (Wk · ROS · Playoffs).
     const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b> · Wk ${n1(k.mine.this_week)} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
-    const advice = (k.advice || []).filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
+    const live = (k.advice || []).filter(a => !streamStale(a, pos));
+    const advice = live.filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     const comp = c => c.def_card && c.def_card.components ? `<div class="meta">${n1(c.def_card.components.sacks)} sacks · ${n1(c.def_card.components.int)} INT${c.def_card.opp_qb && c.def_card.opp_qb.name ? " vs " + esc(c.def_card.opp_qb.name) : ""}</div>` : "";
-    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" ? "FA now" : "waivers"}</div>${comp(c)}</td>
+    const row = (c, key) => `<tr><td>${esc(c.name)}<div class="meta">${c.opp ? "vs " + esc(c.opp) : "bye"} · ${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
       <td class="num">${n1(c[key])}</td><td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td><td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
-    const act = (k.advice || []).find(a => a.kind !== "hold");
+    const act = live.find(a => a.kind !== "hold");
     const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
     note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts playoff weeks 1.5×."
       : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts playoff weeks 1.5×.");
     return fold(label, sum, `${mine}${advice}${rec}
-      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).map(c => row(c, "this_week")).join("")}</table>
+      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th><th>ROS</th><th>Bid</th></tr>${(k.stream || []).filter(c => !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos])).map(c => row(c, "this_week")).join("")}</table>
       <h3>Rest of season</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${(k.pivot || []).map(c => row(c, "ros")).join("")}</table>`);
   };
 

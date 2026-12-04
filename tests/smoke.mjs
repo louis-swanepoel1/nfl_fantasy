@@ -5,7 +5,8 @@
 // works, a waiver importance class without a label, QB-changes rows out of line with their header, or a view's
 // decision (your lineup, the ranked waiver adds, the trade search) starting below the first screen, a lineup
 // without Starters/Bench/IR headers, and stale advice on a played player (injury chip, close call, start/sit,
-// late swap, "check news", or a small line under his score). The header shows only "Updated <time>".
+// late swap, "check news", or a small line under his score), and on Waivers "free now" / "Add now" or a K/DEF
+// stream for a free agent whose game has kicked off since the build. The header shows only "Updated <time>".
 // The Trades tab shows exactly when board.trades exists; its search box, analyser and chart are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
@@ -437,6 +438,35 @@ try {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
           if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
+          // After kickoff (BACKLOG §6 P1): a free agent whose game has kicked off since the build is no
+          // "free now" / "Free" / "Add now" anywhere on his row, a this-week-only move about him (a K/DEF
+          // stream) is gone, and a waiver suggestion past its deadline shows its after-kickoff words or nothing.
+          {
+            const kicked = ko => played({ kickoff_utc: ko });
+            const W = board.waivers;
+            const goneTg = (W.targets || []).filter(t => t && kicked((t.availability || {}).kickoff_utc)).map(t => String(t.player_id));
+            const rowsGone = await page.$$eval("#waivers #adds details.row", (els, ids) => els.filter(e => ids.includes(e.dataset.pid)).map(e => ({
+              name: e.querySelector(".n").textContent, sum: e.querySelector(":scope > summary").textContent.replace(/\s+/g, " "),
+              box: (e.querySelector(".addbox b") || {}).textContent || "", label: (e.querySelector(".addbox small") || {}).textContent || "" })), goneTg);
+            for (const r of rowsGone) {
+              if (/free now/.test(r.sum) || r.box === "Free" || /^Add now$/.test(r.label))
+                fail.push(`${scheme}/waivers: ${r.name} kicked off since the build but his row still says "${r.box} ${r.label}" (${r.sum.slice(0, 60)})`);
+            }
+            const sg = await page.$$eval("#waivers details.sg b", els => els.map(e => e.textContent));
+            for (const x of ((board.suggestions || {}).waivers || []))
+              if (x && x.kickoff_utc && kicked(x.kickoff_utc) && sg.includes(x.text) && !(x.after_kickoff && x.after_kickoff.text === x.text))
+                fail.push(`${scheme}/waivers: "${x.text}" still suggested after its kickoff`);
+            const wtxt = await page.$eval("#waivers", e => e.textContent.replace(/\s+/g, " "));
+            const SLOTK = {};
+            for (const l of board.lineup || []) if (["K", "DEF"].includes(l.slot) && PL[String(l.player_id)]) SLOTK[l.slot] = PL[String(l.player_id)].kickoff_utc;
+            for (const [key, pos] of [["kicker", "K"], ["defense", "DEF"]]) {
+              for (const c of ((W[key] || {}).stream || [])) {
+                if (!c || !(kicked((c.availability || {}).kickoff_utc) || kicked(SLOTK[pos]))) continue;
+                for (const words of [`Stream ${c.name}`, `Stream ${String(c.name || "").split(" ").pop()}`])
+                  if (wtxt.includes(words)) fail.push(`${scheme}/waivers: "${words}" after his (or my ${pos} slot's) kickoff`);
+              }
+            }
+          }
           // Tapping an add shows the drop and the decision.
           const add = await page.$("#adds details.row > summary");
           if (add) {
