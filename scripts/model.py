@@ -262,7 +262,10 @@ NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left 
 # only because his team threw 45+ passes counts at 1 - NOISE_TRAIL_K x s, s = the share of that
 # game's pass attempts thrown while trailing by 9+ (play-by-play; TRAIL_SHARE[(season, team, week)],
 # filled by the caller). Inflated-role games, both reasons, or no play-by-play: NOISE_WEIGHT.
+# Level in the test (RB +0.00% z 0.2, passes the not-harmful bars; WR and TE fail them), so OFF
+# for the owner; on, it reaches only NOISE_BY_REASON_POS. TRAIL_SHARE is not filled by live builds.
 NOISE_BY_REASON = False
+NOISE_BY_REASON_POS = ("RB",)
 NOISE_TRAIL_K = 1.0
 TRAIL_SHARE: dict = {}
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
@@ -413,13 +416,14 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
     return out
 
 
-def noise_weight(g: dict) -> float:
+def noise_weight(g: dict, pos: str | None = None) -> float:
     """A game's weight in the role window (rule 3): 1 when clean, else NOISE_WEIGHT; with
     NOISE_BY_REASON a 45+ pass game that is noise for no other reason counts by how much of its
     passing came while trailing by 9+ (script-driven volume doesn't persist)."""
     if not g.get("noise"):
         return 1.0
-    if NOISE_BY_REASON and len(g["noise"]) == 1 and (g.get("team_att") or 0) >= BIG_PASS_GAME:
+    if (NOISE_BY_REASON and pos in NOISE_BY_REASON_POS and len(g["noise"]) == 1
+            and (g.get("team_att") or 0) >= BIG_PASS_GAME):
         s = TRAIL_SHARE.get((g.get("season"), g.get("team"), g.get("week")))
         if s is not None:
             return 1.0 - NOISE_TRAIL_K * min(1.0, max(0.0, float(s)))
@@ -436,11 +440,12 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     games = player_games(d, gsis, name, team, before)
     _mark_noise(d, games, gsis, team, before, out_now)
     healthy = [g for g in games if g["healthy"]]
+    pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     if NOISE_WEIGHT > 0:
         # Noisy games (45+ passes, an inflated role) stay in the window at a low
         # weight: they happened, but they shouldn't drive the average (rule 3).
         window = healthy[:SHARE_WINDOW]
-        factors = [noise_weight(g) for g in window]
+        factors = [noise_weight(g, pos) for g in window]
     else:
         clean = [g for g in healthy if not g["noise"]]
         window = clean[:SHARE_WINDOW]
@@ -453,7 +458,7 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
         _mark_noise(prev, pg, gsis, pteam, prev.week, set())   # last season's: always noise, as before
         fill = [g for g in pg if g["healthy"] and (NOISE_WEIGHT > 0 or not g["noise"])][:SHARE_WINDOW - len(window)]
         window = window + fill
-        factors += [PREV_SEASON_FACTOR * noise_weight(g) for g in fill]
+        factors += [PREV_SEASON_FACTOR * noise_weight(g, pos) for g in fill]
     weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
     wsum = sum(weights) or 1
     share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
@@ -461,10 +466,9 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
     # Rule 1 (Nov 2026): a receiver's target share is mostly his own and survives a QB
     # change, so WR/TE share blends his whole season so far with the recent window.
     # reports/qb_change.md: +2.8% targets, +2.0% points, all six seasons 2021-26.
-    pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     season_games = [g for g in healthy if g["season"] == d.season]
     if pos in ("WR", "TE") and season_games and SEASON_SHARE_BLEND > 0:
-        sw = [noise_weight(g) for g in season_games]
+        sw = [noise_weight(g, pos) for g in season_games]
         season_share = sum(w * g["share"] for w, g in zip(sw, season_games)) / (sum(sw) or 1)
         share = (1 - SEASON_SHARE_BLEND) * share + SEASON_SHARE_BLEND * season_share
     plain = statistics.mean([g["share"] for g in window]) if window else 0.0
