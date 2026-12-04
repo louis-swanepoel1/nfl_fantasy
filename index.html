@@ -386,14 +386,13 @@ ol.plan { list-style: none; margin: var(--s2) 0 0; padding: 0; }
 .fw-tab small { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
 .fw-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .fw-tab[aria-selected="true"] small { color: inherit; }
+/* Future lineups' rows are Your lineup's rows (details.row): Starters, Bench and IR bands; the opponent tag sits
+   under the number. */
 .fw-list { margin-top: var(--s2); }
-.fw-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
-.fw-row .slot { font-size: var(--fs-xs); font-weight: 800; color: var(--muted); letter-spacing: .04em; }
+.fw-row .pts.fw-n { flex-direction: column; align-items: flex-end; gap: 2px; }
 .fw-row .who { display: flex; flex-direction: column; min-width: 0; }
-.fw-row .who .n { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fw-row .num { font-size: var(--fs-l); font-variant-numeric: tabular-nums; line-height: 1.25; }
-.fw-row .fw-n { display: flex; flex-direction: column; align-items: flex-end; }
-.fw-row.bn .n, .fw-row.bn .num { color: var(--muted); font-weight: 500; }
+.fw-row .who .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-row.out .pts b { color: var(--muted); }
 
 /* ---- Coming weeks grid ---- */
 .cw { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
@@ -838,7 +837,7 @@ function render(b, meta = {}) {
   safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds, b.keepers));
-  safely("Coming weeks", () => renderComing(b.coming, b.byes, b.future));
+  safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
   safely("Suggestions", () => renderSuggestions(b.suggestions, b));
@@ -1428,7 +1427,7 @@ function teamState(t, team) {
 
 // ---- Future weeks (board.future, scripts/future.py) ----------------------
 // Owner, 29 Nov: while this week's games are still on, look at the coming weeks' lineups and advice.
-const futureState = { week: null };
+const futureState = { week: null, P: {} };   // P: board.players by id, for a row's card
 function futureCard(F) {
   const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
   if (!W.length) return "";
@@ -1447,18 +1446,46 @@ function futureBody(w) {
     : `Week ${esc(w.week)}${m.opponent ? " vs " + esc(m.opponent) : ""}`;
   const odds = isNum(m.win_prob) ? `${pct(m.win_prob)} to win` : "";
   const sg = (w.suggestions || []).filter(Boolean).map(x => `<details class="sg p${esc(x.priority)}"><summary><span class="pdot"></span><span><b>${esc(x.text)}</b><span class="meta">${esc(x.why || "")}</span></span></summary></details>`).join("");
-  const row = (l, bench) => {
-    // The opponent tag sits under the number (a bye already reads "bye" under the name).
-    const tag = l.sched && !(l.sched.bye && l.out) ? schedTag(l.sched) : "";
-    const sub = [l.out ? esc(l.out) : l.doubt ? esc(l.doubt) : tag ? "" : esc(l.opp || ""), bench || l.slot === l.pos || !l.pos ? "" : esc(l.pos)].filter(Boolean).join(" · ");
-    return `<div class="fw-row${bench ? " bn" : ""}"><span class="slot">${esc(bench ? (l.pos || "") : l.slot)}</span>
-      <span class="who"><span class="n">${esc(l.name || "Empty")}</span>${sub ? `<span class="meta">${sub}</span>` : ""}</span>
-      <span class="fw-n"><b class="num">${l.out ? "–" : n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj) + (l.doubt ? AST : "")}</b>${tag}</span></div>`;
-  };
-  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}${odds ? " · " : ""}${n1(w.total)} projected${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}</span></div>
+  // Starters, Bench and IR as labelled bands, each row Your lineup's row (owner, 4 Dec 2026: "For future weeks: show
+  // the bench. Basically same view as lineup"): slot badge (a FLEX shows his position), name, the big number, and
+  // the row opens in place. No floor-ceiling bar: the board has no range for a later week. Bye or out: 0 and why.
+  const band = (id, label, right, rows) => `<div class="grp" id="${id}"><span>${label}</span><span class="tn">${right}</span></div>${rows}`;
+  const starters = (w.lineup || []).map(l => fwRow(l, "start")).join("");
+  const bench = w.bench || [], ir = w.ir || [];
+  return `<div class="ch" style="margin:var(--s3) 0"><b>${head}</b><span class="meta">${odds}</span></div>
     ${sg ? `<div class="sugg">${sg}</div>` : `<p class="meta">Nothing to change for this week.</p>`}
-    <div class="fw-list">${(w.lineup || []).map(l => row(l, false)).join("")}</div>
-    <details class="plain"><summary>Bench (${(w.bench || []).length})</summary><div class="fw-list">${(w.bench || []).map(l => row(l, true)).join("")}</div></details>`;
+    <div class="list cmp fw-list">
+      ${band("fw-start", "Starters", `${n1(w.total)} projected${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}`, starters)}
+      ${bench.length ? band("fw-bench", "Bench", bench.length, bench.map(l => fwRow(l, "bench")).join("")) : ""}
+      ${ir.length ? band("fw-ir", "IR", ir.length, ir.map(l => fwRow(l, "ir")).join("")) : ""}
+    </div>`;
+}
+// One later-week row (board.future.weeks[].lineup / bench / ir). A row in doubt shows his healthy number (l.healthy;
+// an older board: his priced number) with the asterisk, and opened, the asterisk in words (astWords: l.chance, else
+// priced ÷ healthy). His card's rest of season and news link come from board.players (futureState.P).
+const FW_SLOT = { SUPER_FLEX: "SFLX", WRRB_FLEX: "FLEX", REC_FLEX: "FLEX" };
+function fwRow(l, kind) {
+  const lab = kind === "start" ? (FW_SLOT[l.slot] || l.slot || "") : (l.pos || "");
+  const badge = `<span class="slot ${esc(l.pos || "")}">${esc(lab)}${kind === "start" && l.pos && lab !== l.pos ? `<i>${esc(l.pos)}</i>` : ""}</span>`;
+  if (!l.id) return `<div class="row static fw-row" data-kind="start">${badge}<span class="empty">No eligible player</span><span></span></div>`;
+  const p = (futureState.P || {})[l.id] || {};
+  const tag = l.sched && !(l.sched.bye && l.out) ? schedTag(l.sched) : "";
+  const star = !l.out && !!l.doubt;
+  const shown = star && isNum(l.healthy) ? l.healthy : l.proj;
+  const outWhy = l.out ? esc(String(l.out)[0].toUpperCase() + String(l.out).slice(1)) : "";
+  const sub = outWhy || (star ? esc(l.doubt) : tag ? "" : esc(l.opp || ""));
+  const chance = isNum(l.chance) ? l.chance : isNum(l.healthy) && l.healthy > 0 && isNum(l.proj) ? l.proj / l.healthy : null;
+  const r = p.ros || {};
+  const body = [
+    star ? `<div class="meta doubt"><span class="astx">${astWords(chance, isNum(l.healthy) ? l.healthy : null)}</span></div>` : "",
+    l.out ? `<div class="meta">${outWhy}: counts 0 this week.</div>` : "",
+    isNum(r.value_if_plays ?? r.value) ? `<div class="meta">Rest of season ${n1(r.value_if_plays ?? r.value)}/wk${isNum(r.playoff_avg_if_plays ?? r.playoff_avg) ? `, playoffs ${n1(r.playoff_avg_if_plays ?? r.playoff_avg)}` : ""}</div>` : "",
+    p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(l.name)} ↗</a></div>` : "",
+  ].filter(Boolean).join("") || `<div class="meta">Nothing more for this week.</div>`;
+  return `<details class="row fw-row${kind === "ir" ? " ir" : ""}${l.out ? " out" : ""}" data-pid="${esc(l.id)}" data-kind="${kind}"><summary>${badge}
+      <span class="who"><span class="nm one"><span class="n">${esc(l.name || "")}</span></span>${sub ? `<span class="meta">${sub}</span>` : ""}</span>
+      <span class="pts fw-n"><b class="num">${l.out ? "0" : n1(shown) + (star ? AST : "")}</b>${tag}</span></summary>
+    <div class="rowbody">${body}</div></details>`;
 }
 function wireFuture(root, F) {
   const tabs = root.querySelector("#future .fw-tabs");
