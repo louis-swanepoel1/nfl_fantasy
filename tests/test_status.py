@@ -436,5 +436,35 @@ class Convention(unittest.TestCase):
         self.assertEqual(module_refs(text, "AV"), ["norm"])
 
 
+
+class InDoubt(unittest.TestCase):
+    """status.in_doubt: the one "in doubt" rule (coverage audit P2, 4 Dec 2026)."""
+
+    def test_the_rule(self):
+        cases = [
+            ((None, 0.92), True),            # unlisted, learned chance under 95%: Okonkwo
+            ((None, 0.95), False),           # at the bar: healthy
+            ((None, 1.0), False),
+            (("Questionable", 0.97), True),  # any listing with a chance above 0
+            (("Doubtful", 0.02), True),      # in doubt (the planner's _available still benches him)
+            (("Whatever", 0.99), True),      # a listing nobody has named counts as in doubt (rule 5)
+            (("Out", 0.0), False),           # ruled out: out, not in doubt
+            (("IR", None), False),
+            (("NA", 0.6), False),            # a status that rules him out wins over a stale chance
+            ((None, 0.0), False),
+            (("Questionable", None), True),  # no chance: by the listing
+            (("Doubtful", None), True),
+            ((None, None), False),
+            (("Note", 1.0), False),          # a report note is not a listing
+        ]
+        for (st, pp), want in cases:
+            with self.subTest(status=st, p_play=pp):
+                self.assertIs(AV.in_doubt(st, pp), want)
+
+    def test_hurt_in_his_last_game_overrides_a_left_over_out(self):
+        self.assertTrue(AV.in_doubt("Out", 0.46, hurt=True))
+        self.assertFalse(AV.in_doubt("Out", 0.0, hurt=True))
+
+
 if __name__ == "__main__":
     unittest.main()

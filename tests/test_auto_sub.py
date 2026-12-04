@@ -1225,5 +1225,62 @@ class UnknownListing(unittest.TestCase):
         self.assertEqual(SG.WHY_MAX, model.SAY_MAX)
 
 
+class OneInDoubtRule(unittest.TestCase):
+    """Coverage audit P2 (4 Dec 2026): one "in doubt" rule (status.in_doubt). A starter at 92% to play
+    with no listing is starred on the page (players[].in_doubt), gets an auto-sub, and is covered by
+    the "check news" suggestion when nothing else plans for him."""
+
+    def shape(self):
+        return owner_shape(Smith={"injury": {"status": None}, "p_play": 0.92, "exp_pts": 12.9, "healthy_pts": 14.0})
+
+    def board(self, players, final, late_swap):
+        model.stamp_in_doubt(players)
+        return {"generated_at": "2026-12-04T12:00:00Z", "players": players, "late_swap": late_swap,
+                "lineup": [{"slot": sl, "player_id": pid} for sl, pid in final]}
+
+    def test_an_unlisted_starter_at_92_percent_is_starred_auto_subbed_and_checked(self):
+        players, starters = self.shape()
+        _, entries, final = plan(players, starters)
+        self.assertEqual([e["player_id"] for e in auto(entries)], ["Smith"])
+        self.assertTrue(auto(entries)[0]["sub"]["player_id"])
+        b = self.board(players, final, entries)
+        smith = next(p for p in players if p["id"] == "Smith")
+        self.assertTrue(smith["in_doubt"])                       # the page's asterisk reads this
+        self.assertEqual(SG.week_risks(b), [])                   # covered by his auto-sub
+        b["late_swap"] = []                                      # with nothing planned for him ...
+        risks = SG.week_risks(b)
+        self.assertEqual(len(risks), 1)                          # ... the risk suggestion names him
+        self.assertIn("Smith", risks[0]["text"])
+        self.assertIn("92% to play", risks[0]["why"])
+
+    def test_a_healthy_starter_at_96_percent_is_not_in_doubt(self):
+        players, starters = owner_shape(Smith={"injury": {"status": None}, "p_play": 0.96})
+        _, entries, final = plan(players, starters)
+        self.assertEqual(auto(entries), [])
+        b = self.board(players, final, [])
+        self.assertFalse(next(p for p in players if p["id"] == "Smith")["in_doubt"])
+        self.assertEqual(SG.week_risks(b), [])
+
+    def test_breaking_the_shared_rule_in_any_caller_fails(self):
+        from unittest import mock
+        # The planner back on "a listing only" (the pre-P2 model._in_doubt): no auto-sub for him.
+        players, starters = self.shape()
+        listing_only = lambda p: model.AV.is_questionable(p["injury"]["status"]) or model.hurt_pending(p)  # noqa: E731
+        with mock.patch.object(model, "_in_doubt", listing_only):
+            _, entries, _ = plan(players, starters)
+        self.assertEqual(auto(entries), [], "the pre-P2 planner should miss him (this test's premise)")
+        # The suggestion back on its own 85% threshold: silent about him.
+        players, starters = self.shape()
+        _, entries, final = plan(players, starters)
+        b = self.board(players, final, [])
+        with mock.patch.object(SG, "_doubt", lambda p: (p.get("p_play") or 1) < 0.85):
+            self.assertEqual(SG.week_risks(b), [], "the pre-P2 suggestion should miss him (premise)")
+        self.assertEqual(len(SG.week_risks(b)), 1)
+        # The flag on the board follows the shared rule, not a copy.
+        with mock.patch.object(model.AV, "IN_DOUBT_P", 0.9):
+            model.stamp_in_doubt(players)
+        self.assertFalse(next(p for p in players if p["id"] == "Smith")["in_doubt"])
+
+
 if __name__ == "__main__":
     unittest.main()
