@@ -84,7 +84,12 @@ class Future(unittest.TestCase):
         b["players"].append(pl("qb2", "Jayden Daniels", "QB", "BN", {w: 19.0 for w in WEEKS}))
         P["qb"]["ros"] = {"weekly": {str(w): 20.0 for w in WEEKS}, "byes": []}
         calls = [s for s in self.wk(b, 13)["suggestions"] if s["kind"] == "close_call"]
-        self.assertTrue(any("start Williams, Daniels is next" in c["text"] for c in calls), calls)
+        # One QB on the bench: he is the only one who could be next, so the line doesn't say it
+        # (owner, 4 Dec 2026); the why still names him.
+        qb = [c for c in calls if c["text"].startswith("Close call at QB")]
+        self.assertEqual([c["text"] for c in qb], ["Close call at QB: start Williams"], calls)
+        self.assertIn("Daniels 19.0", qb[0]["why"])
+        self.assertFalse(any("is next" in c["text"] for c in calls if c["text"].startswith("Close call at QB")))
         self.assertLessEqual(len(calls), 3)
         self.assertEqual(len({c["text"].split(":")[0] for c in calls}), len(calls))   # one per slot
 

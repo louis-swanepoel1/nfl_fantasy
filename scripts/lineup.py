@@ -73,6 +73,15 @@ def can_start(pos: str | None, slot: str) -> bool:
     return pos in eligible(slot)
 
 
+def close_call_line(slot: str, start: str, nxt: str, alternatives: int) -> str:
+    """A close call's line (suggestions this week, Future lineups): "Close call at WR: start A, B is
+    next" names the next player only when 2+ bench players could take that slot. With one, he is
+    the only one there is (owner, 4 Dec 2026: "Close call at QB: start Daniels, Williams is next --
+    Obviously Williams is next. Remove that part"); the why still names him with his number.
+    alternatives: bench players eligible for the slot (can_start) who could start there."""
+    return f"Close call at {slot}: start {start}" + (f", {nxt} is next" if alternatives >= 2 else "")
+
+
 def slots_for(pos: str | None, slots) -> list[int]:
     """Indices of the league's slots this position may start in."""
     return [i for i, s in enumerate(slots) if pos in eligible(s)]
