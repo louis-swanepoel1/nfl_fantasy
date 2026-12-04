@@ -249,6 +249,9 @@ class BuildReadsDropCost(unittest.TestCase):
         dc = made[0]
         later = [dc.floors[x] for x in dc.weeks]
         self.assertTrue(later and all(f is not None and max(f) > 0 for f in later), later)   # M6: no floors
+        for pos in ("K", "DEF"):                                     # B1: K and DEF floors too
+            j = dc.slots.index(pos)
+            self.assertTrue(any(f[j] > 0 for f in later), (pos, later))
         self.assertTrue(w["targets"])
         self.assertTrue(adds and all(a is not None and a[0] in ("RB", "WR", "TE") for a in adds), adds)   # M8
 
