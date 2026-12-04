@@ -266,8 +266,8 @@ class BigFavouriteFlag(unittest.TestCase):
 # Rule 3: one game is noise (half weight), unless the teammate is out again
 # ---------------------------------------------------------------------------
 class NoiseByReason(unittest.TestCase):
-    """Rule 3 by reason (reports/research_noise_reason.md): OFF as merged; on, an RB's 45+ pass game
-    that is noise for no other reason counts at 1 - k x (share of passes thrown trailing by 9+)."""
+    """Rule 3 by reason was tested and dropped (reports/research_noise_reason.md): a 45+ pass game
+    stays at half weight; the trailing-share helper stays for the research script."""
 
     def backs(self, att3=46):
         pw, tw = [], []
@@ -278,31 +278,9 @@ class NoiseByReason(unittest.TestCase):
                 tw.append(team_row(2026, wk, t, 34, 30))
         return data(2026, 5, pw, tw, schedule(2026, range(1, 6)))
 
-    def weights(self, on, table, pos=("RB",), k=1.0):
-        with mock.patch.multiple(model, NOISE_BY_REASON=on, TRAIL_SHARE=table, NOISE_BY_REASON_POS=pos,
-                                 NOISE_TRAIL_K=k):
-            return role(self.backs(), "RB1", "RB1", "A", out_now=set())["weights"]
-
-    def test_off_is_the_half_weight_rule(self):
-        self.assertFalse(model.NOISE_BY_REASON)        # OFF until the owner adopts it
-        self.assertEqual(self.weights(False, {(2026, "A", 3): 0.0}), [4, 3 * model.NOISE_WEIGHT, 2, 1])
-
-    def test_on_a_game_plan_counts_fully_and_a_script_game_counts_little(self):
-        self.assertEqual(self.weights(True, {(2026, "A", 3): 0.0}), [4, 3, 2, 1])
-        self.assertAlmostEqual(self.weights(True, {(2026, "A", 3): 0.8})[1], 3 * 0.2)
-        self.assertAlmostEqual(self.weights(True, {(2026, "A", 3): 0.6}, k=0.5)[1], 3 * 0.7)
-        self.assertAlmostEqual(self.weights(True, {(2026, "A", 3): 1.7})[1], 0.0)       # s clipped to 1
-
-    def test_without_play_by_play_or_off_position_it_stays_half(self):
-        self.assertEqual(self.weights(True, {})[1], 3 * model.NOISE_WEIGHT)
-        self.assertEqual(self.weights(True, {(2026, "A", 3): 0.0}, pos=("WR",))[1], 3 * model.NOISE_WEIGHT)
-
-    def test_a_game_with_an_inflated_role_too_stays_half(self):
-        g = {"noise": ["team threw 46 passes", "role inflated with X out"], "team_att": 46,
-             "season": 2026, "team": "A", "week": 3}
-        with mock.patch.multiple(model, NOISE_BY_REASON=True, TRAIL_SHARE={(2026, "A", 3): 0.0}):
-            self.assertEqual(model.noise_weight(g, "RB"), model.NOISE_WEIGHT)
-            self.assertEqual(model.noise_weight(dict(g, noise=[]), "RB"), 1.0)
+    def test_a_big_pass_game_is_the_half_weight_rule(self):
+        self.assertEqual(role(self.backs(), "RB1", "RB1", "A", out_now=set())["weights"],
+                         [4, 3 * model.NOISE_WEIGHT, 2, 1])
 
     def test_trailing_share_from_play_by_play(self):
         import noise_reason as N

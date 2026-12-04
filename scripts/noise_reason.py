@@ -3,7 +3,7 @@
 trail_shares(season, path): {(team, week): s}, s = the share of the team's pass attempts in that
 game thrown while trailing by TRAIL_MARGIN+ points at the snap (nflverse play-by-play:
 pass_attempt 1, not a sack, not a two-point try; posteam's score_differential). A past game's
-play-by-play only, so point-in-time wherever it feeds a later week (model.TRAIL_SHARE).
+play-by-play only, so point-in-time wherever it feeds a later week (research_noise_reason.TRAIL_SHARE).
 Cached per season at .cache/noise_trail_{season}.json."""
 from __future__ import annotations
 
@@ -57,5 +57,5 @@ def trail_shares(season: int, path: Path | None, cache_dir: Path | None = None) 
 
 
 def model_table(by_season: dict) -> dict:
-    """{season: {(team, week): s}} -> model.TRAIL_SHARE's keys (season, team, week)."""
+    """{season: {(team, week): s}} -> research_noise_reason.TRAIL_SHARE's keys (season, team, week)."""
     return {(s, t, w): v for s, d in by_season.items() for (t, w), v in d.items()}

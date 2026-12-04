@@ -61,7 +61,6 @@ import argparse
 import hashlib
 import json
 import math
-import statistics
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone

@@ -19,7 +19,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import statistics
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -388,7 +387,3 @@ def sleeper_week_proj(f: Fetcher, season: int, week: int, live: bool = False) ->
     except Exception:  # noqa: BLE001
         return {}
 
-
-def mean_or_none(vals):
-    vals = [v for v in vals if v is not None]
-    return statistics.mean(vals) if vals else None

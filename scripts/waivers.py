@@ -1924,7 +1924,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     avg_left_now = statistics.mean([x["faab_left"] for x in league])
     bids = BidModel(ctx, w["history"], budget, len(w["rosters"]))
 
-    mine = {p["id"]: p for p in players}
     # Returns (scripts/returns.py), shared with the cards and trades on this Ctx.
     ret = None
     try:

@@ -44,6 +44,23 @@ def big_only(g) -> bool:
     return g["healthy"] and len(g.get("noise") or []) == 1 and g["team_att"] >= model.BIG_PASS_GAME
 
 
+TRAIL_SHARE: dict = {}   # {(season, team, week): s}, filled by deltas()
+
+
+def by_reason(k: float):
+    """model.noise_weight with the dropped switch on (every position, as run): a 45+ pass game that
+    is noise for no other reason counts at 1 - k x s; otherwise the half-weight rule."""
+    base = model.noise_weight
+
+    def weight(g: dict, pos: str | None = None) -> float:
+        if g.get("noise") and len(g["noise"]) == 1 and (g.get("team_att") or 0) >= model.BIG_PASS_GAME:
+            s = TRAIL_SHARE.get((g.get("season"), g.get("team"), g.get("week")))
+            if s is not None:
+                return 1.0 - k * min(1.0, max(0.0, float(s)))
+        return base(g, pos)
+    return weight
+
+
 def deltas(rows, log=print) -> dict:
     """{"season|week|gsis": {"targeted": bool, variant: dvol}} for every skill row with a role."""
     if DELTAS.exists():
@@ -61,7 +78,7 @@ def deltas(rows, log=print) -> dict:
     cfg = json.loads((ROOT / "config.json").read_text())
     f = Fetcher()
     U = M.Universe(f, P.CURRENT, f.sleeper(f"/league/{cfg['league_id']}"))
-    model.TRAIL_SHARE = table()
+    TRAIL_SHARE.update(table())
     out, t = {}, time.time()
     for (s, w), rs in sorted(by_sw.items()):
         ctx = Ctx(U.inputs(s, w), cache=U.cache)
@@ -87,12 +104,12 @@ def deltas(rows, log=print) -> dict:
                     continue
                 proj = ctx.tm.project(prof["team"], w)
                 for v, k in KS.items():
-                    old = (model.NOISE_BY_REASON, model.NOISE_TRAIL_K)
-                    model.NOISE_BY_REASON, model.NOISE_TRAIL_K = True, k
+                    old = model.noise_weight
+                    model.noise_weight = by_reason(k)
                     try:
                         b = model.role(d, g, last["player_display_name"], prof["team"], prev=ctx.prev)
                     finally:
-                        model.NOISE_BY_REASON, model.NOISE_TRAIL_K = old
+                        model.noise_weight = old
                     rec[v] = round((b["share"] - a["share"]) * (proj["tgt"] or 0.0) * x["matchup"] * prof["ppt"]
                                    + (b["carry_share"] - a["carry_share"]) * (proj["car"] or 0.0) * prof["ppc"], 5)
             out[f"{s}|{w}|{g}"] = rec

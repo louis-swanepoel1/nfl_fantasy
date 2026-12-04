@@ -119,13 +119,15 @@ class ForcedReport(unittest.TestCase):
     the "if he sits" number is the board's number on the day he is ruled out."""
 
     def rows(self, data, force=None):
+        import qb_context
         import qb_quality
         import sources
         U = PIT.universe(*data)
         with mock.patch.object(matrix.F, "sleeper_week_proj", lambda *a, **k: {}), \
                 mock.patch.object(matrix, "week_stats", lambda *a, **k: {}), \
                 mock.patch.object(qb_quality, "pbp_games", lambda *a, **k: {}), \
-                mock.patch.object(qb_quality, "_get", PIT.no_network), mock.patch.object(sources, "_get", PIT.no_network):
+                mock.patch.object(qb_quality, "_get", PIT.no_network), mock.patch.object(sources, "_get", PIT.no_network), \
+                mock.patch.object(qb_context, "_get", PIT.no_network):
             return {(r["pos"], r["gsis"] or r["name"]): r for r in matrix.week_rows(U, PIT.SEASON, PIT.W, force=force)}
 
     def test_forced_out_equals_report_out_and_forced_in_differs(self):

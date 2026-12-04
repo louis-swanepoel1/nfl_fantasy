@@ -272,7 +272,6 @@ class QBProjector:
         lg_p, lg_r, lg_n = [0.0] * len(P), [0.0] * len(R), 0.0
         lo_p, lo_r, lo_n = [0.0] * len(P), [0.0] * len(R), 0.0
         ex_lg, ex_n = [0.0, 0.0, 0.0], 0.0
-        seen = defaultdict(float)
         for q, games in self.qb.items():
             run = 0.0
             for gs, gw, team, pv, rv in games:
