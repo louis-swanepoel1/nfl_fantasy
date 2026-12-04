@@ -43,6 +43,7 @@ _s.getaddrinfo = _lookup(_s.getaddrinfo)
 '''
 RUNNER = NET_BLOCK + "\nimport sys, unittest\nunittest.main(module=None, argv=['unittest'] + sys.argv[1:])\n"
 PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy")
+BUILD_VARS = ("FAST_BUILD", "OTHER_TEAMS_BUDGET", "LEDGER_DIR")   # the build's switches never reach the tests (as in CI)
 
 
 def gate_list(yml_text: str) -> list[str]:
@@ -67,7 +68,7 @@ def gate_list(yml_text: str) -> list[str]:
 
 def clean_env(first_on_path=None) -> dict:
     """The environment without proxies or bytecode writes; `first_on_path` leads PYTHONPATH."""
-    env = {k: v for k, v in os.environ.items() if k.lower() not in PROXY_VARS}
+    env = {k: v for k, v in os.environ.items() if k.lower() not in PROXY_VARS and k not in BUILD_VARS}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if first_on_path:
         env["PYTHONPATH"] = os.pathsep.join([str(first_on_path)] + [p for p in [env.get("PYTHONPATH")] if p])
