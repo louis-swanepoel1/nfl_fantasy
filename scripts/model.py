@@ -258,16 +258,8 @@ def player_games(d: Data, gsis: str | None, name: str, team: str, before: int | 
 RB_CORE_SHARE = 0.30      # a back whose absence can inflate another's carries
 CORE_MIN_GAMES = 3        # games with the team before a teammate counts as core
 NOISE_WEIGHT = 0.5        # weight of a noisy game in the role window (0 = left out, as before)
-# Rule 3 by reason (research Dec 2026, reports/research_noise_reason.md; OFF): a game that is noise
-# only because his team threw 45+ passes counts at 1 - NOISE_TRAIL_K x s, s = the share of that
-# game's pass attempts thrown while trailing by 9+ (play-by-play; TRAIL_SHARE[(season, team, week)],
-# filled by the caller). Inflated-role games, both reasons, or no play-by-play: NOISE_WEIGHT.
-# Level in the test (RB +0.00% z 0.2, passes the not-harmful bars; WR and TE fail them), so OFF
-# for the owner; on, it reaches only NOISE_BY_REASON_POS. TRAIL_SHARE is not filled by live builds.
-NOISE_BY_REASON = False
-NOISE_BY_REASON_POS = ("RB",)
-NOISE_TRAIL_K = 1.0
-TRAIL_SHARE: dict = {}
+# Rule 3 by reason (a 45+ pass game weighted by how much of it came while trailing) was tested and
+# dropped, Dec 2026: reports/research_noise_reason.md, scripts/research_noise_reason.py.
 SEASON_SHARE_BLEND = 0.75  # WR/TE target share: this much season-to-date, the rest the recent window
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
@@ -417,17 +409,9 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
 
 
 def noise_weight(g: dict, pos: str | None = None) -> float:
-    """A game's weight in the role window (rule 3): 1 when clean, else NOISE_WEIGHT; with
-    NOISE_BY_REASON a 45+ pass game that is noise for no other reason counts by how much of its
-    passing came while trailing by 9+ (script-driven volume doesn't persist)."""
-    if not g.get("noise"):
-        return 1.0
-    if (NOISE_BY_REASON and pos in NOISE_BY_REASON_POS and len(g["noise"]) == 1
-            and (g.get("team_att") or 0) >= BIG_PASS_GAME):
-        s = TRAIL_SHARE.get((g.get("season"), g.get("team"), g.get("week")))
-        if s is not None:
-            return 1.0 - NOISE_TRAIL_K * min(1.0, max(0.0, float(s)))
-    return NOISE_WEIGHT
+    """A game's weight in the role window (rule 3): 1 when clean, else NOISE_WEIGHT. pos is kept
+    for research variants that patch this function (scripts/research_noise_reason.py)."""
+    return NOISE_WEIGHT if g.get("noise") else 1.0
 
 
 def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = None,
