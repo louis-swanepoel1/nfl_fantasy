@@ -331,12 +331,6 @@ def future_sign(rising: bool, future_dollars: float) -> bool:
     return bool(rising) or round(future_dollars, 1) > 0
 
 
-def market_levels(bid: dict) -> dict:
-    """The market numbers from waivers.BidModel.suggest (today's money)."""
-    lo, hi = (bid.get("range") or [0, 0])[:2]
-    return {"likely": bid.get("likely") or 0, "p25": lo, "p75": hi, "p90": bid.get("p90", hi)}
-
-
 def suggest_bid(value: float, market: dict, faab_left: float, cls: str, need: bool = False,
                 hot: bool = False, contested: float | None = None) -> tuple[int, str, str]:
     """(suggested $, verdict, words). Never above my value or my FAAB.

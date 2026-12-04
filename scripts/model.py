@@ -1256,7 +1256,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                    "text": f"Hasn't played since Week {last}" if last else "No games this season"})
             if r["used_prev_season"]:
                 p["flags"].append({"code": "prev_season", "level": "info",
-                                   "text": f"Fewer than four healthy games this season: last season's games fill the window at half weight"})
+                                   "text": "Fewer than four healthy games this season: last season's games fill the window at half weight"})
             # Rule 3's half-weight games (r["excluded"]) are not flagged: they count at NOISE_WEIGHT, not left out
             # (owner, 4 Dec 2026). The data stays on r for the share code.
             if pos in SKILL:
@@ -2361,7 +2361,6 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     # Joint choice: a small depth-first search (rosters are tiny), best options first.
     best = {"score": None, "plan": {}}
     nodes = [0]
-    rank = {q["id"]: k for k, q in enumerate(free)}
 
     def score(plan):
         cover = tuple(int(q["id"] in plan) for q in free)

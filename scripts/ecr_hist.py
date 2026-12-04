@@ -245,9 +245,6 @@ class ECR:
             self.pre.setdefault(int(s), {"date": rec["date"],
                                          **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}})
 
-    def last_scrape(self) -> str | None:
-        return max((ds[-1] for by in self.dates.values() for ds in by.values() if ds), default=None)
-
     def features(self, key: str | None, pos: str, season: int, before: str, games: float = 0.0) -> dict:
         """Fields for one row. None = no scrape at all (season not covered): the factor is missing,
         not "unranked". games: his games this season (the preseason rank fades with them)."""

@@ -25,7 +25,6 @@ import argparse
 import csv
 import gzip
 import json
-import math
 import sys
 import time
 from collections import defaultdict

@@ -39,7 +39,6 @@ scripts/returns_fit.py.
 from __future__ import annotations
 
 import json
-import math
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
