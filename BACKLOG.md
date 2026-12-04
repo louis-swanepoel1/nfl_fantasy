@@ -621,6 +621,21 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Model (Fable, after Saturday):** Warren's later weeks are held flat at next week's 11.9. Today a teammate gone for good (Downs, Allen not on the Colts' depth chart) counts as out and the games his absence inflated count fully, and the QB's volume follows the expected starter, but nothing lets a role keep growing after a WR1/WR2 leave or as a new QB settles in. Test: role-trend inputs after a permanent departure (targets share in games since he left vs before), and a QB-settling path for receivers (the 30 Nov QB-progression work), rolling origin, pre-registered.
 - **Page text (Opus job now):** drop "X is next" from a QB close call when he is the only other QB; no points in the auto-sub line.
 
+### Page trims, lineup row and the big-pass-game note (owner, 4 Dec 2026)
+- **His words:** "Remove the analyse the offer description text next to it. In lineups. I want the opponent team always in the same line as player name. Remove dropdown for player info icon (the arrow) to make space. Rather a colour change in the position box. Just invert it. No background colour and orange TE as now, then orange background and no position colour on TE when clicking. Remove the second part of this sentence in waivers: No moves this week: nobody available beats your roster by enough. Players to gamble on: ARI · 21% of the targets in his last two games, up from 6% 4 signs hit — Remove everything after ARI. What you're quoting comes up as soon as clicked on player. In the over/under in lineup. Bring back plus and minus. Remove arrow. We're stating we excluded weeks with many throws. I believe this is wrong and should just be weighted or assigned a reason. Maybe something we didn't look at? Include everything. Remove the sentence so long. Remove counting missed games … Remove info from menu. It's at the info icon top right al ready."
+- **Page job (Opus, after the ui4 job; both edit `index.html`):**
+  - remove the trade analyser's description;
+  - keep the opponent on the name's line in lineup rows;
+  - remove the row's arrow and show the open state by inverting the slot badge;
+  - shorten the waivers line to "No moves this week";
+  - show only the team in a Players to gamble on row;
+  - use + / − on the spread and drop the arrows;
+  - remove the "Week N left out of averages" flag;
+  - drop "counting missed games" from the rest-of-season line;
+  - remove How this works from More.
+- **Found:** the flag ("Week 4 left out of averages: team threw 45 passes", `model.py` `noise`) is wrong. Since the 28 Nov protocol run, a 45+ pass game, or one where a teammate's absence inflated his role, stays in the window at half weight (`NOISE_WEIGHT` 0.5). Counting it fully (weight 1) and leaving it out (0) were both tested in `reports/protocol.md`: weight 1 −0.00% (level), 0 −0.01%, with RB at 0 +0.55% (z 2.5) and WR at 0 −0.47%. So "include everything" has been tested and is level. The open question is the reason, not the weight: why the team threw 45 times (trailing script, a pass-heavy game plan, an injury).
+- **Test (Fable, queue):** replace the flat 0.5 with the reason: the game's script (score margin and pass rate over expected) as the weight, or the reason as an input, rolling origin, pre-registered, on the own model's role inputs.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
