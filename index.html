@@ -1239,12 +1239,11 @@ function renderWeek(b) {
     return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`
     : fold("Late swap", "None needed", swaps);
+  // No "Week N lineup" teaser (owner, 4 Dec 2026: "It has a tab so remove from bottom of lineup"): next week is
+  // Future lineups' first tab. Without a future block, Coming weeks' one line still points there.
   const C = b.coming;
-  const nw = ((b.future && b.future.weeks) || [])[0];
-  const nwS = nw ? ((nw.suggestions || [])[0] || null) : null;
-  const ahead = nw ? `<section class="card" id="next-week"><div class="ch"><h2>Week ${esc(nw.week)} lineup</h2><a class="meta" href="#/coming" data-goto="coming">Future weeks ›</a></div>
-      <div class="meta">${nw.matchup && nw.matchup.opponent ? "vs " + esc(nw.matchup.opponent) + " · " : ""}${nw.matchup && isNum(nw.matchup.win_prob) ? pct(nw.matchup.win_prob) + " to win · " : ""}${n1(nw.total)} projected</div>
-      ${nwS ? `<div class="flag info">${esc(nwS.text)}</div>` : ""}</section>`
+  const hasFuture = ((b.future && b.future.weeks) || []).length > 0;
+  const ahead = hasFuture ? ""
     : C && C.summary ? `<section class="card"><div class="ch"><h2>Coming weeks</h2><a class="meta" href="#/coming" data-goto="coming">Open ›</a></div>
       <div class="flag ${(C.weeks || []).some(w => w.short) ? "medium" : "good"}" style="margin-top:0">${esc(C.summary)}</div></section>` : "";
 
@@ -1369,10 +1368,12 @@ function qbMatchup(q) {
 // The short mark after an adjustment's number: only what the card doesn't already show. The spread and total
 // are in the tiles, so game script keeps just its word ("shootout"); matchup "1.52× allowed"; weather the wind
 // ("8 mph"; with a direction windMark draws the arrow); teammates out the points; anything else what follows its colon.
+// No "low total" word (owner, 4 Dec 2026: "The game script showing it could increase points but next to it showing
+// low total is confusing. Low total can be removed. It shows in the expected points."): the O/U tile has the total.
 function adjMark(a) {
   const d = String(a.detail || "").trim(), lab = String(a.label || "").toLowerCase();
   if (!d) return "";
-  if (lab === "game script") return d.split(/,\s*/).filter(x => !/^(total\b|favoured\b|underdog\b|pick)/i.test(x)).join(", ");
+  if (lab === "game script") return d.split(/,\s*/).filter(x => !/^(total\b|favoured\b|underdog\b|pick|low total\b|high total\b)/i.test(x)).join(", ");
   let m;
   if (lab === "matchup" && (m = d.match(/([\d.]+)x/))) return `${m[1]}× allowed`;
   if (lab === "weather") return d.replace(/\bwind (?=\d)/g, "");

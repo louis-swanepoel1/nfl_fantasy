@@ -412,6 +412,10 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      // No "Low total" (or "High total") mark anywhere (owner, 4 Dec 2026: beside a game-script gain it confused;
+      // the O/U tile has the total and the projection prices it).
+      const lowTotal = txt.match(/\b(?:low|high)[ -]total\b/i);
+      if (lowTotal) fail.push(`${scheme}/${view}: says "${lowTotal[0]}"`);
       // Owner, 3 Dec 2026: "slot" reads as a slot receiver; no user-facing text says it (an auto-sub's
       // worth is "with Etienne 11.0"). Folded text counts too (textContent).
       const SLOTW = /\bslots?\b/i;
@@ -794,7 +798,9 @@ try {
           if (/Sleeper puts|mobile app|locks at his kickoff/i.test(t)) fail.push(`${scheme}/week: an Auto-subs / Late swap item explains how Sleeper works: "${t}"`);
         }
       }
-      if (view === "week" && fw.length && !visible.some(x => x === `Week ${fw[0].week} lineup`)) fail.push(`${scheme}/week: no "Week ${fw[0].week} lineup" teaser`);
+      // Next week's lineup has its own tab in Future lineups (owner, 4 Dec 2026: "It has a tab so remove from bottom
+      // of lineup"): This week carries no "Week N lineup" teaser.
+      if (view === "week" && (visible.some(x => /^Week \d+ lineup$/.test(x)) || await page.$("#week #next-week"))) fail.push(`${scheme}/week: still has the "Week N lineup" teaser`);
 
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
