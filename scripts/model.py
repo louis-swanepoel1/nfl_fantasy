@@ -2483,7 +2483,6 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         qs, bs = nm(q["name"]), nm(b["name"])
         # One action (the sub and the deadline: the pair's earlier kickoff), then the data. No points
         # for the sub here (owner, 4 Dec 2026): his row and the slot's worth already show them.
-        # No points for the sub in the line (owner, 4 Dec 2026): his row shows them.
         sub = bs + (f" ({_doubt_word(b)})" if doubt else "")
         by = f"by {_when(deadline)}"
         if s["from"]:
