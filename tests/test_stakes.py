@@ -92,6 +92,36 @@ class Stakes(unittest.TestCase):
         self.assertGreater(stakes.week_values(b1)[12]["utility"], stakes.week_values(b0)[12]["utility"])
         self.assertGreater(stakes.week_values(board())[12]["last"], 0)
 
+    def test_median_game_counts_a_second_win_point(self):
+        """Audit P4: with league_average_match on, a point also buys a chance of beating the median.
+        week_values prices it like week_help (one helper); with it off, nothing changes."""
+        def med(on):
+            b = board()
+            b["matchup"]["beat_median_prob"] = 0.5
+            b["league_odds"]["median_game"] = on
+            b["league_odds"]["swing"][1]["median_prob"] = 0.4
+            return b
+        on, off, plain = stakes.week_values(med(True)), stakes.week_values(med(False)), stakes.week_values(board())
+        for w in (12, 13):
+            self.assertGreater(on[w]["utility"], off[w]["utility"])
+            self.assertGreater(on[w]["median"], 0)
+            self.assertEqual(off[w]["median"], 0.0)
+        # This week: the matchup's and the median's chance per point equal week_help's view.
+        self.assertAlmostEqual(on[12]["win"] + on[12]["median"], stakes.week_help(med(True), 1.0), places=9)
+        self.assertAlmostEqual(off[12]["win"], stakes.week_help(med(False), 1.0), places=9)
+        # The median win is priced by the same gaps: playoff value scales by (k + km) / k.
+        self.assertAlmostEqual(on[12]["playoff"] / off[12]["playoff"], 1 + on[12]["median"] / on[12]["win"], places=9)
+        # Median off: identical to a board that never had a median (the no-change control).
+        for w in plain:
+            self.assertEqual({k: v for k, v in off[w].items() if k != "median"},
+                             {k: v for k, v in plain[w].items() if k != "median"})
+        # Playoff weeks have no median game.
+        self.assertNotIn("median", on[15])
+        # Claim now gains: the same move is worth more with the median on.
+        st_on = stakes.weigh(step(STRANGE), med(True), on, None, NOW)
+        st_off = stakes.weigh(step(STRANGE), med(False), off, None, NOW)
+        self.assertGreater(st_on["utility_later"], st_off["utility_later"])
+
     def test_toilet_bowl_weeks_count_toward_avoiding_last(self):
         b = board()
         b["league_odds"]["playoff_swing"] = [{"week": 16, "p_play": 0.6, "win_prob": 0.5, "title_if_win": 0.05,

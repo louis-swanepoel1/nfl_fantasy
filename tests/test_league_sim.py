@@ -43,6 +43,16 @@ class Season(unittest.TestCase):
         # Six tied weeks (all 100: half a win each, nobody beats the median), then 12 wins a week.
         self.assertAlmostEqual(sum(x["wins"] for x in t), 6 * 6 + 8 * 12, places=6)
 
+    def test_swing_has_my_median_chance_only_with_a_median_game(self):
+        """Stakes (audit P4) read each week's chance of beating the median from the swing."""
+        results, schedule, dists = season(6)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=2000, seed=7, my=1)
+        self.assertTrue(r["swing"])
+        for s in r["swing"]:
+            self.assertAlmostEqual(s["median_prob"], 0.5, delta=0.05)   # 6 of 12 beat the median of equals
+        off = LS.simulate(TEAMS, schedule, results, dists, dict(SETTINGS, league_average_match=0), n=2000, seed=7, my=1)
+        self.assertFalse(any("median_prob" in s for s in off["swing"]))
+
     def test_equal_teams_are_symmetric(self):
         results, schedule, dists = season(0)
         r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=6000, seed=3)

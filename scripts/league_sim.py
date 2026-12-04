@@ -288,7 +288,8 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
 
 
 def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: list, my_last: list,
-            my_po: list, my_wins: list, w_now: float, n: int, start: int, median: bool) -> dict:
+            my_po: list, my_wins: list, w_now: float, n: int, start: int, median: bool,
+            my_med: dict | None = None) -> dict:
     """One team's view of a simulation: its win path, what each remaining week's game does to
     its playoff, title and last-place odds, and the same for its playoff-week games."""
     out = {"path": win_path(my_wins, w_now, my_made, my_last, len(schedule) * (2 if median else 1))}
@@ -307,6 +308,9 @@ def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: li
                       "playoff_if_win": cond(my_made, 1.0), "playoff_if_lose": cond(my_made, 0.0),
                       "title_if_win": cond(my_title, 1.0), "title_if_lose": cond(my_title, 0.0),
                       "last_if_win": cond(my_last, 1.0), "last_if_lose": cond(my_last, 0.0)})
+        mres = (my_med or {}).get(wk["week"])
+        if mres:                         # my chance of beating that week's league median (stakes)
+            swing[-1]["median_prob"] = round(sum(mres) / n, 3)
     out["swing"] = swing
     # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
     # title and last-place odds (the toilet bowl's loser advances toward last).
@@ -352,6 +356,7 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
     pf = [[pf0[t]] * n for t in teams]
     mys = list(dict.fromkeys(([my] if my is not None else []) + [t for t in (views or []) if t in idx]))
     my_week = {t: {} for t in mys}  # team -> week -> (opponent, head-to-head result per sim)
+    my_med = {t: {} for t in mys}   # team -> week -> beat the league median, per sim
     for wk in schedule:
         d = dists.get(wk["week"], {})
         sc = []
@@ -376,12 +381,18 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
                     my_week[m_][wk["week"]] = (b if m_ == a else a, res if m_ == a else [1.0 - r for r in res])
         if median:
             lo, hi = (T - 1) // 2, T // 2
+            meds = []
             for s in range(n):
                 col = sorted(sc[i][s] for i in range(T))
                 med = (col[lo] + col[hi]) / 2
+                meds.append(med)
                 for i in range(T):
                     if sc[i][s] > med:
                         wins[i][s] += 1.0
+            for m_ in mys:
+                if m_ in idx:
+                    sm = sc[idx[m_]]
+                    my_med[m_][wk["week"]] = [1.0 if x > m else 0.0 for x, m in zip(sm, meds)]
     # Playoff scores, drawn lazily per (round, team, sim).
     po_weeks = [start + r for r in range(8)]
     cache = {}
@@ -441,7 +452,7 @@ def simulate(teams: list, schedule: list[dict], results: list[dict], dists: dict
             cache.clear()
     out = {"teams": {}, "n": n, "seed": seed, "tau": tau, "blend": blend}
     extras = {t: _extras(t, schedule, my_week[t], my_made[t], my_title[t], my_last[t], my_po[t], wins[idx[t]],
-                         w0[t], n, start, median) for t in mys}
+                         w0[t], n, start, median, my_med[t]) for t in mys}
     if my is not None:
         out.update(extras[my])
     if views:
