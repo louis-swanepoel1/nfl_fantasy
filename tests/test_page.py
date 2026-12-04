@@ -115,8 +115,22 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None) -> None:
+    @staticmethod
+    def as_built(board: dict, stamp: bool = True) -> dict:
+        """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
+        status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
+        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them)."""
+        if stamp and isinstance(board, dict):
+            from model import stamp_in_doubt
+            stamp_in_doubt(board.get("players"))
+        return board
+
+    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
+               stamp: bool = True) -> None:
         """extra: more files under data/ (e.g. "teams.json", "boards/4.json") as JSON-able objects."""
+        self.as_built(board, stamp)
+        for obj in (extra or {}).values():
+            self.as_built(obj, stamp)
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
@@ -546,9 +560,11 @@ class Page(unittest.TestCase):
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
                                                                "after the first lock"]}})
 
-    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120):
+    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120,
+                  stamp: bool = True):
         """The smoke test's own result (render() asserts it passes): for checks that must fail.
         page: a function that breaks index.html on purpose (its text in, the broken text out)."""
+        self.as_built(board, stamp)
         with tempfile.TemporaryDirectory() as site:
             html = (ROOT / "index.html").read_text()
             if page:

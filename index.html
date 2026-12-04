@@ -954,14 +954,10 @@ const rowPts = (p, starter) => {
 };
 
 // A player in doubt (owner, 2 Dec 2026: "Make it an asterisk or something if player is questionable"): his game is
-// still to come and he has a listing with a chance of playing, or a chance under 95% with none. His number carries
+// still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
+// and the suggestions use; coverage audit P2, 4 Dec 2026). The page keeps no threshold of its own. His number carries
 // an asterisk wherever it shows; his opened row has the one line with the chance and the listing (doubtLine).
-const inDoubt = p => {
-  if (!p || playedP(p)) return false;
-  const st = p.injury && p.injury.status, c = p.p_play;
-  if (isNum(c)) return c > 0 && (c < 0.95 || !!st);
-  return /^(Questionable|Doubtful)$/.test(st || "");
-};
+const inDoubt = p => !!p && !playedP(p) && p.in_doubt === true;
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
 // The asterisk in words, in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for
 // each player"): his own chance and his starred number, "* 92% to play; 10.7 is his healthy number". The chance is

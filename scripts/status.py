@@ -111,6 +111,8 @@ IR_SLOT_ALWAYS = ("IR", "PUP", "NFI")
 
 # A teammate with a chance of playing under this is expected out this week (rule 3).
 OUT_NOW_P = 0.5
+# A player with a chance of playing under this, listed or not, is in doubt (in_doubt).
+IN_DOUBT_P = 0.95
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +311,31 @@ def practice(text) -> str:
     if "full" in p:
         return "full"
     return "none"
+
+
+# ---------------------------------------------------------------------------
+# Rule 5 and the page's asterisk: a player in doubt
+# ---------------------------------------------------------------------------
+def in_doubt(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
+    """One definition of "in doubt" (coverage audit P2, 4 Dec 2026): the page's asterisk and
+    healthy number, rule 5's auto-subs and late swaps, and the "check news" suggestion all read it
+    (the board writes it per player as players[].in_doubt).
+    - A chance of playing of 0, or a status that rules him out, is not in doubt: he is out.
+      `hurt` (model.hurt_pending: Sleeper's Out left over from the game he was hurt in, with the
+      hurt family's chance above 0) overrides the status.
+    - With a chance: under IN_DOUBT_P (95%) whether listed or not (a learned chance from practice
+      or the depth chart counts like a listing), or any listing at all (Questionable, Doubtful,
+      a string nobody has named).
+    - Without one: Questionable, Doubtful or an unknown listing (category)."""
+    if p_play is not None and p_play <= 0:
+        return False
+    if hurt:
+        return True
+    if is_out_now(status):
+        return False
+    if p_play is not None:
+        return p_play < IN_DOUBT_P or category(status) != HEALTHY
+    return category(status) in (QUESTIONABLE, DOUBTFUL)
 
 
 # ---------------------------------------------------------------------------

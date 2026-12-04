@@ -1047,7 +1047,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < 0.95:
+    if pp is not None and 0 < pp < AV.IN_DOUBT_P:
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1065,9 +1065,14 @@ def hurt_pending(p: dict) -> bool:
     return p.get("p_basis") == "hurt" and (p.get("p_play") or 0) > 0
 
 
-def _in_doubt(p: dict) -> bool:
-    """A player rule 5 plans for: Questionable (or a listing nobody has named), or hurt_pending."""
-    return AV.is_questionable(p["injury"]["status"]) or hurt_pending(p)
+def player_in_doubt(p: dict) -> bool:
+    """status.in_doubt on a board player (his listing, chance of playing and hurt_pending): the
+    one rule the page's asterisk (players[].in_doubt), rule 5's auto-subs and late swaps and the
+    "check news" suggestion read. A starter at 92% with no listing is in doubt everywhere."""
+    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p))
+
+
+_in_doubt = player_in_doubt     # the planner's name for it (rule 5)
 
 
 def _available(p: dict) -> bool:
@@ -1140,11 +1145,8 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
 
 
 def _shows_healthy(p: dict) -> bool:
-    """The page's inDoubt: a row in doubt shows his healthy number (index.html shownPts)."""
-    c = p.get("p_play")
-    if c is not None:
-        return c > 0 and (c < 0.95 or bool((p.get("injury") or {}).get("status")))
-    return AV.category((p.get("injury") or {}).get("status")) in (AV.QUESTIONABLE, AV.DOUBTFUL)
+    """A row in doubt shows his healthy number (index.html shownPts reads players[].in_doubt)."""
+    return player_in_doubt(p)
 
 
 def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locked_teams: set, warnings: list) -> None:
@@ -1363,7 +1365,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if m["p_play"] < 0.95 and m["p_play"] > 0:
+        if 0 < m["p_play"] < AV.IN_DOUBT_P:
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.
@@ -1710,6 +1712,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
+    stamp_in_doubt(board.get("players"))  # the page, suggestions and future read the flag
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -2261,6 +2264,13 @@ def say_fit(*forms: str, stop: bool | None = None) -> str:
     if not forms:
         return ""
     return next((f for f in forms if len(f) <= SAY_MAX and len(_sentences(f)) <= 2), None) or say_cap(forms[-1], stop=stop)
+
+
+def stamp_in_doubt(players: list[dict] | None) -> None:
+    """players[].in_doubt (status.in_doubt via player_in_doubt), so the page and the suggestions
+    read the rule the planner used instead of keeping a threshold of their own."""
+    for p in players or []:
+        p["in_doubt"] = player_in_doubt(p)
 
 
 def cap_flags(players: list[dict]) -> None:

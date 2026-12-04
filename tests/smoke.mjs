@@ -544,8 +544,7 @@ try {
         const num = v => typeof v === "number" && isFinite(v);
         const doubtful = p => {
           if (!p || played(p) || !num(p.exp_pts)) return false;
-          const st = p.injury && p.injury.status;
-          return num(p.p_play) ? p.p_play > 0 && (p.p_play < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+          return p.in_doubt === true;       // the board's flag (status.in_doubt); the page has no threshold
         };
         const f1 = v => (+v).toFixed(1);
         const shown = p => (doubtful(p) && num(p.healthy_pts) ? p.healthy_pts : p.exp_pts);
