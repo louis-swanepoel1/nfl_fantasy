@@ -375,8 +375,12 @@ try {
       .filter(([, w, h]) => w < 44 || h < 44));
     for (const [t, w, h] of tinySheet) fail.push(`${scheme}: menu item "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
     const leagueShown = await page.isVisible('#sheet [data-go="league"]');
-    const hasLeague = !!((board.league_odds && (board.league_odds.teams || []).length) || (board.keepers && (board.keepers.mine || []).length));
-    if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds or keepers`);
+    const hasLeague = !!(board.league_odds && (board.league_odds.teams || []).length);
+    if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds`);
+    // Keepers have their own view under More (owner, 4 Dec 2026), shown exactly when the board has my keepers.
+    const keepersShown = await page.isVisible('#sheet [data-go="keepers"]');
+    const hasKeepers = !!(board.keepers && (board.keepers.mine || []).length);
+    if (keepersShown !== hasKeepers) fail.push(`${scheme}: Keepers ${keepersShown ? "in the menu without" : "missing from the menu despite"} keepers`);
     if (expect.noLeague && leagueShown) fail.push(`${scheme}: League in the menu without league odds`);
     // Theme switch: Dark then Auto.
     await page.click('#sheet [data-theme-pick="dark"]');
@@ -398,6 +402,7 @@ try {
       && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));
     const views = [["week", ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
+    if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
     if (hasTrades) views.push(["trades", []]);
     for (const [v, hs] of expect.views || []) {
       const x = views.find(y => y[0] === v);
@@ -833,6 +838,21 @@ try {
       // of lineup"): This week carries no "Week N lineup" teaser.
       if (view === "week" && (visible.some(x => /^Week \d+ lineup$/.test(x)) || await page.$("#week #next-week"))) fail.push(`${scheme}/week: still has the "Week N lineup" teaser`);
 
+      // League carries no keepers (they moved to the Keepers view, owner, 4 Dec 2026).
+      if (view === "league" && (await page.$("#league .kteams, #league #keep-cands, #league #keep-hero")))
+        fail.push(`${scheme}/League: still shows a keepers card`);
+      if (view === "keepers") {
+        if (!(await page.$("#keepers > #keep-hero"))) fail.push(`${scheme}/Keepers: no verdict hero`);
+        else if ((await page.$eval("#keepers", e => [...e.children].findIndex(c => c.id === "keep-hero"))) > 1)
+          fail.push(`${scheme}/Keepers: the verdict doesn't lead the view`);
+        const tinyK = await page.$$eval("#keepers details.row > summary, #keepers details > summary", els => els
+          .filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 20), r.width, r.height]; })
+          .filter(([, w, h]) => w < 44 || h < 44));
+        for (const [t, w, h] of tinyK) fail.push(`${scheme}/Keepers: "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        const g = (board.keepers || {}).gamble || [];
+        const gn = await page.$$eval("#keep-gamble details.row", els => els.length);
+        if (gn !== g.length) fail.push(`${scheme}/Keepers: the gamble-on list shows ${gn} rows for ${g.length}`);
+      }
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
           .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
@@ -940,7 +960,7 @@ try {
       const lead = { week: "#compare", waivers: "#adds", trades: (await page.$("#trade-search")) ? "#trade-search" : "#trade-chart" }[view];
       const leadTop = async () => (lead && await page.$(lead)) ? page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY) : null;
       const vh = await page.evaluate(() => window.innerHeight);
-      if (["week", "waivers", "trades", "wrap", "league", "coming"].includes(view)) {
+      if (["week", "waivers", "trades", "wrap", "league", "keepers", "coming"].includes(view)) {
         if (sg && !card.length) fail.push(`${scheme}/${view}: Suggestions card missing`);
         if (!sg && card.length) fail.push(`${scheme}/${view}: Suggestions card shown with no suggestions`);
       }

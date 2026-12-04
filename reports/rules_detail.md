@@ -690,3 +690,6 @@ Old lines kept word for word when a rule was reworded, newest last.
 
 ### 4 Dec 2026 (drop cost is the lineup's loss; owner)
    - Pair every add with a drop; drops ranked on cost over the weeks the claim covers (`cost_gross`, `waivers.drop_candidates_by_cost`). A second K or DEF is a spare worth only its weekly gain over the kept one.
+
+### 4 Dec 2026 (Keepers view under More; owner)
+- **League (More):** playoff, title and last-place odds; **Your path to the playoffs** (owner, 30 Nov: win points that get me in, `league_sim.win_path`, `path_text`; per-week odds folded under "Each week on its own"); keepers, verdict first. A week under way is drawn from what's scored (`league_sim.live_dist`).

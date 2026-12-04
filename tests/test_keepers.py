@@ -743,10 +743,11 @@ class Gamble(unittest.TestCase):
         mine = [self.row("k", 10, 9.0, pos="K"), self.row("d", 10, 9.0, pos="DEF"), self.row("r6", 6, 9.0),
                 self.row("lim", 10, 9.0, keepable=False), self.row("np", 10, 9.0, keepable=False, needs_pick=10),
                 self.row("fr", None, 9.0), self.row("ok", 7, 1.0)]
-        fa = [self.row("fk", 12, 9.0, pos="K"), self.row("f5", 5, 9.0), self.row("fok", 13, 2.0)]
+        fa = [self.row("fk", 12, 9.0, pos="K"), self.row("f5", 5, 9.0), self.row("fok", 13, 2.0),
+              self.row("fposs", 8, 0.5, p=0.5)]                 # a free agent who is a possible keeper stays
         out = K.gamble_list(mine, fa)
-        self.assertEqual([x["id"] for x in out], ["fok", "ok"])
-        self.assertEqual([x["src"] for x in out], ["fa", "mine"])
+        self.assertEqual([x["id"] for x in out], ["fok", "ok", "fposs"])
+        self.assertEqual([x["src"] for x in out], ["fa", "mine", "fa"])
 
     def test_ranked_by_option_and_capped(self):
         rows = [self.row(f"m{i}", 7 + i % 6, float(i), p=0.01 * i) for i in range(12)]

@@ -230,7 +230,10 @@ class Page(unittest.TestCase):
                  "cost_why": "drafted in round 6: round 5" if i else "drafted in round 1: no earlier round to keep him in",
                  "ppg": 14.2 - i, "games": 10, "age": 25.5, "proj_pts": 150.0 - 9 * i, "par": 30.0 - 4 * i,
                  "pick": 54.5 if i else None, "pick_value": 18.4 if i else None, "value": (12.0 - 5 * i) if i else None,
-                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {})}
+                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {}),
+                 "keep_round": 5 if i else None, "keepable": bool(i), "p_worth": (0.6 - 0.1 * i) if i else None,
+                 "option": (20.0 - 2 * i) if i else None, "margin": (12.0 - 5 * i) if i else None,
+                 "possible": 0 < i and 0.6 - 0.1 * i >= 0.25}
                 for i, p in enumerate(b["players"][:8])]
         b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
                         "best": [mine[1]["id"], mine[2]["id"]],
@@ -245,13 +248,18 @@ class Page(unittest.TestCase):
                                                   "offer": {"give": [{"kind": "pick", "round": 12}], "my_gain": 2.1,
                                                             "their_gain": 4.6}}]}],
                         "surplus_basis": "After the season a trade is valued on next-season terms only."}
+        # Keepers live in their own view under More (owner, 4 Dec 2026); League has none of them.
         self.render(b, "matchup + league", {
-            "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
+            "views": [["league", ["Playoff odds", "Your path to the playoffs"]],
+                      ["keepers", ["Keep ", "Your candidates", "Every team's keepers"]]],
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
-                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
-                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6"]},
-            "notext": {"#league": ["must-win"]},
-            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12,
+                     "#keepers": ["Keepers for 2027", "Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
+                                  "Teams with keepers to spare", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6",
+                                  "50% worth it", "option pts"]},
+            "notext": {"#league": ["must-win", "Keepers", "keeper"], "#keepers": ["Gamble on"]},
+            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 2,
+                      "#keepers #keep-all table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12, "#keepers #keep-cands details.row": 6,
+                      "#keepers #keep-hero": 1,
                       "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
@@ -361,6 +369,36 @@ class Page(unittest.TestCase):
             w.pop(k, None)
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
+
+    def test_keepers_view_with_a_gamble_list(self):
+        """Keepers under More (owner, 4 Dec 2026): the verdict first, my candidates one line each, and with
+        fewer possible keepers than spots the gamble-on list (keepers.gamble_list) with honest odds."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ps = b["players"]
+        mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": 9 + i,
+                 "keep_round": 9 + i, "keepable": True, "cost_why": f"drafted in round {10 + i}: round {9 + i}",
+                 "ppg": 8.0, "games": 11, "proj_pts": 120.0, "proj_par": -20.0, "pick_value": 12.0, "value": -12.0,
+                 "sd": 40.0, "margin": -30.0 - i, "option": 6.0 - i, "p_worth": 0.2 - 0.02 * i, "possible": False}
+                for i, p in enumerate(ps[:3])]
+        b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
+                        "best": [], "possible": [], "possible_p": 0.25,
+                        "verdict": "Keep nobody: no one beats his pick (closest: X -12).",
+                        "league": [], "surplus": [], "reacquire": [],
+                        "gamble": [{"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", "src": "fa",
+                                    "round": 10, "option": 4.1, "p_worth": 0.061, "margin": -40.0, "proj_pts": 110.0,
+                                    "pick_value": 12.0, "ppg": 7.1, "games": 12, "why": "drafted in round 11: round 10",
+                                    "odds": "about 6% to beat a 10th-round pick"},
+                                   {**{k: mine[0][k] for k in ("id", "name", "pos", "team")}, "src": "mine", "round": 9,
+                                    "option": 3.0, "p_worth": 0.05, "odds": "about 5% to beat a 9th-round pick"}],
+                        "gamble_note": "A long-shot list, not advice to keep."}
+        self.render(b, "keepers-gamble", {
+            "views": [["keepers", ["Keep nobody", "Your candidates", "Gamble on"]]],
+            "text": {"#keepers #keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
+                                               "A long-shot list"],
+                     "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
+            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"]},
+            "count": {"#keepers #keep-gamble details.row": 2, "#keepers #keep-cands details.row": 3}})
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
