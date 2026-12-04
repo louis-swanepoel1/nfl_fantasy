@@ -82,7 +82,7 @@ Rolling origin, 2021–26 (each week predicted from data before it); identical r
 - **nflverse:** stats, snaps, injury reports, depth charts, schedules and lines, play-by-play. **Others:** PFR, ffopportunity, DynastyProcess IDs and FantasyPros ranks (history packed in `data/training/ecr_hist.json.gz`; `ecr_hist.py pack` each season), Open-Meteo; NGS and participation tested, not inputs.
 - **Point-in-time or nothing.** Undatable features aren't fitted; ranks dated by scrape, strictly before the game's date; trending adds display only, recorded in the ledger.
   - **Games under way or over:** a kicked-off player keeps his pre-kickoff projection, chance and range (`ledger.pregame`, else `matrix.live_pregame`; Sleeper's pre-kickoff line from `actuals.pregame_records`, `.cache/sleeper_proj_pregame_*`). Points stand as scored; later weeks use what we know now. (d: Data › Games under way or over)
-- **Times:** store kickoffs in UTC, show SAST (Africa/Johannesburg).
+- **Times:** store kickoffs in UTC, show SAST (Africa/Johannesburg). **In chat, every time is SAST** (owner, 4 Dec: "When you or I speak about time. It must be sast in the chat"); convert UTC before writing it, and read the owner's times as SAST.
 
 ## Page (one static `index.html` reading `data/board.json` on GitHub Pages)
 - **Phone first:** 44px touch targets, no sideways scroll, themes follow the phone (Auto/Light/Dark in the menu).
