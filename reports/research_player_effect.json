@@ -3133,5 +3133,59 @@
    "rows_without_gsis": 0,
    "max_abs_difference": 7e-05
   }
+ },
+ "banded": {
+  "file": "reports/research_player_effect_banded.json",
+  "registry": "reports/registry/player_effect_banded.json",
+  "pe30_lt8": {
+   "pooled": {
+    "gain": 0.0226,
+    "se": 0.0033,
+    "z": 6.84,
+    "pct": 0.0047,
+    "mae_a": 4.7859,
+    "mae_b": 4.7633,
+    "n": 11099,
+    "seasons": 6
+   },
+   "bands": {
+    "0-5": {
+     "n": 4506,
+     "pct": 0.0135,
+     "z": 7.72,
+     "mae_a": 3.236,
+     "mae_b": 3.1924
+    },
+    "5-8": {
+     "n": 2351,
+     "pct": 0.0051,
+     "z": 2.26,
+     "mae_a": 4.7502,
+     "mae_b": 4.7261
+    },
+    "8+": {
+     "n": 4242,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.4346,
+     "mae_b": 6.4346
+    },
+    "8-15": {
+     "n": 3461,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.1207,
+     "mae_b": 6.1207
+    }
+   },
+   "bars": {
+    "a_pooled": true,
+    "b_identity": true,
+    "c_start_sit": true,
+    "all": true
+   },
+   "wins_or_ties": 6
+  },
+  "switched_on": false
  }
 }
