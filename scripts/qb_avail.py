@@ -44,10 +44,13 @@ BLOWOUT = 10.0       # |spread| at or above this: backups get mop-up snaps more 
 class Avail:
     """ctx: qb_context.QBContext (depth charts, statuses, expected starter);
     games: {(s, w, team): {gsis: (dropbacks, plays)}} who took the snaps (qb_rush pbp);
-    practice: {(s, w, gsis): practice status}; spreads: {(s, w, team): team spread (+ = favoured)}."""
+    practice: {(s, w, gsis): practice status}; spreads: {(s, w, team): team spread (+ = favoured)};
+    cleared: {(s, w): gsis ids} whose live mid-week line is not read (matrix.midweek_lines, filled
+    by the live week_rows; shared, so a cached Avail sees each build's set)."""
 
-    def __init__(self, ctx, games: dict, practice: dict, spreads: dict):
+    def __init__(self, ctx, games: dict, practice: dict, spreads: dict, cleared: dict | None = None):
         self.ctx, self.games, self.practice, self.spreads = ctx, games, practice, spreads
+        self.cleared = cleared if cleared is not None else {}
         self.weeks = sorted({(s, w) for s, w, _ in games})
         self._tables = {}
         self._cases = None
@@ -71,7 +74,8 @@ class Avail:
         hist = self.ctx.team_history(team, s, w, 1)
         last = self.ctx.game_starter(hist[0][0], hist[0][1], team) if hist else None
         cont = "cont" if last == e else "new"
-        return stg, AV.practice(self.practice.get((s, w, e))), cont
+        pr = None if e in self.cleared.get((s, w), ()) else self.practice.get((s, w, e))
+        return stg, AV.practice(pr), cont
 
     def starter_team(self, gsis: str, team: str, s: int, w: int) -> str | None:
         """A QB listed first on another team's pre-kickoff chart (and not ruled out) is
@@ -233,8 +237,9 @@ def games_from_qbproj(pbp: dict) -> dict:
     return games
 
 
-def build(ctx, games: dict, injuries: dict, schedule: list[dict]) -> Avail:
-    """games: games_from_qbproj(qb_proj pbp aggregates); injuries: {season: nflverse injury rows}."""
+def build(ctx, games: dict, injuries: dict, schedule: list[dict], cleared: dict | None = None) -> Avail:
+    """games: games_from_qbproj(qb_proj pbp aggregates); injuries: {season: nflverse injury rows};
+    cleared: Avail's."""
     from sources import num
     practice = {}
     for s, rows in injuries.items():
@@ -247,7 +252,7 @@ def build(ctx, games: dict, injuries: dict, schedule: list[dict]) -> Avail:
         sp = num(g.get("spread_line"), None)
         spreads[(s, w, g["home_team"])] = sp
         spreads[(s, w, g["away_team"])] = None if sp is None else -sp
-    return Avail(ctx, games, practice, spreads)
+    return Avail(ctx, games, practice, spreads, cleared)
 
 
 _CACHE: dict = {}
@@ -264,7 +269,8 @@ def avail_for(U) -> Avail:
             except Exception:  # noqa: BLE001 - a missing season has no history
                 continue
         _CACHE[id(U)] = build(qb_context.context_for(U), games_from_qbproj(pbp),
-                              {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule)
+                              {s: U.raw[s]["injuries"] for s in U.raw}, U.schedule,
+                              getattr(U, "midweek_cleared", None))
     return _CACHE[id(U)]
 
 

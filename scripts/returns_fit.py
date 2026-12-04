@@ -81,12 +81,11 @@ class Loader:
 
 
 def injury_listings(f, s: int) -> list[dict]:
-    """Week by week injury report rows with the practice body part too (practice_primary_injury,
-    which the board's own read leaves out: sources.INJURY_COLS). Only the hurt-in-the-game stand-in
-    reads it (listings)."""
+    """Week by week injury report rows with the game type too (sources.INJURY_COLS, which carries
+    practice_primary_injury: the hurt-in-the-game stand-in reads it, listings)."""
     from sources import INJURY_COLS, PLAYER_POSITIONS
     return f._season_csv("nflverse injury reports", "injuries/injuries", s, CURRENT,
-                         keep=INJURY_COLS + ("practice_primary_injury", "game_type"),
+                         keep=INJURY_COLS + ("game_type",),
                          where=lambda r: r["position"] in PLAYER_POSITIONS)
 
 
