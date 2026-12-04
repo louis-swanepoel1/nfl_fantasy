@@ -316,6 +316,15 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
   - **General mechanism:** each QB's target split between his receivers under a blitz (or pressure, man or zone) vs not, shrunk to the receiver's role (slot, short targets), × the opponent's blitz rate (last weeks, point-in-time). The result shifts target share inside the team, not the team's volume.
   - **Phase 1 (Opus, 4 Dec):** data and descriptive check. Is the blitz/pressure data dated before each game in 2026? How stable are a QB's blitz splits and a defense's blitz rate? Is the McMillan example real?
   - **Phase 2:** the adoption test (rolling origin, 2021–26, RB/WR/TE), only if phase 1 passes.
+  - **Result (4 Dec, `reports/research_blitz_share.md`):**
+    - The example is real in the raw data: Young to McMillan 32% blitzed vs 22% (z 2.7), and the Vikings blitz 72% vs the league's 31%.
+    - The per-pair split is mostly noise: 73% of it is position. The effect would be under 0.01% of the error.
+    - Opponent blitz rate by position (V1, `scripts/blitz.py`, `BLITZ = False`) was tested on top of the live inputs:
+      - RB −0.09% (2026 z −2.4), which fails every path.
+      - WR +0.03% (z 0.7). That passes the sound path on the numbers, but no WR effect was measured.
+      - TE fails.
+    - Even the blitz rate actually faced adds nothing (the oracle). **Not adopted.**
+    - Retest when pressure, man/zone or route data arrive in season, or when a model of who gets targets (not how many) exists.
 - **His words:** "Remove the analyse the offer description text next to it. In lineups. I want the opponent team always in the same line as player name. Remove dropdown for player info icon (the arrow) to make space. Rather a colour change in the position box. Just invert it. No background colour and orange TE as now, then orange background and no position colour on TE when clicking. Remove the second part of this sentence in waivers: No moves this week: nobody available beats your roster by enough. Players to gamble on: ARI · 21% of the targets in his last two games, up from 6% 4 signs hit — Remove everything after ARI. What you're quoting comes up as soon as clicked on player. In the over/under in lineup. Bring back plus and minus. Remove arrow. We're stating we excluded weeks with many throws. I believe this is wrong and should just be weighted or assigned a reason. Maybe something we didn't look at? Include everything. Remove the sentence so long. Remove counting missed games … Remove info from menu. It's at the info icon top right al ready."
 - **Page job (Opus, after the ui4 job; both edit `index.html`):**
   - remove the trade analyser's description;
