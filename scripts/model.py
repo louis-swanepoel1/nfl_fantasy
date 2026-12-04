@@ -1250,9 +1250,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             if r["used_prev_season"]:
                 p["flags"].append({"code": "prev_season", "level": "info",
                                    "text": f"Fewer than four healthy games this season: last season's games fill the window at half weight"})
-            for e in r["excluded"]:  # rule 3
-                p["flags"].append({"code": "noise", "level": "info",
-                                   "text": f"Week {e['week']} left out of averages: {e['reason']}"})
+            # Rule 3's half-weight games (r["excluded"]) are not flagged: they count at NOISE_WEIGHT, not left out
+            # (owner, 4 Dec 2026). The data stays on r for the share code.
             if pos in SKILL:
                 x = ctx.skill_week(prof, wk) if g else None
                 if x:

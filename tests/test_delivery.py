@@ -409,7 +409,7 @@ class Display(unittest.TestCase):
         html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()
         self.assertIn('n1(p.ros?.value_if_plays ?? p.ros?.value), "Rest of season/wk"', html)
         self.assertIn('n1(p.ros?.playoff_avg_if_plays ?? p.ros?.playoff_avg), "Playoff avg"', html)
-        self.assertEqual(html.count("counting missed games: ${n1(p.ros.value)}"), 1)
+        self.assertNotIn("counting missed games", html)   # dropped from the card (owner, 4 Dec 2026)
 
     def test_the_page_says_so_once(self):
         html = (pathlib.Path(__file__).resolve().parent.parent / "index.html").read_text()

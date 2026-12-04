@@ -254,6 +254,12 @@ class DataPolicy(unittest.TestCase):
             self.assertTrue(noise(out_now={"WR1"})["noise"])             # a position not switched on
         self.assertEqual(noise(out_now={"WR1"})["noise"], [])            # as merged: on for WR
 
+    def test_half_weight_games_are_not_flagged_as_left_out(self):
+        """Rule 3's games count at NOISE_WEIGHT, so no "left out of averages" flag (owner, 4 Dec 2026)."""
+        src = (Path(__file__).resolve().parent.parent / "scripts" / "model.py").read_text()
+        self.assertNotIn("left out of averages", src)
+        self.assertNotIn('"code": "noise"', src)
+
     def test_out_now_from_statuses(self):
         """Rule 3's out_now on the board: Sleeper's statuses live (ruled out or Doubtful: status.out_now;
         every status is in tests/test_switch_board.py), the report in a replay."""
