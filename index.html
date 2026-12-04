@@ -2031,7 +2031,7 @@ function renderKeepers(K) {
     const needs = x.needs_pick ? `<div class="flag info">Needs ${esc(K.season)} ${esc(kOrd(x.needs_pick))}-round pick traded back: it was traded away. <a href="#/trades" data-goto="trades">Get a pick in Trades ›</a></div>` : "";
     return `<details class="row rank" data-pid="${esc(x.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${mark}</span>
-          <span class="meta">${esc(x.team || "FA")} · rd ${esc(rnd)}${x.needs_pick ? " (pick traded)" : ""} · ${pct(x.p_worth)} worth it</span></span>
+          <span class="meta">${esc(x.team || "FA")} · rd ${esc(rnd)}${x.needs_pick ? " (traded)" : ""} · ${pct(x.p_worth)} worth it</span></span>
         <span class="addbox"><b>${n1(x.option)}</b><small>option pts</small></span></summary>
       <div class="rowbody">
         <div class="tiles">${tile(isNum(x.proj_pts) ? Math.round(x.proj_pts) : "–", "Proj Wk 1–14")}${tile(isNum(repl) ? Math.round(repl) : "–", "Replacement")}${tile(isNum(x.pick_value) ? Math.round(x.pick_value) : "–", `Rd ${esc(rnd)} pick`)}${tile(pct(x.p_worth), "Beats the pick")}</div>
