@@ -62,6 +62,12 @@ KEY_RUSH, KEY_COV = 0.10, 0.15  # shares that make a player "key" for the displa
 MIN_BACK_GAMES = 2            # a returning player's rate needs this many games played in the window
 P_OFF_DEFAULT = 0.85          # off-report missed-last-game: chance he misses this one (before it's learned)
 OUTCOMES = ("sack", "prs", "yds", "td", "int", "scr", "pts")
+# Traded / released defenders (and linemen, def_components) in the model inputs: off. Counting
+# them as certainly gone in d_rush / d_cov / ol_out, and leaving them out of the off-report
+# chance's learning, failed the sound path on the DEF component model (pooled z -1.8,
+# reports/research_def_gone.md), so the inputs keep the off-report rule and only the display
+# (the out list, the QB card, the DEF card) names them as gone.
+GONE_IN_MODEL = False
 REPORT = ROOT / "reports" / "qb_defense.json"
 
 
@@ -219,7 +225,7 @@ class Absences:
                 rep_now = self.report.get((ys, yw, team), {})
                 rep_prev = self.report.get((prev[0], prev[1], team), {})
                 for pid, n in seen.items():
-                    if n < 2 or pid in last or self.moved_to(pid, team, ys, yw):
+                    if n < 2 or pid in last or (GONE_IN_MODEL and self.moved_to(pid, team, ys, yw)):
                         continue   # played, or gone (traded / released): not the missed-a-game population
                     nm = norm_name(self.names.get(pid, pid))
                     if nm in rep_now:
@@ -286,18 +292,13 @@ class Absences:
                 continue
             nm = norm_name(a["name"])
             status, source = None, None
-            gone = self._gone(pid, nm, team, s, w, last, live_roster)
-            if gone is not None:
-                status, source = (f"now with {gone}" if gone else "released"), "roster"
-            elif use_live:
+            if use_live:
                 st = (live_status or {}).get(nm)
                 if st:
                     status, source = LIVE_WORDS.get(st, st), "Sleeper"
             elif nm in rep:
                 status, source = rep[nm]["status"], "injury report"
-            if gone is not None:
-                p_out = 1.0   # he really is not on this defense
-            elif AV.expected_out(status):
+            if AV.expected_out(status):
                 p_out = 1.0
             elif status is None and pid not in last and not use_live:
                 grp = "listed" if (rep_last.get(nm) or {}).get("status") else "unlisted"
@@ -305,17 +306,23 @@ class Absences:
                 status, source = "missed last game, off the report", "snap counts"
             else:
                 p_out = 0.0
+            p_model = p_out     # what the shares (d_rush, d_cov: model inputs) count
+            gone = self._gone(pid, nm, team, s, w, last, live_roster)
+            if gone is not None:   # traded or released: he really is not on this defense
+                status, source, p_out = (f"now with {gone}" if gone else "released"), "roster", 1.0
+                if GONE_IN_MODEL:
+                    p_model = 1.0
             rs = a["prs"] / tot_prs if tot_prs else 0.0
             cs = a["cov"] / tot_cov if tot_cov else 0.0
             ss = a["sk"] / tot_sk if tot_sk else 0.0
-            if p_out > 0:
-                rush_out += p_out * rs; cov_out += p_out * cs; sack_out += p_out * ss
-                if rs >= KEY_RUSH or cs >= KEY_COV or ss >= KEY_RUSH:
-                    out_list.append({"pid": pid, "name": a["name"], "pos": a["pos"], "status": status,
-                                     "source": source, "p_out": round(p_out, 2), "rush_share": round(rs, 3),
-                                     "cov_share": round(cs, 3), "sack_share": round(ss, 3),
-                                     "sacks": round(a["sk"], 1), "pressures": round(a["prs"], 1),
-                                     "games": a["n"], "gone": gone is not None})
+            if p_out > 0 and (rs >= KEY_RUSH or cs >= KEY_COV or ss >= KEY_RUSH):
+                out_list.append({"pid": pid, "name": a["name"], "pos": a["pos"], "status": status,
+                                 "source": source, "p_out": round(p_out, 2), "rush_share": round(rs, 3),
+                                 "cov_share": round(cs, 3), "sack_share": round(ss, 3),
+                                 "sacks": round(a["sk"], 1), "pressures": round(a["prs"], 1),
+                                 "games": a["n"], "gone": gone is not None})
+            if p_model > 0:
+                rush_out += p_model * rs; cov_out += p_model * cs; sack_out += p_model * ss
             elif a["n"] >= MIN_BACK_GAMES and listed_out.get(nm) and pid in last:
                 # Back from an absence: his rate when he played, for the games he missed hurt.
                 miss = min(listed_out[nm], G - a["g"]) / a["g"]

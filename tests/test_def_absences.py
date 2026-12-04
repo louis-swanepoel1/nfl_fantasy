@@ -158,11 +158,33 @@ class Gone(unittest.TestCase):
         # he is on BBB's defense, not missing from it
         self.assertFalse(any(x["name"] == "Moved Edge" for x in a.state("BBB", 2026, 9)["out"]))
 
+    def _model_on(self):
+        old = DA.GONE_IN_MODEL
+        DA.GONE_IN_MODEL = True
+        self.addCleanup(setattr, DA, "GONE_IN_MODEL", old)
+
     def test_gone_players_not_in_off_report_counts(self):
+        # The tested model variant (GONE_IN_MODEL on): gone players are not the missed-a-game population.
+        self._model_on()
         seasons = (2024, 2025, 2026)
         base = DA.Absences(defense_data(seasons=seasons), schedule(seasons))
         moved = DA.Absences(add_mover(defense_data(seasons=seasons), season=2025, seasons=seasons), schedule(seasons))
         self.assertEqual(moved.off_report_table(2026)["_n"], base.off_report_table(2026)["_n"])
+
+    def test_model_inputs_unchanged_while_off(self):
+        # Off (the adopted state: it failed the sound path): the shares still count a gone player at the
+        # off-report chance, exactly as before, and the off-report table still learns on him.
+        self.assertFalse(DA.GONE_IN_MODEL)
+        seasons = (2024, 2025, 2026)
+        a = DA.Absences(add_mover(defense_data(seasons=seasons), season=2026, seasons=seasons), schedule(seasons))
+        st = a.state("AAA", 2026, 9)
+        x = next(x for x in st["out"] if x["name"] == "Moved Edge")
+        off = a.off_report_table(2026)["unlisted"]
+        self.assertAlmostEqual(st["rush_out"], round(off * x["rush_share"], 4), places=3)
+        self.assertEqual(x["p_out"], 1.0)   # the display: certainly gone
+        self._model_on()
+        b = DA.Absences(add_mover(defense_data(seasons=seasons), season=2026, seasons=seasons), schedule(seasons))
+        self.assertAlmostEqual(b.state("AAA", 2026, 9)["rush_out"], x["rush_share"], places=3)
 
     def test_plain_missed_game_keeps_learned_chance(self):
         a = DA.Absences(defense_data(out={(2026, 8, "AAA", "Star Rusher"): "IR-gone"}), schedule())

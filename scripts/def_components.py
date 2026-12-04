@@ -37,6 +37,7 @@ import bisect
 import math
 from collections import defaultdict
 
+import def_absences as DA
 import status as AV
 from sources import NFLVERSE, norm_name, num
 
@@ -444,7 +445,7 @@ class History:
                 if not last or not now:
                     continue
                 for nm, _ in st:
-                    if nm not in last and nm not in rep and not self.ol_moved_to(nm, team, ys, yw):
+                    if nm not in last and nm not in rep and not (DA.GONE_IN_MODEL and self.ol_moved_to(nm, team, ys, yw)):
                         n += 1
                         k += nm not in now
         self._off[s] = (k + 10 * P_OFF_DEFAULT) / (n + 10)
@@ -470,17 +471,20 @@ class History:
             else:
                 status = rep.get(nm)
                 p = 1.0 if AV.expected_out(status) else 0.0
-            gone = self.ol_moved_to(nm, team, s, w) if last and nm not in last else None
-            if gone:   # traded or released: certainly not on this line
-                p, status = 1.0, f"now with {gone}"
-            elif p == 0.0 and status is None and last is not None and last and nm not in last:
+            if p == 0.0 and status is None and last is not None and last and nm not in last:
                 if p_off is None:
                     p_off = self.off_report_rate(s)
                 p, status = p_off, "missed last game"
+            p_model = p   # what the starters-out count (a model input) uses
+            gone = self.ol_moved_to(nm, team, s, w) if last and nm not in last else None
+            if gone:   # traded or released: certainly not on this line (display; model per DA.GONE_IN_MODEL)
+                p, status = 1.0, f"now with {gone}"
+                if DA.GONE_IN_MODEL:
+                    p_model = 1.0
             if p > 0 or status:
                 out.append({"name": self.ol_names.get(nm, nm), "status": status, "p_out": round(p, 2),
                             "snap_share": round(share, 2)})
-            n += p
+            n += p_model
         return {"starters": len(st), "out": round(n, 3), "players": out}
 
 

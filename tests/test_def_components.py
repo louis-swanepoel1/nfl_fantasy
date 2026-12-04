@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
+import def_absences as DA  # noqa: E402
 import def_components as DC  # noqa: E402
 
 TEAMS = ("AAA", "BBB", "CCC", "DDD")
@@ -214,9 +215,17 @@ class OffensiveLine(unittest.TestCase):
         ol = h.ol_out("AAA", 2025, 6)
         x = next(x for x in ol["players"] if x["name"] == "AAA Lineman Four")
         self.assertEqual((x["p_out"], x["status"]), (1.0, "now with BBB"))
-        self.assertEqual(ol["out"], 1.0)
         self.assertIsNone(h.ol_moved_to(DC.norm_name("AAA Lineman Four"), "AAA", 2025, 5))
-        self.assertEqual(h.off_report_rate(2026), base)
+        # The model input keeps the off-report rule while DA.GONE_IN_MODEL is off (it failed the sound path).
+        self.assertAlmostEqual(ol["out"], h.off_report_rate(2025), places=2)
+        old = DA.GONE_IN_MODEL
+        DA.GONE_IN_MODEL = True
+        try:
+            h = history(L)
+            self.assertEqual(h.ol_out("AAA", 2025, 6)["out"], 1.0)
+            self.assertEqual(h.off_report_rate(2026), base)
+        finally:
+            DA.GONE_IN_MODEL = old
 
     def test_live_status_only_without_a_report(self):
         L = league()
