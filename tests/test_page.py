@@ -1337,7 +1337,9 @@ class Page(unittest.TestCase):
         "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
                  "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
         "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
-                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"]}}
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   # opened, his row says nothing about this week: not "Starts now", not this week's start
+                   "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
 
     def test_waivers_after_kickoff(self):
         """BACKLOG §6 P1: once a free agent's game has kicked off since the build, his row and the

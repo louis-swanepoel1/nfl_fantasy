@@ -1514,7 +1514,7 @@ const runShort = s => String(s || "").replace(/^(\w{3}) \d{1,2} \w{3} /, "$1 ");
 // a this-week-only move (a K/DEF stream, or one my slot's lock has closed) is hidden, and a move valued on
 // later weeks stays as a claim without this week's numbers. KO: id -> this week's kickoff, from every
 // waiver row (availability.kickoff_utc), plan step adds and my roster; SLOT_KO: my K/DEF slot's lock.
-let KO = {}, SLOT_KO = {};
+let KO = {}, SLOT_KO = {}, BOARD_WEEK = null;
 function waiverKickoffs(w, b) {
   const out = {}, put = (id, ko) => { if (id != null && ko) out[String(id)] = ko; };
   for (const p of (b && b.players) || []) put(p.id, p.kickoff_utc);
@@ -1556,11 +1556,13 @@ function decisionOf(x, step) {
 // One fact once (owner, 2 Dec): when the row's why is the importance's own marks ("Bench. Worth $2 ·
 // market $6 · bid $1."), its class, worth, market and start weeks aren't repeated here; the winning-bid
 // range is said once, as marks.
-function impLine(imp, bid, inWhy) {
+function impLine(imp, bid, inWhy, gone) {
   const range = bid && Array.isArray(bid.range) ? `winning bids ${money(bid.range[0])}–${money(bid.range[1])}${bid.short_of_likely ? " · more than you have left" : ""}` : "";
   if (!imp || !imp.class) return range ? `<div class="meta">${range[0].toUpperCase() + range.slice(1)}</div>` : "";
-  const [lab, tone] = IMP_LABEL[imp.class] || [imp.class, ""];
-  const weeks = (imp.start_weeks || []).length ? `starts W${imp.start_weeks.join(", W")}` : "";
+  // His game has kicked off (Best adds, BACKLOG §6 P1): not "Starts now", and not this week among his start weeks.
+  const [lab, tone] = gone && imp.class === "starter now" ? ["Kicked off", "warn"] : IMP_LABEL[imp.class] || [imp.class, ""];
+  const sw = (imp.start_weeks || []).filter(w => !(gone && isNum(BOARD_WEEK) && w <= BOARD_WEEK));
+  const weeks = sw.length ? `starts W${sw.join(", W")}` : "";
   const parts = (inWhy ? [] : [`Worth ${money(imp.value_dollars)}`, isNum(imp.market_likely) ? `market ~${money(imp.market_likely)}` : "", weeks])
     .concat([isNum(imp.pts_over_lineup) ? `${plus(imp.pts_over_lineup)} pts over your lineup` : "", range]).filter(Boolean);
   const chips = chip(esc(lab), tone) + (imp.need ? chip("Fills an empty spot", "warn") : "");   // the class is a mark, always
@@ -1606,7 +1608,9 @@ function addsCard(w) {
   for (const r of rows) {
     r.d = decisionOf(r.x, r.step);
     if (r.run === "free now" && /^Claim/.test(r.d.label)) r.d.label = "Add now";
-    if (r.gone && r.d.label === "Add now") r.d = { ...r.d, label: "Claim" };   // kicked off: a claim at the next run
+    // Kicked off: a claim at the next run, and nothing that says he plays this week (stakes and the
+    // importance's why are this week's numbers).
+    if (r.gone) r.d = { ...r.d, label: r.d.label === "Add now" ? "Claim" : r.d.label, why: "His game has kicked off: a claim helps from next week." };
   }
   const live = rows.filter(r => r.d.cls !== "skip"), skip = rows.filter(r => r.d.cls === "skip");
   const ordered = (live.length ? live : rows.slice(0, 3)).concat(live.length ? skip : rows.slice(3));
@@ -1633,7 +1637,7 @@ function addsCard(w) {
         <ul class="droplist">${drops.join("") || `<li><span>No drop needed</span><span></span></li>`}</ul>
         ${d.why ? `<div class="meta">${esc(d.why)}</div>` : ""}
         <div class="tiles${tiles.length === 2 ? " t2" : ""}">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-        ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why))}
+        ${impLine(x.importance, x.bid, !!(x.importance && d.why && d.why === x.importance.why), r.gone)}
         ${keepLine(x.keeper)}
         ${x.bye || (x.playoff_opps || []).length ? `<div class="meta">Bye ${x.bye ? "W" + esc(x.bye) : "taken"}${strip ? "" : ` · playoffs ${(x.playoff_opps || []).map(o => `W${esc(o.week)} ${esc(o.opp ?? "BYE")}`).join(", ")}`}</div>` : ""}
         ${(x.notes || []).map(n => `<div class="flag info">${esc(n)}</div>`).join("")}
@@ -1732,6 +1736,7 @@ function renderWaivers(w, b) {
   const el = document.getElementById("waivers");
   if (!w) { el.innerHTML = `<section class="card" id="adds"><h2>Best adds</h2><p class="empty">No waiver data in this build.</p></section>`; return; }
   [KO, SLOT_KO] = waiverKickoffs(w, b);
+  BOARD_WEEK = b && b.week;
   const t = w.timing || {};
   const lg = w.league || [];
   const me = lg.find(x => x.me) || {};
