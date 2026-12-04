@@ -123,13 +123,15 @@ def no_network(*a, **k):
 
 
 def rows_for(data, season=SEASON, week=W):
+    import qb_context
     import qb_quality
     import sources
     U = universe(*data)
     with mock.patch.object(matrix.F, "sleeper_week_proj", lambda *a, **k: {}), \
             mock.patch.object(matrix, "week_stats", lambda *a, **k: {}), \
             mock.patch.object(qb_quality, "pbp_games", lambda *a, **k: {}), \
-            mock.patch.object(qb_quality, "_get", no_network), mock.patch.object(sources, "_get", no_network):
+            mock.patch.object(qb_quality, "_get", no_network), mock.patch.object(sources, "_get", no_network), \
+            mock.patch.object(qb_context, "_get", no_network):
         return {(r["pos"], r["gsis"] or r["name"]): r for r in matrix.week_rows(U, season, week)}
 
 
