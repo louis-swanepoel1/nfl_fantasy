@@ -391,6 +391,11 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Found:** the flag ("Week 4 left out of averages: team threw 45 passes", `model.py` `noise`) is wrong. Since the 28 Nov protocol run, a 45+ pass game, or one where a teammate's absence inflated his role, stays in the window at half weight (`NOISE_WEIGHT` 0.5). Counting it fully (weight 1) and leaving it out (0) were both tested in `reports/protocol.md`: weight 1 −0.00% (level), 0 −0.01%, with RB at 0 +0.55% (z 2.5) and WR at 0 −0.47%. So "include everything" has been tested and is level. The open question is the reason, not the weight: why the team threw 45 times (trailing script, a pass-heavy game plan, an injury).
 - **Tested 4 Dec (Opus, `reports/research_noise_reason.md`), level, not adopted:** a 45+ game weighted by how much of it was thrown trailing by 9+ (w = 1 − share): RB +0.00% (z 0.2), WR −0.00% (z −0.3), TE −0.01% (z −1.1). 37% of these games are game plans (share under 0.2) and 40–48% chasing (over 0.5), but the reason moves the volume input only about ±0.1 points. Half weight stays; switch `NOISE_BY_REASON` off.
 
+### Auto-subs as a bench tag, not named pairs (owner, 4 Dec 2026, night)
+- **His words:** "Let's stop suggesting specific player auto-subs and rather add a tag like "auto sub candidate" or something similar to the players on bench if questionables in lineup. I want the player rows clean, not swamped with info".
+- **Today:** with AutoSubs on (`settings.max_subs`), `model._auto_subs` names a sub for each starter in doubt, with slot trades, deadlines and a suggestion line per pair (rule 5).
+- **Change (in the P2 job, `indoubt-round`):** no named pairs; each bench player who could cover a starter in doubt (shared in-doubt rule, slot fit) gets one small chip on his row; at most one short suggestion overall. Leagues without auto-subs keep the manual plan.
+
 ## 6. Coverage audit: rules that skip positions, statuses or data (owner, 4 Dec 2026)
 Owner: "We have many rules in the ui and model and in the past we saw we missed some positions or data points for certain things or not taking it into account mistakenly. Check if we did that anywhere else and add to backlog is fixes are required".
 
