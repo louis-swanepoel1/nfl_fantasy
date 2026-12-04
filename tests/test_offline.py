@@ -1123,17 +1123,19 @@ class Spikes(unittest.TestCase):
         inp = types.SimpleNamespace(injury_source="sleeper", sleeper_players=sps, id_map={}, week=12, injuries=[])
         D.out_now = M.out_now_from_statuses(inp, D)
         self.assertEqual({"g1", "g4"} & D.out_now, {"g1", "g4"})
-        rec = {m["name"]: m for m in spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {})}
+        rec = {m["name"]: m for m in spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True)}
         self.assertEqual(set(rec), {"Traded Wideout", "Released Wideout"})
         self.assertEqual(rec["Traded Wideout"]["status"], "now with BUF (gone for good)")
         self.assertEqual(rec["Released Wideout"]["status"], "no longer with the team (gone for good)")
         self.assertAlmostEqual(rec["Traded Wideout"]["share"], 8 / 30, places=2)
         # Without the rule-3 set (no statuses), a player off the team isn't counted out.
-        D.out_now = None
+        # A replay (not Sleeper's live statuses) reads today's teams for a past week: no gone path.
         self.assertEqual(spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}), [])
+        D.out_now = None
+        self.assertEqual(spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True), [])
         D.out_now = M.out_now_from_statuses(inp, D)
         # His group's free agents surface as key-teammate-out beneficiaries.
-        mates = spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {})
+        mates = spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True)
         prof = {"pos": "WR", "team": "LV", "role": {"games": []}}
         c = spikes.candidate("p2", "Depth Guy", prof, {"value": 4.0}, {"exp_pts": 6.0}, None, mates, None, True, None)
         rows = spikes.rank([c])

@@ -94,33 +94,41 @@ class Stakes(unittest.TestCase):
 
     def test_median_game_counts_a_second_win_point(self):
         """Audit P4: with league_average_match on, a point also buys a chance of beating the median.
-        week_values prices it like week_help (one helper); with it off, nothing changes."""
+        Each win point is priced once, by its own gap with the other game held fixed (league_sim
+        gap_h / gap_m): k·Δh + km·Δm. week_values and week_help share median_slope; off, nothing changes."""
+        GH = {"playoff": 0.30, "title": 0.08, "last": -0.04}
+        GM = {"playoff": 0.20, "title": 0.05, "last": -0.03}
+
         def med(on):
             b = board()
             b["matchup"]["beat_median_prob"] = 0.5
             b["league_odds"]["median_game"] = on
-            b["league_odds"]["swing"][1]["median_prob"] = 0.4
+            for sw, pm in zip(b["league_odds"]["swing"], (0.5, 0.4, 0.45)):
+                sw.update(median_prob=pm, gap_h=dict(GH), gap_m=dict(GM))
             return b
         on, off, plain = stakes.week_values(med(True)), stakes.week_values(med(False)), stakes.week_values(board())
-        for w in (12, 13):
-            self.assertGreater(on[w]["utility"], off[w]["utility"])
-            self.assertGreater(on[w]["median"], 0)
+        for w in (12, 13, 14):
+            k, km = on[w]["win"], on[w]["median"]
+            self.assertGreater(km, 0)
+            self.assertAlmostEqual(on[w]["playoff"], k * GH["playoff"] + km * GM["playoff"], places=12)
+            self.assertAlmostEqual(on[w]["title"], k * GH["title"] + km * GM["title"], places=12)
+            self.assertAlmostEqual(on[w]["last"], -(k * GH["last"] + km * GM["last"]), places=12)
             self.assertEqual(off[w]["median"], 0.0)
+        # The median's slope is on my score's spread widened for the other teams' median moving.
+        sd = (156 - 90) / (2 * stakes.Z90) * (1 + 3.141592653589793 / 22) ** 0.5
+        self.assertAlmostEqual(on[12]["median"], stakes.slope(0.5, sd), places=12)
         # This week: the matchup's and the median's chance per point equal week_help's view.
         self.assertAlmostEqual(on[12]["win"] + on[12]["median"], stakes.week_help(med(True), 1.0), places=9)
         self.assertAlmostEqual(off[12]["win"], stakes.week_help(med(False), 1.0), places=9)
-        # The median win is priced by the same gaps: playoff value scales by (k + km) / k.
-        self.assertAlmostEqual(on[12]["playoff"] / off[12]["playoff"], 1 + on[12]["median"] / on[12]["win"], places=9)
         # Median off: identical to a board that never had a median (the no-change control).
-        for w in plain:
-            self.assertEqual({k: v for k, v in off[w].items() if k != "median"},
-                             {k: v for k, v in plain[w].items() if k != "median"})
+        self.assertEqual(off, plain)
+        # A decided cell (no gap) counts 0, not the head-to-head-only gap.
+        b = med(True)
+        b["league_odds"]["swing"][1]["gap_m"] = {"playoff": None, "title": None, "last": None}
+        wv = stakes.week_values(b)
+        self.assertAlmostEqual(wv[13]["playoff"], wv[13]["win"] * GH["playoff"], places=12)
         # Playoff weeks have no median game.
         self.assertNotIn("median", on[15])
-        # Claim now gains: the same move is worth more with the median on.
-        st_on = stakes.weigh(step(STRANGE), med(True), on, None, NOW)
-        st_off = stakes.weigh(step(STRANGE), med(False), off, None, NOW)
-        self.assertGreater(st_on["utility_later"], st_off["utility_later"])
 
     def test_toilet_bowl_weeks_count_toward_avoiding_last(self):
         b = board()

@@ -988,7 +988,7 @@ def mates_out(ctx, inp, team, pos, wk, pid, cache: dict) -> list[dict]:
     if _PENDING not in cache:
         cache[_PENDING] = hurt_pending_ids(ctx)
     return spikes.mates_out(ctx.cur, inp.sleeper_players, team, pos, wk, pid, nflverse_team, cache,
-                            pending=cache[_PENDING])
+                            pending=cache[_PENDING], live=getattr(inp, "injury_source", None) == "sleeper")
 
 
 def pickup_player(ctx: Ctx, inp, pid: str, pos: str, this_week: float | None, sp: dict, wk: int) -> dict:

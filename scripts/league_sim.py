@@ -287,6 +287,32 @@ def blend_form(teams: list, results: list[dict], dists: dict, blend: float) -> d
     return {w: {t: (mu + shift.get(t, 0.0), sd) for t, (mu, sd) in d.items()} for w, d in dists.items()}
 
 
+def _gap_within(flags: list, a: list, b: list) -> float | None:
+    """What one win point in game `a` does to P(flag), holding game `b`'s result fixed:
+    P(flag | a won, b) − P(flag | a lost, b), averaged over b's outcomes by how often each
+    happens. With a median game the head-to-head and median results are correlated (both follow
+    my score), so a gap conditioned on one game alone also carries part of the other's win point
+    (stakes prices each game's win point once). A stratum missing either cell is left out; no
+    usable stratum (a decided week) gives None."""
+    tot = wsum = 0.0
+    for bv in (0.0, 1.0):
+        cw = cl = nw = nl = 0
+        for f, x, y in zip(flags, a, b):
+            if y != bv:
+                continue
+            if x == 1.0:
+                nw += 1
+                cw += f
+            elif x == 0.0:
+                nl += 1
+                cl += f
+        if nw and nl:
+            wt = nw + nl
+            tot += wt * (cw / nw - cl / nl)
+            wsum += wt
+    return round(tot / wsum, 4) if wsum else None
+
+
 def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: list, my_last: list,
             my_po: list, my_wins: list, w_now: float, n: int, start: int, median: bool,
             my_med: dict | None = None) -> dict:
@@ -311,6 +337,10 @@ def _extras(my, schedule: list[dict], my_week: dict, my_made: list, my_title: li
         mres = (my_med or {}).get(wk["week"])
         if mres:                         # my chance of beating that week's league median (stakes)
             swing[-1]["median_prob"] = round(sum(mres) / n, 3)
+            swing[-1]["gap_h"] = {k_: _gap_within(f, res, mres) for k_, f in
+                                  (("playoff", my_made), ("title", my_title), ("last", my_last))}
+            swing[-1]["gap_m"] = {k_: _gap_within(f, mres, res) for k_, f in
+                                  (("playoff", my_made), ("title", my_title), ("last", my_last))}
     out["swing"] = swing
     # Playoff weeks: how often I play (either bracket) and what a win or loss does to my
     # title and last-place odds (the toilet bowl's loser advances toward last).

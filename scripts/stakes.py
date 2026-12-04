@@ -11,7 +11,8 @@ of not finishing last, weighted, week by week.
   playoff, title and last-place odds between winning and losing that week (league_sim swing).
   Where the league plays a median game (league_average_match), a point also moves the chance
   of beating the median (slope at that week's median chance, on my own score's spread), a second
-  win point priced by the same gaps (median_slope, shared with week_help).
+  win point (median_slope, shared with week_help). Each win point is priced by its own gap with
+  the other game's result held fixed (league_sim swing gap_h / gap_m), so neither counts twice.
 - Playoff week: either bracket (league_sim playoff_swing). In the championship bracket a
   win moves my title odds; in the toilet bowl the loser advances and the loser of its final
   is last, so a point there lowers my last-place odds. Each is weighted by how often I play
@@ -70,6 +71,9 @@ def slope(win_prob: float, sd: float) -> float:
     return _phi(_inv_norm(win_prob)) / sd
 
 
+MEDIAN_SD_FACTOR = math.sqrt(1 + math.pi / 22)
+
+
 def median_slope(board: dict, beat_prob: float | None) -> float:
     """Change per projected point in my chance of beating the league median, at that chance
     (normal approximation on my own score's spread). 0 when the league plays no median game
@@ -82,7 +86,9 @@ def median_slope(board: dict, beat_prob: float | None) -> float:
         sd = (m["my_p90"] - m["my_p10"]) / (2 * Z90)
     except (KeyError, TypeError):
         sd = 0.0
-    return slope(beat_prob, sd if sd > 1 else 25.0)
+    # The other 11 teams' median moves too: the sample median's variance is about π/(2·11) of a
+    # team's, so the margin over it has SD × √(1 + π/22).
+    return slope(beat_prob, (sd if sd > 1 else 25.0) * MEDIAN_SD_FACTOR)
 
 
 GOALS = {"playoffs": 1.0, "title": 1.0, "avoid_last": 0.5}   # config.json "goals" overrides
@@ -113,15 +119,21 @@ def week_values(board: dict) -> dict:
         if wp is None or s.get("playoff_if_win") is None:
             continue
         k = slope(wp, sd)
-        # With a median game a point also buys a second win point; it moves the standings like the
-        # head-to-head win, so the same gaps price it (week_help counts it the same way).
-        km = median_slope(board, pm)
         # A decided week has no "if you lose" (or "if you win") case: no swing then.
         gap = lambda a, b: 0.0 if s.get(a) is None or s.get(b) is None else s[a] - s[b]  # noqa: E731
-        v = {"win": k, "median": km,
-             "title": (k + km) * gap("title_if_win", "title_if_lose"),
-             "playoff": (k + km) * gap("playoff_if_win", "playoff_if_lose"),
-             "last": (k + km) * gap("last_if_lose", "last_if_win")}
+        gh, gm = s.get("gap_h"), s.get("gap_m")
+        km = median_slope(board, pm) if gh and gm else 0.0
+        if km:
+            # With a median game a point buys two win points: k × the head-to-head win's gap (the
+            # median result held fixed) + km × the median win's gap (the head-to-head held fixed),
+            # league_sim._gap_within, so neither win point is counted twice. Empty cells: 0.
+            d = lambda key: (k * (gh.get(key) or 0.0) + km * (gm.get(key) or 0.0))  # noqa: E731
+            v = {"win": k, "median": km, "title": d("title"), "playoff": d("playoff"), "last": -d("last")}
+        else:
+            v = {"win": k, "median": 0.0,
+                 "title": k * gap("title_if_win", "title_if_lose"),
+                 "playoff": k * gap("playoff_if_win", "playoff_if_lose"),
+                 "last": k * gap("last_if_lose", "last_if_win")}
         v["utility"] = g["playoffs"] * v["playoff"] + g["title"] * v["title"] + g["avoid_last"] * v["last"]
         out[s["week"]] = v
     # Playoff weeks: either bracket. In the championship bracket a win moves my title odds; in

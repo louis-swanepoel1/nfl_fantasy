@@ -212,7 +212,7 @@ PENDING_WORDS = "listed {status}, not ruled on yet"   # after "is": hurt in his 
 
 
 def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: str, nfl_team,
-              cache: dict, pending=frozenset()) -> list[dict]:
+              cache: dict, pending=frozenset(), live: bool = False) -> list[dict]:
     """Teammates in his position group (receivers for WR/TE, backs for RB) listed out this
     week, with their share over the last four team games.
     pending: Sleeper ids of players hurt in the game just played whose report hasn't ruled (their
@@ -220,7 +220,8 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
     yet", never "is out" beside a card that gives him a chance.
     A teammate traded or released this season is gone for good and counts as out (rule 3): one who
     shared this team's last four games, is no longer on it, and is in the board's rule-3 set
-    (d.out_now, set by model.build_board from model.out_now_from_statuses)."""
+    (d.out_now, set by model.build_board from model.out_now_from_statuses). Live builds only
+    (`live`, Sleeper's statuses): a replay would read today's teams for a past week."""
     if team not in cache:
         shares = team_shares(d, team, week)
         gone_set = getattr(d, "out_now", None) or ()
@@ -231,6 +232,8 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
                 if not AV.expected_out(sp.get("injury_status")):
                     continue
                 gone = None
+            elif not live:
+                continue
             else:
                 gone = now or ""          # "" = on no team (released)
             g = d.gsis_for(sp)

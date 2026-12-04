@@ -50,8 +50,24 @@ class Season(unittest.TestCase):
         self.assertTrue(r["swing"])
         for s in r["swing"]:
             self.assertAlmostEqual(s["median_prob"], 0.5, delta=0.05)   # 6 of 12 beat the median of equals
+            self.assertEqual(set(s["gap_h"]), {"playoff", "title", "last"})
+            self.assertEqual(set(s["gap_m"]), {"playoff", "title", "last"})
         off = LS.simulate(TEAMS, schedule, results, dists, dict(SETTINGS, league_average_match=0), n=2000, seed=7, my=1)
-        self.assertFalse(any("median_prob" in s for s in off["swing"]))
+        self.assertFalse(any("median_prob" in s or "gap_m" in s for s in off["swing"]))
+
+    def test_gap_per_win_point_holds_the_other_game_fixed(self):
+        """Stakes (audit P4): a flag that needs both win points. Holding the median result fixed,
+        a head-to-head win moves it only when the median was won; the gap conditioned on the
+        head-to-head alone also carries the correlated median win (the double count)."""
+        h = [1.0] * 40 + [1.0] * 10 + [0.0] * 10 + [0.0] * 40
+        m = [1.0] * 40 + [0.0] * 10 + [1.0] * 10 + [0.0] * 40
+        f = [1.0 if x + y == 2 else 0.0 for x, y in zip(h, m)]
+        # m = 1 (50 sims): 40/40 − 0/10 = 1; m = 0 (50 sims): 0 − 0 = 0. Weighted: 0.5.
+        self.assertAlmostEqual(LS._gap_within(f, h, m), 0.5, places=6)
+        self.assertAlmostEqual(LS._gap_within(f, m, h), 0.5, places=6)
+        naive = sum(f[:50]) / 50 - sum(f[50:]) / 50                    # conditioned on h alone
+        self.assertAlmostEqual(naive, 0.8, places=6)
+        self.assertIsNone(LS._gap_within(f, [1.0] * 100, m))           # decided: no losing cell
 
     def test_equal_teams_are_symmetric(self):
         results, schedule, dists = season(0)
