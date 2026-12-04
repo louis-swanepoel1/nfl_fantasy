@@ -397,6 +397,11 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Change (in the P2 job, `indoubt-round`):** no named pairs; each bench player who could cover a starter in doubt (shared in-doubt rule, slot fit) gets one small chip on his row; at most one short suggestion overall. Leagues without auto-subs keep the manual plan.
 - **Withdrawn (owner, same night):** "Actually, scratch my auto sub idea. Good as is for noe". Named auto-subs stay as they are; nothing built.
 
+### Traded defenders read as "out" (owner, 5 Dec 2026, early)
+- **His words:** "Jeffrey simmons is listed as out for tennesee on daniels' card, but he got traded away so that is wrong".
+- **Today:** `def_absences.Absences.state` counts a defender who missed his team's last game while off the injury report as absent, with the learned chance he misses the next (90% for Simmons), labelled "missed last game, off the report". A traded or released player fits that pattern, so he shows as out for his old team. The same state feeds the DEF model's pass-rush-out input (`def_components`, b7), and the QB card's `def_out` list.
+- **Fix (Opus job `defgone-round`):** a defender who has since played for another team (snap counts, point-in-time) or, in the live week, whom Sleeper lists on another team or as a free agent, is gone: absent with certainty, labelled "traded to X" or "released", and kept apart from injury absences on the card. Check the DEF model's quick result before and after (sound path). Same class as rule 3's traded teammates on offense (audit item P5/M3).
+
 ## 6. Coverage audit: rules that skip positions, statuses or data (owner, 4 Dec 2026)
 Owner: "We have many rules in the ui and model and in the past we saw we missed some positions or data points for certain things or not taking it into account mistakenly. Check if we did that anywhere else and add to backlog is fixes are required".
 
