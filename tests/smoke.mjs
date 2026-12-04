@@ -770,10 +770,11 @@ try {
           else all.forEach((l, i) => checkTag(`${scheme}/coming Future lineups Week ${w.week}`, l.name || l.slot || "a row", l.sched, got[i]));
           // A row in doubt shows his number if he plays with the asterisk (l.healthy; an older board: his priced
           // number); the week's total stays on priced numbers and carries the one mark when a starter is in doubt.
-          const nums = await page.$$eval("#fw-body .fw-row .fw-n > b.num", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+          // One entry a row, null for an empty slot ("No eligible player"), so the rows line up with the board's.
+          const nums = await page.$$eval("#fw-body .fw-row", els => els.map(r => { const e = r.querySelector(".fw-n > b.num"); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }));
           const n1f = v => (+v).toFixed(1), isN = v => typeof v === "number" && isFinite(v);
           if (nums.length === all.length) all.forEach((l, i) => {
-            const want = l.out ? "0" : l.doubt ? `${n1f(isN(l.healthy) ? l.healthy : l.proj)}* in doubt` : n1f(l.proj);
+            const want = !l.id ? null : l.out ? "0" : l.doubt ? `${n1f(isN(l.healthy) ? l.healthy : l.proj)}* in doubt` : n1f(l.proj);
             if (nums[i] !== want) fail.push(`${scheme}/coming: Future lineups Week ${w.week}: ${l.name || l.slot}'s row shows "${nums[i]}", not "${want}"`);
           });
           const fwHead = await page.$eval("#fw-body", e => { const t = e.querySelector("#fw-start .tn"); return t ? t.textContent.replace(/\s+/g, " ").trim() : ""; });

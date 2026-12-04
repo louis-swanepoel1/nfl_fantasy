@@ -701,7 +701,7 @@ class Page(unittest.TestCase):
         self.render(b, "concise rows", {
             "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["Team 26.5", "O/U 47.5"],
                      f"{q} .rowbody": ["Playoff odds 23%"],
-                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
+                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
                      f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
                      "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
