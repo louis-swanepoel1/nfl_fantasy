@@ -1432,7 +1432,7 @@ function futureCard(F) {
   const W = ((F && F.weeks) || []).filter(w => w && isNum(w.week));
   if (!W.length) return "";
   if (!W.some(w => w.week === futureState.week)) futureState.week = W[0].week;
-  note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. A player in doubt shows his healthy number with an asterisk.");
+  note("Coming weeks", "Future lineups: each player's rest-of-season weekly value with that week's opponent and game, priced for an absence (the chance he is back by that week); 0 on a bye or a long absence. Each week shows Starters, Bench and IR as Your lineup does. A player in doubt shows his healthy number with an asterisk; opened, his row gives his chance and that number.");
   const chips = `<div class="fw-tabs" role="tablist">${W.map(w => `<button type="button" role="tab" class="fw-tab" data-fw="${w.week}" aria-selected="${w.week === futureState.week}">W${esc(w.week)}${w.playoff ? "<small>PO</small>" : ""}</button>`).join("")}</div>`;
   return `<section class="card" id="future"><div class="ch"><h2>Future lineups</h2><span class="meta">from Week ${esc(W[0].week)}</span></div>
     ${F.path ? `<div class="flag info" style="margin-top:0">${esc(F.path[0].toUpperCase() + F.path.slice(1))}.</div>` : ""}
