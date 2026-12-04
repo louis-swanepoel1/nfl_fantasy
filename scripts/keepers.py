@@ -1075,9 +1075,10 @@ def league_context(inp, cache: dict, keep: int = 2) -> dict | None:
 # ---------------------------------------------------------------------------
 # Gamble on (owner, 4 Dec 2026: "if not many keepers are viable, there can also be a gamble on list.
 # This is where my gamble a 10th on Douglas comes from. Little hit in late rounds"). A long-shot list,
-# shown only when I have fewer possible keepers than keeper spots: late-round keeps (round FA_ROUND or
-# later: a 7th, the undrafted price, and below), on my roster or free, ranked by the option on the
-# margin (option_value, the candidates' own math). Display only: it changes no verdict, bid or drop.
+# always built: open when I have fewer possible keepers than keeper spots, folded under the candidates
+# at that many or more (gamble_open). Late-round keeps (round FA_ROUND or later: a 7th, the undrafted
+# price, and below), on my roster or free, ranked by the option on the margin (option_value, the
+# candidates' own math). Display only: it changes no verdict, bid or drop.
 # ---------------------------------------------------------------------------
 GAMBLE_MIN_ROUND = FA_ROUND
 GAMBLE_MAX = 8

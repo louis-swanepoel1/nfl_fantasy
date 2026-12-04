@@ -842,7 +842,7 @@ function render(b, meta = {}) {
   safely("Waivers", () => renderWaivers(b.waivers, b));
   safely("Wrap", () => renderWrap(b.wrap, b));
   safely("League", () => renderLeague(b.league_odds));
-  safely("Keepers", () => renderKeepers(b.keepers));
+  safely("Keepers", () => renderKeepers(b.keepers, !!b.trades));
   safely("Coming weeks", () => { futureState.P = Object.fromEntries((b.players || []).map(p => [p.id, p])); renderComing(b.coming, b.byes, b.future); });
   safely("Trades", () => renderTrades(b.trades, b));
   safely("Trade tools", () => renderTradeTools(b.trades, b));
@@ -2000,7 +2000,8 @@ function renderLeague(L) {
 const KNOKEEP = x => ["K", "DEF"].includes(x.pos);
 const ksg = x => x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(0);
 const kOrd = r => r + (r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] || "th");
-function renderKeepers(K) {
+// hasTrades: the Trades view exists (its "Get a pick" is where a traded-away round comes back).
+function renderKeepers(K, hasTrades = false) {
   const el = document.getElementById("keepers"), item = document.querySelector('[data-go="keepers"]');
   if (!K || !(K.mine || []).length) {
     el.dataset.off = "1"; el.innerHTML = "";
@@ -2010,17 +2011,23 @@ function renderKeepers(K) {
   el.dataset.off = "";
   if (item) item.hidden = false;
   const best = new Set(K.best || []);
+  const last = n => String(n || "").split(" ").slice(1).join(" ") || String(n || "");
   const picks = K.mine.filter(x => best.has(x.id) && !KNOKEEP(x));
   const verdict = K.verdict || (picks.length ? `Keep ${picks.map(x => x.name).join(" and ")}.` : "Keep nobody: no player is worth more than the pick he'd cost.");
   // Candidates: keepable now, or once a traded-away pick is back. Best first, then possible keepers, then by option.
+  // A player on the gamble-on list (late-round long shots) is shown there only, never twice.
+  const G = (K.gamble || []).filter(Boolean), gIds = new Set(G.map(x => String(x.id)));
   const order = x => best.has(x.id) ? 0 : x.possible ? 1 : 2;
-  const cands = K.mine.filter(x => !KNOKEEP(x) && isNum(x.keep_round) && (x.keepable || x.needs_pick) && isNum(x.p_worth))
+  const cands = K.mine.filter(x => !KNOKEEP(x) && isNum(x.keep_round) && (x.keepable || x.needs_pick) && isNum(x.p_worth) && !gIds.has(String(x.id)))
     .sort((a, c) => order(a) - order(c) || (c.option || 0) - (a.option || 0) || String(a.name).localeCompare(String(c.name)));
   const nPossible = cands.filter(x => x.possible).length;
-  const G = (K.gamble || []).filter(Boolean);
   const gOpen = K.gamble_open !== false;
   const mi = document.getElementById("mi-keepers");
-  if (mi) mi.textContent = picks.length ? `Keep ${picks.map(x => String(x.name).split(" ").slice(-1)[0]).join(", ")}` : "Keep nobody yet";
+  // The menu line: the keepers by surname (the league table's last()), and a keeper who needs a traded pick back
+  // (reacquire worth it) said as such.
+  const back = K.mine.filter(x => !best.has(x.id) && x.reacquire && x.reacquire.worth && isNum(x.needs_pick));
+  const said = picks.map(x => last(x.name)).concat(back.map(x => `${last(x.name)} with a ${kOrd(x.needs_pick)} back`));
+  if (mi) mi.textContent = said.length ? `Keep ${said.join(", ")}` : "Keep nobody yet";
   const sub = picks.length ? picks.map(x => `${esc(x.name)} rd ${esc(x.cost_round)}`).join(" · ")
     : `${nPossible ? nPossible + " possible keeper" + (nPossible > 1 ? "s" : "") : "No possible keepers"}${G.length && gOpen ? " · long shots below" : ""}`;
   const hero = `<section class="card hero keep-hero" id="keep-hero"><div style="min-width:0"><div class="eyebrow">Keepers for ${esc(K.season)}</div>
@@ -2029,7 +2036,7 @@ function renderKeepers(K) {
   const candRow = (x, i) => {
     const rnd = x.cost_round ?? x.keep_round, repl = isNum(x.proj_pts) && isNum(x.proj_par) ? x.proj_pts - x.proj_par : null;
     const mark = best.has(x.id) ? chip("Keep", "good") : x.possible ? chip("Possible", "acc") : "";
-    const needs = x.needs_pick ? `<div class="flag info">Needs ${esc(K.season)} ${esc(kOrd(x.needs_pick))}-round pick traded back: it was traded away. <a href="#/trades" data-goto="trades">Get a pick in Trades ›</a></div>` : "";
+    const needs = x.needs_pick ? `<div class="flag info">Needs ${esc(K.season)} ${esc(kOrd(x.needs_pick))}-round pick traded back: it was traded away.${hasTrades ? ` <a href="#/trades" data-goto="trades">Get a pick in Trades ›</a>` : ""}</div>` : "";
     return `<details class="row rank" data-pid="${esc(x.id)}"><summary><span class="rk">${i + 1}</span>
         <span class="who"><span class="nm"><span class="n">${esc(x.name)}</span>${posTag(x.pos)}${mark}</span>
           <span class="meta">${esc(x.team || "FA")} · rd ${esc(rnd)}${x.needs_pick ? " (traded)" : ""} · ${pct(x.p_worth)} worth it</span></span>
@@ -2063,7 +2070,6 @@ function renderKeepers(K) {
     : fold(`Long shots (${G.length})`, "gamble on", `${gNote}<div class="list">${G.map(gRow).join("")}</div>`, false, ' id="keep-gamble"');
   // Every team's keeper count (board.keepers.league, keepers.team_keepers; owner, 2 Dec 2026): how many
   // players beat their pick, the best two with the round each uses, and the rounds it can spare.
-  const last = n => String(n || "").split(" ").slice(1).join(" ") || String(n || "");
   const spareNote = t => {
     if (!t.held) return "";
     const used = (t.needs || []).filter(n => (t.held[n.round] || 0) <= (n.players || []).length).map(n => n.round);

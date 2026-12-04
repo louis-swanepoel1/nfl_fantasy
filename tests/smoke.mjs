@@ -852,6 +852,10 @@ try {
         const g = (board.keepers || {}).gamble || [];
         const gn = await page.$$eval("#keep-gamble details.row", els => els.length);
         if (gn !== g.length) fail.push(`${scheme}/Keepers: the gamble-on list shows ${gn} rows for ${g.length}`);
+        // A late-round player of mine on the gamble-on list is shown there only, never also in Your candidates.
+        const twice = await page.evaluate(() => { const g = new Set([...document.querySelectorAll("#keep-gamble details.row")].map(e => e.dataset.pid));
+          return [...document.querySelectorAll("#keep-cands details.row")].map(e => e.dataset.pid).filter(id => g.has(id)); });
+        if (twice.length) fail.push(`${scheme}/Keepers: ${twice.join(", ")} in both Your candidates and Gamble on`);
         // Open (a card) with fewer than 2 possible keepers, folded ("Long shots (N)") at 2+.
         if (g.length) {
           const tag = await page.$eval("#keep-gamble", e => e.tagName);

@@ -381,6 +381,8 @@ class Page(unittest.TestCase):
                  "ppg": 8.0, "games": 11, "proj_pts": 120.0, "proj_par": -20.0, "pick_value": 12.0, "value": -12.0,
                  "sd": 40.0, "margin": -30.0 - i, "option": 6.0 - i, "p_worth": 0.2 - 0.02 * i, "possible": False}
                 for i, p in enumerate(ps[:3])]
+        mine[1].update(keepable=False, needs_pick=10)        # a traded-away round: Get a pick only with Trades
+        b.pop("trades", None)
         b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
                         "best": [], "possible": [], "possible_p": 0.25,
                         "verdict": "Keep nobody: no one beats his pick (closest: X -12).",
@@ -397,13 +399,16 @@ class Page(unittest.TestCase):
             "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
                                                       "A long-shot list"],
                      "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
-            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots ("]},
-            "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 3}})
+            "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 2},
+            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots (", "Get a pick in Trades"],
+                       "#keepers #keep-cands": [mine[0]["name"]]}})     # on the gamble list, so not a candidate too
         # 2+ possible keepers (a needs-a-pick one counts): still listed, folded as "Long shots (N)".
         b["keepers"]["gamble_open"] = False
+        b["trades"] = trades_block(b["team"]["roster_id"])
         self.render(b, "keepers-gamble-folded", {
             "views": [["keepers", ["Your candidates", "Long shots (2)"]]],
-            "text": {"#keepers details#keep-gamble": ["Caleb Douglas", "about 6% to beat a 10th-round pick"]},
+            "text": {"#keepers details#keep-gamble": ["Caleb Douglas", "about 6% to beat a 10th-round pick"],
+                     "#keepers #keep-cands": ["Get a pick in Trades"]},
             "notext": {"#keepers #keep-hero": ["long shots below"]},
             "count": {"#keepers details#keep-gamble:not([open]) details.row": 2}})
 
