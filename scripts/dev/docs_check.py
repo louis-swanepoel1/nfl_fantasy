@@ -11,8 +11,10 @@ Checks, all whitespace-normalised:
     (a CLAUDE.md line rewritten shorter must have its full text in rules_detail.md);
  2. every rule-bearing token of the old CLAUDE.md (backticked names, numbers with units or thresholds,
     quoted phrases) appears in the new CLAUDE.md or rules_detail.md;
- 3. (info) "[ ]" lines of the old BACKLOG.md no longer in BACKLOG.md: each must be work that was built
-    but never ticked (moved to the archive with its section); review that count by hand.
+ 3. every "[ ]" line of the old BACKLOG.md is still open in BACKLOG.md, or sits in the archive ticked with
+    a citation: "[x] (built: <file function, report or CLAUDE.md line>)" (or "superseded ...");
+ 4. the archive holds no uncited "[ ]" line, except a parent line repeated for context that is also in BACKLOG.md.
+Archive lines are compared with their citation removed, so a cited line still matches its old text.
 Prints a table of counts and any missing lines; exits 1 when anything is missing.
 """
 import argparse
@@ -34,8 +36,15 @@ def git_show(ref, path):
                           text=True, check=True).stdout
 
 
+CITE = re.compile(r"\[x\] \((?:built|superseded)[^()]*\) ")
+
+
+def uncite(line):
+    return CITE.sub("[ ] ", line, count=1)
+
+
 def lines(text):
-    return {norm(l) for l in text.split("\n") if norm(l)}
+    return {norm(uncite(l)) for l in text.split("\n") if norm(l)}
 
 
 def tokens(text):
@@ -74,10 +83,17 @@ def main():
                  sum(t not in only_claude for t in bt)))
     old_b = git_show(base, "BACKLOG.md")
     open_items = [norm(l) for l in old_b.split("\n") if "[ ]" in l]
-    nb = lines(new["BACKLOG.md"])
-    archived_open = [l for l in open_items if l not in nb]
-    rows.append(("BACKLOG '[ ]' lines moved to the archive (info: built, never ticked)", len(open_items),
-                 len(archived_open)))
+    nb = {norm(l) for l in new["BACKLOG.md"].split("\n")}
+    arch = new["reports/backlog_archive.md"].split("\n")
+    cited = {norm(uncite(l)) for l in arch if CITE.search(l)}
+    moved = [l for l in open_items if l not in nb]
+    miss = [l for l in moved if l not in cited]
+    missing["open item neither in BACKLOG.md nor cited in the archive"] = miss
+    rows.append(("BACKLOG '[ ]' lines", len(open_items), len(miss)))
+    rows.append(("  of which ticked in the archive with a citation (info)", len(moved), 0))
+    bad = [norm(l) for l in arch if "[ ]" in l and l.lstrip().startswith("-") and norm(l) not in nb]
+    missing["uncited '[ ]' line in the archive"] = bad
+    rows.append(("uncited '[ ]' lines in the archive", sum("[ ]" in l for l in arch), len(bad)))
     print(f"base {base[:10]}")
     print(f"{'check':<72}{'items':>7}{'missing':>9}")
     for r in rows:

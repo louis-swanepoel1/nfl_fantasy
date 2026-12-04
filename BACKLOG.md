@@ -56,6 +56,21 @@ All done 27–28 Nov 2026; the owner's message and its tasks are in `reports/bac
   - Left for Phase 5c (silent fallbacks): the matrix's mean for a backup QB on the fallback path (`matrix.live`, same slip as OM-3).
   - For sign-off: `lineup_dnp_factor` still applies to my own suggested starters before kickoff (it was fitted on both sides' final lineups).
 
+- [ ] **Unmerged worktrees (chief of staff, 4 Dec 2026).** Branches not contained in `origin/main` (`git branch --no-merged origin/main`) or left from the 1 Dec save point. Several were integrated by taking files (see the integration note above), so "ahead" does not mean lost: for each, diff its commits against main, take what is missing, then delete the worktree and branch.
+    - [ ] `worktree-wf_a9e7f210-42d-1`, the auto-sub priced into a starter's slot: built and reviewed (3 blocking findings, in the session's saved review); the fix pass was running.
+      - State 4 Dec: branch head d6b52a8, 0 commits ahead of origin/main (contained in main); its slot pricing is live (`model.slot_value`). Delete the worktree.
+    - [ ] `worktree-wf_a9e7f210-42d-2`, this week's measured chance for a player hurt in the game just played: built; its review was running.
+      - State 4 Dec: branch head 5a42db3, 0 ahead of origin/main (contained); live as `matrix.hurt_this_week`. Delete the worktree.
+    - [ ] `worktree-wf_5e4edaf1-c68-1`, challengers on our own model: built; its review was running.
+      - State 4 Dec: branch head 3899f80, 3 commits ahead of origin/main ("Challengers evidence stores comparisons only..."): check whether these were integrated by files (plan row 7 says reviewed and fixed), then delete or merge.
+    - [ ] `worktree-wf_5e4edaf1-c68-2`, CI (numpy job, daylight-time crons, live tests off the deploy path, `ci_gate`): built; its review was running. Do not merge unreviewed: it changes the workflow that builds and deploys the board.
+      - State 4 Dec: branch head 31dfc13, 0 ahead of origin/main (contained; plan row 13). Delete the worktree.
+    - [ ] `worktree-wf_5e4edaf1-c68-3`, monotone median offsets: build interrupted (last commit is a work-in-progress checkpoint).
+      - State 4 Dec: interrupted; branch head d68ea27, 2 ahead of origin/main (`reports/research_offsets.md`): "interp" is live (`own_model.CALIB_MODE`), so check the 2 commits were taken by files, then delete.
+    - [ ] `worktree-wf_5e4edaf1-c68-4`, test gaps: build interrupted (work-in-progress checkpoint).
+      - State 4 Dec: interrupted; branch head 9847dae, 4 ahead of origin/main (waiver tests): check against the 53 tests of plan row 14, then delete or merge.
+    - [ ] Other branches not contained in `origin/main` (head, commits ahead, last subject): `combo-autosub-hurt` b75c107, 15 ahead (rows 2–3 combined tree; integrated by files per the integration note); `hurtlater-round` 1b290de, 3 ahead (hurt later weeks report, not adopted); `hygiene-round` 691f0fd, 3 ahead (page slot tables become one, 4 Dec); `miss-round` d2d0545, 3 ahead (running-miss report); `ranges-round` 2c5aa43, 2 ahead (ranges report and CLAUDE.md wording); `smallwins-round` 3149bea, 4 ahead (small-wins report); `worktree-wf_97ff02b1-056-1` badcd05, 1 ahead (WIP checkpoint, paused 1 Dec); `worktree-agent-a7bb4eaf749a53d1c` 8910eb1, 2 ahead (own projection, 25 Nov); `worktree-agent-a9ea887ddf64e8d1f` db5d3ab, 1 ahead (config-driven experiments, 27 Nov); `own-model-2` 634c651, 2 ahead (26 Nov, no worktree); `own-model-local` f570782, 5 ahead (25 Nov, no worktree).
+
 ## 2. Token savings (agreed 27 Nov 2026)
 All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where the tokens go" (rules now in `CLAUDE.md`, Save tokens) are in `reports/backlog_archive.md` §2. Log new full checks in the report of each change.
 
@@ -317,3 +332,11 @@ Owner: "caleb douglas dropped in waivers today. Get him and maybe keep for a 10t
 - **Not taken into account:** a likely QB upgrade next season. The prospect model's QB context was tested and added nothing (`reports/research_prospects_2026_12.md`), and the off-season inputs sit at their mean until `keepers.set_prospect_offseason` runs.
 - **Test:** an expected QB change (a starter on an expiring deal, a top-5 pick's team) as a dated off-season input for WR, rolling origin 2022–25 on keeper error. **Display meanwhile:** the row could say "off-season inputs not in yet" beside a keeper value in season.
 - **Left by this job:** a free agent worth keeping who doesn't beat his drop this season isn't listed at all (targets need a rest-of-season gain); a traded-away round counts 0 in the bid rather than the cost of getting the pick back (`keepers.reacquire`); the page's keeper mark isn't on K/DEF rows by rule; a rostered player with no weeks at all (but no error) is on the chart at 0 without a note.
+
+## 5. Check if done
+Items moved back from the archive (4 Dec 2026) that could not be shown done by a code or report citation. Check each, then tick it with its citation and archive it, or work it.
+
+From §0 (owner, 1 Dec):
+  - **FIRST ON RESUME: the Strange fix must not be a one-case fix (owner, 1 Dec: "Ensure the Strange fix is not tunnel view fixed. We spoke about this, the examples I give should be used to fix underlying issues and not zone in on a singular player necessarily").** What is merged is general code but narrow in effect: the "hurt in the game just played" curve is served for concussions only (`returns.HURT_SERVED`), a split chosen after looking at the results, and this week still counts every such player as Out. The underlying issues, for every player and every injury:
+    - [ ] Acceptance: no constant, list or test that is true only for concussions or only for a tight end; the before/after table covers every rostered player in the state on all 12 boards, not one name.
+  - Why unsure: later weeks still split by body part (`returns.HURT_SERVED = ("concussion",)`, scripts/returns.py), which this acceptance test forbids unless the split is the measured rule (CLAUDE.md Value, "Hurt in the game just played"). Decide and record.
