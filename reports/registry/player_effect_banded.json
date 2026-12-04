@@ -1,0 +1,25 @@
+{
+ "id": "player_effect_banded",
+ "registered": "2026-12-04",
+ "registered_before_any_run": true,
+ "owner_note": "Owner, 4 Dec 2026: \"Not immediate adoption. Just testing for now.\" own_model.PLAYER_EFFECT stays WR off whatever the result.",
+ "harness": "scripts/research_player_effect.py banded (the pe30 walk, effect() and apply(); no forked walk)",
+ "position": "WR",
+ "primary": {
+  "name": "pe30_lt8",
+  "rule": "The pe30 effect (shrunk past residuals vs the champion's walk-forward shown number, K 30 games, previous season weight 0.7, position mean residual subtracted; reports/research_player_effect.md) is applied only to WR rows whose champion projection (the shown number, before the effect) is under 8.0: shown = max(champion + effect, 0). Rows with champion projection 8.0 or more are unchanged.",
+  "cut": 8.0,
+  "cut_provenance": "The cut 8.0 was informed by the independent review's POST-HOC split of pe30 by the champion's projection (0-5 +1.35% z 7.7; 9-12 -0.74% z -3.1; 12-15 -0.29%; 15+ -0.08%; wreffect_review.md). It is therefore not a blind choice; it is fixed here before any banded run and is not tuned afterwards."
+ },
+ "bars": {
+  "a_pooled": "Pooled WR gain vs the champion, rolling origin 2021-26, identical graded rows, paired SEs clustered by team-game, seasons pooled with equal weights: z > 2, a win or tie in at least 4 of 6 seasons, and 2026 not worse (small-win path).",
+  "b_identity": "WR rows with champion projection >= 8.0 are identical to the champion by construction: max abs difference must be exactly 0.",
+  "c_start_sit": "The start/sit band 8-15 is not worse (unchanged by construction, so its difference must be 0). The 5-8 band is reported separately and must not be worse at z >= -1."
+ },
+ "control": "The no-change control (champion vs a copy) must score exactly 0.",
+ "report": "Pooled and per season; bands 0-5, 5-8, 8+ (and 8-15); the harness's event subsets (QB change, teammate out, returner, new team).",
+ "diagnostics": [
+  {"name": "pe30_lt6", "rule": "The same with the cut at 6.0.", "status": "reported only, never adoptable"}
+ ],
+ "nothing_else": "No other cut, K or position is run or selectable under this registration."
+}
