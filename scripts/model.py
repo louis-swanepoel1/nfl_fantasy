@@ -1859,9 +1859,9 @@ def _fill(players: list[dict], slots: list[str], current: set[str],
     return list(zip(slots, ids))
 
 
-def _skill_total(lineup, by_id) -> float:
-    return sum(by_id[pid]["exp_pts"] or 0 for _, pid in lineup
-               if pid and by_id[pid]["pos"] in SKILL)
+def _lineup_total(lineup, by_id) -> float:
+    """A lineup's projected points over every slot, whatever the position (rule 5's swap cost)."""
+    return sum(by_id[pid]["exp_pts"] or 0 for _, pid in lineup if pid)
 
 
 SWAP_MAX_COST = 1.0   # rule 5: a late-swap rearrangement is adopted only at this many projected points or less
@@ -1880,35 +1880,40 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     (review, 2 Dec 2026); plan["no_fit"] then says no bench player fits his slot.
     worth: {starter id: his slot's worth with an auto-sub behind him} (slot_value). A bench close
     call is measured against the weakest slot, not the bare number of a starter who is covered.
+    Any position (audit 4 Dec 2026, P3): a backup is anyone who could cover q's slot (could_sub, the
+    auto-sub path's rule, with his game no earlier than q's), the close call is against the weakest
+    starter in a slot q could take (lineup.can_start, the page's rule), and a swap's cost is the
+    whole lineup's points (_lineup_total).
     None when q needs no plan."""
     if q["id"] in exclude:
         return None  # locked on the bench, or held as an adopted swap's backup
     started = [pid for _, pid in lineup if pid]
     worth = worth or {}
-    weakest = min((worth.get(x, by_id[x]["exp_pts"] or 0) for x in started if by_id[x]["pos"] in SKILL), default=0)
+    could_take = [x for sl, x in lineup if x and LU.can_start(q["pos"], sl)]   # starters he could replace
+    weakest = min((worth.get(x, by_id[x]["exp_pts"] or 0) for x in could_take), default=0)
     is_starter = q["id"] in started
     # A late swap plans for the case where he IS active, so compare his
     # value if he plays, not the value discounted for the injury.
     q_val = q.get("healthy_pts") or q["exp_pts"] or 0
-    close_call = q["pos"] in SKILL and q_val >= 0.85 * weakest
+    close_call = bool(could_take) and q_val >= 0.85 * weakest
     if not is_starter and not close_call:
         return None
-    base = _skill_total(lineup, by_id)
+    base = _lineup_total(lineup, by_id)
     taken = set(fixed.values()) | set(exclude) | set(reserved)
     options = []
     for n, b in enumerate(players):
-        if b["id"] == q["id"] or b["id"] in taken or not _available(b) or b["pos"] not in SKILL or not b["_ko"]:
+        if b["id"] in taken:
             continue
-        if b["_ko"] < q["_ko"]:
-            continue  # locked before we learn whether q is active
         if _in_doubt(b):
             continue  # can't be counted on himself (and has his own plan): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
                 continue  # a locked starter or an earlier adopted swap holds this slot
-            if LU.can_start(q["pos"], sl) and LU.can_start(b["pos"], sl):
+            # Fits the slot, expected to play, game no earlier than q's (else it locks before we
+            # learn whether q is active): the auto-sub path's rule, for any position.
+            if LU.can_start(q["pos"], sl) and could_sub(q, b, sl, not_first=True):
                 lu = _fill(players, slots, current, fixed={**fixed, i: q["id"]}, exclude=set(exclude) | {b["id"]})
-                cost = base - _skill_total(lu, by_id)
+                cost = base - _lineup_total(lu, by_id)
                 options.append((round(cost, 1), -(b["exp_pts"] or 0), n, i, b, sl, lu))  # ties: roster order
     plan = {"is_starter": is_starter, "q_val": q_val, "weakest": weakest, "option": None, "apply": False,
             "was_started": set(started), "starter_hold": None, "no_fit": False}
@@ -2025,7 +2030,7 @@ def _late_swaps(players, slots, lineup, starters, first_lock,
         else:
             # Later players who are already held as another plan's backup.
             held = [p for p in players if p["id"] != q["id"] and p["id"] in holder and p["_ko"]
-                    and p["_ko"] >= q["_ko"] and p["pos"] in SKILL]
+                    and p["_ko"] >= q["_ko"] and LU.share_slot(p["pos"], q["pos"], slots)]
             hold = plan.get("starter_hold")
             qs = nm(q["name"])
             lead, why = ("no bench player can cover him" if plan.get("no_fit") else "no later bench cover"), None
@@ -2679,7 +2684,7 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
 
 def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
     """Whether x, from the bench, could be the auto-sub of q sitting in `slot` (the planner's own
-    rule, _sub_pool and _auto_subs.fits): expected to play, game still to come, projected above 0,
+    rule, _sub_pool and _auto_subs.fits; the manual late swap's backups too, with not_first): expected to play, game still to come, projected above 0,
     fits the slot, and (where the league says so) kicks off no earlier than q."""
     return bool(x["id"] != q["id"] and _available(x) and x.get("_ko") and not x.get("locked")
                 and (x.get("exp_pts") or 0) > 0 and slot and LU.can_start(x["pos"], slot)
