@@ -43,6 +43,40 @@ class Season(unittest.TestCase):
         # Six tied weeks (all 100: half a win each, nobody beats the median), then 12 wins a week.
         self.assertAlmostEqual(sum(x["wins"] for x in t), 6 * 6 + 8 * 12, places=6)
 
+    def test_swing_has_my_median_chance_only_with_a_median_game(self):
+        """Stakes (audit P4) read each week's chance of beating the median from the swing."""
+        results, schedule, dists = season(6)
+        r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=2000, seed=7, my=1)
+        self.assertTrue(r["swing"])
+        for s in r["swing"]:
+            self.assertAlmostEqual(s["median_prob"], 0.5, delta=0.05)   # 6 of 12 beat the median of equals
+            self.assertEqual(set(s["gap_h"]), {"playoff", "title", "last"})
+            self.assertEqual(set(s["gap_m"]), {"playoff", "title", "last"})
+        off = LS.simulate(TEAMS, schedule, results, dists, dict(SETTINGS, league_average_match=0), n=2000, seed=7, my=1)
+        self.assertFalse(any("median_prob" in s or "gap_m" in s for s in off["swing"]))
+
+    def test_win_point_gaps_are_the_exact_counterfactual(self):
+        """Stakes (audit P4): flipping only my result that week, standings re-ranked. Equal teams: a
+        head-to-head win point and a median win point are worth the same. Season-long strength
+        (tau) doesn't leak in the way conditioning on the result did."""
+        results, schedule, dists = season(6)
+        r = {tau: LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=11, my=1, tau=tau)
+             for tau in (0.0, 48.0)}
+        for tau, x in r.items():
+            for sw in x["swing"]:
+                for key in ("playoff", "title", "last"):
+                    self.assertAlmostEqual(sw["gap_h"][key], sw["gap_m"][key], delta=0.05, msg=(tau, sw["week"], key))
+                self.assertGreater(sw["gap_h"]["playoff"], 0)
+                self.assertLess(sw["gap_h"]["last"], 0.01)
+        w7 = {tau: x["swing"][0] for tau, x in r.items()}
+        naive = {tau: s["playoff_if_win"] - s["playoff_if_lose"] for tau, s in w7.items()}
+        self.assertGreater(naive[48.0], naive[0.0] + 0.1)                       # conditioning leaks strength
+        self.assertLessEqual(w7[48.0]["gap_m"]["playoff"], w7[0.0]["gap_m"]["playoff"] + 0.03)
+        self.assertLess(w7[48.0]["gap_m"]["playoff"], naive[48.0] - 0.1)
+        # The simulation itself is unchanged by the counterfactual draws.
+        plain = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=3000, seed=11, tau=48.0)
+        self.assertEqual(plain["teams"], r[48.0]["teams"])
+
     def test_equal_teams_are_symmetric(self):
         results, schedule, dists = season(0)
         r = LS.simulate(TEAMS, schedule, results, dists, SETTINGS, n=6000, seed=3)

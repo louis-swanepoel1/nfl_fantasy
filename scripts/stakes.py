@@ -9,6 +9,10 @@ of not finishing last, weighted, week by week.
   slope at that week's projected margin (normal approximation: slope = φ(z)/σ with
   z = Φ⁻¹(win chance) and σ from this week's simulated score spread); then × the gaps in
   playoff, title and last-place odds between winning and losing that week (league_sim swing).
+  Where the league plays a median game (league_average_match), a point also moves the chance
+  of beating the median (slope at that week's median chance, on my own score's spread), a second
+  win point (median_slope, shared with week_help). Each win point is priced by what it alone does
+  to my odds (league_sim swing gap_h / gap_m: the exact counterfactual), so neither counts twice.
 - Playoff week: either bracket (league_sim playoff_swing). In the championship bracket a
   win moves my title odds; in the toilet bowl the loser advances and the loser of its final
   is last, so a point there lowers my last-place odds. Each is weighted by how often I play
@@ -67,6 +71,26 @@ def slope(win_prob: float, sd: float) -> float:
     return _phi(_inv_norm(win_prob)) / sd
 
 
+MEDIAN_SD_FACTOR = math.sqrt(1 + math.pi / 22)
+
+
+def median_slope(board: dict, beat_prob: float | None) -> float:
+    """Change per projected point in my chance of beating the league median, at that chance
+    (normal approximation on my own score's spread). 0 when the league plays no median game
+    (`league_odds.median_game` False, from Sleeper's `league_average_match`) or the chance is unknown.
+    One rule for week_help and week_values."""
+    if beat_prob is None or (board.get("league_odds") or {}).get("median_game") is False:
+        return 0.0
+    m = board.get("matchup") or {}
+    try:
+        sd = (m["my_p90"] - m["my_p10"]) / (2 * Z90)
+    except (KeyError, TypeError):
+        sd = 0.0
+    # The other 11 teams' median moves too: the sample median's variance is about π/(2·11) of a
+    # team's, so the margin over it has SD × √(1 + π/22).
+    return slope(beat_prob, (sd if sd > 1 else 25.0) * MEDIAN_SD_FACTOR)
+
+
 GOALS = {"playoffs": 1.0, "title": 1.0, "avoid_last": 0.5}   # config.json "goals" overrides
 
 
@@ -77,7 +101,8 @@ def goals(board: dict) -> dict:
 
 
 def week_values(board: dict) -> dict:
-    """{week: per projected point: "win" (Δ win chance), "title", "playoff", "last" (Δ chance of
+    """{week: per projected point: "win" (Δ win chance), "median" (Δ chance of beating the league
+    median, 0 without a median game), "title", "playoff", "last" (Δ chance of
     NOT finishing last) and "utility" (the owner's goals: playoffs, title, avoid last, weighted)}."""
     lo = board.get("league_odds") or {}
     m = board.get("matchup") or {}
@@ -87,18 +112,29 @@ def week_values(board: dict) -> dict:
     title = me.get("title_prob") or 0.0
     out = {}
     for s in lo.get("swing") or []:
-        wp = s.get("win_prob")
-        if s.get("week") == board.get("week") and m.get("win_prob") is not None:
-            wp = m["win_prob"]
+        wp, pm = s.get("win_prob"), s.get("median_prob")
+        if s.get("week") == board.get("week"):
+            wp = m["win_prob"] if m.get("win_prob") is not None else wp
+            pm = m["beat_median_prob"] if m.get("beat_median_prob") is not None else pm
         if wp is None or s.get("playoff_if_win") is None:
             continue
         k = slope(wp, sd)
         # A decided week has no "if you lose" (or "if you win") case: no swing then.
         gap = lambda a, b: 0.0 if s.get(a) is None or s.get(b) is None else s[a] - s[b]  # noqa: E731
-        v = {"win": k,
-             "title": k * gap("title_if_win", "title_if_lose"),
-             "playoff": k * gap("playoff_if_win", "playoff_if_lose"),
-             "last": k * gap("last_if_lose", "last_if_win")}
+        gh, gm = s.get("gap_h"), s.get("gap_m")
+        km = median_slope(board, pm) if gm else 0.0
+        if gh:
+            # A point buys k of a head-to-head win point and, with a median game, km of a median
+            # win point. Each is priced by what that one win point does to my odds (league_sim's
+            # exact counterfactual: only my result that week flips, the standings re-ranked), so
+            # neither is counted twice and season-long strength doesn't leak in.
+            d = lambda key: k * (gh.get(key) or 0.0) + km * ((gm or {}).get(key) or 0.0)  # noqa: E731
+            v = {"win": k, "median": km, "title": d("title"), "playoff": d("playoff"), "last": -d("last")}
+        else:                            # an older board: the gap between the if-win and if-lose odds
+            v = {"win": k, "median": 0.0,
+                 "title": k * gap("title_if_win", "title_if_lose"),
+                 "playoff": k * gap("playoff_if_win", "playoff_if_lose"),
+                 "last": k * gap("last_if_lose", "last_if_win")}
         v["utility"] = g["playoffs"] * v["playoff"] + g["title"] * v["title"] + g["avoid_last"] * v["last"]
         out[s["week"]] = v
     # Playoff weeks: either bracket. In the championship bracket a win moves my title odds; in
@@ -264,13 +300,7 @@ def week_help(board: dict, pts: float) -> float:
     help_ = 0.0
     if m.get("win_prob") is not None:
         help_ += pts * slope(m["win_prob"], margin_sd(m))
-    med = (board.get("league_odds") or {}).get("median_game")
-    if m.get("beat_median_prob") is not None and med is not False:
-        try:
-            sd = (m["my_p90"] - m["my_p10"]) / (2 * Z90)
-        except (KeyError, TypeError):
-            sd = 0.0
-        help_ += pts * slope(m["beat_median_prob"], sd if sd > 1 else 25.0)
+    help_ += pts * median_slope(board, m.get("beat_median_prob"))
     return help_
 
 

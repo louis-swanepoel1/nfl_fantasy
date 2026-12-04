@@ -1093,6 +1093,57 @@ class Spikes(unittest.TestCase):
         self.assertAlmostEqual(next(m for m in rec if m["name"] == "Brock Bowers")["share"], 8 / 30, places=2)
         self.assertEqual(spikes.mates_out(D, sps, "LV", "RB", 12, "me", lambda t: t, cache), [])   # questionable isn't out
 
+    def test_traded_wr1_is_a_key_teammate_out(self):
+        """Audit P5, rule 3: a teammate traded or released this season is gone for good and counts as
+        out, by the shared rule (model.out_now_from_statuses, read as d.out_now), so his group's free
+        agents surface in key_mate_out."""
+        import types
+
+        import model as M
+        import spikes
+
+        class D:
+            team = {("LV", w): {"tgt": 30.0, "car": 25.0} for w in range(1, 12)}
+            by_team_week = {("LV", w): [{"player_id": "g1", "targets": 8, "carries": 0},
+                                        {"player_id": "g2", "targets": 2, "carries": 0},
+                                        {"player_id": "g4", "targets": 7, "carries": 0},
+                                        {"player_id": "g3", "targets": 1, "carries": 15}] for w in range(1, 12)}
+            id_map = {}
+
+            @staticmethod
+            def gsis_for(sp):
+                return sp.get("gsis")
+        sps = {"p1": {"full_name": "Traded Wideout", "team": "BUF", "position": "WR", "injury_status": None, "gsis": "g1"},
+               "p4": {"full_name": "Released Wideout", "team": None, "position": "WR", "injury_status": None, "gsis": "g4"},
+               "p2": {"full_name": "Depth Guy", "team": "LV", "position": "WR", "injury_status": None, "gsis": "g2"},
+               "p3": {"full_name": "Lead Back", "team": "LV", "position": "RB", "injury_status": None, "gsis": "g3"},
+               "p5": {"full_name": "Never Here", "team": "KC", "position": "WR", "injury_status": None, "gsis": "g5"}}
+        for k, v in sps.items():
+            v["gsis_id"] = v["gsis"]
+        inp = types.SimpleNamespace(injury_source="sleeper", sleeper_players=sps, id_map={}, week=12, injuries=[])
+        D.out_now = M.out_now_from_statuses(inp, D)
+        self.assertEqual({"g1", "g4"} & D.out_now, {"g1", "g4"})
+        rec = {m["name"]: m for m in spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True)}
+        self.assertEqual(set(rec), {"Traded Wideout", "Released Wideout"})
+        self.assertEqual(rec["Traded Wideout"]["status"], "now with BUF (gone for good)")
+        self.assertEqual(rec["Released Wideout"]["status"], "no longer with the team (gone for good)")
+        self.assertAlmostEqual(rec["Traded Wideout"]["share"], 8 / 30, places=2)
+        # Without the rule-3 set (no statuses), a player off the team isn't counted out.
+        # A replay (not Sleeper's live statuses) reads today's teams for a past week: no gone path.
+        self.assertEqual(spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}), [])
+        D.out_now = None
+        self.assertEqual(spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True), [])
+        D.out_now = M.out_now_from_statuses(inp, D)
+        # His group's free agents surface as key-teammate-out beneficiaries.
+        mates = spikes.mates_out(D, sps, "LV", "WR", 12, "p2", lambda t: t, {}, live=True)
+        prof = {"pos": "WR", "team": "LV", "role": {"games": []}}
+        c = spikes.candidate("p2", "Depth Guy", prof, {"value": 4.0}, {"exp_pts": 6.0}, None, mates, None, True, None)
+        rows = spikes.rank([c])
+        row = next(r for r in rows if r["player_id"] == "p2")
+        self.assertIsNotNone(row["key_mate_out"])
+        self.assertIn(row["key_mate_out"]["name"], {"Traded Wideout", "Released Wideout"})
+        self.assertIn("gone for good", row["key_mate_out"]["status"])
+
     def test_on_the_board(self):
         w = build_board(fixtures.inputs())["waivers"]
         self.assertIn("spikes", w)

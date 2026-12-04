@@ -693,3 +693,6 @@ Old lines kept word for word when a rule was reworded, newest last.
 
 ### 4 Dec 2026 (Keepers view under More; owner)
 - **League (More):** playoff, title and last-place odds; **Your path to the playoffs** (owner, 30 Nov: win points that get me in, `league_sim.win_path`, `path_text`; per-week odds folded under "Each week on its own"); keepers, verdict first. A week under way is drawn from what's scored (`league_sim.live_dist`).
+
+### 4 Dec 2026 (stakes count the median game; coverage audit P4)
+   - **Each move is a decision** (`scripts/stakes.py`): claim now, wait for the run after the drop's game, or skip, scored as playoffs × Δ playoff odds + title × Δ title odds + avoid_last × Δ not-last odds, through the matchup's win slope and `league_sim` swings; waiting counts rivals' claims per run at his position.
