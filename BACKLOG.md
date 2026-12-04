@@ -310,6 +310,18 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 ### Page trims, lineup row and the big-pass-game note (owner, 4 Dec 2026)
 - **Added (owner, 4 Dec):** "Also remove re-agrevation note from player lineup". The re-aggravation flag (rule 4, back and soft-tissue injuries) goes; a repeat injury's effect is tested in Fable's F2 instead.
 - **Added (owner, 4 Dec):** "no rule may apply only to concussions. Change this. Every injury is different and should be handled as such". Today the "hurt in the game just played" curve is served for concussions only (`returns.HURT_SERVED`); other injuries keep the Out curve because the pooled family lost on points (−10.4%, z −5.0). The old acceptance line that forbade a concussion-only rule is replaced (§5): each injury type gets its own measured curve and test. F2 fits and tests type by type, falling back to the injury group, then to all injuries, where cases are few.
+- **Added (owner, 4 Dec, night):** "You can leave the hold list, but if not many keepers are viable, there can also be a gamble on list. This is where my gamble a 10th on douglas comes from. Little hit in late rounds, but his profile (height etc.) could be very useful in that offense. Maybe listing keepers like waivers is a good idea. Make a tab for it in more and keep keepers off the other tabs (a small mention in waivers is allowed)".
+  - No hold list.
+  - **Today:**
+    - Keepers sit in League (More) as a verdict, and keeper chips and lines also appear on Waivers, Trades and player cards.
+    - A team's possible keepers are the 25% cut; there is no list of gambles.
+    - The prospect model has no physical profile (height, weight, speed), and it was never tested (grep `keepers_fit.py` and `reports/keepers_prospect.md`).
+  - [ ] **Keepers tab (More), listed like Waivers.**
+    - Verdict first (keep X and Y, or keep nobody).
+    - Then a ranked list of my keeper candidates, one line each: round, chance to be worth the pick, option. Tap for the detail.
+    - Then **Gamble on**: when fewer than two of my players are possible keepers, the best late-round options (cost round 7 or later) on my roster and on waivers (an undrafted pickup costs a 7th), ranked by option over the pick. Their low hit rate is stated plainly ("about 1 in 10 at a 10th").
+    - Keepers are removed from League, Trades and player cards. Waivers keeps one small mention per row ("Keeps rd 10, 4%"). Get a pick stays under Trades, because it is a trade tool; it links to the tab.
+  - [ ] **Research: physical profile in the prospect model** (height, weight, BMI, 40 time, speed score; nflverse combine data, free; RB/WR/TE). Rolling origin on keeper error, pre-registered, through the same adoption paths as the WR dynasty rank. Test it by role too: big-bodied WRs in red-zone-heavy offences (owner: "his profile … could be very useful in that offense").
 - **Keeper option, done 4 Dec (built and reviewed):**
   - `keepers.option_value`, `p_worth` and `keeper_loss`; `trades.keeper_value` reads the option.
   - [ ] **Wire it into `waivers.py`** after the drop-ranking job: `keeper_loss` from `keepers.keeper_loss`, drop exclusion via `keepers.is_possible_keeper`, `mark_keepers` copies `p_worth`/`option`/`possible`. Page: "X% to be worth a 10th" instead of the raw value.
