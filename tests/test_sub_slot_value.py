@@ -1224,11 +1224,13 @@ class BenchCloseCallOnSlotWorth(unittest.TestCase):
             self.assertEqual(bool(e["later_starter"]), held)
 
     def test_te_slot_and_a_thin_bench(self):
-        """Unlike the owner's roster: the covered starter sits in the TE slot, two on the bench."""
+        """Unlike the owner's roster: the covered starter sits in the TE slot, two on the bench.
+        Xback is a TE so that he could take Tight's slot: a close call is against the weakest starter
+        he could replace (audit 4 Dec 2026, P3; a back can't replace a TE)."""
         slots = ["QB", "RB", "WR", "TE", "FLEX"]
         players = [pl("qb", "QB", 20), pl("rb", "RB", 12), pl("wr", "WR", 11),
                    pl("Tight", "TE", 12.0, 0.5, LATE, "Questionable"), pl("flex", "WR", 9.0),
-                   pl("Cover", "TE", 5.0), pl("Xback", "RB", 7.0, 0.6, LATE, "Questionable")]
+                   pl("Cover", "TE", 5.0), pl("Xback", "TE", 7.0, 0.6, LATE, "Questionable")]
         starters = ["qb", "rb", "wr", "Tight", "flex"]
         entries, lineup = model._plan_week(players, slots, starters, THU, ON)
         self.assertEqual(model.auto_sub_of(entries), {"Tight": "Cover"})      # slot 8.5
