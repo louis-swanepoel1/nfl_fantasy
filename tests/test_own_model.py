@@ -54,15 +54,16 @@ def synth(seasons=(2024, 2025), weeks=range(2, 12), seed=5):
                      "qb_own": vol, "qb_start": 0.0 if i % 30 == 3 else 1.0, "p_play": 1.0,
                      "played": played, "actual": act,
                      "sleeper": (act if act is not None else 0.0) + rnd.gauss(0, 0.3)}
-                if pos in OM.SKILL:      # expert ranks (own_model.NEEDS), from their own stream
+                if pos in OM.SKILL:      # retired expert ranks, informative on purpose: never read (RANK_FIELDS)
                     rk = max(1, int(70 - 3.5 * vol + ernd.gauss(0, 8)))
                     lr = math.log(min(rk, 90))
                     for kind in ("wk", "ros"):
                         r.update({f"ecr_{kind}_l": lr, f"ecr_{kind}_l2": lr * lr,
                                   f"ecr_{kind}_inv": math.exp(-lr), f"ecr_{kind}_na": 0.0})
                     r.update({"ecr_pre_l": lr, "ecr_pre_na": 0.0, "ecr_pre_fade": lr / (1 + w / 4)})
+                    if pos == "RB":
+                        r["om_rb_esh"] = math.exp(-lr)
                 rows.append(r)
-    OM.add_backfield(rows)   # the experts' share of each team's backs (from the same ranks)
     return rows
 
 
@@ -935,40 +936,23 @@ class Backfield(unittest.TestCase):
         self.assertEqual(OM.trend_fields({"b_snap_jump": 0.4}, {**r, "om_back": 1.0}, "RB")["om_b_snap_jump"], 0.0)
         self.assertEqual(OM.trend_fields({}, r, "RB")["om_b_snap_jump"], 0.0)
 
-    def test_backfield_share(self):
-        def rk(n):   # a weekly rank n (None: unranked)
-            lr = math.log(n or 60)
-            return {"ecr_wk_l": lr, "ecr_wk_inv": math.exp(-lr), "ecr_wk_na": 0.0 if n else 1.0}
-        rows = [{"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(1)},
-                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(4)},
-                {"season": 2026, "week": 12, "pos": "RB", "team": "T0", **rk(None)},
-                {"season": 2026, "week": 12, "pos": "RB", "team": "T1", **rk(30)},
-                {"season": 2026, "week": 12, "pos": "RB", "team": "T2", "ecr_wk_l": None},   # no scrape
-                {"season": 2026, "week": 12, "pos": "WR", "team": "T0", **rk(2)}]
-        OM.add_backfield(rows)
-        self.assertAlmostEqual(rows[0]["om_rb_esh"], 0.8)          # 1 / (1 + 1/4)
-        self.assertAlmostEqual(rows[1]["om_rb_esh"], 0.2)
-        self.assertEqual(rows[2]["om_rb_esh"], 0.0)                 # unranked counts 0
-        self.assertAlmostEqual(rows[3]["om_rb_esh"], 1.0)           # the only ranked back on his team
-        self.assertIsNone(rows[4]["om_rb_esh"])                     # missing, as the ranks: NEEDS
-        self.assertNotIn("om_rb_esh", rows[5])
-
     def test_inputs_and_refill(self):
-        self.assertIn("om_rb_esh", OM.FEATURES["RB"])
+        """The snap jump stays; the experts' share of the backfield left with the ranks (5 Dec 2026)."""
         self.assertIn("om_b_snap_jump", OM.FEATURES["RB"])
-        self.assertIn("om_rb_esh", OM.NEEDS)
-        self.assertNotIn("om_rb_esh", OM.FEATURES["WR"])
-        self.assertIn("om_rb_esh", OM.NEW_FIELDS)
+        self.assertNotIn("om_rb_esh", OM.FEATURES["RB"])
+        self.assertNotIn("om_rb_esh", OM.NEW_FIELDS)
         rows = [r for r in synth(seasons=(2025,), weeks=(3,)) if r["pos"] in OM.SKILL]
         for r in rows:
-            r.pop("om_rb_esh", None)
+            for k in OM.RANK_FIELDS:
+                r.pop(k, None)
             r.update({k: 0.0 for k in OM._FORM + OM._COND + OM._QBCH + OM._QBV + OM._TREND + ["om_shr"]})
-        OM.ensure_fields(rows, OM.History({}, []))                  # packed before the share: refilled cheaply
-        self.assertTrue(all("om_rb_esh" in r for r in rows if r["pos"] == "RB"))
+        OM.ensure_fields(rows, OM.History({}, []))                  # nothing to refill: no rank field comes back
+        self.assertFalse(any("om_rb_esh" in r or "ecr_wk_l" in r for r in rows))
 
 
 class ExpertRanks(unittest.TestCase):
-    """FantasyPros ranks (scripts/ecr_hist.py): dated, point-in-time, and optional (NEEDS)."""
+    """FantasyPros ranks (scripts/ecr_hist.py, research only since 5 Dec 2026): dated, point-in-time.
+    No model reads them: NoExpertRanks below."""
 
     def packed(self):
         import ecr_hist as EH
@@ -1020,60 +1004,109 @@ class ExpertRanks(unittest.TestCase):
             rows = list(EH.version_rows(b, c))
         self.assertEqual(rows[0]["scrape_date"], "2026-11-22")      # published two days after the scrape
 
-    def test_sleeper_keyed_scrapes_and_add_ecr(self):
+    def test_sleeper_keyed_scrapes(self):
         import ecr_hist as EH
         p, ids = self.packed()
         e = EH.ECR(p, ids)
         e.add("wk", "2026-12-04", "WR", {"sa": 5.0, "sb": 9.0, "sd": 1.0})
         self.assertAlmostEqual(e.features("sa", "WR", 2026, "2026-12-06")["ecr_wk_l"], math.log(2))
-        hist = OM.History({}, [{"season": "2026", "week": "14", "game_type": "REG", "home_team": "T0",
-                                "away_team": "T1", "gameday": "2026-12-06"}])
-        rows = [{"season": 2026, "week": 14, "pos": "WR", "team": "T0", "sleeper_id": "sa"},
-                {"season": 2026, "week": 14, "pos": "WR", "team": "T9", "sleeper_id": "sa"},   # no game date
-                {"season": 2026, "week": 14, "pos": "K", "team": "T0", "sleeper_id": "k"}]
-        self.assertEqual(OM.add_ecr(rows, hist, e), 1)
-        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2))
-        self.assertIsNone(rows[1]["ecr_wk_l"])
-        self.assertNotIn("ecr_wk_l", rows[2])
 
-    def test_rows_without_ranks_use_the_model_without_them(self):
+
+class NoExpertRanks(unittest.TestCase):
+    """Owner, 5 Dec 2026: "We need to remove expert rankings from our model." No FantasyPros rank (weekly,
+    rest of season, preseason, dynasty) nor anything built from one reaches a model's inputs, a
+    projection, a keeper value or the page. Breaking any of it must fail here."""
+
+    def poisoned(self, rows, seed=5):
+        rnd = random.Random(seed)
+        out = copy.deepcopy(rows)
+        for r in out:
+            for k in OM.RANK_FIELDS:
+                r[k] = rnd.choice([None, rnd.uniform(-1e6, 1e6)])
+            r.update({"dyn_l": rnd.uniform(-1e6, 1e6), "dyn_na": 1e9, "experts": {"weekly": "WR1"}})
+        return out
+
+    def test_no_model_input_is_a_rank(self):
+        for pos, names in OM.FEATURES.items():
+            self.assertFalse(OM.RANK_FIELDS & set(names), pos)
+            self.assertFalse([n for n in names if n.startswith(("ecr_", "dyn_")) or "esh" in n], pos)
+        self.assertEqual(OM.NEEDS, frozenset())
+        self.assertFalse(OM.RANK_FIELDS & set(OM.NEW_FIELDS))
+        self.assertFalse(hasattr(OM, "add_ecr") or hasattr(OM, "ecr_source"))
+
+    def test_absurd_ranks_change_no_projection(self):
         rows = synth(seasons=(2024, 2025))
         tr = [r for r in rows if r["season"] < 2025 or r["week"] < 8]
-        om = OM.OwnModels(tr, 2025)
+        test = [r for r in rows if r["season"] == 2025 and r["week"] == 8]
+        a, b = OM.OwnModels(tr, 2025), OM.OwnModels(self.poisoned(tr), 2025)
+        bad = self.poisoned(test)
+        for pos in OM.POSITIONS:
+            self.assertEqual(a.model(pos).get("beta"), b.model(pos).get("beta"), pos)
+        for r, q in zip(test, bad):
+            va, ca = a.predict(r)
+            vb, cb = b.predict(q)
+            self.assertEqual(va, vb)
+            self.assertEqual(a.mean_value(r), b.mean_value(q))
+            self.assertFalse([c for c in cb if c["factor"] in OM.RANK_FIELDS])
+
+    def test_a_row_without_ranks_runs_on_the_same_model(self):
+        rows = synth(seasons=(2024, 2025))
+        om = OM.OwnModels([r for r in rows if r["season"] < 2025 or r["week"] < 8], 2025)
         r = next(x for x in rows if x["season"] == 2025 and x["week"] == 8 and x["pos"] == "WR")
-        bare = {k: v for k, v in r.items() if not k.startswith("ecr_")}
-        v1, c1 = om.predict(r)
-        v0, c0 = om.predict(bare)
-        self.assertTrue(any(c["factor"].startswith("ecr_") for c in c1))
-        self.assertFalse(any(c["factor"].startswith("ecr_") for c in c0))
-        self.assertEqual(v0, OM.predict(om.model("WR", without_needs=True), OM.clean_row(bare))[0])
-        # Rows lacking ranks never train the model with them.
-        noisy = copy.deepcopy(tr)
-        for x in noisy[::7]:
-            if x["pos"] == "WR":
-                for k in [k for k in x if k.startswith("ecr_")]:
-                    x[k] = None
-                x["actual"] = 99.0 if x.get("actual") is not None else None
-        kept = [x for x in noisy if not (x["pos"] == "WR" and x.get("ecr_wk_l") is None)]
-        self.assertEqual(OM.fit(noisy, "WR", 2025)["beta"], OM.fit(kept, "WR", 2025)["beta"])
+        bare = {k: v for k, v in r.items() if k not in OM.RANK_FIELDS}
+        self.assertIs(om.model_for(r), om.model_for(bare))
+        self.assertEqual(om.predict(r), om.predict(bare))
+
+    def test_keeper_prospect_reads_no_dynasty_rank(self):
+        import keepers as K
+        for pos in K.PROSPECT_POS:
+            self.assertFalse([k for k in K.prospect_feature_list(pos) if k.startswith("dyn")], pos)
+        for pos, m in (K.load_params().get("prospect") or {}).items():
+            if isinstance(m, dict) and "coef" in m:
+                self.assertFalse([k for k in list(m["coef"]) + list(m.get("fill") or {}) if k.startswith("dyn")], pos)
+        f = K.prospect_features(9.0, 12, 10.0, 40, False, 1.0, {"osh_s": 0.1, "osh_l4": 0.12})
+        poisoned = dict(f, dyn_l=-1e6, dyn_na=1e6)
+        self.assertEqual(K.prospect_project("WR", f), K.prospect_project("WR", poisoned))
+        self.assertFalse(hasattr(K, "load_dynasty") or hasattr(K, "dynasty_features"))
+
+    def test_live_signals_carry_no_display_ranks(self):
+        """The FantasyPros file is still fetched, for the ledger's record only: `experts` (the page's
+        chips, the keeper and trade rows) stays empty."""
+        import features as F
+
+        class Fake:
+            refreshed = {}
+
+            def _csv(self, label, url, max_age=0, keep=()):
+                if "playerids" in url:
+                    return [{"fantasypros_id": "f1", "sleeper_id": "s1"}]
+                return [{"page_type": "weekly-wr", "id": "f1", "pos": "WR", "ecr": "3", "scrape_date": "2026-12-04",
+                         "team": "KC"},
+                        {"page_type": "dynasty-wr", "id": "f1", "pos": "WR", "ecr": "9", "scrape_date": "2026-12-04",
+                         "team": "KC"}]
+
+            def sleeper(self, path):
+                return []
+        out = F.live_signals(Fake())
+        self.assertEqual(out["experts"], {})
+        self.assertEqual(out["ecr"], {"s1": {"pos": "WR", "wk": 3.0}})     # the ledger's record
+        self.assertEqual(out["experts_date"], "2026-12-04")
 
     @NEEDS_NUMPY
-    def test_numpy_walk_follows_needs(self):
+    def test_numpy_walk_ignores_ranks(self):
         rows = synth(seasons=(2024, 2025))
-        for r in rows[::5]:
-            if r["pos"] == "WR":
-                for k in [k for k in r if k.startswith("ecr_")]:
-                    r[k] = None
-        D = C.Data(rows)
-        cols = E.Cols(D)
-        pred = E.walk(D, cols, lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR",))
+        bad = self.poisoned(rows)
+        pa = E.walk(C.Data(rows), E.Cols(C.Data(rows)), lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR", "RB"))
+        Db = C.Data(bad)
+        pb = E.walk(Db, E.Cols(Db), lambda p: OM.FEATURES[p], seasons=[2025], positions=("WR", "RB"))
+        self.assertTrue(np.array_equal(np.isnan(pa), np.isnan(pb)))
+        self.assertTrue(np.allclose(pa[~np.isnan(pa)], pb[~np.isnan(pb)]))
         s, w = 2025, 6
-        tr = [r for r in rows if r["season"] < s or (r["season"] == s and r["week"] < w)]
-        om = OM.OwnModels(tr, s)
+        om = OM.OwnModels([r for r in rows if r["season"] < s or (r["season"] == s and r["week"] < w)], s)
         n = 0
         for i, r in enumerate(rows):
-            if r["season"] == s and r["week"] == w and r["pos"] == "WR" and not np.isnan(pred[i]):
-                self.assertAlmostEqual(pred[i], om.predict(r)[0], places=3)
+            if r["season"] == s and r["week"] == w and r["pos"] == "WR" and not np.isnan(pa[i]):
+                self.assertAlmostEqual(pa[i], om.predict(r)[0], places=3)
                 n += 1
         self.assertGreater(n, 5)
 
@@ -1432,7 +1465,7 @@ class FitMode(unittest.TestCase):
         from model import wls
         self.mode(TE="mean_shift")
         om = OM.OwnModels(self.train, 2025)
-        m = om.model("TE", without_needs=True)
+        m = om.model("TE")
         data, xs = OM._train(om.rows, "TE", m["names"])
         w = OM._shares(data, 2025)
         k = len(m["names"])
@@ -1540,24 +1573,15 @@ class FitMode(unittest.TestCase):
         self.assertEqual(len(f.warnings), 1)
         self.assertLessEqual(max(len(x) for x in f.warnings), 140)
 
-    def test_the_model_without_ranks_stays_on_the_mean_fit(self):
-        """A median position's model without its NEEDS inputs (no dated expert rank; next week's rows)
-        is the mean fit + shift: the no-ranks median fit gained nothing on all rows."""
+    def test_one_model_per_position(self):
+        """Since the ranks left (5 Dec 2026) a median position has one model, the median fit, on every row."""
         self.mode(TE="median", QB="median")
         om = OM.OwnModels(self.train, 2025)
         self.assertEqual(om.model("TE")["fit"], "median")
-        plain = om.model("TE", without_needs=True)
-        self.assertEqual(OM.fit_label(plain), "mean_shift")
-        self.assertIn("calib", plain)
         r = dict(next(r for r in self.test if r["pos"] == "TE"))
-        for n in OM.FEATURES["TE"]:
-            if n in OM.NEEDS:
-                r[n] = None
-        self.assertIs(om.model_for(r), plain)
+        self.assertIs(om.model_for(r), om.model("TE"))
         self.assertTrue(OM.uses_median("TE", OM.FEATURES["TE"]))
-        self.assertFalse(OM.uses_median("TE", [n for n in OM.FEATURES["TE"] if n not in OM.NEEDS]))
-        self.assertTrue(OM.uses_median("QB", OM.FEATURES["QB"]))      # a position with no NEEDS inputs: one model
-        self.assertEqual(om.model("QB", without_needs=True)["fit"], "median")
+        self.assertEqual(om.model("QB")["fit"], "median")
 
     def test_stdlib_only(self):
         """The median fit runs without numpy (CI has none): the module never imports it."""
@@ -1572,11 +1596,10 @@ class FitMode(unittest.TestCase):
         D = C.Data(self.rows, None)
         cols = E.Cols(D)
         names = OM.FEATURES["TE"]
-        train = ((D.season < 2025) | (D.week < 9)) & cols.present([n for n in names if n in OM.NEEDS])
+        train = (D.season < 2025) | (D.week < 9)
         got = E.fit_np(D, cols, train, "TE", 2025, names)
         want = OM.OwnModels(self.train, 2025).model("TE")
-        # the model without the NEEDS inputs stays on the mean fit + shift in the walker too
-        self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, [n for n in names if n not in OM.NEEDS], plain=True))
+        self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, names, plain=True))   # research walkers' mean fit
         self.assertNotIn("calib", got)
         for a, b in zip(want["beta"], got["beta"]):
             self.assertAlmostEqual(a, float(b), places=6)
