@@ -22,6 +22,7 @@ import statistics
 import sys
 import time
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -544,6 +545,39 @@ def merge_live_report(report: dict, sleeper_players: dict, id_map: dict) -> dict
     return report
 
 
+def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) -> set:
+    """Live boards: a practice line with no game status, before his team's final report, is not
+    read (in place: its practice is cleared, so the chance is the no-listing one). Returns the
+    gsis ids cleared.
+    nflverse's current-week file is refreshed daily through the week and carries the latest day's
+    practice line (Wednesday's or Thursday's for a Sunday game), with no game status: statuses come
+    only with the final report. The chance table (features.PlayProbability) is fitted on final
+    lines, where a DNP with no status is mostly a player the team left unlisted on Friday. Mid-week,
+    an injured player who misses practice is listed by Sleeper (Questionable or worse, merged in
+    first: merge_live_report), so a line still without a status is mostly a rest, maintenance or
+    personal day (reports/research_midweek_practice.md). The final report has ruled for a team as
+    returns.report_pending says: a game status for any player of his team that week on the nflverse
+    report, or the day before his game (kickoff - returns.FINAL_REPORT_LEAD). From then on, and for
+    any listed status (Questionable included), today's rule applies.
+    report: {gsis: (status, practice)} after Sleeper's merge; inj_rows: the season's nflverse
+    report rows; kickoffs: {nflverse team: kickoff (UTC datetime)}; now: UTC datetime."""
+    import returns as RT
+    rep = RT.Reports([r for r in inj_rows if int(r["week"]) == week])
+    team_of = {r["gsis_id"]: r.get("team") for r in inj_rows if int(r["week"]) == week and r.get("gsis_id")}
+    cleared = set()
+    for g, (st, pr) in list(report.items()):
+        if st or not pr or AV.practice(pr) == "none":
+            continue
+        team = team_of.get(g)
+        kick = kickoffs.get(team)
+        if team is None or kick is None:
+            continue
+        if RT.report_pending(rep, team, week, now, kick):
+            report[g] = (None, None)
+            cleared.add(g)
+    return cleared
+
+
 def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
     """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
     One definition (status.out_now): a status that rules him out, else a chance of playing under
@@ -588,8 +622,11 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     for r in U.raw[s]["injuries"]:
         if int(r["week"]) == w:
             report[r["gsis_id"]] = (r["report_status"] or None, r["practice_status"] or None)
+    midweek = set()
     if live and sleeper_players:
         merge_live_report(report, sleeper_players, U.id_map)
+        midweek = midweek_lines(report, U.raw[s]["injuries"], w,
+                                {t: kickoff_utc(g) for t, (g, _) in game_row.items()}, datetime.now(timezone.utc))
     for g, st in (force or {}).items():
         if st is None:
             report.pop(g, None)
@@ -681,6 +718,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                "gl": _window_mean(U.pbp[s]["gl"], gsis, win, s, U.pbp.get(s - 1, {}).get("gl")) or 0.0,
                **_pfr_window(U, gsis, win, s),
                "status": status, "practice": practice, "p_play": pplay.p(status, practice)}
+        if gsis in midweek:
+            row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)
         if status is None:
             # Missing games while off the weekly report: a reserve-list (IR) absence,
             # not a healthy player (scripts/returns.py; point-in-time).
