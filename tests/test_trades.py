@@ -109,6 +109,19 @@ class Keepers(unittest.TestCase):
         self.assertNotIn("cd", L.keepers_of(r["players"], r["picks"]))
         self.assertIn("cd", L.keepers_of(r["players"], {**r["picks"], 10: 1}))
 
+    def test_keeper_value_is_the_option(self):
+        """A player's keeper worth in a this-season trade is the option on keeping him next August
+        (keepers.option_value on proj_par - pick at sd_proj), not max(0, par - pick)."""
+        u = universe()
+        u["players"]["cd"].update({"proj_par": 20.0, "sd_proj": 40.0})
+        L = T.League(u)
+        pv = L.pv[10]
+        self.assertAlmostEqual(L.keeper_value("cd"), K.option_value(20.0 - pv, 40.0), places=9)
+        self.assertNotAlmostEqual(L.keeper_value("cd"), max(0.0, u["players"]["cd"]["par"] - pv), places=1)
+        self.assertAlmostEqual(L.keeper_p("cd"), K.p_worth(20.0 - pv, 40.0), places=9)
+        u["players"]["cd"].update({"proj_par": -200.0})       # far below the pick: worth about nothing
+        self.assertLess(T.League(u).keeper_value("cd"), 0.01)
+
     def test_consecutive_limit_blocks_keeper_value(self):
         L = T.League(universe())
         self.assertEqual(L.keeper_value("c_wr3"), 0.0)

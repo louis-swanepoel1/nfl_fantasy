@@ -310,7 +310,16 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 ### Page trims, lineup row and the big-pass-game note (owner, 4 Dec 2026)
 - **Added (owner, 4 Dec):** "Also remove re-agrevation note from player lineup". The re-aggravation flag (rule 4, back and soft-tissue injuries) goes; a repeat injury's effect is tested in Fable's F2 instead.
 - **Added (owner, 4 Dec):** "no rule may apply only to concussions. Change this. Every injury is different and should be handled as such". Today the "hurt in the game just played" curve is served for concussions only (`returns.HURT_SERVED`); other injuries keep the Out curve because the pooled family lost on points (−10.4%, z −5.0). The old acceptance line that forbade a concussion-only rule is replaced (§5): each injury type gets its own measured curve and test. F2 fits and tests type by type, falling back to the injury group, then to all injuries, where cases are few.
-- **Added (owner, 4 Dec, evening), five items:**
+- **Keeper option, done 4 Dec (built and reviewed):**
+  - `keepers.option_value`, `p_worth` and `keeper_loss`; `trades.keeper_value` reads the option.
+  - [ ] **Wire it into `waivers.py`** after the drop-ranking job: `keeper_loss` from `keepers.keeper_loss`, drop exclusion via `keepers.is_possible_keeper`, `mark_keepers` copies `p_worth`/`option`/`possible`. Page: "X% to be worth a 10th" instead of the raw value.
+  - Page round review (4 Dec, merge). Fold these into the same wiring job:
+    - [ ] The Waivers explainer has no %: expose `this_week_p_play` on waiver targets (waivers.py ~2186) and pass it to `astWords`.
+    - [ ] When `this_week_healthy` is absent, drop "N is his healthy number" (it could print "0.0").
+    - [ ] Future rows: "counts 0 in Week N" (not "this week"); no opponent tag on IR rows; sort the bench by position then projection, as This week does; share `SLOT_LABEL` instead of `FW_SLOT`.
+  - [ ] **(Fable) The August spread:** the option should use the information that arrives between December and August, √(Var_Dec − Var_Aug), not the full SD. Use the preseason FantasyPros rank (`ecr_hist`, 2020–26) and the off-season inputs as the August proxy. Score the realised surplus × 1[kept].
+  - **Douglas:** the owner rates him a keeper; our model gives about 4% to beat a 10th. The reviewer's reference class says it may be up to 2× understated (7–10%). In his best off-season case, about 10% (vacated targets, no rookie competition), plus a little from a rising dynasty rank. Retest after `set_prospect_offseason` runs. The owner can put him on a hold list if he wants him kept off drops.
+- **Added (owner, 4 Dec, evening), five items.** Points 1–3 built 4 Dec (`index.html` `astWords`, `adjMark`; `future.py` `split_ir`; `model.adjustments` no longer writes "low total"); under review. Points 4–5: drop ranking running; keeper option built.
   1. "We need an asterisk explainer in the dropdown for each player." Today the asterisk (a player in doubt, value if he plays) is explained only in How this works. Fix: one short line in each starred player's open row saying what the asterisk means for him, e.g. "* 92% to play; 10.7 if he plays".
   2. "The game script showing it could increase points but next to it showing low total is confusing. Low total can be removed. It shows in the expected points." Today the row shows a "Low total" chip next to "Game script +x%". Fix: remove the low-total chip everywhere. The total is already in his projection and the game tile.
   3. "For future weeks: show the bench. Basically same view as lineup but for future weeks. It has a tab so remove from bottom of lineup." Today Future lineups shows the starters, and This week ends with a "Week N lineup" teaser. Fix: each future week shows Starters, Bench and IR bands, the same rows as Your lineup. Remove the teaser from This week.
@@ -360,9 +369,19 @@ Owner: "We have many rules in the ui and model and in the past we saw we missed 
 Evidence is in `reports/audit_coverage_model_2026_12_04.md` (M) and `reports/audit_coverage_page_2026_12_04.md` (P), with a "justified" table for restrictions backed by a test. "Bug fix" means a plain fix plus an offline test that fails if the rule is broken again. "Model test" means it goes through the adoption rules (rolling origin, 2021–26).
 
 Opus, plain fixes, in order:
-- [ ] **P1 Waivers after kickoff:** a free agent or K/DEF stream still shows "free now / Add now" after his game starts. Waiver suggestions carry no player ids, so the page filter can't drop them. Apply `suggestions.played` to the Waivers view and give its suggestions ids.
+- **P1 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review, to do after the page job:
+  - [ ] The stale stream can survive inside Your moves: "What you end up with", later-run retries and alternatives, and the spend tiles. Filter them when a step is stale, and give the smoke fixture a DEF outcome.
+  - [ ] The page's check of my K/DEF slot lock (`koGone(SLOT_KO[pos])`) has no smoke case.
+  - [ ] One `week_only` helper: suggestions.py, the page's `weekOnly` and waivers.py:1786 each define it. Honour an explicit `this_week_only: False`.
+  - [ ] A kicked-off Best adds row replaces the why even when the decision is Skip or Wait. Swap it only for claim/add.
+  - [ ] The after-kickoff why's "+X a week" may still include this week's share.
+  - [ ] Spikes' This week tile still shows this week's number after kickoff.
+  - [ ] A waiver item never goes stale on its drop's kickoff, e.g. "Add X now, drop my DEF" when my DEF plays first. First confirm whether Sleeper lets a player be dropped after his game starts.
 - [ ] **P2 One "in doubt" definition:** today there are three. The page uses under 95% or listed, the auto-sub planner uses listed only, and the risk suggestion uses under 85%. Okonkwo (92%, unlisted) is starred but never offered an auto-sub. Put one rule in `status.py` and make all three read it.
-- [ ] **P3 Manual late swap at every position:** `model._swap_plan` only names and costs RB/WR/TE backups. A QB, K or DEF starter in doubt gets "no later bench cover" when a bench QB or K fits. Use `lineup.py` slot rules, as the auto-sub path does.
+- **P3 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review:
+    - [ ] A later bench player projected None or ≤0 isn't a backup, yet the card says "no later bench cover". Reword it as "only X (no projection)".
+    - [ ] A bench K/DEF close call can show a clamped 0.0 cost (`KDEF_KEEP` in `_fill` vs raw sums in `_lineup_total`).
+    - [ ] The "no backup named twice" rule for unadopted plans (`reserved`) has no test that fails when it's removed. Add one.
 - [ ] **M4 Free-agent QBs on Waivers:** `waivers.build` ranks only RB/WR/TE (K and DEF have their own section). QB bye cover and new-starter adds are never ranked or bid on. Rule 8 has no position limit.
 - [ ] **M5 and P8 IR slot in later weeks:** league odds (`league_sim.league_block`), Future lineups and Coming weeks count a player in the IR slot as 0 for every week, even one listed Out with a return curve due back for the playoffs. Use the absence rule (`waivers.priced_ros`).
 - [ ] **P4 Claim / wait / skip counts the median game:** `stakes.week_values` ignores the league-median game, while `week_help` in the same module counts it. Extra points are undervalued, so "wait" can wrongly beat "claim now".

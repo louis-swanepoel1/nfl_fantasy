@@ -684,6 +684,106 @@ def expected_par(mu: float, sd: float) -> float:
     return mu * 0.5 * math.erfc(-z / math.sqrt(2)) + sd * math.exp(-z * z / 2) / math.sqrt(2 * math.pi)
 
 
+# ---------------------------------------------------------------------------
+# Keeper value as an option (owner, 4 Dec 2026: "Douglas is a keeper. Your -9 on the prediction makes
+# no sense ... Possible keepers should not be a drop candidate"; reports/research_keeper_option.md).
+# The keep-or-not choice is made next August with more information, so what a keeper is worth TODAY
+# is E[max(0, surplus)], not max(0, E[surplus]). The surplus is max(X - repl, 0) - pick with X his
+# Weeks 1-14 points ~ N(proj, sd_proj); for a pick worth > 0 that is E[max(0, X - repl - pick)], an
+# option on margin = proj - repl - pick (the row's "margin") at the projection's own SD (sd_proj).
+# Held out 2022-25 (1,275 player-seasons x rounds 2-13): sd_proj is calibrated (realised RMSE / SD
+# 1.02 carryover, 1.03 prospect), P(worth) = p_worth(margin, sd_proj) matches the realised share in
+# every bin. The option on the full-season SD is an upper bound on the August option (only the news
+# between now and August moves the choice); it tracks the perfect-foresight worth, realised max(0,
+# surplus), better than max(0, value) (RMSE 21.97 vs 22.75, z 4.8), not today's decision value. The normal on the published (value, sd) is NOT used: value is already
+# floored at -pick, so it overstates the option 2.3x (RMSE 25.2) and P(worth) (36% said, 4% happened).
+# ---------------------------------------------------------------------------
+# A judgment cut, not an estimate: held out, the players at or above it were worth keeping 51.6%
+# of the time (SE 2.7, so within 1 SE of 50%); the cut where that crosses 50% is 0.20-0.35 by season.
+# It stays because the owner asked that possible keepers never be drop candidates (4 Dec 2026).
+POSSIBLE_P = 0.25
+
+
+def option_value(mean: float, sd: float) -> float:
+    """E[max(0, V)] for V ~ N(mean, sd): what the right, not the duty, to keep him is worth now.
+    Pass a row's margin and sd_proj (the surplus before the replacement floor), not value and sd."""
+    return expected_par(mean, sd)
+
+
+def p_worth(mean: float, sd: float) -> float:
+    """P(V > 0) for V ~ N(mean, sd): his chance to be worth the pick he costs (margin, sd_proj)."""
+    if sd <= 0:
+        return 1.0 if mean > 0 else 0.0
+    return 0.5 * math.erfc(-(mean / sd) / math.sqrt(2))
+
+
+def option_fields(margin: float | None, sd_proj: float | None) -> dict:
+    """{"margin", "option", "p_worth"} for a row (empty when he has no keep round)."""
+    if margin is None or sd_proj is None:
+        return {}
+    return {"margin": round(margin, 1), "option": round(option_value(margin, sd_proj), 1),
+            "p_worth": round(p_worth(margin, sd_proj), 3)}
+
+
+def possible(row: dict) -> bool:
+    """A possible keeper: keepable (or keepable once a traded-away pick is back, needs_pick), not a
+    K/DEF, not a first-rounder (no keep round), and p_worth >= POSSIBLE_P."""
+    return bool(row.get("pos") not in NO_KEEP and row.get("keep_round") is not None
+                and (row.get("keepable") or row.get("needs_pick")) and (row.get("p_worth") or 0.0) >= POSSIBLE_P)
+
+
+def keeper_losses(rows: list[dict], keep: int = 2, draws: int = 4000, seed: int = 0) -> dict:
+    """{player id: the keeper value (season points) lost by giving him up}, as an option: next August
+    the team keeps the best `keep` of its players whose surplus then is above 0, so a player's loss is
+    E[best `keep` with him] - E[best `keep` without him], V_i ~ N(margin_i, sd_proj_i) independent,
+    common draws (seeded: the same rows give the same losses). A player alone is worth his option;
+    one of three possible keepers loses only the draws where he is in the best two. Rows without a
+    margin (K/DEF, first-rounders, the two-season limit) lose nothing. The keeper VERDICT (whom to
+    keep) still uses the mean: that decision is made at keeper time (verdict, best_pair)."""
+    import random
+    cand = sorted(((x["id"], x["margin"], x["sd_proj"]) for x in rows
+                   if x.get("margin") is not None and x.get("sd_proj") is not None and x.get("pos") not in NO_KEEP
+                   and (x.get("keepable") or x.get("needs_pick"))), key=lambda c: c[0])
+    if not cand:
+        return {}
+    rng = random.Random(seed)
+    tot = dict.fromkeys((c[0] for c in cand), 0.0)
+    for _ in range(draws):
+        v = sorted(((max(m + s * rng.gauss(0.0, 1.0), 0.0), i) for i, m, s in cand), reverse=True)
+        nxt = v[keep][0] if len(v) > keep else 0.0
+        for val, i in v[:keep]:
+            tot[i] += val - nxt
+    return {i: round(t / draws, 1) for i, t in tot.items()}
+
+
+def keeper_loss(kc: dict | None, pid: str) -> float:
+    """Keeper value lost by dropping or trading `pid`, for the waiver and trade views: keeper_losses on
+    the keeper context's rows (league_context: my rows, worked out once per context). Replaces
+    max(0, value) over the next keeper (waivers.keeper_loss), which gave every player below his
+    pick on the mean the same 0, whatever his chance to beat it."""
+    if not kc:
+        return 0.0
+    if "_losses" not in kc:
+        kc["_losses"] = keeper_losses(kc.get("rows") or [], kc.get("keep") or 2)
+    return kc["_losses"].get(pid, 0.0)
+
+
+def is_possible_keeper(kc: dict | None, pid: str) -> bool:
+    """True when `pid` is one of the keeper context's possible keepers (possible()): never a drop
+    candidate (owner, 4 Dec 2026). kc: league_context(...) (waivers.keeper_context passes it through)."""
+    return any(x["id"] == pid and x.get("possible") for x in (kc or {}).get("rows") or [])
+
+
+def option_facts(kc: dict | None, pid: str) -> dict | None:
+    """{"round", "p_worth", "option", "possible", "loss"} for one of my players (a drop row's keeper
+    dict), or None when he has no keeper row."""
+    x = next((r for r in (kc or {}).get("rows") or [] if r["id"] == pid), None)
+    if x is None or x.get("p_worth") is None:
+        return None
+    return {"round": x.get("keep_round"), "p_worth": x["p_worth"], "option": x["option"],
+            "possible": bool(x.get("possible")), "loss": keeper_loss(kc, pid)}
+
+
 def age_next(sp: dict, season: int) -> float | None:
     b = (sp or {}).get("birth_date")
     try:
@@ -843,14 +943,17 @@ def player_value(pid: str, pos: str, sp: dict, pts: dict | None, cost: int | Non
     repl = (params.get("replacement") or {}).get(pos, 0.0)
     par = expected_par(proj - repl, sd)
     out = {"proj_pts": round(proj, 1), "par": round(par, 1), "ppg": round(ppg, 1), "games": games,
-           "age": round(age, 1) if age else None, **({"basis": basis} if basis else {})}
+           "age": round(age, 1) if age else None, "proj_par": round(proj - repl, 1), "sd_proj": round(sd, 1),
+           **({"basis": basis} if basis else {})}
     if cost is None:
         return {**out, "value": None, "sd": None, "pick": None, "pick_value": None}
     pick = (cost - 1) * teams + (teams + 1) / 2
     v, lo, hi = pick_value(pick, params)
     band_sd = (hi - lo) / 3.92
+    # value/sd: the mean surplus (the verdict's number). option/p_worth: what keeping him is worth
+    # now and his chance to beat the pick (option_value on the margin, before the floor).
     return {**out, "pick": pick, "pick_value": round(v, 1), "value": round(par - v, 1),
-            "sd": round(math.sqrt(sd ** 2 + band_sd ** 2), 1)}
+            "sd": round(math.sqrt(sd ** 2 + band_sd ** 2), 1), **option_fields(proj - repl - v, sd)}
 
 
 def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], transactions: list[dict],
@@ -873,12 +976,16 @@ def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], tra
         for r in (st["round"] - 1, st["round"] + 1):
             if r >= 1:
                 value_at[r] = round(v["par"] - round_value(r, teams, params), 1)
+    elif st["round"] is not None and pos not in NO_KEEP:   # a traded pick or the limit: price his round anyway
+        v.update(option_fields(v["proj_par"] - round_value(st["round"], teams, params), v["sd_proj"]))
     from display import def_name
     name = def_name(sp, pid) if pos == "DEF" else sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
     return {"id": pid, "name": name, "pos": pos, "team": sp.get("team"),
             "cost_round": st["round"] if st["keepable"] else None, "cost_why": st["why"],
             "keep_round": st["round"], "keepable": st["keepable"], **v,
-            **({"value_at": value_at} if value_at else {})}
+            **({"value_at": value_at} if value_at else {}),
+            "possible": possible({"pos": pos, "keep_round": st["round"], "keepable": st["keepable"],
+                                  "needs_pick": st.get("needs_pick"), "p_worth": v.get("p_worth")})}
 
 
 def player_rows(season: int, roster: dict, picks: list[dict], transactions: list[dict], season_pts: dict,
@@ -917,7 +1024,8 @@ def pickup(pid: str, sp: dict, my_rows: list[dict], owned: dict | None, picks: l
     elif rnd is not None:      # the limit or a traded pick stops him: still say what the round is worth
         value = round(row["par"] - round_value(rnd, teams, params), 1)
     return {"round": rnd, "value": value, "keepable": row["keepable"], "needs_pick": row.get("needs_pick"),
-            "why": row["cost_why"], "gain": round(gain, 1), **({"basis": row["basis"]} if row.get("basis") else {})}
+            "why": row["cost_why"], "gain": round(gain, 1), **({"basis": row["basis"]} if row.get("basis") else {}),
+            "p_worth": row.get("p_worth"), "option": row.get("option"), "possible": row["possible"]}
 
 
 def league_rows(cache: dict, season: int, rosters: list[dict], picks: list[dict], transactions: list[dict],
@@ -1042,7 +1150,12 @@ def keepers_block(season: int, rosters: list[dict], picks: list[dict], transacti
                               f"keeping him on it is {pv['keeper_value']:+.1f} over the pick"
                               f"{' — worth it' if x['reacquire']['worth'] else ''})")
     blocked = [q for q in re_ if q["worth"] and not q["available"]]
-    return {"season": season + 1, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
+    losses = keeper_losses(mine, keep)
+    for x in mine:
+        if x["id"] in losses:
+            x["keeper_loss"] = losses[x["id"]]
+    return {"season": season + 1, "possible": [x["id"] for x in mine if x.get("possible")],
+            "possible_p": POSSIBLE_P, "verdict": verdict(my_best, mine, keep, blocked), "reacquire": re_,
             "surplus": league_surplus(league, keep), "pick_market": market, "rule": RULE_TEXT, "rules": RULES, "keep": keep, "mine": mine,
             "best": [x["id"] for x in my_best], "league": league, "fitted": params.get("fitted"),
             "checked": {"consecutive": kept is not None and len(kept) > 1, "picks": owned_all is not None}}
