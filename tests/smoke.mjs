@@ -426,7 +426,9 @@ try {
         {
           const tiles = await page.$$eval("#adds details.row", els => els.map(e => {
             const t = [...e.querySelectorAll(".rowbody .tile")].find(x => /This week$/.test(x.textContent.trim()));
-            return { pid: e.dataset.pid, name: e.querySelector(".n").textContent, v: t ? t.querySelector("b").textContent.replace(/\s+/g, " ").trim() : null };
+            const ax = e.querySelector(".rowbody .astx");
+            return { pid: e.dataset.pid, name: e.querySelector(".n").textContent, v: t ? t.querySelector("b").textContent.replace(/\s+/g, " ").trim() : null,
+              astx: ax ? ax.textContent.replace(/\s+/g, " ").trim() : null };
           }));
           const TG = Object.fromEntries((((board.waivers || {}).targets) || []).map(t => [String(t.player_id), t]));
           for (const r of tiles) {
@@ -435,6 +437,10 @@ try {
             const d = /^(Questionable|Doubtful)$/.test(t.injury || "");
             const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
             if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
+            // Starred, opened: the asterisk in words (owner, 4 Dec 2026), "* Questionable; 8.4 is his healthy number".
+            const ax = d ? `* ${t.injury}; ${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)} is his healthy number` : null;
+            if (r.v.includes("*") && r.astx !== ax) fail.push(`${scheme}/waivers: ${r.name}'s starred row, opened, explains the asterisk as "${r.astx}", not "${ax}"`);
+            if (!r.v.includes("*") && r.astx) fail.push(`${scheme}/waivers: ${r.name}'s row explains an asterisk it doesn't carry`);
           }
         }
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
@@ -654,6 +660,7 @@ try {
           const opp = s.querySelector(".nm > .n + .opp");
           return { id: e.dataset.pid, name: e.querySelector(".n").textContent, opp: opp ? flat(opp) : null, sum: flat(s), body: flat(b),
             sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
+            astx: b.querySelector(".astx") ? flat(b.querySelector(".astx")) : null,
             posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
             chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length,
@@ -709,6 +716,10 @@ try {
           if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
           if (d && num(p.p_play) && !r.doubt.includes(`${Math.round(p.p_play * 100)}% to play`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, lacks his chance line ("${r.doubt}")`);
           if (d && p.injury && p.injury.status && !r.doubt.includes(p.injury.status)) fail.push(`${scheme}/week: ${r.name}'s chance line lacks his listing (${p.injury.status})`);
+          // The asterisk in words in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown
+          // for each player"): "* 92% to play; 10.7 is his healthy number", his own chance and his starred number.
+          const axWant = r.ast ? `* ${num(p.p_play) ? Math.round(p.p_play * 100) + "% to play" : "In doubt"}; ${f1(shown(p))} is his healthy number` : null;
+          if (r.astx !== axWant) fail.push(`${scheme}/week: ${r.name}'s row, opened, explains the asterisk as "${r.astx}", not "${axWant}"`);
         }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
