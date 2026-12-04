@@ -314,7 +314,7 @@ Larger work is split across specialist agents working in parallel in their own g
 
 # Part 2: CLAUDE.md in full (moved 4 Dec 2026)
 
-CLAUDE.md was cut to the rules on 4 Dec 2026 (owner: "You can, as long as you point agents at it for the relevant jobs/tasks"). Below is its full text as it stood, section by section, with every evidence number, tested-and-dropped list, owner quote and example. A pointer in CLAUDE.md such as "(detail: rules_detail.md § Model › Injury news)" names the section here (the `##` heading) and the bold lead of the bullet. Where the two differ, CLAUDE.md is the current rule.
+CLAUDE.md was cut to the rules on 4 Dec 2026 (owner: "You can, as long as you point agents at it for the relevant jobs/tasks"). Below is its full text as it stood, section by section, with every evidence number, tested-and-dropped list, owner quote and example. A pointer in CLAUDE.md such as "(d: Model › Injury news)" names a section here by the first word of its `##` heading (League, Model, Rules, Adoption, Data, Page, Build, Tests, Working agreement) and the bold lead of the bullet. Where the two differ, CLAUDE.md is the current rule.
 
 ## Intro (CLAUDE.md)
 
@@ -354,7 +354,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
     - **A pick a team needs is not for sale:** under Get a pick, a holder that needs its only pick in the round for one of its own best two keepers is marked "needs it for <player>" and ranks last; the rest are "spare". A pick-back suggestion names only holders who can spare it; when none can, there is no suggestion and the verdict says "No team can spare a 6th for X: keep ...".
 - **Config:** `config.json` holds the league id, my roster id (11, "Questionable at Best") and my `goals` weights.
 
-## The objective and the model (CLAUDE.md)
+## Model (CLAUDE.md: The objective and the model)
 - **The objective is the fantasy points actually scored** (league scoring on Sleeper's stat lines). Every fit and test minimises error against them.
 - **Everything uses our own model, always (owner's standing rule, 30 Nov 2026).** Every position, every view, every number on the page comes from `scripts/own_model.py` (no Sleeper input). The goal is the best model possible: where ours trails, the fix is to improve ours, never to fall back to Sleeper's.
   - The decision matrix that uses Sleeper's projection (`scripts/matrix.py`) and Sleeper's projection itself are benchmarks only.
@@ -437,7 +437,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 - **Data policy:** fit on every season from 2020. Current-season weight in the matrix ramps up: 0.6·n/(n+10) after n weeks, with past seasons at 0.7 each.
 - **The page shows our number.** Sleeper's projection appears only in the accuracy benchmark; the owner has the Sleeper app.
 
-## Decision rules (from Week 11 of 2026; detail in `reports/rules_detail.md`) (CLAUDE.md)
+## Rules (CLAUDE.md: Decision rules, from Week 11 of 2026)
 1. **Volume before matchup.** Expected targets = target share × projected team pass attempts.
    - The share blends 75% season (healthy games) and 25% last 4 games.
    - Matchup only nudges, using the opponent's last 5 games, capped at ±10%.
@@ -491,7 +491,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
 9. **Weekly wrap.** Once a week's games are done, compare what the board projected with what each player scored, explain each miss, and list scenarios.
    - Suggest a model change only with a measured improvement (see below).
 
-## How a change is adopted (CLAUDE.md)
+## Adoption (CLAUDE.md: How a change is adopted)
 Tests are rolling origin, 2021–26: each week is predicted only from data before it. Rows are compared row by row on identical rows, with paired SEs clustered by team-game. The no-change control must score exactly 0.
 - **2-SE path:** pooled gain over 2 SE and ≥ 0.5% of the error, a win or tie in 4 of 6 seasons, and not worse on 2026.
 - **Sound-and-not-harmful path** (owner, 27 Nov): a change that models something real and measured is adopted when pooled, 2026 and targeted-rows z are all ≥ −1. "If our data makes sense but doesn't approve our rating, it should still be included."
@@ -513,7 +513,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Pre-registered variants** (3 Dec 2026, `protocol.Registry`): each idea's one primary variant is registered (spec, time, commit) before any result; other variants are diagnostics and never adopt; a result for an unregistered variant raises; `verdict(..., registry_entry=...)` refuses anything but the pre-registered primary; `registry_table` reports every variant, run or not. `own_model_exp.py` registers what it runs (`--primary FAMILY="variant"`).
 - **Record everything:** tried-and-dropped ideas go in `reports/`, and the evidence goes in the report each change points to.
 
-## Data (all free) (CLAUDE.md)
+## Data (CLAUDE.md: Data, all free)
 - **Sleeper API** (`/v1`, read-only, no key): league, rosters, users, matchups, transactions, brackets, players (at most once a day), trending adds. Also its unofficial projections and stat lines.
   - Every live build refetches the coming week's projection files (news moves them) and takes Sleeper's current injury statuses from the player objects inside (`actuals.live_statuses`, `Fetcher.status_overlay`), so news and inactives don't wait for the daily player file. For every player, the more serious of the nflverse report and Sleeper's status counts (`matrix.merge_live_report`: Questionable on Friday, inactive on Sunday).
 - **nflverse:** weekly player and team stats, snap counts, injury reports, depth charts, schedules and lines, play-by-play.
@@ -523,7 +523,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - **Games under way or over** (owner, 1 Dec 2026: Strange, hurt in Week 12's game and ruled out, showed 0 projected): a player whose game has kicked off keeps the projection, chance of playing and range known before kickoff, on This week's played rows, in the matchup odds and in the Wrap. First the ledger's entry published before his kickoff (`ledger.pregame`); else a re-run of the matrix with Sleeper's statuses left out for games that have kicked off, so the week's nflverse report stands (`matrix.live_pregame`, run before the live pass). Sleeper's projection is the line it served before his kickoff (`actuals.pregame_records`, `.cache/sleeper_proj_pregame_*`): Sleeper strips a player's line once he's ruled out, even for a game already played. His points stand as scored. Later weeks (rest of season, waivers, league odds) use what we know now.
 - **Times:** store kickoffs in UTC, show them in SAST (Africa/Johannesburg).
 
-## Page (one static `index.html` reading `data/board.json` on GitHub Pages) (CLAUDE.md)
+## Page (CLAUDE.md: one static `index.html` reading `data/board.json` on GitHub Pages)
 - **Phone first:**
   - 44px touch targets and no sideways scroll.
   - Light and dark themes follow the phone, with Auto/Light/Dark in the menu.
@@ -616,7 +616,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
   - a player in doubt whose row isn't his healthy number, or whose bar's median isn't on it (lineup, Future lineups, the waiver This week tile);
   - the team picker flow (`teams.json` and two boards): the owner's board by default with no picker, `?team=`, Switch team, the remembered choice, the stale notice, a missing board's message and `?pick`.
 
-## Build and deploy (CLAUDE.md)
+## Build (CLAUDE.md: Build and deploy)
 - **Build:** `python scripts/build_board.py` (`--week N`, `--replay N`).
 - **CI** (`.github/workflows/board.yml`): offline tests → build → browser smoke test → deploy from `main`.
   - Live-data tests warn only.
