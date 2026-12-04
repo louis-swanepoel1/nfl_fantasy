@@ -579,7 +579,6 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     lean = F.coach_lean(U.pbp, U.schedule, s, w, U.current)
     depth = U.depth(s)
     pplay = U.pplay(s)
-    sched = {(g["home_team"] if True else None): g for g in U.schedule if int(g["season"]) == s and int(g["week"]) == w}
     game_row = {}
     for g in U.schedule:
         if int(g["season"]) == s and int(g["week"]) == w:

@@ -1409,28 +1409,6 @@ def _pick_options(L: League, me: int, rid: int, rnd: int, chart: dict) -> dict:
     return best
 
 
-def pick_offers(L: League, me: int, rnd: int, chart: dict, context: dict, top: int = 3) -> list[dict]:
-    """Offers where I get a pick in round `rnd` (next season), best for me first,
-    one per team holding one (the best of _pick_options)."""
-    found = []
-    for rid, r in L.R.items():
-        if rid == me or r["picks"].get(rnd, 0) < 1:
-            continue
-        opts = _pick_options(L, me, rid, rnd, chart)
-        if not opts:
-            continue
-        best = max(opts.values(), key=_rank)
-        d = describe(L, me, rid, best, chart, context)
-        d["partner"] = {"roster": rid, "name": r["name"]}
-        # Ties on my gain: a team holding a spare pick there, then the side that gains more (likelier to say yes).
-        d["_score"] = (best["my_gain"], r["picks"].get(rnd, 0), best["their_gain"])
-        found.append(d)
-    found.sort(key=lambda d: tuple(-x for x in d["_score"]))
-    for d in found:
-        d.pop("_score")
-    return found[:top]
-
-
 KIND_LABEL = {"faab": "FAAB", "picks": "a pick swap", "player": "a player"}
 
 

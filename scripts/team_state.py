@@ -32,7 +32,6 @@ import argparse
 import csv
 import io
 import json
-import math
 import random
 import statistics
 import sys
@@ -43,7 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sources import FIRST_SEASON, NFLVERSE, ROOT, UA, num  # noqa: E402
+from sources import FIRST_SEASON, NFLVERSE, UA, num  # noqa: E402
 
 # Conference and division of every nflverse team code (stable since 2002;
 # LV/LA/LAC are the current codes, which nflverse uses for all of 2020+).

@@ -561,8 +561,8 @@ const n2 = x => isNum(x) ? (+x).toFixed(2) : "–";
 const plus = x => isNum(x) ? (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(+x).toFixed(1) : "–";
 const money = x => isNum(x) ? "$" + Math.round(x) : "–";
 const POS_ORDER = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
-const ELIG = { QB: ["QB", "SUPER_FLEX"], RB: ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], WR: ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
-  TE: ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], K: ["K"], DEF: ["DEF"] };
+// The slots a position can fill: the page's one slot table (TT_ELIG, as scripts/lineup.SLOT_ELIGIBLE) read by position.
+const slotsFor = pos => Object.keys(TT_ELIG).filter(s => TT_ELIG[s].includes(pos));
 const FLAG_LABEL = { volume_risk: "Volume risk", inactive: "Inactive", prev_season: "Last season's games",
   injury: "Injury", unmatched: "Unmatched", bye: "Bye" };
 const chip = (html, cls = "") => `<span class="chip ${cls}">${html}</span>`;
@@ -1122,7 +1122,7 @@ function renderWeek(b) {
   const target = {}, closeTo = {};
   for (const p of players) {
     if (started.has(p.id) || p.slot === "IR" || p.on_ir || !isNum(p.exp_pts) || p.exp_pts <= 0 || playedP(p)) continue;
-    const slots = ELIG[p.pos] || [];
+    const slots = slotsFor(p.pos);
     const pool = starters.filter(s => slots.includes(s.slot) && isNum(wv(s.p)));
     if (!pool.length) continue;
     const w = pool.reduce((a, c) => (wv(c.p) < wv(a.p) ? c : a));
@@ -2215,8 +2215,9 @@ function offerCard(o, idea, pickHunt) {
 // Pure functions (no DOM): the trade analyser. Mirrors scripts/trades.py (League.evaluate:
 // lineups, settle, keepers) and scripts/trade_tools.py (analyse, counter) on board.trades.engine.
 // tests/test_trade_tools.py runs this block under Node and checks it against the Python.
-const TT_ELIG = { QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], FLEX: ["RB", "WR", "TE"], WRRB_FLEX: ["RB", "WR"],
-  REC_FLEX: ["WR", "TE"], SUPER_FLEX: ["QB", "RB", "WR", "TE"] };
+// Which positions fill each slot (scripts/lineup.SLOT_ELIGIBLE); the engine's slots never hold K or DEF.
+const TT_ELIG = { QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], K: ["K"], DEF: ["DEF"], FLEX: ["RB", "WR", "TE"],
+  WRRB_FLEX: ["RB", "WR"], REC_FLEX: ["WR", "TE"], SUPER_FLEX: ["QB", "RB", "WR", "TE"] };
 const TT_POS = ["QB", "RB", "WR", "TE"];
 function ttEngine(E) {
   const W = E.weeks, P = E.players, me = +E.me;

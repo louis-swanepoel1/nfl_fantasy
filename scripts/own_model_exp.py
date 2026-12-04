@@ -307,8 +307,51 @@ def fam_qb(R):
     R.slice("qb: layer + TE, QB-change rows", pred, down)
 
 
+def blitz_columns(R, lag=None, oracle=False) -> dict:
+    """om_blitz_dev and om_blitz_dev_x_share for every row (scripts/blitz.py; 0 without FTN data)."""
+    import blitz as BZ
+    if not hasattr(R, "_blitz_counts"):
+        R._blitz_counts = BZ.load_counts(range(BZ.FIRST_SEASON, P.CURRENT + 1), ROOT / ".cache_blitz" / "dl",
+                                         CACHE / "pbp_raw", ROOT / ".cache_blitz" / "blitz_counts.json")
+        with (CACHE / "games.csv").open(newline="") as fh:
+            R._blitz_sched = BZ.schedule(fh)
+    rows = [{"pos": r["pos"], "season": r["season"], "week": r["week"], "team": r.get("team"),
+             "share": r.get("share")} for r in R.D.rows]
+    BZ.add_fields(rows, R._blitz_counts, R._blitz_sched, lag=lag, oracle=oracle)
+    return {n: np.array([r.get(n, 0.0) for r in rows], float) for n in BZ.FEATURES}
+
+
+BLITZ_SOUND = ("models a measured effect: RB game-level target share -0.044 per unit of the opponent's "
+               "point-in-time blitz rate (z -2.7; ex post z -3.0), reports/research_blitz_share.md")
+
+
+def fam_blitz_share(R):
+    """Pre-registered in reports/registry/blitz_share_20261204.json (phase 2, 4 Dec 2026)."""
+    import blitz as BZ
+    R.blitz = {}
+    for name, kw in (("V1_position_blitz", {}), ("V1_lag2", {"lag": 2}), ("V3_oracle_ex_post", {"oracle": True})):
+        ov = blitz_columns(R, **kw)
+        pred, v = R.run(name, add(BZ.FEATURES), override=ov)
+        mask = np.abs(ov["om_blitz_dev"]) >= BZ.TARGETED
+        sl = R.slice(f"{name}: targeted |dev| >= {BZ.TARGETED:g}", pred, mask)
+        tab = E.by_pos_season(R.D, R.base, pred, positions=SKILL)
+        ver = {}
+        for p in SKILL:
+            # the targeted rows as one paired comparison over 2021-26, clustered by team-game (the
+            # per-season pooling in slice() has no z when a season holds a handful of rows)
+            m = R.D.graded & np.isin(R.D.season, TARGETS) & mask & (R.D.pos == p) & ~np.isnan(pred) & ~np.isnan(R.base)
+            sl[p] = {**sl[p], **{k: v for k, v in C.compare(R.D, R.base, pred, m).items() if k in ("n", "gain", "se", "z", "pct")}}
+            ver[p] = P.verdict(tab[p]["seasons"], subset=sl[p], sound=BLITZ_SOUND)
+            R.log(f"   {name} {p}: adopt {ver[p]['adopt']} path {ver[p]['path']} | 2-SE {ver[p]['two_se']} | "
+                  f"small {ver[p]['small_win']} | sound {ver[p]['reasons']}")
+        nz = ov["om_blitz_dev"] != 0
+        R.blitz[name] = {"verdicts": ver, "targeted": sl, "pred": pred, "cols": ov,
+                         "coverage": {"rows_nonzero": int(nz.sum()), "targeted": int(mask.sum()),
+                                      "dev_sd": float(np.std(ov["om_blitz_dev"][nz])) if nz.any() else None}}
+
+
 FAMILIES = {"control": fam_control, "cond": fam_cond, "rule3": fam_rule3, "form": fam_form, "form2": fam_form2,
-            "qb": fam_qb}
+            "qb": fam_qb, "blitz_share": fam_blitz_share}
 
 
 def _clean(o):

@@ -1,0 +1,70 @@
+{
+ "idea": "blitz_share",
+ "registered_at": "2026-12-04T17:15:00+00:00",
+ "commit": "b435aa0383186545ae74ae9a0c744ba10c200ec4",
+ "source": "owner, 4 Dec 2026 (Bryce Young -> McMillan vs the Vikings' blitz); phase 1 in reports/research_blitz_share.md",
+ "phase1_verdict": "no-go for the QB-receiver pair split (V2); optional cheap phase 2 for the position-level variant (V1) only",
+ "data": {
+  "blitz": "nflverse ftn_charting_<season>.csv (2022+): blitz = n_blitzers > 0 on a dropback with 3-11 pass rushers charted, joined to play-by-play on (nflverse_game_id, nflverse_play_id); REG only, two-point tries out",
+  "point_in_time": "FTN week w is usable for games in week >= w + 1 (LAG = 1) for games on Saturday-Monday; for Thursday (and any game within 3 days of the previous week's Monday game) use LAG = 2, since 2026 pulls landed Wednesday or Thursday after Monday night. Live: use a week only if its date_pulled is before kickoff. Robustness: LAG = 2 for every game must not change the verdict",
+  "no_data": "rows before 2022 or with no prior charted plays read 0 for every feature below (neutral, like the news inputs)",
+  "not_used": "pressure (was_pressure) and man/zone (defense_man_zone_type): pbp participation is published after the season only"
+ },
+ "definitions": {
+  "opp_blitz_pit": "opponent's blitz rate over its charted dropbacks in this season's weeks <= w - LAG, shrunk to its last-season rate (league rate if none) with 150 dropbacks: (k + 150 * base) / (n + 150)",
+  "league_prior": "league blitz rate of the previous season (2022: 2022 weeks <= w - LAG)",
+  "blitz_dev": "opp_blitz_pit - league_prior",
+  "pair_split": "for the expected starting QB (qb_context) and the receiver, his share of the QB's targeted attempts when blitzed minus when not, over all earlier games both played together (weeks <= w - LAG), counting only games the receiver was targeted in",
+  "role_mean": "pooled pair_split by position (WR/TE/RB), fitted point-in-time on seasons before the row's season (phase 1 pooled values: WR +0.022, TE -0.009, RB -0.044)",
+  "pair_split_shrunk": "role_mean + (pair_split - role_mean) * tau^2 / (tau^2 + SE^2), tau = 0.033 (phase 1 upper 2-SE bound of the persistent pair SD after role), SE^2 = p(1-p)(1/a_blitz + 1/a_not)",
+  "share": "his point-in-time target share from the volume model (rule 1: 75% season healthy games, 25% last 4)"
+ },
+ "variants": [
+  {
+   "variant": "control",
+   "spec": "today vs today; must score exactly 0"
+  },
+  {
+   "variant": "V1_position_blitz",
+   "primary": true,
+   "positions": [
+    "RB",
+    "WR",
+    "TE"
+   ],
+   "features": [
+    "om_blitz_dev = blitz_dev",
+    "om_blitz_dev_x_share = blitz_dev * share"
+   ],
+   "spec": "two own_model inputs per position fit (coefficients learned per position, ridge as today), on top of opp_allowed and the lines",
+   "path": "sound-and-not-harmful (models a measured effect: RB game-level share -0.044 per unit of blitz rate, z -2.7 point-in-time, z -3.0 ex post): pooled, 2026 and targeted-rows z all >= -1. Targeted rows: |blitz_dev| >= 0.10",
+   "expected": "+0.00% to +0.05% of the error; not measurable on the 2-SE path"
+  },
+  {
+   "variant": "V2_pair_split",
+   "positions": [
+    "RB",
+    "WR",
+    "TE"
+   ],
+   "features": [
+    "om_blitz_shift = pair_split_shrunk * blitz_dev * expected team targeted attempts (targets, for the volume input)"
+   ],
+   "spec": "the owner's mechanism; replaces V1's features",
+   "path": "2-SE path only (the pair-specific part is not distinguishable from 0 in phase 1, persistent SD after role 0.015, z 0.5, so the sound path does not apply)",
+   "expected": "p90 shift 0.06 targets, 0.2% of rows over 0.5 points; gain under 0.01% of the error. Phase 1 recommends not running it"
+  },
+  {
+   "variant": "V3_oracle_ex_post",
+   "diagnostic_only": true,
+   "spec": "V1 with the blitz rate the opponent actually showed in that game in place of opp_blitz_pit; an upper bound, never adopted"
+  },
+  {
+   "variant": "V1_lag2",
+   "robustness": true,
+   "spec": "V1 with LAG = 2"
+  }
+ ],
+ "rows": "rolling origin by week 2021-26 (2021 and early 2022 read 0), RB/WR/TE player-weeks, compared row by row on identical rows, paired SE clustered by team-game, with the event subsets and player-season view from own_views",
+ "live_check_only": "Bryce Young / Tetairoa McMillan vs MIN, 2026 Week 13 (not used to choose anything)"
+}

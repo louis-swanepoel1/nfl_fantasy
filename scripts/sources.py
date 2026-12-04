@@ -5,7 +5,6 @@ Only the standard library is used so the GitHub Action needs no installs.
 from __future__ import annotations
 
 import csv
-import io
 import json
 import re
 import time

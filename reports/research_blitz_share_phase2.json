@@ -1,0 +1,587 @@
+{
+ "control": {
+  "RB": {
+   "pct": 0.0,
+   "z": 0.0
+  },
+  "WR": {
+   "pct": 0.0,
+   "z": 0.0
+  },
+  "TE": {
+   "pct": 0.0,
+   "z": 0.0
+  },
+  "ALL": {
+   "pct": 0.0,
+   "z": 0.0
+  }
+ },
+ "variants": {
+  "V1_position_blitz": {
+   "coverage": {
+    "rows_nonzero": 29387,
+    "targeted": 1847,
+    "dev_sd": 0.05977253936284753
+   },
+   "positions": {
+    "RB": {
+     "pooled": {
+      "pct": -0.0009,
+      "z": -1.44,
+      "gain": -0.0042,
+      "se": 0.0029
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.55,
+       "n": 1225
+      },
+      "2022": {
+       "pct": 0.0005,
+       "z": 0.23,
+       "n": 1297
+      },
+      "2023": {
+       "pct": -0.0003,
+       "z": -0.46,
+       "n": 1203
+      },
+      "2024": {
+       "pct": 0.0012,
+       "z": 1.31,
+       "n": 1177
+      },
+      "2025": {
+       "pct": -0.0001,
+       "z": -0.1,
+       "n": 1219
+      },
+      "2026": {
+       "pct": -0.0064,
+       "z": -2.39,
+       "n": 689
+      }
+     },
+     "targeted": {
+      "n": 345,
+      "pct": -0.008,
+      "z": -1.74
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -1.44)",
+      "pooled gain under 0.5% of the error (-0.09%)",
+      "worse on 2026 (-0.0316)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -1.44)",
+      "worse on 2026 (-0.0316)"
+     ],
+     "sound": [
+      "pooled worse beyond noise (z -1.44)",
+      "2026 worse beyond noise (z -2.39)",
+      "worse on the rows it targets (z -1.74, n 345)"
+     ],
+     "wins_or_ties": 5
+    },
+    "WR": {
+     "pooled": {
+      "pct": 0.0003,
+      "z": 0.67,
+      "gain": 0.0013,
+      "se": 0.002
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.83,
+       "n": 2071
+      },
+      "2022": {
+       "pct": 0.0,
+       "z": 0.02,
+       "n": 1945
+      },
+      "2023": {
+       "pct": -0.0004,
+       "z": -0.49,
+       "n": 1995
+      },
+      "2024": {
+       "pct": 0.0017,
+       "z": 1.81,
+       "n": 1918
+      },
+      "2025": {
+       "pct": -0.0006,
+       "z": -1.66,
+       "n": 1971
+      },
+      "2026": {
+       "pct": 0.0009,
+       "z": 0.51,
+       "n": 1199
+      }
+     },
+     "targeted": {
+      "n": 588,
+      "pct": 0.0006,
+      "z": 0.17
+     },
+     "adopt": true,
+     "path": "sound",
+     "two_se": [
+      "pooled gain not above 2 SE (z 0.67)",
+      "pooled gain under 0.5% of the error (0.03%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 0.67)"
+     ],
+     "sound": [],
+     "wins_or_ties": 5
+    },
+    "TE": {
+     "pooled": {
+      "pct": -0.0002,
+      "z": -0.22,
+      "gain": -0.0008,
+      "se": 0.0036
+     },
+     "seasons": {
+      "2021": {
+       "pct": 0.0,
+       "z": 0.75,
+       "n": 915
+      },
+      "2022": {
+       "pct": 0.0011,
+       "z": 0.32,
+       "n": 938
+      },
+      "2023": {
+       "pct": -0.0003,
+       "z": -0.22,
+       "n": 872
+      },
+      "2024": {
+       "pct": 0.0003,
+       "z": 0.39,
+       "n": 863
+      },
+      "2025": {
+       "pct": -0.0004,
+       "z": -1.22,
+       "n": 913
+      },
+      "2026": {
+       "pct": -0.0018,
+       "z": -0.42,
+       "n": 550
+      }
+     },
+     "targeted": {
+      "n": 272,
+      "pct": -0.0077,
+      "z": -1.03
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -0.22)",
+      "pooled gain under 0.5% of the error (-0.02%)",
+      "worse on 2026 (-0.0072)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -0.22)",
+      "worse on 2026 (-0.0072)"
+     ],
+     "sound": [
+      "worse on the rows it targets (z -1.03, n 272)"
+     ],
+     "wins_or_ties": 5
+    }
+   }
+  },
+  "V1_lag2": {
+   "coverage": {
+    "rows_nonzero": 29126,
+    "targeted": 1895,
+    "dev_sd": 0.05980208626679642
+   },
+   "positions": {
+    "RB": {
+     "pooled": {
+      "pct": -0.0012,
+      "z": -1.41,
+      "gain": -0.0057,
+      "se": 0.004
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.55,
+       "n": 1225
+      },
+      "2022": {
+       "pct": 0.0013,
+       "z": 0.34,
+       "n": 1297
+      },
+      "2023": {
+       "pct": -0.0007,
+       "z": -0.96,
+       "n": 1203
+      },
+      "2024": {
+       "pct": 0.0013,
+       "z": 1.38,
+       "n": 1177
+      },
+      "2025": {
+       "pct": 0.0001,
+       "z": 0.13,
+       "n": 1219
+      },
+      "2026": {
+       "pct": -0.0087,
+       "z": -2.64,
+       "n": 689
+      }
+     },
+     "targeted": {
+      "n": 351,
+      "pct": -0.0114,
+      "z": -1.95
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -1.41)",
+      "pooled gain under 0.5% of the error (-0.12%)",
+      "worse on 2026 (-0.0429)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -1.41)",
+      "worse on 2026 (-0.0429)"
+     ],
+     "sound": [
+      "pooled worse beyond noise (z -1.41)",
+      "2026 worse beyond noise (z -2.64)",
+      "worse on the rows it targets (z -1.95, n 351)"
+     ],
+     "wins_or_ties": 5
+    },
+    "WR": {
+     "pooled": {
+      "pct": 0.0002,
+      "z": 0.44,
+      "gain": 0.0009,
+      "se": 0.0019
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.83,
+       "n": 2071
+      },
+      "2022": {
+       "pct": -0.0009,
+       "z": -0.82,
+       "n": 1945
+      },
+      "2023": {
+       "pct": -0.0002,
+       "z": -0.28,
+       "n": 1995
+      },
+      "2024": {
+       "pct": 0.0016,
+       "z": 1.86,
+       "n": 1918
+      },
+      "2025": {
+       "pct": -0.0006,
+       "z": -1.48,
+       "n": 1971
+      },
+      "2026": {
+       "pct": 0.001,
+       "z": 0.55,
+       "n": 1199
+      }
+     },
+     "targeted": {
+      "n": 606,
+      "pct": -0.0005,
+      "z": -0.13
+     },
+     "adopt": true,
+     "path": "sound",
+     "two_se": [
+      "pooled gain not above 2 SE (z 0.44)",
+      "pooled gain under 0.5% of the error (0.02%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 0.44)"
+     ],
+     "sound": [],
+     "wins_or_ties": 5
+    },
+    "TE": {
+     "pooled": {
+      "pct": -0.0004,
+      "z": -0.4,
+      "gain": -0.0013,
+      "se": 0.0034
+     },
+     "seasons": {
+      "2021": {
+       "pct": 0.0,
+       "z": 0.75,
+       "n": 915
+      },
+      "2022": {
+       "pct": 0.0003,
+       "z": 0.12,
+       "n": 938
+      },
+      "2023": {
+       "pct": -0.0004,
+       "z": -0.4,
+       "n": 872
+      },
+      "2024": {
+       "pct": 0.0006,
+       "z": 0.56,
+       "n": 863
+      },
+      "2025": {
+       "pct": -0.0004,
+       "z": -1.15,
+       "n": 913
+      },
+      "2026": {
+       "pct": -0.0021,
+       "z": -0.47,
+       "n": 550
+      }
+     },
+     "targeted": {
+      "n": 280,
+      "pct": -0.0111,
+      "z": -1.41
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -0.4)",
+      "pooled gain under 0.5% of the error (-0.04%)",
+      "worse on 2026 (-0.0083)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -0.4)",
+      "worse on 2026 (-0.0083)"
+     ],
+     "sound": [
+      "worse on the rows it targets (z -1.41, n 280)"
+     ],
+     "wins_or_ties": 5
+    }
+   }
+  },
+  "V3_oracle_ex_post": {
+   "coverage": {
+    "rows_nonzero": 29355,
+    "targeted": 12434,
+    "dev_sd": 0.12817391434977504
+   },
+   "positions": {
+    "RB": {
+     "pooled": {
+      "pct": -0.0004,
+      "z": -0.99,
+      "gain": -0.002,
+      "se": 0.002
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.55,
+       "n": 1225
+      },
+      "2022": {
+       "pct": -0.0013,
+       "z": -1.24,
+       "n": 1297
+      },
+      "2023": {
+       "pct": -0.0002,
+       "z": -0.29,
+       "n": 1203
+      },
+      "2024": {
+       "pct": -0.0003,
+       "z": -1.15,
+       "n": 1177
+      },
+      "2025": {
+       "pct": -0.0002,
+       "z": -1.21,
+       "n": 1219
+      },
+      "2026": {
+       "pct": -0.0007,
+       "z": -0.32,
+       "n": 689
+      }
+     },
+     "targeted": {
+      "n": 2320,
+      "pct": -0.0011,
+      "z": -1.35
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -0.99)",
+      "pooled gain under 0.5% of the error (-0.04%)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0034)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -0.99)",
+      "wins or ties in 3 of 6 seasons (needs 4)",
+      "worse on 2026 (-0.0034)"
+     ],
+     "sound": [
+      "worse on the rows it targets (z -1.09, n 2320)"
+     ],
+     "wins_or_ties": 3
+    },
+    "WR": {
+     "pooled": {
+      "pct": 0.0003,
+      "z": 0.41,
+      "gain": 0.0013,
+      "se": 0.0031
+     },
+     "seasons": {
+      "2021": {
+       "pct": -0.0,
+       "z": -0.83,
+       "n": 2071
+      },
+      "2022": {
+       "pct": -0.0017,
+       "z": -0.73,
+       "n": 1945
+      },
+      "2023": {
+       "pct": 0.0011,
+       "z": 0.93,
+       "n": 1995
+      },
+      "2024": {
+       "pct": 0.0006,
+       "z": 0.96,
+       "n": 1918
+      },
+      "2025": {
+       "pct": -0.0004,
+       "z": -1.15,
+       "n": 1971
+      },
+      "2026": {
+       "pct": 0.002,
+       "z": 0.71,
+       "n": 1199
+      }
+     },
+     "targeted": {
+      "n": 3786,
+      "pct": 0.0006,
+      "z": 0.43
+     },
+     "adopt": true,
+     "path": "sound",
+     "two_se": [
+      "pooled gain not above 2 SE (z 0.41)",
+      "pooled gain under 0.5% of the error (0.03%)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z 0.41)"
+     ],
+     "sound": [],
+     "wins_or_ties": 5
+    },
+    "TE": {
+     "pooled": {
+      "pct": -0.0007,
+      "z": -1.89,
+      "gain": -0.0026,
+      "se": 0.0013
+     },
+     "seasons": {
+      "2021": {
+       "pct": 0.0,
+       "z": 0.75,
+       "n": 915
+      },
+      "2022": {
+       "pct": -0.0013,
+       "z": -1.13,
+       "n": 938
+      },
+      "2023": {
+       "pct": -0.0003,
+       "z": -0.85,
+       "n": 872
+      },
+      "2024": {
+       "pct": -0.0002,
+       "z": -0.98,
+       "n": 863
+      },
+      "2025": {
+       "pct": -0.0,
+       "z": -0.27,
+       "n": 913
+      },
+      "2026": {
+       "pct": -0.0021,
+       "z": -1.25,
+       "n": 550
+      }
+     },
+     "targeted": {
+      "n": 1720,
+      "pct": -0.001,
+      "z": -1.33
+     },
+     "adopt": false,
+     "path": null,
+     "two_se": [
+      "pooled gain not above 2 SE (z -1.89)",
+      "pooled gain under 0.5% of the error (-0.07%)",
+      "worse on 2026 (-0.0085)"
+     ],
+     "small_win": [
+      "pooled gain not above 2 SE (z -1.89)",
+      "worse on 2026 (-0.0085)"
+     ],
+     "sound": [
+      "pooled worse beyond noise (z -1.89)",
+      "2026 worse beyond noise (z -1.25)",
+      "worse on the rows it targets (z -1.32, n 1720)"
+     ],
+     "wins_or_ties": 4
+    }
+   }
+  }
+ },
+ "seconds": 100,
+ "note": "targeted z: one paired comparison over 2021-26 clustered by team-game (C.compare); paths re-judged with it (as the full check)"
+}

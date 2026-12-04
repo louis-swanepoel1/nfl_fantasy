@@ -26,7 +26,7 @@ Structure, per position (QB, RB, WR, TE, K, DEF each fitted on its own rows):
      games the player played), as matrix.fit.
   3. The median: an offset per projection bin from training rows of this season and
      last (MAE is minimised by the median; fantasy points are skewed). CALIB_MODE picks
-     the step offsets (live) or a monotone mode (research, reports/research_offsets.md).
+     the step offsets or a monotone mode; live is "interp" (reports/research_offsets.md).
   4. QB: a QB who isn't the expected starter gets his backup share (qb_proj.own_value).
 
 Value = chance of playing x (ridge + median offset). Every input's points are shown.
@@ -197,7 +197,7 @@ CALIB_MIN = 30
 # Outside the first and last knot the offset is held flat (slope 1).
 # Not adopted (2 Dec 2026, reports/research_offsets.md): no mode passes the 2-SE path at any
 # position; "interp" would pass the sound path only if the owner accepts its reason. The live
-# default stays "step".
+# default stayed "step" until the owner accepted it on 2 Dec; live is now "interp" (below).
 CALIB_MODES = ("step", "interp", "isotonic")
 CALIB_MODE = "interp"   # adopted on the sound path (owner, 2 Dec 2026; reports/research_offsets.md)
 CALIB_ISO_BLOCK = CALIB_MIN    # rows in each starting block of the isotonic mode
