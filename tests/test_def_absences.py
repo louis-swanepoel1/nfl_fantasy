@@ -122,6 +122,80 @@ class Detection(unittest.TestCase):
         self.assertEqual(b.state("AAA", 2026, 11, live)["out"], [])
 
 
+def add_mover(data, name="Moved Edge", pid="MOVED1", frm="AAA", to="BBB", move_week=7, season=2026, last=11,
+              prs=4, seasons=(2025, 2026)):
+    """A defender (one pfr id) who plays for `frm` until move_week - 1 of `season` (and every
+    earlier season's week), then for `to` from move_week: a trade or a release and signing."""
+    for s in seasons:
+        for w in range(1, last + 1):
+            if s > season or (s == season and w >= move_week):
+                t = to
+            else:
+                t = frm
+            data[s]["snaps"].append({"game_type": "REG", "week": str(w), "player": name, "pfr_player_id": pid,
+                                     "team": t, "position": "DE", "defense_pct": "0.85", "defense_snaps": "50"})
+            data[s]["pfr"].append({"game_type": "REG", "week": str(w), "team": t, "opponent": "", "pfr_player_id": pid,
+                                   "pfr_player_name": name, "def_pressures": str(prs), "def_sacks": str(prs / 5),
+                                   "def_times_hitqb": "0", "def_times_hurried": "0", "def_ints": "0"})
+    return data
+
+
+class Gone(unittest.TestCase):
+    """Traded or released defenders (owner, 5 Dec 2026: a traded tackle was listed as out for
+    his old team). Gone is certain, worded as gone, and not part of the missed-a-game chance."""
+
+    def test_played_for_another_team_is_gone(self):
+        a = DA.Absences(add_mover(defense_data()), schedule())
+        st = a.state("AAA", 2026, 9)
+        x = next(x for x in st["out"] if x["name"] == "Moved Edge")
+        self.assertEqual(x["p_out"], 1.0)
+        self.assertEqual(x["status"], "now with BBB")
+        self.assertEqual(x["source"], "roster")
+        self.assertTrue(x["gone"])
+        self.assertEqual(a.moved_to("MOVED1", "AAA", 2026, 9), "BBB")
+        # point-in-time: before his first game for BBB he is not gone (missed a game, off the report)
+        self.assertIsNone(a.moved_to("MOVED1", "AAA", 2026, 7))
+        # he is on BBB's defense, not missing from it
+        self.assertFalse(any(x["name"] == "Moved Edge" for x in a.state("BBB", 2026, 9)["out"]))
+
+    def test_gone_players_not_in_off_report_counts(self):
+        seasons = (2024, 2025, 2026)
+        base = DA.Absences(defense_data(seasons=seasons), schedule(seasons))
+        moved = DA.Absences(add_mover(defense_data(seasons=seasons), season=2025, seasons=seasons), schedule(seasons))
+        self.assertEqual(moved.off_report_table(2026)["_n"], base.off_report_table(2026)["_n"])
+
+    def test_plain_missed_game_keeps_learned_chance(self):
+        a = DA.Absences(defense_data(out={(2026, 8, "AAA", "Star Rusher"): "IR-gone"}), schedule())
+        x = a.state("AAA", 2026, 9)["out"][0]
+        self.assertEqual(x["name"], "Star Rusher")
+        self.assertFalse(x["gone"])
+        self.assertTrue(0 < x["p_out"] < 1)
+        self.assertEqual(x["status"], "missed last game, off the report")
+
+    def _live_u(self, team, active=True):
+        U = FakeU()
+        U.sleeper_players = {"1": {"full_name": "Star Rusher", "team": team, "position": "DE",
+                                   "fantasy_positions": ["DL"], "active": active}}
+        DA._CACHE[id(U)] = DA.Absences(defense_data(last=11), schedule())
+        self.addCleanup(DA._CACHE.pop, id(U), None)
+        return U
+
+    def test_live_sleeper_team_change_only_in_the_live_week(self):
+        U = self._live_u("BBB")
+        x = DA.defense_state(U, 2026, 12, "AAA")["out"][0]
+        self.assertEqual((x["name"], x["status"], x["p_out"], x["source"]), ("Star Rusher", "now with BBB", 1.0, "roster"))
+        # a replay of an earlier week never sees today's roster
+        self.assertFalse(any(x["name"] == "Star Rusher" for x in DA.defense_state(U, 2026, 9, "AAA")["out"]))
+        # still on the team: nothing
+        self.assertEqual(DA.defense_state(self._live_u("AAA"), 2026, 12, "AAA")["out"], [])
+
+    def test_live_free_agent_is_released(self):
+        x = DA.defense_state(self._live_u(None), 2026, 12, "AAA")["out"][0]
+        self.assertEqual(x["status"], "released")
+        # a retired namesake (inactive, no team) is not a release
+        self.assertEqual(DA.defense_state(self._live_u(None, active=False), 2026, 12, "AAA")["out"], [])
+
+
 class Effects(unittest.TestCase):
     def test_within_team_fit_finds_fewer_sacks_without_the_rusher(self):
         rnd = random.Random(3)
@@ -209,6 +283,18 @@ class Display(unittest.TestCase):
         self.assertEqual(out["def_out"][0]["name"], "Star Rusher")
         self.assertIn("pressures", out["def_out"][0]["note"])
         self.assertTrue(any("without Star Rusher" in n for n in out["notes"]))
+
+    def test_gone_player_worded_as_gone(self):
+        data = add_mover(defense_data(seasons=(2025, 2026), last=11), frm=self.opp,
+                         to=next(t for t in TEAMS if t != self.opp), prs=12)
+        DA._CACHE[id(self.U)] = DA.Absences(data, pj_schedule())
+        out = DA.qb_matchup(self.U, 2026, 12, "QB-AAA", "AAA")
+        d = next(d for d in out["def_out"] if d["name"] == "Moved Edge")
+        self.assertTrue(d["status"].startswith("now with "))
+        self.assertIn(f"no longer on {self.opp}", d["note"])
+        self.assertNotIn("missed the last game", d["note"])
+        self.assertTrue(any(f"Moved Edge (now with" in n and f"is no longer on {self.opp}" in n for n in out["notes"]))
+        self.assertFalse(any("without Moved Edge" in n for n in out["notes"]))
 
     def test_no_raise_on_missing_data(self):
         self.assertIsNone(DA.qb_matchup(self.U, 2026, 12, "QB-AAA", "XXX"))
