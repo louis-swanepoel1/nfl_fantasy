@@ -312,6 +312,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 - **Prediction ledger** (`ledger` branch): freezes what was published before each kickoff, for grading. A player's entry also freezes the factor table (intercept and each factor's points) and the mean behind the projection; an older entry without them shows no factor table rather than a later model's. Each build also records the live expert ranks (with scrape date and when first seen) and Sleeper trending adds (with fetch time) in `signals_week_WW.json`.
   - Each player entry also records `sleeper_pts`, `own_pts`, `mean_pts` and `own_model` (which model published it). `python scripts/grade_ledger.py --git-ref origin/ledger` grades what was published (`reports/scorecard_2026.md`); it needs 3+ weeks before any bias call.
 - **Champions and challengers** (`scripts/challengers.py`): each week the wrap scores the current design against alternatives; promotion follows the adoption rules.
+  - **Shadow challengers** (owner, 4 Dec: "Test first"): the WR player effect, full (`pe30`) and under 8 only (`pe30_lt8`), graded each week against the model as served, overall, last 4, under 8 and 8+; never promoted, nothing on the page but the wrap's Challengers fold. Residuals this season come from the shadow walk's graded weeks; at most 2 new median fits per full build, none on team-news builds; fits kept in `.cache/shadow_median`.
 - **Live site:** https://louis-swanepoel1.github.io/nfl_fantasy/
 
 ## Tests
