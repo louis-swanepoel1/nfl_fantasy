@@ -565,6 +565,11 @@ SHADOW = (
      "evidence": ("research_player_effect.json", ("cells", "WR"))},
 )
 SHADOW_BAND = 8.0
+# Weeks the shadow walk may fit on one build (each is a WR median fit, ~1 minute): the first catch-up is
+# spread over several full builds so no build job nears its timeout; a team-news build (FAST_BUILD=1)
+# fits none. Weeks are walked in order, so the graded weeks are always a complete prefix and the rest
+# are listed as pending.
+SHADOW_MAX_NEW_WEEKS = 2
 SHADOW_NOTE = ("shadow only (owner, 4 Dec 2026: \"Test first. This will be incorporated eventually. Maybe "
                "next season.\"): never promoted; own_model.PLAYER_EFFECT stays off")
 SHADOW_RESEARCH = ROOT / "reports" / "research_player_effect.json"
@@ -609,7 +614,7 @@ def shadow_models(train: list[dict], current: int, positions=("WR",), live_dir=N
 
 
 def shadow_walk(U, season: int, weeks: list[int], rows_fn=None, train_fn=None, warnings: list | None = None,
-                positions=("WR",), models_fn=None) -> list[dict]:
+                positions=("WR",), models_fn=None, max_new: int | None = None, status: dict | None = None) -> list[dict]:
     """One record per graded row of `positions`: {"week", "pos", "actual", "champion", "cluster",
     "sleeper_id", "key"}, champion = the SERVED own_model's shown number before the player effect,
     walk-forward (week w from rows before w only: own_model.OwnModels, as matrix._live_models; its median
@@ -624,14 +629,25 @@ def shadow_walk(U, season: int, weeks: list[int], rows_fn=None, train_fn=None, w
             return shadow_models(train, current, positions)
     games = game_keys(U.schedule, season)
     skey = shadow_key()
-    out, train, have = [], None, None
+    if max_new is None:
+        import os
+        max_new = 0 if os.environ.get("FAST_BUILD") == "1" else SHADOW_MAX_NEW_WEEKS
+    out, train, have, new = [], None, None, 0
+    status = {} if status is None else status
+    status.update(walked=[], pending=[])
     for w in sorted(weeks):
         path = U.f.cache_dir / f"challenger_shadow_{season}_{w:02d}_{skey}.json"
         try:
             out.extend(json.loads(path.read_text()))
+            status["walked"].append(w)
             continue
         except (OSError, ValueError):
             pass
+        if new >= max_new:
+            status["pending"] = [x for x in sorted(weeks) if x >= w]
+            break
+        new += 1
+        status["walked"].append(w)
         if train is None:
             train = list(train_fn(U, season, w))
             _ensure(U, train, warnings)
@@ -758,8 +774,14 @@ def shadow_score(records: list[dict], residuals, season: int, through_week: int,
 def shadow_run(U, season: int, through_week: int, rows_fn=None, train_fn=None, warnings: list | None = None,
                models_fn=None) -> dict:
     """The wrap's shadow section: walk, residuals, score."""
-    recs = shadow_walk(U, season, list(range(2, through_week + 1)), rows_fn, train_fn, warnings, models_fn=models_fn)
+    st: dict = {}
+    recs = shadow_walk(U, season, list(range(2, through_week + 1)), rows_fn, train_fn, warnings, models_fn=models_fn,
+                       status=st)
     res, prov = shadow_residuals(recs, season, OM.Residuals.load())
+    prov["weeks_pending"] = st.get("pending") or []
+    if prov["weeks_pending"]:
+        prov["note"] = (f"graded to Week {max(st['walked']) if st.get('walked') else 1}; Weeks "
+                        f"{', '.join(map(str, prov['weeks_pending']))} are walked on the next full builds")
     key = model_key()
     ev = {c["id"]: shadow_evidence(c, key) for c in SHADOW}
     scored = shadow_score(recs, res, season, through_week, ev)

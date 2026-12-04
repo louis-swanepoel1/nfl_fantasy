@@ -898,6 +898,36 @@ class Shadow(unittest.TestCase):
             CH.shadow_models(train, 2026, live_dir=live, own_dir=own)
             self.assertTrue((own / made[0].name).exists())
 
+    def test_walk_fits_a_bounded_prefix_of_new_weeks(self):
+        rows = syn_rows(seasons=(2025, 2026), pos="WR")
+        by = {}
+        for r in rows:
+            by.setdefault((r["season"], r["week"]), []).append(r)
+        fits = []
+
+        def rows_fn(U, s, w):
+            return [dict(r) for r in by.get((s, w), [])]
+
+        def train_fn(U, s, w):
+            return [dict(r) for (y, x), rs in sorted(by.items()) if y < s or (y == s and x < w) for r in rs]
+
+        def models_fn(t):
+            fits.append(1)
+            return OM.OwnModels(t, 2026)
+        from types import SimpleNamespace
+        with mock.patch.dict(OM.FEATURES, {"WR": ["vol", "recent", "depth1"]}), \
+                mock.patch.dict(OM.FIT_MODE, {"WR": "mean_shift"}), tempfile.TemporaryDirectory() as d:
+            U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[], current=2026, id_map={})
+            st = {}
+            a = CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, max_new=2, status=st)
+            self.assertEqual((st["walked"], st["pending"], len(fits)), ([4, 5], [6, 7], 2))
+            self.assertEqual({r["week"] for r in a}, {4, 5})
+            with mock.patch.dict("os.environ", {"FAST_BUILD": "1"}):          # a team-news build fits nothing
+                CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, status=st)
+            self.assertEqual((st["pending"], len(fits)), ([6, 7], 2))
+            CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, max_new=2, status=st)
+            self.assertEqual((st["walked"], st["pending"], len(fits)), ([4, 5, 6, 7], [], 4))
+
 
 if __name__ == "__main__":
     unittest.main()
