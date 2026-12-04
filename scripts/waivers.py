@@ -1671,7 +1671,9 @@ def plan_target(r: dict) -> bool:
     imp = r.get("importance")
     if imp is None:
         return r["gain"] >= 1.0
-    return imp["class"] != "bench" and imp["value_dollars"] >= 1 and imp["pts_over_lineup"] >= MIN_GAIN
+    # the bid rule decides: a rounded $1 (0.95-0.99) that suggest_bid skips is no claim
+    return (imp["class"] != "bench" and imp["value_dollars"] >= 1 and imp.get("verdict") != "skip"
+            and imp["pts_over_lineup"] >= MIN_GAIN)
 
 
 def depth_target(r: dict) -> bool:
@@ -1679,7 +1681,8 @@ def depth_target(r: dict) -> bool:
     imp = r.get("importance")
     if r.get("stash") or r["gain"] < MIN_GAIN or imp is None:
         return False
-    return imp["class"] == "bench" and imp["value_dollars"] >= 1 and imp["pts_over_lineup"] >= MIN_GAIN
+    return (imp["class"] == "bench" and imp["value_dollars"] >= 1 and imp.get("verdict") != "skip"
+            and imp["pts_over_lineup"] >= MIN_GAIN)
 
 
 def plan_top(rows: list[dict], imp_of=None) -> dict | None:

@@ -279,3 +279,18 @@ class BuildReadsDropCost(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkippedBidIsNoClaim(unittest.TestCase):
+    """A value rounded up to $1 (0.97) that the bid rule skips is no plan step (review N-A, 4 Dec)."""
+
+    def row(self, cls):
+        return {"gain": 0.59, "importance": {"class": cls, "value_dollars": 1.0, "verdict": "skip",
+                                             "pts_over_lineup": 0.6}}
+
+    def test_depth_and_plan_targets_follow_the_bid_verdict(self):
+        import waivers as W
+        self.assertFalse(W.depth_target(self.row("bench")))
+        self.assertFalse(W.plan_target(self.row("starter_soon")))
+        ok = self.row("bench"); ok["importance"]["verdict"] = "claim"
+        self.assertTrue(W.depth_target(ok))
