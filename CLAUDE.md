@@ -130,7 +130,7 @@ Read live settings from Sleeper (`roster_positions`, `scoring_settings`); never 
      - A **check** (same starter, but Sleeper's depth chart lists another QB first who isn't ruled out) reads "Sleeper lists X first; we expect Y (2 starts in last 6)", with no arrow.
      - A Sleeper QB1 who is ruled out raises no row.
 2. **Game script.** Pass attempts come from the spread and total. Flag a third WR or second TE on a team favoured by 7+.
-3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight.
+3. **One game is noise.** A 45+ pass game, or a game whose role was inflated by a teammate's absence, counts at half weight. Weighting a 45+ game by why it happened (thrown while trailing by 9+) is level at RB, WR and TE (4 Dec, `reports/research_noise_reason.md`).
    - It counts fully when that teammate is out again this week (RB, WR).
    - A teammate traded or released this season is gone for good and counts as out, so games his absence inflated count fully (`model.out_now_from_statuses`).
    - **Missed games:** only team games with published stats count as missed. A scheduled game that is unplayed or not yet published neither makes a player a returner nor feeds his injury-news inputs (`own_model.History.played`/`news_week`). Next week's rows are built while this week is unplayed, so before this rule everyone looked like a returner (code review, 30 Nov 2026).
