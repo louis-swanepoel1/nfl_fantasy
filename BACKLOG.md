@@ -313,6 +313,10 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Keeper option, done 4 Dec (built and reviewed):**
   - `keepers.option_value`, `p_worth` and `keeper_loss`; `trades.keeper_value` reads the option.
   - [ ] **Wire it into `waivers.py`** after the drop-ranking job: `keeper_loss` from `keepers.keeper_loss`, drop exclusion via `keepers.is_possible_keeper`, `mark_keepers` copies `p_worth`/`option`/`possible`. Page: "X% to be worth a 10th" instead of the raw value.
+  - Page round review (4 Dec, merge). Fold these into the same wiring job:
+    - [ ] The Waivers explainer has no %: expose `this_week_p_play` on waiver targets (waivers.py ~2186) and pass it to `astWords`.
+    - [ ] When `this_week_healthy` is absent, drop "N is his healthy number" (it could print "0.0").
+    - [ ] Future rows: "counts 0 in Week N" (not "this week"); no opponent tag on IR rows; sort the bench by position then projection, as This week does; share `SLOT_LABEL` instead of `FW_SLOT`.
   - [ ] **(Fable) The August spread:** the option should use the information that arrives between December and August, √(Var_Dec − Var_Aug), not the full SD. Use the preseason FantasyPros rank (`ecr_hist`, 2020–26) and the off-season inputs as the August proxy. Score the realised surplus × 1[kept].
   - **Douglas:** the owner rates him a keeper; our model gives about 4% to beat a 10th. The reviewer's reference class says it may be up to 2× understated (7–10%). In his best off-season case, about 10% (vacated targets, no rookie competition), plus a little from a rising dynasty rank. Retest after `set_prospect_offseason` runs. The owner can put him on a hold list if he wants him kept off drops.
 - **Added (owner, 4 Dec, evening), five items.** Points 1–3 built 4 Dec (`index.html` `astWords`, `adjMark`; `future.py` `split_ir`; `model.adjustments` no longer writes "low total"); under review. Points 4–5: drop ranking running; keeper option built.
