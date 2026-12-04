@@ -1793,6 +1793,7 @@ class OwnModels:
         (PLAYER_EFFECT; None: no effect on any row)."""
         self.residuals, self.key_of = residuals, key_of or (lambda r: r.get("gsis"))
         self._pe_warned: set = set()
+        self._pe_notes: list[str] = []              # the player effect's warnings (after the fit notes)
         self.last = max(((r["season"], r["week"]) for r in rows if r.get("played") and r.get("actual") is not None),
                         default=None)
         self.rows = [clean_row(r) for r in rows]
@@ -1818,7 +1819,7 @@ class OwnModels:
                            f"the next full build refits).")
             else:
                 out.append(f"{who} {verb} the mean fit + median shift on this build ({detail}).")
-        return out
+        return out + self._pe_notes
 
     def model(self, pos: str, without_needs: bool = False) -> dict:
         key = (pos, without_needs)
@@ -1900,7 +1901,7 @@ class OwnModels:
     def _pe_warn(self, key, text: str) -> None:
         if key not in self._pe_warned:
             self._pe_warned.add(key)
-            self.warnings.append(text)
+            self._pe_notes.append(text)
 
     def player_effect(self, r: dict, v: float | None, contrib: list[dict]) -> tuple[float | None, list[dict]]:
         """(v, contrib) with the player effect where the position is switched (PLAYER_EFFECT): one more
