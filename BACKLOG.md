@@ -405,7 +405,9 @@ Opus, plain fixes, in order:
   - [ ] The after-kickoff why's "+X a week" may still include this week's share.
   - [ ] Spikes' This week tile still shows this week's number after kickoff.
   - [ ] A waiver item never goes stale on its drop's kickoff, e.g. "Add X now, drop my DEF" when my DEF plays first. First confirm whether Sleeper lets a player be dropped after his game starts.
-- [ ] **P2 One "in doubt" definition:** today there are three. The page uses under 95% or listed, the auto-sub planner uses listed only, and the risk suggestion uses under 85%. Okonkwo (92%, unlisted) is starred but never offered an auto-sub. Put one rule in `status.py` and make all three read it.
+- **P2 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups:
+  - [ ] `with_without.in_doubt` (key teammate in doubt, display only) still keeps its own rule: Questionable or Doubtful with a chance strictly between 0 and 1. Move it to `status.in_doubt` if the extra with/without computation for unlisted teammates under 95% is affordable.
+  - [ ] Waivers' own copies of "in doubt" (second wave, `waivers.py`, not touched here) should read `status.in_doubt` too.
 - **P3 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review:
     - [ ] A later bench player projected None or ≤0 isn't a backup, yet the card says "no later bench cover". Reword it as "only X (no projection)".
     - [ ] A bench K/DEF close call can show a clamped 0.0 cost (`KDEF_KEEP` in `_fill` vs raw sums in `_lineup_total`).
