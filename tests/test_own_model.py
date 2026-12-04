@@ -1588,5 +1588,156 @@ class FitMode(unittest.TestCase):
         self.assertIn("calib", E.fit_np(D, cols, train, "TE", 2025, names))
 
 
+class PlayerEffect(unittest.TestCase):
+    """own_model.PLAYER_EFFECT (reports/research_player_effect.md): a shrunk, point-in-time player effect
+    added to the shown number of a switched position, as one factor row; the mean never moves."""
+
+    def setUp(self):
+        self.rows = synth(seasons=(2023, 2024, 2025), seed=9)
+        self.train = [r for r in self.rows if r["season"] < 2025 or r["week"] < 9]
+        self.test = [r for r in self.rows if r["season"] == 2025 and r["week"] == 9 and r["played"]]
+        self.key = lambda r: "g" + r["sleeper_id"]
+
+    def resid(self, pos, cfg=None, through=None, shift=3.0):
+        """Every player of `pos` but p-last: games in 2024 and 2025 (and one AT the test week, one long ago)."""
+        ids = sorted({r["sleeper_id"] for r in self.rows if r["pos"] == pos})
+        d = {}
+        for j, sid in enumerate(ids[:-1]):
+            x = shift * (1 if j % 2 else -1) * (1 + j % 3)
+            d["g" + sid] = [[2022, 4, 500.0], [2024, 6, x], [2025, 3, x + 1], [2025, 8, x - 1], [2025, 9, 900.0]]
+        return OM.Residuals({pos: d}, cfg, through), "g" + ids[-1]
+
+    def test_the_table(self):
+        """One switch per position, all off (owner, 4 Dec 2026: WR passed the full check but is testing only).
+        Switching any on without the owner's go-ahead fails here."""
+        self.assertEqual(set(OM.PLAYER_EFFECT), set(OM.POSITIONS))
+        self.assertEqual({p for p, v in OM.PLAYER_EFFECT.items() if v}, set())
+        self.assertEqual((OM.PE_K, OM.PE_PAST_W), (30.0, 0.7))
+
+    def test_the_effect_by_hand(self):
+        """n/(n+30) x (his weighted mean residual - the position's): games strictly before the week, this
+        season at 1 and last at 0.7; nothing older, nothing at or after the week."""
+        res = OM.Residuals({"WR": {"a": [[2023, 9, 50.0], [2024, 5, 10.0], [2025, 3, 4.0], [2025, 8, 100.0], [2025, 9, 7.0]],
+                                   "b": [[2024, 5, -2.0], [2025, 3, 0.0], [2025, 8, -100.0]]}})
+        e, n = res.effect("WR", "a", 2025, 8)
+        self.assertAlmostEqual(n, 1.7)
+        pm = (0.7 * (10 - 2) + (4 + 0)) / (0.7 * 2 + 2)
+        self.assertAlmostEqual(e, 1.7 / 31.7 * ((0.7 * 10 + 4) / 1.7 - pm), places=9)
+        self.assertAlmostEqual(e, 0.19558, places=4)
+        e9, n9 = res.effect("WR", "a", 2025, 9)          # week 8 is now known; week 9 itself never
+        self.assertAlmostEqual(n9, 2.7)
+        self.assertAlmostEqual(e9, 2.7 / 32.7 * ((0.7 * 10 + 4 + 100) / 2.7 - (0.7 * 8 + 4 + 0) / 5.4), places=9)
+        self.assertEqual(res.effect("WR", "a", 2025, 8, k=0.0)[0], (0.7 * 10 + 4) / 1.7 - pm)
+        self.assertEqual(res.effect("WR", None, 2025, 8), (0.0, 0.0))        # no key
+        self.assertEqual(res.effect("WR", "nobody", 2025, 8), (0.0, 0.0))    # no games
+        self.assertEqual(res.effect("RB", "a", 2025, 8), (0.0, 0.0))         # another position's history
+        self.assertEqual(res.effect("WR", "a", 2027, 8), (0.0, 0.0))         # two seasons on: nothing counts
+        self.assertAlmostEqual(res.effect("WR", "a", 2026, 1)[1], 0.7 * 3)   # a new season: last season's games at 0.7
+
+    def test_the_switch_is_general(self):
+        """Any position can be switched: shown = max(before + effect, 0), one factor row, the table adds
+        up, the mean is the one without the effect; off, unknown players and backup QBs are untouched."""
+        for pos in ("WR", "RB", "TE", "QB", "K"):
+            res, missing = self.resid(pos)
+            plain = OM.OwnModels(self.train, 2025)
+            rows = [r for r in self.test if r["pos"] == pos]
+            with mock.patch.dict(OM.PLAYER_EFFECT, {p: p == pos for p in OM.POSITIONS}):
+                om = OM.OwnModels(self.train, 2025, residuals=res, key_of=self.key)
+                moved = 0
+                for r in rows:
+                    v0, c0 = plain.predict(r)
+                    v, c = om.predict(r)
+                    pe = [x for x in c if x["factor"] == OM.PE_FACTOR]
+                    if self.key(r) == missing or any(x["factor"] == "qb_backup" for x in c0):
+                        self.assertEqual((v, c), (v0, c0))
+                        continue
+                    e, n = res.effect(pos, self.key(r), 2025, 9)
+                    self.assertAlmostEqual(n, 2.7)
+                    self.assertLess(abs(e), 5.0)                       # the 900 at week 9 and the 500 of 2022 are not in it
+                    self.assertAlmostEqual(v, max(v0 + e, 0.0), places=9)
+                    self.assertEqual(len(pe), 1)
+                    self.assertEqual(c[:-1], c0)
+                    self.assertEqual((pe[0]["points"], pe[0]["value"], pe[0]["label"]),
+                                     (round(v - v0, 2), 2.7, OM.LABELS[OM.PE_FACTOR]))
+                    # the table adds up exactly as well as it did before the effect (a floor at 0 has no row)
+                    self.assertAlmostEqual(sum(x["points"] for x in c) - v, sum(x["points"] for x in c0) - v0, delta=0.006)
+                    self.assertAlmostEqual(om.mean_value(r), plain.mean_value(r), delta=0.011)   # the mean never moves
+                    moved += abs(v - v0) > 0.05
+                self.assertGreater(moved, 3, pos)
+                self.assertEqual(om.warnings, [])
+            with mock.patch.dict(OM.PLAYER_EFFECT, {p: False for p in OM.POSITIONS}):
+                om = OM.OwnModels(self.train, 2025, residuals=res, key_of=self.key)
+                self.assertTrue(all(om.predict(r) == plain.predict(r) for r in rows))
+
+    def test_never_below_zero(self):
+        res, _ = self.resid("WR", shift=400.0)
+        with mock.patch.dict(OM.PLAYER_EFFECT, {"WR": True}):
+            om = OM.OwnModels(self.train, 2025, residuals=res, key_of=self.key)
+            plain = OM.OwnModels(self.train, 2025)
+            out = [(om.predict(r), plain.predict(r)[0]) for r in self.test if r["pos"] == "WR"]
+        zero = [(v, c, v0) for (v, c), v0 in out if v == 0.0 and v0 > 0]
+        self.assertTrue(zero)
+        for v, c, v0 in zero:
+            self.assertEqual(c[-1]["points"], round(-v0, 2))
+
+    def test_missing_history_is_no_effect_and_says_so(self):
+        """No pack, a position not in it, or residuals of another model: the number before the effect,
+        with one warning. The default (no residuals passed) is no effect."""
+        plain = OM.OwnModels(self.train, 2025)
+        rows = [r for r in self.test if r["pos"] == "WR"]
+        good, _ = self.resid("WR", cfg={"WR": OM.pe_cfg("WR")})
+        other, _ = self.resid("WR", cfg={"WR": ["an earlier model"]})
+        elsewhere, _ = self.resid("RB")
+        with mock.patch.dict(OM.PLAYER_EFFECT, {"WR": True}):
+            for res, why in ((None, "no residual history"), (elsewhere, "no residual history"),
+                             (other, "earlier model")):
+                om = OM.OwnModels(self.train, 2025, residuals=res, key_of=self.key)
+                self.assertTrue(all(om.predict(r) == plain.predict(r) for r in rows))
+                self.assertEqual(len(om.warnings), 1)
+                self.assertIn(why, om.warnings[0])
+            om = OM.OwnModels(self.train, 2025, residuals=good, key_of=self.key)
+            self.assertTrue(any(om.predict(r) != plain.predict(r) for r in rows))
+            self.assertEqual(om.warnings, [])
+            with mock.patch.object(OM, "FIELDS_VERSION", OM.FIELDS_VERSION + 1):     # the model changed since the pack
+                self.assertFalse(good.usable("WR"))
+            om = OM.OwnModels(self.train, 2025, residuals=good)                      # rows carry no gsis: no key, no effect
+            self.assertTrue(all(om.predict(r) == plain.predict(r) for r in rows))
+            self.assertIsNone(OM.Residuals.load(Path(tempfile.gettempdir()) / "no_such_player_effect.json.gz"))
+
+    def test_a_stale_pack_warns_once(self):
+        """Residuals that end before the training rows do are used as they are, with one warning."""
+        with mock.patch.dict(OM.PLAYER_EFFECT, {"WR": True}):
+            for through, n in (((2025, 8), 0), ((2025, 6), 1), (None, 0)):
+                res, _ = self.resid("WR", through=through)
+                om = OM.OwnModels(self.train, 2025, residuals=res, key_of=self.key)
+                for r in self.test:
+                    om.predict(r)
+                self.assertEqual(len(om.warnings), n, through)
+                if n:
+                    self.assertIn("Week 6", om.warnings[0])
+
+    def test_the_pack_reads_back(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "pe.json.gz"
+            f.write_bytes(gzip.compress(json.dumps({"resid": {"WR": {"a": [[2025, 3, 4.0]]}}, "cfg": {"WR": OM.pe_cfg("WR")},
+                                                    "through": [2025, 3]}).encode()))
+            res = OM.Residuals.load(f)
+            self.assertTrue(res.usable("WR"))
+            self.assertFalse(res.usable("RB"))
+            self.assertEqual((res.through, res.effect("WR", "a", 2025, 4)[1]), ((2025, 3), 1.0))
+            f.write_bytes(b"not gzip")
+            self.assertIsNone(OM.Residuals.load(f))
+
+    def test_the_shipped_pack(self):
+        """The pack in the repo covers every switched position under today's model (repack after a model change)."""
+        res = OM.Residuals.load()
+        self.assertIsNotNone(res)
+        for pos, on in OM.PLAYER_EFFECT.items():
+            if on or pos == "WR":                          # WR: the cell under test, ready to switch
+                self.assertTrue(res.usable(pos), f"{pos}: run scripts/research_player_effect.py pack")
+                self.assertGreater(len(res.resid[pos]), 50)
+
+
 if __name__ == "__main__":
     unittest.main()
