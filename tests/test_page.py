@@ -19,6 +19,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import fixtures  # noqa: E402
 from model import build_board  # noqa: E402
+import model  # noqa: E402
 
 
 def _browser_ready() -> bool:
@@ -1203,6 +1204,26 @@ class Page(unittest.TestCase):
 
     ELIG = {"QB": ["QB", "SUPER_FLEX"], "RB": ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], "WR": ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
             "TE": ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], "K": ["K"], "DEF": ["DEF"]}
+
+    def test_the_page_reads_the_boards_in_doubt_flag(self):
+        """Coverage audit P2 (4 Dec 2026): one "in doubt" rule (status.in_doubt), written by the build as
+        players[].in_doubt, which the auto-subs and the suggestions also read. The page keeps no threshold:
+        a player the board flags is starred whatever his chance, one it doesn't flag is not."""
+        b, q, bn, ok = self.doubt_board()
+        model.stamp_in_doubt(b["players"])
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
+        ok.update(p_play=0.92, injury={}, in_doubt=True)        # Okonkwo: 92%, unlisted, flagged by the build
+        bn.update(in_doubt=False)                                # the build says not in doubt: no star
+        self.render(b, "in doubt from the board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
+        html = (ROOT / "index.html").read_text()
+        self.assertNotIn("0.95", html, "the page keeps no in-doubt threshold of its own")
+        old = 'const inDoubt = p => !!p && !playedP(p) && p.in_doubt === true;'
+        self.assertEqual(html.count(old), 1)
+        out = self.run_smoke(b, "in doubt recomputed (broken)", {"noLeague": True, "count": {f"{row(ok)} > summary .ast": 1}},
+                             page=lambda h: h.replace(old, 'const inDoubt = p => !!p && !playedP(p) && /^(Questionable|Doubtful)$/.test((p.injury || {}).status || "");'),
+                             stamp=False)
+        self.assertNotEqual(out.returncode, 0)
 
     def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
         """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest
