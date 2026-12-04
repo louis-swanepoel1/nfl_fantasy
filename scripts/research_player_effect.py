@@ -3,6 +3,7 @@ Writes reports/research_player_effect.json (the report is reports/research_playe
 
     python scripts/research_player_effect.py          # the full check
     python scripts/research_player_effect.py pack     # the runtime's residual history (own_model.PE_PACK)
+    python scripts/research_player_effect.py banded   # pe30_lt8, pre-registered: reports/registry/player_effect_banded.json
 
 Research only: nothing here is read at runtime. Background: reports/research_model_structure.md (eb30)
 and reports/research_model_types.md (mix_int, mix_slope) found a heavily shrunk per-player effect at WR
@@ -326,7 +327,71 @@ def pack():
         OUT.write_text(json.dumps(d, indent=1, default=str))
 
 
+REGISTRY = ROOT / "reports" / "registry" / "player_effect_banded.json"
+BANDED_OUT = ROOT / "reports" / "research_player_effect_banded.json"
+BANDED_BANDS = ((0, 5), (5, 8), (8, 99), (8, 15))
+
+
+def banded_apply(base, e, cut):
+    """pe30 only where the champion's shown number (before the effect) is under `cut`; other rows unchanged."""
+    return np.where(~np.isnan(base) & (base < cut), apply(base, e), base)
+
+
+def banded():
+    """The pre-registered banded WR test (REGISTRY): the same rebuilt rows, champion walk, effect() and
+    scorer as main(); only the rows the effect touches differ. Primary pe30_lt8; pe30_lt6 diagnostic."""
+    t0 = time.time()
+    reg = json.loads(REGISTRY.read_text())
+    cut, pos = float(reg["primary"]["cut"]), reg["position"]
+    rows = FC.rebuilt_rows(False)
+    E.augmented_rows = lambda log=print: rows
+    import own_model_exp2 as X2
+    lab = X2.Lab(lambda *x: None)
+    D, base = lab.D, lab.R.base
+    ctrl = FC.score(lab, base, base.copy(), pos)["pooled"]
+    assert ctrl["gain"] == 0, ctrl
+    e30, _ = effect(D, base, lab.key, K)
+    graded = D.graded & np.isin(D.season, E.TARGETS) & (D.pos == pos) & ~np.isnan(base)
+
+    def bands(a, b):
+        out = {}
+        for lo, hi in BANDED_BANDS:
+            d = C.compare(D, a, b, graded & (a >= lo) & (a < hi))
+            out[f"{lo}-{hi}" if hi < 99 else f"{lo}+"] = {x: d.get(x) for x in ("n", "pct", "z", "mae_a", "mae_b")}
+        return out
+
+    res = {"registry": str(REGISTRY.relative_to(ROOT)), "rows": len(rows),
+           "control": {"gain": ctrl["gain"], "z": ctrl["z"]}, "variants": {}}
+    for name, c in (("pe30_lt8", cut), ("pe30_lt6", 6.0), ("pe30", 1e9)):
+        b = banded_apply(base, e30, c)
+        s = FC.score(lab, base, b, pos)
+        above = (D.pos == pos) & ~np.isnan(base) & (base >= c)
+        v = {"pooled": s["pooled"], "seasons": s["seasons"], "verdict": s["verdict"], "events": s["events"],
+             "player_season": s["player_season"], "bands": bands(base, b),
+             "rows_at_or_above_cut": int(above.sum()),
+             "max_abs_diff_at_or_above_cut": float(np.abs(b[above] - base[above]).max()) if above.any() else 0.0,
+             "rows_moved": int((np.abs(np.nan_to_num(b) - np.nan_to_num(base)) > 0)[graded].sum())}
+        p, seas = s["pooled"], s["seasons"]
+        last = seas[max(seas)]
+        v["bars"] = {
+            "a_pooled": bool(p["z"] is not None and p["z"] > 2 and s["verdict"]["wins_or_ties"] >= 4
+                             and (last["pct"] or 0) >= 0),
+            "b_identity": v["max_abs_diff_at_or_above_cut"] == 0.0,
+            "c_start_sit": bool(v["bands"]["8-15"]["n"] and (v["bands"]["8-15"]["pct"] or 0) == 0
+                                and (v["bands"]["5-8"]["z"] or 0) >= -1)}
+        v["bars"]["all"] = all(v["bars"].values())
+        v["role"] = "primary" if name == "pe30_lt8" else ("diagnostic, never adoptable" if name == "pe30_lt6"
+                                                          else "reference: the unbanded pe30 already reported")
+        res["variants"][name] = v
+        log(line(name, dict(s, pos=pos)))
+        log("   bands", json.dumps(v["bands"]))
+        log("   events", json.dumps(s["events"]), "bars", v["bars"], "moved", v["rows_moved"])
+    res["seconds"] = round(time.time() - t0)
+    BANDED_OUT.write_text(json.dumps(E._clean(res), indent=1, default=str))
+    log(f"wrote {BANDED_OUT} ({time.time() - t0:.0f}s)")
+
+
 P_CURRENT = E.TARGETS[-1]
 
 if __name__ == "__main__":
-    pack() if sys.argv[1:] == ["pack"] else main()
+    {"pack": pack, "banded": banded}.get((sys.argv[1:] or ["main"])[0], main)()
