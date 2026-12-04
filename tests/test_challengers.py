@@ -735,5 +735,199 @@ class Ledger(unittest.TestCase):
 
 
 
+
+# ---------------------------------------------------------------------------
+# Shadow challengers: the WR player effect, graded on live weeks, never on the page
+# ---------------------------------------------------------------------------
+def shadow_recs(seed=5, weeks=range(2, 12), per=30):
+    """Served-champion records (shadow_walk's format) with a persistent per-player edge."""
+    rnd = random.Random(seed)
+    edge = {f"G{i}": rnd.gauss(0, 2.5) for i in range(per)}
+    out = []
+    for w in weeks:
+        for i in range(per):
+            ch = rnd.uniform(1, 18)
+            out.append({"week": w, "pos": "WR", "actual": round(max(0.0, ch + edge[f"G{i}"] + rnd.gauss(0, 4)), 2),
+                        "champion": ch, "key": f"G{i}", "sleeper_id": str(i), "cluster": f"c{w}-{i % 8}"})
+    return out
+
+
+def strong_prior():
+    return {"seasons": {y: comp(0.03, 0.008) for y in P.ADOPT_SEASONS}, "subset": None}
+
+
+class Shadow(unittest.TestCase):
+    def score(self, recs, prior=None):
+        res, _ = CH.shadow_residuals(recs, 2026, None)
+        return CH.shadow_score(recs, res, 2026, 11, prior or {})
+
+    def test_registered_and_player_effect_stays_off(self):
+        ids = {c["id"]: c for c in CH.SHADOW}
+        self.assertEqual(set(ids), {"pe30_lt8", "pe30"})
+        reg = json.loads((ROOT / "reports" / "registry" / "player_effect_banded.json").read_text())
+        self.assertEqual(ids["pe30_lt8"]["cut"], float(reg["primary"]["cut"]))
+        self.assertIsNone(ids["pe30"]["cut"])
+        self.assertTrue(all(c["pos"] == "WR" for c in CH.SHADOW))
+        self.assertFalse(any(OM.PLAYER_EFFECT.values()))                 # owner, 4 Dec 2026: off
+        live = {c["id"] for info in CH.registry().values() for c in info["challengers"]}
+        self.assertFalse(live & set(ids))                                # never in the promotable loop
+
+    def test_prior_evidence_is_fed_like_other_challengers(self):
+        for c in CH.SHADOW:
+            ev = CH.shadow_evidence(c, "k")
+            self.assertIsNotNone(ev, c["id"])
+            self.assertEqual(len(ev["seasons"]), 6)
+            self.assertTrue(all("gain" in d and "se" in d for d in ev["seasons"].values()))
+        with mock.patch.dict(OM.FIT_MODE, {"WR": "mean_shift"}):        # another champion: no prior
+            self.assertIsNone(CH.shadow_evidence(CH.SHADOW[0], "k"))
+
+    def test_identical_rows_and_only_wr_under_8_move(self):
+        recs = shadow_recs()
+        before = json.loads(json.dumps(recs))
+        out = self.score(recs)
+        self.assertEqual(recs, before)                                   # the champion's numbers untouched
+        a, b = out["pe30_lt8"], out["pe30"]
+        self.assertEqual(a["n"], b["n"])
+        self.assertEqual(a["n"], len(recs))
+        self.assertTrue(a["control_ok"] and b["control_ok"])
+        self.assertEqual(a["max_abs_diff_at_or_above_cut"], 0.0)
+        self.assertEqual(a["bands"]["8+"]["gain"], 0.0)                 # 8+ graded separately, unchanged
+        self.assertNotEqual(b["bands"]["8+"]["gain"], 0.0)               # the full effect moves 8+ rows
+        self.assertGreater(a["rows_moved"], 0)
+        self.assertGreater(b["rows_moved"], a["rows_moved"])
+        res, _ = CH.shadow_residuals(recs, 2026, None)
+        for r in recs:                                                    # direct check of the rule
+            e, _ = res.effect("WR", r["key"], 2026, r["week"])
+            self.assertEqual(CH.shadow_value(r["champion"], e, 8.0),
+                             r["champion"] if r["champion"] >= 8.0 else max(r["champion"] + e, 0.0))
+        rb = [dict(r, pos="RB") for r in recs]
+        self.assertEqual(self.score(rb)["pe30"]["n"], 0)                 # WR only
+
+    def test_never_promoted_even_when_it_would_pass(self):
+        recs = shadow_recs()
+        out = self.score(recs, {c["id"]: strong_prior() for c in CH.SHADOW})
+        for c in out.values():
+            self.assertFalse(c["eligible"])
+            self.assertIsNone(c["promote"])
+            self.assertEqual(c["reasons"][0], CH.SHADOW_NOTE)
+        self.assertTrue(any(c["would_pass"] for c in out.values()))
+        fake = {"note": CH.SHADOW_NOTE, "residuals": {}, "challengers": out}
+        with mock.patch.object(CH, "walk", return_value=[]), mock.patch.object(CH, "shadow_run", return_value=fake), \
+                mock.patch.object(CH, "load_evidence", return_value={}):
+            res = CH.run(object(), 2026, 11, log=False)
+        self.assertEqual(res["promotions"], [])
+        rows = [t for t in res["table"] if t.get("shadow")]
+        self.assertEqual({t["challenger"] for t in rows}, {"pe30_lt8", "pe30"})
+        self.assertTrue(all(not t["eligible"] and not t["watch"] for t in rows))
+        self.assertTrue(all(set(t["bands"]) == {"under 8", "8+"} for t in rows))
+
+    def test_point_in_time_effect_uses_only_earlier_weeks(self):
+        recs = shadow_recs()
+        W = 7
+        a = self.score(recs)
+        poisoned = [dict(r, actual=r["actual"] + 100.0) if r["week"] >= W else r for r in recs]
+        res_a, _ = CH.shadow_residuals(recs, 2026, None)
+        res_b, _ = CH.shadow_residuals(poisoned, 2026, None)
+        for r in recs:
+            if r["week"] <= W:
+                self.assertEqual(res_a.effect("WR", r["key"], 2026, r["week"]),
+                                 res_b.effect("WR", r["key"], 2026, r["week"]))
+        self.assertTrue(a["pe30"]["rows_moved"])
+
+    def test_residuals_pack_for_last_season_walk_for_this_one(self):
+        pack = OM.Residuals({"WR": {"G1": [(2025, 10, 4.0), (2026, 3, 50.0)], "G2": [(2024, 9, 9.0)]}},
+                            cfg=None, through=(2026, 3))
+        recs = [{"week": 3, "pos": "WR", "actual": 10.0, "champion": 7.0, "key": "G1"},
+                {"week": 5, "pos": "WR", "actual": 2.0, "champion": 7.0, "key": "G1"}]
+        res, prov = CH.shadow_residuals(recs, 2026, pack)
+        self.assertEqual(sorted(res.resid["WR"]["G1"]), [(2025, 10, 4.0), (2026, 3, 3.0), (2026, 5, -5.0)])
+        self.assertNotIn("G2", res.resid["WR"])                           # older seasons weigh 0 anyway
+        self.assertEqual(prov["last_season"], "pack")
+        self.assertEqual(prov["this_season_through"], [2026, 5])
+        self.assertEqual(prov["walk_vs_pack"]["max_abs"], 47.0)           # the overlap is reported
+        _, prov = CH.shadow_residuals(recs, 2026, None)
+        self.assertEqual(prov["last_season"], "no pack: none")
+
+    def test_walk_champion_is_the_served_number_before_any_effect(self):
+        rows = syn_rows(seasons=(2025, 2026), pos="WR")
+        by = {}
+        for r in rows:
+            by.setdefault((r["season"], r["week"]), []).append(r)
+        feats = {"WR": ["vol", "recent", "depth1"]}
+
+        def rows_fn(U, s, w):
+            return [dict(r) for r in by.get((s, w), [])]
+
+        def train_fn(U, s, w):
+            return [dict(r) for (y, x), rs in sorted(by.items()) if y < s or (y == s and x < w) for r in rs]
+        from types import SimpleNamespace
+        with mock.patch.dict(OM.FEATURES, feats), mock.patch.dict(OM.FIT_MODE, {"WR": "mean_shift"}), \
+                mock.patch.dict(OM.PLAYER_EFFECT, {"WR": True}), tempfile.TemporaryDirectory() as d:
+            U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[], current=2026, id_map={})
+            big = OM.Residuals({"WR": {r["sleeper_id"]: [(2026, 2, 40.0 if r["sleeper_id"][-1] in "02468" else -40.0)]
+                                       for r in rows}}, cfg=None)   # a large effect, were it applied
+            recs = CH.shadow_walk(U, 2026, [6, 7], rows_fn, train_fn, models_fn=lambda t: OM.OwnModels(
+                t, 2026, residuals=big, key_of=lambda r: r.get("sleeper_id")))
+            self.assertTrue(recs)
+            for w in (6, 7):
+                om = OM.OwnModels([r for r in rows if r["season"] < 2026 or r["week"] < w], 2026)
+                want = {r["sleeper_id"]: OM.predict(om.model_for(OM.clean_row(r)), OM.clean_row(r))[0]
+                        for r in by[(2026, w)] if CH.graded(r)}
+                got = {r["sleeper_id"]: r["champion"] for r in recs if r["week"] == w}
+                self.assertEqual(set(got), set(want))
+                for k, v in got.items():
+                    self.assertAlmostEqual(v, want[k], places=9)
+
+    def test_walk_never_writes_the_live_median_cache(self):
+        """A fast build serves the latest earlier median fit in the live cache: the shadow's own fits go elsewhere."""
+        rows = syn_rows(seasons=(2025, 2026), pos="WR")
+        train = [r for r in rows if r["season"] < 2026 or r["week"] < 7]
+        with mock.patch.dict(OM.FEATURES, {"WR": ["vol", "recent", "depth1"]}), \
+                mock.patch.dict(OM.FIT_MODE, {"WR": "median"}), tempfile.TemporaryDirectory() as d:
+            live, own = Path(d) / "live", Path(d) / "own"
+            live.mkdir()
+            om = CH.shadow_models(train, 2026, live_dir=live, own_dir=own)
+            r = next(x for x in rows if x["season"] == 2026 and x["week"] == 7)
+            v = OM.predict(om.model_for(OM.clean_row(r)), OM.clean_row(r))[0]
+            self.assertIsNotNone(v)
+            self.assertEqual(list(live.iterdir()), [])                       # nothing written to the live cache
+            made = sorted(own.glob("own_median_*_WR_*.json"))
+            self.assertEqual(len(made), 1)
+            (own / made[0].name).unlink()                                     # a live fit of the same set is reused
+            (live / made[0].name).write_text(made[0].name and json.dumps({"stale": True}))
+            CH.shadow_models(train, 2026, live_dir=live, own_dir=own)
+            self.assertTrue((own / made[0].name).exists())
+
+    def test_walk_fits_a_bounded_prefix_of_new_weeks(self):
+        rows = syn_rows(seasons=(2025, 2026), pos="WR")
+        by = {}
+        for r in rows:
+            by.setdefault((r["season"], r["week"]), []).append(r)
+        fits = []
+
+        def rows_fn(U, s, w):
+            return [dict(r) for r in by.get((s, w), [])]
+
+        def train_fn(U, s, w):
+            return [dict(r) for (y, x), rs in sorted(by.items()) if y < s or (y == s and x < w) for r in rs]
+
+        def models_fn(t):
+            fits.append(1)
+            return OM.OwnModels(t, 2026)
+        from types import SimpleNamespace
+        with mock.patch.dict(OM.FEATURES, {"WR": ["vol", "recent", "depth1"]}), \
+                mock.patch.dict(OM.FIT_MODE, {"WR": "mean_shift"}), tempfile.TemporaryDirectory() as d:
+            U = SimpleNamespace(f=SimpleNamespace(cache_dir=Path(d)), schedule=[], current=2026, id_map={})
+            st = {}
+            a = CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, max_new=2, status=st)
+            self.assertEqual((st["walked"], st["pending"], len(fits)), ([4, 5], [6, 7], 2))
+            self.assertEqual({r["week"] for r in a}, {4, 5})
+            with mock.patch.dict("os.environ", {"FAST_BUILD": "1"}):          # a team-news build fits nothing
+                CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, status=st)
+            self.assertEqual((st["pending"], len(fits)), ([6, 7], 2))
+            CH.shadow_walk(U, 2026, [4, 5, 6, 7], rows_fn, train_fn, models_fn=models_fn, max_new=2, status=st)
+            self.assertEqual((st["walked"], st["pending"], len(fits)), ([4, 5, 6, 7], [], 4))
+
+
 if __name__ == "__main__":
     unittest.main()
