@@ -575,6 +575,86 @@ class Count(unittest.TestCase):
         self.assertTrue(a["league"])
 
 
+class Option(unittest.TestCase):
+    """Keeper value as an option (owner, 4 Dec 2026: "Douglas is a keeper ... Possible keepers should
+    not be a drop candidate"; reports/research_keeper_option.md)."""
+
+    def test_known_normal_values(self):
+        self.assertAlmostEqual(K.option_value(0.0, 1.0), 1 / math.sqrt(2 * math.pi), places=9)
+        self.assertAlmostEqual(K.p_worth(0.0, 10.0), 0.5)
+        self.assertAlmostEqual(K.p_worth(-10.0, 10.0), 0.158655, places=5)       # Phi(-1)
+        self.assertAlmostEqual(K.option_value(-10.0, 10.0), 10 * (0.241971 - 0.158655), places=4)
+        self.assertAlmostEqual(K.option_value(-9.1, 39.1), 11.5, delta=0.1)       # the brief's normal on (value, sd)
+        self.assertAlmostEqual(K.option_value(50.0, 10.0), 50.0, places=3)        # deep in the money: the mean
+        self.assertGreater(K.option_value(-9.1, 39.1), max(-9.1, 0.0))
+
+    def test_sd_zero_and_very_negative(self):
+        self.assertEqual(K.option_value(5.0, 0.0), 5.0)
+        self.assertEqual(K.option_value(-5.0, 0.0), 0.0)
+        self.assertEqual((K.p_worth(5.0, 0.0), K.p_worth(-5.0, 0.0)), (1.0, 0.0))
+        self.assertAlmostEqual(K.option_value(-1000.0, 10.0), 0.0, places=12)
+        self.assertAlmostEqual(K.p_worth(-1000.0, 10.0), 0.0, places=12)
+        self.assertGreaterEqual(K.option_value(-1000.0, 10.0), 0.0)
+
+    def row(self, pid, margin, sd=40.0, **kw):
+        return {"id": pid, "pos": "WR", "keep_round": 10, "keepable": True, "margin": margin, "sd_proj": sd, **kw}
+
+    def test_possible_keeper_never_loses_nothing(self):
+        """A possible keeper's loss is > 0 whenever his option is > 0, even below the pick on the mean,
+        and even behind two better keepers; max(0, mean) would make him free to drop."""
+        rows = [self.row("long", -15.0), self.row("a", 60.0), self.row("b", 45.0)]
+        for x in rows:
+            x.update(K.option_fields(x["margin"], x["sd_proj"]))
+            x["possible"] = K.possible(x)
+        self.assertTrue(rows[0]["possible"])                       # p_worth about 35%
+        self.assertGreater(rows[0]["option"], 0)
+        kc = {"rows": rows, "keep": 2}
+        self.assertGreater(K.keeper_loss(kc, "long"), 0.5)
+        self.assertTrue(K.is_possible_keeper(kc, "long"))
+        alone = {"rows": [rows[0]], "keep": 2}
+        self.assertAlmostEqual(K.keeper_loss(alone, "long"), rows[0]["option"], delta=0.6)   # alone: his option
+        self.assertGreater(K.keeper_loss(alone, "long"), 0.0)
+        # deterministic: the same rows give the same losses, in any order
+        self.assertEqual(K.keeper_losses(rows), K.keeper_losses(list(reversed(rows))))
+
+    def test_exact_best_two_loss(self):
+        """With no uncertainty the loss is the best-two arithmetic: a top-two player loses his value
+        over the third best; the third loses nothing."""
+        rows = [self.row("a", 50.0, 0.0), self.row("b", 30.0, 0.0), self.row("c", 10.0, 0.0)]
+        self.assertEqual(K.keeper_losses(rows, 2, draws=50), {"a": 40.0, "b": 20.0, "c": 0.0})
+        self.assertEqual(K.keeper_losses(rows[:2], 2, draws=50), {"a": 50.0, "b": 30.0})
+
+    def test_rules_bar_a_possible_keeper(self):
+        base = {"pos": "WR", "keep_round": 10, "keepable": True, "p_worth": 0.4}
+        self.assertTrue(K.possible(base))
+        self.assertFalse(K.possible({**base, "pos": "K"}))
+        self.assertFalse(K.possible({**base, "keep_round": None}))                # a first-rounder
+        self.assertFalse(K.possible({**base, "keepable": False}))                 # the two-season limit
+        self.assertTrue(K.possible({**base, "keepable": False, "needs_pick": 10}))
+        self.assertFalse(K.possible({**base, "p_worth": K.POSSIBLE_P - 0.01}))
+        self.assertTrue(K.possible({**base, "p_worth": K.POSSIBLE_P}))
+        self.assertEqual(K.keeper_losses([{**self.row("k", 50.0), "pos": "K"},
+                                          {**self.row("lim", 50.0), "keepable": False}]), {})
+
+    def test_rows_carry_the_option(self):
+        """Every keeper row has margin/option/p_worth/possible; the option is on the margin before the
+        replacement floor (not on value, which is floored at -pick), and the verdict stays on the mean."""
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in "abd"}
+        pts = {"a": {"ppg": 18.0, "games": 10}, "b": {"ppg": 9.0, "games": 10}, "d": {"ppg": 11.0, "games": 10}}
+        out = K.keepers_block(2026, [{"roster_id": 11, "players": list("abd")}], PICKS, TX, pts, sp, 11, params=PARAMS)
+        for x in out["mine"]:
+            self.assertIn("option", x)
+            self.assertAlmostEqual(x["margin"], round(x["proj_par"] - x["pick_value"], 1), delta=0.11)
+            self.assertAlmostEqual(x["option"], K.option_value(x["margin"], x["sd_proj"]), delta=0.06)
+            self.assertAlmostEqual(x["p_worth"], K.p_worth(x["margin"], x["sd_proj"]), delta=0.001)
+            self.assertEqual(x["possible"], x["p_worth"] >= K.POSSIBLE_P)
+            self.assertGreaterEqual(x["option"], max(x["value"], 0.0) - 0.06)
+            self.assertEqual(x.get("keeper_loss", 0.0) > 0, x["option"] > 0.05)
+        self.assertEqual(out["possible"], [x["id"] for x in out["mine"] if x["possible"]])
+        self.assertTrue(all(out_v["value"] > 0 for out_v in out["mine"] if out_v["id"] in out["best"]))
+
+
 class Pickup(unittest.TestCase):
     """A free agent's keeper facts for the team that would add him (owner, 2 Dec 2026: "Get him and
     maybe keep for a 10th next year?"): keepers.pickup, the row a rostered player gets."""
