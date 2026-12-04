@@ -545,6 +545,212 @@ def walk(U, season: int, weeks: list[int], reg: dict, ledger_dir=None, rows_fn=N
 
 
 # ---------------------------------------------------------------------------
+# Shadow challengers: graded on live weeks, never promoted, never on the page's numbers
+# ---------------------------------------------------------------------------
+# Owner, 4 Dec 2026: "Test first. This will be incorporated eventually. Maybe next season." The WR player
+# effect (own_model.Residuals.effect, reports/research_player_effect.md) is graded here against the
+# SERVED champion (own_model.OwnModels: the median fit at WR, before any player effect), not the
+# mean-fit engine above. own_model.PLAYER_EFFECT stays off: nothing here feeds a board number.
+#   pe30_lt8  the pre-registered banded rule (reports/registry/player_effect_banded.json): the effect only
+#             where the champion's shown number is under 8.0; prior: reports/research_player_effect_banded.json
+#   pe30      the effect on every WR row (owner intends it for all WRs eventually);
+#             prior: reports/research_player_effect.json cells.WR
+# Each is also graded on the champion's 8+ rows and under-8 rows separately (SHADOW_BAND).
+SHADOW = (
+    {"id": "pe30_lt8", "pos": "WR", "cut": 8.0,
+     "change": "player effect (pe30) on WR rows the champion projects under 8.0",
+     "evidence": ("research_player_effect_banded.json", ("variants", "pe30_lt8"))},
+    {"id": "pe30", "pos": "WR", "cut": None,
+     "change": "player effect (pe30) on every WR row",
+     "evidence": ("research_player_effect.json", ("cells", "WR"))},
+)
+SHADOW_BAND = 8.0
+SHADOW_NOTE = ("shadow only (owner, 4 Dec 2026: \"Test first. This will be incorporated eventually. Maybe "
+               "next season.\"): never promoted; own_model.PLAYER_EFFECT stays off")
+SHADOW_RESEARCH = ROOT / "reports" / "research_player_effect.json"
+
+
+def shadow_value(champion: float | None, effect: float, cut: float | None) -> float | None:
+    """The challenger's shown number: max(champion + effect, 0), only under `cut` (None: every row)."""
+    if champion is None:
+        return None
+    if cut is not None and champion >= cut:
+        return champion
+    return max(champion + effect, 0.0)
+
+
+def shadow_key() -> str:
+    """The served champion's identity for the shadow walk's per-week cache."""
+    h = hashlib.sha1(json.dumps([model_key(), OM.pe_cfg("WR"), GRADE_LEVEL, "shadow1"]).encode())
+    h.update(_bytes(Path(__file__)))
+    return h.hexdigest()[:12]
+
+
+def shadow_walk(U, season: int, weeks: list[int], rows_fn=None, train_fn=None, warnings: list | None = None,
+                positions=("WR",), models_fn=None) -> list[dict]:
+    """One record per graded row of `positions`: {"week", "pos", "actual", "champion", "cluster",
+    "sleeper_id", "key"}, champion = the SERVED own_model's shown number before the player effect,
+    walk-forward (week w from rows before w only: own_model.OwnModels, as matrix._live_models; its median
+    fits are shared with the live build's cache). Cached per week (a graded week never changes)."""
+    rows_fn = rows_fn or M.cached_rows
+    train_fn = train_fn or M.training_rows
+    current = getattr(U, "current", season)
+    id_map = getattr(U, "id_map", {}) or {}
+    key_of = lambda r: r.get("gsis") or id_map.get(r.get("sleeper_id") or "") or None  # noqa: E731
+    if models_fn is None:
+        from sources import CACHE
+
+        def models_fn(train):
+            return OM.OwnModels(train, current, cache_dir=CACHE)
+    games = game_keys(U.schedule, season)
+    skey = shadow_key()
+    out, train, have = [], None, None
+    for w in sorted(weeks):
+        path = U.f.cache_dir / f"challenger_shadow_{season}_{w:02d}_{skey}.json"
+        try:
+            out.extend(json.loads(path.read_text()))
+            continue
+        except (OSError, ValueError):
+            pass
+        if train is None:
+            train = list(train_fn(U, season, w))
+            _ensure(U, train, warnings)
+        else:
+            for x in range(have, w):
+                more = list(rows_fn(U, season, x))
+                _ensure(U, more, warnings)
+                train.extend(more)
+        have = w
+        om = models_fn(train)
+        week_rows = list(rows_fn(U, season, w))
+        _ensure(U, week_rows, warnings)
+        recs = []
+        for r in week_rows:
+            pos = r.get("pos")
+            if pos not in positions or not graded(r):
+                continue
+            c = OM.clean_row(r)
+            v = OM.predict(om.model_for(c), c)[0]      # before own_model.player_effect, whatever its switch
+            if v is None:
+                continue
+            recs.append({"week": w, "pos": pos, "actual": r["actual"], "champion": v, "key": key_of(r),
+                         "sleeper_id": r.get("sleeper_id"),
+                         "cluster": games.get((w, r.get("team"))) or ST.game_cluster(season, w, r.get("team"))})
+        out.extend(recs)
+        try:
+            path.write_text(json.dumps(recs))
+        except OSError:
+            pass
+    return out
+
+
+def shadow_residuals(records: list[dict], season: int, pack: "OM.Residuals | None", pos: str = "WR"):
+    """(own_model.Residuals, provenance). Residual = actual - the served champion's walk-forward number,
+    graded rows. Last season: the pack (own_model.PE_PACK) when made under today's model, else none.
+    This season: the shadow walk's own records, every graded week, so they are as current as the wrap
+    (the pack stops at its `through` week). Point in time is Residuals.effect's: only games strictly
+    before the row's week."""
+    resid = defaultdict(list)
+    usable = pack is not None and pack.usable(pos)
+    for k, games in ((pack.resid.get(pos) or {}).items() if usable else ()):
+        for s, w, x in games:
+            if s == season - 1:
+                resid[k].append((s, w, x))
+    for r in records:
+        if r["pos"] == pos and r.get("key"):
+            resid[r["key"]].append((season, int(r["week"]), float(r["actual"]) - float(r["champion"])))
+    # the walk against the pack on the weeks both cover: the same definition, so they should agree
+    diff = None
+    if usable and pack.through and pack.through[0] == season:
+        mine = {(r["key"], int(r["week"])): float(r["actual"]) - float(r["champion"])
+                for r in records if r["pos"] == pos and r.get("key")}
+        d = [abs(x - mine[(k, w)]) for k, games in (pack.resid.get(pos) or {}).items()
+             for s, w, x in games if s == season and (k, w) in mine]
+        diff = {"rows": len(d), "max_abs": round(max(d), 3) if d else None,
+                "mean_abs": round(sum(d) / len(d), 4) if d else None}
+    weeks = sorted({int(r["week"]) for r in records if r["pos"] == pos})
+    prov = {"last_season": "pack" if usable else ("pack made under another model: none" if pack else "no pack: none"),
+            "pack_through": list(pack.through) if pack and pack.through else None,
+            "this_season": "shadow walk (refreshed every wrap)",
+            "this_season_through": [season, weeks[-1]] if weeks else None,
+            "walk_vs_pack": diff}
+    return OM.Residuals({pos: dict(resid)}, cfg=None), prov
+
+
+def shadow_evidence(c: dict, key: str | None = None) -> dict | None:
+    """The offline 2021-26 prior for shadow challenger c, in the evidence file's format (fed to
+    evidence_for like every challenger's), or None when it was made under another champion (the research
+    file's "champion": WR inputs, fit mode, CALIB_MODE, FIELDS_VERSION) or is missing."""
+    try:
+        meta = json.loads(SHADOW_RESEARCH.read_text()).get("champion") or {}
+        doc = json.loads((ROOT / "reports" / c["evidence"][0]).read_text())
+    except (OSError, ValueError):
+        return None
+    pos = c["pos"]
+    if (meta.get("features", {}).get(pos) != OM.FEATURES.get(pos) or meta.get("fit_mode", {}).get(pos) != OM.FIT_MODE.get(pos)
+            or meta.get("calib_mode") != OM.CALIB_MODE or meta.get("fields_version") != OM.FIELDS_VERSION):
+        return None
+    ent = doc
+    for k in c["evidence"][1]:
+        ent = (ent or {}).get(k)
+    if not ent or not ent.get("seasons"):
+        return None
+    key = key or model_key()
+    ev = {"model_key": key, "control": {pos: True},
+          "comparisons": {f"{pos}|{c['id']}": evidence_entry(ent["seasons"], None)}}
+    return evidence_for(ev, pos, c["id"], key)
+
+
+def shadow_score(records: list[dict], residuals, season: int, through_week: int, evidence: dict | None = None,
+                 shadow=SHADOW) -> dict:
+    """Pure: each shadow challenger against the served champion on the identical graded rows: the season,
+    the last 4 weeks, the champion's under-8 and 8+ rows, the verdict it WOULD get (protocol.verdict with
+    its 2021-26 prior) and why it is not promoted. evidence: {id: shadow_evidence()}."""
+    recent = set(range(through_week - RECENT_WEEKS + 1, through_week + 1))
+    out = {}
+    for c in shadow:
+        pos = c["pos"]
+        rows = []
+        for r in records:
+            if r["pos"] != pos:
+                continue
+            e, _ = residuals.effect(pos, r.get("key"), season, int(r["week"]))
+            rows.append({**r, "pred": {CONTROL: r["champion"], c["id"]: shadow_value(r["champion"], e, c["cut"])}})
+        ctl = control_ok(rows)
+        cur = compare(rows, c["id"])
+        v = verdict((evidence or {}).get(c["id"]), cur, None, season)
+        lo = [r for r in rows if r["champion"] < SHADOW_BAND]
+        hi = [r for r in rows if r["champion"] >= SHADOW_BAND]
+        out[c["id"]] = {
+            "pos": pos, "change": c["change"], "cut": c["cut"], "control_ok": ctl, "n": len(rows),
+            "season": _stat(rows, c["id"]), "last4": _stat([r for r in rows if r["week"] in recent], c["id"]),
+            "bands": {f"under {SHADOW_BAND:g}": _stat(lo, c["id"]), f"{SHADOW_BAND:g}+": _stat(hi, c["id"])},
+            "rows_moved": sum(1 for r in rows if r["pred"][c["id"]] != r["champion"]),
+            "max_abs_diff_at_or_above_cut": (max((abs(r["pred"][c["id"]] - r["champion"]) for r in rows
+                                                  if r["champion"] >= c["cut"]), default=0.0)
+                                             if c["cut"] is not None else None),
+            "would_pass": bool(v["adopt"]) and ctl is not False, "would_path": v["path"],
+            "pooled": v.get("pooled") or {}, "expected_realised": v.get("expected_realised"),
+            "eligible": False, "promote": None, "reasons": [SHADOW_NOTE] + list(v["reasons"])}
+    return out
+
+
+def shadow_run(U, season: int, through_week: int, rows_fn=None, train_fn=None, warnings: list | None = None,
+               models_fn=None) -> dict:
+    """The wrap's shadow section: walk, residuals, score."""
+    recs = shadow_walk(U, season, list(range(2, through_week + 1)), rows_fn, train_fn, warnings, models_fn=models_fn)
+    res, prov = shadow_residuals(recs, season, OM.Residuals.load())
+    key = model_key()
+    ev = {c["id"]: shadow_evidence(c, key) for c in SHADOW}
+    scored = shadow_score(recs, res, season, through_week, ev)
+    for cid, e in ev.items():
+        if e is None:
+            scored[cid]["reasons"].append("no 2021-26 prior for today's champion (re-run research_player_effect.py)")
+    return {"note": SHADOW_NOTE, "champion": "own_model as served (median fit at WR), before any player effect",
+            "residuals": prov, "challengers": scored}
+
+
+# ---------------------------------------------------------------------------
 # Published scorecard (kept separate)
 # ---------------------------------------------------------------------------
 def published_healthy(ledger_dir, season: int, week: int) -> dict:
@@ -850,6 +1056,23 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
                           "pooled_pct": None if (c.get("pooled") or {}).get("pct") is None else round(100 * c["pooled"]["pct"], 2),
                           "pooled_z": (c.get("pooled") or {}).get("z"), "reasons": c["reasons"]})
     table.sort(key=lambda x: (POSITIONS.index(x["pos"]), -(x["z"] if x["z"] is not None else -99)))
+    shadow = None
+    try:  # shadow challengers (SHADOW): their own rows in the table, never in promotions or the log
+        shadow = shadow_run(U, season, through_week, rows_fn, train_fn, warnings)
+        for cid, c in shadow["challengers"].items():
+            s, l4 = c.get("season") or {}, c.get("last4") or {}
+            table.append({"pos": c["pos"], "champion": CHAMPION, "challenger": cid, "change": c["change"],
+                          "kind": "shadow", "shadow": True, "gain_pct": s.get("gain_pct"), "se_pct": s.get("se_pct"),
+                          "z": s.get("z"), "last4_gain_pct": l4.get("gain_pct"), "n": s.get("n"),
+                          "eligible": False, "path": None, "watch": False, "ahead": ahead(s),
+                          "would_pass": c["would_pass"], "would_path": c["would_path"],
+                          "bands": {b: None if not st else {k: st[k] for k in ("n", "gain_pct", "se_pct", "z")}
+                                    for b, st in c["bands"].items()},
+                          "pooled_pct": None if (c.get("pooled") or {}).get("pct") is None
+                          else round(100 * c["pooled"]["pct"], 2),
+                          "pooled_z": (c.get("pooled") or {}).get("z"), "reasons": c["reasons"]})
+    except Exception as e:  # noqa: BLE001  (the main loop stands without it)
+        warnings.append(f"shadow challengers not scored: {type(e).__name__}: {e}")
     choice = M.load_selection()[0]
     return {"season": season, "week": through_week, "model_key": model_key(),
             "rule": {"se_threshold": SE_THRESHOLD, "watch_z": P.WATCH_Z, "hold_z": P.HOLD_Z, "ahead_se": AHEAD_SE,
@@ -868,7 +1091,7 @@ def run(U, season: int, through_week: int, ledger_dir=None, log: bool = True, ap
                             "text": P.promotion_text(p, c.get("change") or r["promote"], c)}
                            for p, r in result.items() if r["promote"]
                            for c in r["challengers"] if c["id"] == r["promote"]],
-            "applied": applied, "warnings": warnings, "table": table}
+            "applied": applied, "warnings": warnings, "table": table, "shadow": shadow}
 
 
 # ---------------------------------------------------------------------------
