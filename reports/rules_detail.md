@@ -696,3 +696,7 @@ Old lines kept word for word when a rule was reworded, newest last.
 
 ### 4 Dec 2026 (one in-doubt rule; coverage audit P2)
    - With Sleeper's AutoSubs (`settings.max_subs` > 0, read live; 2 a week here), each starter in doubt still to play gets an auto-sub, not a manual swap (`model._auto_subs`); unknown listings and `model.hurt_pending` count as in doubt. A sub fits the slot and is expected to play; the starter may trade slots to reach a better one. Order: most starters covered, most valuable starters, sound subs, sub points, fewest moves; one sub per starter; a sub in doubt only when no sound one fits (said).
+
+### 5 Dec 2026 (auto-sub cards and rows without numbers; owner)
+   - **The words** (owner: "Concise with maybe some data to back it up, not a article"): action, then numbers ("Auto-sub Etienne for Smith by Sun 20:00. Smith 72% to play, 12.1 healthy"); never "if active"/"if he plays" (`model.healthy_words`; `tests/test_words.py`); ≤ 2 sentences and 140 characters (`model.SAY_MAX`, `model._say`), numbers give way first; last names (`suggestions.short_names`); nothing explains Sleeper.
+   - **Slot worth** (`model.slot_value`, `lineup_worth`): chance × his value + (1 − chance) × the sub's; used by lineup choice, rows, totals, close calls, importance, odds. With auto-subs the lineup is searched (`model._plan_week`): a bench-for-starter switch kept at 0.5+ gain (`SLOT_SWITCH_MIN`), once per slot; locked players never move.
