@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
+import lineup as LU
 import suggestions as SG  # noqa: E402
 
 
@@ -176,6 +177,19 @@ class Week(unittest.TestCase):
         self.assertIn("48% to win", m["text"])
         self.assertNotIn("with a win", m["why"])          # no per-week conditional odds (owner, 30 Nov)
         self.assertFalse(any(x["kind"] == "lineup" for x in out))   # nothing to change in Sleeper
+
+    def test_close_call_names_next_only_with_two_alternatives(self):
+        """Owner, 4 Dec 2026: "Close call at QB: start Daniels, Williams is next -- Obviously Williams
+        is next. Remove that part." One bench player who fits the slot: the line doesn't name him
+        (the why does). Two or more (FLEX here: Etienne and Warren): it says who is next."""
+        b = board()
+        b["players"].append(pl("bn3", "Jayden Daniels", "QB", "BN", 22.8))
+        cc = [x for x in SG.suggestions(b)["week"] if x["kind"] == "close_call"]
+        self.assertEqual([x["text"] for x in cc], ["Close call at QB: start Williams"], texts(cc))
+        self.assertIn("Daniels 22.8 projected", cc[0]["why"])
+        self.assertIn("Close call at FLEX: start McConkey, Etienne is next", texts(SG.suggestions(board())["week"]))
+        self.assertEqual(LU.close_call_line("K", "Bates", "Gay", 1), "Close call at K: start Bates")
+        self.assertEqual(LU.close_call_line("WR", "A", "B", 2), "Close call at WR: start A, B is next")
 
     def test_late_swap_first(self):
         b = board()

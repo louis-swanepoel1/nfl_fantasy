@@ -332,13 +332,17 @@ class Page(unittest.TestCase):
                       "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
                       "#week #compare .span u": 1, "#waivers #adds details.row": 2, "#waivers #spikes details.row": 2,
                       "#waivers #adds .verdict": 2},
-            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp"]},
+            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp", "beats your roster by enough"],
+                       "#waivers #spikes details.row > summary": ["%", "sign"]},
             "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call"],
                      "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
                                            "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
                      "#waivers #spikes": ["Players to gamble on", "Jack Bech", "Snap share 72% last game, up from 51%",
                                           "beat their level over the next 4 games 70% of the time"],
+                     # Gamble rows (owner, 4 Dec 2026): closed, the name and team; the reason and signs opened.
+                     '#waivers #spikes details.row[data-pid="31"] > summary': ["Jack Bech", "LV"],
+                     '#waivers #spikes details.row[data-pid="31"] .rowbody': ["Snap share 72% last game, up from 51%; 2 more signs", "3 signs"],
                      "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
@@ -695,16 +699,18 @@ class Page(unittest.TestCase):
         b = self.concise_board()
         q, w = self.qb_row, self.wr_row
         self.render(b, "concise rows", {
-            "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["▲5.5", "O/U 47.5", "26.5", "Team implied"],
+            "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["−5.5", "O/U 47.5", "26.5", "Team implied"],
                      f"{q} .rowbody": ["Playoff odds 23%"],
                      f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
-                     f"{w} .rowbody > .tiles": ["▼3", "O/U 47.5"],
+                     f"{w} .rowbody > .tiles": ["+3", "O/U 47.5"],
                      f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
-                     "#about": ["* on a number = in doubt", "▲ favoured by, ▼ underdog by"]},
+                     "#about": ["* on a number = in doubt", "the spread (− favoured, + underdog)"]},
             "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1,
                       # from the south-west (225°): the arrow points where it blows, north-east (45°)
                       f'{w} .rowbody [aria-label="wind 8 mph from the south-west"] .windarrow[style*="rotate(45deg)"]': 1},
-            "notext": {f"{q} .rowbody": ["QB:", "quality", "0.84×", "Ours", "own model", "to play", "SAST", "Spread", "NFL"],
+            "notext": {f"{q} .rowbody > .tiles": ["▲", "▼"], f"{w} .rowbody > .tiles": ["▲", "▼"],
+                       "#about": ["▲ favoured", "counting missed games"], "#week": ["left out of averages", "counting missed games"],
+                       f"{q} .rowbody": ["QB:", "quality", "0.84×", "Ours", "own model", "to play", "SAST", "Spread", "NFL"],
                        f"{q} > summary": ["*"],
                        f"{w} .rowbody": ["if active", "if he", "total 47.5", "underdog by", "opponent allows", "wind", "quality", "Ours", "SAST", "Ranked on his healthy role"],
                        f"{w} > summary": ["to play", "WR ·"]}})

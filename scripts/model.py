@@ -32,8 +32,6 @@ INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
 PLAYOFF_WEIGHT = 1.5       # rest-of-season value counts playoff weeks 1.5x
-SOFT_TISSUE = ("back", "hamstring", "groin", "calf", "quad", "hip flex", "oblique",
-               "abdom", "pectoral", "chest", "achilles", "core")
 SKILL = ("RB", "WR", "TE")
 
 # Share of total weight each season gets in a fitted model, by years back.
@@ -1250,9 +1248,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             if r["used_prev_season"]:
                 p["flags"].append({"code": "prev_season", "level": "info",
                                    "text": f"Fewer than four healthy games this season: last season's games fill the window at half weight"})
-            for e in r["excluded"]:  # rule 3
-                p["flags"].append({"code": "noise", "level": "info",
-                                   "text": f"Week {e['week']} left out of averages: {e['reason']}"})
+            # Rule 3's half-weight games (r["excluded"]) are not flagged: they count at NOISE_WEIGHT, not left out
+            # (owner, 4 Dec 2026). The data stays on r for the share code.
             if pos in SKILL:
                 x = ctx.skill_week(prof, wk) if g else None
                 if x:
@@ -1494,7 +1491,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- rule 4: injuries ---------------------------------------------------
     for p in players:
-        st, body = p["injury"]["status"], (p["injury"]["body_part"] or "")
+        st = p["injury"]["status"]
         if st:
             # Hurt in his last game, not ruled on yet: "Listed Out", in the in-doubt colour (as his chip).
             lvl = "high" if AV.expected_out(st) and not hurt_pending(p) else "medium"
@@ -1504,9 +1501,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             if AV.is_questionable(st):     # the table's word, or a listing nobody has named: in doubt
                 txt += ". Ranked on his healthy role; check inactives 90 min before kickoff"
             p["flags"].append({"code": "injury", "level": lvl, "text": txt})
-        if any(k in body.lower() for k in SOFT_TISSUE) and not AV.is_out_now(st):
-            p["flags"].append({"code": "reaggravation", "level": "medium",
-                               "text": f"{body} injury: can still sit after warmups even when active"})
+        # No re-aggravation flag (owner, 4 Dec 2026: "remove re-aggravation note from player lineup").
         if p["id"] in absence_flags:      # the rule that priced his later weeks (waivers.card_flag)
             p["flags"].append(absence_flags[p["id"]])
 
@@ -2480,10 +2475,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
         ends = [q["_ko"], b["_ko"]] + ([r["_ko"]] if r is not None and r.get("_ko") else [])
         deadline = min(ends)   # the pair locks at the earlier kickoff; a move, at the partner's too
         doubt = not sound(b)
-        bpts = round(b["exp_pts"] or 0, 1)
         qs, bs = nm(q["name"]), nm(b["name"])
-        # One action (the sub, his number, the deadline: the pair's earlier kickoff), then the data.
-        sub = f"{bs} ({bpts:.1f}" + (f", {_doubt_word(b)}" if doubt else "") + ")"
+        # One action (the sub and the deadline: the pair's earlier kickoff), then the data. No points
+        # for the sub here (owner, 4 Dec 2026): his row and the slot's worth already show them.
+        sub = bs + (f" ({_doubt_word(b)})" if doubt else "")
         by = f"by {_when(deadline)}"
         if s["from"]:
             lead = ([f"Move {qs} to {s['slot']}, {nm(r['name'])} to {s['from']}; auto-sub {sub} {by}"] if r is not None
@@ -2510,7 +2505,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             used.add(x["id"])
             left -= 1
             dl = min(q["_ko"], x["_ko"])
-            other = f"if not set, auto-sub {nm(x['name'])} ({round(x['exp_pts'] or 0, 1):.1f}) by {_when(dl)}"
+            other = f"if not set, auto-sub {nm(x['name'])} by {_when(dl)}"
         # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
         # condition too, said before the "if not set" alternative.
         text = _say(f"Locked if set: {bs} covers {qs}", _slot_words(q, b, now, " if set"), other, _odds(q, nm))

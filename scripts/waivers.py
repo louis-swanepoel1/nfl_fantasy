@@ -1096,6 +1096,21 @@ def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0,
     return round(pts + keeper, 1)
 
 
+def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[dict]:
+    """The first n drop candidates, cheapest first on cost_gross (drop_cost: his weeks after this one,
+    Weeks 15-17 at 1.5x, plus keeper value); ties by rest of season, then name. Each row gets
+    cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order and
+    the number shown agree. A row without cost_gross (never in practice) sorts by ros alone, last.
+    drop_all's own order is left as it is (the plan reads it)."""
+    weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
+    for d in drop_all:
+        c = d.get("cost_gross")
+        d["cost_wk"] = round(c / weeks, 2) if c is not None and weeks > 0 else None
+        d["cost_from"] = wk + 1 if weeks > 0 else None
+    key = lambda d: (d.get("cost_gross") is None, d.get("cost_gross") or 0.0, d.get("ros") or 0.0, d.get("name") or "")
+    return sorted(drop_all, key=key)[:n]
+
+
 def stream_drop_costs(drops: list[dict], caps: dict[str, float], wk: int | None = None, if_plays=()) -> list[dict]:
     """The stream drops with their cost against `repl`, the free agent likely still there next week at each
     one's position (drop_cost), as copies. A spare K/DEF's
@@ -2449,6 +2464,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
         # Gross (no replacement): the stream's own cost is set over the pool in build_plan (stream_drop_costs).
         d["cost_gross"] = drop_cost(r_, wk, d["keeper_loss"])
+    # Drop candidates are ranked on what a claim's drop costs: the weeks after this one (the claim
+    # can't cover this week), playoff weeks 1.5x, plus keeper value (cost_gross, as the plan uses).
+    # A player on bye this week is no cheaper for it (owner, 4 Dec 2026: Warren, bye in Week 13,
+    # ranked below backs worth less over Weeks 14-17). The page shows the same number a week.
+    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk)
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market

@@ -43,7 +43,7 @@ class Week11Replay(unittest.TestCase):
         self.assertIsNotNone(sw["backup"])
         self.assertEqual(sw["backup"]["weekday_et"], "Monday")
         codes = [x["code"] for x in self.p["Ladd McConkey"]["flags"]]
-        self.assertIn("reaggravation", codes)  # back injury
+        self.assertNotIn("reaggravation", codes)  # back injury: no flag (owner, 4 Dec 2026)
 
     def test_pickens_flournoy_week14_bye(self):
         clash = next(c for c in self.board["byes"]["clashes"] if c["week"] == 14)

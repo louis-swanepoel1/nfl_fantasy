@@ -249,7 +249,9 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
         if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (weak["slot"] not in calls or gap < calls[weak["slot"]][0]):
             calls[weak["slot"]] = (gap, weak, q)
     for _, weak, q in sorted(calls.values(), key=lambda x: x[0])[:3]:
-        out.append({"text": f"Close call at {weak['slot']}: start {short(weak['name'])}, {short(q['name'])} is next",
+        alts = sum(1 for x in bench if not x.get("out") and x["proj"] > 0 and x["id"] not in moved
+                   and LU.can_start(x["pos"], weak["slot"]))
+        out.append({"text": LU.close_call_line(weak["slot"], short(weak["name"]), short(q["name"]), alts),
                     "why": f"{short(weak['name'])} {weak['proj']:.1f}" + (f" ({weak['opp']})" if weak.get("opp") else "")
                            + f" vs {short(q['name'])} {q['proj']:.1f}" + (f" ({q['opp']})" if q.get("opp") else "")
                            + " projected; check news before the lock",
