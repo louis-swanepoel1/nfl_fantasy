@@ -1,4 +1,4 @@
-# Does the defence's blitz decide who gets the targets? (phase 1, 4 Dec 2026)
+# Does the defence's blitz decide who gets the targets? (phases 1 and 2, 4 Dec 2026)
 
 Owner, 4 Dec: "The defense can dictate the offense. Vikings blitz a lot. Stats show when bryce is blitzed, he targets teteroa macmillan more. This is an example we need to investigate, find the best way to implement and then implement".
 
@@ -151,4 +151,91 @@ Receiver-weeks 2023–26 (12,462 rows; pairs with 5+ blitzed and 10+ unblitzed e
 - **Pressure as a matchup input:** the pair split persists, but a defence's pressure rate is not predictable week to week (R² −0.01) and is published after the season.
 
 ## What would need a live data source (not built)
-- If V1 is adopted, a stdlib loader for `ftn_charting_<season>.csv` (5 MB in season, refreshed weekly) next to `scripts/def_rates.py`, gated on `date_pulled` before kickoff.
+- `scripts/blitz.py` reads local files only: `ftn_charting_<season>.csv` and play-by-play.
+- If anything is ever switched on, the build would need a fetch of the season's FTN file (5 MB in season, refreshed weekly) into `.cache`. The `date_pulled` gate is `blitz.week_usable`.
+
+## Phase 2: the quick and full checks of V1 (4 Dec 2026)
+
+**Verdict: not adopted anywhere; the switch stays off** (`blitz.BLITZ = False`). RB is worse, TE fails the targeted rows, and WR passes the sound path's numbers only, with no measured WR effect behind it. The chief of staff and an independent reviewer decide.
+
+- **Code:**
+  - `scripts/blitz.py` (standard library, off): FTN dropbacks joined to play-by-play, team-week counts, the lag rule, shrinkage, the league prior and the live `date_pulled` gate. Tests are in `tests/test_blitz.py`.
+  - The `blitz_share` family in `scripts/own_model_exp.py`.
+  - The driver is `scripts/research_blitz_phase2.py` (`--full` for the full check).
+- **Numbers:**
+  - `reports/research_blitz_share_phase2.json` (quick) and `reports/research_blitz_share_phase2_full.json` (full: event subsets and the player-season view).
+  - Registry results: `reports/registry/blitz_share_20261204_results.jsonl`.
+- **Feature, as registered:**
+  - The dev SD is 0.061 across 2,498 team-games, and 6.8% are targeted (|dev| ≥ 0.10).
+  - The 11 largest are all Minnesota in 2026 (+0.32 to +0.37). The next largest is about +0.2 (Minnesota 2023–25), and the lowest is −0.15.
+  - 2021 rows read 0. The walk differs from the control there by under 1e-11 points: a tie by construction. The season z values printed for 2021 are rounding noise.
+- **Control:** exactly 0 ± 0 at every position, in both the quick and the full check.
+
+### Results
+
+All runs are on top of every live input, `opp_allowed` and the lines included. Figures are % of MAE (+ means V1 is better), with z on paired SEs clustered by team-game.
+
+| | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Targeted (n) |
+|---|---|---|---|---|---|---|---|---|
+| **RB V1** | −0.09% (z −1.44) | tie | +0.05 (0.2) | −0.03 (−0.5) | +0.12 (1.3) | −0.01 (−0.1) | **−0.64% (z −2.39)** | −0.80% (z −1.74, 345) |
+| **WR V1** | +0.03% (z 0.67) | tie | 0.00 (0.0) | −0.04 (−0.5) | +0.17 (1.8) | −0.06 (−1.7) | +0.09% (z 0.51) | +0.06% (z 0.17, 588) |
+| **TE V1** | −0.02% (z −0.22) | tie | +0.11 (0.3) | −0.03 (−0.2) | +0.03 (0.4) | −0.04 (−1.2) | −0.18% (z −0.42) | −0.77% (z −1.03, 272) |
+| RB V1_lag2 | −0.12% (z −1.41) | tie | +0.13 | −0.07 | +0.13 | +0.01 | −0.87% (z −2.64) | −1.14% (z −1.95, 351) |
+| WR V1_lag2 | +0.02% (z 0.44) | tie | −0.09 | −0.02 | +0.16 | −0.06 | +0.10% (z 0.55) | −0.05% (z −0.13, 606) |
+| TE V1_lag2 | −0.04% (z −0.40) | tie | +0.03 | −0.04 | +0.06 | −0.04 | −0.21% (z −0.47) | −1.11% (z −1.41, 280) |
+| RB V3 oracle | −0.04% (z −0.99) | | | | | | −0.07% | −0.11% (z −1.35, 2,320) |
+| WR V3 oracle | +0.03% (z 0.41) | | | | | | +0.20% | +0.06% (z 0.43, 3,786) |
+| TE V3 oracle | −0.07% (z −1.89) | | | | | | −0.21% | −0.10% (z −1.33, 1,720) |
+
+### Paths (V1, the registered primary)
+
+| Position | 2-SE | Small win | Sound | Result |
+|---|---|---|---|---|
+| RB | fails (z −1.44, worse on 2026) | fails | fails: pooled z −1.44, 2026 z −2.39, targeted z −1.74 | **fails** |
+| WR | fails (z 0.67, +0.03%) | fails (z < 2) | pooled 0.67, 2026 0.51 and targeted 0.17 are all ≥ −1; 5 of 6 seasons won or tied | **sound path on the numbers** |
+| TE | fails | fails (worse on 2026) | fails: targeted z −1.03 | **fails** (within 1 SE of the bar) |
+
+- **Full check run:** WR passed a path, and RB pooled and TE targeted are within 1 SE of the bar. The om_* rows were rebuilt from raw data in memory, because the shared cache is read-only here, and the BACKLOG log was not written.
+  - The numbers are identical to the quick check.
+  - **Event subsets, V1:**
+
+    | Subset | RB | WR | TE |
+    |---|---|---|---|
+    | QB change | z +1.25 | z −0.48 | z +1.21 |
+    | Teammate out | z −1.08 | z −0.61 | z −1.22 |
+    | Returners | z −0.41 | z −0.40 | z −0.65 |
+    | New team | z +0.29 | **−0.48% (z −2.07)** | z +1.42 |
+
+  - **Player-season view:** late residual gain −0.004 (z −0.42) for over-performers and +0.004 (z 0.64) for under-performers.
+- **Robustness (V1_lag2):** the verdict is unchanged. WR is sound on the numbers, RB fails, and TE fails on the targeted rows (z −1.41).
+
+### Why WR's pass should not be read as a reason to switch it on
+
+1. **The sound path's stated reason is the RB effect.** That is the measured −0.044 share per unit of blitz rate, at z −2.7. For WR, phase 1 measured nothing: +0.008 at z 0.5 point-in-time, and +0.010 at z 1.4 ex post. So WR has numbers but no measured mechanism. The gain is +0.03%, inside the expected 0.00–0.05%.
+2. **The live row moves against the owner's story.**
+   - This is the WR fit on every row through 2026 Week 11:
+     - +1.11 points per unit of dev;
+     - −36.8 points per unit of dev × share.
+   - Against Minnesota in Week 13 (dev +0.364, lag 1, the gate passes), that fit gives:
+
+     | Player | Share | Change vs a league-average blitz |
+     |---|---|---|
+     | McMillan | 0.254 | **−2.99 points** |
+     | Coker | 0.216 | −2.48 |
+     | Legette | 0.092 | −0.82 |
+     | Waller (TE fit) | 0.118 | −1.55 |
+     | Hubbard (RB fit) | 0.119 | +0.52 |
+
+   - The owner's mechanism says McMillan should go up, by about +0.8 to +2.0. V1 reads blitz-heavy opponents as tougher for high-share receivers (the defence-quality part `opp_allowed` leaves), not as a shift in targets.
+   - Minnesota 2026 sits about 6 SD out, beyond anything earlier in the data. That row is an extrapolation either way.
+   - Sanity check only; it was not used to choose anything.
+3. **The 2026 RB loss is mostly Minnesota.**
+   - The 21 RB rows against Minnesota in 2026 score −14.3% (z −2.65). V1 moves them up by 0.17 points, the opposite of phase 1's falling share.
+   - Every other 2026 RB row: −0.30% (z −1.33).
+   - TE against Minnesota: −12.4% (14 rows).
+   - WR against Minnesota is level (−0.5%, z −0.1), while V1 moves those rows down by 0.73 points.
+
+### Tried and dropped (phase 2)
+- V1 at RB and TE, and V1_lag2, as above.
+- V3 oracle (the rate the defence actually showed in the game, unshrunk; a diagnostic upper bound): RB z −0.99, WR z 0.41, TE z −1.89. Even perfect knowledge of the game's blitz rate adds nothing to points on top of the live inputs, so no better point-in-time estimate can rescue V1.
+- V2 (the pair split) was not run, as phase 1 recommended. Its upper bound is under 0.01%.

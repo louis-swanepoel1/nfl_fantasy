@@ -337,6 +337,10 @@ def fam_blitz_share(R):
         tab = E.by_pos_season(R.D, R.base, pred, positions=SKILL)
         ver = {}
         for p in SKILL:
+            # the targeted rows as one paired comparison over 2021-26, clustered by team-game (the
+            # per-season pooling in slice() has no z when a season holds a handful of rows)
+            m = R.D.graded & np.isin(R.D.season, TARGETS) & mask & (R.D.pos == p) & ~np.isnan(pred) & ~np.isnan(R.base)
+            sl[p] = {**sl[p], **{k: v for k, v in C.compare(R.D, R.base, pred, m).items() if k in ("n", "gain", "se", "z", "pct")}}
             ver[p] = P.verdict(tab[p]["seasons"], subset=sl[p], sound=BLITZ_SOUND)
             R.log(f"   {name} {p}: adopt {ver[p]['adopt']} path {ver[p]['path']} | 2-SE {ver[p]['two_se']} | "
                   f"small {ver[p]['small_win']} | sound {ver[p]['reasons']}")
