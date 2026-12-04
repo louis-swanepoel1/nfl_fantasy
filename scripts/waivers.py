@@ -1150,7 +1150,9 @@ class DropCost:
         return total, {ids[i] for i in picks if i >= 0}
 
     def starts(self, pid) -> list[int]:
-        return [w for w in self.weeks if pid in self.lineups[w]]
+        """Weeks after this one the best lineup misses him by MIN_GAIN or more: a player a hair over the
+        waiver floor in one week (a spare K over the 4th free-agent K by 0.4) still counts as bench."""
+        return [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
 
     def loss(self, pid, add=None, now: bool = False) -> float:
         """Weighted lineup points lost without him (net of `add`, a pickup): the weeks after this
@@ -1250,7 +1252,9 @@ def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[d
     ties: this week's bench before this week's starter, then rest of season, then name. Each row
     gets cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order
     and the number shown agree. A row without lineup_cost (never in practice) sorts last.
-    drop_all's own order is left as it is (the plan reads it)."""
+    A player who starts in a week after this one (start_weeks) is not a bench drop and is not listed
+    (owner, 4 Dec 2026: Warren); a pickup can still take his place as a target's drop, which that row
+    shows. drop_all's own order is left as it is (the plan reads it)."""
     weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
     for d in drop_all:
         c = d.get("lineup_cost")
@@ -1258,7 +1262,7 @@ def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[d
         d["cost_from"] = wk + 1 if weeks > 0 else None
     key = lambda d: (d.get("lineup_cost") is None, d.get("lineup_cost") or 0.0, bool(d.get("starter")),
                      d.get("ros") or 0.0, d.get("name") or "")
-    return sorted(drop_all, key=key)[:n]
+    return sorted((d for d in drop_all if not d.get("start_weeks")), key=key)[:n]
 
 
 def keeper_facts(kc: dict | None, pid: str, sp: dict) -> dict | None:

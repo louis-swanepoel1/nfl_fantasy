@@ -61,8 +61,7 @@ class DropCostRank(unittest.TestCase):
     def test_a_te_on_bye_who_starts_later_is_not_the_first_drop(self):
         out = waivers.drop_candidates_by_cost(list(self.rows), WK)
         ids = [d["player_id"] for d in out]
-        self.assertEqual(ids[0], "wr_bench")
-        self.assertLess(ids.index("te_now"), ids.index("te_bye"))
+        self.assertEqual(ids, ["wr_bench", "te_now"])          # te_bye starts later weeks: not listed
         self.assertEqual(self.by["te_bye"]["start_weeks"], list(LATER))
         self.assertEqual(self.by["te_now"]["start_weeks"], [])
         # Losing him puts the other TE in: 2 a week, playoff weeks 1.5x.
@@ -128,8 +127,9 @@ class DropCostRank(unittest.TestCase):
         self.assertAlmostEqual(dc.loss("b"), 2.0 * PLAYOFF_WEIGHT)
         rows = [r for r in drop_rows(cards, dc, ()) if r["player_id"] in ("a", "b")]
         self.assertEqual(rows[0]["ros"], rows[1]["ros"])
-        rows.sort(key=lambda r: r["name"], reverse=True)         # b first going in: the weight decides
-        self.assertEqual([d["player_id"] for d in waivers.drop_candidates_by_cost(rows, WK)], ["a", "b"])
+        self.assertTrue(all(r["start_weeks"] for r in rows))     # each starts one week: neither is listed,
+        b_, a_ = sorted(rows, key=lambda r: r["name"], reverse=True)   # but a target's drop is ranked on it
+        self.assertEqual(dc.best_drop([b_, a_])["player_id"], "a")
 
     def test_a_bye_cover_no_better_than_waivers_is_still_bench(self):
         """With the waiver floor (the free agent still there), a back who starts only to cover a
@@ -163,6 +163,11 @@ class DropCostRank(unittest.TestCase):
         self.assertEqual(dc.loss("k2"), 0.0)
         d = dc.mark({"player_id": "k2", "name": "K2", "pos": "K", "ros": 7.0, "starter": False})
         self.assertTrue(waivers.bench_drop(d))
+        # A hair over the floor in his one week (under MIN_GAIN) is still bench; a clear edge is not.
+        edge = lambda v: waivers.DropCost(SLOTS, cards[:-1] + [card("k2", "K", flat(v))], WK,  # noqa: E731
+                                          {"K": 7.5}).starts("k2")
+        self.assertEqual(edge(7.5 + waivers.MIN_GAIN - 0.1), [])
+        self.assertEqual(edge(7.5 + waivers.MIN_GAIN + 0.1), [bye_wk])
 
     def test_a_pickup_who_plays_this_week_counts_this_week(self):
         """N1: X, a back who starts only this week (the other back is on bye), costs nothing after

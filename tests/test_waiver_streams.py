@@ -696,6 +696,11 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
 
     def setUp(self):
         _fixed_curves(self)
+        # These tests read a drop's value off the listed candidates; "9" starts in a later week once
+        # back, which keeps him off that list (drop_candidates_by_cost), so here nobody starts later.
+        p = mock.patch.object(waivers.DropCost, "starts", lambda self, pid: [])
+        p.start()
+        self.addCleanup(p.stop)
 
     def drop(self, **kw):
         card = _card(**kw)
