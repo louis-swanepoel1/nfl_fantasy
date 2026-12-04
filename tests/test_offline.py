@@ -333,7 +333,8 @@ class Rules(unittest.TestCase):
         self.assertIn(3, p["window_weeks"])
         i3, i4 = p["window_weeks"].index(3), p["window_weeks"].index(4)
         self.assertLess(p["window_weights"][i3], p["window_weights"][i4] * model.NOISE_WEIGHT * 1.6)
-        self.assertIn("noise", self.codes("1"))
+        self.assertNotIn("noise", self.codes("1"))                 # half weight, not "left out": no flag
+        self.assertIn(3, [e["week"] for e in p["excluded_games"]])  # the data stays
         with mock.patch.object(model, "NOISE_WEIGHT", 0.0):      # 0 = left out, as before
             old = next(x for x in build_board(fixtures.inputs())["players"] if x["id"] == "1")
         self.assertNotIn(3, old["window_weeks"])
