@@ -625,7 +625,8 @@ try {
           const d = doubtful(p), sv = starter ? p.slot_value : null, hasSv = sv && sv.pts != null;
           const want = d ? f1(shown(p)) : hasSv ? f1(sv.pts) : f1(p.exp_pts);
           if (row.n !== want) fail.push(`${scheme}/week: ${row.name}'s row shows ${row.n}, not ${d ? `his healthy ${want} (he is in doubt)` : hasSv ? `his slot's ${want}` : `his ${want}`}`);
-          if (d && hasSv && !new RegExp(`^with \\S+ ${f1(sv.pts).replace(".", "\\.")}$`).test(row.small || "")) fail.push(`${scheme}/week: ${row.name}'s row doesn't give his spot's worth with his auto-sub ("with <sub> ${f1(sv.pts)}") under his healthy number ("${row.small}")`);
+          // No auto-sub numbers on a row (owner, 5 Dec 2026: "Remove the numbers of the auto sub").
+          if (d && hasSv && row.small) fail.push(`${scheme}/week: ${row.name}'s row shows an auto-sub number ("${row.small}")`);
           const rg = p.range, pl = rg && rg.plays;
           const useR = d && pl && num(pl.p10) && num(pl.p50) && num(pl.p90) ? pl : rg;
           if (useR && num(useR.p10) && num(useR.p90) && useR.p90 > 0 && useR.p90 > useR.p10 && num(useR.p50)) {
@@ -644,7 +645,7 @@ try {
           const sub = PL[String(sv.sub_id)];
           if (!doubtful(p) && f1(sv.pts) !== f1(p.exp_pts) && r.small !== `${f1(p.exp_pts)} alone`) fail.push(`${scheme}/week: ${r.name}'s row doesn't give his own ${f1(p.exp_pts)} under the slot's ${f1(sv.pts)} ("${r.small}")`);
           if (r.chips.filter(c => /^Auto-sub: /.test(c)).length !== 1) fail.push(`${scheme}/week: ${r.name}'s row doesn't name his auto-sub (${r.chips.join(", ")})`);
-          if (!r.body.includes(`as auto-sub this spot is worth ${f1(sv.pts)}.`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, doesn't say how ${f1(sv.pts)} is made up`);
+          if (/spot is worth/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row, opened, gives his spot's worth with his auto-sub (no numbers, 5 Dec 2026)`);
           // His own number is on the row (healthy with the asterisk, or small beside the slot): never again as "alone:".
           if (/alone: [\d.]+/.test(r.body)) fail.push(`${scheme}/week: ${r.name}'s row, opened, repeats his number as "alone:"`);
           const line = (r.body.match(/Slot counts [^.]*\.\d[^.]*\./) || [""])[0];
@@ -831,6 +832,9 @@ try {
           const n = (t.match(/(?<!\bSt)(?<!\bJr)(?<!\bSr)[.!?](?=\s|$)/g) || []).length;   // a full stop in a name ("St. Brown") ends nothing
           if (t.length > 140 || n > 2) fail.push(`${scheme}/week: an Auto-subs / Late swap item is over the cap (${t.length} characters, ${n} sentences): "${t}"`);
           if (/Sleeper puts|mobile app|locks at his kickoff/i.test(t)) fail.push(`${scheme}/week: an Auto-subs / Late swap item explains how Sleeper works: "${t}"`);
+          // An auto-sub carries no numbers but its deadline (owner, 5 Dec 2026: "Just recommend an auto sub").
+          if (/^(Auto-sub|Move|Locked if set)\b/.test(t) && /\d/.test(t.replace(/\b\d{1,2}:\d\d\b/g, "").replace(/\b[a-z]+\d\b/g, "")))
+            fail.push(`${scheme}/week: an auto-sub item carries numbers: "${t}"`);
         }
       }
       // Next week's lineup has its own tab in Future lineups (owner, 4 Dec 2026: "It has a tab so remove from bottom

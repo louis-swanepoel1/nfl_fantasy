@@ -1000,16 +1000,17 @@ class Page(unittest.TestCase):
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # He is in doubt: his row leads with his healthy 11.2*, the 13.0 the total counts small under it
-        # ("with Hotel 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
+        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.0 the total counts is
+        # not shown: owner, 5 Dec 2026, "Remove the numbers of the auto sub"); the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
-                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "with Hotel 13.0", "Auto-sub: R. Hotel"],
-                                                  '#compare details.row[data-pid="6"] .slotline': ["With R. Hotel as auto-sub this spot is worth 13.0."],
+                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
-                                         "count": {"#compare .slotline": 1},
-                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."]}})
+                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.0 is counted, never shown.
+                                         "count": {"#compare .slotline": 0},
+                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."],
+                                                    '#compare details.row[data-pid="6"]': ["13.0", "with Hotel"]}})
         # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
         # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
         P["6"]["slot_value"]["subs_ok"] = ["2"]
@@ -1057,11 +1058,10 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
-                             f"{row} .slotline": ["as auto-sub this spot is worth 9.9."],
+                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
-                    "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
-                    "notext": {"#compare .chip": ["Jr."], f"{row} .slotline": ["alone"]}})
+                    "count": {"#compare #grp-bench": 1},
+                    "notext": {"#compare .chip": ["Jr."], f"{row} > summary": ["9.9"], "#compare": ["spot is worth"]}})
         # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
@@ -1070,7 +1070,7 @@ class Page(unittest.TestCase):
         b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
                                                       f"With {sub['name'].split()[-1]} 9.9 if set (5.1 alone).")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "],
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
