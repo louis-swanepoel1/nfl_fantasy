@@ -62,12 +62,12 @@ KEY_RUSH, KEY_COV = 0.10, 0.15  # shares that make a player "key" for the displa
 MIN_BACK_GAMES = 2            # a returning player's rate needs this many games played in the window
 P_OFF_DEFAULT = 0.85          # off-report missed-last-game: chance he misses this one (before it's learned)
 OUTCOMES = ("sack", "prs", "yds", "td", "int", "scr", "pts")
-# Traded / released defenders (and linemen, def_components) in the model inputs: off. Counting
-# them as certainly gone in d_rush / d_cov / ol_out, and leaving them out of the off-report
-# chance's learning, failed the sound path on the DEF component model (pooled z -1.8,
-# reports/research_def_gone.md), so the inputs keep the off-report rule and only the display
-# (the out list, the QB card, the DEF card) names them as gone.
-GONE_IN_MODEL = False
+# Traded / released defenders (and linemen, def_components) in the model inputs: on. They count
+# as certainly gone in d_rush / d_cov / ol_out (their measured shares leave the defense or line)
+# and are left out of the off-report chance's learning. Adopted on the owner's rule (5 Dec 2026:
+# facts are modelled even when the score is level or worse; it was pooled z -1.8 on the DEF
+# component model, reports/research_def_gone.md). Off = the display alone names them as gone.
+GONE_IN_MODEL = True
 REPORT = ROOT / "reports" / "qb_defense.json"
 
 

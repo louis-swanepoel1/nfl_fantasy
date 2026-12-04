@@ -4,7 +4,10 @@
 
 **Answer.**
 - **Display: fixed.** A defender (or an opposing offensive lineman on the DEF card) who has left is now named as gone, for example "now with CHI" or "released", and not as out. The QB card words him separately: "Simmons (now with CHI) is no longer on TEN". He is no longer shown as "missed the last game while off the report (90% of such players miss the next)".
-- **Model inputs: unchanged.** We tested counting gone players as certainly absent in `d_rush`, `d_cov` and `ol_out`, and leaving them out of the off-report chance's learning. It failed the sound path on the DEF component model (pooled z −1.8). It sits behind `def_absences.GONE_IN_MODEL`, which is off.
+- **Model inputs: gone too, adopted on the owner's rule (5 Dec 2026).** A gone player counts as certainly absent in `d_rush`, `d_cov` and `ol_out`, so his measured share (pressures, sacks, coverage snaps; a lineman's starts) leaves the defense or line. He is also left out of the off-report chance's learning (`def_absences.GONE_IN_MODEL = True`).
+  - **Adopted on the owner's rule: facts are modelled even when the score is level or worse.** Owner: "It doesn't matter if it scored worse. It's a fact/truth. Simmons is great! Him missing should worsen the defense. Trading away bad players could make a team better though."
+  - On the test below it failed the sound path (pooled z −1.8), at 0.02% of the error.
+  - A good player's departure weakens the defense through the shares the model already uses. A weak player's departure barely moves it.
 
 ## The rule (`scripts/def_absences.py`, `scripts/def_components.py`)
 - **Gone, from snap counts (point-in-time).** A player is gone for team A at (season, week) when he has played for another team after his last game for A and before that week (`Absences.moved_to`; for linemen, `History.ol_moved_to`). He shows as "now with B". Snap counts can't tell a trade from a release followed by a new signing, so the label doesn't say "traded".
@@ -30,7 +33,7 @@ Both versions were rebuilt from raw data with the eval's own `load(rebuild=True)
 | Current model + `ol_out` term | +0.002% | +0.69 | +0.013% | +1.36 | +0.011% | +0.77 | 4/6 |
 
 - **Sound path** (pooled, 2026 and targeted z all ≥ −1): **fails**. On the component model the pooled z is −1.80 and the targeted z is −1.63, for an effect of 0.02% of the error. The linemen part fails on 2026 alone (z −1.54).
-- **Not adopted.** The inputs keep the off-report rule: a gone player counts at the learned chance (90% unlisted), and the table still learns on him.
+- **First verdict: not adopted** (display only, switch off). **Then adopted on the owner's rule** (switch on): facts are modelled even when the score is level or worse.
 - None of these inputs reach a published projection either way:
   - the component model is display only (`reports/def_components.md`);
   - `qb_proj.ABS_EXP` is 0;

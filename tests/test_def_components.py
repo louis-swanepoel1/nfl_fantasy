@@ -216,16 +216,15 @@ class OffensiveLine(unittest.TestCase):
         x = next(x for x in ol["players"] if x["name"] == "AAA Lineman Four")
         self.assertEqual((x["p_out"], x["status"]), (1.0, "now with BBB"))
         self.assertIsNone(h.ol_moved_to(DC.norm_name("AAA Lineman Four"), "AAA", 2025, 5))
-        # The model input keeps the off-report rule while DA.GONE_IN_MODEL is off (it failed the sound path).
-        self.assertAlmostEqual(ol["out"], h.off_report_rate(2025), places=2)
-        old = DA.GONE_IN_MODEL
-        DA.GONE_IN_MODEL = True
+        # In the model input too (DA.GONE_IN_MODEL on, owner 5 Dec 2026), and not in the off-report rate.
+        self.assertTrue(DA.GONE_IN_MODEL)
+        self.assertEqual(ol["out"], 1.0)
+        self.assertEqual(h.off_report_rate(2026), base)
+        DA.GONE_IN_MODEL = False
         try:
-            h = history(L)
-            self.assertEqual(h.ol_out("AAA", 2025, 6)["out"], 1.0)
-            self.assertEqual(h.off_report_rate(2026), base)
+            self.assertAlmostEqual(history(L).ol_out("AAA", 2025, 6)["out"], history(L).off_report_rate(2025), places=2)
         finally:
-            DA.GONE_IN_MODEL = old
+            DA.GONE_IN_MODEL = True
 
     def test_live_status_only_without_a_report(self):
         L = league()
