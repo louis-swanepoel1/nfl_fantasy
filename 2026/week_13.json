@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-04T09:44:36Z",
+ "last_build": "2026-12-04T11:04:09Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -299,7 +299,7 @@
    "own_pts": 17.0,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 3.4,
     "p25": 9.5,
@@ -307,7 +307,7 @@
     "p75": 24.1,
     "p90": 31.6
    },
-   "sleeper_pts": 17.2,
+   "sleeper_pts": 16.9,
    "slot": "BN",
    "suggested": "bench",
    "team": "CHI",
@@ -441,7 +441,7 @@
    "own_pts": 18.4,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 4.6,
     "p25": 10.8,
@@ -884,7 +884,7 @@
    "own_pts": 10.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 2.7,
     "p25": 5.5,
@@ -892,7 +892,7 @@
     "p75": 15.2,
     "p90": 20.8
    },
-   "sleeper_pts": 13.1,
+   "sleeper_pts": 12.7,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -1327,7 +1327,7 @@
    "own_pts": 10.8,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 3.1,
     "p25": 6.1,
@@ -1356,7 +1356,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1799,7 +1799,7 @@
    "own_pts": 7.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 0.7,
     "p25": 3.5,
@@ -1828,7 +1828,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2264,7 +2264,7 @@
    "own_pts": 12.0,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2750,7 +2750,7 @@
    "own_pts": 7.7,
    "p_play": 0.699,
    "pos": "RB",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -3194,7 +3194,7 @@
    "own_pts": 11.2,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 3.9,
     "p25": 7.4,
@@ -3202,7 +3202,7 @@
     "p75": 18.5,
     "p90": 24.6
    },
-   "sleeper_pts": 14.0,
+   "sleeper_pts": 13.9,
    "slot": "WR",
    "suggested": "start",
    "team": "DAL",
@@ -3528,7 +3528,7 @@
    "own_pts": 10.1,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 0.9,
     "p25": 4.8,
@@ -3536,7 +3536,7 @@
     "p75": 15.0,
     "p90": 21.2
    },
-   "sleeper_pts": 10.8,
+   "sleeper_pts": 10.9,
    "slot": "TE",
    "suggested": "start",
    "team": "WAS",
@@ -4001,7 +4001,7 @@
    "own_pts": 15.1,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 6.0,
     "p25": 9.2,
@@ -4009,7 +4009,7 @@
     "p75": 20.0,
     "p90": 26.6
    },
-   "sleeper_pts": 12.3,
+   "sleeper_pts": 12.1,
    "slot": "BN",
    "suggested": "start",
    "team": "CIN",
@@ -4420,7 +4420,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-04T09:44:36Z",
+   "published_at": "2026-12-04T11:04:09Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -4436,6 +4436,6 @@
   }
  },
  "season": 2026,
- "updates": 26,
+ "updates": 27,
  "week": 13
 }
