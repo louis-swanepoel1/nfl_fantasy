@@ -755,8 +755,8 @@ def keeper_losses(rows: list[dict], keep: int = 2, draws: int = 4000, seed: int 
 def keeper_loss(kc: dict | None, pid: str) -> float:
     """Keeper value lost by dropping or trading `pid`, for the waiver and trade views: keeper_losses on
     the keeper context's rows (league_context: my rows, worked out once per context). Replaces
-    max(0, value) over the next keeper (waivers.keeper_loss), which gave a 41%-to-be-worth-it 10th
-    the same 0 as a player with no chance."""
+    max(0, value) over the next keeper (waivers.keeper_loss), which gave every player below his
+    pick on the mean the same 0, whatever his chance to beat it."""
     if not kc:
         return 0.0
     if "_losses" not in kc:
