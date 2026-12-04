@@ -2684,8 +2684,9 @@ def _plan_week(players, slots, starters, first_lock, settings, fixed=None, exclu
 
 def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
     """Whether x, from the bench, could be the auto-sub of q sitting in `slot` (the planner's own
-    rule, _sub_pool and _auto_subs.fits; the manual late swap's backups too, with not_first): expected to play, game still to come, projected above 0,
-    fits the slot, and (where the league says so) kicks off no earlier than q."""
+    rule, _sub_pool and _auto_subs.fits; the manual late swap's backups too, with not_first):
+    expected to play, game still to come, projected above 0, fits the slot, and (where the league
+    says so, and always for a manual late swap) kicks off no earlier than q."""
     return bool(x["id"] != q["id"] and _available(x) and x.get("_ko") and not x.get("locked")
                 and (x.get("exp_pts") or 0) > 0 and slot and LU.can_start(x["pos"], slot)
                 and not (not_first and q.get("_ko") and x["_ko"] < q["_ko"]))
