@@ -203,6 +203,11 @@ def _is_words(st) -> str:
     return f"on {r}" if r in ("IR", "PUP", "NFI") else "on the COVID list" if r == "COVID list" else r
 
 
+def _gone_words(now: str) -> str:
+    """After "is": a teammate traded or released this season."""
+    return f"now with {now} (gone for good)" if now else "no longer with the team (gone for good)"
+
+
 PENDING_WORDS = "listed {status}, not ruled on yet"   # after "is": hurt in his last game, the report not out
 
 
@@ -212,23 +217,35 @@ def mates_out(d, sleeper_players: dict, team: str, pos: str, week: int, me_pid: 
     week, with their share over the last four team games.
     pending: Sleeper ids of players hurt in the game just played whose report hasn't ruled (their
     cards give a chance of playing, model.hurt_pending). The words say "listed Out, not ruled on
-    yet", never "is out" beside a card that gives him a chance."""
+    yet", never "is out" beside a card that gives him a chance.
+    A teammate traded or released this season is gone for good and counts as out (rule 3): one who
+    shared this team's last four games, is no longer on it, and is in the board's rule-3 set
+    (d.out_now, set by model.build_board from model.out_now_from_statuses)."""
     if team not in cache:
         shares = team_shares(d, team, week)
+        gone_set = getattr(d, "out_now", None) or ()
         rows = []
         for pid, sp in sleeper_players.items():
-            if nfl_team(sp.get("team")) != team or not AV.expected_out(sp.get("injury_status")):
-                continue
+            now = nfl_team(sp.get("team")) if sp.get("team") else None
+            if now == team:
+                if not AV.expected_out(sp.get("injury_status")):
+                    continue
+                gone = None
+            else:
+                gone = now or ""          # "" = on no team (released)
             g = d.gsis_for(sp)
-            if not g or g not in shares:
+            if not g or g not in shares or (gone is not None and g not in gone_set):
                 continue
             rows.append({"pid": pid, "name": sp.get("full_name") or pid, "pos": sp.get("position"),
-                         "status": sp.get("injury_status"), "tgt": shares[g][0], "car": shares[g][1]})
+                         "status": sp.get("injury_status"), "gone": gone,
+                         "tgt": shares[g][0], "car": shares[g][1]})
         cache[team] = rows
     group = ("RB",) if pos == "RB" else ("WR", "TE")
     key = "car" if pos == "RB" else "tgt"
     return [{"name": m["name"],
-             "status": (PENDING_WORDS.format(status=m["status"]) if m["pid"] in pending else _is_words(m["status"])),
+             "status": (_gone_words(m["gone"]) if m.get("gone") is not None
+                        else PENDING_WORDS.format(status=m["status"]) if m["pid"] in pending
+                        else _is_words(m["status"])),
              "share": round(m[key], 3)} for m in cache[team] if m["pos"] in group and m["pid"] != me_pid]
 
 
