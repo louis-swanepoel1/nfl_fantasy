@@ -564,7 +564,7 @@ class Count(unittest.TestCase):
         a = self.league()
         sp = {"a": {"position": "WR", "full_name": "Player a"}}
         out = K.keepers_block(2026, [{"roster_id": 11, "players": ["a"]}], [], [], {}, sp, 11, params=PARAMS, cache=cache)
-        self.assertEqual(set(cache), {"rows", "table"})
+        self.assertEqual(set(cache) - {"fa_pool", "fa_rows"}, {"rows", "table"})   # free agents: the gamble list
         cache["table"][11]["count"] = 42          # a second team's board reads the shared table
         again = K.keepers_block(2026, [{"roster_id": 11, "players": ["a"]}], [], [], {}, sp, 11, params=PARAMS,
                                 cache=cache, dynasty={"a": "WR3"})
@@ -573,6 +573,86 @@ class Count(unittest.TestCase):
         self.assertNotIn("dynasty", cache["rows"][11][0])      # the shared rows stay as built
         self.assertNotIn("dynasty", out["mine"][0])
         self.assertTrue(a["league"])
+
+
+class Option(unittest.TestCase):
+    """Keeper value as an option (owner, 4 Dec 2026: "Douglas is a keeper ... Possible keepers should
+    not be a drop candidate"; reports/research_keeper_option.md)."""
+
+    def test_known_normal_values(self):
+        self.assertAlmostEqual(K.option_value(0.0, 1.0), 1 / math.sqrt(2 * math.pi), places=9)
+        self.assertAlmostEqual(K.p_worth(0.0, 10.0), 0.5)
+        self.assertAlmostEqual(K.p_worth(-10.0, 10.0), 0.158655, places=5)       # Phi(-1)
+        self.assertAlmostEqual(K.option_value(-10.0, 10.0), 10 * (0.241971 - 0.158655), places=4)
+        self.assertAlmostEqual(K.option_value(-9.1, 39.1), 11.5, delta=0.1)       # the brief's normal on (value, sd)
+        self.assertAlmostEqual(K.option_value(50.0, 10.0), 50.0, places=3)        # deep in the money: the mean
+        self.assertGreater(K.option_value(-9.1, 39.1), max(-9.1, 0.0))
+
+    def test_sd_zero_and_very_negative(self):
+        self.assertEqual(K.option_value(5.0, 0.0), 5.0)
+        self.assertEqual(K.option_value(-5.0, 0.0), 0.0)
+        self.assertEqual((K.p_worth(5.0, 0.0), K.p_worth(-5.0, 0.0)), (1.0, 0.0))
+        self.assertAlmostEqual(K.option_value(-1000.0, 10.0), 0.0, places=12)
+        self.assertAlmostEqual(K.p_worth(-1000.0, 10.0), 0.0, places=12)
+        self.assertGreaterEqual(K.option_value(-1000.0, 10.0), 0.0)
+
+    def row(self, pid, margin, sd=40.0, **kw):
+        return {"id": pid, "pos": "WR", "keep_round": 10, "keepable": True, "margin": margin, "sd_proj": sd, **kw}
+
+    def test_possible_keeper_never_loses_nothing(self):
+        """A possible keeper's loss is > 0 whenever his option is > 0, even below the pick on the mean,
+        and even behind two better keepers; max(0, mean) would make him free to drop."""
+        rows = [self.row("long", -15.0), self.row("a", 60.0), self.row("b", 45.0)]
+        for x in rows:
+            x.update(K.option_fields(x["margin"], x["sd_proj"]))
+            x["possible"] = K.possible(x)
+        self.assertTrue(rows[0]["possible"])                       # p_worth about 35%
+        self.assertGreater(rows[0]["option"], 0)
+        kc = {"rows": rows, "keep": 2}
+        self.assertGreater(K.keeper_loss(kc, "long"), 0.5)
+        self.assertTrue(K.is_possible_keeper(kc, "long"))
+        alone = {"rows": [rows[0]], "keep": 2}
+        self.assertAlmostEqual(K.keeper_loss(alone, "long"), rows[0]["option"], delta=0.6)   # alone: his option
+        self.assertGreater(K.keeper_loss(alone, "long"), 0.0)
+        # deterministic: the same rows give the same losses, in any order
+        self.assertEqual(K.keeper_losses(rows), K.keeper_losses(list(reversed(rows))))
+
+    def test_exact_best_two_loss(self):
+        """With no uncertainty the loss is the best-two arithmetic: a top-two player loses his value
+        over the third best; the third loses nothing."""
+        rows = [self.row("a", 50.0, 0.0), self.row("b", 30.0, 0.0), self.row("c", 10.0, 0.0)]
+        self.assertEqual(K.keeper_losses(rows, 2, draws=50), {"a": 40.0, "b": 20.0, "c": 0.0})
+        self.assertEqual(K.keeper_losses(rows[:2], 2, draws=50), {"a": 50.0, "b": 30.0})
+
+    def test_rules_bar_a_possible_keeper(self):
+        base = {"pos": "WR", "keep_round": 10, "keepable": True, "p_worth": 0.4}
+        self.assertTrue(K.possible(base))
+        self.assertFalse(K.possible({**base, "pos": "K"}))
+        self.assertFalse(K.possible({**base, "keep_round": None}))                # a first-rounder
+        self.assertFalse(K.possible({**base, "keepable": False}))                 # the two-season limit
+        self.assertTrue(K.possible({**base, "keepable": False, "needs_pick": 10}))
+        self.assertFalse(K.possible({**base, "p_worth": K.POSSIBLE_P - 0.01}))
+        self.assertTrue(K.possible({**base, "p_worth": K.POSSIBLE_P}))
+        self.assertEqual(K.keeper_losses([{**self.row("k", 50.0), "pos": "K"},
+                                          {**self.row("lim", 50.0), "keepable": False}]), {})
+
+    def test_rows_carry_the_option(self):
+        """Every keeper row has margin/option/p_worth/possible; the option is on the margin before the
+        replacement floor (not on value, which is floored at -pick), and the verdict stays on the mean."""
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in "abd"}
+        pts = {"a": {"ppg": 18.0, "games": 10}, "b": {"ppg": 9.0, "games": 10}, "d": {"ppg": 11.0, "games": 10}}
+        out = K.keepers_block(2026, [{"roster_id": 11, "players": list("abd")}], PICKS, TX, pts, sp, 11, params=PARAMS)
+        for x in out["mine"]:
+            self.assertIn("option", x)
+            self.assertAlmostEqual(x["margin"], round(x["proj_par"] - x["pick_value"], 1), delta=0.11)
+            self.assertAlmostEqual(x["option"], K.option_value(x["margin"], x["sd_proj"]), delta=0.06)
+            self.assertAlmostEqual(x["p_worth"], K.p_worth(x["margin"], x["sd_proj"]), delta=0.001)
+            self.assertEqual(x["possible"], x["p_worth"] >= K.POSSIBLE_P)
+            self.assertGreaterEqual(x["option"], max(x["value"], 0.0) - 0.06)
+            self.assertEqual(x.get("keeper_loss", 0.0) > 0, x["option"] > 0.05)
+        self.assertEqual(out["possible"], [x["id"] for x in out["mine"] if x["possible"]])
+        self.assertTrue(all(out_v["value"] > 0 for out_v in out["mine"] if out_v["id"] in out["best"]))
 
 
 class Pickup(unittest.TestCase):
@@ -641,6 +721,69 @@ class Pickup(unittest.TestCase):
         row = K.player_rows(2026, roster, self.FA_PICKS, TX, self.PTS, sps, PARAMS, 12, None, self.OWNED)[0]
         k = self.pick("fa5")
         self.assertEqual((k["round"], k["value"]), (row["cost_round"], row["value"]))
+
+
+class Gamble(unittest.TestCase):
+    """The gamble-on list (owner, 4 Dec 2026: "if not many keepers are viable, there can also be a
+    gamble on list ... Little hit in late rounds"): late-round long shots, mine and free agents."""
+
+    def row(self, pid, rnd, option, p=0.1, pos="WR", **kw):
+        return {"id": pid, "name": f"P {pid}", "pos": pos, "keep_round": rnd, "keepable": True,
+                "option": option, "p_worth": p, "possible": p >= K.POSSIBLE_P, **kw}
+
+    def test_open_below_two_possible_keepers_folded_at_two(self):
+        """Always built; open with fewer possible keepers than spots, folded at 2+ (a needs-a-pick
+        possible keeper counts toward the 2)."""
+        late = [self.row("a", 10, 3.0), self.row("b", 7, 5.0)]
+        self.assertTrue(K.gamble_open(late))
+        one = late + [self.row("p1", 5, 30.0, p=0.6)]
+        self.assertTrue(K.gamble_open(one))
+        self.assertEqual([x["id"] for x in K.gamble_list(one, [])], ["b", "a"])       # the possible one isn't listed
+        two = one + [self.row("p2", 6, 25.0, p=0.4, keepable=False, needs_pick=6)]
+        self.assertFalse(K.gamble_open(two))
+        self.assertEqual([x["id"] for x in K.gamble_list(two, [self.row("f", 12, 9.0)])], ["f", "b", "a"])
+
+    def test_excludes_kdef_early_rounds_and_blocked(self):
+        mine = [self.row("k", 10, 9.0, pos="K"), self.row("d", 10, 9.0, pos="DEF"), self.row("r6", 6, 9.0),
+                self.row("lim", 10, 9.0, keepable=False), self.row("np", 10, 9.0, keepable=False, needs_pick=10),
+                self.row("fr", None, 9.0), self.row("ok", 7, 1.0)]
+        fa = [self.row("fk", 12, 9.0, pos="K"), self.row("f5", 5, 9.0), self.row("fok", 13, 2.0),
+              self.row("fposs", 8, 0.5, p=0.5)]                 # a free agent who is a possible keeper stays
+        out = K.gamble_list(mine, fa)
+        self.assertEqual([x["id"] for x in out], ["fok", "ok", "fposs"])
+        self.assertEqual([x["src"] for x in out], ["fa", "mine", "fa"])
+
+    def test_ranked_by_option_and_capped(self):
+        rows = [self.row(f"m{i}", 7 + i % 6, float(i), p=0.01 * i) for i in range(12)]
+        out = K.gamble_list(rows[:6], rows[6:])
+        self.assertEqual(len(out), K.GAMBLE_MAX)
+        self.assertEqual([x["option"] for x in out], sorted((float(i) for i in range(12)), reverse=True)[:K.GAMBLE_MAX])
+
+    def test_honest_odds_text(self):
+        self.assertEqual(K.gamble_odds(0.061, 10), "about 6% to beat a 10th-round pick")
+        self.assertEqual(K.gamble_odds(0.004, 8), "under 1% to beat an 8th-round pick")
+        self.assertEqual(K.gamble_list([self.row("a", 11, 2.0, p=0.12)], [])[0]["odds"],
+                         "about 12% to beat an 11th-round pick")
+
+    def test_block_lists_free_agents_on_the_pickup_path(self):
+        """keepers_block adds `gamble` from my rows and the free agents (player_row with no roster, the
+        row pickup reads); a rostered player of another team is never a free agent."""
+        picks = PICKS + [{"player_id": "fa11", "round": 11, "roster_id": 4, "is_keeper": False}]
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2002-01-01"}
+              for pid in ("a", "e", "fa11", "fau")}
+        sp["kk"] = {"position": "K", "full_name": "Kicker", "team": "KC"}
+        pts = {"a": {"ppg": 6.0, "games": 10}, "e": {"ppg": 9.0, "games": 10}, "fa11": {"ppg": 9.0, "games": 10},
+               "fau": {"ppg": 7.0, "games": 10}, "kk": {"ppg": 9.0, "games": 10}}
+        rosters = [{"roster_id": 11, "players": ["a"]}, {"roster_id": 4, "players": ["e"]}]
+        out = K.keepers_block(2026, rosters, picks, [], pts, sp, 11, params=PARAMS)
+        g = out.get("gamble") or []
+        self.assertEqual({x["id"] for x in g if x["src"] == "fa"}, {"fa11", "fau"})
+        fa11 = next(x for x in g if x["id"] == "fa11")
+        k = K.pickup("fa11", sp["fa11"], out["mine"], None, picks, [], pts, 2026, 12, PARAMS)
+        self.assertEqual((fa11["round"], fa11["option"], fa11["p_worth"]), (10, k["option"], k["p_worth"]))
+        self.assertEqual([x["option"] for x in g], sorted((x["option"] for x in g), reverse=True))
+        self.assertIn("long-shot", out["gamble_note"])
+        self.assertTrue(out["gamble_open"])
 
 
 if __name__ == "__main__":

@@ -666,7 +666,7 @@ def _qb_matchup(U, season, week, gsis, team):
         if tot >= 50:
             notes.append(f"Shootout (total {tot:g}, {team} implied {imp:.1f}): TD rate scales up with implied points.")
         elif tot <= 41:
-            notes.append(f"Low total ({tot:g}, {team} implied {imp:.1f}): TD rate scales down.")
+            notes.append(f"Total {tot:g}, {team} implied {imp:.1f}: TD rate scales down.")  # no "Low total" (owner, 4 Dec)
         else:
             notes.append(f"Total {tot:g} ({team} implied {imp:.1f}).")
     rates = _qb_rates(pj, gsis, season, week)

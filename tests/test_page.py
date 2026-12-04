@@ -230,7 +230,10 @@ class Page(unittest.TestCase):
                  "cost_why": "drafted in round 6: round 5" if i else "drafted in round 1: no earlier round to keep him in",
                  "ppg": 14.2 - i, "games": 10, "age": 25.5, "proj_pts": 150.0 - 9 * i, "par": 30.0 - 4 * i,
                  "pick": 54.5 if i else None, "pick_value": 18.4 if i else None, "value": (12.0 - 5 * i) if i else None,
-                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {})}
+                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {}),
+                 "keep_round": 5 if i else None, "keepable": bool(i), "p_worth": (0.6 - 0.1 * i) if i else None,
+                 "option": (20.0 - 2 * i) if i else None, "margin": (12.0 - 5 * i) if i else None,
+                 "possible": 0 < i and 0.6 - 0.1 * i >= 0.25}
                 for i, p in enumerate(b["players"][:8])]
         b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
                         "best": [mine[1]["id"], mine[2]["id"]],
@@ -245,13 +248,18 @@ class Page(unittest.TestCase):
                                                   "offer": {"give": [{"kind": "pick", "round": 12}], "my_gain": 2.1,
                                                             "their_gain": 4.6}}]}],
                         "surplus_basis": "After the season a trade is valued on next-season terms only."}
+        # Keepers live in their own view under More (owner, 4 Dec 2026); League has none of them.
         self.render(b, "matchup + league", {
-            "views": [["league", ["Playoff odds", "Your path to the playoffs", "Keepers for"]]],
+            "views": [["league", ["Playoff odds", "Your path to the playoffs"]],
+                      ["keepers", ["Keep ", "Your candidates", "Every team's keepers"]]],
             "text": {"#league #path": ["Aim for 3 of the 6", "80%", "head-to-head win and a win over the league median"],
-                     "#keepers": ["Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
-                                  "Teams with keepers to spare (1)", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6"]},
-            "notext": {"#league": ["must-win"]},
-            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 4, "#league table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12,
+                     "#keepers": ["Keepers for 2027", "Every team's keepers", "Smith-Njigba rd 6", "two 9ths",
+                                  "Teams with keepers to spare", "Chuba Hubbard rd 8 +6 · your 12th: you +2.1, them +4.6",
+                                  "50% worth it", "option pts"]},
+            "notext": {"#league": ["must-win", "Keepers", "keeper"], "#keepers": ["Gamble on"]},
+            "count": {"#week #matchup": 1, "#week .range": ranged, "#week .winbar": 1, "#week .chip": 7, "#league tr.me": 2,
+                      "#keepers #keep-all table.keep tr.me": 2, "#keepers table.kteams tr.kt": 12, "#keepers #keep-cands details.row": 6,
+                      "#keepers #keep-hero": 1,
                       "#league table.path tr": 8,
                       "#week #compare details.row .lrange": ranged}})
         # QBs are ranked by the matrix now; only K and DEF are kept as set in Sleeper.
@@ -361,6 +369,48 @@ class Page(unittest.TestCase):
             w.pop(k, None)
         w["plan"] = {"steps": [{"order": 1, "kind": "claim", "add": {"name": "Free Lima"}}]}
         self.render(b, "sparse", {"count": {"#waivers .plan-step": 1}})
+
+    def test_keepers_view_with_a_gamble_list(self):
+        """Keepers under More (owner, 4 Dec 2026): the verdict first, my candidates one line each, and with
+        fewer possible keepers than spots the gamble-on list (keepers.gamble_list) with honest odds."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ps = b["players"]
+        mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": 9 + i,
+                 "keep_round": 9 + i, "keepable": True, "cost_why": f"drafted in round {10 + i}: round {9 + i}",
+                 "ppg": 8.0, "games": 11, "proj_pts": 120.0, "proj_par": -20.0, "pick_value": 12.0, "value": -12.0,
+                 "sd": 40.0, "margin": -30.0 - i, "option": 6.0 - i, "p_worth": 0.2 - 0.02 * i, "possible": False}
+                for i, p in enumerate(ps[:3])]
+        mine[1].update(keepable=False, needs_pick=10)        # a traded-away round: Get a pick only with Trades
+        b.pop("trades", None)
+        b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
+                        "best": [], "possible": [], "possible_p": 0.25,
+                        "verdict": "Keep nobody: no one beats his pick (closest: X -12).",
+                        "league": [], "surplus": [], "reacquire": [],
+                        "gamble": [{"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", "src": "fa",
+                                    "round": 10, "option": 4.1, "p_worth": 0.061, "margin": -40.0, "proj_pts": 110.0,
+                                    "pick_value": 12.0, "ppg": 7.1, "games": 12, "why": "drafted in round 11: round 10",
+                                    "odds": "about 6% to beat a 10th-round pick"},
+                                   {**{k: mine[0][k] for k in ("id", "name", "pos", "team")}, "src": "mine", "round": 9,
+                                    "option": 3.0, "p_worth": 0.05, "odds": "about 5% to beat a 9th-round pick"}],
+                        "gamble_open": True, "gamble_note": "A long-shot list, not advice to keep."}
+        self.render(b, "keepers-gamble", {
+            "views": [["keepers", ["Keep nobody", "Your candidates", "Gamble on"]]],
+            "text": {"#keepers section#keep-gamble": ["Caleb Douglas", "Free agent", "about 6% to beat a 10th-round pick",
+                                                      "A long-shot list"],
+                     "#keepers #keep-hero": ["Keepers for 2027", "No possible keepers", "long shots below"]},
+            "count": {"#keepers section#keep-gamble details.row": 2, "#keepers #keep-cands details.row": 2},
+            "notext": {"#league": ["Keepers"], "#week": ["Gamble on"], "#keepers": ["Long shots (", "Get a pick in Trades"],
+                       "#keepers #keep-cands": [mine[0]["name"]]}})     # on the gamble list, so not a candidate too
+        # 2+ possible keepers (a needs-a-pick one counts): still listed, folded as "Long shots (N)".
+        b["keepers"]["gamble_open"] = False
+        b["trades"] = trades_block(b["team"]["roster_id"])
+        self.render(b, "keepers-gamble-folded", {
+            "views": [["keepers", ["Your candidates", "Long shots (2)"]]],
+            "text": {"#keepers details#keep-gamble": ["Caleb Douglas", "about 6% to beat a 10th-round pick"],
+                     "#keepers #keep-cands": ["Get a pick in Trades"]},
+            "notext": {"#keepers #keep-hero": ["long shots below"]},
+            "count": {"#keepers details#keep-gamble:not([open]) details.row": 2}})
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
@@ -645,7 +695,7 @@ class Page(unittest.TestCase):
 
     # Each rule of the tags, broken on purpose in index.html: what the page loses, and the smoke test's words.
     SCHED_BREAKS = {
-        "a Future-lineups row without its tag": (("</b>${tag}</span></div>`;", "</b></span></div>`;"),
+        "a Future-lineups row without its tag": (("</b>${tag}</span></summary>", "</b></span></summary>"),
                                                  r"Future lineups Week \d+: .+ plays @DAL but shows no opponent tag"),
         "a tag without its rank": (('<span class="r">${ordinal(c.rank)}</span>', ""), r"tag \"@DAL\" has no rank number \(the board ranks that opponent 22nd\)"),
         "the thirds moved": (('fromTough <= k ? "tough"', 'fromTough < k ? "tough"'), r"tag \"KC 10th\" is coloured \"mid\", not \"tough\""),
@@ -701,7 +751,7 @@ class Page(unittest.TestCase):
         self.render(b, "concise rows", {
             "text": {f"{q} > summary .nm": ["@TEN"], f"{q} .rowbody > .tiles": ["Team 26.5", "O/U 47.5"],
                      f"{q} .rowbody": ["Playoff odds 23%"],
-                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["72% to play · Questionable (Back)"],
+                     f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
                      f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
                      "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
@@ -1192,7 +1242,7 @@ class Page(unittest.TestCase):
 
     # The same rule on the other rows that carry the asterisk: Future lineups and a waiver row's This week tile.
     OTHER_ROW_BREAKS = {
-        "a later week's priced number under the asterisk": (("n1(l.doubt && isNum(l.healthy) ? l.healthy : l.proj)", "n1(l.proj)"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),
+        "a later week's priced number under the asterisk": (("const shown = star && isNum(l.healthy) ? l.healthy : l.proj;", "const shown = l.proj;"), r"Future lineups Week \d+: .* row shows \"5\.5\* in doubt\", not \"12\.0\* in doubt\""),
         "a later week's total without its mark": (('${(w.lineup || []).some(l => l.doubt && !l.out) ? AST_SUM : ""}', ""), r"total \".*\" lacks the mark that it counts a starter in doubt"),
         "value x chance on the waiver tile": (("n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week)", "n1(x.this_week)"), r"This week tile shows \"6\.1\* in doubt\", not \"8\.4\* in doubt\""),
     }
@@ -1226,6 +1276,61 @@ class Page(unittest.TestCase):
         del l["healthy"], t["this_week_healthy"]
         self.render(b, "healthy number (other rows, old board)", {"noLeague": True,
             "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1*"]}})
+
+    # ---- Owner, 4 Dec 2026 (BACKLOG §3, five items, 1-3): the asterisk in words, no "Low total", Future lineups
+    # with Starters / Bench / IR bands, and no "Week N lineup" teaser on This week.
+    def dec4_board(self):
+        """mark_board (a bench player in doubt at 61% on This week) plus other_rows_board's later-week starter
+        in doubt and Questionable waiver target, a game-script adjustment with the "low total" word, and a
+        player in my IR slot (Future lineups' IR band)."""
+        b, bn, _ = self.mark_board()
+        w = next(x for x in b["future"]["weeks"] if x.get("lineup"))
+        l = next(x for x in w["lineup"] if x.get("id") and not x.get("out"))
+        w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
+        l.update(proj=5.5, healthy=12.0, chance=0.46, doubt=f"Out: 46% back by Week {w['week']}")
+        t = b["waivers"]["targets"][0]
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        gs = next(p for p in b["players"] if p.get("id") and p["id"] != bn["id"] and p.get("exp_pts"))
+        gs["adjustments"] = [{"label": "Game script", "pct": 3.2, "points": 0.4, "detail": "low total, total 38.5, favoured by 4.5"}]
+        for x in b["future"]["weeks"]:
+            if not x.get("ir"):
+                x["ir"] = [{"id": "irx", "name": "Ira Reserve", "pos": "WR", "team": "SF", "proj": 0.0, "out": "IR", "opp": None}]
+            if not x.get("bench"):
+                x["bench"] = [{"id": "bnx", "name": "Ben Ch", "pos": "RB", "team": "SF", "proj": 4.2, "out": None, "opp": "LA"}]
+        return b, bn, w, l, t, gs
+
+    def test_dec4_page_changes(self):
+        b, bn, w, l, t, gs = self.dec4_board()
+        self.render(b, "4 Dec page changes", {"noLeague": True,
+            "text": {f'#compare details.row[data-pid="{bn["id"]}"] .rowbody .astx': [f'* 61% to play; {bn["healthy_pts"]:.1f} is his healthy number'],
+                     f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .astx': ["* Questionable; 8.4 is his healthy number"],
+                     f'#compare details.row[data-pid="{gs["id"]}"] .rowbody .chips': ["Game script +3.2%"],
+                     "#fw-body .fw-list": ["Starters", "Bench", "IR"],
+                     f'#fw-body .fw-row[data-pid="{l["id"]}"] .rowbody .astx': ["* 46% to play; 12.0 is his healthy number"]},
+            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup"]}})
+
+    DEC4_BREAKS = {
+        "no asterisk explainer on This week": (("const starred = !done && inDoubt(p) && isNum(p.exp_pts);", "const starred = false;"),
+                                               r"/week: .+'s row, opened, explains the asterisk as .null."),
+        "no asterisk explainer on a waiver row": (("${wkDoubt && !r.gone ? `<div class=\"meta astx\">", "${false ? `<div class=\"meta astx\">"),
+                                                  r"/waivers: .+'s starred row, opened, explains the asterisk as .null."),
+        "no asterisk explainer in Future lineups": (('star ? `<div class="meta doubt"><span class="astx">', 'false ? `<div class="meta doubt"><span class="astx">'),
+                                                    r"Future lineups Week \d+: .+'s row explains its asterisk as .null."),
+        "the low-total word back": (("|low total\\b|high total\\b)/i", ")/i"), r"/week: says .low total."),
+        "Future lineups without the Bench band": (('${bench.length ? band("fw-bench"', '${false ? band("fw-bench"'), r"Future lineups Week \d+ has bands \[.Starters.,.IR.\]"),
+        "the Week N lineup teaser back": (('const ahead = hasFuture ? ""', 'const ahead = hasFuture ? `<section class="card" id="next-week"><h2>Week 99 lineup</h2></section>`'),
+                                          r"/week: still has the .Week N lineup. teaser"),
+    }
+
+    def test_dec4_changes_reverted_fail_the_smoke_test(self):
+        b = self.dec4_board()[0]
+        html = (ROOT / "index.html").read_text()
+        for what, ((old, new), words) in self.DEC4_BREAKS.items():
+            with self.subTest(what):
+                self.assertEqual(html.count(old), 1, what)
+                out = self.run_smoke(b, f"4 Dec ({what})", {"noLeague": True}, page=lambda h: h.replace(old, new))
+                self.assertNotEqual(out.returncode, 0, what)
+                self.assertRegex(out.stderr + out.stdout, words)
 
     def test_hurt_in_his_last_game_is_listed_not_out(self):
         """Hurt in the game just played and not ruled on yet (model.hurt_pending: p_basis "hurt", a chance
@@ -1300,6 +1405,63 @@ class Page(unittest.TestCase):
             "text": {"#subtitle": ["Updated "], "#week #compare": ["27.3", "Final"]},
             "notext": {"#subtitle": ["lock", "SAST"], "#week #compare": ["final ·", "proj ", "Questionable"],
                        "#week": ["Check news on", f"Start {since['name']}", "DJ Uiagalelei"]}})
+
+    def waivers_kicked_board(self) -> dict:
+        """BACKLOG §6 P1: a free agent (Gainwell, the plan's "Add now") and a DEF stream (Delta Dragons) whose
+        games kicked off an hour ago, after a build two hours ago; another free agent still to play."""
+        import suggestions as SG
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=2))
+        gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
+        w = b["waivers"]
+        t0, t1 = w["targets"][0], w["targets"][1]
+        t0.update(name="Kenny Gainwell")
+        t0["availability"] = {**t0["availability"], "status": "free_agent", "kickoff_utc": gone}
+        t1.update(name="Mike Later")
+        t1["availability"] = {**t1["availability"], "status": "free_agent", "kickoff_utc": later}
+        step = next(s for s in w["plan"]["steps"] if s["add"]["id"] == t0["player_id"])
+        step["add"].update(name="Kenny Gainwell", kickoff_utc=gone)
+        self.assertEqual(step["kind"], "now")
+        bench = next(p for p in b["players"] if p["slot"] == "BN")
+        dragons = {"player_id": "DDD", "name": "Delta Dragons", "team": "DDD", "opp": "BBB", "this_week": 12.0, "ros": 8.0,
+                   "playoff_avg": 8.0, "availability": {"status": "free_agent", "kickoff_utc": gone}}
+        w["defense"]["stream"] = [dragons]
+        w["defense"]["advice"] = [{"kind": "stream", "player_id": "DDD", "drop": bench["name"],
+                                   "text": "Stream Delta Dragons this week: 12.0 vs 8.5 projected"}]
+        w["plan"]["steps"].append({"kind": "now", "order": len(w["plan"]["steps"]) + 1, "fallback_of": None,
+                                   "add": {"id": "DDD", "name": "Delta Dragons", "pos": "DEF", "team": "DDD", "kickoff_utc": gone},
+                                   "drop": {"id": bench["id"], "name": bench["name"], "pos": bench["pos"]}, "bid": None,
+                                   "this_week": 12.0, "gain_week": 3.5, "gain_ros": None, "this_week_only": True, "why": "Stream"})
+        b["suggestions"] = SG.suggestions(b)
+        self.assertEqual(b["suggestions"]["waivers"][0]["text"], "Add Gainwell now, drop " + step["drop"]["name"].split()[-1])
+        return b
+
+    WAIVERS_KICKED = {
+        "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
+                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
+        "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   # opened, his row says nothing about this week: not "Starts now", not this week's start
+                   "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
+
+    def test_waivers_after_kickoff(self):
+        """BACKLOG §6 P1: once a free agent's game has kicked off since the build, his row and the
+        suggestions no longer say "free now" / "Add now" (a claim valued on later weeks stays, reworded),
+        and a this-week-only K/DEF stream about him is gone; a free agent still to play keeps "free now"."""
+        self.render(self.waivers_kicked_board(), "waivers after kickoff", self.WAIVERS_KICKED)
+
+    def test_waivers_after_kickoff_rule_is_load_bearing(self):
+        """Deliberately breaking the page's rule fails the smoke test: the kickoff check, or the deadline
+        the waiver suggestions carry."""
+        b = self.waivers_kicked_board()
+        for name, old, new in (
+                ("kickoff check", "const koGone = ko => !!ko && playedP({ kickoff_utc: ko });", "const koGone = ko => false;"),
+                ("suggestion deadline", 'if ("kickoff_utc" in x) return', 'if (false) return')):
+            out = self.run_smoke(b, f"waivers after kickoff, broken {name}", self.WAIVERS_KICKED,
+                                 page=lambda h, o=old, n=new: h.replace(o, n))
+            self.assertNotEqual(out.returncode, 0, f"breaking the {name} went unnoticed")
 
     def test_stale_board(self):
         b = build_board(fixtures.inputs())

@@ -5,7 +5,8 @@
 // works, a waiver importance class without a label, QB-changes rows out of line with their header, or a view's
 // decision (your lineup, the ranked waiver adds, the trade search) starting below the first screen, a lineup
 // without Starters/Bench/IR headers, and stale advice on a played player (injury chip, close call, start/sit,
-// late swap, "check news", or a small line under his score). The header shows only "Updated <time>".
+// late swap, "check news", or a small line under his score), and on Waivers "free now" / "Add now" or a K/DEF
+// stream for a free agent whose game has kicked off since the build. The header shows only "Updated <time>".
 // The Trades tab shows exactly when board.trades exists; its search box, analyser and chart are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
 import { createRequire } from "module";
@@ -374,8 +375,12 @@ try {
       .filter(([, w, h]) => w < 44 || h < 44));
     for (const [t, w, h] of tinySheet) fail.push(`${scheme}: menu item "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
     const leagueShown = await page.isVisible('#sheet [data-go="league"]');
-    const hasLeague = !!((board.league_odds && (board.league_odds.teams || []).length) || (board.keepers && (board.keepers.mine || []).length));
-    if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds or keepers`);
+    const hasLeague = !!(board.league_odds && (board.league_odds.teams || []).length);
+    if (leagueShown !== hasLeague) fail.push(`${scheme}: League ${leagueShown ? "in the menu without" : "missing from the menu despite"} league odds`);
+    // Keepers have their own view under More (owner, 4 Dec 2026), shown exactly when the board has my keepers.
+    const keepersShown = await page.isVisible('#sheet [data-go="keepers"]');
+    const hasKeepers = !!(board.keepers && (board.keepers.mine || []).length);
+    if (keepersShown !== hasKeepers) fail.push(`${scheme}: Keepers ${keepersShown ? "in the menu without" : "missing from the menu despite"} keepers`);
     if (expect.noLeague && leagueShown) fail.push(`${scheme}: League in the menu without league odds`);
     // Theme switch: Dark then Auto.
     await page.click('#sheet [data-theme-pick="dark"]');
@@ -397,6 +402,7 @@ try {
       && (s.locked_in || !played(PL[String(s.sub.player_id)] || { kickoff_utc: s.sub.kickoff_utc })));
     const views = [["week", ["Your lineup", autoSubs.length ? "Auto-subs" : "Late swap", ...(expect.week || [])]], ["waivers", []], ["wrap", []], ["coming", []], ["about", ["How this works"]]];
     if (hasLeague) views.push(["league", []]);
+    if (hasKeepers) views.push(["keepers", ["Your candidates"]]);
     if (hasTrades) views.push(["trades", []]);
     for (const [v, hs] of expect.views || []) {
       const x = views.find(y => y[0] === v);
@@ -411,6 +417,10 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      // No "Low total" (or "High total") mark anywhere (owner, 4 Dec 2026: beside a game-script gain it confused;
+      // the O/U tile has the total and the projection prices it).
+      const lowTotal = txt.match(/\b(?:low|high)[ -]total\b/i);
+      if (lowTotal) fail.push(`${scheme}/${view}: says "${lowTotal[0]}"`);
       // Owner, 3 Dec 2026: "slot" reads as a slot receiver; no user-facing text says it (an auto-sub's
       // worth is "with Etienne 11.0"). Folded text counts too (textContent).
       const SLOTW = /\bslots?\b/i;
@@ -421,7 +431,9 @@ try {
         {
           const tiles = await page.$$eval("#adds details.row", els => els.map(e => {
             const t = [...e.querySelectorAll(".rowbody .tile")].find(x => /This week$/.test(x.textContent.trim()));
-            return { pid: e.dataset.pid, name: e.querySelector(".n").textContent, v: t ? t.querySelector("b").textContent.replace(/\s+/g, " ").trim() : null };
+            const ax = e.querySelector(".rowbody .astx");
+            return { pid: e.dataset.pid, name: e.querySelector(".n").textContent, v: t ? t.querySelector("b").textContent.replace(/\s+/g, " ").trim() : null,
+              astx: ax ? ax.textContent.replace(/\s+/g, " ").trim() : null };
           }));
           const TG = Object.fromEntries((((board.waivers || {}).targets) || []).map(t => [String(t.player_id), t]));
           for (const r of tiles) {
@@ -430,6 +442,12 @@ try {
             const d = /^(Questionable|Doubtful)$/.test(t.injury || "");
             const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
             if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
+            // Starred, opened: the asterisk in words (owner, 4 Dec 2026), "* 72% to play; 8.4 is his healthy number":
+            // his chance (this_week_p_play; an older board: his listing) and, only when the board has it, his healthy number.
+            const ch = typeof t.this_week_p_play === "number" ? `${Math.round(t.this_week_p_play * 100)}% to play` : t.injury;
+            const ax = d ? `* ${ch}${typeof t.this_week_healthy === "number" ? `; ${t.this_week_healthy.toFixed(1)} is his healthy number` : ""}` : null;
+            if (r.v.includes("*") && r.astx !== ax) fail.push(`${scheme}/waivers: ${r.name}'s starred row, opened, explains the asterisk as "${r.astx}", not "${ax}"`);
+            if (!r.v.includes("*") && r.astx) fail.push(`${scheme}/waivers: ${r.name}'s row explains an asterisk it doesn't carry`);
           }
         }
         if (!board.waivers) { if (!txt.includes("No waiver data")) fail.push(`${scheme}/waivers: no empty message`); }
@@ -437,6 +455,35 @@ try {
           if (!visible[0] || !visible[0].startsWith("Best adds")) fail.push(`${scheme}/waivers: leads with "${visible[0]}", not "Best adds"`);
           if (!visible.some(x => x.startsWith("Your moves"))) fail.push(`${scheme}/waivers: no "Your moves"`);
           if (!visible.some(x => x.startsWith("Players to gamble on"))) fail.push(`${scheme}/waivers: no "Players to gamble on"`);
+          // After kickoff (BACKLOG §6 P1): a free agent whose game has kicked off since the build is no
+          // "free now" / "Free" / "Add now" anywhere on his row, a this-week-only move about him (a K/DEF
+          // stream) is gone, and a waiver suggestion past its deadline shows its after-kickoff words or nothing.
+          {
+            const kicked = ko => played({ kickoff_utc: ko });
+            const W = board.waivers;
+            const goneTg = (W.targets || []).filter(t => t && kicked((t.availability || {}).kickoff_utc)).map(t => String(t.player_id));
+            const rowsGone = await page.$$eval("#waivers #adds details.row", (els, ids) => els.filter(e => ids.includes(e.dataset.pid)).map(e => ({
+              name: e.querySelector(".n").textContent, sum: e.querySelector(":scope > summary").textContent.replace(/\s+/g, " "),
+              box: (e.querySelector(".addbox b") || {}).textContent || "", label: (e.querySelector(".addbox small") || {}).textContent || "" })), goneTg);
+            for (const r of rowsGone) {
+              if (/free now/.test(r.sum) || r.box === "Free" || /^Add now$/.test(r.label))
+                fail.push(`${scheme}/waivers: ${r.name} kicked off since the build but his row still says "${r.box} ${r.label}" (${r.sum.slice(0, 60)})`);
+            }
+            const sg = await page.$$eval("#waivers details.sg b", els => els.map(e => e.textContent));
+            for (const x of ((board.suggestions || {}).waivers || []))
+              if (x && x.kickoff_utc && kicked(x.kickoff_utc) && sg.includes(x.text) && !(x.after_kickoff && x.after_kickoff.text === x.text))
+                fail.push(`${scheme}/waivers: "${x.text}" still suggested after its kickoff`);
+            const wtxt = await page.$eval("#waivers", e => e.textContent.replace(/\s+/g, " "));
+            const SLOTK = {};
+            for (const l of board.lineup || []) if (["K", "DEF"].includes(l.slot) && PL[String(l.player_id)]) SLOTK[l.slot] = PL[String(l.player_id)].kickoff_utc;
+            for (const [key, pos] of [["kicker", "K"], ["defense", "DEF"]]) {
+              for (const c of ((W[key] || {}).stream || [])) {
+                if (!c || !(kicked((c.availability || {}).kickoff_utc) || kicked(SLOTK[pos]))) continue;
+                for (const words of [`Stream ${c.name}`, `Stream ${String(c.name || "").split(" ").pop()}`])
+                  if (wtxt.includes(words)) fail.push(`${scheme}/waivers: "${words}" after his (or my ${pos} slot's) kickoff`);
+              }
+            }
+          }
           // Tapping an add shows the drop and the decision.
           const add = await page.$("#adds details.row > summary");
           if (add) {
@@ -620,6 +667,7 @@ try {
           const opp = s.querySelector(".nm > .n + .opp");
           return { id: e.dataset.pid, name: e.querySelector(".n").textContent, opp: opp ? flat(opp) : null, sum: flat(s), body: flat(b),
             sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
+            astx: b.querySelector(".astx") ? flat(b.querySelector(".astx")) : null,
             posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
             chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length,
@@ -675,6 +723,10 @@ try {
           if (!d && r.ast) fail.push(`${scheme}/week: ${r.name}'s number has an asterisk but he isn't in doubt`);
           if (d && num(p.p_play) && !r.doubt.includes(`${Math.round(p.p_play * 100)}% to play`)) fail.push(`${scheme}/week: ${r.name}'s row, opened, lacks his chance line ("${r.doubt}")`);
           if (d && p.injury && p.injury.status && !r.doubt.includes(p.injury.status)) fail.push(`${scheme}/week: ${r.name}'s chance line lacks his listing (${p.injury.status})`);
+          // The asterisk in words in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown
+          // for each player"): "* 92% to play; 10.7 is his healthy number", his own chance and his starred number.
+          const axWant = r.ast ? `* ${num(p.p_play) ? Math.round(p.p_play * 100) + "% to play" : "In doubt"}; ${f1(shown(p))} is his healthy number` : null;
+          if (r.astx !== axWant) fail.push(`${scheme}/week: ${r.name}'s row, opened, explains the asterisk as "${r.astx}", not "${axWant}"`);
         }
         // Last names as whole words: "Smith" (DeVonta, played) mustn't match "Lambert-Smith" on waivers.
         const names = (board.players || []).filter(played).map(p => String(p.name || "").split(" ").filter(w => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop()).filter(Boolean);
@@ -698,24 +750,42 @@ try {
         if (tabs !== fw.length) fail.push(`${scheme}/coming: ${tabs} future week tabs, not ${fw.length}`);
         const last = fw[fw.length - 1];
         await page.click(`#future [data-fw="${last.week}"]`);
-        const rows = await page.$$eval("#fw-body > .fw-list .fw-row", els => els.length);
+        const rows = await page.$$eval('#fw-body .fw-list .fw-row[data-kind="start"]', els => els.length);
         if (rows !== last.lineup.length) fail.push(`${scheme}/coming: Week ${last.week} shows ${rows} lineup rows, not ${last.lineup.length}`);
         // Every row with an opponent that week shows him and his rank, lineup and bench.
         for (const w of fw) {
           await page.click(`#future [data-fw="${w.week}"]`);
           const got = await page.$$eval("#fw-body .fw-row", (els, read) => els.map(e => eval(read)(e.querySelector(".st:not(.bye)"))), READ_TAG);
-          const all = [...(w.lineup || []), ...(w.bench || [])];
+          const all = [...(w.lineup || []), ...(w.bench || []), ...(w.ir || [])];
+          // Your lineup's view for a later week (owner, 4 Dec 2026: "For future weeks: show the bench. Basically same
+          // view as lineup"): Starters, Bench and IR bands in that order, each row a lineup row that opens in place.
+          const fwBands = await page.$$eval("#fw-body .fw-list > .grp", els => els.map(e => e.firstElementChild.textContent.trim()));
+          const bandsWant = ["Starters", ...((w.bench || []).length ? ["Bench"] : []), ...((w.ir || []).length ? ["IR"] : [])];
+          if (JSON.stringify(fwBands) !== JSON.stringify(bandsWant)) fail.push(`${scheme}/coming: Future lineups Week ${w.week} has bands ${JSON.stringify(fwBands)}, not ${JSON.stringify(bandsWant)}`);
+          const kinds = await page.$$eval("#fw-body .fw-list .fw-row", els => els.map(e => [e.dataset.kind, e.tagName === "DETAILS" && !!e.querySelector(":scope > summary .slot") && !!e.querySelector(":scope > .rowbody")]));
+          const kindsWant = [...(w.lineup || []).map(l => ["start", !!l.id]), ...(w.bench || []).map(() => ["bench", true]), ...(w.ir || []).map(() => ["ir", true])];
+          if (JSON.stringify(kinds) !== JSON.stringify(kindsWant)) fail.push(`${scheme}/coming: Future lineups Week ${w.week}'s rows aren't lineup rows in Starters, Bench, IR order (${JSON.stringify(kinds)})`);
+          // A starred row, opened, says what its asterisk means: "* 46% to play; 12.0 is his healthy number".
+          const axs = await page.$$eval("#fw-body .fw-list .fw-row", els => els.map(e => { const a = e.querySelector(".rowbody .astx"); return a ? a.textContent.replace(/\s+/g, " ").trim() : null; }));
+          if (axs.length === all.length) all.forEach((l, i) => {
+            const star = !l.out && !!l.doubt, h = typeof l.healthy === "number" ? l.healthy : null;
+            const c = typeof l.chance === "number" ? l.chance : h ? l.proj / h : null;
+            const want = star ? `* ${c != null ? Math.round(c * 100) + "% to play" : "In doubt"}${h != null ? `; ${h.toFixed(1)} is his healthy number` : ""}` : null;
+            if (axs[i] !== want) fail.push(`${scheme}/coming: Future lineups Week ${w.week}: ${l.name || l.slot}'s row explains its asterisk as "${axs[i]}", not "${want}"`);
+          });
           if (got.length !== all.length) fail.push(`${scheme}/coming: Week ${w.week} shows ${got.length} rows, not ${all.length}`);
           else all.forEach((l, i) => checkTag(`${scheme}/coming Future lineups Week ${w.week}`, l.name || l.slot || "a row", l.sched, got[i]));
           // A row in doubt shows his number if he plays with the asterisk (l.healthy; an older board: his priced
           // number); the week's total stays on priced numbers and carries the one mark when a starter is in doubt.
-          const nums = await page.$$eval("#fw-body .fw-row .fw-n > b.num", els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()));
+          // One entry a row, null for an empty slot ("No eligible player"), so the rows line up with the board's.
+          const nums = await page.$$eval("#fw-body .fw-row", els => els.map(r => { const e = r.querySelector(".fw-n > b.num"); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }));
           const n1f = v => (+v).toFixed(1), isN = v => typeof v === "number" && isFinite(v);
           if (nums.length === all.length) all.forEach((l, i) => {
-            const want = l.out ? "–" : l.doubt ? `${n1f(isN(l.healthy) ? l.healthy : l.proj)}* in doubt` : n1f(l.proj);
+            const want = !l.id ? null : l.out ? "0" : l.doubt ? `${n1f(isN(l.healthy) ? l.healthy : l.proj)}* in doubt` : n1f(l.proj);
             if (nums[i] !== want) fail.push(`${scheme}/coming: Future lineups Week ${w.week}: ${l.name || l.slot}'s row shows "${nums[i]}", not "${want}"`);
           });
-          const fwHead = await page.$eval("#fw-body", e => ([...e.querySelectorAll(".ch .meta")].map(m => m.textContent.replace(/\s+/g, " ").trim()).find(t => /projected/.test(t)) || ""));
+          const fwHead = await page.$eval("#fw-body", e => { const t = e.querySelector("#fw-start .tn"); return t ? t.textContent.replace(/\s+/g, " ").trim() : ""; });
+          if (!fwHead) fail.push(`${scheme}/coming: Future lineups Week ${w.week} has no Starters total`);
           const fwDoubt = (w.lineup || []).some(l => l.doubt && !l.out);
           if (fwHead && !fwHead.includes(`${n1f(w.total)} projected`)) fail.push(`${scheme}/coming: Week ${w.week}'s total reads "${fwHead}", not ${n1f(w.total)} projected`);
           if (fwHead && fwDoubt !== /projected\* counts each player in doubt at his chance to play$/.test(fwHead))
@@ -764,8 +834,35 @@ try {
           if (/Sleeper puts|mobile app|locks at his kickoff/i.test(t)) fail.push(`${scheme}/week: an Auto-subs / Late swap item explains how Sleeper works: "${t}"`);
         }
       }
-      if (view === "week" && fw.length && !visible.some(x => x === `Week ${fw[0].week} lineup`)) fail.push(`${scheme}/week: no "Week ${fw[0].week} lineup" teaser`);
+      // Next week's lineup has its own tab in Future lineups (owner, 4 Dec 2026: "It has a tab so remove from bottom
+      // of lineup"): This week carries no "Week N lineup" teaser.
+      if (view === "week" && (visible.some(x => /^Week \d+ lineup$/.test(x)) || await page.$("#week #next-week"))) fail.push(`${scheme}/week: still has the "Week N lineup" teaser`);
 
+      // League carries no keepers (they moved to the Keepers view, owner, 4 Dec 2026).
+      if (view === "league" && (await page.$("#league .kteams, #league #keep-cands, #league #keep-hero")))
+        fail.push(`${scheme}/League: still shows a keepers card`);
+      if (view === "keepers") {
+        if (!(await page.$("#keepers > #keep-hero"))) fail.push(`${scheme}/Keepers: no verdict hero`);
+        else if ((await page.$eval("#keepers", e => [...e.children].findIndex(c => c.id === "keep-hero"))) > 1)
+          fail.push(`${scheme}/Keepers: the verdict doesn't lead the view`);
+        const tinyK = await page.$$eval("#keepers details.row > summary, #keepers details > summary", els => els
+          .filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 20), r.width, r.height]; })
+          .filter(([, w, h]) => w < 44 || h < 44));
+        for (const [t, w, h] of tinyK) fail.push(`${scheme}/Keepers: "${t}" is ${Math.round(w)}×${Math.round(h)}px, under 44px`);
+        const g = (board.keepers || {}).gamble || [];
+        const gn = await page.$$eval("#keep-gamble details.row", els => els.length);
+        if (gn !== g.length) fail.push(`${scheme}/Keepers: the gamble-on list shows ${gn} rows for ${g.length}`);
+        // A late-round player of mine on the gamble-on list is shown there only, never also in Your candidates.
+        const twice = await page.evaluate(() => { const g = new Set([...document.querySelectorAll("#keep-gamble details.row")].map(e => e.dataset.pid));
+          return [...document.querySelectorAll("#keep-cands details.row")].map(e => e.dataset.pid).filter(id => g.has(id)); });
+        if (twice.length) fail.push(`${scheme}/Keepers: ${twice.join(", ")} in both Your candidates and Gamble on`);
+        // Open (a card) with fewer than 2 possible keepers, folded ("Long shots (N)") at 2+.
+        if (g.length) {
+          const tag = await page.$eval("#keep-gamble", e => e.tagName);
+          const want = board.keepers.gamble_open === false ? "DETAILS" : "SECTION";
+          if (tag !== want) fail.push(`${scheme}/Keepers: the gamble-on list is ${tag === "DETAILS" ? "folded" : "open"} with gamble_open ${board.keepers.gamble_open}`);
+        }
+      }
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
           .map(e => { const r = e.getBoundingClientRect(); return [e.id, r.width, r.height]; }).filter(([, w, h]) => w > 0 && (w < 44 || h < 44)));
@@ -873,7 +970,7 @@ try {
       const lead = { week: "#compare", waivers: "#adds", trades: (await page.$("#trade-search")) ? "#trade-search" : "#trade-chart" }[view];
       const leadTop = async () => (lead && await page.$(lead)) ? page.$eval(lead, e => e.getBoundingClientRect().top + window.scrollY) : null;
       const vh = await page.evaluate(() => window.innerHeight);
-      if (["week", "waivers", "trades", "wrap", "league", "coming"].includes(view)) {
+      if (["week", "waivers", "trades", "wrap", "league", "keepers", "coming"].includes(view)) {
         if (sg && !card.length) fail.push(`${scheme}/${view}: Suggestions card missing`);
         if (!sg && card.length) fail.push(`${scheme}/${view}: Suggestions card shown with no suggestions`);
       }

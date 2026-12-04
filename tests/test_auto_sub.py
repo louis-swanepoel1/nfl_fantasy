@@ -489,6 +489,108 @@ class NoAutoSubs(unittest.TestCase):
                 self.assertEqual(got, want)
 
 
+class AnyPosition(unittest.TestCase):
+    """The manual plan (no auto-subs, or starters beyond the allowance) covers every position by the
+    league's slot rules (audit 4 Dec 2026, P3): a QB, K or DEF in doubt gets a later bench player who
+    fits his slot, and nobody is offered for a slot he can't start in."""
+    OFF = {"max_subs": 0}
+
+    def roster(self, **over):
+        players, starters = owner_shape(**over)
+        for p in players:
+            if p["pos"] == "QB":
+                p["matrix"] = True
+        return players, starters
+
+    def entry(self, players, starters, pid, settings=None):
+        _, entries, final = plan(players, starters, settings=self.OFF if settings is None else settings)
+        return next(e for e in entries if e["player_id"] == pid), final
+
+    def test_qb_in_doubt_gets_a_later_bench_qb(self):
+        players, starters = self.roster(qb={"injury": {"status": "Questionable"}})
+        players.append(pl("qb2", "QB", 15, SNF, matrix=True))
+        e, final = self.entry(players, starters, "qb")
+        self.assertEqual(e["backup"]["player_id"], "qb2")
+        self.assertEqual(e["backup"]["slot"], "QB")
+        self.assertTrue(e["apply"])
+        self.assertIn("swap in qb2", e["text"])
+        self.assertIn(("QB", "qb"), final)
+
+    def test_k_in_doubt_gets_a_later_bench_k(self):
+        players, starters = self.roster(k={"injury": {"status": "Questionable"}})
+        players.append(pl("k2", "K", 7.5, MON))
+        e, _ = self.entry(players, starters, "k")
+        self.assertEqual((e["backup"]["player_id"], e["backup"]["slot"]), ("k2", "K"))
+
+    def test_def_in_doubt_gets_a_later_bench_def(self):
+        players, starters = self.roster(**{"def": {"injury": {"status": "Questionable"}}})
+        players.append(pl("def2", "DEF", 6.0, SNF))
+        e, _ = self.entry(players, starters, "def")
+        self.assertEqual((e["backup"]["player_id"], e["backup"]["slot"]), ("def2", "DEF"))
+
+    def test_earlier_bench_qb_is_no_backup(self):
+        players, starters = self.roster(qb={"injury": {"status": "Questionable"}, "_ko": LATE})
+        players.append(pl("qb2", "QB", 15, SUN, matrix=True))
+        e, _ = self.entry(players, starters, "qb")
+        self.assertIsNone(e["backup"])
+        self.assertEqual(e["no_cover"], "no later bench cover")
+
+    def test_flex_still_works(self):
+        players, starters = self.roster(Smith={"_ko": SUN})
+        e, final = self.entry(players, starters, "Smith")
+        # Smith moves to FLEX so the later RB can come in for him; McConkey takes his WR slot.
+        self.assertEqual((e["backup"]["player_id"], e["backup"]["slot"]), ("Etienne", "FLEX"))
+        self.assertEqual(e["backup"]["cost_pts"], 0.0)
+        self.assertEqual(ids(final), sorted(starters))
+
+    def test_qb_never_covers_a_wr_slot(self):
+        players, starters = self.roster()
+        players = [p for p in players if p["id"] not in ("Etienne", "bWR", "bTE")]
+        players.append(pl("qb2", "QB", 25, MON, matrix=True))
+        for settings in (self.OFF, {"max_subs": 2}):
+            _, entries, _ = plan(players, starters, settings=settings)
+            e = next(e for e in entries if e["player_id"] == "Smith")
+            self.assertNotEqual((e.get("backup") or {}).get("player_id"), "qb2")
+            self.assertNotEqual((e.get("sub") or {}).get("player_id"), "qb2")
+
+    def test_beyond_the_allowance(self):
+        # One auto-sub a week goes to the more valuable WR; the QB in doubt gets the manual plan.
+        players, starters = self.roster(qb={"injury": {"status": "Questionable"}, "exp_pts": 12, "healthy_pts": 12})
+        players.append(pl("qb2", "QB", 11, SNF, matrix=True))
+        _, entries, _ = plan(players, starters, settings={"max_subs": 1})
+        subs = [e["player_id"] for e in entries if e["kind"] == "auto_sub"]
+        late = next(e for e in entries if e["kind"] == "late_swap" and e["player_id"] == "qb")
+        self.assertEqual(subs, ["Smith"])
+        self.assertEqual(late["backup"]["player_id"], "qb2")
+
+    def test_bench_qb_close_call_against_the_starting_qb(self):
+        # The weakest starter he could replace is the QB, not a lower-scoring TE.
+        players, starters = self.roster()
+        players.append(pl("qb2", "QB", 18, SUN, status="Questionable", matrix=True))
+        players.append(pl("qb3", "QB", 12, MON, matrix=True))
+        e, _ = self.entry(players, starters, "qb2")
+        self.assertFalse(e["in_suggested_lineup"])
+        self.assertIn("vs 20.0 for your weakest starter", e["text"])
+        self.assertEqual((e["backup"]["player_id"], e["backup"]["slot"]), ("qb3", "QB"))
+
+    def test_cost_counts_every_position(self):
+        # A bench K in doubt whose only later cover is the starting K: holding him out costs the
+        # K points the lineup gives up (8.0 - 7.5), not 0 because K isn't RB/WR/TE.
+        players, starters = self.roster(k={"_ko": SNF})
+        players.append(pl("k2", "K", 7.5, SUN, status="Questionable"))
+        e, _ = self.entry(players, starters, "k2")
+        self.assertIsNone(e["backup"])
+        self.assertEqual(e["later_starter"]["player_id"], "k")
+        self.assertAlmostEqual(e["later_starter"]["cost_pts"], 0.5)
+
+    def test_bench_wr_close_call_ignores_the_te_slot(self):
+        # A WR can't take the TE's slot: his weakest starter is a WR or FLEX one (10.5), not the TE (9).
+        players, starters = self.roster()
+        players.append(pl("wr9", "WR", 9.5, SUN, status="Questionable"))
+        e, _ = self.entry(players, starters, "wr9")
+        self.assertIn("vs 10.5 for your weakest starter", e["text"])
+
+
 class Suggestion(unittest.TestCase):
     def board(self, **over):
         players, starters = owner_shape(**over)

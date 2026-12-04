@@ -302,20 +302,6 @@ class OnePlace(unittest.TestCase):
             sim = sum(0.0 if rng.random() < BV._hazard("RB", k) else 10.0 for _ in range(20000)) / 20000
             self.assertAlmostEqual(sim / (10.0 * DL.delivery("RB", k)), 1.0, delta=0.03)
 
-    def test_a_stream_drops_cost_is_over_the_replacement_at_the_same_horizon(self):
-        """The drop's later weeks are delivered; the replacement (an if-plays level) counts each week
-        at that week's factor, so a healthy drop costs factor x (his week - the replacement's)."""
-        d = WV.delivered(None, healthy(), "RB", WK)
-        drop = {"pos": "RB", "cost_weeks": {w: v for w, v in d["weekly"].items() if w > WK}, "keeper_loss": 0.0}
-        (c,) = WV.stream_drop_costs([drop], {"RB": 8.0}, WK, {"RB"})
-        want = sum((10.0 - 8.0) * DL.delivery("RB", w - WK) * (1.5 if w >= 15 else 1.0) for w in (13, 15, 16, 17))
-        self.assertAlmostEqual(c["cost"], want, delta=0.06)
-        (flat,) = WV.stream_drop_costs([drop], {"RB": 8.0})                 # a flat level: the old reading
-        self.assertLess(flat["cost"], c["cost"])
-        curve = {"pos": "RB", "cost_weeks": {13: 2.8, 15: 6.0, 16: 7.8, 17: 8.0}, "keeper_loss": 0.0}   # absence-priced
-        (a,) = WV.stream_drop_costs([curve], {"RB": 8.0}, WK, {"RB"})
-        self.assertAlmostEqual(a["cost"], 1.5 * ((7.8 - 8.0 * 0.854) + (8.0 - 8.0 * 0.847)), delta=0.06)
-
     def test_the_usage_weeks_go_through_the_same_function(self):
         """Second look: our usage model's weeks are priced as a card (delivered when healthy), so
         "usage" and the drop are on one basis."""

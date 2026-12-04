@@ -1,0 +1,90 @@
+{
+ "idea": "prospect_profile",
+ "registered_at": "2026-12-04T20:59:29+00:00",
+ "commit": "a89809ba9cf6e7a79ce48b348506b7b2329d273b",
+ "source": "owner, 4 Dec 2026 (Caleb Douglas, Dolphins rookie WR): 'Little hit in late rounds, but his profile (height etc.) could be very useful in that offense.' Douglas is used only for the final live check.",
+ "prior_test": "28 Nov 2026 (reports/research_2026_11_28.md): combine speed score + height + missing flag on the older prospect model: WR -0.8%, RB -1.1% (z -1.3), TE +1.0%; dropped. This test is on top of the current production model (WR dynasty rank + off-season context).",
+ "data": {
+  "combine": "nflverse release 'combine' (combine.csv): season, pfr_id, cfb_id, player_name, pos, ht, wt, forty, vertical, broad_jump, cone, shuttle; drafted and undrafted invitees",
+  "join": "prospect row (Sleeper id) -> gsis -> pfr_id via DynastyProcess db_playerids.csv; fallback: normalised name + combine season == draft year (+/-0) + position",
+  "point_in_time": "the combine is held before the draft, so it is known before every row's season s (rookie or second year)",
+  "red_zone": "nflverse play-by-play aggregates (features.pbp_aggregates, cached pbp_agg_<s>.json): player red-zone opportunities (targets + rushes inside the 20) and team red-zone plays, per week; season s only, in team games he played",
+  "adot": "nflverse weekly stats receiving_air_yards / targets in season s, shrunk 20 targets toward the position mean of the training rows"
+ },
+ "definitions": {
+  "ht": "height, inches",
+  "wt": "weight, lbs",
+  "bmi": "703 * wt / ht^2",
+  "speed": "wt * 200 / forty^4 (speed score)",
+  "no_size": "1 when ht or wt is missing (no combine row), else 0",
+  "no_forty": "1 when forty is missing, else 0",
+  "ht_c": "ht minus the position's mean height among combine invitees 2000-2019 (a fixed constant, before any row)",
+  "rz_sh": "his red-zone opportunities / his team's red-zone plays, in team games he played in s",
+  "adot": "receiving air yards per target in s, shrunk 20 targets toward the position mean",
+  "missing": "a missing value reads the weighted training mean (fill), as fit_prospect does, with the missing flag as an input"
+ },
+ "base": "production prospect features per position (keepers.prospect_feature_list): WR adds dyn_l, dyn_na, vac, comp, moved; TE and RB the base list. Same ridge, weights and fill as keepers_fit.fit_prospect.",
+ "variants": [
+  {
+   "variant": "control",
+   "spec": "base vs base; must score exactly 0"
+  },
+  {
+   "variant": "V1_size",
+   "primary_for": [
+    "WR"
+   ],
+   "positions": [
+    "WR",
+    "TE"
+   ],
+   "features": [
+    "ht",
+    "wt",
+    "bmi",
+    "no_size"
+   ]
+  },
+  {
+   "variant": "V2_speed",
+   "positions": [
+    "WR",
+    "TE",
+    "RB"
+   ],
+   "features": [
+    "speed",
+    "ht",
+    "no_forty",
+    "no_size"
+   ]
+  },
+  {
+   "variant": "V3_role",
+   "positions": [
+    "WR",
+    "TE"
+   ],
+   "features": [
+    "ht",
+    "no_size",
+    "rz_sh",
+    "adot",
+    "ht_c_x_rz_sh",
+    "ht_c_x_adot"
+   ],
+   "spec": "the owner's 'useful in that offense': size interacts with how he is used (red-zone share, depth of target); main effects included"
+  }
+ ],
+ "protocol": {
+  "rows": "keepers_fit.prospect_rows (production path, incl. opportunity share, dynasty rank, off-season context): RB/WR/TE in their first or second season s -> Weeks 1-14 points in s+1, 2020-25 -> 2021-26",
+  "validation": "held out by target season, each of 2022-25 fitted only on earlier targets; 2026 target partial (Weeks 1-11 scaled to 14), reported apart as the latest season",
+  "grading": "error in expected points above replacement (keepers.expected_par), paired per player, SE over players",
+  "targeted_rows": "pick 101+ or undrafted (the protocol's late-round rows); secondary display: rookie-season rows picked 50-150",
+  "two_se_path": "pooled gain > 2 SE and >= 0.5% of the error, a win or tie (z >= -1) in 3 of 4 held-out seasons (2022-25; the brief's '4 of 6' on the weekly harness maps to the prospect harness's 3 of 4, as the dynasty-rank test used), and 2026 z >= -1",
+  "sound_path": "pooled, 2026 and targeted z all >= -1; physical size is a real, measured trait, so all three variants are eligible",
+  "primary": "V1_size for WR; other cells are secondary (9 cells tested: interpret marginal ones with that in mind)"
+ },
+ "reference_check": "rookie WRs picked 50-150 (rookie season s, 2020-25): share whose s+1 Weeks 1-14 points above replacement beat a 10th-round pick's value (keepers.round_value(10, 12)), by height tercile within the group; counts and Wilson 95% CI",
+ "live_check": "Caleb Douglas's p_worth at a 10th-round cost (keepers.p_worth(proj - repl - round_value(10,12), sd)) under the base and any winning variant"
+}
