@@ -1,0 +1,861 @@
+{
+ "example": {
+  "2025": {
+   "blitz": {
+    "att": 123,
+    "tgt": 42,
+    "share": 0.341,
+    "se": 0.043
+   },
+   "no_blitz": {
+    "att": 319,
+    "tgt": 68,
+    "share": 0.213,
+    "se": 0.023
+   },
+   "diff": 0.128,
+   "z": 2.62
+  },
+  "2026": {
+   "blitz": {
+    "att": 112,
+    "tgt": 33,
+    "share": 0.295,
+    "se": 0.043
+   },
+   "no_blitz": {
+    "att": 253,
+    "tgt": 60,
+    "share": 0.237,
+    "se": 0.027
+   },
+   "diff": 0.058,
+   "z": 1.14
+  },
+  "pooled": {
+   "blitz": [
+    75,
+    235,
+    0.319
+   ],
+   "no_blitz": [
+    128,
+    572,
+    0.224
+   ],
+   "diff": 0.095,
+   "se": 0.035,
+   "z": 2.72
+  },
+  "defence": {
+   "2022": {
+    "team": 0.195,
+    "league": 0.241,
+    "rank": 23,
+    "of": 32,
+    "max": [
+     "NYG",
+     0.407
+    ]
+   },
+   "2023": {
+    "team": 0.525,
+    "league": 0.273,
+    "rank": 1,
+    "of": 32,
+    "max": [
+     "MIN",
+     0.525
+    ]
+   },
+   "2024": {
+    "team": 0.441,
+    "league": 0.292,
+    "rank": 2,
+    "of": 32,
+    "max": [
+     "TB",
+     0.454
+    ]
+   },
+   "2025": {
+    "team": 0.513,
+    "league": 0.295,
+    "rank": 1,
+    "of": 32,
+    "max": [
+     "MIN",
+     0.513
+    ]
+   },
+   "2026": {
+    "team": 0.719,
+    "league": 0.311,
+    "rank": 1,
+    "of": 32,
+    "max": [
+     "MIN",
+     0.719
+    ]
+   }
+  },
+  "vs_defence_games": {}
+ },
+ "defence": {
+  "blitz": {
+   "seasons": [
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "league": {
+    "2022": 0.241,
+    "2023": 0.273,
+    "2024": 0.292,
+    "2025": 0.295,
+    "2026": 0.311
+   },
+   "team_season": {
+    "units": 160,
+    "mean": 0.2804,
+    "obs_sd": 0.0773,
+    "true_sd": 0.075,
+    "signal_share": 0.94
+   },
+   "team_week": {
+    "units": 2521,
+    "mean": 0.2804,
+    "obs_sd": 0.1291,
+    "true_sd": 0.1043,
+    "signal_share": 0.654
+   },
+   "split_half_corr": 0.777,
+   "season_to_season_corr": 0.584,
+   "pit_week_r2": 0.223,
+   "pit_week_r2_ceiling": 0.638,
+   "pit_rows": 2042
+  },
+  "press": {
+   "seasons": [
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "league": {
+    "2022": 0.292,
+    "2023": 0.295,
+    "2024": 0.31,
+    "2025": 0.298
+   },
+   "team_season": {
+    "units": 128,
+    "mean": 0.2988,
+    "obs_sd": 0.0363,
+    "true_sd": 0.0311,
+    "signal_share": 0.735
+   },
+   "team_week": {
+    "units": 2160,
+    "mean": 0.2989,
+    "obs_sd": 0.1045,
+    "true_sd": 0.0689,
+    "signal_share": 0.435
+   },
+   "split_half_corr": 0.452,
+   "season_to_season_corr": 0.43,
+   "pit_week_r2": -0.012,
+   "pit_week_r2_ceiling": 0.406,
+   "pit_rows": 1778
+  },
+  "man": {
+   "seasons": [
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "league": {
+    "2022": 0.288,
+    "2023": 0.413,
+    "2024": 0.485,
+    "2025": 0.308
+   },
+   "team_season": {
+    "units": 128,
+    "mean": 0.3761,
+    "obs_sd": 0.1143,
+    "true_sd": 0.1126,
+    "signal_share": 0.97
+   },
+   "team_week": {
+    "units": 2160,
+    "mean": 0.3761,
+    "obs_sd": 0.1696,
+    "true_sd": 0.1478,
+    "signal_share": 0.759
+   },
+   "split_half_corr": 0.888,
+   "season_to_season_corr": 0.022,
+   "pit_week_r2": 0.3,
+   "pit_week_r2_ceiling": 0.756,
+   "pit_rows": 1778
+  }
+ },
+ "pairs_half": {
+  "blitz": {
+   "pairs": 144,
+   "obs_sd": 0.0739,
+   "noise_sd": 0.0683,
+   "cov_halves": 0.00081,
+   "cov_se": 0.00045,
+   "true_sd": 0.0284,
+   "corr_halves": 0.15,
+   "reliability_half": 0.148,
+   "after_role_cov": 0.00022,
+   "after_role_cov_se": 0.00044,
+   "after_role_true_sd": 0.0149,
+   "by_pos": {
+    "WR": {
+     "pairs": 83,
+     "mean_d": 0.0216,
+     "se_mean": 0.0058,
+     "corr_halves": 0.115
+    },
+    "TE": {
+     "pairs": 30,
+     "mean_d": -0.0094,
+     "se_mean": 0.008,
+     "corr_halves": -0.299
+    },
+    "RB": {
+     "pairs": 31,
+     "mean_d": -0.0441,
+     "se_mean": 0.0078,
+     "corr_halves": 0.205
+    }
+   }
+  },
+  "press": {
+   "pairs": 181,
+   "obs_sd": 0.0822,
+   "noise_sd": 0.0793,
+   "cov_halves": 0.00184,
+   "cov_se": 0.00049,
+   "true_sd": 0.0429,
+   "corr_halves": 0.273,
+   "reliability_half": 0.272,
+   "after_role_cov": 0.00183,
+   "after_role_cov_se": 0.00048,
+   "after_role_true_sd": 0.0428,
+   "by_pos": {
+    "WR": {
+     "pairs": 102,
+     "mean_d": -0.0198,
+     "se_mean": 0.0065,
+     "corr_halves": 0.231
+    },
+    "TE": {
+     "pairs": 39,
+     "mean_d": -0.0164,
+     "se_mean": 0.0106,
+     "corr_halves": 0.417
+    },
+    "RB": {
+     "pairs": 40,
+     "mean_d": 0.0254,
+     "se_mean": 0.0078,
+     "corr_halves": 0.041
+    }
+   }
+  },
+  "man": {
+   "pairs": 190,
+   "obs_sd": 0.0813,
+   "noise_sd": 0.0688,
+   "cov_halves": 0.00095,
+   "cov_se": 0.00054,
+   "true_sd": 0.0308,
+   "corr_halves": 0.145,
+   "reliability_half": 0.144,
+   "after_role_cov": -0.00019,
+   "after_role_cov_se": 0.00044,
+   "after_role_true_sd": 0.0,
+   "by_pos": {
+    "WR": {
+     "pairs": 111,
+     "mean_d": 0.0312,
+     "se_mean": 0.0049,
+     "corr_halves": -0.129
+    },
+    "TE": {
+     "pairs": 37,
+     "mean_d": -0.003,
+     "se_mean": 0.0079,
+     "corr_halves": 0.037
+    },
+    "RB": {
+     "pairs": 42,
+     "mean_d": -0.0574,
+     "se_mean": 0.0075,
+     "corr_halves": 0.134
+    }
+   }
+  }
+ },
+ "pairs_half_by_season": {
+  "2022": {
+   "pairs": 20,
+   "obs_sd": 0.0732,
+   "noise_sd": 0.0695,
+   "cov_halves": 0.00037,
+   "cov_se": 0.00067,
+   "true_sd": 0.0191,
+   "corr_halves": 0.09,
+   "reliability_half": 0.068,
+   "after_role_cov": -0.00046,
+   "after_role_cov_se": 0.00095,
+   "after_role_true_sd": 0.0,
+   "by_pos": {
+    "WR": {
+     "pairs": 11,
+     "mean_d": 0.0121,
+     "se_mean": 0.0173,
+     "corr_halves": 0.235
+    }
+   }
+  },
+  "2023": {
+   "pairs": 44,
+   "obs_sd": 0.0771,
+   "noise_sd": 0.0697,
+   "cov_halves": 0.00201,
+   "cov_se": 0.00087,
+   "true_sd": 0.0449,
+   "corr_halves": 0.34,
+   "reliability_half": 0.339,
+   "after_role_cov": 0.00188,
+   "after_role_cov_se": 0.00077,
+   "after_role_true_sd": 0.0434,
+   "by_pos": {
+    "WR": {
+     "pairs": 29,
+     "mean_d": 0.0237,
+     "se_mean": 0.0104,
+     "corr_halves": 0.278
+    }
+   }
+  },
+  "2024": {
+   "pairs": 46,
+   "obs_sd": 0.072,
+   "noise_sd": 0.0683,
+   "cov_halves": 0.0006,
+   "cov_se": 0.00075,
+   "true_sd": 0.0244,
+   "corr_halves": 0.115,
+   "reliability_half": 0.115,
+   "after_role_cov": 0.00072,
+   "after_role_cov_se": 0.0007,
+   "after_role_true_sd": 0.0268,
+   "by_pos": {
+    "WR": {
+     "pairs": 25,
+     "mean_d": 0.0203,
+     "se_mean": 0.0096,
+     "corr_halves": 0.059
+    },
+    "TE": {
+     "pairs": 11,
+     "mean_d": 0.0048,
+     "se_mean": 0.0165,
+     "corr_halves": -0.193
+    }
+   }
+  },
+  "2025": {
+   "pairs": 31,
+   "obs_sd": 0.0611,
+   "noise_sd": 0.0645,
+   "cov_halves": 0.001,
+   "cov_se": 0.00065,
+   "true_sd": 0.0316,
+   "corr_halves": 0.272,
+   "reliability_half": 0.268,
+   "after_role_cov": 0.00122,
+   "after_role_cov_se": 0.0006,
+   "after_role_true_sd": 0.0349,
+   "by_pos": {
+    "WR": {
+     "pairs": 16,
+     "mean_d": 0.0243,
+     "se_mean": 0.0119,
+     "corr_halves": 0.369
+    }
+   }
+  },
+  "2026": {
+   "pairs": 3,
+   "obs_sd": 0.1439,
+   "noise_sd": 0.0779,
+   "cov_halves": -0.00483,
+   "cov_se": 0.00257,
+   "true_sd": 0.0,
+   "corr_halves": -0.839,
+   "reliability_half": -0.233,
+   "after_role_cov": -0.00483,
+   "after_role_cov_se": 0.00257,
+   "after_role_true_sd": 0.0,
+   "by_pos": {}
+  }
+ },
+ "pairs_season": {
+  "blitz": {
+   "pairs": 400,
+   "corr": 0.188,
+   "cov": 0.00053,
+   "cov_se": 0.00014,
+   "true_sd": 0.0231,
+   "noise_sd": 0.0425,
+   "obs_sd": 0.0532
+  }
+ },
+ "live_check": {
+  "pair": {
+   "t_blitz": 75,
+   "a_blitz": 235,
+   "t_no": 128,
+   "a_no": 572,
+   "split": 0.095,
+   "se": 0.034,
+   "base_share": 0.252
+  },
+  "shrunk_split_role": 0.058,
+  "shrunk_split_total_tau": 0.0399,
+  "opp_rate_pit": 0.659,
+  "league_prior_season": 0.295,
+  "targeted_att_per_game": 33.2,
+  "shift_targets_role": 0.7,
+  "shift_targets_total_tau": 0.481,
+  "shift_targets_raw": 1.151,
+  "base_targets": 8.35
+ },
+ "effect_size_role": {
+  "role_means": {
+   "WR": 0.0216,
+   "TE": -0.0094,
+   "RB": -0.0441
+  },
+  "tau_after_role_upper": 0.0332,
+  "upper": {
+   "rows": 12462,
+   "abs_shift_targets_quantiles": {
+    "50": 0.013,
+    "75": 0.032,
+    "90": 0.062,
+    "95": 0.087,
+    "99": 0.167
+   },
+   "abs_shift_points_quantiles": {
+    "50": 0.023,
+    "75": 0.056,
+    "90": 0.108,
+    "95": 0.151,
+    "99": 0.288
+   },
+   "share_over_1_target": 0.0,
+   "share_over_0.5_target": 0.0,
+   "share_over_0.5_points": 0.0019,
+   "share_over_0.25_points": 0.0159,
+   "sd_d": 0.0203,
+   "sd_opp": 0.0647,
+   "sd_ex_opp": 0.1234,
+   "slope_pit": {
+    "slope": 0.723,
+    "se": 0.527,
+    "z": 1.37
+   },
+   "slope_ex_opp": {
+    "slope": 0.131,
+    "se": 0.295,
+    "z": 0.44
+   },
+   "by_pos": {
+    "WR": {
+     "rows": 6185,
+     "p90_abs_targets": 0.06,
+     "slope_pit": {
+      "slope": 0.775,
+      "se": 0.775,
+      "z": 1.0
+     }
+    },
+    "TE": {
+     "rows": 3191,
+     "p90_abs_targets": 0.051,
+     "slope_pit": {
+      "slope": -0.074,
+      "se": 1.048,
+      "z": -0.07
+     }
+    },
+    "RB": {
+     "rows": 3057,
+     "p90_abs_targets": 0.074,
+     "slope_pit": {
+      "slope": 1.143,
+      "se": 0.79,
+      "z": 1.45
+     }
+    }
+   },
+   "game_level_share_on_opp_blitz": {
+    "WR": {
+     "pit": {
+      "slope": 0.008,
+      "se": 0.014,
+      "z": 0.53
+     },
+     "ex_post": {
+      "slope": 0.01,
+      "se": 0.007,
+      "z": 1.44
+     }
+    },
+    "TE": {
+     "pit": {
+      "slope": -0.023,
+      "se": 0.018,
+      "z": -1.25
+     },
+     "ex_post": {
+      "slope": -0.017,
+      "se": 0.009,
+      "z": -1.76
+     }
+    },
+    "RB": {
+     "pit": {
+      "slope": -0.044,
+      "se": 0.016,
+      "z": -2.67
+     },
+     "ex_post": {
+      "slope": -0.025,
+      "se": 0.008,
+      "z": -3.03
+     }
+    }
+   }
+  }
+ },
+ "effect_size": {
+  "tau_upper": 0.0414,
+  "tau_point": 0.0285,
+  "upper": {
+   "rows": 12462,
+   "abs_shift_targets_quantiles": {
+    "50": 0.015,
+    "75": 0.035,
+    "90": 0.069,
+    "95": 0.1,
+    "99": 0.183
+   },
+   "abs_shift_points_quantiles": {
+    "50": 0.025,
+    "75": 0.061,
+    "90": 0.122,
+    "95": 0.175,
+    "99": 0.325
+   },
+   "share_over_1_target": 0.0,
+   "share_over_0.5_target": 0.0001,
+   "share_over_0.5_points": 0.0023,
+   "share_over_0.25_points": 0.0225,
+   "sd_d": 0.0234,
+   "sd_opp": 0.0647,
+   "sd_ex_opp": 0.1234,
+   "slope_pit": {
+    "slope": -0.396,
+    "se": 0.465,
+    "z": -0.85
+   },
+   "slope_ex_opp": {
+    "slope": -0.456,
+    "se": 0.244,
+    "z": -1.87
+   },
+   "by_pos": {
+    "WR": {
+     "rows": 6185,
+     "p90_abs_targets": 0.068,
+     "slope_pit": {
+      "slope": 0.578,
+      "se": 0.701,
+      "z": 0.82
+     }
+    },
+    "TE": {
+     "rows": 3191,
+     "p90_abs_targets": 0.062,
+     "slope_pit": {
+      "slope": -0.624,
+      "se": 0.884,
+      "z": -0.71
+     }
+    },
+    "RB": {
+     "rows": 3057,
+     "p90_abs_targets": 0.079,
+     "slope_pit": {
+      "slope": -1.849,
+      "se": 0.66,
+      "z": -2.8
+     }
+    }
+   },
+   "game_level_share_on_opp_blitz": {
+    "WR": {
+     "pit": {
+      "slope": 0.008,
+      "se": 0.014,
+      "z": 0.53
+     },
+     "ex_post": {
+      "slope": 0.01,
+      "se": 0.007,
+      "z": 1.44
+     }
+    },
+    "TE": {
+     "pit": {
+      "slope": -0.023,
+      "se": 0.018,
+      "z": -1.25
+     },
+     "ex_post": {
+      "slope": -0.017,
+      "se": 0.009,
+      "z": -1.76
+     }
+    },
+    "RB": {
+     "pit": {
+      "slope": -0.044,
+      "se": 0.016,
+      "z": -2.67
+     },
+     "ex_post": {
+      "slope": -0.025,
+      "se": 0.008,
+      "z": -3.03
+     }
+    }
+   }
+  },
+  "point": {
+   "rows": 12462,
+   "abs_shift_targets_quantiles": {
+    "50": 0.01,
+    "75": 0.023,
+    "90": 0.045,
+    "95": 0.066,
+    "99": 0.127
+   },
+   "abs_shift_points_quantiles": {
+    "50": 0.017,
+    "75": 0.04,
+    "90": 0.08,
+    "95": 0.116,
+    "99": 0.225
+   },
+   "share_over_1_target": 0.0,
+   "share_over_0.5_target": 0.0,
+   "share_over_0.5_points": 0.0003,
+   "share_over_0.25_points": 0.0067,
+   "sd_d": 0.0158,
+   "sd_opp": 0.0647,
+   "sd_ex_opp": 0.1234,
+   "slope_pit": {
+    "slope": -0.504,
+    "se": 0.698,
+    "z": -0.72
+   },
+   "slope_ex_opp": {
+    "slope": -0.574,
+    "se": 0.364,
+    "z": -1.58
+   },
+   "by_pos": {
+    "WR": {
+     "rows": 6185,
+     "p90_abs_targets": 0.043,
+     "slope_pit": {
+      "slope": 1.007,
+      "se": 1.082,
+      "z": 0.93
+     }
+    },
+    "TE": {
+     "rows": 3191,
+     "p90_abs_targets": 0.041,
+     "slope_pit": {
+      "slope": -0.87,
+      "se": 1.328,
+      "z": -0.66
+     }
+    },
+    "RB": {
+     "rows": 3057,
+     "p90_abs_targets": 0.052,
+     "slope_pit": {
+      "slope": -2.505,
+      "se": 0.911,
+      "z": -2.75
+     }
+    }
+   },
+   "game_level_share_on_opp_blitz": {
+    "WR": {
+     "pit": {
+      "slope": 0.008,
+      "se": 0.014,
+      "z": 0.53
+     },
+     "ex_post": {
+      "slope": 0.01,
+      "se": 0.007,
+      "z": 1.44
+     }
+    },
+    "TE": {
+     "pit": {
+      "slope": -0.023,
+      "se": 0.018,
+      "z": -1.25
+     },
+     "ex_post": {
+      "slope": -0.017,
+      "se": 0.009,
+      "z": -1.76
+     }
+    },
+    "RB": {
+     "pit": {
+      "slope": -0.044,
+      "se": 0.016,
+      "z": -2.67
+     },
+     "ex_post": {
+      "slope": -0.025,
+      "se": 0.008,
+      "z": -3.03
+     }
+    }
+   }
+  },
+  "raw_unshrunk": {
+   "rows": 12462,
+   "abs_shift_targets_quantiles": {
+    "50": 0.033,
+    "75": 0.083,
+    "90": 0.174,
+    "95": 0.265,
+    "99": 0.552
+   },
+   "abs_shift_points_quantiles": {
+    "50": 0.057,
+    "75": 0.146,
+    "90": 0.301,
+    "95": 0.462,
+    "99": 0.95
+   },
+   "share_over_1_target": 0.0012,
+   "share_over_0.5_target": 0.0128,
+   "share_over_0.5_points": 0.0432,
+   "share_over_0.25_points": 0.1338,
+   "sd_d": 0.0618,
+   "sd_opp": 0.0647,
+   "sd_ex_opp": 0.1234,
+   "slope_pit": {
+    "slope": -0.142,
+    "se": 0.191,
+    "z": -0.75
+   },
+   "slope_ex_opp": {
+    "slope": -0.26,
+    "se": 0.098,
+    "z": -2.65
+   },
+   "by_pos": {
+    "WR": {
+     "rows": 6185,
+     "p90_abs_targets": 0.185,
+     "slope_pit": {
+      "slope": 0.221,
+      "se": 0.262,
+      "z": 0.84
+     }
+    },
+    "TE": {
+     "rows": 3191,
+     "p90_abs_targets": 0.151,
+     "slope_pit": {
+      "slope": -0.244,
+      "se": 0.325,
+      "z": -0.75
+     }
+    },
+    "RB": {
+     "rows": 3057,
+     "p90_abs_targets": 0.179,
+     "slope_pit": {
+      "slope": -0.852,
+      "se": 0.345,
+      "z": -2.47
+     }
+    }
+   },
+   "game_level_share_on_opp_blitz": {
+    "WR": {
+     "pit": {
+      "slope": 0.008,
+      "se": 0.014,
+      "z": 0.53
+     },
+     "ex_post": {
+      "slope": 0.01,
+      "se": 0.007,
+      "z": 1.44
+     }
+    },
+    "TE": {
+     "pit": {
+      "slope": -0.023,
+      "se": 0.018,
+      "z": -1.25
+     },
+     "ex_post": {
+      "slope": -0.017,
+      "se": 0.009,
+      "z": -1.76
+     }
+    },
+    "RB": {
+     "pit": {
+      "slope": -0.044,
+      "se": 0.016,
+      "z": -2.67
+     },
+     "ex_post": {
+      "slope": -0.025,
+      "se": 0.008,
+      "z": -3.03
+     }
+    }
+   }
+  }
+ }
+}
