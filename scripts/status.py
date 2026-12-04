@@ -284,7 +284,10 @@ def ruled_long_term(*texts) -> str | None:
 
 def ir_slot_ok(status, league_settings: dict | None) -> bool:
     """May he sit in the fantasy IR slot? IR, PUP and NFI always; the others when the league's
-    Sleeper setting (reserve_allow_*) is on."""
+    Sleeper setting (reserve_allow_*) is on. Never in a league with no IR slot (its settings'
+    reserve_slots 0 or missing); league_settings None (not known) checks the status alone."""
+    if league_settings is not None and not league_settings.get("reserve_slots"):
+        return False
     s = norm(status)
     if s in IR_SLOT_ALWAYS:
         return True

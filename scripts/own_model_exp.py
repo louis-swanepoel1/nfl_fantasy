@@ -26,11 +26,20 @@ Families (the brief of 26 Nov 2026):
            availability-adjusted shares exponentially weighted instead of the last-6 mean.
   qb       qb_quality's fields (qb_good, qb_good_delta, qb_up, a downgrade, a new starter),
            and the QB-downgrade layer (qb_quality.qb_upgrade_adj) on our projection.
+
+Pre-registration (protocol.Registry): every variant is registered in a JSON-lines file under
+reports/registry/ (--registry PATH; default one file per run) before it is walked, and its
+result recorded after; the run ends with the table of every variant. A family is one idea; its
+primary variant is named before the run with --primary FAMILY="variant name" (one per family);
+every other variant, slice and the control is a diagnostic, reported and never adoptable. In the
+config-driven run|full, each variant is its own idea (or "idea" in data/experiments.json, with
+"primary": false for diagnostics).
 """
 from __future__ import annotations
 
 import argparse
 import copy
+import datetime
 import json
 import sys
 import time
@@ -71,8 +80,26 @@ def line(name, v):
     return f"{name:28s} " + " | ".join(s)
 
 
+def summary(v) -> dict:
+    """A compact, table-ready result: {"summary": "RB +0.12% z 1.3 | ..."} from a verdicts() or slice() dict."""
+    cells = []
+    for p, d in v.items():
+        pl = d.get("pooled", d) if isinstance(d, dict) else {}
+        pct = pl.get("pct")
+        cells.append(f"{p}{' n ' + str(d['n']) if 'n' in d else ''} {100 * (pct or 0):+.2f}% z {pl.get('z')}"
+                     f"{' ADOPT' if d.get('adopt') else ''}")
+    return {"summary": " / ".join(cells)}
+
+
+def default_registry(kind="own_model_exp") -> Path:
+    return P.REGISTRY_DIR / f"{kind}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
+
+
 class Runner:
-    def __init__(self, log=print):
+    def __init__(self, log=print, registry=None, primaries=None):
+        self.registry = registry            # protocol.Registry or None (no pre-registration)
+        self.primaries = dict(primaries or {})   # {family: variant name named before the run}
+        self.idea = "control"
         t = time.time()
         self.rows = E.augmented_rows(log)
         self.D = C.Data(self.rows, C.opponents())
@@ -82,6 +109,17 @@ class Runner:
         self.results = {}
         log(f"control walked ({time.time() - t:.0f}s)")
 
+    def pre(self, name, spec, primary=None):
+        """Register a variant before it runs; primary only when named for its family before the run."""
+        if self.registry is not None:
+            if primary is None:
+                primary = self.primaries.get(self.idea) == name
+            self.registry.register(self.idea, name, spec, primary=primary)
+
+    def post(self, name, v):
+        if self.registry is not None:
+            self.registry.record(self.idea, name, summary(v))
+
     def run(self, name, names_fn=None, override=None, positions=SKILL, post=None):
         """names_fn(pos) -> inputs; override {name: column} replaces columns; post(pred) -> pred."""
         cols = self.cols
@@ -90,6 +128,14 @@ class Runner:
             cols.D, cols.clean, cols.cache = self.cols.D, self.cols.clean, dict(self.cols.cache)
             cols.cache.update(override)
         fn = names_fn or (lambda p: OM.FEATURES[p])
+        spec = []
+        for p in positions:
+            a, b = set(OM.FEATURES[p]), set(fn(p))
+            if b - a or a - b:
+                spec.append(f"{p} +{sorted(b - a)} -{sorted(a - b)}")
+        spec += [f"override {sorted(override)}"] if override else []
+        spec += ["post-processing layer"] if post is not None else []
+        self.pre(name, "; ".join(spec) or "own_model as is", primary=None if self.idea != "control" else False)
         pred = self.base.copy()
         got = E.walk(self.D, cols, fn, positions=positions)
         k = np.isin(self.D.pos, positions) & ~np.isnan(got)
@@ -98,15 +144,18 @@ class Runner:
             pred = post(pred)
         v = verdicts(self.D, self.base, pred, positions)
         self.results[name] = v
+        self.post(name, v)
         self.log(line(name, v))
         return pred, v
 
     def slice(self, name, pred, mask, positions=SKILL):
         """The same comparison on the rows a change touches (reported, never the verdict)."""
+        self.pre(name, f"slice: {int(np.sum(mask))} rows", primary=False)
         tab = E.by_pos_season(self.D, self.base, pred, positions=positions, mask=mask)
         out = {p: {"n": int(sum(d.get("n", 0) for d in tab[p]["seasons"].values())), **tab[p]["pooled"]}
                for p in positions + ("ALL",)}
         self.results[name] = out
+        self.post(name, out)
         self.log(f"{name:28s} " + " | ".join(f"{p} n {d['n']} {100 * (d['pct'] or 0):+.2f}% z {d['z']}"
                                              for p, d in out.items()))
         return out
@@ -189,6 +238,7 @@ def fam_rule3(R):
     # The live designs read vol too: re-walk them with the changed column.
     D = R.D
     base = E.baselines(D, R.log)
+    R.pre("rule3: conditional noise (live designs)", "live designs re-walked with the rule3 volume")
     D.extra["vol"], D.extra["vacated"] = vol, vac
     try:
         new = E.baselines(D, R.log)
@@ -196,6 +246,7 @@ def fam_rule3(R):
         D.extra.pop("vol"), D.extra.pop("vacated")
     v = verdicts(D, base["preds"]["live"], new["preds"]["live"], positions=SKILL)
     R.results["rule3: conditional noise (live designs)"] = v
+    R.post("rule3: conditional noise (live designs)", v)
     R.log(line("rule3: (live designs)", v))
     R.rule3 = {"dv": dv, "vol": vol, "vac": vac}
 
@@ -264,29 +315,71 @@ def _clean(o):
     return E._clean(o)
 
 
+def register_config(reg, variants) -> None:
+    """Config-driven variants, registered before any is run: each is its own idea unless it names one."""
+    for v in variants:
+        reg.register(v.get("idea") or v["name"], v["name"],
+                     f"{v.get('hypothesis', '')} change {json.dumps(v.get('change'), sort_keys=True)}".strip(),
+                     primary=v.get("primary", True) is not False)
+
+
+def record_config(reg, variants, results) -> None:
+    import own_experiments as XP
+    for v in variants:
+        r = results.get(v["name"])
+        if r is not None:
+            reg.record(v.get("idea") or v["name"], v["name"], {"summary": " / ".join(
+                f"{p} {XP._cell(d['pooled'])}{' adopt' if d.get('adopt') else ''}" for p, d in r["positions"].items())})
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("run", "full"):   # config-driven: data/experiments.json
         import own_experiments as XP
         names = [a for a in sys.argv[2:] if not a.startswith("--")]
+        reg = P.Registry(default_registry(f"own_experiments_{sys.argv[1]}"))
+        vs = XP.select(XP.load_config(), names or None)
+        register_config(reg, vs)
         if sys.argv[1] == "run":
-            XP.run_variants(names or None)
+            res = XP.run_variants(names or None)
         else:
-            XP.full_check(names or None, keep_cache="--keep-cache" in sys.argv)
+            res = XP.full_check(names or None, keep_cache="--keep-cache" in sys.argv)
+        record_config(reg, vs, res or {})
+        if vs:
+            print(P.registry_table(reg.path))
+            print(f"registry: {reg.path}")
         return
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--registry", default=None, help="pre-registration file (JSON lines); default one per run")
+    ap.add_argument("--primary", nargs="*", default=[], metavar="FAMILY=VARIANT",
+                    help="each family's primary variant, named before the run; the rest are diagnostics")
     a = ap.parse_args()
+    primaries = {}
+    for x in a.primary:
+        fam, _, var = x.partition("=")
+        if fam not in FAMILIES or not var:
+            raise SystemExit(f"--primary wants FAMILY=VARIANT with FAMILY in {sorted(FAMILIES)}: {x!r}")
+        if fam in primaries:
+            raise SystemExit(f"one primary per family: {fam!r} named twice")
+        primaries[fam] = var
+    reg = P.Registry(a.registry or default_registry())
     t = time.time()
-    R = Runner()
+    R = Runner(registry=reg, primaries=primaries)
     for name, fn in FAMILIES.items():
         if a.only and name not in a.only and name != "control":
             continue
+        R.idea = name
         fn(R)
+        missing = primaries.get(name)
+        if missing and reg.entry(name, missing) is None:
+            print(f"!! {name}: the named primary {missing!r} was not run", flush=True)
         print(f"-- {name} done ({time.time() - t:.0f}s)", flush=True)
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     old.update(R.results)
     OUT.write_text(json.dumps(_clean(old), indent=1))
     print(f"wrote {OUT}")
+    print(P.registry_table(reg.path))
+    print(f"registry: {reg.path}")
 
 
 if __name__ == "__main__":

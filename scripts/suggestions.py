@@ -418,7 +418,7 @@ def week_late_swap(b: dict) -> list[dict]:
             # Sleeper's AutoSubs (scripts/model._auto_subs). The action, then the card's own two
             # sentences: seasoned managers, no explaining how it works (owner, 1 Dec 2026).
             # One fact, one place (owner, 2 Dec 2026): when the card's first sentence is the plain
-            # decision ("Auto-sub Etienne (7.8) for Smith by Sun 20:00") it is the title, and the why
+            # decision ("Auto-sub Etienne for Smith by Sun 20:00") it is the title, and the why
             # is only its numbers; a card that opens with a slot move keeps the short title.
             title, why = f"Auto-sub {nm(sub['name'])} for {nm(s.get('name'))}", s.get("text") or ""
             parts = _sentences(why)
@@ -463,10 +463,15 @@ def week_close_calls(b: dict) -> list[dict]:
     # for can come after the pair has locked.
     subbed = {(s.get("player_id"), (s.get("sub") or {}).get("player_id"))
               for s in b.get("late_swap") or [] if s.get("kind") == "auto_sub"}
+    def free(p):    # a bench player who could take a starter's place this week
+        e = num(p.get("exp_pts"))
+        return not (p.get("id") in started or p.get("id") in gone or p.get("slot") == "IR" or p.get("on_ir")
+                    or e is None or e <= 0)
+
     out = []
     for p in players:
         e = num(p.get("exp_pts"))
-        if p.get("id") in started or p.get("id") in gone or p.get("slot") == "IR" or p.get("on_ir") or e is None or e <= 0:
+        if not free(p):
             continue
         pool = [(sl, s) for sl, s in starters if LU.can_start(p.get("pos"), sl)]
         if not pool:
@@ -483,7 +488,8 @@ def week_close_calls(b: dict) -> list[dict]:
             if p.get("kickoff_utc") and w.get("kickoff_utc") and p["kickoff_utc"] != w["kickoff_utc"]:
                 later = p if p["kickoff_utc"] > w["kickoff_utc"] else w
             out.append((we - en, item(
-                f"Close call at {sl}: start {short(w['name'])}, {short(p['name'])} is next",
+                LU.close_call_line(sl, short(w['name']), short(p['name']),
+                                   sum(1 for x in players if free(x) and LU.can_start(x.get("pos"), sl))),
                 f"{week_label(w)} vs {short(p['name'])} {e:.1f} projected"
                 + (f", {en:.1f} after the auto-sub cover he'd take away" if c >= 0.05 else "")
                 + f" ({(en / we - 1) * 100:+.0f}%)"

@@ -1799,8 +1799,26 @@ class OwnModels:
         self.current = current
         self.fitted: dict[str, dict] = {}
         self.cache_dir, self.fast = cache_dir, fast
-        self.warnings: list[str] = []
+        self._fit_notes: dict[str, tuple] = {}     # pos -> why its median fit fell back (warnings)
         self.weeks = len({r["week"] for r in self.rows if r.get("season") == current})
+
+    @property
+    def warnings(self) -> list[str]:
+        """One line per reason, naming every position it covers in POSITIONS order: a fast build
+        with no cached fit read "WR ..., TE ..., RB ..." as three near-identical lines."""
+        by: dict[tuple, list[str]] = {}
+        for pos in sorted(self._fit_notes, key=lambda p: (POSITIONS.index(p) if p in POSITIONS else 99, p)):
+            by.setdefault(self._fit_notes[pos], []).append(pos)
+        out = []
+        for (kind, detail), ps in by.items():
+            who = ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " and " + ps[-1]
+            verb = "uses" if len(ps) == 1 else "use"
+            if kind == "earlier":
+                out.append(f"{who} {verb} the median fit of {detail} weeks (this build has {self.weeks}; "
+                           f"the next full build refits).")
+            else:
+                out.append(f"{who} {verb} the mean fit + median shift on this build ({detail}).")
+        return out
 
     def model(self, pos: str, without_needs: bool = False) -> dict:
         key = (pos, without_needs)
@@ -1846,13 +1864,12 @@ class OwnModels:
         if ent and (ent.get("key") == key or self.fast):
             return median_model(m, ent["beta"])
         if earlier:
-            self.warnings.append(f"{pos} projections use the median fit of {earlier.get('weeks')} weeks "
-                                 f"(this build has {self.weeks}; the next full build refits).")
+            self._fit_notes[pos] = ("earlier", earlier.get("weeks"))
             return dict(median_model(m, earlier["beta"]), fit_label=FIT_EARLIER)
         beta = None if self.fast else fit_median(self.rows, pos, self.current, m)
         if beta is None:
             why = "no cached median fit on a fast build" if self.fast else "the median fit could not be solved"
-            self.warnings.append(f"{pos} projections use the mean fit with the median shift on this build ({why}).")
+            self._fit_notes[pos] = ("fallback", why)
             return dict(m, fit_label=FIT_FALLBACK)
         if path is not None:
             try:

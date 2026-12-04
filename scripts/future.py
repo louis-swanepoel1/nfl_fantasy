@@ -39,18 +39,19 @@ CLOSE = 0.9          # a bench player within 10% of the starter he'd replace
 
 
 def short(name: str | None) -> str:
-    parts = [w for w in str(name or "").split() if w.rstrip(".") not in ("Jr", "Sr", "II", "III", "IV", "V")]
-    return parts[-1] if parts else str(name or "")
+    """A player's last name: the shared rule (suggestions.last_name), so "Amon-Ra St. Brown" is
+    "St. Brown" here as on every other line."""
+    from suggestions import last_name
+    return last_name(name) if name else ""
 
 
 def shorts(names: list[str | None]) -> list[str]:
     """Each name short (surname), unless two in the list share it: those keep their full names
-    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons)."""
-    pairs = [(short(n), str(n or "")) for n in names]
-    count = {}
-    for n, _ in pairs:
-        count[n] = count.get(n, 0) + 1
-    return [n if count[n] == 1 else full for n, full in pairs]
+    (a hole reason read "Washington (...), Washington (out)" for two different Washingtons).
+    The shared rule: suggestions.short_names."""
+    from suggestions import short_names
+    nm = short_names(names)
+    return [nm(n) if n else short(n) for n in names]
 
 
 def _and(xs: list[str]) -> str:
@@ -248,7 +249,9 @@ def suggestions(w: int, lineup: list[dict], bench: list[dict], now_ids: set, mu:
         if weak["proj"] > 0 and q["proj"] >= CLOSE * weak["proj"] and (weak["slot"] not in calls or gap < calls[weak["slot"]][0]):
             calls[weak["slot"]] = (gap, weak, q)
     for _, weak, q in sorted(calls.values(), key=lambda x: x[0])[:3]:
-        out.append({"text": f"Close call at {weak['slot']}: start {short(weak['name'])}, {short(q['name'])} is next",
+        alts = sum(1 for x in bench if not x.get("out") and x["proj"] > 0 and x["id"] not in moved
+                   and LU.can_start(x["pos"], weak["slot"]))
+        out.append({"text": LU.close_call_line(weak["slot"], short(weak["name"]), short(q["name"]), alts),
                     "why": f"{short(weak['name'])} {weak['proj']:.1f}" + (f" ({weak['opp']})" if weak.get("opp") else "")
                            + f" vs {short(q['name'])} {q['proj']:.1f}" + (f" ({q['opp']})" if q.get("opp") else "")
                            + " projected; check news before the lock",

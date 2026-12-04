@@ -161,6 +161,10 @@ jobs:
       # 1. Rules against a synthetic league: no network, must pass. (No numpy here: the
       #    numpy-only tests run in the numpy-tests job on pull requests and pushes.)
       - name: Offline tests (gate)
+        # The tests never see the build's own switches: a team-news build sets FAST_BUILD=1 for the
+        # job, and tests that read it took the fast path and failed (4 Dec 2026).
+        env:
+          FAST_BUILD: "0"
         run: python -m unittest $OFFLINE_TESTS -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)
@@ -189,13 +193,14 @@ jobs:
       # The owner's board is built and written first, always; then the other league members'
       # boards (data/boards/, data/teams.json) best effort within OTHER_TEAMS_BUDGET seconds
       # (scripts/league_boards.py). To keep the Actions minutes for the owner, the others are
-      # rebuilt only on the 04:10 morning build and Wednesday's 16:10 (after the main waiver
-      # run), or on a manual run asking for them; every other build serves their last good
+      # rebuilt only on the 04:10 morning build, Wednesday's 16:10 (after the main waiver
+      # run) and every merge to main (owner, 3 Dec 2026: a fix shows on every team's page at once),
+      # or on a manual run asking for them; every other build serves their last good
       # board (kept in .cache/boards) and teams.json marks it stale.
       - name: Build data/board.json
         env:
           LEDGER_DIR: ../ledger
-          OTHER_TEAMS_BUDGET: ${{ (github.event.schedule == '10 4 * * *' || github.event.schedule == '10 16 * * 3' || inputs.others) && '600' || '0' }}
+          OTHER_TEAMS_BUDGET: ${{ (github.event.schedule == '10 4 * * *' || github.event.schedule == '10 16 * * 3' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.others) && '600' || '0' }}
         run: python scripts/build_board.py
 
       # 3. Render the page in a real browser with the fresh board and with

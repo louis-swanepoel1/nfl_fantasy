@@ -280,7 +280,9 @@ class MedianFitWiring(unittest.TestCase):
             # a fast build with no cached fit never fits: the mean fit + shift, labelled, with the warning
             OM, train, week, vals, meta = self.live(d, fast=True)
             self.assertEqual({v["fit"] for v in vals.values()}, {OM.FIT_FALLBACK})
-            self.assertTrue(meta["own_fit_warnings"] and "RB" in meta["own_fit_warnings"][0])
+            # one line for every position falling back, never one a position
+            self.assertEqual(len(meta["own_fit_warnings"]), 1, meta["own_fit_warnings"])
+            self.assertIn("RB", meta["own_fit_warnings"][0])
             self.assertFalse(list(Path(d).glob("own_median_*")))
             # a full build fits, keeps the fit and labels the rows
             OM, train, week, vals, meta = self.live(d, fast=False)
@@ -311,7 +313,7 @@ class MedianFitWiring(unittest.TestCase):
         fake = {"1": {"healthy": 20.0, "p_play": 1.0, "value": 20.0, "mean": 21.5, "base": 18.0, "intercept": 9.0,
                       "factors": [], "fit": "median"},
                 "6": {"healthy": 16.0, "p_play": 1.0, "value": 16.0, "base": 14.0, "intercept": 9.0, "factors": []}}
-        warn = "RB projections use the mean fit with the median shift on this build (no cached median fit on a fast build)."
+        warn = "RB uses the mean fit + median shift on this build (no cached median fit on a fast build)."
         inp.matrix = object()
         meta = {"rows": 1, "importance": {}, "choice": {}, "own_fit_warnings": [warn]}
         with mock.patch("matrix.live", return_value=(fake, meta)):

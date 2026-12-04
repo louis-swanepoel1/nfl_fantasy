@@ -803,7 +803,7 @@ class TestLineupRule(unittest.TestCase):
         players, starters = owner_today(bTE={"on_ir": True}, **bench)
         e = next(e for e in _plan(players, starters, ON)[0] if e["player_id"] == "Smith")
         self.assertEqual((e["sub"]["player_id"], e["sub"]["in_doubt"]), ("Etienne", True))
-        self.assertIn("Etienne (5.0, 50% to play)", e["text"])
+        self.assertIn("Etienne (50% to play)", e["text"])
         self.assertNotIn("Out", e["text"])
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         e = next(e for e in _plan(players, starters, OFF)[0] if e["player_id"] == "Smith")

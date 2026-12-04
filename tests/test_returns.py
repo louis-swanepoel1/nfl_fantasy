@@ -136,6 +136,21 @@ class TestAbsence(unittest.TestCase):
         self.assertTrue(st["ir_confirmed"])
         self.assertEqual(st["body"], "ankle")
 
+    def test_a_non_injury_live_status_is_not_evidence(self):
+        """Missed games with no listing: only a status the table files as an injury listing makes
+        it an absence. Inactive, Practice Squad and a string the table doesn't know ("Personal")
+        are a healthy scratch or a non-injury absence; "Out" is an absence, in any letter case."""
+        usage = copy.deepcopy(USAGE)
+        usage["A"][5] = (3, 15, .6)
+        games = player_games(_season(usage, []), "A", "A", TEAM, 8)
+        self.assertGreaterEqual(sum(not g["played"] for g in games if g["week"] < 8), 1)
+        for s in ("Inactive", "Personal", "Practice Squad"):
+            self.assertIsNone(R.absence(games, R.Reports([]), "A", "A", TEAM, 8, "RB", {"status": s}), s)
+        want = R.absence(games, R.Reports([]), "A", "A", TEAM, 8, "RB", {"status": "Out", "body": "Ankle"})
+        self.assertIsNotNone(want)
+        for s in ("OUT", "out"):
+            self.assertEqual(R.absence(games, R.Reports([]), "A", "A", TEAM, 8, "RB", {"status": s, "body": "Ankle"}), want, s)
+
     def test_first_choice_and_inflated_fill_in(self):
         st = self.state(8)
         ga = player_games(self.d, "A", "A", TEAM, 8)
@@ -233,6 +248,14 @@ class TestNoGameMissed(unittest.TestCase):
         self.assertLess(curve[0], 0.01)                            # game 0 is the one he is ruled out of
         self.assertEqual([round(x, 2) for x in curve[1:5]], [0.25, 0.5, 0.75, 1.0])
         self.assertEqual(self.state(6, [_inj("A", 6, "Doubtful")])["status"], "Doubtful")
+
+    def test_live_status_in_any_letter_case(self):
+        """Sleeper's status reads the same in any case ("OUT", "out": Out; "ir": a reserve list)."""
+        want = self.state(6, [], {"status": "Out", "body": "Ankle"})
+        self.assertIsNotNone(want)
+        for s in ("OUT", "out"):
+            self.assertEqual(self.state(6, [], {"status": s, "body": "Ankle"}), want, s)
+        self.assertTrue(self.state(6, [], {"status": "ir", "body": "Ankle"})["ir_confirmed"])
 
     def test_healthy_or_questionable_is_not_an_absence(self):
         self.assertIsNone(self.state(6, []))                       # nothing on the report

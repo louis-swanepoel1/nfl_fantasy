@@ -16,7 +16,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
-from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, UNAVAILABLE, Ctx, back_by, pct, player_name, recent_team, role,
+import lineup as LU
+import status as AV
+from model import (LAST_REG_WEEK, PLAYOFF_WEEKS, PLAYOFF_WEIGHT, SKILL, Ctx, back_by, pct, player_name, recent_team, role,
                    season_share)
 from sources import iso, nflverse_team, sast
 
@@ -26,7 +28,6 @@ STREAM_GAIN = 1.5        # K/DEF: this-week edge worth a stream
 PIVOT_GAIN = 0.75        # K/DEF: rest-of-season edge (per week) worth a permanent switch
 NEIGHBOURS = 12
 STASH_MIN_PLAYOFF = 0.3  # an injured free agent is a stash only if this likely back by Week 15
-LINEUP_MIN = {"RB": 1, "WR": 2, "TE": 1}
 
 
 # ---------------------------------------------------------------------------
@@ -283,7 +284,7 @@ def replacement(ctx: Ctx, season: int, leg: int, sp: dict, pos: str) -> bool:
     if key not in cache:
         reports = ctx.inp.injuries if season == ctx.inp.season else ctx.inp.history.get(season, {}).get("injuries", [])
         cache[key] = {r["gsis_id"] for r in reports if int(r["week"]) == leg and r["team"] == team
-                      and r["position"] == pos and r["report_status"] in ("Out", "IR")}
+                      and r["position"] == pos and AV.is_out_now(r["report_status"])}
     return bool(cache[key] - {gsis})
 
 
@@ -478,13 +479,11 @@ def returns_adjust(ret, prof: dict, ros: dict, k: float, name: str, wk: int, thi
 # (QB, K). It is the same measurement by status alone (reports/returns.md, "No game missed yet"):
 # - Out or Doubtful: the chance a player with that status is back by his team's j-th game after
 #   this week. Before Dec 2026 it was a constant nobody had measured (half of every later week).
-# - A reserve list, a suspension, or not with the team (returns.LIVE_IR): every later week counts
+# - A reserve list, a suspension, or not with the team (status.is_long_term): every later week counts
 #   0. The measured return from a reserve list (nothing for four games, then 19% rising to 59%)
 #   is fitted but not used: counting those weeks made the error in his points worse than 0 does
 #   (returns.served_curve). IR, PUP, NFI and suspended counted 0 before Dec 2026 too; NA, DNR
 #   and COV counted half then.
-SEASON_OUT = {"IR", "PUP", "NFI", "Sus", "Suspended"}   # a reserve list or a suspension: later weeks 0
-LONG_OUT = SEASON_OUT | {"Out", "Doubtful", "NA", "DNR", "COV"}   # ruled out or expected out
 # The curves when there is no model file (the fitted values of Dec 2026, 2020-26 through Week
 # 11, rounded; tests/test_waiver_streams.py holds them to the file). Game 0 is this week.
 DEFAULT_STATUS_CURVES = {
@@ -496,7 +495,7 @@ DEFAULT_STATUS_CURVES = {
 
 def status_class(status: str | None, body: str | None = None) -> str | None:
     """Which curve an injury status reads: "IR" (a reserve list, a suspension or not with the
-    team: returns.LIVE_IR, as a state built from Sleeper's status; later weeks 0), "Out",
+    team: status.is_long_term, as a state built from Sleeper's status; later weeks 0), "Out",
     "Doubtful", or None when he isn't ruled out (healthy, Questionable: this week's chance of
     playing prices those).
     body: the reason given with the status (Sleeper's injury_body_part, the report's primary
@@ -505,7 +504,8 @@ def status_class(status: str | None, body: str | None = None) -> str | None:
     curve was measured on injuries only, so his later weeks count in full. A reserve list or a
     suspension counts 0 whatever the reason."""
     import returns
-    if status in returns.LIVE_IR:
+    status = AV.norm(status)          # "OUT", "out" -> "Out"
+    if AV.is_long_term(status):
         return "IR"
     if status not in ("Out", "Doubtful"):
         return None
@@ -934,7 +934,7 @@ def lineup_entry(p: dict, wk: int, byes: dict) -> dict:
       trades and drops, unless his card is priced already (priced_ros: never twice)."""
     status = (p.get("injury") or {}).get("status")
     avail = not p.get("bye") and not p.get("on_ir") and not p.get("inactive") \
-        and status not in UNAVAILABLE and status != "Doubtful"
+        and not AV.expected_out(status)
     ros = p.get("ros") or {}
     # "If he plays" weeks (sim_weeks): the simulation draws the missed games itself (bid_value._hazard
     # is 1 - the delivery factor), so delivered weeks would count them twice. Absence-priced: as priced.
@@ -1094,6 +1094,21 @@ def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0,
     pts = sum(max((v or 0.0) - (repl_weeks or {}).get(int(w), repl), 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
               for w, v in weekly.items() if int(w) > wk and v is not None)
     return round(pts + keeper, 1)
+
+
+def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[dict]:
+    """The first n drop candidates, cheapest first on cost_gross (drop_cost: his weeks after this one,
+    Weeks 15-17 at 1.5x, plus keeper value); ties by rest of season, then name. Each row gets
+    cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order and
+    the number shown agree. A row without cost_gross (never in practice) sorts by ros alone, last.
+    drop_all's own order is left as it is (the plan reads it)."""
+    weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
+    for d in drop_all:
+        c = d.get("cost_gross")
+        d["cost_wk"] = round(c / weeks, 2) if c is not None and weeks > 0 else None
+        d["cost_from"] = wk + 1 if weeks > 0 else None
+    key = lambda d: (d.get("cost_gross") is None, d.get("cost_gross") or 0.0, d.get("ros") or 0.0, d.get("name") or "")
+    return sorted(drop_all, key=key)[:n]
 
 
 def stream_drop_costs(drops: list[dict], caps: dict[str, float], wk: int | None = None, if_plays=()) -> list[dict]:
@@ -1927,12 +1942,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             for b in p["ros"]["byes"]:
                 clash_weeks[b].append(p["name"])
 
+    # The league's RB/WR/TE starting slots (roster_positions): a drop must leave enough players to
+    # fill each skill position's own slots, and all but one of the skill slots, flex included.
+    skill_slots = [s for s in LU.starting_slots(inp.league["roster_positions"]) if set(LU.eligible(s)) <= set(SKILL)]
+    lineup_min = {pos: skill_slots.count(pos) for pos in SKILL}
+
     def can_drop(p: dict) -> bool:
         left = [q for q in my_skill if q["id"] != p["id"] and not q.get("inactive")]
         cnt = defaultdict(int)
         for q in left:
             cnt[q["pos"]] += 1
-        return all(cnt[k] >= v for k, v in LINEUP_MIN.items()) and len(left) >= 5
+        return all(cnt[k] >= v for k, v in lineup_min.items()) and len(left) >= len(skill_slots) - 1
 
     # Hold, don't drop, a player whose team starts a new QB this week: wait a game to
     # see what the change does to his role (Warren, Week 12 of 2026: Richardson in).
@@ -1969,8 +1989,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         pos = sp.get("position")
         if pos not in SKILL or pid in owned or not sp.get("team"):
             continue
-        injured = sp.get("injury_status") in UNAVAILABLE or sp.get("status") != "Active"
-        if injured and (ret is None or sp.get("injury_status") not in UNAVAILABLE):
+        ruled_out = AV.is_out_now(sp.get("injury_status"))
+        injured = ruled_out or sp.get("status") != "Active"
+        if injured and (ret is None or not ruled_out):
             continue
         gsis = ctx.cur.gsis_for(sp)
         if not gsis or not any(wkk >= recent_cut for wkk in ctx.cur.rows.get(gsis, {})):
@@ -2018,7 +2039,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 "ros": round(t[3]["value"], 1), "stash": t[6]} for t in targets]
 
     # ---- importance: would he start for me, and what is that worth -------------
-    slots = [x for x in inp.league["roster_positions"] if x not in ("BN", "IR")]
+    slots = LU.starting_slots(inp.league["roster_positions"])
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
@@ -2132,7 +2153,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         if rnote:
             notes.append(rnote)
         if stash:
-            notes.append("Stash: he can go on IR while he's out" if sp.get("injury_status") in ("IR", "PUP")
+            notes.append("Stash: he can go on IR while he's out" if AV.ir_slot_ok(sp.get("injury_status"), settings)
                          else "Stash: a bench spot while he's out")
         if bye and clash_weeks.get(bye):
             notes.append(f"Week {bye} bye adds to {', '.join(clash_weeks[bye])}")
@@ -2443,6 +2464,11 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                            or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
         # Gross (no replacement): the stream's own cost is set over the pool in build_plan (stream_drop_costs).
         d["cost_gross"] = drop_cost(r_, wk, d["keeper_loss"])
+    # Drop candidates are ranked on what a claim's drop costs: the weeks after this one (the claim
+    # can't cover this week), playoff weeks 1.5x, plus keeper value (cost_gross, as the plan uses).
+    # A player on bye this week is no cheaper for it (owner, 4 Dec 2026: Warren, bye in Week 13,
+    # ranked below backs worth less over Weeks 14-17). The page shows the same number a week.
+    out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk)
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market

@@ -278,6 +278,16 @@ async function firstScreen(F) {
       else if (top > h * 0.75) fail.push(`${tag}: #compare starts ${Math.round(top)}px down, below the first screen (${h}px)`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) fail.push(`${tag}: page scrolls sideways by ${overflow}px`);
+      // Lineup rows (owner, 4 Dec 2026): the opponent on the name's line, long names truncated; no chevron.
+      const wrapped = await page.$$eval("#compare details.row > summary .nm", els => els.map(nm => {
+        const n = nm.querySelector(".n"), o = nm.querySelector(".opp");
+        if (!n || !o) return null;
+        const a = n.getBoundingClientRect(), b = o.getBoundingClientRect();
+        return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) > 4 || b.right > nm.getBoundingClientRect().right + 1 ? n.textContent : null;
+      }).filter(Boolean));
+      for (const n of wrapped) fail.push(`${tag}: ${n}'s opponent isn't on his name's line`);
+      const chev = await page.$$eval("#compare details.row .chev", els => els.length);
+      if (chev) fail.push(`${tag}: ${chev} lineup rows still have a chevron`);
       // Suggestions: all of them show, with no "more" control, unless the lineup would then start below
       // the first screen; only then the first shows and "N more" (44px or more) opens the rest.
       // F.folded (true or false): what this board must do.
@@ -372,11 +382,13 @@ try {
     if ((await page.getAttribute("html", "data-theme")) !== "dark") fail.push(`${scheme}: the Dark theme button doesn't switch`);
     await page.click('#sheet [data-theme-pick="auto"]');
     if (await page.getAttribute("html", "data-theme")) fail.push(`${scheme}: Auto doesn't follow the phone`);
+    if (await page.$('#sheet [data-go="about"]')) fail.push(`${scheme}: More still lists How this works (the ⓘ button opens it)`);
     await page.click("#scrim", { position: { x: 20, y: 20 } });
     if (await page.isVisible("#sheet")) fail.push(`${scheme}: tapping outside doesn't close the menu`);
 
     const go = async v => {
       if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);
+      else if (v === "about") await page.click("#infobtn");   // How this works is the ⓘ button only (owner, 4 Dec 2026)
       else { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
       await page.waitForFunction(id => !document.getElementById(id).hidden, v);
     };
@@ -601,7 +613,7 @@ try {
         }
         // Concise rows (owner, 2 Dec 2026: one fact, one place, in the fewest marks). The opponent sits beside the
         // name ("@TEN", "vs TEN", "bye"); no position · matchup · kickoff line and no "Ours" line; the spread and
-        // total show once, in one tile ("▲5.5" over "O/U 47.5"), never again in a chip; a QB's own row doesn't rate
+        // total show once, in one tile ("−5.5" over "O/U 47.5"), never again in a chip; a QB's own row doesn't rate
         // his quarterback; a player in doubt has an asterisk on his number and, opened, one line with his chance.
         const marks = await page.$$eval("#compare details.row", els => els.map(e => {
           const s = e.querySelector(":scope > summary"), b = e.querySelector(":scope > .rowbody"), flat = x => (x ? x.textContent : "").replace(/\s+/g, " ").trim();
@@ -613,6 +625,16 @@ try {
             chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length,
             ww: [...b.querySelectorAll(".ww")].map(flat), wwSum: s.querySelectorAll(".ww").length + (/\bsits \d/.test(flat(s)) ? 1 : 0) };
         }));
+        // An opened lineup row inverts its badge (no chevron): the slot's background turns its text colour.
+        const inv = await page.evaluate(async () => {
+          const d = document.querySelector("#compare details.row:not([open])"), sl = d && d.querySelector(":scope > summary > .slot");
+          if (!sl) return null;
+          const before = getComputedStyle(sl).backgroundColor, ink = getComputedStyle(sl).color;
+          d.open = true; await new Promise(r => requestAnimationFrame(r));
+          const after = getComputedStyle(sl).backgroundColor; d.open = false;
+          return { before, ink, after, name: d.querySelector(".n").textContent };
+        });
+        if (inv && (inv.after === inv.before || inv.after !== inv.ink)) fail.push(`${scheme}/week: ${inv.name}'s badge doesn't invert when his row opens (${inv.before} → ${inv.after}, text ${inv.ink})`);
         for (const r of marks) {
           const p = PL[r.id];
           if (!p) continue;
@@ -628,8 +650,10 @@ try {
           const hasLine = num(p.spread) || num(p.total);
           if (r.lines !== (hasLine ? 1 : 0)) fail.push(`${scheme}/week: ${r.name}'s row shows the game line in ${r.lines} tiles, not ${hasLine ? 1 : 0}`);
           if (r.tiles.some(t => /Spread/i.test(t))) fail.push(`${scheme}/week: ${r.name}'s row still has a "Spread / total" tile`);
-          if (num(p.spread) && p.spread !== 0 && !r.tiles.some(t => t.startsWith((p.spread > 0 ? "▲" : "▼") + Math.abs(p.spread))))
-            fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${p.spread > 0 ? "▲" : "▼"}${Math.abs(p.spread)} (${r.tiles.join(" | ")})`);
+          // The spread as sportsbooks show it (owner, 4 Dec 2026): "−5.5" favoured, "+3" underdog, no arrows.
+          const sp = num(p.spread) && p.spread !== 0 ? (p.spread > 0 ? "−" : "+") + Math.abs(p.spread) : null;
+          if (sp && !r.tiles.some(t => t.startsWith(sp))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks ${sp} (${r.tiles.join(" | ")})`);
+          if (r.tiles.some(t => /[▲▼]/.test(t))) fail.push(`${scheme}/week: ${r.name}'s line tile still has an arrow`);
           if (num(p.total) && !r.tiles.some(t => t.includes(`O/U ${p.total}`))) fail.push(`${scheme}/week: ${r.name}'s line tile lacks O/U ${p.total}`);
           if (p.opp || !played(p)) {
             const want = p.opp ? (p.home ? "vs " : "@") + p.opp : r.sumChips.includes("Bye") ? null : "bye";
