@@ -67,7 +67,11 @@ OUTCOMES = ("sack", "prs", "yds", "td", "int", "scr", "pts")
 # and are left out of the off-report chance's learning. Adopted on the owner's rule (5 Dec 2026:
 # facts are modelled even when the score is level or worse; it was pooled z -1.8 on the DEF
 # component model, reports/research_def_gone.md). Off = the display alone names them as gone.
+# Train / live difference: training rows see gone players from snap counts only (he has played
+# for another team); the live week also reads Sleeper's player file, so a player moved after
+# playing the team's last game counts as gone there (and in the card's "missing" share) only live.
 GONE_IN_MODEL = True
+MAX_GONE_SHOWN = 2            # gone players listed on a card (injured ones come first, in their own list)
 REPORT = ROOT / "reports" / "qb_defense.json"
 
 
@@ -114,6 +118,22 @@ def load_season(f, season: int, current: int) -> dict:
 # ---------------------------------------------------------------------------
 # Who is on the field, who is out
 # ---------------------------------------------------------------------------
+def moved_since(career, team: str, s: int, w: int) -> str | None:
+    """career: sorted [(s, w, team)] games one id (or name) played. The team he has played for
+    since his last game for `team` and before (s, w), else None. A week in which the id played
+    for `team` and another team is two namesakes, not a move: such entries are skipped."""
+    here = {(gs, gw) for gs, gw, t in career if t == team}
+    for gs, gw, t in reversed(career):
+        if (gs, gw) >= (s, w):
+            continue
+        if t == team:
+            return None
+        if (gs, gw) in here:
+            continue
+        return t
+    return None
+
+
 class Absences:
     """data: {season: load_season()}; schedule: nflverse games (any seasons)."""
 
@@ -182,13 +202,7 @@ class Absences:
     def moved_to(self, pid: str, team: str, s: int, w: int) -> str | None:
         """The team he has played for since his last game for `team`, before (s, w)
         (point-in-time: snap counts of games before the week), newest; else None."""
-        for gs, gw, t in reversed(self.career.get(pid, ())):
-            if (gs, gw) >= (s, w):
-                continue
-            if t == team:
-                return None
-            return t
-        return None
+        return moved_since(self.career.get(pid, ()), team, s, w)
 
     def _gone(self, pid: str, nm: str, team: str, s: int, w: int, last: dict, live_roster: dict | None):
         """The team he is gone to ("" = released / free agent), or None while he is on `team`.
@@ -332,13 +346,15 @@ class Absences:
         out_list.sort(key=lambda x: -(x["rush_share"] + x["cov_share"]))
         for x in out_list:
             x["top_rusher"] = x["pid"] == top
+        gone_list = [x for x in out_list if x["gone"]]
+        out_list = [x for x in out_list if not x["gone"]]
         st = {"team": team, "season": s, "week": w, "games": len(win), "report": "nflverse" if have_report else
               ("Sleeper" if use_live else "none"),
               "rush_out": round(rush_out, 4), "rush_back": round(rush_back, 4), "cov_out": round(cov_out, 4),
               "cov_back": round(cov_back, 4), "sack_out": round(sack_out, 4),
               "d_rush": round(rush_out - rush_back, 4), "d_cov": round(cov_out - cov_back, 4),
               "pressures_pg": round(tot_prs / G, 2) if G else 0.0, "sacks_pg": round(tot_sk / G, 2) if G else 0.0,
-              "out": out_list}
+              "out": out_list, "gone": gone_list}
         self._state[key] = st
         return st
 
@@ -723,22 +739,31 @@ def _qb_matchup(U, season, week, gsis, team):
     out = {"opp": opp, "own_pts": round(p["pts"], 1), "sleeper_pts": None, "dropbacks": round(p["dropbacks"], 1),
            "sacks": round(stats.get("pass_sack", 0.0), 1), "rush_yds": round(stats.get("rush_yd", 0.0), 1),
            "opp_factor": {k: round(float(of.get(k, 1.0)), 2) for k in ("yds", "td", "int", "sack")},
-           "def_out": [], "notes": []}
-    for x in (st or {}).get("out", [])[:4]:
+           "def_out": [], "def_gone": [], "notes": []}
+
+    def share_bits(x):
         bits = []
-        if x.get("gone"):   # traded or released: not an injury absence
-            bits.append(f"no longer on {opp} ({x['status']})")
         if x["top_rusher"]:
             bits.append(f"led {opp} in pressures ({x['pressures']:.0f} in {x['games']} of its last {st['games']} games)")
         elif x["rush_share"] >= KEY_RUSH:
             bits.append(f"{x['rush_share']:.0%} of {opp}'s pressures")
+        elif x["sack_share"] >= KEY_RUSH:
+            bits.append(f"{x['sack_share']:.0%} of {opp}'s sacks")
         if x["cov_share"] >= KEY_COV:
             bits.append(f"{x['cov_share']:.0%} of its defensive-back snaps")
-        if x["p_out"] < 1 and not x.get("gone"):
+        return bits
+    # Injured / absent players ("out") and players no longer on the team ("gone": traded or
+    # released) are separate lists: the page's "Defenders out" reads def_out only.
+    for x in (st or {}).get("out", [])[:4]:
+        bits = share_bits(x)
+        if x["p_out"] < 1:
             bits.append(f"missed the last game while off the report ({x['p_out']:.0%} of such players miss the next)")
         if mult.get("sack", 1.0) != 1.0 and x["rush_share"] >= KEY_RUSH:
             bits.append(f"{opp} sack rate with its missing rushers historically {_fmt_x(mult['sack'])}")
         out["def_out"].append({"name": x["name"], "pos": x["pos"], "status": x["status"], "note": "; ".join(bits)})
+    for x in (st or {}).get("gone", [])[:MAX_GONE_SHOWN]:
+        out["def_gone"].append({"name": x["name"], "pos": x["pos"], "status": x["status"],
+                                "note": "; ".join(share_bits(x))})
     notes = out["notes"]
     beta = pj.volume_model(season, week)
     if sp is not None:
@@ -759,10 +784,11 @@ def _qb_matchup(U, season, week, gsis, team):
         notes.append(f"Sacked on {rates['sack']:.1%} of dropbacks (league {rates['lg_sack']:.1%}); {opp} allows "
                      f"x{out['opp_factor']['sack']:.2f}: {out['sacks']:.1f} sacks. Scrambles on {rates['scr']:.1%} "
                      f"(league {rates['lg_scr']:.1%}): {out['rush_yds']:.0f} rushing yards.")
-    if st and st["out"]:
-        inj = [x["name"] for x in st["out"][:3] if not x.get("gone")]
-        left = [f"{x['name']} ({x['status']})" for x in st["out"][:3] if x.get("gone")]
-        gone = (f"{' and '.join(left)} {'is' if len(left) == 1 else 'are'} no longer on {opp}" if left else "")
+    if st and (st["out"] or st["gone"]):
+        inj = [x["name"] for x in st["out"][:3]]
+        left = [x for x in st["gone"][:MAX_GONE_SHOWN]]
+        gone = (f"{' and '.join(x['name'] for x in left)} {'is' if len(left) == 1 else 'are'} no longer on {opp} ("
+                + ", ".join(x["status"] for x in left) + ")" if left else "")
         who = "; ".join(([f"{opp} without {', '.join(inj)}"] if inj else []) + ([gone] if gone else []))
         parts = []
         if st["d_rush"] >= 0.05:

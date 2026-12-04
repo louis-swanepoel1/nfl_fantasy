@@ -20,6 +20,17 @@
   - On the QB card his note reads "no longer on TEN (now with CHI)", and the summary keeps injured players ("TEN without …") apart from gone ones.
   - The DEF card's `key_out` and `opp_line.out` show the same status.
 
+## Data fields (after review, 5 Dec 2026)
+- **Gone players have their own lists.** The page's out lists read only injured or absent players:
+  - QB card: `def_out` holds injured players and `def_gone` holds gone ones, at most 2 (`MAX_GONE_SHOWN`).
+  - DEF card: `defense.key_out` against `defense.def_gone`, and `opp_line.out` against `opp_line.ol_gone`.
+  - The DEF card notes are split into "BBB line starters out: …" and "No longer on BBB's line: X (now with Y)".
+  - The QB note lists injured players first, then gone ones: "TEN without A; Jeffery Simmons is no longer on TEN (now with CHI)". The per-player note no longer repeats the status in brackets.
+- **The "missing" share counts gone players.** With the switch on, the card's share and multipliers count gone players at 1.0.
+  - Training rows find gone players from snap counts only.
+  - In the live week, a player Sleeper has moved after he played the team's last game counts too. Opposing linemen get the same live check, from `def_components.LiveOL.roster`, built from the player file that `live_ol_status` already reads.
+- **Same-name guard** (`def_absences.moved_since`, shared with linemen): a week in which one id or name played for both teams is treated as two namesakes, not a move.
+
 ## Model check (rolling origin 2021–26, `scripts/def_components_eval.py`)
 Both versions were rebuilt from raw data with the eval's own `load(rebuild=True)`, walk-forward and `evaluate`. The comparison is paired on identical rows, with SEs clustered by game. Targeted rows are those whose `d_rush` moved by 0.01 or more, or whose `ol_out` moved by 0.1 or more. The no-change control (HEAD with `GONE_IN_MODEL` off against the code before the change) scores exactly 0 on every variant.
 

@@ -203,28 +203,46 @@ class OffensiveLine(unittest.TestCase):
 
     def test_lineman_now_with_another_team_is_gone(self):
         # Played week 5 for BBB after starting for AAA (traded): certainly not on AAA's line for week 6,
-        # and not part of the missed-last-game rate (owner, 5 Dec 2026: traded players read as out).
+        # listed as gone (not among the starters out), and not part of the missed-last-game rate
+        # (owner, 5 Dec 2026: traded players read as out).
         L = league()
         L["extra"][2025]["ol_inj"] = [{"week": "6", "team": "BBB", "full_name": "x", "position": "T",
                                        "report_status": "Out"}]
-        base = history(L).off_report_rate(2026)
+        base = history(L)
         for r in L["extra"][2025]["ol_snaps"]:
             if int(r["week"]) == 5 and r["team"] == "AAA" and r["player"] == "AAA Lineman Four":
                 r["team"] = "BBB"
         h = history(L)
         ol = h.ol_out("AAA", 2025, 6)
-        x = next(x for x in ol["players"] if x["name"] == "AAA Lineman Four")
-        self.assertEqual((x["p_out"], x["status"]), (1.0, "now with BBB"))
+        self.assertEqual([(x["name"], x["status"], x["p_out"]) for x in ol["gone"]],
+                         [("AAA Lineman Four", "now with BBB", 1.0)])
+        self.assertFalse(any(x["name"] == "AAA Lineman Four" for x in ol["players"]))
         self.assertIsNone(h.ol_moved_to(DC.norm_name("AAA Lineman Four"), "AAA", 2025, 5))
-        # In the model input too (DA.GONE_IN_MODEL on, owner 5 Dec 2026), and not in the off-report rate.
+        # In the model input too (DA.GONE_IN_MODEL on, owner 5 Dec 2026), and not in the off-report rate:
+        # the season with the move learns the same rate as the season without it.
         self.assertTrue(DA.GONE_IN_MODEL)
         self.assertEqual(ol["out"], 1.0)
-        self.assertEqual(h.off_report_rate(2026), base)
+        self.assertEqual(h.off_report_rate(2026), base.off_report_rate(2026))
         DA.GONE_IN_MODEL = False
         try:
-            self.assertAlmostEqual(history(L).ol_out("AAA", 2025, 6)["out"], history(L).off_report_rate(2025), places=2)
+            off = history(L)
+            self.assertAlmostEqual(off.ol_out("AAA", 2025, 6)["out"], off.off_report_rate(2025), places=2)
+            self.assertNotEqual(off.off_report_rate(2026), base.off_report_rate(2026))   # it would leak
         finally:
             DA.GONE_IN_MODEL = True
+
+    def test_live_sleeper_roster_marks_a_lineman_gone(self):
+        # Live week only (board_cards passes live_ol only then): Sleeper has him on BBB or as a free agent.
+        h = history(league())
+        sp = lambda team, active=True: {"1": {"full_name": "AAA Lineman One", "team": team, "position": "OT",  # noqa: E731
+                                              "fantasy_positions": ["OL"], "active": active}}
+        ol = h.ol_out("AAA", 2025, 6, DC.live_ol_status(sp("BBB"), "AAA"))
+        self.assertEqual([(x["name"], x["status"]) for x in ol["gone"]], [("AAA Lineman One", "now with BBB")])
+        self.assertEqual(ol["out"], 1.0)
+        self.assertEqual(h.ol_out("AAA", 2025, 6, DC.live_ol_status(sp(None), "AAA"))["gone"][0]["status"], "released")
+        self.assertEqual(h.ol_out("AAA", 2025, 6, DC.live_ol_status(sp(None, False), "AAA"))["gone"], [])
+        self.assertEqual(h.ol_out("AAA", 2025, 6, DC.live_ol_status(sp("AAA"), "AAA"))["gone"], [])
+        self.assertEqual(h.ol_out("AAA", 2025, 6)["gone"], [])   # no live file: snap counts alone
 
     def test_live_status_only_without_a_report(self):
         L = league()
@@ -315,6 +333,25 @@ class Card(unittest.TestCase):
         self.assertIsNotNone(c["opp_qb"]["sack_pct"])
         self.assertTrue(any("B Quarterback" in n for n in c["notes"]))
         self.assertTrue(any("BBB line starters out" in n for n in c["notes"]))
+
+    def test_card_keeps_gone_players_out_of_the_out_lists(self):
+        # Gone linemen and defenders have their own fields (ol_gone, def_gone) and note, so the page's
+        # "Line starters out" / key_out lists show injured players only.
+        L = league()
+        for r in L["extra"][2025]["ol_snaps"]:
+            if int(r["week"]) == 7 and r["team"] == "BBB" and r["player"] == "BBB Lineman Two":
+                r["team"] = "CCC"
+        h = history(L)
+        m = DC.DefComponents(DC.training_rows(h, {2024, 2025}), SCORING, 2025, 8)
+        team = h.games[(2025, 8, "BBB")]["opp"]
+        c = DC.card(m, h, team, 2025, 8, def_state={"d_rush": 0.2, "out": [], "gone": [
+            {"name": "Edge Guy", "pos": "DE", "status": "now with CCC"}]})
+        self.assertEqual([x["name"] for x in c["opp_line"]["ol_gone"]], ["BBB Lineman Two"])
+        self.assertFalse(any(x["name"] == "BBB Lineman Two" for x in c["opp_line"]["out"]))
+        self.assertEqual(c["defense"]["key_out"], [])
+        self.assertEqual(c["defense"]["def_gone"][0]["status"], "now with CCC")
+        self.assertFalse(any("line starters out" in n and "Lineman Two" in n for n in c["notes"]))
+        self.assertTrue(any(n == "No longer on BBB's line: BBB Lineman Two (now with CCC)." for n in c["notes"]))
 
     def test_card_never_raises(self):
         h = history(league())

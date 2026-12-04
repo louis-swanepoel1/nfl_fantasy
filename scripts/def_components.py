@@ -421,11 +421,7 @@ class History:
     def ol_moved_to(self, nm: str, team: str, s: int, w: int) -> str | None:
         """The team a lineman has played for since his last game for `team`, before (s, w)
         (traded or released and signed: snap counts, point-in-time); else None."""
-        for gs, gw, t in reversed(self.ol_career.get(nm, ())):
-            if (gs, gw) >= (s, w):
-                continue
-            return None if t == team else t
-        return None
+        return DA.moved_since(self.ol_career.get(nm, ()), team, s, w)
 
     def off_report_rate(self, s: int) -> float:
         """P(an OL starter misses the game | he missed the team's last game and is not on
@@ -455,14 +451,18 @@ class History:
         """Starters out for (s, w): expected out (status.py: ruled out or Doubtful) on that week's
         report (or, for the live week before the report is out, on Sleeper), or missed the
         team's last game while off the report (with the learned chance he misses again).
-        Point-in-time: only that week's pre-game report and earlier games."""
+        Point-in-time: only that week's pre-game report and earlier games.
+        A starter who has since played for another team (snap counts) or, in the live week, whom
+        Sleeper lists elsewhere or as a free agent (live_status.roster, LiveOL) is gone: listed in
+        "gone", not "players", and counted in "out" per DA.GONE_IN_MODEL."""
         st = self.ol_starters(team, s, w)
+        roster = getattr(live_status, "roster", None)
         rep = self.report.get((s, w, team), {})
         have_report = (s, w) in self.reported and bool(rep or live_status is None)
         win = self.team_window(team, s, w, 1)
         last = self.ol_snaps.get((win[0][0], win[0][1], team), {}) if win and win[0][0] == s else None
         p_off = None
-        out, n = [], 0.0
+        out, gone_list, n = [], [], 0.0
         for nm, share in st:
             status, p = None, 0.0
             if live_status is not None and not have_report:
@@ -476,16 +476,21 @@ class History:
                     p_off = self.off_report_rate(s)
                 p, status = p_off, "missed last game"
             p_model = p   # what the starters-out count (a model input) uses
-            gone = self.ol_moved_to(nm, team, s, w) if last and nm not in last else None
-            if gone:   # traded or released: certainly not on this line (display; model per DA.GONE_IN_MODEL)
-                p, status = 1.0, f"now with {gone}"
+            teams = (roster or {}).get(nm)
+            if teams:   # live week: Sleeper's player file decides for a name it knows
+                gone = None if team in teams else next((t for t in teams if t), "")
+            else:
+                gone = self.ol_moved_to(nm, team, s, w) if last and nm not in last else None
+            if gone is not None:   # traded or released: certainly not on this line
+                gone_list.append({"name": self.ol_names.get(nm, nm), "status": f"now with {gone}" if gone else "released",
+                                  "p_out": 1.0, "snap_share": round(share, 2)})
                 if DA.GONE_IN_MODEL:
                     p_model = 1.0
-            if p > 0 or status:
+            elif p > 0 or status:
                 out.append({"name": self.ol_names.get(nm, nm), "status": status, "p_out": round(p, 2),
                             "snap_share": round(share, 2)})
             n += p_model
-        return {"starters": len(st), "out": round(n, 3), "players": out}
+        return {"starters": len(st), "out": round(n, 3), "players": out, "gone": gone_list}
 
 
 # ---------------------------------------------------------------------------
@@ -810,11 +815,13 @@ def _card(dc, hist, team, s, w, starter, starter_name, def_state, live_ol, pool)
                    "p2s": round(qr["p2s"], 3), "p2s_pct": _pct_rank(qr["p2s"], pool.get("p2s")),
                    "pressure_rate": round(qr["prs"], 3), "lg_sack": round(lg["sack"], 4), "lg_int": round(lg["int"], 4)},
         "opp_line": {"pressure_rate_allowed": round(off["prs"], 3), "lg_pressure": round(lg["prs"], 3),
-                     "starters_out": f["ol"]["out"], "out": f["ol"]["players"]},
+                     "starters_out": f["ol"]["out"], "out": f["ol"]["players"], "ol_gone": f["ol"].get("gone", [])},
         "defense": {"pressure_rate": round(de["prs"], 3), "sack_rate": round(de["sack"], 4),
                     "int_rate": round(de["int"], 4), "key_out": [
                         {"name": x["name"], "pos": x["pos"], "status": x["status"]}
                         for x in (def_state or {}).get("out", [])[:4]],
+                    "def_gone": [{"name": x["name"], "pos": x["pos"], "status": x["status"]}
+                                 for x in (def_state or {}).get("gone", [])[:DA.MAX_GONE_SHOWN]],
                     "rush_out": round(f["d_rush"], 3)},
         "notes": [],
     }
@@ -832,6 +839,9 @@ def _card(dc, hist, team, s, w, starter, starter_name, def_state, live_ol, pool)
         names = ", ".join(f"{x['name']} ({x['status']})" for x in f["ol"]["players"] if x["p_out"] > 0)
         if names:
             n.append(f"{f['opp']} line starters out: {names}.")
+    if f["ol"].get("gone"):
+        left = ", ".join(f"{x['name']} ({x['status']})" for x in f["ol"]["gone"][:DA.MAX_GONE_SHOWN])
+        n.append(f"No longer on {f['opp']}'s line: {left}.")
     n.append(f"Expected: {c['sack']:.1f} sacks, {c['int']:.2f} INTs, {c['fum_rec']:.2f} fumble recoveries; "
              f"points-allowed tier {pts['pa']:+.1f} (opponent implied {f['opp_implied']:.1f}).")
     return out
@@ -866,14 +876,30 @@ def history_for(U) -> History | None:
     return h
 
 
+class LiveOL(dict):
+    """{norm name: Sleeper injury status} for a team's linemen, with .roster: {norm name:
+    [nflverse team, or None for a free agent]} for every lineman in Sleeper's player file
+    (live week only: ol_out reads it to find starters who are gone)."""
+    roster: dict | None = None
+
+
 def live_ol_status(sleeper_players: dict, team: str) -> dict:
-    """{norm name: Sleeper injury status} for a team's offensive linemen (live week only)."""
+    """{norm name: Sleeper injury status} for a team's offensive linemen (live week only), as a
+    LiveOL carrying the league's lineman roster. Inactive entries without a team are skipped, so
+    an old namesake can't make a starter look released."""
     from sources import nflverse_team
-    out = {}
+    out = LiveOL()
+    roster = defaultdict(list)
     for v in (sleeper_players or {}).values():
-        if nflverse_team(v.get("team")) == team and v.get("injury_status") and \
-                (v.get("position") in OL_POS or set(v.get("fantasy_positions") or []) & OL_POS):
-            out[norm_name(v.get("full_name") or f"{v.get('first_name', '')} {v.get('last_name', '')}")] = v["injury_status"]
+        if not (v.get("position") in OL_POS or set(v.get("fantasy_positions") or []) & OL_POS):
+            continue
+        nm = norm_name(v.get("full_name") or f"{v.get('first_name', '')} {v.get('last_name', '')}")
+        t = nflverse_team(v.get("team")) if v.get("team") else None
+        if t is not None or v.get("active"):
+            roster[nm].append(t)
+        if t == team and v.get("injury_status"):
+            out[nm] = v["injury_status"]
+    out.roster = dict(roster)
     return out
 
 
