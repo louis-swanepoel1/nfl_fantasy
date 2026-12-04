@@ -437,7 +437,8 @@ def week_late_swap(b: dict) -> list[dict]:
         st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
         odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
         # So does a player hurt in the game just played (hurt_pending): listed Out, in doubt.
-        vague = odd or hurt_pending(P.get(s.get("player_id")) or {})
+        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under 95%).
+        vague = odd or hurt_pending(P.get(s.get("player_id")) or {}) or not AV.is_questionable(st)
         who = f"{nm(s.get('name'))} in doubt" if vague else f"Questionable {nm(s.get('name'))}"
         if bk.get("name") and s.get("apply", True):   # named only when the swap is adopted (model._swap_plan)
             text = f"{who}: {nm(bk['name'])} is your late swap"

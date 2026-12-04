@@ -776,8 +776,13 @@ class Words(unittest.TestCase):
         import suggestions as SG
         e = next(x for x in entries if x["name"].split()[-1] == "Smith" and x.get("in_suggested_lineup"))
         self.assertEqual(e["no_cover"], "no bench player can cover him")
-        said = SG.week_late_swap({"players": [], "late_swap": [{**e, "kickoff_utc": None}]})[0]
+        listed = {"id": e["player_id"], "name": e["name"], "injury": {"status": "Questionable"}}
+        said = SG.week_late_swap({"players": [listed], "late_swap": [{**e, "kickoff_utc": None}]})[0]
         self.assertEqual(said["text"], "Questionable Smith: no bench player can cover him")
+        # In doubt on his chance alone (status.in_doubt, no listing): never called Questionable.
+        unlisted = {**listed, "injury": {"status": None}, "p_play": 0.92}
+        said = SG.week_late_swap({"players": [unlisted], "late_swap": [{**e, "kickoff_utc": None}]})[0]
+        self.assertEqual(said["text"], "Smith in doubt: no bench player can cover him")
         self.assertIn(e["no_cover"], said["why"])
         self.assertEqual(SG.week_late_swap({"players": [{"id": e["player_id"], "name": e["name"], "p_basis": "hurt", "p_play": 0.46,
                                                          "injury": {"status": "Out"}}],
