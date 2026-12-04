@@ -360,7 +360,14 @@ Owner: "We have many rules in the ui and model and in the past we saw we missed 
 Evidence is in `reports/audit_coverage_model_2026_12_04.md` (M) and `reports/audit_coverage_page_2026_12_04.md` (P), with a "justified" table for restrictions backed by a test. "Bug fix" means a plain fix plus an offline test that fails if the rule is broken again. "Model test" means it goes through the adoption rules (rolling origin, 2021–26).
 
 Opus, plain fixes, in order:
-- [ ] **P1 Waivers after kickoff:** a free agent or K/DEF stream still shows "free now / Add now" after his game starts. Waiver suggestions carry no player ids, so the page filter can't drop them. Apply `suggestions.played` to the Waivers view and give its suggestions ids.
+- **P1 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review, to do after the page job:
+  - [ ] The stale stream can survive inside Your moves: "What you end up with", later-run retries and alternatives, and the spend tiles. Filter them when a step is stale, and give the smoke fixture a DEF outcome.
+  - [ ] The page's check of my K/DEF slot lock (`koGone(SLOT_KO[pos])`) has no smoke case.
+  - [ ] One `week_only` helper: suggestions.py, the page's `weekOnly` and waivers.py:1786 each define it. Honour an explicit `this_week_only: False`.
+  - [ ] A kicked-off Best adds row replaces the why even when the decision is Skip or Wait. Swap it only for claim/add.
+  - [ ] The after-kickoff why's "+X a week" may still include this week's share.
+  - [ ] Spikes' This week tile still shows this week's number after kickoff.
+  - [ ] A waiver item never goes stale on its drop's kickoff, e.g. "Add X now, drop my DEF" when my DEF plays first. First confirm whether Sleeper lets a player be dropped after his game starts.
 - [ ] **P2 One "in doubt" definition:** today there are three. The page uses under 95% or listed, the auto-sub planner uses listed only, and the risk suggestion uses under 85%. Okonkwo (92%, unlisted) is starred but never offered an auto-sub. Put one rule in `status.py` and make all three read it.
 - **P3 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review:
     - [ ] A later bench player projected None or ≤0 isn't a backup, yet the card says "no later bench cover". Reword it as "only X (no projection)".
