@@ -324,6 +324,39 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Found:** the flag ("Week 4 left out of averages: team threw 45 passes", `model.py` `noise`) is wrong. Since the 28 Nov protocol run, a 45+ pass game, or one where a teammate's absence inflated his role, stays in the window at half weight (`NOISE_WEIGHT` 0.5). Counting it fully (weight 1) and leaving it out (0) were both tested in `reports/protocol.md`: weight 1 −0.00% (level), 0 −0.01%, with RB at 0 +0.55% (z 2.5) and WR at 0 −0.47%. So "include everything" has been tested and is level. The open question is the reason, not the weight: why the team threw 45 times (trailing script, a pass-heavy game plan, an injury).
 - **Tested 4 Dec (Opus, `reports/research_noise_reason.md`), level, not adopted:** a 45+ game weighted by how much of it was thrown trailing by 9+ (w = 1 − share): RB +0.00% (z 0.2), WR −0.00% (z −0.3), TE −0.01% (z −1.1). 37% of these games are game plans (share under 0.2) and 40–48% chasing (over 0.5), but the reason moves the volume input only about ±0.1 points. Half weight stays; switch `NOISE_BY_REASON` off.
 
+## 6. Coverage audit: rules that skip positions, statuses or data (owner, 4 Dec 2026)
+Owner: "We have many rules in the ui and model and in the past we saw we missed some positions or data points for certain things or not taking it into account mistakenly. Check if we did that anywhere else and add to backlog is fixes are required".
+
+Evidence is in `reports/audit_coverage_model_2026_12_04.md` (M) and `reports/audit_coverage_page_2026_12_04.md` (P), with a "justified" table for restrictions backed by a test. "Bug fix" means a plain fix plus an offline test that fails if the rule is broken again. "Model test" means it goes through the adoption rules (rolling origin, 2021–26).
+
+Opus, plain fixes, in order:
+- [ ] **P1 Waivers after kickoff:** a free agent or K/DEF stream still shows "free now / Add now" after his game starts. Waiver suggestions carry no player ids, so the page filter can't drop them. Apply `suggestions.played` to the Waivers view and give its suggestions ids.
+- [ ] **P2 One "in doubt" definition:** today there are three. The page uses under 95% or listed, the auto-sub planner uses listed only, and the risk suggestion uses under 85%. Okonkwo (92%, unlisted) is starred but never offered an auto-sub. Put one rule in `status.py` and make all three read it.
+- [ ] **P3 Manual late swap at every position:** `model._swap_plan` only names and costs RB/WR/TE backups. A QB, K or DEF starter in doubt gets "no later bench cover" when a bench QB or K fits. Use `lineup.py` slot rules, as the auto-sub path does.
+- [ ] **M4 Free-agent QBs on Waivers:** `waivers.build` ranks only RB/WR/TE (K and DEF have their own section). QB bye cover and new-starter adds are never ranked or bid on. Rule 8 has no position limit.
+- [ ] **M5 and P8 IR slot in later weeks:** league odds (`league_sim.league_block`), Future lineups and Coming weeks count a player in the IR slot as 0 for every week, even one listed Out with a return curve due back for the playoffs. Use the absence rule (`waivers.priced_ros`).
+- [ ] **P4 Claim / wait / skip counts the median game:** `stakes.week_values` ignores the league-median game, while `week_help` in the same module counts it. Extra points are undervalued, so "wait" can wrongly beat "claim now".
+- [ ] **M9 Status merge everywhere:** the board's "out this week" set for rule 3 and the trade replacement pool read Sleeper only. Use the more serious of the nflverse report and Sleeper (`matrix.merge_live_report`).
+- [ ] **P5 Traded teammates trigger "key teammate out"** in Players to gamble on, as rule 3 says (`model.out_now_from_statuses`).
+- [ ] **M1 (live part) Weather stadium ids:** New England (BOS00) and Tennessee (NAS00) home games, and international games, get no forecast. Unplayed games at ATL, DAL, HOU, IND and ARI have no roof yet, so they are read as outdoors with an 8 mph default wind (Bates at ATL shows dome 0). Read the roof from the stadium table when the schedule is blank, and fix the stadium ids.
+- [ ] **M11 and P16 Playoff weeks from the league:** weeks 15–17 and the last week are hard-coded in `model`, `trades`, `bid_value`, `returns`, `future` and `coming`. Only `league_sim` reads them from the league settings.
+- [ ] **M10 Ledger for every board:** it freezes only the owner's 14 players. Add the other 11 boards' and the opponents' players so the grader covers them.
+- [ ] **P6 Page status chips:** NFI, COV, NA, DNR and Inactive show amber (in doubt); they are ruled out. Read the board's status class instead (part of the second wave, L19/S34).
+- [ ] **P9–P11 K/DEF rows:** no bye suggestion for a K or DEF starter (P9). QB changes ignore a kicker on the changed team (P10). The Wrap player review is empty for K and DEF (P11).
+- [ ] **P7 Other teams' goals:** every team's board reads the owner's `goals` and `trade_targets`. Latent: goals are the defaults today and no targets are set. Use the defaults for other teams.
+- [ ] **P17 Old defence names:** names saved before 4 Dec still read "Tampa Bay Buccaneers". Apply `display.def_name` when reading cached or ledger names.
+- [ ] **Docs (P12–P15):** "must-win" is in a fallback suggestion and in CLAUDE.md's Future lineups line, against the owner's 30 Nov "path, not must-wins". Two page notes say "decision matrix" and describe K/DEF wrongly. The League note always says median games are included. CLAUDE.md's QB-change rule predates the 3 Dec rule. M14 (re-aggravation note in rule 4) was already fixed on 4 Dec.
+
+Model tests (Fable where a subtle statistical mistake could be adopted, else Opus at high effort):
+- [ ] **M2 Points history on league scoring:** `own_model._game` uses nflverse's standard PPR, so return yards and the 40+/200-yard bonuses are missing from every points-history input. Returns were 11% of RB/WR/TE points in 2025 (Turpin 8.3 a game). This breaks "never hard-code scoring". Rebuild the points history on the league's `scoring_settings`, then test it. Points must still be graded on the league's own scoring.
+- [ ] **M3 Traded or released teammates in our number:** they count as out on the card (`model.out_now_from_statuses`) but not in the rows behind the published projection (`matrix.rows_out_now`) or the vacated-targets input, so rule 3 never reaches our number.
+- [ ] **M1 (training part) Weather fill:** many training rows carry the 8 mph and 55°F default with no missing flag (79 of 123 played outdoor games in 2026). Add a "missing" flag or the real values, then test K, DEF and QB.
+- [ ] **M6 RB carry share blend:** the 75% season / 25% last-4 blend is used for WR and TE target share only. RB carries were never tested (`reports/qb_change.md`).
+- [ ] **M7 Injury-returner inputs at QB:** tested at RB, WR and TE only.
+- [ ] **M8 Hurt-this-week family for kickers:** not fitted or served. Joins F2's per-injury-type work.
+- [ ] **M12 Return re-pricing:** reads same-position teammates only, while rule 3 counts a core receiver at any position.
+- [ ] **M13 Long-TD bonuses and the −4 pick-six:** left out as "small", never measured. Measure them; adopt them if they aren't small.
+
 ## 4. Future
 - [ ] Multi-user: moved to §0 as the first item (owner, 30 Nov).
 
