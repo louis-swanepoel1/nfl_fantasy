@@ -549,19 +549,20 @@ class LineupLine(unittest.TestCase):
         self.assertIn("Williams over Robinson is close", make("SUPER_FLEX"))
 
     def test_close_call_only_at_a_slot_he_can_start_in(self):                   # L16, week_close_calls
+        # One bench player each time: the line never adds "<him> is next" (owner, 4 Dec 2026).
         def calls(*bench):
             b = sg_board()
             b["players"] = [p for p in b["players"] if p["slot"] != "BN"] + list(bench)
             return [c["text"] for c in SG.week_close_calls(b)]
         # A QB within 10% of the starting QB; he is above every flex starter too, and can't start there.
         self.assertEqual(calls(pl("qb2", "Jayden Daniels", "QB", "BN", 22.0)),
-                         ["Close call at QB: start Williams, Daniels is next"])
-        self.assertEqual(calls(pl("k2", "Chris Boswell", "K", "BN", 8.5)), ["Close call at K: start Bates, Boswell is next"])
+                         ["Close call at QB: start Williams"])
+        self.assertEqual(calls(pl("k2", "Chris Boswell", "K", "BN", 8.5)), ["Close call at K: start Bates"])
         # A TE is measured against the weakest starter he could replace: the TE (8.8), then the flexes.
         self.assertEqual(calls(pl("te2", "Brenton Strange", "TE", "BN", 8.0)),
-                         ["Close call at TE: start Okonkwo, Strange is next"])
+                         ["Close call at TE: start Okonkwo"])
         self.assertEqual(calls(pl("rb2", "Travis Etienne Jr.", "RB", "BN", 9.0)),
-                         ["Close call at FLEX: start McConkey, Etienne is next"])
+                         ["Close call at FLEX: start McConkey"])
         self.assertEqual(calls(pl("rb2", "Travis Etienne Jr.", "RB", "BN", 8.0)), [])   # the TE slot isn't his
 
 
