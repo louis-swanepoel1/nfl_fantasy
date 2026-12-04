@@ -1671,9 +1671,9 @@ def plan_target(r: dict) -> bool:
     imp = r.get("importance")
     if imp is None:
         return r["gain"] >= 1.0
-    # the bid rule decides: a rounded $1 (0.95-0.99) that suggest_bid skips is no claim
-    return (imp["class"] != "bench" and imp["value_dollars"] >= 1 and imp.get("verdict") != "skip"
-            and imp["pts_over_lineup"] >= MIN_GAIN)
+    # the bid rule decides a claim: a rounded $1 (0.95-0.99) that suggest_bid skips is no claim.
+    # A free add (game day, after the run) costs no FAAB, so only the points count (owner, 4 Dec).
+    return imp["class"] != "bench" and worth_adding(r, imp)
 
 
 def depth_target(r: dict) -> bool:
@@ -1681,8 +1681,19 @@ def depth_target(r: dict) -> bool:
     imp = r.get("importance")
     if r.get("stash") or r["gain"] < MIN_GAIN or imp is None:
         return False
-    return (imp["class"] == "bench" and imp["value_dollars"] >= 1 and imp.get("verdict") != "skip"
-            and imp["pts_over_lineup"] >= MIN_GAIN)
+    return imp["class"] == "bench" and worth_adding(r, imp)
+
+
+def is_free_add(r: dict) -> bool:
+    """He can be added now for no FAAB (game day, after that day's run, before his kickoff)."""
+    return ((r.get("availability") or {}).get("status")) == "free_agent"
+
+
+def worth_adding(r: dict, imp: dict) -> bool:
+    """Points over my lineup at MIN_GAIN or more; a claim also needs the bid rule's $1+ and no skip."""
+    if imp["pts_over_lineup"] < MIN_GAIN:
+        return False
+    return is_free_add(r) or (imp["value_dollars"] >= 1 and imp.get("verdict") != "skip")
 
 
 def plan_top(rows: list[dict], imp_of=None) -> dict | None:
