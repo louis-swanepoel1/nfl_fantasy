@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-04T11:04:09Z",
+ "last_build": "2026-12-04T14:14:15Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -106,14 +106,14 @@
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": 4.66,
-      "value": 30.0
+      "points": 4.36,
+      "value": 29.5
      },
      {
       "factor": "om_k_imp2",
       "label": "Team implied points, squared",
-      "points": -4.24,
-      "value": 900.0
+      "points": -3.91,
+      "value": 870.25
      },
      {
       "factor": "om_k_ppa",
@@ -125,7 +125,7 @@
       "factor": "model",
       "label": "Our K/DEF model",
       "points": 0.09,
-      "value": 9.1
+      "value": 9.03
      },
      {
       "factor": "dome",
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -168,14 +168,14 @@
    "slot": "K",
    "suggested": "start",
    "team": "DET",
-   "vol_pts": 9.1
+   "vol_pts": 9.0
   },
   "11560": {
    "adjustments": [
     {
      "detail": "total 44.5, favoured by 3",
      "label": "Game script",
-     "pct": 3.1,
+     "pct": 3.0,
      "points": 0.5
     },
     {
@@ -187,20 +187,20 @@
     {
      "detail": "-0.1 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -0.4,
+     "pct": -0.3,
      "points": -0.1
     },
     {
-     "detail": "wind 13 mph",
+     "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": -3.1,
-     "points": -0.6,
-     "wind_dir_deg": 40
+     "pct": -0.9,
+     "points": -0.1,
+     "wind_dir_deg": 339
     }
    ],
-   "exp_pts": 16.5,
+   "exp_pts": 17.0,
    "frozen": false,
-   "healthy_pts": 17.0,
+   "healthy_pts": 17.5,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -217,12 +217,6 @@
       "value": 1.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.55,
-      "value": 13.2
-     },
-     {
       "factor": "li",
       "label": "Team implied vs week average (log)",
       "points": 0.47,
@@ -231,14 +225,20 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.46,
-      "value": -0.46
+      "points": -0.44,
+      "value": -0.44
      },
      {
       "factor": "implied",
       "label": "Team implied points",
       "points": 0.15,
       "value": 23.75
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.15,
+      "value": 7.6
      },
      {
       "factor": "recent",
@@ -291,21 +291,21 @@
     ],
     "intercept": 15.64
    },
-   "mean_pts": 17.5,
+   "mean_pts": 17.9,
    "name": "Caleb Williams",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 17.0,
+   "own_pts": 17.5,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 3.4,
-    "p25": 9.5,
-    "p50": 16.5,
-    "p75": 24.1,
-    "p90": 31.6
+    "p10": 3.8,
+    "p25": 9.9,
+    "p50": 17.0,
+    "p75": 24.8,
+    "p90": 32.1
    },
    "sleeper_pts": 16.9,
    "slot": "BN",
@@ -441,7 +441,7 @@
    "own_pts": 18.4,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 4.6,
     "p25": 10.8,
@@ -466,34 +466,34 @@
     {
      "detail": "+0.6 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 6.2,
+     "pct": 5.7,
      "points": 0.6
     },
     {
-     "detail": "wind 13 mph",
+     "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": -2.5,
-     "points": -0.3,
-     "wind_dir_deg": 40
+     "pct": -0.6,
+     "points": -0.1,
+     "wind_dir_deg": 339
     }
    ],
-   "exp_pts": 10.1,
+   "exp_pts": 10.9,
    "frozen": false,
-   "healthy_pts": 10.1,
+   "healthy_pts": 10.9,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 3.33,
-      "value": 11.34
+      "points": 4.25,
+      "value": 9.83
      },
      {
       "factor": "ecr_ros_l2",
       "label": "Expert rest-of-season rank (log, squared)",
-      "points": 2.32,
-      "value": 11.57
+      "points": 2.49,
+      "value": 11.1
      },
      {
       "factor": "recent",
@@ -520,6 +520,12 @@
       "value": 21.67
      },
      {
+      "factor": "ecr_wk_l",
+      "label": "Expert rank this week (log)",
+      "points": -1.48,
+      "value": 3.14
+     },
+     {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
       "points": -1.45,
@@ -528,20 +534,14 @@
      {
       "factor": "ecr_ros_l",
       "label": "Expert rest-of-season rank (log)",
-      "points": -1.28,
-      "value": 3.4
+      "points": -1.4,
+      "value": 3.33
      },
      {
       "factor": "snap4",
       "label": "Snap share (last 4 healthy games)",
       "points": -1.1,
       "value": 0.91
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -1.08,
-      "value": 3.37
      },
      {
       "factor": "om_b_kalo_ad",
@@ -614,12 +614,6 @@
       "label": "om_xpts_cq",
       "points": 0.29,
       "value": 11.13
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.26,
-      "value": 13.2
      },
      {
       "factor": "om_g",
@@ -700,6 +694,12 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.07,
+      "value": 7.6
+     },
+     {
       "factor": "spread",
       "label": "Spread (+ = favoured)",
       "points": -0.07,
@@ -758,12 +758,6 @@
       "label": "om_b_new_ramp",
       "points": 0.03,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.03,
-      "value": 0.03
      },
      {
       "factor": "ecr_pre_na",
@@ -864,33 +858,39 @@
      {
       "factor": "ecr_wk_inv",
       "label": "Expert rank this week (1/rank)",
-      "points": 0.0,
-      "value": 0.03
+      "points": -0.0,
+      "value": 0.04
      },
      {
       "factor": "ecr_wk_na",
       "label": "Not in this week's expert ranks",
       "points": -0.0,
       "value": 0.0
+     },
+     {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": -0.0,
+      "value": 0.04
      }
     ],
     "intercept": 6.45
    },
-   "mean_pts": 11.1,
+   "mean_pts": 12.0,
    "name": "Rome Odunze",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.1,
+   "own_pts": 10.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 2.7,
-    "p25": 5.5,
-    "p50": 10.1,
-    "p75": 15.2,
-    "p90": 20.8
+    "p10": 3.1,
+    "p25": 6.1,
+    "p50": 10.9,
+    "p75": 16.3,
+    "p90": 22.0
    },
    "sleeper_pts": 12.7,
    "slot": "WR",
@@ -915,28 +915,28 @@
     {
      "detail": "wind 10 mph",
      "label": "Weather",
-     "pct": -1.2,
+     "pct": -1.3,
      "points": -0.1,
-     "wind_dir_deg": 161
+     "wind_dir_deg": 162
     }
    ],
-   "exp_pts": 10.8,
+   "exp_pts": 11.0,
    "frozen": false,
-   "healthy_pts": 10.8,
+   "healthy_pts": 11.0,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 3.05,
-      "value": 11.79
+      "points": 3.47,
+      "value": 11.1
      },
      {
       "factor": "ecr_ros_l2",
       "label": "Expert rest-of-season rank (log, squared)",
-      "points": 2.15,
-      "value": 12.01
+      "points": 2.07,
+      "value": 12.23
      },
      {
       "factor": "recent",
@@ -945,22 +945,22 @@
       "value": 12.7
      },
      {
+      "factor": "ecr_wk_l",
+      "label": "Expert rank this week (log)",
+      "points": -1.14,
+      "value": 3.33
+     },
+     {
       "factor": "ecr_ros_l",
       "label": "Expert rest-of-season rank (log)",
-      "points": -1.16,
-      "value": 3.47
+      "points": -1.1,
+      "value": 3.5
      },
      {
       "factor": "ecr_pre_l",
       "label": "Preseason expert rank (log)",
       "points": 1.01,
       "value": 2.83
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -0.96,
-      "value": 3.43
      },
      {
       "factor": "snap4",
@@ -1073,8 +1073,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": -0.13,
-      "value": 9.5
+      "points": -0.14,
+      "value": 9.6
      },
      {
       "factor": "om_tsh_c",
@@ -1149,6 +1149,12 @@
       "value": -2.5
      },
      {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": -0.06,
+      "value": 0.03
+     },
+     {
       "factor": "om_yrs",
       "label": "Years in the league",
       "points": 0.05,
@@ -1159,12 +1165,6 @@
       "label": "om_b_rook_ramp",
       "points": 0.05,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.05,
-      "value": 0.03
      },
      {
       "factor": "rz",
@@ -1308,7 +1308,7 @@
       "factor": "ecr_wk_inv",
       "label": "Expert rank this week (1/rank)",
       "points": 0.0,
-      "value": 0.03
+      "value": 0.04
      },
      {
       "factor": "ecr_wk_na",
@@ -1319,21 +1319,21 @@
     ],
     "intercept": 6.45
    },
-   "mean_pts": 12.0,
+   "mean_pts": 12.2,
    "name": "Ladd McConkey",
    "opp": "TB",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.8,
+   "own_pts": 11.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 3.1,
-    "p25": 6.1,
-    "p50": 10.8,
-    "p75": 16.3,
-    "p90": 22.0
+    "p10": 3.2,
+    "p25": 6.2,
+    "p50": 11.0,
+    "p75": 16.5,
+    "p90": 22.3
    },
    "sleeper_pts": 11.5,
    "slot": "FLEX",
@@ -1356,7 +1356,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1369,41 +1369,28 @@
     {
      "detail": "low total, total 36.5, underdog by 16.5",
      "label": "Game script",
-     "pct": 5.9,
+     "pct": 6.0,
      "points": 0.4
     },
     {
      "detail": "opponent allows 0.90x average to the position",
      "label": "Matchup",
-     "pct": -0.6,
+     "pct": -0.7,
      "points": -0.1
     },
     {
      "detail": "+0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 3.2,
+     "pct": 3.3,
      "points": 0.2
-    },
-    {
-     "detail": "wind 9 mph",
-     "label": "Weather",
-     "pct": -1.4,
-     "points": -0.1,
-     "wind_dir_deg": 41
     }
    ],
-   "exp_pts": 7.7,
+   "exp_pts": 7.5,
    "frozen": false,
-   "healthy_pts": 7.7,
+   "healthy_pts": 7.5,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
     "factors": [
-     {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 3.19,
-      "value": 11.57
-     },
      {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
@@ -1411,16 +1398,22 @@
       "value": 7.79
      },
      {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -1.51,
-      "value": 7.79
+      "factor": "ecr_wk_l2",
+      "label": "Expert rank this week (log, squared)",
+      "points": 2.42,
+      "value": 12.84
      },
      {
       "factor": "ecr_ros_l2",
       "label": "Expert rest-of-season rank (log, squared)",
-      "points": 1.41,
-      "value": 13.97
+      "points": 1.76,
+      "value": 13.04
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": -1.51,
+      "value": 7.79
      },
      {
       "factor": "xfp",
@@ -1435,22 +1428,22 @@
       "value": 7.97
      },
      {
+      "factor": "ecr_ros_l",
+      "label": "Expert rest-of-season rank (log)",
+      "points": -0.89,
+      "value": 3.61
+     },
+     {
       "factor": "ecr_wk_l",
       "label": "Expert rank this week (log)",
-      "points": -1.02,
-      "value": 3.4
+      "points": -0.7,
+      "value": 3.58
      },
      {
       "factor": "snap4",
       "label": "Snap share (last 4 healthy games)",
       "points": -0.68,
       "value": 0.8
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -0.66,
-      "value": 3.74
      },
      {
       "factor": "implied",
@@ -1561,12 +1554,6 @@
       "value": -0.78
      },
      {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.13,
-      "value": 0.02
-     },
-     {
       "factor": "recent",
       "label": "Last 4 healthy games",
       "points": 0.12,
@@ -1585,12 +1572,6 @@
       "value": 4.32
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.11,
-      "value": 8.9
-     },
-     {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
       "points": -0.11,
@@ -1607,6 +1588,12 @@
       "label": "Back from an absence",
       "points": 0.1,
       "value": 0.0
+     },
+     {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": -0.1,
+      "value": 0.03
      },
      {
       "factor": "yac",
@@ -1717,6 +1704,12 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": 0.01,
+      "value": 5.3
+     },
+     {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
       "points": -0.01,
@@ -1791,21 +1784,21 @@
     ],
     "intercept": 6.45
    },
-   "mean_pts": 8.5,
+   "mean_pts": 8.4,
    "name": "Caleb Douglas",
    "opp": "DEN",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 7.7,
+   "own_pts": 7.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 0.7,
-    "p25": 3.5,
-    "p50": 7.7,
-    "p75": 11.7,
-    "p90": 17.5
+    "p25": 3.4,
+    "p50": 7.5,
+    "p75": 11.5,
+    "p90": 17.4
    },
    "sleeper_pts": 8.4,
    "slot": "BN",
@@ -1828,7 +1821,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -1847,33 +1840,33 @@
     {
      "detail": "+0.7 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 6.3,
+     "pct": 5.6,
      "points": 0.7
     },
     {
      "detail": "wind 8 mph",
      "label": "Weather",
-     "pct": -0.7,
+     "pct": -0.6,
      "points": -0.1
     }
    ],
-   "exp_pts": 7.6,
+   "exp_pts": 8.4,
    "frozen": false,
-   "healthy_pts": 12.0,
+   "healthy_pts": 13.3,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
     "factors": [
+     {
+      "factor": "ecr_wk_l2",
+      "label": "Expert rank this week (log, squared)",
+      "points": 8.27,
+      "value": 3.21
+     },
      {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
       "points": 5.6,
       "value": 11.46
-     },
-     {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 5.34,
-      "value": 8.03
      },
      {
       "factor": "recent",
@@ -1882,10 +1875,22 @@
       "value": 23.8
      },
      {
+      "factor": "ecr_wk_l",
+      "label": "Expert rank this week (log)",
+      "points": -3.82,
+      "value": 1.79
+     },
+     {
       "factor": "om_b_kalo_ad",
       "label": "om_b_kalo_ad",
       "points": -3.12,
       "value": 11.46
+     },
+     {
+      "factor": "ecr_ros_l2",
+      "label": "Expert rest-of-season rank (log, squared)",
+      "points": 3.08,
+      "value": 9.55
      },
      {
       "factor": "om_t_form_hot_x",
@@ -1900,34 +1905,22 @@
       "value": 19.48
      },
      {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 2.58,
-      "value": 10.86
-     },
-     {
       "factor": "om_ppg",
       "label": "Points a game this season",
       "points": -2.21,
       "value": 20.18
      },
      {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -2.01,
-      "value": 2.83
+      "factor": "ecr_ros_l",
+      "label": "Expert rest-of-season rank (log)",
+      "points": -1.85,
+      "value": 3.09
      },
      {
       "factor": "om_ntd",
       "label": "Non-touchdown points a game (last 6)",
       "points": -1.53,
       "value": 12.89
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -1.47,
-      "value": 3.3
      },
      {
       "factor": "ecr_pre_l",
@@ -2068,6 +2061,12 @@
       "value": 0.0
      },
      {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": 0.1,
+      "value": 0.05
+     },
+     {
       "factor": "yac",
       "label": "Rush yards after contact/carry",
       "points": -0.09,
@@ -2146,6 +2145,12 @@
       "value": 0.0
      },
      {
+      "factor": "ecr_wk_inv",
+      "label": "Expert rank this week (1/rank)",
+      "points": -0.03,
+      "value": 0.17
+     },
+     {
       "factor": "ecr_pre_na",
       "label": "Not in the preseason ranks",
       "points": 0.03,
@@ -2174,12 +2179,6 @@
       "label": "Short week",
       "points": 0.01,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": 0.01,
-      "value": 0.04
      },
      {
       "factor": "ecr_ros_na",
@@ -2242,12 +2241,6 @@
       "value": 0.0
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.0,
-      "value": 0.06
-     },
-     {
       "factor": "ecr_wk_na",
       "label": "Not in this week's expert ranks",
       "points": -0.0,
@@ -2256,28 +2249,28 @@
     ],
     "intercept": 6.45
    },
-   "mean_pts": 13.4,
+   "mean_pts": 14.8,
    "name": "DeVonta Smith",
    "opp": "ARI",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 12.0,
+   "own_pts": 13.3,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
-    "p50": 6.5,
-    "p75": 14.2,
-    "p90": 21.4,
+    "p50": 7.3,
+    "p75": 15.6,
+    "p90": 23.6,
     "p_zero": 0.368,
     "plays": {
-     "p10": 3.9,
-     "p25": 7.2,
-     "p50": 12.0,
-     "p75": 18.0,
-     "p90": 23.8
+     "p10": 4.4,
+     "p25": 8.1,
+     "p50": 13.3,
+     "p75": 19.8,
+     "p90": 26.8
     }
    },
    "sleeper_pts": 15.8,
@@ -2303,33 +2296,39 @@
     {
      "detail": "+0.5 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 7.2,
+     "pct": 7.1,
      "points": 0.5
     }
    ],
-   "exp_pts": 5.4,
+   "exp_pts": 5.5,
    "frozen": false,
-   "healthy_pts": 7.7,
+   "healthy_pts": 7.8,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 1.32,
-      "value": 11.79
-     },
-     {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 1.08,
-      "value": 11.1
+      "points": 1.5,
+      "value": 10.36
+     },
+     {
+      "factor": "ecr_ros_l2",
+      "label": "Expert rest-of-season rank (log, squared)",
+      "points": 1.18,
+      "value": 12.01
      },
      {
       "factor": "om_xpts_cq",
       "label": "om_xpts_cq",
       "points": -0.67,
       "value": 8.8
+     },
+     {
+      "factor": "ecr_wk_l",
+      "label": "Expert rank this week (log)",
+      "points": -0.58,
+      "value": 3.22
      },
      {
       "factor": "om_qvol",
@@ -2362,12 +2361,6 @@
       "value": 2.83
      },
      {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -0.46,
-      "value": 3.43
-     },
-     {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
       "points": -0.43,
@@ -2392,10 +2385,10 @@
       "value": 7.85
      },
      {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -0.32,
-      "value": 3.33
+      "factor": "ecr_ros_l",
+      "label": "Expert rest-of-season rank (log)",
+      "points": -0.37,
+      "value": 3.47
      },
      {
       "factor": "om_b_snap_step",
@@ -2448,7 +2441,7 @@
      {
       "factor": "ecr_ros_inv",
       "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.16,
+      "points": -0.17,
       "value": 0.03
      },
      {
@@ -2506,12 +2499,6 @@
       "value": -5.5
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.09,
-      "value": 0.04
-     },
-     {
       "factor": "om_rb_esh",
       "label": "Experts' share of the backfield (1/weekly rank among his team's backs)",
       "points": -0.09,
@@ -2534,6 +2521,12 @@
       "label": "om_b_eff",
       "points": 0.08,
       "value": -0.31
+     },
+     {
+      "factor": "ecr_wk_inv",
+      "label": "Expert rank this week (1/rank)",
+      "points": -0.08,
+      "value": 0.04
      },
      {
       "factor": "implied",
@@ -2742,28 +2735,28 @@
     ],
     "intercept": 7.5
    },
-   "mean_pts": 9.6,
+   "mean_pts": 9.8,
    "name": "Travis Etienne Jr.",
    "opp": "GB",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 7.7,
+   "own_pts": 7.8,
    "p_play": 0.699,
    "pos": "RB",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
-    "p50": 5.2,
-    "p75": 11.2,
-    "p90": 16.6,
+    "p50": 5.4,
+    "p75": 11.5,
+    "p90": 16.8,
     "p_zero": 0.301,
     "plays": {
-     "p10": 2.5,
-     "p25": 4.9,
-     "p50": 7.7,
-     "p75": 13.5,
-     "p90": 18.4
+     "p10": 2.6,
+     "p25": 5.1,
+     "p50": 7.8,
+     "p75": 13.8,
+     "p90": 18.7
     }
    },
    "sleeper_pts": 11.2,
@@ -2787,17 +2780,17 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 11.2,
+   "exp_pts": 10.7,
    "frozen": false,
-   "healthy_pts": 11.2,
+   "healthy_pts": 10.7,
    "kickoff_utc": "2026-12-08T01:15:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 7.92,
-      "value": 3.79
+      "points": 6.22,
+      "value": 6.58
      },
      {
       "factor": "om_b_kalo",
@@ -2812,22 +2805,16 @@
       "value": 23.1
      },
      {
+      "factor": "ecr_ros_l2",
+      "label": "Expert rest-of-season rank (log, squared)",
+      "points": 4.2,
+      "value": 6.58
+     },
+     {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
       "points": -3.94,
       "value": 25.09
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 3.92,
-      "value": 7.33
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -3.55,
-      "value": 1.95
      },
      {
       "factor": "om_t_form_hot_x",
@@ -2838,8 +2825,14 @@
      {
       "factor": "ecr_ros_l",
       "label": "Expert rest-of-season rank (log)",
-      "points": -2.55,
-      "value": 2.71
+      "points": -2.81,
+      "value": 2.56
+     },
+     {
+      "factor": "ecr_wk_l",
+      "label": "Expert rank this week (log)",
+      "points": -2.47,
+      "value": 2.56
      },
      {
       "factor": "om_b_kalo_ad",
@@ -2932,16 +2925,16 @@
       "value": 0.64
      },
      {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": 0.42,
+      "value": 0.08
+     },
+     {
       "factor": "om_tsh_c",
       "label": "om_tsh_c",
       "points": -0.36,
       "value": 0.25
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": 0.32,
-      "value": 0.07
      },
      {
       "factor": "om_g",
@@ -3049,7 +3042,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": 0.03,
-      "value": 4.5
+      "value": 4.7
      },
      {
       "factor": "om_rookie",
@@ -3094,12 +3087,6 @@
       "value": 4.0
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.02,
-      "value": 0.14
-     },
-     {
       "factor": "implied",
       "label": "Team implied points",
       "points": -0.01,
@@ -3122,6 +3109,12 @@
       "label": "Draft capital (log pick)",
       "points": 0.01,
       "value": 3.95
+     },
+     {
+      "factor": "ecr_wk_inv",
+      "label": "Expert rank this week (1/rank)",
+      "points": -0.01,
+      "value": 0.08
      },
      {
       "factor": "ecr_ros_na",
@@ -3186,21 +3179,21 @@
     ],
     "intercept": 6.45
    },
-   "mean_pts": 13.8,
+   "mean_pts": 13.2,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 11.2,
+   "own_pts": 10.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 3.9,
-    "p25": 7.4,
-    "p50": 11.2,
-    "p75": 18.5,
-    "p90": 24.6
+    "p10": 3.7,
+    "p25": 7.0,
+    "p50": 10.7,
+    "p75": 17.7,
+    "p90": 23.5
    },
    "sleeper_pts": 13.9,
    "slot": "WR",
@@ -3219,27 +3212,27 @@
     {
      "detail": "+0.3 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 2.8,
+     "pct": 2.7,
      "points": 0.3
     }
    ],
-   "exp_pts": 9.3,
+   "exp_pts": 9.5,
    "frozen": false,
-   "healthy_pts": 10.1,
+   "healthy_pts": 10.3,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 6.3,
-      "value": 4.83
+      "points": 6.75,
+      "value": 4.32
      },
      {
       "factor": "ecr_wk_l",
       "label": "Expert rank this week (log)",
-      "points": -2.66,
-      "value": 2.2
+      "points": -2.93,
+      "value": 2.08
      },
      {
       "factor": "om_xpts_q",
@@ -3290,6 +3283,12 @@
       "value": 0.23
      },
      {
+      "factor": "ecr_wk_inv",
+      "label": "Expert rank this week (1/rank)",
+      "points": 0.42,
+      "value": 0.13
+     },
+     {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
       "points": -0.34,
@@ -3300,12 +3299,6 @@
       "label": "Non-touchdown points a game (last 6)",
       "points": -0.33,
       "value": 7.17
-     },
-     {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": 0.33,
-      "value": 0.11
      },
      {
       "factor": "vacated",
@@ -3520,21 +3513,21 @@
     ],
     "intercept": 3.45
    },
-   "mean_pts": 11.6,
+   "mean_pts": 11.8,
    "name": "Chig Okonkwo",
    "opp": "TEN",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.1,
+   "own_pts": 10.3,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 0.9,
-    "p25": 4.8,
-    "p50": 9.3,
-    "p75": 15.0,
-    "p90": 21.2
+    "p10": 1.1,
+    "p25": 5.1,
+    "p50": 9.5,
+    "p75": 15.4,
+    "p90": 21.6
    },
    "sleeper_pts": 10.9,
    "slot": "TE",
@@ -3547,20 +3540,13 @@
     {
      "detail": "-0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -1.3,
+     "pct": -1.5,
      "points": -0.2
-    },
-    {
-     "detail": "wind 12 mph",
-     "label": "Weather",
-     "pct": -0.3,
-     "points": -0.1,
-     "wind_dir_deg": 137
     }
    ],
-   "exp_pts": 15.1,
+   "exp_pts": 13.5,
    "frozen": false,
-   "healthy_pts": 15.1,
+   "healthy_pts": 13.5,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -3579,38 +3565,38 @@
      {
       "factor": "ecr_ros_l2",
       "label": "Expert rest-of-season rank (log, squared)",
-      "points": 5.29,
-      "value": 5.75
+      "points": 3.58,
+      "value": 8.35
      },
      {
       "factor": "ecr_wk_l2",
       "label": "Expert rank this week (log, squared)",
-      "points": 4.16,
-      "value": 5.75
+      "points": 2.48,
+      "value": 8.67
      },
      {
       "factor": "ecr_ros_l",
       "label": "Expert rest-of-season rank (log)",
-      "points": -3.54,
-      "value": 2.4
+      "points": -2.08,
+      "value": 2.89
      },
      {
       "factor": "ecr_wk_l",
       "label": "Expert rank this week (log)",
-      "points": -2.44,
-      "value": 2.4
-     },
-     {
-      "factor": "om_rb_esh",
-      "label": "Experts' share of the backfield (1/weekly rank among his team's backs)",
-      "points": 1.44,
-      "value": 0.78
+      "points": -1.2,
+      "value": 2.94
      },
      {
       "factor": "ecr_pre_l",
       "label": "Preseason expert rank (log)",
       "points": 1.04,
       "value": 1.79
+     },
+     {
+      "factor": "om_rb_esh",
+      "label": "Experts' share of the backfield (1/weekly rank among his team's backs)",
+      "points": 0.97,
+      "value": 0.64
      },
      {
       "factor": "om_tsh_c",
@@ -3677,12 +3663,6 @@
       "label": "Opportunity share x team implied points",
       "points": -0.23,
       "value": 6.64
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": 0.23,
-      "value": 0.09
      },
      {
       "factor": "vacated",
@@ -3769,12 +3749,6 @@
       "value": 11.27
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": 0.1,
-      "value": 0.09
-     },
-     {
       "factor": "vol",
       "label": "Volume model (targets/carries x team plays)",
       "points": 0.09,
@@ -3835,12 +3809,6 @@
       "value": 1.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.04,
-      "value": 12.5
-     },
-     {
       "factor": "om_b_kal",
       "label": "om_b_kal",
       "points": -0.04,
@@ -3853,6 +3821,12 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.03,
+      "value": 10.9
+     },
+     {
       "factor": "broken",
       "label": "Broken tackles/game",
       "points": -0.03,
@@ -3863,6 +3837,12 @@
       "label": "om_b_eff",
       "points": -0.03,
       "value": 0.1
+     },
+     {
+      "factor": "ecr_wk_inv",
+      "label": "Expert rank this week (1/rank)",
+      "points": -0.03,
+      "value": 0.05
      },
      {
       "factor": "opp_allowed",
@@ -3985,6 +3965,12 @@
       "value": 1.0
      },
      {
+      "factor": "ecr_ros_inv",
+      "label": "Expert rest-of-season rank (1/rank)",
+      "points": -0.0,
+      "value": 0.06
+     },
+     {
       "factor": "ecr_pre_na",
       "label": "Not in the preseason ranks",
       "points": 0.0,
@@ -3993,21 +3979,21 @@
     ],
     "intercept": 7.5
    },
-   "mean_pts": 15.9,
+   "mean_pts": 14.7,
    "name": "Chase Brown",
    "opp": "CLE",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 15.1,
+   "own_pts": 13.5,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
-    "p10": 6.0,
-    "p25": 9.2,
-    "p50": 15.1,
-    "p75": 20.0,
-    "p90": 26.6
+    "p10": 4.7,
+    "p25": 8.2,
+    "p50": 13.5,
+    "p75": 19.1,
+    "p90": 25.8
    },
    "sleeper_pts": 12.1,
    "slot": "BN",
@@ -4370,7 +4356,7 @@
      "label": "Weather",
      "pct": 0.7,
      "points": 0.1,
-     "wind_dir_deg": 161
+     "wind_dir_deg": 162
     }
    ],
    "exp_pts": 8.8,
@@ -4401,7 +4387,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": 0.06,
-      "value": 9.5
+      "value": 9.6
      },
      {
       "factor": "def_nq_late",
@@ -4413,14 +4399,14 @@
     "intercept": 7.6
    },
    "mean_pts": 10.2,
-   "name": "Tampa Bay Buccaneers",
+   "name": "Buccaneers",
    "opp": "LAC",
    "own_fit": "mean_shift",
    "own_model": true,
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-04T11:04:09Z",
+   "published_at": "2026-12-04T14:14:15Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -4436,6 +4422,6 @@
   }
  },
  "season": 2026,
- "updates": 27,
+ "updates": 28,
  "week": 13
 }
