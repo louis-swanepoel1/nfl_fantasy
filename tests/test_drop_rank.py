@@ -254,6 +254,8 @@ class BuildReadsDropCost(unittest.TestCase):
             self.assertTrue(any(f[j] > 0 for f in later), (pos, later))
         self.assertTrue(w["targets"])
         self.assertTrue(adds and all(a is not None and a[0] in ("RB", "WR", "TE") for a in adds), adds)   # M8
+        # The page's asterisk in words reads each target's chance to play this week (astWords).
+        self.assertTrue(all("this_week_p_play" in t for t in w["targets"]))
 
     def test_a_possible_keeper_is_never_a_drop(self):
         base, _, _ = self.build()
