@@ -679,3 +679,11 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
     - **Shared check tools, not a new harness per agent** (`scripts/dev/`, to be built once: 12 boards from the cache before and after with a text diff, the mutation run, the gate with the network blocked). Commands print a table or the last lines, never a log.
     - **Checks sized to the change:** a words-only or page-only change needs the gate, the page test and the before/after text of the boards; fuzzing and mutation runs are for decision logic and model changes.
 
+
+
+## Superseded CLAUDE.md wording
+Old lines kept word for word when a rule was reworded, newest last.
+
+### 4 Dec 2026 (asterisk explainer, Future lineups bands; owner)
+  - **A player in doubt shows his healthy number with the asterisk** (owner, 3 Dec 2026): `healthy_pts` ("7.4*"), his if-plays range (`range.plays`), chance in the opened line (`rangeOf`); same in Future lineups (`future.healthy_number`) and the waiver This week tile (`this_week_healthy`); the total reads "105.8 pts*" (`AST_SUM`). A covered starter shows "slot 11.0" and a chip naming his sub; the sub reads "Auto-sub for <starter>".
+- **Future lineups** (`scripts/future.py`, `board.future`; d: Page › Future lineups): while games are on, a tab per week to Week 17 with the lineup, bench, ≤ 3 suggestions and a Must-win label; 0 on a bye or long absence. Next week runs our model on that game (`ctx.next_values`; fast builds reuse `.cache/next_values_*`, warn if missing or over 30 hours old). RB/WR/TE weeks after next = (next week + neutral game) / 2, flat (`scripts/later_weeks.py`). QBs: `model.qb_ros`, clipped 0.75–1.30. **One function values every rest of season:** `model.Ctx.ros_live` (RB/WR/TE `skill_ros_live`, QB `model.qb_ros`, K/DEF `waivers.kdef_ros_live`; trades via `trades.ros_weekly`). An absent starting QB keeps a starter's level (`model.qb_out_starter`). Bye or kicked off: `Ctx.live_values`. An unvalued QB never outranks a valued one (`model._keep_qbs`), except Sleeper's starter when my only valued QB is benched.

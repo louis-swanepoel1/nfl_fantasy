@@ -1760,7 +1760,7 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
                 bits.append(f"total {tot + 44:.1f}")
             if spr is not None:
                 bits.append(f"favoured by {spr:g}" if spr > 0 else f"underdog by {-spr:g}" if spr < 0 else "pick'em")
-            kind = "shootout" if (tot or 0) >= 5 else "low total" if (tot or 0) <= -4 else ""
+            kind = "shootout" if (tot or 0) >= 5 else ""   # no "low total" (owner, 4 Dec: the total is in his projection)
             if spr is not None and spr >= 7:
                 kind = "likely blowout"
             detail = ", ".join(([kind] if kind else []) + bits)
