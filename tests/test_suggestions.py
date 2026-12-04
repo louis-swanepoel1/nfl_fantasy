@@ -356,6 +356,77 @@ class Waivers(unittest.TestCase):
                 self.assertEqual(out[0]["text"], "Nothing worth claiming this week")
 
 
+class WaiversAfterKickoff(unittest.TestCase):
+    """BACKLOG §6 P1: a waiver suggestion names its players and its deadline, so a board read after the
+    add's kickoff never says "Add now" or "Stream"; a board built after it applies the rule itself."""
+    KO = "2026-11-29T18:00:00Z"            # the add's kickoff (board() is built before it)
+
+    def b(self, steps=(), kd=None, built=None):
+        b = board()
+        b["generated_at"] = built or "2026-11-28T10:00:00Z"
+        b["waivers"]["targets"] = [{"player_id": "fa", "name": "Kenny Gainwell", "pos": "RB",
+                                    "availability": {"status": "free_agent", "kickoff_utc": self.KO}}]
+        b["waivers"]["plan"]["steps"] = list(steps)
+        if kd:
+            b["waivers"]["defense"] = kd
+        return b
+
+    def now_step(self, **kw):
+        return {"order": 1, "kind": "now", "add": {"id": "fa", "name": "Kenny Gainwell", "pos": "RB"},
+                "drop": {"id": "bn2", "name": "Tyler Warren"}, "bid": None, "likely": 3, "gain_week": 2.0,
+                "gain_ros": 2.9, "fallback_of": None, "importance": {"class": "starter now"}, **kw}
+
+    def stream_kd(self, ko=KO):
+        return {"mine": {"id": "d"}, "advice": [{"kind": "stream", "player_id": "X1", "drop": "Tyler Warren",
+                                                 "text": "Stream Some Team this week: 10.0 vs 8.9 projected"}],
+                "stream": [{"player_id": "X1", "name": "Some Team",
+                            "availability": {"status": "free_agent", "kickoff_utc": ko}}]}
+
+    def test_every_waiver_move_names_its_players_and_deadline(self):
+        out = SG.suggestions(self.b([self.now_step()]))["waivers"]
+        add = out[0]
+        self.assertEqual(add["text"], "Add Gainwell now, drop Warren")
+        self.assertEqual(add["players"], ["fa", "bn2"])
+        self.assertEqual(add["kickoff_utc"], self.KO)
+        self.assertEqual(add["after_kickoff"]["text"], "Claim Gainwell at the next run, drop Warren")
+        self.assertNotIn("this week", add["after_kickoff"]["why"].replace("next week", ""))
+        self.assertNotIn("now", add["after_kickoff"]["text"])
+        st = SG.suggestions(self.b(kd=self.stream_kd()))["waivers"]
+        s = next(x for x in st if x["kind"] == "def_stream")
+        self.assertEqual(s["players"], ["X1", "bn2", "d"])
+        self.assertIn("kickoff_utc", s)
+        self.assertNotIn("after_kickoff", s)                 # a stream is this week only: hidden after
+
+    def test_a_this_week_only_move_has_no_after(self):
+        for one in ({"gain_ros": None}, {"this_week_only": True}, {"gain_ros": 0.0}):
+            out = SG.suggestions(self.b([self.now_step(**one)]))["waivers"]
+            self.assertNotIn("after_kickoff", out[0], one)
+            self.assertEqual(out[0]["kickoff_utc"], self.KO)
+
+    def test_stream_deadline_is_my_slot_lock_when_earlier(self):
+        b = self.b(kd=self.stream_kd(ko="2026-11-30T01:20:00Z"))     # his game Sunday night, my DEF's at 18:00
+        s = next(x for x in SG.suggestions(b)["waivers"] if x["kind"] == "def_stream")
+        self.assertEqual(s["kickoff_utc"], "2026-11-29T18:00:00Z")
+
+    def test_built_after_kickoff(self):
+        """The build applies the rule: the claim is reworded, the stream is gone (rule 8)."""
+        late = "2026-11-29T19:00:00Z"
+        out = SG.suggestions(self.b([self.now_step()], built=late))["waivers"]
+        self.assertEqual(out[0]["text"], "Claim Gainwell at the next run, drop Warren")
+        self.assertIsNone(out[0]["kickoff_utc"])
+        self.assertFalse(any("now" in x["text"].split() for x in out))
+        out = SG.suggestions(self.b([self.now_step(gain_ros=None)], kd=self.stream_kd(), built=late))["waivers"]
+        self.assertFalse(any(x["kind"] in ("claim", "def_stream") for x in out), texts(out))
+
+    def test_later_moves_keep_no_deadline(self):
+        """A switch or a claim for a later run is valued on later weeks: his kickoff doesn't end it."""
+        kd = {"mine": {"id": "d"}, "advice": [{"kind": "pivot", "player_id": "X1", "text": "Switch to Some Team"}],
+              "pivot": [{"player_id": "X1", "name": "Some Team", "availability": {"kickoff_utc": self.KO}}]}
+        s = next(x for x in SG.suggestions(self.b(kd=kd))["waivers"] if x["kind"] == "def_pivot")
+        self.assertIsNone(s["kickoff_utc"])
+        self.assertEqual(s["players"], ["X1", "d"])
+
+
 class Trades(unittest.TestCase):
     def test_deadline_best_trade_and_keeper_pick(self):
         out = SG.suggestions(board())["trades"]

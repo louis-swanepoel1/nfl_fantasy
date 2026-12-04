@@ -6,8 +6,12 @@
 
 Each item: {"text": short imperative (12 words at most), "why": one sentence with
 the number behind it, "priority": 1 (act now) / 2 (worth doing) / 3 (good to know),
-"kind": what the rule is}, plus "players" (the ids it is about) on This week's items,
-so the page can drop one whose player kicks off after the build. Most important first.
+"kind": what the rule is}, plus "players" (the ids it is about) on This week's and the
+Waivers items, so the page can drop one whose player kicks off after the build. A waiver
+item names its own deadline instead ("kickoff_utc": the add's kickoff, or for a stream the
+earlier of his and my slot's; null when it never goes stale) and what it says after it
+("after_kickoff": {text, why}; none: it is hidden), since only the add's kickoff ends a
+this-week claim (waiver_item). Most important first.
 A tab whose section is missing gets an empty list, and one failing rule never stops
 the others.
 
@@ -141,7 +145,7 @@ def pct(x) -> str:
     return f"{round(100 * x)}%"
 
 
-def item(text: str, why: str, priority: int, kind: str, players=None) -> dict:
+def item(text: str, why: str, priority: int, kind: str, players=None, **extra) -> dict:
     """One suggestion. Every rule's words pass here, so the cap is a rule: the line is at most
     MAX_WORDS words and never ends on a joining word or a comma (review, 2 Dec 2026: "bench
     Gordon, Watson and"); the why is at most two sentences and WHY_MAX characters (model.say_cap)."""
@@ -158,6 +162,7 @@ def item(text: str, why: str, priority: int, kind: str, players=None) -> dict:
     ids = [str(i) for i in (players or []) if i is not None]
     if ids:
         out["players"] = ids
+    out.update(extra)
     return out
 
 
@@ -651,6 +656,69 @@ def byes_playoffs(b: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 # Waivers
 # ---------------------------------------------------------------------------
+def _kickoffs(b: dict) -> dict:
+    """Each player's kickoff this week, by id: my roster (players[]) and every waiver row the board
+    holds (targets, spikes, K/DEF stream and switch lists: availability.kickoff_utc; plan step adds)."""
+    w = b.get("waivers") or {}
+    plan = w.get("plan") if isinstance(w.get("plan"), dict) else {}
+    out = {}
+    rows = list(w.get("targets") or []) + list(w.get("spikes") or []) + [
+        c for k in ("kicker", "defense") for lst in ("stream", "pivot") for c in (w.get(k) or {}).get(lst) or []]
+    for r in rows:
+        ko = (r.get("availability") or {}).get("kickoff_utc")
+        if r.get("player_id") is not None and ko:
+            out[str(r["player_id"])] = ko
+    for s in (plan.get("steps") or []) + (plan.get("not_needed") or []):
+        a = s.get("add") or {}
+        if a.get("id") is not None and a.get("kickoff_utc"):
+            out[str(a["id"])] = a["kickoff_utc"]
+    for p in b.get("players") or []:
+        if p.get("id") is not None and p.get("kickoff_utc"):
+            out[str(p["id"])] = p["kickoff_utc"]
+    return out
+
+
+def _slot_kickoff(b: dict, pos: str):
+    """When my lineup's slot at this position locks: its starter's kickoff (rule 8: a K/DEF stream only
+    while my slot isn't locked). None when the slot is empty or its starter is on bye."""
+    P = {p.get("id"): p for p in b.get("players") or []}
+    for l in b.get("lineup") or []:
+        if l.get("slot") == pos:
+            return (P.get(l.get("player_id")) or {}).get("kickoff_utc")
+    return None
+
+
+def week_only(s: dict) -> bool:
+    """A move valued on this week alone (a K/DEF stream and its fallbacks): no rest-of-season gain."""
+    g = num(s.get("gain_ros"))
+    return bool(s.get("this_week_only")) or g is None or g <= 0.05
+
+
+def deadline(b: dict, add_id, pos=None, this_week_only=False):
+    """When a move that helps this week stops making sense: the add's kickoff (a claim can't land
+    before it, waivers.helps_this_week); for a this-week-only K/DEF move, also my slot's lock."""
+    kos = [_kickoffs(b).get(str(add_id))] if add_id is not None else []
+    if this_week_only and pos in ("K", "DEF"):
+        kos.append(_slot_kickoff(b, pos))
+    kos = [k for k in kos if _ts(k)]
+    return min(kos, key=_ts) if kos else None
+
+
+def waiver_item(b: dict, text: str, why: str, priority: int, kind: str, players, kickoff, after=None):
+    """A waiver suggestion that goes stale at `kickoff` (the add's, or the slot's: deadline): before it,
+    the item with its deadline and what it says after (after: (text, why), none = hidden), so a board
+    read after the kickoff never says "Add now" or "Stream" (index.html renderSuggestions). Built after
+    the kickoff (the board's generated_at), the build applies the same rule (suggestions.played)."""
+    ko, built = _ts(kickoff), _ts(b.get("generated_at"))
+    if ko and built and ko <= built:
+        return item(after[0], after[1], priority, kind, players, kickoff_utc=None) if after else None
+    extra = {"kickoff_utc": kickoff}
+    if kickoff and after:
+        a = item(after[0], after[1], priority, kind)
+        extra["after_kickoff"] = {"text": a["text"], "why": a["why"]}
+    return item(text, why, priority, kind, players, **extra)
+
+
 def waivers_plan(b: dict) -> list[dict]:
     w = b.get("waivers") or {}
     plan = w.get("plan") if isinstance(w.get("plan"), dict) else None
@@ -684,11 +752,15 @@ def waivers_plan(b: dict) -> list[dict]:
     for s in steps[:2]:
         add = (s.get("add") or {}).get("name")
         drop = (s.get("drop") or {}).get("name")
+        ids = [(s.get("add") or {}).get("id"), (s.get("drop") or {}).get("id")]
         imp = s.get("importance") or {}
         now = s.get("kind") == "now"
         st = s.get("stakes") or {}
+        one = week_only(s)
+        ko = deadline(b, ids[0], (s.get("add") or {}).get("pos"), one)
         if st.get("when") == "after_drop_plays":
             # Weighted by this week's stakes (scripts/stakes.py): wait for the run after the drop's game.
+            # A claim for a later run: his kickoff this week doesn't change it (no deadline).
             run = (st.get("run_sast") or "next week's").split(" ")
             day = " ".join(run[:3]) if len(run) >= 3 else st.get("run_sast")
             out.append(item(f"Claim {short(add)} in {day}'s run, drop {short(drop)} then",
@@ -696,21 +768,33 @@ def waivers_plan(b: dict) -> list[dict]:
                             f"({100 * st['win_now']:+.1f}% to win); {short(add)} wouldn't start until later. "
                             f"About {round(100 * (st.get('p_taken') or 0))}% he's claimed first, under the "
                             f"{round(100 * st['breakeven_risk'])}% that would make claiming now better.",
-                            1, "claim_later"))
+                            1, "claim_later", ids, kickoff_utc=None))
             continue
         if st.get("verdict") == "not worth it":
             out.append(item(f"Skip {short(add)}: keep {short(drop)} this week",
-                            st.get("text") or "", 2, "claim_skip"))
+                            st.get("text") or "", 2, "claim_skip", ids, kickoff_utc=None))
             continue
         if now:
             text = f"Add {short(add)} now, drop {short(drop)}" if drop else f"Add {short(add)} now"
         else:
             text = (f"Claim {short(add)} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
                     else f"Claim {short(add)} for ${s.get('bid', 0):g}")
+        # Once his game has kicked off he can't play for me this week: a this-week-only move goes, and
+        # a move valued on later weeks is a claim at the next run, said without this week's numbers.
+        later = None
+        if not one:
+            later_text = text if not now else (f"Claim {short(add)} at the next run, drop {short(drop)}" if drop
+                                               else f"Claim {short(add)} at the next run")
+            later_why = (f"His game has kicked off, so he helps from next week: {s['gain_ros']:+.1f} a week"
+                         f"{f' over {short(drop)}' if drop else ''} rest of season")
+            if not now and num(s.get("likely")) is not None:
+                later_why += f", likely winning bid ${s['likely']:g}"
+            later = (later_text, later_why)
         if imp.get("class") == "bench" and num(s.get("gain_ros")) is not None:
             # The best step is bench depth: say so first, and why the bid is $1 (bid_value caps it).
-            out.append(item(text, f"{BV.LABELS['bench']}: he wouldn't start" + ("" if now else ", so $1 at most")
-                            + f". {s['gain_ros']:+.1f} a week over {short(drop)} rest of season", 1, "claim"))
+            out.append(waiver_item(b, text, f"{BV.LABELS['bench']}: he wouldn't start" + ("" if now else ", so $1 at most")
+                                   + f". {s['gain_ros']:+.1f} a week over {short(drop)} rest of season", 1, "claim",
+                                   ids, ko, later))
             continue
         bits = []
         if imp.get("class"):
@@ -721,8 +805,8 @@ def waivers_plan(b: dict) -> list[dict]:
             bits.append(f"{s['gain_ros']:+.1f} a week rest of season")
         if not now and num(s.get("likely")) is not None:
             bits.append(f"likely winning bid ${s['likely']:g}")
-        out.append(item(text, ", ".join(bits) or (s.get("why") or ""), 1, "claim"))
-    return out
+        out.append(waiver_item(b, text, ", ".join(bits) or (s.get("why") or ""), 1, "claim", ids, ko, later))
+    return [x for x in out if x]
 
 
 def waivers_timing(b: dict) -> list[dict]:
@@ -758,8 +842,20 @@ def waivers_kdef(b: dict) -> list[dict]:
                 cand = next((c for c in (w.get(key) or {}).get(a["kind"] if a["kind"] == "stream" else "pivot") or []
                              if c.get("player_id") == a.get("player_id")), {})
                 verb = "Stream" if a["kind"] == "stream" else "Switch to"
-                out.append(item(f"{verb} {short(cand.get('name') or a.get('player_id'))} at {lab}", a.get("text") or "",
-                                2, f"{lab.lower()}_{a['kind']}"))
+                mine = ((w.get(key) or {}).get("mine") or {}).get("id")
+                # The ids it is about: the add, the drop the plan named for it (a name on the advice) and mine.
+                drop = next((p.get("id") for p in b.get("players") or [] if a.get("drop") and p.get("name") == a["drop"]), None)
+                ids = list(dict.fromkeys(i for i in (a.get("player_id"), drop, mine) if i is not None))
+                text = f"{verb} {short(cand.get('name') or a.get('player_id'))} at {lab}"
+                if a["kind"] == "stream":
+                    # This week only: gone once he or my slot has kicked off (rule 8).
+                    x = waiver_item(b, text, a.get("text") or "", 2, f"{lab.lower()}_stream", ids,
+                                    deadline(b, a.get("player_id"), lab, True))
+                else:
+                    # Valued on the rest of the season: his kickoff doesn't end it.
+                    x = item(text, a.get("text") or "", 2, f"{lab.lower()}_pivot", ids, kickoff_utc=None)
+                if x:
+                    out.append(x)
     return out[:1]
 
 

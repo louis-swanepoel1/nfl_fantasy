@@ -1301,6 +1301,63 @@ class Page(unittest.TestCase):
             "notext": {"#subtitle": ["lock", "SAST"], "#week #compare": ["final ·", "proj ", "Questionable"],
                        "#week": ["Check news on", f"Start {since['name']}", "DJ Uiagalelei"]}})
 
+    def waivers_kicked_board(self) -> dict:
+        """BACKLOG §6 P1: a free agent (Gainwell, the plan's "Add now") and a DEF stream (Delta Dragons) whose
+        games kicked off an hour ago, after a build two hours ago; another free agent still to play."""
+        import suggestions as SG
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=2))
+        gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
+        w = b["waivers"]
+        t0, t1 = w["targets"][0], w["targets"][1]
+        t0.update(name="Kenny Gainwell")
+        t0["availability"] = {**t0["availability"], "status": "free_agent", "kickoff_utc": gone}
+        t1.update(name="Mike Later")
+        t1["availability"] = {**t1["availability"], "status": "free_agent", "kickoff_utc": later}
+        step = next(s for s in w["plan"]["steps"] if s["add"]["id"] == t0["player_id"])
+        step["add"].update(name="Kenny Gainwell", kickoff_utc=gone)
+        self.assertEqual(step["kind"], "now")
+        bench = next(p for p in b["players"] if p["slot"] == "BN")
+        dragons = {"player_id": "DDD", "name": "Delta Dragons", "team": "DDD", "opp": "BBB", "this_week": 12.0, "ros": 8.0,
+                   "playoff_avg": 8.0, "availability": {"status": "free_agent", "kickoff_utc": gone}}
+        w["defense"]["stream"] = [dragons]
+        w["defense"]["advice"] = [{"kind": "stream", "player_id": "DDD", "drop": bench["name"],
+                                   "text": "Stream Delta Dragons this week: 12.0 vs 8.5 projected"}]
+        w["plan"]["steps"].append({"kind": "now", "order": len(w["plan"]["steps"]) + 1, "fallback_of": None,
+                                   "add": {"id": "DDD", "name": "Delta Dragons", "pos": "DEF", "team": "DDD", "kickoff_utc": gone},
+                                   "drop": {"id": bench["id"], "name": bench["name"], "pos": bench["pos"]}, "bid": None,
+                                   "this_week": 12.0, "gain_week": 3.5, "gain_ros": None, "this_week_only": True, "why": "Stream"})
+        b["suggestions"] = SG.suggestions(b)
+        self.assertEqual(b["suggestions"]["waivers"][0]["text"], "Add Gainwell now, drop " + step["drop"]["name"].split()[-1])
+        return b
+
+    WAIVERS_KICKED = {
+        "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
+                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
+        "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   # opened, his row says nothing about this week: not "Starts now", not this week's start
+                   "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
+
+    def test_waivers_after_kickoff(self):
+        """BACKLOG §6 P1: once a free agent's game has kicked off since the build, his row and the
+        suggestions no longer say "free now" / "Add now" (a claim valued on later weeks stays, reworded),
+        and a this-week-only K/DEF stream about him is gone; a free agent still to play keeps "free now"."""
+        self.render(self.waivers_kicked_board(), "waivers after kickoff", self.WAIVERS_KICKED)
+
+    def test_waivers_after_kickoff_rule_is_load_bearing(self):
+        """Deliberately breaking the page's rule fails the smoke test: the kickoff check, or the deadline
+        the waiver suggestions carry."""
+        b = self.waivers_kicked_board()
+        for name, old, new in (
+                ("kickoff check", "const koGone = ko => !!ko && playedP({ kickoff_utc: ko });", "const koGone = ko => false;"),
+                ("suggestion deadline", 'if ("kickoff_utc" in x) return', 'if (false) return')):
+            out = self.run_smoke(b, f"waivers after kickoff, broken {name}", self.WAIVERS_KICKED,
+                                 page=lambda h, o=old, n=new: h.replace(o, n))
+            self.assertNotEqual(out.returncode, 0, f"breaking the {name} went unnoticed")
+
     def test_stale_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -63,6 +63,15 @@ class DailyClaimThisWeek(unittest.TestCase):
         self.assertEqual(b["runs_utc"], self.runs[:1])             # Monday's run is before Monday night
         self.assertTrue(waivers.helps_this_week(self.ctx(), "BBB", 12, b, self.tm, self.now))
 
+    def test_every_availability_names_his_kickoff(self):
+        """BACKLOG §6 P1: the page ends "free now" at his kickoff (index.html runOf), daily or weekly."""
+        b = waivers.availability(self.ctx(), "BBB", "y", [], self.tm, self.now)
+        self.assertEqual(b["kickoff_utc"], "2026-12-01T01:15:00Z")
+        weekly = {"daily": False, "last_run_utc": "2026-11-25T15:06:00Z", "next_run_sast": "Wed"}
+        b = waivers.availability(self.ctx(), "BBB", "y", [], weekly, self.now)
+        self.assertEqual((b["status"], b["kickoff_utc"]), ("free_agent", "2026-12-01T01:15:00Z"))
+        self.assertIsNone(waivers.availability(self.ctx(), "CCC", "z", [], weekly, self.now)["kickoff_utc"])  # bye
+
     def test_bye_has_no_run_for_this_week(self):
         c = waivers.availability(self.ctx(), "CCC", "z", [], self.tm, self.now)
         self.assertEqual(c["runs_utc"], [])

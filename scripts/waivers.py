@@ -204,7 +204,18 @@ def daily_claim(ctx: Ctx, team: str | None, tm: dict, now: datetime) -> dict:
 
 def availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict, now: datetime) -> dict:
     """Free agent now, or on waivers until the next run: a player locks to
-    waivers once his game kicks off, and a dropped player waits a day."""
+    waivers once his game kicks off, and a dropped player waits a day. Every answer carries
+    kickoff_utc, his game in the week a claim can still help (None on bye), so the page can tell
+    when "free now" has gone stale (index.html runOf)."""
+    a = _availability(ctx, team, pid, tx, tm, now)
+    if "kickoff_utc" not in a:
+        cw = claim_week(ctx, now)
+        g = ctx.cur.games.get((team, cw)) if team and cw is not None else None
+        a["kickoff_utc"] = iso(g["kickoff"]) if g and g.get("kickoff") else None
+    return a
+
+
+def _availability(ctx: Ctx, team: str | None, pid: str, tx: list[dict], tm: dict, now: datetime) -> dict:
     last_run = datetime.fromisoformat(tm["last_run_utc"].replace("Z", "+00:00")) if tm["last_run_utc"] else None
     reason = None
     if tm.get("daily"):
@@ -1677,8 +1688,14 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
             taker = next((x["add"]["name"] for x in steps if x["drop"]["id"] == top["drop"]["player_id"]), "another move")
             skipped.append(f"{top['name']} (bench depth, {top['gain']:+.1f} a week over {top['drop']['name']}) not claimed: "
                            f"{top['drop']['name']} is the drop for {taker}")
+    # Each add's kickoff this week (availability.kickoff_utc), so the page can drop a this-week move
+    # once his game has started (index.html planCard; suggestions.waiver_item).
+    ko_of = {str(r.get("player_id")): (r.get("availability") or {}).get("kickoff_utc")
+             for r in list(skill_rows) + [c for k in ("kicker", "defense") for lst in ("stream", "pivot")
+                                          for c in (out.get(k) or {}).get(lst) or []]}
     for i, x in enumerate(steps, 1):
         x["order"] = i
+        x["add"]["kickoff_utc"] = ko_of.get(str(x["add"]["id"]))
         x["add"]["news_url"] = "https://news.google.com/search?q=" + x["add"]["name"].replace(" ", "+") + "+NFL"
     # Re-point fallbacks after renumbering (they referred to positions within their block).
     for x in steps:
