@@ -693,11 +693,15 @@ def expected_par(mu: float, sd: float) -> float:
 # option on margin = proj - repl - pick (the row's "margin") at the projection's own SD (sd_proj).
 # Held out 2022-25 (1,275 player-seasons x rounds 2-13): sd_proj is calibrated (realised RMSE / SD
 # 1.02 carryover, 1.03 prospect), P(worth) = p_worth(margin, sd_proj) matches the realised share in
-# every bin, and this option is the closest of three worths to realised max(0, surplus) (RMSE 21.97
-# vs 22.75 for max(0, value)). The normal on the published (value, sd) is NOT used: value is already
+# every bin. The option on the full-season SD is an upper bound on the August option (only the news
+# between now and August moves the choice); it tracks the perfect-foresight worth, realised max(0,
+# surplus), better than max(0, value) (RMSE 21.97 vs 22.75, z 4.8), not today's decision value. The normal on the published (value, sd) is NOT used: value is already
 # floored at -pick, so it overstates the option 2.3x (RMSE 25.2) and P(worth) (36% said, 4% happened).
 # ---------------------------------------------------------------------------
-POSSIBLE_P = 0.25   # lowest cut at which players flagged were worth keeping more often than not (52%)
+# A judgment cut, not an estimate: held out, the players at or above it were worth keeping 51.6%
+# of the time (SE 2.7, so within 1 SE of 50%); the cut where that crosses 50% is 0.20-0.35 by season.
+# It stays because the owner asked that possible keepers never be drop candidates (4 Dec 2026).
+POSSIBLE_P = 0.25
 
 
 def option_value(mean: float, sd: float) -> float:

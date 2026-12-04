@@ -561,11 +561,15 @@ def describe(L: League, me: int, them: int, o: dict, chart: dict, context: dict)
     for p in o["_get"]:
         x = L.P[p]
         kv = L.keeper_value(p)
-        if x.get("keepable") and x.get("keep_round") and kv >= 0.5:
+        # The option in now-points (delta x next-season points), the chart's threshold. "Next season +N"
+        # above is the mean of the best two; a player outside them is still a chance, said as one.
+        if x.get("keepable") and x.get("keep_round") and L.delta * kv >= 0.5:
             held = ev[me]["owned"].get(x["keep_round"], 0) > 0
             pw = L.keeper_p(p)
-            bits.append(f"{x['name']} would be a round-{x['keep_round']} keeper option for you ("
-                        + (f"{pw:.0%} to beat that pick, " if pw is not None else "") + f"worth +{kv:.0f} now)"
+            bits.append(f"{x['name']} would be a round-{x['keep_round']} keeper chance for you ("
+                        + (f"{pw:.0%} to beat that pick, " if pw is not None else "")
+                        + f"worth +{L.delta * kv:.0f} now"
+                        + ("" if p in ka else "; not in your best two on today's numbers") + ")"
                         + ("" if held else f", but you'd need a {nxt} round-{x['keep_round']} pick"))
         elif not x.get("keepable") and x.get("keep_why") and "draft pool" in x["keep_why"]:
             bits.append(f"{x['name']} isn't keepable ({x['keep_why'].split(':')[0]})")

@@ -617,6 +617,13 @@ class Option(unittest.TestCase):
         # deterministic: the same rows give the same losses, in any order
         self.assertEqual(K.keeper_losses(rows), K.keeper_losses(list(reversed(rows))))
 
+    def test_exact_best_two_loss(self):
+        """With no uncertainty the loss is the best-two arithmetic: a top-two player loses his value
+        over the third best; the third loses nothing."""
+        rows = [self.row("a", 50.0, 0.0), self.row("b", 30.0, 0.0), self.row("c", 10.0, 0.0)]
+        self.assertEqual(K.keeper_losses(rows, 2, draws=50), {"a": 40.0, "b": 20.0, "c": 0.0})
+        self.assertEqual(K.keeper_losses(rows[:2], 2, draws=50), {"a": 50.0, "b": 30.0})
+
     def test_rules_bar_a_possible_keeper(self):
         base = {"pos": "WR", "keep_round": 10, "keepable": True, "p_worth": 0.4}
         self.assertTrue(K.possible(base))

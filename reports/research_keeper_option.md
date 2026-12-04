@@ -69,11 +69,20 @@ Leave-one-season-out, I estimated the factor on the other seasons and scaled the
 +0.10 for 2022–2025: better in one season, level in one, worse in two. So the factor stays 1.0.
 Those players are kept on the mean anyway: their p_worth is high in every round they cost.
 
-## 2. Does the option predict the realised worth better?
+## 2. What the option tracks, and what it doesn't
 
-These are errors against realised max(0, S), per player × round (15,300 rows). RMSE is the right
-loss for an expected value, the quantity `keeper_loss` adds to a drop's cost. MAE favours 0 for a
-mostly-zero target.
+**The target here, realised max(0, S), is the perfect-foresight worth:** what keeping exactly the
+players who turned out worth it would earn. An option on the full-season SD is built to track that,
+so winning this test is close to winning by construction. Scaling the SD by 1.2 scores better still
+(MSE gain 39.6 against 34.7, z 3.2).
+
+What the test shows is that the full-SD option tracks the perfect-foresight value better than
+max(0, value). It does **not** show the option is closer to the truth for today's decision. Today's
+worth is the August option, which only the news between December and August moves (§6). The
+full-SD option is an upper bound on it, and max(0, value) is the lower bound.
+
+The rows are per player × round (15,300 rows). RMSE is the loss for an expected value, the
+quantity `keeper_loss` adds to a drop's cost.
 
 | rows | realised mean | floor: mean / RMSE | normal: mean / RMSE | **exact: mean / RMSE** |
 |---|---|---|---|---|
@@ -84,11 +93,15 @@ mostly-zero target.
 | carryover | 11.9 | 6.3 / 28.02 | 25.3 / 30.80 | **10.3 / 27.05** |
 | prospect | 2.5 | 1.3 / 9.95 | 8.5 / 12.01 | **1.8 / 9.64** |
 
-- **The exact option is best in every tier and for both models.** It is also closest to the
-  realised mean.
-- **The realised mean is the perfect-foresight ceiling.** It is what keeping exactly the right
-  players would earn. The option sits between the floor (no new information by August) and that
-  ceiling, as it should.
+- **On RMSE the exact option is best in every tier and for both models.**
+  - The MSE gain over the floor is 34.7, z 4.8, with SEs clustered by player-season.
+  - It is positive in all four seasons: 2022 49.5 (z 2.9), 2023 30.6 (2.7), 2024 34.7 (2.2) and
+    2025 22.8 (1.7).
+- **On MAE it is worse:** 9.14 against 7.91 for the floor, z −12.4. The MAE answer is the median,
+  and the median of a mostly-zero target is 0, so the floor wins there. `keeper_loss` is added to
+  expected points, so RMSE is the loss that matters.
+- **Its mean, 7.0,** sits between the floor (4.3, no news by August) and the realised
+  perfect-foresight mean (8.2).
 - **The normal on (value, sd) is worse than the floor.** It is 2.3× the realised mean, because
   `value` is already floored at −pick: a value near −pick means he is projected below replacement,
   and the normal reads it as a coin flip.
@@ -130,9 +143,19 @@ Each cut on p_worth (all player × round rows; the base rate of "worth keeping" 
 | 0.30 | 18% | 56% | 8.5% | 59% |
 | 0.40 | 13% | 62% | 10.5% | 46% |
 
-**`POSSIBLE_P = 0.25`.** It is the lowest cut at which the players flagged were in fact worth
-keeping more often than not (52%; 46% at 0.20). Because p_worth is calibrated, a player at the line
-is worth his pick about one time in four (21.6% and 31.1% in the bins either side).
+**`POSSIBLE_P = 0.25` is a judgment cut, not an estimate.**
+- **At the cut:** the players at or above it were worth keeping 51.6% of the time. The SE is 2.7
+  points, clustered over 317 player-seasons, so that is within 1 SE of 50%.
+- **By season:** the cut where that rate first reaches 50% (0.05 grid) is 0.25 in 2022, 0.20 in
+  2023, 0.35 in 2024 and 0.30 in 2025.
+- **At the line:** because p_worth is calibrated, a player there is worth his pick about one time
+  in four (21.6% and 31.1% in the bins either side).
+- **Why 0.25 stays:** the owner asked that possible keepers not be drop candidates.
+
+**Counting the option twice (reviewer).** A possible keeper is excluded from drops outright, and
+his `keeper_loss` (the option) is also added to his drop cost. For an excluded player the second
+count does nothing. Near the cut, though, the exclusion and the loss both reward the same option.
+The exclusion stays because it is the owner's rule; the loss is what ranks everyone below the cut.
 
 ## 4. What changed in the code
 
@@ -158,8 +181,11 @@ is worth his pick about one time in four (21.6% and 31.1% in the bins either sid
 - **The verdict is unchanged.** It still keeps on the mean (`best_pair`, `verdict`), because that
   decision is made at keeper time.
 - **`trades.League.keeper_value`** (the value chart's keeper points and the "would be a round-N
-  keeper" text in offers) is now the option. The text gives the chance: "a round-9 keeper option for you (38% to
-  beat that pick, worth +14 now)".
+  keeper" text in offers) is now the option. The text gives the chance: "a round-9 keeper chance for you (38% to
+  beat that pick, worth +4 now)". The figure is in now-points (Δ × the option); the line appears when
+  that is 0.5 or more, the same threshold as the chart. A player outside the mean's best two adds
+  "not in your best two on today's numbers", so it doesn't contradict "next season +N", which is
+  the mean of the best two.
   - The offers' team keeper totals (`next_value`, best two given the picks) stay on the mean, like
     the verdict.
   - `KEEPER_BASIS` (after the season) is untouched.
@@ -177,10 +203,16 @@ is worth his pick about one time in four (21.6% and 31.1% in the bins either sid
 
 ## 6. Caveats
 
-- **The option uses the full-season SD.** The August choice sees only part of the season's
-  surprises: camp, depth charts and the preseason ranks. So E[max(0, ·)] on the full SD is an upper
-  bound on what the right to keep is worth; the floor is the lower bound. The held-out test shows
-  the upper bound is still closer to the truth than the floor.
+- **The option uses the full-season SD, so it is an upper bound.**
+  - The August choice sees only part of the season's surprises: camp, depth charts and the
+    preseason ranks.
+  - The right spread is the information that arrives between December and August,
+    √(Var_Dec − Var_Aug), where Var_Aug is the error left after the August information.
+  - E[max(0, ·)] on the full SD is the upper bound on what the right to keep is worth; the floor is
+    the lower bound. The held-out test (§2) shows that the upper bound tracks the perfect-foresight
+    worth, not where today's value lies between the bounds.
+  - Estimating Var_Aug with the preseason expert ranks as the August information is a follow-up
+    (queued by the chief of staff).
 - **No correlation between keepers** in `keeper_losses`, and no pick-slot clash (two keepers in a
   round with one pick). The mean-based `best_keepers` still handles picks for the verdict.
 - **The pick curve was fitted on 2023–25 drafts,** which overlap the held-out seasons. It is the
