@@ -1222,24 +1222,26 @@ def bench_drop(d: dict) -> bool:
     return not d.get("starter") and not d.get("start_weeks") and not d.get("auto_sub_for")
 
 
-def starters_note(starting: list[dict], cap: int = 140 - len("no bench player to drop")) -> str:
-    """": Warren starts in later weeks; Okonkwo this week": who a stream may not drop because he
-    starts (bench_drop), in last names, at most two a group, within the card's 140 characters."""
+def starters_note(starting: list[dict], cap: int = 80) -> str:
+    """": Warren, McConkey and 3 more start later weeks; Okonkwo this week": who a stream may not drop
+    because he starts (bench_drop), in last names, two a group at most, kept short (cap) so the K/DEF
+    card's hold line ("Keep X: no stream of Y, " + this) stays within 140 characters."""
     if not starting:
         return ""
     from suggestions import last_name
 
     def names(ds):
         nm = [last_name(d.get("name")) for d in ds[:2]]
-        return " and ".join(nm) + (" and others" if len(ds) > 2 else "")
+        more = len(ds) - len(nm)
+        return (", ".join(nm) + f" and {more} more") if more else " and ".join(nm)
     later = [d for d in starting if d.get("start_weeks")]
     now_ = [d for d in starting if not d.get("start_weeks") and d.get("starter")]
     sub = [d for d in starting if not d.get("start_weeks") and not d.get("starter") and d.get("auto_sub_for")]
     parts = []
     if later:
-        parts.append(f"{names(later)} start{'s' if len(later) == 1 else ''} in later weeks")
+        parts.append(f"{names(later)} start{'s' if len(later) == 1 else ''} later weeks")
     if now_:
-        parts.append(f"{names(now_)} start{'s' if len(now_) == 1 else ''} this week")
+        parts.append(f"{names(now_)} this week")
     if sub:
         parts.append(f"{names(sub)} {'is an auto-sub' if len(sub) == 1 else 'are auto-subs'}")
     out = ": " + "; ".join(parts)

@@ -1574,12 +1574,12 @@ class StreamDropOverTheBestFreeAgent(unittest.TestCase):
                   "start_weeks": [], "lineup_cost": 0.0}]
         p = waivers.build_plan(out, drops, [], {"DEF": StreamDrops.market})
         r = p["stream_off"]["DEF"]["reason"]
-        self.assertEqual(r, "no bench player to drop: Warren starts in later weeks; Okonkwo starts this week")
+        self.assertEqual(r, "no bench player to drop: Warren starts later weeks; Okonkwo this week")
         self.assertLessEqual(len(r), 140)
         many = [{**drops[0], "player_id": str(i), "name": f"Player Longername{i} Jr."} for i in range(9)]
         r = waivers.build_plan(out, many + drops[1:], [], {"DEF": StreamDrops.market})["stream_off"]["DEF"]["reason"]
-        self.assertLessEqual(len(r), 140)
-        self.assertIn("and others", r)
+        self.assertLessEqual(len(r), 140 - len("Keep Buccaneers: no stream of Eagles, "))
+        self.assertIn(": Longername0, Longername1 and 7 more start later weeks", r)
 
 
 class DepthClaimAndStreamOnOneDrop(unittest.TestCase):
