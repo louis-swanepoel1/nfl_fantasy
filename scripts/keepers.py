@@ -874,7 +874,7 @@ def player_row(pid: str, roster_id: int | None, sp: dict, picks: list[dict], tra
             if r >= 1:
                 value_at[r] = round(v["par"] - round_value(r, teams, params), 1)
     from display import def_name
-    name = def_name(sp, pid) if pos == "DEF" or pid.isalpha() else sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
+    name = def_name(sp, pid) if pos == "DEF" else sp.get("full_name") or " ".join(x for x in (sp.get("first_name"), sp.get("last_name")) if x) or pid
     return {"id": pid, "name": name, "pos": pos, "team": sp.get("team"),
             "cost_round": st["round"] if st["keepable"] else None, "cost_why": st["why"],
             "keep_round": st["round"], "keepable": st["keepable"], **v,
