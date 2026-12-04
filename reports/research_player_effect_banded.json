@@ -1,0 +1,473 @@
+{
+ "registry": "reports/registry/player_effect_banded.json",
+ "rows": 54360,
+ "control": {
+  "gain": 0.0,
+  "z": 0.0
+ },
+ "variants": {
+  "pe30_lt8": {
+   "pooled": {
+    "gain": 0.0226,
+    "se": 0.0033,
+    "z": 6.84,
+    "pct": 0.0047,
+    "mae_a": 4.7859,
+    "mae_b": 4.7633,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": 0.0196,
+     "se": 0.0062,
+     "z": 3.14,
+     "pct": 0.0041,
+     "mae_a": 4.8303,
+     "mae_b": 4.8107
+    },
+    "2022": {
+     "n": 1945,
+     "gain": 0.0341,
+     "se": 0.0094,
+     "z": 3.61,
+     "pct": 0.0071,
+     "mae_a": 4.796,
+     "mae_b": 4.7619
+    },
+    "2023": {
+     "n": 1995,
+     "gain": 0.0187,
+     "se": 0.0072,
+     "z": 2.6,
+     "pct": 0.004,
+     "mae_a": 4.636,
+     "mae_b": 4.6173
+    },
+    "2024": {
+     "n": 1918,
+     "gain": 0.0161,
+     "se": 0.007,
+     "z": 2.29,
+     "pct": 0.0033,
+     "mae_a": 4.8742,
+     "mae_b": 4.8582
+    },
+    "2025": {
+     "n": 1971,
+     "gain": 0.0276,
+     "se": 0.0077,
+     "z": 3.58,
+     "pct": 0.0059,
+     "mae_a": 4.7021,
+     "mae_b": 4.6746
+    },
+    "2026": {
+     "n": 1199,
+     "gain": 0.0196,
+     "se": 0.0103,
+     "z": 1.9,
+     "pct": 0.004,
+     "mae_a": 4.8769,
+     "mae_b": 4.8573
+    }
+   },
+   "verdict": {
+    "adopt": true,
+    "path": "small win",
+    "two_se": [
+     "pooled gain under 0.5% of the error (0.47%)"
+    ],
+    "small_win": [],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.00071,
+    "realised_factor": 0.15
+   },
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": 0.0101,
+     "z": 3.24
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": 0.0079,
+     "z": 6.17
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0081,
+     "z": 2.39
+    },
+    "new_team": {
+     "n": 636,
+     "pct": -0.0025,
+     "z": -0.72
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.295,
+     "late_se": 0.055,
+     "late_z": 5.39
+    },
+    "under": {
+     "late_gain": 0.315,
+     "late_se": 0.046,
+     "late_z": 6.92
+    }
+   },
+   "bands": {
+    "0-5": {
+     "n": 4506,
+     "pct": 0.0135,
+     "z": 7.72,
+     "mae_a": 3.236,
+     "mae_b": 3.1924
+    },
+    "5-8": {
+     "n": 2351,
+     "pct": 0.0051,
+     "z": 2.26,
+     "mae_a": 4.7502,
+     "mae_b": 4.7261
+    },
+    "8+": {
+     "n": 4242,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.4346,
+     "mae_b": 6.4346
+    },
+    "8-15": {
+     "n": 3461,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.1207,
+     "mae_b": 6.1207
+    }
+   },
+   "rows_at_or_above_cut": 4242,
+   "max_abs_diff_at_or_above_cut": 0.0,
+   "rows_moved": 6405,
+   "bars": {
+    "a_pooled": true,
+    "b_identity": true,
+    "c_start_sit": true,
+    "all": true
+   },
+   "role": "primary"
+  },
+  "pe30_lt6": {
+   "pooled": {
+    "gain": 0.0187,
+    "se": 0.0028,
+    "z": 6.6,
+    "pct": 0.0039,
+    "mae_a": 4.7859,
+    "mae_b": 4.7672,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": 0.0168,
+     "se": 0.0053,
+     "z": 3.14,
+     "pct": 0.0035,
+     "mae_a": 4.8303,
+     "mae_b": 4.8135
+    },
+    "2022": {
+     "n": 1945,
+     "gain": 0.0268,
+     "se": 0.0084,
+     "z": 3.18,
+     "pct": 0.0056,
+     "mae_a": 4.796,
+     "mae_b": 4.7692
+    },
+    "2023": {
+     "n": 1995,
+     "gain": 0.0138,
+     "se": 0.0061,
+     "z": 2.26,
+     "pct": 0.003,
+     "mae_a": 4.636,
+     "mae_b": 4.6222
+    },
+    "2024": {
+     "n": 1918,
+     "gain": 0.0164,
+     "se": 0.0057,
+     "z": 2.89,
+     "pct": 0.0034,
+     "mae_a": 4.8742,
+     "mae_b": 4.8578
+    },
+    "2025": {
+     "n": 1971,
+     "gain": 0.02,
+     "se": 0.006,
+     "z": 3.35,
+     "pct": 0.0042,
+     "mae_a": 4.7021,
+     "mae_b": 4.6821
+    },
+    "2026": {
+     "n": 1199,
+     "gain": 0.0184,
+     "se": 0.0092,
+     "z": 2.01,
+     "pct": 0.0038,
+     "mae_a": 4.8769,
+     "mae_b": 4.8585
+    }
+   },
+   "verdict": {
+    "adopt": true,
+    "path": "small win",
+    "two_se": [
+     "pooled gain under 0.5% of the error (0.39%)"
+    ],
+    "small_win": [],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.00058,
+    "realised_factor": 0.15
+   },
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": 0.0091,
+     "z": 3.26
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": 0.0054,
+     "z": 5.02
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0059,
+     "z": 1.88
+    },
+    "new_team": {
+     "n": 636,
+     "pct": -0.0011,
+     "z": -0.33
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.192,
+     "late_se": 0.036,
+     "late_z": 5.3
+    },
+    "under": {
+     "late_gain": 0.24,
+     "late_se": 0.043,
+     "late_z": 5.64
+    }
+   },
+   "bands": {
+    "0-5": {
+     "n": 4506,
+     "pct": 0.0135,
+     "z": 7.72,
+     "mae_a": 3.236,
+     "mae_b": 3.1924
+    },
+    "5-8": {
+     "n": 2351,
+     "pct": 0.001,
+     "z": 0.72,
+     "mae_a": 4.7502,
+     "mae_b": 4.7453
+    },
+    "8+": {
+     "n": 4242,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.4346,
+     "mae_b": 6.4346
+    },
+    "8-15": {
+     "n": 3461,
+     "pct": 0.0,
+     "z": 0.0,
+     "mae_a": 6.1207,
+     "mae_b": 6.1207
+    }
+   },
+   "rows_at_or_above_cut": 5710,
+   "max_abs_diff_at_or_above_cut": 0.0,
+   "rows_moved": 4979,
+   "bars": {
+    "a_pooled": true,
+    "b_identity": true,
+    "c_start_sit": true,
+    "all": true
+   },
+   "role": "diagnostic, never adoptable"
+  },
+  "pe30": {
+   "pooled": {
+    "gain": 0.0146,
+    "se": 0.0051,
+    "z": 2.84,
+    "pct": 0.003,
+    "mae_a": 4.7859,
+    "mae_b": 4.7713,
+    "n": 11099,
+    "seasons": 6
+   },
+   "seasons": {
+    "2021": {
+     "n": 2071,
+     "gain": 0.0134,
+     "se": 0.0102,
+     "z": 1.32,
+     "pct": 0.0028,
+     "mae_a": 4.8303,
+     "mae_b": 4.8168
+    },
+    "2022": {
+     "n": 1945,
+     "gain": 0.0061,
+     "se": 0.0133,
+     "z": 0.46,
+     "pct": 0.0013,
+     "mae_a": 4.796,
+     "mae_b": 4.7899
+    },
+    "2023": {
+     "n": 1995,
+     "gain": 0.0171,
+     "se": 0.0123,
+     "z": 1.39,
+     "pct": 0.0037,
+     "mae_a": 4.636,
+     "mae_b": 4.6189
+    },
+    "2024": {
+     "n": 1918,
+     "gain": 0.0078,
+     "se": 0.0116,
+     "z": 0.67,
+     "pct": 0.0016,
+     "mae_a": 4.8742,
+     "mae_b": 4.8664
+    },
+    "2025": {
+     "n": 1971,
+     "gain": 0.0189,
+     "se": 0.0122,
+     "z": 1.55,
+     "pct": 0.004,
+     "mae_a": 4.7021,
+     "mae_b": 4.6832
+    },
+    "2026": {
+     "n": 1199,
+     "gain": 0.0241,
+     "se": 0.0153,
+     "z": 1.58,
+     "pct": 0.0049,
+     "mae_a": 4.8769,
+     "mae_b": 4.8528
+    }
+   },
+   "verdict": {
+    "adopt": true,
+    "path": "small win",
+    "two_se": [
+     "pooled gain under 0.5% of the error (0.3%)"
+    ],
+    "small_win": [],
+    "watch": false,
+    "wins_or_ties": 6,
+    "expected_realised": 0.00045,
+    "realised_factor": 0.15
+   },
+   "events": {
+    "qb_change": {
+     "n": 1020,
+     "pct": 0.0134,
+     "z": 3.2
+    },
+    "teammate_out": {
+     "n": 3222,
+     "pct": 0.0068,
+     "z": 3.52
+    },
+    "returner": {
+     "n": 1188,
+     "pct": 0.0063,
+     "z": 1.62
+    },
+    "new_team": {
+     "n": 636,
+     "pct": -0.0028,
+     "z": -0.7
+    }
+   },
+   "player_season": {
+    "over": {
+     "late_gain": 0.814,
+     "late_se": 0.07,
+     "late_z": 11.6
+    },
+    "under": {
+     "late_gain": 0.374,
+     "late_se": 0.069,
+     "late_z": 5.42
+    }
+   },
+   "bands": {
+    "0-5": {
+     "n": 4506,
+     "pct": 0.0135,
+     "z": 7.72,
+     "mae_a": 3.236,
+     "mae_b": 3.1924
+    },
+    "5-8": {
+     "n": 2351,
+     "pct": 0.0051,
+     "z": 2.26,
+     "mae_a": 4.7502,
+     "mae_b": 4.7261
+    },
+    "8+": {
+     "n": 4242,
+     "pct": -0.0036,
+     "z": -2.34,
+     "mae_a": 6.4346,
+     "mae_b": 6.4577
+    },
+    "8-15": {
+     "n": 3461,
+     "pct": -0.0044,
+     "z": -2.7,
+     "mae_a": 6.1207,
+     "mae_b": 6.1475
+    }
+   },
+   "rows_at_or_above_cut": 0,
+   "max_abs_diff_at_or_above_cut": 0.0,
+   "rows_moved": 10563,
+   "bars": {
+    "a_pooled": true,
+    "b_identity": true,
+    "c_start_sit": false,
+    "all": false
+   },
+   "role": "reference: the unbanded pe30 already reported"
+  }
+ },
+ "seconds": 82
+}

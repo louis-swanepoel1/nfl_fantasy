@@ -1203,8 +1203,11 @@ def _live_models(U: Universe, season: int, week: int, helped: dict):
         from sources import CACHE
         # Median fits (own_model.FIT_MODE) are made once per training set and kept in the cache; a
         # fast team-news build only reads them (own_model.OwnModels._median).
+        # The player effect's residual history (own_model.PLAYER_EFFECT): the packed walk, keyed by gsis.
         own_models = own_model.OwnModels(train, U.current, cache_dir=CACHE,
-                                         fast=os.environ.get("FAST_BUILD") == "1")
+                                         fast=os.environ.get("FAST_BUILD") == "1",
+                                         residuals=own_model.Residuals.load(),
+                                         key_of=lambda r: r.get("gsis") or U.id_map.get(r.get("sleeper_id") or ""))
     except Exception:  # noqa: BLE001  (no history: own_pts falls back to the matrix's own design)
         own_models, switch = None, {}
     memo[key] = (models, own_models, switch)
@@ -1268,7 +1271,9 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         # K/DEF keep their values exactly as before (DEF's own design was already calibrated).
         med_pos = CALIBRATE_POS if not switched else ("QB", "RB", "WR", "TE", "DEF")
         calib_pts = sum(c["points"] for c in contrib if c["factor"] == "calib") if r["pos"] in med_pos else 0.0
-        mean_v = max(v - calib_pts, 0.0)
+        # the player effect moves the shown number only, never the mean (own_model.PLAYER_EFFECT)
+        pe_pts = sum(c["points"] for c in contrib if c["factor"] == "player_effect")
+        mean_v = max(v - calib_pts - pe_pts, 0.0)
         if switched and r["pos"] in med_pos:
             mean_v = own_models.mean_for(r, v, contrib)   # the QB layer's multiplier kept; a median fit's own mean
         out[r["sleeper_id"]] = {
@@ -1291,6 +1296,7 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
     return out, {"rows": rows, "importance": models.importance(choice), "choice": choice,
                  "own_switch": {p: bool(v) for p, v in switch.items()},
                  "own_fit": dict(own_model.FIT_MODE) if own_models is not None else {},
+                 "own_player_effect": dict(own_model.PLAYER_EFFECT) if own_models is not None else {},
                  "own_fit_warnings": list(own_models.warnings) if own_models is not None else []}
 
 

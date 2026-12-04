@@ -40,6 +40,8 @@ the board uses this model's value for that position (see `use_own`).
 from __future__ import annotations
 
 import bisect
+import gzip
+import hashlib
 import json
 import math
 import statistics
@@ -117,6 +119,7 @@ LABELS = {
     "om_xcar": "Expected carries (availability-adjusted)", "om_xtgt": "Expected targets (availability-adjusted)",
     "om_xpts": "Component points (carries x pts/carry + targets x pts/target)",
     "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
+    "player_effect": "His own results against our number so far",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
     "def_nq_late": "Opponent's new starter is a career backup",
     "ecr_wk_l": "Expert rank this week (log)", "ecr_wk_l2": "Expert rank this week (log, squared)",
@@ -163,6 +166,23 @@ FIT_MODE = {"QB": "mean_shift", "RB": "median", "WR": "median", "TE": "median", 
             "DEF": "mean_shift"}
 LAD_EPS = 0.25      # points: a miss smaller than this counts as this size in the working weight
 LAD_ITERS = 30      # reweighting passes from the ridge solution (the tested count; last-pass moves < 0.01)
+# Player effect (reports/research_player_effect.md, 3 Dec 2026): after everything else, the shown number
+# of a switched position moves by n / (n + PE_K) x (the player's mean residual - his position's), where
+# a residual is actual - the champion's walk-forward shown number (before this effect) in a graded game
+# strictly before the row's week, this season (weight 1) or last (PE_PAST_W); n is the sum of the
+# weights. Residuals come from the packed walk (PE_PACK; research_player_effect.py pack, numpy,
+# offline). No pack, a pack made under another model, or no games for the player: no effect (0).
+# WR passed protocol.verdict on the small-win path (+0.30%, z 2.8, six of six seasons; expect about
+# +0.05% realised); RB, TE and QB were pre-named secondary cells and did not pass.
+# The mean (mean_pts), the ranges and the neutral-game value are NOT moved: the test was the shown
+# number's absolute error (mean_of takes the effect back out).
+# Every position is OFF (owner, 4 Dec 2026: "Not immediate adoption. Just testing for now"): WR is under
+# test, including a pre-registered banded version (reports/registry/player_effect_banded.json).
+PLAYER_EFFECT = {"QB": False, "RB": False, "WR": False, "TE": False, "K": False, "DEF": False}
+PE_K = 30.0          # games of "no effect" in the shrinkage (as eb30; 15 and 60 were diagnostics, not choices)
+PE_PAST_W = 0.7      # a last-season game against a this-season one (the data policy's past-season weight)
+PE_FACTOR = "player_effect"
+PE_PACK = ROOT / "data" / "training" / "player_effect.json.gz"
 FIT_FALLBACK = "mean_shift_fallback"   # the label of a median position served by the mean fit + shift
 CALIB_EDGES = (3, 5, 7, 9, 12, 15, 20)
 CALIB_POS = ("QB", "RB", "WR", "TE", "DEF")   # median offsets (MAE); K: none (see report)
@@ -1698,13 +1718,86 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
     return val, contrib
 
 
+def pe_cfg(pos: str) -> list:
+    """What a position's residuals were made under: residuals of another model are never read."""
+    names = hashlib.sha1(json.dumps(FEATURES.get(pos, [])).encode()).hexdigest()[:12]
+    return [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, RIDGE.get(pos, 1.0), names]
+
+
+class Residuals:
+    """The champion's walk-forward residuals (actual - shown number before the player effect), by
+    position and player: {pos: {player key: [[season, week, residual], ...]}}. cfg: {pos: pe_cfg
+    when packed} (None: not checked, for tests); through: the last [season, week] packed."""
+
+    def __init__(self, resid: dict, cfg: dict | None = None, through=None):
+        self.resid = {p: {k: [(int(s), int(w), float(x)) for s, w, x in v] for k, v in d.items()}
+                      for p, d in (resid or {}).items()}
+        self.cfg, self.through = cfg, tuple(through) if through else None
+        self._weeks: dict = {}
+        self._tot: dict = {}
+
+    @classmethod
+    def load(cls, path=None) -> "Residuals | None":
+        """The packed walk, or None when there is none or it can't be read (then: no effect)."""
+        try:
+            d = json.loads(gzip.decompress(Path(path or PE_PACK).read_bytes()))
+            return cls(d["resid"], d.get("cfg") or {}, d.get("through"))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def usable(self, pos: str) -> bool:
+        """This position's residuals exist and were made under today's model."""
+        return pos in self.resid and (self.cfg is None or self.cfg.get(pos) == pe_cfg(pos))
+
+    def _before(self, pos: str, season: int, week: int) -> tuple[float, float]:
+        """(weighted sum, weight) of the position's residuals before (season, week), last season's at PE_PAST_W."""
+        key = (pos, season, week)
+        if key not in self._tot:
+            if pos not in self._weeks:
+                by = defaultdict(lambda: [0.0, 0])
+                for games in self.resid.get(pos, {}).values():
+                    for s, w, x in games:
+                        by[(s, w)][0] += x
+                        by[(s, w)][1] += 1
+                self._weeks[pos] = dict(by)
+            sm = n = 0.0
+            for (s, w), (x, c) in self._weeks[pos].items():
+                wt = (1.0 if w < week else 0.0) if s == season else (PE_PAST_W if s == season - 1 else 0.0)
+                sm += wt * x
+                n += wt * c
+            self._tot[key] = (sm, n)
+        return self._tot[key]
+
+    def effect(self, pos: str, key, season: int, week: int, k: float | None = None) -> tuple[float, float]:
+        """(effect in points, n): only his games strictly before (season, week), this season and last.
+        (0, 0) without a key or a game."""
+        k = PE_K if k is None else k
+        sw = sn = 0.0
+        for s, w, x in (self.resid.get(pos, {}).get(key) or ()) if key else ():
+            wt = (1.0 if w < week else 0.0) if s == season else (PE_PAST_W if s == season - 1 else 0.0)
+            sw += wt * x
+            sn += wt
+        if not sn:
+            return 0.0, 0.0
+        psum, pn = self._before(pos, season, week)
+        return sn / (sn + k) * (sw / sn - (psum / pn if pn else 0.0)), sn
+
+
 class OwnModels:
     """One fitted model per position, fitted lazily on rows known before the week."""
 
-    def __init__(self, rows: list[dict], current: int, cache_dir=None, fast: bool = False):
+    def __init__(self, rows: list[dict], current: int, cache_dir=None, fast: bool = False,
+                 residuals: "Residuals | None" = None, key_of=None):
         """cache_dir: where median fits are kept between builds (None: every fit is made here).
         fast: a team-news build, which never makes a median fit: it reads the cache, or serves the
-        mean fit + shift and says so in self.warnings."""
+        mean fit + shift and says so in self.warnings.
+        residuals, key_of: the player effect's residual history and the row's player key in it
+        (PLAYER_EFFECT; None: no effect on any row)."""
+        self.residuals, self.key_of = residuals, key_of or (lambda r: r.get("gsis"))
+        self._pe_warned: set = set()
+        self._pe_notes: list[str] = []              # the player effect's warnings (after the fit notes)
+        self.last = max(((r["season"], r["week"]) for r in rows if r.get("played") and r.get("actual") is not None),
+                        default=None)
         self.rows = [clean_row(r) for r in rows]
         self.current = current
         self.fitted: dict[str, dict] = {}
@@ -1728,7 +1821,7 @@ class OwnModels:
                            f"the next full build refits).")
             else:
                 out.append(f"{who} {verb} the mean fit + median shift on this build ({detail}).")
-        return out
+        return out + self._pe_notes
 
     def model(self, pos: str, without_needs: bool = False) -> dict:
         key = (pos, without_needs)
@@ -1804,7 +1897,36 @@ class OwnModels:
         return m or self.model(pos, without_needs=True)
 
     def predict(self, r: dict) -> tuple[float | None, list[dict]]:
-        return predict(self.model_for(r), clean_row(r))
+        v, contrib = predict(self.model_for(r), clean_row(r))
+        return self.player_effect(r, v, contrib)
+
+    def _pe_warn(self, key, text: str) -> None:
+        if key not in self._pe_warned:
+            self._pe_warned.add(key)
+            self._pe_notes.append(text)
+
+    def player_effect(self, r: dict, v: float | None, contrib: list[dict]) -> tuple[float | None, list[dict]]:
+        """(v, contrib) with the player effect where the position is switched (PLAYER_EFFECT): one more
+        factor row, so the intercept and the rows still add up to the shown number. Unchanged when
+        there is no residual history, it was made under another model, the player has no game in it,
+        or he is a QB shown at his backup value."""
+        pos = r.get("pos")
+        if v is None or not PLAYER_EFFECT.get(pos) or any(c["factor"] == "qb_backup" for c in contrib):
+            return v, contrib
+        res = self.residuals
+        if res is None or not res.usable(pos):
+            self._pe_warn(("none", pos), f"{pos} projections have no player effect on this build "
+                          f"({'no residual history' if res is None or pos not in res.resid else 'the residual history is of an earlier model'}).")
+            return v, contrib
+        if self.last and res.through and r.get("season") == self.current and res.through < self.last:
+            self._pe_warn(("stale", pos), f"{pos} player effects use results to Week {res.through[1]} of "
+                          f"{res.through[0]}; later games aren't in them yet.")
+        e, n = res.effect(pos, self.key_of(r), r.get("season"), r.get("week"))
+        if not n:
+            return v, contrib
+        new = max(v + e, 0.0)
+        return new, contrib + [{"factor": PE_FACTOR, "label": LABELS[PE_FACTOR], "value": round(n, 1),
+                                "points": round(new - v, 2)}]
 
     def mean_value(self, r: dict) -> float | None:
         """Before the median offset (for sums: team totals, rest of season); the QB layer's
@@ -1824,6 +1946,7 @@ def mean_of(v: float, contrib: list[dict], m: dict | None = None, r: dict | None
     if any(c["factor"] == "qb_backup" for c in contrib):
         return max(v, 0.0)
     mult = next((c["value"] for c in contrib if c["factor"] == "qb_change"), 1.0) or 1.0
+    v = v - sum(c["points"] for c in contrib if c["factor"] == PE_FACTOR)   # the player effect moves the shown number only
     if m and m.get("fit") == "median" and r is not None:
         x = vector(r, m["names"])
         b = m["mean_beta"]
