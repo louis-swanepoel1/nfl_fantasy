@@ -265,6 +265,7 @@ class History:
         # Offensive line: snaps and injury report (T/G/C), and QB statuses.
         self.ol_snaps = defaultdict(dict)    # (s, w, team) -> {norm name: offense pct}
         self.ol_names = {}
+        self.ol_career = defaultdict(list)   # norm name -> [(s, w, team)] games he played, sorted
         self.report = defaultdict(dict)      # (s, w, team) -> {norm name: status}
         self.reported = set()                # (s, w) with a published report
         for s, ex in extra.items():
@@ -275,11 +276,14 @@ class History:
                     nm = norm_name(r["player"])
                     self.ol_snaps[(s, int(r["week"]), r["team"])][nm] = pct
                     self.ol_names[nm] = r["player"]
+                    self.ol_career[nm].append((s, int(r["week"]), r["team"]))
             for r in ex.get("ol_inj", []):
                 w = int(r["week"])
                 self.reported.add((s, w))
                 if r.get("report_status"):
                     self.report[(s, w, r["team"])][norm_name(r["full_name"])] = r["report_status"]
+        for v in self.ol_career.values():
+            v.sort()
         self._lg, self._off = {}, {}
 
     # ---- windows ---------------------------------------------------------------
@@ -413,6 +417,15 @@ class History:
         ranked = sorted((n for n in tot if cnt[n] >= need), key=lambda n: -tot[n])[:OL_STARTERS]
         return [(n, tot[n] / len(cur)) for n in ranked]
 
+    def ol_moved_to(self, nm: str, team: str, s: int, w: int) -> str | None:
+        """The team a lineman has played for since his last game for `team`, before (s, w)
+        (traded or released and signed: snap counts, point-in-time); else None."""
+        for gs, gw, t in reversed(self.ol_career.get(nm, ())):
+            if (gs, gw) >= (s, w):
+                continue
+            return None if t == team else t
+        return None
+
     def off_report_rate(self, s: int) -> float:
         """P(an OL starter misses the game | he missed the team's last game and is not on
         this week's report), learned on seasons before s."""
@@ -431,7 +444,7 @@ class History:
                 if not last or not now:
                     continue
                 for nm, _ in st:
-                    if nm not in last and nm not in rep:
+                    if nm not in last and nm not in rep and not self.ol_moved_to(nm, team, ys, yw):
                         n += 1
                         k += nm not in now
         self._off[s] = (k + 10 * P_OFF_DEFAULT) / (n + 10)
@@ -457,7 +470,10 @@ class History:
             else:
                 status = rep.get(nm)
                 p = 1.0 if AV.expected_out(status) else 0.0
-            if p == 0.0 and status is None and last is not None and last and nm not in last:
+            gone = self.ol_moved_to(nm, team, s, w) if last and nm not in last else None
+            if gone:   # traded or released: certainly not on this line
+                p, status = 1.0, f"now with {gone}"
+            elif p == 0.0 and status is None and last is not None and last and nm not in last:
                 if p_off is None:
                     p_off = self.off_report_rate(s)
                 p, status = p_off, "missed last game"

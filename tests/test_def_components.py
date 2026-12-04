@@ -200,6 +200,24 @@ class OffensiveLine(unittest.TestCase):
         self.assertAlmostEqual(ol["out"], h.off_report_rate(2025), places=2)
         self.assertEqual(ol["players"][0]["status"], "missed last game")
 
+    def test_lineman_now_with_another_team_is_gone(self):
+        # Played week 5 for BBB after starting for AAA (traded): certainly not on AAA's line for week 6,
+        # and not part of the missed-last-game rate (owner, 5 Dec 2026: traded players read as out).
+        L = league()
+        L["extra"][2025]["ol_inj"] = [{"week": "6", "team": "BBB", "full_name": "x", "position": "T",
+                                       "report_status": "Out"}]
+        base = history(L).off_report_rate(2026)
+        for r in L["extra"][2025]["ol_snaps"]:
+            if int(r["week"]) == 5 and r["team"] == "AAA" and r["player"] == "AAA Lineman Four":
+                r["team"] = "BBB"
+        h = history(L)
+        ol = h.ol_out("AAA", 2025, 6)
+        x = next(x for x in ol["players"] if x["name"] == "AAA Lineman Four")
+        self.assertEqual((x["p_out"], x["status"]), (1.0, "now with BBB"))
+        self.assertEqual(ol["out"], 1.0)
+        self.assertIsNone(h.ol_moved_to(DC.norm_name("AAA Lineman Four"), "AAA", 2025, 5))
+        self.assertEqual(h.off_report_rate(2026), base)
+
     def test_live_status_only_without_a_report(self):
         L = league()
         h = history(L)
