@@ -926,7 +926,7 @@ class Words(unittest.TestCase):
     def test_manual_bench_close_call(self):
         # A questionable tight end on the bench, close to the weakest starter (the TE, 9.0).
         players, starters = named(bTE={"exp_pts": 6.0, "healthy_pts": 8.5, "p_play": 0.7, "injury": {"status": "Questionable"}},
-                                  Smith={"injury": {"status": None}})
+                                  Smith={"injury": {"status": None}, "p_play": 1.0})
         entries = self.manual(players, starters)
         e = next(e for e in entries if e["player_id"] == "bTE")
         self.assertFalse(e["in_suggested_lineup"])
@@ -935,7 +935,7 @@ class Words(unittest.TestCase):
         within_cap(self, e["text"])
         # ... and with no later cover at all.
         players, starters = named(bTE={"exp_pts": 6.0, "healthy_pts": 8.5, "injury": {"status": "Questionable"}, "_ko": MON},
-                                  Smith={"injury": {"status": None}}, bWR={"_ko": SUN}, McConkey={"_ko": SUN}, Etienne={"_ko": SUN})
+                                  Smith={"injury": {"status": None}, "p_play": 1.0}, bWR={"_ko": SUN}, McConkey={"_ko": SUN}, Etienne={"_ko": SUN})
         e = next(e for e in self.manual(players, starters) if e["player_id"] == "bTE")
         self.assertEqual(e["text"], "Close call: Henry 8.5 healthy vs 9.0 for your weakest starter. "
                                     "No later bench cover if you start him.")
@@ -944,7 +944,7 @@ class Words(unittest.TestCase):
     def test_a_long_name_bench_close_call_keeps_the_swap(self):
         # With two long names the comparison with the weakest starter gives way, never the man to swap in.
         names = {**REAL, "bWR": "Marquez Valdes-Scantling", "Etienne": "Jaxon Smith-Njigba"}
-        over = dict(Smith={"injury": {"status": None}},
+        over = dict(Smith={"injury": {"status": None}, "p_play": 1.0},
                     bWR={"injury": {"status": "Questionable"}, "exp_pts": 8.0, "healthy_pts": 12.0, "_ko": SUN})
         for entries in (self.manual(*named(names, **over)), plan(*named(names, **over))[1]):
             e = next(e for e in entries if e["player_id"] == "bWR")
