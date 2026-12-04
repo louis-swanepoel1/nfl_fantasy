@@ -412,9 +412,11 @@ Opus, plain fixes, in order:
     - [ ] The "no backup named twice" rule for unadopted plans (`reserved`) has no test that fails when it's removed. Add one.
 - [ ] **M4 Free-agent QBs on Waivers:** `waivers.build` ranks only RB/WR/TE (K and DEF have their own section). QB bye cover and new-starter adds are never ranked or bid on. Rule 8 has no position limit.
 - [ ] **M5 and P8 IR slot in later weeks:** league odds (`league_sim.league_block`), Future lineups and Coming weeks count a player in the IR slot as 0 for every week, even one listed Out with a return curve due back for the playoffs. Use the absence rule (`waivers.priced_ros`).
-- [ ] **P4 Claim / wait / skip counts the median game:** `stakes.week_values` ignores the league-median game, while `week_help` in the same module counts it. Extra points are undervalued, so "wait" can wrongly beat "claim now".
+- **P4 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-up:
+    - [ ] The median win point is priced with the head-to-head gaps (a win point moves the standings like a win). `league_sim` could carry median-conditional gaps (`playoff_if_median_win/lose`, title, last) for an exact price; check how much it moves the utilities first.
 - [ ] **M9 Status merge everywhere:** the board's "out this week" set for rule 3 and the trade replacement pool read Sleeper only. Use the more serious of the nflverse report and Sleeper (`matrix.merge_live_report`).
-- [ ] **P5 Traded teammates trigger "key teammate out"** in Players to gamble on, as rule 3 says (`model.out_now_from_statuses`).
+- **P5 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-up:
+    - [ ] `model.out_now_from_statuses`' "moved" set compares a player's current team with the last team he played for, so a teammate traded away who has already played for his new team isn't gone for his old team (rule 3 in the projections, and key_mate_out, which reads that set). Make it team-relative (played for this team this season, now elsewhere) in `model.py`.
 - [ ] **M1 (live part) Weather stadium ids:** New England (BOS00) and Tennessee (NAS00) home games, and international games, get no forecast. Unplayed games at ATL, DAL, HOU, IND and ARI have no roof yet, so they are read as outdoors with an 8 mph default wind (Bates at ATL shows dome 0). Read the roof from the stadium table when the schedule is blank, and fix the stadium ids.
 - [ ] **M11 and P16 Playoff weeks from the league:** weeks 15–17 and the last week are hard-coded in `model`, `trades`, `bid_value`, `returns`, `future` and `coming`. Only `league_sim` reads them from the league settings.
 - [ ] **M10 Ledger for every board:** it freezes only the owner's 14 players. Add the other 11 boards' and the opponents' players so the grader covers them.
