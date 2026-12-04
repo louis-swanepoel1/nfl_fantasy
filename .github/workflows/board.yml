@@ -161,6 +161,10 @@ jobs:
       # 1. Rules against a synthetic league: no network, must pass. (No numpy here: the
       #    numpy-only tests run in the numpy-tests job on pull requests and pushes.)
       - name: Offline tests (gate)
+        # The tests never see the build's own switches: a team-news build sets FAST_BUILD=1 for the
+        # job, and tests that read it took the fast path and failed (4 Dec 2026).
+        env:
+          FAST_BUILD: "0"
         run: python -m unittest $OFFLINE_TESTS -v
 
       - name: Restore data cache (Sleeper players fetched at most once a day)

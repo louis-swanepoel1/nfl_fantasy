@@ -163,6 +163,22 @@ class Workflow(unittest.TestCase):
         for name, block in self.jobs.items():
             self.assertNotRegex(block, r"^    name:", f"{name}: a job name would change the jobs API's name")
 
+    def test_offline_tests_never_see_the_fast_build_switch(self):
+        """A team-news build sets FAST_BUILD=1 for the whole build job; tests that read it took the
+        fast path and failed (4 Dec 2026), so no team-news build could deploy. The gate step runs
+        them with it off, and the local gate drops it too."""
+        m = re.search(r"- name: Offline tests \(gate\)\n((?:        .+\n)+)", self.text)
+        self.assertIsNotNone(m, "the build job's offline test step")
+        self.assertRegex(m.group(1), r'env:\n\s+FAST_BUILD: "0"')
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import gate
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"FAST_BUILD": "1", "OTHER_TEAMS_BUDGET": "600"}):
+            env = gate.clean_env()
+        self.assertNotIn("FAST_BUILD", env)
+        self.assertNotIn("OTHER_TEAMS_BUDGET", env)
+
     def test_offline_list_is_written_once_and_every_test_module_runs(self):
         m = re.search(r"^  OFFLINE_TESTS: >-\n((?:    .+\n)+)", self.text, re.M)
         self.assertIsNotNone(m, "workflow-level env OFFLINE_TESTS")
