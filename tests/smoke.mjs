@@ -437,8 +437,10 @@ try {
             const d = /^(Questionable|Doubtful)$/.test(t.injury || "");
             const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
             if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
-            // Starred, opened: the asterisk in words (owner, 4 Dec 2026), "* Questionable; 8.4 is his healthy number".
-            const ax = d ? `* ${t.injury}; ${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)} is his healthy number` : null;
+            // Starred, opened: the asterisk in words (owner, 4 Dec 2026), "* 72% to play; 8.4 is his healthy number":
+            // his chance (this_week_p_play; an older board: his listing) and, only when the board has it, his healthy number.
+            const ch = typeof t.this_week_p_play === "number" ? `${Math.round(t.this_week_p_play * 100)}% to play` : t.injury;
+            const ax = d ? `* ${ch}${typeof t.this_week_healthy === "number" ? `; ${t.this_week_healthy.toFixed(1)} is his healthy number` : ""}` : null;
             if (r.v.includes("*") && r.astx !== ax) fail.push(`${scheme}/waivers: ${r.name}'s starred row, opened, explains the asterisk as "${r.astx}", not "${ax}"`);
             if (!r.v.includes("*") && r.astx) fail.push(`${scheme}/waivers: ${r.name}'s row explains an asterisk it doesn't carry`);
           }

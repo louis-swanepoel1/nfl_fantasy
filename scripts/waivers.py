@@ -1075,72 +1075,196 @@ def keeper_context(inp, players: list[dict], teams: int, ctx=None) -> dict | Non
     return {**kc, "mine": mine, "fa": {}}
 
 
+def keepers_mod():
+    import keepers
+    return keepers
+
+
 def keeper_loss(kc: dict | None, pid: str) -> float:
-    """Keeper value (season points) I lose by dropping one of my players: his value over the player
-    who would take his keeper spot, when he is one of my KEEPERS best (keepers.player_value at his
-    own cost, the same values keeper_context ranks); 0 for anyone else, K and DEF included."""
-    vals = (kc or {}).get("mine") or {}
-    v = vals.get(pid)
-    if v is None or v <= 0:
-        return 0.0
-    ranked = sorted(vals.values(), reverse=True)
-    if v < ranked[min(KEEPERS, len(ranked)) - 1]:
-        return 0.0
-    nxt = ranked[KEEPERS] if len(ranked) > KEEPERS else 0.0
-    return round(max(v - max(nxt, 0.0), 0.0), 1)
+    """Keeper value (season points) I lose by dropping one of my players: keepers.keeper_loss, the
+    option (his chance to be worth his pick next August, among my best KEEPERS). The one method."""
+    return keepers_mod().keeper_loss(kc, pid)
 
 
-def drop_cost(ros: dict | None, wk: int, keeper: float = 0.0, repl: float = 0.0,
-              repl_weeks: dict | None = None) -> float:
-    """What a one-week stream's drop costs the team, in points: in each week after this one, his priced
-    value (the card's weeks, Ctx.ros_live then the absence rule, or a spare's weeks over the kept one) over
-    `repl`, the free agent likely still there next week (the 4th best at his position, REPL_RANK: the best
-    one is often contested), floored at 0; Weeks 15-17 at 1.5x as rule 8 ranks; plus the keeper value he
-    takes with him (keeper_loss). This week isn't counted: a stream's drop doesn't start this week.
-    repl_weeks: {week: the replacement that week}, where it differs by week (stream_drop_costs: his
-    if-plays level x that week's delivery factor, the basis the drop's weeks are on)."""
-    weekly = (ros or {}).get("weekly_over_kept") or (ros or {}).get("weekly") or {}
-    if not weekly and ros and ros.get("value"):
-        weekly = {w: ros["value"] for w in range(wk + 1, LAST_REG_WEEK + 1)}
-    pts = sum(max((v or 0.0) - (repl_weeks or {}).get(int(w), repl), 0.0) * (PLAYOFF_WEIGHT if int(w) in PLAYOFF_WEEKS else 1.0)
-              for w, v in weekly.items() if int(w) > wk and v is not None)
-    return round(pts + keeper, 1)
+class DropCost:
+    """The one method for what dropping one of my players costs (owner, 4 Dec 2026: "Drop Warren is
+    still a suggestion in waivers. This is wrong ... He is the TE to play for me rest of season"):
+    the points the best lineup I'd set (lineup.py on the league's slots) loses in each week without
+    him, Weeks 15-17 at 1.5x (rule 8).
+    Each week's values are the cards' priced weeks (Ctx.ros_live, then the absence rule: as_drop),
+    for my whole roster; a missing week (bye, None) is 0.
+    - Weeks: those after this one always. This week counts only when the move lands before this
+      week's games (now=True: a pickup who plays this week, rule 8), on this week's values
+      (this_week: {id: our mean x his chance of playing}, lineup_entry's), and never for a player
+      whose game has kicked off (`locked`: his points are banked whoever is dropped). Otherwise
+      what a drop costs this week is the claim-now-or-wait call's (stakes).
+    - floors {pos: points or {week: points}}: the free agent still there (the REPL_RANK-th best at
+      his position that week, on the cards' basis: weekly_floors). A slot is worth at least him
+      (lineup.py's replacement), so a player starts only when he beats what waivers offer: a bye
+      cover no better than the waiver pool is still a bench player, and a drop costs only what he
+      adds over the pool. The one-week stream's drop cost is this number too (lineup_cost).
+    - starts(pid): the weeks after this one he is in that best lineup. A player who starts in any
+      of them, or in this week's lineup, is not a bench drop (bench_drop): a TE on bye this week who
+      starts every week after it is the TE I play, not a spare.
+    - loss(pid, add, now): weighted points lost without him; with `add` ((pos, {week: pts}), a
+      pickup in his place) what the lineup loses net of the pickup (negative: the move gains). A
+      drop's rank (key) and every place a drop is chosen (best_drop) read it."""
+
+    def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None,
+                 this_week: dict | None = None, locked=(), keeper: dict | None = None):
+        import weekkeys as WKK
+        self.slots = list(slots)
+        self.keeper = dict(keeper or {})      # {id: keeper_loss}: a drop row's own keeper_loss wins
+        self.wk = wk
+        self.weeks = [w for w in range(wk + 1, LAST_REG_WEEK + 1)]
+        self.all_weeks = ([wk] if this_week is not None else []) + self.weeks
+        self.wt = {w: PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in self.all_weeks}
+        self.locked = set(locked)
+        self.floors = {}
+        for w in self.all_weeks:
+            f = {pos: (WKK.wk_get(v, w) if isinstance(v, dict) else v) for pos, v in (floors or {}).items()}
+            f = {pos: v for pos, v in f.items() if v}
+            self.floors[w] = LU.slot_floors(self.slots, f) if f else None
+        self.pos = {p["id"]: p["pos"] for p in cards}
+        self.val = {}
+        for p in cards:
+            wkly = (p.get("ros") or {}).get("weekly") or {}
+            vals = {w: WKK.wk_get(wkly, w) for w in self.weeks}
+            if this_week is not None:
+                vals[wk] = this_week.get(p["id"])
+            self.val[p["id"]] = {w: float(v) for w, v in vals.items() if v is not None and v > 0}
+        self.base, self.lineups = {}, {}
+        for w in self.all_weeks:
+            self.base[w], self.lineups[w] = self._best(w)
+        self._loss = {}
+
+    def _best(self, w, drop=None, add=None):
+        ids = [i for i in self.val if i != drop and self.val[i].get(w)]
+        pos = [self.pos[i] for i in ids]
+        vals = [self.val[i][w] for i in ids]
+        if add is not None and (add[1] or {}).get(w):
+            ids.append(None)
+            pos.append(add[0])
+            vals.append(float(add[1][w]))
+        total, picks = LU.pick_total(self.slots, pos, vals, floors=self.floors[w])
+        return total, {ids[i] for i in picks if i >= 0}
+
+    def starts(self, pid) -> list[int]:
+        """Weeks after this one the best lineup misses him by MIN_GAIN or more: a player a hair over the
+        waiver floor in one week (a spare K over the 4th free-agent K by 0.4) still counts as bench."""
+        return [w for w in self.weeks if pid in self.lineups[w] and self.base[w] - self._best(w, pid)[0] >= MIN_GAIN]
+
+    def loss(self, pid, add=None, now: bool = False) -> float:
+        """Weighted lineup points lost without him (net of `add`, a pickup): the weeks after this
+        one, and this week too when now (and DropCost was given this week's values)."""
+        ck = (pid, now)
+        if add is None and ck in self._loss:
+            return self._loss[ck]
+        aw = None
+        if add is not None:
+            aw = (add[0], {int(w): v for w, v in (add[1] or {}).items() if v is not None})
+        out = 0.0
+        for w in (self.all_weeks if now else self.weeks):
+            gone = None if (w == self.wk and pid in self.locked) else pid
+            if gone not in self.lineups[w] and (aw is None or not aw[1].get(w)):
+                continue        # he doesn't start that week and nobody comes in: no change
+            out += self.wt[w] * (self.base[w] - self._best(w, gone, aw)[0])
+        out = round(out, 2)
+        if add is None:
+            self._loss[ck] = out
+        return out
+
+    def key(self, d: dict, add=None, now: bool = False) -> tuple:
+        """A drop's rank, cheapest first: lineup points lost (plus the keeper value he takes with
+        him), then this week's starter after a bench player (dropped now he costs this week too),
+        then rest of season, then name. d: a drop row (player_id) or a card (id)."""
+        pid = d.get("player_id", d.get("id"))
+        ros = d.get("ros")
+        ros = ros.get("value") if isinstance(ros, dict) else ros
+        return (self.loss(pid, add, now) + self.kl(d), bool(d.get("starter")), ros or 0.0,
+                d.get("name") or "")
+
+    def best_drop(self, drops: list[dict], add=None, now: bool = False) -> dict | None:
+        """The drop the best lineup misses least (key), with `add` in his place when given."""
+        return min(drops, key=lambda d: self.key(d, add, now), default=None)
+
+    def mark(self, d: dict) -> dict:
+        """A drop row's lineup facts: start_weeks (weeks after this one he starts) and lineup_cost
+        (the weeks after this one, plus keeper value: the candidates' rank and a stream's cost)."""
+        d["start_weeks"] = self.starts(d["player_id"])
+        d["lineup_cost"] = round(self.loss(d["player_id"]) + self.kl(d), 1)
+        return d
+
+    def kl(self, d: dict) -> float:
+        """The keeper value he takes with him: the row's keeper_loss, else the one DropCost was given."""
+        if d.get("keeper_loss") is not None:
+            return d["keeper_loss"]
+        return self.keeper.get(d.get("player_id", d.get("id")), 0.0)
+
+
+def weekly_floors(weeklies: list[dict], weeks) -> dict[int, float]:
+    """{week: the REPL_RANK-th best value that week} over free agents' weekly values (fewer than
+    REPL_RANK playing that week: the last one): DropCost's floor at one position."""
+    import weekkeys as WKK
+    out = {}
+    for w in weeks:
+        vals = sorted((v for x in weeklies if (v := WKK.wk_get(x, w)) is not None), reverse=True)
+        if vals:
+            out[w] = vals[min(REPL_RANK, len(vals)) - 1]
+    return out
+
+
+def bench_drop(d: dict) -> bool:
+    """Rule 8's bench player, for a one-week stream's drop: he isn't in this week's lineup, nor in
+    the best lineup in any week after it (DropCost.starts), nor a starter's auto-sub this week. The
+    stream is a this-week move but its drop is gone for the rest of the season, so "bench" is bench
+    in every week left."""
+    return not d.get("starter") and not d.get("start_weeks") and not d.get("auto_sub_for")
+
+
+def starters_note(starting: list[dict], cap: int = 80) -> str:
+    """": Warren, McConkey and 3 more start later weeks; Okonkwo this week": who a stream may not drop
+    because he starts (bench_drop), in last names, two a group at most, kept short (cap) so the K/DEF
+    card's hold line ("Keep X: no stream of Y, " + this) stays within 140 characters."""
+    if not starting:
+        return ""
+    from suggestions import last_name
+
+    def names(ds):
+        nm = [last_name(d.get("name")) for d in ds[:2]]
+        more = len(ds) - len(nm)
+        return (", ".join(nm) + f" and {more} more") if more else " and ".join(nm)
+    later = [d for d in starting if d.get("start_weeks")]
+    now_ = [d for d in starting if not d.get("start_weeks") and d.get("starter")]
+    sub = [d for d in starting if not d.get("start_weeks") and not d.get("starter") and d.get("auto_sub_for")]
+    parts = []
+    if later:
+        parts.append(f"{names(later)} start{'s' if len(later) == 1 else ''} later weeks")
+    if now_:
+        parts.append(f"{names(now_)} this week")
+    if sub:
+        parts.append(f"{names(sub)} {'is an auto-sub' if len(sub) == 1 else 'are auto-subs'}")
+    out = ": " + "; ".join(parts)
+    return out if len(out) <= cap else ": " + parts[0][:cap - 2]
 
 
 def drop_candidates_by_cost(drop_all: list[dict], wk: int, n: int = 3) -> list[dict]:
-    """The first n drop candidates, cheapest first on cost_gross (drop_cost: his weeks after this one,
-    Weeks 15-17 at 1.5x, plus keeper value); ties by rest of season, then name. Each row gets
-    cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order and
-    the number shown agree. A row without cost_gross (never in practice) sorts by ros alone, last.
-    drop_all's own order is left as it is (the plan reads it)."""
+    """The first n drop candidates, cheapest first on lineup_cost (DropCost: the points the best
+    lineup loses without him in the weeks after this one, Weeks 15-17 at 1.5x, plus keeper value);
+    ties: this week's bench before this week's starter, then rest of season, then name. Each row
+    gets cost_wk, that cost a weighted week, and cost_from, the first week it counts, so the order
+    and the number shown agree. A row without lineup_cost (never in practice) sorts last.
+    A player who starts in a week after this one (start_weeks) is not a bench drop and is not listed
+    (owner, 4 Dec 2026: Warren); a pickup can still take his place as a target's drop, which that row
+    shows. drop_all's own order is left as it is (the plan reads it)."""
     weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in range(wk + 1, LAST_REG_WEEK + 1))
     for d in drop_all:
-        c = d.get("cost_gross")
+        c = d.get("lineup_cost")
         d["cost_wk"] = round(c / weeks, 2) if c is not None and weeks > 0 else None
         d["cost_from"] = wk + 1 if weeks > 0 else None
-    key = lambda d: (d.get("cost_gross") is None, d.get("cost_gross") or 0.0, d.get("ros") or 0.0, d.get("name") or "")
-    return sorted(drop_all, key=key)[:n]
-
-
-def stream_drop_costs(drops: list[dict], caps: dict[str, float], wk: int | None = None, if_plays=()) -> list[dict]:
-    """The stream drops with their cost against `repl`, the free agent likely still there next week at each
-    one's position (drop_cost), as copies. A spare K/DEF's
-    weeks are already over the kept one (spare_kdef), so nothing more comes off them. Drops without
-    their weeks (cost_weeks) keep the cost they carry.
-    if_plays: the positions whose replacement level is "if he plays" (value_block's, as the simulation
-    reads it). There the replacement counts each week at that week's delivery factor (wk: the board's
-    week), the horizon the drop's own weeks are on; never one flat average that includes this week."""
-    import delivery as DL
-    out = []
-    for d in drops:
-        if "cost_weeks" in d:
-            repl = 0.0 if d.get("spare") else caps.get(d["pos"], 0.0)
-            by_week = None
-            if wk is not None and d["pos"] in if_plays and not d.get("spare"):
-                by_week = {int(w): repl * DL.delivery(d["pos"], int(w) - wk) for w in d["cost_weeks"]}
-            d = {**d, "cost": drop_cost({"weekly": d["cost_weeks"]}, -1, d.get("keeper_loss", 0.0), repl, by_week)}
-        out.append(d)
-    return out
+    key = lambda d: (d.get("lineup_cost") is None, d.get("lineup_cost") or 0.0, bool(d.get("starter")),
+                     d.get("ros") or 0.0, d.get("name") or "")
+    return sorted((d for d in drop_all if not d.get("start_weeks")), key=key)[:n]
 
 
 def keeper_facts(kc: dict | None, pid: str, sp: dict) -> dict | None:
@@ -1174,12 +1298,14 @@ def keeper_mark(k: dict | None) -> str | None:
 
 
 def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
-    """row["keeper"] on every listed free agent but K and DEF: {round, value, keepable, needs_pick, why}."""
+    """row["keeper"] on every listed free agent but K and DEF: {round, value, keepable, needs_pick, why,
+    p_worth, option, possible} (keepers.pickup)."""
     for r in rows:
         pid = r.get("player_id")
         k = keeper_facts(kc, pid, sps.get(pid) or {}) if pid and r.get("pos") in SKILL + ("QB",) else None
         if k:
-            r["keeper"] = {x: k.get(x) for x in ("round", "value", "keepable", "needs_pick", "why")}
+            r["keeper"] = {x: k.get(x) for x in ("round", "value", "keepable", "needs_pick", "why",
+                                                 "p_worth", "option", "possible")}
 
 
 def market_of(bid: dict) -> dict:
@@ -1420,10 +1546,10 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                and (not pivot or c["player_id"] != pivot["player_id"])), None)
     best_claim = max((c["this_week"] or 0 for c in streams), default=0)
     best_gain = round(max([best_claim] + [(fa or {}).get("this_week") or 0]) - base_week, 1)
-    # The drop must cost less than the stream gains (drop_cost: his priced rest of season after this
-    # week, Weeks 15-17 at 1.5x, plus the keeper value he takes with him); the cheapest such drop goes.
-    eligible = sorted((d for d in drops if d["player_id"] not in used_drops and not d.get("starter")
-                       and not d.get("auto_sub_for")
+    # The drop must cost less than the stream gains (his cost: DropCost's lineup_cost, what the best
+    # lineup loses after this week over the waiver floor, Weeks 15-17 at 1.5x, plus keeper value);
+    # the cheapest such drop goes.
+    eligible = sorted((d for d in drops if d["player_id"] not in used_drops and bench_drop(d)
                        and (replace_ros is None or d["ros"] <= replace_ros)),
                       key=lambda d: (d.get("cost", 0.0), d["ros"]))
     stream_drop = next((d for d in eligible if d.get("cost", 0.0) < best_gain), None)
@@ -1443,7 +1569,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
             reason = (f"no bench player to drop (the cheapest, {d0['name']}, costs {d0.get('cost', 0.0):.0f} rest of season; "
                       f"the stream gains {best_gain:+.1f})")
         elif not stream_drop:
-            reason = "no bench player to drop"
+            reason = "no bench player to drop" + starters_note(
+                [d for d in drops if d["player_id"] not in used_drops and not bench_drop(d)])
         if reason:
             stream_off = {"player_id": st["player_id"], "name": who, "reason": reason}
             skipped.append(f"Stream {who} not claimed: {reason}")
@@ -1624,18 +1751,16 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                        f"not claimed: {short_of}. {i0['why']}")
     # Streams: a one-week K/DEF stream may only drop a bench player worth no more than the best
     # free agent still on waivers at his position, from the whole pool (CLAUDE.md, Streams);
-    # with no pool there, no stream drop. Nor a starter's auto-sub (claim_plan).
-    stream_drops_all = [d for d in drops if not d.get("starter")]
+    # with no pool there, no stream drop. Bench = bench in every week left (bench_drop, applied in
+    # claim_plan, which names the starters it leaves out): the drop is gone for the rest of the season.
+    # His cost is DropCost's (lineup_cost: what the best lineup loses after this week over the weekly
+    # waiver floor, plus keeper value), the one number every drop is ranked on.
 
     def kdef_moves(taken: set, claimed: set, spent: float, extra: dict | None = None) -> dict:
         """extra: {drop id: points} added to a drop's stream cost (a depth claim that wants the same drop)."""
         caps = stream_caps(out.get("_fa_pool") or [], out, claimed)
-        # Cost over the free agent likely still there next week (the REPL_RANK-th best at his position,
-        # value_block's replacement), not the best one, who is often contested; the cap where it has none.
-        repl = {**caps, **((out.get("bid_value") or {}).get("replacement") or {})}
-        bv = out.get("bid_value") or {}      # its replacement is "if he plays": by week at the drop's horizon
-        stream_drops = stream_drop_costs([d for d in stream_drops_all if d["pos"] in caps and d["ros"] <= caps[d["pos"]]],
-                                         repl, bv.get("week"), set(bv.get("replacement") or {}))
+        stream_drops = [{**d, "cost": d.get("lineup_cost", d.get("cost", 0.0))} for d in drops
+                        if d["pos"] in caps and (d["ros"] <= caps[d["pos"]] or not bench_drop(d))]
         stream_drops = [{**d, "cost": round(d.get("cost", 0.0) + (extra or {}).get(d["player_id"], 0.0), 1)}
                         if (extra or {}).get(d["player_id"]) else d for d in stream_drops]
         res = {"steps": [], "alternatives": [], "skipped": [], "refused": [], "outcomes": [], "used": set(taken), "stream_off": {}}
@@ -1663,7 +1788,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         # K/DEF move is still made beside it from another drop, and he is worth MIN_GAIN more a week
         # than the best player those moves then drop (else the bench ends up worse for the claim).
         # A K/DEF stream that would take the depth claim's drop also costs that claim: its gain a week over
-        # the drop, over the weeks after this one (Weeks 15-17 at 1.5x, drop_cost's units), so the stream
+        # the drop, over the weeks after this one (Weeks 15-17 at 1.5x, DropCost's units), so the stream
         # takes another drop or none unless it gains more (rule 8: the drop's roster spot has a better use).
         wk0 = out.get("_week")      # build sets it; a caller without it adds nothing
         depth_cost = 0.0 if wk0 is None else top["gain"] * sum(
@@ -1980,22 +2105,38 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     held_ids = {h["player_id"] for h in held}
     # The ONE place a drop's value is set: as_drop (absent with no return timeline of his own:
     # absent_ros, as targets, trades and bids), for my RB/WR/TE and the K/DEF a spare is measured against.
-    drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids]
+    kc = None
+    try:
+        kc = keeper_context(inp, players, len(w["rosters"]), ctx)
+    except Exception as e:  # noqa: BLE001
+        inp.warnings.append(f"Keeper values for waiver bids unavailable ({type(e).__name__})")
+    # Possible keepers are never drops (owner, 4 Dec 2026: "Possible keepers should not be a drop
+    # candidate"; keepers.is_possible_keeper): not a candidate, a plan step, a later run, a second
+    # look, a stream's drop or a target's drop, since every one of those reads `drops`.
+    kept_ids = {p["id"] for p in my_skill if keepers_mod().is_possible_keeper(kc, p["id"])}
+    drops = [as_drop(ctx, p, wk) for p in my_skill if can_drop(p) and p["id"] not in held_ids
+             and p["id"] not in kept_ids]
     # A second K or DEF is a spare: worth only what it adds over the one I'd keep
     # (the better rest of season), week by week, so it can go for a player.
-    drops += spare_kdef(ctx, [as_drop(ctx, p, wk) for p in players], wk)
-    drops.sort(key=lambda p: p["ros"]["value"])
+    priced = [as_drop(ctx, p, wk) for p in players]
+    drops += spare_kdef(ctx, priced, wk)
+    lineup_ids = board_lineup(players, starters)
+    # What each drop costs the best lineup in the weeks after this one (DropCost, the one method):
+    # drops are ranked on it everywhere (the candidates, each target's drop, the second look), and a
+    # player who starts in any week left is never a stream's bench drop (owner, 4 Dec 2026: Warren,
+    # on bye in Week 13 and my TE in Weeks 14-17, read as a bench player and was offered as a drop).
+    slots = LU.starting_slots(inp.league["roster_positions"])
+    drops.sort(key=lambda p: p["ros"]["value"])      # until DropCost ranks them (after the pool is known)
     # This week's auto-subs (model.attach_slot_values): a sub is part of his starter's slot this week,
     # so a one-week stream never drops him (claim_plan); {sub id: his starter's name}.
     sub_for = {p["slot_value"]["sub_id"]: p["name"] for p in players if (p.get("slot_value") or {}).get("sub_id")}
-    lineup_ids = board_lineup(players, starters)
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                  "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
                  **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
                 for p in drops]
-    drop_rows = drop_all[:3]
+    drop_rows = drop_all[:3]          # drop_candidates_by_cost sets the list shown, below
 
     # ---- RB/WR/TE targets ----------------------------------------------------
     targets = []
@@ -2031,7 +2172,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             # This week as his card shows it (Ctx.live_values: the value known before kickoff once
             # his game has kicked off), the same source as his priced rest of season's this week.
             t = ctx.live_values(pid, prof["team"])[0] or m
-            this = {**(this or {}), "exp_pts": t["value"], "healthy": this_week_healthy(t)}
+            this = {**(this or {}), "exp_pts": t["value"], "healthy": this_week_healthy(t), "p_play": t.get("p_play")}
         # Valued exactly as my own players are (the drop he'd replace): Ctx.skill_ros_live.
         # Then the absence rule my drops get (as_drop), so the two are compared like for like:
         # returns.py's curve where it has a state for him, else the no-timeline rule by status
@@ -2055,7 +2196,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                 "ros": round(t[3]["value"], 1), "stash": t[6]} for t in targets]
 
     # ---- importance: would he start for me, and what is that worth -------------
-    slots = LU.starting_slots(inp.league["roster_positions"])
     byes_by_team = team_byes(ctx, wk)
     names_by_id = {p["id"]: p["name"] for p in players}
     my_lineup = [lineup_entry(p, wk, byes_by_team) for p in players]
@@ -2069,11 +2209,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     moves = WeekMoves(plan_, players) if plan_ is not None else None
     p_po = my_playoff_prob(ctx, inp)
     pos_market = {pos: kdef_market(tx, pos, sps) for pos in SKILL + ("K", "DEF")}
-    kc = None
-    try:
-        kc = keeper_context(inp, players, len(w["rosters"]), ctx)
-    except Exception as e:  # noqa: BLE001
-        inp.warnings.append(f"Keeper values for waiver bids unavailable ({type(e).__name__})")
     imp_errors = []
     # Replacement level: what's still on waivers in a later week (the REPL_RANK-th best
     # free agent's rest of season at the position). Depth is worth only what it adds over him.
@@ -2121,6 +2256,102 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         later = {int(w): v for w, v in wkly.items() if int(w) >= first}
         return ctx.ros(later)["value"] if later else r["value"]
 
+    _kdef_pools = {}
+
+    def kdef_pool(pos: str):
+        """Mine and every K/DEF free agent, valued once a build (kdef_ros_live, then priced_ros): the
+        K/DEF cards (kdef_block) and DropCost's K/DEF floor read the same rows.
+        (mine_all, mine_p, mine_ros, locked, cands)."""
+        if pos in _kdef_pools:
+            return _kdef_pools[pos]
+        # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
+        # rest of season; this week compares with the better of them this week.
+        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
+        mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
+
+        def model_ros(pid: str, sp: dict, team: str | None) -> dict | None:
+            """Our K/DEF model's weeks from this week, before the board's steps (kdef_ros_live)."""
+            if not team:
+                return None
+            return km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
+
+        # Mine and every free agent through the same steps (kdef_ros_live), so a switch compares
+        # like for like; the board's own number stands if the K/DEF model has no weeks for mine.
+        mine_ros = None
+        if mine_p:
+            base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
+            # Mine is his card (model.build_board: kdef_ros_live, then priced_ros with his injury);
+            # only a card without weeks is rebuilt here, through the same priced_ros.
+            mine_ros = mine_p.get("ros")
+            if base and not (mine_ros or {}).get("weekly"):
+                msp = sps.get(mine_p["id"], {})
+                mine_ros = priced_ros(ctx, ret, mine_p["id"], {**msp, "position": pos},
+                                      kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk), wk, *injury_of(ctx, inp, msp))
+        # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
+        # game has kicked off, Sleeper has locked the slot and nobody streams into it.
+        locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
+        cands = []
+        for pid, sp in sps.items():
+            if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
+                continue
+            if pos == "K" and sp.get("status") != "Active":
+                continue
+            team = nflverse_team(sp.get("team") if pos == "K" else pid)
+            if pos == "K":
+                # Only kickers who are their team's kicker this season.
+                gsis = km._gsis(sp)
+                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
+                    continue
+                this = km.project(pid, sp, team, wk)
+            else:
+                this = dm.project(team, wk)
+            # A free agent as any card: the absence rule by his injury, else delivered (priced_ros).
+            ros = priced_ros(ctx, ret, pid, {**sp, "position": pos},
+                             kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), wk, *injury_of(ctx, inp, sp))
+            m = getattr(ctx, "matrix_values", {}).get(pid)
+            if m and this is not None:
+                this = m["value"]
+            # A claim only helps this week if it lands before his game kicks off (rule 8, as for
+            # RB/WR/TE), and only while my slot is open: otherwise he's no stream, and a switch is
+            # valued from next week, mine too.
+            avail = availability(ctx, team, pid, tx, tm, now)
+            first = wk if not locked and helps_this_week(ctx, team, wk, avail, tm, now) else wk + 1
+            if first > wk:
+                this = None
+            has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
+            game = ctx.cur.games.get((team, wk)) or {}
+            cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
+                          "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
+                          "ros_from_week": first,
+                          "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
+                          "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
+                          "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
+                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
+                          "availability": avail, "_weekly": sim_weeks(ros), "_ros_weekly": ros.get("weekly") or {},
+                          # replacement level for the simulation: if he plays (someone is always on waivers)
+                          "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
+                          if has_weeks else 0.0})
+        _kdef_pools[pos] = (mine_all, mine_p, mine_ros, locked, cands)
+        return _kdef_pools[pos]
+
+    # The same free agent on the cards' own basis (delivered, as my players' weeks are), week by
+    # week: DropCost's floor (weekly_floors). K and DEF from their free agents (kdef_pool), so a
+    # spare K who covers a bye no better than a free-agent K is a bench drop too. Drops are ranked
+    # on DropCost from here on, and drop_all (the plan's list) in the same order.
+    fweeks = range(wk, LAST_REG_WEEK + 1)
+    floors = {pos: weekly_floors([t[3].get("weekly") or {} for t in targets if t[2]["pos"] == pos and not t[6]], fweeks)
+              for pos in SKILL}
+    for pos in ("K", "DEF"):
+        floors[pos] = weekly_floors([c["_ros_weekly"] for c in kdef_pool(pos)[4]], fweeks)
+    # This week counts for a pickup who plays this week (DropCost now=True): lineup_entry's week
+    # (our mean x his chance of playing, 0 on a bye or ruled out), never a player already kicked off.
+    this_vals = {p["id"]: lineup_entry(p, wk, {})["weekly"].get(wk) for p in players}
+    locked_ids = {p["id"] for p in players if kicked_off(ctx, p.get("team"), wk, now)}
+    dcost = DropCost(slots, priced, wk, floors, this_vals, locked_ids,
+                     {p["id"]: keeper_loss(kc, p["id"]) for p in drops})
+    drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
+    rank_ = {p["id"]: i for i, p in enumerate(drops)}
+    drop_all.sort(key=lambda d: rank_[d["player_id"]])
     rows, demoted = [], []
     second, second_jobs, jobs = [], [], []   # importance comes after the loop, for the rows that can use it
     for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
@@ -2129,8 +2360,14 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         avail = availability(ctx, prof["team"], pid, tx, tm, now)
         first = wk if helps_this_week(ctx, prof["team"], wk, avail, tm, now) else wk + 1
         tv = from_week(ros, first)
-        drop = next((p for p in sorted(drops, key=lambda q: from_week(q["ros"], first))
-                     if from_week(p["ros"], first) < tv), None)
+        # His drop: of my players he beats by MIN_GAIN a week from his first week (the row's own bar,
+        # so the same free agents are rows), the one the best lineup misses least with him in it
+        # (DropCost.best_drop): a player who starts in weeks to come goes only when the pickup
+        # takes his place.
+        # A pickup who plays this week (first == wk) costs his drop this week too (DropCost now).
+        add_w = {**(ros.get("weekly") or {}), **({wk: (this or {}).get("exp_pts") or 0.0} if first == wk else {})}
+        drop = dcost.best_drop([p for p in drops if tv - from_week(p["ros"], first) >= MIN_GAIN],
+                               (prof["pos"], add_w), now=first == wk)
         gain = tv - from_week(drop["ros"], first) if drop else 0.0
         if (drop is None or gain < MIN_GAIN) and drops and not stash \
                 and usage - drops[0]["ros"]["value"] >= MIN_GAIN:
@@ -2188,6 +2425,9 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             "share_l4": round(prof["role"]["share_l4"], 3),
             "this_week": this and round(this["exp_pts"], 1),
             "this_week_healthy": (this or {}).get("healthy"),
+            # His chance to play this week (the matrix's p_play, the one this_week uses): the page's
+            # asterisk in words, "* 72% to play; 8.4 is his healthy number" (astWords).
+            "this_week_p_play": None if (this or {}).get("p_play") is None else round(this["p_play"], 3),
             "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
             "ros": round(tv, 2), "ros_from_week": first, "playoff_avg": ros["playoff_avg"], "bye": bye,
             "ros_before_returns": ros.get("before_returns"), "stash": stash,
@@ -2278,73 +2518,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
     def kdef_block(pos: str) -> dict:
-        # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
-        # rest of season; this week compares with the better of them this week.
-        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
-        mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
-
-        def model_ros(pid: str, sp: dict, team: str | None) -> dict | None:
-            """Our K/DEF model's weeks from this week, before the board's steps (kdef_ros_live)."""
-            if not team:
-                return None
-            return km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
-
-        # Mine and every free agent through the same steps (kdef_ros_live), so a switch compares
-        # like for like; the board's own number stands if the K/DEF model has no weeks for mine.
-        mine_ros = None
-        if mine_p:
-            base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
-            # Mine is his card (model.build_board: kdef_ros_live, then priced_ros with his injury);
-            # only a card without weeks is rebuilt here, through the same priced_ros.
-            mine_ros = mine_p.get("ros")
-            if base and not (mine_ros or {}).get("weekly"):
-                msp = sps.get(mine_p["id"], {})
-                mine_ros = priced_ros(ctx, ret, mine_p["id"], {**msp, "position": pos},
-                                      kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk), wk, *injury_of(ctx, inp, msp))
-        # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
-        # game has kicked off, Sleeper has locked the slot and nobody streams into it.
-        locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
-        cands = []
-        for pid, sp in sps.items():
-            if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
-                continue
-            if pos == "K" and sp.get("status") != "Active":
-                continue
-            team = nflverse_team(sp.get("team") if pos == "K" else pid)
-            if pos == "K":
-                # Only kickers who are their team's kicker this season.
-                gsis = km._gsis(sp)
-                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
-                    continue
-                this = km.project(pid, sp, team, wk)
-            else:
-                this = dm.project(team, wk)
-            # A free agent as any card: the absence rule by his injury, else delivered (priced_ros).
-            ros = priced_ros(ctx, ret, pid, {**sp, "position": pos},
-                             kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), wk, *injury_of(ctx, inp, sp))
-            m = getattr(ctx, "matrix_values", {}).get(pid)
-            if m and this is not None:
-                this = m["value"]
-            # A claim only helps this week if it lands before his game kicks off (rule 8, as for
-            # RB/WR/TE), and only while my slot is open: otherwise he's no stream, and a switch is
-            # valued from next week, mine too.
-            avail = availability(ctx, team, pid, tx, tm, now)
-            first = wk if not locked and helps_this_week(ctx, team, wk, avail, tm, now) else wk + 1
-            if first > wk:
-                this = None
-            has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
-            game = ctx.cur.games.get((team, wk)) or {}
-            cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
-                          "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
-                          "ros_from_week": first,
-                          "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
-                          "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
-                          "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
-                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
-                          "availability": avail, "_weekly": sim_weeks(ros),
-                          # replacement level for the simulation: if he plays (someone is always on waivers)
-                          "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
-                          if has_weeks else 0.0})
+        mine_all, mine_p, mine_ros, locked, cands = kdef_pool(pos)
         my_this = max(((p.get("exp_pts") or 0.0) for p in mine_all), default=0.0)
         my_ros = (mine_ros or {}).get("value") or 0.0
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
@@ -2409,6 +2583,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         for c in cands:
             c.pop("_weekly", None)
             c.pop("_ros_if", None)
+            c.pop("_ros_weekly", None)
             best = max((c.get(k) for k in ("importance_stream", "importance_pivot") if c.get(k)),
                        key=lambda x: x["value_dollars"], default=None)
             if best:
@@ -2469,21 +2644,20 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     }
     if imp_errors:
         inp.warnings.append(f"Bid importance unavailable for {len(imp_errors)} players ({imp_errors[0]})")
-    # What each drop costs a one-week stream (drop_cost: rest of season after this week + keeper value).
+    # Each drop's keeper facts and DropCost's numbers (start_weeks, lineup_cost: a stream's cost too).
     ros_by_id = {p["id"]: p["ros"] for p in drops}
     for d in drop_all:
         r_ = ros_by_id.get(d["player_id"]) or {}
-        d["keeper_loss"] = keeper_loss(kc, d["player_id"])
+        d["keeper_loss"] = dcost.kl(d)
+        kf = keepers_mod().option_facts(kc, d["player_id"])
+        if kf:
+            d["keeper"] = kf
         d["spare"] = bool(r_.get("weekly_over_kept"))
-        d["cost_weeks"] = ({int(w): v for w, v in (r_.get("weekly_over_kept") or r_.get("weekly") or {}).items()
-                            if int(w) > wk}
-                           or {w: r_.get("value") or 0.0 for w in range(wk + 1, LAST_REG_WEEK + 1)})
-        # Gross (no replacement): the stream's own cost is set over the pool in build_plan (stream_drop_costs).
-        d["cost_gross"] = drop_cost(r_, wk, d["keeper_loss"])
-    # Drop candidates are ranked on what a claim's drop costs: the weeks after this one (the claim
-    # can't cover this week), playoff weeks 1.5x, plus keeper value (cost_gross, as the plan uses).
-    # A player on bye this week is no cheaper for it (owner, 4 Dec 2026: Warren, bye in Week 13,
-    # ranked below backs worth less over Weeks 14-17). The page shows the same number a week.
+        dcost.mark(d)
+    # Drop candidates are ranked on what a claim's drop costs: the points the best lineup loses
+    # without him in the weeks after this one (DropCost; this week is the claim-now-or-wait call's),
+    # playoff weeks 1.5x, plus keeper value. A player on bye this week who starts after it is no
+    # cheaper for the bye (owner, 4 Dec 2026: Warren). The page shows the same number a week.
     out["drop_candidates"] = drop_candidates_by_cost(drop_all, wk)
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
