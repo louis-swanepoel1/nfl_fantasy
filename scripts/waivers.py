@@ -2189,17 +2189,6 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
             repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
-    # The same free agent on the cards' own basis (delivered, as my players' weeks are): DropCost's
-    # floor. Drops are ranked on it from here on, and drop_all (the plan's list) in the same order.
-    floors = {}
-    for pos in SKILL:
-        vals = sorted((t[3]["value"] for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
-        if vals:
-            floors[pos] = vals[min(REPL_RANK, len(vals)) - 1]
-    dcost = DropCost(slots, priced, wk, floors)
-    drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
-    rank_ = {p["id"]: i for i, p in enumerate(drops)}
-    drop_all.sort(key=lambda d: rank_[d["player_id"]])
 
     def importance_for(pid, pos, this_week, weekly, drop_id, sp, market, weeks=None, repl=None, sims=None):
         """sims: simulated lineups a later week (bid_value.N_SIMS when left out). A claim that only
@@ -2238,6 +2227,101 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         later = {int(w): v for w, v in wkly.items() if int(w) >= first}
         return ctx.ros(later)["value"] if later else r["value"]
 
+    _kdef_pools = {}
+
+    def kdef_pool(pos: str):
+        """Mine and every K/DEF free agent, valued once a build (kdef_ros_live, then priced_ros): the
+        K/DEF cards (kdef_block) and DropCost's K/DEF floor read the same rows.
+        (mine_all, mine_p, mine_ros, locked, cands)."""
+        if pos in _kdef_pools:
+            return _kdef_pools[pos]
+        # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
+        # rest of season; this week compares with the better of them this week.
+        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
+        mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
+
+        def model_ros(pid: str, sp: dict, team: str | None) -> dict | None:
+            """Our K/DEF model's weeks from this week, before the board's steps (kdef_ros_live)."""
+            if not team:
+                return None
+            return km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
+
+        # Mine and every free agent through the same steps (kdef_ros_live), so a switch compares
+        # like for like; the board's own number stands if the K/DEF model has no weeks for mine.
+        mine_ros = None
+        if mine_p:
+            base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
+            # Mine is his card (model.build_board: kdef_ros_live, then priced_ros with his injury);
+            # only a card without weeks is rebuilt here, through the same priced_ros.
+            mine_ros = mine_p.get("ros")
+            if base and not (mine_ros or {}).get("weekly"):
+                msp = sps.get(mine_p["id"], {})
+                mine_ros = priced_ros(ctx, ret, mine_p["id"], {**msp, "position": pos},
+                                      kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk), wk, *injury_of(ctx, inp, msp))
+        # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
+        # game has kicked off, Sleeper has locked the slot and nobody streams into it.
+        locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
+        cands = []
+        for pid, sp in sps.items():
+            if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
+                continue
+            if pos == "K" and sp.get("status") != "Active":
+                continue
+            team = nflverse_team(sp.get("team") if pos == "K" else pid)
+            if pos == "K":
+                # Only kickers who are their team's kicker this season.
+                gsis = km._gsis(sp)
+                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
+                    continue
+                this = km.project(pid, sp, team, wk)
+            else:
+                this = dm.project(team, wk)
+            # A free agent as any card: the absence rule by his injury, else delivered (priced_ros).
+            ros = priced_ros(ctx, ret, pid, {**sp, "position": pos},
+                             kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), wk, *injury_of(ctx, inp, sp))
+            m = getattr(ctx, "matrix_values", {}).get(pid)
+            if m and this is not None:
+                this = m["value"]
+            # A claim only helps this week if it lands before his game kicks off (rule 8, as for
+            # RB/WR/TE), and only while my slot is open: otherwise he's no stream, and a switch is
+            # valued from next week, mine too.
+            avail = availability(ctx, team, pid, tx, tm, now)
+            first = wk if not locked and helps_this_week(ctx, team, wk, avail, tm, now) else wk + 1
+            if first > wk:
+                this = None
+            has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
+            game = ctx.cur.games.get((team, wk)) or {}
+            cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
+                          "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
+                          "ros_from_week": first,
+                          "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
+                          "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
+                          "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
+                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
+                          "availability": avail, "_weekly": sim_weeks(ros), "_value": ros["value"],
+                          # replacement level for the simulation: if he plays (someone is always on waivers)
+                          "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
+                          if has_weeks else 0.0})
+        _kdef_pools[pos] = (mine_all, mine_p, mine_ros, locked, cands)
+        return _kdef_pools[pos]
+
+    # The same free agent on the cards' own basis (delivered, as my players' weeks are): DropCost's
+    # floor. Drops are ranked on it from here on, and drop_all (the plan's list) in the same order.
+    floors = {}
+    for pos in SKILL:
+        vals = sorted((t[3]["value"] for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
+        if vals:
+            floors[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+    # K and DEF: the same rank among their free agents (kdef_pool, the cards' basis), so a spare K
+    # who covers a bye no better than a free-agent K is a bench drop too.
+    for pos in ("K", "DEF"):
+        vals = sorted((c["_value"] for c in kdef_pool(pos)[4]), reverse=True)
+        if vals:
+            floors[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+    dcost = DropCost(slots, priced, wk, floors)
+    drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
+    rank_ = {p["id"]: i for i, p in enumerate(drops)}
+    drop_all.sort(key=lambda d: rank_[d["player_id"]])
     rows, demoted = [], []
     second, second_jobs, jobs = [], [], []   # importance comes after the loop, for the rows that can use it
     for pid, sp, prof, ros, this, rnote, stash, m, usage in targets:
@@ -2399,73 +2483,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
 
     # ---- K and DEF: weekly stream and rest-of-season pivot ---------------------
     def kdef_block(pos: str) -> dict:
-        # With two rostered (a spare, spare_kdef), "mine" is the one I'd keep: the better
-        # rest of season; this week compares with the better of them this week.
-        mine_all = [p for p in players if p["pos"] == pos and not p.get("on_ir")]
-        mine_p = max(mine_all, key=lambda p: ((p.get("ros") or {}).get("value") or 0.0), default=None)
-
-        def model_ros(pid: str, sp: dict, team: str | None) -> dict | None:
-            """Our K/DEF model's weeks from this week, before the board's steps (kdef_ros_live)."""
-            if not team:
-                return None
-            return km.ros(pid, sp, team, wk) if pos == "K" else dm.ros(team, wk)
-
-        # Mine and every free agent through the same steps (kdef_ros_live), so a switch compares
-        # like for like; the board's own number stands if the K/DEF model has no weeks for mine.
-        mine_ros = None
-        if mine_p:
-            base = model_ros(mine_p["id"], sps.get(mine_p["id"], {}), mine_p.get("team"))
-            # Mine is his card (model.build_board: kdef_ros_live, then priced_ros with his injury);
-            # only a card without weeks is rebuilt here, through the same priced_ros.
-            mine_ros = mine_p.get("ros")
-            if base and not (mine_ros or {}).get("weekly"):
-                msp = sps.get(mine_p["id"], {})
-                mine_ros = priced_ros(ctx, ret, mine_p["id"], {**msp, "position": pos},
-                                      kdef_ros_live(ctx, mine_p["id"], base["weekly"], wk), wk, *injury_of(ctx, inp, msp))
-        # A stream only helps while my K/DEF slot is open this week: once my starting K/DEF's
-        # game has kicked off, Sleeper has locked the slot and nobody streams into it.
-        locked = any(kicked_off(ctx, p.get("team"), wk, now) for p in mine_all if p["id"] in starters)
-        cands = []
-        for pid, sp in sps.items():
-            if (sp.get("position") != pos) or pid in owned or not sp.get("team"):
-                continue
-            if pos == "K" and sp.get("status") != "Active":
-                continue
-            team = nflverse_team(sp.get("team") if pos == "K" else pid)
-            if pos == "K":
-                # Only kickers who are their team's kicker this season.
-                gsis = km._gsis(sp)
-                if not gsis or not any(w_ >= wk - 3 for w_ in ctx.cur.rows.get(gsis, {})):
-                    continue
-                this = km.project(pid, sp, team, wk)
-            else:
-                this = dm.project(team, wk)
-            # A free agent as any card: the absence rule by his injury, else delivered (priced_ros).
-            ros = priced_ros(ctx, ret, pid, {**sp, "position": pos},
-                             kdef_ros_live(ctx, pid, model_ros(pid, sp, team)["weekly"], wk), wk, *injury_of(ctx, inp, sp))
-            m = getattr(ctx, "matrix_values", {}).get(pid)
-            if m and this is not None:
-                this = m["value"]
-            # A claim only helps this week if it lands before his game kicks off (rule 8, as for
-            # RB/WR/TE), and only while my slot is open: otherwise he's no stream, and a switch is
-            # valued from next week, mine too.
-            avail = availability(ctx, team, pid, tx, tm, now)
-            first = wk if not locked and helps_this_week(ctx, team, wk, avail, tm, now) else wk + 1
-            if first > wk:
-                this = None
-            has_weeks = first <= LAST_REG_WEEK  # no week left he could play for me: worth nothing either way
-            game = ctx.cur.games.get((team, wk)) or {}
-            cands.append({"player_id": pid, "name": player_name(pid, sp), "team": team,
-                          "this_week": this and round(this, 1), "ros": from_week(ros, first) if has_weeks else 0.0,
-                          "ros_from_week": first,
-                          "my_ros": from_week(mine_ros, first) if (mine_ros and has_weeks) else 0.0,
-                          "sleeper_pts": None if not (m and m.get("sleeper") is not None) else round(m["sleeper"], 1),
-                          "playoff_avg": ros["playoff_avg"], "bye": ros["byes"][0] if ros["byes"] else None,
-                          "opp": game.get("opp"), "home": game.get("home"),   # home: the page writes "@ TEN" away
-                          "availability": avail, "_weekly": sim_weeks(ros),
-                          # replacement level for the simulation: if he plays (someone is always on waivers)
-                          "_ros_if": from_week({**ros, "weekly": sim_weeks(ros), "value": ros.get("value_if_plays", ros["value"])}, first)
-                          if has_weeks else 0.0})
+        mine_all, mine_p, mine_ros, locked, cands = kdef_pool(pos)
         my_this = max(((p.get("exp_pts") or 0.0) for p in mine_all), default=0.0)
         my_ros = (mine_ros or {}).get("value") or 0.0
         stream = sorted([c for c in cands if c["this_week"] is not None], key=lambda c: -c["this_week"])[:5]
@@ -2530,6 +2548,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         for c in cands:
             c.pop("_weekly", None)
             c.pop("_ros_if", None)
+            c.pop("_value", None)
             best = max((c.get(k) for k in ("importance_stream", "importance_pivot") if c.get(k)),
                        key=lambda x: x["value_dollars"], default=None)
             if best:
