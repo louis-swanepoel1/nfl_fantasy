@@ -1116,6 +1116,10 @@ class DropCost:
     (stakes), so this week is not counted here.
     Each week's values are the cards' priced weeks (Ctx.ros_live, then the absence rule: as_drop),
     for my whole roster; a missing week (bye, None) is 0.
+    - floors {pos: points}: the free agent still there in a later week (the REPL_RANK-th best at his
+      position, on the cards' basis). A slot is worth at least him (lineup.py's replacement), so a
+      player starts only when he beats what waivers offer: a bye cover no better than the waiver
+      pool is still a bench player, and a drop costs only what he adds over the pool.
     - starts(pid): the weeks after this one he is in that best lineup. A player who starts in any
       of them, or in this week's lineup, is not a bench drop (bench_drop): a TE on bye this week who
       starts every week after it is the TE I play, not a spare.
@@ -1123,8 +1127,9 @@ class DropCost:
       in his place) what the lineup loses net of the pickup (negative: the move gains). A drop's
       rank (key) and every place a drop is chosen (best_drop) read it."""
 
-    def __init__(self, slots, cards: list[dict], wk: int):
+    def __init__(self, slots, cards: list[dict], wk: int, floors: dict | None = None):
         self.slots = list(slots)
+        self.floors = LU.slot_floors(self.slots, floors) if floors else None
         self.weeks = [w for w in range(wk + 1, LAST_REG_WEEK + 1)]
         self.wt = {w: PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in self.weeks}
         self.pos = {p["id"]: p["pos"] for p in cards}
@@ -1146,7 +1151,7 @@ class DropCost:
             ids.append(None)
             pos.append(add[0])
             vals.append(float(add[1][w]))
-        total, picks = LU.pick_total(self.slots, pos, vals)
+        total, picks = LU.pick_total(self.slots, pos, vals, floors=self.floors)
         return total, {ids[i] for i in picks if i >= 0}
 
     def starts(self, pid) -> list[int]:
@@ -2087,19 +2092,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # player who starts in any week left is never a stream's bench drop (owner, 4 Dec 2026: Warren,
     # on bye in Week 13 and my TE in Weeks 14-17, read as a bench player and was offered as a drop).
     slots = LU.starting_slots(inp.league["roster_positions"])
-    dcost = DropCost(slots, priced, wk)
-    drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
+    drops.sort(key=lambda p: p["ros"]["value"])      # until DropCost ranks them (after the pool is known)
     # This week's auto-subs (model.attach_slot_values): a sub is part of his starter's slot this week,
     # so a one-week stream never drops him (claim_plan); {sub id: his starter's name}.
     sub_for = {p["slot_value"]["sub_id"]: p["name"] for p in players if (p.get("slot_value") or {}).get("sub_id")}
     drop_all = [{"player_id": p["id"], "name": p["name"], "pos": p["pos"], "ros": p["ros"]["value"],
                  "this_week": p["exp_pts"], "byes": p["ros"]["byes"], "starter": p["id"] in lineup_ids,
-                 "start_weeks": dcost.starts(p["id"]),
                  **({"auto_sub_for": sub_for[p["id"]]} if p["id"] in sub_for else {}),
                  "reason": "; ".join(f["text"] for f in p["flags"]
                                      if f["code"] in ("volume_risk", "inactive", "returns", "spare", "absent"))}
                 for p in drops]
-    drop_rows = drop_all[:3]
+    drop_rows = drop_all[:3]          # drop_candidates_by_cost sets the list shown, below
 
     # ---- RB/WR/TE targets ----------------------------------------------------
     targets = []
@@ -2186,6 +2189,17 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         vals = sorted((t[3].get("value_if_plays", t[3]["value"]) for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
         if vals:
             repl_levels[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+    # The same free agent on the cards' own basis (delivered, as my players' weeks are): DropCost's
+    # floor. Drops are ranked on it from here on, and drop_all (the plan's list) in the same order.
+    floors = {}
+    for pos in SKILL:
+        vals = sorted((t[3]["value"] for t in targets if t[2]["pos"] == pos and not t[6]), reverse=True)
+        if vals:
+            floors[pos] = vals[min(REPL_RANK, len(vals)) - 1]
+    dcost = DropCost(slots, priced, wk, floors)
+    drops.sort(key=lambda p: dcost.key({**p, "starter": p["id"] in lineup_ids}))
+    rank_ = {p["id"]: i for i, p in enumerate(drops)}
+    drop_all.sort(key=lambda d: rank_[d["player_id"]])
 
     def importance_for(pid, pos, this_week, weekly, drop_id, sp, market, weeks=None, repl=None, sims=None):
         """sims: simulated lineups a later week (bid_value.N_SIMS when left out). A claim that only

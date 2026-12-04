@@ -131,6 +131,23 @@ class DropCostRank(unittest.TestCase):
         rows.sort(key=lambda r: r["name"], reverse=True)         # b first going in: the weight decides
         self.assertEqual([d["player_id"] for d in waivers.drop_candidates_by_cost(rows, WK)], ["a", "b"])
 
+    def test_a_bye_cover_no_better_than_waivers_is_still_bench(self):
+        """With the waiver floor (the free agent still there), a back who starts only to cover a
+        bye, at the pool's level or below, is a bench drop; the TE who starts after his bye is not."""
+        bye_wk = min(LATER)
+        cards = [c for c in roster() if c["id"] not in ("rb1", "rb2")] + [
+            card("rb1", "RB", {w: (None if w == bye_wk else 14.0) for w in [WK, *LATER]}),
+            card("rb2", "RB", {w: (None if w == bye_wk else 12.0) for w in [WK, *LATER]}),
+            card("cover", "RB", flat(6.0))]
+        bare = waivers.DropCost(SLOTS, cards, WK)
+        self.assertEqual(bare.starts("cover"), [bye_wk])                  # no floor: he covers the bye
+        dc = waivers.DropCost(SLOTS, cards, WK, {"RB": 7.0, "WR": 7.0, "TE": 6.0})
+        self.assertEqual(dc.starts("cover"), [])
+        self.assertEqual(dc.loss("cover"), 0.0)
+        self.assertEqual(dc.starts("te_bye"), list(LATER))
+        # Losing the bye TE now costs what he adds over the better of the other TE and the pool.
+        self.assertGreater(dc.loss("te_bye"), 0.0)
+
     def test_number_shown_is_the_ranking_number(self):
         out = waivers.drop_candidates_by_cost(list(self.rows), WK)
         weeks = sum(PLAYOFF_WEIGHT if w in PLAYOFF_WEEKS else 1.0 for w in LATER)
