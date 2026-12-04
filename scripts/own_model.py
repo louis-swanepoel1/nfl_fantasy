@@ -176,7 +176,9 @@ LAD_ITERS = 30      # reweighting passes from the ridge solution (the tested cou
 # +0.05% realised); RB, TE and QB were pre-named secondary cells and did not pass.
 # The mean (mean_pts), the ranges and the neutral-game value are NOT moved: the test was the shown
 # number's absolute error (mean_of takes the effect back out).
-PLAYER_EFFECT = {"QB": False, "RB": False, "WR": True, "TE": False, "K": False, "DEF": False}
+# Every position is OFF (owner, 4 Dec 2026: "Not immediate adoption. Just testing for now"): WR is under
+# test, including a pre-registered banded version (reports/registry/player_effect_banded.json).
+PLAYER_EFFECT = {"QB": False, "RB": False, "WR": False, "TE": False, "K": False, "DEF": False}
 PE_K = 30.0          # games of "no effect" in the shrinkage (as eb30; 15 and 60 were diagnostics, not choices)
 PE_PAST_W = 0.7      # a last-season game against a this-season one (the data policy's past-season weight)
 PE_FACTOR = "player_effect"

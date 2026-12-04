@@ -1608,9 +1608,10 @@ class PlayerEffect(unittest.TestCase):
         return OM.Residuals({pos: d}, cfg, through), "g" + ids[-1]
 
     def test_the_table(self):
-        """One switch per position; WR alone passed the full check. Switching another on without one fails here."""
+        """One switch per position, all off (owner, 4 Dec 2026: WR passed the full check but is testing only).
+        Switching any on without the owner's go-ahead fails here."""
         self.assertEqual(set(OM.PLAYER_EFFECT), set(OM.POSITIONS))
-        self.assertEqual({p for p, v in OM.PLAYER_EFFECT.items() if v}, {"WR"})
+        self.assertEqual({p for p, v in OM.PLAYER_EFFECT.items() if v}, set())
         self.assertEqual((OM.PE_K, OM.PE_PAST_W), (30.0, 0.7))
 
     def test_the_effect_by_hand(self):
@@ -1733,7 +1734,7 @@ class PlayerEffect(unittest.TestCase):
         res = OM.Residuals.load()
         self.assertIsNotNone(res)
         for pos, on in OM.PLAYER_EFFECT.items():
-            if on:
+            if on or pos == "WR":                          # WR: the cell under test, ready to switch
                 self.assertTrue(res.usable(pos), f"{pos}: run scripts/research_player_effect.py pack")
                 self.assertGreater(len(res.resid[pos]), 50)
 
