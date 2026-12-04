@@ -76,19 +76,29 @@ sound path: it models something real (an unfinished report is not a final one) a
 where measurable (the table above). Replays and training rows are untouched, because they read
 final lines only, so the pooled and 2026 points tests are exactly 0.
 
-## The fix (adopted)
+## The fix (adopted; narrowed after review, 5 Dec)
 
 `matrix.midweek_lines` runs on live boards after Sleeper's statuses are merged and before
-rule 3's teammates-out set. A practice line with no game status, before his team's final
-report, is not read: the practice is cleared, so the chance is the no-listing one (1.0) and the
-news inputs (`nw_*`) read no practice line either.
+rule 3's teammates-out set. It clears a **non-injury** practice line with no game status, before
+his team's final report: rest or personal reasons, read from nflverse's `practice_primary_injury`
+(now in `sources.INJURY_COLS`; illness counts as an injury). Clearing means the chance is the
+no-listing one (1.0), and the news inputs (`nw_*`) and the QB starter-certainty inputs
+(`qb_avail`, through `Universe.midweek_cleared`) read no practice line either.
 
-The final report has ruled under the existing test, `returns.report_pending`:
-- any player of his team has a game status that week on the nflverse report; or
+- A limited or full line with no status is cleared too: its final cells are 0.92–0.94.
+- An **injured DNP with no status keeps today's reading**, the final cell, 0.70. Sleeper usually
+  lists such a player by Thursday (32 of 32 here), but when it hasn't, the line is not dismissed.
+
+The final report has ruled for a team (`returns.report_pending`, the one test, shared with the
+hurt-in-the-game state) once any of these holds:
+- any player of his team has a game status that week on the nflverse report;
+- any player of a team whose game is on the same date (ET) has one. Final reports for a day's
+  games come out together, so a team that lists nobody is not left "mid-week" until kickoff − 24 h;
 - it is 24 hours or less before his kickoff (`FINAL_REPORT_LEAD`). This covers Thursday games,
   whose final report is on Wednesday, and Saturday, Monday and Christmas games the same way.
 
-From then on, and for any listed status (Questionable included), today's rule applies.
+From then on, and for any listed status (Questionable included), today's rule applies. The
+player card still prints the raw practice text (`model._status`, another agent's file; BACKLOG).
 
 **Live board (FAST_BUILD, 5 Dec):**
 - Etienne: 100% to play, 7.7 (healthy 7.7), no chance flag.
@@ -114,7 +124,7 @@ the reading was wrong.
 
 ## Ranked improvements
 
-1. **Mid-week lines aren't final.** Done, as above. Cost: small.
+1. **Mid-week non-injury lines aren't final.** Done, as above. Cost: small.
 2. **Split non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury
    related", already in the nflverse file). This is the Friday version of Etienne's case.
    - Rolling origin 2021–26 on final reports: Brier 0.1228 → 0.1204 (−2.0%), better in every

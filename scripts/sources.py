@@ -235,7 +235,7 @@ TEAM_COLS = (
 )
 SNAP_COLS = ("game_type", "week", "player", "team", "position", "offense_pct")
 INJURY_COLS = ("season", "week", "team", "gsis_id", "full_name", "position",
-               "report_primary_injury", "report_status", "practice_status")
+               "report_primary_injury", "report_status", "practice_primary_injury", "practice_status")
 ROSTER_COLS = ("week", "game_type", "gsis_id", "position", "status", "status_description_abbr")
 
 

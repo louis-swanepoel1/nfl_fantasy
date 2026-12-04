@@ -211,12 +211,16 @@ class Reports:
 
 
 def report_pending(rep: Reports, team: str | None, week: int | None, now: datetime | None = None,
-                   kickoff: datetime | None = None) -> bool:
+                   kickoff: datetime | None = None, kickoffs: dict | None = None) -> bool:
     """Has the week's final injury report NOT ruled on his team yet? The one test of "before the
-    week's report" (the hurt-in-the-game state, Returns.state). It has ruled once:
+    week's report" (the hurt-in-the-game state, Returns.state; mid-week practice lines,
+    matrix.midweek_lines). It has ruled once:
     - the nflverse report gives any player of his team a game status (Out, Doubtful, Questionable)
       for that week: game statuses come only with the final report, so from then on a player it
       leaves without one is cleared, and one it lists is read by today's rules; or
+    - it gives one to any player of a team whose game that week is on the same date (ET) as his
+      (kickoffs: {team: kickoff} for the week): the final reports for a day's games come out
+      together, so a team that lists nobody has ruled too; or
     - it is the day before his team's game or later (kickoff - FINAL_REPORT_LEAD): the report is
       out by then even if the nflverse file lags, and Sleeper's status carries it.
     No week (no game left) is never pending."""
@@ -224,7 +228,16 @@ def report_pending(rep: Reports, team: str | None, week: int | None, now: dateti
         return False
     if (team, week) in rep.ruled:
         return False
+    if kickoff is not None and kickoffs:
+        day = _et_date(kickoff)
+        if any((t, week) in rep.ruled for t, k in kickoffs.items() if k is not None and _et_date(k) == day):
+            return False
     return not (now is not None and kickoff is not None and now >= kickoff - FINAL_REPORT_LEAD)
+
+
+def _et_date(kickoff: datetime):
+    from sources import ET
+    return kickoff.astimezone(ET).date() if kickoff.tzinfo else kickoff.date()
 
 
 def _on_team(g: dict) -> bool:
@@ -733,7 +746,8 @@ class Returns:
             return False
         nw = self.next_game(team, before)
         kick = (self.d.games.get((team, nw)) or {}).get("kickoff") if nw else None
-        return report_pending(self.rep, team, nw, self.now, kick)
+        slate = {t: g.get("kickoff") for (t, w), g in self.d.games.items() if w == nw} if nw else None
+        return report_pending(self.rep, team, nw, self.now, kick, slate)
 
     def hurt_spot(self, gsis: str | None, team: str | None, played_now: bool = False) -> bool:
         """For a player no state is built for (a QB, a kicker: waivers' fallback by status): is he

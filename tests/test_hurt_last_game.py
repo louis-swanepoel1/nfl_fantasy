@@ -114,6 +114,19 @@ class TestReportPending(unittest.TestCase):
         self.assertFalse(R.report_pending(self.rep(), TEAM, 6, ko - R.FINAL_REPORT_LEAD, ko))
         self.assertFalse(R.report_pending(self.rep(), TEAM, 6, ko + timedelta(hours=1), ko))
 
+    def test_a_same_day_teams_final_report_rules_a_team_that_lists_nobody(self):
+        """Final reports for a day's games come out together: a team whose report lists nobody with a
+        status has ruled once any team playing that date has one."""
+        ko = datetime(2026, 9, 13, 17, 0, tzinfo=timezone.utc)                 # Sunday 1pm ET
+        late = datetime(2026, 9, 13, 20, 25, tzinfo=timezone.utc)              # Sunday 4:25pm ET
+        mon = datetime(2026, 9, 15, 0, 15, tzinfo=timezone.utc)                # Monday 8:15pm ET
+        now = ko - timedelta(hours=40)
+        sun = self.rep({**_inj("Z", 6, "Questionable"), "team": "SUN"})
+        self.assertFalse(R.report_pending(sun, TEAM, 6, now, ko, {TEAM: ko, "SUN": late}))
+        self.assertTrue(R.report_pending(sun, TEAM, 6, now, ko, {TEAM: ko, "SUN": mon}))   # another day's report
+        self.assertTrue(R.report_pending(sun, TEAM, 6, now, ko))                         # no slate: as before
+        self.assertTrue(R.report_pending(self.rep(), TEAM, 6, now, ko, {TEAM: ko, "SUN": late}))
+
     def test_no_game_left_is_never_pending(self):
         self.assertFalse(R.report_pending(self.rep(), TEAM, None))
         self.assertFalse(R.report_pending(self.rep(), None, 6))
@@ -124,6 +137,14 @@ class TestState(unittest.TestCase):
 
     def state(self, live=CONC, injuries=(), now=EARLY, params=None):
         return R.Returns(_ctx(injuries, now), params or _params(), live).state("A", TEAM)
+
+    def test_opponents_final_report_ends_the_hurt_state(self):
+        """Returns.pending reads the same-day slate: his own team lists nobody, the opponent (same
+        game, same date) has a game status, so the report has ruled and the Out is read as a ruling."""
+        opp = {**_inj("Z", 6, "Questionable"), "team": "OPP"}
+        self.assertEqual(self.state()["status"], R.HURT)
+        st = self.state(injuries=[opp])
+        self.assertTrue(st is None or st["status"] != R.HURT)
 
     def test_left_over_out_before_the_report_is_hurt(self):
         st = self.state()

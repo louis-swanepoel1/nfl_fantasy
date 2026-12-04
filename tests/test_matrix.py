@@ -233,11 +233,12 @@ class PreKickoffStatuses(unittest.TestCase):
 
 
 class MidweekPracticeLines(unittest.TestCase):
-    """A practice line with no game status before the team's final report is not read as final
-    (matrix.midweek_lines, reports/research_midweek_practice.md)."""
+    """A non-injury practice line with no game status before the team's final report is not read
+    as final (matrix.midweek_lines, reports/research_midweek_practice.md)."""
     DNP = "Did Not Participate In Practice"
     KICK = {"NO": datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc),       # Sunday 1pm ET
-            "CAR": datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)}
+            "CAR": datetime(2026, 12, 6, 21, 25, tzinfo=timezone.utc),     # Sunday 4:25pm ET
+            "SEA": datetime(2026, 12, 8, 1, 15, tzinfo=timezone.utc)}      # Monday night
     THU = datetime(2026, 12, 4, 23, 0, tzinfo=timezone.utc)                # Thursday evening
 
     def pplay(self):
@@ -245,37 +246,62 @@ class MidweekPracticeLines(unittest.TestCase):
                    for i in range(10)]
         return F.PlayProbability({2025: (reports, {(f"g{i}", 3) for i in range(7)})}, 2026)   # final: 70%
 
-    def rows(self, ruled=False):
-        r = [{"week": "13", "team": "NO", "gsis_id": "e1", "report_status": "", "practice_status": self.DNP},
-             {"week": "13", "team": "NO", "gsis_id": "q1", "report_status": "", "practice_status": self.DNP},
-             {"week": "13", "team": "CAR", "gsis_id": "c1", "report_status": "", "practice_status": "Full Participation"}]
-        if ruled:
-            r.append({"week": "13", "team": "NO", "gsis_id": "o1", "report_status": "Out", "practice_status": self.DNP})
-        return r
+    @staticmethod
+    def line(g, team, prac, reason="Hamstring", status=""):
+        return {"week": "13", "team": team, "gsis_id": g, "report_status": status, "practice_status": prac,
+                "practice_primary_injury": reason}
 
-    def test_midweek_dnp_without_status_reads_the_no_listing_chance(self):
-        pp = self.pplay()
-        report = {"e1": (None, self.DNP), "q1": ("Questionable", self.DNP), "c1": (None, "Full Participation")}
+    def rows(self, extra=()):
+        return [self.line("e1", "NO", self.DNP, "Not injury related - personal matter"),
+                self.line("q1", "NO", self.DNP),
+                self.line("i1", "NO", self.DNP, "Hamstring"),
+                self.line("c1", "NO", "Full Participation in Practice", "Ankle"), *extra]
+
+    def report(self):
+        return {"e1": (None, self.DNP), "q1": ("Questionable", self.DNP), "i1": (None, self.DNP),
+                "c1": (None, "Full Participation in Practice")}
+
+    def test_midweek_non_injury_dnp_reads_the_no_listing_chance(self):
+        pp, report = self.pplay(), self.report()
         cleared = M.midweek_lines(report, self.rows(), 13, self.KICK, self.THU)
         self.assertEqual(cleared, {"e1", "c1"})
         self.assertEqual(pp.p(*report["e1"]), 1.0)                      # was 0.7 read as final
         self.assertEqual(report["q1"], ("Questionable", self.DNP))      # a status always counts
+        # An injured DNP with no status (Sleeper hasn't listed him) keeps today's reading.
+        self.assertEqual(report["i1"], (None, self.DNP))
+        self.assertAlmostEqual(pp.p(*report["i1"]), 0.7)
+
+    def test_non_injury_reasons(self):
+        for r in ("Not injury related - resting player", "Not Injury Related", "Rest", "Resting Veteran",
+                  "not injury related - personal matter"):
+            self.assertTrue(M.non_injury(r), r)
+        for r in ("Illness", "Hamstring", "", None, "Interest"):
+            self.assertFalse(M.non_injury(r), r)
 
     def test_final_report_keeps_todays_chance(self):
         pp = self.pplay()
-        # The team's final report is out (a game status for a teammate): the line is final.
-        report = {"e1": (None, self.DNP)}
-        self.assertEqual(M.midweek_lines(report, self.rows(ruled=True), 13, self.KICK, self.THU), set())
+        # His team's final report is out (a game status for a teammate): the line is final.
+        report = self.report()
+        ruled = self.rows([self.line("o1", "NO", self.DNP, status="Out")])
+        self.assertEqual(M.midweek_lines(report, ruled, 13, self.KICK, self.THU), set())
         self.assertAlmostEqual(pp.p(*report["e1"]), 0.7)
+        # His team lists nobody, but a team playing the same day has a status: ruled too.
+        report = self.report()
+        same_day = self.rows([self.line("x1", "CAR", self.DNP, status="Questionable")])
+        self.assertEqual(M.midweek_lines(report, same_day, 13, self.KICK, self.THU), set())
+        # A Monday team's status is another day's report: still mid-week for a Sunday game.
+        report = self.report()
+        monday = self.rows([self.line("m1", "SEA", self.DNP, status="Questionable")])
+        self.assertEqual(M.midweek_lines(report, monday, 13, self.KICK, self.THU), {"e1", "c1"})
         # The day before his game: final even if the nflverse file lags.
-        report = {"e1": (None, self.DNP)}
+        report = self.report()
         sat = datetime(2026, 12, 5, 19, 0, tzinfo=timezone.utc)
         self.assertEqual(M.midweek_lines(report, self.rows(), 13, self.KICK, sat), set())
         self.assertAlmostEqual(pp.p(*report["e1"]), 0.7)
 
     def test_thursday_game_rules_a_day_earlier(self):
         kick = {"NO": datetime(2026, 12, 4, 1, 15, tzinfo=timezone.utc)}   # Thursday night ET
-        report = {"e1": (None, self.DNP)}
+        report = self.report()
         wed_night = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
         self.assertEqual(M.midweek_lines(report, self.rows(), 13, kick, wed_night), set())
 
@@ -284,6 +310,25 @@ class MidweekPracticeLines(unittest.TestCase):
         src = inspect.getsource(M.week_rows)
         self.assertLess(src.index("merge_live_report("), src.index("midweek_lines("))
         self.assertLess(src.index("midweek_lines("), src.index("rows_out_now("))
+        self.assertIn("U.midweek_cleared[(s, w)] = midweek", src)
+
+    def test_qb_avail_does_not_read_a_cleared_line(self):
+        import qb_avail
+
+        class Ctx:
+            status = {}
+
+            def team_history(self, *a):
+                return []
+        cleared = {}
+        av = qb_avail.Avail(Ctx(), {}, {(2026, 13, "q9"): self.DNP}, {}, cleared)
+        self.assertEqual(av.key("q9", "NO", 2026, 13)[1], "dnp")
+        cleared[(2026, 13)] = {"q9"}                     # the live week_rows fills the shared dict
+        self.assertEqual(av.key("q9", "NO", 2026, 13)[1], "none")
+
+    def test_reason_column_is_read(self):
+        import sources
+        self.assertIn("practice_primary_injury", sources.INJURY_COLS)
 
 
 class MedianFitWiring(unittest.TestCase):
