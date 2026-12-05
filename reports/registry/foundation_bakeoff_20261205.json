@@ -1,0 +1,380 @@
+{
+ "name": "foundation_bakeoff",
+ "frozen": "2026-12-05, before any candidate fit (only the controls' champion numbers had been seen)",
+ "rules": {
+  "positions": [
+   "QB",
+   "RB",
+   "WR",
+   "TE"
+  ],
+  "rows": "the champion's universe (in_champ = 1). Training and grading rows: y_played == 1 and y_pts not null. Test: seasons 2021-26, Weeks 2-18 (2026 to Week 11). Week 1 rows: side table for the winner only.",
+  "rolling_origin": "week w of season s is predicted by a model fitted on rows before it. Refit 'weekly' (every week) or '4w' (Weeks 2, 6, 10, 14; the control champ_4w carries the same handicap). The class of each variant is named below. The two best 4w variants per position are re-run weekly before a winner is named.",
+  "weights": "every fit uses the data policy's ramp (current season 0.6 n/(n+10), past seasons 0.7 each, spread evenly over the season's rows), scaled to mean 1",
+  "tuning": "each grid point is a walk-forward run refitted at season start only (2020: fitted on Weeks 2-9, scored on Weeks 10-18). For target season Y the grid point with the lowest MAE on the tuning runs' graded rows of seasons Y-2 and Y-1 (from 2020's second half on) is used for all of Y. Ties: the first in grid order. The tuning runs' numbers never enter a results table.",
+  "inputs": "F1 = every usable store column at the position, through features_store.matrix (which refuses labels, benchmarks, oracle columns). F0 = the champion's inputs from the legacy group. No expert ranks, no Sleeper projection, no matrix number anywhere.",
+  "linear_prep": "per fit, on training rows only: gaps take the training mean; columns standardised by ramp-weighted mean and sd; zero-variance columns dropped; standardised values clipped to +-6; intercept unpenalised",
+  "lad_engine": "LAD-ridge by ADMM: minimise sum w_i |y_i - b - z_i beta| + (lam/2)|beta|^2, weights mean 1, 300 iterations from the ridge solution, rho = 1 / median |ridge residual|. Number = max(fit, 0). champ_fs alone uses the champion's own IRLS (own_model.fit_median vectorised).",
+  "ridge_units": "squared-error ridge: sum w_i (y_i - z_i beta)^2 + lam |beta|^2, weights mean 1 (the champion's RIDGE = 1 in these units)",
+  "median_shift": "own_model.calib_fit (mode interp) on the fit's in-sample numbers for training rows of this season and last, as the champion; applied to every squared-error and GLM variant",
+  "comparison": "per row d = |champion miss| - |variant miss|; pooled gain = mean over seasons weighted equally, % of the champion's MAE; SEs paired, clustered by game (season, week, game id); z = pooled gain / SE of the equal-weighted mean",
+  "evidence": "a single variant's pooled result counts at z >= 3, or z >= 2 with 5 of 6 seasons won or tied; ties within 1 SE go to the simpler export (linear, then trees, then a blend); the headline for what the bake-off buys is the nested procedure (each season: the variant best on the seasons before it)",
+  "deviations_from_design_4": [
+   "tuning by season-start refits of each grid point instead of a separate inner forward chain per target season (the compute rule of 4.7)",
+   "ridge and LAD grids extended upward: F1 has 1,100-1,800 standardised inputs",
+   "LAD on F1 by ADMM instead of 30 reweighting passes (cost)",
+   "play-caller identities are not row ids in the store's matrix: H2 and M6 use player, team-season and opposing team-season only",
+   "A1/H4: one ridge penalty shared by the parts; no offset (the team volume inputs are in F1)",
+   "L4: the group multipliers are searched on the squared-error fit, then applied to the LAD fit",
+   "H1/H2: variances by moments inside 3 backfitting cycles, squared error + median shift, not a joint likelihood fit",
+   "grading rows are all played rows with a score, Weeks 2-18 (the brief), not calibrate's 'projected 3+' Weeks 2-17; that set is reported as a side view"
+  ]
+ },
+ "controls": {
+  "champ": "own_model_eval.fit_np/predict_np on calibrate.load_rows + add_fields at FIELDS_VERSION 13, weekly. 0 against itself",
+  "champ_fs": "the same fit made by the harness from the store's legacy columns (own_model.value's fill chains, ridge, IRLS median fit, median shift, QB layer, QB backup rule). Must equal champ to 1e-9",
+  "champ_4w": "champ refitted at Weeks 2, 6, 10, 14"
+ },
+ "variants": {
+  "L1": {
+   "name": "ridge_full",
+   "refit": "weekly",
+   "model": "ridge on F1 + median shift",
+   "grid": {
+    "lam": [
+     10,
+     30,
+     100,
+     300,
+     1000,
+     3000,
+     10000
+    ]
+   }
+  },
+  "L2": {
+   "name": "lad_full",
+   "refit": "weekly",
+   "model": "LAD-ridge on F1",
+   "grid": {
+    "lam": [
+     3,
+     10,
+     30,
+     100,
+     300,
+     1000,
+     3000
+    ]
+   }
+  },
+  "L3": {
+   "name": "enet_full",
+   "refit": "4w",
+   "model": "elastic net (sklearn ElasticNet, sample weights, max_iter 2000) on F1 + median shift",
+   "grid": {
+    "alpha": [
+     0.03,
+     0.1,
+     0.3
+    ],
+    "l1_ratio": [
+     0.1,
+     0.5,
+     0.9
+    ]
+   }
+  },
+  "L4": {
+   "name": "lad_group",
+   "refit": "4w",
+   "model": "L2 with one penalty multiplier per group (legacy, player, role, avail, scheme, team, opp, lines, x). Search per target season on the ridge fit at L1's chosen lam: 3 passes over the groups in that order, each multiplier in {0.1, 1, 10}, kept when the tuning seasons' MAE (ridge + shift) falls. Final: LAD at L2's chosen lam x multipliers",
+   "grid": "coordinate search"
+  },
+  "L5": {
+   "name": "lad_full_x",
+   "refit": "weekly",
+   "model": "L2 plus interactions: each legacy volume input present at the position (list 'volume') x lead (om_lead >= 0.5) and x early (om_g < 4). QB: its 12 legacy inputs (without qb_start) x qb_start and x (week <= 4)",
+   "grid": {
+    "lam": [
+     3,
+     10,
+     30,
+     100,
+     300,
+     1000,
+     3000
+    ]
+   }
+  },
+  "L6": {
+   "name": "pcr_lad",
+   "refit": "weekly",
+   "model": "principal components within each of L4's groups (of the standardised training columns), keeping `share` of the variance, then LAD on the components (unit-variance scores)",
+   "grid": {
+    "share": [
+     0.8,
+     0.9,
+     0.95
+    ],
+    "lam": [
+     3,
+     30,
+     300
+    ]
+   }
+  },
+  "A1": {
+   "name": "fs_parts",
+   "refit": "4w",
+   "model": "frequency x severity. Opportunities O = targets + carries (+ pass attempts at QB): Poisson GLM, log link, on F1. Severity: (points - TD points) / O floored at 0.01, Gamma GLM, log link, weights O, rows with O > 0. TD points: Poisson GLM on the TD count x the position's training mean points a TD. Mean = E[O] x severity + TD points; then median shift",
+   "grid": {
+    "alpha": [
+     0.01,
+     0.1,
+     1.0
+    ]
+   }
+  },
+  "A2": {
+   "name": "tweedie_full",
+   "refit": "4w",
+   "model": "Tweedie GLM (sklearn), log link, on F1, target max(points, 0); median shift",
+   "grid": {
+    "power": [
+     1.2,
+     1.5,
+     1.8
+    ],
+    "alpha": [
+     0.01,
+     0.1,
+     1.0
+    ]
+   }
+  },
+  "A3": {
+   "name": "pe30",
+   "refit": "weekly",
+   "model": "L2 + player effect as own_model.Residuals.effect on L2's own walk-forward residuals: this season's games weight 1, last season's 0.7, shrunk by 30 games, less the position's mean residual",
+   "grid": null
+  },
+  "A4": {
+   "name": "buhlmann",
+   "refit": "weekly",
+   "model": "L2 + Buhlmann-Straub credibility on the same residuals: Z = n/(n+k), k = within-player variance / between-player variance, estimated at each season start from the residuals before it per experience band (om_yrs: rookie, 2-3, 4+; QB one band); last season's games weighted by the estimated carry-over (slope of this season's mean residual on last season's, players with 4+ games in both, clipped to 0-1)",
+   "grid": null
+  },
+  "A5": {
+   "name": "qreg_log",
+   "refit": "weekly",
+   "model": "LAD-ridge of log(1 + max(points, 0)) on F1, back-transformed",
+   "grid": {
+    "lam": [
+     0.3,
+     1,
+     3,
+     10,
+     30,
+     100,
+     300
+    ]
+   }
+  },
+  "A6": {
+   "name": "hurdle_full",
+   "refit": "4w",
+   "model": "rows where L2 (4w) is under 6: P(O >= 3) by logistic regression on F1 x LAD fitted on training rows with O >= 3 (L2's chosen lam); L2 elsewhere",
+   "grid": {
+    "C": [
+     0.001,
+     0.01,
+     0.1
+    ],
+    "chosen_by": "log loss of the role model on the tuning seasons"
+   }
+  },
+  "H1": {
+   "name": "mix_player",
+   "refit": "4w",
+   "model": "ridge on F1 (L1's chosen lam) with a random intercept and a random slope per player on the standardised volume input (vol; QB: qb_own), by 3 backfitting cycles; variances by moments; median shift",
+   "grid": null
+  },
+  "H2": {
+   "name": "mix_nested",
+   "refit": "4w",
+   "model": "as H1 with random intercepts for player, team-season and opposing team-season (no slope)",
+   "grid": null
+  },
+  "H3": {
+   "name": "kalman_form",
+   "refit": "weekly",
+   "model": "local-level filter per player on L2's walk-forward residuals; the filtered level is added to L2. Observation variance, process variance a game, extra process variance over the off-season and at a team change, and the starting variance: by likelihood at each season start on the residuals before it (grid: q/r in {0, .005, .01, .02, .05, .1}, off-season/r in {0, .05, .2, 1}, team change/r in {0, .2, 1}, start/r in {.02, .05, .1, .2})",
+   "grid": null
+  },
+  "H4": {
+   "name": "fs_kalman",
+   "refit": "4w",
+   "model": "A1 with three added frequency inputs: the player's filtered target share, carry share (of the team's totals over the four positions' rows) and snap share, each a local-level filter with variances by likelihood as H3. No renormalisation over teammates",
+   "grid": {
+    "alpha": [
+     0.01,
+     0.1,
+     1.0
+    ]
+   }
+  },
+  "H5": {
+   "name": "pool_pos",
+   "refit": "4w",
+   "model": "RB, WR and TE together on the columns all three have: shared ridge coefficients plus a deviation per position penalised lam x mult; median shift per position. Not run for QB",
+   "grid": {
+    "lam": [
+     300,
+     1000,
+     3000
+    ],
+    "mult": [
+     1,
+     10,
+     100
+    ]
+   }
+  },
+  "M1": {
+   "name": "gbm_l1_full",
+   "refit": "4w",
+   "model": "LightGBM, objective l1, rate 0.03, column share 0.5, gaps as gaps, on F1",
+   "grid": {
+    "trees": [
+     100,
+     200,
+     400,
+     800
+    ],
+    "leaves": [
+     7,
+     15
+    ],
+    "min_leaf": [
+     50,
+     150
+    ]
+   }
+  },
+  "M2": {
+   "name": "gbm_l1_res",
+   "refit": "4w",
+   "model": "the same trees started from L2's number (the L2 fit of the same refit, its chosen lam)",
+   "grid": {
+    "trees": [
+     50,
+     100,
+     200,
+     400
+    ],
+    "leaves": [
+     7,
+     15
+    ],
+    "min_leaf": [
+     50,
+     150
+    ]
+   }
+  },
+  "M3": {
+   "name": "gbm_mono",
+   "refit": "4w",
+   "model": "M1 with the legacy volume inputs (list 'volume' present at the position; QB: recent, xfp, implied, qb_own) constrained to raise the number",
+   "grid": "as M1"
+  },
+  "M4": {
+   "name": "et_med",
+   "refit": "4w",
+   "model": "extra trees (sklearn), 300 trees, median over the trees, training-mean fill",
+   "grid": {
+    "min_leaf": [
+     10,
+     20,
+     50
+    ],
+    "max_features": [
+     0.333,
+     0.1
+    ]
+   }
+  },
+  "M5": {
+   "name": "mlp_l1_full",
+   "refit": "4w",
+   "model": "network (numpy), L1 loss, Adam 1e-3, batch 256, 40 epochs, weight decay 1e-3, mean of 3 seeds; standardised inputs plus gap flags for columns with 5%+ gaps in training (identical flags once)",
+   "grid": {
+    "width": [
+     [
+      32,
+      16
+     ],
+     [
+      64,
+      32
+     ]
+    ],
+    "dropout": [
+     0,
+     0.2
+    ]
+   }
+  },
+  "M6": {
+   "name": "mlp_embed",
+   "refit": "4w",
+   "model": "M5 with learned 4-number embeddings for player, team-season and opposing team-season",
+   "grid": "as M5"
+  },
+  "E1": {
+   "name": "avg_all",
+   "model": "plain average of champ and, per target season, the member of each of L, A, H, M with the lowest MAE over the test seasons before it (2021: L2, A3, H3, M1)"
+  },
+  "E2": {
+   "name": "stack_lad",
+   "model": "the same five, weights >= 0 summing to 1 by least absolute deviation (linear programme) on the members' walk-forward numbers of all earlier weeks; equal weights under 300 earlier rows"
+  },
+  "E3": {
+   "name": "stack_ctx",
+   "model": "E2 fitted separately on each side of three splits (lead or not: om_lead >= 0.5, QB qb_start; under 4 games this season or not: om_g, QB week <= 4; champ under 6 or not); the number is the mean of the three split-specific stacks"
+  },
+  "E4": {
+   "name": "avg_lin_tree",
+   "model": "plain average of L2 and M1"
+  }
+ },
+ "ablations": {
+  "on": "L2 and the leading variant per position",
+  "-scheme": "F1 without the groups scheme_player, scheme_def, scheme_off, cross and the x_ formulas that read them",
+  "F0+scheme": "the legacy columns plus those groups",
+  "-new": "the legacy columns only (every group of design 1.5 removed)"
+ },
+ "volume": [
+  "vol",
+  "recent",
+  "xfp",
+  "om_shr",
+  "om_ppg",
+  "om_xpts_cq",
+  "om_xpts_q",
+  "om_xtgt_cq",
+  "om_xtgt_q",
+  "om_xcar_cq",
+  "om_xcar_q",
+  "om_tsh_c",
+  "om_tsh",
+  "om_csh_c",
+  "om_csh",
+  "snap4",
+  "implied",
+  "rz"
+ ],
+ "order": "controls, L1-L6, A3, A4, A5, A1, A2, A6, H3, H1, H2, H5, H4, M1-M6, weekly re-runs, E1-E4, ablations, views",
+ "second_wave": []
+}
