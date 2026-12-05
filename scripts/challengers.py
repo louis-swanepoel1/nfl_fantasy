@@ -299,6 +299,7 @@ class Engine:
         self.season, self.current = season, current
         self.union = {p: list(dict.fromkeys(ns)) for p, ns in union.items()}
         self.index = {p: {n: i for i, n in enumerate(ns)} for p, ns in self.union.items()}
+        # dead since 5 Dec 2026: own_model.NEEDS is empty (expert ranks removed), so there is one pattern
         self.needs = {p: [n for n in ns if n in OM.NEEDS] for p, ns in self.union.items()}
         self.shift: dict[str, list[float]] = {}
         self.groups: dict[tuple, _Moments] = {}

@@ -866,7 +866,7 @@ _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
 _K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
 NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _NEWS
                    + _K_IN)
-FIELDS_VERSION = 13  # 13: the expert-rank fields left the rows (5 Dec 2026)  # bump when a field's definition changes (offline caches key on it)
+FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:

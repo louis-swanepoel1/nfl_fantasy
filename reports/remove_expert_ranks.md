@@ -87,6 +87,10 @@ The player effect (a player's own residuals; OFF, under test) was re-walked on t
 (`reports/research_player_effect.json`, pack repacked): WR +0.46% (z 4.3), RB +0.38% (z 2.8), TE +0.24%
 (z 1.5). It is our own data and now recovers part of the loss: a phase-2 candidate (the owner decides).
 
+**Deploy note:** the first build after merge must be a full build. Cached median fits key on the inputs
+(and `FIELDS_VERSION` 13), so none matches; a fast (team-news) build before a full one serves the mean fit +
+shift with a warning.
+
 ## Live check (5 Dec 2026, Week 13, roster 11)
 
 Two fast builds two minutes apart, the old code against the new (both on a cached median fit; QB, K, DEF

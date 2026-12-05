@@ -89,7 +89,7 @@ class Inputs:
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
-    signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
+    signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
