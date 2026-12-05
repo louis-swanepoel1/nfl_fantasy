@@ -460,3 +460,42 @@ Tests run on a **synthetic league** (4 teams, 6 weeks, 2 seasons, generated in t
 - **Budget:** 12 CPU-hours for the whole bake-off, at most 45 minutes of wall time a variant (four positions in parallel). A variant over budget is cut by rule and the cut is reported: first refit at season start only, then a row subsample for tuning. Expected: linear and GLM variants 2–10 minutes each; trees about 25 minutes plus about 40 for the inner grid; nets about 60; mixed models about 30.
 - **Restart-safe by construction.** One unit of work is (variant, position, test season). Its predictions and fit record go to `.cache/foundation/bakeoff/<variant>/<pos>_<season>.json`, written to a temporary name and renamed. The runner skips a unit whose file exists with the same `spec_hash` (the variant's registered spec + the store's registry hash + the row-key hash). Scores are appended to `reports/registry/foundation_bakeoff_results.jsonl` as each (variant, position) completes; the report is rebuilt from that file by `python scripts/foundation_bakeoff.py report`.
 - **Order of work** (a checkpoint commit after each): controls → `L1`–`L6` → `A3`, `A4` → the rest of A → H → M → weekly re-run of the leaders → E → ablations → report. If the usage limit ends the run, what is on disk stands and `reports/foundation_status.md` names the next unit.
+
+---
+
+## 5. Runtime plan
+
+The live site and its build run on the standard library. Training does not have to. So: **fit offline, export data, evaluate with a small standard-library evaluator.**
+
+### 5.1 One export format, one evaluator
+`data/model/<pos>.json` holds a list of members and how they combine. `scripts/model_eval.py` (new in Phase 5, about 200 lines, standard library) evaluates it: `predict(export, row) -> {"median", "mean", "members", "groups"}`.
+
+| Family's winner | Exported as | Size a position (gzip in brackets) | 600 rows in pure Python |
+|---|---|---|---|
+| Linear (ridge, LAD, elastic net, group penalties, interactions) | Feature names, fill and scale per input, coefficients, intercept, the median-shift knots | 40–60 KB for ~800 inputs (15 KB) | ~0.1 s |
+| Principal components | The same after multiplying the loadings into the coefficients (it is linear again) | as linear | ~0.1 s |
+| GLM parts, Tweedie, log-median | Coefficients per part and the link (`exp`), offsets named as features | 60–150 KB (40 KB) | ~0.2 s |
+| Credibility, player effect, mixed models | The fixed part as linear + a table `{player: [effect, slope, n]}` + the variance ratio, so a new game updates a player's effect in closed form without a refit | +30 KB for ~600 players | ~0.1 s |
+| State-space form | As above with `{player: [level, variance]}`; one Kalman step a game, in the build | +30 KB | ~0.1 s |
+| Boosted trees | Arrays per tree: split feature, threshold, left, right, where a gap goes, leaf values (from LightGBM's own JSON dump). 400 trees × 15 leaves | ~300 KB (90 KB); 800 × 15: 600 KB | ~1 s (about 1.5 M node steps) |
+| Extra trees / forest | The same arrays. **300 unpruned trees are about 18 MB: over the cap.** Exportable only at ≤ 64 leaves a tree | cap | ~2 s |
+| Small network (64–32, 3 seeds) | Layer matrices, rounded to 5 digits | ~1.3 MB (600 KB) | 8–12 s (about 90 M multiply-adds). The fast build re-predicts only rows whose inputs changed |
+| Ensemble | The members above + weights (per context for `E3`) | sum of members | sum of members |
+
+**Caps a winner must meet to be wired in (Phase 4 checks them):** export ≤ 2 MB gzipped a position; the coming week's rows predicted in ≤ 5 seconds a position in pure Python; the evaluator's number equals the training library's to 1e-6 on a 500-row fixture (`tests/test_model_eval.py`; thresholds exported as full doubles, the `<=` rule and the gap direction copied from the dump). A variant over a cap can be an ensemble member only if the ensemble meets the caps without it being cut.
+
+### 5.2 Where the fit happens
+- **Linear winners** can keep refitting inside the build on the standard library, as today (ridge and LAD on ~800 inputs × ~15,000 rows is about a minute a position; cached by input hash like `own_median_*`). No new moving part. This is why ties go to linear.
+- **Anything else** is trained by a weekly offline job (Tuesday, after the stats publish): rebuild the store's newest week, fit, export, run the parity test, commit `data/model/*.json`. The build reads the newest export. An export older than 14 days puts a line in `inp.warnings`; refitting every 4 weeks cost 0.10% in the last study, so a missed week is cheap. **Where that job runs is the owner's call (section 6, Q1).**
+- State that changes with each game (player effects, filtered levels) is updated by the build itself from the new game's residual, in closed form, so it is never a week stale.
+
+### 5.3 What the rest of the board needs from a new model
+| Consumer | Needs | Plan |
+|---|---|---|
+| Sums, odds, ranges (`mean_pts`) | A mean beside the median | Every export carries both (4.1). `data/range_params.json` is rebuilt against the new number in Phase 5 |
+| Later weeks (`later_weeks.py`: next week + a neutral game) | The model on a game that isn't scheduled | The registry marks each feature `game_specific`; `features_store.neutral(row)` sets those to their league value (opponent deviations 0, lines at the season's average, home 0.5). Built in Phase 2 job 9 |
+| Next week (`ctx.next_values`) | Rows for week + 1 | `live_rows(week + 1)` (3.9) |
+| With / without a teammate (`with_without.py`), auto-subs | Re-prediction with one status changed | `status_dependent` groups recompute; the evaluator re-runs on those rows |
+| The ledger | What was published and why | The export's `spec_hash`, each member's number, and points by feature **group** (linear: coefficient × input summed by group; trees: the change in value along each row's path, summed by group). Kept privately; `display.public_board` already strips it |
+| The page | Nothing new | No weights or factor tables are shown (owner, 5 Dec) |
+| K and DEF | Unchanged | Their models are a later phase; the champion's K and DEF stay |

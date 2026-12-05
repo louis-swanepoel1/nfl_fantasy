@@ -2,9 +2,9 @@
 
 - **Phase:** 1, inventory and design (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
 - **Deliverable:** `reports/foundation_design.md` (sections 1-7, see the brief `reports/foundation_brief.md`).
-- **Done:** status file; sections 1 (inventory), 2 (scheme inputs), 3 (store schema) and 4 (bake-off protocol) of `reports/foundation_design.md`; probes in `scripts/dev/foundation_probes/`.
-- **Last commit:** "Foundation P1: section 4" (see `git log -1`).
-- **Next step:** section 5 (runtime plan), 6 (risks and questions), 7 (Phase 2 work list; the top of the design says nine jobs, keep it in step).
+- **Done:** status file; sections 1-5 of `reports/foundation_design.md` (inventory, scheme inputs, store schema, bake-off protocol, runtime plan); probes in `scripts/dev/foundation_probes/`.
+- **Last commit:** "Foundation P1: section 5, runtime plan" (see `git log -1`).
+- **Next step:** section 6 (risks and open questions for the owner), then 7 (Phase 2 work list; fix the job count in "the design in ten lines" to match).
 
 ## Resume
 1. `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p1`
