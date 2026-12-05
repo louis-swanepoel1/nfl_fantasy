@@ -109,6 +109,48 @@ class TestColumns(unittest.TestCase):
         self.assertNotEqual(h1, h2)
         self.assertEqual(h1, FS.fresh_registry(FSG).group_hash("legacy"))
 
+    def test_group_hash_covers_the_matrix_code(self):
+        names = {p.name for p in CH.code_files()}
+        self.assertTrue({"matrix.py", "own_model.py", "news.py", "status.py", "sources.py", "features.py",
+                         "model.py", "kdef.py", "returns.py"} <= names, names)
+
+
+class TestRowFilesRebuild(unittest.TestCase):
+    """A rewritten row file (a repack, a cached_rows rewrite) rebuilds the legacy part instead of skipping it."""
+
+    def build(self, d, store):
+        c = cfg(cache=d, packed=d)
+        facts = FS.Facts(stamps={S: "fix"}, loader_version="fix")
+        CH.attach(facts, [S], c)
+        reg = FS.fresh_registry(FSG)
+        CH.use_config(reg, c)
+        res = FS.build(facts, [S], groups=["legacy"], registry=reg, root=store)
+        ids, cols = FS.read_table("pw", S, root=store)
+        return res, {p: v for p, v in zip(ids["pid"], cols["vol"]) if v is not None}
+
+    def test_rewritten_rows_rebuild(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as store:
+            for p in FIX.iterdir():
+                shutil.copy(p, d)
+            res, v0 = self.build(d, store)
+            self.assertTrue(res["written"])
+            res, v1 = self.build(d, store)
+            self.assertFalse(res["written"])          # unchanged files: fresh, skipped
+            self.assertEqual(v0, v1)
+            path = Path(d) / f"rows_{S}.json.gz"
+            rows = json.loads(gzip.decompress(path.read_bytes()))
+            for r in rows:
+                if r.get("vol") is not None:
+                    r["vol"] += 5
+            path.write_bytes(gzip.compress(json.dumps(rows).encode()))
+            res, v2 = self.build(d, store)
+            self.assertTrue(res["written"], res)
+            self.assertTrue(v0)
+            self.assertEqual(set(v2), set(v0))
+            for k, v in v0.items():
+                self.assertAlmostEqual(v2[k], v + 5)
+
 
 class TestParity(unittest.TestCase):
     """T6 offline: the store's legacy columns (built and read back) equal the champion's rows to 1e-9."""

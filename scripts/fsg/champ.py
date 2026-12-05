@@ -44,9 +44,15 @@ Decisions (the simplest reading where the brief left a choice):
  6. a_unplayed_before counts the team's games this season in earlier weeks (the `schedule` facts) with no `team_stats`
     record visible to the row (0 in history; live, last week's games before nflverse publishes). Null with no
     schedule facts.
- 7. The group hash also covers the champion's code (own_model.py, news.py, status.py, sources.py, FIELDS_VERSION):
-    each legacy feature's src_hash is folded with it after registration, so a champion change rebuilds the parts.
-    A change of the row files alone shows only when the key line changes (features_store has no data-hash hook).
+ 7. The group hash also covers what the rows are made from (`use_config`, run at import for the default Config):
+    FIELDS_VERSION, the source of matrix.py, own_model.py, news.py, status.py, sources.py and every scripts/ module
+    they import (transitively), and a sha256 of every row file the champion reads (packed seasons and the current
+    season's cached weeks up to LAST_WEEK). Each legacy feature's src_hash is folded with it, so a repack, a
+    cached_rows rewrite or a matrix change rebuilds the parts. Limitation: features_store's hash is per group, not
+    per (group, season), so one season's changed file rebuilds every season's legacy part (about a minute for
+    2020-26). A per-season fix needs a hook in features_store (e.g. `describe_group(group, season_hash=fn)` with
+    fn(season) folded into the part's freshness check). The cached nflverse files behind the History are covered by
+    the facts stamps (`facts_through`), not here. A build over other row files calls `use_config(reg, cfg)`.
 Standard library only (the `parity` command imports the champion's numpy evaluator lazily, offline).
 """
 from __future__ import annotations
@@ -57,6 +63,7 @@ import datetime as _dt
 import gzip
 import hashlib
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -363,17 +370,69 @@ for _ps, _names in sorted(_BY_POS.items(), key=lambda kv: sorted(kv[0])):
         _legacy_fn(_names))
 
 
+# The modules the champion's rows depend on: the matrix (which makes the rows) and the champion's own field code,
+# with every scripts/ module they import, transitively (conservative: a change anywhere in that closure rebuilds).
+CODE_ROOTS = ("matrix", "own_model", "news", "status", "sources")
+_IMPORT_RE = re.compile(r"^\s*(?:from\s+([A-Za-z_]\w*)[\w.]*\s+import|import\s+([A-Za-z_][\w., ]*))", re.M)
+
+
+def code_files(roots=CODE_ROOTS) -> list:
+    """The scripts/ modules reachable from `roots` by import (a regex over each file: fast, and a false positive only
+    adds a file to the hash)."""
+    todo, seen = list(roots), {}
+    while todo:
+        n = todo.pop()
+        p = SCRIPTS / f"{n}.py"
+        if n in seen or not p.exists():
+            continue
+        seen[n] = p
+        for a, b in _IMPORT_RE.findall(p.read_text()):
+            todo += [a] if a else [x.strip().split()[0].split(".")[0] for x in b.split(",") if x.strip()]
+    return [seen[k] for k in sorted(seen)]
+
+
 def _code_hash() -> str:
     h = hashlib.sha256(f"FIELDS_VERSION={OM.FIELDS_VERSION}".encode())
-    for f in ("own_model.py", "news.py", "status.py", "sources.py"):
-        p = SCRIPTS / f
-        h.update(p.read_bytes() if p.exists() else b"")
+    for p in code_files():
+        h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
     return h.hexdigest()
 
 
-_CODE = _code_hash()
-for _f in FS.REGISTRY.by("legacy"):
-    _f.src_hash = hashlib.sha256((_f.src_hash + _CODE).encode()).hexdigest()[:16]
+def row_files(cfg: Config) -> list:
+    """Every file Champion.base_rows reads, for every season from cfg.first to cfg.current."""
+    out = []
+    for s in range(cfg.first, cfg.current + 1):
+        if s < cfg.current:
+            out.append(cfg.packed / f"rows_{s}.json.gz")
+        else:
+            out += [cfg.cache / f"matrix_rows_{s}_{w:02d}.json" for w in range(2, cfg.last_week.get(s, 18) + 1)]
+    return out
+
+
+def data_hash(cfg: Config) -> str:
+    """sha256 of the row files (name and content; a missing file hashes as missing). Per group, not per season:
+    features_store's freshness check has no per-season hook, so a change to one season's file rebuilds every season's
+    legacy part (decision 7)."""
+    h = hashlib.sha256()
+    for p in row_files(cfg):
+        h.update(p.name.encode() + b"\0")
+        h.update(hashlib.sha256(p.read_bytes()).digest() if p.exists() else b"<missing>")
+    return h.hexdigest()
+
+
+def use_config(reg: "FS.Registry", cfg: Config | None = None) -> str:
+    """Fold the champion's code and `cfg`'s row files into every legacy feature's src_hash in `reg` (idempotent: the
+    feature's own hash is kept on its function). Done at import for the default Config; a build over other row files
+    (tests, a fixture) calls it with that Config. Returns the folded suffix."""
+    fold = _code_hash() + data_hash(cfg or Config())
+    for f in reg.by("legacy"):
+        if not hasattr(f.fn, "_fs_base"):
+            f.fn._fs_base = f.src_hash
+        f.src_hash = hashlib.sha256((f.fn._fs_base + fold).encode()).hexdigest()[:16]
+    return fold
+
+
+use_config(FS.REGISTRY)
 
 
 @FS.feature("unplayed", ["a_unplayed_before"], sources=["schedule", "team_stats"], classes=["pregame", "game"])
