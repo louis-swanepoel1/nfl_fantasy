@@ -29,8 +29,10 @@ Decisions (the simplest reading where the design left a choice):
     module does not fetch play-by-play to make one: 2019 is absent (a 2020 row's last-season PROE window is null).
  4. qbr reads `qbr_week_level.csv` (nflverse espn_data release) from the cache, fetched once into it with `fetch`
     (fs_facts.Files, as the other loaders). ESPN's `rank` column and ids, names and headshots are dropped. Team
-    codes go through fs_facts.team (WSH -> WAS, LAR -> LA, ...). As fs_facts decision 12, a cached file is read as
-    it is: the live job refreshes it.
+    codes go through fs_facts.team (WSH -> WAS, LAR -> LA, ...). ESPN's `team_abb` is the passer's latest team,
+    not his team in that game (a QB traded in Week 6 has his earlier games under his new team), so the game is
+    found through `opp_abb` and the record's team is the other side of that game; a row whose opponent has no REG
+    game that week is dropped. As fs_facts decision 12, a cached file is read as it is: the live job refreshes it.
  5. Stamps: each season's stamp gains a short hash of what was read for it, so store parts rebuild when it changes.
 Standard library only.
 """
@@ -113,10 +115,12 @@ def qbr_records(head, rows, seasons, games: FF.Games) -> list:
         s, w = FF.val(g("season")), FF.val(g("game_week"))
         if s not in seasons or not isinstance(w, int):
             continue
-        t, o = _team(g("team_abb")), _team(g("opp_abb"))
-        gm = games.game(s, w, t)
+        o = _team(g("opp_abb"))
+        gm = games.game(s, w, o) if o else None
         if gm is None:
             continue
+        sides = (FF.team(gm["home_team"]), FF.team(gm["away_team"]))
+        t = sides[1] if sides[0] == o else sides[0]   # decision 4: the passer's team is the opponent's opponent
         r = {"known": (s, w), "season": s, "week": w, "game_id": gm["game_id"], "team": t, "opp": o}
         for k, n in QBR_KEEP.items():
             x = FF.val(g(k)) if k in hix else None

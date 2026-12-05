@@ -301,17 +301,12 @@ class TestHandValues(unittest.TestCase):
         self.assertEqual((g["g_shootout"], g["g_div"], g["g_neutral"], g["g_intl"]), (0, 1, 0, 0))
         self.assertEqual((g["g_thu"], g["g_mon"], g["g_sat"], g["g_ko_hour_et"]), (0, 0, 0, 13))
 
-    def test_roof_climate_referee(self):
+    def test_roof_and_climate(self):
         g = self.gm
         self.assertEqual((g["g_roof_dome"], g["g_roof_retract"], g["g_roof_out"], g["g_turf"]), (0, 0, 1, 0))
         # KC's earlier home games in September: Weeks 1 and 3 -> (80 + 60) / 2, wind (5 + 15) / 2
         self.assertEqual((g["g_wx_temp_clim"], g["g_wx_wind_clim"], g["g_wx_clim_n"]), (70, 10, 2))
         self.assertEqual((g["g_wx_cold"], g["g_wx_windy"]), (0, 0))
-        # Ref A had Weeks 1 and 3: penalties (5+6) and (4+8) -> 11.5; league (11 + 10 + 12) / 3 = 11
-        self.assertAlmostEqual(g["g_ref_pen_c"], 11.5)
-        self.assertAlmostEqual(g["g_ref_pen_c_d"], 0.5)
-        self.assertAlmostEqual(g["g_ref_pts_c"], (44 + 40) / 2)
-        self.assertEqual(g["g_ref_c_n"], 2)
 
     def test_team_side(self):
         kc, den = self.kc, self.den
@@ -344,6 +339,16 @@ class TestOwnGameUnreachable(unittest.TestCase):
         a, b = self.rows(own_roof="open"), self.rows(own_roof="closed")
         self.assertEqual(a, b)
         self.assertEqual((a[0]["g_roof_retract"], a[0]["g_roof_dome"]), (1, 0))
+
+    def test_referee_never_read(self):
+        """games.csv fills `referee` after the game and no source dates a crew assignment before kickoff (game.py
+        decision 5): no column reads it, so rewriting every game's referee changes nothing."""
+        base = self.rows()
+        f = hand_facts()
+        f.add("schedule", "pregame", [dict(r, referee="Ref " + r["game_id"][-6:]) for r in f.rows("schedule")])
+        reg = registry()
+        self.assertEqual((compute(f, reg, 2025, 4, "gm")[gid(4)], compute(f, reg, 2025, 4, "tw")), base)
+        self.assertEqual([n for x in reg.features for n in x.names if "_ref_" in n], [])
 
     def test_earlier_weather_does_reach(self):
         """The climate reads earlier games' weather: the test above can fail."""
@@ -411,6 +416,19 @@ class TestLoader(unittest.TestCase):
         self.assertTrue(all(r["season"] == 2025 for r in recs))                          # no playoff rows
         f = FS.Facts()
         FF.add(f, "qbr", "game", recs)
+
+    def test_qbr_team_follows_the_opponent(self):
+        """ESPN's team_abb is the passer's latest team: a QB traded later has his Week 4 game for CLE (at DET) under
+        CIN. The game comes from opp_abb, the team is its other side; an opponent with no game drops the row."""
+        head, rows = FF.Files(FIX, fetch=False).csv("qbr_week_level.csv")
+        recs = FG.qbr_records(head, rows, {2025}, self.games())
+        tr = [r for r in recs if r["qb_plays"] == 41]
+        self.assertEqual([(r["team"], r["opp"], r["game_id"]) for r in tr], [("CLE", "DET", "2025_04_CLE_DET")])
+        self.assertFalse([r for r in recs if r["qb_plays"] == 20 and r["qbr_total"] == 50.0])   # opp XYZ: dropped
+        g = self.games()
+        for r in recs:   # every record's team and opponent are the two sides of its game
+            gm = g.by_id[r["game_id"]]
+            self.assertEqual({r["team"], r["opp"]}, {FF.team(gm["home_team"]), FF.team(gm["away_team"])})
 
     def test_add_reads_only_the_cache_and_reports_absent(self):
         d = Path(tempfile.mkdtemp())
@@ -586,7 +604,7 @@ class TestPointInTime(unittest.TestCase):
         for n in ("t_vol_pass_rate_l4", "t_proe_s", "t_prot_prs_rate_l4", "t_ol_cont_l4", "t_mix_tgt_wr_sh_s",
                   "t_qbr_s", "d_dr_epa_db_l8", "d_abs_rush_out", "d_pa_wr_ps_d", "d_tmix_deep_sh_s", "t_g_li"):
             self.assertTrue(any(r[n] is not None for r in tw.values()), n)
-        for n in ("g_roof_closed_prior", "g_wx_temp_clim", "g_ref_pen_c_d", "g_home_wp"):
+        for n in ("g_roof_closed_prior", "g_wx_temp_clim", "g_home_wp"):
             self.assertTrue(any(r[n] is not None for r in gm.values()), n)
 
 

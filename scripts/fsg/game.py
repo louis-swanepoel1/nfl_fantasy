@@ -8,9 +8,7 @@ Groups:
              script_adj), g_div, g_neutral, g_intl, g_thu, g_mon, g_sat, g_ko_hour_et (kickoff hour, US Eastern);
              roof type g_roof_dome / g_roof_retract / g_roof_out, g_roof_closed_prior (a retractable roof's share
              of closed games at that stadium before this one), g_turf; weather bands from climate g_wx_temp_clim,
-             g_wx_wind_clim, g_wx_cold, g_wx_windy, g_wx_clim_n; referee g_ref_pen_c, g_ref_pen_yds_c, g_ref_pts_c
-             (both teams' accepted penalties, their yards and the points a game in the games he refereed before),
-             g_ref_pen_c_d, g_ref_pts_c_d (minus the league's mean over the same games), g_ref_c_n
+             g_wx_wind_clim, g_wx_cold, g_wx_windy, g_wx_clim_n. No referee columns: decision 5.
   game_team  (tw) t_g_home, t_g_spread (+ = this team favoured), t_g_implied, t_g_opp_implied, t_g_li (log of
              implied over the week's mean), t_g_wp, t_g_fav7, t_g_dog7, t_g_rest, t_g_opp_rest, t_g_rest_diff,
              t_g_short_rest, t_g_bye_last, t_g_tz_change, t_g_west_early, t_g_road_n
@@ -20,9 +18,9 @@ cannot pick its side, while tw joins through his team (and the opponent's defens
 side of a line is t_g_opp_implied; rest and travel of the opponent are t_g_opp_rest and t_g_rest_diff.
 
 Point-in-time (the row's own game, before kickoff): only the `schedule` record (class pregame, dated 90 minutes
-before kickoff: the closing lines, rest, roof, surface, stadium, referee, kickoff, location). Weather as played,
+before kickoff: the closing lines, rest, roof, surface, stadium, kickoff, location; never its `referee`). Weather as played,
 the final score and the starting quarterbacks are the `results` source (class game): they reach a row only for
-earlier games (the climate and referee tables). A retractable roof's state is never read for the row's own game:
+earlier games (the climate table). A retractable roof's state is never read for the row's own game:
 the own record's roof says only whether the stadium is a fixed dome or open air ("dome" / "outdoors"); "open",
 "closed" or blank means the type comes from the stadium's earlier games (retractable when any was "open" or
 "closed"), and whether this game's roof is open is unknown. History has no dated forecast, so the weather columns
@@ -47,7 +45,12 @@ Decisions (the simplest reading where the design left a choice):
     neutral site; 0 for a home game.
  4. Bands: cold below COLD_F degrees, windy from WINDY_MPH of climate; indoors 0 and 0. A stadium with no earlier
     game in that month (or only games without weather) has null climate.
- 5. Referee: the crew's chief from the schedule; his games since the first season in the facts (window c).
+ 5. Referee crew: not built. The design wants the own game's crew (penalty, pass-interference and points rates
+    of its earlier games), but no source dates the assignment before kickoff: games.csv fills `referee` after the
+    game (blank in 2026 for Weeks 5-13 and every unplayed game, filled for older weeks), and nflverse
+    `officials.csv` (S21) has no date per assignment and is a release refreshed at irregular times (on
+    5 Dec 2026 it holds 2026 Week 1 only, last changed 2 Sep). History would know every crew and live none, so
+    the columns are left out until assignments are recorded with the time they were first seen.
 Standard library only.
 """
 import datetime as dt
@@ -74,7 +77,6 @@ GAME = ["g_total", "g_spread_home", "g_spread_abs", "g_home_wp", "g_shootout", "
         "g_thu", "g_mon", "g_sat", "g_ko_hour_et"]
 ROOF = ["g_roof_dome", "g_roof_retract", "g_roof_out", "g_roof_closed_prior", "g_turf"]
 WX = ["g_wx_temp_clim", "g_wx_wind_clim", "g_wx_cold", "g_wx_windy", "g_wx_clim_n"]
-REF = ["g_ref_pen_c", "g_ref_pen_yds_c", "g_ref_pts_c", "g_ref_pen_c_d", "g_ref_pts_c_d", "g_ref_c_n"]
 SIDE = ["t_g_home", "t_g_spread", "t_g_implied", "t_g_opp_implied", "t_g_li", "t_g_wp", "t_g_fav7", "t_g_dog7"]
 REST = ["t_g_rest", "t_g_opp_rest", "t_g_rest_diff", "t_g_short_rest", "t_g_bye_last", "t_g_tz_change",
         "t_g_west_early", "t_g_road_n"]
@@ -190,56 +192,6 @@ def lines(view, row):
             "g_div": _num(rec.get("div_game")), "g_neutral": int(rec.get("location") == "Neutral"),
             "g_intl": int(_intl(rec)), "g_thu": int(ko.weekday() == 3), "g_mon": int(ko.weekday() == 0),
             "g_sat": int(ko.weekday() == 5), "g_ko_hour_et": ko.hour + ko.minute / 60}
-
-
-# ---------------------------------------------------------------------------------------------- referee
-def _ref_table(view):
-    """{referee: [games, penalties, penalty yards, points]} and the league's totals over every visible past game
-    (memo per as-of week)."""
-    key = ("g6_ref", view.season, view.week)
-    hit = view.memo.get(key)
-    if hit is not None:
-        return hit
-    _, by_gid, res = _past(view)
-    pens = {}
-    for r in view.records("team_stats"):
-        gid = r.get("game_id")
-        if gid in by_gid:
-            p = pens.setdefault(gid, [0, 0, 0])
-            p[0] += r.get("penalties") or 0
-            p[1] += r.get("penalty_yards") or 0
-            p[2] += 1
-    tab, lg = {}, [0, 0.0, 0.0, 0.0]
-    for gid, (pn, py, n) in pens.items():
-        if n != 2:
-            continue
-        r = res.get(gid)
-        pts = (r.get("home_score") or 0) + (r.get("away_score") or 0) if r else None
-        if pts is None:
-            continue
-        ref = by_gid[gid].get("referee")
-        for a in ((tab.setdefault(ref, [0, 0.0, 0.0, 0.0]),) if ref else ()) + (lg,):
-            a[0] += 1
-            a[1] += pn
-            a[2] += py
-            a[3] += pts
-    hit = view.memo[key] = (tab, lg)
-    return hit
-
-
-@FS.feature("game", REF, table="gm", sources=["schedule", "team_stats", "results"], classes=["pregame", "game"])
-def referee(view, row):
-    rec = view.game(row["game_id"])
-    ref = rec.get("referee") if rec else None
-    tab, lg = _ref_table(view)
-    a = tab.get(ref) if ref else None
-    if not a or not a[0]:
-        return {"g_ref_c_n": 0 if rec else None}
-    out = {"g_ref_pen_c": a[1] / a[0], "g_ref_pen_yds_c": a[2] / a[0], "g_ref_pts_c": a[3] / a[0],
-           "g_ref_c_n": a[0]}
-    out["g_ref_pen_c_d"] = out["g_ref_pen_c"] - lg[1] / lg[0]
-    out["g_ref_pts_c_d"] = out["g_ref_pts_c"] - lg[3] / lg[0]
-    return out
 
 
 # ---------------------------------------------------------------------------------------------- the team's side

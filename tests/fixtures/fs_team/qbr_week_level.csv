@@ -14,3 +14,5 @@ season,season_type,game_id,game_week,week_text,team_abb,player_id,name_short,ran
 2025,Regular,401772814,5,Week 5,JAX,4360310,T. Lawrence,21,45.8,0.4,44,4.6,1,2.9,0,0.7,53.1,-0.4,Trevor,Lawrence,Trevor Lawrence,https://a.espncdn.com/i/headshots/nfl/players/full/4360310.png,Jaguars,12,KC,Kansas City Chiefs,Chiefs,5,TRUE
 2025,Regular,401772743,5,Week 5,BAL,2972515,C. Rush,24,35.5,-1.7,24,0.5,0.5,0,0,0,27.2,-0.6,Cooper,Rush,Cooper Rush,https://a.espncdn.com/i/headshots/nfl/players/full/2972515.png,Ravens,34,HOU,Houston Texans,Texans,5,TRUE
 2025,Playoffs,401772977,1,Wild Card,BUF,3918298,J. Allen,1,87.1,5.9,47,10.5,8.3,2.4,0,-0.2,85.4,-0.6,Josh,Allen,Josh Allen,https://a.espncdn.com/i/headshots/nfl/players/full/3918298.png,Bills,30,JAX,Jacksonville Jaguars,Jaguars,1,TRUE
+2025,Regular,401772999,4,Week 4,CIN,9999001,Q. Traded,30,22.4,-3.1,41,-2.0,-1.5,0.2,0,0,25.0,-0.7,Quinn,Traded,Quinn Traded,,Bengals,8,DET,Detroit Lions,Lions,4,TRUE
+2025,Regular,401772998,4,Week 4,KC,9999002,Q. Nogame,31,50.0,0.0,20,0.0,0.0,0.0,0,0,50.0,0.0,Quinn,Nogame,Quinn Nogame,,Chiefs,99,XYZ,Nowhere,Nowhere,4,TRUE
