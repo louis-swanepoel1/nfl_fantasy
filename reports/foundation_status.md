@@ -415,29 +415,60 @@ tests.test_fs_scheme`.
   `champ.pw_universe`, `FS.compute(facts, FS.REGISTRY.by("avail", "pw"), U, "pw")`.
 
 ## Phase 2 job 9 (Live rows, neutral games and the one load call)
-- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`, worktree `.claude/worktrees/foundation`.
-- **Done (item 1, the one load call):** `scripts/fs_build.py` `load(seasons, history=True, cache_dir=None, fetch=True,
-  log=None, timings=None)`: `fs_facts.load` + `fs_facts_pbp.add` (2019..last) + `fs_facts_game.add` +
-  `fs_facts_scheme.add` (2018..last); `loader_version` gains `+complete-1`. The CLI (`features_store.py build`) now
-  calls it (decision 12 of features_store.py updated; the only edit there).
-- **2025 through the CLI, every group** (`python3 scripts/features_store.py build 2025`, root `.cache/fstore`):
-  149 s, peak 2.61 GB (the cross group added later: 56 s, of which the facts load is nearly all). Rows: pw 9,163
-  (QB 989, RB 1,957, WR 3,217, TE 1,871, K 585, DEF 544), tw 544, gm 272. Columns: pw 1,881 (QB 1,129, RB 1,296,
-  WR 1,208, TE 1,191, K 28, DEF 5), tw 528, gm 22, x 7. Parts 15 MB gzipped (player 11.6 MB), manifest 1.3 MB.
-  `FS.validate()` clean.
-- **Done (item 3, cross-group interactions):** `scripts/fsg/cross.py` (group `cross`, pw RB/WR/TE, status_dependent):
-  `q_cov_ypa_man_d`, `q_cov_ypa_zone_d`, `q_cov_sack_blitz_d`, `q_cov_n_man`, `q_cov_n_zone` (the team's expected QB's
-  coverage splits: player.py's expected QB, replaced from the chart when the final report rules him out; scheme.py's
-  `qb_hist` of him) and `q_swap`; interactions `x_cov_edge_share` = (p_ppt_man_d - p_ppt_zone_d) * o_man_best *
-  p_target_share_h4 and `x_q_cov` = (q_cov_ypa_man_d - q_cov_ypa_zone_d) * o_man_best (RB/WR/TE; job 7's `x_qb_cov`
-  stays on the QB's row). `tests/test_fs_cross.py` (11 tests: hand cases, interactions, T1/T2); breaking the final
-  check or the swap fails them. Built for 2025 through the CLI (pw_2025__cross, 6 columns).
-- **In progress (item 2):** `scripts/fs_live.py` and `tests/test_fs_live.py` (16 tests pass) written; T7 on 2025
-  Week 10 run (exceptions: legacy columns only, see the final block); 2026 Week 13 and timings next.
-- **Done (item 4):** the per-job status files of jobs 3-8 are folded in above, one block per job, unchanged; the
-  files are deleted. Their integration notes now done by job 9: `fs_facts_pbp.add` given the history seasons and
-  `fs_facts_game.add`, `fs_facts_scheme.add` called after `fs_facts.load` (job 5, 6, 7 notes: `fs_build.load`);
+- **Status:** complete (5 Dec 2026). Branch `claude/foundation-p2`, worktree `.claude/worktrees/foundation`.
+- **Files:** `scripts/fs_build.py` (the one load call), `scripts/fs_live.py` (live rows), `scripts/fsg/cross.py`
+  (group `cross`), `tests/test_fs_live.py` (16 tests), `tests/test_fs_cross.py` (11). Edited elsewhere: only
+  `scripts/features_store.py`'s CLI (it calls `fs_build.load`; decision 12 reworded). No fix in another job's files
+  was needed (T7 found no difference outside the legacy group).
+- **Tests:** `python3 -m unittest discover tests -p "test_fs*.py"` 199 OK and `tests.test_features_store` 38 OK, both
+  also with numpy hidden. Breaking cross.py's final-report check or its swap fails its tests.
+- **Item 1, the one load call:** `fs_build.load(seasons, history=True, cache_dir=None, fetch=True, log=None,
+  timings=None)`: `fs_facts.load` + `fs_facts_pbp.add` (2019..last) + `fs_facts_game.add` + `fs_facts_scheme.add`
+  (2018..last); `loader_version` gains `+complete-1`. 2025 through the CLI, every group
+  (`python3 scripts/features_store.py build 2025`, root `.cache/fstore`): 149 s, peak 2.61 GB (cross added later in a
+  second run, 56 s, nearly all facts load). Rows: pw 9,163 (QB 989, RB 1,957, WR 3,217, TE 1,871, K 585, DEF 544),
+  tw 544, gm 272. Columns: pw 1,881 (QB 1,129, RB 1,296, WR 1,208, TE 1,191, K 28, DEF 5), tw 528, gm 22, x 7.
+  Parts 15 MB gzipped (player 11.6 MB), manifest 1.3 MB. `FS.validate()` clean.
+- **Item 2, live rows** (`fs_live`, decisions in its docstring): `live_facts` (overlay copy; this week's report
+  re-read for finality by `returns.report_pending`; Sleeper statuses by `matrix.merge_live_report`, never after
+  kickoff), `champion_rows`/`attach_champion` (pw universe = the champion's live rows), `live_rows`, `fast_rows`
+  (status_dependent features; legacy refreshed only when fresh champion rows are passed), `next_week_rows`, `join`,
+  `league_values`, `neutral`, `registry_hash`, `check_export`, T7 helpers; CLI `parity` and `time`.
+- **T7** (`python3 scripts/fs_live.py parity 2025 10`; `... parity 2026 12 --last-week 12`; facts truncated at the
+  week, no statuses, now = the week's last kickoff):
+  - 2026 Week 12 (latest finished; history side computed in memory with the champion's rows to Week 12): 586 pw, 32
+    tw, 16 gm rows; keys equal; **0 columns differ**.
+  - 2025 Week 10 (against the stored parts): tw and gm equal; every non-legacy pw column equal. Exceptions, all in
+    the legacy group (the champion's packed rows vs matrix.week_rows today): (a) `matrix.pack` rounds the row inputs
+    to 3 decimals (coach, li, opp_allowed, vol, snap4, xfp, ... 23 columns); (b) the om_* fields rebuilt from
+    those rounded inputs; (c) one row the matrix makes today and the pack lacks (Scott Matlock, LAC RB) and the LAC
+    team-share fields it moves (om_tsh, om_xpts_q, ... on 4-13 rows); (d) inputs 0.001 apart after rounding
+    (opp_allowed, vol, vacated: data refreshed since the pack).
+  - An earlier run on 2026 Week 13 was not a finished week (its games are 3-7 Dec); its legacy differences were
+    lines and QB news moving since the cached rows (games.csv, injuries and depth refreshed after them).
+- **Timings** (cached current week, 2026 Week 13, 515 pw rows; facts load 52-59 s and the matrix Universe 3 s are
+  shared with the build and not counted): full 23.5-26.3 s, of which the champion's rows (matrix.week_rows +
+  own_model fields, which the board makes anyway) 14-16 s and the store's compute 9 s (pw 5.5, tw 3.4); fast
+  1.8-2.1 s; week + 1 11.3 s. Peak 3.25 GB. With the clock at Sat 5 Dec 17:00 UTC Sleeper's 6,280 cached statuses
+  move nothing: nflverse had no Sunday game statuses yet and it is before kickoff - 24 h, so `report_pending` says
+  not yet and avail reads "not yet" (a_report_final 0). At Sun 12:00 UTC they move 51 columns (avail's report,
+  mates, room and news columns).
+- **Neutral check** (WR 00-0038543 SEA v DAL in the run log; earlier v NYG): g_spread_home 7 -> 0, g_home_wp .73 ->
+  .5, g_total 42.5 -> league mean 44.5, o_pa_wr_s_d -> 0, o_* raw -> league mean, t_g_home 1 -> .5, t_g_implied ->
+  22.25 (half the mean total), legacy implied 24.75 -> 22, spread 7 -> 0, opp_x_imp and snap_x_imp rescaled by
+  22/24.75, wind kept (the champion's rule), player and team columns unchanged, x_* recomputed.
+- **Item 3, cross:** `q_cov_ypa_man_d`, `q_cov_ypa_zone_d`, `q_cov_sack_blitz_d`, `q_cov_n_man`, `q_cov_n_zone`, `q_swap`
+  (pw RB/WR/TE, status_dependent: player.py's expected QB, replaced from the chart when the week's final report rules
+  him out or Doubtful; scheme.py's `qb_hist` of him); interactions `x_cov_edge_share` = (p_ppt_man_d - p_ppt_zone_d) *
+  o_man_best * p_target_share_h4 and `x_q_cov` = (q_cov_ypa_man_d - q_cov_ypa_zone_d) * o_man_best. Job 7's
+  `x_qb_cov` stays on the QB's row.
+- **Item 4:** the status files of jobs 3-8 are folded in above, one block per job, unchanged, and deleted. Their
+  integration notes done here: the fact modules with history seasons (jobs 5, 6, 7: `fs_build.load`),
   `x_cov_edge_share` and the receivers' QB coverage interaction (job 7: `cross.py`).
-- **Remaining:** item 2's final T7 numbers and timings in this block.
-- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`;
-  then the next remaining item.
+- **Notes for Phase 5 / job 10:** the store reads Sleeper's statuses only once a team's final report has ruled
+  (report_pending), so on a Saturday before the nflverse file has Sunday's statuses they wait, while the board's
+  matrix reads them at once; `fast_rows` copies legacy unless given fresh champion rows; the legacy group's hash and
+  cross's hash fold in other modules' sources (per group, not per season).
+- **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin
+  claude/foundation-p2 && python3 -m unittest tests.test_fs_live tests.test_fs_cross -v`. Real runs:
+  `python3 scripts/fs_live.py parity 2026 12 --last-week 12`, `python3 scripts/fs_live.py time 2026 13 [--now ISO]`.
