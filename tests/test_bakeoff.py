@@ -180,6 +180,9 @@ class TestPost(unittest.TestCase):
         self.assertTrue(np.all(a[M.season == 2021] == 7.0))               # k comes from earlier seasons: none in the first
         k = (M.season == 2022) & (M.week == 5)
         self.assertGreater(np.corrcoef(a[k], M.level[k])[0, 1], 0.8)
+        self.assertLess(abs(np.mean(a[k] - 7.0)), 0.5)                    # centred on the band: no shift of the whole position
+        prm, _ = post.buhlmann_params(M, M.y - 7.0, np.zeros(M.n, int), 2022)
+        self.assertLess(prm[0][0], 2.0)                                   # k = within / between: about 1 / 2 here
 
     def test_kalman(self):
         import post
@@ -188,6 +191,8 @@ class TestPost(unittest.TestCase):
         a, M = self._no_leak(lambda M, b: post.kalman(M, b)[0])
         k = (M.season == 2022) & (M.week == 5)
         self.assertGreater(np.corrcoef(a[k], M.level[k])[0, 1], 0.8)
+        c, _ = post.kalman(M, np.where(M.season >= 2021, 7.0, np.nan), centre=True)   # centred: the mean miss is not a level
+        self.assertLess(abs(np.nanmean(c[k] - 7.0)), abs(np.nanmean(a[k] - 7.0)))
         ser = {"x": [(0, 2021, "A", 1.0), (1, 2021, "A", 1.2), (2, 2021, "A", 0.8)]}
         self.assertTrue(math.isfinite(post.kal_loglik(ser, .01, 0, 0, .1)))
 

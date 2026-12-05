@@ -80,8 +80,10 @@ def buhlmann_params(M, res, band, Y):
         n = np.array([len(v) for v in g], float)
         m = np.array([v.mean() for v in g])
         within = sum(((v - v.mean()) ** 2).sum() for v in g) / (n.sum() - len(g))
-        between = np.average((m - np.average(m, weights=n)) ** 2, weights=n) - within * np.mean(1.0 / n)
-        ks[int(b)] = float(within / between) if between > 1e-9 else None
+        mu = float(np.average(m, weights=n))
+        # the n-weighted variance of the means carries within x groups / rows of sampling noise
+        between = np.average((m - mu) ** 2, weights=n) - within * len(g) / n.sum()
+        ks[int(b)] = (float(within / between), mu) if between > 1e-9 else None
     pm = defaultdict(list)
     for i in np.where(k)[0]:
         pm[(M.pid[i], int(M.season[i]))].append(res[i])
@@ -112,7 +114,7 @@ def buhlmann(M, base):
                 wt = 1.0 if ss == s else (carry if ss == s - 1 else 0.0)
                 sw += wt * x; sn += wt
             if sn:
-                out[i] = max(base[i] + sn / (sn + k) * (sw / sn), 0.0)
+                out[i] = max(base[i] + sn / (sn + k[0]) * (sw / sn - k[1]), 0.0)   # against the band's mean residual
         for i in rows:
             if not np.isnan(res[i]):
                 hist[M.pid[i]].append((s, w, float(res[i])))
@@ -155,8 +157,24 @@ def kal_loglik(series, q, qs, qt, p0):
     return -0.5 * n * np.log(sv / n) - 0.5 * sl if n else -np.inf
 
 
-def kalman(M, base):
+def centred(M, res):
+    """Residuals less the position's mean residual over earlier rows of this season and last (as pe30's)."""
+    out = res.copy()
+    allr = []
+    for (s, w), rows in by_week(M):
+        allr = [t for t in allr if t[0] >= s - 1]
+        pn = sum((1.0 if ss == s else PE_PAST) for ss, x in allr)
+        pm = sum(x * (1.0 if ss == s else PE_PAST) for ss, x in allr) / pn if pn else 0.0
+        for i in rows:
+            out[i] = res[i] - pm
+        allr.extend((s, float(res[i])) for i in rows if not np.isnan(res[i]))
+    return out
+
+
+def kalman(M, base, centre=False):
     res = M.y - base
+    if centre:
+        res = centred(M, res)
     out = base.copy()
     prm = {}
     state = {}                        # pid -> [m, P, last season, last team]
@@ -321,7 +339,7 @@ def run_post(code, pos):
     elif code == "A4":
         p, meta = buhlmann(M, base)
         save("A4", pos, M, p, meta)
-    elif code == "H3":
-        p, meta = kalman(M, base)
-        save("H3", pos, M, p, meta)
+    elif code in ("H3", "H3c"):
+        p, meta = kalman(M, base, centre=code == "H3c")
+        save(code, pos, M, p, meta)
     print(code, pos, "done", flush=True)

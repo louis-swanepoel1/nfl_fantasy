@@ -481,7 +481,7 @@ def shrunk_means(e, w, g):
     n = np.bincount(inv, weights=w)
     m = np.bincount(inv, weights=w * e) / n
     within = float((w * (e - m[inv]) ** 2).sum() / max(w.sum() - len(u), 1.0))
-    tau = float(np.average((m - np.average(m, weights=n)) ** 2, weights=n) - within * np.mean(1.0 / n))
+    tau = float(np.average((m - np.average(m, weights=n)) ** 2, weights=n) - within * len(u) / n.sum())
     if tau <= 1e-9:
         return np.zeros(len(u)), u, inv
     return n / (n + within / tau) * m, u, inv
@@ -549,7 +549,7 @@ for _c in (Gbm, GbmRes, GbmMono, ExtraTrees, Mlp, MlpEmbed, Parts, Tweedie, Hurd
 
 import post as _post  # noqa: E402
 
-POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "E", "NESTED")}
+POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "H3c", "E", "NESTED")}
 
 
 # ------------------------------------------------------------------------------------------- H5: RB, WR and TE together

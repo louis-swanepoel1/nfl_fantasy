@@ -539,3 +539,18 @@ tests.test_fs_scheme`.
   section 12 notes 16-18 (the T9 screen's filter is owed: `scripts/dev/fs_store_report.py` is outside the store's
   files; efficiency/career drift in 2025-26; `a_depth_ord` stronger from dated depth snapshots, not a leak).
 - **Tests:** 214 (`test_fs*.py`) and 38 (`tests.test_features_store`) OK.
+
+## Phase 3 (the bake-off)
+- **Branch:** `claude/foundation-p3`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`, tests `tests/test_bakeoff.py` (numpy; skipped where numpy is hidden), registry `reports/registry/foundation_bakeoff_20261205.json` (frozen before any candidate fit), report `reports/foundation_bakeoff.md`.
+- **Tools:** `.cache/venv` (numpy, scipy, scikit-learn, LightGBM; `python3 -m venv .cache/venv && .cache/venv/bin/pip install numpy scipy scikit-learn lightgbm`). Never imported by runtime code.
+- **Done:**
+  1. Setup: champion rows rebuilt at FIELDS_VERSION 13 (`.cache/own_model_rows.json.gz`), walk-forward numbers `.cache/bakeoff/champ.json.gz` (weekly and 4-week refits), `bm_{s}.jsonl.gz` written (`bm_champ`, `bm_sleeper`, `bm_matrix`), the T9 screen's grading filter (`scripts/dev/fs_store_report.py labels()`).
+  2. Registry frozen (commit 568c02c).
+  3. Harness: `run.py` (units in `.cache/bakeoff/<variant>/<pos>_<season>_<tune|final>.npz`, skipped when on disk), `engines.py`, `variants.py`, `post.py`, `score.py`, `views.py`, `go.sh`.
+  4. Controls pass: `champ` against itself 0; `champ_fs` within 1e-11 of the champion on all 31,414 graded rows (`.cache/bakeoff/controls_<pos>.json`).
+- **Resume (everything is restartable; finished units are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p3`
+  - If `.cache/bakeoff/mat_<pos>.npz` is missing: `python3 scripts/dev/bakeoff/setup_champ.py && python3 scripts/dev/bakeoff/data.py build`
+  - Controls: `scripts/dev/bakeoff/go.sh controls`
+  - A batch: `scripts/dev/bakeoff/go.sh "L1 L2 A3 A4 H3 H3c M1 A1 A2 H1 H2 L3 L5 L6 A5 A6 M2 M5 M6 M3 M4"` (four positions in parallel, logs in `.cache/bakeoff/logs/`, failures in `logs/failed.log`); `POSITIONS=RB scripts/dev/bakeoff/go.sh H5` (the three positions in one process); then `scripts/dev/bakeoff/go.sh "E NESTED"`.
+  - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB L2 E1`.
