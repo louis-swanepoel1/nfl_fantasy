@@ -2,6 +2,7 @@
 __pycache__/
 data/replay_*.json
 data/board.json
+data/ledger_board.json
 data/signals.json
 .claude/worktrees/
 data/boards/
