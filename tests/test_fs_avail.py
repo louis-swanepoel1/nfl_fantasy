@@ -280,7 +280,7 @@ class TestPointInTime(unittest.TestCase):
         FF.add(f2, "injuries", "report", inj)
         got = one(f2, 7, Q)
         self.assertEqual(got["a_report_final"], 0)
-        for n in A.REPORT[1:] + A.MATES + A.ROOM + sorted(A.NEWS_THIS_WEEK):
+        for n in A.REPORT[1:] + A.REPORT_BODY + A.MATES + A.ROOM + sorted(A.NEWS_THIS_WEEK):
             self.assertIsNone(got[n], n)
         self.assertEqual(one(f, 7, Q)["a_report_final"], 1)
         # a mid-week line next to the final one (even a later one): the final line is read

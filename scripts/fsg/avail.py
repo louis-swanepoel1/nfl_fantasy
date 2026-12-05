@@ -13,8 +13,8 @@ Families (pw; Q = QB, R = RB, W = WR, T = TE, K = kicker; DEF rows have none):
                    null: no line of the team this week), a_rep_on (on it: nw_onrep), a_rep_sev (status severity
                    0-3, AV.severity), a_rep_qd (Questionable or Doubtful: nw_q), a_rep_prac (final practice:
                    0 none, 1 full, 2 limited, 3 did not), a_rep_lim (nw_lim), a_rep_full (nw_full), a_rep_noninj
-                   (listed for a non-injury reason), a_rep_body_<group> (returns.body_group of the listing:
-                   knee ankle foot hamstring soft concussion upper trunk illness other)
+                   (listed for a non-injury reason); QRWT only: a_rep_body_<group> (returns.body_group of the
+                   listing: knee ankle foot hamstring soft concussion upper trunk illness other)
   news      QRWT   news.News.features for a returner, adopted and dropped alike: a_nw_r_inj (adopted: back from an
                    absence with an injury listing; x_a_r_inj_shr = a_nw_r_inj x p_lvl_shr is the second adopted
                    input), a_nw_r_clean, a_nw_r_q, a_nw_r_lim, a_nw_r_ir, a_nw_r_dfr, a_nw_r_prac, a_nw_r_soft,
@@ -63,7 +63,9 @@ Decisions (where the job left a choice; the simplest reading):
  4. News runs `news.News.features(pid, s, w, miss, back)` on the view's own records (this player's final reports
     and earlier rosters), with `seasons_rep` = the row's season when any report of it is visible; `cur` is not
     passed, so this week's status is the final report's (as history rows). The as-of week is the row's week
-    (own_model's news_week differs only for rows built ahead of an unplayed week: the live job's).
+    (own_model's news_week differs only for rows built ahead of an unplayed week: the live job's). `miss` is
+    uncapped: the champion passes om_miss (capped at 8), so for an absence of 9+ games its look-back stops short of
+    the listings and it reads "no injury listing" (2025: 6 of 4,809 champion rows differ on nw_r_inj, all so).
  5. Not built: game-day inactives (research_news's nw_ina reads the row's own week's roster: a leak by design);
     Sleeper statuses, depth order and news (no history before the ledger); nw_onrep / nw_lim / nw_full / nw_q
     under their own names (they are a_rep_on / a_rep_lim / a_rep_full / a_rep_qd); nw_r_inj_shr as a stored
@@ -74,6 +76,8 @@ Decisions (where the job left a choice; the simplest reading):
     hurt, depth when he is not on the chart, roster columns with no roster record, shares with no window games.
  8. Depth: the team's latest chart visible before kickoff (this week's when published, else an earlier week's) and
     the chart of the week before that; slot = the row's position (offense group; K: the special-teams K slot).
+    a_depth is the chart's own value, a_depth_ord the order: equal on the 2025+ snapshots (one rank per player),
+    different on the 2020-24 weekly charts (three receivers at depth 1, so the depth-2 ones are 4th to 6th).
  9. A teammate's state: this week's final report first (expected out; Questionable; else active); off the report,
     his latest roster record (reserve list or not with the team or another team: out; else active). A player is
     in the room by the position of his latest line with the team, or the chart's slot.
@@ -103,8 +107,8 @@ KEY_TSH, KEY_CSH = 0.20, 0.40          # a key teammate (CLAUDE.md: 20%+ of the 
 RAMP_PRE, RAMP_MAX = 4, 4              # research_return_ramp: PRE_N, MAX_SINCE
 HURT_RATIO, HURT_USUAL = 0.6, 0.2      # research_news.healthy
 
-REPORT = (["a_report_final", "a_rep_on", "a_rep_sev", "a_rep_qd", "a_rep_prac", "a_rep_lim", "a_rep_full",
-           "a_rep_noninj"] + [f"a_rep_body_{g}" for g in BODY])
+REPORT = ["a_report_final", "a_rep_on", "a_rep_sev", "a_rep_qd", "a_rep_prac", "a_rep_lim", "a_rep_full", "a_rep_noninj"]
+REPORT_BODY = [f"a_rep_body_{g}" for g in BODY]
 NEWS_FIELDS = ("nw_r_clean", "nw_r_q", "nw_r_lim", "nw_r_ir", "nw_r_dfr", "nw_r_prac", "nw_r_soft", "nw_r_conc",
                "nw_r_noinj", "nw_r_long")
 NEWS = ["a_nw_r_inj"] + ["a_" + f for f in NEWS_FIELDS]
@@ -182,7 +186,7 @@ def _team_state(view, team):
         gid = ln.get("game_id")
         if ln["season"] == s and ln.get("position") == "RB":
             rb_car[gid] = rb_car.get(gid, 0.0) + _num(ln.get("carries"))
-        if gid not in tot:
+        if gid not in tot or not ln.get("pid"):
             continue
         p = players.setdefault(ln["pid"], {"pos": None, "tgt": 0.0, "car": 0.0, "att": 0.0, "den_tgt": 0.0,
                                            "den_car": 0.0, "den_att": 0.0, "last": False})
@@ -267,12 +271,12 @@ def _player_state(view, pid, team):
 
 
 # ---------------------------------------------------------------------------------------------- report
-@FS.feature("avail", REPORT, positions=QRWTK, sources=["injuries"], classes=["report"], status_dependent=True)
-def report(view, row):
+def _report(view, row):
+    """Both report features' values (one reading of the team's report)."""
     T = _team(view, row["team"])
     if T["midweek"]:
         return {"a_report_final": 0}
-    out = dict.fromkeys(REPORT, 0)
+    out = dict.fromkeys(REPORT + REPORT_BODY, 0)
     out["a_report_final"] = 1 if T["final"] else None
     r = T["rep"].get(row["pid"])
     if r is None:
@@ -290,6 +294,18 @@ def report(view, row):
     if RT.is_injury(text):
         out[f"a_rep_body_{RT.body_group(text)}"] = 1
     return out
+
+
+@FS.feature("avail", REPORT, positions=QRWTK, sources=["injuries"], classes=["report"], status_dependent=True)
+def report(view, row):
+    out = _report(view, row)
+    return {k: out[k] for k in REPORT if k in out}
+
+
+@FS.feature("avail", REPORT_BODY, positions=QRWT, sources=["injuries"], classes=["report"], status_dependent=True)
+def report_body(view, row):
+    out = _report(view, row)
+    return {k: out[k] for k in REPORT_BODY if k in out}
 
 
 # ---------------------------------------------------------------------------------------------- news
