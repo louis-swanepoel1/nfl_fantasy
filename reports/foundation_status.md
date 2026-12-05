@@ -18,3 +18,10 @@
 - **Decisions** (design ambiguities): listed in the module docstring of `scripts/features_store.py` (12 items: the as-of rule's `known` meaning, one file per (table, season, group), resume rule, deterministic `built`, header `group`/`cov`, x_* formulas as strings, `fold_mean` needs `train` or `fill`, substring ban, default tw/gm universe from `schedule`, `fs_facts.load(seasons)` for the CLI).
 - **Next:** job 2 (facts): `scripts/fs_facts.py` must provide `load(seasons) -> features_store.Facts` with sources added by `Facts.add(source, cls, rows)`, each row carrying `known=(season, week)` (+ `utc` for same-week pre-game classes), and a `schedule` source with game_id, season, week, home, away, kickoff_utc.
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`. Not in any CI list yet (a later phase wires it in).
+
+## Owner's answers on the design's questions (option cards, 5 Dec 2026)
+- **Q1 training job:** yes. A separate weekly job may fit a tree or blend and save it as data; the build and site stay standard library.
+- **Q2 2026 scheme:** yes. Carry last season, move with the play caller, estimate from blitz, box and what the defense allows; re-test February 2027.
+- **Q4 play callers:** use the hand-kept list, keep a dated copy in the ledger each week, fall back to the last game's caller.
+- **Q7 ties:** within 1 SE the simpler model wins (linear, then trees, then a blend).
+- **Q3, Q5, Q6:** not asked; the design's recommendations stand (store not committed; Week 1 rows built and scored separately; ledger explanations by input group).
