@@ -42,8 +42,8 @@ Decisions (the simplest reading where the brief left a choice):
     team with a Week 1 game, at that team; plus every team's defense. Legacy columns are null there (the champion has
     no Week 1 number). No rookies (no line last season).
  6. a_unplayed_before counts the team's games this season in earlier weeks (the `schedule` facts) with no `team_stats`
-    record visible to the row (0 in history; live, last week's games before nflverse publishes). Null without both
-    sources.
+    record visible to the row (0 in history; live, last week's games before nflverse publishes). Null with no
+    schedule facts.
  7. The group hash also covers the champion's code (own_model.py, news.py, status.py, sources.py, FIELDS_VERSION):
     each legacy feature's src_hash is folded with it after registration, so a champion change rebuilds the parts.
     A change of the row files alone shows only when the key line changes (features_store has no data-hash hook).
@@ -381,15 +381,16 @@ def unplayed_before(view, row):
     key = ("unplayed", view.season, view.week, view.kickoff)
     m = view.memo.get(key)
     if m is None:
-        sched = [g for g in view.records("schedule") if g.get("season") == view.season and g.get("week", 99) < view.week]
-        m = None
-        if sched and view.records("team_stats"):
+        if view.records("schedule"):
+            sched = [g for g in view.records("schedule") if g.get("season") == view.season and g.get("week", 99) < view.week]
             m = defaultdict(int)
             for g in sched:
                 for t in (g.get("home"), g.get("away")):
                     if not any(x.get("season") == view.season and x.get("week") == g["week"] for x in view.team_games(t)):
                         m[t] += 1
             m = dict(m)
+        else:
+            m = None
         view.memo[key] = m = (m,)
     if m[0] is None:
         return {}

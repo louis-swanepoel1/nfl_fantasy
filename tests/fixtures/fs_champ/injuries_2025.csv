@@ -1,0 +1,53 @@
+season,game_type,team,week,gsis_id,position,full_name,report_primary_injury,report_status,practice_primary_injury,practice_status
+2025,REG,KC,1,00-0035237,T,Jawaan Taylor,,,Knee,Full Participation in Practice
+2025,REG,KC,1,00-0035262,LB,Drue Tranquill,,,Back,Full Participation in Practice
+2025,REG,KC,1,00-0035662,WR,Marquise Brown,,,Ankle,Full Participation in Practice
+2025,REG,KC,1,00-0036416,CB,Kristian Fulton,,,Knee,Full Participation in Practice
+2025,REG,KC,1,00-0037208,LB,Jack Cochrane,,,Knee,Full Participation in Practice
+2025,REG,KC,1,00-0039824,TE,Jared Wiley,,,Knee,Full Participation in Practice
+2025,REG,KC,1,00-0040646,WR,Jalen Royals,Knee,Out,Knee,Did Not Participate In Practice
+2025,REG,KC,1,00-0040748,DT,Omarr Norman-Lott,Ankle,Questionable,Ankle,Limited Participation in Practice
+2025,REG,KC,2,00-0035237,T,Jawaan Taylor,,,Knee,Full Participation in Practice
+2025,REG,KC,2,00-0035262,LB,Drue Tranquill,,,Knee,Full Participation in Practice
+2025,REG,KC,2,00-0035662,WR,Marquise Brown,,,Ankle,Full Participation in Practice
+2025,REG,KC,2,00-0036621,LB,Nick Bolton,,,Biceps,Full Participation in Practice
+2025,REG,KC,2,00-0036660,G,Trey Smith,,,Knee,Full Participation in Practice
+2025,REG,KC,2,00-0038982,S,Chamarri Conner,,,Wrist,Full Participation in Practice
+2025,REG,KC,2,00-0039894,WR,Xavier Worthy,Shoulder,Doubtful,Shoulder,Limited Participation in Practice
+2025,REG,KC,2,00-0040640,DE,Ashton Gillotte,,,Elbow,Full Participation in Practice
+2025,REG,KC,2,00-0040646,WR,Jalen Royals,Knee,Out,Knee,Did Not Participate In Practice
+2025,REG,KC,2,00-0040748,DT,Omarr Norman-Lott,,,Ankle,Full Participation in Practice
+2025,REG,KC,3,00-0033873,QB,Patrick Mahomes,,,Wrist,Full Participation in Practice
+2025,REG,KC,3,00-0035237,T,Jawaan Taylor,,,Knee,Full Participation in Practice
+2025,REG,KC,3,00-0035262,LB,Drue Tranquill,,,Knee,Full Participation in Practice
+2025,REG,KC,3,00-0035279,DE,Charles Omenihu,,,Hand,Full Participation in Practice
+2025,REG,KC,3,00-0035662,WR,Marquise Brown,,,Ankle,Full Participation in Practice
+2025,REG,KC,3,00-0036378,DE,Michael Danna,Quadricep,Out,Quadricep,Did Not Participate In Practice
+2025,REG,KC,3,00-0036416,CB,Kristian Fulton,Ankle,Out,Ankle,Did Not Participate In Practice
+2025,REG,KC,3,00-0039894,WR,Xavier Worthy,Shoulder,Questionable,Shoulder,Limited Participation in Practice
+2025,REG,KC,3,00-0040116,T,Josh Simmons,,,Illness,Full Participation in Practice
+2025,REG,KC,3,00-0040640,DE,Ashton Gillotte,,,Elbow,Full Participation in Practice
+2025,REG,KC,3,00-0040646,WR,Jalen Royals,Knee,Questionable,Knee,Full Participation in Practice
+2025,REG,KC,4,00-0033873,QB,Patrick Mahomes,,,Wrist,Full Participation in Practice
+2025,REG,KC,4,00-0035237,T,Jawaan Taylor,,,Knee,Full Participation in Practice
+2025,REG,KC,4,00-0035262,LB,Drue Tranquill,,,Knee,Full Participation in Practice
+2025,REG,KC,4,00-0035279,DE,Charles Omenihu,,,Chest,Full Participation in Practice
+2025,REG,KC,4,00-0035662,WR,Marquise Brown,,,Ankle,Full Participation in Practice
+2025,REG,KC,4,00-0036378,DE,Michael Danna,Quadricep,Doubtful,Quadricep,Limited Participation in Practice
+2025,REG,KC,4,00-0036416,CB,Kristian Fulton,Ankle,Questionable,Ankle,Limited Participation in Practice
+2025,REG,KC,4,00-0036621,LB,Nick Bolton,,,Rib,Full Participation in Practice
+2025,REG,KC,4,00-0036623,C,Creed Humphrey,,,Rib,Full Participation in Practice
+2025,REG,KC,4,00-0037193,S,Bryan Cook,,,Neck,Full Participation in Practice
+2025,REG,KC,4,00-0039894,WR,Xavier Worthy,,,Shoulder,Full Participation in Practice
+2025,REG,KC,4,00-0040640,DE,Ashton Gillotte,Elbow,Questionable,Elbow,Did Not Participate In Practice
+2025,REG,KC,4,00-0040646,WR,Jalen Royals,,,Knee,Full Participation in Practice
+2025,REG,KC,5,00-0030615,LS,James Winchester,,,Hamstring,Full Participation in Practice
+2025,REG,KC,5,00-0033857,WR,JuJu Smith-Schuster,,,Knee,Full Participation in Practice
+2025,REG,KC,5,00-0033873,QB,Patrick Mahomes,,,Groin,Full Participation in Practice
+2025,REG,KC,5,00-0035237,T,Jawaan Taylor,,,Knee,Full Participation in Practice
+2025,REG,KC,5,00-0035279,DE,Charles Omenihu,,,Ankle,Full Participation in Practice
+2025,REG,KC,5,00-0035662,WR,Marquise Brown,,,Ankle,Full Participation in Practice
+2025,REG,KC,5,00-0036378,DE,Michael Danna,,,Quadricep,Full Participation in Practice
+2025,REG,KC,5,00-0036416,CB,Kristian Fulton,Ankle,Questionable,Ankle,Limited Participation in Practice
+2025,REG,KC,5,00-0039894,WR,Xavier Worthy,,,Shoulder,Full Participation in Practice
+2025,REG,KC,5,00-0040748,DT,Omarr Norman-Lott,Shoulder,Questionable,Shoulder,Did Not Participate In Practice
