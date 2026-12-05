@@ -134,12 +134,28 @@ class PublicBoard(unittest.TestCase):
             self.assertIn("factors", (store / "4.json").read_text(), "the store copy is only read")
 
 
+    def test_last_good_board_dropped_when_it_cannot_be_cleaned(self):
+        """If the cleaned board can't be written, the old leaky file is removed, never deployed."""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / "site"
+            site.mkdir()
+            (site / "4.json").write_text(json.dumps({**self.b, "generated_at": "2026-12-04T04:10:00Z"}))
+            real = Path.write_text
+            def fail(self_, *a, **k):
+                if self_.name == "4.json":
+                    raise OSError("disk full")
+                return real(self_, *a, **k)
+            with mock.patch.object(Path, "write_text", fail):
+                self.assertIsNone(LB.last_good(4, site, None))
+            self.assertFalse((site / "4.json").exists())
+
 class Wiring(unittest.TestCase):
     def test_build_board_publishes_public_and_keeps_ledger_copy(self):
         src = (ROOT / "scripts" / "build_board.py").read_text()
         self.assertIn("out.write_text(json.dumps(public_board(board)", src)
         self.assertIn("LEDGER_BOARD).write_text(json.dumps(page_board(board)", src)
-        self.assertIn("public_board(idx)", src)
+        self.assertIn("json.dumps(idx, indent=1)", src, "teams.json has no weights; names stay as typed")
         self.assertIn("json.dumps(public_board(board)", (ROOT / "scripts" / "league_boards.py").read_text())
 
     def test_ledger_reads_private_copy_never_deployed(self):

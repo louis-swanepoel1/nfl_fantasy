@@ -137,7 +137,12 @@ def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
         try:
             path.write_text(json.dumps(clean, separators=(",", ":")))
         except OSError:
-            pass
+            # Never deploy the uncleaned board: drop it, so the team shows the "no board" message.
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            return None
     return board.get("generated_at") if isinstance(board, dict) else None
 
 

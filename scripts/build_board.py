@@ -279,7 +279,7 @@ def main() -> None:
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
     try:
         idx = LB.teams_index(inputs, inputs.roster_id, status, boards_dir)
-        (out.parent / "teams.json").write_text(json.dumps(public_board(idx), indent=1))
+        (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
         built = sum(1 for s in status.values() if s.get("built"))
         print(f"other teams: {built} of {len(idx['teams']) - 1} built in {time.monotonic() - t0 - t_owner:.0f}s "
               f"(budget {others:.0f}s); {sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
