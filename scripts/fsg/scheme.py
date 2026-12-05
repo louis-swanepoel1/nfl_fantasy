@@ -12,8 +12,9 @@ Groups and what a row gets:
                  the league; d_dpc_pass_allowed_ypa/deep/cpoe: the same from play-by-play, earlier games included;
                  d_ftn_blitz/rush4/boxl/boxh_{l4,s,ps} (+ d_ftn_db_{l4,s}_n): FTN charting minus the league;
                  d_man_prior, d_sh1_prior: the walk-forward blend (decision 6); d_man_est, d_sh1_est: the
-                 walk-forward in-season estimate (decision 7); d_man_best, d_sh1_best: the estimate when there is
-                 one, else the prior; d_man_src: where d_man_best comes from (decision 8)
+                 walk-forward in-season estimate (decision 7); d_man_best: the estimate only when it beat the
+                 prior out of sample on the seasons before the row's, else the prior; d_sh1_best: the prior
+                 (decision 7b); d_man_src: where d_man_best comes from (decision 8)
   scheme_off     (tw, t_*) t_opc_id, t_opc_games, t_opc_new, t_opc_moved: the offensive play caller;
                  t_ftn_pa/screen/oop (per dropback), t_ftn_motion/rpo/nohuddle/shotgun (per play) at l4, s, ps minus
                  the league (+ t_ftn_plays_s_n); t_pers_11/12/21/13/10_ps: last season's personnel shares minus the
@@ -60,8 +61,15 @@ Decisions (the simplest reading where the design left a choice):
     dropback), PFR blitzes per dropback (when the facts have pfr_def), and from 2022 FTN blitz, four-man rush and
     box rates; each a deviation from the league to date shrunk by EST_K dropbacks. Fitted on every defense-week
     of earlier seasons with EST_MIN_LAB labelled plays to date; FTN inputs only when the training seasons have
-    FTN (2023 on), else the model without them. Null in Week 1 (no game yet) and without a fit.
- 8. d_man_src: 0 measured this season (decision 2: never so far), 1 estimated this season (d_man_est), 2 carried
+    FTN (2023 on), else the model without them. Null in Week 1 (no game yet) and without a fit. PFR blitzes count
+    dropbacks only over the team-weeks PFR has (live, its newest week can be missing).
+ 7b. Which is "best". The estimate shows no measured gain and is selection-sensitive (see the group's
+    estimate_quality metadata at the end of this file), so: d_sh1_best is the prior (the single-high estimate
+    lost to it out of sample at every setting tried); d_man_best is the estimate only when it beats the prior
+    walk-forward on the seasons before the row's (`walk_forward`, `est_wins`: pooled squared error against the
+    season-to-date z over every earlier season with an estimate, each season's estimate fitted on the seasons
+    before it; never the row's season), else the prior. Both estimate and prior columns stay stored.
+ 8. d_man_src: 0 measured this season (decision 2: never so far), 1 d_man_best is the estimate (7b), 2 carried
     from the team's last season under the same caller, 3 the caller's own history (a new or moved caller),
     5 the team's last season under a different caller without history of his own, 4 the league (nothing).
  9. Coverage splits (from every participation season before the row's): each labelled target's PPR points minus
@@ -348,21 +356,36 @@ def _pfr_weeks(view, s):
     return _memo(view, ("scheme", "pfr", s, None if s < view.season else view.week), build)
 
 
-def pfr_blitz_dev(view, team, s, upto, db):
-    """PFR blitzes per dropback minus the league's, to date, shrunk; 0 without pfr_def facts."""
+def _pfr_pairs(view, team, s, upto, W):
+    """(PFR blitzes, play-by-play dropbacks) over a team's weeks < upto that PFR has: live, PFR's newest week can
+    be missing, and its dropbacks must not count against it (team and league alike)."""
+    have = W.get(team, {})
+    k = n = 0
+    for r in _season_recs(view, "scheme_pbp_def", s).get(team, ()):
+        if r["week"] < upto and r["week"] in have:
+            k += have[r["week"]]
+            n += r.get("db", 0)
+    return k, n
+
+
+def pfr_blitz_dev(view, team, s, upto):
+    """PFR blitzes per dropback minus the league's, to date, shrunk by EST_K dropbacks; 0 without pfr_def facts.
+    Dropbacks count only over the team-weeks PFR has (`_pfr_pairs`)."""
     W = _pfr_weeks(view, s)
-    if not W or not db:
+    if not W:
         return 0.0
+    tag = None if s < view.season else view.week
 
     def league():
-        k = sum(v for d in W.values() for w, v in d.items() if w < upto)
-        n = sum(r.get("db", 0) for rs in _season_recs(view, "scheme_pbp_def", s).values() for r in rs
-                if r["week"] < upto)
+        k = n = 0
+        for t in _season_recs(view, "scheme_pbp_def", s):
+            a, b = _pfr_pairs(view, t, s, upto, W)
+            k, n = k + a, n + b
         return _r(k, n)
-    L = _memo(view, ("scheme", "pfrL", s, upto), league)
-    if L is None:
+    L = _memo(view, ("scheme", "pfrL", s, upto, tag), league)
+    k, db = _pfr_pairs(view, team, s, upto, W)
+    if L is None or not db:
         return 0.0
-    k = sum(v for w, v in W.get(team, {}).items() if w < upto)
     return (k / db - L) * db / (db + EST_K)
 
 
@@ -567,14 +590,15 @@ def _zwin(rs, L, sd, kind, weights=None):
 
 def est_inputs(view, s, w, team, game_id, name, kind, ftn):
     """The estimate's inputs for a defense before week w of season s (decision 7): (inputs, dropbacks to date)."""
-    return _memo(view, ("scheme", "estx", s, w, team, game_id, name, kind, ftn),
+    tag = None if s < view.season else view.week   # live, what is visible depends on the view's week (PFR lag)
+    return _memo(view, ("scheme", "estx", s, w, team, game_id, name, kind, ftn, tag),
                  lambda: _est_inputs(view, s, w, team, game_id, name, kind, ftn))
 
 
 def _est_inputs(view, s, w, team, game_id, name, kind, ftn):
     prior = prior_value(view, s, team, name, kind)[0]
     devs, db = pbp_devs(view, team, s, w)
-    x = [prior] + [devs[n] for n, _, _ in PBP_RATES] + [pfr_blitz_dev(view, team, s, w, db)]
+    x = [prior] + [devs[n] for n, _, _ in PBP_RATES] + [pfr_blitz_dev(view, team, s, w)]
     if ftn:
         upto = w - 1 if short_week(view, game_id, s, w) else w
         L = ftn_league(view, "scheme_ftn_def", s, upto)
@@ -613,17 +637,64 @@ def est_fit(view, S, kind, ftn):
     return _memo(view, ("scheme", "est_fit", S, kind, ftn), build)
 
 
-def estimate(view, row, name, kind):
-    s, w, team = view.season, view.week, row["team"]
-    ftn = bool(_season_recs(view, "scheme_ftn_def", s).get(team))
-    f = est_fit(view, s, kind, ftn) if ftn else None
+def estimate_at(view, s, w, team, game_id, name, kind):
+    """The estimate for a defense before week w of season s, fitted on seasons before s (FTN model when the team
+    has FTN records before w and the fit exists), or None."""
+    if w <= 1:
+        return None
+    ftn = any(r["week"] < w for r in _season_recs(view, "scheme_ftn_def", s).get(team, ()))
+    f = est_fit(view, s, kind, True) if ftn else None
     if f is None:
         ftn = False
         f = est_fit(view, s, kind, False)
     if f is None:
         return None
-    x, db = est_inputs(view, s, w, team, row.get("game_id"), name, kind, ftn)
+    x, db = est_inputs(view, s, w, team, game_id, name, kind, ftn)
     return f(x) if db else None
+
+
+def estimate(view, row, name, kind):
+    return estimate_at(view, view.season, view.week, row["team"], row.get("game_id"), name, kind)
+
+
+def walk_forward(view, S, kind):
+    """Decision 7b: the estimate against the prior out of sample on each season s before S (never S itself): every
+    defense-week of s with EST_MIN_LAB labelled plays to date, the estimate fitted on seasons before s, both
+    against the season-to-date z (the oracle's definition, from participation). {s: {n, sse_est, sse_prior, sst}}
+    for the seasons with an estimate."""
+    def build():
+        out = {}
+        for s in range(FIRST_PRIOR_TARGET, min(S, view.season)):
+            if part_season(view, s) is None:
+                continue
+            callers = {(r["team"], r["game_id"]): r.get("dpc") for r in view.records("callers") if r["season"] == s}
+            acc = [0, 0.0, 0.0, 0.0, 0.0]   # n, sse_est, sse_prior, sum t, sum t^2
+            for team, rs in _season_recs(view, "scheme_part_def", s).items():
+                for r in rs:
+                    w = r["week"]
+                    t, n = _zwin(*todate_z(view, s, w, team, kind), kind)
+                    if t is None or n < EST_MIN_LAB:
+                        continue
+                    name = callers.get((team, r["game_id"]))
+                    e = estimate_at(view, s, w, team, r["game_id"], name, kind)
+                    if e is None:
+                        continue
+                    p = prior_value(view, s, team, name, kind)[0]
+                    acc[0] += 1
+                    acc[1] += (t - e) ** 2
+                    acc[2] += (t - p) ** 2
+                    acc[3] += t
+                    acc[4] += t * t
+            if acc[0]:
+                out[s] = {"n": acc[0], "sse_est": acc[1], "sse_prior": acc[2], "sst": acc[4] - acc[3] ** 2 / acc[0]}
+        return out
+    return _memo(view, ("scheme", "walk_forward", S, kind), build)
+
+
+def est_wins(wf):
+    """Decision 7b: the estimate is used only when its pooled out-of-sample squared error is below the prior's."""
+    n = sum(v["n"] for v in wf.values())
+    return bool(n) and sum(v["sse_est"] for v in wf.values()) < sum(v["sse_prior"] for v in wf.values())
 
 
 # ---------------------------------------------------------------------------------------------- the groups
@@ -704,9 +775,12 @@ def defense(view, row):
         pv, srcs[kind] = prior_value(view, S, team, name, kind) if S - 1 >= FIRST_PART else (None, 4)
         est = estimate(view, row, name, kind) if view.week > 1 else None
         out[f"d_{kind}_prior"], out[f"d_{kind}_est"] = pv, est
-        out[f"d_{kind}_best"] = est if est is not None else pv
-    out["d_man_src"] = 0 if measured_this_season(view, team) else 1 if out["d_man_est"] is not None \
-        else srcs["man"]
+    # decision 7b: single-high always reads the prior; man reads the estimate only when it beat the prior out of
+    # sample on the seasons before this one
+    use = out["d_man_est"] is not None and est_wins(walk_forward(view, S, "man"))
+    out["d_man_best"] = out["d_man_est"] if use else out["d_man_prior"]
+    out["d_sh1_best"] = out["d_sh1_prior"]
+    out["d_man_src"] = 0 if measured_this_season(view, team) else 1 if use else srcs["man"]
     return out
 
 
@@ -924,15 +998,31 @@ def oracle(view, row):
     return out
 
 
-# The estimate's out-of-sample quality on 2023-2025 tw rows with 40+ labelled plays to date, against the oracle's
-# season-to-date truth (python3 scripts/fs_facts_scheme.py quality 2023 2024 2025; 5 Dec 2026, 1,471 rows). RIDGE and
-# FTN_MIN_SEASONS were chosen after seeing 2020-25 results, so these are a little optimistic. The estimate adds under
-# 0.05 of R^2 over the prior (sh1: it loses); it is stored all the same (the owner's rule) and the fit decides.
+# The estimate's out-of-sample quality: no measured gain, selection-sensitive. Pooled 2023-2025 (tw rows with 40+
+# labelled plays to date against the oracle's season-to-date truth; python3 scripts/fs_facts_scheme.py quality 2023
+# 2024 2025; 5 Dec 2026, 1,471 rows): man +0.016 R^2 over the prior only at RIDGE 100 (ridge 1/10/1000: -0.005,
+# 0.000, +0.001; FTN_MIN_SEASONS 1: -0.035); single-high loses to the prior at every setting. Per season, from
+# `walk_forward` (each season's estimate fitted on the seasons before it, RIDGE 100, every defense-week with 40+
+# labelled plays to date), R^2 of the estimate / the prior. RIDGE and FTN_MIN_SEASONS were chosen after seeing
+# 2020-25, so the estimate's side is optimistic. Hence decision 7b: d_sh1_best is the prior; d_man_best is the
+# estimate only when `est_wins` on the seasons before the row's (live data, 5 Dec 2026: the prior for 2019-21,
+# the estimate from Week 2 for 2022-26).
 FS.describe_group("scheme_def", estimate_quality={
+    "verdict": "no measured gain, selection-sensitive",
     "seasons": "2023-2025", "rows": 1471,
     "d_man_est": {"r2": 0.209, "corr": 0.468}, "d_man_prior": {"r2": 0.193, "corr": 0.451},
     "d_sh1_est": {"r2": 0.132, "corr": 0.401}, "d_sh1_prior": {"r2": 0.218, "corr": 0.487},
-    "r2_gain_over_prior": {"man": 0.016, "sh1": -0.086}})
+    "r2_gain_over_prior": {"man": 0.016, "sh1": -0.086},
+    "man_gain_by_ridge": {"1": -0.005, "10": 0.000, "100": 0.016, "1000": 0.001, "ftn_min_seasons_1": -0.035},
+    "walk_forward_r2_est_prior": {
+        "man": {"2020": [0.370, 0.447], "2021": [0.501, 0.247], "2022": [0.327, 0.146], "2023": [0.045, 0.086],
+                "2024": [0.265, 0.226], "2025": [0.315, 0.267]},
+        "sh1": {"2020": [0.267, 0.266], "2021": [0.231, 0.136], "2022": [0.396, 0.446], "2023": [0.110, 0.059],
+                "2024": [-0.058, 0.109], "2025": [0.344, 0.494]}},
+    "best_rule": "d_sh1_best = d_sh1_prior; d_man_best = d_man_est only when it beats the prior walk-forward on "
+                 "the seasons before the row's (pooled squared error), else d_man_prior",
+    "d_man_best_by_season": {"2019": "prior", "2020": "prior", "2021": "prior", "2022": "estimate",
+                             "2023": "estimate", "2024": "estimate", "2025": "estimate", "2026": "estimate"}})
 FS.describe_group("scheme_oracle", note="diagnostic only: in-season coverage labels as if published weekly "
                   "(never true); usable = false, matrix() refuses them")
 

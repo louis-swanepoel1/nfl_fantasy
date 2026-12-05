@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
@@ -41,6 +42,21 @@ def by(rows, **kw):
     hit = [r for r in rows if all(r.get(k) == v for k, v in kw.items())]
     assert len(hit) == 1, (kw, hit)
     return {k: v for k, v in hit[0].items() if k not in ("game_id", "team", "opp", "pid", "week", "pulled")}
+
+
+def group():
+    """The scheme group module as the store loads it (`fsg_scheme`, through FS.discover) and then sys.modules, so the
+    group file is never executed a second time in this process. Discovery is pointed at a folder holding only a
+    link to scheme.py: another test module may already have executed a sibling group under its own name, and
+    discovering the whole folder would register that group twice."""
+    if "fsg_scheme" not in sys.modules:
+        d = tempfile.mkdtemp()
+        try:
+            (Path(d) / "scheme.py").symlink_to(SCHEME_PY)
+            FS.discover(path=Path(d))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    return sys.modules["fsg_scheme"]
 
 
 class SchemeDir:
@@ -401,19 +417,7 @@ class TestLeagueRelative(Synth):
         self.assertIsNone(g.part_season(v25, 2025))   # a season is never read in its own weeks
 
     def sd_module(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("scheme_under_test", Path(self.sd.d) / "scheme.py")
-        saved = {k: getattr(FS, k) for k in ("REGISTRY", "feature", "interaction", "universe", "describe_group")}
-        reg = FS.Registry()
-        FS.REGISTRY, FS.feature, FS.interaction, FS.universe, FS.describe_group = (
-            reg, reg.feature, reg.interaction, reg.universe, reg.describe_group)
-        try:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-        finally:
-            for k, v in saved.items():
-                setattr(FS, k, v)
-        return mod
+        return group()
 
     def test_receiver_split_against_each_seasons_type_means(self):
         """A receiver who scores exactly the league's per-type means, on two seasons whose man means differ, has
@@ -458,11 +462,68 @@ class TestFeatures(Synth):
         self.assertTrue(all(r["d_man_est"] is None and r["d_man_prior"] is not None for r in wk1))
         self.assertTrue(all(r["d_man_best"] == r["d_man_prior"] and r["d_man_src"] in (2, 3, 5) for r in wk1))
         later = [r for (w, _), r in tw.items() if w >= 2]
-        self.assertTrue(all(r["d_man_est"] is not None and r["d_man_src"] == 1 for r in later))
-        self.assertTrue(all(r["d_man_best"] == r["d_man_est"] and r["d_sh1_best"] == r["d_sh1_est"] for r in later))
+        self.assertTrue(all(r["d_man_est"] is not None and r["d_sh1_est"] is not None for r in later))
         self.assertFalse(any(r["d_man_src"] == 0 for r in tw.values()))
         # the man-heavy caller's defense reads man-heavy in the estimate too
         self.assertGreater(tw[(4, "T1")]["d_man_est"], 0.3)
+
+    def test_sh1_best_is_the_prior(self):
+        """Decision 7b: the single-high estimate is stored but never "best"."""
+        tw, _ = compute(self.facts, self.reg, 2026)
+        later = [r for (w, _), r in tw.items() if w >= 2]
+        self.assertTrue(any(r["d_sh1_est"] != r["d_sh1_prior"] for r in later))
+        self.assertTrue(all(r["d_sh1_best"] == r["d_sh1_prior"] for r in tw.values()))
+
+    def test_man_best_follows_the_walk_forward(self):
+        """Decision 7b: d_man_best is the estimate only when est_wins says so on the earlier seasons; else the
+        prior (and d_man_src its source). Both branches, forced through the loaded group module."""
+        g = group()
+        dfn = ["scheme_def"]
+        for wins in (True, False):
+            with mock.patch.object(g, "est_wins", lambda wf, wins=wins: wins):
+                tw, _ = compute(self.facts, FS.REGISTRY, 2026, groups=dfn, weeks=[1, 3])
+            for (w, t), r in tw.items():
+                use = wins and w >= 2
+                self.assertEqual(r["d_man_best"], r["d_man_est"] if use else r["d_man_prior"], (wins, w, t))
+                self.assertEqual(r["d_man_src"] == 1, use, (wins, w, t))
+        # unforced: whatever the synthetic league's walk-forward decides is what the rows carry
+        wins = g.est_wins(g.walk_forward(FS.AsOf(self.facts, 2026, 3), 2026, "man"))
+        tw, _ = compute(self.facts, FS.REGISTRY, 2026, groups=dfn, weeks=[3])
+        self.assertTrue(all(r["d_man_best"] == (r["d_man_est"] if wins else r["d_man_prior"]) for r in tw.values()))
+
+    def test_est_wins_rule(self):
+        g = group()
+        self.assertFalse(g.est_wins({}))
+        a = {"n": 10, "sse_est": 4.0, "sse_prior": 5.0, "sst": 9.0}
+        b = {"n": 30, "sse_est": 9.0, "sse_prior": 7.0, "sst": 20.0}
+        self.assertTrue(g.est_wins({2024: a}))
+        self.assertFalse(g.est_wins({2024: a, 2025: b}))   # pooled, not season by season
+
+    def test_walk_forward_never_reads_the_rows_season(self):
+        """The man decision for 2026 uses seasons before 2026 only: removing every 2026 record changes nothing,
+        and each season's estimate is fitted on the seasons before it (2023 has no earlier season: no entry)."""
+        g = group()
+        wf = g.walk_forward(FS.AsOf(self.facts, 2026, 3), 2026, "man")
+        self.assertTrue(wf)
+        self.assertTrue(set(wf) <= {2024, 2025}, wf)
+        cut = league(drop=lambda src, r: r.get("season") == 2026)
+        self.assertEqual(g.walk_forward(FS.AsOf(cut, 2026, 3), 2026, "man"), wf)
+        self.assertEqual(set(g.walk_forward(FS.AsOf(self.facts, 2025, 3), 2025, "man")), set(wf) - {2025})
+
+    def test_pfr_missing_newest_week(self):
+        """Live, PFR's newest week can be missing: its dropbacks must not count (team or league), so the PFR input
+        equals the one computed as if that week's play-by-play were missing too."""
+        g = group()
+        wk3 = lambda src, r: (r.get("season"), r.get("week")) == (2026, 3)   # noqa: E731
+        no_pfr = league(drop=lambda src, r: src == "pfr_def" and wk3(src, r))
+        neither = league(drop=lambda src, r: src in ("pfr_def", "scheme_pbp_def") and wk3(src, r))
+        i = 1 + len(g.PBP_RATES)
+        for t in ("T1", "T5"):
+            a = g.est_inputs(FS.AsOf(no_pfr, 2026, 4), 2026, 4, t, None, None, "man", False)[0][i]
+            b = g.est_inputs(FS.AsOf(neither, 2026, 4), 2026, 4, t, None, None, "man", False)[0][i]
+            self.assertNotEqual(a, 0.0)
+            self.assertAlmostEqual(a, b, places=12)
+            self.assertAlmostEqual(g.pfr_blitz_dev(FS.AsOf(no_pfr, 2026, 4), t, 2026, 4), a, places=12)
 
     def test_receivers_and_qb(self):
         pw, _ = compute(self.facts, self.reg, 2026, table="pw", weeks=[2])
@@ -487,7 +548,7 @@ class TestFeatures(Synth):
                 self.assertNotIn("scheme_oracle_def", f.sources)
 
     def test_ols(self):
-        g = TestLeagueRelative.sd_module(self)
+        g = group()
         X = [[1.0, 2.0], [2.0, 1.0], [3.0, 5.0], [0.5, -1.0]]
         f = g.ols(X, [2 * a - 3 * b for a, b in X])
         self.assertAlmostEqual(f.beta[0], 2.0)
@@ -544,7 +605,7 @@ class TestLag(Synth):
                             (table, sorted(changed)[:5]))
 
     def test_short_week_rule(self):
-        g = TestLeagueRelative.sd_module(self)
+        g = group()
         thursday = next(r for r in self.facts.rows("schedule") if (r["season"], r["week"]) == (2026, 4)
                         and r["kickoff_utc"].endswith("T00:00:00Z"))
         sunday = next(r for r in self.facts.rows("schedule") if (r["season"], r["week"]) == (2026, 4)
@@ -566,7 +627,7 @@ class TestLag(Synth):
         nxt_full, _ = compute(self.facts, self.reg, 2026, "tw", usable, weeks=[1])
         nxt_less, _ = compute(cut, self.reg, 2026, "tw", usable, weeks=[1])
         self.assertNotEqual(nxt_full, nxt_less)   # positive control: the next season reads it
-        g = TestLeagueRelative.sd_module(self)
+        g = group()
         for s in SEASONS:
             for w in WEEKS:
                 v = FS.AsOf(self.facts, s, w, f"{s}-12-31T00:00:00Z")

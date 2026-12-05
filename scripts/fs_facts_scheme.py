@@ -60,7 +60,11 @@ Decisions (the simplest reading where the design left a choice):
  6. Play callers: one record per REG team-game of the list, the team mapped to the store's code of that game's side
     (the list writes LV for 2018-19 Oakland games). The row's own game's caller is visible from kickoff - 24 h.
     The list's 2026 weeks ahead are carried forward by its keeper; when it can't be fetched live, the feature
-    module falls back to the team's last visible game's caller (the owner's rule).
+    module falls back to the team's last visible game's caller (the owner's rule). How much the 24 h rule can
+    leak: in 2018-26 the list's defensive caller changes within a team-season 25 times and the offensive caller 50
+    times; 9 of the 25 defensive changes fall in a team-season with a head-coach change (6 in the same week). So
+    at most about 75 team-game rows (the first game after each change) could carry a change that was not
+    knowable 24 h before kickoff; most are announced days ahead.
  7. Team codes: play-by-play's, through fs_facts.team (LAR -> LA, ...).
  8. Cache: `.cache/fs_scheme/scheme_{season}.json.gz`, keyed by each source file's name, size and modified time
     and VERSION; a stale or unreadable cache is recomputed. Files are fetched only with `fetch`, through
@@ -477,7 +481,9 @@ ALIAS = {"LV": ("OAK",), "LAC": ("SD",), "LA": ("STL", "LAR")}
 
 
 def callers_rows(head, rows, games: "FF.Games", first=CALLERS_FIRST) -> list:
-    """The play-caller list -> `callers` records (decision 6): REG games only, the store's team code."""
+    """The play-caller list -> `callers` records (decision 6): REG games only, the store's team code. Each is
+    dated kickoff - 24 h; at most about 75 rows of 2018-26 (the first game after one of 25 defensive and 50
+    offensive mid-season changes) could carry a change not knowable by then (decision 6)."""
     if not head:
         return []
     h = {k: i for i, k in enumerate(head)}
