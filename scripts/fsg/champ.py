@@ -38,10 +38,25 @@ Decisions (the simplest reading where the brief left a choice):
  4. Legacy `wind` and `cold` are the schedule's as-played weather in history (features.game_weather): the champion's
     own train/serve difference, stored as it is (parity), recorded under a pregame record by `features_store.Facts.add`
     directly (fs_facts' blocked-field guard is for the facts it loads). Flagged for the bake-off.
- 5. Week 1 rows (in_champ = 0): a player with a regular-season stat line last season (his last line's position QB,
-    RB, WR, TE or K) who is on a Week 1 depth chart (fs_facts `depth`, the chart dated before that team's kickoff) of a
-    team with a Week 1 game, at that team; plus every team's defense. Legacy columns are null there (the champion has
-    no Week 1 number). No rookies (no line last season).
+ 5. Week 1 rows (in_champ = 0): every team with a Week 1 game gets
+      - its players at QB, RB, WR and TE (the champion's skill positions) on its Week 1 roster (fs_facts `rosters`,
+        nflverse weekly rosters; rookies included), position and team as that roster gives them. "On the roster" is
+        status ACT, INA, RES or EXE; CUT, DEV (practice squad) and RET are left out. The roster record is a
+        `roster_prev` fact (a feature sees it only from Week 2), but membership is known before kickoff: cuts,
+        practice-squad and reserve moves are made before the game, and ACT and INA (the game-day inactive list,
+        the only game-day part) are taken together, so membership says nothing about inactives. No column is
+        derived from it. The store has no roster fact dated before Week 1's kickoff with a team: `bio` is dated
+        then but carries no team and includes cut and practice-squad players.
+      - one kicker: the depth chart's (fs_facts `depth`, the chart dated before the team's kickoff) K entry with the
+        lowest depth, ties to the lower gsis id (two named happens in 2-3 teams a season, always at depths 1 and 2).
+        A chart that names none falls back to the roster's kicker at ACT or INA if there is exactly one, else no K
+        row (2020-26: one team each in 2022, GB, and 2023, LAC, whose kicker the roster lists as a punter; GB gets
+        its roster kicker, LAC none).
+      - its defense.
+    Reserve-list players stay in. No column exposes a Week 1 reserve-list status today: the row's own week's roster
+    status is blocked by design and earlier weeks' rosters don't exist in Week 1; job 8 (availability) owns the
+    status columns (its depth rank is null for a player off the chart, the nearest proxy). Legacy columns are null
+    on these rows (the champion has no Week 1 number). Without roster facts only the kickers and defenses remain.
  6. a_unplayed_before counts the team's games this season in earlier weeks (the `schedule` facts) with no `team_stats`
     record visible to the row (0 in history; live, last week's games before nflverse publishes). Null with no
     schedule facts.
@@ -80,7 +95,8 @@ import sources as SRC  # noqa: E402
 ROOT = SCRIPTS.parent
 SOURCE = "champ"
 LEAD = _dt.timedelta(minutes=90)
-W1_POS = ("QB", "RB", "WR", "TE", "K")
+W1_POS = ("QB", "RB", "WR", "TE")       # Week 1 rows from the roster (the kicker comes from the depth chart)
+ON_ROSTER = ("ACT", "INA", "RES", "EXE")  # on the team (53-man roster, game-day inactive, reserve lists, exempt)
 # own_model_eval.history_from_cache's columns (the champion's offline History)
 HIST_KEEP = ("player_id", "position", "season", "week", "season_type", "team", "carries", "rushing_yards",
              "rushing_tds", "targets", "receptions", "receiving_yards", "receiving_tds", "fantasy_points_ppr",
@@ -320,16 +336,20 @@ def attach(facts: FS.Facts, seasons, cfg: Config | None = None, champ: Champion 
     return out
 
 
+def _depth_key(d):
+    v = d.get("depth")
+    return (v if isinstance(v, (int, float)) else 99, d.get("pid") or "")
+
+
 def week1_rows(facts: FS.Facts, season: int, champ: Champion) -> list:
-    """Week 1 rows (in_champ = 0), decision 5."""
+    """Week 1 rows (in_champ = 0), decision 5: each team's Week 1 roster (rookies included) at QB/RB/WR/TE, its
+    chart's kicker and its defense."""
     games = champ.games()
-    last = {}
-    for r in facts.rows("player_stats"):
-        if r.get("season") == season - 1 and r.get("pid"):
-            k = (r["week"],)
-            if r["pid"] not in last or k >= last[r["pid"]][0]:
-                last[r["pid"]] = (k, r.get("position"))
     teams = sorted({t for (s, w, t) in games if s == season and w == 1})
+    roster = defaultdict(list)
+    for r in facts.rows("rosters"):
+        if r.get("season") == season and r.get("week") == 1 and r.get("pid") and r.get("roster_status") in ON_ROSTER:
+            roster[r.get("team")].append(r)
     to_sl = {g: s for s, g in champ.ids().items()}
     def_sl = {r["team"]: r.get("sleeper_id") for r in facts.memo.get(("champ", "ids", season), ()) if r["pos"] == "DEF"}
     out, seen = [], set()
@@ -338,13 +358,20 @@ def week1_rows(facts: FS.Facts, season: int, champ: Champion) -> list:
         ko = g["ko"].strftime("%Y-%m-%dT%H:%M:%SZ")
         base = {"season": season, "week": 1, "team": t, "opp": g["opp"], "game_id": g["game_id"], "home": g["home"],
                 "in_champ": 0, "kickoff_utc": ko}
+        for r in sorted(roster.get(t, ()), key=lambda r: r["pid"]):
+            p = r["pid"]
+            if r.get("position") in W1_POS and p not in seen:
+                seen.add(p)
+                out.append(dict(base, pid=p, pos=r["position"], sleeper_id=to_sl.get(p)))
         chart = FS.AsOf(facts, season, 1, ko).this_week("depth", "team", t)
-        for d in sorted(chart, key=lambda d: (d.get("pid") or "")):
-            p = d.get("pid")
-            if not p or p in seen or p not in last or last[p][1] not in W1_POS:
-                continue
-            seen.add(p)
-            out.append(dict(base, pid=p, pos=last[p][1], sleeper_id=to_sl.get(p)))
+        ks = sorted((d for d in chart if d.get("slot") == "K" and d.get("pid") and d["pid"] not in seen), key=_depth_key)
+        if not ks:   # no kicker on the chart: the roster's one kicker on the active roster, if exactly one
+            ks = [r for r in roster.get(t, ()) if r.get("position") == "K" and r.get("roster_status") in ("ACT", "INA")
+                  and r["pid"] not in seen]
+            ks = ks if len(ks) == 1 else []
+        if ks:
+            seen.add(ks[0]["pid"])
+            out.append(dict(base, pid=ks[0]["pid"], pos="K", sleeper_id=to_sl.get(ks[0]["pid"])))
         out.append(dict(base, pid="DEF_" + t, pos="DEF", sleeper_id=def_sl.get(t, t)))
     return out
 

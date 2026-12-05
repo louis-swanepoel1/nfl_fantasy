@@ -15,11 +15,24 @@
 | 2026 | 4,577 | yes | 0.0 | 201,661 | 3.1 | 2.3 |
 
   Total 54,360 rows (the champion's count). Peak memory 0.8 GB; shared reference load 5 s.
-- **Week 1 rows** (real facts: schedule, player_stats, team_stats, depth): 2020 428, 2021 432, 2022 450, 2023 417, 2024 434, 2025 483, 2026 504 (32 defenses each). `a_unplayed_before` is 0 on every history row, as it should be.
+- **Week 1 rows:** see review fix 3 below (the first version's counts are its "before" column). `a_unplayed_before` is 0 on every history row, as it should be.
 - **Deliberate breaks (each restored):** no strip of stale champion fields fails `test_stale_champion_fields_are_rebuilt`; records dated after kickoff fail the parity tests.
 - **Decisions:** the module docstring of `scripts/fsg/champ.py` (7 items). Flag for Phase 3: legacy `wind`/`cold` are as-played weather in history (the champion's own train/serve difference).
 - **Review fixes (5 Dec 2026):**
   1. *Rebuild hash.* The legacy group hash now folds in a sha256 of every row file the champion reads (packed seasons, the current season's cached weeks to LAST_WEEK) and the source of matrix.py, own_model.py, news.py, status.py, sources.py and every scripts/ module they import, transitively (`champ.use_config`, run at import for the default Config). Guard: `TestRowFilesRebuild.test_rewritten_rows_rebuild` (`vol` + 5 in the fixture's `rows_2025.json.gz` rebuilds and reads back + 5), `test_group_hash_covers_the_matrix_code`. Limitation: per group, not per season, so one season's file rebuilds every season's legacy part.
   2. *Live keys.* `week_rows_live` now keys through `Champion.keyed` (the name lookup included), so an id-less kicker gets his gsis live as in history. Guard: `TestLiveKeys.test_idless_kicker_same_key`.
+  3. *Week 1 universe.* Week 1 rows are now each team's Week 1 roster at QB/RB/WR/TE (status ACT, INA, RES or EXE; rookies included; no cut, practice-squad or retired players), one kicker from the depth chart dated before kickoff (lowest depth; none on the chart: the roster's one ACT/INA kicker, else no K row) and the defense (decision 5 in the module docstring, which also says why roster membership is not a game-day leak). No column exposes a Week 1 reserve-list status (the own week's roster status is blocked; job 8 owns status columns). Guards: `TestUniverse.test_week1_rows`, `test_week1_no_kicker_on_the_chart`, `test_week1_legacy_null_and_build`. Week 1 rows (real facts), before -> after, and Week 2 champion rows with a Week 1 row after:
+
+| Season | Before | After | QB/RB/WR/TE/K/DEF after | On RES/INA/EXE | Teams without one K | Week 2 rows with a Week 1 row |
+|---|---|---|---|---|---|---|
+| 2020 | 428 | 628 | 84/149/213/118/32/32 | 101 | 0 | 342 of 342 |
+| 2021 | 432 | 654 | 86/154/215/135/32/32 | 142 | 0 | 383 of 384 |
+| 2022 | 450 | 664 | 85/153/229/133/32/32 | 154 | 0 | 382 of 382 |
+| 2023 | 417 | 648 | 84/146/223/132/31/32 | 144 | 1 (LAC: kicker listed as P) | 376 of 377 |
+| 2024 | 434 | 633 | 84/140/222/123/32/32 | 119 | 0 | 369 of 369 |
+| 2025 | 483 | 639 | 85/149/216/125/32/32 | 124 | 0 (before: 4 none, 2 two) | 375 of 376 (before 342) |
+| 2026 | 504 | 670 | 95/141/222/148/32/32 | 154 | 0 | 381 of 381 |
+
+  The 2025 miss is Bo Melton (the roster lists him DB; Sleeper, the champion's source, WR).
 - **Changes wanted in shared files (not made):** a per-(group, season) hook in `features_store` (e.g. `describe_group(group, season_hash=fn)` with fn(season) folded into `_fresh`), so a changed row file rebuilds only its season; and a group-level code-hash hook instead of champ.py folding into its features' `src_hash`.
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/fj3 && git pull -q origin claude/foundation-p2-j3 && python3 -m unittest tests.test_fs_champ -v`.

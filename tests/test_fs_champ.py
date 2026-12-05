@@ -267,21 +267,27 @@ class TestLiveKeys(unittest.TestCase):
         self.assertEqual(sorted(r["pid"] for r in live), sorted(r["pid"] for r in hist))
 
 
-def week1_facts():
-    """The champion's rows plus last season's lines and Week 1 charts (synthetic records)."""
+def week1_facts(lac_kickers=("00-0099021", "00-0099020")):
+    """The champion's rows plus Week 1 rosters and charts (synthetic records)."""
     facts = FS.Facts(stamps={S: "fix"}, loader_version="fix")
     CH.attach(facts, [S], cfg())
     ko = "2025-09-06T00:00:00Z"
-    stats = [{"known": (2024, 17), "season": 2024, "week": 17, "pid": MAHOMES, "team": "KC", "position": "QB"},
-             {"known": (2024, 10), "season": 2024, "week": 10, "pid": "00-0099001", "team": "DEN", "position": "WR"},
-             {"known": (2024, 12), "season": 2024, "week": 12, "pid": "00-0099001", "team": "DEN", "position": "WR"},
-             {"known": (2024, 9), "season": 2024, "week": 9, "pid": "00-0099002", "team": "KC", "position": "LB"},
-             {"known": (2024, 5), "season": 2024, "week": 5, "pid": "00-0099004", "team": "KC", "position": "TE"}]
+    ros = [("KC", MAHOMES, "QB", "ACT"), ("KC", "00-0099006", "WR", "ACT"),     # a rookie: no line last season
+           ("KC", "00-0099007", "RB", "RES"), ("KC", "00-0099009", "TE", "INA"),  # reserve list, game-day inactive
+           ("KC", "00-0099008", "WR", "CUT"), ("KC", "00-0099013", "TE", "DEV"),  # cut, practice squad
+           ("KC", "00-0099002", "LB", "ACT"), ("KC", "00-0099014", "K", "ACT")]   # not a skill position; K by chart
+    recs = [{"known": (S, 1), "season": S, "week": 1, "team": t, "pid": p, "position": pos, "roster_status": st}
+            for t, p, pos, st in ros]
+    recs.append({"known": (S, 2), "season": S, "week": 2, "team": "KC", "pid": "00-0099015", "position": "WR",
+                 "roster_status": "ACT"})                                       # joined in Week 2
     chart = [{"known": (S, 1), "utc": "2025-09-05T00:00:00Z", "season": S, "week": 1, "team": "KC", "pid": p,
-              "slot": "WR", "depth": 1} for p in (MAHOMES, "00-0099001", "00-0099002", "00-0099003")]
+              "slot": slot, "depth": d} for p, slot, d in ((MAHOMES, "QB", 1), ("00-0099011", "K", 2),
+                                                           ("00-0099010", "K", 1))]
     chart.append({"known": (S, 1), "utc": "2025-09-06T01:00:00Z", "season": S, "week": 1, "team": "KC",
-                  "pid": "00-0099005", "slot": "WR", "depth": 2})    # dated after kickoff: never read
-    facts.add("player_stats", "game", stats)
+                  "pid": "00-0099012", "slot": "K", "depth": 0})    # dated after kickoff: never read
+    chart += [{"known": (S, 1), "utc": "2025-09-05T00:00:00Z", "season": S, "week": 1, "team": "LAC", "pid": p,
+               "slot": "K", "depth": 1} for p in lac_kickers]
+    facts.add("rosters", "roster_prev", recs)
     facts.add("depth", "snapshot", chart)
     return facts, ko
 
@@ -294,21 +300,39 @@ class TestUniverse(unittest.TestCase):
         self.assertTrue(all(r["in_champ"] == 0 for r in w1))
         self.assertTrue(all(r["in_champ"] == 1 for r in rows if r["week"] != 1))
         got = {(r["pid"], r["pos"], r["team"]) for r in w1}
-        # a finisher on the chart (his last line's position); a finisher who moved (on KC's chart now);
-        # no linebacker, no rookie (no line last season), nobody off the chart, nothing dated after kickoff
-        self.assertEqual(got, {(MAHOMES, "QB", "KC"), ("00-0099001", "WR", "KC"), ("DEF_KC", "DEF", "KC"),
-                               ("DEF_LAC", "DEF", "LAC")})
+        # the Week 1 roster at QB/RB/WR/TE (a rookie, a reserve-list and an inactive player included; no cut,
+        # practice-squad, linebacker or Week 2 signing); one kicker per team, the chart's lowest depth (a tie to the
+        # lower id), nothing dated after kickoff; each defense
+        self.assertEqual(got, {(MAHOMES, "QB", "KC"), ("00-0099006", "WR", "KC"), ("00-0099007", "RB", "KC"),
+                               ("00-0099009", "TE", "KC"), ("00-0099010", "K", "KC"), ("DEF_KC", "DEF", "KC"),
+                               ("00-0099020", "K", "LAC"), ("DEF_LAC", "DEF", "LAC")})
         r = next(r for r in w1 if r["pid"] == MAHOMES)
         self.assertEqual((r["opp"], r["game_id"], r["kickoff_utc"]), ("LAC", "2025_01_KC_LAC", ko))
         self.assertTrue(r["sleeper_id"])
         self.assertEqual(len({(r["week"], r["pid"]) for r in rows}), len(rows))
+
+    def test_week1_no_kicker_on_the_chart(self):
+        facts, _ = week1_facts(lac_kickers=())
+        w1 = CH.week1_rows(facts, S, CH._champ(facts))
+        self.assertEqual({r["pos"] for r in w1 if r["team"] == "LAC"}, {"DEF"})     # none on the roster either
+        self.assertEqual(sum(r["pos"] == "K" for r in w1), 1)
+        # the roster's one active kicker (a reserve-list kicker doesn't count); two on the roster: none
+        lac = [{"known": (S, 1), "season": S, "week": 1, "team": "LAC", "pid": p, "position": "K", "roster_status": st}
+               for p, st in (("00-0099030", "ACT"), ("00-0099031", "RES"))]
+        facts.add("rosters", "roster_prev", list(facts.rows("rosters")) + lac)
+        w1 = CH.week1_rows(facts, S, CH._champ(facts))
+        self.assertEqual([r["pid"] for r in w1 if r["team"] == "LAC" and r["pos"] == "K"], ["00-0099030"])
+        lac.append(dict(lac[0], pid="00-0099032", roster_status="INA"))
+        facts.add("rosters", "roster_prev", [r for r in facts.rows("rosters") if r["team"] != "LAC"] + lac)
+        w1 = CH.week1_rows(facts, S, CH._champ(facts))
+        self.assertEqual([r for r in w1 if r["team"] == "LAC" and r["pos"] == "K"], [])
 
     def test_week1_legacy_null_and_build(self):
         facts, _ = week1_facts()
         with tempfile.TemporaryDirectory() as d:
             ids, cols = build_store(facts, d)
             w1 = [i for i, w in enumerate(ids["week"]) if w == 1]
-            self.assertEqual(len(w1), 4)
+            self.assertEqual(len(w1), 8)
             for c in CH.LEGACY:
                 self.assertTrue(all(cols[c][i] is None for i in w1), c)
             self.assertEqual(sum(ids["in_champ"]), 14)
