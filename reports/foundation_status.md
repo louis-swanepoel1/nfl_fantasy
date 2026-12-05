@@ -13,6 +13,8 @@
 - Phase 1 wrote no model or feature-store code and touched nothing outside `reports/foundation_*.md` and `scripts/dev/foundation_probes/`.
 
 ## Phase 2 job 1 (Core)
-- **Done:** registry and `@feature`, `AsOf` view, Facts container (truncate, poison), table writer/reader, manifest, `matrix`, CLI, discovery, checks T1/T2/T5/T8 as functions (`scripts/features_store.py`).
-- **Next:** synthetic league and toy groups (`tests/fs_synth.py`), then `tests/test_features_store.py` (T1, T2, T3, T5, T8, interrupted build).
-- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`.
+- **Status:** complete. Files: `scripts/features_store.py`, `tests/fs_synth.py` (synthetic league, two toy groups, the planted leak), `tests/test_features_store.py` (23 tests: T1, T2, T3 leak by name and the `<` -> `<=` mutation, T5, T8, interrupted build byte-identical, reader, matrix join, formula, fold fill). All pass, numpy hidden included.
+- **Deliberate break:** `keys[mid] < cut` -> `<=` in `features_store._n_before` failed 8 tests (T1, T2, view tests, ...); restored.
+- **Decisions** (design ambiguities): listed in the module docstring of `scripts/features_store.py` (12 items: the as-of rule's `known` meaning, one file per (table, season, group), resume rule, deterministic `built`, header `group`/`cov`, x_* formulas as strings, `fold_mean` needs `train` or `fill`, substring ban, default tw/gm universe from `schedule`, `fs_facts.load(seasons)` for the CLI).
+- **Next:** job 2 (facts): `scripts/fs_facts.py` must provide `load(seasons) -> features_store.Facts` with sources added by `Facts.add(source, cls, rows)`, each row carrying `known=(season, week)` (+ `utc` for same-week pre-game classes), and a `schedule` source with game_id, season, week, home, away, kickoff_utc.
+- **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`. Not in any CI list yet (a later phase wires it in).

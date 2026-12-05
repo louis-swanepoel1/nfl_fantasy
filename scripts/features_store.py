@@ -833,16 +833,16 @@ def audit(registry=None, fsg_dir=None, extra_banned=()) -> list[str]:
     reg = registry or REGISTRY
     banned = set(extra_banned)
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
         import own_model as OM
         banned |= set(OM.RANK_FIELDS) | set(OM.SLEEPER_FIELDS)
     except Exception as e:  # noqa: BLE001  (own_model unavailable: the word rules still apply)
-        banned |= set()
         print(f"audit: own_model not importable ({e}); word rules only", file=sys.stderr)
     out = []
     names = [n for f in reg.features for n in f.names] + list(reg.inter)
     for n in names:
-        if n in banned or banned_name(n):
+        if n in banned or n.split("_", 1)[-1] in banned or banned_name(n):   # with or without the entity prefix
             out.append(f"banned name {n}")
     for f in reg.features:
         for s in f.sources:
