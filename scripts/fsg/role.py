@@ -49,7 +49,9 @@ Decisions (the simplest reading where the design left a choice):
     location shares' counts are the player group's `p_den_targets_<w>_n` (`p_tgt_mdl_sh` divides by targets with a
     location, equal to targets in every 2025 row); the per-game counts' (`p_tgt_ez_g`, `p_car_i10_g`, `p_car_i5_g`)
     are `p_games_<w>_n`; the team's per-game counts share one: `t_ez_tgt_g_l4_n` and `_ps_n`, and `t_vol_n_s`
-    (team.py) for this season. Each was equal on every 2025 row where both apply. The one difference: a window
+    (team.py) for this season. Same denominator, same window (job 10, the 2020-26 screen): the run-gap shares'
+    count (`p_car_tackle_sh`, `p_car_guard_sh`, `p_car_mid_sh`: carries with a run gap) is `p_car_end_sh_<w>_n`;
+    the team's RB-target share's (`t_rb_tgt_sh`: team targets) is `t_deep_sh_<w>_n`. Each was equal on every 2025 row where both apply. The one difference: a window
     holding a game without play-by-play nulls this module's count (decision 2b), not the shared one; the
     `*_pbp_missing_*` flags carry that.
 Standard library only.
@@ -105,7 +107,10 @@ ROLE = ("p_role_csh_l6", "p_role_rtsh_l6", "p_role_tpo_l6", "p_role_cvol_l6", "p
 # Counts not stored: each equals a count another column already holds (decision 6)
 SHARED_N = {**{f"p_tgt_{x}_sh": "p_den_targets_{w}_n" for x in ("beh", "short", "inter", "deep", "mdl")},
             "p_tgt_ez_g": "p_games_{w}_n", "p_car_i10_g": "p_games_{w}_n", "p_car_i5_g": "p_games_{w}_n",
-            "t_i10_plays_g": "t_ez_tgt_g_{w}_n (l4, ps); t_vol_n_s (s)"}
+            "t_i10_plays_g": "t_ez_tgt_g_{w}_n (l4, ps); t_vol_n_s (s)",
+            # same denominator in the same window, so the same count by construction (job 10's full-build screen)
+            **{f"p_car_{x}_sh": "p_car_end_sh_{w}_n" for x in ("tackle", "guard", "mid")},
+            "t_rb_tgt_sh": "t_deep_sh_{w}_n"}
 SHARED_N_ONE = {("t_ez_tgt_g", "s"): "t_vol_n_s"}
 
 

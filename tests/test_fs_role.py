@@ -382,6 +382,8 @@ class TestFeatures(unittest.TestCase):
         r = self.w4[IDS["KC"]["RB1"]]
         close(self, r["p_car_end_sh_s"], 6 / 18, "end")
         close(self, r["p_car_mid_sh_s"], 3 / 18, "middle")
+        self.assertEqual(r["p_car_end_sh_s_n"], 18)   # every run-gap share's count (decision 6)
+        self.assertNotIn("p_car_mid_sh_s_n", r)
         close(self, r["p_car_i5_tsh_s"], 3 / 6, "inside 5")
         close(self, r["p_car_i5_g_s"], 1.0, "inside 5 per game")
         close(self, r["p_car_neu_tsh_s"], 9 / 21, "neutral")
@@ -463,6 +465,8 @@ class TestFeatures(unittest.TestCase):
         close(self, t["t_i10_plays_g_s"], 4.0, "inside-10 plays")
         close(self, t["t_rb1_share_s"], 18 / 27, "top back")
         close(self, t["t_rb_tgt_sh_s"], 9 / 42, "RB targets")
+        self.assertEqual(t["t_deep_sh_s_n"], 42)       # the RB-target share's count too (decision 6)
+        self.assertNotIn("t_rb_tgt_sh_s_n", t)
         close(self, t["t_deep_sh_ps"], 9 / 36, "deep ps")
         # head coach: Coach Y coached DEN in 2024 and KC in 2025
         close(self, t["t_rb1_share_hc"], 36 / 54, "coach")
@@ -479,11 +483,14 @@ class TestFeatures(unittest.TestCase):
             self.assertEqual(FS.audit(reg, fsg_dir=rd.d), [])
         pw = [n for f in reg.by(table="pw") for n in f.names]
         tw = [n for f in reg.by(table="tw") for n in f.names]
-        self.assertEqual((len(pw), len(tw)), (170, 63))
+        self.assertEqual((len(pw), len(tw)), (161, 60))
         for n in ("p_tgt_deep_sh_s_n", "p_tgt_mdl_sh_l4_n", "p_tgt_ez_g_ps_n", "p_car_i5_g_s_n", "t_i10_plays_g_l4_n",
-                  "t_ez_tgt_g_s_n"):
+                  "t_ez_tgt_g_s_n", "p_car_tackle_sh_l4_n", "p_car_guard_sh_s_n", "p_car_mid_sh_ps_n",
+                  "t_rb_tgt_sh_s_n"):
             self.assertNotIn(n, pw + tw)           # held by another column (decision 6)
-        for n in ("p_pbp_adot_s_n", "p_tgt_ez_tsh_s_n", "t_ez_tgt_g_l4_n", "t_ez_tgt_g_ps_n", "t_adot_s_n"):
+        for n in ("p_pbp_adot_s_n", "p_tgt_ez_tsh_s_n", "t_ez_tgt_g_l4_n", "t_ez_tgt_g_ps_n", "t_adot_s_n",
+                  "p_car_end_sh_l4_n", "p_car_end_sh_s_n", "p_car_end_sh_ps_n", "t_deep_sh_s_n", "p_car_mid_sh_s",
+                  "t_rb_tgt_sh_s"):
             self.assertIn(n, pw + tw)
         self.assertEqual(set(reg.groups()), {"role", "role_team"})
 
