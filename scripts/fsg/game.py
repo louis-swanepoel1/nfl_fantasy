@@ -40,6 +40,9 @@ Decisions (the simplest reading where the design left a choice):
  2. Time zones are each team's home zone in hours from US Eastern (Arizona counted with the Pacific teams: the
     season is mostly under daylight time); a neutral site abroad takes its city's (INTL, by stadium id prefix); a
     neutral US site, the home team's. t_g_west_early: a Mountain or Pacific team kicking off before 14:00 Eastern.
+    Known source gap: games.csv gives 2025's games abroad (Sao Paulo, Dublin, London, Berlin, Madrid) the home
+    team's stadium id, so g_intl is 0 for them and their zone is the home team's (g_neutral is still 1); the same
+    rows' roof and surface are the home stadium's. 2019-24 and 2026 carry the real sites.
  3. Road games in a row (t_g_road_n) count this season's games, this one included, that were away or at a
     neutral site; 0 for a home game.
  4. Bands: cold below COLD_F degrees, windy from WINDY_MPH of climate; indoors 0 and 0. A stadium with no earlier

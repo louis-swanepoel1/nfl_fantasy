@@ -7,7 +7,8 @@ Groups (table tw, one row per team and scheduled game):
             t_pace_*  pace: both teams' plays and points a game; drives a game and plays a drive (team_stats,
                       results, def_game)
             t_proe_*  neutral-situation pass rate over expected, percentage points a play (proe_team)
-            t_prot_*  protection: pressure, hit and hurry rates allowed a dropback (PFR, lag1), sack rate allowed
+            t_prot_*  protection: pressure, hit and hurry rates allowed a dropback (PFR, lag1; t_prot_n = the
+                      dropbacks with PFR behind them), sack rate allowed
                       (team_stats), the rushers' yards before contact a carry (PFR)
             t_ol_*    line continuity: the share of the line's snaps taken by the five linemen with the most snaps
                       over the team's last 4 games, in the last game and over those 4 (snaps); t_ol_core_out /
@@ -38,7 +39,10 @@ another group).
 
 Windows (3.3): l1, l4, l8 = the team's last 1, 4, 8 games (any season), s = this season, ps = last season. A rate
 is pooled over the window (sum of numerators / sum of denominators); a `_g` metric is a mean a game. `<family>_n_<w>`
-is the count behind a family's window (games, or plays where named).
+is the count behind a family's window (games, or plays where named), stored only where it varies: a window of the
+last n games holds n games once a team has played n (from last season on), and last season's holds its schedule,
+so t_vol_n and d_dr_n are not stored at those windows (t_vol_n_s is the games behind every t_vol_*_s); t_prot_n
+counts the dropbacks with PFR (s, ps) and t_proe_n the neutral plays.
 
 Decisions (the simplest reading where the design left a choice):
  1. A team's games are its `team_stats` lines (as role_team). A game without a source's record (PFR not yet
@@ -58,7 +62,8 @@ Decisions (the simplest reading where the design left a choice):
  5. Fantasy points allowed use nflverse's `fantasy_points_ppr` (full PPR, the league's skill-position scoring
     without its distance-weighted kicking): a store fact, not Sleeper's line (that is the label).
  6. Linemen: snap-count positions T, G, C, OT, OG, OL. Report names match snap names through `sources.norm_name`
-    (or the gsis id when both have it); a lineman is keyed by gsis id, else PFR id, else name.
+    (or the gsis id when both have it); a lineman is keyed by his PFR id (snap counts always carry it; their
+    gsis id is filled for some games and not others), else gsis id, else name.
  7. QBR: ESPN's weekly file (2006+); a team-game's value is the play-weighted mean over its passers.
 Standard library only.
 """
@@ -250,10 +255,10 @@ def _qbr_fields(g, recs):
 SRC_T = ["team_stats", "results", "def_game", "proe_team", "pfr_pass", "pfr_rush", "player_stats", "qbr"]
 
 
-@FS.feature("team", names(VOL, ALL_W, "t_vol_n", N_W), table="tw", sources=["team_stats", "results"],
+@FS.feature("team", names(VOL, ALL_W, "t_vol_n", ("s",)), table="tw", sources=["team_stats", "results"],
             classes=["game"])
 def volume(view, row):
-    return rates(VOL, team_games(view, row["team"]), row["season"], ALL_W, "t_vol_n", N_W)
+    return rates(VOL, team_games(view, row["team"]), row["season"], ALL_W, "t_vol_n", ("s",))
 
 
 @FS.feature("team", names(PACE, SHORT_W), table="tw", sources=["team_stats", "results", "def_game"],
@@ -268,10 +273,11 @@ def proe(view, row):
     return rates(PROE, team_games(view, row["team"]), row["season"], ALL_W, "t_proe_n", N_W, n_field="proe_n")
 
 
-@FS.feature("team", names(PROT, ("l1",) + N_W, "t_prot_n", N_W), table="tw",
+@FS.feature("team", names(PROT, ("l1",) + N_W, "t_prot_n", ("s", "ps")), table="tw",
             sources=["pfr_pass", "pfr_rush", "team_stats"], classes=["game", "lag1"])
 def protection(view, row):
-    return rates(PROT, team_games(view, row["team"]), row["season"], ("l1",) + N_W, "t_prot_n", N_W)
+    return rates(PROT, team_games(view, row["team"]), row["season"], ("l1",) + N_W, "t_prot_n", ("s", "ps"),
+                 n_field="db_pfr")
 
 
 @FS.feature("team", names(MIX, SHORT_W), table="tw", sources=["player_stats", "team_stats"], classes=["game"])
@@ -319,9 +325,11 @@ def _ol_core(view, team):
                 if r.get("team") == team and r.get("position") in OL_POS and (r.get("offense_snaps") or 0) > 0]
         m = {}
         for r in rows:
-            k = r.get("pid") or r.get("pfr_id") or norm_name(r.get("player", ""))
+            k = r.get("pfr_id") or r.get("pid") or norm_name(r.get("player", ""))
             m[k] = m.get(k, 0) + r["offense_snaps"]
-            tot.setdefault(k, [0, r.get("player", ""), r.get("pid")])[0] += r["offense_snaps"]
+            t = tot.setdefault(k, [0, r.get("player", ""), None])
+            t[0] += r["offense_snaps"]
+            t[2] = t[2] or r.get("pid")
         per.append((g, m, sum(m.values())))
     core = sorted(tot.items(), key=lambda x: (-x[1][0], str(x[0])))[:5]
     return {k: (v[1], v[2]) for k, v in core}, per
@@ -379,7 +387,8 @@ def _def_rates(view):
     return hit
 
 
-DR_COLS = [f"{DR_NAMES[r]}_{w}" for r in DR.RATES for w in DR_WIN] + [f"d_dr_n_{w}" for w in DR_WIN]
+DR_N = ("l4", "l8", "s")   # games behind a window (ps is last season's full schedule: constant, not stored)
+DR_COLS = [f"{DR_NAMES[r]}_{w}" for r in DR.RATES for w in DR_WIN] + [f"d_dr_n_{w}" for w in DR_N]
 
 
 @FS.feature("team_def", DR_COLS, table="tw", sources=["def_game"], classes=["game"])
@@ -392,7 +401,8 @@ def def_rates(view, row):
         for r in DR.RATES:
             v = vals.get(r)
             out[f"{DR_NAMES[r]}_{wn}"] = v if v is None or math.isfinite(v) else None
-        out[f"d_dr_n_{wn}"] = d.window(t, s, at, kw["n"], "def", season_only=kw.get("season_only", False))[1]
+        if wn in DR_N:
+            out[f"d_dr_n_{wn}"] = d.window(t, s, at, kw["n"], "def", season_only=kw.get("season_only", False))[1]
     return out
 
 

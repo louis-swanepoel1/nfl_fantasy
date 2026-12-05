@@ -148,7 +148,8 @@ def hand_facts(own_weather=None, own_roof="outdoors", week4_report=True):
         for name, sn in OL[w].items():
             snaps.append({"known": (2025, w), "team": "KC", "opp": "DEN", "game_id": g, "season": 2025, "week": w,
                           "player": f"Line {NAME[name]}", "pfr_id": f"KC{name}", "position": "T" if name < "L3" else "G",
-                          "offense_snaps": sn, "defense_snaps": 0})
+                          "offense_snaps": sn, "defense_snaps": 0,
+                          **({"pid": "00-0000101"} if (name, w) == ("L1", 2) else {})})   # a gsis id in one game only
         for d, (pos, pct) in DEFS.items():
             snaps.append({"known": (2025, w), "team": "DEN", "opp": "KC", "game_id": g, "season": 2025, "week": w,
                           "player": f"Def {NAME[d]}", "pfr_id": f"DEN{d}", "position": pos, "offense_snaps": 0,
@@ -219,7 +220,7 @@ class TestHandValues(unittest.TestCase):
     def test_protection(self):
         # pressures 8 + 2 (Week 1) and 5 (Week 3; Week 2 unpublished) over dropbacks 32 + 20 = 52
         self.assertAlmostEqual(self.kc["t_prot_prs_rate_s"], 15 / 52, places=4)
-        self.assertEqual(self.kc["t_prot_n_s"], 2)
+        self.assertEqual(self.kc["t_prot_n_s"], 52)                                  # dropbacks with PFR
         self.assertAlmostEqual(self.kc["t_prot_sack_rate_s"], 6 / 96, places=4)    # team_stats: every game
         self.assertAlmostEqual(self.kc["t_prot_ybc_s"], 40 / 25, places=4)           # (30 + 10) / (15 + 10)
 
@@ -267,7 +268,7 @@ class TestHandValues(unittest.TestCase):
             for r, v in ref.items():
                 self.assertAlmostEqual(self.den[f"d_dr_{r.lower()}_{wn}"], float(f"{v:.5g}"), places=9, msg=r)
         self.assertEqual(self.den["d_dr_n_l4"], 3)
-        self.assertEqual(self.den["d_dr_n_ps"], 0)
+        self.assertNotIn("d_dr_n_ps", self.den)
 
     def test_absences_are_the_modules_own(self):
         """D1 (2+2+2 of the 10 pressures) is Out: rush_out 0.6; equal to def_absences built from its loader's
