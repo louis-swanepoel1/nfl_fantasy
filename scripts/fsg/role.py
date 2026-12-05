@@ -22,7 +22,8 @@ targets, so a target without air yards counts as 0 there): close, but a distinct
 one of `PREFIXES`.
 
 Windows (3.3): l4 (his last 4 games played), s (this season), ps (last season), h4 (every game, half-life 4 games
-played); `_n` (the denominator behind the rate: targets, carries, team plays or games) at l4, s and ps.
+played); `_n` (the denominator behind the rate: targets, carries, team plays or games) at l4, s and ps, except
+where another column holds the same count (decision 6).
 
 Decisions (the simplest reading where the design left a choice):
  1. A rate over a window is pooled (sum of numerators / sum of denominators), never a mean of per-game rates;
@@ -44,6 +45,13 @@ Decisions (the simplest reading where the design left a choice):
  5. Head coach (`t_rb1_share_hc`): the coach of the row's game (schedule, known before kickoff) and every visible
     team-game he coached, any team, from the first cached season. The coach of a past game comes from that game's
     schedule record; schedule records of the row's own week are never read for past games.
+ 6. Counts (`_n`) another column already holds are not stored (`SHARED_N`, `SHARED_N_ONE`): the target-depth and
+    location shares' counts are the player group's `p_den_targets_<w>_n` (`p_tgt_mdl_sh` divides by targets with a
+    location, equal to targets in every 2025 row); the per-game counts' (`p_tgt_ez_g`, `p_car_i10_g`, `p_car_i5_g`)
+    are `p_games_<w>_n`; the team's per-game counts share one: `t_ez_tgt_g_l4_n` and `_ps_n`, and `t_vol_n_s`
+    (team.py) for this season. Each was equal on every 2025 row where both apply. The one difference: a window
+    holding a game without play-by-play nulls this module's count (decision 2b), not the shared one; the
+    `*_pbp_missing_*` flags carry that.
 Standard library only.
 """
 import statistics
@@ -94,8 +102,20 @@ ROLE = ("p_role_csh_l6", "p_role_rtsh_l6", "p_role_tpo_l6", "p_role_cvol_l6", "p
         "p_role_l6_n")
 
 
+# Counts not stored: each equals a count another column already holds (decision 6)
+SHARED_N = {**{f"p_tgt_{x}_sh": "p_den_targets_{w}_n" for x in ("beh", "short", "inter", "deep", "mdl")},
+            "p_tgt_ez_g": "p_games_{w}_n", "p_car_i10_g": "p_games_{w}_n", "p_car_i5_g": "p_games_{w}_n",
+            "t_i10_plays_g": "t_ez_tgt_g_{w}_n (l4, ps); t_vol_n_s (s)"}
+SHARED_N_ONE = {("t_ez_tgt_g", "s"): "t_vol_n_s"}
+
+
+def _keeps_n(name, w) -> bool:
+    return name not in SHARED_N and (name, w) not in SHARED_N_ONE
+
+
 def names(metrics):
-    return [f"{m[0]}_{w}" for m in metrics for w in WINDOWS] + [f"{m[0]}_{w}_n" for m in metrics for w in N_WINDOWS]
+    return [f"{m[0]}_{w}" for m in metrics for w in WINDOWS] + \
+        [f"{m[0]}_{w}_n" for m in metrics for w in N_WINDOWS if _keeps_n(m[0], w)]
 
 
 def _get(rec, k):
@@ -133,7 +153,7 @@ def _rates(metrics, games, season, own_of, team_of):
         for w, gs in win.items():
             if gs is None:
                 out[f"{name}_{w}"] = None
-                if w in N_WINDOWS:
+                if w in N_WINDOWS and _keeps_n(name, w):
                     out[f"{name}_{w}_n"] = None
                 continue
             a = b = 0.0
@@ -141,7 +161,7 @@ def _rates(metrics, games, season, own_of, team_of):
                 a += wt * _get(own_of(g), num)
                 b += wt * (1.0 if kind == "game" else _get(own_of(g) if kind == "own" else team_of(g), den))
             out[f"{name}_{w}"] = a / b if b > 0 else None
-            if w in N_WINDOWS:
+            if w in N_WINDOWS and _keeps_n(name, w):
                 out[f"{name}_{w}_n"] = b
     return out
 

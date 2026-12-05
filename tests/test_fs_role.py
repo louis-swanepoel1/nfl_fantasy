@@ -358,7 +358,7 @@ class TestFeatures(unittest.TestCase):
         r = self.w4[IDS["KC"]["WR"]]
         # games k = 0, 0, 0 (2024), 1, 2, 3: targets 6+k, deep 2+k, air yards 79+40k over 5+k, team neutral 7+k
         close(self, r["p_tgt_deep_sh_s"], 12 / 24, "deep s")
-        self.assertEqual(r["p_tgt_deep_sh_s_n"], 24)
+        self.assertNotIn("p_tgt_deep_sh_s_n", r)   # the shared count (role.py decision 6)
         close(self, r["p_tgt_deep_sh_ps"], 6 / 18, "deep ps")
         close(self, r["p_tgt_deep_sh_l4"], 14 / 30, "deep l4")   # the last 4 of his 6 games (not 5: 16/36)
         ks = [0, 0, 0, 1, 2, 3]
@@ -368,7 +368,7 @@ class TestFeatures(unittest.TestCase):
         close(self, r["p_pbp_adot_s"], (119 + 159 + 199) / 21, "adot s")
         close(self, r["p_tgt_ez_tsh_s"], 1.0, "ez share")
         close(self, r["p_tgt_ez_g_s"], 3.0, "ez per game")
-        self.assertEqual(r["p_tgt_ez_g_s_n"], 3)
+        self.assertNotIn("p_tgt_ez_g_s_n", r)   # the shared count (role.py decision 6)
         close(self, r["p_tgt_neu_tsh_s"], 18 / 27, "neutral")
         close(self, r["p_tgt_3d_tsh_l4"], 8 / 16, "third down")
         close(self, r["p_tgt_mdl_sh_s"], 3 / 21, "middle")
@@ -404,10 +404,10 @@ class TestFeatures(unittest.TestCase):
         close(self, r["p_tgt_ez_tsh_s"], 0.0, "ez share")
         self.assertEqual(r["p_tgt_ez_tsh_s_n"], 6)
         self.assertIsNone(r["p_tgt_deep_sh_s"])
-        self.assertEqual(r["p_tgt_deep_sh_s_n"], 0)
-        self.assertEqual(r["p_tgt_ez_g_l4_n"], 2)
+        self.assertNotIn("p_tgt_deep_sh_s_n", r)   # the shared count (role.py decision 6)
+        self.assertNotIn("p_tgt_ez_g_l4_n", r)   # the shared count (role.py decision 6)
         self.assertIsNone(r["p_tgt_ez_g_ps"])
-        self.assertEqual(r["p_tgt_ez_g_ps_n"], 0)
+        self.assertNotIn("p_tgt_ez_g_ps_n", r)   # the shared count (role.py decision 6)
 
     def test_last_four_played_skip_a_missed_game(self):
         """WR3 played 5 of the 6 games (not 2025 Week 2): his last 4 are 2024 Weeks 17-18 and 2025 Weeks 1 and 3,
@@ -415,9 +415,9 @@ class TestFeatures(unittest.TestCase):
         r = self.w4[WR3]
         self.assertEqual(r["p_trail_l4_n"], 13 + 13 + 14 + 16)        # team pass attempts 13+k in those games
         self.assertEqual(r["p_tgt_neu_tsh_l4_n"], 7 + 7 + 8 + 10)      # team neutral targets 7+k
-        self.assertEqual(r["p_tgt_ez_g_l4_n"], 4)
+        self.assertNotIn("p_tgt_ez_g_l4_n", r)   # the shared count (role.py decision 6)
         self.assertEqual(r["p_tgt_neu_tsh_s_n"], 8 + 10)
-        self.assertEqual(r["p_tgt_ez_g_ps_n"], 3)
+        self.assertNotIn("p_tgt_ez_g_ps_n", r)   # the shared count (role.py decision 6)
         self.assertEqual(r["p_role_pbp_missing_l4"], 0)
 
     def test_played_game_without_pbp_nulls_its_windows(self):
@@ -426,7 +426,7 @@ class TestFeatures(unittest.TestCase):
         facts = fixture_facts(drop_pbp=("2025_03_KC_DEN",))
         w4 = compute_rows(facts, self.reg, 2025, 4)
         r = w4[IDS["KC"]["WR"]]
-        for n in ("p_tgt_deep_sh_l4", "p_tgt_deep_sh_l4_n", "p_tgt_deep_sh_s", "p_tgt_deep_sh_s_n",
+        for n in ("p_tgt_deep_sh_l4", "p_tgt_deep_sh_s",
                   "p_tgt_deep_sh_h4", "p_trail_l1", "p_trail_l4", "p_trail_l4_n"):
             self.assertIsNone(r[n], n)
         close(self, r["p_tgt_deep_sh_ps"], 6 / 18, "last season is whole")
@@ -447,13 +447,13 @@ class TestFeatures(unittest.TestCase):
         w1 = compute_rows(self.facts, self.reg, 2025, 1)
         r = w1[IDS["KC"]["WR"]]
         self.assertIsNone(r["p_tgt_deep_sh_s"])
-        self.assertEqual(r["p_tgt_deep_sh_s_n"], 0)
+        self.assertNotIn("p_tgt_deep_sh_s_n", r)   # the shared count (role.py decision 6)
         close(self, r["p_tgt_deep_sh_ps"], 6 / 18, "ps")
         close(self, r["p_tgt_deep_sh_l4"], 6 / 18, "l4")
         self.assertEqual(w1[IDS["KC"]["RB1"]]["p_role_l6_n"], 3)
         rookie = compute_rows(self.facts, self.reg, 2024, 16)[IDS["KC"]["WR"]]   # no earlier games at all
         self.assertIsNone(rookie["p_tgt_deep_sh_h4"])
-        self.assertEqual(rookie["p_tgt_deep_sh_l4_n"], 0)
+        self.assertNotIn("p_tgt_deep_sh_l4_n", rookie)   # the shared count (role.py decision 6)
 
     def test_team(self):
         t = self.t4["KC"]
@@ -479,7 +479,12 @@ class TestFeatures(unittest.TestCase):
             self.assertEqual(FS.audit(reg, fsg_dir=rd.d), [])
         pw = [n for f in reg.by(table="pw") for n in f.names]
         tw = [n for f in reg.by(table="tw") for n in f.names]
-        self.assertEqual((len(pw), len(tw)), (194, 67))
+        self.assertEqual((len(pw), len(tw)), (170, 63))
+        for n in ("p_tgt_deep_sh_s_n", "p_tgt_mdl_sh_l4_n", "p_tgt_ez_g_ps_n", "p_car_i5_g_s_n", "t_i10_plays_g_l4_n",
+                  "t_ez_tgt_g_s_n"):
+            self.assertNotIn(n, pw + tw)           # held by another column (decision 6)
+        for n in ("p_pbp_adot_s_n", "p_tgt_ez_tsh_s_n", "t_ez_tgt_g_l4_n", "t_ez_tgt_g_ps_n", "t_adot_s_n"):
+            self.assertIn(n, pw + tw)
         self.assertEqual(set(reg.groups()), {"role", "role_team"})
 
     def test_names_inside_declared_prefixes(self):
