@@ -121,6 +121,19 @@ class PublicBoard(unittest.TestCase):
                 self.assertNotIn('"pct"', text)
 
 
+    def test_kept_last_good_board_is_cleaned(self):
+        """A team's last good board from before the rule (factor tables inside) is published clean."""
+        with tempfile.TemporaryDirectory() as d:
+            store = Path(d) / "store"
+            store.mkdir()
+            (store / "4.json").write_text(json.dumps({**self.b, "generated_at": "2026-12-04T04:10:00Z"}))
+            self.assertEqual(LB.last_good(4, Path(d) / "site", store), "2026-12-04T04:10:00Z")
+            text = (Path(d) / "site" / "4.json").read_text()
+            self.assertNotIn('"factors"', text)
+            self.assertNotIn('"pct"', text)
+            self.assertIn("factors", (store / "4.json").read_text(), "the store copy is only read")
+
+
 class Wiring(unittest.TestCase):
     def test_build_board_publishes_public_and_keeps_ledger_copy(self):
         src = (ROOT / "scripts" / "build_board.py").read_text()

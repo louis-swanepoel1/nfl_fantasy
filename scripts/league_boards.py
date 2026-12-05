@@ -127,9 +127,18 @@ def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text()).get("generated_at")
+        board = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
+    # A board kept from before a publishing rule (e.g. one written with its factor tables before
+    # 5 Dec 2026) is published only through public_board, like a fresh one (idempotent).
+    clean = public_board(board)
+    if clean != board:
+        try:
+            path.write_text(json.dumps(clean, separators=(",", ":")))
+        except OSError:
+            pass
+    return board.get("generated_at") if isinstance(board, dict) else None
 
 
 def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warnings: list,

@@ -47,11 +47,11 @@ const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?
 // table, no coefficient or points-per-SD list, no factor's % or points on a chip, no QB rating multiplier, no
 // component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
 const WEIGHTS = new RegExp([
-  String.raw`\bWhy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
+  String.raw`\b[Ww]hy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
   String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change|Teammates out) [+−-]\d+(?:\.\d+)?%`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
-  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\bdynasty\b`, String.raw`\bBuy low\b`, String.raw`\bSell high\b`,
-].join("|"), "i");
+  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
+].join("|"));   // case-sensitive: a challenger named "matchup" in the Wrap model check is not a chip
 const fail = [];
 await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
