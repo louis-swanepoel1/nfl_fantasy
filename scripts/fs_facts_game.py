@@ -1,8 +1,8 @@
 """fs_facts_game.py: team and game facts the feature store's job 6 needs beyond fs_facts.py and fs_facts_pbp.py
 (design: reports/foundation_design.md 1.1 S5, S21, 1.3, 3.5; job 6 of section 7).
 
-Three sources, all class `game` (known from the week after the game, `known=(season, week)`), added through
-`fs_facts.add` (the guarded add):
+Four sources added through `fs_facts.add` (the guarded add): three of class `game` (known from the week after the
+game, `known=(season, week)`) and the season's fixture list (class `static`):
 
     def_game    one record per offence-defence game: what each defense allowed, as `def_rates.aggregate` counts it
                 (`team` = the defense, `off` = the offence, `dr_<field>` = each of def_rates.GF but `games`)
@@ -11,9 +11,13 @@ Three sources, all class `game` (known from the week after the game, `known=(sea
     qbr         one record per quarterback-game: ESPN's QBR (`qbr_total`, `qbr_raw`, `qb_plays`, `pts_added`,
                 `epa_total` and its parts `epa_pass`, `epa_run`, `epa_sack`, `epa_pen`, `exp_sack`), with `team`
                 and `opp` in the store's codes
+    fixtures    static: one record per REG game of the season (`game_id`, `week`, `home`, `away`; no lines, times or
+                results), known from the schedule's release (`known=(season, 1)`, utc 15 May of the season): what
+                the playoff-odds simulation needs of the games still to play (team.py's t_state_po_prob)
 
     add(facts, seasons, cache_dir=None, fetch=False, log=None, sources=SOURCES) -> {source: [seasons absent]}
     def_records(agg, season, games) / proe_records(agg, season, games) / qbr_records(head, rows, seasons, games)
+    fixture_records(games, seasons)
     python scripts/fs_facts_game.py check 2025     counts and times (reads .cache; never writes it)
 
 Decisions (the simplest reading where the design left a choice):
@@ -34,6 +38,10 @@ Decisions (the simplest reading where the design left a choice):
     found through `opp_abb` and the record's team is the other side of that game; a row whose opponent has no REG
     game that week is dropped. As fs_facts decision 12, a cached file is read as it is: the live job refreshes it.
  5. Stamps: each season's stamp gains a short hash of what was read for it, so store parts rebuild when it changes.
+ 6. fixtures are games.csv's REG games as the file stands (a game moved to another week, as in 2020, sits in its
+    final week; a cancelled one, 2022 BUF-CIN, is listed with no result). The pairings are published in May.
+ 7. `fs_facts_pbp.add` must be given the history seasons too, not only the built ones: called with `[2025]` alone,
+    the 2024 `pbp_team` records are missing and team.py's ten `d_tmix_*_ps` columns are null for every 2025 row.
 Standard library only.
 """
 from __future__ import annotations
@@ -50,7 +58,8 @@ import def_rates as DR  # noqa: E402
 import fs_facts as FF  # noqa: E402
 import fs_facts_pbp as FP  # noqa: E402
 
-SOURCES = ("def_game", "proe_team", "qbr")
+SOURCES = ("def_game", "proe_team", "qbr", "fixtures")
+FIXTURE_UTC = "{}-05-15T00:00:00Z"
 QBR_URL = "https://github.com/nflverse/nflverse-data/releases/download/espn_data/qbr_week_level.csv"
 QBR_FILE = "qbr_week_level.csv"
 DR_FIELDS = tuple(f for f in DR.GF if f != "games")
@@ -128,6 +137,17 @@ def qbr_records(head, rows, seasons, games: FF.Games) -> list:
                 r[n] = x
         if "qb_plays" in r:
             out.append(r)
+    return out
+
+
+def fixture_records(games: FF.Games, seasons) -> list:
+    """fixtures records (decision 6): every REG game of `seasons`, known from the schedule's release."""
+    out = []
+    for g in games.raw:
+        s = int(g["season"])
+        if s in seasons:
+            out.append({"known": (s, 1), "utc": FIXTURE_UTC.format(s), "season": s, "week": int(g["week"]),
+                        "game_id": g["game_id"], "home": FF.team(g["home_team"]), "away": FF.team(g["away_team"])})
     return out
 
 
@@ -215,6 +235,13 @@ def add(facts, seasons, cache_dir=None, fetch=False, log=None, sources=SOURCES, 
             _stamp(facts, s, "qbr", sorted((r["game_id"], r["team"], r.get("qbr_total"))
                                            for r in recs if r["season"] == s))
         FF.add(facts, "qbr", "game", recs)
+    if "fixtures" in sources:
+        recs = fixture_records(games, set(span))
+        have = {r["season"] for r in recs}
+        absent["fixtures"] = [s for s in span if s not in have]
+        for s in have:
+            _stamp(facts, s, "fx", sorted((r["game_id"], r["week"]) for r in recs if r["season"] == s))
+        FF.add(facts, "fixtures", "static", recs)
     return absent
 
 

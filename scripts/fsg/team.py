@@ -18,7 +18,9 @@ Groups (table tw, one row per team and scheduled game):
                       position's share of its fantasy points (player_stats; the RB target and carry shares are
                       role_team's t_rb_tgt_sh / t_rb_car_sh and are not repeated)
             t_state_* season state: win share this season and last, point differential a game (season, last 4),
-                      the current streak (+ wins, - losses)                      (results)
+                      the current streak (+ wins, - losses; a tie ends it)       (results); t_state_po_prob, the
+                      playoff chance, and t_state_elim_late, eliminated in Week 13+, as `team_state.team_state`
+                      (wrapped, decision 8)                                      (schedule, results, fixtures)
             t_qbr_*   the team's passers' ESPN QBR (play-weighted), EPA a QBR play, pass EPA a QBR play; t_qbr_n
                       the QBR plays behind them (qbr)
   team_def  d_dr_*    `def_rates.DefRates` (the research module, wrapped): what the defense allowed, shrunk to the
@@ -28,11 +30,17 @@ Groups (table tw, one row per team and scheduled game):
                       coverage snaps missing this week, players back, pressures and sacks a game, players out and
                       gone (status dependent: this week's report)
             d_pa_*    fantasy points (nflverse full PPR) allowed a game to QB, RB, WR and TE, and points allowed;
-                      `_d` = minus the league's mean a team-game in that season
+                      `_s_d` = this season's minus the league's mean a team-game this season
             d_tmix_*  target depth and location allowed: shares behind the line, short, intermediate and deep,
                       left, middle and right, end-zone targets a game, air yards a target (pbp_team, the offences
-                      that faced it)
+                      that faced it). `fs_facts_pbp.add` must be given the history seasons too: with the built
+                      season alone, last season's pbp_team is missing and the ten d_tmix_*_ps are null.
             d_qbr_*   QBR allowed (the opposing passers', play-weighted), EPA a QBR play allowed
+
+Mechanical duplicates are not stored: last season's points allowed minus the league (`d_pa_*_ps_d`) is `d_pa_*_ps`
+less one constant a season; the def_rates season count (`d_dr_n_s`) equals `t_vol_n_s` (both the team's games
+this season); last season's dropbacks with PFR (`t_prot_n_ps`) are `t_vol_db_g_ps` times last season's games
+whenever PFR covers them all (every 2024 game: 17 x, on all 544 rows of 2025).
 
 Every column name starts with one of PREFIXES (tests.test_fs_team checks it and that no name is registered by
 another group).
@@ -42,7 +50,7 @@ is pooled over the window (sum of numerators / sum of denominators); a `_g` metr
 is the count behind a family's window (games, or plays where named), stored only where it varies: a window of the
 last n games holds n games once a team has played n (from last season on), and last season's holds its schedule,
 so t_vol_n and d_dr_n are not stored at those windows (t_vol_n_s is the games behind every t_vol_*_s); t_prot_n
-counts the dropbacks with PFR (s, ps) and t_proe_n the neutral plays.
+counts the dropbacks with PFR (s only) and t_proe_n the neutral plays.
 
 Decisions (the simplest reading where the design left a choice):
  1. A team's games are its `team_stats` lines (as role_team). A game without a source's record (PFR not yet
@@ -65,17 +73,25 @@ Decisions (the simplest reading where the design left a choice):
     (or the gsis id when both have it); a lineman is keyed by his PFR id (snap counts always carry it; their
     gsis id is filled for some games and not others), else gsis id, else name.
  7. QBR: ESPN's weekly file (2006+); a team-game's value is the play-weighted mean over its passers.
+ 8. Playoff odds: `team_state.team_state` (2,000 simulations, its own seed, no play-by-play form, no cache) on an
+    nflverse-shaped schedule rebuilt from the facts known before the row's week: schedule records and results of
+    earlier weeks (every season from team_state's FIRST_SEASON, for its preseason prior; an exception to decision
+    2) and this season's `fixtures` for this week on. This week's lines are left out (the module would use them;
+    a Thursday row cannot see Sunday's), so its games are simulated from the ratings. Eliminated = the module's
+    `eliminated` (no path by the standings, or under 0.5%); late = Week 13 on. About 1 s a week.
 Standard library only.
 """
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import def_absences as DA  # noqa: E402
 import def_rates as DR  # noqa: E402
 import features_store as FS  # noqa: E402
 import status as AV  # noqa: E402
+import team_state as TSM  # noqa: E402
 from sources import norm_name  # noqa: E402
 
 PREFIXES = ("t_vol_", "t_pace_", "t_proe_", "t_prot_", "t_ol_", "t_mix_", "t_state_", "t_qbr_",
@@ -273,10 +289,10 @@ def proe(view, row):
     return rates(PROE, team_games(view, row["team"]), row["season"], ALL_W, "t_proe_n", N_W, n_field="proe_n")
 
 
-@FS.feature("team", names(PROT, ("l1",) + N_W, "t_prot_n", ("s", "ps")), table="tw",
+@FS.feature("team", names(PROT, ("l1",) + N_W, "t_prot_n", ("s",)), table="tw",
             sources=["pfr_pass", "pfr_rush", "team_stats"], classes=["game", "lag1"])
 def protection(view, row):
-    return rates(PROT, team_games(view, row["team"]), row["season"], ("l1",) + N_W, "t_prot_n", ("s", "ps"),
+    return rates(PROT, team_games(view, row["team"]), row["season"], ("l1",) + N_W, "t_prot_n", ("s",),
                  n_field="db_pfr")
 
 
@@ -313,6 +329,49 @@ def state(view, row):
         streak += 1 if d > 0 else -1
     out["t_state_streak"] = streak if cur else None
     return out
+
+
+ODDS = ("t_state_po_prob", "t_state_elim_late")
+LATE_WEEK = 13
+
+
+def _odds(view):
+    """team_state's {team: state} before this week (decision 8). Memo per as-of week."""
+    key = ("t6_odds", view.season, view.week)
+    hit = view.memo.get(key)
+    if hit is not None:
+        return hit
+    s, cut = view.season, (view.season, view.week)
+    res = {r["game_id"]: r for r in view.records("results") if r["known"] < cut}
+    sched, seen = [], set()
+    for r in view.records("schedule"):
+        if r["known"] < cut and TSM.FIRST_SEASON <= r["season"] <= s:
+            x = res.get(r["game_id"], {})
+            sched.append({"season": r["season"], "game_type": "REG", "week": r["week"], "home_team": r["home"],
+                          "away_team": r["away"], "home_score": x.get("home_score"), "away_score": x.get("away_score"),
+                          "spread_line": r.get("spread"), "total_line": r.get("total")})
+            seen.add(r["game_id"])
+    fx = [r for r in view.records("fixtures")
+          if r["season"] == s and r["week"] >= view.week and r["game_id"] not in seen]
+    sched += [{"season": s, "game_type": "REG", "week": r["week"], "home_team": r["home"], "away_team": r["away"]}
+              for r in fx]
+    if not fx or s < TSM.FIRST_SEASON:
+        hit = {}
+    else:
+        TSM._PRIOR_CACHE.clear()   # keyed by the list's id: never let another view's schedule answer
+        hit = TSM.team_state(SimpleNamespace(schedule=sched, current=s), s, view.week, cache=False, epa=False)
+    view.memo[key] = hit
+    return hit
+
+
+@FS.feature("team", list(ODDS), table="tw", sources=["schedule", "results", "fixtures"],
+            classes=["pregame", "game", "static"])
+def odds(view, row):
+    st = _odds(view).get(row["team"])
+    if not st:
+        return {}
+    return {"t_state_po_prob": st["playoff_prob"],
+            "t_state_elim_late": int(bool(st["eliminated"]) and row["week"] >= LATE_WEEK)}
 
 
 def _ol_core(view, team):
@@ -387,7 +446,7 @@ def _def_rates(view):
     return hit
 
 
-DR_N = ("l4", "l8", "s")   # games behind a window (ps is last season's full schedule: constant, not stored)
+DR_N = ("l4", "l8")   # games behind a window (ps: last season's schedule, constant; s: equals t_vol_n_s)
 DR_COLS = [f"{DR_NAMES[r]}_{w}" for r in DR.RATES for w in DR_WIN] + [f"d_dr_n_{w}" for w in DR_N]
 
 
@@ -539,7 +598,7 @@ def _league_pa(view):
     return hit
 
 
-PA_D = [f"{m[0]}_{w}_d" for m in PA for w in ("s", "ps")]
+PA_D = [f"{m[0]}_s_d" for m in PA]   # _ps_d would be _ps less one constant a season: not stored
 
 
 @FS.feature("team_def", names(PA, N_W) + PA_D, table="tw", sources=["player_stats", "results", "team_stats"],
@@ -551,9 +610,8 @@ def points_allowed(view, row):
     lg = _league_pa(view)
     for name, field, _ in PA:
         p = field[3:] if field.startswith("pa_") else "pts"
-        for w, ss in (("s", s), ("ps", s - 1)):
-            v, m = out.get(f"{name}_{w}"), lg.get(ss, {}).get(p)
-            out[f"{name}_{w}_d"] = None if v is None or m is None else v - m
+        v, m = out.get(f"{name}_s"), lg.get(s, {}).get(p)
+        out[f"{name}_s_d"] = None if v is None or m is None else v - m
     return out
 
 

@@ -181,6 +181,9 @@ def hand_facts(own_weather=None, own_roof="outdoors", week4_report=True):
             inj.append({"known": (2025, 4), "utc": _iso(utc), "season": 2025, "week": 4, "team": team,
                         "full_name": name, "position": pos, "status": st, "game_id": gid(4)})
     FF.add(f, "schedule", "pregame", sched)
+    FF.add(f, "fixtures", "static", [{"known": (2025, 1), "utc": "2025-05-15T00:00:00Z", "season": 2025,
+                                      "week": r["week"], "game_id": r["game_id"], "home": r["home"],
+                                      "away": r["away"]} for r in sched])
     for src, cls, rows in (("results", "game", res), ("team_stats", "game", ts), ("player_stats", "game", ps),
                            ("snaps", "game", snaps), ("pfr_pass", "lag1", pp), ("pfr_rush", "lag1", prr),
                            ("pfr_def", "lag1", pdef), ("injuries", "report", inj), ("def_game", "game", dg),
@@ -221,6 +224,8 @@ class TestHandValues(unittest.TestCase):
         # pressures 8 + 2 (Week 1) and 5 (Week 3; Week 2 unpublished) over dropbacks 32 + 20 = 52
         self.assertAlmostEqual(self.kc["t_prot_prs_rate_s"], 15 / 52, places=4)
         self.assertEqual(self.kc["t_prot_n_s"], 52)                                  # dropbacks with PFR
+        for dup in ("t_prot_n_ps", "d_dr_n_s", "d_pa_wr_ps_d"):   # mechanical duplicates (team.py docstring)
+            self.assertNotIn(dup, self.kc)
         self.assertAlmostEqual(self.kc["t_prot_sack_rate_s"], 6 / 96, places=4)    # team_stats: every game
         self.assertAlmostEqual(self.kc["t_prot_ybc_s"], 40 / 25, places=4)           # (30 + 10) / (15 + 10)
 
@@ -241,6 +246,37 @@ class TestHandValues(unittest.TestCase):
         self.assertEqual(self.kc["t_state_streak"], 1)
         self.assertEqual(self.den["t_state_streak"], -1)
         self.assertAlmostEqual(self.kc["t_qbr_s"], (60 * 40 + 80 * 20) / 60, places=3)
+
+    def test_playoff_odds_wrapped(self):
+        """t_state_po_prob is team_state's own playoff chance on the schedule the row can see (Weeks 1-3 scored,
+        Week 4 from the fixtures, no Week 4 line)."""
+        import team_state as TSM
+        rows = []
+        for w in range(1, 5):
+            r = {"season": 2025, "game_type": "REG", "week": w, "home_team": HOME[w],
+                 "away_team": "DEN" if HOME[w] == "KC" else "KC", "spread_line": 1.0 if w < 4 else None,
+                 "total_line": 44.0 if w < 4 else None}
+            if w < 4:
+                kc, den = SCORE[w]
+                r.update(home_score=kc if HOME[w] == "KC" else den, away_score=den if HOME[w] == "KC" else kc)
+            rows.append(r)
+        TSM._PRIOR_CACHE.clear()
+        ref = TSM.team_state(type("U", (), {"schedule": rows, "current": 2025}), 2025, 4, cache=False, epa=False)
+        self.assertEqual(self.kc["t_state_po_prob"], ref["KC"]["playoff_prob"])
+        self.assertEqual(self.den["t_state_po_prob"], ref["DEN"]["playoff_prob"])
+        self.assertEqual((self.kc["t_state_elim_late"], self.den["t_state_elim_late"]), (0, 0))   # Week 4: not late
+
+    def test_streak_tie_rule(self):
+        """A tie ends the streak: tied last game -> 0; a win after a tie -> 1, not 2 (team.py `state`)."""
+        def streaks(tie_week):
+            f = hand_facts()
+            res = [dict(r, home_score=20, away_score=20) if r["week"] == tie_week else r for r in f.rows("results")]
+            f.add("results", "game", res)
+            tw = compute(f, registry(), 2025, 4, "tw")
+            return tw["KC"]["t_state_streak"], tw["DEN"]["t_state_streak"], tw["KC"]["t_state_wpct_s"]
+        self.assertEqual(streaks(3), (0, 0, 0.5))          # KC: W, L, T
+        self.assertEqual(streaks(1)[:2], (1, -1))           # KC: T, L, W
+        self.assertEqual(streaks(2)[:2], (1, -1))           # KC: W, T, W: the tie stops the count at 1
 
     def test_points_allowed(self):
         # DEN allowed KC's WRs 18, 22, 14 -> 18 a game; league WR mean a team-game: (54 + 42) / 6 = 16
@@ -350,6 +386,18 @@ class TestOwnGameUnreachable(unittest.TestCase):
         self.assertEqual((compute(f, reg, 2025, 4, "gm")[gid(4)], compute(f, reg, 2025, 4, "tw")), base)
         self.assertEqual([n for x in reg.features for n in x.names if "_ref_" in n], [])
 
+    def test_blank_surface_takes_the_stadiums_latest(self):
+        """A blank surface (115 of 2026's played games) falls back to the stadium's latest earlier one; a stadium with
+        none stays null."""
+        f = hand_facts()
+        f.add("schedule", "pregame", [dict(r, surface="" if r["week"] == 4 else
+                                            {1: "grass", 3: "fieldturf"}.get(r["week"], r["surface"]))
+                                      for r in f.rows("schedule")])
+        self.assertEqual(compute(f, registry(), 2025, 4, "gm")[gid(4)]["g_turf"], 1)      # KC00's Week 3: fieldturf
+        f = hand_facts()
+        f.add("schedule", "pregame", [dict(r, surface="") for r in f.rows("schedule")])
+        self.assertIsNone(compute(f, registry(), 2025, 4, "gm")[gid(4)]["g_turf"])
+
     def test_earlier_weather_does_reach(self):
         """The climate reads earlier games' weather: the test above can fail."""
         f = hand_facts()
@@ -379,6 +427,57 @@ class TestChampionParity(unittest.TestCase):
             game = next(g for k, g in gm.items() if team in k.split("_")[2:])
             self.assertEqual(game["g_total"] - 44, tot, team)
         self.assertEqual(sum(1 for r in champ.values() if r[3] == 1.0), 2)               # LA and SF, Thursday
+
+
+class TestGamesAbroad(unittest.TestCase):
+    """game.py decision 6: games.csv marks a game abroad only by location "Neutral" and can give it the home team's
+    stadium (2025 Week 4 MIN-PIT in Dublin is PIT00, outdoors, grass)."""
+
+    @classmethod
+    def setUpClass(cls):
+        # game.py under discover's own module name, executed at most once in the process. Not FS.discover() itself:
+        # tests.test_fs_champ executes champ.py under another name, so a later discover() registers it twice.
+        if "fsg_game" not in sys.modules:
+            FS._exec_module("fsg_game", FSG / "game.py")
+        cls.G = sys.modules["fsg_game"]
+        head, rows = FF.Files(FIX, fetch=False).csv("games.csv")
+        cls.sched, _ = FF.schedule_rows(FF.Games(head, rows), {2025})
+
+    def test_table_found_through_location(self):
+        neutral = {r["game_id"] for r in self.sched if r.get("location") == "Neutral"}
+        self.assertEqual(neutral, {"2025_04_MIN_PIT", "2025_05_MIN_CLE"})
+        self.assertTrue(neutral <= set(self.G.NEUTRAL_INTL))
+        self.assertTrue(all(g[:4].isdigit() and 2019 <= int(g[:4]) <= 2026 for g in self.G.NEUTRAL_INTL))
+
+    def test_dublin_game(self):
+        f = FS.Facts()
+        FF.add(f, "schedule", "pregame", self.sched)
+        gm = compute(f, registry(), 2025, 4, "gm")["2025_04_MIN_PIT"]
+        self.assertEqual((gm["g_neutral"], gm["g_intl"]), (1, 1))
+        self.assertEqual((gm["g_roof_out"], gm["g_roof_dome"], gm["g_turf"]), (1, 0, None))
+        self.assertIsNone(gm["g_wx_temp_clim"])                         # no earlier game at Croke Park
+        tw = compute(f, registry(), 2025, 4, "tw")
+        self.assertEqual((tw["MIN"]["t_g_tz_change"], tw["PIT"]["t_g_tz_change"]), (6, 5))
+        home = compute(f, registry(), 2025, 4, "gm")["2025_04_NO_BUF"]
+        self.assertEqual((home["g_neutral"], home["g_intl"]), (0, 0))
+
+    def test_listed_roof_and_surface_never_read(self):
+        """A listed game's games.csv roof ('dome', as 2026's Paris game) and surface change nothing, and its roof
+        does not become the home stadium's history."""
+        def gm(roof, surface):
+            recs = [dict(r, roof=roof, surface=surface) if r["game_id"] == "2025_04_MIN_PIT" else r
+                    for r in self.sched]
+            f = FS.Facts()
+            FF.add(f, "schedule", "pregame", recs)
+            return compute(f, registry(), 2025, 4, "gm")["2025_04_MIN_PIT"]
+        self.assertEqual(gm("dome", "fieldturf"), gm("outdoors", "grass"))
+        self.assertEqual(self.G.venue({"game_id": "2025_04_MIN_PIT", "location": "Neutral", "stadium_id": "PIT00"}),
+                         "DUB00")
+        self.assertEqual(self.G.roof_type({"game_id": "2026_09_CIN_ATL", "location": "Neutral", "roof": "closed"},
+                                          []), "retract")
+        self.assertEqual(self.G.roof_type({"game_id": "2025_06_X_PIT", "roof": None},
+                                          [{"game_id": "2025_04_MIN_PIT", "location": "Neutral", "roof": "dome"}]),
+                         None)
 
 
 # ---------------------------------------------------------------------------------------------- the facts loader
@@ -446,6 +545,9 @@ class TestLoader(unittest.TestCase):
             self.assertEqual(len(f.rows("proe_team")), 1)
             self.assertTrue(f.rows("qbr"))
             self.assertIn("+dr:", f.stamps[2025])
+            fx = f.rows("fixtures")                                                       # the fixture's 30 games
+            self.assertEqual((len(fx), {r["known"] for r in fx}, f.cls("fixtures")), (30, {(2025, 1)}, "static"))
+            self.assertEqual(absent["fixtures"], [2019, 2020, 2021, 2022, 2023, 2024])
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
@@ -484,6 +586,32 @@ class TestNames(unittest.TestCase):
                 seen.setdefault(json.dumps(v), []).append(n)
             dup = [ns for ns in seen.values() if len(ns) > 1]
             self.assertEqual(dup, [], table)
+            self.assertEqual(linear_twins(cols), [], table)
+
+
+def linear_twins(cols, tol=1e-6):
+    """Pairs of columns with the same rows filled (5+, not constant) whose values are an exact linear function of
+    each other (|correlation| 1): one is the other shifted or scaled, a mechanical duplicate."""
+    by_mask = {}
+    for n, v in cols.items():
+        idx = tuple(i for i, x in enumerate(v) if x is not None)
+        if len(idx) >= 5 and len({v[i] for i in idx}) > 2:
+            by_mask.setdefault(idx, []).append(n)
+    out = []
+    for idx, names in by_mask.items():
+        z = {}
+        for n in names:
+            xs = [float(cols[n][i]) for i in idx]
+            m = sum(xs) / len(xs)
+            sd = (sum((x - m) ** 2 for x in xs) / len(xs)) ** 0.5
+            z[n] = [(x - m) / sd for x in xs] if sd > 0 else None
+        names = [n for n in names if z[n]]
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                r = sum(x * y for x, y in zip(z[a], z[b])) / len(idx)
+                if abs(r) > 1 - tol:
+                    out.append((a, b))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------- T1 / T2
@@ -575,8 +703,11 @@ def synth_facts(seed=5):
                                                         "team": t, "full_name": who, "position": pos,
                                                         "status": rng.choice(["Out", "Doubtful", "Questionable"]),
                                                         "game_id": g})
+    src["fixtures"] = [{"known": (r["season"], 1), "utc": f"{r['season']}-05-15T00:00:00Z", "season": r["season"],
+                        "week": r["week"], "game_id": r["game_id"], "home": r["home"], "away": r["away"]}
+                       for r in src["schedule"]]
     classes = {"schedule": "pregame", "injuries": "report", "pfr_pass": "lag1", "pfr_rush": "lag1",
-               "pfr_def": "lag1"}
+               "pfr_def": "lag1", "fixtures": "static"}
     for k, rows in src.items():
         FF.add(f, k, classes.get(k, "game"), rows)
     return f
@@ -602,7 +733,8 @@ class TestPointInTime(unittest.TestCase):
         tw = compute(facts, registry(), 2026, 4, "tw")
         gm = compute(facts, registry(), 2026, 4, "gm")
         for n in ("t_vol_pass_rate_l4", "t_proe_s", "t_prot_prs_rate_l4", "t_ol_cont_l4", "t_mix_tgt_wr_sh_s",
-                  "t_qbr_s", "d_dr_epa_db_l8", "d_abs_rush_out", "d_pa_wr_ps_d", "d_tmix_deep_sh_s", "t_g_li"):
+                  "t_qbr_s", "d_dr_epa_db_l8", "d_abs_rush_out", "d_pa_wr_s_d", "d_tmix_deep_sh_s", "t_g_li",
+                  "t_state_po_prob"):
             self.assertTrue(any(r[n] is not None for r in tw.values()), n)
         for n in ("g_roof_closed_prior", "g_wx_temp_clim", "g_home_wp"):
             self.assertTrue(any(r[n] is not None for r in gm.values()), n)
