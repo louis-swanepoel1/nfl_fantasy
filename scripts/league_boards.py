@@ -1,8 +1,9 @@
 """Every league member's board (BACKLOG §0, owner 30 Nov 2026: "other users can use the app").
 
 The site serves one board per roster: data/boards/{roster_id}.json, plus data/teams.json (the
-team picker's index). data/board.json stays the owner's (config.json roster_id) for the ledger
-and old links.
+team picker's index). data/board.json stays the owner's (config.json roster_id) for old links;
+the ledger reads the full copy, data/ledger_board.json. Every published board goes through
+display.public_board (no weights or factor contributions, owner 5 Dec 2026).
 
 Owner first, always (owner, 30 Nov: "My profile must be prioritised ... I am the one paying and
 the main user"):
@@ -30,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from display import page_board  # noqa: E402
+from display import public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import CACHE, iso  # noqa: E402
 
@@ -105,7 +106,7 @@ def _clear(old) -> None:
 def write_board(board: dict, rid: int, out_dir: Path, store: Path | None) -> None:
     """data/boards/{rid}.json (compact), and the last-good copy in the store."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(page_board(board), separators=(",", ":"))   # team codes as the page shows them
+    text = json.dumps(public_board(board), separators=(",", ":"))   # no weights; team codes as shown
     (out_dir / f"{rid}.json").write_text(text)
     if store is not None:
         try:
@@ -126,9 +127,23 @@ def last_good(rid: int, out_dir: Path, store: Path | None) -> str | None:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text()).get("generated_at")
+        board = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
+    # A board kept from before a publishing rule (e.g. one written with its factor tables before
+    # 5 Dec 2026) is published only through public_board, like a fresh one (idempotent).
+    clean = public_board(board)
+    if clean != board:
+        try:
+            path.write_text(json.dumps(clean, separators=(",", ":")))
+        except OSError:
+            # Never deploy the uncleaned board: drop it, so the team shows the "no board" message.
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            return None
+    return board.get("generated_at") if isinstance(board, dict) else None
 
 
 def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warnings: list,

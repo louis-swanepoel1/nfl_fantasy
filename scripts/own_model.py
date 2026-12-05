@@ -81,10 +81,10 @@ _TR_RB = ["om_b_snap_step", "om_b_step", "om_b_kal", "om_b_eff", "om_b_kalo", "o
 _TR_WR = ["om_b_snap_step", "om_b_kalo", "om_b_kalo_ad", "om_b_new_ramp", "om_b_rook_ramp",
           "om_t_pass_rate", "om_t_pass_rate_x", "om_t_form_hot", "om_t_form_hot_x"]
 _TR_TE = ["om_b_snap_step"]
-# FantasyPros expert ranks, dated (research 29 Nov 2026, reports/research_2026_11_29.md; scripts/ecr_hist.py):
-# weekly (log rank, its square, 1/rank, unranked), rest of season (the same) and preseason (log rank,
-# unranked, faded by games played). Adopted on the 2-SE path, the set per position chosen rolling-origin:
-# RB/WR all three, TE weekly. A row without a usable scrape runs on the model without them (NEEDS).
+# Expert ranks are NOT inputs (owner, 5 Dec 2026: "We need to remove expert rankings from our model";
+# reports/remove_expert_ranks.md). These names are the retired FantasyPros fields (research 29 Nov 2026,
+# scripts/ecr_hist.py, research only): kept so tests and old research scripts can name them, and so
+# RANK_FIELDS can be checked against every model's inputs. No live path computes them.
 _ECR_WK = ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na"]
 _ECR_ROS = ["ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na"]
 _ECR_PRE = ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade"]
@@ -93,14 +93,13 @@ _ECR = _ECR_WK + _ECR_ROS + _ECR_PRE
 # whose absence was an injury (nflverse injury reports and weekly rosters say so) and that x his level.
 # Adopted at RB and WR on the sound path (RB +0.08%, WR +0.15% z 2.8; returners +2.5% / +1.6%); TE level.
 _NEWS_IN = ["nw_r_inj", "nw_r_inj_shr"]
-# The backfield (research Dec 2026, reports/research_rb_2026_12.md; scripts/research_rb.py): the experts'
-# view of the team's backs this week (his share of the backs' 1/weekly rank) and last game's snap jump
-# (0 for a returner). RB's gap to the matrix is in ranking the backups, not their level.
-_RB_IN = ["om_rb_esh", "om_b_snap_jump"]
+# The backfield (research Dec 2026, reports/research_rb_2026_12.md): last game's snap jump (0 for a
+# returner). The experts' share of the backfield (om_rb_esh) was removed with the ranks (5 Dec 2026).
+_RB_IN = ["om_b_snap_jump"]
 FEATURES = {
-    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _ECR + _NEWS_IN + _RB_IN,
-    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _ECR + _NEWS_IN,
-    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE + _ECR_WK,
+    "RB": _SKILL_BASE + _HIST + _CTX_CQ + _QB_IN + ["om_qvol", "om_qcr"] + _TR_RB + _NEWS_IN + _RB_IN,
+    "WR": _SKILL_BASE + _HIST + _CTX_CQ + _TR_WR + _NEWS_IN,
+    "TE": _SKILL_BASE + _HIST + _CTX_Q + _TR_TE,
     # QB: the matrix's own QB inputs. History made QBs worse (-0.6% to -0.8% pooled 2021-26):
     # qb_proj's components already carry it.
     "QB": ["recent", "xfp", "implied", "coach", "wind", "short_rest", "li", "spread", "total", "opp_allowed",
@@ -122,22 +121,20 @@ LABELS = {
     "player_effect": "His own results against our number so far",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
     "def_nq_late": "Opponent's new starter is a career backup",
-    "ecr_wk_l": "Expert rank this week (log)", "ecr_wk_l2": "Expert rank this week (log, squared)",
-    "ecr_wk_inv": "Expert rank this week (1/rank)", "ecr_wk_na": "Not in this week's expert ranks",
-    "ecr_ros_l": "Expert rest-of-season rank (log)", "ecr_ros_l2": "Expert rest-of-season rank (log, squared)",
-    "ecr_ros_inv": "Expert rest-of-season rank (1/rank)", "ecr_ros_na": "Not in the rest-of-season ranks",
-    "ecr_pre_l": "Preseason expert rank (log)", "ecr_pre_na": "Not in the preseason ranks",
-    "ecr_pre_fade": "Preseason expert rank, fading with games",
     "nw_r_inj": "Back from an injury absence (report or reserve list)",
     "nw_r_inj_shr": "Back from injury x his level",
     "om_k_ppa": "Expected points a field-goal try (distance mix x his accuracy)",
     "om_k_imp2": "Team implied points, squared",
-    "om_rb_esh": "Experts' share of the backfield (1/weekly rank among his team's backs)",
     "om_b_snap_jump": "Snap share last game minus the 3 before",
 }
-# Inputs a row must have for the model that uses them; without them (no dated scrape) the row is
-# predicted by the same model fitted without those inputs, and never trains the one with them.
-NEEDS = frozenset(_ECR + ["om_rb_esh"])
+# Other people's rankings (FantasyPros weekly, rest-of-season, preseason, dynasty, and anything built
+# from them): never an input of any model (owner, 5 Dec 2026). Checked at import and in the tests.
+RANK_FIELDS = frozenset(_ECR + ["om_rb_esh"])
+assert not any(RANK_FIELDS & set(v) for v in FEATURES.values()), "an expert rank is a model input"
+# Inputs a row must have for the model that uses them (a row without one would run on a second model
+# fitted without them). Empty since the ranks left (5 Dec 2026): one model per position. Kept as a name
+# because the research walkers read it.
+NEEDS: frozenset = frozenset()
 # Defaults when a value is missing (never a Sleeper fallback).
 DEFAULTS = {"snap4": 0.6, "opp_allowed": 1.0, "om_pick": math.log(260), "om_yrs": 3.0,
             "om_k_ppa": 2.97}   # om_k_ppa: the league's mean points a try, 2021-26 (no kick history)
@@ -158,8 +155,8 @@ RIDGE = {"QB": 1.0, "RB": 1.0, "WR": 1.0, "TE": 1.0, "K": 1.0, "DEF": 1.0}
 #     (z 1.0), and the gain is on tight ends projected under 6, not among starters;
 #   - RB +0.39% (z 1.8; 2026 z -0.7), WR +0.24% (z 1.8); every event subset z >= -1.
 # QB stays (-0.24%, z -1.1 fails the path); K and DEF are level and stay.
-# A median position's model without its NEEDS inputs (a row with no dated expert rank; next week's
-# rows) stays on the mean fit + shift (uses_median): on all rows it gained nothing.
+# Since the ranks left (5 Dec 2026) each position has one model, and a median position serves the median
+# fit on every row, next week's included (reports/remove_expert_ranks.md).
 # Watch: rows where the median number is 3+ points under the mean (top of the range).
 FIT_MODES = ("mean_shift", "median")
 FIT_MODE = {"QB": "mean_shift", "RB": "median", "WR": "median", "TE": "median", "K": "mean_shift",
@@ -867,11 +864,9 @@ _DEFQB = ["def_nq", "def_nq_late", "def_nq_r1", "def_opp_starts"]   # DEF rows (
 # absence was an injury (the report or a reserve list says so), and that x his level
 _NEWS = ["nw_r_inj", "nw_r_inj_shr"]
 _K_IN = ["om_k_imp2", "om_k_ppa"]   # K rows (add_k)
-_BACKFIELD = ["om_rb_esh"]
-NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _ECR + _NEWS
-                   + _K_IN
-                   + _BACKFIELD)
-FIELDS_VERSION = 12  # bump when a field's definition changes (offline caches key on it)
+NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREND + _LEVEL + _DEFQB + _NEWS
+                   + _K_IN)
+FIELDS_VERSION = 13  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026)
 
 
 def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
@@ -984,7 +979,6 @@ def add_fields(rows: list[dict], hist: History, gsis_of=None) -> list[dict]:
     for r in rows:
         r.pop("_f", None)
         r.pop("_g", None)
-    add_ecr(rows, hist)
     add_news(rows, hist, gsis_of)
     add_k(rows, hist, gsis_of)
     return rows
@@ -1013,66 +1007,6 @@ def add_news(rows: list[dict], hist: "History | None", gsis_of=None) -> int:
         r.update(NW.inputs(f, back, _num(r.get("om_shr"))))
         n += r["nw_r_inj"] == 1.0
     return n
-
-
-# ---------------------------------------------------------------------------
-# Expert ranks (scripts/ecr_hist.py): point-in-time, the latest scrape dated before his game's date
-# ---------------------------------------------------------------------------
-_ECR_SRC = None
-
-
-def ecr_source():
-    """The build's ECR lookups (ecr_hist.provider: committed history + ledger + live file), loaded
-    once; False when unavailable (the rows then carry no ranks and the model runs without them)."""
-    global _ECR_SRC
-    if _ECR_SRC is None:
-        try:
-            import ecr_hist
-            _ECR_SRC = ecr_hist.provider() or False
-        except Exception:  # noqa: BLE001
-            _ECR_SRC = False
-    return _ECR_SRC
-
-
-def set_ecr_source(src) -> None:
-    """Tests and offline tools: use these lookups (None reloads, False disables)."""
-    global _ECR_SRC
-    _ECR_SRC = src
-
-
-def add_ecr(rows: list[dict], hist: "History | None" = None, src=None) -> int:
-    """ECR fields on RB/WR/TE rows (None when no usable scrape). Returns the rows given ranks."""
-    src = src if src is not None else ecr_source()
-    n = 0
-    for r in rows:
-        if r.get("pos") not in SKILL:
-            continue
-        day = (hist.gameday.get((r.get("team"), r["season"], r["week"])) if hist is not None else None) \
-            or r.get("gameday")
-        f = src.features(r.get("sleeper_id"), r["pos"], r["season"], day, _num(r.get("om_g"))) \
-            if (src and day) else dict.fromkeys(_ECR)
-        r.update({k: f.get(k) for k in _ECR})
-        n += f.get("ecr_wk_l") is not None
-    add_backfield(rows)
-    return n
-
-
-def add_backfield(rows: list[dict]) -> None:
-    """om_rb_esh on one week's RB rows: his share of the 1/weekly expert rank of his team's backs
-    (unranked backs count 0). None without a dated scrape (the row then uses the model without the
-    ranks, as the other ECR inputs: NEEDS)."""
-    teams = defaultdict(list)
-    for r in rows:
-        if r.get("pos") == "RB":
-            if r.get("ecr_wk_l") is None:
-                r["om_rb_esh"] = None
-            else:
-                teams[(r["season"], r["week"], r.get("team"))].append(r)
-    for mates in teams.values():
-        inv = [_num(m.get("ecr_wk_inv")) * (1.0 - _num(m.get("ecr_wk_na"))) for m in mates]
-        tot = sum(inv)
-        for m, x in zip(mates, inv):
-            m["om_rb_esh"] = x / tot if tot > 0 else 0.0
 
 
 # Defense vs a new starting QB, by tier (research 28 Nov 2026, reports/research_2026_11_28.md,
@@ -1346,10 +1280,6 @@ def ensure_fields(rows: list[dict], hist: History, gsis_of=None) -> int:
             add_fields(rs, hist, gsis_of)
             n += 1
         else:
-            if any(r.get("pos") in SKILL and "ecr_wk_l" not in r for r in rs):
-                add_ecr(rs, hist)          # cheap: rows packed before the ranks existed
-            elif any(r.get("pos") == "RB" and "om_rb_esh" not in r for r in rs):
-                add_backfield(rs)          # cheap: rows packed before the backfield share existed
             if any(r.get("pos") in SKILL and "nw_r_inj" not in r for r in rs):
                 add_news(rs, hist, gsis_of)   # cheap: rows packed before the news inputs existed
             if any(r.get("pos") == "K" and "om_k_ppa" not in r for r in rs):
@@ -1513,11 +1443,8 @@ def _shares(rows: list[dict], current: int) -> list[float]:
 
 
 def _train(rows: list[dict], pos: str, names: list[str]) -> tuple[list[dict], list[list[float]]]:
-    """The rows a model with these inputs is fitted on (games he played, every NEEDS input present)
-    and their input vectors."""
-    need = [n for n in names if n in NEEDS]
-    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None
-            and all(r.get(n) is not None for n in need)]
+    """The rows a model with these inputs is fitted on (games he played) and their input vectors."""
+    data = [r for r in rows if r.get("pos") == pos and r.get("played") and r.get("actual") is not None]
     return data, [vector(r, names) for r in data]
 
 
@@ -1589,13 +1516,10 @@ def median_model(m: dict, beta: list[float]) -> dict:
 
 
 def uses_median(pos: str, names: list[str]) -> bool:
-    """Whether the model of `pos` on inputs `names` is the median fit: the position is on "median"
-    and the model has every NEEDS input the position uses. The model without them (rows with no
-    dated expert rank, next week's rows) stays on the mean fit + shift: on all rows the no-ranks
-    median fit gained nothing (reports/research_median_fit.md)."""
-    if FIT_MODE.get(pos, "mean_shift") != "median":
-        return False
-    return not any(n in NEEDS and n not in names for n in FEATURES.get(pos, []))
+    """Whether the model of `pos` on inputs `names` is the median fit: the position is on "median".
+    One model per position since the expert ranks left (5 Dec 2026), so `names` no longer matters;
+    the argument is kept for the callers."""
+    return FIT_MODE.get(pos, "mean_shift") == "median"
 
 
 def median_cfg(pos: str) -> list:
@@ -1823,10 +1747,10 @@ class OwnModels:
                 out.append(f"{who} {verb} the mean fit + median shift on this build ({detail}).")
         return out + self._pe_notes
 
-    def model(self, pos: str, without_needs: bool = False) -> dict:
-        key = (pos, without_needs)
+    def model(self, pos: str) -> dict:
+        key = pos
         if key not in self.fitted:
-            names = [n for n in FEATURES.get(pos, []) if not (without_needs and n in NEEDS)]
+            names = list(FEATURES.get(pos, []))
             m = fit(self.rows, pos, self.current, names) if pos in FEATURES else {}
             if m and uses_median(pos, names):
                 m = self._median(m, pos)
@@ -1889,12 +1813,8 @@ class OwnModels:
         return mean_of(v, contrib, self.model_for(r), clean_row(r))
 
     def model_for(self, r: dict) -> dict:
-        """The model a row runs on: without the NEEDS inputs when the row lacks one (no dated expert
-        ranks), or when the model with them couldn't be fitted (no ranked training rows)."""
-        pos = r.get("pos")
-        lacks = any(r.get(n) is None for n in FEATURES.get(pos, []) if n in NEEDS)
-        m = {} if lacks else self.model(pos)
-        return m or self.model(pos, without_needs=True)
+        """The model a row runs on: its position's one model."""
+        return self.model(r.get("pos"))
 
     def predict(self, r: dict) -> tuple[float | None, list[dict]]:
         v, contrib = predict(self.model_for(r), clean_row(r))

@@ -1,4 +1,7 @@
-"""Physical profile in the keeper prospect model (offline research; numpy). Owner, 4 Dec 2026, on
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Physical profile in the keeper prospect model (offline research; numpy). Owner, 4 Dec 2026, on
 Caleb Douglas (Dolphins rookie WR): "Little hit in late rounds, but his profile (height etc.) could be
 very useful in that offense." Pre-registered in reports/registry/prospect_profile_20261204.json.
 
@@ -348,12 +351,12 @@ def live_rows(ids: dict, comb: tuple, week: int) -> list[dict]:
     scoring, players, ids2, sl2g, draft, hist = base_inputs()
     t26 = KF.young_tables([2026], scoring, players, {2026: week})[2026]
     tppg = KF.team_ppg(CACHE / "games.csv")
-    dyn = K.load_dynasty()
+    dyn = K.load_dynasty() if hasattr(K, "load_dynasty") else None   # retired 5 Dec 2026
     ext = KF.prospect_extra_inputs(hist, sl2g)
 
     def extra(pid, s, pos):
         o = ext(pid, s, pos)
-        if pos in K.DYN_CAP:
+        if pos in getattr(K, "DYN_CAP", {}):   # retired 5 Dec 2026: no dynasty rank
             o.update(K.dynasty_features((dyn["ranks"].get(pos) or {}).get(pid), pos) if dyn
                      else K.dynasty_features(None, pos, False))
         return o

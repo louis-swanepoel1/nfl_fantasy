@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import league_boards as LB  # noqa: E402
-from display import page_board  # noqa: E402
+from display import LEDGER_BOARD, page_board, public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import FIRST_SEASON, ROOT, Fetcher, kickoff_utc  # noqa: E402
 
@@ -256,7 +256,12 @@ def main() -> None:
     ctx = Ctx(inputs)
     board = build_board(inputs, ctx)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(page_board(board), indent=1))   # team codes as the page shows them
+    # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
+    # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
+    # board.json, boards/ and teams.json to the site).
+    out.write_text(json.dumps(public_board(board), indent=1))   # team codes as the page shows them
+    if not args.replay:
+        (out.parent / LEDGER_BOARD).write_text(json.dumps(page_board(board), indent=1))
     t_owner = time.monotonic() - t0
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: "
           f"Week {board['week']}, {len(board['players'])} players "

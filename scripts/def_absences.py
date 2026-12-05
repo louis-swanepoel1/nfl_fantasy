@@ -14,6 +14,11 @@ For every defense and week, point-in-time (only reports and games before kickoff
                  release) counts as out
                  with the chance learned from earlier seasons that such a player
                  misses the next game too.
+  gone           a defender who has since played for another team (snap counts, after
+                 his last game for this one and before the week) or, for the live week
+                 only, whom Sleeper's player file lists on another team or as a free
+                 agent: absent with certainty ("now with BUF" / "released", source
+                 "roster"), and left out of the off-report chance's learning counts.
   rush_out       share of the window's pressures by players out now, minus what
                  players back from an absence add (their rate when they played,
                  for the games they missed). cov_out: the same for coverage snaps.
@@ -57,6 +62,16 @@ KEY_RUSH, KEY_COV = 0.10, 0.15  # shares that make a player "key" for the displa
 MIN_BACK_GAMES = 2            # a returning player's rate needs this many games played in the window
 P_OFF_DEFAULT = 0.85          # off-report missed-last-game: chance he misses this one (before it's learned)
 OUTCOMES = ("sack", "prs", "yds", "td", "int", "scr", "pts")
+# Traded / released defenders (and linemen, def_components) in the model inputs: on. They count
+# as certainly gone in d_rush / d_cov / ol_out (their measured shares leave the defense or line)
+# and are left out of the off-report chance's learning. Adopted on the owner's rule (5 Dec 2026:
+# facts are modelled even when the score is level or worse; it was pooled z -1.8 on the DEF
+# component model, reports/research_def_gone.md). Off = the display alone names them as gone.
+# Train / live difference: training rows see gone players from snap counts only (he has played
+# for another team); the live week also reads Sleeper's player file, so a player moved after
+# playing the team's last game counts as gone there (and in the card's "missing" share) only live.
+GONE_IN_MODEL = True
+MAX_GONE_SHOWN = 2            # gone players listed on a card (injured ones come first, in their own list)
 REPORT = ROOT / "reports" / "qb_defense.json"
 
 
@@ -103,6 +118,22 @@ def load_season(f, season: int, current: int) -> dict:
 # ---------------------------------------------------------------------------
 # Who is on the field, who is out
 # ---------------------------------------------------------------------------
+def moved_since(career, team: str, s: int, w: int) -> str | None:
+    """career: sorted [(s, w, team)] games one id (or name) played. The team he has played for
+    since his last game for `team` and before (s, w), else None. A week in which the id played
+    for `team` and another team is two namesakes, not a move: such entries are skipped."""
+    here = {(gs, gw) for gs, gw, t in career if t == team}
+    for gs, gw, t in reversed(career):
+        if (gs, gw) >= (s, w):
+            continue
+        if t == team:
+            return None
+        if (gs, gw) in here:
+            continue
+        return t
+    return None
+
+
 class Absences:
     """data: {season: load_season()}; schedule: nflverse games (any seasons)."""
 
@@ -112,6 +143,7 @@ class Absences:
         self.report = defaultdict(dict)      # (s, w, team) -> {norm name: dict}
         self.reported = set()                # (s, w) with any report rows
         self.names = {}                      # pid -> display name
+        self.career = defaultdict(list)      # pid -> [(s, w, team)] games he played, sorted
         for s, d in data.items():
             s = int(s)
             for r in d.get("snaps", []):
@@ -141,7 +173,12 @@ class Absences:
         for (s, w, t), m in self.players.items():
             if any(v["pct"] > 0 for v in m.values()):
                 self.games[t].append((s, w))
+            for pid, v in m.items():
+                if v["pct"] > 0 or v["prs"] > 0:
+                    self.career[pid].append((s, w, t))
         for v in self.games.values():
+            v.sort()
+        for v in self.career.values():
             v.sort()
         self.schedule = {}
         for g in schedule:
@@ -160,6 +197,20 @@ class Absences:
 
     def last_week_played(self, s: int) -> int:
         return max((w for t, gs in self.games.items() for (ss, w) in gs if ss == s), default=0)
+
+    # ---- gone: traded or released ----------------------------------------------
+    def moved_to(self, pid: str, team: str, s: int, w: int) -> str | None:
+        """The team he has played for since his last game for `team`, before (s, w)
+        (point-in-time: snap counts of games before the week), newest; else None."""
+        return moved_since(self.career.get(pid, ()), team, s, w)
+
+    def _gone(self, pid: str, nm: str, team: str, s: int, w: int, last: dict, live_roster: dict | None):
+        """The team he is gone to ("" = released / free agent), or None while he is on `team`.
+        Sleeper's live roster (live week only) decides when it knows the name; else snap counts."""
+        teams = (live_roster or {}).get(nm)
+        if teams:
+            return None if team in teams else next((t for t in teams if t), "")
+        return None if pid in last else self.moved_to(pid, team, s, w)
 
     # ---- off-report absences ----------------------------------------------
     def off_report_table(self, s: int) -> dict:
@@ -188,8 +239,8 @@ class Absences:
                 rep_now = self.report.get((ys, yw, team), {})
                 rep_prev = self.report.get((prev[0], prev[1], team), {})
                 for pid, n in seen.items():
-                    if n < 2 or pid in last:
-                        continue
+                    if n < 2 or pid in last or (GONE_IN_MODEL and self.moved_to(pid, team, ys, yw)):
+                        continue   # played, or gone (traded / released): not the missed-a-game population
                     nm = norm_name(self.names.get(pid, pid))
                     if nm in rep_now:
                         continue
@@ -205,12 +256,16 @@ class Absences:
         return out
 
     # ---- state ---------------------------------------------------------------
-    def state(self, team: str, s: int, w: int, live_status: dict | None = None) -> dict | None:
+    def state(self, team: str, s: int, w: int, live_status: dict | None = None,
+              live_roster: dict | None = None) -> dict | None:
         """Who is out from `team`'s defense for (s, w), and the shares they took.
 
         live_status: {norm name: Sleeper injury status} for this team, used only when
-        the nflverse report for (s, w) is not out yet. Returns None without a window."""
-        key = (team, s, w, bool(live_status))
+        the nflverse report for (s, w) is not out yet. live_roster: {norm name: [nflverse
+        team or None, ...]} for every defender in Sleeper's player file, passed only for
+        the live week (_live_roster): a name with no entry on `team` is gone. Returns None
+        without a window."""
+        key = (team, s, w, bool(live_status), bool(live_roster))
         if key in self._state:
             return self._state[key]
         win = self.window(team, s, w)
@@ -265,17 +320,23 @@ class Absences:
                 status, source = "missed last game, off the report", "snap counts"
             else:
                 p_out = 0.0
+            p_model = p_out     # what the shares (d_rush, d_cov: model inputs) count
+            gone = self._gone(pid, nm, team, s, w, last, live_roster)
+            if gone is not None:   # traded or released: he really is not on this defense
+                status, source, p_out = (f"now with {gone}" if gone else "released"), "roster", 1.0
+                if GONE_IN_MODEL:
+                    p_model = 1.0
             rs = a["prs"] / tot_prs if tot_prs else 0.0
             cs = a["cov"] / tot_cov if tot_cov else 0.0
             ss = a["sk"] / tot_sk if tot_sk else 0.0
-            if p_out > 0:
-                rush_out += p_out * rs; cov_out += p_out * cs; sack_out += p_out * ss
-                if rs >= KEY_RUSH or cs >= KEY_COV or ss >= KEY_RUSH:
-                    out_list.append({"pid": pid, "name": a["name"], "pos": a["pos"], "status": status,
-                                     "source": source, "p_out": round(p_out, 2), "rush_share": round(rs, 3),
-                                     "cov_share": round(cs, 3), "sack_share": round(ss, 3),
-                                     "sacks": round(a["sk"], 1), "pressures": round(a["prs"], 1),
-                                     "games": a["n"]})
+            if p_out > 0 and (rs >= KEY_RUSH or cs >= KEY_COV or ss >= KEY_RUSH):
+                out_list.append({"pid": pid, "name": a["name"], "pos": a["pos"], "status": status,
+                                 "source": source, "p_out": round(p_out, 2), "rush_share": round(rs, 3),
+                                 "cov_share": round(cs, 3), "sack_share": round(ss, 3),
+                                 "sacks": round(a["sk"], 1), "pressures": round(a["prs"], 1),
+                                 "games": a["n"], "gone": gone is not None})
+            if p_model > 0:
+                rush_out += p_model * rs; cov_out += p_model * cs; sack_out += p_model * ss
             elif a["n"] >= MIN_BACK_GAMES and listed_out.get(nm) and pid in last:
                 # Back from an absence: his rate when he played, for the games he missed hurt.
                 miss = min(listed_out[nm], G - a["g"]) / a["g"]
@@ -285,13 +346,15 @@ class Absences:
         out_list.sort(key=lambda x: -(x["rush_share"] + x["cov_share"]))
         for x in out_list:
             x["top_rusher"] = x["pid"] == top
+        gone_list = [x for x in out_list if x["gone"]]
+        out_list = [x for x in out_list if not x["gone"]]
         st = {"team": team, "season": s, "week": w, "games": len(win), "report": "nflverse" if have_report else
               ("Sleeper" if use_live else "none"),
               "rush_out": round(rush_out, 4), "rush_back": round(rush_back, 4), "cov_out": round(cov_out, 4),
               "cov_back": round(cov_back, 4), "sack_out": round(sack_out, 4),
               "d_rush": round(rush_out - rush_back, 4), "d_cov": round(cov_out - cov_back, 4),
               "pressures_pg": round(tot_prs / G, 2) if G else 0.0, "sacks_pg": round(tot_sk / G, 2) if G else 0.0,
-              "out": out_list}
+              "out": out_list, "gone": gone_list}
         self._state[key] = st
         return st
 
@@ -583,11 +646,47 @@ def _live_status(U, absn: Absences, team: str, s: int, w: int) -> dict | None:
     return out
 
 
+SLEEPER_DEF = {"DL", "LB", "DB", "DE", "DT", "CB", "S", "EDGE", "OLB", "ILB", "NT", "FS", "SS"}
+
+
+def _live_roster(U, absn: Absences, s: int, w: int) -> dict | None:
+    """{norm name: [nflverse team, or None for a free agent]} for every defender in Sleeper's
+    player file, only for the live week (the current season's next unplayed week, report out
+    or not): a replay of an earlier week must never see today's rosters. Retired / inactive
+    entries without a team are skipped, so an old namesake can't make a player look released."""
+    if s != U.current or w != absn.last_week_played(s) + 1:
+        return None
+    if "_def_live_roster" in getattr(U, "__dict__", {}):
+        return U._def_live_roster
+    out = None
+    try:
+        sp = getattr(U, "sleeper_players", None) or U.f.sleeper_players()
+        from sources import nflverse_team
+        out = defaultdict(list)
+        for v in (sp or {}).values():
+            if not (set(v.get("fantasy_positions") or []) | {v.get("position")}) & SLEEPER_DEF:
+                continue
+            t = nflverse_team(v.get("team")) if v.get("team") else None
+            if t is None and not v.get("active"):
+                continue
+            nm = norm_name(v.get("full_name") or f"{v.get('first_name', '')} {v.get('last_name', '')}")
+            out[nm].append(t)
+        out = dict(out) or None
+    except Exception:  # noqa: BLE001  (no player file: snap counts alone decide who is gone)
+        out = None
+    try:
+        U._def_live_roster = out   # once per build (the player file is large)
+    except AttributeError:
+        pass
+    return out
+
+
 def defense_state(U, season: int, week: int, team: str) -> dict | None:
     absn = absences_for(U)
     if absn is None:
         return None
-    return absn.state(team, season, week, _live_status(U, absn, team, season, week))
+    return absn.state(team, season, week, _live_status(U, absn, team, season, week),
+                      _live_roster(U, absn, season, week))
 
 
 def _qb_rates(pj, gsis, s, w) -> dict | None:
@@ -640,20 +739,31 @@ def _qb_matchup(U, season, week, gsis, team):
     out = {"opp": opp, "own_pts": round(p["pts"], 1), "sleeper_pts": None, "dropbacks": round(p["dropbacks"], 1),
            "sacks": round(stats.get("pass_sack", 0.0), 1), "rush_yds": round(stats.get("rush_yd", 0.0), 1),
            "opp_factor": {k: round(float(of.get(k, 1.0)), 2) for k in ("yds", "td", "int", "sack")},
-           "def_out": [], "notes": []}
-    for x in (st or {}).get("out", [])[:4]:
+           "def_out": [], "def_gone": [], "notes": []}
+
+    def share_bits(x):
         bits = []
         if x["top_rusher"]:
             bits.append(f"led {opp} in pressures ({x['pressures']:.0f} in {x['games']} of its last {st['games']} games)")
         elif x["rush_share"] >= KEY_RUSH:
             bits.append(f"{x['rush_share']:.0%} of {opp}'s pressures")
+        elif x["sack_share"] >= KEY_RUSH:
+            bits.append(f"{x['sack_share']:.0%} of {opp}'s sacks")
         if x["cov_share"] >= KEY_COV:
             bits.append(f"{x['cov_share']:.0%} of its defensive-back snaps")
+        return bits
+    # Injured / absent players ("out") and players no longer on the team ("gone": traded or
+    # released) are separate lists: the page's "Defenders out" reads def_out only.
+    for x in (st or {}).get("out", [])[:4]:
+        bits = share_bits(x)
         if x["p_out"] < 1:
             bits.append(f"missed the last game while off the report ({x['p_out']:.0%} of such players miss the next)")
         if mult.get("sack", 1.0) != 1.0 and x["rush_share"] >= KEY_RUSH:
             bits.append(f"{opp} sack rate with its missing rushers historically {_fmt_x(mult['sack'])}")
         out["def_out"].append({"name": x["name"], "pos": x["pos"], "status": x["status"], "note": "; ".join(bits)})
+    for x in (st or {}).get("gone", [])[:MAX_GONE_SHOWN]:
+        out["def_gone"].append({"name": x["name"], "pos": x["pos"], "status": x["status"],
+                                "note": "; ".join(share_bits(x))})
     notes = out["notes"]
     beta = pj.volume_model(season, week)
     if sp is not None:
@@ -674,14 +784,18 @@ def _qb_matchup(U, season, week, gsis, team):
         notes.append(f"Sacked on {rates['sack']:.1%} of dropbacks (league {rates['lg_sack']:.1%}); {opp} allows "
                      f"x{out['opp_factor']['sack']:.2f}: {out['sacks']:.1f} sacks. Scrambles on {rates['scr']:.1%} "
                      f"(league {rates['lg_scr']:.1%}): {out['rush_yds']:.0f} rushing yards.")
-    if st and st["out"]:
-        names = ", ".join(x["name"] for x in st["out"][:3])
+    if st and (st["out"] or st["gone"]):
+        inj = [x["name"] for x in st["out"][:3]]
+        left = [x for x in st["gone"][:MAX_GONE_SHOWN]]
+        gone = (f"{' and '.join(x['name'] for x in left)} {'is' if len(left) == 1 else 'are'} no longer on {opp} ("
+                + ", ".join(x["status"] for x in left) + ")" if left else "")
+        who = "; ".join(([f"{opp} without {', '.join(inj)}"] if inj else []) + ([gone] if gone else []))
         parts = []
         if st["d_rush"] >= 0.05:
             parts.append(f"{round(100 * st['d_rush'])}% of its recent pressures")
         if st["d_cov"] >= 0.05:
             parts.append(f"{round(100 * st['d_cov'])}% of its defensive-back snaps")
-        notes.append(f"{opp} without {names}" + (f": {' and '.join(parts)} missing" if parts else "")
+        notes.append(who + (f": {' and '.join(parts)} missing" if parts else "")
                      + f". Defenses missing that much have allowed sacks {_fmt_x(mult['sack'])}, pressure "
                      f"{_fmt_x(mult['prs'])}, yards/att {_fmt_x(mult['yds'])}, TDs {_fmt_x(mult['td'])}, INTs "
                      f"{_fmt_x(mult['int'])} (2020 on, shrunk)"

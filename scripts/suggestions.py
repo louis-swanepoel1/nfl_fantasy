@@ -430,6 +430,9 @@ def week_late_swap(b: dict) -> list[dict]:
             parts = _sentences(why)
             if len(parts) == 2 and parts[0].startswith("Auto-sub ") and len(parts[0].split()) <= MAX_WORDS:
                 title, why = parts
+            elif len(parts) == 1 and parts[0].startswith("Auto-sub ") and len(parts[0].split()) <= MAX_WORDS:
+                # The card is the recommendation alone (owner, 5 Dec 2026: no numbers): the why says whom it covers.
+                title, why = parts[0].rstrip("."), f"{nm(s.get('name'))} is in doubt."
             out.append(item(title, why, 1, "late_swap", [s.get("player_id"), sub.get("player_id")]))
             continue
         # The planner also covers a listing the status table doesn't know (in doubt, check news):
@@ -437,7 +440,8 @@ def week_late_swap(b: dict) -> list[dict]:
         st = ((P.get(s.get("player_id")) or {}).get("injury") or {}).get("status")
         odd = st if isinstance(st, str) and st.strip() and not AV.known(st) else None
         # So does a player hurt in the game just played (hurt_pending): listed Out, in doubt.
-        vague = odd or hurt_pending(P.get(s.get("player_id")) or {})
+        # And a starter in doubt on his chance alone, with no listing (status.in_doubt: under 95%).
+        vague = odd or hurt_pending(P.get(s.get("player_id")) or {}) or not AV.is_questionable(st)
         who = f"{nm(s.get('name'))} in doubt" if vague else f"Questionable {nm(s.get('name'))}"
         if bk.get("name") and s.get("apply", True):   # named only when the swap is adopted (model._swap_plan)
             text = f"{who}: {nm(bk['name'])} is your late swap"
@@ -505,8 +509,17 @@ def week_close_calls(b: dict) -> list[dict]:
     return [x[1] for x in out[:1]]
 
 
+def _doubt(p: dict) -> bool:
+    """The board's players[].in_doubt (status.in_doubt, model.stamp_in_doubt): one rule for the
+    asterisk, the auto-subs and this suggestion. A board without the flag asks the same rule."""
+    if "in_doubt" in p:
+        return bool(p["in_doubt"])
+    from model import player_in_doubt
+    return player_in_doubt(p)
+
+
 def week_risks(b: dict) -> list[dict]:
-    """Starters with a high flag or a real chance of not playing (not already a late swap)."""
+    """Starters with a high flag, or in doubt (status.in_doubt), not already an auto-sub or a late swap."""
     players, P, lineup, started, current = _week_parts(b)
     swapped = {s.get("player_id") for s in b.get("late_swap") or []}
     gone = _gone(b)
@@ -521,9 +534,10 @@ def week_risks(b: dict) -> list[dict]:
             f = high[0]
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
-        elif pp is not None and pp < 0.85:
+        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0)):
+            # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
-                            f"{to_play(pp)}{f' ({st})' if st else ''}; " +
+                            (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +
                             healthy_words(num(p.get('healthy_pts')) or 0), 2, "risk", [p["id"]]))
     return out[:1]
 

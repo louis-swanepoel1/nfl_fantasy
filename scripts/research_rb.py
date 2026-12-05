@@ -1,4 +1,7 @@
-"""Research Dec 2026: RB on our own model (BACKLOG section 3). Offline; numpy.
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Research Dec 2026: RB on our own model (BACKLOG section 3). Offline; numpy.
 Writes reports/research_rb_2026_12.json.
 
     python scripts/research_rb.py [--only decomp offsets ... round2 k] [--after]

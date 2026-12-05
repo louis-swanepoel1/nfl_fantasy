@@ -69,17 +69,6 @@ def chart_block(u: dict) -> dict:
         return T.build(u, targets=[], write_history=False, hist_path=Path(d) / "h.json", report={})
 
 
-def experts(u: dict) -> dict:
-    """FantasyPros-style ROS ranks that disagree with ours for a few players."""
-    out = {}
-    ranks = TT.our_ranks(T.League(TT.rounded(u)))
-    for i, (pid, r) in enumerate(sorted(ranks.items())):
-        pos = u["players"][pid]["pos"]
-        shift = (12 if i % 5 == 0 else -12 if i % 7 == 0 else 0)
-        out[pid] = {"ros": f"{pos}{max(1, r + shift)}"}
-    return out
-
-
 class Shared:
     _cache = {}
 
@@ -88,7 +77,7 @@ class Shared:
         if seed not in cls._cache:
             u = league(seed)
             blk = chart_block(u)
-            tools = TT.tools_block(u, blk, experts(u))
+            tools = TT.tools_block(u, blk)
             L = T.League(TT.rounded(u))
             chart = {r["id"]: r for r in blk["chart"]}
             cls._cache[seed] = (u, blk, tools, L, chart)

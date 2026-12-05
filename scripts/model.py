@@ -89,7 +89,7 @@ class Inputs:
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
-    signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
+    signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
@@ -1047,7 +1047,7 @@ def use_published(p: dict, entry: dict | None) -> bool:
         p["pregame"]["range"] = p["range"] = e["range"]
     pp = e.get("p_play")
     p["flags"] = [f for f in p.get("flags") or [] if f.get("code") != "p_play"]
-    if pp is not None and 0 < pp < 0.95:
+    if pp is not None and 0 < pp < AV.IN_DOUBT_P:
         p["flags"].append({"code": "p_play", "level": "medium",
                            "text": f"{to_play(pp)}, as published before kickoff: "
                                    f"{healthy_words(e.get('healthy_pts'))}"})
@@ -1065,9 +1065,40 @@ def hurt_pending(p: dict) -> bool:
     return p.get("p_basis") == "hurt" and (p.get("p_play") or 0) > 0
 
 
-def _in_doubt(p: dict) -> bool:
-    """A player rule 5 plans for: Questionable (or a listing nobody has named), or hurt_pending."""
-    return AV.is_questionable(p["injury"]["status"]) or hurt_pending(p)
+def player_in_doubt(p: dict) -> bool:
+    """status.in_doubt on a board player (his listing, chance of playing and hurt_pending): the
+    one rule the page's asterisk (players[].in_doubt), rule 5's auto-subs and late swaps and the
+    "check news" suggestion read. A starter at 92% with no listing is in doubt everywhere."""
+    return AV.in_doubt((p.get("injury") or {}).get("status"), p.get("p_play"), hurt_pending(p))
+
+
+_in_doubt = player_in_doubt     # the planner's name for it (rule 5)
+
+
+def _st(p: dict):
+    return (p.get("injury") or {}).get("status")
+
+
+def slight_doubt(p: dict) -> bool:
+    """status.slight_doubt on a board player: unlisted and under 10% to miss (the star only)."""
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p))
+
+
+def sub_sound(p: dict) -> bool:
+    """status.sub_sound on a board player: a sound auto-sub or late-swap backup."""
+    return AV.sub_sound(_st(p), p.get("p_play"), hurt_pending(p))
+
+
+def miss_gain(q: dict, sub: dict | None) -> float:
+    """Rule 5's priority for the allowance (review, 5 Dec 2026: a Questionable 80% starter before an
+    unlisted 93% one). With no sub: what his miss puts at stake, (1 - his chance) x his value. With a
+    sub: what that sub wins back, (1 - his chance) x the sub's expected points (the spot is worth
+    p x his value + (1 - p) x the sub's; without a sub, p x his value)."""
+    p = q.get("p_play")
+    p = 0.5 if p is None else p
+    if sub is None:
+        return (1 - p) * (q.get("healthy_pts") or q.get("exp_pts") or 0)
+    return (1 - p) * (sub.get("exp_pts") or 0)
 
 
 def _available(p: dict) -> bool:
@@ -1140,11 +1171,8 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
 
 
 def _shows_healthy(p: dict) -> bool:
-    """The page's inDoubt: a row in doubt shows his healthy number (index.html shownPts)."""
-    c = p.get("p_play")
-    if c is not None:
-        return c > 0 and (c < 0.95 or bool((p.get("injury") or {}).get("status")))
-    return AV.category((p.get("injury") or {}).get("status")) in (AV.QUESTIONABLE, AV.DOUBTFUL)
+    """A row in doubt shows his healthy number (index.html shownPts reads players[].in_doubt)."""
+    return player_in_doubt(p)
 
 
 def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locked_teams: set, warnings: list) -> None:
@@ -1363,7 +1391,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)
-        if m["p_play"] < 0.95 and m["p_play"] > 0:
+        if 0 < m["p_play"] < AV.IN_DOUBT_P:
             # QBs: the chance he takes a snap from starter certainty (scripts/qb_avail.py), so a
             # healthy backup reads low too; others: status x final practice.
             # A chance from the hurt family says so: his status is left over from the game.
@@ -1476,11 +1504,6 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                                 "seed_locked", "draft_slot_proj", "tank_signal", "form", "bother")}
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Team situation unavailable ({type(e).__name__})")
-
-    # Live-only signals, shown beside our numbers (no history to validate them on).
-    for p in players:
-        if inp.signals.get("experts", {}).get(p["id"]):
-            p["experts"] = inp.signals["experts"][p["id"]]
 
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
@@ -1670,12 +1693,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.keeper_inputs and inp.rosters:
         try:
             import keepers
-            by_id = {p["id"]: p for p in players}
             board["keepers"] = keepers.keepers_block(
                 inp.season, inp.rosters, inp.keeper_inputs["picks"], (inp.waiver or {}).get("transactions", []),
                 inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
-                dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
-                         if (x.get("experts") or {}).get("dynasty")},
                 **keepers.league_args(inp),
                 pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
                              for t in s_.get("trades") or []],
@@ -1710,6 +1730,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
+    stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -1904,8 +1925,8 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     for n, b in enumerate(players):
         if b["id"] in taken:
             continue
-        if _in_doubt(b):
-            continue  # can't be counted on himself (and has his own plan): never a backup
+        if not sub_sound(b):
+            continue  # can't be counted on himself (listed, or under 50%): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
                 continue  # a locked starter or an earlier adopted swap holds this slot
@@ -2263,6 +2284,13 @@ def say_fit(*forms: str, stop: bool | None = None) -> str:
     return next((f for f in forms if len(f) <= SAY_MAX and len(_sentences(f)) <= 2), None) or say_cap(forms[-1], stop=stop)
 
 
+def stamp_in_doubt(players: list[dict] | None) -> None:
+    """players[].in_doubt (status.in_doubt via player_in_doubt), so the page and the suggestions
+    read the rule the planner used instead of keeping a threshold of their own."""
+    for p in players or []:
+        p["in_doubt"] = player_in_doubt(p)
+
+
 def cap_flags(players: list[dict]) -> None:
     """Every card's flags within the cap (say_cap), in place: no exception (the note for a player
     hurt in the game just played is composed within it, returns.hurt_text)."""
@@ -2307,11 +2335,11 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     in_lineup = {pid for _, pid in lineup if pid}
     cands = sorted((q for q in players if q["id"] in in_lineup and _in_doubt(q)
                     and q["_ko"] and not q.get("locked") and _available(q)),
-                   key=lambda q: (-(q.get("healthy_pts") or q.get("exp_pts") or 0), q["id"]))
+                   key=lambda q: (-miss_gain(q, None), q["id"]))   # the biggest expected miss first
     pool = _sub_pool(players, in_lineup, set(), exclude)
 
     def sound(b):
-        return not _in_doubt(b)
+        return sub_sound(b)
 
     def bkey(b):
         return (sound(b), round(b.get("exp_pts") or 0, 1))
@@ -2368,8 +2396,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     nodes = [0]
 
     def score(plan):
-        cover = tuple(int(q["id"] in plan) for q in free)
-        return (len(plan), cover, sum(sound(s["b"]) for s in plan.values()),
+        gain = round(sum(miss_gain(s["q"], s["b"]) for s in plan.values()), 3)   # who gets the allowance
+        return (len(plan), sum(sound(s["b"]) for s in plan.values()), gain,
                 round(sum(round(s["b"].get("exp_pts") or 0, 1) for s in plan.values()), 1),
                 sum(s["from"] is None for s in plan.values()))
 
@@ -2460,10 +2488,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             e["text"] = _say(f"Late-swap {bs} ({b['exp_pts'] or 0:.1f}, {_when(b['_ko'])}) for {qn} at {bk['slot']}",
                              cost, _odds(q, nm), why or f"no auto-sub fits{late}")   # the cost is never the part dropped
         elif e["player_id"] in full or len(subs) >= room:      # no auto-sub left for a free agent either
-            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", _odds(q, nm), why or f"{nobody}{late}")
+            # No numbers on an auto-sub league's card (owner, 5 Dec 2026: "Remove the numbers of the auto sub").
+            e["text"] = _say(f"Add a later free agent to late-swap for {qn}", why or f"{nobody}{late}")
         else:
-            e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", _odds(q, nm),
-                             why or f"{nobody}{late}")
+            e["text"] = _say(f"Auto-sub a free agent for {qn} by {_when(q['_ko'])}", why or f"{nobody}{late}")
 
     def base(q):
         return {
@@ -2498,8 +2526,10 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
                     else []) + [f"Move {qs} to {s['slot']}; auto-sub {sub} {by}"]
         else:
             lead = f"Auto-sub {sub} for {qs} {by}"
-        # The slot's worth with the sub behind him is one more number, said when there is room.
-        text = _say(lead, "no sound sub fits" if doubt else None, _odds(q, nm), extra=_slot_words(q, b, now))
+        # Just the recommendation and the deadline (owner, 5 Dec 2026: "How can you add two scores to
+        # determine the outcome? Two different players. Remove the numbers of the auto sub. Just
+        # recommend an auto sub."): no chance, healthy number or spot's worth on the card.
+        text = _say(lead, "no sound sub fits" if doubt else None)
         auto[qid] = {**base(q), "slot": s["slot"], "from_slot": s["from"],
                      "swap_with": {"player_id": r["id"], "name": r["name"], "pos": r["pos"]} if r is not None else None,
                      "sub": {**sub_card(b), "in_doubt": doubt},
@@ -2521,7 +2551,7 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
             other = f"if not set, auto-sub {nm(x['name'])} by {_when(dl)}"
         # His sub has kicked off: whether he was set is the manager's, so the slot's worth is a
         # condition too, said before the "if not set" alternative.
-        text = _say(f"Locked if set: {bs} covers {qs}", _slot_words(q, b, now, " if set"), other, _odds(q, nm))
+        text = _say(f"Locked if set: {bs} covers {qs}", other)       # no numbers (owner, 5 Dec 2026)
         auto[qid] = {**base(q), "locked_in": True, "slot": slot_now.get(qid), "from_slot": None, "swap_with": None,
                      "sub": sub_card(b), "deadline_utc": iso(b["_ko"]), "deadline_sast": sast(b["_ko"]),
                      "text": text}
@@ -2532,14 +2562,20 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
 
 def _plan_late(players, slots, lineup, starters, first_lock, settings,
                fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(), now=None):
-    """Rule 5: auto-subs where the league has them (_auto_subs), else the manual late-swap plan."""
+    """Rule 5: auto-subs where the league has them (_auto_subs), else the manual late-swap plan.
+    A slight doubt (unlisted, under 10% to miss: status.slight_doubt) keeps only the star: no card
+    unless he has an auto-sub or an adopted late swap (review, 5 Dec 2026)."""
     if auto_subs_allowed(settings) > 0:
-        return _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed, exclude=exclude,
-                          now=now)
-    out, lineup = _late_swaps(players, slots, lineup, starters, first_lock, fixed=fixed, exclude=exclude)
-    for e in out:
-        e["kind"] = "late_swap"
-    return out, lineup
+        out, lineup = _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed,
+                                 exclude=exclude, now=now)
+    else:
+        out, lineup = _late_swaps(players, slots, lineup, starters, first_lock, fixed=fixed, exclude=exclude)
+        for e in out:
+            e["kind"] = "late_swap"
+    by_id = {p["id"]: p for p in players}
+    return [e for e in out if not (e["player_id"] in by_id and slight_doubt(by_id[e["player_id"]])
+                                   and e["kind"] != "auto_sub"
+                                   and not (e.get("in_suggested_lineup") and e.get("backup") and e.get("apply", True)))], lineup
 
 
 # ---- A lineup slot's worth with an auto-sub behind its starter -------------------------------
@@ -2590,17 +2626,6 @@ def slot_value(q: dict, sub: dict | None, now=None) -> dict:
 
 
 SLOT_SAID_MIN = 0.05   # the slot's worth is said (and counted as a gain) from this many points over his own number
-
-
-def _slot_words(q: dict, b: dict, now=None, cond: str = "") -> str | None:
-    """"with Etienne 10.9": the starter's spot with this auto-sub behind him (never the word "slot" on
-    the page: owner, 3 Dec 2026, it reads as a slot receiver) (slot_value; his own number is
-    on his row), as one clause of the card's numbers sentence (_say, within SAY_MAX).
-    None when the sub adds nothing to say. cond: " if set" for a pair that may already be locked."""
-    pts, own = round(slot_value(q, b, now)["pts"], 1), q.get("exp_pts") or 0
-    parts = [x for x in (b.get("name") or "").split() if x.rstrip(".").lower() not in ("jr", "sr", "ii", "iii", "iv", "v")]
-    who = parts[-1] if parts else "the sub"
-    return f"with {who} {pts:.1f}{cond}" if pts - own >= SLOT_SAID_MIN else None
 
 
 def auto_sub_of(entries) -> dict[str, str]:
@@ -2695,7 +2720,7 @@ def could_sub(q: dict, x: dict, slot: str | None, not_first: bool) -> bool:
 def attach_slot_values(players, entries, now=None) -> None:
     """Each starter with an auto-sub gets his slot's worth (players[].slot_value, the entry's slot_pts
     and slot_mean). The card's words already say it, inside the numbers sentence (_auto_subs,
-    _slot_words: the same slot_value at the same clock), so no text is touched here.
+    no numbers on the card since 5 Dec 2026), so no text is touched here.
     slot_value["subs_ok"]: everyone else on the roster who could be his auto-sub instead (could_sub),
     so a view that asks "what if the sub started somewhere?" knows who would take over the cover."""
     by_id = {p["id"]: p for p in players}

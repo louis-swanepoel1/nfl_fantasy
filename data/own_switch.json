@@ -1,5 +1,5 @@
 {
- "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. Owner's standing rule, 30 Nov 2026: every position, always, on our own model. QB, WR, TE and DEF pass own_model.switch_verdict; RB and K are on by that rule (owner_overrides) while they still trail the matrix. Rule and evidence: reports/own_model.md.",
+ "note": "Per position: true makes the board use scripts/own_model.py's value (our projection, no Sleeper input) instead of the matrix's design. Owner's standing rule, 30 Nov 2026: every position, always, on our own model. Since expert ranks left the model (owner, 5 Dec 2026; reports/remove_expert_ranks.md), QB, TE, K and DEF pass own_model.switch_verdict; RB and WR are on by that rule (owner_overrides) while they trail the matrix. Rule and evidence: reports/own_model.md.",
  "positions": {
   "QB": true,
   "RB": true,
@@ -10,7 +10,8 @@
  },
  "owner_overrides": {
   "TE": "Owner's call, 26 Nov 2026. TE fails switch_verdict only on 2026 (-2.0% vs the live design, z -1.8); pooled 2021-26 it is +0.35% better (z 0.8), better or level in 4 of 6 seasons.",
-  "RB": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' RB trails the matrix (-1.21% pooled 2021-26, z -2.5; +1.5% on 2026); closing it is research-queue work.",
-  "K": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' K trails the matrix by -0.35% pooled 2021-26."
+  "RB": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' Without expert ranks (owner, 5 Dec 2026) RB trails the matrix by -2.11% pooled 2021-26 (z -4.1; level on 2026, -0.04%); closing it is phase 2 of reports/remove_expert_ranks.md.",
+  "K": "Owner's standing rule, 30 Nov 2026: 'Everything should use our own model. Always.' K trails the matrix by -0.35% pooled 2021-26.",
+  "WR": "Owner's standing rule, 30 Nov 2026, and the owner's removal of expert ranks, 5 Dec 2026: WR trails the matrix by -0.36% pooled 2021-26 (z -1.2), wins or ties 3 of 6 seasons; closing it is phase 2 of reports/remove_expert_ranks.md."
  }
 }

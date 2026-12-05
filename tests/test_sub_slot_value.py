@@ -187,8 +187,7 @@ class Lineup(unittest.TestCase):
         swaps, _ = plan(players, starters)
         e = next(e for e in swaps if e["player_id"] == "Smith")
         want = round(0.65 * 13.3 + 0.35 * 8.0, 1)
-        text = ("Auto-sub Etienne for Smith by Sun 20:00. Smith 65% to play, 13.3 healthy; "
-                f"with Etienne {want:.1f}.")
+        text = "Auto-sub Etienne for Smith by Sun 20:00."    # the number is on the entry, not in the words (5 Dec 2026)
         self.assertEqual(e["text"], text)
         self.assertLessEqual(len(text), model.SAY_MAX)
         model.attach_slot_values(players, swaps)
@@ -223,13 +222,14 @@ class Lineup(unittest.TestCase):
                 e = es[0]
                 self.assertEqual(bool(e.get("from_slot")), name == "move")
                 self.assertEqual(e["sub"]["in_doubt"], name == "sub in doubt")
-                m = re.search(r"; with \S+ (\d+\.\d)\.$", e["text"])
-                self.assertIsNotNone(m, e["text"])
+                # No numbers in the words (owner, 5 Dec 2026: "Remove the numbers of the auto sub"); the
+                # spot's worth stays on the entry for the lineup and the total.
+                self.assertNotRegex(re.sub(r"\d{1,2}:\d\d|\b[a-z]+\d\b", "", e["text"]), r"\d", e["text"])  # the time; ids like wr2
                 q = next(p for p in players if p["id"] == e["player_id"])
-                self.assertEqual(float(m.group(1)), e["slot_pts"])
+                self.assertIsInstance(e["slot_pts"], float)
                 self.assertNotIn(f"{q['exp_pts']:.1f} alone", e["text"])     # his own number is on his row, once
                 self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
-                self.assertEqual(len(re.findall(r"[.!?](?=\s|$)", e["text"])), 2, e["text"])
+                self.assertLessEqual(len(re.findall(r"[.!?](?=\s|$)", e["text"])), 2, e["text"])
                 self.assertNotIn("is worth about", e["text"])
 
     def test_long_names_give_up_the_slot_clause_before_anything_else(self):
@@ -243,7 +243,7 @@ class Lineup(unittest.TestCase):
         self.assertEqual(e["from_slot"], "WR")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX, e["text"])
         self.assertNotIn("slot worth", e["text"])
-        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown", "90% to play, 13.3 healthy"):
+        for must in ("Move Westbrook-Ikhine to FLEX", "auto-sub St. Brown"):
             self.assertIn(must, e["text"])
         model.attach_slot_values(players, swaps)
         self.assertEqual(e["slot_pts"], round(0.9 * 13.3 + 0.1 * 8.0, 1))     # the number is still attached
@@ -278,8 +278,7 @@ class Lineup(unittest.TestCase):
         left = sim.game_left(ko, SUN)
         self.assertTrue(0.5 < left < 0.9, left)
         want = round(0.65 * 13.3 + 0.35 * (10.0 + left * 8.0), 1)
-        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. With Etienne {want:.1f} if set; "
-                                    f"if not set, auto-sub bTE by {model._when(SUN)}; Smith 65% to play, 13.3 healthy.")
+        self.assertEqual(e["text"], f"Locked if set: Etienne covers Smith. If not set, auto-sub bTE by {model._when(SUN)}.")
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
         model.attach_slot_values(players, swaps, SUN)
         self.assertEqual(e["slot_pts"], want)             # the words and the number: one slot_value, one clock
@@ -291,7 +290,7 @@ class Lineup(unittest.TestCase):
         model.attach_slot_values(players, swaps)
         e = next(e for e in swaps if e["player_id"] == "Smith")
         self.assertNotIn("slot worth", e["text"])
-        self.assertTrue(e["text"].endswith("Smith 13.3 healthy."), e["text"])
+        self.assertTrue(e["text"].endswith("by Sun 20:00."), e["text"])
 
 
 FLAT = ["QB", "RB", "WR", "TE"]          # a league with no FLEX
@@ -370,7 +369,7 @@ class Switches(unittest.TestCase):
         self.assertEqual(subs, {"qb2": "qb"})
         self.assertAlmostEqual(w - w0, 0.7 * 26.0 + 0.3 * 20.0 - 20.0, places=6)
         e = next(e for e in swaps if e["player_id"] == "qb2")
-        self.assertIn("24.2", e["text"])
+        self.assertNotIn("24.2", e["text"])               # no numbers on an auto-sub card (owner, 5 Dec 2026)
         self.assertNotIn("slot", e["text"])
         self.assertLessEqual(len(e["text"]), model.SAY_MAX)
 
@@ -1274,7 +1273,7 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
                 self.assertIsNone(e["backup"], e)
                 self.assertFalse(e["apply"])
                 self.assertNotIn(b, e["text"])
-                self.assertIn(words, e["text"])
+                self.assertIn(words, e["text"].lower())
                 self.assertLessEqual(len(e["text"]), model.SAY_MAX)
                 self.assertIn(where, lineup)                        # the lineup the page shows
                 self.assertEqual(started(lineup), sorted(starters))

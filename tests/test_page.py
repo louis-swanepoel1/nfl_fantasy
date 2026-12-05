@@ -19,6 +19,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import fixtures  # noqa: E402
 from model import build_board  # noqa: E402
+import model  # noqa: E402
 
 
 def _browser_ready() -> bool:
@@ -115,8 +116,22 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None) -> None:
+    @staticmethod
+    def as_built(board: dict, stamp: bool = True) -> dict:
+        """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
+        status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
+        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them)."""
+        if stamp and isinstance(board, dict):
+            from model import stamp_in_doubt
+            stamp_in_doubt(board.get("players"))
+        return board
+
+    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
+               stamp: bool = True) -> None:
         """extra: more files under data/ (e.g. "teams.json", "boards/4.json") as JSON-able objects."""
+        self.as_built(board, stamp)
+        for obj in (extra or {}).values():
+            self.as_built(obj, stamp)
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
@@ -174,6 +189,9 @@ class Page(unittest.TestCase):
                        "last4_gain_pct": None, "eligible": False, "watch": False}]}
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
+        # expert ranks in the signals never reach the board (owner, 5 Dec 2026)
+        self.assertFalse([p["id"] for p in b["players"] if "experts" in p])
+        self.assertNotIn("WR12", json.dumps(b))
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "matrix + wrap", {"views": [["wrap", ["Player review", "Scorecard", "Challengers", "Model suggestions"]]],
                                          "text": {"#wrap #review": ["player review", "Targets", "Yards per target", "Catch rate"],
@@ -230,7 +248,7 @@ class Page(unittest.TestCase):
                  "cost_why": "drafted in round 6: round 5" if i else "drafted in round 1: no earlier round to keep him in",
                  "ppg": 14.2 - i, "games": 10, "age": 25.5, "proj_pts": 150.0 - 9 * i, "par": 30.0 - 4 * i,
                  "pick": 54.5 if i else None, "pick_value": 18.4 if i else None, "value": (12.0 - 5 * i) if i else None,
-                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {}),
+                 "sd": 54.9 if i else None,
                  "keep_round": 5 if i else None, "keepable": bool(i), "p_worth": (0.6 - 0.1 * i) if i else None,
                  "option": (20.0 - 2 * i) if i else None, "margin": (12.0 - 5 * i) if i else None,
                  "possible": 0 < i and 0.6 - 0.1 * i >= 0.25}
@@ -296,7 +314,17 @@ class Page(unittest.TestCase):
                             "opp_factor": {"yds": 0.99, "td": 1.03, "int": 0.96, "sack": 1.08},
                             "def_out": [{"name": "Aidan Hutchinson", "pos": "DE", "status": "IR",
                                          "note": "Leads the team in pressures; out since Week 6"}],
-                            "notes": ["Detroit has allowed the fourth-most QB rushing yards over the last five games."]}
+                            # Traded away: its own line, never under "Defenders out".
+                            "def_gone": [{"name": "Kerby Joseph", "pos": "S", "status": "now with NYJ", "note": ""}],
+                            "notes": ["the spread moves his dropbacks by -0.1 once the total is in"]}
+        # An old board's weights (owner, 5 Dec 2026: none of them may render): factor table, chip %, QB rating,
+        # expert ranks.
+        old = next(p for p in b["players"] if p["pos"] in ("WR", "RB", "TE") and p.get("exp_pts") is not None)
+        old["matrix"] = {"intercept": 9.1, "factors": [{"factor": "implied", "label": "Team implied points", "value": 27.5, "points": 1.4}]}
+        old["adjustments"] = [{"label": "Game script", "pct": 6.1, "points": 0.4, "detail": "shootout, total 51.5"},
+                              {"label": "Injuries around him", "pct": 2.0, "points": 0.3, "detail": "+0.3 pts from teammates out"}]
+        old["qb"] = {"starter": "Jared Goff", "new_qb": False, "quality": 1.04, "pts_effect": 0.7, "good_pct": 70}
+        old["experts"] = {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}
         b["accuracy"] = {"season": 2026, "weeks": "2-11", "source": "backtest", "positions": {
             "QB": {"n": 260, "ours_mae": 6.41, "sleeper_mae": 6.41, "own_mae": 6.67, "own_pct_better": -4.1, "pct_better": 0.0,
                    "design": "Sleeper's projection as is", "uses_sleeper": True},
@@ -340,9 +368,11 @@ class Page(unittest.TestCase):
                       "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
                       "#week #compare .span u": 1, "#waivers #adds details.row": 2, "#waivers #spikes details.row": 2,
                       "#waivers #adds .verdict": 2},
-            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp", "beats your roster by enough"],
+            "goneShown": True,
+            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects", "19.5", "spread moves", "How it's built", "WR12", "+6.1%", "1.04×", "70th pct"], "#waivers": ["Slp", "beats your roster by enough"],
                        "#waivers #spikes details.row > summary": ["%", "sign"]},
-            "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call"],
+            "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call",
+                                        "Game script · shootout", "Injuries around him · teammates out", "QB Goff"],
                      "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
                                            "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
@@ -351,7 +381,8 @@ class Page(unittest.TestCase):
                      # Gamble rows (owner, 4 Dec 2026): closed, the name and team; the reason and signs opened.
                      '#waivers #spikes details.row[data-pid="31"] > summary': ["Jack Bech", "LV"],
                      '#waivers #spikes details.row[data-pid="31"] .rowbody': ["Snap share 72% last game, up from 51%; 2 more signs", "3 signs"],
-                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
+                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7",
+                                    "No longer on DET: Kerby Joseph (now with NYJ)"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
 
@@ -441,10 +472,11 @@ class Page(unittest.TestCase):
                       "#trades #trade-chart .tile": 14, "#trades #trade-ideas .offer": 2},
             "text": {"#trades": ["Caleb Douglas", "owned by Skattle Ranch", "Leans to you", "Fair",
                                  "You give", "You get", "2027 round 9", "15 FAAB", "Needs a pick", "deadline",
-                                 "not keepable in 2027", "keep rd 10", "With Hail Murray", "$1 is worth 0.12",
+                                 "not keepable", "keep rd 10", "With Hail Murray", "$1 is worth 0.12",
                                  "Favoured Skattle Ranch by 11.2"],
                      "#about": ["Value = rest-of-season points over replacement"]},
-            "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them"]}})
+            # The chart row's why (keeper weight) is no longer shown (owner, 5 Dec 2026).
+            "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them", "not keepable in 2027"]}})
 
     def test_pick_hunt_board(self):
         """Get a pick (owner, 29 Nov): a round selector over every round of next season's draft, opening
@@ -471,7 +503,7 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         u = TTT.league()
         blk = TTT.chart_block(u)
-        blk.update(trade_tools.tools_block(u, blk, TTT.experts(u)))
+        blk.update(trade_tools.tools_block(u, blk))
         self.assertTrue(blk["suggested"])
         b["trades"] = blk
         n = min(3, len(blk["suggested"]))
@@ -546,9 +578,11 @@ class Page(unittest.TestCase):
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
                                                                "after the first lock"]}})
 
-    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120):
+    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120,
+                  stamp: bool = True):
         """The smoke test's own result (render() asserts it passes): for checks that must fail.
         page: a function that breaks index.html on purpose (its text in, the broken text out)."""
+        self.as_built(board, stamp)
         with tempfile.TemporaryDirectory() as site:
             html = (ROOT / "index.html").read_text()
             if page:
@@ -753,7 +787,8 @@ class Page(unittest.TestCase):
                      f"{q} .rowbody": ["Playoff odds 23%"],
                      f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
-                     f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
+                     # Plain facts only: no factor %, points, QB rating or percentile (owner, 5 Dec 2026).
+                     f"{w} .rowbody": ["Game script · shootout", "Matchup · 1.52× allowed", "Weather · ↑ 8 mph", "QB Daniels"],
                      "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
             "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1, f"{q} .rowbody > .tiles .tile": 2,
                       f'{q} .rowbody .tile [aria-label="Team implied 26.5 points, over/under 47.5"]': 1,
@@ -770,7 +805,7 @@ class Page(unittest.TestCase):
 
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {
-        "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}${sv ?", "<b>${n1(shownPts(p))}</b>${sv ?"), r"is in doubt but his number has no asterisk"),
+        "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}</span>`;", "<b>${n1(shownPts(p))}</b></span>`;"), r"is in doubt but his number has no asterisk"),
         "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
         "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
         "a chip repeating the tiles": (("const m = adjMark(a);", "const m = a.detail;"), r"repeats the spread or total from the tiles"),
@@ -784,7 +819,7 @@ class Page(unittest.TestCase):
                                                   r"separate \"Team implied\" tile"),
         "no total under the team's points": (('`<span class="nw">O/U ${isNum(t) ? t : "–"}</span>`', '"Game"'), r"line tile lacks O/U"),
         "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
-        "the chance spelled out on the closed row": (('${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+        "the chance spelled out on the closed row": (('${AST}</span>`;', '${AST}<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
@@ -983,16 +1018,17 @@ class Page(unittest.TestCase):
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # He is in doubt: his row leads with his healthy 11.2*, the 13.0 the total counts small under it
-        # ("with Hotel 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
+        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.0 the total counts is
+        # not shown: owner, 5 Dec 2026, "Remove the numbers of the auto sub"); the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
-                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "with Hotel 13.0", "Auto-sub: R. Hotel"],
-                                                  '#compare details.row[data-pid="6"] .slotline': ["With R. Hotel as auto-sub this spot is worth 13.0."],
+                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
-                                         "count": {"#compare .slotline": 1},
-                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."]}})
+                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.0 is counted, never shown.
+                                         "count": {"#compare .slotline": 0},
+                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."],
+                                                    '#compare details.row[data-pid="6"]': ["13.0", "with Hotel"]}})
         # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
         # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
         P["6"]["slot_value"]["subs_ok"] = ["2"]
@@ -1022,7 +1058,7 @@ class Page(unittest.TestCase):
         b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
                            "slot": starter_slot, "auto_subs_used": 1, "auto_subs_allowed": 2, "in_suggested_lineup": True,
                            "sub": {"player_id": sub["id"], "name": sub["name"], "kickoff_utc": sub.get("kickoff_utc")},
-                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; with {sub['name'].split()[-1]} 9.9."}]
+                           "text": f"Auto-sub {sub['name'].split()[1]} for {q['name'].split()[1]} by Sun 20:00."}]   # no numbers (5 Dec 2026)
         b["suggestions"] = {}
         return b, q, sub
 
@@ -1040,20 +1076,18 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
-                             f"{row} .slotline": ["as auto-sub this spot is worth 9.9."],
+                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
-                    "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
-                    "notext": {"#compare .chip": ["Jr."], f"{row} .slotline": ["alone"]}})
+                    "count": {"#compare #grp-bench": 1},
+                    "notext": {"#compare .chip": ["Jr."], f"{row} > summary": ["9.9"], "#compare": ["spot is worth"]}})
         # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
-        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
-                                                      f"With {sub['name'].split()[-1]} 9.9 if set (5.1 alone).")
+        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub.")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "],
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
@@ -1188,6 +1222,33 @@ class Page(unittest.TestCase):
     ELIG = {"QB": ["QB", "SUPER_FLEX"], "RB": ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], "WR": ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
             "TE": ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], "K": ["K"], "DEF": ["DEF"]}
 
+    def test_the_page_reads_the_boards_in_doubt_flag(self):
+        """Coverage audit P2 (4 Dec 2026): one "in doubt" rule (status.in_doubt), written by the build as
+        players[].in_doubt, which the auto-subs and the suggestions also read. The flag decides: a player the
+        board flags is starred whatever his chance, one it doesn't flag is not."""
+        b, q, bn, ok = self.doubt_board()
+        model.stamp_in_doubt(b["players"])
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
+        ok.update(p_play=0.92, injury={}, in_doubt=True)        # Okonkwo: 92%, unlisted, flagged by the build
+        bn.update(in_doubt=False)                                # the build says not in doubt: no star
+        self.render(b, "in doubt from the board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
+        html = (ROOT / "index.html").read_text()
+        old = '  if (p.in_doubt !== undefined) return p.in_doubt === true;'
+        self.assertEqual(html.count(old), 1)
+        # A page that ignores the flag (its old rule only) stars nobody here, so the smoke test fails.
+        out = self.run_smoke(b, "in doubt recomputed (broken)", {"noLeague": True, "count": {f"{row(ok)} > summary .ast": 1}},
+                             page=lambda h: h.replace(old, '  if (false) return false;'), stamp=False)
+        self.assertNotEqual(out.returncode, 0)
+        # A board from before the flag (review, 5 Dec 2026): the page falls back to its old rule, listed
+        # or under 95% to play, and the smoke test checks the rows on that rule.
+        for p in b["players"]:
+            p.pop("in_doubt", None)
+        ok.update(p_play=0.92, injury={})
+        bn.update(p_play=1.0, injury={})
+        self.render(b, "in doubt, older board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
+
     def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
         """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest
         starter he could replace, at `chance` to play. Returns (board, bench player, that starter's expected points)."""
@@ -1304,10 +1365,9 @@ class Page(unittest.TestCase):
         self.render(b, "4 Dec page changes", {"noLeague": True,
             "text": {f'#compare details.row[data-pid="{bn["id"]}"] .rowbody .astx': [f'* 61% to play; {bn["healthy_pts"]:.1f} is his healthy number'],
                      f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .astx': ["* Questionable; 8.4 is his healthy number"],
-                     f'#compare details.row[data-pid="{gs["id"]}"] .rowbody .chips': ["Game script +3.2%"],
                      "#fw-body .fw-list": ["Starters", "Bench", "IR"],
                      f'#fw-body .fw-row[data-pid="{l["id"]}"] .rowbody .astx': ["* 46% to play; 12.0 is his healthy number"]},
-            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup"]}})
+            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup", "+3.2%"]}})
 
     DEC4_BREAKS = {
         "no asterisk explainer on This week": (("const starred = !done && inDoubt(p) && isNum(p.exp_pts);", "const starred = false;"),

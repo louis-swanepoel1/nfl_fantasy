@@ -10,7 +10,7 @@ Files: <ledger_dir>/<season>/week_<WW>.json. In CI the ledger lives on the
 `ledger` branch (see .github/workflows/board.yml), so it survives deploys
 without adding commits to main.
 
-    python scripts/ledger.py update data/board.json ledger
+    python scripts/ledger.py update data/ledger_board.json ledger   (the full board; board.json is published without weights)
 
 Live signals (research 29 Nov 2026): each build also records the live-only inputs that have no
 dated history yet, so later seasons can test them point-in-time: FantasyPros expert ranks (weekly

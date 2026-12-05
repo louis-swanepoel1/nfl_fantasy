@@ -6,6 +6,12 @@ excluding city, i.e. buccaneers. Also, in schedules there's LA. I need it to be 
 - `page_board`: the one choke point where a board is written for the page. nflverse codes the
   Rams "LA"; Sleeper and the owner say "LAR". Every team code on the page (dict keys, values,
   "@LA", "vs LA", "LA's line ...") reads LAR there. Internal codes and joins keep nflverse's "LA".
+- `public_board`: what a published board (data/board.json, data/boards/*.json, data/teams.json, all
+  public on GitHub Pages) may carry. Owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all
+  locations. It basically gives our entire weighting system away. That should not be displayed
+  anywhere in the app". It strips every weight, coefficient and per-factor contribution (factor
+  tables, adjustment % and points, component internals) from a copy; the in-process board, and the
+  private ledger copy the build writes beside it (`LEDGER_BOARD`), keep them for grading.
 """
 from __future__ import annotations
 
@@ -32,6 +38,74 @@ def page_team(code):
 def page_text(s: str) -> str:
     """Every standalone team code in a string, as the page shows it ("@LA" -> "@LAR")."""
     return _CODE.sub(lambda m: PAGE_TEAM[m.group(1)], s) if "LA" in s else s
+
+
+# The full board for the prediction ledger, written beside data/board.json and never published.
+LEDGER_BOARD = "ledger_board.json"
+
+# Keys dropped wherever they appear: factor tables, coefficients and weights.
+STRIP_ANY = frozenset({"factors", "top_factors", "coef", "coefs", "coefficients", "intercept", "terms",
+                       "importance_by_factor", "window_weights", "season_share", "pass_att_coef", "share_factor",
+                       "points_per_sd"})
+# On a player row (a dict with "pos"): the factor table and the component models' internals.
+STRIP_PLAYER = frozenset({"matrix", "vol_pts", "own_pts"})
+# An adjustment chip keeps its label and plain fact, never its % or points.
+ADJ_KEEP = ("label", "detail", "wind_dir_deg")
+# His quarterback's rating and its effect in points; the QB card's component internals and the
+# sentences that walk through its arithmetic; the DEF card's per-component points and totals.
+STRIP_QB = frozenset({"quality", "pts_effect", "player_delta", "good_pct", "basis"})
+STRIP_QB_CARD = frozenset({"own_pts", "sleeper_pts", "notes"})
+STRIP_DEF_CARD = frozenset({"total", "raw_total", "points", "pa_tiers", "notes"})
+
+
+# A signed amount in points or percent inside an adjustment's detail ("-0.1 pts from teammates out",
+# "QB downgrade −13%: ..."): the factor's contribution, so it goes; the plain fact stays.
+_AMOUNT = re.compile(r"[+−-]?\d+(?:\.\d+)?\s?(?:%|pts?\b)(?:\s+from\b)?\s*")
+
+
+def _plain_adj(a: dict) -> dict:
+    out = {k: a[k] for k in ADJ_KEEP if k in a}
+    d = out.get("detail")
+    if isinstance(d, str):
+        head, sep, tail = d.partition(": ")
+        if sep and _AMOUNT.search(head):
+            d = tail
+        out["detail"] = re.sub(r"\s{2,}", " ", _AMOUNT.sub("", d)).strip(" ,;:")
+    return out
+
+
+def _strip(obj, parent_key=None):
+    if isinstance(obj, list):
+        if parent_key == "adjustments":
+            return [_plain_adj(a) if isinstance(a, dict) else a for a in obj]
+        return [_strip(v, parent_key) for v in obj]
+    if not isinstance(obj, dict):
+        return obj
+    drop = set(STRIP_ANY)
+    if "pos" in obj:
+        drop |= STRIP_PLAYER
+    if parent_key == "qb":
+        drop |= STRIP_QB
+    elif parent_key == "qb_matchup":
+        drop |= STRIP_QB_CARD
+    elif parent_key == "def_card":
+        drop |= STRIP_DEF_CARD
+    elif parent_key == "model":
+        drop |= {"kicker", "defense"}          # coefficient tables of the K and DEF fits
+    elif parent_key == "matrix":
+        drop |= {"importance", "base"}         # model.matrix: points per SD of each factor
+    elif parent_key == "chart":
+        drop |= {"why"}                        # trade chart rows: "keeper points x0.30 now ..."
+    elif parent_key == "qb_changes":
+        drop |= {"quality_delta"}
+    elif parent_key == "second_look":
+        drop |= {"note"}                       # "blended with the other factors (...): 8.6"
+    return {k: _strip(v, k) for k, v in obj.items() if k not in drop}
+
+
+def public_board(board):
+    """A copy of a board fit to publish: no weights or factor contributions, team codes as shown."""
+    return page_board(_strip(board))
 
 
 def page_board(obj):
