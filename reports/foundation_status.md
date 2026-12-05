@@ -548,9 +548,14 @@ tests.test_fs_scheme`.
   2. Registry frozen (commit 568c02c).
   3. Harness: `run.py` (units in `.cache/bakeoff/<variant>/<pos>_<season>_<tune|final>.npz`, skipped when on disk), `engines.py`, `variants.py`, `post.py`, `score.py`, `views.py`, `go.sh`.
   4. Controls pass: `champ` against itself 0; `champ_fs` within 1e-11 of the champion on all 31,414 graded rows (`.cache/bakeoff/controls_<pos>.json`).
+  5. Every family run (regularised linear, actuarial, hierarchical, machine learning, ensembles), ablations, history-against-live sensitivity, views, pairwise ties, nested selection, leak trace, export check. Report: `reports/foundation_bakeoff.md` (text in `reports/foundation_bakeoff_text.md`, tables rebuilt by `report.py`).
+  6. **Verdict:** QB keep the champion; RB E3 (context stack, +1.36%, z 5.7; cheaper E6 +1.15%); WR E4 (average of L2 and M1, +2.29%, z 9.2); TE E6 (champion + L2 + M1, +0.63%, z 2.8; weak).
+- **Status:** complete (5 Dec 2026). Not run: M3/M4 beyond QB, M5 at RB/WR, M6 beyond QB, H4, weekly L3/M1 at WR, blends on weekly trees, a median shift after the blend, `mean_pts`.
+- **Next step (Phase 4):** a median shift after each blend (the blends sit above the median: 52-56% of results under the number); blends with weekly trees; then the export job for the winners.
+- **Optional leftovers:** `scripts/dev/bakeoff/chain.sh WR "M1" "" --weekly`; `POSITIONS="RB WR" scripts/dev/bakeoff/go.sh "M5 M3 M4"`; then `scripts/dev/bakeoff/go.sh "E E56 NESTED"`, `score.py`, `report.py`.
 - **Resume (everything is restartable; finished units are skipped):**
   - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p3`
   - If `.cache/bakeoff/mat_<pos>.npz` is missing: `python3 scripts/dev/bakeoff/setup_champ.py && python3 scripts/dev/bakeoff/data.py build`
   - Controls: `scripts/dev/bakeoff/go.sh controls`
   - A batch: `scripts/dev/bakeoff/go.sh "L1 L2 A3 A4 H3 H3c M1 A1 A2 H1 H2 L3 L5 L6 A5 A6 M2 M5 M6 M3 M4"` (four positions in parallel, logs in `.cache/bakeoff/logs/`, failures in `logs/failed.log`); `POSITIONS=RB scripts/dev/bakeoff/go.sh H5` (the three positions in one process); then `scripts/dev/bakeoff/go.sh "E NESTED"`.
-  - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB L2 E1`.
+  - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB E3 E6`; ties: `score.py pairs RB E3 E2 E6`; export: `export.py WR L2`, `export.py WR M1`; report: `report.py`.

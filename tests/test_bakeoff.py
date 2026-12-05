@@ -10,7 +10,7 @@ except ImportError:      # CI has no numpy: the harness is offline research code
     np = None
 
 BAKE = Path(__file__).resolve().parents[1] / "scripts" / "dev" / "bakeoff"
-NAMES = ("data", "engines", "run", "score", "post", "variants")
+NAMES = ("data", "engines", "run", "score", "post", "variants", "export")
 _saved = {}
 
 
@@ -203,6 +203,32 @@ class TestPost(unittest.TestCase):
         flip = {"a": np.where(M.season == 2022, good, bad), "b": np.where(M.season == 2022, bad, good)}
         self.assertEqual(post.best_before(M, flip, 2022, "a"), "b")       # judged on 2021 only
         self.assertEqual(post.best_before(M, flip, 2021, "a"), "a")       # nothing before: the default
+
+
+@unittest.skipIf(np is None, "numpy absent")
+class TestExport(unittest.TestCase):
+    def test_tree_scorer_walks_splits_gaps_and_floors(self):
+        import export as X
+        leaf = lambda v: {"leaf_value": v}
+        node = {"split_feature": 1, "threshold": 2.0, "default_left": False, "missing_type": "NaN",
+                "left_child": leaf(1.0),
+                "right_child": {"split_feature": 0, "threshold": 0.5, "default_left": True, "missing_type": "None",
+                                "left_child": leaf(-5.0), "right_child": leaf(3.0)}}
+        rows = []
+        X.flat_tree(node, rows)
+        m = {"init": 0.5, "trees": [rows, [[-1, 0.25]]]}
+        self.assertEqual(X.score_trees(m, [0.0, 1.0]), 1.75)        # left at the root
+        self.assertEqual(X.score_trees(m, [9.0, 3.0]), 3.75)        # right, right
+        self.assertEqual(X.score_trees(m, [9.0, None]), 3.75)       # a gap follows default_left = False
+        self.assertEqual(X.score_trees(m, [None, 3.0]), 0.0)        # no gap rule: reads as 0 -> -5, floored at 0
+
+    def test_linear_scorer_fills_clips_and_floors(self):
+        import export as X
+        m = {"b": 1.0, "clip": 6.0, "cols": [["a", 2.0, 1.0, 0.5, 0.5], ["b", 0.0, 0.0, 1.0, -1.0]]}
+        self.assertAlmostEqual(X.score_row(m, {"a": 2.0, "b": 0.5}), 1.0 + 0.5 * 2.0 - 0.5)
+        self.assertAlmostEqual(X.score_row(m, {"a": None, "b": 0.0}), 2.0)       # the gap reads the fill
+        self.assertAlmostEqual(X.score_row(m, {"a": 100.0, "b": 0.0}), 4.0)      # clipped at 6 sd
+        self.assertEqual(X.score_row(m, {"a": 1.0, "b": 50.0}), 0.0)             # floored at 0
 
 
 if __name__ == "__main__":

@@ -64,5 +64,77 @@ def main(pos, name):
                       "rows_scored": 600, "pure_python_seconds": round(py_s, 2), "max_abs_diff_vs_numpy": diff}))
 
 
+def flat_tree(node, out):
+    """One tree as rows [column index, threshold, missing goes left, left, right] or [-1, leaf value]."""
+    i = len(out)
+    if "leaf_value" in node:
+        out.append([-1, node["leaf_value"]])
+        return i
+    out.append(None)
+    le = flat_tree(node["left_child"], out)
+    ri = flat_tree(node["right_child"], out)
+    nan_left = node["default_left"] if node["missing_type"] == "NaN" else None    # None: a gap reads as 0
+    out[i] = [node["split_feature"], node["threshold"], nan_left, le, ri]
+    return i
+
+
+def score_trees(m, x):
+    """Standard library: x is the row as a list in the export's column order, None for a gap."""
+    v = m["init"]
+    for t in m["trees"]:
+        n = t[0]
+        while n[0] >= 0:
+            xv = x[n[0]]
+            if xv is None:
+                left = n[2] if n[2] is not None else 0.0 <= n[1]
+            else:
+                left = xv <= n[1]
+            n = t[n[3] if left else n[4]]
+        v += n[1]
+    return v if v > 0.0 else 0.0
+
+
+def trees(pos, name="M1"):
+    """The same check for the boosted trees (M1): size as data and pure-python scoring time."""
+    import lightgbm as lgb
+    M = VS.mat(pos)
+    s = 2026
+    g = json.loads(R.choose(name, pos, s, M))
+    last = int(M.week[M.season == s].max())
+    tr = M.graded & ~((M.season == s) & (M.week == last))
+    te = M.graded & (M.season == s) & (M.week == last)
+    w = E.norm_w(D.ramp_weights(M.season[tr], M.week[tr], s))
+    prm = {"objective": "regression_l1", "learning_rate": 0.03, "num_leaves": g["leaves"],
+           "min_data_in_leaf": g["min_leaf"], "feature_fraction": 0.5, "max_bin": 63, "verbose": -1,
+           "num_threads": 1, "seed": 1}
+    t = time.time()
+    b = lgb.train(prm, lgb.Dataset(M.X[tr], label=M.y[tr], weight=w), num_boost_round=g["trees"])
+    fit_s = time.time() - t
+    d = b.dump_model()
+    m = {"pos": pos, "variant": name, "grid": g, "init": 0.0, "cols": list(M.cols), "trees": []}
+    for tinfo in d["tree_info"]:
+        rows = []
+        flat_tree(tinfo["tree_structure"], rows)
+        m["trees"].append(rows)
+    used = sorted({n[0] for t_ in m["trees"] for n in t_ if n[0] >= 0})
+    blob = json.dumps(m).encode()
+    (D.OUT / f"export_{pos}_{name}.json").write_bytes(blob)
+    rows = [[None if np.isnan(v) else float(v) for v in r] for r in M.X[te]]
+    rows600 = (rows * (600 // len(rows) + 1))[:600]
+    m2 = json.loads(blob)
+    t = time.time()
+    got = [score_trees(m2, x) for x in rows600]
+    py_s = time.time() - t
+    ref = np.maximum(b.predict(M.X[te]), 0.0)
+    diff = float(np.abs(np.array(got[:len(rows)]) - ref).max())
+    print(json.dumps({"pos": pos, "variant": name, "grid": g, "trees": len(m["trees"]), "columns_used": len(used),
+                      "export_kb": round(len(blob) / 1024, 1),
+                      "export_gz_kb": round(len(gzip.compress(blob, 6)) / 1024, 1), "fit_seconds": round(fit_s, 1),
+                      "rows_scored": 600, "pure_python_seconds": round(py_s, 2), "max_abs_diff_vs_lightgbm": diff}))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    if sys.argv[2] in ("M1",):
+        trees(sys.argv[1], sys.argv[2])
+    else:
+        main(sys.argv[1], sys.argv[2])
