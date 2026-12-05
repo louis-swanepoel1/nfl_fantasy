@@ -111,7 +111,24 @@ def fmt(pos, rows):
     return "\n".join(out)
 
 
+def pairs(pos, names):
+    """Each named variant against each other (gain of the column over the row), for the tie rule."""
+    M = D.Mat(pos)
+    P = {n: preds_of(n, pos, M) for n in names}
+    out = [f"### {pos}: pairwise (gain % of the column over the row, z)", "", "| | " + " | ".join(names) + " |",
+           "|---|" + "---|" * len(names)]
+    for a in names:
+        cells = []
+        for b in names:
+            c = compare(M, P[a], P[b]) if a != b else None
+            cells.append("" if c is None else f"{100 * c['pct']:+.2f} ({c['z']:+.1f})")
+        out.append(f"| {a} | " + " | ".join(cells) + " |")
+    return "\n".join(out)
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "pairs":
+        return print(pairs(sys.argv[2], sys.argv[3:]))
     res = {}
     for pos in D.POS:
         rows = table(pos)

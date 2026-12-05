@@ -493,6 +493,18 @@
      10000
     ]
    }
+  },
+  {
+   "code": "E5",
+   "added": "after the ensembles' first results (QB, RB, TE)",
+   "why": "the registered blends won at RB and TE while no single member did; this asks how much of that a two- or three-member blend with no fitted weights keeps (the cheapest exports)",
+   "model": "plain average of champ and L2"
+  },
+  {
+   "code": "E6",
+   "added": "with E5",
+   "why": "as E5",
+   "model": "plain average of champ, L2 and M1"
   }
  ]
 }

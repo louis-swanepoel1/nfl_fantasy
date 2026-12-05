@@ -643,7 +643,7 @@ for _b in ("L2", "L7", "L3b", "M1"):
 
 import post as _post  # noqa: E402
 
-POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "H3c", "E", "NESTED")}
+POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "H3c", "E", "E56", "NESTED")}
 
 
 # ------------------------------------------------------------------------------------------- H5: RB, WR and TE together

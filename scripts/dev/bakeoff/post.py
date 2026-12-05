@@ -331,6 +331,11 @@ def run_post(code, pos):
     M = VS.mat(pos)
     if code == "E":
         return ensembles(pos)
+    if code == "E56":      # second wave: the cheapest blends, no fitted weights
+        l2, m1 = R.final_preds("L2", pos, M), R.final_preds("M1", pos, M)
+        save("E5", pos, M, (M.champ + l2) / 2.0)
+        save("E6", pos, M, (M.champ + l2 + m1) / 3.0)
+        return print("E5 E6", pos, "done", flush=True)
     if code == "NESTED":
         return print(pos, nested(pos))
     base = R.final_preds("L2", pos, M)
