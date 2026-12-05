@@ -68,7 +68,6 @@ def ridge(Z, y, w, pens):
 def lad(Z, y, w, pens, starts=None, iters=ADMM_ITERS):
     """[(b, beta)] for each penalty: minimise sum w |y - b - Z beta| + (pen/2)|beta|^2 by ADMM (w: mean 1).
     starts: [(b, beta)] to begin from (the ridge solutions); rho = 1 / median |start residual|."""
-    from scipy.linalg import cho_factor, cho_solve
     n, p = Z.shape
     A = np.hstack([np.ones((n, 1)), Z])
     G = A.T @ A
@@ -82,7 +81,7 @@ def lad(Z, y, w, pens, starts=None, iters=ADMM_ITERS):
             x[0] = np.median(y)
         r = A @ x - y
         rho = 1.0 / max(float(np.median(np.abs(r))), 1e-3)
-        Minv = cho_solve(cho_factor(rho * G + np.diag(d)), np.eye(p + 1))
+        Minv = np.linalg.inv(rho * G + np.diag(d))
         thr = w / rho
         z = r.copy()
         u = np.zeros(n)
