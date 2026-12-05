@@ -8,11 +8,13 @@ block (listed per play in the comments); they are not computed by the code under
 
 Run: python3 -m unittest tests.test_fs_role
 """
+import ast
 import csv
 import datetime as dt
 import gzip
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -269,7 +271,7 @@ class TestFeatures(unittest.TestCase):
         w = [0.5 ** (3 / 4), 0.5 ** (2 / 4), 0.5 ** (1 / 4), 1.0]
         close(self, r["p_tgt_deep_sh_h4"], sum(wi * (2 + k) for k, wi in enumerate(w)) /
               sum(wi * (6 + k) for k, wi in enumerate(w)), "deep h4")
-        close(self, r["p_adot_s"], (119 + 159 + 199) / 21, "adot s")
+        close(self, r["p_pbp_adot_s"], (119 + 159 + 199) / 21, "adot s")
         close(self, r["p_tgt_ez_tsh_s"], 1.0, "ez share")
         close(self, r["p_tgt_ez_g_s"], 3.0, "ez per game")
         self.assertEqual(r["p_tgt_ez_g_s_n"], 3)
@@ -352,6 +354,16 @@ class TestFeatures(unittest.TestCase):
         self.assertEqual((len(pw), len(tw)), (192, 65))
         self.assertEqual(set(reg.groups()), {"role", "role_team"})
 
+    def test_names_inside_declared_prefixes(self):
+        """Every name starts with one of role.PREFIXES, so it cannot clash with the player group's p_ names
+        (p_adot there is air yards over all targets; this group's is p_pbp_adot)."""
+        with RoleDir() as rd:
+            reg = rd.fresh()
+        prefixes = ast.literal_eval(re.search(r"^PREFIXES = (\(.*\))$", ROLE_PY.read_text(), re.M).group(1))
+        names = [n for t in ("pw", "tw") for f in reg.by(table=t) for n in f.names]
+        self.assertEqual([n for n in names if not n.startswith(prefixes)], [])
+        self.assertNotIn("p_adot_s", names)
+
 
 # ---------------------------------------------------------------------------------------------- T1 / T2
 def synth_facts(seed=11):
@@ -418,7 +430,7 @@ class TestPointInTime(unittest.TestCase):
         U = synth_universe(facts, 2026)
         rows = [r for r in U["pw"] if r["week"] == 3]
         cols = FS.compute(facts, reg.by(table="pw"), rows, "pw")
-        for n in ("p_tgt_deep_sh_s", "p_car_i10_tsh_l4", "p_role_cvol_l6", "p_trail_l1", "p_adot_h4"):
+        for n in ("p_tgt_deep_sh_s", "p_car_i10_tsh_l4", "p_role_cvol_l6", "p_trail_l1", "p_pbp_adot_h4"):
             self.assertTrue(any(v is not None for v in cols[n]), n)
 
 

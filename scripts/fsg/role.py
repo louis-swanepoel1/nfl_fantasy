@@ -11,6 +11,11 @@ a player played) and `schedule` (head coaches). Groups:
   role_team  (tw) the offence's neutral pass rate, trailing-pass share, inside-10 plays, end-zone targets, depth,
              RB target and carry shares, the top back's carry share (team and head coach: `t_rb1_share_*`)
 
+Names: `p_pbp_adot` is the mean air yards of his targets *that carry air yards* (play-by-play's `air_yards`;
+`tgt_ay / tgt_ay_n`). It is not the player group's `p_adot` (nflverse's receiving air yards over *all* his
+targets, so a target without air yards counts as 0 there): close, but a distinct metric. Every name starts with
+one of `PREFIXES`.
+
 Windows (3.3): l4 (his last 4 games played), s (this season), ps (last season), h4 (every game, half-life 4 games
 played); `_n` (the denominator behind the rate: targets, carries, team plays or games) at l4, s and ps.
 
@@ -44,9 +49,12 @@ RECV_POS = ("RB", "WR", "TE")
 RUSH_POS = ("QB", "RB")
 ALL_POS = ("QB", "RB", "WR", "TE")
 SITU = ("i10", "i5", "3d", "2m", "neu", "trail")
+# Every column this module registers starts with one of these (tests.test_fs_role checks it): the player group
+# (fsg/player.py) owns the other p_ names, so a play-by-play metric that echoes one of its names takes `p_pbp_`.
+PREFIXES = ("p_pbp_", "p_tgt_", "p_car_", "p_trail_", "p_role_", "t_")
 
 # (name, numerator, denominator, kind): kind "own" (his record), "team" (his team's that game), "game" (games)
-RECV = [("p_adot", "tgt_ay", "tgt_ay_n", "own"),
+RECV = [("p_pbp_adot", "tgt_ay", "tgt_ay_n", "own"),
         ("p_tgt_beh_sh", "tgt_beh", "tgt", "own"),
         ("p_tgt_short_sh", "tgt_short", "tgt", "own"),
         ("p_tgt_inter_sh", "tgt_mid", "tgt", "own"),
