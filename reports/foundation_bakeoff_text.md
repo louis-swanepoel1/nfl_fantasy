@@ -8,13 +8,31 @@
 |---|---|---|---|---|---|---|---|
 | QB | **keep the champion** | best challenger +0.20% (E5) | 0.5 | 5/6 | +0.67% (z 0.6) | champion −0.04% | champion −0.11% |
 | RB | **E3, the context stack** (champion + one linear, one credibility, one hierarchical and one tree model) | +1.36% | 5.7 | 6/6 | +1.90% (z 2.6) | +0.38% (z 0.7) | −0.70% (z −1.5) |
-| WR | **E4, the average of the median regression (L2) and the boosted trees (M1)** | +2.29% | 9.2 | 6/6 | +2.55% (z 3.6) | +4.51% (z 10.7) | +1.95% (z 6.1) |
-| TE | **E6, the average of the champion, L2 and M1** (second wave; the registered E1 is level with it) | +0.63% | 2.8 | 6/6 | +1.05% (z 1.8) | +4.39% (z 7.3) | +1.52% (z 3.2) |
+| WR | **E4, the average of the median regression (L2) and the boosted trees (M1)**, or E3 (the literal tie rule; owner's call, see Review corrections) | +2.29% | 9.2 | 6/6 | +2.55% (z 3.6) | +4.51% (z 10.7) | +1.95% (z 6.1) |
+| TE | **weak candidate only: E6, the average of the champion, L2 and M1** (second wave). Honest selection: +0.14% (z 0.5); registered variants only +0.25% (z 1.0). Registered E1: +0.70% (z 2.6) | +0.63% | 2.8 | 6/6 | +1.05% (z 1.8) | +4.39% (z 7.3) | +1.52% (z 3.2) |
 
 - No single model beats the champion at QB, RB or TE by 2 SE. At WR the plain median regression on every store column does (+1.96%, z 7.5, every season). The wins at RB and TE come from blending.
 - The largest gain anywhere is 2.4%. Nothing crossed the 5% line that would mark a suspected leak.
 - The champion here is the current one, with the expert ranks already removed (`own_model.RANK_FIELDS`, 5 Dec). No candidate reads a rank, Sleeper's projection or the matrix's number.
 - Every variant tried, losers included, is in the tables at the end. The registry, frozen before any candidate was fitted, is `reports/registry/foundation_bakeoff_20261205.json`; what was added after seeing results is listed there under `second_wave` and marked below.
+
+## Review corrections (5 Dec 2026)
+
+An independent review reproduced every number and found no leak. It corrected the reading in these places (the lines above are fixed; the evidence below is kept).
+
+1. **WR, E3 against E4.** E3 beats E4 by 0.09% at z 1.014 clustered by game, 1.04 by team-game. That is not within 1 SE: read literally, the tie rule gives E3. E4 against E3 is the owner's decision. E4 is far simpler to export: no champion, no fitted weights, no per-player state.
+2. **TE.** The headline is the honest-selection figure the registry names: +0.14% (z 0.5), and +0.25% (z 1.0) on registered variants only. E6 is a second-wave pick. Registered E1 is +0.70% (z 2.6); champion + L3 + M1 gives +0.84% (z 3.8). TE is a weak, sound-and-not-harmful candidate, not a 2-SE win. E6 wins or ties in 6 of 6 seasons, not 5.
+3. **RB.** E6, the cheaper option, trails the matrix by 0.93% (z −2.1; behind in 2021–25, ahead in 2026). E3 trails it by 0.69% (z −1.5). Registered-only honest selection: +1.20% (z 6.1).
+4. **Context for the owner.** Removing the expert ranks cost the champion RB 1.95%, WR 1.87%, TE 1.52% (on different row sets, so rough). Against the old champion that used ranks, RB and TE are likely still behind; WR is likely ahead.
+5. **Disclosures.**
+   - `family_members` made L7 eligible when the ensembles ran; it was never picked.
+   - E1–E3 at RB and WR use the bug-fixed A4 re-run.
+   - E2's weights are fitted on the last 6,000 earlier rows (`max_rows`), not on all earlier weeks.
+   - SEs in the registry and these tables are clustered by game. CLAUDE.md says team-game; game is the more conservative choice (both teams of a game share one cluster).
+   - Benchmark percentages: in section 3 the base is the champion's MAE on the rows that have the benchmark. "Against Sleeper" and "against the matrix" in the answer table and section 5 are the candidate's gain over the benchmark divided by the benchmark's own MAE on those rows.
+6. **Extra results from the review.**
+   - A walk-forward median shift (a constant: the median residual of earlier rows) on top of each winner: TE +0.31% (z 8.0, 6/6; +0.93%, z 4.0, against the champion), RB +0.10% (z 2.5), WR +0.08% (z 1.7).
+   - Without the final injury-report and status columns: WR (L2+M1)/2 +2.05% (z 8.3) against +2.29%; RB (champion+L2+M1)/3 +1.01% (z 4.0) against +1.15%.
 
 ## 1. Protocol
 
@@ -73,7 +91,7 @@ Gains are against the champion, pooled.
 - Networks lost badly: M5 −7.7% (QB) and −8.4% (TE); M6 (with embeddings) −8.1% (QB).
 
 ### Ensembles
-- E1 (plain average of the champion and each season's best member of the four families), E2 (weights by least absolute deviation on earlier weeks), E3 (E2 fitted on each side of three splits), E4 (average of L2 and M1).
+- E1 (plain average of the champion and each season's best member of the four families), E2 (weights by least absolute deviation on the last 6,000 earlier rows, `max_rows`; corrected from "earlier weeks"), E3 (E2 fitted on each side of three splits), E4 (average of L2 and M1).
 - Second wave, to price the cheapest exports: E5 (champion + L2), E6 (champion + L2 + M1), plain averages.
 
 | | QB | RB | WR | TE |
@@ -98,19 +116,21 @@ Forty variants; none is better by 1 SE. The best blend is +0.20% (z 0.5). On F1 
 - Where it gains: backs who aren't the lead (+2.64%, z 7.1), champion number under 6 (+3.17%, z 6.5), a QB change (+3.36%, z 3.3), a teammate out (+1.64%, z 3.9), returners (+2.05%, z 2.0). Starters at 10+ are level (+0.25%).
 - Rank correlation within a week 0.679 → 0.690.
 - **It is still 0.70% behind the matrix** (z −1.5) and only level with Sleeper (+0.38%, z 0.7).
-- Cheaper choice: **E6** (+1.15%, z 4.6, 6/6) gives up 0.21% and needs three models and no fitted weights.
+- Cheaper choice: **E6** (+1.15%, z 4.6, 6/6) gives up 0.21% and needs three models and no fitted weights. It trails the matrix by more: 0.93% (z −2.1; behind in 2021–25, ahead in 2026). E3 trails it by 0.69% (z −1.5).
+- Registered variants only, honest selection gives +1.20% (z 6.1).
 
 ### WR: E4, the average of L2 and M1
 - +2.29% (z 9.2), every season, 2026 +2.55% (z 3.6).
-- E3 is the lowest error (+2.38%), but E4 is within 1 SE of it (0.09%, z 1.0), so the tie rule gives it to the two-model average. E4 does not need the champion.
+- E3 is the lowest error (+2.38%). *Corrected:* E3 beats E4 by 0.09% at z 1.01 clustered by game (1.04 by team-game). That is not within 1 SE, so read literally the tie rule gives **E3**. E4 vs E3 is the owner's decision: E4 is far simpler to export (no champion, no fitted weights, no per-player state).
 - The simplest option, one linear model, is `L2-scheme` (L2 without the scheme columns): +2.15% (z 8.3). E4 beats it by 0.14% (z 1.2) and E3 by 0.23% (z 2.1).
 - Where it gains: a teammate out (+3.13%, z 6.7), the first games of a season (+2.54%, z 4.8), not the lead (+3.27%), rookies (+1.30%). Starters at 10+ level (+0.25%).
 - The gain is the new inputs: L2 on the champion's own columns (`L2-new`) is −0.03%.
 
-### TE: E6, the average of the champion, L2 and M1
-- +0.63% (z 2.8), every season, 2026 +1.05% (z 1.8).
+### TE: a weak candidate (E6, the average of the champion, L2 and M1)
+- *Corrected headline:* honest selection, the figure the registry names, is **+0.14% (z 0.5)**; on registered variants only +0.25% (z 1.0). E6 is a second-wave pick. Read TE as a sound-and-not-harmful candidate, not a 2-SE win.
+- E6: +0.63% (z 2.8), every season (6/6), 2026 +1.05% (z 1.8). Registered E1: +0.70% (z 2.6). Champion + L3 + M1: +0.84% (z 3.8).
 - E2 and E3 are the lowest (+0.73%); E1 and E6 are within 1 SE of them (z 0.3 and 0.8), and E6 is the simplest of the four. E6 is second wave; E1, registered, gives the same verdict at +0.70% (z 2.6).
-- **The weakest of the three wins.** It passes z ≥ 2 with 5 of 6 seasons, not z ≥ 3, and the honest selection figure (section 8) is only +0.14%. Gains are spread thin: no event subset reaches 2 SE.
+- **The weakest of the three wins.** It passes z ≥ 2 with 6 of 6 seasons (corrected from 5 of 6), not z ≥ 3, and the honest selection figure (section 8) is only +0.14%. Gains are spread thin: no event subset reaches 2 SE.
 
 ## 6. Checks on the winners
 
@@ -177,7 +197,8 @@ This is what picking by past results would have delivered, with 2021 at 0 by con
 - **Not run at every position (compute):** M3 and M4 (QB only), M5 (QB and TE), M6 (QB; the TE run was stopped), A2b and A5b (QB), weekly L3 and weekly M1 at WR. All lost where run, bar the weekly variants (section 6).
 - **H4** not built (above). **H2 and M6** have no play-caller identities; they use team-season.
 - **Week 1** has no side table: the champion has no Week 1 numbers to compare with.
-- **E1–E3 members** come from the first wave's variants; late variants (L7, L3b, H3c) were not added.
+- **E1–E3 members** come from the first wave's variants, with one correction: `family_members` made L7 eligible when E ran (it was never picked). L3b and H3c were not eligible (their names are not a letter and digits).
+- **E1–E3 at RB and WR** use the bug-fixed A4 re-run.
 - **M3** uses scikit-learn's histogram boosting: LightGBM refuses monotone constraints with an absolute-error objective.
 - **A4** was re-run after a bug (its between-player variance was biased below 0, so it had no effect).
 - **Store code changed:** `scripts/dev/fs_store_report.py labels()` now filters `y_played == 1` (the owed T9 fix). Nothing else outside `scripts/dev/bakeoff/`, `tests/test_bakeoff.py` and `reports/`.

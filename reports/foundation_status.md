@@ -559,3 +559,9 @@ tests.test_fs_scheme`.
   - Controls: `scripts/dev/bakeoff/go.sh controls`
   - A batch: `scripts/dev/bakeoff/go.sh "L1 L2 A3 A4 H3 H3c M1 A1 A2 H1 H2 L3 L5 L6 A5 A6 M2 M5 M6 M3 M4"` (four positions in parallel, logs in `.cache/bakeoff/logs/`, failures in `logs/failed.log`); `POSITIONS=RB scripts/dev/bakeoff/go.sh H5` (the three positions in one process); then `scripts/dev/bakeoff/go.sh "E NESTED"`.
   - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB E3 E6`; ties: `score.py pairs RB E3 E2 E6`; export: `export.py WR L2`, `export.py WR M1`; report: `report.py`.
+
+## Phase 4 (the champion check)
+- **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/` (check `champcheck.py`, export `export_live.py`, stdlib scorer `live_score.py`), tests `tests/test_bakeoff_live.py`, report `reports/foundation_champion_check.md`, cache `.cache/champcheck/`.
+- **Step 0 (done):** review corrections added to `reports/foundation_bakeoff.md` (and its source `reports/foundation_bakeoff_text.md`), section "Review corrections (5 Dec 2026)".
+- **Next step:** step 1, rebuild end to end.
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`, then the step's command listed here.
