@@ -341,6 +341,16 @@ class TestLabels(unittest.TestCase):
         self.assertGreater(m["y_pass_att"], 0)
         self.assertTrue(0 < m["y_snap_sh"] <= 1)
 
+    def test_missing_stat_file_is_loud(self):
+        # the fixture cache holds Week 5 only: every other week's stat file is missing and named in one warning
+        with self.assertLogs("fs_facts", level="WARNING") as cm:
+            rows, _ = F.labels(2025, cache_dir=FIX, fetch=False)
+        self.assertTrue(rows)
+        msg = "\n".join(cm.output)
+        self.assertIn("sleeper_root_stats_nfl_2025_1_season_type_regular.json", msg)
+        self.assertNotIn("sleeper_root_stats_nfl_2025_5_season_type_regular.json", msg)
+        self.assertIn("17 week(s)", msg)
+
     def test_benchmark_is_sleeper_projection_scored(self):
         rows, _ = F.benchmarks(2025, cache_dir=FIX)
         champ = json.loads((FIX / "champion_rows_2025_05.json").read_text())

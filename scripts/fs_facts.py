@@ -80,6 +80,7 @@ import gzip
 import hashlib
 import io
 import json
+import logging
 import re
 import sys
 import time
@@ -768,19 +769,25 @@ def league_scoring(cache_dir=None, league_id=None) -> dict:
     return json.loads(p.read_text())["scoring_settings"]
 
 
+LOG = logging.getLogger("fs_facts")
+
+
 def _sleeper_file(files: Files, path: str, fetch_ok: bool):
-    """A Sleeper root file from the cache as it is; fetched (and cached by the Fetcher) only when missing."""
+    """A Sleeper root file from the cache as it is; fetched (and cached by the Fetcher) only when missing.
+    A file neither cached nor fetched is recorded in `files.missing` (the caller decides how loud to be)."""
     from sources import Fetcher
     f = Fetcher(files.dir)
     p = f.root_cache_file(path)
     if p.exists():
         return json.loads(p.read_text()), p
-    if not (files.fetch and fetch_ok):
-        return None, None
-    try:
-        return f.sleeper_root_cached(path, float("inf")), p
-    except Exception:  # noqa: BLE001  (not published)
-        return None, None
+    if files.fetch and fetch_ok:
+        try:
+            return f.sleeper_root_cached(path, float("inf")), p
+        except Exception as e:  # noqa: BLE001  (not published)
+            if files.log:
+                files.log(f"missing {p.name}: {e}")
+    files.missing.append(p.name)
+    return None, None
 
 
 def _sleeper_pid(player_id, sl_map):
@@ -836,14 +843,18 @@ def labels(season, cache_dir=None, fetch=True, scoring=None) -> tuple[dict, str]
     files = Files(cache_dir, fetch)
     scoring = scoring or league_scoring(cache_dir)
     sl = id_maps(files)["sleeper"]
-    out, h = {}, hashlib.sha1()
+    out, h, absent = {}, hashlib.sha1(), []
     for w in _weeks(season):
-        recs, _ = _sleeper_file(files, f"/stats/nfl/{season}/{w}?season_type=regular", fetch)
+        recs, p = _sleeper_file(files, f"/stats/nfl/{season}/{w}?season_type=regular", fetch)
         if not recs:
+            absent.append(files.missing[-1] if p is None and files.missing else f"week {w} (empty)")
             continue
         for pid, d in label_rows(season, w, recs, scoring, sl).items():
             out[(season, w, pid)] = d
             h.update(f"{w}|{pid}|{d['y_pts']}|{d['y_played']}\x1f".encode())
+    if absent:   # loud: a missing stat file leaves that week's rows without a label (unplayed weeks land here too)
+        LOG.warning("labels %s: no Sleeper stat line for %d week(s), those rows get no label: %s",
+                    season, len(absent), ", ".join(absent))
     return out, h.hexdigest()[:16]
 
 
