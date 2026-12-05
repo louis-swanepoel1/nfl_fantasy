@@ -586,6 +586,31 @@ register(Wave2(Ridge, "L1b"))
 register(Wave2(Lad, "L2b"))
 register(Wave2(Tweedie, "A2b"))
 
+# ------------------------------------------------------------------------------------------- ablations
+def _is_scheme(M):
+    return np.array([g in D.SCHEME_GROUPS or (c.startswith("x_") and c != "x_a_r_inj_shr") for c, g in zip(M.cols, M.groups)])
+
+
+ABLATIONS = {"-scheme": lambda M: np.where(~_is_scheme(M))[0],
+             "F0+scheme": lambda M: np.where(_is_scheme(M) | (M.groups == "legacy"))[0],
+             "-new": lambda M: np.where(M.groups == "legacy")[0]}
+
+
+def ablation(base_name, tag):
+    """A copy of a registered variant on a column subset, named <base><tag>; the penalty groups follow the subset."""
+    src = VARIANTS[base_name]
+    v = type(src)()
+    v.name, v.spec, v.refit = base_name + tag, src.spec, src.refit
+    v.grid = src.grid
+    v.cols = ABLATIONS[tag]
+    return register(v)
+
+
+for _b in ("L2", "L7", "L3b", "M1"):
+    for _t in ABLATIONS:
+        if type(VARIANTS[_b]) is not Gbm:
+            ablation(_b, _t)
+
 import post as _post  # noqa: E402
 
 POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "H3c", "E", "NESTED")}
