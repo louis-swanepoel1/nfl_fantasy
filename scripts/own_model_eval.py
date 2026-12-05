@@ -175,7 +175,7 @@ def fit_np(D, cols: Cols, train, pos, current, names, ridge=1.0, calib=True, opt
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (w[:, None] * Z) + Pm, Z.T @ (w * y))
-    # plain: the model without the NEEDS inputs, which stays on the mean fit + shift (own_model.uses_median)
+    # plain: the mean fit + shift whatever the position's FIT_MODE (research walkers)
     if calib and (opts.get("fit_mode") or (OM.FIT_MODE.get(pos, "mean_shift") if not plain else "mean_shift")) == "median":
         # own_model.fit_median vectorised: the shown number is the direct median fit, no shift on top.
         # calib=False asks for the mean (the range table, mean_pts), which is the ridge fit in every mode.
@@ -255,21 +255,10 @@ def walk(D, cols, names_fn, seasons=TARGETS, ridge=None, calib=True, positions=P
                 names = names_fn(pos)
                 if not test.any() or not names:
                     continue
-                need = [n for n in names if n in OM.NEEDS]
-                have = cols.present(need) if need else None
-                # own_model.OwnModels: rows with every NEEDS input fit and use the model with them;
-                # the others (and all rows, if it can't be fitted) the model without them
-                m = fit_np(D, cols, train if have is None else train & have, pos, s, names,
-                           (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
-                t_in = test if have is None else test & have
-                if m is not None and t_in.any():
-                    out[t_in] = predict_np(D, cols, m, t_in, pos)
-                rest = test & np.isnan(out)
-                if need and rest.any():
-                    m0 = fit_np(D, cols, train, pos, s, [n for n in names if n not in OM.NEEDS],
-                                (ridge or OM.RIDGE).get(pos, 1.0), calib, opts, plain=True)
-                    if m0 is not None:
-                        out[rest] = predict_np(D, cols, m0, rest, pos)
+                # own_model.OwnModels: one model per position (no NEEDS inputs since 5 Dec 2026)
+                m = fit_np(D, cols, train, pos, s, names, (ridge or OM.RIDGE).get(pos, 1.0), calib, opts)
+                if m is not None:
+                    out[test] = predict_np(D, cols, m, test, pos)
     return out
 
 

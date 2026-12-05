@@ -338,7 +338,10 @@ class Registry(unittest.TestCase):
                     self.assertTrue(dropped and not added and not setting, c["id"])
                 elif c["kind"] == "setting":
                     self.assertTrue(setting != bool(added or dropped), c["id"])   # one or the other
-        self.assertIn("-expert_weekly", [c["id"] for c in reg["RB"]["challengers"]])
+        self.assertIn("-injury_news", [c["id"] for c in reg["RB"]["challengers"]])
+        for pos, info in reg.items():          # no challenger adds back an expert rank (owner, 5 Dec 2026)
+            for c in info["challengers"]:
+                self.assertFalse(OM.RANK_FIELDS & set(c["names"]), (pos, c["id"]))
         self.assertIn("+form", [c["id"] for c in reg["WR"]["challengers"]])
 
     def test_matrix_registry_is_benchmark_only(self):

@@ -89,7 +89,7 @@ class Inputs:
     warnings: list = field(default_factory=list)   # non-fatal problems shown on the page
     id_map: dict = field(default_factory=dict)     # Sleeper id -> gsis id
     matrix: object | None = None                   # matrix.Universe: enables the decision matrix
-    signals: dict = field(default_factory=dict)    # live-only: expert ranks, Sleeper trending adds
+    signals: dict = field(default_factory=dict)    # live-only: Sleeper trending adds, news; ranks for the ledger only
     wrap: dict | None = None                       # weekly wrap of the last finished week (wrap.py)
     matchups: list | None = None                   # Sleeper /matchups/{week}: every roster's starters
     team_names: dict = field(default_factory=dict) # roster_id -> team name
@@ -1477,11 +1477,6 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Team situation unavailable ({type(e).__name__})")
 
-    # Live-only signals, shown beside our numbers (no history to validate them on).
-    for p in players:
-        if inp.signals.get("experts", {}).get(p["id"]):
-            p["experts"] = inp.signals["experts"][p["id"]]
-
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
         if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
@@ -1670,12 +1665,9 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.keeper_inputs and inp.rosters:
         try:
             import keepers
-            by_id = {p["id"]: p for p in players}
             board["keepers"] = keepers.keepers_block(
                 inp.season, inp.rosters, inp.keeper_inputs["picks"], (inp.waiver or {}).get("transactions", []),
                 inp.keeper_inputs["season_points"], inp.sleeper_players, inp.roster_id, names=inp.team_names,
-                dynasty={pid: x["experts"]["dynasty"] for pid, x in by_id.items()
-                         if (x.get("experts") or {}).get("dynasty")},
                 **keepers.league_args(inp),
                 pick_trades=[t for s_ in (inp.trade_inputs or {}).get("seasons", {}).values()
                              for t in s_.get("trades") or []],

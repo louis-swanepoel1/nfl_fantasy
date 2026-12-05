@@ -1,4 +1,7 @@
-"""Research 3 Dec 2026: does a player's running miss carry information about his next game?
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Research 3 Dec 2026: does a player's running miss carry information about his next game?
 (owner's Chase Brown report, 2 Dec 2026). Offline; numpy. Writes reports/research_running_miss.json.
 
     python scripts/research_miss.py [--save DIR] [--example NAME ...]

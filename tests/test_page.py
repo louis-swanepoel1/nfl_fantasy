@@ -174,6 +174,9 @@ class Page(unittest.TestCase):
                        "last4_gain_pct": None, "eligible": False, "watch": False}]}
         with mock.patch("matrix.live", return_value=(fake, summary)):
             b = build_board(inp)
+        # expert ranks in the signals never reach the board (owner, 5 Dec 2026)
+        self.assertFalse([p["id"] for p in b["players"] if "experts" in p])
+        self.assertNotIn("WR12", json.dumps(b))
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.render(b, "matrix + wrap", {"views": [["wrap", ["Player review", "Scorecard", "Challengers", "Model suggestions"]]],
                                          "text": {"#wrap #review": ["player review", "Targets", "Yards per target", "Catch rate"],
@@ -230,7 +233,7 @@ class Page(unittest.TestCase):
                  "cost_why": "drafted in round 6: round 5" if i else "drafted in round 1: no earlier round to keep him in",
                  "ppg": 14.2 - i, "games": 10, "age": 25.5, "proj_pts": 150.0 - 9 * i, "par": 30.0 - 4 * i,
                  "pick": 54.5 if i else None, "pick_value": 18.4 if i else None, "value": (12.0 - 5 * i) if i else None,
-                 "sd": 54.9 if i else None, **({"dynasty": "WR14"} if i == 1 else {}),
+                 "sd": 54.9 if i else None,
                  "keep_round": 5 if i else None, "keepable": bool(i), "p_worth": (0.6 - 0.1 * i) if i else None,
                  "option": (20.0 - 2 * i) if i else None, "margin": (12.0 - 5 * i) if i else None,
                  "possible": 0 < i and 0.6 - 0.1 * i >= 0.25}
@@ -471,7 +474,7 @@ class Page(unittest.TestCase):
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         u = TTT.league()
         blk = TTT.chart_block(u)
-        blk.update(trade_tools.tools_block(u, blk, TTT.experts(u)))
+        blk.update(trade_tools.tools_block(u, blk))
         self.assertTrue(blk["suggested"])
         b["trades"] = blk
         n = min(3, len(blk["suggested"]))

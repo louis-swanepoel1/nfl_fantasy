@@ -1,4 +1,7 @@
-"""Full checks, 3 Dec 2026 (offline; numpy). Writes reports/research_full_checks_2026_12_03.json.
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Full checks, 3 Dec 2026 (offline; numpy). Writes reports/research_full_checks_2026_12_03.json.
 
     python scripts/research_full_checks.py [--reuse] [--only a b] [--stack NAME ...]
 

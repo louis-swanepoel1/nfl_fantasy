@@ -1,4 +1,7 @@
-"""Research Dec 2026: a backfield that turns into a split (owner, 2 Dec 2026). Offline; numpy.
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Research Dec 2026: a backfield that turns into a split (owner, 2 Dec 2026). Offline; numpy.
 Writes reports/research_backfield_split.json.
 
     python scripts/research_split.py facts --team CIN [--season 2026]   # one backfield, week by week

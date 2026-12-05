@@ -2,8 +2,7 @@
 
 1. Suggested trades: for every other team, the best realistic offers (1-3
    players a side, with or without a pick or FAAB) ranked by my gain, each
-   tagged with why: a weak starting slot, the playoff Weeks 15-17, buy-low /
-   sell-high against FantasyPros' rest-of-season ranks (display only), keeper
+   tagged with why: a weak starting slot, the playoff Weeks 15-17, keeper
    upside for 2027, or consolidation (2-for-1 frees a bench spot).
 2. Search ("who I want"): for every QB/RB/WR/TE on another roster, the top 3
    realistic offers to get him, or why there's none (what he's worth to them
@@ -24,7 +23,7 @@ playoff weeks 1.5x, weighted by title-odds leverage, keeper value x delta; an
 offer must gain me points and cost the other side no more than
 trades.tolerance() by its own values and trades.chart_floor() on the chart.
 
-    trade_tools.tools_block(u, block, experts)   # hook in trades.trades_block
+    trade_tools.tools_block(u, block)   # hook in trades.trades_block
 """
 from __future__ import annotations
 
@@ -47,12 +46,12 @@ BAL_TOP = 2            # packages per target tried with a pick or FAAB added
 TOP_SEARCH = 3         # offers per searched player
 SUGGEST_N = 3          # suggested trades shown (owner, Nov 2026: only 3, concise)
 PER_TEAM = 2           # ... at most this many with one team
-RANK_GAP = 6           # positional places between our rank and FantasyPros' for buy-low / sell-high
 PLAYOFF_NOTE = 3.0     # playoff-week lineup points for the "playoffs" tag
 KEEPER_NOTE = 3.0      # keeper points (x delta) for the "keeper" tag
 TIME_BUDGET = 25.0     # seconds: the search stops early (and says so) past this
-CATS = ("need", "playoffs", "buy_low", "sell_high", "keeper", "consolidation")
-CAT_LABEL = {"need": "Fills a weak spot", "playoffs": "Playoff weeks", "buy_low": "Buy low", "sell_high": "Sell high",
+# No buy-low / sell-high: those compared our rank with FantasyPros', and expert ranks left (5 Dec 2026).
+CATS = ("need", "playoffs", "keeper", "consolidation")
+CAT_LABEL = {"need": "Fills a weak spot", "playoffs": "Playoff weeks",
              "keeper": "Keeper upside", "consolidation": "Frees a bench spot"}
 
 
@@ -418,15 +417,7 @@ def our_ranks(L: T.League) -> dict:
     return out
 
 
-def fp_rank(experts: dict, pid: str) -> int | None:
-    s = ((experts or {}).get(pid) or {}).get("ros")
-    if not s:
-        return None
-    digits = "".join(ch for ch in str(s) if ch.isdigit())
-    return int(digits) if digits else None
-
-
-def tags(L: T.League, me: int, o: dict, a: dict, weak: list[str], ranks: dict, experts: dict) -> tuple[list[str], list[str]]:
+def tags(L: T.League, me: int, o: dict, a: dict, weak: list[str]) -> tuple[list[str], list[str]]:
     """(categories, reason fragments) for one offer, from its analysis."""
     cats, why = [], []
     weeks = len(L.weeks)
@@ -438,18 +429,6 @@ def tags(L: T.League, me: int, o: dict, a: dict, weak: list[str], ranks: dict, e
     if a["playoffs"] >= PLAYOFF_NOTE:
         cats.append("playoffs")
         why.append(f"+{a['playoffs']:.1f} lineup points over Weeks 15–17")
-    for p in o["_get"]:
-        fr, ours = fp_rank(experts, p), ranks.get(p)
-        if fr and ours and fr - ours >= RANK_GAP:
-            cats.append("buy_low")
-            why.append(f"buy low on {L.P[p]['name']}: we rank him {L.P[p]['pos']}{ours}, FantasyPros {L.P[p]['pos']}{fr}")
-            break
-    for p in o["_give"]:
-        fr, ours = fp_rank(experts, p), ranks.get(p)
-        if fr and ours and ours - fr >= RANK_GAP:
-            cats.append("sell_high")
-            why.append(f"sell high on {L.P[p]['name']}: FantasyPros rank him {L.P[p]['pos']}{fr}, we {L.P[p]['pos']}{ours}")
-            break
     if a["my_keeper"] >= KEEPER_NOTE:
         new = [p for p in a["keepers_after"] if p not in a["keepers_before"] and p in o["_get"]]
         cats.append("keeper")
@@ -502,7 +481,7 @@ def my_value(L: T.League, me: int, pid: str) -> float | None:
 # ---------------------------------------------------------------------------
 # The block
 # ---------------------------------------------------------------------------
-def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float = TIME_BUDGET) -> dict:
+def tools_block(u: dict, block: dict, budget: float = TIME_BUDGET) -> dict:
     """board.trades additions: "suggested", "search", "engine" (see the module docstring)."""
     t0 = time.time()
     ur = rounded(u)
@@ -513,7 +492,6 @@ def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float
     deadline = int(ur.get("deadline_week") or 0)
     if deadline and ur["week"] > deadline:
         return {"engine": eng, "suggested": [], "search": {"players": [], "note": "Trades are closed for the season."}}
-    experts = experts or {}
     S = Searcher(L, me, chart, budget)
     ranks = our_ranks(L)
     weak = T.weak_positions(L, me)[:2]
@@ -527,9 +505,6 @@ def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float
                "v": chart[pid]["value"], "vt": round(their_value(L, pid), 1)}
         vm = my_value(L, me, pid)
         row["vm"] = None if vm is None else round(vm, 1)
-        fr = fp_rank(experts, pid)
-        if fr:
-            row["fp"] = f"{x['pos']}{fr}"
         if ranks.get(pid):
             row["rk"] = f"{x['pos']}{ranks[pid]}"
         if S.over():
@@ -569,7 +544,7 @@ def tools_block(u: dict, block: dict, experts: dict | None = None, budget: float
         mp, tp = o["_picks"]
         mf, tf = o["_faab"]
         a = analyse(L, me, them, o["_give"], o["_get"], mp, tp, mf, tf, chart, with_counter=False)
-        cats, why = tags(L, me, o, a, weak, ranks, experts)
+        cats, why = tags(L, me, o, a, weak)
         tagged.append((them, o, a, cats, why))
     # Fair only (owner, Nov 2026): both sides' gains within the "even" band, so a close
     # call may lean to me but nothing lopsided either way is suggested.

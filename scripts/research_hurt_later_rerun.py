@@ -1,4 +1,7 @@
-"""Hurt in the game just played, later weeks: the rerun on a point-in-time level (3 Dec 2026;
+"""Retired 5 Dec 2026: expert ranks removed (owner; reports/remove_expert_ranks.md). The rank inputs this script
+measured are no longer in own_model or keepers; kept as the record, it may measure nothing now.
+
+Hurt in the game just played, later weeks: the rerun on a point-in-time level (3 Dec 2026;
 research, offline; nothing here is read by a build). Report: reports/research_hurt_later_rerun.md.
 
 WHY. The first run (branch hurtlater-round, scripts/research_hurt_later.py) priced each case at the
@@ -144,7 +147,8 @@ def redate(rows: list[dict], src, days: dict) -> list[dict]:
                 f = dict.fromkeys(OM._ECR)
             r.update({k: f.get(k) for k in OM._ECR})
         out.append(r)
-    OM.add_backfield(out)
+    if hasattr(OM, "add_backfield"):   # retired 5 Dec 2026 (expert ranks removed)
+        OM.add_backfield(out)
     return out
 
 
@@ -202,7 +206,7 @@ def build(seasons: list[int], everyone: bool = False) -> None:
     src = RD.source(L)
     U = MX.Universe(RF.CacheOnly(), P.CURRENT, RF.league())
     days = prev_days(L.schedule)
-    ecr = OM.ecr_source()
+    ecr = OM.ecr_source() if hasattr(OM, "ecr_source") else False   # retired 5 Dec 2026
     rows = E.augmented_rows(print)
     D = C.Data(rows, C.opponents())
     cols = E.Cols(D)
