@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-05T03:37:50Z",
+ "last_build": "2026-12-05T07:59:39Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -175,7 +175,7 @@
     {
      "detail": "total 43.5, favoured by 3",
      "label": "Game script",
-     "pct": 2.0,
+     "pct": 1.9,
      "points": 0.3
     },
     {
@@ -189,18 +189,11 @@
      "label": "Injuries around him",
      "pct": -0.3,
      "points": -0.1
-    },
-    {
-     "detail": "wind 8 mph",
-     "label": "Weather",
-     "pct": -1.0,
-     "points": -0.2,
-     "wind_dir_deg": 99
     }
    ],
-   "exp_pts": 16.6,
+   "exp_pts": 16.8,
    "frozen": false,
-   "healthy_pts": 17.1,
+   "healthy_pts": 17.3,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -219,20 +212,14 @@
      {
       "factor": "calib",
       "label": "Median calibration",
-      "points": -0.46,
-      "value": -0.46
+      "points": -0.45,
+      "value": -0.45
      },
      {
       "factor": "li",
       "label": "Team implied vs week average (log)",
-      "points": 0.42,
+      "points": 0.4,
       "value": 0.07
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.18,
-      "value": 8.1
      },
      {
       "factor": "total",
@@ -287,25 +274,31 @@
       "label": "Coach pass lean",
       "points": 0.02,
       "value": -0.37
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.01,
+      "value": 5.7
      }
     ],
     "intercept": 15.64
    },
-   "mean_pts": 17.6,
+   "mean_pts": 17.7,
    "name": "Caleb Williams",
    "opp": "JAX",
    "own_fit": "mean_shift",
    "own_model": true,
-   "own_pts": 17.1,
+   "own_pts": 17.3,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 3.5,
-    "p25": 9.6,
-    "p50": 16.6,
-    "p75": 24.3,
-    "p90": 31.7
+    "p10": 3.6,
+    "p25": 9.7,
+    "p50": 16.8,
+    "p75": 24.5,
+    "p90": 31.8
    },
    "sleeper_pts": 16.7,
    "slot": "BN",
@@ -318,7 +311,7 @@
     {
      "detail": "total 43.5, favoured by 3.5",
      "label": "Game script",
-     "pct": 2.2,
+     "pct": 2.1,
      "points": 0.4
     },
     {
@@ -367,7 +360,7 @@
      {
       "factor": "li",
       "label": "Team implied vs week average (log)",
-      "points": 0.47,
+      "points": 0.45,
       "value": 0.08
      },
      {
@@ -441,7 +434,7 @@
    "own_pts": 18.4,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 4.7,
     "p25": 10.9,
@@ -460,190 +453,183 @@
     {
      "detail": "+0.6 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 5.7,
+     "pct": 5.9,
      "points": 0.6
-    },
-    {
-     "detail": "wind 8 mph",
-     "label": "Weather",
-     "pct": -0.8,
-     "points": -0.1,
-     "wind_dir_deg": 99
     }
    ],
-   "exp_pts": 10.8,
+   "exp_pts": 9.9,
    "frozen": false,
-   "healthy_pts": 10.8,
+   "healthy_pts": 9.9,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 4.25,
-      "value": 9.83
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 2.49,
-      "value": 11.1
-     },
-     {
-      "factor": "recent",
-      "label": "Last 4 healthy games",
-      "points": 2.25,
-      "value": 16.2
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 2.53,
+      "value": 10.6
      },
      {
       "factor": "om_t_form_hot_x",
       "label": "om_t_form_hot_x",
-      "points": -1.75,
+      "points": -1.85,
       "value": 6.46
      },
      {
-      "factor": "om_b_kalo",
-      "label": "om_b_kalo",
-      "points": 1.66,
-      "value": 6.47
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -1.48,
-      "value": 3.14
+      "factor": "recent",
+      "label": "Last 4 healthy games",
+      "points": 1.67,
+      "value": 16.2
      },
      {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
-      "points": -1.45,
+      "points": -1.49,
       "value": 14.32
      },
      {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
-      "points": 1.44,
+      "points": 1.39,
       "value": 21.22
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -1.4,
-      "value": 3.33
-     },
-     {
-      "factor": "snap4",
-      "label": "Snap share (last 4 healthy games)",
-      "points": -1.1,
-      "value": 0.91
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -0.93,
-      "value": 6.47
-     },
-     {
-      "factor": "om_t_form_hot",
-      "label": "om_t_form_hot",
-      "points": 0.76,
-      "value": 1.0
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -0.7,
-      "value": 11.27
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -0.69,
-      "value": 8.71
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 0.61,
-      "value": 3.37
-     },
-     {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.58,
-      "value": 2.17
-     },
-     {
-      "factor": "vol",
-      "label": "Volume model (targets/carries x team plays)",
-      "points": 0.42,
-      "value": 13.14
-     },
-     {
-      "factor": "om_ppg_prev",
-      "label": "Points a game last season",
-      "points": -0.35,
-      "value": 12.17
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.34,
-      "value": 0.9
      },
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 0.33,
+      "points": 1.21,
       "value": 11.76
      },
      {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.32,
-      "value": 10.6
+      "factor": "om_b_kalo",
+      "label": "om_b_kalo",
+      "points": 1.01,
+      "value": 6.47
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.29,
-      "value": 11.13
+      "factor": "vol",
+      "label": "Volume model (targets/carries x team plays)",
+      "points": 1.0,
+      "value": 13.14
      },
      {
-      "factor": "om_g",
-      "label": "Games this season",
-      "points": 0.23,
-      "value": 11.0
+      "factor": "snap4",
+      "label": "Snap share (last 4 healthy games)",
+      "points": -0.93,
+      "value": 0.91
+     },
+     {
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": 0.9,
+      "value": 2.2
+     },
+     {
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -0.83,
+      "value": 11.27
+     },
+     {
+      "factor": "om_t_form_hot",
+      "label": "om_t_form_hot",
+      "points": 0.77,
+      "value": 1.0
      },
      {
       "factor": "om_xtgt_cq",
       "label": "om_xtgt_cq",
-      "points": -0.23,
+      "points": -0.72,
       "value": 6.62
      },
      {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": -0.21,
-      "value": 0.2
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.55,
+      "value": 2.17
      },
      {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": -0.2,
-      "value": 0.35
+      "factor": "om_ppg_prev",
+      "label": "Points a game last season",
+      "points": -0.51,
+      "value": 12.17
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": -0.47,
+      "value": 8.71
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": -0.18,
+      "points": -0.32,
       "value": 0.0
+     },
+     {
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": -0.29,
+      "value": 0.0
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": -0.28,
+      "value": 0.35
+     },
+     {
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.19,
+      "value": 2.44
      },
      {
       "factor": "om_t_pass_rate",
       "label": "om_t_pass_rate",
-      "points": 0.15,
+      "points": 0.18,
       "value": 0.0
+     },
+     {
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.17,
+      "value": 2.0
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": -0.16,
+      "value": 6.47
+     },
+     {
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": -0.14,
+      "value": 3.0
+     },
+     {
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": 0.14,
+      "value": 17.6
+     },
+     {
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "om_back",
+      "label": "Back from an absence",
+      "points": 0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": 0.12,
+      "value": 0.07
      },
      {
       "factor": "om_t_pass_rate_x",
@@ -652,16 +638,10 @@
       "value": 0.0
      },
      {
-      "factor": "om_back",
-      "label": "Back from an absence",
+      "factor": "om_yrs",
+      "label": "Years in the league",
       "points": 0.1,
-      "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.09,
-      "value": 8.1
+      "value": 2.0
      },
      {
       "factor": "yac",
@@ -670,112 +650,52 @@
       "value": 0.0
      },
      {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": -0.08,
-      "value": 17.6
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
-      "points": -0.07,
-      "value": 0.0
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": -0.07,
-      "value": 3.0
-     },
-     {
-      "factor": "om_yrs",
-      "label": "Years in the league",
-      "points": 0.05,
-      "value": 2.0
-     },
-     {
-      "factor": "om_b_rook_ramp",
-      "label": "om_b_rook_ramp",
-      "points": 0.05,
-      "value": 0.0
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": -0.04,
-      "value": 2.0
-     },
-     {
       "factor": "implied",
       "label": "Team implied points",
-      "points": -0.04,
+      "points": -0.07,
       "value": 23.25
+     },
+     {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.07,
+      "value": 11.13
+     },
+     {
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
+      "points": 0.07,
+      "value": 0.05
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": -0.04,
+      "points": -0.06,
       "value": 0.0
      },
      {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": 0.04,
-      "value": 2.44
+      "factor": "om_b_rook_ramp",
+      "label": "om_b_rook_ramp",
+      "points": 0.06,
+      "value": 0.0
      },
      {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
-      "points": 0.04,
-      "value": 2.2
+      "factor": "total",
+      "label": "Game total vs 44",
+      "points": 0.05,
+      "value": -0.5
      },
      {
       "factor": "om_rookie",
       "label": "Rookie",
-      "points": -0.03,
+      "points": -0.04,
       "value": 0.0
      },
      {
       "factor": "om_b_new_ramp",
       "label": "om_b_new_ramp",
-      "points": 0.03,
+      "points": 0.04,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj",
-      "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": -0.02,
-      "value": 0.25
-     },
-     {
-      "factor": "total",
-      "label": "Game total vs 44",
-      "points": 0.02,
-      "value": -0.5
      },
      {
       "factor": "opp_allowed",
@@ -784,10 +704,10 @@
       "value": 0.96
      },
      {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": 0.02,
-      "value": 0.05
+      "factor": "om_g",
+      "label": "Games this season",
+      "points": -0.02,
+      "value": 11.0
      },
      {
       "factor": "short_rest",
@@ -796,14 +716,38 @@
       "value": 0.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": 0.01,
-      "value": 0.07
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.01,
+      "value": 5.7
      },
      {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
+      "factor": "cold",
+      "label": "Freezing",
+      "points": 0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "om_miss",
+      "label": "Games missed in a row",
+      "points": 0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.01,
+      "value": 0.2
+     },
+     {
+      "factor": "nw_r_inj",
+      "label": "Back from an injury absence (report or reserve list)",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
       "points": -0.01,
       "value": 0.0
      },
@@ -814,28 +758,22 @@
       "value": -0.37
      },
      {
-      "factor": "cold",
-      "label": "Freezing",
-      "points": 0.0,
-      "value": 0.0
-     },
-     {
       "factor": "committee",
       "label": "RB committee (1A/1B)",
       "points": 0.0,
       "value": 0.0
      },
      {
-      "factor": "drops",
-      "label": "Drops/game",
+      "factor": "broken",
+      "label": "Broken tackles/game",
       "points": 0.0,
       "value": 0.25
      },
      {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
+      "factor": "drops",
+      "label": "Drops/game",
       "points": -0.0,
-      "value": 0.0
+      "value": 0.25
      },
      {
       "factor": "om_csh_c",
@@ -848,43 +786,25 @@
       "label": "om_xcar_cq",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.0,
-      "value": 0.04
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.0,
-      "value": 0.04
      }
     ],
-    "intercept": 6.45
+    "intercept": 6.5
    },
-   "mean_pts": 11.8,
+   "mean_pts": 11.7,
    "name": "Rome Odunze",
    "opp": "JAX",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.8,
+   "own_pts": 9.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 3.0,
-    "p25": 6.0,
-    "p50": 10.8,
-    "p75": 16.0,
-    "p90": 21.8
+    "p25": 5.9,
+    "p50": 9.9,
+    "p75": 15.9,
+    "p90": 21.6
    },
    "sleeper_pts": 12.7,
    "slot": "WR",
@@ -897,184 +817,184 @@
     {
      "detail": "total 41.5, underdog by 6",
      "label": "Game script",
-     "pct": 1.6,
-     "points": 0.2
+     "pct": 1.4,
+     "points": 0.1
     },
     {
      "detail": "+0.5 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 4.4,
+     "pct": 5.0,
      "points": 0.5
     },
     {
-     "detail": "wind 9 mph",
+     "detail": "wind 7 mph",
      "label": "Weather",
-     "pct": -0.9,
+     "pct": -0.6,
      "points": -0.1,
-     "wind_dir_deg": 168
+     "wind_dir_deg": 166
     }
    ],
-   "exp_pts": 11.2,
+   "exp_pts": 9.5,
    "frozen": false,
-   "healthy_pts": 11.2,
+   "healthy_pts": 9.5,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 3.47,
-      "value": 11.1
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 2.07,
-      "value": 12.23
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 1.87,
+      "value": 9.66
      },
      {
       "factor": "recent",
       "label": "Last 4 healthy games",
-      "points": 1.22,
+      "points": 0.9,
       "value": 12.7
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -1.14,
-      "value": 3.33
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -1.1,
-      "value": 3.5
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 1.01,
-      "value": 2.83
-     },
-     {
-      "factor": "snap4",
-      "label": "Snap share (last 4 healthy games)",
-      "points": -0.81,
-      "value": 0.83
      },
      {
       "factor": "om_t_form_hot_x",
       "label": "om_t_form_hot_x",
-      "points": -0.8,
+      "points": -0.84,
       "value": 3.37
      },
      {
       "factor": "om_t_form_hot",
       "label": "om_t_form_hot",
-      "points": 0.76,
+      "points": 0.77,
       "value": 1.0
-     },
-     {
-      "factor": "om_b_kalo",
-      "label": "om_b_kalo",
-      "points": 0.74,
-      "value": 5.3
-     },
-     {
-      "factor": "xfp",
-      "label": "Expected fantasy points (usage)",
-      "points": -0.62,
-      "value": 10.75
-     },
-     {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.47,
-      "value": 1.82
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -0.44,
-      "value": 9.76
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -0.42,
-      "value": 5.3
-     },
-     {
-      "factor": "depth1",
-      "label": "Depth chart: starter",
-      "points": 0.34,
-      "value": 1.0
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.33,
-      "value": 0.94
      },
      {
       "factor": "vol",
       "label": "Volume model (targets/carries x team plays)",
-      "points": 0.3,
+      "points": 0.72,
       "value": 11.73
+     },
+     {
+      "factor": "snap4",
+      "label": "Snap share (last 4 healthy games)",
+      "points": -0.68,
+      "value": 0.83
+     },
+     {
+      "factor": "xfp",
+      "label": "Expected fantasy points (usage)",
+      "points": -0.63,
+      "value": 10.75
+     },
+     {
+      "factor": "depth1",
+      "label": "Depth chart: starter",
+      "points": 0.61,
+      "value": 1.0
+     },
+     {
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -0.53,
+      "value": 9.76
+     },
+     {
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.45,
+      "value": 1.82
+     },
+     {
+      "factor": "om_b_kalo",
+      "label": "om_b_kalo",
+      "points": 0.45,
+      "value": 5.3
      },
      {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
-      "points": -0.28,
+      "points": -0.42,
       "value": 11.31
-     },
-     {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.24,
-      "value": 9.66
      },
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": 0.21,
+      "points": 0.39,
       "value": 17.75
      },
      {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.21,
-      "value": 14.78
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": 0.36,
+      "value": 3.53
      },
      {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": -0.2,
-      "value": 0.35
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": -0.29,
+      "value": 0.0
      },
      {
       "factor": "spread",
       "label": "Spread (+ = favoured)",
-      "points": 0.15,
+      "points": 0.28,
       "value": -6.0
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": -0.28,
+      "value": 0.35
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -0.27,
+      "value": -0.2
+     },
+     {
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
+      "points": 0.27,
+      "value": 0.16
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.2,
+      "value": 14.78
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": -0.18,
+      "value": 6.39
      },
      {
       "factor": "om_t_pass_rate",
       "label": "om_t_pass_rate",
-      "points": 0.15,
+      "points": 0.18,
       "value": 0.0
      },
      {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": -0.12,
-      "value": 0.17
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.17,
+      "value": 2.0
      },
      {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -0.11,
-      "value": 5.8
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "om_back",
+      "label": "Back from an absence",
+      "points": 0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "total",
+      "label": "Game total vs 44",
+      "points": 0.12,
+      "value": -2.5
      },
      {
       "factor": "om_t_pass_rate_x",
@@ -1083,16 +1003,10 @@
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.1,
-      "value": 8.6
-     },
-     {
-      "factor": "om_back",
-      "label": "Back from an absence",
+      "factor": "om_yrs",
+      "label": "Years in the league",
       "points": 0.1,
-      "value": 0.0
+      "value": 2.0
      },
      {
       "factor": "yac",
@@ -1101,130 +1015,70 @@
       "value": 0.0
      },
      {
-      "factor": "om_g",
-      "label": "Games this season",
-      "points": 0.09,
-      "value": 8.0
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": 0.08,
+      "value": 13.25
      },
      {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": 0.09,
-      "value": 0.16
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
+      "factor": "wind",
+      "label": "Wind (mph)",
       "points": -0.07,
-      "value": 0.0
+      "value": 7.3
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.07,
-      "value": 7.91
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": -0.07,
+      "value": 5.8
      },
      {
-      "factor": "total",
-      "label": "Game total vs 44",
-      "points": 0.06,
-      "value": -2.5
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.06,
-      "value": 0.03
-     },
-     {
-      "factor": "om_yrs",
-      "label": "Years in the league",
-      "points": 0.05,
-      "value": 2.0
-     },
-     {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": -0.05,
-      "value": 6.38
-     },
-     {
-      "factor": "om_b_rook_ramp",
-      "label": "om_b_rook_ramp",
-      "points": 0.05,
-      "value": 0.0
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": -0.04,
-      "value": 2.0
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": -0.07,
+      "value": 5.3
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": -0.04,
+      "points": -0.06,
       "value": 0.0
      },
      {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": -0.04,
-      "value": 13.25
+      "factor": "om_b_rook_ramp",
+      "label": "om_b_rook_ramp",
+      "points": 0.06,
+      "value": 0.0
      },
      {
       "factor": "coach",
       "label": "Coach pass lean",
-      "points": -0.03,
+      "points": -0.04,
       "value": -5.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.03,
-      "value": -0.2
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.04,
+      "value": 1.93
      },
      {
       "factor": "om_rookie",
       "label": "Rookie",
-      "points": -0.03,
+      "points": -0.04,
       "value": 0.0
      },
      {
       "factor": "om_b_new_ramp",
       "label": "om_b_new_ramp",
-      "points": 0.03,
+      "points": 0.04,
       "value": 0.0
      },
      {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj",
-      "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": 0.02,
-      "value": 0.0
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -0.03,
+      "value": 4.03
      },
      {
       "factor": "opp_allowed",
@@ -1233,10 +1087,10 @@
       "value": 0.96
      },
      {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
-      "points": 0.02,
-      "value": 3.53
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.02,
+      "value": 7.92
      },
      {
       "factor": "short_rest",
@@ -1245,33 +1099,45 @@
       "value": 0.0
      },
      {
-      "factor": "drops",
-      "label": "Drops/game",
+      "factor": "cold",
+      "label": "Freezing",
       "points": 0.01,
-      "value": 0.5
+      "value": 0.0
      },
      {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": 0.01,
-      "value": 1.93
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.01,
-      "value": 4.02
-     },
-     {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
+      "factor": "broken",
+      "label": "Broken tackles/game",
       "points": -0.01,
       "value": 0.0
      },
      {
-      "factor": "cold",
-      "label": "Freezing",
-      "points": 0.0,
+      "factor": "drops",
+      "label": "Drops/game",
+      "points": -0.01,
+      "value": 0.5
+     },
+     {
+      "factor": "om_g",
+      "label": "Games this season",
+      "points": -0.01,
+      "value": 8.0
+     },
+     {
+      "factor": "om_miss",
+      "label": "Games missed in a row",
+      "points": 0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "nw_r_inj",
+      "label": "Back from an injury absence (report or reserve list)",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
+      "points": -0.01,
       "value": 0.0
      },
      {
@@ -1281,53 +1147,41 @@
       "value": 0.0
      },
      {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
-      "points": -0.0,
-      "value": 0.0
-     },
-     {
       "factor": "om_csh_c",
       "label": "om_csh_c",
       "points": 0.0,
       "value": 0.0
      },
      {
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.0,
+      "value": 0.17
+     },
+     {
       "factor": "om_xcar_cq",
       "label": "om_xcar_cq",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": 0.0,
-      "value": 0.04
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 6.45
+    "intercept": 6.5
    },
-   "mean_pts": 12.4,
+   "mean_pts": 11.1,
    "name": "Ladd McConkey",
    "opp": "TB",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 11.2,
+   "own_pts": 9.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 3.3,
-    "p25": 6.4,
-    "p50": 11.2,
-    "p75": 16.8,
-    "p90": 22.6
+    "p10": 2.7,
+    "p25": 5.5,
+    "p50": 9.5,
+    "p75": 15.2,
+    "p90": 20.8
    },
    "sleeper_pts": 11.5,
    "slot": "FLEX",
@@ -1350,7 +1204,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1363,208 +1217,208 @@
     {
      "detail": "total 36.5, underdog by 16.5",
      "label": "Game script",
-     "pct": 6.2,
-     "points": 0.4
+     "pct": -0.8,
+     "points": -0.1
     },
     {
      "detail": "opponent allows 0.90x average to the position",
      "label": "Matchup",
-     "pct": -0.7,
+     "pct": -0.8,
      "points": -0.1
     },
     {
      "detail": "+0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 3.4,
+     "pct": 4.0,
      "points": 0.2
     },
     {
-     "detail": "wind 8 mph",
+     "detail": "wind 7 mph",
      "label": "Weather",
-     "pct": -2.7,
-     "points": -0.2,
-     "wind_dir_deg": 21
+     "pct": -4.9,
+     "points": -0.3,
+     "wind_dir_deg": 24
     }
    ],
-   "exp_pts": 7.3,
+   "exp_pts": 6.0,
    "frozen": false,
-   "healthy_pts": 7.3,
+   "healthy_pts": 6.0,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
     "factors": [
      {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
-      "points": 2.71,
-      "value": 7.79
-     },
-     {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 2.42,
-      "value": 12.84
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 1.76,
-      "value": 13.04
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -1.51,
+      "points": 1.65,
       "value": 7.79
      },
      {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
-      "points": -1.4,
+      "points": -1.43,
       "value": 14.11
+     },
+     {
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 1.39,
+      "value": 8.96
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -1.34,
+      "value": 8.97
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -1.11,
+      "value": -0.78
      },
      {
       "factor": "snap_x_imp",
       "label": "Snap share x team implied points",
-      "points": -1.09,
+      "points": -1.06,
       "value": 7.97
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -0.89,
-      "value": 3.61
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -0.7,
-      "value": 3.58
-     },
-     {
-      "factor": "snap4",
-      "label": "Snap share (last 4 healthy games)",
-      "points": -0.68,
-      "value": 0.8
      },
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": 0.56,
+      "points": 1.05,
       "value": 10.0
+     },
+     {
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": 1.02,
+      "value": 1.0
+     },
+     {
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": 0.76,
+      "value": -16.5
      },
      {
       "factor": "om_ppg",
       "label": "Points a game this season",
-      "points": -0.56,
+      "points": -0.67,
       "value": 10.45
      },
      {
       "factor": "om_t_pass_rate",
       "label": "om_t_pass_rate",
-      "points": -0.53,
+      "points": -0.62,
       "value": 1.0
-     },
-     {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.49,
-      "value": 14.03
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -0.43,
-      "value": 7.41
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.43,
-      "value": 8.93
-     },
-     {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": -0.42,
-      "value": 0.27
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": 0.41,
-      "value": -16.5
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": 0.34,
+      "points": 0.61,
       "value": 1.0
      },
      {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": 0.33,
-      "value": 1.0
+      "factor": "snap4",
+      "label": "Snap share (last 4 healthy games)",
+      "points": -0.57,
+      "value": 0.8
      },
      {
       "factor": "om_t_pass_rate_x",
       "label": "om_t_pass_rate_x",
-      "points": 0.33,
+      "points": 0.32,
       "value": 0.08
-     },
-     {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.24,
-      "value": 1.1
-     },
-     {
-      "factor": "om_t_form_hot_x",
-      "label": "om_t_form_hot_x",
-      "points": 0.24,
-      "value": 0.0
-     },
-     {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.18,
-      "value": 8.96
-     },
-     {
-      "factor": "om_rookie",
-      "label": "Rookie",
-      "points": 0.17,
-      "value": 1.0
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.16,
-      "value": 1.44
      },
      {
       "factor": "total",
       "label": "Game total vs 44",
-      "points": 0.15,
+      "points": 0.3,
       "value": -7.5
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": -0.3,
+      "value": 7.41
+     },
+     {
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.27,
+      "value": 2.5
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": -0.27,
+      "value": 7.79
+     },
+     {
+      "factor": "om_rookie",
+      "label": "Rookie",
+      "points": 0.26,
+      "value": 1.0
+     },
+     {
+      "factor": "om_t_form_hot_x",
+      "label": "om_t_form_hot_x",
+      "points": 0.26,
+      "value": 0.0
      },
      {
       "factor": "cold",
       "label": "Freezing",
-      "points": -0.13,
+      "points": -0.24,
       "value": 1.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.13,
-      "value": -0.77
+      "factor": "om_yrs",
+      "label": "Years in the league",
+      "points": 0.24,
+      "value": 0.0
      },
      {
-      "factor": "recent",
-      "label": "Last 4 healthy games",
-      "points": 0.12,
-      "value": 9.0
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.23,
+      "value": 1.1
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": -0.17,
+      "value": 6.4
+     },
+     {
+      "factor": "om_ppg_prev",
+      "label": "Points a game last season",
+      "points": -0.16,
+      "value": 8.96
+     },
+     {
+      "factor": "vol",
+      "label": "Volume model (targets/carries x team plays)",
+      "points": 0.14,
+      "value": 8.82
+     },
+     {
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "om_back",
+      "label": "Back from an absence",
+      "points": 0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.12,
+      "value": 14.08
      },
      {
       "factor": "om_t_form_hot",
@@ -1573,34 +1427,10 @@
       "value": 0.0
      },
      {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": -0.12,
-      "value": 4.32
-     },
-     {
-      "factor": "om_ppg_prev",
-      "label": "Points a game last season",
-      "points": -0.11,
-      "value": 8.96
-     },
-     {
-      "factor": "om_yrs",
-      "label": "Years in the league",
-      "points": 0.11,
-      "value": 0.0
-     },
-     {
-      "factor": "om_back",
-      "label": "Back from an absence",
-      "points": 0.1,
-      "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.1,
-      "value": 0.03
+      "factor": "recent",
+      "label": "Last 4 healthy games",
+      "points": 0.09,
+      "value": 9.0
      },
      {
       "factor": "yac",
@@ -1609,40 +1439,34 @@
       "value": 0.0
      },
      {
-      "factor": "om_g",
-      "label": "Games this season",
-      "points": 0.09,
-      "value": 8.0
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
-      "points": -0.07,
-      "value": 0.0
-     },
-     {
       "factor": "wind",
       "label": "Wind (mph)",
       "points": -0.07,
-      "value": 7.7
+      "value": 7.4
      },
      {
-      "factor": "vol",
-      "label": "Volume model (targets/carries x team plays)",
-      "points": 0.06,
-      "value": 8.82
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
+      "factor": "coach",
+      "label": "Coach pass lean",
       "points": -0.06,
-      "value": 2.5
+      "value": -7.29
+     },
+     {
+      "factor": "depth3p",
+      "label": "Depth chart: 3rd or lower",
+      "points": -0.06,
+      "value": 0.0
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": -0.06,
+      "value": 0.25
+     },
+     {
+      "factor": "om_b_rook_ramp",
+      "label": "om_b_rook_ramp",
+      "points": 0.06,
+      "value": 0.0
      },
      {
       "factor": "opp_allowed",
@@ -1651,64 +1475,22 @@
       "value": 0.9
      },
      {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": -0.05,
-      "value": 6.38
-     },
-     {
-      "factor": "om_b_rook_ramp",
-      "label": "om_b_rook_ramp",
-      "points": 0.05,
-      "value": 0.0
-     },
-     {
-      "factor": "coach",
-      "label": "Coach pass lean",
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
       "points": -0.04,
-      "value": -7.29
+      "value": 1.64
      },
      {
-      "factor": "depth3p",
-      "label": "Depth chart: 3rd or lower",
-      "points": -0.04,
-      "value": 0.0
-     },
-     {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": -0.04,
-      "value": 0.25
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": 0.04,
+      "value": 4.32
      },
      {
       "factor": "om_b_new_ramp",
       "label": "om_b_new_ramp",
-      "points": 0.03,
+      "points": 0.04,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj",
-      "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": 0.02,
-      "value": 0.0
-     },
-     {
-      "factor": "drops",
-      "label": "Drops/game",
-      "points": 0.02,
-      "value": 0.75
      },
      {
       "factor": "short_rest",
@@ -1717,20 +1499,50 @@
       "value": 0.0
      },
      {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
+      "factor": "broken",
+      "label": "Broken tackles/game",
       "points": -0.01,
-      "value": 1.64
+      "value": 0.0
+     },
+     {
+      "factor": "drops",
+      "label": "Drops/game",
+      "points": -0.01,
+      "value": 0.75
+     },
+     {
+      "factor": "om_g",
+      "label": "Games this season",
+      "points": -0.01,
+      "value": 8.0
      },
      {
       "factor": "om_l2",
       "label": "Last two games",
-      "points": 0.01,
+      "points": -0.01,
       "value": 6.45
      },
      {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
+      "factor": "om_miss",
+      "label": "Games missed in a row",
+      "points": 0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.01,
+      "value": 0.27
+     },
+     {
+      "factor": "nw_r_inj",
+      "label": "Back from an injury absence (report or reserve list)",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
       "points": -0.01,
       "value": 0.0
      },
@@ -1739,18 +1551,6 @@
       "label": "RB committee (1A/1B)",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
-      "points": -0.0,
-      "value": 0.0
-     },
-     {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
-      "points": 0.0,
-      "value": 4.32
      },
      {
       "factor": "om_csh_c",
@@ -1769,37 +1569,25 @@
       "label": "om_b_snap_step",
       "points": -0.0,
       "value": 0.01
-     },
-     {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": 0.0,
-      "value": 0.03
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 6.45
+    "intercept": 6.5
    },
-   "mean_pts": 8.0,
+   "mean_pts": 7.4,
    "name": "Caleb Douglas",
    "opp": "DEN",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 7.3,
+   "own_pts": 6.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 0.4,
-    "p25": 3.1,
-    "p50": 7.3,
-    "p75": 11.0,
-    "p90": 16.8
+    "p10": 0.0,
+    "p25": 2.7,
+    "p50": 6.0,
+    "p75": 10.1,
+    "p90": 15.9
    },
    "sleeper_pts": 8.4,
    "slot": "BN",
@@ -1822,7 +1610,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -1839,9 +1627,15 @@
   "7525": {
    "adjustments": [
     {
+     "detail": "opponent allows 0.90x average to the position",
+     "label": "Matchup",
+     "pct": -0.4,
+     "points": -0.1
+    },
+    {
      "detail": "+0.7 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 5.6,
+     "pct": 5.3,
      "points": 0.7
     },
     {
@@ -1851,215 +1645,203 @@
      "points": -0.1
     }
    ],
-   "exp_pts": 8.3,
+   "exp_pts": 8.5,
    "frozen": false,
-   "healthy_pts": 13.2,
+   "healthy_pts": 13.4,
    "kickoff_utc": "2026-12-06T21:05:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 8.27,
-      "value": 3.21
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 4.57,
+      "value": 13.54
      },
      {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
-      "points": 5.6,
+      "points": 3.41,
       "value": 11.46
      },
      {
       "factor": "recent",
       "label": "Last 4 healthy games",
-      "points": 4.49,
+      "points": 3.33,
       "value": 23.8
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -3.82,
-      "value": 1.79
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -3.12,
-      "value": 11.46
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 3.08,
-      "value": 9.55
      },
      {
       "factor": "om_t_form_hot_x",
       "label": "om_t_form_hot_x",
-      "points": -3.05,
+      "points": -3.21,
       "value": 10.66
      },
      {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
-      "points": -2.64,
+      "points": -2.71,
       "value": 19.48
      },
      {
       "factor": "om_ppg",
       "label": "Points a game this season",
-      "points": -2.21,
+      "points": -2.65,
       "value": 20.18
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -1.85,
-      "value": 3.09
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -1.53,
-      "value": 12.89
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 1.28,
-      "value": 2.48
      },
      {
       "factor": "vol",
       "label": "Volume model (targets/carries x team plays)",
-      "points": 1.01,
+      "points": 2.4,
       "value": 20.16
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": -1.05,
+      "value": 12.89
+     },
+     {
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": 1.02,
+      "value": 1.0
+     },
+     {
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": 1.01,
+      "value": 10.98
+     },
+     {
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.95,
+      "value": 5.02
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -0.9,
+      "value": 7.32
+     },
+     {
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": 0.86,
+      "value": 2.3
      },
      {
       "factor": "om_t_form_hot",
       "label": "om_t_form_hot",
-      "points": 0.76,
+      "points": 0.77,
       "value": 1.0
      },
      {
       "factor": "vacated",
       "label": "Vacated targets/carries (pts)",
-      "points": 0.7,
+      "points": 0.67,
       "value": 2.54
-     },
-     {
-      "factor": "snap4",
-      "label": "Snap share (last 4 healthy games)",
-      "points": -0.69,
-      "value": 0.8
-     },
-     {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.58,
-      "value": 13.54
      },
      {
       "factor": "om_t_pass_rate",
       "label": "om_t_pass_rate",
-      "points": -0.53,
+      "points": -0.62,
       "value": 1.0
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.52,
-      "value": 16.4
-     },
-     {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": -0.38,
-      "value": 0.26
-     },
-     {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": -0.36,
-      "value": 0.45
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": 0.34,
+      "points": 0.61,
       "value": 1.0
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.34,
-      "value": 11.77
+      "factor": "snap4",
+      "label": "Snap share (last 4 healthy games)",
+      "points": -0.58,
+      "value": 0.8
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": -0.55,
+      "value": 11.46
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.5,
+      "value": 16.4
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": -0.49,
+      "value": 0.45
      },
      {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
-      "points": -0.33,
+      "points": -0.48,
       "value": 11.87
-     },
-     {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": 0.33,
-      "value": 1.0
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.31,
-      "value": 0.99
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.29,
-      "value": 7.32
-     },
-     {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": 0.28,
-      "value": 10.97
-     },
-     {
-      "factor": "om_t_pass_rate_x",
-      "label": "om_t_pass_rate_x",
-      "points": 0.25,
-      "value": 0.06
-     },
-     {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": 0.21,
-      "value": 5.02
      },
      {
       "factor": "total",
       "label": "Game total vs 44",
-      "points": 0.14,
+      "points": 0.26,
       "value": -6.5
      },
      {
       "factor": "om_l2",
       "label": "Last two games",
-      "points": -0.14,
+      "points": 0.26,
       "value": 26.05
+     },
+     {
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
+      "points": -0.25,
+      "value": -0.14
+     },
+     {
+      "factor": "om_t_pass_rate_x",
+      "label": "om_t_pass_rate_x",
+      "points": 0.24,
+      "value": 0.06
+     },
+     {
+      "factor": "implied",
+      "label": "Team implied points",
+      "points": 0.16,
+      "value": 20.5
+     },
+     {
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": -0.16,
+      "value": 3.5
+     },
+     {
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.13,
+      "value": 0.0
      },
      {
       "factor": "om_back",
       "label": "Back from an absence",
-      "points": 0.1,
+      "points": 0.13,
       "value": 0.0
      },
      {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": 0.1,
-      "value": 0.05
+      "factor": "om_yrs",
+      "label": "Years in the league",
+      "points": -0.1,
+      "value": 5.0
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.09,
+      "value": 8.0
      },
      {
       "factor": "yac",
@@ -2068,106 +1850,52 @@
       "value": 0.0
      },
      {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": -0.09,
-      "value": 3.5
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "implied",
-      "label": "Team implied points",
-      "points": 0.08,
-      "value": 20.5
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
       "points": -0.08,
-      "value": 8.0
-     },
-     {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": -0.08,
-      "value": -0.14
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
-      "points": -0.07,
-      "value": 0.0
-     },
-     {
-      "factor": "om_yrs",
-      "label": "Years in the league",
-      "points": -0.05,
-      "value": 5.0
-     },
-     {
-      "factor": "om_b_rook_ramp",
-      "label": "om_b_rook_ramp",
-      "points": 0.05,
-      "value": 0.0
+      "value": 11.79
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": -0.04,
+      "points": -0.06,
+      "value": 0.0
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -0.06,
+      "value": -0.06
+     },
+     {
+      "factor": "om_b_rook_ramp",
+      "label": "om_b_rook_ramp",
+      "points": 0.06,
       "value": 0.0
      },
      {
       "factor": "opp_allowed",
       "label": "Opponent's points allowed to position (x avg)",
-      "points": -0.04,
+      "points": -0.05,
       "value": 0.9
-     },
-     {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
-      "points": 0.04,
-      "value": 2.3
      },
      {
       "factor": "om_rookie",
       "label": "Rookie",
-      "points": -0.03,
+      "points": -0.04,
       "value": 0.0
      },
      {
       "factor": "om_b_new_ramp",
       "label": "om_b_new_ramp",
-      "points": 0.03,
+      "points": 0.04,
       "value": 0.0
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.03,
-      "value": 0.17
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj",
-      "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
+      "factor": "rz",
+      "label": "Red-zone touches/game",
       "points": 0.02,
-      "value": 0.0
+      "value": 1.0
      },
      {
       "factor": "coach",
@@ -2182,27 +1910,39 @@
       "value": 0.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.01,
-      "value": -0.05
+      "factor": "cold",
+      "label": "Freezing",
+      "points": 0.01,
+      "value": 0.0
      },
      {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
+      "factor": "broken",
+      "label": "Broken tackles/game",
       "points": -0.01,
       "value": 0.0
      },
      {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": 0.0,
-      "value": 1.0
+      "factor": "om_miss",
+      "label": "Games missed in a row",
+      "points": 0.01,
+      "value": 0.0
      },
      {
-      "factor": "cold",
-      "label": "Freezing",
-      "points": 0.0,
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.01,
+      "value": 0.26
+     },
+     {
+      "factor": "nw_r_inj",
+      "label": "Back from an injury absence (report or reserve list)",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
+      "points": -0.01,
       "value": 0.0
      },
      {
@@ -2214,20 +1954,14 @@
      {
       "factor": "drops",
       "label": "Drops/game",
-      "points": 0.0,
+      "points": -0.0,
       "value": 0.25
      },
      {
       "factor": "om_g",
       "label": "Games this season",
-      "points": -0.0,
+      "points": 0.0,
       "value": 6.0
-     },
-     {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
-      "points": -0.0,
-      "value": 0.0
      },
      {
       "factor": "om_csh_c",
@@ -2240,38 +1974,32 @@
       "label": "om_xcar_cq",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 6.45
+    "intercept": 6.5
    },
-   "mean_pts": 14.6,
+   "mean_pts": 14.4,
    "name": "DeVonta Smith",
    "opp": "ARI",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 13.2,
+   "own_pts": 13.4,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
-    "p50": 7.2,
-    "p75": 15.4,
-    "p90": 23.3,
+    "p50": 7.1,
+    "p75": 15.2,
+    "p90": 22.9,
     "p_zero": 0.368,
     "plays": {
-     "p10": 4.3,
-     "p25": 8.0,
-     "p50": 13.2,
-     "p75": 19.6,
-     "p90": 26.3
+     "p10": 4.2,
+     "p25": 7.8,
+     "p50": 13.4,
+     "p75": 19.3,
+     "p90": 25.9
     }
    },
    "sleeper_pts": 15.7,
@@ -2285,357 +2013,321 @@
     {
      "detail": "opponent allows 1.21x average to the position",
      "label": "Matchup",
-     "pct": 1.7,
-     "points": 0.1
+     "pct": 2.7,
+     "points": 0.2
     },
     {
-     "detail": "+0.5 pts from teammates out",
+     "detail": "+0.4 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 7.2,
-     "points": 0.5
+     "pct": 5.1,
+     "points": 0.4
     }
    ],
-   "exp_pts": 5.4,
+   "exp_pts": 8.2,
    "frozen": false,
-   "healthy_pts": 7.8,
+   "healthy_pts": 8.9,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 1.36,
-      "value": 10.62
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 1.25,
+      "value": 11.36
      },
      {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 1.18,
-      "value": 12.01
-     },
-     {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": -0.59,
-      "value": 7.38
-     },
-     {
-      "factor": "om_qvol",
-      "label": "om_qvol",
-      "points": -0.54,
-      "value": 0.95
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 1.05,
+      "value": 7.32
      },
      {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
-      "points": -0.53,
+      "points": -0.93,
       "value": 14.18
      },
      {
       "factor": "om_td",
       "label": "Touchdowns a game (last 8)",
-      "points": 0.53,
+      "points": 0.79,
       "value": 0.05
      },
      {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.52,
-      "value": 1.7
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -0.49,
-      "value": 3.26
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 0.47,
-      "value": 2.83
-     },
-     {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": -0.46,
-      "value": 8.54
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.42,
-      "value": 7.32
-     },
-     {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.42,
-      "value": 11.36
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": 0.39,
-      "value": 7.85
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -0.37,
-      "value": 3.47
-     },
-     {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": -0.29,
-      "value": -0.19
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": -0.77,
+      "value": 7.39
      },
      {
       "factor": "snap4",
       "label": "Snap share (last 4 healthy games)",
-      "points": -0.26,
+      "points": -0.66,
       "value": 0.39
      },
      {
-      "factor": "om_newqb",
-      "label": "om_newqb",
-      "points": -0.24,
-      "value": 1.0
-     },
-     {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": 0.23,
-      "value": 0.09
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
-      "points": -0.21,
-      "value": 2.67
-     },
-     {
-      "factor": "recent",
-      "label": "Last 4 healthy games",
-      "points": -0.2,
-      "value": 9.0
-     },
-     {
-      "factor": "om_xcar_cq",
-      "label": "om_xcar_cq",
-      "points": -0.19,
-      "value": 6.05
-     },
-     {
-      "factor": "om_b_kalo",
-      "label": "om_b_kalo",
-      "points": -0.19,
-      "value": 16.13
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.17,
-      "value": 0.03
+      "factor": "om_b_kal",
+      "label": "om_b_kal",
+      "points": 0.66,
+      "value": 11.15
      },
      {
       "factor": "om_pick",
       "label": "Draft capital (log pick)",
-      "points": 0.15,
+      "points": 0.58,
       "value": 3.22
+     },
+     {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.54,
+      "value": 8.56
+     },
+     {
+      "factor": "om_b_kalo",
+      "label": "om_b_kalo",
+      "points": -0.52,
+      "value": 16.13
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": 0.44,
+      "value": 7.85
+     },
+     {
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.43,
+      "value": 1.7
+     },
+     {
+      "factor": "om_qvol",
+      "label": "om_qvol",
+      "points": -0.42,
+      "value": 0.95
+     },
+     {
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.26,
+      "value": 0.09
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
+      "points": 0.25,
+      "value": 16.12
+     },
+     {
+      "factor": "om_ppg_prev",
+      "label": "Points a game last season",
+      "points": -0.24,
+      "value": 14.94
      },
      {
       "factor": "li",
       "label": "Team implied vs week average (log)",
-      "points": 0.13,
+      "points": 0.23,
       "value": -0.13
      },
      {
       "factor": "opp_allowed",
       "label": "Opponent's points allowed to position (x avg)",
-      "points": 0.13,
+      "points": 0.23,
       "value": 1.21
      },
      {
-      "factor": "om_ppg_prev",
-      "label": "Points a game last season",
-      "points": -0.13,
-      "value": 14.94
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
+      "points": -0.22,
+      "value": -0.19
      },
      {
-      "factor": "qb_good_delta",
-      "label": "QB vs the QB behind his recent numbers",
-      "points": -0.13,
-      "value": -0.06
+      "factor": "om_b_eff",
+      "label": "om_b_eff",
+      "points": 0.22,
+      "value": -0.31
      },
      {
-      "factor": "om_rb_esh",
-      "label": "Experts' share of the backfield (1/weekly rank among his team's backs)",
-      "points": -0.12,
-      "value": 0.32
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -0.11,
-      "value": 9.47
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -0.11,
-      "value": 16.12
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": 0.1,
-      "value": 3.25
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": -0.09,
-      "value": -5.5
+      "factor": "recent",
+      "label": "Last 4 healthy games",
+      "points": -0.21,
+      "value": 9.0
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": -0.08,
+      "points": 0.19,
       "value": 1.0
      },
      {
       "factor": "committee",
       "label": "RB committee (1A/1B)",
-      "points": -0.08,
+      "points": -0.18,
       "value": 1.0
      },
      {
-      "factor": "om_b_eff",
-      "label": "om_b_eff",
-      "points": 0.08,
-      "value": -0.31
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": 0.18,
+      "value": 1.0
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.08,
-      "value": 0.04
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": -0.17,
+      "value": -5.5
+     },
+     {
+      "factor": "qb_good_delta",
+      "label": "QB vs the QB behind his recent numbers",
+      "points": -0.16,
+      "value": -0.06
      },
      {
       "factor": "implied",
       "label": "Team implied points",
-      "points": -0.07,
+      "points": -0.15,
       "value": 19.0
      },
      {
       "factor": "om_csh_c",
       "label": "om_csh_c",
-      "points": -0.07,
+      "points": -0.15,
       "value": 0.3
      },
      {
-      "factor": "qb_good",
-      "label": "QB rating (his index)",
-      "points": 0.07,
-      "value": -0.09
+      "factor": "om_xcar_cq",
+      "label": "om_xcar_cq",
+      "points": -0.15,
+      "value": 6.05
      },
      {
-      "factor": "qb_up",
-      "label": "QB upgrade",
-      "points": -0.06,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.06,
-      "value": 0.0
-     },
-     {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": -0.05,
-      "value": 1.0
-     },
-     {
-      "factor": "drops",
-      "label": "Drops/game",
-      "points": -0.04,
-      "value": 0.0
-     },
-     {
-      "factor": "vol",
-      "label": "Volume model (targets/carries x team plays)",
-      "points": 0.03,
-      "value": 10.66
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": 0.14,
+      "value": 3.25
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": 0.03,
+      "points": 0.13,
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": 0.03,
-      "value": 0.0
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -0.12,
+      "value": 9.47
      },
      {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": -0.03,
-      "value": 4.81
-     },
-     {
-      "factor": "om_yrs",
-      "label": "Years in the league",
-      "points": 0.03,
-      "value": 5.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": 0.02,
-      "value": 1.0
+      "factor": "qb_good",
+      "label": "QB rating (his index)",
+      "points": 0.1,
+      "value": -0.09
      },
      {
       "factor": "om_back",
       "label": "Back from an absence",
-      "points": 0.02,
+      "points": 0.09,
       "value": 0.0
+     },
+     {
+      "factor": "drops",
+      "label": "Drops/game",
+      "points": -0.08,
+      "value": 0.0
+     },
+     {
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.07,
+      "value": 2.67
+     },
+     {
+      "factor": "qb_up",
+      "label": "QB upgrade",
+      "points": -0.07,
+      "value": 0.0
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -0.06,
+      "value": 2.93
      },
      {
       "factor": "om_qcr",
       "label": "om_qcr",
-      "points": 0.02,
+      "points": 0.06,
       "value": 1.04
+     },
+     {
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": 0.05,
+      "value": 9.75
+     },
+     {
+      "factor": "om_yrs",
+      "label": "Years in the league",
+      "points": -0.05,
+      "value": 5.0
      },
      {
       "factor": "om_b_step",
       "label": "om_b_step",
-      "points": -0.02,
+      "points": 0.04,
       "value": 0.04
      },
      {
-      "factor": "om_b_kal",
-      "label": "om_b_kal",
-      "points": -0.02,
-      "value": 11.15
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.03,
+      "value": 0.0
+     },
+     {
+      "factor": "yac",
+      "label": "Rush yards after contact/carry",
+      "points": 0.03,
+      "value": 2.04
+     },
+     {
+      "factor": "broken",
+      "label": "Broken tackles/game",
+      "points": 0.03,
+      "value": 1.0
+     },
+     {
+      "factor": "om_qbdown",
+      "label": "om_qbdown",
+      "points": -0.03,
+      "value": 0.06
      },
      {
       "factor": "nw_r_inj",
       "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.02,
+      "points": -0.03,
       "value": 0.0
      },
      {
       "factor": "coach",
       "label": "Coach pass lean",
-      "points": 0.01,
+      "points": 0.02,
       "value": 0.5
+     },
+     {
+      "factor": "om_newqb",
+      "label": "om_newqb",
+      "points": -0.02,
+      "value": 1.0
+     },
+     {
+      "factor": "vol",
+      "label": "Volume model (targets/carries x team plays)",
+      "points": 0.01,
+      "value": 10.66
      },
      {
       "factor": "short_rest",
@@ -2650,16 +2342,16 @@
       "value": 0.0
      },
      {
+      "factor": "total",
+      "label": "Game total vs 44",
+      "points": -0.01,
+      "value": -0.5
+     },
+     {
       "factor": "om_g",
       "label": "Games this season",
       "points": -0.01,
       "value": 6.0
-     },
-     {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": 0.01,
-      "value": 9.75
      },
      {
       "factor": "om_miss",
@@ -2668,58 +2360,22 @@
       "value": 0.0
      },
      {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.0,
+      "value": 4.81
+     },
+     {
       "factor": "om_rookie",
       "label": "Rookie",
-      "points": 0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "om_qbdown",
-      "label": "om_qbdown",
-      "points": -0.01,
-      "value": 0.06
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
-      "points": -0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "yac",
-      "label": "Rush yards after contact/carry",
-      "points": -0.0,
-      "value": 2.04
-     },
-     {
-      "factor": "total",
-      "label": "Game total vs 44",
-      "points": 0.0,
-      "value": -0.5
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.0,
-      "value": 2.92
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.0,
-      "value": 1.13
      },
      {
       "factor": "om_b_snap_jump",
@@ -2728,31 +2384,23 @@
       "value": 0.01
      }
     ],
-    "intercept": 7.5
+    "intercept": 7.49
    },
-   "mean_pts": 9.7,
+   "mean_pts": 10.4,
    "name": "Travis Etienne Jr.",
    "opp": "GB",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 7.8,
-   "p_play": 0.699,
+   "own_pts": 8.9,
+   "p_play": 0.921,
    "pos": "RB",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 0.0,
-    "p25": 0.0,
-    "p50": 5.3,
-    "p75": 11.3,
-    "p90": 16.7,
-    "p_zero": 0.301,
-    "plays": {
-     "p10": 2.5,
-     "p25": 5.0,
-     "p50": 7.8,
-     "p75": 13.6,
-     "p90": 18.6
-    }
+    "p10": 0.8,
+    "p25": 4.8,
+    "p50": 8.2,
+    "p75": 14.1,
+    "p90": 19.1
    },
    "sleeper_pts": 11.2,
    "slot": "RB",
@@ -2763,9 +2411,15 @@
   "8137": {
    "adjustments": [
     {
+     "detail": "shootout, total 51.5, underdog by 6.5",
+     "label": "Game script",
+     "pct": 1.3,
+     "points": 0.1
+    },
+    {
      "detail": "opponent allows 0.78x average to the position",
      "label": "Matchup",
-     "pct": -0.9,
+     "pct": -1.1,
      "points": -0.1
     },
     {
@@ -2777,237 +2431,207 @@
     {
      "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": -1.2,
+     "pct": -1.4,
      "points": -0.1,
-     "wind_dir_deg": 184
+     "wind_dir_deg": 183
     }
    ],
-   "exp_pts": 10.9,
+   "exp_pts": 10.0,
    "frozen": false,
-   "healthy_pts": 10.9,
+   "healthy_pts": 10.0,
    "kickoff_utc": "2026-12-08T01:15:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 6.22,
-      "value": 6.58
-     },
-     {
-      "factor": "om_b_kalo",
-      "label": "om_b_kalo",
-      "points": 4.42,
-      "value": 9.96
-     },
-     {
-      "factor": "recent",
-      "label": "Last 4 healthy games",
-      "points": 4.28,
-      "value": 23.1
-     },
-     {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 4.2,
-      "value": 6.58
+      "factor": "om_shr",
+      "label": "Points a game, this and last season (shrunk)",
+      "points": 5.78,
+      "value": 15.3
      },
      {
       "factor": "xfp",
       "label": "Expected fantasy points (usage)",
-      "points": -3.94,
+      "points": -4.04,
       "value": 25.09
      },
      {
       "factor": "om_t_form_hot_x",
       "label": "om_t_form_hot_x",
-      "points": -3.17,
+      "points": -3.33,
       "value": 11.03
      },
      {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -2.81,
-      "value": 2.56
+      "factor": "recent",
+      "label": "Last 4 healthy games",
+      "points": 3.18,
+      "value": 23.1
      },
      {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -2.47,
-      "value": 2.56
-     },
-     {
-      "factor": "om_b_kalo_ad",
-      "label": "om_b_kalo_ad",
-      "points": -2.46,
+      "factor": "om_b_kalo",
+      "label": "om_b_kalo",
+      "points": 2.69,
       "value": 9.96
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -1.61,
-      "value": 16.66
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 1.35,
-      "value": 2.4
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -1.22,
-      "value": 11.35
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.92,
-      "value": 18.51
-     },
-     {
-      "factor": "snap4",
-      "label": "Snap share (last 4 healthy games)",
-      "points": -0.77,
-      "value": 0.82
-     },
-     {
-      "factor": "om_t_form_hot",
-      "label": "om_t_form_hot",
-      "points": 0.76,
-      "value": 1.0
-     },
-     {
-      "factor": "om_shr",
-      "label": "Points a game, this and last season (shrunk)",
-      "points": 0.74,
-      "value": 15.3
-     },
-     {
-      "factor": "vol",
-      "label": "Volume model (targets/carries x team plays)",
-      "points": 0.73,
-      "value": 16.83
-     },
-     {
-      "factor": "om_ppg_prev",
-      "label": "Points a game last season",
-      "points": -0.71,
-      "value": 17.17
      },
      {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 0.71,
-      "value": 17.14
+      "points": 2.6,
+      "value": 17.18
      },
      {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": -0.68,
-      "value": 0.65
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -1.93,
+      "value": 16.66
      },
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": 0.68,
-      "value": 16.76
+      "factor": "vol",
+      "label": "Volume model (targets/carries x team plays)",
+      "points": 1.74,
+      "value": 16.83
      },
      {
       "factor": "om_xtgt_cq",
       "label": "om_xtgt_cq",
-      "points": -0.46,
-      "value": 9.24
+      "points": -1.42,
+      "value": 9.27
      },
      {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
+      "factor": "om_ppg_prev",
+      "label": "Points a game last season",
+      "points": -1.05,
+      "value": 17.17
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": -0.93,
+      "value": 0.65
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.89,
+      "value": 18.51
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": -0.83,
+      "value": 11.35
+     },
+     {
+      "factor": "om_t_form_hot",
+      "label": "om_t_form_hot",
+      "points": 0.77,
+      "value": 1.0
+     },
+     {
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.68,
+      "value": 4.08
+     },
+     {
+      "factor": "snap4",
+      "label": "Snap share (last 4 healthy games)",
+      "points": -0.65,
+      "value": 0.82
+     },
+     {
+      "factor": "om_b_kalo_ad",
+      "label": "om_b_kalo_ad",
       "points": -0.43,
-      "value": 0.64
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": 0.42,
-      "value": 0.08
-     },
-     {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": -0.38,
-      "value": 0.26
-     },
-     {
-      "factor": "om_g",
-      "label": "Games this season",
-      "points": 0.23,
-      "value": 11.0
-     },
-     {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.21,
-      "value": 1.01
+      "value": 9.96
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": -0.18,
+      "points": -0.32,
       "value": 0.0
      },
      {
       "factor": "spread",
       "label": "Spread (+ = favoured)",
-      "points": 0.16,
+      "points": 0.3,
       "value": -6.5
      },
      {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": 0.15,
-      "value": 4.08
-     },
-     {
-      "factor": "om_t_pass_rate",
-      "label": "om_t_pass_rate",
-      "points": 0.15,
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": -0.29,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.13,
-      "value": 9.4
      },
      {
       "factor": "total",
       "label": "Game total vs 44",
-      "points": -0.13,
+      "points": -0.24,
       "value": 7.5
      },
      {
       "factor": "gl",
       "label": "Goal-line touches/game",
-      "points": 0.11,
+      "points": 0.22,
       "value": 1.0
+     },
+     {
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.2,
+      "value": 1.01
+     },
+     {
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": 0.19,
+      "value": 3.95
+     },
+     {
+      "factor": "om_t_pass_rate",
+      "label": "om_t_pass_rate",
+      "points": 0.18,
+      "value": 0.0
+     },
+     {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.17,
+      "value": 16.8
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.15,
+      "value": 9.4
+     },
+     {
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": 0.15,
+      "value": 17.75
+     },
+     {
+      "factor": "om_back",
+      "label": "Back from an absence",
+      "points": 0.13,
+      "value": 0.0
+     },
+     {
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.11,
+      "value": 1.67
+     },
+     {
+      "factor": "opp_allowed",
+      "label": "Opponent's points allowed to position (x avg)",
+      "points": -0.11,
+      "value": 0.78
      },
      {
       "factor": "om_t_pass_rate_x",
       "label": "om_t_pass_rate_x",
       "points": -0.11,
-      "value": 0.0
-     },
-     {
-      "factor": "opp_allowed",
-      "label": "Opponent's points allowed to position (x avg)",
-      "points": -0.1,
-      "value": 0.78
-     },
-     {
-      "factor": "om_back",
-      "label": "Back from an absence",
-      "points": 0.1,
       "value": 0.0
      },
      {
@@ -3017,76 +2641,46 @@
       "value": 0.0
      },
      {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.09,
-      "value": 0.0
-     },
-     {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": -0.08,
-      "value": 17.75
-     },
-     {
-      "factor": "om_b_rook_ramp",
-      "label": "om_b_rook_ramp",
-      "points": 0.05,
-      "value": 0.0
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": 0.07,
+      "value": 0.04
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": -0.04,
+      "points": -0.06,
+      "value": 0.0
+     },
+     {
+      "factor": "om_b_rook_ramp",
+      "label": "om_b_rook_ramp",
+      "points": 0.06,
       "value": 0.0
      },
      {
       "factor": "om_rookie",
       "label": "Rookie",
-      "points": -0.03,
+      "points": -0.04,
       "value": 0.0
      },
      {
       "factor": "om_b_new_ramp",
       "label": "om_b_new_ramp",
-      "points": 0.03,
+      "points": 0.04,
       "value": 0.0
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj",
-      "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.03,
-      "value": 0.0
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": -0.02,
-      "value": 1.67
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": -0.02,
-      "value": 0.25
      },
      {
       "factor": "om_yrs",
       "label": "Years in the league",
-      "points": -0.02,
+      "points": -0.03,
       "value": 4.0
+     },
+     {
+      "factor": "om_g",
+      "label": "Games this season",
+      "points": -0.02,
+      "value": 11.0
      },
      {
       "factor": "implied",
@@ -3095,45 +2689,45 @@
       "value": 22.5
      },
      {
+      "factor": "coach",
+      "label": "Coach pass lean",
+      "points": -0.01,
+      "value": -1.42
+     },
+     {
       "factor": "short_rest",
       "label": "Short week",
       "points": 0.01,
       "value": 0.0
      },
      {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
+      "factor": "cold",
+      "label": "Freezing",
       "points": 0.01,
-      "value": 0.04
+      "value": 0.0
      },
      {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
+      "factor": "om_miss",
+      "label": "Games missed in a row",
       "points": 0.01,
-      "value": 3.95
+      "value": 0.0
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.01,
-      "value": 0.08
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.01,
+      "value": 0.26
      },
      {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
+      "factor": "nw_r_inj",
+      "label": "Back from an injury absence (report or reserve list)",
       "points": -0.01,
       "value": 0.0
      },
      {
-      "factor": "coach",
-      "label": "Coach pass lean",
-      "points": -0.0,
-      "value": -1.42
-     },
-     {
-      "factor": "cold",
-      "label": "Freezing",
-      "points": 0.0,
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
+      "points": -0.01,
       "value": 0.0
      },
      {
@@ -3143,16 +2737,16 @@
       "value": 0.0
      },
      {
-      "factor": "drops",
-      "label": "Drops/game",
+      "factor": "broken",
+      "label": "Broken tackles/game",
       "points": 0.0,
       "value": 0.25
      },
      {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
+      "factor": "drops",
+      "label": "Drops/game",
       "points": -0.0,
-      "value": 0.0
+      "value": 0.25
      },
      {
       "factor": "om_csh_c",
@@ -3171,33 +2765,27 @@
       "label": "om_b_snap_step",
       "points": -0.0,
       "value": 0.01
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 6.45
+    "intercept": 6.5
    },
    "mean_pts": 13.2,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.9,
+   "own_pts": 10.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 3.7,
     "p25": 7.0,
-    "p50": 10.9,
+    "p50": 10.0,
     "p75": 17.7,
     "p90": 23.5
    },
-   "sleeper_pts": 14.0,
+   "sleeper_pts": 13.9,
    "slot": "WR",
    "suggested": "start",
    "team": "DAL",
@@ -3208,159 +2796,171 @@
     {
      "detail": "total 43.5, favoured by 3.5",
      "label": "Game script",
-     "pct": -0.9,
+     "pct": -1.0,
      "points": -0.1
     },
     {
-     "detail": "+0.3 pts from teammates out",
+     "detail": "+0.4 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 2.8,
-     "points": 0.3
+     "pct": 4.6,
+     "points": 0.4
     }
    ],
-   "exp_pts": 9.4,
+   "exp_pts": 8.4,
    "frozen": false,
-   "healthy_pts": 10.2,
+   "healthy_pts": 9.1,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 6.75,
-      "value": 4.32
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -2.93,
-      "value": 2.08
-     },
-     {
-      "factor": "om_xpts_q",
-      "label": "om_xpts_q",
-      "points": -1.23,
-      "value": 10.58
-     },
-     {
-      "factor": "om_xtgt_q",
-      "label": "om_xtgt_q",
-      "points": 0.98,
-      "value": 6.97
-     },
-     {
       "factor": "opp_x_imp",
       "label": "Opportunity share x team implied points",
-      "points": 0.8,
+      "points": 1.38,
       "value": 2.68
      },
      {
       "factor": "om_xpts_imp_q",
       "label": "om_xpts_imp_q",
-      "points": 0.72,
-      "value": 11.31
-     },
-     {
-      "factor": "om_lead",
-      "label": "Lead back/receiver among those expected to play",
-      "points": 0.53,
-      "value": 1.0
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": 0.5,
-      "value": 16.39
+      "points": 1.3,
+      "value": 11.1
      },
      {
       "factor": "om_shr",
       "label": "Points a game, this and last season (shrunk)",
-      "points": 0.47,
+      "points": 1.2,
       "value": 6.96
      },
      {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": 0.42,
-      "value": 0.13
+      "factor": "om_lead",
+      "label": "Lead back/receiver among those expected to play",
+      "points": 1.02,
+      "value": 1.0
      },
      {
-      "factor": "om_tsh",
-      "label": "Share of targets among those expected to play",
-      "points": 0.4,
-      "value": 0.22
+      "factor": "om_xtgt_q",
+      "label": "om_xtgt_q",
+      "points": 0.97,
+      "value": 6.85
      },
      {
-      "factor": "xfp",
-      "label": "Expected fantasy points (usage)",
-      "points": -0.34,
-      "value": 10.51
-     },
-     {
-      "factor": "om_ntd",
-      "label": "Non-touchdown points a game (last 6)",
-      "points": -0.33,
-      "value": 7.17
+      "factor": "om_xpts_q",
+      "label": "om_xpts_q",
+      "points": -0.97,
+      "value": 10.39
      },
      {
       "factor": "vacated",
       "label": "Vacated targets/carries (pts)",
-      "points": 0.28,
+      "points": 0.4,
       "value": 1.93
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": 0.4,
+      "value": 16.39
+     },
+     {
+      "factor": "depth1",
+      "label": "Depth chart: starter",
+      "points": 0.33,
+      "value": 1.0
+     },
+     {
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -0.33,
+      "value": 7.63
+     },
+     {
+      "factor": "xfp",
+      "label": "Expected fantasy points (usage)",
+      "points": -0.3,
+      "value": 10.51
+     },
+     {
+      "factor": "om_g",
+      "label": "Games this season",
+      "points": 0.25,
+      "value": 9.0
+     },
+     {
+      "factor": "om_ntd",
+      "label": "Non-touchdown points a game (last 6)",
+      "points": 0.23,
+      "value": 7.17
+     },
+     {
+      "factor": "recent",
+      "label": "Last 4 healthy games",
+      "points": -0.21,
+      "value": 8.9
      },
      {
       "factor": "snap4",
       "label": "Snap share (last 4 healthy games)",
-      "points": -0.23,
+      "points": -0.19,
       "value": 0.7
      },
      {
       "factor": "vol",
       "label": "Volume model (targets/carries x team plays)",
-      "points": -0.22,
+      "points": 0.18,
       "value": 8.44
-     },
-     {
-      "factor": "om_g",
-      "label": "Games this season",
-      "points": 0.15,
-      "value": 9.0
-     },
-     {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": 0.14,
-      "value": 0.05
-     },
-     {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.1,
-      "value": 0.08
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -0.1,
-      "value": 7.63
-     },
-     {
-      "factor": "depth1",
-      "label": "Depth chart: starter",
-      "points": 0.08,
-      "value": 1.0
      },
      {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
-      "points": 0.04,
+      "points": -0.13,
       "value": 7.29
+     },
+     {
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -0.12,
+      "value": 0.08
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": 0.12,
+      "value": 0.05
+     },
+     {
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": 0.09,
+      "value": 8.7
      },
      {
       "factor": "gl",
       "label": "Goal-line touches/game",
-      "points": -0.02,
+      "points": -0.04,
       "value": 0.0
+     },
+     {
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": 0.03,
+      "value": 3.5
+     },
+     {
+      "factor": "om_back",
+      "label": "Back from an absence",
+      "points": 0.03,
+      "value": 0.0
+     },
+     {
+      "factor": "om_pick",
+      "label": "Draft capital (log pick)",
+      "points": -0.03,
+      "value": 4.96
+     },
+     {
+      "factor": "om_tsh",
+      "label": "Share of targets among those expected to play",
+      "points": -0.03,
+      "value": 0.21
      },
      {
       "factor": "wind",
@@ -3369,22 +2969,10 @@
       "value": 8.0
      },
      {
-      "factor": "om_back",
-      "label": "Back from an absence",
+      "factor": "opp_allowed",
+      "label": "Opponent's points allowed to position (x avg)",
       "points": 0.02,
-      "value": 0.0
-     },
-     {
-      "factor": "recent",
-      "label": "Last 4 healthy games",
-      "points": -0.01,
-      "value": 8.9
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": 0.01,
-      "value": 1.0
+      "value": 1.12
      },
      {
       "factor": "implied",
@@ -3395,32 +2983,20 @@
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": 0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "cold",
-      "label": "Freezing",
       "points": -0.01,
       "value": 0.0
      },
      {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
+      "factor": "drops",
+      "label": "Drops/game",
       "points": 0.01,
-      "value": 3.5
+      "value": 0.25
      },
      {
-      "factor": "opp_allowed",
-      "label": "Opponent's points allowed to position (x avg)",
+      "factor": "om_miss",
+      "label": "Games missed in a row",
       "points": 0.01,
-      "value": 1.12
-     },
-     {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": 0.01,
-      "value": 8.7
+      "value": 0.0
      },
      {
       "factor": "om_rookie",
@@ -3429,21 +3005,33 @@
       "value": 0.0
      },
      {
-      "factor": "om_pick",
-      "label": "Draft capital (log pick)",
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
       "points": -0.01,
-      "value": 4.96
+      "value": -0.0
+     },
+     {
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.0,
+      "value": 1.0
      },
      {
       "factor": "coach",
       "label": "Coach pass lean",
-      "points": 0.0,
+      "points": -0.0,
       "value": 0.01
      },
      {
       "factor": "short_rest",
       "label": "Short week",
       "points": 0.0,
+      "value": 0.0
+     },
+     {
+      "factor": "cold",
+      "label": "Freezing",
+      "points": -0.0,
       "value": 0.0
      },
      {
@@ -3455,32 +3043,20 @@
      {
       "factor": "yac",
       "label": "Rush yards after contact/carry",
-      "points": 0.0,
+      "points": -0.0,
       "value": 0.0
      },
      {
       "factor": "broken",
       "label": "Broken tackles/game",
-      "points": -0.0,
+      "points": 0.0,
       "value": 0.75
-     },
-     {
-      "factor": "drops",
-      "label": "Drops/game",
-      "points": -0.0,
-      "value": 0.25
      },
      {
       "factor": "total",
       "label": "Game total vs 44",
       "points": -0.0,
       "value": -0.5
-     },
-     {
-      "factor": "om_miss",
-      "label": "Games missed in a row",
-      "points": 0.0,
-      "value": 0.0
      },
      {
       "factor": "om_yrs",
@@ -3499,37 +3075,25 @@
       "label": "om_xcar_q",
       "points": 0.0,
       "value": 0.0
-     },
-     {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": -0.0,
-      "value": -0.0
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 3.45
+    "intercept": 3.55
    },
-   "mean_pts": 11.7,
+   "mean_pts": 10.8,
    "name": "Chig Okonkwo",
    "opp": "TEN",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.2,
+   "own_pts": 9.1,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 1.0,
-    "p25": 5.0,
-    "p50": 9.4,
-    "p75": 15.2,
-    "p90": 21.4
+    "p10": 0.3,
+    "p25": 4.0,
+    "p50": 8.4,
+    "p75": 13.6,
+    "p90": 19.8
    },
    "sleeper_pts": 10.5,
    "slot": "TE",
@@ -3542,333 +3106,303 @@
     {
      "detail": "-0.2 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -1.5,
+     "pct": -1.4,
      "points": -0.2
     }
    ],
-   "exp_pts": 13.2,
+   "exp_pts": 12.2,
    "frozen": false,
-   "healthy_pts": 13.2,
+   "healthy_pts": 12.2,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
      {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": -5.29,
-      "value": 14.5
-     },
-     {
       "factor": "om_xpts_imp_cq",
       "label": "om_xpts_imp_cq",
-      "points": 5.18,
-      "value": 15.65
+      "points": 6.76,
+      "value": 15.54
      },
      {
-      "factor": "ecr_ros_l2",
-      "label": "Expert rest-of-season rank (log, squared)",
-      "points": 3.58,
-      "value": 8.35
-     },
-     {
-      "factor": "ecr_wk_l2",
-      "label": "Expert rank this week (log, squared)",
-      "points": 2.48,
-      "value": 8.67
-     },
-     {
-      "factor": "ecr_ros_l",
-      "label": "Expert rest-of-season rank (log)",
-      "points": -2.08,
-      "value": 2.89
-     },
-     {
-      "factor": "ecr_wk_l",
-      "label": "Expert rank this week (log)",
-      "points": -1.2,
-      "value": 2.94
-     },
-     {
-      "factor": "ecr_pre_l",
-      "label": "Preseason expert rank (log)",
-      "points": 1.04,
-      "value": 1.79
-     },
-     {
-      "factor": "om_rb_esh",
-      "label": "Experts' share of the backfield (1/weekly rank among his team's backs)",
-      "points": 0.97,
-      "value": 0.64
-     },
-     {
-      "factor": "om_tsh_c",
-      "label": "om_tsh_c",
-      "points": 0.87,
-      "value": 0.15
-     },
-     {
-      "factor": "xfp",
-      "label": "Expected fantasy points (usage)",
-      "points": -0.68,
-      "value": 15.39
-     },
-     {
-      "factor": "snap_x_imp",
-      "label": "Snap share x team implied points",
-      "points": -0.66,
-      "value": 15.08
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -5.88,
+      "value": 14.39
      },
      {
       "factor": "om_shr",
       "label": "Points a game, this and last season (shrunk)",
-      "points": 0.62,
+      "points": 1.89,
       "value": 13.27
+     },
+     {
+      "factor": "snap_x_imp",
+      "label": "Snap share x team implied points",
+      "points": -1.65,
+      "value": 15.08
      },
      {
       "factor": "snap4",
       "label": "Snap share (last 4 healthy games)",
-      "points": 0.57,
+      "points": 1.49,
       "value": 0.64
+     },
+     {
+      "factor": "om_b_kal",
+      "label": "om_b_kal",
+      "points": 1.22,
+      "value": 13.66
+     },
+     {
+      "factor": "xfp",
+      "label": "Expected fantasy points (usage)",
+      "points": -1.18,
+      "value": 15.39
+     },
+     {
+      "factor": "om_tsh_c",
+      "label": "om_tsh_c",
+      "points": 0.99,
+      "value": 0.15
+     },
+     {
+      "factor": "om_csh_c",
+      "label": "om_csh_c",
+      "points": 0.74,
+      "value": 0.6
      },
      {
       "factor": "om_ntd",
       "label": "Non-touchdown points a game (last 6)",
-      "points": 0.56,
+      "points": 0.63,
       "value": 8.91
      },
      {
       "factor": "recent",
       "label": "Last 4 healthy games",
-      "points": 0.5,
+      "points": 0.54,
       "value": 12.8
-     },
-     {
-      "factor": "om_xcar_cq",
-      "label": "om_xcar_cq",
-      "points": 0.42,
-      "value": 11.58
-     },
-     {
-      "factor": "om_ppg",
-      "label": "Points a game this season",
-      "points": -0.36,
-      "value": 12.94
-     },
-     {
-      "factor": "om_csh_c",
-      "label": "om_csh_c",
-      "points": 0.34,
-      "value": 0.6
-     },
-     {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": -0.2,
-      "value": 0.0
-     },
-     {
-      "factor": "opp_x_imp",
-      "label": "Opportunity share x team implied points",
-      "points": -0.2,
-      "value": 6.37
      },
      {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
-      "points": -0.19,
+      "points": -0.5,
       "value": 15.93
      },
      {
-      "factor": "om_b_snap_jump",
-      "label": "Snap share last game minus the 3 before",
-      "points": -0.19,
-      "value": -0.06
+      "factor": "om_ppg",
+      "label": "Points a game this season",
+      "points": -0.38,
+      "value": 12.94
      },
      {
       "factor": "drops",
       "label": "Drops/game",
-      "points": 0.17,
+      "points": 0.36,
       "value": 0.75
+     },
+     {
+      "factor": "om_xcar_cq",
+      "label": "om_xcar_cq",
+      "points": 0.33,
+      "value": 11.58
      },
      {
       "factor": "om_g",
       "label": "Games this season",
-      "points": 0.16,
+      "points": 0.31,
       "value": 11.0
      },
      {
       "factor": "om_ppg_prev",
       "label": "Points a game last season",
-      "points": -0.16,
+      "points": -0.3,
       "value": 16.62
+     },
+     {
+      "factor": "om_b_snap_jump",
+      "label": "Snap share last game minus the 3 before",
+      "points": -0.28,
+      "value": -0.06
      },
      {
       "factor": "om_b_step",
       "label": "om_b_step",
-      "points": 0.14,
+      "points": -0.27,
       "value": -0.21
-     },
-     {
-      "factor": "gl",
-      "label": "Goal-line touches/game",
-      "points": -0.12,
-      "value": 2.0
-     },
-     {
-      "factor": "li",
-      "label": "Team implied vs week average (log)",
-      "points": -0.12,
-      "value": 0.09
-     },
-     {
-      "factor": "om_td",
-      "label": "Touchdowns a game (last 8)",
-      "points": 0.12,
-      "value": 0.25
-     },
-     {
-      "factor": "rz",
-      "label": "Red-zone touches/game",
-      "points": -0.11,
-      "value": 1.5
-     },
-     {
-      "factor": "spread",
-      "label": "Spread (+ = favoured)",
-      "points": 0.11,
-      "value": 7.0
      },
      {
       "factor": "om_b_kalo_ad",
       "label": "om_b_kalo_ad",
-      "points": -0.11,
+      "points": 0.24,
       "value": 15.93
      },
      {
-      "factor": "coach",
-      "label": "Coach pass lean",
-      "points": 0.1,
-      "value": 11.27
-     },
-     {
-      "factor": "qb_good",
-      "label": "QB rating (his index)",
-      "points": -0.09,
-      "value": 0.12
-     },
-     {
-      "factor": "vol",
-      "label": "Volume model (targets/carries x team plays)",
-      "points": 0.08,
-      "value": 12.49
+      "factor": "spread",
+      "label": "Spread (+ = favoured)",
+      "points": 0.2,
+      "value": 7.0
      },
      {
       "factor": "depth1",
       "label": "Depth chart: starter",
-      "points": -0.08,
+      "points": 0.19,
       "value": 1.0
      },
      {
-      "factor": "committee",
-      "label": "RB committee (1A/1B)",
-      "points": -0.08,
-      "value": 1.0
-     },
-     {
-      "factor": "om_b_snap_step",
-      "label": "om_b_snap_step",
-      "points": -0.08,
-      "value": -0.04
-     },
-     {
-      "factor": "qb_up",
-      "label": "QB upgrade",
-      "points": -0.06,
-      "value": 0.0
-     },
-     {
-      "factor": "nw_r_inj_shr",
-      "label": "Back from injury x his level",
-      "points": -0.06,
-      "value": 0.0
+      "factor": "li",
+      "label": "Team implied vs week average (log)",
+      "points": -0.19,
+      "value": 0.09
      },
      {
       "factor": "om_pick",
       "label": "Draft capital (log pick)",
-      "points": -0.05,
+      "points": -0.19,
       "value": 5.09
+     },
+     {
+      "factor": "coach",
+      "label": "Coach pass lean",
+      "points": 0.18,
+      "value": 11.27
+     },
+     {
+      "factor": "committee",
+      "label": "RB committee (1A/1B)",
+      "points": -0.18,
+      "value": 1.0
+     },
+     {
+      "factor": "om_td",
+      "label": "Touchdowns a game (last 8)",
+      "points": 0.18,
+      "value": 0.25
      },
      {
       "factor": "om_lead",
       "label": "Lead back/receiver among those expected to play",
-      "points": -0.05,
+      "points": 0.18,
       "value": 1.0
      },
      {
-      "factor": "om_b_kal",
-      "label": "om_b_kal",
-      "points": -0.04,
-      "value": 13.66
+      "factor": "rz",
+      "label": "Red-zone touches/game",
+      "points": -0.17,
+      "value": 1.5
      },
      {
-      "factor": "implied",
-      "label": "Team implied points",
-      "points": 0.03,
-      "value": 23.75
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": -0.17,
+      "value": 0.0
+     },
+     {
+      "factor": "om_xtgt_cq",
+      "label": "om_xtgt_cq",
+      "points": -0.17,
+      "value": 4.77
      },
      {
       "factor": "depth3p",
       "label": "Depth chart: 3rd or lower",
-      "points": 0.03,
+      "points": 0.13,
       "value": 0.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.03,
-      "value": 11.0
-     },
-     {
-      "factor": "broken",
-      "label": "Broken tackles/game",
-      "points": -0.03,
-      "value": 0.5
-     },
-     {
-      "factor": "om_b_eff",
-      "label": "om_b_eff",
-      "points": -0.03,
-      "value": 0.1
-     },
-     {
-      "factor": "ecr_wk_inv",
-      "label": "Expert rank this week (1/rank)",
-      "points": -0.03,
-      "value": 0.05
-     },
-     {
-      "factor": "opp_allowed",
-      "label": "Opponent's points allowed to position (x avg)",
-      "points": 0.02,
-      "value": 1.03
-     },
-     {
-      "factor": "om_l2",
-      "label": "Last two games",
-      "points": -0.02,
-      "value": 6.3
+      "factor": "qb_good",
+      "label": "QB rating (his index)",
+      "points": -0.13,
+      "value": 0.12
      },
      {
       "factor": "om_back",
       "label": "Back from an absence",
-      "points": 0.02,
+      "points": 0.09,
       "value": 0.0
+     },
+     {
+      "factor": "yac",
+      "label": "Rush yards after contact/carry",
+      "points": -0.08,
+      "value": 1.24
+     },
+     {
+      "factor": "om_l2",
+      "label": "Last two games",
+      "points": -0.07,
+      "value": 6.3
+     },
+     {
+      "factor": "qb_up",
+      "label": "QB upgrade",
+      "points": -0.07,
+      "value": 0.0
+     },
+     {
+      "factor": "om_b_eff",
+      "label": "om_b_eff",
+      "points": -0.07,
+      "value": 0.1
+     },
+     {
+      "factor": "implied",
+      "label": "Team implied points",
+      "points": 0.06,
+      "value": 23.75
+     },
+     {
+      "factor": "om_b_snap_step",
+      "label": "om_b_snap_step",
+      "points": -0.06,
+      "value": -0.04
+     },
+     {
+      "factor": "gl",
+      "label": "Goal-line touches/game",
+      "points": -0.04,
+      "value": 2.0
+     },
+     {
+      "factor": "broken",
+      "label": "Broken tackles/game",
+      "points": -0.04,
+      "value": 0.5
+     },
+     {
+      "factor": "vol",
+      "label": "Volume model (targets/carries x team plays)",
+      "points": 0.03,
+      "value": 12.49
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": 0.03,
+      "value": 11.1
+     },
+     {
+      "factor": "opp_allowed",
+      "label": "Opponent's points allowed to position (x avg)",
+      "points": 0.03,
+      "value": 1.03
+     },
+     {
+      "factor": "opp_x_imp",
+      "label": "Opportunity share x team implied points",
+      "points": 0.03,
+      "value": 6.37
      },
      {
       "factor": "nw_r_inj",
       "label": "Back from an injury absence (report or reserve list)",
-      "points": 0.02,
+      "points": -0.03,
       "value": 0.0
+     },
+     {
+      "factor": "total",
+      "label": "Game total vs 44",
+      "points": -0.02,
+      "value": -3.5
      },
      {
       "factor": "short_rest",
@@ -3883,70 +3417,40 @@
       "value": 0.0
      },
      {
-      "factor": "yac",
-      "label": "Rush yards after contact/carry",
-      "points": 0.01,
-      "value": 1.24
-     },
-     {
       "factor": "om_miss",
       "label": "Games missed in a row",
       "points": 0.01,
       "value": 0.0
      },
      {
-      "factor": "om_rookie",
-      "label": "Rookie",
-      "points": 0.01,
-      "value": 0.0
-     },
-     {
       "factor": "om_yrs",
       "label": "Years in the league",
-      "points": -0.01,
+      "points": 0.01,
       "value": 3.0
-     },
-     {
-      "factor": "om_xtgt_cq",
-      "label": "om_xtgt_cq",
-      "points": -0.01,
-      "value": 4.83
-     },
-     {
-      "factor": "ecr_wk_na",
-      "label": "Not in this week's expert ranks",
-      "points": -0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "ecr_ros_na",
-      "label": "Not in the rest-of-season ranks",
-      "points": -0.01,
-      "value": 0.0
-     },
-     {
-      "factor": "ecr_pre_fade",
-      "label": "Preseason expert rank, fading with games",
-      "points": -0.01,
-      "value": 0.48
-     },
-     {
-      "factor": "total",
-      "label": "Game total vs 44",
-      "points": 0.0,
-      "value": -3.5
      },
      {
       "factor": "qb_good_delta",
       "label": "QB vs the QB behind his recent numbers",
-      "points": -0.0,
+      "points": -0.01,
       "value": 0.0
      },
      {
       "factor": "om_qbdown",
       "label": "om_qbdown",
-      "points": 0.0,
+      "points": 0.01,
       "value": -0.0
+     },
+     {
+      "factor": "nw_r_inj_shr",
+      "label": "Back from injury x his level",
+      "points": -0.01,
+      "value": 0.0
+     },
+     {
+      "factor": "om_rookie",
+      "label": "Rookie",
+      "points": 0.0,
+      "value": 0.0
      },
      {
       "factor": "om_newqb",
@@ -3965,39 +3469,27 @@
       "label": "om_qcr",
       "points": 0.0,
       "value": 1.0
-     },
-     {
-      "factor": "ecr_ros_inv",
-      "label": "Expert rest-of-season rank (1/rank)",
-      "points": -0.0,
-      "value": 0.06
-     },
-     {
-      "factor": "ecr_pre_na",
-      "label": "Not in the preseason ranks",
-      "points": 0.0,
-      "value": 0.0
      }
     ],
-    "intercept": 7.5
+    "intercept": 7.49
    },
-   "mean_pts": 14.3,
+   "mean_pts": 13.7,
    "name": "Chase Brown",
    "opp": "CLE",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 13.2,
+   "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
-    "p10": 4.3,
-    "p25": 7.8,
-    "p50": 13.2,
-    "p75": 18.7,
-    "p90": 25.5
+    "p10": 3.7,
+    "p25": 7.3,
+    "p50": 12.2,
+    "p75": 18.2,
+    "p90": 24.9
    },
-   "sleeper_pts": 12.2,
+   "sleeper_pts": 12.1,
    "slot": "BN",
    "suggested": "start",
    "team": "CIN",
@@ -4380,8 +3872,8 @@
      {
       "factor": "wind",
       "label": "Wind (mph)",
-      "points": 0.04,
-      "value": 8.6
+      "points": 0.03,
+      "value": 7.3
      },
      {
       "factor": "def_nq_late",
@@ -4400,7 +3892,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-05T03:37:50Z",
+   "published_at": "2026-12-05T07:59:39Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -4416,6 +3908,6 @@
   }
  },
  "season": 2026,
- "updates": 33,
+ "updates": 34,
  "week": 13
 }
