@@ -472,10 +472,11 @@ class Page(unittest.TestCase):
                       "#trades #trade-chart .tile": 14, "#trades #trade-ideas .offer": 2},
             "text": {"#trades": ["Caleb Douglas", "owned by Skattle Ranch", "Leans to you", "Fair",
                                  "You give", "You get", "2027 round 9", "15 FAAB", "Needs a pick", "deadline",
-                                 "not keepable in 2027", "keep rd 10", "With Hail Murray", "$1 is worth 0.12",
+                                 "not keepable", "keep rd 10", "With Hail Murray", "$1 is worth 0.12",
                                  "Favoured Skattle Ranch by 11.2"],
                      "#about": ["Value = rest-of-season points over replacement"]},
-            "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them"]}})
+            # The chart row's why (keeper weight) is no longer shown (owner, 5 Dec 2026).
+            "notext": {"#trades": ["Your keepers for next season", "this season −3.8", "Leans to them", "not keepable in 2027"]}})
 
     def test_pick_hunt_board(self):
         """Get a pick (owner, 29 Nov): a round selector over every round of next season's draft, opening
@@ -786,7 +787,8 @@ class Page(unittest.TestCase):
                      f"{q} .rowbody": ["Playoff odds 23%"],
                      f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
-                     f"{w} .rowbody": ["Game script +7.6% · shootout", "Matchup +3.0% · 1.52× allowed", "Weather −0.9% · ↑ 8 mph", "QB Daniels 0.84× · 52nd pct · +0.4 pts"],
+                     # Plain facts only: no factor %, points, QB rating or percentile (owner, 5 Dec 2026).
+                     f"{w} .rowbody": ["Game script · shootout", "Matchup · 1.52× allowed", "Weather · ↑ 8 mph", "QB Daniels"],
                      "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
             "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1, f"{q} .rowbody > .tiles .tile": 2,
                       f'{q} .rowbody .tile [aria-label="Team implied 26.5 points, over/under 47.5"]': 1,
@@ -1363,10 +1365,9 @@ class Page(unittest.TestCase):
         self.render(b, "4 Dec page changes", {"noLeague": True,
             "text": {f'#compare details.row[data-pid="{bn["id"]}"] .rowbody .astx': [f'* 61% to play; {bn["healthy_pts"]:.1f} is his healthy number'],
                      f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .astx': ["* Questionable; 8.4 is his healthy number"],
-                     f'#compare details.row[data-pid="{gs["id"]}"] .rowbody .chips': ["Game script +3.2%"],
                      "#fw-body .fw-list": ["Starters", "Bench", "IR"],
                      f'#fw-body .fw-row[data-pid="{l["id"]}"] .rowbody .astx': ["* 46% to play; 12.0 is his healthy number"]},
-            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup"]}})
+            "notext": {"#week": ["low total", "Low total", f"Week {w['week']} lineup", "+3.2%"]}})
 
     DEC4_BREAKS = {
         "no asterisk explainer on This week": (("const starred = !done && inDoubt(p) && isNum(p.exp_pts);", "const starred = false;"),

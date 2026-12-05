@@ -50,7 +50,7 @@ const WEIGHTS = new RegExp([
   String.raw`\bWhy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
   String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change|Teammates out) [+−-]\d+(?:\.\d+)?%`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
-  String.raw`Points-allowed tier`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\bdynasty\b`, String.raw`\bBuy low\b`, String.raw`\bSell high\b`,
+  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\bdynasty\b`, String.raw`\bBuy low\b`, String.raw`\bSell high\b`,
 ].join("|"), "i");
 const fail = [];
 await new Promise(r => srv.listen(0, r));
