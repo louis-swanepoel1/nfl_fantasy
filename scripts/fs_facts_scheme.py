@@ -14,7 +14,7 @@ Sources (class, known):
                                                2, 3, 4, 6, 2-man), pass rushers, box count, defensive personnel
     scheme_part_off     season_after  (s, 99)  per offence-game: dropbacks, offensive personnel groupings
     scheme_part_player  season_after  (s, 99)  per player-game: route-snaps (on the field on a dropback) by the
-                                               defense's coverage, targets and PPR points by coverage and shell,
+                                               defense's coverage, targets (all, and by coverage and shell), PPR points by coverage and shell,
                                                targeted-route mix; as passer: attempts and yards by coverage,
                                                dropbacks and sacks against 5+ rushers
     scheme_oracle_def   game          (s, w)   the coverage counts of scheme_part_def as if published weekly. Read
@@ -33,6 +33,7 @@ Sources (class, known):
     add(facts, seasons, cache_dir=None, fetch=False, log=None) -> dict          every source into a Facts
     callers_rows(head, rows, games) -> list                                     the play-caller records
     python scripts/fs_facts_scheme.py check 2025 [--fetch]                      time, peak memory, counts
+    python scripts/fs_facts_scheme.py quality 2023 2024 2025                    the estimate's out-of-sample quality
 
 Decisions (the simplest reading where the design left a choice):
  1. Plays: regular season, play_type pass or run (no two-point tries, no aborted plays). A dropback is
@@ -42,7 +43,9 @@ Decisions (the simplest reading where the design left a choice):
     Cover 0, 1, 3; two-high = Cover 2, 2-man, 4, 6; the shell denominator is plays with one of those seven (prevent,
     Cover 9, combo, blown and blanks are out: Cover 9 and combo exist only from 2023, a label change). Blitz in
     participation = 5+ pass rushers on a dropback; four-man rush = exactly 4. Box: light <= 6, heavy >= 8 (all
-    plays with a count). Defensive personnel: base <= 4 DBs, nickel 5, dime 6+.
+    plays with a count). Defensive personnel: base <= 4 DBs, nickel 5, dime 6+ (DBs: DB, CB, S, FS, SS; from 2023
+    the file names positions in detail). Offensive groupings: backs (RB + FB) then tight ends: 11, 12, 21, 13, 10,
+    other.
  3. Route-snap: a player listed in `offense_players` on a dropback (participation has no route participation; this
     is route_share.py's stand-in). Targeted route groups (participation `route`): deep GO, POST, CORNER, WHEEL;
     short HITCH, FLAT, SCREEN, SLANT, ANGLE; in-breaking IN, SLANT, POST, CROSS, ANGLE; out-breaking OUT, CORNER,
@@ -73,6 +76,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import sys
 import time
@@ -83,7 +87,7 @@ import fs_facts as FF  # noqa: E402
 import fs_facts_pbp as FP  # noqa: E402
 from sources import CACHE  # noqa: E402
 
-VERSION = "fs_scheme-1"
+VERSION = "fs_scheme-3"
 RELEASES = "https://github.com/nflverse/nflverse-data/releases/download"
 PART_URL = RELEASES + "/pbp_participation/pbp_participation_{season}.csv"
 FTN_URL = RELEASES + "/ftn_charting/ftn_charting_{season}.csv"
@@ -214,8 +218,8 @@ def read_pbp(lines, season=None):
 
 
 # ---------------------------------------------------------------------------------------------- participation
-def _personnel(text, kind):
-    """'1 RB, 1 TE, 3 WR' -> {'RB': 1, ...}; kind 'DB' etc. read by the caller."""
+def _personnel(text, kind=None):
+    """'1 RB, 1 TE, 3 WR' -> {'RB': 1, 'TE': 1, 'WR': 3}."""
     out = {}
     for part in (text or "").split(","):
         bits = part.strip().split(" ")
@@ -224,11 +228,14 @@ def _personnel(text, kind):
     return out
 
 
+DB_POS = ("DB", "CB", "S", "FS", "SS", "SAF")
+
+
 def _off_group(text) -> str | None:
     p = _personnel(text, "off")
     if "RB" not in p and "TE" not in p and "WR" not in p:
         return None
-    g = f"{p.get('RB', 0)}{p.get('TE', 0)}"
+    g = f"{p.get('RB', 0) + p.get('FB', 0)}{p.get('TE', 0)}"
     return g if g in ("11", "12", "21", "13", "10") else "oth"
 
 
@@ -253,10 +260,11 @@ def read_participation(lines, plays):
             _inc(d, "box_l", int(box <= 6))
             _inc(d, "box_h", int(box >= 8))
         dp = _personnel(r.get("defense_personnel"), "def")
-        if "DB" in dp:
+        ndb = sum(dp.get(k, 0) for k in DB_POS)
+        if ndb:
             _inc(d, "pers_n")
-            _inc(d, "nickel", int(dp["DB"] == 5))
-            _inc(d, "dime", int(dp["DB"] >= 6))
+            _inc(d, "nickel", int(ndb == 5))
+            _inc(d, "dime", int(ndb >= 6))
         grp = _off_group(r.get("offense_personnel"))
         if grp:
             _inc(o, "pers_n")
@@ -288,6 +296,7 @@ def read_participation(lines, plays):
                 _inc(q, "rt_" + hi)
         if rec:
             q = pg.setdefault((gid, rec), {"game_id": gid, "pid": rec, "team": off, "opp": dfn, "week": wk})
+            _inc(q, "tgt")
             for lab in (cov, hi):
                 if lab:
                     _inc(q, "tgt_" + lab)
@@ -569,15 +578,81 @@ def add(facts, seasons, cache_dir=None, fetch=False, log=None, timings=None, cal
     return {"absent": absent}
 
 
+# ---------------------------------------------------------------------------------------------- the estimate's quality
+def _r2_corr(pairs):
+    if len(pairs) < 3:
+        return None, None, len(pairs)
+    ys = [t for _, t in pairs]
+    ps = [p for p, _ in pairs]
+    my, mp = sum(ys) / len(ys), sum(ps) / len(ps)
+    sst = sum((y - my) ** 2 for y in ys)
+    sse = sum((y - p) ** 2 for p, y in pairs)
+    cov = sum((p - mp) * (y - my) for p, y in pairs)
+    vp = sum((p - mp) ** 2 for p in ps)
+    return (1 - sse / sst if sst else None), (cov / math.sqrt(vp * sst) if vp and sst else None), len(pairs)
+
+
+def quality(rows, cols, seasons, min_lab=40) -> dict:
+    """Out-of-sample R^2 and correlation of d_<kind>_est and d_<kind>_prior against the oracle's season-to-date
+    truth (d_oo_<kind>_s), on tw rows with min_lab labelled plays to date, per season and pooled."""
+    out = {}
+    for kind in ("man", "sh1"):
+        for col in (f"d_{kind}_est", f"d_{kind}_prior", f"d_{kind}_best"):
+            pooled = []
+            for s in list(seasons) + ["pooled"]:
+                pairs = []
+                for i, r in enumerate(rows):
+                    if s != "pooled" and r["season"] != s or s == "pooled" and r["season"] not in seasons:
+                        continue
+                    t, p, n = cols[f"d_oo_{kind}_s"][i], cols[col][i], cols["d_oo_man_n"][i]
+                    if t is not None and p is not None and (n or 0) >= min_lab:
+                        pairs.append((p, t))
+                r2, c, n = _r2_corr(pairs)
+                out[(col, s)] = {"r2": r2, "corr": c, "n": n}
+    return out
+
+
+def quality_run(seasons, log=print) -> dict:
+    """Load the facts the scheme groups read, compute scheme_def and scheme_oracle on tw rows, report quality."""
+    import shutil
+    import tempfile
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import features_store as FS
+    facts = FF.load(seasons, sources=["schedule", "pfr_def"], fetch=False)
+    add(facts, range(PART_FIRST, max(seasons) + 1))
+    d = tempfile.mkdtemp()
+    try:
+        shutil.copy(Path(__file__).resolve().parent / "fsg" / "scheme.py", d)
+        reg = FS.fresh_registry(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    feats = [f for f in reg.by(table="tw") if f.group in ("scheme_def", "scheme_oracle")]
+    rows, cols = [], {}
+    for s in seasons:
+        rs = sorted(FS.default_universe(facts, s)["tw"], key=lambda r: (r["week"], r["team"]))
+        c = FS.compute(facts, feats, rs, "tw")
+        rows += rs
+        for k, v in c.items():
+            cols.setdefault(k, []).extend(v)
+    q = quality(rows, cols, seasons)
+    for (col, s), v in q.items():
+        log(f"{col:14s} {s}: R2 {v['r2'] if v['r2'] is None else round(v['r2'], 3)}  corr "
+            f"{v['corr'] if v['corr'] is None else round(v['corr'], 3)}  n {v['n']}")
+    return q
+
+
 def main(argv=None):
     import argparse
     import resource
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["check"])
+    ap.add_argument("cmd", choices=["check", "quality"])
     ap.add_argument("seasons", nargs="+", type=int)
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--fetch", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd == "quality":
+        quality_run(a.seasons)
+        return
     for s in a.seasons:
         t0 = time.time()
         d = season_facts(s, fetch=a.fetch, log=print, use_cache=not a.no_cache)
