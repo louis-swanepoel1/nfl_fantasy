@@ -48,3 +48,19 @@
 - **Real data (2025, cached, history 2018/19-2025):** load 53 s, 2.5 GB peak; per-source counts in the job's report. Labels match every 2025 champion row's `actual` (8,545 rows, 0 mismatches); `bm_sleeper` matches the rows' `sleeper` (7,777 rows, 0 mismatches). Added to the cache (new files only): 2019 season files, PFR 2018-19, `ngs_*.csv.gz`, `draft_picks.csv`, `combine.csv`.
 - **Decisions:** the module docstring of `scripts/fs_facts.py` (12 items).
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_fs_facts tests.test_features_store -v`.
+
+## Phase 2 job 9 (Live rows, neutral games and the one load call)
+- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`, worktree `.claude/worktrees/foundation`.
+- **Done (item 1, the one load call):** `scripts/fs_build.py` `load(seasons, history=True, cache_dir=None, fetch=True,
+  log=None, timings=None)`: `fs_facts.load` + `fs_facts_pbp.add` (2019..last) + `fs_facts_game.add` +
+  `fs_facts_scheme.add` (2018..last); `loader_version` gains `+complete-1`. The CLI (`features_store.py build`) now
+  calls it (decision 12 of features_store.py updated; the only edit there).
+- **2025 through the CLI, every group** (`python3 scripts/features_store.py build 2025`, root `.cache/fstore`):
+  149 s, peak 2.61 GB (the cross group added later: 56 s, of which the facts load is nearly all). Rows: pw 9,163
+  (QB 989, RB 1,957, WR 3,217, TE 1,871, K 585, DEF 544), tw 544, gm 272. Columns: pw 1,881 (QB 1,129, RB 1,296,
+  WR 1,208, TE 1,191, K 28, DEF 5), tw 528, gm 22, x 7. Parts 15 MB gzipped (player 11.6 MB), manifest 1.3 MB.
+  `FS.validate()` clean.
+- **Remaining:** item 2 (`scripts/fs_live.py`, tests, T7, timings), item 3 (`scripts/fsg/cross.py`, tests), item 4
+  (fold the per-job status files into this one).
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`;
+  then the next remaining item.

@@ -56,7 +56,8 @@ Decisions (where the design left a choice; the simplest reading, recorded here a
     a slot share `p_slot_share`.
 11. The default tw/gm universe reads the facts source `schedule` (fields game_id, home, away, kickoff_utc);
     pw has no default: a group module registers it with `@universe("pw")` (the champion-parity job).
-12. The CLI loads facts with `fs_facts.load(seasons) -> Facts` (the facts job provides it, history seasons included).
+12. The CLI loads facts with `fs_build.load(seasons) -> Facts`: `fs_facts.load` plus the play-by-play, game and
+    scheme fact modules, each with the history seasons it needs (history seasons included).
 13. Every `utc` (and every kickoff) is stored as `YYYY-MM-DDTHH:MM:SSZ`, seconds floored. A date without a time
     or a time without an offset is refused: the loader chooses a conservative time.
 14. T1 and T2 compare the stored value (one full-season compute, as `build`) with each kickoff slot's rows
@@ -1193,11 +1194,11 @@ def main(argv=None):
     discover()
     if a.cmd == "build":
         try:
-            import fs_facts
+            import fs_build
         except ImportError:
-            sys.exit("the facts layer (scripts/fs_facts.py, Phase 2 job 2) is not built yet")
+            sys.exit("the complete facts loader (scripts/fs_build.py) is missing")
         seasons = _seasons(a.seasons)
-        facts = fs_facts.load(seasons)
+        facts = fs_build.load(seasons, log=print)
         res = build(facts, seasons, [g for g in a.groups.split(",") if g] or None, root=a.root, log=print)
         print(f"{len(res['written'])} written, {len(res['skipped'])} fresh and skipped")
     elif a.cmd == "manifest":
