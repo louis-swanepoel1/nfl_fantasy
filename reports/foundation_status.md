@@ -49,6 +49,371 @@
 - **Decisions:** the module docstring of `scripts/fs_facts.py` (12 items).
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_fs_facts tests.test_features_store -v`.
 
+## Phase 2 job 3 (Champion parity and row universe)
+- **Status:** complete (5 Dec 2026). Files: `scripts/fsg/champ.py`, `tests/test_fs_champ.py` (20 tests), `tests/fixtures/fs_champ/` (9 small files: Kansas City 2025 Weeks 1-5, the Week 5 rows as packed). `python3 -m unittest tests.test_fs_champ tests.test_features_store tests.test_fs_facts`: 85 tests OK, numpy hidden included (after the review fixes).
+- **What it adds:** the pw universe (`@universe("pw")`): the champion's rows exactly (`in_champ = 1`, calibrate.load_rows' rows: packed seasons + 2026 Weeks 2-11) plus Week 1 rows (`in_champ = 0`); group `legacy` (81 columns, the champion's own names, full precision; per position QB 15, RB 60, WR 56, TE 46, K 7, DEF 4); group `unplayed` (`a_unplayed_before`, every position).
+- **How:** the champion's rows (matrix's packed/cached rows) have their own fields removed and rebuilt by `own_model.ensure_fields` (FIELDS_VERSION 13) with the History of the champion's offline path; they enter the facts as source `champ` (pregame, utc = kickoff - 90 min) via `champ.attach(facts, seasons)` (the universe calls it when missing). `champ.week_rows_live(U, s, w)` wraps `matrix.week_rows` the same way for job 9.
+- **T6 on the cache** (`python3 scripts/fsg/champ.py parity 2020-2026 --out FILE`; reference = calibrate.load_rows + own_model_eval.history_from_cache + own_model.add_fields; store side built and read back through features_store):
+
+| Season | Rows | Keys equal | Max abs diff | Cells | Store s | Ref s |
+|---|---|---|---|---|---|---|
+| 2020 | 7,424 | yes | 0.0 | 326,036 | 10.0 | 1.8 |
+| 2021 | 8,607 | yes | 0.0 | 381,633 | 5.8 | 2.5 |
+| 2022 | 8,599 | yes | 0.0 | 382,490 | 7.0 | 3.7 |
+| 2023 | 8,336 | yes | 0.0 | 367,467 | 5.8 | 3.5 |
+| 2024 | 8,293 | yes | 0.0 | 362,815 | 5.1 | 3.6 |
+| 2025 | 8,524 | yes | 0.0 | 376,331 | 6.7 | 3.9 |
+| 2026 | 4,577 | yes | 0.0 | 201,661 | 3.1 | 2.3 |
+
+  Total 54,360 rows (the champion's count). Peak memory 0.8 GB; shared reference load 5 s.
+- **Week 1 rows:** see review fix 3 below (the first version's counts are its "before" column). `a_unplayed_before` is 0 on every history row, as it should be.
+- **Deliberate breaks (each restored):** no strip of stale champion fields fails `test_stale_champion_fields_are_rebuilt`; records dated after kickoff fail the parity tests.
+- **Decisions:** the module docstring of `scripts/fsg/champ.py` (7 items, then the Phase 3 list).
+- **Review fixes (5 Dec 2026):**
+  1. *Rebuild hash.* The legacy group hash now folds in a sha256 of every row file the champion reads (packed seasons, the current season's cached weeks to LAST_WEEK) and the source of matrix.py, own_model.py, news.py, status.py, sources.py and every scripts/ module they import, transitively (`champ.use_config`, run at import for the default Config). Guard: `TestRowFilesRebuild.test_rewritten_rows_rebuild` (`vol` + 5 in the fixture's `rows_2025.json.gz` rebuilds and reads back + 5), `test_group_hash_covers_the_matrix_code`. Limitation: per group, not per season, so one season's file rebuilds every season's legacy part.
+  2. *Live keys.* `week_rows_live` now keys through `Champion.keyed` (the name lookup included), so an id-less kicker gets his gsis live as in history. Guard: `TestLiveKeys.test_idless_kicker_same_key`.
+  3. *Week 1 universe.* Week 1 rows are now each team's Week 1 roster at QB/RB/WR/TE (status ACT, INA, RES or EXE; rookies included; no cut, practice-squad or retired players), one kicker from the depth chart dated before kickoff (lowest depth; none on the chart: the roster's one ACT/INA kicker, else no K row) and the defense (decision 5 in the module docstring, which also says why roster membership is not a game-day leak). No column exposes a Week 1 reserve-list status (the own week's roster status is blocked; job 8 owns status columns). Guards: `TestUniverse.test_week1_rows`, `test_week1_no_kicker_on_the_chart`, `test_week1_legacy_null_and_build`. Week 1 rows (real facts), before -> after, and Week 2 champion rows with a Week 1 row after:
+
+| Season | Before | After | QB/RB/WR/TE/K/DEF after | On RES/INA/EXE | Teams without one K | Week 2 rows with a Week 1 row |
+|---|---|---|---|---|---|---|
+| 2020 | 428 | 628 | 84/149/213/118/32/32 | 101 | 0 | 342 of 342 |
+| 2021 | 432 | 654 | 86/154/215/135/32/32 | 142 | 0 | 383 of 384 |
+| 2022 | 450 | 664 | 85/153/229/133/32/32 | 154 | 0 | 382 of 382 |
+| 2023 | 417 | 648 | 84/146/223/132/31/32 | 144 | 1 (LAC: kicker listed as P) | 376 of 377 |
+| 2024 | 434 | 633 | 84/140/222/123/32/32 | 119 | 0 | 369 of 369 |
+| 2025 | 483 | 639 | 85/149/216/125/32/32 | 124 | 0 (before: 4 none, 2 two) | 375 of 376 (before 342) |
+| 2026 | 504 | 670 | 95/141/222/148/32/32 | 154 | 0 | 381 of 381 |
+
+  The 2025 miss is Bo Melton (the roster lists him DB; Sleeper, the champion's source, WR).
+  4. *Documented for Phase 3* (module docstring): history values not known before kickoff: `wind`, `cold` (as-played weather; live a forecast); `dome` (a retractable roof's actual state; live the schedule default); `implied`, `spread`, `total`, `li`, `opp_implied` (closing lines) and what is built on them (`snap_x_imp`, `opp_x_imp`, `om_opp_x_imp`, `om_xpts_imp_q`, `om_xpts_imp_cq`, `om_k_imp2`, K/DEF `model`); `xfp`, `yac`, `broken`, `drops`, `rz`, `gl` (last week always present in history, live may be a week short). `Champion.history` is a second copy of `own_model_eval.history_from_cache`, guarded only by the manual parity run (a shared module needs an edit outside this job). 2026 stops at calibrate's `LAST_WEEK` (11).
+  After the fixes, T6 re-run for 2025 and 2026: keys equal, max abs diff 0.0 (376,331 and 201,661 cells). Each fix's guard was shown to fail with the fix reverted.
+- **Changes wanted in shared files (not made):** a per-(group, season) hook in `features_store` (e.g. `describe_group(group, season_hash=fn)` with fn(season) folded into `_fresh`), so a changed row file rebuilds only its season; and a group-level code-hash hook instead of champ.py folding into its features' `src_hash`.
+- **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/fj3 && git pull -q origin claude/foundation-p2-j3 && python3 -m unittest tests.test_fs_champ -v`.
+
+## Phase 2 job 4 (Player windows and profile)
+
+- **Branch / worktree:** `claude/foundation-p2-j4`, `.claude/worktrees/fj4`.
+- **Files:** `scripts/fsg/player.py` (group `player`), `tests/test_fs_player.py` (20 tests), `tests/fixtures/fs_player/hand.json`.
+- **Done:** window engine (per-player state in `view.memo`, extended game by game, rebuilt when out of order or a lagged source arrives); S1, snaps, usage expected points, PFR and Next Gen Stats; pooled rates; source counts; games with the team and the expected QB; profile (age, size, combine, draft, experience); level and form variants via `own_model`.
+- **Review trim (no metric dropped; only mechanical duplication):**
+  - Windows l1 l4 s ps c h2 h4 (l2, l8 gone). Per-game means and rates at all 7; source counts and the EPA `_n` at l1 l4 s ps c.
+  - One `_n` per distinct (numerator source, denominator), named `p_den_<denominator>[_w_<source>]_<w>_n`: 25 counts for 62 rates (the 33 old rates need 18). `RATE_N` (rate -> count) and `N_COLS` (column -> count column) are importable; the docstring table is checked against `RATE_N` by a test.
+  - `_shr` only for the champion's shrunk rates (rec_pts_per_tgt, rush_pts_per_car, pts_per_opp, ybc/yaco/brk_per_car).
+  - Registered only where the 2019-26 data has them: NGS passing QB, NGS rushing RB, NGS receiving WR TE, PFR passing QB, PFR receiving RB WR TE; return stats RB WR TE (punt return yards RB WR); `p_lvl_top`/`p_lvl_hiue` RB WR TE (own_model has no QB thresholds); `p_cmb_bench` RB WR TE.
+  - Renamed off fsg/role.py's prefixes: `p_tgt_wq` -> `p_wq_tgt`, `p_tgt_per_snap` -> `p_targets_per_snap`; the group declares `PREFIX` and `FOREIGN_PREFIXES` (tested).
+- **Nits:**
+  - Form deviations (`p_form_dev2`, `p_form_odev2`, `p_form_hot`) are null with no games (3.4), tested.
+  - `c` capped at the last 3 seasons (`CAREER_SEASONS`: this season and the two before), tested.
+  - Averages and percentages pooled: PFR percentages -> drop_rate, pass_drop_rate (new), bad_throw_rate, pressure_rate; PFR contact averages -> ybc/yaco_per_car; PACR, RACR, NGS completion/catch rate, average rush yards, RYOE per attempt from their counts; CPOE, the other NGS averages and PFR's rating when targeted weighted by attempts, rush attempts, targets or receptions. Team shares (target_share, air_yards_share, wopr, offense_pct, st_pct) stay per-game means (the team's denominator is about constant and can't be recovered on a game where his count is 0); snap_share dropped as offense_pct's pooled twin.
+- **Tests:** T1/T2 on the synthetic league (now with independent source gaps, a mid-season team change, QB targets); hand checks for each window type, the shared `_n`, pooled NGS averages, the career cap, a lagged source, a rookie, the profile, the QB count, the level variants; no exact duplicate columns per position on the synthetic league; declared prefixes; per-position sources. With `tests.test_features_store` and `tests.test_fs_facts`: 85 tests pass, also with numpy hidden. Deliberate breaks (cap at 10 seasons; form deviation 0) fail their tests.
+- **Real data (2025, cached, `fetch=False`, scratch universe):** facts load 33 s, group build 34 s for 7,514 pw rows (was 49 s), peak 2.1 GB, part 11.1 MB gzipped (was 17.9 MB); `FS.validate` clean.
+  - Columns 1,486 (was 2,292): QB 950 (was 1,619), RB 927, WR 934, TE 927 (1,569 each).
+  - All-null: 0 at every position. One value only: QB 0, RB 0, WR 6, TE 25, all rare events in a single season (2-point runs, 40-yard runs, TE returns), none structurally empty.
+  - Exact duplicates on 2025: QB 23, RB 9, WR 6, TE 25, none mechanical. Either a count from another source with the same coverage in history (snaps; PFR on every game with a pass, target or carry; these part live, when PFR's newest week lags), or small-sample coincidences (last-season windows of TEs with one carry).
+- **For job 3 / core:** no change needed in shared files. The CLI needs job 3's `@universe("pw")`.
+- **Remaining:** none (re-review next).
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/fj4 && python3 -m unittest tests.test_fs_player tests.test_features_store tests.test_fs_facts`. Real run: a scratch script building group `player` for 2025 with `fs_facts.load([2025], sources=[...])` and a weekly-roster pw universe (job 3 owns the real universe), root in the scratchpad.
+
+## Phase 2 job 5 (Play-by-play role detail)
+
+Branch `claude/foundation-p2-j5`, worktree `.claude/worktrees/fj5`.
+
+### Done
+1. **The pass** (`scripts/fs_facts_pbp.py`): one streaming pass a season -> `pbp_player` and `pbp_team` facts
+   (class game), cached at `.cache/fs_role/pbp_role_{s}.json.gz` keyed by the source file's size, mtime and VERSION.
+   2025: 2.1 s cold, 33 MB peak. Targets equal nflverse stats for every 2025 player-game; carries for every non-QB.
+
+2. **Features** (`scripts/fsg/role.py`): groups `role` (pw, 194 columns) and `role_team` (tw, 67 columns).
+3. **Tests** (`tests/test_fs_role.py`, 23; fixture `tests/fixtures/fs_role/plays.csv`, 361 plays, six games,
+   hand-counted): pass, cache and refresh, features, T1/T2 on the fixture and the synthetic league. With
+   test_features_store and test_fs_facts: 88 OK, numpy hidden too.
+   Correction: an earlier version of this file said that changing `_coach_table`'s `known < cut` to `<=` fails
+   tests. It does not, and cannot: a schedule record of the row's own week only maps a coach to that week's games,
+   whose `pbp_team` records (class game) the view never shows. The comparison is redundant; it is kept with a
+   comment saying so.
+
+4. **Real data:** every season 2019-2026 passed and cached (`.cache/fs_role/`; 2019 fetched through
+   `sources.Fetcher` into `.cache/play_by_play_2019.csv.gz`). 2026 was the cached file to Week 11 while the stats
+   ran to Week 13; it is now refetched (review fix 2) into `.cache/play_by_play_2026.csv.gz`, Weeks 1-13. Pass 1.1-2.6 s a
+   season, under 40 MB. Features on 2025 (player_stats + snaps + pbp 2024-25): load 6 s, all 6,041 pw rows 3.9 s,
+   T1 for Week 10 on the real season: no difference.
+
+### Review fixes
+1. **Name clash with job 4 (fixed).** `p_adot_*` (7 columns) renamed `p_pbp_adot_*`: air yards over targets with
+   air yards, where job 4's `p_adot` divides by all targets. Every pw and tw name was compared with job 4's
+   registry (`claude/foundation-p2-j4`, 2,292 names) and job 3's (82): no other clash. `role.PREFIXES` declares
+   this group's prefixes; `test_names_inside_declared_prefixes` fails on any name outside them (checked by
+   reverting the rename).
+
+2. **Current-season play-by-play never refreshed (fixed).** (a) `fs_facts_pbp.add` passes the current season's
+   latest played week (the latest `player_stats` week; only the latest season) to `season_facts`; with
+   `fetch=True` a file that stops before it is refetched through `Fetcher` (into the cache root; the newest file
+   wins), at most once per `REFRESH_AGE` (6 h). Finished seasons are never refetched; offline, the lag is logged.
+   Real run: 2026 refetched, Weeks 1-13, 2.2 s. (b) `fsg/role.py` keeps a played game without play-by-play in
+   place: every window holding it is null (value and `_n`), never shifted; new flags `p_role_pbp_missing_l4`/`_s`
+   and `t_pbp_missing_l4`/`_s` count such games. Week 14 of 2026 (refreshed) and Week 18 of 2025: 0 flagged.
+   Tests: `test_current_season_refetched_when_behind_the_stats`, `test_refetch_waits_after_a_recent_fetch`,
+   `test_played_game_without_pbp_nulls_its_windows`.
+3. **Surviving mutations (fixed).** The fixture's P10 carry is now at exactly the 5-yard line (guards `ylf <= 5`;
+   counts unchanged); two 2024 games were added (2024 Weeks 16-17) and KC WR3 plays 5 of the 6 games, missing 2025
+   Week 2 (`test_last_four_played_skip_a_missed_game`; with the WR's 6 games, `[-5:]` fails too). The `<=`
+   claim is corrected above.
+4. **Nits (done).** The team `car` (denominator of `t_rb_car_sh`) is documented to include QB scrambles.
+   Positions are as of the game (his `player_stats` line's position; bio as fallback;
+   `test_position_as_of_the_game`). "Played" is now job 4's rule: a weekly stats line (`player_stats`; a team's:
+   `team_stats`); snaps and play-by-play no longer make a game played.
+   Every fix was proved once by reverting it (8 mutations, all caught).
+
+### Remaining
+- Nothing in job 5. For integration: `fs_facts.load` should call `fs_facts_pbp.add(facts, span)` (a change to a
+  shared file: not made here); the review job.
+
+### Resume
+`cd /home/user/nfl_fantasy/.claude/worktrees/fj5 && git pull -q origin claude/foundation-p2-j5`; then the next
+remaining step. Check the pass: `python3 scripts/fs_facts_pbp.py check 2025 --no-cache`.
+
+## Phase 2 job 6 (Team, opponent and game)
+
+Branch `claude/foundation-p2-j6`, worktree `.claude/worktrees/fj6`. **Complete** (5 Dec 2026), review findings
+fixed (section "Review fixes").
+
+### Files
+- `scripts/fs_facts_game.py`: facts `def_game` (def_rates' per-game vectors: its cache, or computed in memory from
+  play-by-play when the cache is missing or lags; nothing written), `proe_team` (`pbp_agg` caches, 2020+), `qbr`
+  (nflverse espn_data `qbr_week_level.csv`, fetched once into `.cache` through `fs_facts.Files`), all class game;
+  `fixtures` (class static: every REG pairing of the season, known from mid-May).
+- `scripts/fsg/team.py`: groups `team` (tw, 141 columns: `t_vol_`, `t_pace_`, `t_proe_`, `t_prot_`, `t_ol_`, `t_mix_`,
+  `t_state_` with playoff odds, `t_qbr_`) and `team_def` (tw, 209: `d_dr_` = def_rates wrapped, `d_abs_` =
+  def_absences wrapped, `d_pa_`, `d_tmix_`, `d_qbr_`).
+- `scripts/fsg/game.py`: groups `game` (gm, 22: lines, slot, roof, surface, climate bands; no referee) and
+  `game_team` (tw, 16 `t_g_`: the team's side of the line, implied, li, win chance, script flags, rest, travel,
+  road streak). `NEUTRAL_INTL`: the 38 regular-season games abroad of 2019-26.
+- `tests/test_fs_team.py` (33 tests), `tests/fixtures/fs_team/` (2025 Weeks 4-5 games, the champion's Week 5 lines,
+  a QBR excerpt with a traded passer's row and a row whose opponent has no game).
+- Decisions: the module docstrings (team.py 7, game.py 5, fs_facts_game.py 5).
+
+### Tests
+`python3 -m unittest tests.test_fs_team tests.test_features_store tests.test_fs_facts tests.test_fs_role`: OK,
+also with numpy hidden; `python3 -m unittest discover tests -p "test_fs*.py"`: OK (test_fs_team takes about 40 s:
+T1/T2 rerun the playoff simulation per kickoff slot). Covered: a hand-computed value for each family; d_dr_ and d_abs_ equal the research modules'
+own output; champion parity (implied, spread, total, short_rest) on every 2025 Week 5 team; as-played weather and
+a retractable roof's state never reach the own game; T1/T2 on a synthetic league and the hand league; names inside
+`PREFIXES`, none shared with another group (the full `scripts/fsg` registry loads), no all-null or duplicate column.
+Deliberate break: `_past`'s `known < cut` -> `<=` in game.py fails `test_retractable_state_never_read` and T1/T2
+(`g_roof_closed_prior`); restored. A mixed-id lineman case fails `test_line_continuity_and_report` when snaps are
+keyed by gsis id first.
+
+### Real run, 2025 (history 2019+)
+After the review fixes (`fs_facts_pbp.add` given 2019-25): facts load 45 s, extra facts 3 s, build tw 23 s (the
+playoff simulation about 15 s of it) and gm 0.1 s, peak 2.5 GB. tw 544 rows x 366 columns, non-null 99.1%; gm 272 x
+22, 92.2% (`g_roof_closed_prior` is for retractables only; climate is null where a venue has no earlier game in
+that month; g_turf null for the 7 games abroad). All-null 0, constant 0, exact duplicates 1 (`g_neutral` =
+`g_intl`: every 2025 neutral game was abroad; they differ in 2020-22), linear twins 0. g_intl 7 (was 0).
+t_state_po_prob on all 544 rows, t_state_elim_late 71. QBR: 3,079 records 2021-26, 0 whose opponent is not in the
+joined game (59 rows re-attached from the passer's later team). Before the fixes: tw 371 x gm 28, and parity on the
+cache: 512 team-weeks (Weeks 2-18) equal the champion's implied, spread, total and short_rest, 0 mismatches; T1 on
+real Week 10: no difference (41 s).
+
+### Review fixes (5 Dec 2026)
+Each has a test that fails without it (checked by reverting the code, `__pycache__` removed, then restored).
+1. QBR on the wrong team: ESPN's `team_abb` is the passer's latest team. The game is now found through `opp_abb`
+   and the team is its other side; no game for the opponent drops the row. Test `test_qbr_team_follows_the_opponent`.
+2. Referee: games.csv fills `referee` after the game, and nflverse `officials.csv` (fetched into `.cache`; 2015-26,
+   no date per assignment, on 5 Dec it holds 2026 Week 1 only, last changed 2 Sep) cannot show an assignment was
+   public before kickoff. History would know every crew and live none, so the six `g_ref_*` columns are removed
+   (game.py decision 5), the pass-interference rate too. Test `test_referee_never_read`. Note for integration:
+   `fs_facts.schedule_rows` still puts `referee` on the pregame schedule record; no job 6 column reads it.
+3. Games abroad: `NEUTRAL_INTL` (found through `location` "Neutral"): 2019 5, 2020 0, 2021 2, 2022 5, 2023 5,
+   2024 5, 2025 7, 2026 9. Their g_intl = 1, zone, venue roof type and venue climate come from the table, g_turf
+   is null; games.csv's roof and surface for them are never read. Tests `TestGamesAbroad` (3).
+4. Blank surface: the venue's latest earlier surface. Test `test_blank_surface_takes_the_stadiums_latest`.
+5. Team state: `t_state_po_prob` and `t_state_elim_late` wrap `team_state.team_state` (2,000 simulations, Week
+   13+ for late) on a schedule rebuilt from what the row can see plus the new `fixtures` source; this week's
+   lines are left out (a Thursday row can't see Sunday's). About 1 s a week. Test `test_playoff_odds_wrapped`
+   (equal to the module's own output), T1/T2 cover it.
+6. Duplicates dropped: `d_pa_*_ps_d` (= `_ps` less a season constant), `d_dr_n_s` (= `t_vol_n_s`), `t_prot_n_ps`
+   (= 17 x `t_vol_db_g_ps` when PFR covers last season). The by-construction test now also fails on columns that
+   are exact linear functions of each other (`linear_twins`), and the hand test asserts the three are absent.
+7. Streak tie rule: `test_streak_tie_rule`.
+8. Documented (fs_facts_game.py decision 7, team.py's d_tmix_ entry): `fs_facts_pbp.add` must be given the
+   history seasons; with `[2025]` only, the ten `d_tmix_*_ps` are null.
+
+### Gaps and notes
+- `proe_team` has no 2019 (no `pbp_agg_2019`): 2020 rows' `t_proe_*_ps` are null.
+- Referee crew columns: not built until crew assignments are recorded with the time first seen.
+- A new season's games abroad must be added to `NEUTRAL_INTL` when the schedule is published (until then a game
+  counts as abroad only if games.csv gives it a foreign stadium id).
+- tests.test_fs_champ executes champ.py under its own module name, so a later `FS.discover()` in the same process
+  registers `def_nq_late` twice; test_fs_team therefore loads only game.py under discover's name (`fsg_game`).
+- QBR: the cached file is read as it is (the live job must refresh it); ESPN's `rank` column is dropped.
+- Shared-file note for integration: `fs_facts.load` (or the CLI) should call `fs_facts_game.add(facts, seasons)`
+  after `fs_facts_pbp.add` (given the history seasons), as job 5 noted for its own module. `fs_facts` snaps give some players a gsis id in some
+  games and not others (seen for KC's linemen); team.py keys by PFR id, but other readers should know.
+
+### Resume
+Nothing remains. Check: `cd /home/user/nfl_fantasy/.claude/worktrees/fj6 && git pull -q origin
+claude/foundation-p2-j6 && python3 -m unittest tests.test_fs_team -v`.
+
+## Phase 2 job 7 (Scheme and play callers)
+
+- **Branch:** `claude/foundation-p2-j7` (worktree `.claude/worktrees/fj7`). **Status:** complete (5 Dec 2026).
+- **Files:** `scripts/fs_facts_scheme.py` (facts), `scripts/fsg/scheme.py` (features), `tests/test_fs_scheme.py`
+  (30 tests), `tests/fixtures/fs_scheme/` (one hand-counted game: play-by-play, participation, FTN; a 2019
+  play-caller list and games.csv). Decisions: the two module docstrings.
+- **Tests:** `python3 -m unittest tests.test_fs_scheme tests.test_features_store tests.test_fs_facts`: 95 OK, numpy
+  hidden too; `python3 -m unittest discover tests -p "test_fs*.py"`: 100 OK (the test gets the group through
+  `FS.discover` and `sys.modules`, never executing it twice).
+- **Real data:** T1 and T2 on 2025 (tw groups, Weeks 1, 2, 4, 9, 13, 18) through the store's checkers: clean (63 s, 71 s).
+- **Deliberate break:** participation made known the week after each game (`records()`, known = (s, w)) fails
+  `test_measured_this_season_never_served` and `test_records_known`; restored, `__pycache__` deleted. Review fixes (5 Dec): reverting the PFR
+  counting fails `test_pfr_missing_newest_week`; "best" = the estimate whenever there is one fails
+  `test_sh1_best_is_the_prior` and `test_man_best_follows_the_walk_forward`; restored.
+
+### Facts (sources, class)
+`scheme_pbp_def` (game, 2018-26), `scheme_part_def`, `scheme_part_off`, `scheme_part_player` (season_after, known
+(s, 99), 2018-25), `scheme_oracle_def` (game; read only by the unusable oracle group), `scheme_ftn_def`,
+`scheme_ftn_off`, `scheme_ftn_player` (ftn, 2022-26), `callers` (pregame, utc kickoff - 24 h, 2018-26). One pass a
+season, 2-4 s and under 100 MB; cached in `.cache/fs_scheme/scheme_{s}.json.gz`. Fetched through `sources.Fetcher`:
+participation 2018-25, FTN 2022-26, `all_playcallers.csv`, play-by-play 2018.
+
+### Columns
+tw: `scheme_def` 57 (`d_*`), `scheme_off` 31 (`t_*`), `scheme_oracle` 7 (`d_oo_*`, usable = false). pw:
+`scheme_player` 37 (RB/WR/TE 32, QB 5). Interactions 4 (`x_cov_edge`, `x_cov_edge_tps`, `x_sh_edge`, `x_qb_cov`).
+Every name starts with `scheme.PREFIXES`; no clash with `legacy`, `unplayed`, `role` in this tree (tested).
+
+### The estimate: no measured gain, selection-sensitive
+Out of sample, 2023-25, 1,471 defense-weeks with 40+ labelled plays to date (`python3 scripts/fs_facts_scheme.py
+quality 2023 2024 2025`):
+
+| | R^2 | corr |
+|---|---|---|
+| `d_man_est` | 0.209 | 0.468 |
+| `d_man_prior` | 0.193 | 0.451 |
+| `d_sh1_est` | 0.132 | 0.401 |
+| `d_sh1_prior` | 0.218 | 0.487 |
+
+Man's +0.016 appears only at `RIDGE` 100 (ridge 1/10/1000: -0.005/0.000/+0.001; `FTN_MIN_SEASONS` 1: -0.035);
+single-high loses to the prior at every setting. `RIDGE` and `FTN_MIN_SEASONS` were set after seeing 2020-25.
+
+Per season, walk-forward (`scheme.walk_forward`: each season's estimate fitted on the seasons before it, RIDGE 100,
+every defense-week with 40+ labelled plays to date; R^2 against the season-to-date z):
+
+| season | rows | man est | man prior | man gain | sh1 est | sh1 prior | sh1 gain |
+|---|---|---|---|---|---|---|---|
+| 2020 | 456 | 0.370 | 0.447 | -0.076 | 0.267 | 0.266 | +0.001 |
+| 2021 | 489 | 0.501 | 0.247 | +0.253 | 0.231 | 0.136 | +0.095 |
+| 2022 | 486 | 0.327 | 0.146 | +0.182 | 0.396 | 0.446 | -0.051 |
+| 2023 | 492 | 0.045 | 0.086 | -0.040 | 0.110 | 0.059 | +0.050 |
+| 2024 | 487 | 0.265 | 0.226 | +0.039 | -0.058 | 0.109 | -0.167 |
+| 2025 | 492 | 0.315 | 0.267 | +0.048 | 0.344 | 0.494 | -0.150 |
+
+**Rule (scheme.py decision 7b):** both estimate and prior columns are stored (the fit weighs them). `d_sh1_best`
+is the prior. `d_man_best` is the estimate only when it beats the prior on pooled squared error over the seasons
+before the row's (`est_wins`, computed inside the walk-forward, never with the row's season), else the prior.
+On live data (5 Dec 2026) `d_man_best` resolves to: 2019-21 the prior (2019-20: no earlier estimate; 2021: 2020
+lost), 2022-26 the estimate from Week 2 (Week 1: the prior). `d_man_src` is 1 exactly when `d_man_best` is the
+estimate. Selection check: at ridge 1/10/1000 the rule picks the estimate for 2022-26/2022-26/2023-26 (pooled
+2020-25 gain 0.050/0.054/0.024; 0.069 at 100), carried by 2021-22; on 2023-25 alone the gain is small.
+Reproduce the table: `scheme.walk_forward(FS.AsOf(facts, 2026, 2), 2026, kind)` on the loaded facts.
+
+### Receiver splits (2026, receivers with a 2026 FTN target)
+465 active RB/WR/TE; 382 with labelled targets before 2026; 207 with 30+ labelled targets against both man and
+zone (RB 41, WR 111, TE 55); 246 with 15+ on each side (counts for orientation only). There is no target cutoff:
+shrinkage is continuous, the split times n / (n + 30) (`SPLIT_K`), so a receiver with 30 labelled targets on a
+side keeps half his raw split. A receiver with no labelled targets gets 0 with `p_cov_n_man` = `p_cov_n_zone` = 0.
+
+### Play callers
+The rule stays: the list's record is dated kickoff - 24 h. In 2018-26 the defensive caller changes within a
+team-season 25 times and the offensive caller 50 times; 9 of the 25 defensive changes coincide with a head-coach
+change (in the same team-season; 6 in the same week). So at most about 75 team-game rows (the first game after
+each change) could carry a change not knowable before kickoff (docstrings: `fs_facts_scheme` decision 6,
+`callers_rows`).
+
+### PFR blitz input (review fix)
+Live, PFR's newest week can be missing. `pfr_blitz_dev` now counts dropbacks only over the team-weeks PFR has (team
+and league alike), so a missing week no longer shrinks both rates; its memo keys carry the view's week in season.
+
+### A 2026 live row
+`d_man_ps`, `d_sh1_ps`, shells, blitz, box, personnel `_ps` and `t_pers_*_ps`: 2025 participation. `d_dpc_*`: the
+hand-kept list's caller for the game (fallback: the last game's), career rates from 2018-25 participation, pass
+allowed from play-by-play including 2026. `d_ftn_*`, `t_ftn_*`, `p_ftn_*`: FTN 2026 (lag 1 week, 2 on a short week)
+and 2025. `d_man_prior`: weights fitted on 2019-25. `d_man_est`: from Week 2, fitted on 2019-25 defense-weeks, live
+play-by-play, PFR and FTN inputs; `d_man_best` = est (the walk-forward picks it for 2026; Week 1: prior); `d_sh1_best` =
+prior; `d_man_src` 1 (Week 1: 2 same caller, 3 caller's history, 5 team's last season under another caller). Receiver and QB splits, route mix, route share: 2018-25
+participation. Oracle columns: null.
+
+### Not done / for integration
+- Not built (duplicates of job 6 or need another group): `o_def_by_depth/loc/slot` (job 6), `x_cov_edge_share`
+  (needs the player group's target share: a formula for job 10), `x_qb_cov` on receivers' rows (needs the expected
+  QB). Measured-this-season usable columns are not stored (null by construction; see scheme.py decision 2).
+- Shared-file change needed: `fs_facts.load` (or the `features_store build` CLI) should call
+  `fs_facts_scheme.add(facts, range(2018, last + 1))` after `schedule` and `pfr_def` are loaded. Not made here.
+- Live (job 9): FTN's `pulled` per game can be checked against kickoff; PFR's newest week lag.
+- Blocked or missing: `pbp_participation_2026.csv` (404, as expected). Nothing else blocked.
+
+### Resume
+`cd /home/user/nfl_fantasy/.claude/worktrees/fj7 && git pull -q origin claude/foundation-p2-j7 && python3 -m unittest
+tests.test_fs_scheme`.
+
+## Phase 2 job 8 (Availability, news and room structure)
+- **Status:** complete, review findings fixed (5 Dec 2026). Files: `scripts/fsg/avail.py` (group `avail`, 76 pw
+  columns + the interaction `x_a_r_inj_shr`), `tests/test_fs_avail.py` (19 tests). No fixture files (the facts are
+  built in the test).
+- **Tests:** `python3 -m unittest discover tests -p "test_fs*.py"` 109 OK and `tests.test_features_store` 38 OK, both
+  also with numpy hidden. The group is reached through `FS.discover()` + `sys.modules["fsg_avail"]`.
+  - T1/T2 through the store's checkers on a synthetic league (two backs, three receivers, two TEs and a kicker a
+    team; absences with and without listings, reserve stints, mid-week lines, post-kickoff listings, weekly charts).
+  - Own week's roster status unreachable (flipping it changes nothing; the next week reads it; a roster status in a
+    report record raises `BlockedField`). A mid-week line is never read as final. Status table: `avail.AV is
+    status`, no string constant of avail.py is a status.STATUS key.
+  - Hand values: back from two missed games (a_miss 2, a_back 1, a_nw_r_inj 1, hamstring -> a_nw_r_soft 1; the
+    second game back: share gap .15 - .075, snap gap .3, points gap 3); a teammate Out with 60 of 240 targets
+    (a_mate_out_tsh .25, key teammate out, room best share .25 at severity 3); a depth demotion (1st -> 3rd: +2).
+- **Review fixes (each test fails with the fix reverted, `__pycache__` deleted; restored):**
+  1. No final line of the team this week (only mid-week lines, or none: every Monday or Tuesday live build) is "not
+     yet": `a_report_final` 0 and the report, news-this-week, mates, mates-news and room columns null (a_hurt_last
+     too when this week's listing would decide it). Before, "no line" read as nobody listed: everyone healthy and
+     returners `a_nw_r_clean` 1. Test: `test_no_line_is_not_healthy`.
+  2. The store's own injury-return fields (decision 4): the absence is the weeks after his last played game, the
+     reserve flag is the latest roster record inside it, no cap. Tests: `test_injury_return_reads_the_absence_only`,
+     `test_reserve_list_across_a_bye`, `test_long_absence_uncapped`. No champion-faithful copy: it would be the
+     legacy group's `nw_r_inj` exactly (RB/WR).
+  3. `test_post_kickoff_chart_never_read`: a same-week chart dated after kickoff is never read (fails when `_charts`
+     reads any same-week chart).
+  4. `a_depth` dropped (`a_depth_ord` kept); `a_ros_prev_wk` compares with the team's last roster week, so a bye
+     doesn't zero a team (`test_reserve_list_across_a_bye`).
+  5. Phase 3 note: decision 10 in the docstring and below.
+- **Champion bug (log for a sound-path test of the live model; `news.py` unchanged, the legacy group keeps its
+  value).** `news.News.features` (a) looks back miss + 2 calendar weeks (`news.py:165`), reaching the listing of the
+  week he last played, and (b) reads the reserve flag only from week w - 1 (`news.py:180`), which has no roster
+  record after a bye. 2025: 60 of 4,809 champion RB/WR/TE rows differ from the store's `a_nw_r_inj`:
+  - 49 rows (23 players), champion 1, store 0: an absence of healthy scratches read as an injury, e.g. `00-0040646`
+    (KC WR) Weeks 8-14: last played Week 4 (listed that week), then active or inactive with no listing.
+  - 11 rows (11 players), champion 0, store 1: on a reserve list the whole absence, bye the week before, e.g.
+    `00-0033293` (MIN RB) Week 7: RES Weeks 3-5, bye Week 6; `00-0033699` (WAS RB) Week 13: RES Weeks 3-11, bye 12.
+  - The cap (om_miss capped at 8) causes none on its own in 2025; the 6 "cap" rows of the first run were these two
+    bugs, hidden or shown by the window length.
+- **Columns (pw):** report 8 (QRWTK), report body 10 (QRWT), news 11 (QRWT), return 13 (QRWT), hurt 4 (RWT), depth 4
+  (QRWTK), roster 8 (QRWTK), mates 10 (QRWT), mates news 3 (RWT), room 5 (QRWT). By position: QB 69, RB/WR/TE 76, K 20.
+- **2025 real run** (cached facts, the champion's universe + Week 1 rows, 9,163 rows: QB 989, RB 1,957, WR 3,217,
+  TE 1,871, K 585; DEF none): load 34 s, universe 10 s, compute 12 s, peak 2.0 GB. Mean non-null share QB .92, RB
+  .88, WR .89, TE .90, K .99. All-null: none. Constant: `a_report_final` (1 everywhere: every team that played had
+  a final line), `a_ros_prev_wk` at QB only (every QB's latest record is in his team's last roster week).
+  Duplicates: `a_ret_back1` = `a_back` at RB, WR and TE in 2025 (they differ by construction: back from a
+  season-start absence is a_back 1, back1 0; no such row in the 2025 universe). Cross-check on the champion's RB/WR/TE
+  rows: a_back = om_back and min(a_miss, 8) = om_miss on 6,555 of 6,555; a_nw_r_inj = nw_r_inj on 4,749 of 4,809
+  (the 60 above).
+- **For Phase 3 (history vs live):** in history `a_report_final` is always 1 and there are no practice-only mid-week
+  lines, so a model can't learn the mid-week gap and a backtest on these rows overstates availability accuracy for
+  early-week builds; live also adds Sleeper's status, which the store never sees. Recommended: score on the final
+  report, then rebuild history with the view's cutoff at kickoff - 72 h and report that live gap separately.
+- **Decisions:** the module docstring of `scripts/fsg/avail.py` (10 items).
+- **Shared-file changes wanted (not made):** a sound-path test of the corrected absence in `news.py` (above).
+- **Not built (by design):** game-day inactives (the row's own week's roster), Sleeper statuses/depth/news (no history).
+- **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/fj8 && git pull -q origin claude/foundation-p2-j8 &&
+  python3 -m unittest tests.test_fs_avail -v`. Real run: the scratch script used `fs_facts.load([2025], sources=[...])`,
+  `champ.pw_universe`, `FS.compute(facts, FS.REGISTRY.by("avail", "pw"), U, "pw")`.
+
 ## Phase 2 job 9 (Live rows, neutral games and the one load call)
 - **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`, worktree `.claude/worktrees/foundation`.
 - **Done (item 1, the one load call):** `scripts/fs_build.py` `load(seasons, history=True, cache_dir=None, fetch=True,
@@ -69,6 +434,10 @@
   check or the swap fails them. Built for 2025 through the CLI (pw_2025__cross, 6 columns).
 - **In progress (item 2):** `scripts/fs_live.py` and `tests/test_fs_live.py` (16 tests pass) written; T7 on 2025
   Week 10 run (exceptions: legacy columns only, see the final block); 2026 Week 13 and timings next.
-- **Remaining:** item 2's T7 for 2026 and timings, item 4 (fold the per-job status files into this one).
+- **Done (item 4):** the per-job status files of jobs 3-8 are folded in above, one block per job, unchanged; the
+  files are deleted. Their integration notes now done by job 9: `fs_facts_pbp.add` given the history seasons and
+  `fs_facts_game.add`, `fs_facts_scheme.add` called after `fs_facts.load` (job 5, 6, 7 notes: `fs_build.load`);
+  `x_cov_edge_share` and the receivers' QB coverage interaction (job 7: `cross.py`).
+- **Remaining:** item 2's final T7 numbers and timings in this block.
 - **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`;
   then the next remaining item.
