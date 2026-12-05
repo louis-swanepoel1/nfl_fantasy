@@ -4,21 +4,22 @@ Phase 2 job 8).
 Every column is a pure function of what a row's `AsOf` view can see. Sources: injuries (report: the week's final
 report, dated 24 h before kickoff), rosters (roster_prev: a week's roster status is visible from the next week on,
 so the row's own week's status is unreachable), depth (snapshot), player_stats, team_stats and snaps (game).
-The status table is `status.py`'s (imported as AV, no second copy); the injury-news fields are `news.News`'s own
-code run on the view's records; body parts and "is it an injury" are `returns.py`'s. Every name starts with one of
-`PREFIXES` (the `a_` entity: availability and news; `x_a_` for the one interaction), and no other group's name does.
+The status table is `status.py`'s (imported as AV, no second copy); the injury-news fields are `news.News`'s
+fields with the absence read right (decision 4), on its constants; body parts and "is it an injury" are
+`returns.py`'s. Every name starts with one of `PREFIXES` (the `a_` entity: availability and news; `x_a_` for the one
+interaction), and no other group's name does.
 
 Families (pw; Q = QB, R = RB, W = WR, T = TE, K = kicker; DEF rows have none):
   report    QRWTK  a_report_final (1: the team's final report of the week is visible; 0: not yet, i.e. only a
-                   mid-week line or no line of the team this week), a_rep_on (on it: nw_onrep), a_rep_sev (status severity
-                   0-3, AV.severity), a_rep_qd (Questionable or Doubtful: nw_q), a_rep_prac (final practice:
+                   mid-week line or no line of the team this week), a_rep_on (on it: nw_onrep), a_rep_sev (status
+                   severity 0-3, AV.severity), a_rep_qd (Questionable or Doubtful: nw_q), a_rep_prac (final practice:
                    0 none, 1 full, 2 limited, 3 did not), a_rep_lim (nw_lim), a_rep_full (nw_full), a_rep_noninj
                    (listed for a non-injury reason); QRWT only: a_rep_body_<group> (returns.body_group of the
                    listing: knee ankle foot hamstring soft concussion upper trunk illness other)
-  news      QRWT   news.News.features for a returner, adopted and dropped alike: a_nw_r_inj (adopted: back from an
-                   absence with an injury listing; x_a_r_inj_shr = a_nw_r_inj x p_lvl_shr is the second adopted
-                   input), a_nw_r_clean, a_nw_r_q, a_nw_r_lim, a_nw_r_ir, a_nw_r_dfr, a_nw_r_prac, a_nw_r_soft,
-                   a_nw_r_conc, a_nw_r_noinj, a_nw_r_long (0 when not back)
+  news      QRWT   news.News's fields for a returner (decision 4), adopted and dropped alike: a_nw_r_inj
+                   (adopted: back from an absence with an injury listing; x_a_r_inj_shr = a_nw_r_inj x p_lvl_shr
+                   is the second adopted input), a_nw_r_clean, a_nw_r_q, a_nw_r_lim, a_nw_r_ir, a_nw_r_dfr,
+                   a_nw_r_prac, a_nw_r_soft, a_nw_r_conc, a_nw_r_noinj, a_nw_r_long (0 when not back)
   return    QRWT   a_miss (team games missed in a row, own_model's om_miss rule, uncapped), a_miss_s (team games
                    this season without a line of his), a_back (om_back), a_ret_served (games of the absence missed
                    off the report, most recent first: returns' ir_served); the return-ramp inputs of
@@ -27,14 +28,15 @@ Families (pw; Q = QB, R = RB, W = WR, T = TE, K = kicker; DEF rows have none):
                    a_ret_gsh_d, a_ret_gpts
   hurt      RWT    research_news's dropped "left his last game hurt": a_hurt_last, a_hurt_d_pts, a_hurt_d_opp,
                    a_hurt_d_snap
-  depth     QRWTK  a_depth (his depth value at his position's slot on the latest chart before kickoff), a_depth_ord
-                   (1 + teammates at the slot with a smaller value), a_depth_n (players at the slot), a_depth_chg
+  depth     QRWTK  a_depth_ord (on the latest chart before kickoff, at his position's slot: 1 + teammates with a
+                   smaller depth value), a_depth_n (players at the slot), a_depth_chg
                    (a_depth_ord now - on the team's previous chart: + is a demotion), a_depth_new (on this chart, not
                    on the previous one at the slot)
   roster    QRWTK  from his latest roster record (an earlier week): a_ros_act, a_ros_ina, a_ros_res, a_ros_nwt
                    (AV.category: healthy, game-day inactive, reserve list, not with the team), a_ros_dfr (designated
-                   to return), a_ros_prev_wk (listed in the previous week's rosters), a_ros_team_chg (that record's
-                   team is not the row's), a_ros_res_n (consecutive weeks on a reserve list up to that record)
+                   to return), a_ros_prev_wk (listed in the team's last roster week: after a bye, the week before
+                   it), a_ros_team_chg (that record's team is not the row's), a_ros_res_n (consecutive weeks on a
+                   reserve list up to that record)
   mates     QRWT   teammates expected out (this week's final report: AV.expected_out; or, off the report, a latest
                    roster record on a reserve list, not with the team, or with another team): a_mate_out_n,
                    a_mate_out_tsh, a_mate_out_csh (sums of their target and carry shares), a_mate_out_tsh_max,
@@ -63,12 +65,16 @@ Decisions (where the job left a choice; the simplest reading):
     team that played had a line; 2024: 543 of 544). With a final line, a player off it is healthy there (0s). The
     news fields that read the week's report (r_clean, r_q, r_lim, r_noinj, r_inj) follow the same rule; the others
     read earlier weeks only.
- 4. News runs `news.News.features(pid, s, w, miss, back)` on the view's own records (this player's final reports
-    and earlier rosters), with `seasons_rep` = the row's season when any report of it is visible; `cur` is not
-    passed, so this week's status is the final report's (as history rows). The as-of week is the row's week
-    (own_model's news_week differs only for rows built ahead of an unplayed week: the live job's). `miss` is
-    uncapped: the champion passes om_miss (capped at 8), so for an absence of 9+ games its look-back stops short of
-    the listings and it reads "no injury listing" (2025: 6 of 4,809 champion rows differ on nw_r_inj, all so).
+ 4. News: `news.News.features`' fields and `news.inputs`' nw_r_inj on the view's own records (this player's final
+    reports and earlier rosters), when any report of the row's season is visible (seasons_rep; else null). This
+    week's status is the final report's (as history rows: `cur` is not modelled). The as-of week is the row's week
+    (own_model's news_week differs only for rows built ahead of an unplayed week: the live job's). The absence is
+    read right, unlike news.py (whose value the champion uses and the legacy group keeps): (a) it is the calendar
+    weeks after his last played game this season and before the row's (news.py looks back miss + 2 weeks, which
+    can reach the listing of the week he last played and make an absence of healthy scratches an injury); (b) the
+    reserve flag is his latest roster record inside the absence (news.py reads only the week before, which has no
+    record after a bye); (c) no cap (the champion passes om_miss, capped at 8, so a 9+ game absence looked back
+    short of its listings). A champion-faithful copy would duplicate the legacy group's nw_r_inj, so none is kept.
  5. Not built: game-day inactives (research_news's nw_ina reads the row's own week's roster: a leak by design);
     Sleeper statuses, depth order and news (no history before the ledger); nw_onrep / nw_lim / nw_full / nw_q
     under their own names (they are a_rep_on / a_rep_lim / a_rep_full / a_rep_qd); nw_r_inj_shr as a stored
@@ -79,11 +85,17 @@ Decisions (where the job left a choice; the simplest reading):
     hurt, depth when he is not on the chart, roster columns with no roster record, shares with no window games.
  8. Depth: the team's latest chart visible before kickoff (this week's when published, else an earlier week's) and
     the chart of the week before that; slot = the row's position (offense group; K: the special-teams K slot).
-    a_depth is the chart's own value, a_depth_ord the order: equal on the 2025+ snapshots (one rank per player),
-    different on the 2020-24 weekly charts (three receivers at depth 1, so the depth-2 ones are 4th to 6th).
+    The order a_depth_ord, not the chart's own value: the value means different things in the 2020-24 weekly charts
+    (receivers by side: three at depth 1, so the depth-2 ones are 4th to 6th) and the 2025+ snapshots (one rank per
+    player), so it is not stored.
  9. A teammate's state: this week's final report first (expected out; Questionable; else active); off the report,
     his latest roster record (reserve list or not with the team or another team: out; else active). A player is
     in the room by the position of his latest line with the team, or the chart's slot.
+10. For Phase 3 (history vs live): in history a_report_final is always 1 (nflverse keeps final reports only) and
+    there are no practice-only mid-week lines, so a model can't learn the mid-week gap, and a backtest on these rows
+    overstates availability accuracy for early-week builds; live also adds Sleeper's status, which the store never
+    sees. Recommended: score on the final report, then rebuild history with the view's cutoff at kickoff - 72 h and
+    report that live gap separately.
 Standard library only.
 """
 from __future__ import annotations
@@ -119,7 +131,7 @@ NEWS_THIS_WEEK = {"a_nw_r_inj", "a_nw_r_clean", "a_nw_r_q", "a_nw_r_lim", "a_nw_
 RETURN = ["a_miss", "a_miss_s", "a_back", "a_ret_served", "a_ret_back1", "a_ret_on", "a_ret_since", "a_ret_missed",
           "a_ret_gsnap", "a_ret_gsh", "a_ret_gsnap_d", "a_ret_gsh_d", "a_ret_gpts"]
 HURT = ["a_hurt_last", "a_hurt_d_pts", "a_hurt_d_opp", "a_hurt_d_snap"]
-DEPTH = ["a_depth", "a_depth_ord", "a_depth_n", "a_depth_chg", "a_depth_new"]
+DEPTH = ["a_depth_ord", "a_depth_n", "a_depth_chg", "a_depth_new"]
 ROSTER = ["a_ros_act", "a_ros_ina", "a_ros_res", "a_ros_nwt", "a_ros_dfr", "a_ros_prev_wk", "a_ros_team_chg",
           "a_ros_res_n"]
 MATES = ["a_mate_out_n", "a_mate_out_tsh", "a_mate_out_csh", "a_mate_out_tsh_max", "a_mate_out_new_tsh",
@@ -241,27 +253,9 @@ def _player_state(view, pid, team):
     mine = {g["week"] for g in cur}
     back = miss >= 1 and bool(games)
     out = {"miss": miss, "miss_s": sum(1 for x in T["weeks"] if x not in mine), "back": back, "games": games}
-    # news.News on this player's records (decision 4)
-    reps, ros = {}, {}
-    listed = {}
-    for r in view.records("injuries", "pid", pid):
-        if not _final(r):
-            continue
-        listed[(r["season"], r["week"])] = r
-        reps.setdefault(r["season"], []).append({
-            "week": r["week"], "gsis_id": pid, "report_status": r.get("status") or "",
-            "practice_status": r.get("practice") or "", "report_primary_injury": r.get("injury") or "",
-            "practice_primary_injury": r.get("practice_injury") or ""})
-    for r in view.records("rosters", "pid", pid):
-        ros.setdefault(r["season"], []).append({"week": r["week"], "gsis_id": pid,
-                                                "status": r.get("roster_status") or "",
-                                                "status_description_abbr": r.get("roster_status_abbr") or ""})
-    nw = NW.News(reps, ros)
-    nw.seasons_rep = {s} if _rep_season(view) else set()
+    listed = {(r["season"], r["week"]): r for r in view.records("injuries", "pid", pid) if _final(r)}
     out["listed"] = listed
-    out["news"] = nw.features(pid, s, w, float(miss), back) if nw.seasons_rep else None
-    if out["news"] is not None:
-        out["news"]["nw_r_inj"] = NW.inputs(out["news"], back, 0.0)["nw_r_inj"]
+    out["news"] = _news(view, pid, listed, last_wk, miss, back) if _rep_season(view) else None
     # returns: games of the absence missed off the report, most recent first
     served = 0
     for x in sorted((x for x in T["weeks"] if x > last_wk), reverse=True):
@@ -269,6 +263,57 @@ def _player_state(view, pid, team):
             break
         served += 1
     out["served"] = served
+    return out
+
+
+def _in_doubt(st) -> bool:
+    return st is not None and AV.category(st) in (AV.QUESTIONABLE, AV.DOUBTFUL)
+
+
+def _text(r) -> str:
+    return (r.get("injury") or r.get("practice_injury") or "").strip().lower()
+
+
+def _news(view, pid, listed, last_wk, miss, back):
+    """news.News.features with the absence read right (decision 4): the absence is the calendar weeks after his last
+    played game this season and before the row's week (all of them: no cap), its reserve flag is the latest roster
+    record inside it."""
+    s, w = view.season, view.week
+    out = dict.fromkeys(NW.FIELDS, 0.0)
+    rep = listed.get((s, w))
+    st = AV.report_status(rep.get("status")) if rep else None
+    pr = AV.practice(rep.get("practice")) if rep else "none"
+    if rep:
+        out["nw_onrep"] = 1.0 if (st or pr != "none") else 0.0
+        out["nw_q"] = 1.0 if _in_doubt(st) else 0.0
+        out["nw_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
+        out["nw_full"] = 1.0 if (pr == "full" and out["nw_onrep"]) else 0.0
+    if back:
+        out["nw_r_q"] = 1.0 if _in_doubt(st) else 0.0
+        out["nw_r_lim"] = 1.0 if pr in ("limited", "dnp") else 0.0
+        out["nw_r_clean"] = 1.0 if (not st and pr in ("none", "full")) else 0.0
+        out["nw_r_long"] = 1.0 if miss >= 4 else 0.0
+        on, injuries = False, []
+        for x in range(last_wk + 1, w):
+            r = listed.get((s, x))
+            if r is None:
+                continue
+            on = True
+            if _text(r):
+                injuries.append(_text(r))
+            if AV.practice(r.get("practice")) in ("limited", "full"):
+                out["nw_r_prac"] = 1.0
+        ros = [r for r in view.records("rosters", "pid", pid) if r["season"] == s and last_wk < r["week"] < w]
+        for r in ros:
+            if (r.get("roster_status_abbr") or "").strip() in NW.DFR_CODES:
+                out["nw_r_dfr"] = out["nw_r_prac"] = 1.0
+        if ros and (ros[-1].get("roster_status") or "").strip() in NW.RESERVE:
+            out["nw_r_ir"] = 1.0
+        inj = injuries[0] if injuries else (_text(rep) if rep else "")   # the absence's first listing
+        out["nw_r_soft"] = 1.0 if any(t in inj for t in NW.SOFT_TISSUE) else 0.0
+        out["nw_r_conc"] = 1.0 if "concussion" in inj else 0.0
+        out["nw_r_noinj"] = 1.0 if not (on or out["nw_r_ir"] or inj or out["nw_onrep"]) else 0.0
+    out["nw_r_inj"] = NW.inputs(out, back, 0.0)["nw_r_inj"]
     return out
 
 
@@ -469,7 +514,7 @@ def depth(view, row):
     c = (cur or {}).get(slot) or {}
     if pid not in c:
         return {"a_depth_n": len(c) if cur is not None else None}
-    out = {"a_depth": c[pid], "a_depth_ord": _ord(c, pid), "a_depth_n": len(c)}
+    out = {"a_depth_ord": _ord(c, pid), "a_depth_n": len(c)}
     if prev is not None:
         p = prev.get(slot) or {}
         out["a_depth_new"] = int(pid not in p)
@@ -486,13 +531,9 @@ def roster(view, row):
         return {}
     last = recs[-1]
     cat = AV.category(last.get("roster_status"))
-    s, w = view.season, view.week
-    if w > 1:
-        prev = (s, w - 1)
-    else:
-        lw = _memo(view, ("lastwk", s - 1), lambda: max((r["week"] for r in view.records("rosters")
-                                                         if r["season"] == s - 1), default=None))
-        prev = (s - 1, lw)
+    team = row["team"]
+    prev = _memo(view, ("roswk", team), lambda: (lambda r: (r["season"], r["week"]) if r else None)(
+        view.latest("rosters", "team", team)))
     res_n = 0
     for r in reversed(recs):
         if r["season"] != last["season"] or AV.category(r.get("roster_status")) != AV.LONG_TERM:

@@ -196,7 +196,8 @@ def hand_facts(extra_inj=(), extra_ros=(), depth=None, last=7, bye=None, p_play=
             inj.append(dict(k(R), utc=_iso(ko - dt.timedelta(hours=25)), practice=PRAC[0], final=1))
         for pid in (P, M, Q):
             st = ("RES" if w in p_res else "INA" if w in p_ina else "ACT") if pid == P else "ACT"
-            ros.append(dict(k(pid), position="WR", roster_status=st, roster_status_abbr="R01" if st == "RES" else "A01"))
+            ros.append(dict(k(pid), position="WR", roster_status=st,
+                            roster_status_abbr="R01" if st == "RES" else "A01"))
     ros += list(extra_ros)   # after the regular lines: the latest record of its week
     f = FS.Facts(stamps={SEASON: "hand"})
     FF.add(f, "schedule", "pregame", sched)
@@ -217,6 +218,14 @@ def hand_row(facts, week, pid, pos="WR"):
 
 def one(facts, week, pid, pos="WR"):
     return compute(facts, [hand_row(facts, week, pid, pos)])[0]
+
+
+def depth_chart(w, order, hours=24):
+    """The team's WR chart of week w in this order, published `hours` before kickoff (negative: after it)."""
+    g = [x for x in hand_sched() if x["week"] == w][0]
+    return [{"known": (SEASON, w), "utc": _iso(_ko(g) - dt.timedelta(hours=hours)), "season": SEASON, "week": w,
+             "team": TEAM, "game_id": g["game_id"], "pid": pid, "group": "offense", "slot": "WR", "depth": d}
+            for d, pid in enumerate(order, 1)]
 
 
 # ---------------------------------------------------------------------------------------------- tests
@@ -358,6 +367,35 @@ class TestHand(unittest.TestCase):
         got = one(f2, 5, P)
         self.assertEqual((got["a_ret_served"], got["a_miss"]), (2, 2))
 
+    def test_injury_return_reads_the_absence_only(self):
+        """a_nw_r_inj looks only at the weeks after his last played game: a Questionable listing in the week he last
+        played does not make an absence of healthy scratches an injury (news.py's n + 2 week look-back reaches it)."""
+        g2 = [x for x in hand_sched() if x["week"] == 2][0]
+        q2 = {"known": (SEASON, 2), "pid": P, "team": TEAM, "season": SEASON, "week": 2, "game_id": g2["game_id"],
+              "status": "Questionable", "injury": "Ankle", "practice": PRAC[1], "final": 1,
+              "utc": _iso(_ko(g2) - dt.timedelta(hours=24))}
+        got = one(hand_facts(extra_inj=[q2], p_out=()), 5, P)   # inactive in weeks 3 and 4, never listed
+        self.assertEqual((got["a_miss"], got["a_back"]), (2, 1))
+        self.assertEqual((got["a_nw_r_inj"], got["a_nw_r_noinj"], got["a_nw_r_soft"]), (0, 1, 0))
+
+    def test_reserve_list_across_a_bye(self):
+        """On a reserve list in week 3, bye in week 4, back in week 5: the latest roster record of the absence (week
+        3) sets the reserve flag (news.py reads only the week before, which has no record after a bye)."""
+        got = one(hand_facts(bye=4, p_out=(), p_ina=(), p_res=(3,)), 5, P)
+        self.assertEqual((got["a_miss"], got["a_back"]), (1, 1))
+        self.assertEqual((got["a_nw_r_ir"], got["a_nw_r_noinj"], got["a_nw_r_inj"]), (1, 0, 1))
+        # the week before (the bye) has no roster record of the team: the team's last roster week (3) is the
+        # previous week
+        self.assertEqual((got["a_ros_res"], got["a_ros_prev_wk"]), (1, 1))
+        self.assertEqual(one(hand_facts(bye=4, p_out=(), p_ina=(), p_res=(3,)), 5, Q)["a_ros_prev_wk"], 1)
+
+    def test_long_absence_uncapped(self):
+        """Twelve games missed, listed only in the first two: still an injury return, and a long one."""
+        got = one(hand_facts(last=16, p_play=(1, 2, 15), p_ina=range(3, 15)), 15, P)
+        self.assertEqual((got["a_miss"], got["a_back"]), (12, 1))
+        self.assertEqual((got["a_nw_r_inj"], got["a_nw_r_long"], got["a_nw_r_soft"], got["a_nw_r_noinj"]),
+                         (1, 1, 1, 0))
+
     def test_teammate_ruled_out_with_a_quarter_of_the_targets(self):
         got = one(hand_facts(), 7, Q)
         self.assertAlmostEqual(got["a_mate_out_tsh"], 0.25)   # M: 60 of 240 targets in his six games
@@ -374,19 +412,25 @@ class TestHand(unittest.TestCase):
         self.assertEqual(one(hand_facts(), 6, Q)["a_mate_out_tsh"], 0)
 
     def test_depth_chart_demotion(self):
-        def chart(w, order):
-            g = [x for x in hand_sched() if x["week"] == w][0]
-            return [{"known": (SEASON, w), "utc": _iso(_ko(g) - dt.timedelta(hours=24)), "season": SEASON, "week": w,
-                     "team": TEAM, "game_id": g["game_id"], "pid": pid, "group": "offense", "slot": "WR", "depth": d}
-                    for d, pid in enumerate(order, 1)]
-        f = hand_facts(depth=chart(4, [P, Q, M]) + chart(5, [Q, M, P]))
+        f = hand_facts(depth=depth_chart(4, [P, Q, M]) + depth_chart(5, [Q, M, P]))
         got = one(f, 5, P)
-        self.assertEqual((got["a_depth"], got["a_depth_ord"], got["a_depth_n"], got["a_depth_chg"], got["a_depth_new"]),
-                         (3, 3, 3, 2, 0))
+        self.assertEqual((got["a_depth_ord"], got["a_depth_n"], got["a_depth_chg"], got["a_depth_new"]), (3, 3, 2, 0))
+        self.assertNotIn("a_depth", got)   # dropped: the chart's own value means different things by format
         self.assertEqual(one(f, 5, Q)["a_depth_chg"], -1)
         got = one(f, 6, P)   # no chart for week 6 yet: the latest (week 5) and the one before it
-        self.assertEqual((got["a_depth"], got["a_depth_chg"]), (3, 2))
+        self.assertEqual((got["a_depth_ord"], got["a_depth_chg"]), (3, 2))
         self.assertIsNone(one(f, 4, P)["a_depth_chg"])   # no earlier chart
+
+    def test_post_kickoff_chart_never_read(self):
+        """A chart of the row's own week published after kickoff is never read (neither as this chart nor merged
+        into it); the same chart an hour before kickoff is."""
+        pre = depth_chart(4, [P, Q, M]) + depth_chart(5, [Q, M, P])
+        after = hand_facts(depth=pre + depth_chart(5, [P, Q, M], hours=-1))
+        got = one(after, 5, P)
+        self.assertEqual((got["a_depth_ord"], got["a_depth_chg"]), (3, 2))
+        self.assertEqual(got, one(hand_facts(depth=pre), 5, P))
+        before = hand_facts(depth=depth_chart(4, [P, Q, M]) + depth_chart(5, [P, Q, M], hours=1))
+        self.assertEqual(one(before, 5, P)["a_depth_ord"], 1)
 
 
 class TestRegistry(unittest.TestCase):
