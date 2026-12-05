@@ -1,0 +1,4 @@
+game_id,pfr_game_id,season,week,game_type,team,opponent,pfr_player_name,pfr_player_id,passing_drops,passing_drop_pct,receiving_drop,receiving_drop_pct,passing_bad_throws,passing_bad_throw_pct,times_sacked,times_blitzed,times_hurried,times_hit,times_pressured,times_pressured_pct,def_times_blitzed,def_times_hurried,def_times_hitqb
+2025_04_BAL_KC,202509280kan,2025,4,REG,KC,BAL,Patrick Mahomes,MahoPa00,2,0.057,,,6,0.171,1,11,1,2,4,0.1,,,
+2025_05_KC_JAX,202510060jax,2025,5,REG,KC,JAX,Patrick Mahomes,MahoPa00,0,0,,,6,0.15,0,11,2,4,6,0.13,,,
+2025_06_DET_KC,202510120kan,2025,6,REG,KC,DET,Patrick Mahomes,MahoPa00,2,0.071,,,3,0.107,3,2,3,1,7,0.184,,,

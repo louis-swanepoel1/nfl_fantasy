@@ -1,0 +1,4 @@
+game_id,pfr_game_id,season,week,game_type,team,opponent,pfr_player_name,pfr_player_id,rushing_broken_tackles,receiving_broken_tackles,passing_drops,passing_drop_pct,receiving_drop,receiving_drop_pct,receiving_int,receiving_rat
+2025_04_BAL_KC,202509280kan,2025,4,REG,KC,BAL,Travis Kelce,KelcTr00,,0,,,0,0,0,106.7
+2025_04_BAL_KC,202509280kan,2025,4,REG,KC,BAL,Xavier Worthy,WortXa00,,0,,,0,0,0,97.4
+2025_04_BAL_KC,202509280kan,2025,4,REG,KC,BAL,JuJu Smith-Schuster,SmitJu00,,0,,,0,0,0,122.2
