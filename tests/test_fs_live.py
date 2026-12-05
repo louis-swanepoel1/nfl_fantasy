@@ -438,6 +438,22 @@ class TestBuildSeasons(unittest.TestCase):
         self.assertEqual(seen, [([2024], 0), ([2025], 0)])
         self.assertEqual(res["written"], [2024, 2025])
 
+    def test_cli_builds_through_fs_build(self):
+        """Job 10: `features_store.py build` runs fs_build.build (the memo cleared a season at a time), never
+        features_store.build on every season at once."""
+        from unittest import mock
+        import fs_build as B
+        facts, calls = FS.Facts(), []
+
+        def fake(f, seasons, groups=None, **kw):
+            calls.append(list(seasons))
+            f.memo[("x", seasons[0])] = 1
+            return {"written": [], "skipped": []}
+        with mock.patch.object(B, "load", lambda seasons, **kw: facts), mock.patch.object(FS, "build", fake), \
+                mock.patch.object(FS, "discover", lambda *a, **k: None):
+            self.assertEqual(FS.main(["build", "2024-2025", "--root", "unused"]), 0)
+        self.assertEqual(calls, [[2024], [2025]])
+
 
 class TestLoaderVersion(unittest.TestCase):
     def test_every_fact_modules_version_is_folded_in(self):

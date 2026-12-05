@@ -27,7 +27,7 @@ Decisions:
  4. `build` runs `features_store.build` one season at a time and clears `facts.memo` between them: the memo holds
     per-season state (the groups' caches are keyed by the as-of week), so a season's entries are dead weight in
     the next. On 2024-25, every group: peak 2.87 -> 2.63 GB, every part byte-identical (decompressed). The store's
-    CLI (`features_store.main`) should call it in place of `features_store.build`.
+    CLI (`features_store.main`) calls it (job 10).
 Standard library only."""
 from __future__ import annotations
 

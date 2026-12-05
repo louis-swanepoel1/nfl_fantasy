@@ -551,6 +551,28 @@ class TestLoader(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_dr_stamp_ignores_how_the_aggregate_was_read(self):
+        """Job 10: the same play-by-play aggregate read from the cache or recomputed stamps the same facts (the stamp
+        was the `how` text, so a recompute rebuilt every part); a different aggregate stamps differently."""
+        d = Path(tempfile.mkdtemp())
+        orig = FG._def_agg
+        try:
+            shutil.copy(FIX / "games.csv", d / "games.csv")
+            agg = {"g": {"4|KC|BAL": [1.0] * len(DR.GF), "5|KC|JAX": [2.0] * len(DR.GF)}}
+
+            def stamp(how, a=agg):
+                FG._def_agg = lambda *_a, **_k: (a, how)
+                f = FS.Facts(stamps={2025: "x"})
+                FG.add(f, [2025], cache_dir=d, sources=("def_game",))
+                return f.stamps[2025]
+
+            self.assertEqual(stamp("cache to Week 5"), stamp("computed from play_by_play_2025.csv.gz to Week 5"))
+            fewer = {"g": {"4|KC|BAL": [1.0] * len(DR.GF)}}
+            self.assertNotEqual(stamp("cache to Week 5"), stamp("cache to Week 4", fewer))
+        finally:
+            FG._def_agg = orig
+            shutil.rmtree(d, ignore_errors=True)
+
 
 # ---------------------------------------------------------------------------------------------- names
 class TestNames(unittest.TestCase):

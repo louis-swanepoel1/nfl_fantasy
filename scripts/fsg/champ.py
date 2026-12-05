@@ -34,6 +34,7 @@ Decisions (the simplest reading where the brief left a choice):
  3. Columns: per position, the champion's inputs (own_model.FEATURES) plus everything its number reads from the row:
     the fill chains (FALLBACK: vol, om_opp_x_imp, ...), snap_x_imp's and om_k_imp2's stand-ins (snap4, implied) and
     the QB-downgrade layer's qb_good_delta at RB/WR/TE. Each column is registered for the positions that use it.
+    `vol` is not registered at QB (QB_NEVER): the matrix makes it for the skill group only (job 10).
     Values are the rows' raw values (None stays null): own_model.value() on the store's copies gives the champion's.
  4. Legacy `wind` and `cold` are the schedule's as-played weather in history (features.game_weather): the champion's
     own train/serve difference, stored as it is (parity), recorded under a pregame record by `features_store.Facts.add`
@@ -120,6 +121,9 @@ STRIP = frozenset(OM.NEW_FIELDS) | {"om_opp_x_imp"} | OM.RANK_FIELDS
 
 
 # ---------------------------------------------------------------------------------------------- columns
+QB_NEVER = frozenset({"vol"})   # fill-chain fields the matrix never makes on a QB row (decision 3)
+
+
 def _needs(pos: str) -> list:
     out, todo = [], list(OM.FEATURES.get(pos, ()))
     if pos in OM.QB_LAYER_POS:
@@ -131,7 +135,9 @@ def _needs(pos: str) -> list:
         if n in out:
             continue
         out.append(n)
-        todo += list(OM.FALLBACK.get(n, ()))
+        # `vol` (the volume model) is made by matrix.week_rows for the skill group only, so on a QB row it is always
+        # null: the QB fill chains (recent, xfp -> vol) read it and always find None. Not registered at QB (job 10).
+        todo += [a for a in OM.FALLBACK.get(n, ()) if not (pos == "QB" and a in QB_NEVER)]
         if n == "snap_x_imp":
             todo += ["snap4", "implied"]
         if n == "om_k_imp2":

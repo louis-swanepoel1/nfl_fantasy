@@ -496,3 +496,13 @@ tests.test_fs_scheme`.
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin
   claude/foundation-p2 && python3 -m unittest tests.test_fs_live tests.test_fs_cross -v`. Real runs:
   `python3 scripts/fs_live.py parity 2026 12 --last-week 12`, `python3 scripts/fs_live.py time 2026 13 [--now ISO]`.
+
+## Phase 2 job 10 (Full build and store report)
+- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`.
+- **Item 1, job 9's leftovers (done):** the CLI (`features_store.main`) calls `fs_build.build` (memo cleared a season
+  at a time; `test_fs_live.TestBuildSeasons.test_cli_builds_through_fs_build`); `fs_facts_game`'s `dr` stamp is
+  `[latest week, games]`, not the `how` text (`test_fs_team.TestLoader.test_dr_stamp_ignores_how_the_aggregate_was_read`);
+  `vol` is no longer registered at QB (`champ.QB_NEVER`: matrix.week_rows makes `vol` for the skill group only, so the
+  QB fill chains that name it always find None; `test_fs_champ.TestColumns.test_vol_not_registered_at_qb`).
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`.
+  The build is resumable (fresh parts are skipped): `python3 scripts/features_store.py build 2020-2026`.

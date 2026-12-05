@@ -215,7 +215,9 @@ def add(facts, seasons, cache_dir=None, fetch=False, log=None, sources=SOURCES, 
             if log:
                 log(f"def_game {s}: {how}")
             recs += def_records(agg, s, games)
-            _stamp(facts, s, "dr", [how, len(agg.get("g", {}))])
+            # the stamp is what the facts hold (latest week, games), never `how`: cache and recompute differ there
+            have = max((int(k.split("|")[0]) for k in agg.get("g", {})), default=0)
+            _stamp(facts, s, "dr", [have, len(agg.get("g", {}))])
         FF.add(facts, "def_game", "game", recs)
     if "proe_team" in sources:
         recs = []

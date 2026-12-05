@@ -1199,7 +1199,7 @@ def main(argv=None):
             sys.exit("the complete facts loader (scripts/fs_build.py) is missing")
         seasons = _seasons(a.seasons)
         facts = fs_build.load(seasons, log=print)
-        res = build(facts, seasons, [g for g in a.groups.split(",") if g] or None, root=a.root, log=print)
+        res = fs_build.build(facts, seasons, [g for g in a.groups.split(",") if g] or None, root=a.root, log=print)
         print(f"{len(res['written'])} written, {len(res['skipped'])} fresh and skipped")
     elif a.cmd == "manifest":
         print(write_manifest(REGISTRY, a.root))

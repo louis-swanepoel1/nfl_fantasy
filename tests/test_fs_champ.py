@@ -96,6 +96,19 @@ class TestColumns(unittest.TestCase):
         for f in reg.by("legacy"):
             self.assertTrue(f.legacy)
 
+    def test_vol_not_registered_at_qb(self):
+        """The matrix makes `vol` for the skill group only: at QB it would be an all-null column (job 10)."""
+        reg = FS.fresh_registry(FSG)
+        qb = {n for f in reg.by("legacy") if f.applies("QB") for n in f.names}
+        self.assertNotIn("vol", qb)
+        self.assertNotIn("vol", CH.NEEDS["QB"])
+        self.assertIn("recent", qb)
+        for pos in OM.SKILL:
+            self.assertIn("vol", CH.NEEDS[pos])
+        # the QB's fill chains find nothing in a missing vol, exactly as in a null one
+        row = {"pos": "QB", "recent": None, "xfp": None, "om_shr": 4.0}
+        self.assertEqual(OM.value(row, "recent"), OM.value(dict(row, vol=None), "recent"))
+
     def test_group_hash_covers_the_champions_code(self):
         h1 = FS.fresh_registry(FSG).group_hash("legacy")
         old = OM.FIELDS_VERSION
