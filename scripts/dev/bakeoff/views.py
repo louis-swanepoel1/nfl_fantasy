@@ -93,6 +93,8 @@ def main(pos, names):
     res = {n: {v: S.compare(M, M.champ, P[n], m) for v, m in mk.items()} for n in names}
     for v in mk:
         lines.append(f"| {v} | " + " | ".join(cell(res[n][v]) for n in names) + " |")
+    for s_ in D.TARGETS[-1:]:
+        lines.append(f"| {s_} alone | " + " | ".join(cell(S.compare(M, M.champ, P[n], M.season == s_)) for n in names) + " |")
     for bm in ("sleeper", "matrix"):
         b = S.preds_of(bm, pos, M)
         lines.append(f"| against {bm} (rows with one; + = variant better) | "
@@ -108,7 +110,12 @@ def main(pos, names):
         ps = player_season(M, M.champ, P[n], k)
         out[n] = {"views": {v: {x: c.get(x) for x in ("n", "pct", "z", "mae_a", "mae_b")} for v, c in res[n].items()},
                   "player_season": ps}
-        lines.append(f"| player-season view ({n}) | " + json.dumps(ps, default=float)[:600].replace("|", "/") + " |")
+        def side(k):
+            d = ps.get(k) or {}
+            a, b = d.get("a") or {}, d.get("b") or {}
+            return (f"{k}-performers ({a.get('n')} player-seasons): late abs residual {a.get('late_abs')} -> {b.get('late_abs')}, "
+                    f"games to halve {a.get('halves_median')} -> {b.get('halves_median')}")
+        lines.append(f"| player-season view ({n}; champion -> variant) | " + "; ".join(side(k) for k in ("over", "under")) + " |")
     (D.OUT / f"views_{pos}.json").write_text(json.dumps(out, default=float))
     print("\n".join(lines))
 
