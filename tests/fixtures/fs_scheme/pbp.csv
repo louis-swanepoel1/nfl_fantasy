@@ -1,0 +1,11 @@
+game_id,play_id,season_type,week,posteam,defteam,play_type,two_point_attempt,aborted_play,qb_dropback,pass_attempt,sack,qb_scramble,complete_pass,yards_gained,pass_touchdown,air_yards,yards_after_catch,cp,pass_location,receiver_player_id,passer_player_id,epa,interception,desc
+2025_04_DEN_KC,1,REG,4,KC,DEN,pass,0,0,1,1,0,0,1,12,0,10,2,0.7,left,00-0000004,00-0000001,0.5,0,P1 man c1 WR OUT
+2025_04_DEN_KC,2,REG,4,KC,DEN,pass,0,0,1,1,0,0,0,0,0,22,NA,0.4,middle,00-0000005,00-0000001,-0.6,0,P2 zone c3 TE GO
+2025_04_DEN_KC,3,REG,4,KC,DEN,pass,0,0,1,1,1,0,0,-7,0,NA,NA,NA,NA,NA,00-0000001,-1.5,0,P3 sack man 2_MAN
+2025_04_DEN_KC,4,REG,4,KC,DEN,run,0,0,0,0,0,0,0,4,0,NA,NA,NA,NA,NA,NA,0.2,0,P4 run
+2025_04_DEN_KC,5,REG,4,KC,DEN,pass,0,0,1,1,0,0,1,20,1,15,5,0.5,right,00-0000004,00-0000001,3.0,0,P5 zone c4 WR TD POST
+2025_04_DEN_KC,6,REG,4,KC,DEN,run,0,0,1,0,0,1,0,6,0,NA,NA,NA,NA,NA,NA,0.3,0,P6 scramble
+2025_04_DEN_KC,7,REG,4,KC,DEN,pass,1,0,1,1,0,0,1,2,0,2,0,0.9,left,00-0000004,00-0000001,0.0,0,P7 two-point (out)
+2025_04_DEN_KC,8,REG,4,KC,DEN,no_play,0,0,1,1,0,0,1,30,0,25,5,0.3,left,00-0000004,00-0000001,0.0,0,P8 penalty (out)
+2025_04_DEN_KC,9,REG,4,DEN,KC,pass,0,0,1,1,0,0,1,5,0,-2,7,0.9,middle,00-0000014,00-0000011,0.1,0,P9 DEN man c0 SCREEN
+2025_04_DEN_KC,10,POST,4,KC,DEN,pass,0,0,1,1,0,0,1,40,1,30,10,0.3,left,00-0000004,00-0000001,4.0,0,P10 postseason (out)
