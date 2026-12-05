@@ -596,6 +596,36 @@ ABLATIONS = {"-scheme": lambda M: np.where(~_is_scheme(M))[0],
              "-new": lambda M: np.where(M.groups == "legacy")[0]}
 
 
+# history-vs-live sensitivity (store report 9 and 12): each drops the columns that are better informed in history
+# than a live build would be. An upper bound on what that advantage is worth to the variant.
+LINE_COLS = {"implied", "spread", "total", "li", "opp_implied", "snap_x_imp", "opp_x_imp", "om_opp_x_imp", "om_xpts_imp_q",
+             "om_xpts_imp_cq", "g_home_wp", "g_shootout", "g_spread_abs", "g_spread_home", "g_total", "t_g_dog7", "t_g_fav7",
+             "t_g_implied", "t_g_li", "t_g_opp_implied", "t_g_spread", "t_g_wp"}
+WEATHER_COLS = {"wind", "cold", "dome"}
+_MAN = {}
+
+
+def _meta(c):
+    if not _MAN:
+        import sys
+        sys.path.insert(0, str(D.SCRIPTS))
+        import features_store as FS
+        _MAN.update(FS.load_manifest()["features"])
+    return _MAN.get(c) or _MAN.get("d_" + c[2:]) or {}
+
+
+def _drop(pred):
+    return lambda M: np.where(~np.array([bool(pred(c)) for c in M.cols]))[0]
+
+
+ABLATIONS.update({
+    "-lines": _drop(lambda c: c in LINE_COLS),
+    "-weather": _drop(lambda c: c in WEATHER_COLS),
+    "-pfr": _drop(lambda c: c in ("yac", "broken", "drops") or (bool(_meta(c).get("sources")) and all(x.startswith("pfr_") for x in _meta(c)["sources"]))),
+    "-pfr_any": _drop(lambda c: c in ("yac", "broken", "drops") or any(x.startswith("pfr_") for x in _meta(c).get("sources") or ())),
+    "-report": _drop(lambda c: _meta(c).get("status_dependent") or "injuries" in (_meta(c).get("sources") or ()))})
+
+
 def ablation(base_name, tag):
     """A copy of a registered variant on a column subset, named <base><tag>; the penalty groups follow the subset."""
     src = VARIANTS[base_name]
@@ -702,3 +732,60 @@ def pool_run(pos=None, log=print):
 
 
 POST["H5"] = lambda pos: pool_run() if pos == "RB" else None
+
+
+# ------------------------------------------------------------------------------------------- L4: a penalty per group
+def l4_run(pos, log=print):
+    import time
+    M = mat(pos)
+    base = VARIANTS["L2"]
+    for Y in D.TARGETS:
+        if R.unit_path("L4", pos, Y, "final").exists():
+            continue
+        t = time.time()
+        lam_r = json.loads(R.choose("L1", pos, Y, M))["lam"]
+        lam_l = json.loads(R.choose("L2", pos, Y, M))["lam"]
+        folds = []
+        for ts in R.tune_seasons(Y):
+            (fw, tw), = R.blocks(M, ts, "season")
+            tr, te = M.before(ts, fw), M.graded & (M.season == ts) & np.isin(M.week, tw)
+            P, Z, Zt, y, w = base.prep(M, tr, te, ts)
+            zm, ym = (w[:, None] * Z).sum(0) / w.sum(), float((w * y).sum() / w.sum())
+            Zc = Z - zm
+            folds.append({"G": Zc.T @ (w[:, None] * Zc), "c": Zc.T @ (w * (y - ym)), "zm": zm, "ym": ym, "Z": Z, "Zt": Zt,
+                          "y": y, "yt": M.y[te], "seas": M.season[tr], "s": ts, "g": pen_groups(M)[P.keep]})
+
+        def loss(mult):
+            tot = n = 0
+            for f in folds:
+                pen = lam_r * np.array([mult[g] for g in f["g"]])
+                beta = np.linalg.solve(f["G"] + np.diag(pen), f["c"])
+                m = (f["ym"] - float(f["zm"] @ beta), beta)
+                cal = E.shift_fit(E.lin(m, f["Z"]), f["y"], f["seas"], f["s"])
+                tot += float(np.abs(E.shift_apply(cal, E.lin(m, f["Zt"])) - f["yt"]).sum()); n += len(f["yt"])
+            return tot / n
+        mult = {g: 1.0 for g in GROUP_ORDER}
+        best = loss(mult)
+        for _ in range(3):
+            for g in GROUP_ORDER:
+                for f in (0.1, 10.0):
+                    trial = dict(mult, **{g: mult[g] * f})
+                    if not 0.009 < trial[g] < 101:
+                        continue
+                    v = loss(trial)
+                    if v < best:
+                        best, mult = v, trial
+        del folds
+        idx, pr = [], []
+        for fw, tw in R.blocks(M, Y, "4w"):
+            tr, te = M.before(Y, fw), M.graded & (M.season == Y) & np.isin(M.week, tw)
+            P, Z, Zt, y, w = base.prep(M, tr, te, Y)
+            mv = np.array([mult[g] for g in pen_groups(M)[P.keep]])
+            m = E.lad(Z, y, w, [lam_l * mv], E.ridge(Z, y, w, [4.0 * lam_l * mv]))[0]
+            idx.append(np.where(te)[0]); pr.append(np.maximum(E.lin(m, Zt), 0.0))
+        R.save_unit("L4", pos, Y, "final", np.concatenate(idx), {R.gkey(mult): np.concatenate(pr)},
+                    {"multipliers": mult, "lam": lam_l, "refit": "4w", "seconds": round(time.time() - t, 1)})
+        log(f"L4 {pos} {Y} final {mult} {time.time() - t:.0f}s", flush=True)
+
+
+POST["L4"] = l4_run
