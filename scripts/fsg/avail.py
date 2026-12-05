@@ -56,11 +56,15 @@ Decisions (where the job left a choice; the simplest reading):
  2. Shares: over the share window, the team's played games this season (last season's when it has none yet): his
     targets (carries, pass attempts) in the games he played with the team / the team's (team_stats) in those games.
     The ramp's RB share divides by the team's RB carries (sum of its RB lines), as research_return_ramp.
- 3. The report: only records with `final` = 1 (a record without the field is a history record: final). A mid-week
-    line (final = 0) is never read. No final line of the team this week (only mid-week lines, or no line at all:
-    every Monday or Tuesday live build) is "not yet": a_report_final is 0 and every report, news-this-week, mates
-    and room column is null (design 3.9: before the final report the flag carries 0), as is a_hurt_last when this
-    week's listing would decide it. Reading "no line" as "nobody listed" would make everyone healthy and off the
+ 3. The report: only readable lines (`readable`, read through `report_lines`, the one reader cross.py and team.py
+    call too): records with `final` = 1 (a record without the field is a history record: final) or `live` = 1 (the
+    live build's merged report: fs_live decision 3, Sleeper's statuses merged and mid-week non-injury lines
+    cleared, before or after the final report). A bare mid-week line (final 0, not live: a build without
+    statuses) is never read. a_report_final is the finality flag: 1 when a line of the team carries `final` 1.
+    No readable line of the team this week (only bare mid-week lines, or no line at all) is "not yet":
+    a_report_final is 0 and every report, news-this-week, mates and room column is null (design 3.9), as is
+    a_hurt_last when this week's listing would decide it. A live build before the final report reads the merged
+    report (a_report_final 0, the other columns its values; a player off it 0s). Reading "no line" as "nobody listed" would make everyone healthy and off the
     report early in the week, and every returner a_nw_r_clean 1. History almost never takes this path (2025: every
     team that played had a line; 2024: 543 of 544). With a final line, a player off it is healthy there (0s). The
     news fields that read the week's report (r_clean, r_q, r_lim, r_noinj, r_inj) follow the same rule; the others
@@ -149,6 +153,18 @@ def _final(r) -> bool:
     return r.get("final", 1) == 1
 
 
+def readable(r) -> bool:
+    """The one test of a report line a feature reads (decision 3): the final report's (`final` 1; a history record
+    has no field: final) or the live merged report's (`live` 1: fs_live, Sleeper's statuses merged)."""
+    return r.get("final", 1) == 1 or r.get("live") == 1
+
+
+def report_lines(view, by, value):
+    """This week's readable report lines (records of the `injuries` source) of a player (by "pid") or a team (by
+    "team"). cross.py and team.py read the report through this."""
+    return [r for r in view.this_week("injuries", by, value) if readable(r)]
+
+
 def _vk(view):
     return (view.season, view.week, view.kickoff)
 
@@ -212,13 +228,14 @@ def _team_state(view, team):
             p["den_" + k] += d
         p["last"] = p["last"] or gid == last_gid
     this = view.this_week("injuries", "team", team)
-    final = [r for r in this if _final(r)]
+    lines = report_lines(view, "team", team)
     rep = {}
-    for r in final:
+    for r in lines:
         if r.get("pid"):
             rep[r["pid"]] = r
     return {"weeks": [r["week"] for r in played], "gids": {r["week"]: r["game_id"] for r in played},
-            "players": players, "rb_car": rb_car, "final": bool(final), "rep": rep, "last_gid": last_gid}
+            "players": players, "rb_car": rb_car, "final": any(_final(r) for r in this), "read": bool(lines),
+            "rep": rep, "last_gid": last_gid}
 
 
 def _mate_state(view, T, team, pid):
@@ -253,7 +270,7 @@ def _player_state(view, pid, team):
     mine = {g["week"] for g in cur}
     back = miss >= 1 and bool(games)
     out = {"miss": miss, "miss_s": sum(1 for x in T["weeks"] if x not in mine), "back": back, "games": games}
-    listed = {(r["season"], r["week"]): r for r in view.records("injuries", "pid", pid) if _final(r)}
+    listed = {(r["season"], r["week"]): r for r in view.records("injuries", "pid", pid) if readable(r)}
     out["listed"] = listed
     out["news"] = _news(view, pid, listed, last_wk, miss, back) if _rep_season(view) else None
     # returns: games of the absence missed off the report, most recent first
@@ -321,10 +338,10 @@ def _news(view, pid, listed, last_wk, miss, back):
 def _report(view, row):
     """Both report features' values (one reading of the team's report)."""
     T = _team(view, row["team"])
-    if not T["final"]:
+    if not T["read"]:
         return {"a_report_final": 0}
     out = dict.fromkeys(REPORT + REPORT_BODY, 0)
-    out["a_report_final"] = 1
+    out["a_report_final"] = int(T["final"])
     r = T["rep"].get(row["pid"])
     if r is None:
         return out
@@ -365,7 +382,7 @@ def news(view, row):
         return {}
     out = {"a_" + k: f[k] for k in NEWS_FIELDS}
     out["a_nw_r_inj"] = f["nw_r_inj"]
-    if not _team(view, row["team"])["final"]:
+    if not _team(view, row["team"])["read"]:
         for k in NEWS_THIS_WEEK:
             out[k] = None
     return out
@@ -469,7 +486,7 @@ def hurt(view, row):
     nxt = (last["season"], last["week"] + 1)
     drop = sn[-1] < HURT_RATIO * u and u >= HURT_USUAL
     known = nxt in me["listed"] or me["miss"] >= 1
-    if drop and not known and not _team(view, row["team"])["final"]:
+    if drop and not known and not _team(view, row["team"])["read"]:
         return {}   # this week's report would decide it, and it is not out yet (decision 3)
     if not (drop and (known or (s, view.week) in me["listed"])):
         return {"a_hurt_last": 0}
@@ -556,7 +573,7 @@ def _others(view, T, team, pid):
 def mates(view, row):
     team, pid = row["team"], row["pid"]
     T = _team(view, team)
-    if not T["final"]:
+    if not T["read"]:
         return {}
     grp = _group(row["pos"])
     out = dict.fromkeys(MATES, 0)
@@ -589,7 +606,7 @@ def mates_news(view, row):
     expected to play, and core teammates (more usage than him) listed Questionable/Doubtful or limited."""
     team, pid = row["team"], row["pid"]
     T = _team(view, team)
-    if not T["final"]:
+    if not T["read"]:
         return {}
     grp, k = _group(row["pos"]), _usage_key(row["pos"])
     mine = T["players"].get(pid)
@@ -614,7 +631,7 @@ def mates_news(view, row):
 def room(view, row):
     team, pid, pos = row["team"], row["pid"], row["pos"]
     T = _team(view, team)
-    if not T["final"]:
+    if not T["read"]:
         return {}
     k = _usage_key(pos)
     comp = {j: (_share(p, k) or 0.0, state, sev) for j, p, state, sev in _others(view, T, team, pid) if p["pos"] == pos}

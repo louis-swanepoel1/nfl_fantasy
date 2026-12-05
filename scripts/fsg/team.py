@@ -49,7 +49,8 @@ Windows (3.3): l1, l4, l8 = the team's last 1, 4, 8 games (any season), s = this
 is pooled over the window (sum of numerators / sum of denominators); a `_g` metric is a mean a game. `<family>_n_<w>`
 is the count behind a family's window (games, or plays where named), stored only where it varies: a window of the
 last n games holds n games once a team has played n (from last season on), and last season's holds its schedule,
-so t_vol_n and d_dr_n are not stored at those windows (t_vol_n_s is the games behind every t_vol_*_s); t_prot_n
+so t_vol_n and d_dr_n are not stored at those windows (t_vol_n_s is the games behind every t_vol_*_s, and
+role.py's per-game season counts t_ez_tgt_g_s_n and t_i10_plays_g_s_n are not stored for it); t_prot_n
 counts the dropbacks with PFR (s only) and t_proe_n the neutral plays.
 
 Decisions (the simplest reading where the design left a choice):
@@ -64,7 +65,8 @@ Decisions (the simplest reading where the design left a choice):
     l4 / l8 = `features(n=4 / 8)`, s = `features(n=17, season_only=True)` (Week 1: no games, 0 = the league),
     ps = `features` at the season's Week 1 with n = 17 (last season's games, last season's league).
  4. def_absences: `Absences` is built from the visible `snaps` (defensive), `pfr_def` and `injuries` facts in the
-    shape of its own loader, the row's own week's report added for the row's team only, with no live statuses.
+    shape of its own loader, the row's own week's report added for the row's team only (its readable lines:
+    decision 9).
     Its off-report chances are learned from the seasons before the row's (from 2019 here; the champion's object
     starts in 2020). Ruled out / in doubt is status.py's one table, as the module uses it.
  5. Fantasy points allowed use nflverse's `fantasy_points_ppr` (full PPR, the league's skill-position scoring
@@ -79,8 +81,13 @@ Decisions (the simplest reading where the design left a choice):
     2) and this season's `fixtures` for this week on. This week's lines are left out (the module would use them;
     a Thursday row cannot see Sunday's), so its games are simulated from the ratings. Eliminated = the module's
     `eliminated` (no path by the standings, or under 0.5%); late = Week 13 on. About 1 s a week.
+ 9. This week's report (t_ol_core_*, d_abs_*) is read through avail.py's one reader (`report_lines`: the final
+    report, or a live build's merged report with Sleeper's statuses; never a bare mid-week line), one line a
+    player. The reader is found among the loaded group modules (or `features_store.discover` loads them), and
+    avail.py's source is folded into those two features' hashes.
 Standard library only.
 """
+import hashlib
 import math
 import sys
 from pathlib import Path
@@ -407,6 +414,21 @@ def ol_continuity(view, row):
     return {"t_ol_cont_l1": share(per[-1:]), "t_ol_cont_l4": share(per)}
 
 
+def _avail():
+    """The loaded avail group module (decision 9): discover's `fsg_avail` or a fresh registry's copy."""
+    path = (FS.FSG_DIR / "avail.py").resolve()
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None) if name.endswith("_avail") else None
+        if f and Path(f).resolve() == path and hasattr(m, "report_lines"):
+            return m
+    FS.discover()
+    return sys.modules["fsg_avail"]
+
+
+def _report_lines(view, team):
+    return _avail().report_lines(view, "team", team)
+
+
 @FS.feature("team", ["t_ol_core_out", "t_ol_core_q"], table="tw", sources=["snaps", "injuries", "team_stats"],
             classes=["game", "report"], status_dependent=True)
 def ol_report(view, row):
@@ -414,7 +436,7 @@ def ol_report(view, row):
     if len(core) < 5:
         return {"t_ol_core_out": None, "t_ol_core_q": None}
     rep = {}
-    for r in view.this_week("injuries", "team", row["team"]):
+    for r in _report_lines(view, row["team"]):
         if r.get("status"):
             rep[r.get("pid") or ""] = r["status"]
             rep[norm_name(r.get("full_name", ""))] = r["status"]
@@ -524,7 +546,7 @@ def _absences(view):
 def absences(view, row):
     a, t, s, w = _absences(view), row["team"], row["season"], row["week"]
     rep = {}
-    for r in view.this_week("injuries", "team", t):
+    for r in _report_lines(view, t):
         if r.get("position") in DA.INJ_POS:
             x = _inj(r)
             rep[norm_name(x["full_name"])] = {"status": x["report_status"] or None, "pos": x["position"],
@@ -625,3 +647,17 @@ def target_mix_allowed(view, row):
 @FS.feature("team_def", names(DQBR, SHORT_W), table="tw", sources=["qbr", "team_stats"], classes=["game"])
 def qbr_allowed(view, row):
     return rates(DQBR, def_games(view, row["team"]), row["season"], SHORT_W)
+
+
+def _fold_avail_source():
+    """Decision 9: a change to the report reader rebuilds the two features that read it."""
+    try:
+        h = hashlib.sha256((FS.FSG_DIR / "avail.py").read_bytes()).hexdigest()
+    except OSError:
+        h = "<missing>"
+    for f in FS.REGISTRY.features:
+        if f.fn in (ol_report, absences):
+            f.src_hash = hashlib.sha256((f.src_hash + h).encode()).hexdigest()[:16]
+
+
+_fold_avail_source()

@@ -12,14 +12,14 @@ reports/foundation_design.md 2.3, 3.2; Phase 2 job 9, the two left open by job 7
 
 Decisions:
  1. The expected QB is player.py's rule (`_expected_qb`: the most pass attempts for the team in its latest visible
-    game), one method for the quantity. When this week's final report (records with `final` 1, as avail.py reads
-    them) lists him Out or Doubtful (`status.expected_out`), the team's latest visible depth chart's QBs in depth
+    game), one method for the quantity. When this week's report as avail.py reads it (`report_lines`: the final
+    report, or a live build's merged report with Sleeper's statuses) lists him Out or Doubtful (`status.expected_out`), the team's latest visible depth chart's QBs in depth
     order take his place (the first not expected out), else the team's QB with the most pass attempts this season
     (visible games) other than him; `q_swap` = 1. Hence the group is status_dependent.
  2. The QB's splits are scheme.py's `qb_hist` for that QB on this row's view (participation seasons before the
     row's), called, not copied. Sibling group modules are found by file in `sys.modules` (any name: discover's
     `fsg_<stem>` or a fresh registry's); if none is loaded, `features_store.discover()` loads them.
- 3. The group's hash folds in player.py's and scheme.py's sources (as champ.py does for the matrix), so a change
+ 3. The group's hash folds in player.py's, scheme.py's and avail.py's sources (as champ.py does for the matrix), so a change
     there rebuilds these columns.
  4. x_qb_cov (job 7) stays on the QB's own row; the receivers' version is x_q_cov (one name, one formula). The
     target share in x_cov_edge_share is the recency-weighted one (half-life 4 games, across seasons), so a
@@ -40,7 +40,7 @@ QB_MAP = {"p_qbcov_ypa_man_d": "q_cov_ypa_man_d", "p_qbcov_ypa_zone_d": "q_cov_y
           "p_qbcov_sack_blitz_d": "q_cov_sack_blitz_d", "p_qbcov_n_man": "q_cov_n_man",
           "p_qbcov_n_zone": "q_cov_n_zone"}
 NAMES = list(QB_MAP.values()) + ["q_swap"]
-SIBLINGS = ("player", "scheme")
+SIBLINGS = ("player", "scheme", "avail")
 
 
 def sibling(stem):
@@ -56,7 +56,9 @@ def sibling(stem):
 
 
 def _final_status(view, pid):
-    rs = [r for r in view.this_week("injuries", "pid", pid) if r.get("final", 1) == 1]
+    """His status on this week's readable report (avail.py's one reader: the final report, or a live build's merged
+    report)."""
+    rs = sibling("avail").report_lines(view, "pid", pid)
     return rs[-1].get("status") if rs else None
 
 

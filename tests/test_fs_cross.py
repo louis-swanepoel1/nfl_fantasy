@@ -38,7 +38,9 @@ def pid(team, role):
     return f"00-{team}{role}"
 
 
-def make(chart=True):
+def make(chart=True, qb3=None):
+    """qb3: None; "chart" (a third QB on AAA's chart and the second also Out on the final report of OUT_AAA);
+    "last_season" (a third AAA QB with the most attempts of 2025 and none in 2026)."""
     sched = S.make_facts().rows("schedule")
     out = {k: [] for k in CLASS}
     out["schedule"] = sched
@@ -56,13 +58,21 @@ def make(chart=True):
                 out["player_stats"].append({"known": (s, w), "season": s, "week": w, "pid": p, "team": team,
                                             "game_id": g["game_id"], "position": pos, "attempts": att})
             if chart:
+                qbs = ((1, "QB1"), (2, "QB2")) + (((3, "QB3"),) if qb3 == "chart" and team == "AAA" else ())
                 out["depth"] += [{"known": (s, w), "utc": _iso(ko - dt.timedelta(days=2)), "season": s, "week": w,
                                   "team": team, "game_id": g["game_id"], "pid": pid(team, r), "slot": "QB",
-                                  "depth": d, "group": "offense"} for d, r in ((1, "QB1"), (2, "QB2"))]
+                                  "depth": d, "group": "offense"} for d, r in qbs]
+            if qb3 == "last_season" and team == "AAA" and s == 2025:
+                out["player_stats"].append({"known": (s, w), "season": s, "week": w, "pid": pid(team, "QB3"),
+                                            "team": team, "game_id": g["game_id"], "position": "QB", "attempts": 500})
             if team == "AAA" and (s, w) == OUT_AAA:
                 out["injuries"].append({"known": (s, w), "utc": _iso(ko - dt.timedelta(days=1)), "season": s,
                                         "week": w, "pid": pid(team, "QB1"), "team": team, "game_id": g["game_id"],
                                         "status": "Out", "final": 1})
+                if qb3 == "chart":
+                    out["injuries"].append({"known": (s, w), "utc": _iso(ko - dt.timedelta(days=1)), "season": s,
+                                            "week": w, "pid": pid(team, "QB2"), "team": team,
+                                            "game_id": g["game_id"], "status": "Out", "final": 1})
             if team == "BBB" and (s, w) == MID_BBB:
                 out["injuries"].append({"known": (s, w), "utc": _iso(ko - dt.timedelta(days=3)), "season": s,
                                         "week": w, "pid": pid(team, "QB1"), "team": team, "game_id": g["game_id"],
@@ -129,6 +139,14 @@ class TestExpectedQB(unittest.TestCase):
     def test_without_a_chart_most_attempts_this_season(self):
         f = make(chart=False)
         view, out = compute(f, *OUT_AAA, "AAA")
+        self.assertEqual(X.expected_qb(view, "AAA"), (pid("AAA", "QB2"), 1))
+
+    def test_backup_ruled_out_too_takes_the_next_on_the_chart(self):
+        view, out = compute(make(qb3="chart"), *OUT_AAA, "AAA")
+        self.assertEqual(X.expected_qb(view, "AAA"), (pid("AAA", "QB3"), 1))
+
+    def test_most_attempts_fallback_counts_this_season_only(self):
+        view, out = compute(make(chart=False, qb3="last_season"), *OUT_AAA, "AAA")
         self.assertEqual(X.expected_qb(view, "AAA"), (pid("AAA", "QB2"), 1))
 
     def test_no_game_yet_no_value(self):

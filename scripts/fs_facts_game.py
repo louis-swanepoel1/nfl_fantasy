@@ -67,6 +67,8 @@ QBR_KEEP = {"qbr_total": "qbr_total", "qbr_raw": "qbr_raw", "qb_plays": "qb_play
             "epa_total": "epa_total", "pass": "epa_pass", "run": "epa_run", "sack": "epa_sack",
             "penalty": "epa_pen", "exp_sack": "exp_sack"}
 
+VERSION = "fs_facts_game-1"   # the code version: fs_build folds it into the facts' loader_version
+
 
 def _team(t):
     return FF.team(str(t)) if t not in (None, "") else None

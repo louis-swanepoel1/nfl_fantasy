@@ -21,15 +21,28 @@ Decisions (the simplest reading where the design left a choice):
  1. Same registry, same facts. The facts are `fs_build.load`'s (the caller passes them; the live build loads them
     once). Only live adds: this week's injury records re-read for finality (2) and Sleeper's statuses (3). The
     latest depth snapshot and the current lines are what the cached files hold (fs_facts already serves the
-    latest snapshot under an unplayed week and games.csv's lines of the moment), so nothing more is added.
+    latest snapshot under an unplayed week and games.csv's lines of the moment), so nothing more is added; a
+    snapshot of the week dated after `now` is dropped (2).
  2. Finality: a team's records of the week carry `final` = 1 once its final report has ruled, by the one rule
     `returns.report_pending` (a game status for a player of the team or of a team playing the same date, or the day
-    before the game), else 0 (a mid-week file: avail.py then reads "not yet"). History records are all final, so a
-    finished week gets 1 wherever the history does, given `now` at or after the week's last kickoff.
- 3. Sleeper's statuses ({Sleeper id: {"injury_status", "injury_body_part"}}, actuals.live_statuses) are merged by
-    the existing rule (`matrix.merge_live_report`: the more serious counts). A status that changes his reading
-    becomes a report record of the week (practice kept, `final` the team's flag), dated `now` (and before the
-    kickoff). A team whose game has kicked off gets none (as `matrix.live_pregame`: the pre-game report stands).
+    before the game), else 0 (a mid-week file: avail.py then reads "not yet"). Re-read for the row's week and every
+    earlier week of the season with a game not kicked off at `now` (`open_weeks`: under week + 1's rows, this
+    week's mid-week lines are not final either). History records are all final, so a finished week gets 1
+    wherever the history does, given `now` at or after the week's last kickoff. Depth snapshots of the week dated
+    after `now` are dropped too. `now` bounds a live build; it does not replay one: injury lines carry a synthetic
+    time (kickoff - 24 h), so an earlier `now` cannot hide a line the file only held later.
+ 3. Sleeper's statuses ({Sleeper id: {"injury_status", "injury_body_part"}}, actuals.live_statuses) count at once,
+    as the board's (CLAUDE.md, Data): for each team not kicked off at `now`, the week's report records are replaced
+    by the merged report (`merged_report`): `matrix.merge_live_report` (the more serious of the nflverse line and
+    Sleeper's status; practice kept) then `matrix.midweek_lines` (a non-injury practice line with no game status
+    is cleared before the team's final report), one record a player (a line without an id is keyed by its name),
+    each tagged `live` = 1 with `final` the team's flag (2), dated min(now, kickoff - 1 min), plus one record a
+    team with pid None (the report is readable and nobody else is on it). A Sleeper-only player takes `position`
+    and `full_name` from his latest earlier roster record and his bio, and his team from the pw rows, else that
+    roster record. Readers (avail.py's `report_lines`, used by cross.py and team.py) read a line when `final` = 1
+    or `live` = 1; `a_report_final` stays the finality flag. A team whose game has kicked off keeps its records
+    (as `matrix.live_pregame`: the pre-game report stands). With no statuses nothing is replaced: mid-week lines
+    (final 0) are then not read at all.
  4. The pw universe is the champion's live rows (`champion_rows`: matrix.week_rows with the statuses, the
     champion's fields rebuilt, keyed by champ.py's rule), attached as the `champ` source for the legacy group;
     Week 1 uses champ.py's Week 1 rule. tw and gm rows are the schedule's (`features_store.default_universe`).
@@ -41,12 +54,17 @@ Decisions (the simplest reading where the design left a choice):
     reads the champion's rows, which depend on statuses too: it is refreshed when the caller passes fresh
     `champ_rows` (the board makes them in a team-news build anyway), else copied and named in `notes`.
  7. Week + 1: the same call; this week's games are simply not in the facts yet (`a_unplayed_before` says so). No
-    statuses are applied (Sleeper's are this week's) and no team has a final report yet.
- 8. Neutral game (design 5.3, later weeks): the columns about this week's game take their league value. g_* and
-    o_* (the opponent's d_*): the league mean (`league_values`: over the result's gm rows, and over its tw rows'
-    d_* for o_*), except deviations from the league (`_d`) 0 and ids null; t_g_*: home and win chance 0.5,
-    spread, li, rest difference and the 7-point flags 0, implied points half the league's mean total, the rest the
-    league mean; the row's `home` 0.5 and `opp`/`game_id` null. Legacy columns follow the champion's own neutral
+    statuses are applied (Sleeper's are this week's) and no team has a final report yet; this week's lines are
+    re-read for finality too (2), so a mid-week line is not read as a final one.
+ 8. Neutral game (design 5.3, later weeks): the columns about this week's game take the legacy columns' neutral
+    values (`later_weeks.neutral_row`) where they have one, else their league value. Lines: g_total 44 (the
+    legacy total 0 is total - 44), spreads 0, home win chance 0.5; t_g_implied and t_g_opp_implied 22, t_g_li
+    log(22 / the week's mean implied) as legacy li, t_g_home and t_g_wp 0.5, spread and the 7-point flags 0.
+    Rest (t_g_rest, t_g_opp_rest, t_g_rest_diff, t_g_short_rest, t_g_bye_last) is kept, as legacy keeps it. o_*
+    (the opponent's d_*) and the other g_* / t_g_* (venue, roof, climate, kickoff day, travel): the league mean
+    (`league_values`: over the result's gm rows, and over its tw rows' d_* for o_*), deviations from the league
+    (`_d`) 0 and ids null: a neutral game has no venue or opponent (legacy keeps its wind only because its row has
+    no venue column apart from the player's); the row's `home` 0.5 and `opp`/`game_id` null. Legacy columns follow the champion's own neutral
     game (`later_weeks.neutral_row`: lines and opponent neutral, implied-scaled inputs rescaled to 22; weather and
     rest kept), plus `om_k_imp2` rescaled by (22 / implied)^2 and `def_nq_late` 0. x_* are recomputed.
  9. Export check: the registry hash is a hash of every group's hash and every x_* formula. A feature an export
@@ -67,6 +85,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import features_store as FS  # noqa: E402
+import status as AV  # noqa: E402
 
 UTC = _dt.timezone.utc
 STATUS_LEAD = _dt.timedelta(minutes=1)    # a merged status is dated at least this long before kickoff
@@ -156,48 +175,134 @@ def final_teams(recs, kick: dict, week: int, now) -> dict:
     return {t: int(not RT.report_pending(rep, t, week, now, ko, kos)) for t, ko in kos.items()}
 
 
+def _nflverse_rows(recs) -> list:
+    """Report records in the nflverse file's shape (returns.Reports, matrix.midweek_lines)."""
+    return [{"week": r.get("week"), "team": r.get("team"), "gsis_id": r.get("pid"), "full_name": r.get("full_name") or "",
+             "report_status": r.get("status") or "", "practice_status": r.get("practice") or "",
+             "report_primary_injury": r.get("injury") or "", "practice_primary_injury": r.get("practice_injury") or ""}
+            for r in recs]
+
+
+def _identity(facts, pid, cut) -> dict:
+    """Team, position and name of a player the week's report does not list, from his latest roster record (an
+    earlier week) and his bio (decision 3)."""
+    out = {}
+    for src, before in (("rosters", lambda k: k < cut), ("bio", lambda k: k <= cut)):
+        d = facts._src.get(src)
+        hit = d["idx"].get("pid", {}).get(pid) if d else None
+        if not hit:
+            continue
+        rs = [r for r in hit[0] if before(r["known"])]
+        if not rs:
+            continue
+        r = rs[-1]
+        if src == "rosters" and r.get("team"):
+            out.setdefault("team", r["team"])
+        for k in ("position", "name"):
+            if r.get(k):
+                out.setdefault("full_name" if k == "name" else k, r[k])
+    return out
+
+
+def merged_report(facts, this, kick, final, statuses, id_map, now, teams, cut) -> list:
+    """Decision 3: the week's report as a live build reads it for the teams not kicked off: `merge_live_report`
+    (the more serious of the nflverse line and Sleeper's status) then `midweek_lines` (a non-injury practice line
+    with no game status, before the team's final report, is cleared: the player leaves the report), one record a
+    player, plus one record a team with no player (pid None: "the report is readable; nobody on it is listed").
+    Every record carries `live` = 1 and `final` = the team's flag."""
+    import matrix as M
+    latest = {}
+    for r in sorted(this, key=lambda r: r.get("utc") or ""):
+        k = kick.get(r.get("team"))
+        if k is not None and (not r.get("utc") or _utc(r["utc"]) < k[0]):    # never a post-kickoff line
+            key = r.get("pid") or f"~{r.get('team')}~{r.get('full_name') or ''}"   # a line without an id: by name
+            if r.get("pid") or r.get("full_name"):
+                latest[key] = r
+    report = {p: (r.get("status"), r.get("practice")) for p, r in latest.items()}
+    M.merge_live_report(report, statuses, id_map or {})
+    if now is not None:
+        M.midweek_lines(report, [dict(x, gsis_id=k) for k, x in zip(latest, _nflverse_rows(latest.values()))],
+                        cut[1], {t: ko for t, (ko, _) in kick.items()}, now)
+    sl_of = {g: s for s, g in (id_map or {}).items()}
+    live_teams = {t for t, (ko, _) in kick.items() if now is None or now < ko}
+    out = []
+    for pid, (st, prac) in sorted(report.items()):
+        base = latest.get(pid)
+        if base is None:
+            who = _identity(facts, pid, cut)
+            team = (teams or {}).get(pid) or who.get("team")
+            base = dict({k: v for k, v in who.items() if k != "team"}, pid=pid, team=team, season=cut[0], week=cut[1])
+        team = base.get("team")
+        if team not in live_teams or (st is None and AV.practice(prac) == "none"):   # cleared or never listed
+            continue
+        ko, gid = kick[team]
+        body = (statuses.get(sl_of.get(pid)) or {}).get("injury_body_part")
+        rec = dict(base, known=cut, utc=_iso(_live_time(now, ko)), status=st, practice=prac, game_id=gid,
+                   final=final.get(team, 0), live=1)
+        if body and not rec.get("injury") and st:
+            rec["injury"] = body
+        out.append(rec)
+    for team in sorted(live_teams):
+        ko, gid = kick[team]
+        out.append({"known": cut, "utc": _iso(_live_time(now, ko)), "season": cut[0], "week": cut[1], "team": team,
+                    "game_id": gid, "pid": None, "final": final.get(team, 0), "live": 1})
+    return out
+
+
+def _live_time(now, ko):
+    return min(now, ko - STATUS_LEAD) if now is not None else ko - STATUS_LEAD
+
+
+def open_weeks(facts, season, week, now) -> list:
+    """The weeks whose report finality a build at `now` re-reads (decision 2): (season, week) and every earlier week
+    of the season with a game not kicked off at `now` (this week's mid-week lines, under next week's rows)."""
+    out = [int(week)]
+    if now is not None:
+        for g in facts.rows("schedule"):
+            w = g.get("week")
+            if g.get("season") == season and isinstance(w, int) and w < int(week) and g.get("kickoff_utc") \
+                    and _utc(g["kickoff_utc"]) > now and w not in out:
+                out.append(w)
+    return sorted(out)
+
+
 def live_facts(facts, season, week, statuses=None, id_map=None, now=None, teams=None) -> FS.Facts:
     """The facts as a live build at `now` reads them for (season, week): decisions 1-3 and 5. teams: {pid: team}
-    for players Sleeper lists whom the week's report does not (the pw universe's rows)."""
+    for players Sleeper lists whom the week's report does not (the pw universe's rows; else his latest roster
+    record's team). `now` bounds what a live build reads (finality, kicked-off teams, depth snapshots); it is not a
+    replay tool: injury lines carry a synthetic time (kickoff - 24 h), so an earlier `now` cannot hide a line the
+    file held later."""
     out = overlay(facts)
     cut = (int(season), int(week))
     now = _utc(now) if now is not None else None
-    kick = _kickoffs(facts, *cut)
     rows = facts.rows("injuries")
+    weeks = {(cut[0], w) for w in open_weeks(facts, cut[0], cut[1], now)}
+    new = [r for r in rows if r["known"] not in weeks]
+    kick = _kickoffs(facts, *cut)
     this = [r for r in rows if r["known"] == cut]
     final = final_teams(this, kick, cut[1], now)
-    new = [r for r in rows if r["known"] != cut]
-    for r in this:
-        f = final.get(r.get("team"))
-        new.append(r if f is None or r.get("final", 1) == f else dict(r, final=f))
+    live_teams = {t for t, (ko, _) in kick.items() if now is None or now < ko} if statuses else set()
+    for wk in sorted(weeks):
+        recs = [r for r in rows if r["known"] == wk]
+        k_w = kick if wk == cut else _kickoffs(facts, *wk)
+        f_w = final if wk == cut else final_teams(recs, k_w, wk[1], now)
+        for r in recs:
+            f = f_w.get(r.get("team"))
+            k = k_w.get(r.get("team"))
+            if wk == cut and r.get("team") in live_teams and (not r.get("utc") or _utc(r["utc"]) < k[0]):
+                continue                                   # replaced by the merged report
+            new.append(r if f is None or r.get("final", 1) == f else dict(r, final=f))
     if statuses:
-        import matrix as M
-        latest = {}
-        for r in sorted(this, key=lambda r: r.get("utc") or ""):
-            k = kick.get(r.get("team"))
-            if r.get("pid") and (k is None or not r.get("utc") or _utc(r["utc"]) < k[0]):   # never a post-kickoff line
-                latest[r["pid"]] = r
-        report = {p: (r.get("status"), r.get("practice")) for p, r in latest.items()}
-        before = dict(report)
-        M.merge_live_report(report, statuses, id_map or {})
-        sl_of = {g: s for s, g in (id_map or {}).items()}
-        for pid, (st, prac) in sorted(report.items()):
-            if before.get(pid) == (st, prac):
-                continue
-            team = (latest.get(pid) or {}).get("team") or (teams or {}).get(pid)
-            if team not in kick:
-                continue
-            ko, gid = kick[team]
-            if now is not None and now >= ko:      # kicked off: the pre-game report stands (decision 3)
-                continue
-            t = min(now, ko - STATUS_LEAD) if now is not None else ko - STATUS_LEAD
-            base = latest.get(pid) or {"pid": pid, "team": team, "game_id": gid, "season": cut[0], "week": cut[1]}
-            body = (statuses.get(sl_of.get(pid)) or {}).get("injury_body_part")
-            rec = dict(base, known=cut, utc=_iso(t), status=st, practice=prac, final=final.get(team, 0))
-            if body and not rec.get("injury"):
-                rec["injury"] = body
-            new.append(rec)
-    out.add("injuries", facts.cls("injuries") if "injuries" in facts.sources() else "report", new)
+        new += merged_report(facts, this, kick, final, statuses, id_map, now, teams, cut)
+    src = facts._src.get("injuries")
+    out.add("injuries", src["cls"] if src else "report", new, src["index"] if src else FS.Facts.INDEX)
+    d = facts._src.get("depth")
+    if now is not None and d is not None:              # a snapshot taken after `now` is not read yet
+        late = _iso(now)
+        recs = d["all"][0]
+        if any(r["known"] == cut and (r.get("utc") or "") > late for r in recs):
+            out.add("depth", d["cls"], [r for r in recs if not (r["known"] == cut and (r.get("utc") or "") > late)],
+                    d["index"])
     return out
 
 
@@ -392,8 +497,8 @@ def league_values(result) -> dict:
     return out
 
 
-T_G_FIXED = {"t_g_home": 0.5, "t_g_wp": 0.5, "t_g_spread": 0.0, "t_g_li": 0.0, "t_g_rest_diff": 0.0,
-             "t_g_fav7": 0.0, "t_g_dog7": 0.0}
+T_G_FIXED = {"t_g_home": 0.5, "t_g_wp": 0.5, "t_g_spread": 0.0, "t_g_fav7": 0.0, "t_g_dog7": 0.0}
+T_G_KEPT = ("t_g_rest", "t_g_opp_rest", "t_g_rest_diff", "t_g_short_rest", "t_g_bye_last")   # rest: as legacy
 G_FIXED = {"g_spread_home": 0.0, "g_spread_abs": 0.0, "g_home_wp": 0.5}
 
 
@@ -411,19 +516,19 @@ def neutral(row, league=None, reg=None) -> dict:
         r["om_k_imp2"] = row["om_k_imp2"] * (LW.NEUTRAL_IMPLIED / imp0) ** 2
     if "def_nq_late" in r and r["def_nq_late"] is not None:
         r["def_nq_late"] = 0.0
-    total = L.get("g_total")
+    g_fixed = dict(G_FIXED, g_total=LW.NEUTRAL_TOTAL)
+    t_fixed = dict(T_G_FIXED, t_g_implied=LW.NEUTRAL_IMPLIED, t_g_opp_implied=LW.NEUTRAL_TOTAL - LW.NEUTRAL_IMPLIED)
+    imp, li = row.get("t_g_implied"), row.get("t_g_li")
+    wk = imp / math.exp(li) if isinstance(imp, (int, float)) and imp >= 5 and isinstance(li, (int, float)) \
+        else LW.NEUTRAL_IMPLIED                       # the week's mean implied, as later_weeks.neutral_row
+    t_fixed["t_g_li"] = math.log(LW.NEUTRAL_IMPLIED / wk)
     for n in list(r):
         if n.startswith("g_"):
-            r[n] = G_FIXED[n] if n in G_FIXED else L.get(n)
+            r[n] = g_fixed[n] if n in g_fixed else L.get(n)
         elif n.startswith("o_"):
             r[n] = None if n.endswith("_id") else 0.0 if n.endswith("_d") else L.get(n)
-        elif n.startswith("t_g_"):
-            if n in T_G_FIXED:
-                r[n] = T_G_FIXED[n]
-            elif n in ("t_g_implied", "t_g_opp_implied"):
-                r[n] = None if total is None else total / 2
-            else:
-                r[n] = L.get(n)
+        elif n.startswith("t_g_") and n not in T_G_KEPT:
+            r[n] = t_fixed[n] if n in t_fixed else L.get(n)
     r.update(home=0.5, opp=None, game_id=None)
     for n in [n for n in r if n.startswith("x_")]:
         del r[n]
