@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-05T21:06:15Z",
+ "last_build": "2026-12-05T22:45:15Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -299,7 +299,7 @@
    "own_pts": 16.7,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 3.1,
     "p25": 9.2,
@@ -441,7 +441,7 @@
    "own_pts": 18.0,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 4.3,
     "p25": 10.4,
@@ -812,7 +812,7 @@
    "own_pts": 9.6,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 2.8,
     "p25": 5.7,
@@ -820,7 +820,7 @@
     "p75": 15.5,
     "p90": 21.2
    },
-   "sleeper_pts": 12.6,
+   "sleeper_pts": 12.7,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -1189,7 +1189,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 2.7,
     "p25": 5.5,
@@ -1218,7 +1218,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1595,7 +1595,7 @@
    "own_pts": 6.1,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 0.1,
     "p25": 2.9,
@@ -1624,7 +1624,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2000,7 +2000,7 @@
    "own_pts": 13.4,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2408,7 +2408,7 @@
    "own_pts": 8.9,
    "p_play": 0.921,
    "pos": "RB",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 0.8,
     "p25": 4.8,
@@ -2437,10 +2437,10 @@
      "points": -0.1
     },
     {
-     "detail": "+0.2 pts from teammates out",
+     "detail": "+0.4 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 2.0,
-     "points": 0.2
+     "pct": 4.1,
+     "points": 0.4
     },
     {
      "detail": "wind 9 mph",
@@ -2450,9 +2450,9 @@
      "wind_dir_deg": 180
     }
    ],
-   "exp_pts": 10.0,
+   "exp_pts": 10.3,
    "frozen": false,
-   "healthy_pts": 10.0,
+   "healthy_pts": 10.3,
    "kickoff_utc": "2026-12-08T01:15:00Z",
    "matrix": {
     "factors": [
@@ -2481,16 +2481,16 @@
       "value": 23.1
      },
      {
+      "factor": "om_xpts_imp_cq",
+      "label": "om_xpts_imp_cq",
+      "points": 2.82,
+      "value": 18.0
+     },
+     {
       "factor": "om_b_kalo",
       "label": "om_b_kalo",
       "points": 2.69,
       "value": 9.96
-     },
-     {
-      "factor": "om_xpts_imp_cq",
-      "label": "om_xpts_imp_cq",
-      "points": 2.56,
-      "value": 16.99
      },
      {
       "factor": "om_ppg",
@@ -2507,8 +2507,8 @@
      {
       "factor": "om_xtgt_cq",
       "label": "om_xtgt_cq",
-      "points": -1.42,
-      "value": 9.27
+      "points": -1.56,
+      "value": 9.82
      },
      {
       "factor": "om_ppg_prev",
@@ -2559,6 +2559,12 @@
       "value": 9.96
      },
      {
+      "factor": "vacated",
+      "label": "Vacated targets/carries (pts)",
+      "points": 0.4,
+      "value": 1.68
+     },
+     {
       "factor": "depth1",
       "label": "Depth chart: starter",
       "points": -0.32,
@@ -2589,28 +2595,22 @@
       "value": 1.0
      },
      {
-      "factor": "vacated",
-      "label": "Vacated targets/carries (pts)",
-      "points": 0.2,
-      "value": 1.01
-     },
-     {
       "factor": "om_pick",
       "label": "Draft capital (log pick)",
       "points": 0.19,
       "value": 3.95
      },
      {
+      "factor": "om_xpts_cq",
+      "label": "om_xpts_cq",
+      "points": -0.19,
+      "value": 17.8
+     },
+     {
       "factor": "om_t_pass_rate",
       "label": "om_t_pass_rate",
       "points": 0.18,
       "value": 0.0
-     },
-     {
-      "factor": "om_xpts_cq",
-      "label": "om_xpts_cq",
-      "points": -0.17,
-      "value": 16.8
      },
      {
       "factor": "om_l2",
@@ -2730,7 +2730,7 @@
       "factor": "om_tsh_c",
       "label": "om_tsh_c",
       "points": 0.01,
-      "value": 0.26
+      "value": 0.27
      },
      {
       "factor": "nw_r_inj",
@@ -2783,23 +2783,23 @@
     ],
     "intercept": 6.5
    },
-   "mean_pts": 13.2,
+   "mean_pts": 13.5,
    "name": "George Pickens",
    "opp": "SEA",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 10.0,
+   "own_pts": 10.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
-    "p10": 3.7,
-    "p25": 7.0,
-    "p50": 10.0,
-    "p75": 17.7,
-    "p90": 23.5
+    "p10": 3.8,
+    "p25": 7.2,
+    "p50": 10.3,
+    "p75": 18.1,
+    "p90": 23.9
    },
-   "sleeper_pts": 13.7,
+   "sleeper_pts": 14.0,
    "slot": "WR",
    "suggested": "start",
    "team": "DAL",
@@ -2816,13 +2816,13 @@
     {
      "detail": "+0.4 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 4.5,
+     "pct": 4.6,
      "points": 0.4
     }
    ],
-   "exp_pts": 8.3,
+   "exp_pts": 8.2,
    "frozen": false,
-   "healthy_pts": 9.0,
+   "healthy_pts": 8.9,
    "kickoff_utc": "2026-12-06T18:00:00Z",
    "matrix": {
     "factors": [
@@ -2833,16 +2833,16 @@
       "value": 2.62
      },
      {
-      "factor": "om_xpts_imp_q",
-      "label": "om_xpts_imp_q",
-      "points": 1.25,
-      "value": 10.87
-     },
-     {
       "factor": "om_shr",
       "label": "Points a game, this and last season (shrunk)",
       "points": 1.2,
       "value": 6.96
+     },
+     {
+      "factor": "om_xpts_imp_q",
+      "label": "om_xpts_imp_q",
+      "points": 1.13,
+      "value": 10.26
      },
      {
       "factor": "om_lead",
@@ -2853,14 +2853,14 @@
      {
       "factor": "om_xtgt_q",
       "label": "om_xtgt_q",
-      "points": 0.97,
-      "value": 6.85
+      "points": 0.88,
+      "value": 6.46
      },
      {
       "factor": "om_xpts_q",
       "label": "om_xpts_q",
-      "points": -0.97,
-      "value": 10.39
+      "points": -0.87,
+      "value": 9.81
      },
      {
       "factor": "vacated",
@@ -2974,7 +2974,7 @@
       "factor": "om_tsh",
       "label": "Share of targets among those expected to play",
       "points": -0.03,
-      "value": 0.21
+      "value": 0.2
      },
      {
       "factor": "wind",
@@ -3093,21 +3093,21 @@
     ],
     "intercept": 3.55
    },
-   "mean_pts": 10.6,
+   "mean_pts": 10.5,
    "name": "Chig Okonkwo",
    "opp": "TEN",
    "own_fit": "median",
    "own_model": true,
-   "own_pts": 9.0,
+   "own_pts": 8.9,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
-    "p10": 0.2,
-    "p25": 3.8,
-    "p50": 8.3,
-    "p75": 13.2,
-    "p90": 19.4
+    "p10": 0.1,
+    "p25": 3.7,
+    "p50": 8.2,
+    "p75": 13.1,
+    "p90": 19.2
    },
    "sleeper_pts": 10.5,
    "slot": "TE",
@@ -3495,7 +3495,7 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 3.8,
     "p25": 7.4,
@@ -3906,7 +3906,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-05T21:06:15Z",
+   "published_at": "2026-12-05T22:45:15Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -3922,6 +3922,6 @@
   }
  },
  "season": 2026,
- "updates": 37,
+ "updates": 38,
  "week": 13
 }
