@@ -14,7 +14,7 @@ This document is for two readers: the Phase 2 builder (feature store) and the Ph
 7. **The bake-off is pre-registered.** 27 named candidates in five families (plus 3 ablations and 3 controls) on identical rows, rolling origin 2021–26, the champion (`own_model.py` on this branch, no ranks) at exactly 0, Sleeper as the outside benchmark. Tuning uses inner splits of training rows only. Every result is written to disk as it finishes.
 8. **What is already known is not repeated**: on the champion's ~65 hand-picked inputs, heavier model types lose and a blend gains about +0.4%. Phase 3 asks whether that holds on the full store, where trees and nets have something to find.
 9. **Runtime stays standard library.** Winners are exported as JSON (weights, trees, small net) and evaluated by a ~150-line evaluator. Training moves to an offline weekly job.
-10. **Phase 2 is nine small jobs**, each one agent, listed in section 7 with files, tests and don't-touch lists.
+10. **Phase 2 is ten small jobs**, each one agent, listed in section 7 with files, tests and don't-touch lists.
 
 ---
 
@@ -197,7 +197,7 @@ Interactions, prefix `x_` (linear models need them written out; trees find them)
 
 **Recency (the owner's "last couple games"):** the in-season rate is kept at several windows (3, 6, season, half-life 4). The fit chooses. No window is fixed by hand.
 
-**The coordinator rule (the owner's "when they switch teams"):** the prior for a defense's rate at week w is a credibility blend the *model* learns from the separate columns: this season under this caller (`o_man`, with `o_man_n`), his career (`o_dpc_man`), the team's last season (`o_man` last season), the league (0). The store also provides one ready-made blend, `o_man_prior`, with weights from a walk-forward regression of the realised rate on those four (Phase 2, job 6), because a linear model can't weigh by `o_man_n` on its own.
+**The coordinator rule (the owner's "when they switch teams"):** the prior for a defense's rate at week w is a credibility blend the *model* learns from the separate columns: this season under this caller (`o_man`, with `o_man_n`), his career (`o_dpc_man`), the team's last season (`o_man` last season), the league (0). The store also provides one ready-made blend, `o_man_prior`, with weights from a walk-forward regression of the realised rate on those four (Phase 2, job 7), because a linear model can't weigh by `o_man_n` on its own.
 
 ### 2.4 The live season (2026) without participation
 
@@ -220,8 +220,11 @@ The defense-on-QB effect has a true SD of 2.1 points before game information and
 ### 3.1 Layout
 
 ```
-scripts/features_store.py        the public API: registry, AsOf view, build, read, write, live rows, matrix
+scripts/features_store.py        the public API: registry, AsOf view, build, read, write, matrix
 scripts/fs_facts.py              facts layer: one loader per source -> dated records, cached per season
+scripts/fs_facts_pbp.py          play-by-play role facts (one pass a season)
+scripts/fs_facts_scheme.py       participation, FTN and play-caller facts
+scripts/fs_live.py               the coming week's rows, the fast path, neutral-game rows
 scripts/fsg/<group>.py           one module per feature group (a job owns its files; parallel-safe)
 .cache/fstore/facts/{source}_{season}.json.gz      facts, per source and season
 .cache/fstore/{table}_{season}.jsonl.gz            feature tables: pw, tw, gm
@@ -325,7 +328,7 @@ Tests run on a **synthetic league** (4 teams, 6 weeks, 2 seasons, generated in t
 
 ### 3.9 How the live build reads the same features
 
-- `features_store.live_rows(U, season, week, statuses) -> rows` calls the same registry on the same facts loaders, with the view's cutoff at "now" and the status overlay the board already uses (`matrix.merge_live_report`). There is no second implementation.
+- `fs_live.live_rows(U, season, week, statuses) -> rows` calls the same registry on the same facts loaders, with the view's cutoff at "now" and the status overlay the board already uses (`matrix.merge_live_report`). There is no second implementation.
 - The exported model names its features and the registry hash it was trained on. At load the runtime checks every feature exists; a missing one takes the export's fill and adds a line to `inp.warnings`. A hash mismatch is a warning on the page, not a crash.
 - **Next week's rows** (Future lineups) use the same call with `week + 1`: this week's games are simply not in the facts yet, as today. The store adds `a_unplayed_before` (team games scheduled but not yet published before the row's week), so a model can know its inputs are a week stale.
 - **Statuses in history vs live:** history has the final report only. Live rows before the final report carry `a_report_final = 0`; the chance of playing stays outside the points model, as today (value = chance × value if he plays).
@@ -493,7 +496,7 @@ The live site and its build run on the standard library. Training does not have 
 | Consumer | Needs | Plan |
 |---|---|---|
 | Sums, odds, ranges (`mean_pts`) | A mean beside the median | Every export carries both (4.1). `data/range_params.json` is rebuilt against the new number in Phase 5 |
-| Later weeks (`later_weeks.py`: next week + a neutral game) | The model on a game that isn't scheduled | The registry marks each feature `game_specific`; `features_store.neutral(row)` sets those to their league value (opponent deviations 0, lines at the season's average, home 0.5). Built in Phase 2 job 9 |
+| Later weeks (`later_weeks.py`: next week + a neutral game) | The model on a game that isn't scheduled | The registry marks each feature `game_specific`; `fs_live.neutral(row)` sets those to their league value (opponent deviations 0, lines at the season's average, home 0.5). Built in Phase 2 job 9 |
 | Next week (`ctx.next_values`) | Rows for week + 1 | `live_rows(week + 1)` (3.9) |
 | With / without a teammate (`with_without.py`), auto-subs | Re-prediction with one status changed | `status_dependent` groups recompute; the evaluator re-runs on those rows |
 | The ledger | What was published and why | The export's `spec_hash`, each member's number, and points by feature **group** (linear: coefficient × input summed by group; trees: the change in value along each row's path, summed by group). Kept privately; `display.public_board` already strips it |
@@ -533,3 +536,28 @@ The live site and its build run on the standard library. Training does not have 
 | **Scheme adds little.** The defensive tests of 30 Nov added +0.16% at most. | Built anyway (owner's rule), measured by the `−scheme` ablation, and the oracle columns say what weekly labels would be worth |
 | **Usage limits cut a run.** | Units of (variant, position, season) on disk; status file; a commit after every step |
 | **A banned input returns by accident** (a research script still imports `ecr_hist`). | T5; `matrix()` refuses unusable columns; the harness has no other door to features |
+
+---
+
+## 7. Phase 2 work list
+
+Ten jobs, one fresh agent each, each followed by an independent review that never runs alongside its build. Branch `claude/foundation-p2`, a commit and a push after every step, `reports/foundation_status.md` kept current.
+
+**For every job.** Standard library only. No expert ranks, no Sleeper projection. **Don't touch:** `CLAUDE.md`, `BACKLOG.md`, `index.html`, `.github/`, `data/`, every existing file under `scripts/` and `tests/` (import them read-only), and every file another job owns. Feature groups are discovered from `scripts/fsg/*.py`, so no job edits a shared list. Each job's tests run offline on the synthetic league; run them with numpy hidden. Report: files, tests and their result, columns added (count by table and position), build time, anything not done.
+
+**Order:** 1 → 2 → then in waves of two or three in parallel (separate files): {3, 4, 5}, {6, 7, 8} → 9 → 10.
+
+| # | Job | Files it owns | What it builds | Acceptance tests |
+|---|---|---|---|---|
+| 1 | **Core** | `scripts/features_store.py`, `tests/test_features_store.py`, `tests/fs_synth.py` (the synthetic league) | The registry and `@feature`; the `AsOf` view; table writer and reader (columnar JSON lines, gzip, column selection); `manifest.json`; `matrix(pos, seasons, cols, impute)` with the join, `x_*` formulas, fold fill and the refusal of unusable columns; the CLI (`build 2020-2026 --groups ...`, resumable by header hash); group discovery | T1, T2, T3 (a planted leak fails by name; `<` → `<=` fails), T5, T8 on the synthetic league with two toy groups. A build interrupted and restarted writes identical files |
+| 2 | **Facts** | `scripts/fs_facts.py`, `tests/test_fs_facts.py` | Loaders with `known` for stats (player, team), snaps, injuries, weekly rosters, depth charts (both formats → one shape), schedule and lines, usage expected points, PFR, Next Gen Stats, draft and combine; **2019 for all, 2018 for PFR**; the blocked fields (3.5, item 4); the labels table `lb` (`actuals.py` scoring) and the benchmark table `bm` | Each loader on a small fixture file; a fact of week w is invisible to a week-w view; the blocked fields raise; `y_pts` equals the champion rows' `actual` on a fixture week; a depth-chart fixture in each format gives the same rows |
+| 3 | **Champion parity and row universe** | `scripts/fsg/champ.py`, `tests/test_fs_champ.py` | The row universe (the champion's keys exactly, plus Week 1 rows flagged `in_champ = 0`); the champion's inputs as store columns under their own names (group `legacy`, by calling `matrix.week_rows` and `own_model.ensure_fields`, FIELDS_VERSION 13); `a_unplayed_before` | T6 (inputs equal to 1e-9, key sets equal for every season 2020–26: run on the cache, reported); the offline version on a fixture week; no rank or Sleeper field among the columns |
+| 4 | **Player windows and profile** | `scripts/fsg/player.py`, `tests/test_fs_player.py` | Every S1 stat, snaps, usage expected points, PFR and Next Gen Stats metric at the windows of 3.3, raw with `_n` and shrunk; games with the team and with this QB; age, size, combine, draft, experience; the dropped level and form variants (1.3) | T1/T2 for the group; a hand-computed fixture for each window type (last 4 skips games missed; last season at its own window; half-life weights); a rookie's history is null with `_n = 0` |
+| 5 | **Play-by-play role detail** | `scripts/fs_facts_pbp.py`, `scripts/fsg/role.py`, `tests/test_fs_role.py` | One pass a season over play-by-play → player-game and team-game role facts (target depth and location, end zone, downs, two-minute, neutral situations, run gaps, inside-5 and inside-10, trailing share); the role features; pass-down role, carry-share volatility and the other dropped RB inputs (1.3) | A fixture of ~200 plays with hand-counted answers; T1/T2; one season's pass ≤ 3 minutes |
+| 6 | **Team, opponent and game** | `scripts/fsg/team.py`, `scripts/fsg/game.py`, `tests/test_fs_team.py` | `t_*`: volume, pace, pass rate over expected, protection (pressure and sack rates allowed, yards before contact, line continuity), position target mix, team state; `d_*`: `def_rates` and `def_absences` outputs at the windows, points allowed by position, depth and location; `g_*`: lines, implied points, script flags, rest, travel, roof, surface, weather bands, referee crew rates, QBR | T1/T2; lines and rest equal the champion's `implied`, `spread`, `total`, `short_rest` on a fixture; as-played weather can't reach a row's own game |
+| 7 | **Scheme and play callers** | `scripts/fs_facts_scheme.py`, `scripts/fsg/scheme.py`, `tests/test_fs_scheme.py` | Participation 2018–25, FTN 2022–26 and play-caller facts; everything in section 2.3; `o_man_prior` (walk-forward blend), `o_man_est`/`o_sh1_est` (walk-forward estimate), `o_man_src`; the oracle columns (`usable = false`); route share; FTN offence and receiver rates; personnel rates | T4 (lags; in-season measured columns null in every season); rates are relative to the same season's league; a caller who changes team carries his rates (fixture); the estimate's out-of-sample R² and its correlation with the truth for 2023–25 in the report; no candidate matrix can include an oracle column |
+| 8 | **Availability, news and room structure** | `scripts/fsg/avail.py`, `tests/test_fs_avail.py` | Status, practice and body part of the week's report; `a_report_final`; the injury-news inputs of `news.py`, adopted and dropped alike; return state (`returns.py`: games missed, the ramp inputs); depth rank and its change; teammates expected out and their shares; competitors in the room (count, best competitor's share and status) | T1/T2; the row's own week's roster status is unreachable; a mid-week practice line is never read as final; the status table is `status.py`'s (no second copy) |
+| 9 | **Live rows and neutral games** | `scripts/fs_live.py`, `tests/test_fs_live.py` | `live_rows(U, season, week, statuses)` on the same registry; the fast path (`status_dependent` groups only); `neutral(row)`; rows for week + 1; the export-side check of feature names and registry hash | T7 (a finished week through the live path equals the stored rows, exceptions listed); timings: ≤ 30 s full, ≤ 10 s fast, on the cached current week; nothing is wired into the board (Phase 5 does that) |
+| 10 | **Full build and store report** | `reports/foundation_store.md`, fixes inside the files above only through their owners' conventions | Build 2020–26 from cold; per group and season: columns, non-null share, first season; T9 on the real data; sizes and timings against 3.7–3.8; the scheme estimate's quality; a list of every source week missing or late | Budgets met or the overrun explained; T1 on one real cached season for every group including `legacy`; the manifest committed to the report; a short list of features T9 flags, each explained or removed |
+
+**After Phase 2:** Phase 3 starts by writing the registry file of 4.1 (variants and grids, frozen), rebuilding the champion at FIELDS_VERSION 13, and passing both controls. Nothing else runs before that.
