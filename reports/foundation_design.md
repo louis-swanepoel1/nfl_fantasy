@@ -499,3 +499,37 @@ The live site and its build run on the standard library. Training does not have 
 | The ledger | What was published and why | The export's `spec_hash`, each member's number, and points by feature **group** (linear: coefficient × input summed by group; trees: the change in value along each row's path, summed by group). Kept privately; `display.public_board` already strips it |
 | The page | Nothing new | No weights or factor tables are shown (owner, 5 Dec) |
 | K and DEF | Unchanged | Their models are a later phase; the champion's K and DEF stay |
+
+---
+
+## 6. Risks and open questions
+
+### 6.1 Questions for the owner (each with a recommendation; the default is what Phases 2–3 build on until he answers)
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | A non-linear winner must be trained with libraries the site doesn't use. May a **separate weekly training job** (its own GitHub workflow with pinned numpy and LightGBM, about 15 Actions minutes a week) fit and commit `data/model/*.json`, while the build and the site stay standard library? | **Yes.** The alternative is to allow only models the build can fit itself (linear, credibility, filters), which decides part of the bake-off in advance. Not needed until Phase 5, and not at all if a linear model wins |
+| Q2 | Coverage labels for 2026 don't exist yet (published after the season). Live scheme inputs will be **carried from last season, moved with the play caller, and estimated** from blitz, box and what the defense allows. Go on that basis? | **Yes**, and re-test in February 2027 when 2026 is published. Receiver splits (who is better against man or zone) are unaffected: they come from 2018–25 |
+| Q3 | The store is about 42 MB for 2020–26. Commit it? | **No.** Keep it in `.cache` and rebuild from the free sources (≤ 45 minutes cold). If rebuilds prove slow or a source disappears, pack finished seasons to a separate `fstore` branch, as the ledger has its own |
+| Q4 | The play-caller list is kept by hand by one person outside nflverse. | **Use it**, and protect against it: save a dated copy (2018+, about 60 KB) in the ledger each week so changes are dated from now on; if it can't be fetched, use the last game's caller; cross-check the head coach against the schedule file |
+| Q5 | The champion has no Week 1 number (rows start at Week 2). Build Week 1 rows? | **Yes**, flagged and scored separately. Whether the page shows a Week 1 number from the new model is a Phase 4 decision |
+| Q6 | With trees or a blend, the private explanation in the ledger becomes points by input *group*, not by single input. | **Accept.** The page shows no weights now; grading needs groups, not coefficients |
+| Q7 | Ties (within 1 SE) go to the simpler model. | **Yes**: linear before trees before a blend. A simpler model refits in the build, has no weekly job to fail, and is easier to debug when a number looks wrong |
+
+### 6.2 Risks (and the guard)
+
+| Risk | Guard |
+|---|---|
+| **The best of 27 looks good by luck.** | The nested procedure is the headline (4.5); a single variant needs z ≥ 3; Phase 4 rebuilds the winner from raw data |
+| **A wide store on few rows** (RB: ~1,400 graded rows a season, ~800 inputs) overfits. | Penalties tuned on inner splits; group penalties (`L4`); components (`L6`); the `−new` ablation says what the new columns are worth as a whole |
+| **Coverage labels changed definition in 2023** (league man rate 29% → 42% → 49% → 32%). | Rates only relative to the same season's league (2.2); T9 screens |
+| **History differs from live.** Closing lines vs the line at build time; final injury report vs a mid-week practice line; weather as played vs forecast; PFR a week late. | Each is named in 1.1. Weather is coarse. `a_report_final` marks pre-report rows. PFR's newest week is dropped in training too (`lag1`). Phase 4's live replay measures what remains |
+| **Depth charts changed format in 2025** (weekly → dated snapshots). | One loader, two readers, the same output; a fixture for each |
+| **FTN's `date_pulled` was overwritten for past seasons.** | The backtest assumes the lag (1 week; 2 for Thursday); `blitz.week_usable` is the one rule; live checks the real pull time |
+| **The cached champion rows are stale** (`.cache/own_model_rows.json.gz`: FIELDS_VERSION 12, rank fields inside). | Phase 3 rebuilds the champion at version 13 and checks `champ` = 0 and `champ_fs` to 1e-9 before anything else |
+| **Old values move** (stat corrections, re-modelled expected points). | Facts are stamped with the source's modified time; the registry hash and facts stamp are in every file and every result |
+| **Pure-Python build time.** | Budgets in 3.8, measured in job 10; prefix arrays; per-season caches |
+| **The store's legacy group wraps today's code** (`matrix.week_rows`, `own_model.ensure_fields`) rather than the view. | T6 parity; T1 on a real season for that group; rewriting it on the view is a later clean-up, not Phase 2 |
+| **Scheme adds little.** The defensive tests of 30 Nov added +0.16% at most. | Built anyway (owner's rule), measured by the `−scheme` ablation, and the oracle columns say what weekly labels would be worth |
+| **Usage limits cut a run.** | Units of (variant, position, season) on disk; status file; a commit after every step |
+| **A banned input returns by accident** (a research script still imports `ecr_hist`). | T5; `matrix()` refuses unusable columns; the harness has no other door to features |
