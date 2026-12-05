@@ -37,11 +37,18 @@ class Week11Replay(unittest.TestCase):
         self.assertEqual(f["depth_rank"], 3)
         self.assertIn("volume_risk", [x["code"] for x in f["flags"]])
 
-    def test_mcconkey_late_kickoff_with_monday_fallback(self):
-        sw = next(s for s in self.board["late_swap"] if s["name"] == "Ladd McConkey")
-        self.assertGreater(sw["hours_after_first_lock"], 0)
-        self.assertIsNotNone(sw["backup"])
-        self.assertEqual(sw["backup"]["weekday_et"], "Monday")
+    def test_late_swaps_plan_later_games_only(self):
+        """Every late-swap entry kicks off at or after the first lock, and a named
+        backup plays later than him. General, not tied to one player: who starts follows the model
+        (McConkey, the original example, went to the bench once expert ranks were removed, 5 Dec 2026)."""
+        ko = {p["id"]: p.get("kickoff_utc") for p in self.board["players"]}
+        for sw in self.board["late_swap"]:
+            self.assertGreaterEqual(sw["hours_after_first_lock"], 0)
+            b = sw.get("backup")
+            if b and ko.get(b["player_id"]) and sw.get("kickoff_utc"):
+                self.assertGreater(ko[b["player_id"]], sw["kickoff_utc"], (sw["name"], b["name"]))
+
+    def test_mcconkey_back_injury_no_reaggravation_flag(self):
         codes = [x["code"] for x in self.p["Ladd McConkey"]["flags"]]
         self.assertNotIn("reaggravation", codes)  # back injury: no flag (owner, 4 Dec 2026)
 
