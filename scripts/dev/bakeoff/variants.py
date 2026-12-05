@@ -226,7 +226,7 @@ class Gbm(Variant):
         Xtr, Xte, y = M.X[tr], M.X[te], M.y[tr]
         init_tr = init_te = None
         if self.resid:
-            lam = json.loads(R.choose("L2", M.pos, s, M))["lam"]
+            lam = json.loads(R.choose("L2", M.pos, s, M, default={"lam": 300}))["lam"]
             P = E.Prep(Xtr, w)
             m = E.lad(P.Z, y, w, [lam], E.ridge(P.Z, y, w, [4.0 * lam]))[0]
             init_tr, init_te = E.lin(m, P.Z), E.lin(m, P.apply(Xte))
@@ -558,6 +558,30 @@ class Wave2(object):
         return v
 
 
+class LadEnet(Variant):
+    """L7 (second wave): LAD with an elastic-net penalty, by reweighted elastic-net fits."""
+    code = "L3"            # the registered refit class of the elastic net (4w); the spec is the second-wave entry
+
+    def fit_predict(self, M, tr, te, s, fw, grid):
+        from sklearn.linear_model import ElasticNet
+        P, Z, Zt, y, w = self.prep(M, tr, te, s)
+        n = len(y)
+        out = []
+        for g in grid:
+            m = ElasticNet(alpha=g["alpha"], l1_ratio=g["l1_ratio"], max_iter=1000, tol=1e-3, warm_start=True)
+            r = y - np.median(y)
+            for _ in range(10):
+                a = w / np.maximum(np.abs(r), 0.25)
+                m.set_params(alpha=g["alpha"] * n / a.sum())
+                m.fit(Z, y, sample_weight=a)
+                r = y - m.predict(Z)
+            out.append(np.maximum(m.predict(Zt), 0.0))
+        return out
+
+
+register(Wave2(LadEnet, "L7"))
+register(Wave2(Enet, "L3b"))
+register(Wave2(LadLog, "A5b"))
 register(Wave2(Ridge, "L1b"))
 register(Wave2(Lad, "L2b"))
 register(Wave2(Tweedie, "A2b"))

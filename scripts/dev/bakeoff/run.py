@@ -77,7 +77,7 @@ def tune_seasons(Y):
     return [s for s in (Y - 2, Y - 1) if s >= 2020]
 
 
-def choose(name, pos, Y, M, score=None):
+def choose(name, pos, Y, M, score=None, default=None):
     """The grid key with the lowest MAE (or `score(key, idx, pred)`) on the tuning runs of Y-2 and Y-1."""
     tot, cnt = {}, {}
     for s in tune_seasons(Y):
@@ -89,6 +89,8 @@ def choose(name, pos, Y, M, score=None):
             e = np.abs(p - M.y[idx]) if score is None else score(idx, p)
             tot[k] = tot.get(k, 0.0) + float(e.sum())
             cnt[k] = cnt.get(k, 0) + len(idx)
+    if not tot and default is not None:      # no tuning season before Y (a tuning run of 2020): the named default
+        return gkey(default)
     return min(tot, key=lambda k: tot[k] / cnt[k])   # dict order = grid order: ties go to the first
 
 

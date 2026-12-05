@@ -442,6 +442,57 @@
    "added": "engine changed before its first run",
    "why": "LightGBM refuses monotone constraints with the l1 objective",
    "model": "scikit-learn histogram boosting, absolute error, the same rate, column share, bins and grid"
+  },
+  {
+   "code": "L3b",
+   "added": "after L3's first results",
+   "why": "L3 chose its strongest, sparsest corner (alpha 0.3, L1 share 0.9) in nearly every season",
+   "model": "L3",
+   "grid": {
+    "alpha": [
+     0.3,
+     0.6,
+     1.0
+    ],
+    "l1_ratio": [
+     0.9,
+     1.0
+    ]
+   }
+  },
+  {
+   "code": "L7",
+   "name": "lad_enet",
+   "added": "after L3's first results",
+   "why": "the sparse fit was the best linear variant at RB and TE and the median fit beat the mean fit + shift; neither registered variant is both",
+   "refit": "4w",
+   "model": "LAD with an elastic-net penalty on F1: minimise mean w|y - b - z beta| + alpha (l1_ratio |beta|_1 + (1 - l1_ratio)/2 |beta|^2) by 10 reweighting passes (weights w / max(|miss|, 0.25), as the champion's median fit) of scikit-learn's ElasticNet, warm-started, from the median",
+   "grid": {
+    "alpha": [
+     0.02,
+     0.04,
+     0.08,
+     0.16
+    ],
+    "l1_ratio": [
+     0.5,
+     0.9
+    ]
+   }
+  },
+  {
+   "code": "A5b",
+   "added": "after A5's first QB result",
+   "why": "A5 chose the top of its grid (lam 300) every season",
+   "model": "A5",
+   "grid": {
+    "lam": [
+     300,
+     1000,
+     3000,
+     10000
+    ]
+   }
   }
  ]
 }
