@@ -36,10 +36,10 @@ PEN_GROUP = {"legacy": "legacy", "player": "player", "role": "role", "avail": "a
 
 
 def ramp_share(season, current, cur_weeks):
-    """The data policy's ramp (model.ramp_share): the current season 0.6 n / (n + 10), past seasons 0.7 each."""
-    if season == current:
-        return 0.6 * cur_weeks / (cur_weeks + 10.0)
-    return 0.7
+    """The data policy's ramp, the champion's own function (model.ramp_share): the current season
+    0.6 n / (n + 10), the rest shared by the seasons before it, each 0.7 of the one after."""
+    import model
+    return model.ramp_share(int(season), int(current), int(cur_weeks))
 
 
 def ramp_weights(season, week, current):
