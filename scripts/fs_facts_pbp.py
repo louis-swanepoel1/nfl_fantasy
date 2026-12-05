@@ -230,14 +230,16 @@ def source_path(season, cache_dir=None, fetch=False, log=None) -> Path | None:
             return p
     if not fetch:
         return None
+    p = d / f"play_by_play_{season}.csv.gz"
     try:
         from sources import Fetcher
         Fetcher(d)._csv(None, PBP_URL.format(season=season), max_age=float("inf"))
+    except UnicodeDecodeError:
+        pass   # the Fetcher writes the gzip as served, then tries to read it as text: the file is fine
     except Exception as e:  # noqa: BLE001  (404 or no network: the season is absent)
         if log:
             log(f"play-by-play {season}: {e}")
         return None
-    p = d / f"play_by_play_{season}.csv.gz"
     return p if p.exists() else None
 
 

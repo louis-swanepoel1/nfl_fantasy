@@ -12,8 +12,14 @@ Branch `claude/foundation-p2-j5`, worktree `.claude/worktrees/fj5`.
    pass, cache, features, T1/T2 on the fixture and the synthetic league. With test_features_store and test_fs_facts:
    82 OK, numpy hidden too. Break: `_coach_table` reading own-week records (`<=`) fails test_team and both T1/T2.
 
+4. **Real data:** every season 2019-2026 passed and cached (`.cache/fs_role/`; 2019 fetched through
+   `sources.Fetcher` into `.cache/play_by_play_2019.csv.gz`; 2026 is the cached file, Weeks 1-11). Pass 1.1-2.6 s a
+   season, under 40 MB. Features on 2025 (player_stats + snaps + pbp 2024-25): load 6 s, all 6,041 pw rows 3.9 s,
+   T1 for Week 10 on the real season: no difference.
+
 ## Remaining
-4. A real-data spot check (2025 rows through the features) and the final report.
+- Nothing in job 5. For integration: `fs_facts.load` should call `fs_facts_pbp.add(facts, span)` (a change to a
+  shared file: not made here); the review job.
 
 ## Resume
 `cd /home/user/nfl_fantasy/.claude/worktrees/fj5 && git pull -q origin claude/foundation-p2-j5`; then the next
