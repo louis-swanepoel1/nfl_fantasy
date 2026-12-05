@@ -11,7 +11,7 @@ This document is for two readers: the Phase 2 builder (feature store) and the Ph
 4. **Coverage and scheme data exist for 2018–2025 only.** nflverse has not published 2026 participation (404 on 5 Dec 2026; the 2025 file was published in February 2026). Live 2026 scheme inputs are therefore *carried and estimated*: last season's rates, moved with the defensive play caller, and updated in season from the charting that is live (FTN blitz and box counts, PFR, play-by-play).
 5. **A free, dated-enough play-caller list exists** (offensive and defensive play caller and head coach for every team-game since 1999, 2026 included).
 6. **The store is standard library**, columnar gzip JSON, about 6 MB a season; the live build computes the coming week's rows with the same functions.
-7. **The bake-off is pre-registered.** 31 named variants in five families on identical rows, rolling origin 2021–26, the champion (`own_model.py` on this branch, no ranks) at exactly 0, Sleeper as the outside benchmark. Tuning uses inner splits of training rows only. Every result is written to disk as it finishes.
+7. **The bake-off is pre-registered.** 27 named candidates in five families (plus 3 ablations and 3 controls) on identical rows, rolling origin 2021–26, the champion (`own_model.py` on this branch, no ranks) at exactly 0, Sleeper as the outside benchmark. Tuning uses inner splits of training rows only. Every result is written to disk as it finishes.
 8. **What is already known is not repeated**: on the champion's ~65 hand-picked inputs, heavier model types lose and a blend gains about +0.4%. Phase 3 asks whether that holds on the full store, where trees and nets have something to find.
 9. **Runtime stays standard library.** Winners are exported as JSON (weights, trees, small net) and evaluated by a ~150-line evaluator. Training moves to an offline weekly job.
 10. **Phase 2 is nine small jobs**, each one agent, listed in section 7 with files, tests and don't-touch lists.
@@ -329,3 +329,134 @@ Tests run on a **synthetic league** (4 teams, 6 weeks, 2 seasons, generated in t
 - The exported model names its features and the registry hash it was trained on. At load the runtime checks every feature exists; a missing one takes the export's fill and adds a line to `inp.warnings`. A hash mismatch is a warning on the page, not a crash.
 - **Next week's rows** (Future lineups) use the same call with `week + 1`: this week's games are simply not in the facts yet, as today. The store adds `a_unplayed_before` (team games scheduled but not yet published before the row's week), so a model can know its inputs are a week stale.
 - **Statuses in history vs live:** history has the final report only. Live rows before the final report carry `a_report_final = 0`; the chance of playing stays outside the points model, as today (value = chance × value if he plays).
+
+---
+
+## 4. Bake-off protocol (Phase 3)
+
+### 4.1 Fixed rules
+- **Target:** fantasy points actually scored (`y_pts`: league scoring on Sleeper's stat line). **Loss: mean absolute error.** Positions QB, RB, WR, TE, each on its own.
+- **Rows:** the champion's graded rows (played, with a score, `in_champ = 1`), Weeks 2–18, test seasons 2021–2026; 2020 is the warm-up, as `scripts/protocol.py`. Every variant is scored on the **identical** row set: a variant that can't produce a number for a row takes the champion's number there and the count is reported.
+- **Rolling origin:** week w of season s is predicted from rows before it only (earlier seasons and earlier weeks). Cheap fits (linear, GLM, credibility, filters) refit **weekly**. Heavy fits (trees, nets, mixed models) refit **every 4 weeks** (Weeks 2, 6, 10, 14); the control `champ_4w` measures what that costs (0.10% last time). **The two best heavy variants per position are re-run weekly before anything is called a winner.**
+- **Season weights in the fit:** each family is run with the data policy's ramp (current season 0.6·n/(n+10), past seasons 0.7 each), as the champion. Other weightings are tuning choices (4.3).
+- **Comparison:** per row d = |champion's miss| − |variant's miss|. Pooled gain = mean of d over seasons weighted equally, as % of the champion's MAE. **SEs are paired and clustered by team-game** (season, week, team). Reported for every variant and position: pooled % and z, each season's %, seasons won or tied, 2026 % and z (`research_structure.Lab.score` and `own_model_eval.by_pos_season` already do this; reuse them).
+- **Controls that must hold before any result counts:** `champ` against itself is exactly 0; `champ_fs` (the champion's fit run through the bake-off harness on the store's copies of its inputs) reproduces the champion to 1e-9.
+- **Tuning uses inner splits of training rows only.** For target season Y, hyperparameters are chosen once, before Y's first week, by forward chaining inside the rows before Y (the last two seasons before Y each predicted from what precedes them). Never on a test row, never re-chosen after seeing Y.
+- **Named before running.** The variant list below, with every grid, is written to `reports/registry/foundation_bakeoff_20261205.json` and committed before the first fit. A variant added later is marked "added after results" and can't be a winner without Phase 4's fresh check.
+- **Every result is reported**, losers included, in `reports/foundation_bakeoff.md`.
+- **Banned:** expert ranks, Sleeper's projection, the matrix's number and the oracle columns, as inputs, targets, stacking members or tuning signals. The harness reads features only through `features_store.matrix`, which refuses them.
+- **Both numbers are required from a winner:** the median (shown, graded) and the mean (`mean_pts`, used by sums, odds and ranges). A variant that models only the median gets its mean from the champion's rule in reverse (a fitted shift by projection level); its mean's bias and MAE are reported.
+
+### 4.2 Feature sets
+
+| Set | What | Purpose |
+|---|---|---|
+| `F0` | The champion's inputs for the position (`own_model.FEATURES`), from the store | Separates model type from inputs. Mostly known already (4.6) |
+| `F1` | Every usable store column for the position | The owner's rule: all the data, weights learned |
+| `F1−scheme` | `F1` without the scheme and play-caller groups | What section 2 is worth |
+| `F0+scheme` | `F0` plus the scheme and play-caller groups | The same, on the small model |
+
+### 4.3 Candidates (27), ablations (3), controls (3)
+
+**Controls**
+
+| Name | What |
+|---|---|
+| `champ` | `own_model.py` as on this branch (no ranks): ridge + median shift at QB, direct median fit at RB/WR/TE, walked weekly on rows rebuilt at FIELDS_VERSION 13. Must be 0 against itself |
+| `champ_fs` | The same fit, through the harness, on the store's `F0` | 
+| `champ_4w` | The champion refitted every 4 weeks: the handicap heavy variants carry |
+
+**Outside benchmark:** Sleeper's projection on the rows that have one, and the matrix's number (`switch_verdict`), reported beside every winner. Never a candidate.
+
+**L. Regularised linear (today's skeleton on the new inputs)**
+
+| Name | Model | Tuned on inner splits |
+|---|---|---|
+| `L1 ridge_full` | Ridge on `F1`, squared error, then the champion's median shift | λ ∈ {1, 3, 10, 30, 100, 300} per position |
+| `L2 lad_full` | The champion's direct median fit (least absolute deviation with a ridge penalty) on `F1` | λ, the same grid |
+| `L3 enet_full` | Elastic net on `F1` + median shift | λ grid × L1 share ∈ {0.1, 0.5, 0.9} |
+| `L4 lad_group` | `L2` with one penalty per feature group (history, volume, role detail, QB context, opponent, scheme, lines, availability, profile), found by coordinate search | 3 passes over groups, each ∈ {×0.1, ×1, ×10} |
+| `L5 lad_full_x` | `L2` plus the registered interaction block: `x_*`, and each of the 12 main volume inputs × (lead / not lead) and × (under 4 games this season) | λ |
+| `L6 pcr_lad` | Within each group, principal components keeping 90% of the variance, then `L2` on the components | λ; share ∈ {0.8, 0.9, 0.95} |
+
+**A. Actuarial**
+
+| Name | Model | Tuned |
+|---|---|---|
+| `A1 fs_parts` | Frequency × severity. Opportunities (targets; carries; pass attempts and rushes for QB): Poisson GLM, log link, offset log(projected team volume). Severity: points per opportunity without TDs, Gamma GLM, log link. TDs: Poisson GLM on red-zone and goal-line exposure. Sum of parts = the mean; median by the fitted shift | Ridge penalty per part |
+| `A2 tweedie_full` | One Tweedie GLM, log link, ridge penalty, on `F1`; median by the shift | Power ∈ {1.2, 1.5, 1.8}; λ |
+| `A3 pe30` | `L2` + the player effect as built (`own_model.PE_K = 30`): his own residuals against our number, shrunk by 30 games. **This is where the owner's pe30 is weighed** | none (as tested) |
+| `A4 buhlmann` | `L2` + Bühlmann–Straub credibility on the same residuals: Z = n/(n+k), with k = within-player variance ÷ between-player variance, estimated walk-forward per position and experience band (rookie, 2–3 years, 4+), last season's games at the estimated carry-over | none: k is estimated, not tuned |
+| `A5 qreg_log` | Median regression of log(1 + points) on `F1`, ridge penalty, back-transformed (a median survives a monotone transform, so this is a multiplicative median model) | λ |
+| `A6 hurdle_full` | P(a real role: 3+ opportunities) by logistic regression × a median fit given a role, for rows projected under 6 by `L2`; `L2` elsewhere | λ of each part |
+
+**H. Hierarchical / Bayesian**
+
+| Name | Model | Tuned |
+|---|---|---|
+| `H1 mix_player` | `L2`'s inputs with a random intercept and a random slope on expected opportunities per player, fitted jointly (empirical Bayes, refit every 4 weeks) | none (variances estimated) |
+| `H2 mix_nested` | Random effects for player, team-season, offensive play caller, opposing defensive play caller and opposing team-season, jointly with the fixed effects on `F1` | none |
+| `H3 kalman_form` | A local-level state-space model per player on (points − `L2`'s number): process and observation variance estimated by likelihood walk-forward per position, extra process variance over the off-season and at a team or QB change. The filtered level is added to `L2`. Hot and cold spells last exactly as long as the estimated variances say | none (variances estimated); compared with the champion's fixed ratios |
+| `H4 fs_kalman` | `A1` with its frequency part replaced by filtered target, carry and snap shares (variances estimated as in `H3`, renormalised over teammates expected to play) | Ridge penalty per part |
+| `H5 pool_pos` | One model for RB, WR and TE with shared coefficients plus position deviations shrunk toward 0 (partial pooling by position) | The shrinkage of the deviations ∈ {1, 10, 100} |
+
+**M. Machine learning**
+
+| Name | Model | Tuned |
+|---|---|---|
+| `M1 gbm_l1_full` | Gradient-boosted trees, median loss, on `F1` (gaps left as gaps) | Trees ∈ {100, 200, 400, 800} × leaves ∈ {7, 15} × leaf size ∈ {50, 150}; rate 0.03; column share 0.5 |
+| `M2 gbm_l1_res` | The same trees fitted to what `L2` leaves (boosting starts from the linear number) | The same grid, trees ∈ {50, 100, 200, 400} |
+| `M3 gbm_mono` | `M1` with the volume inputs constrained to push the number up (the list is fixed in the registry: expected targets and carries, shares, snap share, implied points) | As `M1` |
+| `M4 et_med` | Extra trees, median over the trees, 300 trees, on `F1` with fold-mean fill | Leaf size ∈ {10, 20, 50}; inputs a split ∈ {1/3, 1/10} |
+| `M5 mlp_l1_full` | A 64–32 network, median loss, dropout 0.2, weight decay 1e-3, 40 epochs, average of 3 seeds, standardised inputs with gap flags | Width ∈ {32–16, 64–32}; dropout ∈ {0, 0.2} |
+| `M6 mlp_embed` | `M5` with learned 4-number embeddings for player, team-season and both play callers (the network's version of partial pooling) | As `M5` |
+
+**E. Ensembles**
+
+| Name | Model |
+|---|---|
+| `E1 avg_all` | The plain average of the champion and the best-on-inner-folds variant of each of L, A, H, M (five members, equal weights). Named in advance: no weight is learned |
+| `E2 stack_lad` | The same five, with non-negative weights that sum to 1, fitted by least absolute deviation on the members' earlier out-of-sample predictions (walk-forward: a week's weights come only from weeks before it) |
+| `E3 stack_ctx` | `E2` with separate weights in three registered contexts: lead / not lead; under 4 games this season or not; projected under 6 or not |
+| `E4 avg_lin_tree` | The plain average of `L2` and `M1` only (the simplest export that could carry most of an ensemble's gain) |
+
+"Best on inner folds" is decided per target season from the seasons before it (`protocol.selection_seasons`), so an ensemble's members can change between seasons and no test row chooses them.
+
+**Ablations** (run on `L2` and on the leading variant per position): `−scheme` (`F1−scheme`), `F0+scheme`, and `−new` (`F1` without every group of section 1.5): what the new data is worth as a whole.
+
+### 4.4 What every result reports
+1. The main table (4.1) per position, and all four pooled.
+2. **Event subsets** (`own_views.events`): QB change, a teammate out, returners, a new team.
+3. **Where the ranks used to help** (the rows the new inputs most need to fix; `reports/remove_expert_ranks.md`): not the lead, under 4 games this season, Weeks 2–4, rookies, projected under 6; and starters (projected 10+), where a loss matters most to the owner's lineup.
+4. **The player-season view** (`own_views.player_season_view`): the top and bottom 10% of season residuals and how fast each model catches up.
+5. **Calibration:** the share of results under the number (target 50% at every position and in each projection band), and the mean's bias.
+6. **Ordering** (reported, not a criterion): rank correlation within position-week, and the share of pairs within 3 projected points ordered correctly.
+7. Against Sleeper and the matrix.
+8. Fit time, model size as exported, and prediction time for 600 rows in pure Python (section 5).
+
+### 4.5 Picking winners, honestly
+- 27 candidates × 4 positions will throw up a z of 2 by luck. So: **(a)** a single variant's pooled result is evidence only at z ≥ 3, or z ≥ 2 with a win or tie in 5 of 6 seasons; **(b)** the headline number for "what the bake-off buys" is the **nested procedure**: for each test season, take the variant that was best on the seasons before it, and score that sequence. It is the honest estimate of picking a winner this way; **(c)** Phase 4 rebuilds the chosen winner end to end and applies CLAUDE.md's adoption paths. Phase 3 names a winner per position and a runner-up; it adopts nothing.
+- A tie (within 1 SE) goes to the simpler export: linear before trees before a blend.
+- "Keep the champion" is a valid result for a position.
+
+### 4.6 What is already known (don't repeat; re-test only on `F1`)
+
+| Finding (on the champion's inputs, with ranks at the time) | Report | Consequence here |
+|---|---|---|
+| As the main model every heavier type lost: boosted trees −0.4% to −0.9%, forests −0.4% to −2.3%, a 32–16 net −0.9%, neighbours −1.3% to −1.8%, a Gaussian process −1.3% | `research_model_types.md` | No `F0` runs of trees, nets, forests. Neighbours and Gaussian processes are not candidates |
+| Trees wanted to be small (100–200 trees of 7 leaves); raw fields (−0.68%) and game logs (−0.94%) made them worse | the same | The grids start small. `M1` on `F1` is the real re-test of "raw fields hurt": the store is far wider and cleaner than the 50–70 raw fields tried |
+| A plain average of ours, trees, a net and a player-effects model: +0.44% (z 5.6, 6 of 6 seasons); learned weights +0.47% | the same | `E1`, `E2` are the bar for ensembles. Part of that gain was the median fit, now in the champion |
+| Fitting the median directly: RB +0.39%, WR +0.24%, TE +0.67% (selected); QB −0.24% | `research_median_fit.md`, `research_model_structure.md` | Already in the champion at RB/WR/TE. `L2` at QB re-tests on `F1` |
+| Frequency × severity, Tweedie, hurdle, splines: −0.1% to −1.8% | `research_model_structure.md` | `A1`, `A2`, `A6` re-test with the new role detail; expect little |
+| TDs as a separate Poisson part: −0.15%; as an input: level | `research_model_types.md` | Inside `A1` only |
+| A random intercept per player: WR +0.13% (z 3.3), others level; player effect on the no-ranks champion: WR +0.46% (z 4.3), RB +0.38% (z 2.8), TE +0.24% (z 1.5) | `research_model_types.md`, `research_player_effect.md`, `remove_expert_ranks.md` | `A3` vs `A4` vs `H1`: the same idea three ways; one should carry it |
+| Kalman share tracking level with the 75/25 blend (fixed variance ratios) | `research_model_types.md` | `H3`, `H4` estimate the variances instead |
+| Knowing the real workload in advance would cut error 28–32%; model type is worth ~0.5% | the same | The store's role detail is the main bet, not the model family |
+| Removing the ranks cost RB −1.95%, WR −1.87%, TE −1.52%; most on backups, new teams, returners, early weeks | `remove_expert_ranks.md` | Those subsets are reported for every variant (4.4, item 3) |
+| The champion without ranks: MAE RB 4.797, WR 4.870, TE 3.757; vs Sleeper RB −0.98%, WR +2.16%, TE +3.53% | the same | The numbers to beat |
+
+### 4.7 Compute, tools and restarts
+- **Tools:** an offline private virtual environment (numpy, scikit-learn, LightGBM; pinned in `scripts/dev/foundation_requirements.txt`; pip works here, checked 5 Dec). 4 cores, 15 GB. Nothing from it is imported by any runtime module.
+- **Budget:** 12 CPU-hours for the whole bake-off, at most 45 minutes of wall time a variant (four positions in parallel). A variant over budget is cut by rule and the cut is reported: first refit at season start only, then a row subsample for tuning. Expected: linear and GLM variants 2–10 minutes each; trees about 25 minutes plus about 40 for the inner grid; nets about 60; mixed models about 30.
+- **Restart-safe by construction.** One unit of work is (variant, position, test season). Its predictions and fit record go to `.cache/foundation/bakeoff/<variant>/<pos>_<season>.json`, written to a temporary name and renamed. The runner skips a unit whose file exists with the same `spec_hash` (the variant's registered spec + the store's registry hash + the row-key hash). Scores are appended to `reports/registry/foundation_bakeoff_results.jsonl` as each (variant, position) completes; the report is rebuilt from that file by `python scripts/foundation_bakeoff.py report`.
+- **Order of work** (a checkpoint commit after each): controls → `L1`–`L6` → `A3`, `A4` → the rest of A → H → M → weekly re-run of the leaders → E → ablations → report. If the usage limit ends the run, what is on disk stands and `reports/foundation_status.md` names the next unit.
