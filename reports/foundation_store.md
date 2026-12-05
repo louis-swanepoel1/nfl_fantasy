@@ -338,6 +338,7 @@ game ids with the played games (`results`) week by week.
 | Next Gen Stats | 2019-2026 | games where no player qualified: passing 1 (2025 Wk 16 MIN-NYG), receiving 1 (2022 Wk 2 CHI-GB), rushing 15 (2019 Wks 9, 15, 16; 2020 Wks 1, 9; 2021 Wks 6, 16; 2022 Wks 3, 7, 8; 2023 Wk 15; 2024 Wks 3, 5, 12; 2026 Wk 7). NGS lists only qualifying players: rare events, not gaps |
 | QBR (ESPN via nflverse) | 2019-2026 | none (cached file as it is; the live job refreshes it) |
 | stats, snaps, injuries, rosters, usage_ep, depth, schedule, results, play callers, fixtures | 2019-2026 | none; 2026 through Week 13 (depth and fixtures to 18) |
+| Sleeper stat lines (the labels) | 2020-2026 | **Week 1 of 2020, 2021 and 2022 were not cached** (review, 5 Dec 2026): `_sleeper_file` skipped them silently, so 0 of 1,946 Week 1 pw rows in those seasons had a label. Fetched from api.sleeper.app on 5 Dec 2026 and `lb_2020..2022` rewritten. Week 1 pw rows with a label: 2020 521 of 628, 2021 581/654, 2022 567/664 (2023-26: 562, 560, 570, 571; gradable, `y_played` 1: 478-489 every season). A stat file still missing now logs one warning per season naming each file (`fs_facts` logger; `test_missing_stat_file_is_loud`) |
 | neutral pass rate 2019 | - | `proe_team` has no 2019 (above), so 2020's last-season pass rate over expected is null; the play-by-play role facts have 2019, so `t_neu_pass_rate_ps` exists for 2020 |
 
 ## 10. Deliberately not in the store
@@ -383,7 +384,14 @@ cols = [...]   # e.g. every usable column at WR: scripts/dev/fs_store_report.py 
 M = FS.matrix("WR", range(2020, 2027), cols, impute="fold_mean", train=lambda r: r["season"] < 2026, manifest=man)
 # M["ids"]: season, week, pid, pos, team, opp, game_id, home, sleeper_id, in_champ; M["X"]: {column: list};
 # M["cols"]: the columns plus each na-flagged column's __na indicator; M["fill"]: the training means.
-y = FS.read_labels(range(2020, 2027), ["y_pts"])   # joined on (season, week, pid); never an input
+y = FS.read_labels(range(2020, 2027), ["y_pts", "y_played"])   # joined on (season, week, pid); never an input
+# Grade only what the champion grades (played true, actual set): y_played == 1 and y_pts not None. Some rows have
+# y_pts = 0 with y_played = 0 (a stat line without a game played); they are not gradable rows.
+graded = {}
+for s, (ids, c) in y.items():
+    for w, pid, pts, pl in zip(ids["week"], ids["pid"], c["y_pts"], c["y_played"]):
+        if pl == 1 and pts is not None:
+            graded[(s, w, pid)] = pts
 ```
 
 **Worked example** (`python3 scripts/dev/fs_store_report.py wr`): WR, 2020-26, every usable column at WR (1,732:
@@ -442,3 +450,11 @@ backtest on history overstates what a live build knows wherever they apply:
     file is read as it is (refresh it live); `fs_facts_game`'s `dr` stamp is now the latest week and game count, so
     a recomputed play-by-play aggregate of the same extent does not rebuild the parts (a change to def_rates' code
     should bump `fs_facts_game.VERSION`).
+16. **Grading filter:** grade rows with `y_played == 1` and `y_pts` not null (section 11), as the champion does. The
+    T9 screen (section 4, `scripts/dev/fs_store_report.py labels()`) still uses every row with `y_pts`; the change is
+    two lines but that file is outside the store job's files, so it is owed in Phase 3.
+17. **Efficiency and career columns are weaker in 2025-26 than 2020-24** (e.g. QB `p_comp_pct_h2` rho about 0.30 in
+    2020-24 vs 0.09 in 2025-26; WR `p_pts_per_opp_c` 0.25 vs 0.12): drift to watch in a fit's season weights, not a leak.
+18. **`a_depth_ord` is stronger from 2025,** when depth charts became dated snapshots (RB rho -0.42..-0.58 before, -0.70
+    after); history reads the game-morning snapshot about 10 hours before kickoff. Point-in-time, not a leak; live
+    builds earlier in the week see an older chart.

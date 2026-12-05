@@ -530,3 +530,12 @@ tests.test_fs_scheme`.
   - Checks: `python3 scripts/fsg/champ.py parity 2020-2026` (T6); `python3 scripts/dev/fs_store_report.py t1 2025`
     (T1, about 80 min); `... screen` and `... stale 2025` (T9); `... parts`, `... sources`, `... wr`.
   - Tests: `python3 -m unittest discover tests -p "test_fs*.py" && python3 -m unittest tests.test_features_store`.
+
+### Phase 2, review fixes (5 Dec 2026)
+- **Week 1 labels 2020-22:** the three Sleeper stat files were not cached; fetched from api.sleeper.app, `lb_2020..2022`
+  rewritten. Week 1 pw rows with a label: 2020 521, 2021 581, 2022 567 (2023-26 562, 560, 570, 571). A missing stat
+  file now logs one warning per season naming each file (`fs_facts` logger, `test_fs_facts.test_missing_stat_file_is_loud`).
+- **Report:** section 9 row for the labels; section 11's loading example grades `y_played == 1` and `y_pts` not null;
+  section 12 notes 16-18 (the T9 screen's filter is owed: `scripts/dev/fs_store_report.py` is outside the store's
+  files; efficiency/career drift in 2025-26; `a_depth_ord` stronger from dated depth snapshots, not a leak).
+- **Tests:** 214 (`test_fs*.py`) and 38 (`tests.test_features_store`) OK.
