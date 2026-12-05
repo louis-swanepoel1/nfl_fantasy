@@ -131,3 +131,84 @@ The standard rule **"earlier weeks"** means: only games of weeks before w (and e
 | Rest and travel | Days of rest for both sides, a bye last week, the time-zone change, an early kickoff for a western team, a third road game in a row | S9 | 1999–26 | Only `short_rest` exists today |
 | Team change detail | Games with the team, games with this QB, targets from this QB | S1, S7 | 2020–26 | New-team rows lost most without ranks (−4.6% to −10.3%) |
 | Backfield and receiver-room structure | Number of backs and receivers expected active, the best competitor's share, his status, the depth-chart rank change since last week | S1, S6, S8 | 2020–26 | The RB gap was the ordering of backups |
+
+---
+
+## 2. The owner's defensive scheme inputs
+
+Owner, 5 Dec 2026: defenses "have a main coverage ... zone or man. Some wr/te are better at one of them and should be projected higher when playing a defense that suits them. Defenses I believe also adapt over the season, so the last couple games should carry more weight ... a scheme comes from the defensive coordinator so when they switch teams we should cater for it".
+
+### 2.1 What exists (probed 5 Dec 2026)
+
+| Data | Source | Seasons | 2026 live? |
+|---|---|---|---|
+| Man or zone on each pass play (`defense_man_zone_type`) | nflverse participation (S13) | **2018–2025** (2016–17 empty) | **No.** `pbp_participation_2026.csv` is a 404. The 2025 file is dated 10 Feb 2026, so a season arrives after it ends |
+| Coverage shell (`defense_coverage_type`: Cover 0, 1, 2, 3, 4, 6, 2-man; from 2023 also Cover 9, combo, blown) | The same | 2018–2025 | No |
+| Targeted route (`route`), time to throw, pass rushers, box count, personnel, who was on the field | The same | 2016–2025 | No |
+| Blitzers, pass rushers, box count, play action, screens, motion | FTN charting (S14) | 2022–2026 | **Yes**, weekly, a lag of 1–2 weeks. **It has no coverage type** |
+| Per-defender targets and completions allowed, blitzes, pressures | PFR via nflverse (S11) | 2018–2026 | Yes, about a week late |
+| What each defense allows by depth, location, position | Play-by-play (S4, `def_rates.py`) | 2020–2026 (1999+ available) | Yes |
+| Defensive play caller, offensive play caller, head coach, by team-game | `all_playcallers.csv` (S15) | 1999–2026, no blanks 2020–26 | **Yes** (2026 filled to Week 18) |
+| Titled coordinators (as opposed to play callers) | Wikipedia, PFR | — | Blocked here. Not needed: the play caller is the better scheme key (a head coach who calls the defense is named as the caller) |
+
+`scripts/coverage.py` already builds a first version (`cov_edge`: man/zone only, from 2023, no shells, no coordinator, no in-season estimate). It reads 2023+ because that is where it believed the columns start; they start in 2018.
+
+### 2.2 Three facts from the probe (`probe_scheme_persistence.py`; descriptive, all seasons at once)
+1. **The labels are not stable across seasons.** The league's man rate reads 35%, 37%, 34%, 30%, 29% for 2018–22, then **42%, 49%** for 2023–24 and **32%** for 2025. The supplier or its definition changed. So every rate is used **relative to the league in the same season** (a z-score or a log ratio to the season's league rate), never raw, and a receiver's split is measured against the league's man/zone gap of the same season.
+2. **A defense's scheme is a real, lasting trait under one play caller.** Season to season with the same defensive play caller, the standardised man rate correlates 0.66 (138 team-seasons), the single-high rate 0.74. Within a season, Weeks 1–9 against Weeks 10–18 correlate 0.80 (raw rates, so part of that is the season's level).
+3. **It follows the play caller, as the owner said.** With a new caller the team's own last season is worth much less (0.29, 86 cases). For the 21 callers who moved between teams, the new team's man rate correlates **0.25 with his old team's rate and −0.13 with the new team's own last season**. Small sample, right direction: the prior for a new caller should be his history, not the team's.
+
+### 2.3 Features
+
+All in the team-week table as the **defense's** columns (joined to a player's row as his opponent's, prefix `o_`), each as a deviation from the season's league rate.
+
+| Feature | Definition | Windows |
+|---|---|---|
+| `o_man` | Man share of labelled pass plays | last 3 games, last 6, season to date, half-life 4 games, last season, caller's career |
+| `o_sh1` | Single-high share (Cover 0, 1, 3) of labelled plays | the same |
+| `o_cov_c0` … `o_cov_c6`, `o_cov_2man` | Share of each shell | season to date, last season, caller's career |
+| `o_man_n` | Labelled plays behind the in-season rate (credibility; 0 when none) | — |
+| `o_man_src` | Where the number comes from: 0 measured this season, 1 estimated this season (2.4), 2 carried from last season under the same caller, 3 carried from the caller's last team, 4 league | — |
+| `o_dpc_id`, `o_dpc_games`, `o_dpc_new`, `o_dpc_moved` | The defensive play caller (a category for partial pooling), his games calling this defense, first season with the team, came from another team's play-calling job | — |
+| `o_dpc_man`, `o_dpc_sh1`, `o_dpc_blitz`, `o_dpc_pass_allowed_*` | His career rates before this game, across teams, recency-weighted (half-life 16 games), shrunk to the league | — |
+| `o_blitz`, `o_rush4`, `o_box_light`, `o_box_heavy` | Blitz rate, four-man rush rate, light and heavy box rates | FTN 2022+, participation to 2025; last 4, season, last season |
+| `o_def_by_depth_*`, `o_def_by_loc_*`, `o_def_slot_*` | Points and targets allowed by target depth (behind the line, short, intermediate, deep) and location (left, middle, right), per target, vs the league | last 5, season (play-by-play, live) |
+
+Player columns (WR, TE, RB as a receiver, and QB):
+
+| Feature | Definition |
+|---|---|
+| `p_ppt_man_d`, `p_ppt_zone_d` | His PPR points per target against man, and against zone, each minus his overall points per target, shrunk by 30 targets toward 0 (his overall); from every labelled season before this one, plus this season once published |
+| `p_tps_man_d`, `p_tps_zone_d` | The same for targets per route-snap (targets per team dropback he was on the field for): coverage changes who is thrown to, not only what a target is worth |
+| `p_ppt_sh1_d`, `p_ppt_sh2_d` | The same against single-high and two-high shells |
+| `p_cov_n_man`, `p_cov_n_zone` | Targets behind each split (credibility) |
+| `p_route_deep`, `p_route_short`, `p_route_in`, `p_route_out` | His targeted-route mix (from `route`), to 2025 |
+| `q_ypa_man_d`, `q_ypa_zone_d`, `q_sack_blitz_d` | The QB's yards per attempt against man and zone, and his sack rate against the blitz, vs his overall |
+
+Interactions, prefix `x_` (linear models need them written out; trees find them):
+
+| Feature | Definition |
+|---|---|
+| `x_cov_edge` | (`p_ppt_man_d` − `p_ppt_zone_d`) × `o_man` deviation: positive when the defense plays the coverage he is better against |
+| `x_cov_edge_tps` | The same with targets per route-snap |
+| `x_sh_edge` | (`p_ppt_sh1_d` − `p_ppt_sh2_d`) × `o_sh1` deviation |
+| `x_cov_edge_share` | `x_cov_edge` × his target share (the edge is worth more to a high-volume receiver) |
+| `x_qb_cov` | The QB's man/zone gap × `o_man` deviation, on the QB's row and on his receivers' rows |
+
+**Recency (the owner's "last couple games"):** the in-season rate is kept at several windows (3, 6, season, half-life 4). The fit chooses. No window is fixed by hand.
+
+**The coordinator rule (the owner's "when they switch teams"):** the prior for a defense's rate at week w is a credibility blend the *model* learns from the separate columns: this season under this caller (`o_man`, with `o_man_n`), his career (`o_dpc_man`), the team's last season (`o_man` last season), the league (0). The store also provides one ready-made blend, `o_man_prior`, with weights from a walk-forward regression of the realised rate on those four (Phase 2, job 6), because a linear model can't weigh by `o_man_n` on its own.
+
+### 2.4 The live season (2026) without participation
+
+Nothing free labels 2026 coverage. Three layers, from most to least certain, with `o_man_src` telling the model which one a row has:
+1. **Carried:** last season's standardised rates for a defense whose play caller is the same (r 0.66–0.74); the caller's career rates for a new one; the league for a first-time caller.
+2. **Estimated in season:** `o_man_est` and `o_sh1_est`, a walk-forward regression of a defense's season-to-date standardised man rate (and single-high rate) on things that *are* live: its blitz and four-man-rush rates and box counts (FTN, 2022+), blitzes per dropback (PFR, 2018+), and what it allows from play-by-play (target depth and location mix, completion rate over expected, YAC per catch, scramble and sack rates, deep-attempt rate), plus the carried prior. Fitted on 2018–25 defense-weeks, each season predicted from earlier seasons. Phase 2 reports its out-of-sample R² and the estimate's correlation with the truth in 2023–25; **if the estimate adds under 0.05 of R² over the carried prior, it is still stored (the owner's rule), with that number in the manifest so Phase 3 knows what it is.**
+3. **Receiver splits** need no 2026 labels: they come from 2018–25. A 2026 rookie has none; his split is 0 (his overall) with `p_cov_n_* = 0`.
+
+**The backtest must be served the same way as the live site.** For a test row in season s, the "measured this season" columns are filled only if the season's participation was published by then. It never was in season, so the backtest sets them to null with `o_man_src` 1–4 for *every* season, exactly as 2026 will be, and a second, clearly named column set (`oo_man`, "oracle": measured this season, earlier weeks only) is kept for one diagnostic: what in-season labels would be worth if a supplier published them weekly. The oracle columns are not model inputs (`manifest.usable = false`); a test checks no candidate uses them.
+
+**When nflverse publishes 2026 participation** (expected February 2027): rebuild the scheme facts, refit the estimate, re-run the scheme variants of the bake-off on 2026.
+
+### 2.5 What to expect, plainly
+The defense-on-QB effect has a true SD of 2.1 points before game information and 0.6 after our inputs (`reports/research_2026_11_30.md`); 207 defensive-rate tests added at most +0.16%. Scheme is a narrower effect than "how good is this defense": it moves points *between* receivers on the same offence. The first version (`cov_edge`, 2023+ only) was not a champion input. A fair prior is a small gain concentrated on receivers with a large measured split (a few dozen a week) and near zero elsewhere. That is a reason to build it carefully and let the fit weigh it, not a reason to skip it.
