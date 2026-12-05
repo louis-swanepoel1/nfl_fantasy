@@ -9,8 +9,8 @@ code run on the view's records; body parts and "is it an injury" are `returns.py
 `PREFIXES` (the `a_` entity: availability and news; `x_a_` for the one interaction), and no other group's name does.
 
 Families (pw; Q = QB, R = RB, W = WR, T = TE, K = kicker; DEF rows have none):
-  report    QRWTK  a_report_final (1: the team's final report of the week is visible; 0: only a mid-week line;
-                   null: no line of the team this week), a_rep_on (on it: nw_onrep), a_rep_sev (status severity
+  report    QRWTK  a_report_final (1: the team's final report of the week is visible; 0: not yet, i.e. only a
+                   mid-week line or no line of the team this week), a_rep_on (on it: nw_onrep), a_rep_sev (status severity
                    0-3, AV.severity), a_rep_qd (Questionable or Doubtful: nw_q), a_rep_prac (final practice:
                    0 none, 1 full, 2 limited, 3 did not), a_rep_lim (nw_lim), a_rep_full (nw_full), a_rep_noninj
                    (listed for a non-injury reason); QRWT only: a_rep_body_<group> (returns.body_group of the
@@ -55,11 +55,14 @@ Decisions (where the job left a choice; the simplest reading):
     targets (carries, pass attempts) in the games he played with the team / the team's (team_stats) in those games.
     The ramp's RB share divides by the team's RB carries (sum of its RB lines), as research_return_ramp.
  3. The report: only records with `final` = 1 (a record without the field is a history record: final). A mid-week
-    line (final = 0) is never read: when the team's only lines this week are mid-week ones, every report,
-    news-this-week, mates and room column is null and a_report_final is 0. With no line of the team at all (history:
-    nobody listed), nobody is listed (0s) and a_report_final is null. A player off the team's report is healthy
-    there (0s). The news fields that read the week's report (r_clean, r_q, r_lim, r_noinj, r_inj) follow the same
-    rule; the others read earlier weeks only.
+    line (final = 0) is never read. No final line of the team this week (only mid-week lines, or no line at all:
+    every Monday or Tuesday live build) is "not yet": a_report_final is 0 and every report, news-this-week, mates
+    and room column is null (design 3.9: before the final report the flag carries 0), as is a_hurt_last when this
+    week's listing would decide it. Reading "no line" as "nobody listed" would make everyone healthy and off the
+    report early in the week, and every returner a_nw_r_clean 1. History almost never takes this path (2025: every
+    team that played had a line; 2024: 543 of 544). With a final line, a player off it is healthy there (0s). The
+    news fields that read the week's report (r_clean, r_q, r_lim, r_noinj, r_inj) follow the same rule; the others
+    read earlier weeks only.
  4. News runs `news.News.features(pid, s, w, miss, back)` on the view's own records (this player's final reports
     and earlier rosters), with `seasons_rep` = the row's season when any report of it is visible; `cur` is not
     passed, so this week's status is the final report's (as history rows). The as-of week is the row's week
@@ -203,8 +206,7 @@ def _team_state(view, team):
         if r.get("pid"):
             rep[r["pid"]] = r
     return {"weeks": [r["week"] for r in played], "gids": {r["week"]: r["game_id"] for r in played},
-            "players": players, "rb_car": rb_car, "final": bool(final), "midweek": bool(this) and not final,
-            "rep": rep, "last_gid": last_gid}
+            "players": players, "rb_car": rb_car, "final": bool(final), "rep": rep, "last_gid": last_gid}
 
 
 def _mate_state(view, T, team, pid):
@@ -274,10 +276,10 @@ def _player_state(view, pid, team):
 def _report(view, row):
     """Both report features' values (one reading of the team's report)."""
     T = _team(view, row["team"])
-    if T["midweek"]:
+    if not T["final"]:
         return {"a_report_final": 0}
     out = dict.fromkeys(REPORT + REPORT_BODY, 0)
-    out["a_report_final"] = 1 if T["final"] else None
+    out["a_report_final"] = 1
     r = T["rep"].get(row["pid"])
     if r is None:
         return out
@@ -318,7 +320,7 @@ def news(view, row):
         return {}
     out = {"a_" + k: f[k] for k in NEWS_FIELDS}
     out["a_nw_r_inj"] = f["nw_r_inj"]
-    if _team(view, row["team"])["midweek"]:
+    if not _team(view, row["team"])["final"]:
         for k in NEWS_THIS_WEEK:
             out[k] = None
     return out
@@ -420,8 +422,11 @@ def hurt(view, row):
     u = statistics.mean(usual)
     last = past[-1]
     nxt = (last["season"], last["week"] + 1)
-    listed = nxt in me["listed"] or (s, view.week) in me["listed"]
-    if not (sn[-1] < HURT_RATIO * u and u >= HURT_USUAL and (listed or me["miss"] >= 1)):
+    drop = sn[-1] < HURT_RATIO * u and u >= HURT_USUAL
+    known = nxt in me["listed"] or me["miss"] >= 1
+    if drop and not known and not _team(view, row["team"])["final"]:
+        return {}   # this week's report would decide it, and it is not out yet (decision 3)
+    if not (drop and (known or (s, view.week) in me["listed"])):
         return {"a_hurt_last": 0}
 
     def m(xs, f):
@@ -510,7 +515,7 @@ def _others(view, T, team, pid):
 def mates(view, row):
     team, pid = row["team"], row["pid"]
     T = _team(view, team)
-    if T["midweek"]:
+    if not T["final"]:
         return {}
     grp = _group(row["pos"])
     out = dict.fromkeys(MATES, 0)
@@ -543,7 +548,7 @@ def mates_news(view, row):
     expected to play, and core teammates (more usage than him) listed Questionable/Doubtful or limited."""
     team, pid = row["team"], row["pid"]
     T = _team(view, team)
-    if T["midweek"]:
+    if not T["final"]:
         return {}
     grp, k = _group(row["pos"]), _usage_key(row["pos"])
     mine = T["players"].get(pid)
@@ -568,7 +573,7 @@ def mates_news(view, row):
 def room(view, row):
     team, pid, pos = row["team"], row["pid"], row["pos"]
     T = _team(view, team)
-    if T["midweek"]:
+    if not T["final"]:
         return {}
     k = _usage_key(pos)
     comp = {j: (_share(p, k) or 0.0, state, sev) for j, p, state, sev in _others(view, T, team, pid) if p["pos"] == pos}

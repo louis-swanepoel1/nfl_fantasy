@@ -163,35 +163,40 @@ def hand_sched(weeks=range(1, 8)):
     return out
 
 
-def hand_facts(extra_inj=(), extra_ros=(), depth=None):
-    """Weeks 1-6 played. Team targets 40 a game. P (WR) plays weeks 1, 2 and 5 (6 targets, snap 0.8 before, 0.5 in
-    week 5), misses 3 and 4 listed Out (Hamstring). M (WR) plays weeks 1-6 with 10 targets of 40 (25%) and is Out
-    on Week 7's final report. Q (WR) plays every week with 4 targets. R (TE) is on the chart only."""
-    sched = hand_sched()
+def hand_facts(extra_inj=(), extra_ros=(), depth=None, last=7, bye=None, p_play=(1, 2, 5, 6), p_out=(3, 4),
+               p_ina=(3, 4), p_res=(), team_line=True):
+    """Weeks 1 to last - 1 played (none on the bye). Team targets 40 a game. P (WR) plays p_play (6 targets, snap 0.8;
+    in week 5 3 targets, 0.5), is listed Out (Hamstring) in p_out, game-day inactive in p_ina and on a reserve list in
+    p_res (rosters). M (WR) plays every game with 10 targets of 40 (25%) and is Out on the last week's final report.
+    Q (WR) plays every game with 4 targets. R (TE) is on the chart only; with team_line he is on every week's final
+    report (full practice, no status), so the team has a final line each week."""
+    sched = [g for g in hand_sched(range(1, last + 1)) if g["week"] != bye]
     stats, team, snaps, inj, ros = [], [], [], list(extra_inj), []
     for g in sched:
         w = g["week"]
         k = lambda pid: {"known": (SEASON, w), "pid": pid, "team": TEAM, "game_id": g["game_id"], "season": SEASON,  # noqa: E731
                          "week": w}
-        if w <= 6:
+        if w < last:
             team.append({"known": (SEASON, w), "team": TEAM, "game_id": g["game_id"], "season": SEASON, "week": w,
                          "targets": 40, "carries": 25, "attempts": 38})
-            if w in (1, 2, 5, 6):
+            if w in p_play:
                 stats.append(dict(k(P), position="WR", targets=6 if w != 5 else 3, carries=0,
                                   fantasy_points_ppr=12.0 if w != 5 else 6.0))
                 snaps.append(dict(k(P), offense_pct=0.8 if w != 5 else 0.5))
             stats.append(dict(k(M), position="WR", targets=10, carries=0, fantasy_points_ppr=15.0))
             stats.append(dict(k(Q), position="WR", targets=4, carries=0, fantasy_points_ppr=5.0))
         ko = _ko(g)
-        if w in (3, 4):
+        if w in p_out:
             inj.append(dict(k(P), utc=_iso(ko - dt.timedelta(hours=24)), status="Out", injury="Hamstring",
                             practice=PRAC[2], final=1))
-        if w == 7:
+        if w == last:
             inj.append(dict(k(M), utc=_iso(ko - dt.timedelta(hours=24)), status="Out", injury="Knee",
                             practice=PRAC[2], final=1))
+        if team_line:
+            inj.append(dict(k(R), utc=_iso(ko - dt.timedelta(hours=25)), practice=PRAC[0], final=1))
         for pid in (P, M, Q):
-            ros.append(dict(k(pid), position="WR", roster_status="INA" if pid == P and w in (3, 4) else "ACT",
-                            roster_status_abbr="A01"))
+            st = ("RES" if w in p_res else "INA" if w in p_ina else "ACT") if pid == P else "ACT"
+            ros.append(dict(k(pid), position="WR", roster_status=st, roster_status_abbr="R01" if st == "RES" else "A01"))
     ros += list(extra_ros)   # after the regular lines: the latest record of its week
     f = FS.Facts(stamps={SEASON: "hand"})
     FF.add(f, "schedule", "pregame", sched)
@@ -290,6 +295,19 @@ class TestPointInTime(unittest.TestCase):
             got = one(hand_facts(extra_inj=extra), 7, Q)
             self.assertEqual((got["a_report_final"], got["a_rep_sev"], got["a_rep_prac"], got["a_rep_qd"],
                               got["a_rep_body_ankle"]), (1, 1, 2, 1, 1))
+
+
+    def test_no_line_is_not_healthy(self):
+        """No line of the team this week (every Monday or Tuesday live build) is "not yet", never "nobody listed":
+        a_report_final 0, every report, news-this-week, mates and room column null, so a returner is not read clean.
+        Earlier weeks are still read."""
+        got = one(hand_facts(team_line=False), 5, P)   # back from two games; nobody of the team listed in week 5
+        self.assertEqual(got["a_report_final"], 0)
+        for n in A.REPORT[1:] + A.REPORT_BODY + A.MATES + A.MATES_NEWS + A.ROOM + sorted(A.NEWS_THIS_WEEK):
+            self.assertIsNone(got[n], n)
+        self.assertEqual((got["a_miss"], got["a_back"], got["a_nw_r_soft"], got["a_nw_r_long"]), (2, 1, 1, 0))
+        got = one(hand_facts(), 5, P)   # the team's final report is out and he is off it: clean
+        self.assertEqual((got["a_report_final"], got["a_rep_on"], got["a_nw_r_clean"], got["a_nw_r_inj"]), (1, 0, 1, 1))
 
 
 class TestStatusTable(unittest.TestCase):
