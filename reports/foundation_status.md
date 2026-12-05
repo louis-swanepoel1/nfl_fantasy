@@ -465,9 +465,33 @@ tests.test_fs_scheme`.
 - **Item 4:** the status files of jobs 3-8 are folded in above, one block per job, unchanged, and deleted. Their
   integration notes done here: the fact modules with history seasons (jobs 5, 6, 7: `fs_build.load`),
   `x_cov_edge_share` and the receivers' QB coverage interaction (job 7: `cross.py`).
-- **Notes for Phase 5 / job 10:** the store reads Sleeper's statuses only once a team's final report has ruled
-  (report_pending), so on a Saturday before the nflverse file has Sunday's statuses they wait, while the board's
-  matrix reads them at once; `fast_rows` copies legacy unless given fresh champion rows; the legacy group's hash and
+- **Review fixes (5 Dec 2026, commits 0ca2138, e86555f and the status commit):**
+  - *Must-fix, Sleeper's status at once:* `live_facts` replaces each not-kicked-off team's week records with the
+    merged report (`merge_live_report` -> `midweek_lines`, one record a player, `live` = 1, `final` = the team's
+    report_pending complement, a pid-None record a team; Sleeper-only players get team/position/full_name from
+    their latest roster record and bio). One reader, `avail.report_lines` (final 1 or live 1), used by avail,
+    `cross._final_status`, `team.ol_report`, `team.absences`; `a_report_final` stays the finality flag. Tests
+    `test_fs_live.TestLiveReport` (Saturday: Sleeper Out -> severity 3, q_swap 1, Rest DNP cleared, injured DNP
+    kept; final file Questionable + Sleeper Out -> 3; no statuses -> nulls; team readers incl. a Sleeper-only
+    defender in d_abs). Reverting to the final-only reading fails them.
+  - History unchanged: 2025 Week 10, avail/cross/team/team_def recomputed vs the stored parts: 432 columns, 0 differ.
+    T7 on 2026 Week 12, no statuses: 0 columns differ.
+  - Real Saturday (2026 Week 12, now = first Sunday kickoff - 30 h, Sleeper's cached file of 5 Dec): 7 players
+    Questionable on the file and Out/IR on Sleeper (Bowers LV TE and McMillan TB WR among them) read a_rep_sev 1
+    without statuses, 3 with them.
+  - Should-fix: finality re-read for every open week up to the row's (`open_weeks`); depth snapshots after `now`
+    dropped, docstring says `now` bounds live use, not replays; `fs_build.loader_version()` folds fs_facts_pbp,
+    fs_facts_game (new VERSION) and fs_facts_scheme; two cross mutation tests (backup's own status, the season
+    filter); `fs_build.build` clears `facts.memo` between seasons (2024-25 every group: peak 2.87 -> 2.63 GB,
+    all 31 parts identical decompressed). Open: `features_store.main` must call `fs_build.build` (file outside
+    this job's list).
+  - Nits: `neutral()` uses the legacy neutral values (g_total 44, implied 22/22, t_g_li by legacy li's rule, rest
+    kept); role.py stores no count another column holds (24 columns: target shares' counts = p_den_targets_*_n,
+    per-game counts = p_games_*_n, t_i10_plays_g_*_n and t_ez_tgt_g_s_n = t_ez_tgt_g_*_n / t_vol_n_s). Not done
+    (files outside the list): the `dr` stamp's "how" (fs_facts_game.py: stamp `[have, len(g)]` instead of the
+    text) and `vol` registered for QB (champ.py's NEEDS via FALLBACK).
+- **Notes for Phase 5 / job 10:** the store now reads Sleeper's statuses at once, as the board's matrix does;
+  `fast_rows` copies legacy unless given fresh champion rows; the legacy group's hash and
   cross's hash fold in other modules' sources (per group, not per season).
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin
   claude/foundation-p2 && python3 -m unittest tests.test_fs_live tests.test_fs_cross -v`. Real runs:
