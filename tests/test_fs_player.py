@@ -16,6 +16,8 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import features_store as FS  # noqa: E402
 import fs_synth as S  # noqa: E402
 
+FS.discover()
+P = sys.modules["fsg_player"]   # the group module (its tables: RATES, RATE_N, prefixes)
 FIX = ROOT / "tests" / "fixtures" / "fs_player" / "hand.json"
 CLASS = {"schedule": "pregame", "player_stats": "game", "snaps": "game", "usage_ep": "game", "pfr_pass": "lag1",
          "pfr_rush": "lag1", "pfr_rec": "lag1", "ngs_pass": "game", "ngs_rush": "game", "ngs_rec": "game",
@@ -55,40 +57,57 @@ def rich_facts(seed=11):
     base = S.make_facts()
     rng = random.Random(seed)
     pos = {p["pid"]: p["pos"] for p in S.players()}
+    moved = {p["pid"] for i, p in enumerate(S.players()) if i % 3 == 1}   # with another team early in 2025
     out = {k: [] for k in CLASS}
     out["schedule"] = base.rows("schedule")
     out["injuries"] = base.rows("injuries")
     out["players"] = base.rows("players")   # the universe's roster (fs_synth.pw_universe)
     for r in base.rows("player_stats"):
         p = pos[r["pid"]]
-        k = {"known": r["known"], "pid": r["pid"], "team": r["team"], "game_id": r["game_id"], "season": r["season"],
+        team = "ZZZ" if r["pid"] in moved and (r["season"], r["week"]) <= (2025, 2) else r["team"]
+        k = {"known": r["known"], "pid": r["pid"], "team": team, "game_id": r["game_id"], "season": r["season"],
              "week": r["week"], "position": p}
-        st = dict(k, targets=r["tgt"], receptions=r["rec"], receiving_yards=8 * r["rec"] + rng.randint(0, 20),
+        tgt = r["tgt"] if p != "QB" else rng.choice((0, 0, 0, 1))
+        st = dict(k, targets=tgt, receptions=r["rec"], receiving_yards=8 * r["rec"] + rng.randint(0, 20),
                   receiving_tds=rng.randint(0, 1), receiving_air_yards=rng.randint(0, 120), carries=r["rush_att"],
                   rushing_yards=4 * r["rush_att"], rushing_tds=rng.randint(0, 1), fantasy_points_ppr=r["pts"],
                   target_share=round(r["tgt"] / 35, 3))
         if rng.random() < 0.7:
             st["receiving_epa"] = round(rng.uniform(-3, 6), 2)
         if p == "QB":
-            st.update(attempts=r["rush_att"] + 20, completions=r["rush_att"] + 12, passing_yards=210,
-                      passing_tds=rng.randint(0, 3), sacks_suffered=rng.randint(0, 4), passing_interceptions=1)
+            st.update(attempts=r["rush_att"] + 20, completions=r["rush_att"] + 12, passing_yards=rng.randint(120, 330),
+                      passing_tds=rng.randint(0, 3), sacks_suffered=rng.randint(0, 4),
+                      passing_interceptions=rng.randint(0, 2))
         out["player_stats"].append(st)
         if rng.random() < 0.85:
             out["snaps"].append(dict(k, offense_snaps=rng.randint(10, 70), offense_pct=round(rng.uniform(.2, 1), 2)))
-        out["usage_ep"].append(dict(k, rec_attempt=r["tgt"], rec_attempt_team=35, rush_attempt=r["rush_att"],
-                                    rush_attempt_team=25, total_fantasy_points=r["pts"],
-                                    total_fantasy_points_exp=round(rng.uniform(2, 20), 2),
-                                    total_fantasy_points_exp_team=60.0))
+        if rng.random() < 0.8:   # usage EP: its pid join misses some games
+            out["usage_ep"].append(dict(k, rec_attempt=r["tgt"], rec_attempt_team=35, rush_attempt=r["rush_att"],
+                                        rush_attempt_team=25, total_fantasy_points=r["pts"],
+                                        total_fantasy_points_exp=round(rng.uniform(2, 20), 2),
+                                        total_fantasy_points_exp_team=60.0))
         lag = dict(k, known=(r["season"], r["week"] + 1))   # PFR: one week late (lag1)
-        out["pfr_rush"].append(dict(lag, carries=r["rush_att"], rushing_yards_before_contact=r["rush_att"] * 2,
-                                    rushing_broken_tackles=rng.randint(0, 3)))
+        if rng.random() < 0.9:   # each PFR table misses some games on its own; its carries can differ from S1's
+            out["pfr_rush"].append(dict(lag, carries=r["rush_att"] + (rng.random() < 0.1),
+                                        rushing_yards_before_contact=r["rush_att"] * 2,
+                                        rushing_broken_tackles=rng.randint(0, 3)))
         if p != "QB":
-            out["pfr_rec"].append(dict(lag, receiving_drop=rng.randint(0, 1), receiving_rat=90.0))
-            if r["tgt"] >= 4:   # NGS: only above a volume minimum
-                out["ngs_rec"].append(dict(k, avg_separation=round(rng.uniform(1, 5), 2), avg_cushion=6.0))
+            if rng.random() < 0.9:
+                out["pfr_rec"].append(dict(lag, receiving_drop=rng.randint(0, 1), receiving_rat=90.0))
+            if r["tgt"] >= 4 and p != "RB":   # NGS receiving: WR/TE above a volume minimum
+                out["ngs_rec"].append(dict(k, targets=r["tgt"], receptions=r["rec"], avg_cushion=6.0,
+                                           avg_separation=round(rng.uniform(1, 5), 2)))
+            if r["rush_att"] >= 3 and p == "RB":   # NGS rushing: backs above a volume minimum
+                out["ngs_rush"].append(dict(k, rush_attempts=r["rush_att"], rush_yards=4 * r["rush_att"],
+                                            efficiency=round(rng.uniform(3, 5), 2),
+                                            rush_yards_over_expected=rng.randint(-5, 9)))
         else:
-            out["pfr_pass"].append(dict(lag, times_pressured=rng.randint(2, 15), passing_bad_throws=3))
-            out["ngs_pass"].append(dict(k, avg_time_to_throw=round(rng.uniform(2.4, 3.2), 2)))
+            if rng.random() < 0.9:
+                out["pfr_pass"].append(dict(lag, times_pressured=rng.randint(2, 15), passing_bad_throws=3,
+                                            passing_drops=rng.randint(0, 3)))
+            if rng.random() < 0.9:
+                out["ngs_pass"].append(dict(k, attempts=r["rush_att"] + 20, completions=r["rush_att"] + 12,
+                                            avg_time_to_throw=round(rng.uniform(2.4, 3.2), 2)))
     for i, p in enumerate(S.players()):
         if i % 3 == 0:
             continue   # some players without a profile
@@ -127,19 +146,92 @@ class TestLeaks(unittest.TestCase):
 
     def test_group_reads_its_sources(self):
         reg = registry()
-        rows = universe(self.facts, 2026)["pw"]
-        got = compute(self.facts, [r for r in rows if r["week"] == 5], reg)
-        wr = [g for r, g in zip([r for r in rows if r["week"] == 5], got) if r["pos"] == "WR"]
-        for col in ("p_targets_l4", "p_snap_offense_snaps_s", "p_ep_rec_attempt_c", "p_pfr_receiving_drop_ps",
-                    "p_ngs_rec_avg_separation_c", "p_catch_rate_s_shr", "p_lvl_pl", "p_form_kal005", "p_age",
-                    "p_gwq", "p_draft_pick", "p_receiving_epa_l4_n"):
-            self.assertTrue(any(g.get(col) is not None for g in wr), col)
+        rows = [r for r in universe(self.facts, 2026)["pw"] if r["week"] == 5]
+        got = compute(self.facts, rows, reg)
+        cols = {"WR": ("p_targets_l4", "p_snap_offense_snaps_s", "p_ep_rec_attempt_c", "p_pfr_receiving_drop_ps",
+                       "p_ngs_rec_avg_separation_c", "p_den_ngs_rec_targets_s_n", "p_rec_pts_per_tgt_s_shr",
+                       "p_lvl_pl", "p_form_kal005", "p_age", "p_gwq", "p_draft_pick", "p_receiving_epa_l4_n"),
+                "RB": ("p_ngs_rush_efficiency_s", "p_ngs_rush_rush_yards_over_expected_c", "p_ybc_per_car_h4_shr"),
+                "QB": ("p_ngs_pass_avg_time_to_throw_s", "p_pass_drop_rate_ps", "p_den_attempts_w_pfr_pass_c_n")}
+        for pos, names in cols.items():
+            mine = [g for r, g in zip(rows, got) if r["pos"] == pos]
+            for col in names:
+                self.assertTrue(any(g.get(col) is not None for g in mine), (pos, col))
 
     def test_audit_clean(self):
         reg = registry()
         self.assertEqual([x for x in FS.audit(reg) if "player" in x or x.startswith("banned name p_")], [])
         names = [n for f in reg.by("player") for n in f.names]
         self.assertEqual(len(names), len(set(names)))
+
+    def test_declared_prefix(self):
+        """Every name is `p_` and outside the prefixes fsg/role.py declares (no clash with its p_tgt_*, p_car_*)."""
+        names = [n for f in registry().by("player") for n in f.names]
+        self.assertEqual([n for n in names if not n.startswith(P.PREFIX) or n.startswith(P.FOREIGN_PREFIXES)], [])
+
+    def test_source_columns_only_where_published(self):
+        reg = registry()
+        by_pos = {pos: {n for f in player_feats(reg) if f.applies(pos) for n in f.names} for pos in P.ALL}
+        for pos, prefix in (("RB", "p_ngs_pass_"), ("WR", "p_ngs_pass_"), ("TE", "p_ngs_rush_"), ("QB", "p_ngs_rush_"),
+                            ("QB", "p_ngs_rec_"), ("RB", "p_ngs_rec_"), ("WR", "p_ngs_rush_"), ("RB", "p_pfr_pass_")):
+            self.assertEqual([n for n in by_pos[pos] if n.startswith(prefix)], [], (pos, prefix))
+        self.assertIn("p_ngs_rush_s_n", by_pos["RB"])
+        self.assertIn("p_ngs_rec_s_n", by_pos["TE"])
+        self.assertNotIn("p_ngs_pass_s_n", by_pos["WR"])
+        self.assertNotIn("p_games_h2_n", by_pos["WR"])            # source counts at l1 l4 s ps c only
+        self.assertIn("p_den_targets_h2_n", by_pos["WR"])
+        self.assertNotIn("p_catch_rate_s_shr", by_pos["WR"])      # `_shr` only for the champion's shrunk rates
+        self.assertIn("p_rush_pts_per_car_s_shr", by_pos["QB"])
+        self.assertFalse([n for n in by_pos["WR"] if "_l2" in n or "_l8" in n])
+
+    # equal whenever a player has 16 or fewer games, all this season and last (own_model's om_pl has K = 1), as
+    # on every row of the 12-week synthetic league; real rows differ (16-game cap, older seasons)
+    SAME_ON_SYNTH = {frozenset(("p_lvl_pl", "p_lvl_shr_k1"))}
+
+    def test_no_duplicate_columns(self):
+        """No two registered columns of one position are equal on every row of the synthetic league. Columns with
+        fewer than 5 distinct values there are left out (fields the synthetic league doesn't fill, 0/1 counts, last
+        season's windows over a handful of players): they coincide by chance in a league this small."""
+        reg = registry()
+        rows = [r for s in S.SEASONS for r in universe(self.facts, s)["pw"]]
+        cols = FS.compute(self.facts.fork(), player_feats(reg), rows, "pw")
+        dup, checked = [], 0
+        for pos in P.ALL:
+            ix = [i for i, r in enumerate(rows) if r["pos"] == pos]
+            seen = {}
+            for f in player_feats(reg):
+                if not f.applies(pos):
+                    continue
+                for n in f.names:
+                    vals = tuple(None if cols[n][i] is None else round(cols[n][i], 9) for i in ix)
+                    if len(set(vals) - {None}) < 5:
+                        continue
+                    checked += 1
+                    if vals in seen and frozenset((n, seen[vals])) not in self.SAME_ON_SYNTH:
+                        dup.append((pos, n, seen[vals]))
+                    seen[vals] = n
+        self.maxDiff = None
+        self.assertEqual(dup, [])
+        self.assertGreater(checked, 1500)
+
+    def test_rate_to_count_map(self):
+        """RATE_N covers every rate; the module docstring's table says the same."""
+        rates = {f"p_{r[0]}" for r in P.RATES}
+        self.assertEqual(set(P.RATE_N), rates)
+        doc, table = P.__doc__, {}
+        body = doc[doc.index("Rate -> its"):doc.index("Decisions (")].splitlines()[2:]
+        cur = None
+        for line in body:
+            parts = line.split()
+            if not parts:
+                continue
+            if not line.startswith(" " * 10):
+                cur, parts = "p_den_" + parts[0], parts[1:]
+            for r in parts:
+                table["p_" + r] = cur
+        self.assertEqual(table, P.RATE_N)
+        self.assertEqual(P.N_COLS["p_catch_rate_s"], "p_den_targets_s_n")
+        self.assertEqual(P.N_COLS["p_adot_h4"], P.N_COLS["p_yds_per_tgt_h4"])
 
 
 class TestHand(unittest.TestCase):
@@ -157,11 +249,11 @@ class TestHand(unittest.TestCase):
     def test_last_n_skip_games_missed(self):
         p = self.p1
         self.assertEqual(p["p_targets_l1"], 7)
-        self.assertEqual(p["p_targets_l2"], 6)                 # (5 + 7) / 2
         self.assertEqual(p["p_targets_l4"], 6.25)              # 10, 3, 5, 7: week 2 (missed) is skipped
         self.assertEqual(p["p_games_l4_n"], 4)
-        self.assertEqual(p["p_targets_l8"], 5.625)             # all eight games he played
-        self.assertEqual(p["p_games_l8_n"], 8)
+        self.assertEqual(p["p_games_l1_n"], 1)
+        self.assertAlmostEqual(p["p_catch_rate_l4"], (5 + 2 + 4 + 6) / 25, places=6)
+        self.assertEqual(p["p_den_targets_l4_n"], 25)
 
     def test_season_last_season_career(self):
         p = self.p1
@@ -182,20 +274,37 @@ class TestHand(unittest.TestCase):
             wt = [0.5 ** (i / hl) for i in range(len(vals))]
             want = sum(a * b for a, b in zip(wt, vals)) / sum(wt)
             self.assertAlmostEqual(self.p1[f"p_targets_{w}"], want, places=3)
+            self.assertAlmostEqual(self.p1[f"p_den_targets_{w}_n"], sum(a * b for a, b in zip(wt, vals)), places=3)
 
     def test_rates_counts_and_shrinkage(self):
         p = self.p1
         self.assertAlmostEqual(p["p_catch_rate_s"], 12 / 15, places=4)      # (2 + 4 + 6) / (3 + 5 + 7)
-        self.assertEqual(p["p_catch_rate_s_n"], 15)
-        prior = (1 + 2 + 3 + 4 + 5 + 8) / (2 + 4 + 6 + 8 + 10 + 10)          # 2025 WRs, P3 included
-        self.assertAlmostEqual(p["p_catch_rate_s_shr"], (12 + 15 * prior) / (15 + 15), places=4)
-        self.assertAlmostEqual(p["p_tgt_per_snap_s"], (3 + 7) / (40 + 50), places=4)   # games with snaps only
+        self.assertEqual(p["p_den_targets_s_n"], 15)                         # shared by every rate over targets
+        self.assertAlmostEqual(p["p_yds_per_tgt_s"], 150 / 15, places=4)
+        wr25 = [r for r in self.facts.rows("player_stats") if r["season"] == 2025 and r["position"] == "WR"]
+        prior = (sum(r["receptions"] + 0.1 * r["receiving_yards"] + 6 * r["receiving_tds"] for r in wr25)
+                 / sum(r["targets"] for r in wr25))                         # 2025 WRs, P3 included
+        num = 12 + 15 + 6 * 3                                               # receptions, yards / 10, TDs
+        self.assertAlmostEqual(p["p_rec_pts_per_tgt_s"], num / 15, places=4)
+        self.assertAlmostEqual(p["p_rec_pts_per_tgt_s_shr"], (num + 15 * prior) / (15 + 15), places=4)
+        self.assertAlmostEqual(p["p_targets_per_snap_s"], (3 + 7) / (40 + 50), places=4)   # games with snaps only
+        self.assertEqual(p["p_den_snap_offense_snaps_s_n"], 90)
         self.assertEqual(p["p_snap_s_n"], 2)
+
+    def test_published_averages_pooled_by_volume(self):
+        p = self.p1                                            # NGS: week 1 (2 targets, 1.0), week 4 (8, 3.0)
+        self.assertAlmostEqual(p["p_ngs_rec_avg_separation_s"], (2 * 1.0 + 8 * 3.0) / 10, places=6)
+        self.assertEqual(p["p_den_ngs_rec_targets_s_n"], 10)
+        self.assertAlmostEqual(p["p_ngs_rec_avg_yac_s"], (1 * 4.0 + 6 * 2.0) / 7, places=4)
+        self.assertEqual(p["p_den_ngs_rec_receptions_s_n"], 7)
+        self.assertAlmostEqual(p["p_ngs_rec_catch_rate_s"], 7 / 10, places=6)
+        self.assertEqual(p["p_ngs_rec_s_n"], 2)
 
     def test_lagged_source_counted_once_published(self):
         self.assertEqual(self.by[(4, "00-P1")]["p_pfr_rec_s_n"], 0)         # week 3's PFR line: known week 4
         self.assertEqual(self.p1["p_pfr_rec_s_n"], 1)
         self.assertAlmostEqual(self.p1["p_drop_rate_s"], 1 / 5, places=4)
+        self.assertEqual(self.p1["p_den_targets_w_pfr_rec_s_n"], 5)         # targets in games with a PFR line
         alone = compute(self.facts.fork(), hand_rows(self.facts, 2026, 5))[0]      # the same row computed on its own
         for k, v in self.p1.items():
             self.assertEqual(alone[k], v, k)
@@ -205,7 +314,7 @@ class TestHand(unittest.TestCase):
         for w in ("l1", "l4", "s", "ps", "c", "h2"):
             self.assertIsNone(p2[f"p_targets_{w}"])
             self.assertIsNone(p2[f"p_catch_rate_{w}"])
-            self.assertEqual(p2[f"p_catch_rate_{w}_n"], 0)
+            self.assertEqual(p2[f"p_den_targets_{w}_n"], 0)
         for w in ("l1", "l4", "s", "ps", "c"):
             self.assertEqual(p2[f"p_games_{w}_n"], 0)
             self.assertEqual(p2[f"p_snap_{w}_n"], 0)
@@ -228,7 +337,7 @@ class TestHand(unittest.TestCase):
         p = self.p1
         self.assertEqual((p["p_gwt"], p["p_gwt_s"]), (8, 3))
         self.assertEqual(p["p_gwq"], 1)                        # Q2 started week 4: one game with him
-        self.assertEqual(p["p_tgt_wq"], 7)
+        self.assertEqual(p["p_wq_tgt"], 7)
         self.assertEqual(self.by[(4, "00-P1")]["p_gwq"], 7)    # before week 4, Q1 is the expected QB
 
     def test_level_variants_match_own_model(self):
