@@ -534,7 +534,8 @@ def week_risks(b: dict) -> list[dict]:
             f = high[0]
             out.append(item(f"Watch {short(p['name'])}: {str(f.get('code', 'risk')).replace('_', ' ')}",
                             f.get("text") or "Flagged high on the board", 2, "risk", [p["id"]]))
-        elif _doubt(p):
+        elif _doubt(p) and not AV.slight_doubt(st, pp, (p.get("p_basis") == "hurt" and (pp or 0) > 0)):
+            # Listed, or 10%+ to miss: an unlisted 92% starter keeps only the star (review, 5 Dec 2026).
             out.append(item(f"Check news on {short(p['name'])} before his lock",
                             (f"{to_play(pp)}{f' ({st})' if st else ''}; " if pp is not None else f"{st or 'In doubt'}; ") +
                             healthy_words(num(p.get('healthy_pts')) or 0), 2, "risk", [p["id"]]))

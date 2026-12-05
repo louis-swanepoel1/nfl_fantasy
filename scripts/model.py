@@ -1075,6 +1075,32 @@ def player_in_doubt(p: dict) -> bool:
 _in_doubt = player_in_doubt     # the planner's name for it (rule 5)
 
 
+def _st(p: dict):
+    return (p.get("injury") or {}).get("status")
+
+
+def slight_doubt(p: dict) -> bool:
+    """status.slight_doubt on a board player: unlisted and under 10% to miss (the star only)."""
+    return AV.slight_doubt(_st(p), p.get("p_play"), hurt_pending(p))
+
+
+def sub_sound(p: dict) -> bool:
+    """status.sub_sound on a board player: a sound auto-sub or late-swap backup."""
+    return AV.sub_sound(_st(p), p.get("p_play"), hurt_pending(p))
+
+
+def miss_gain(q: dict, sub: dict | None) -> float:
+    """Rule 5's priority for the allowance (review, 5 Dec 2026: a Questionable 80% starter before an
+    unlisted 93% one). With no sub: what his miss puts at stake, (1 - his chance) x his value. With a
+    sub: what that sub wins back, (1 - his chance) x the sub's expected points (the spot is worth
+    p x his value + (1 - p) x the sub's; without a sub, p x his value)."""
+    p = q.get("p_play")
+    p = 0.5 if p is None else p
+    if sub is None:
+        return (1 - p) * (q.get("healthy_pts") or q.get("exp_pts") or 0)
+    return (1 - p) * (sub.get("exp_pts") or 0)
+
+
 def _available(p: dict) -> bool:
     return not p["bye"] and not p["on_ir"] and not p.get("inactive") \
         and (not AV.expected_out(p["injury"]["status"]) or hurt_pending(p))
@@ -1712,7 +1738,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Coming weeks unavailable ({type(e).__name__}: {e})")
     cap_flags(board.get("players"))      # the cap is a rule for every flag, whoever wrote its words
-    stamp_in_doubt(board.get("players"))  # the page, suggestions and future read the flag
+    stamp_in_doubt(board.get("players"))  # the page and the suggestions read the flag; the planner asks the same rule
     # Future weeks (scripts/future.py): the lineup I'd set each coming week and what to do about it.
     try:
         import future
@@ -1907,8 +1933,8 @@ def _swap_plan(q, players, slots, current, lineup, fixed, exclude, by_id,
     for n, b in enumerate(players):
         if b["id"] in taken:
             continue
-        if _in_doubt(b):
-            continue  # can't be counted on himself (and has his own plan): never a backup
+        if not sub_sound(b):
+            continue  # can't be counted on himself (listed, or under 50%): never a backup
         for i, sl in enumerate(slots):
             if i in fixed:
                 continue  # a locked starter or an earlier adopted swap holds this slot
@@ -2317,11 +2343,11 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     in_lineup = {pid for _, pid in lineup if pid}
     cands = sorted((q for q in players if q["id"] in in_lineup and _in_doubt(q)
                     and q["_ko"] and not q.get("locked") and _available(q)),
-                   key=lambda q: (-(q.get("healthy_pts") or q.get("exp_pts") or 0), q["id"]))
+                   key=lambda q: (-miss_gain(q, None), q["id"]))   # the biggest expected miss first
     pool = _sub_pool(players, in_lineup, set(), exclude)
 
     def sound(b):
-        return not _in_doubt(b)
+        return sub_sound(b)
 
     def bkey(b):
         return (sound(b), round(b.get("exp_pts") or 0, 1))
@@ -2378,8 +2404,8 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
     nodes = [0]
 
     def score(plan):
-        cover = tuple(int(q["id"] in plan) for q in free)
-        return (len(plan), cover, sum(sound(s["b"]) for s in plan.values()),
+        gain = round(sum(miss_gain(s["q"], s["b"]) for s in plan.values()), 3)   # who gets the allowance
+        return (len(plan), sum(sound(s["b"]) for s in plan.values()), gain,
                 round(sum(round(s["b"].get("exp_pts") or 0, 1) for s in plan.values()), 1),
                 sum(s["from"] is None for s in plan.values()))
 
@@ -2544,14 +2570,20 @@ def _auto_subs(players, slots, lineup, starters, first_lock, settings,
 
 def _plan_late(players, slots, lineup, starters, first_lock, settings,
                fixed: dict[int, str] | None = None, exclude: set[str] = frozenset(), now=None):
-    """Rule 5: auto-subs where the league has them (_auto_subs), else the manual late-swap plan."""
+    """Rule 5: auto-subs where the league has them (_auto_subs), else the manual late-swap plan.
+    A slight doubt (unlisted, under 10% to miss: status.slight_doubt) keeps only the star: no card
+    unless he has an auto-sub or an adopted late swap (review, 5 Dec 2026)."""
     if auto_subs_allowed(settings) > 0:
-        return _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed, exclude=exclude,
-                          now=now)
-    out, lineup = _late_swaps(players, slots, lineup, starters, first_lock, fixed=fixed, exclude=exclude)
-    for e in out:
-        e["kind"] = "late_swap"
-    return out, lineup
+        out, lineup = _auto_subs(players, slots, lineup, starters, first_lock, settings, fixed=fixed,
+                                 exclude=exclude, now=now)
+    else:
+        out, lineup = _late_swaps(players, slots, lineup, starters, first_lock, fixed=fixed, exclude=exclude)
+        for e in out:
+            e["kind"] = "late_swap"
+    by_id = {p["id"]: p for p in players}
+    return [e for e in out if not (e["player_id"] in by_id and slight_doubt(by_id[e["player_id"]])
+                                   and e["kind"] != "auto_sub"
+                                   and not (e.get("in_suggested_lineup") and e.get("backup") and e.get("apply", True)))], lineup
 
 
 # ---- A lineup slot's worth with an auto-sub behind its starter -------------------------------
