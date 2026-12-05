@@ -1,0 +1,46 @@
+[
+{
+"season": 2025,
+"week": 5,
+"gsis": "00-0030506",
+"sleeper_id": "1466",
+"pos": "TE",
+"team": "KC",
+"actual": 19.1,
+"played": true,
+"sleeper": 10.56
+},
+{
+"season": 2025,
+"week": 5,
+"gsis": "00-0033873",
+"sleeper_id": "4046",
+"pos": "QB",
+"team": "KC",
+"actual": 24.72,
+"played": true,
+"sleeper": 21.63
+},
+{
+"season": 2025,
+"week": 5,
+"gsis": "00-0033303",
+"sleeper_id": "4227",
+"pos": "K",
+"team": "KC",
+"actual": 4.0,
+"played": true,
+"sleeper": 8.97
+},
+{
+"season": 2025,
+"week": 5,
+"gsis": null,
+"sleeper_id": "KC",
+"pos": "DEF",
+"team": "KC",
+"actual": 8.0,
+"played": true,
+"sleeper": 7.79
+}
+]

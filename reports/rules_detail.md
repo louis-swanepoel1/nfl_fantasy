@@ -720,3 +720,6 @@ Old lines kept word for word when a rule was reworded, newest last.
 ### 5 Dec 2026 (no weights on the page or in published boards; owner)
 - **Prediction ledger** (`ledger` branch): freezes each pre-kickoff publication with its factor table and mean (`sleeper_pts`, `own_pts`, `mean_pts`, `own_model`), plus live ranks and trending adds (`signals_week_WW.json`). Grade with `python scripts/grade_ledger.py --git-ref origin/ledger` (`reports/scorecard_2026.md`); 3+ weeks before any bias call.
 - **Standard library only** at runtime; numpy offline only. Small, explainable models: the page shows every factor's contribution.
+
+### 5 Dec 2026 (model type: best accuracy wins; owner)
+- **Standard library only** at runtime; numpy offline only. Small, explainable models, but the page never shows weights or factor contributions (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically gives our entire weighting system away"); the private ledger keeps them for grading.

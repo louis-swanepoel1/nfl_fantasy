@@ -1,0 +1,10 @@
+game_id,pfr_game_id,season,game_type,week,player,pfr_player_id,position,team,opponent,offense_snaps,offense_pct,defense_snaps,defense_pct,st_snaps,st_pct
+2025_04_BAL_KC,202509280kan,2025,REG,4,Patrick Mahomes,MahoPa00,QB,KC,BAL,67,0.92,0,0,0,0
+2025_04_BAL_KC,202509280kan,2025,REG,4,Travis Kelce,KelcTr00,TE,KC,BAL,48,0.66,0,0,0,0
+2025_04_BAL_KC,202509280kan,2025,REG,4,Harrison Butker,ButkHa00,K,KC,BAL,0,0,0,0,16,0.62
+2025_05_KC_JAX,202510060jax,2025,REG,5,Patrick Mahomes,MahoPa00,QB,KC,JAX,64,1,0,0,0,0
+2025_05_KC_JAX,202510060jax,2025,REG,5,Travis Kelce,KelcTr00,TE,KC,JAX,51,0.8,0,0,0,0
+2025_05_KC_JAX,202510060jax,2025,REG,5,Harrison Butker,ButkHa00,K,KC,JAX,0,0,0,0,9,0.35
+2025_06_DET_KC,202510120kan,2025,REG,6,Patrick Mahomes,MahoPa00,QB,KC,DET,64,1,0,0,0,0
+2025_06_DET_KC,202510120kan,2025,REG,6,Travis Kelce,KelcTr00,TE,KC,DET,45,0.7,0,0,0,0
+2025_06_DET_KC,202510120kan,2025,REG,6,Harrison Butker,ButkHa00,K,KC,DET,0,0,0,0,11,0.5
