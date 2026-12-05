@@ -162,3 +162,196 @@ champion's best: recent production and opportunity (`p_form_*`, `p_*_h2`, expect
 (`a_depth_ord`, -0.63, just under `qb_own` 0.69), the lines at K and DEF. At K, `a_ros_act` (on the active roster in
 his team's last roster week, 0.195 against the champion's `model` 0.163) is the largest margin, 0.03: a kicker
 with a stat line but off the active roster scores little; it is below the bar and point-in-time (roster_prev).
+
+### 4.2 Second screen: one week staler (2025, every non-legacy group)
+
+(T9STALE)
+
+## 5. T1 on a real cached season, every group
+
+(T1)
+
+## 6. T6: champion parity, every season
+
+`python3 scripts/fsg/champ.py parity 2020-2026` (reference: the champion's offline path, calibrate.load_rows +
+own_model_eval.history_from_cache + own_model.add_fields at FIELDS_VERSION 13; store side built and read back
+through features_store). Reference load 5 s.
+
+| Season | Rows | Keys equal | Max abs diff | Cells compared | Store s | Reference s |
+|---|---|---|---|---|---|---|
+| 2020 | 7,424 | yes | 0.0 | 325,284 | 9.0 | 1.9 |
+| 2021 | 8,607 | yes | 0.0 | 380,721 | 6.3 | 3.6 |
+| 2022 | 8,599 | yes | 0.0 | 381,615 | 5.5 | 3.6 |
+| 2023 | 8,336 | yes | 0.0 | 366,543 | 6.1 | 4.4 |
+| 2024 | 8,293 | yes | 0.0 | 361,890 | 5.9 | 3.5 |
+| 2025 | 8,524 | yes | 0.0 | 375,427 | 6.2 | 3.9 |
+| 2026 | 4,577 | yes | 0.0 | 201,202 | 3.4 | 1.8 |
+
+**Clean: 54,360 rows, every key equal, every input equal (max difference 0.0).** The cell counts are job 3's less
+the QB rows' `vol` (no longer registered at QB; e.g. 2025: 376,331 -> 375,427, 904 champion QB rows).
+
+## 7. Sizes and timings against the design (3.7, 3.8), and the real budget
+
+| | Design | Built | Verdict |
+|---|---|---|---|
+| Size a season | about 6 MB (pw 550 columns) | 12.5-14.5 MB a full season (pw 1,840 columns, 8-9k rows) | **over, 2.4x**: the pw table has 3.4x the columns the design assumed (every metric at 7 windows, every source); values compress to about 0.9 bytes each |
+| Size 2020-26 | 42 MB | 96 MB (pw 89, tw 3.6, gm 0.06, labels 0.9, manifest 2.8) | over, explained above |
+| Facts, cold, per season | <= 3 min | 56-68 s for all of 2019-26 at once (every fact module's per-season cache warm; play-by-play passes 1-3 s a season cold, job 5) | met |
+| Features per season | <= 4 min | 66-98 s | met |
+| Whole history, cold | <= 45 min | 10.9 min (2020-26) | met |
+| Peak memory | (3.7: readers load a season at a time) | build 2.88 GB; `matrix("WR", 2020-26, every column)` (WR) | see 11 |
+
+**Restated budget (what Phase 3 and a CI runner need):**
+- **Disk:** about 15 MB a full season for the built store (pw 14.5, tw 0.55, labels 0.13), about 100 MB for 2020-26
+  with the manifest; plus the source files it is built from (nflverse play-by-play, participation, FTN, stats,
+  snaps, injuries, rosters, PFR, NGS: about 0.85 GB in `.cache`) and the champion's row files.
+- **Memory:** 3 GB for a build (the facts for 2019-26 are held once; `fs_build.build` frees each season's memo).
+  A standard private-repo runner (7 GB) fits it; two builds in one process do not.
+- **Time:** 11 min cold for 2020-26 on this machine (4 vCPU at 2.1 GHz, one core used); allow up to twice that
+  on a runner (about 20 min cold) and about 2 min for a current-season refresh (facts load 1 min + one season's
+  parts 70-100 s; every finished season is skipped as fresh).
+- The design's "about 6 MB a season" cannot hold this store; the right figure is 15 MB, and it should not be
+  committed to the repo (design Q3): rebuild it, or cache it as a CI artifact keyed on the registry hash.
+
+## 8. The scheme estimate's quality (job 7)
+
+Out of sample, 2023-25, 1,471 defense-weeks with 40+ labelled plays to date (`python3 scripts/fs_facts_scheme.py
+quality 2023 2024 2025`):
+
+| | R^2 | corr |
+|---|---|---|
+| `d_man_est` | 0.209 | 0.468 |
+| `d_man_prior` | 0.193 | 0.451 |
+| `d_sh1_est` | 0.132 | 0.401 |
+| `d_sh1_prior` | 0.218 | 0.487 |
+
+Walk-forward per season (each season's estimate fitted on the seasons before it, RIDGE 100; R^2 against the
+season-to-date rate):
+
+| season | rows | man est | man prior | man gain | sh1 est | sh1 prior | sh1 gain |
+|---|---|---|---|---|---|---|---|
+| 2020 | 456 | 0.370 | 0.447 | -0.076 | 0.267 | 0.266 | +0.001 |
+| 2021 | 489 | 0.501 | 0.247 | +0.253 | 0.231 | 0.136 | +0.095 |
+| 2022 | 486 | 0.327 | 0.146 | +0.182 | 0.396 | 0.446 | -0.051 |
+| 2023 | 492 | 0.045 | 0.086 | -0.040 | 0.110 | 0.059 | +0.050 |
+| 2024 | 487 | 0.265 | 0.226 | +0.039 | -0.058 | 0.109 | -0.167 |
+| 2025 | 492 | 0.315 | 0.267 | +0.048 | 0.344 | 0.494 | -0.150 |
+
+Plainly: no measured gain that survives selection. Man's +0.016 appears only at the chosen ridge; single-high loses
+to its prior at every setting. Both are stored; `d_sh1_best` is the prior, `d_man_best` the estimate only when it
+beat the prior walk-forward on the seasons before the row's (2022-26 from Week 2). 2026 has no participation, so
+every 2026 scheme rate is carried and estimated (design 2.4); the coverage labels changed definition in 2023
+(league man rate 29% -> 42% -> 49% -> 32%), so rates are relative to the same season's league.
+
+## 9. Source weeks missing or late
+
+`python3 scripts/dev/fs_store_report.py sources` (one facts load of 2020-26 with history: 68 s, 2.7 GB). Every
+source below has every week of every season it covers, except as listed; "games short" compares each source's
+game ids with the played games (`results`) week by week.
+
+| Source | Seasons | Missing or late |
+|---|---|---|
+| nflverse play-by-play (role, def_game, scheme_pbp_def) | 2018/19-2026 | none; 2026 refreshed through Week 13 (stats' latest week). The cached file had stopped at Week 11 (job 5); `fs_facts_pbp` refetches when it lags the stats |
+| `pbp_agg` (proe_team) | 2020-2026 | **2019 absent**: `t_proe_*_ps` null on 2020 rows (first season with a value 2021) |
+| participation (scheme_part_*, scheme_oracle_def) | 2018-2025 | **2026 absent** (404 on 5 Dec 2026; the 2025 file came in February 2026). Every 2026 coverage/shell/personnel rate is last season's, carried by the play caller (design 2.4) |
+| FTN charting (scheme_ftn_*) | 2022-2026 | **none before 2022** (`d_ftn_*`, `t_ftn_*`, `p_ftn_*` null 2020-21; `_ps` from 2023). Lag 1 week (2 on a short week) by design |
+| PFR advanced (pass, rush, rec, def) | 2018-2026 | **2026 Week 13 not yet published** (Thursday's KC at LA, the one Week 13 game played): the lag1 class; a fresh history build is a week fresher than a live one would have been (job 2) |
+| Next Gen Stats | 2019-2026 | games where no player qualified: passing 1 (2025 Wk 16 MIN-NYG), receiving 1 (2022 Wk 2 CHI-GB), rushing 15 (2019 Wks 9, 15, 16; 2020 Wks 1, 9; 2021 Wks 6, 16; 2022 Wks 3, 7, 8; 2023 Wk 15; 2024 Wks 3, 5, 12; 2026 Wk 7). NGS lists only qualifying players: rare events, not gaps |
+| QBR (ESPN via nflverse) | 2019-2026 | none (cached file as it is; the live job refreshes it) |
+| stats, snaps, injuries, rosters, usage_ep, depth, schedule, results, play callers, fixtures | 2019-2026 | none; 2026 through Week 13 (depth and fixtures to 18) |
+| neutral pass rate 2019 | - | `proe_team` has no 2019 (above), so 2020's last-season pass rate over expected is null; the play-by-play role facts have 2019, so `t_neu_pass_rate_ps` exists for 2020 |
+
+## 10. Deliberately not in the store
+
+| Not stored | Why |
+|---|---|
+| Expert ranks (weekly, rest-of-season, preseason, dynasty) and anything derived (`om_rb_esh`) | Banned (owner, 5 Dec 2026); T5 checks names, sources and imports |
+| Sleeper's projection | Benchmark only: `bm_{s}.jsonl.gz` via `fs_facts.write_benchmarks`, never a feature; `matrix()` refuses `bm_*` |
+| The matrix's own number | A benchmark, as Sleeper's |
+| Referee crews | No pre-kickoff source: games.csv fills `referee` after the game and nflverse `officials.csv` has no date per assignment (job 6 decision 5); history would know every crew and live none |
+| Game-day inactives (the row's own week's roster status) | Known about 90 minutes before kickoff, after most builds; history has them for every row. The own week's roster record is blocked (`BlockedField`); the final injury report stands in |
+| Sleeper statuses, depth charts and news | No history (Sleeper keeps none); the live rows read Sleeper's statuses through the merged report (job 9), the history rows cannot |
+| Measured-this-season coverage (participation) | Published after the season (class `season_after`, known (s, 99)): null on every in-season row by construction, so not stored (scheme.py decision 2) |
+| The oracle columns `d_oo_*` | Stored but `usable = false` (the row's own season's labels): a yardstick for the estimate, never an input |
+| Betting player props | None free and dated |
+
+## 11. The manifest, and how Phase 3 loads a matrix
+
+**Manifest** (`.cache/fstore/manifest.json`, 2.8 MB: every feature's group, table, positions, sources, classes,
+status_dependent, na_flag, usable, nullable, fill, legacy, source hash, first season, and non-null share per season
+and position):
+- **Registry hash** (`fs_live.registry_hash()`, every group's hash and every formula): `33c3263cc7de220f`.
+- **Columns by table:** pw 1,848 (player 1,486, role 161, legacy 81, avail 76, scheme_player 37, cross 6,
+  unplayed 1), tw 521 (team_def 209, team 141, role_team 60, scheme_def 57, scheme_off 31, game_team 16,
+  scheme_oracle 7, unusable), gm 22 (game), x 7 formulas. Status-dependent: pw 57, tw 13. Unusable: the 7 oracle
+  columns.
+- **Group hashes** (first 12): avail 5a4d7af502d5, cross b1b0ce941387, game ff1dc41c2c58, game_team 5643b0772c71,
+  legacy cf4d2316f987, player 2673b4bb7cc5, role 8f7e2c51dd92, role_team 7674c03aade1, scheme_def 1caf77e6ee9f,
+  scheme_off fd25a8912828, scheme_oracle a3f50a595242, scheme_player b864d78fd5db, team 1cd9fcbe73cd, team_def
+  f0a9fa1115df, unplayed 797c58b07e1f.
+- **Facts stamp** (each part's `facts_through`): loader `fs_facts-1+complete-1+fs_role_pbp-1+fs_facts_game-1+fs_scheme-3`,
+  plus each season's source stamps; sha256 of the 2026 parts' stamp `e74fb87bc4e1f588` (2025: `ee4fc4351978c137`).
+- **Labels** `lb_2020..2026` (y_pts and its parts, from Sleeper's stat lines and the league's scoring); benchmarks
+  are not written by this build (`fs_facts.write_benchmarks`, Phase 3).
+
+**Loading a matrix.** Phase 3 reads features only through `features_store.matrix`:
+
+```python
+import sys; sys.path.insert(0, "scripts")
+import features_store as FS
+man = FS.load_manifest()
+cols = [...]   # e.g. every usable column at WR: scripts/dev/fs_store_report.py usable_cols(man, "WR")
+M = FS.matrix("WR", range(2020, 2027), cols, impute="fold_mean", train=lambda r: r["season"] < 2026, manifest=man)
+# M["ids"]: season, week, pid, pos, team, opp, game_id, home, sleeper_id, in_champ; M["X"]: {column: list};
+# M["cols"]: the columns plus each na-flagged column's __na indicator; M["fill"]: the training means.
+y = FS.read_labels(range(2020, 2027), ["y_pts"])   # joined on (season, week, pid); never an input
+```
+
+(WREXAMPLE)
+
+## 12. Notes for Phase 3
+
+History rows and live rows differ in these ways (collected from every job's block in `foundation_status.md`); a
+backtest on history overstates what a live build knows wherever they apply:
+
+1. **Closing lines.** `spread`, `total`, `implied`, `opp_implied`, `li` (legacy) and the store's `g_*`/`t_g_*` lines
+   are games.csv's closing lines; live reads the line of the moment. Built on them: `snap_x_imp`, `opp_x_imp`,
+   `om_opp_x_imp`, `om_xpts_imp_q`, `om_xpts_imp_cq`, `om_k_imp2`, the K/DEF `model` column.
+2. **As-played weather and roof** in the legacy columns `wind`, `cold` (as-played) and `dome` (a retractable roof's
+   actual state): the champion's own train/serve difference, stored as it is for parity. The store's own `g_*`
+   climate and roof columns never read the row's game (job 6).
+3. **The final report is always there in history** (`a_report_final` 1 on every history row with a line; no mid-week
+   practice-only lines). Live builds before Friday see mid-week lines and Sleeper's statuses (job 9 merges them).
+   Recommended (job 8): score on the final report, and rebuild history with the view's cutoff at kickoff - 72 h to
+   measure the live gap separately.
+4. **PFR is a week fresher offline.** PFR is class lag1 (known the week after), and every history week has it; live,
+   the newest week is often missing (2026 Week 13 is now). `pfr_blitz_dev` counts only team-weeks PFR has (job 7).
+   `xfp`, `yac`, `broken`, `drops`, `rz`, `gl` (legacy) likewise always have last week in history.
+5. **Play callers:** the list is dated kickoff - 24 h; at most about 75 team-game rows 2018-26 (the first game after
+   each of 25 defensive and 50 offensive in-season changes) could carry a change not knowable before kickoff.
+6. **Coverage labels shift by season** (participation's man rate 29% -> 42% -> 49% -> 32% around 2023): use rates
+   relative to the season's league; 2026 has no participation (carried and estimated, section 8).
+7. **The champion's rows end at calibrate's `LAST_WEEK`** (2026 Week 11). 2026 Weeks 12-13 are played and cached but
+   not in the pw universe until that constant moves; the legacy group's hash folds in the row files, so moving it
+   rebuilds every season's legacy part (about 2 s a season).
+8. **`.cache/own_model_rows.json.gz` is stale** (FIELDS_VERSION 12, expert-rank fields inside): never use it as the
+   champion. Phase 3 rebuilds the champion at FIELDS_VERSION 13 (T6 above is against that path) and checks
+   `champ` = 0 and `champ_fs` to 1e-9 first.
+9. **Known champion bug in `news.py`** (job 8): `news.News.features` looks back miss + 2 calendar weeks and reads the
+   reserve flag only from week w - 1. 2025: 60 of 4,809 champion RB/WR/TE rows differ (49 healthy-scratch absences
+   read as injuries, 11 reserve-list absences after a bye missed). The legacy `nw_r_inj` keeps the champion's value
+   (parity); the store's `a_nw_r_inj` is the corrected one. `news.py` is unchanged (a sound-path test is owed).
+10. **Legacy rounding:** `matrix.pack` rounds the champion's row inputs to 3 decimals in history; live
+    (`champ.week_rows_live`) does not (T7, job 9: the only live/history differences, all in the legacy group).
+11. **Week 1 rows** (`in_champ` = 0: every team's Week 1 roster at QB/RB/WR/TE, a kicker, the defense) have null
+    legacy columns; the champion never had them.
+12. **2026 tw and gm hold every scheduled week to 18**; weeks not yet played carry what was known then (lines only
+    once published), so they read as partly null.
+13. **Live-only flags** (`a_unplayed_before`, `p_role_pbp_missing_*`, `t_pbp_missing_*`) are 0 on every history row:
+    a fit cannot learn them; they are for the runtime's warnings.
+14. **One of each duplicate pair** (section 3): `o_sh1_best`/`o_sh1_prior` always; the PFR-count, snap-count and
+    `p_pbp_adot` pairs at the positions listed. Trees don't care; a linear fit should drop one.
+15. **Upkeep:** a new season's games abroad go in `game.NEUTRAL_INTL` when the schedule is published; QBR's cached
+    file is read as it is (refresh it live); `fs_facts_game`'s `dr` stamp is now the latest week and game count, so
+    a recomputed play-by-play aggregate of the same extent does not rebuild the parts (a change to def_rates' code
+    should bump `fs_facts_game.VERSION`).

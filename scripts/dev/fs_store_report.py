@@ -298,6 +298,30 @@ def sources():
                     if isinstance(r.get("season", r["known"][0]), int)})
     for s in every:
         out["seasons"][s] = {k: v for k, v in FF.summary(facts, s).items() if v["rows"]}
+    # games short: per source holding game ids, the played games (results) of 2019+ it lacks, by season and week
+    played = defaultdict(set)
+    for r in facts.rows("results"):
+        if r.get("game_id") and r.get("season", 0) >= 2019:
+            played[(r["season"], r["week"])].add(r["game_id"])
+    short = {}
+    for src in facts.sources():
+        have = defaultdict(set)
+        for r in facts.rows(src):
+            g = r.get("game_id")
+            if g and r.get("season") is not None and r.get("week") is not None:
+                have[(r["season"], r["week"])].add(g)
+        if not have:
+            continue
+        seasons_had = {k[0] for k in have}
+        miss = {}
+        for (se, wk), gs in sorted(played.items()):
+            if se not in seasons_had:
+                continue
+            lack = sorted(gs - have.get((se, wk), set()))
+            if lack:
+                miss[f"{se}-{wk}"] = lack
+        short[src] = miss
+    out["games_short"] = short
     out["seconds"] = round(time.time() - t0, 1)
     out["peak_gb"] = round(_peak_gb(), 2)
     return out
