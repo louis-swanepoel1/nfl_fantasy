@@ -1,0 +1,133 @@
+# Foundation rebuild: design (Phase 1, 5 Dec 2026)
+
+Brief: `reports/foundation_brief.md`. Status and resume: `reports/foundation_status.md`. Probes: `scripts/dev/foundation_probes/` (run on 5 Dec 2026; every "verified" below is from them or from the cached files).
+
+This document is for two readers: the Phase 2 builder (feature store) and the Phase 3 researcher (bake-off). Each should be able to work from it without asking questions. Where a choice is the owner's, it is in section 6 with a recommendation, and the default to build on until he answers.
+
+## The design in ten lines
+1. **Two layers.** *Facts* are what each source published, one record per game (or per report, snapshot, scrape), each with the time it became known. *Features* are pure functions of the facts known before a row's kickoff. A feature function is handed a view that cannot return a later fact, so a leak has to be written on purpose, and the tests catch it.
+2. **Nothing is dropped by hand.** Every dated metric becomes a feature, in several windows (last game, last 4, season, last season, career, recency-weighted). Inputs that earlier research tested and dropped are in the store. The model's fit decides the weights.
+3. **Three banned things, checked at import and in tests:** expert ranks of any kind; Sleeper's projection (benchmark only); anything from the row's own game.
+4. **Coverage and scheme data exist for 2018–2025 only.** nflverse has not published 2026 participation (404 on 5 Dec 2026; the 2025 file was published in February 2026). Live 2026 scheme inputs are therefore *carried and estimated*: last season's rates, moved with the defensive play caller, and updated in season from the charting that is live (FTN blitz and box counts, PFR, play-by-play).
+5. **A free, dated-enough play-caller list exists** (offensive and defensive play caller and head coach for every team-game since 1999, 2026 included).
+6. **The store is standard library**, columnar gzip JSON, about 6 MB a season; the live build computes the coming week's rows with the same functions.
+7. **The bake-off is pre-registered.** 31 named variants in five families on identical rows, rolling origin 2021–26, the champion (`own_model.py` on this branch, no ranks) at exactly 0, Sleeper as the outside benchmark. Tuning uses inner splits of training rows only. Every result is written to disk as it finishes.
+8. **What is already known is not repeated**: on the champion's ~65 hand-picked inputs, heavier model types lose and a blend gains about +0.4%. Phase 3 asks whether that holds on the full store, where trees and nets have something to find.
+9. **Runtime stays standard library.** Winners are exported as JSON (weights, trees, small net) and evaluated by a ~150-line evaluator. Training moves to an offline weekly job.
+10. **Phase 2 is nine small jobs**, each one agent, listed in section 7 with files, tests and don't-touch lists.
+
+---
+
+## 1. Metric inventory
+
+**How to read the tables.** *Seasons* are verified by probe (cached file or a live fetch on 5 Dec 2026), not taken from docs. *Known when* is the rule that makes the metric point-in-time for a row (season s, week w, kickoff k). *Leak risk* is what goes wrong if the rule is broken, or a train/serve difference. *Today*: **M** = an input of the champion (`own_model.FEATURES`), **m** = in the rows but not a champion input, **R** = computed by a research or side module, tested and not used, **–** = not computed anywhere.
+
+The standard rule **"earlier weeks"** means: only games of weeks before w (and earlier seasons) whose stats are published (`History.played`); it is today's rule everywhere and stays.
+
+### 1.1 Sources (the facts layer)
+
+| # | Source (fetch) | What it holds | Seasons verified | Grain | Known when | Leak risk |
+|---|---|---|---|---|---|---|
+| S1 | nflverse `stats_player_week` (`Fetcher.player_weeks`) | 150 columns: passing, rushing, receiving, EPA, CPOE, air yards, YAC, first downs, 10/20/40-yard plays, target and air-yard share, WOPR, fumbles, returns, kicking by distance, defensive stats | Cached 2020–2026 (to Week 13). 2019 is on the release (1999+) | player-game | Earlier weeks. Published overnight after each game day | Low. Stat corrections change old values slightly |
+| S2 | nflverse `stats_team_week` (`Fetcher.team_weeks`) | The same, by team (138 columns) | Cached 2020–2026 | team-game | Earlier weeks | Low |
+| S3 | nflverse `snap_counts` (`Fetcher.snaps`) | Offense, defense and special-teams snaps and shares | Cached 2020–2026 (Week 13). 2019 on the release (2012+) | player-game | Earlier weeks | Low. Names join through PFR ids |
+| S4 | nflverse play-by-play (`.cache/pbp_raw`) | 372 columns a play: down, distance, field position, score, win probability, EPA, air yards, YAC, pass location and depth, run gap, personnel ids, penalties, drives, kicks, series result | Cached 2020–2026 (2026 cache is stale at Week 11; refetch). 1999+ on the release | play | Earlier weeks | Low. `home_coach`/`away_coach` are fine; never read the row's own game |
+| S5 | Aggregates of S4 already in `.cache` | `pbp_agg` (pass rate over expected, red zone, goal line), `team_pbp`, `defrates_pbp` (what each defense allows), `qbproj_pbp`, `qbq_pbp`, `qbrush_pbp`, `qbctx_pbp`, `kpbp` (kicks by distance, stalled drives), `rb_down`, `rb_zone_2026`, `noise_trail` (pass attempts while trailing) | 2020–2026, 7 files each (`rb_zone`: 2026 only) | team-game or player-game | Earlier weeks | Low |
+| S6 | nflverse `injuries` (`Fetcher.injuries`) | Report status, practice status, primary and secondary injury | Cached 2020–2026 (2023 ends Week 19). 2019 on the release (2009+) | player-week | The week's final report (Friday for a Sunday game). The file keeps only the final line | **Medium (train/serve):** live builds before Friday see a mid-week practice line, which history doesn't hold. Mid-week lines must not be read as final (`reports/research_midweek_practice.md`) |
+| S7 | nflverse `roster_weekly` (`Fetcher.weekly_rosters`) | Roster status by week (active, inactive, reserve lists, designated to return, practice squad), position, years of experience, draft club and number, birth date, height, weight | Cached 2020–2026 (2002+) | player-week | **Earlier weeks only** for his own status: the current week's status is game-day | **High** if week w's status is read (it encodes the inactive list) |
+| S8 | nflverse `depth_charts` | Depth rank by position | Cached 2020–2026. **Format changed:** 2020–24 are weekly (`week`, `depth_team`), 2025–26 are dated snapshots (`dt`, `pos_rank`; 554k and 872k rows) | player-week, or player-snapshot | 2020–24: the week's chart, taken as known before kickoff. 2025+: the last snapshot with `dt` before kickoff | **Medium:** the weekly files carry no publish time; a chart re-issued after the game would leak. 2025+ is cleanly dated |
+| S9 | nflverse `games.csv` (`Fetcher.schedule_all`) | Kickoff, home/away, rest days, roof, surface, spread, total, moneylines, temperature, wind, coaches, referee, stadium, each side's starting QB, result | 1999–2026 | game | Schedule, roof, surface, rest: preseason. Lines: before kickoff. Referee: mid-week | **Medium:** `spread_line`/`total_line` are closing lines; live builds see the line at build time. **High:** `away_qb_id`/`home_qb_id` are the actual starters, and `temp`/`wind` are the weather as played. Never use those three as features; use `qb_context` and the forecast rule |
+| S10 | ffopportunity `ep_weekly` (`features.py`) | Expected fantasy points from usage: expected catches, yards, TDs and first downs per pass, catch and rush, with team totals (159 columns) | Cached 2020–2026 (Week 13). 2019 on the release | player-game | Earlier weeks | Low. Its expected values come from a model refitted by its authors over time (small hindsight) |
+| S11 | PFR advanced stats via nflverse (`advstats_week_{pass,rush,rec,def}`) | Drops, bad throws, pressures, blitzes faced, yards before and after contact, broken tackles; per defender: targets, completions and yards allowed, passer rating allowed, depth of target, blitzes, hurries, pressures, missed tackles | Cached 2020–2026 (Week 12). **2018+** on the release (2017 is 404) | player-game | Earlier weeks. Arrives about a week later than S1 in season | Low. Lag: treat week w−1 as possibly missing live |
+| S12 | nflverse Next Gen Stats (`scripts/ngs.py`) | Receiving: separation, cushion, intended air yards and share, YAC over expected. Rushing: efficiency, stacked-box share, time to line, rush yards over expected. Passing: time to throw, aggressiveness, air-yard differential, CPOE | 2016–2026 (files updated 5 Dec 2026) | player-game, only above a volume minimum | Earlier weeks | Low. Selection: only players with enough volume that week appear |
+| S13 | nflverse `pbp_participation` (`route_share.py`, `coverage.py`) | Players on the field each play, formation, personnel, defenders in the box, pass rushers, time to throw, pressure, targeted route, **man/zone, coverage shell** | **2016–2025. Coverage columns filled 2018–2025 only** (38–39% of plays 2018–22, 49–50% 2023–25; none 2016–17). **2026: 404** (5 Dec 2026). The 2025 file is dated 10 Feb 2026 | play | **Earlier seasons only** until a season's file is published | **High** if a season is used in its own weeks: it wasn't available then. The labels changed supplier in 2023 (see section 2) |
+| S14 | FTN charting via nflverse (`scripts/blitz.py`) | Blitzers, pass rushers, box count, play action, motion, screen, RPO, no huddle, out of pocket, read thrown, catchable, contested, created reception, drop, interception-worthy, QB-fault sack. **No coverage type** | **2022–2026** (2026 file updated 4 Dec 2026; 2021 is 404) | play | Week w is usable for games in week w+1; w+2 for a Thursday game or one within 3 days (`blitz.week_usable`). Live: check `date_pulled` | **Medium:** past seasons' `date_pulled` was overwritten by re-pulls, so the backtest must assume the lag |
+| S15 | Play callers (`samhoppen/NFL_public`, `all_playcallers.csv`; new) | Offensive play caller, defensive play caller, head coach | **1999–2026, every team-game.** 2020–26: no blanks. 2026 is filled to Week 18 (the current caller carried forward) | team-game | Before kickoff (a change of caller is announced days ahead). Live: the file's value for the coming week; if it can't be fetched, the last game's caller | **Low–medium:** hand-kept, with no per-row date; an interim caller may be entered with hindsight. Cross-check the head coach against S9 |
+| S16 | nflverse `draft_picks` (`.cache/calib_draft_picks.csv`), `players.csv`, `combine.csv` | Draft round and pick; birth date, height, weight, college, position detail; 40 time, bench, jumps, cone, shuttle | Draft 2010–2026; combine 2000–2026; players current | player | Static once drafted | Low. `players.csv` `latest_team`/`status` are today's values: never features |
+| S17 | DynastyProcess id map (`db_playerids.csv`) | Ids across sites, age, draft | Current | player | Static | Low. Ids only |
+| S18 | Sleeper API | League settings and scoring; rosters; player file (status, injury, depth chart order, news time); **stat lines (the target)**; trending adds; player news feed | Stat lines and projections cached 2020–2026; statuses live only | player-week | Live at build. No history for statuses or news before the ledger began (Nov 2026) | Statuses, depth order, trending adds and news signals can't be dated before the ledger, so they aren't fitted (facts recorded from now on) |
+| S19 | The ledger (`ledger` branch, `signals_week_*.json`) | What was published before each kickoff; Sleeper news fields, written-news signals, trending adds, each with first-seen time | 2026 Weeks ~9–13 | player-week | First-seen time | Too short to fit (about 24 weeks needed, end of 2027) |
+| S20 | Open-Meteo forecast (`features.py`) | Wind, rain, temperature forecast | Live only (the archive endpoint answered 429) | game | Build time | **Train/serve:** history uses S9's weather as played. Keep weather coarse (dome, wind bands) |
+| S21 | nflverse `trades.csv`, `officials.csv`, ESPN QBR weekly, `draft_values`, `standings` | Player trades (dated; file last changed 19 May 2026, so in-season 2026 trades may be missing); officials per game 2015–2026; QBR by game 2006–2026 | As stated | game or event | Trade date; officials mid-week; QBR earlier weeks | Low. Team changes are read from S7 instead of trades |
+| S22 | `data/training/` | `rows_2020..2025.json.gz` (the matrix's rows, 68 fields, Weeks 2–18, 7.4k–8.5k rows a season), `player_effect.json.gz` (walk-forward residuals), `repack.json`, `ecr_hist.json.gz` (**banned**) | 2020–2025 | player-week | Built point-in-time by `matrix.week_rows` | Rows hold `sleeper` (benchmark only) |
+| S23 | `.cache` derived | `matrix_rows_{s}_{w}` (2020–26; 17 weeks a season, 12 for 2026), `own_model_rows.json.gz` (54,360 rows, 174 fields; **built with FIELDS_VERSION 12, rank fields inside: rebuild before use**), `team_state_*`, `ret_*` (return curves), `stats_coverage_2023–26` | 2020–2026 | player-week, team-week | As their modules | The stale champion rows must not be used as the champion |
+
+**Blocked here (recorded, not fought):** Wikipedia, Pro-Football-Reference, the GitHub API (so the play-caller file can't be dated by commit), ESPN, RotoWire, RotoBaller, CBS, NFL.com, Reddit, the web archive; Open-Meteo's archive is rate-limited. nflverse contracts: the two paths tried are 404.
+
+**Row counts** (graded rows: played, with a score; from the cached champion rows): per season about QB 570, RB 1,370, WR 2,300, TE 1,380, K 490, DEF 512. 2021–26 test rows: QB ~3,170, RB ~7,630, WR ~12,920, TE ~7,700. Rows start at Week 2 in every season.
+
+### 1.2 Metrics computed today (the features layer as it stands)
+
+| Group | Metrics (field names) | Built by | From | Positions | Known when | Today |
+|---|---|---|---|---|---|---|
+| Volume model | `vol` (expected targets and carries × points each; 75% season, 25% last 4), `share`, `exp_targets`, `recent` (last 4 points), `form_ratio`, `form_x_opp` | `matrix.week_rows`, `model.py` | S1, S2 | RB WR TE QB | Earlier weeks | M (`vol`, `recent`); m (others) |
+| Usage expected points | `xfp` | `features.py` | S10 | all skill, QB | Earlier weeks | M |
+| Red zone, goal line | `rz`, `gl`, `rz_slope` | `features.py` | S4 | RB WR TE | Earlier weeks | M; `rz_slope` m |
+| Snaps | `snap4`, `snap_slope`, `snap_x_imp`, `committee` | `matrix.py` | S3 | RB WR TE | Earlier weeks | M; `snap_slope` m |
+| Slopes | `tgt_slope` | `matrix.py` | S1 | RB WR TE | Earlier weeks | m |
+| Game lines | `implied`, `opp_implied`, `spread`, `total`, `li` (log implied vs week average) | `matrix.py` | S9 | all | Before kickoff (closing line in history) | M |
+| Opponent | `opp_allowed` (points allowed to the position, last 5, ±10%), `opp_x_imp` | `matrix.py` | S1 | all | Earlier weeks | M |
+| Coach lean | `coach` (pass rate over expected, neutral situations) | `features.py` | S4 | all | Earlier weeks | M |
+| Depth chart | `depth1`, `depth3p`, `depth_rank` | `features.py` | S8 | RB WR TE | The week's chart | M; `depth_rank` m |
+| Schedule and weather | `short_rest`, `dome`, `wind`, `cold`, `wind_dir_deg`, `kickoff` | `features.py` | S9, S20 | all | Schedule; forecast live, as played in history | M (`short_rest`, `wind`, `cold`, K `dome`) |
+| PFR efficiency | `yac`, `broken`, `drops` | `features.py` | S11 | RB WR TE | Earlier weeks | M |
+| Teammates | `vacated`, `rec_out` (receivers out, for QBs), `om_mate_out`, conditional shares `om_tsh_c`, `om_csh_c`, `om_xtgt_c`, `om_xcar_c`, `om_xpts_c`, `om_xpts_imp_c`, `om_cond_n`, `om_cond_dx` | `matrix.py`, `own_model.add_fields` | S1, S6, S18 | RB WR TE QB | Earlier weeks + the week's report | M (`vacated`, `rec_out`, the `_cq`/`_c` set); `om_mate_out` is an event flag |
+| Availability | `p_play`, `status`, `practice`, `played` | `features.py`, `status.py` | S6, S8, S18 | all | The week's report | Value = chance × value if he plays (outside the fit) |
+| History | `om_ppg`, `om_g`, `om_ppg_prev`, `om_shr`, `om_l2`, `om_ntd`, `om_td`, `om_miss`, `om_back`, `om_rookie`, `om_pick`, `om_yrs` | `History.features` | S1, S16 | RB WR TE | Earlier weeks | M |
+| Team context | `om_csh`, `om_tsh`, `om_xcar`, `om_xtgt`, `om_xpts`, `om_xpts_imp`, `om_lead` | `own_model.add_fields` | S1, S2, S6 | RB WR TE | Earlier weeks + report | M (plain at TE; `_cq`/`_q` forms at RB, WR, TE) |
+| Form | `om_ewp1–4`, `om_ewt1–4`, `om_ewc1–4` (points, targets, carries at half-lives 1–4), `om_dev2`, `om_odev2`, `om_hot` | `add_fields` | S1 | RB WR TE | Earlier weeks | m (tested: points barely persist) |
+| QB as the receivers' context | `qb_good`, `qb_good_delta`, `qb_up`, `qb_good_pts`, `qb_up_pts`, `qb_vol_pts`, `om_newqb`, `om_qbdown`, `om_qvol`, `om_qcar`, `om_qcr`, `om_xtgt_q`, `om_xcar_q`, `om_xpts_q`, `om_xpts_imp_q`, `om_qchg`, `om_qstarts`, `qb_name`, `qb_behind_name` | `qb_context.py`, `qb_quality.py`, `add_fields` | S1, S4, S6, S8 | RB WR TE | Earlier weeks + expected starter | M (RB: `qb_good`, `qb_good_delta`, `qb_up`, `om_qbdown`, `om_newqb`, `om_qvol`, `om_qcr`; `_q` forms at all three) |
+| QB quality candidates | EPA and success per dropback, CPOE, ANY/A, first downs, sack and turnover rates, air yards, deep completion rate, receivers' points per target, points per dropback, points per drive | `qb_quality.py` (`METRICS`) | S1, S4 | QB, receivers | Earlier weeks | R (one index chosen; the rest unused) |
+| QB components | Dropbacks, sacks, scrambles, attempts, completions, yards, TDs, INTs, 40+ plays, rushing (designed runs, scrambles, kneel-downs, goal-line share); `qb_own`, `qb_start`, `qb_av`, `qb_ps`, `qb_pfield` | `qb_proj.py`, `qb_rush.py` | S1, S4, S9 | QB | Earlier weeks + lines | M (`qb_own`, `qb_start`); parts are inside `qb_own` |
+| Trend | `om_b_snap_step`, `om_b_snap_jump`, `om_b_step`, `om_b_eff`, `om_b_kal`, `om_b_kalo`, `om_b_kalo_ad` (Kalman levels of points and opportunities), `om_b_form`, `om_b_pr_shift`, `om_b_new_ramp`, `om_b_rook_ramp`, `om_t_pass_rate(_x)`, `om_t_form_hot(_x)` | `own_model.trend` | S1, S2, S3 | RB WR TE | Earlier weeks | M (per position: `_TR_RB`, `_TR_WR`, `_TR_TE`, `om_b_snap_jump` at RB); rest m |
+| Proven level | `om_pl`, `om_car`, `om_o16`, `om_ppo`, `om_rel`, `om_pl_rel`, `om_top`, `om_hiue` | `level_fields` | S1 | RB WR TE | Earlier weeks | m (13 level variants dropped, 28 Nov) |
+| Events | `om_newteam`, `moved_from`, `om_back`, `om_miss` | `add_fields` | S1, S7 | RB WR TE | Earlier weeks | Event subsets; `om_back`, `om_miss` M |
+| Injury news | `nw_r_inj`, `nw_r_inj_shr`; dropped: practice path, reserve list, designated to return, return-week status, injury type, 4+ games missed, the game he left hurt, a teammate returning | `news.py`, `add_news` | S6, S7 | RB WR (TE level) | Earlier weeks' rosters + the week's report | M at RB, WR; rest R |
+| Kicker | `model` (K model), `om_k_ppa`, `om_k_imp2`; dropped: stalled-drive and 4th-down models, weather × distance, opponent red zone, XP volume | `kdef.py`, `k_pbp.py`, `add_k` | S1, S4, S9 | K | Earlier weeks + lines | M; rest R |
+| Team defense (DEF) | `model` (DEF model), sack / INT / fumble / TD / points-allowed components, `def_nq`, `def_nq_late`, `def_nq_r1`, `def_opp_starts` | `kdef.py`, `def_components.py`, `def_fields` | S1, S4, S9 | DEF | Earlier weeks + expected opposing QB | M (`model`, `opp_implied`, `wind`, `def_nq_late`); rest R |
+| Coverage | `cov_edge` (his points per target against man vs zone × the defense's man rate) | `coverage.py` | S13, 2023+ only | WR TE | Earlier seasons; in season only if published | m. The module starts at 2023; the columns go back to 2018 |
+| Team situation | `playoff_prob`, `elim_late`, `late_cold`, `rookie_late`, power rating, draft race | `team_state.py` | S2, S9 | all | Earlier weeks + lines | m |
+| Player effect | `player_effect` (his own residuals against our number, shrunk by 30 games) | `own_model`, `data/training/player_effect.json.gz` | Walk-forward residuals | RB WR TE | Earlier weeks | Off. WR +0.46% (z 4.3), RB +0.38%, TE +0.24% on the no-ranks champion. **Weighed in the bake-off (owner)** |
+
+### 1.3 Tested and dropped: kept in the store, the fit decides (owner's rule)
+
+| Input family | Built by | Seasons | Earlier result | In the store as |
+|---|---|---|---|---|
+| Defensive rates from play-by-play: EPA, success, yards per attempt, explosives, TD and INT rates, sack and hit rates, QB rushing, rushing allowed, targets and points by position, red zone (207 tests) | `def_rates.py` | 2020–26 | Best +0.16% (z 1.4) on top of the lines | `o_*` opponent-defense columns, last 5 / season / last season |
+| Defensive absences: share of pressures, sacks and DB snaps missing; traded or released defenders (`GONE_IN_MODEL`) | `def_absences.py` | 2020–26 | Level | `o_abs_*` |
+| Next Gen Stats | `ngs.py` | 2016–26 | Nothing on top (29 Nov) | `p_ngs_*` |
+| Route share (share of team dropbacks on the field) | `route_share.py` | 2016–25 | Nothing on top; dormant for 2026 | `p_rs_*`, null with a source code in 2026 |
+| Blitz rate of the opponent, × target share | `blitz.py` | 2022–26 | Level (4 Dec) | `o_blitz_*`, `x_blitz_share` |
+| Pass-down role (targets per touch, third-down and two-minute share), carry-share volatility, head-coach RB1 share | `research_rb.py`, `rb_down` cache | 2020–26 | Dropped | `p_role_*`, `t_rb1_share_*` |
+| Return ramp (share and snap gaps since return) | `research_return_ramp.py` | 2020–26 | −0.06% to −0.13% at RB | `p_ret_*` |
+| Trailing-pass share of a past game (rule 3 by reason) | `noise_reason.py` | 2020–26 | Dropped | `p_trail_*` weights on past games |
+| Game-script layer (blowout and shootout flags) | `script_adj.py` | 2020–26 | A bounded multiplier, by position | `g_fav7`, `g_dog7`, `g_shootout` |
+| Level variants, tiered offsets, weaker shrinkage | `own_model.level_fields` | 2020–26 | 13 variants dropped | `p_lvl_*` |
+| Kicker extras, DEF extras (above) | `k_pbp.py`, `def_components.py` | 2020–26 | Level | `k_*`, `d_*` (K and DEF are a later phase; facts are kept now) |
+| Weather detail (wind direction, rain, weather × distance) | `features.py` | live | Level | `g_wx_*` |
+| Team state (playoff odds, eliminated late) | `team_state.py` | 2020–26 | Not champion inputs | `t_state_*` |
+| Written-news signals, Sleeper news fields, trending adds | `news_text.py`, the ledger | 2026 Weeks 9+ | Untestable until about 24 recorded weeks | Facts recorded; **not features** until they can be dated across seasons |
+
+### 1.4 Excluded for good
+- **Expert ranks:** FantasyPros weekly, rest-of-season, preseason and dynasty ranks, `om_rb_esh`, anything derived from them, `data/training/ecr_hist.json.gz`, `db_fpecr_latest.csv`, `scripts/ecr_hist.py` (owner, 5 Dec 2026; `reports/remove_expert_ranks.md`). Never an input, never a target, never a tuning signal, never a member of an ensemble. `own_model.RANK_FIELDS` is the name list the store's tests reuse.
+- **Sleeper's projection** and anything derived from it (`sleeper`, `own_model.SLEEPER_FIELDS`, the matrix's `sleeper`-fed designs): the outside benchmark only.
+- **The matrix's own number** (`scripts/matrix.py` designs that include `sleeper`): a benchmark, as today.
+- **Betting player props:** none are free and dated; not pursued.
+
+### 1.5 New metrics the store adds (free, dated, not computed anywhere today)
+
+| Group | Metrics | From | Seasons | Why |
+|---|---|---|---|---|
+| Scheme (section 2) | Man rate, shell mix, single-high rate of each defense; receiver splits by coverage; the estimate for the live season | S13, S14, S11, S4 | 2018–25 measured; 2026 estimated | Owner, 5 Dec |
+| Play callers | Defensive and offensive play caller, tenure with the team, his rates at his previous team | S15 | 1999–2026 | Owner, 5 Dec; also the offence's early-season prior (pass rate, pace, position target mix follow the offensive caller) |
+| Raw windows of every S1 stat | Targets, air yards, air-yard share, WOPR, receptions, yards, YAC, first downs, EPA, carries, 10+/20+ runs and catches, each at last 1, last 4, season, last season, career, half-lives 2 and 4 | S1 | 2019 warm-up, 2020–26 | Today only blends reach the model; the fit should choose the window |
+| Play-by-play role detail | Target depth mix (behind the line, short, deep), pass location mix, end-zone targets, third-down and two-minute share, snaps-weighted routes proxy, run gap mix, inside-5 and inside-10 carries and targets, neutral-situation shares | S4 | 2019–26 | Role detail that trees and interactions can use |
+| Offensive line and pass protection | Pressure rate allowed, sack rate allowed, yards before contact for the team's backs, offensive-line snaps continuity (starters' snap share vs the last 4) | S3, S4, S11 | 2020–26 | Nothing today describes the line |
+| FTN offence | Play-action, motion, screen, RPO and no-huddle rates of the offence; a receiver's catchable, contested and created-reception rates; a QB's interception-worthy and out-of-pocket rates | S14 | 2022–26 (lag 1–2 weeks) | Live in 2026, unlike participation |
+| Personnel and formation | Offence's 11/12/21 personnel rates, defence's base/nickel/dime rates, light and heavy box rates | S13 (to 2025), FTN box counts (2022–26) | 2016–25, estimate after | Slot and TE usage follow personnel |
+| Player profile | Age at kickoff, height, weight, 40 time and the other combine marks, draft round and pick, years of experience, position detail | S7, S16 | all | Priors for players with little history (where the ranks helped most: under 4 games −2.5% to −3.8%) |
+| Referee crew | Crew's penalty and pass-interference rates | S21 | 2015–26 | Free and dated; small |
+| Opposing QBR and own QBR | QBR, EPA split by pass, run and sack | S21 | 2006–26 | A second QB-quality measure |
+| Rest and travel | Days of rest for both sides, a bye last week, the time-zone change, an early kickoff for a western team, a third road game in a row | S9 | 1999–26 | Only `short_rest` exists today |
+| Team change detail | Games with the team, games with this QB, targets from this QB | S1, S7 | 2020–26 | New-team rows lost most without ranks (−4.6% to −10.3%) |
+| Backfield and receiver-room structure | Number of backs and receivers expected active, the best competitor's share, his status, the depth-chart rank change since last week | S1, S6, S8 | 2020–26 | The RB gap was the ordering of backups |
