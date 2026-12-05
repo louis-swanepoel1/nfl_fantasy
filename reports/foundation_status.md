@@ -11,3 +11,8 @@
 - To re-run a probe: `python3 scripts/dev/foundation_probes/<name>.py` (network needed except `probe_cache.py`; `probe_scheme_persistence.py` downloads about 250 MB and takes a few minutes).
 - Phase 2 (new agent per job): read `reports/foundation_brief.md`, then `reports/foundation_design.md` sections 3 and 7, then this file. Start a section "Phase 2" below with: job number, done, last commit, next step, the exact command to resume. Jobs run in the order 1 -> 2 -> {3, 4, 5} -> {6, 7, 8} -> 9 -> 10.
 - Phase 1 wrote no model or feature-store code and touched nothing outside `reports/foundation_*.md` and `scripts/dev/foundation_probes/`.
+
+## Phase 2 job 1 (Core)
+- **Done:** registry and `@feature`, `AsOf` view, Facts container (truncate, poison), table writer/reader, manifest, `matrix`, CLI, discovery, checks T1/T2/T5/T8 as functions (`scripts/features_store.py`).
+- **Next:** synthetic league and toy groups (`tests/fs_synth.py`), then `tests/test_features_store.py` (T1, T2, T3, T5, T8, interrupted build).
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`.
