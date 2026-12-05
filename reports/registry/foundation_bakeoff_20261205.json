@@ -376,5 +376,72 @@
   "rz"
  ],
  "order": "controls, L1-L6, A3, A4, A5, A1, A2, A6, H3, H1, H2, H5, H4, M1-M6, weekly re-runs, E1-E4, ablations, views",
- "second_wave": []
+ "second_wave": [
+  {
+   "code": "H3c",
+   "added": "after H3's first result",
+   "why": "H3 adds the mean miss of a median fit to every player (the residuals of a median fit have a positive mean)",
+   "model": "H3 on residuals less the position's mean residual over earlier rows of this season and last (as A3 centres)"
+  },
+  {
+   "code": "L1b",
+   "added": "after L1's first results",
+   "why": "L1 chose the top of its grid (lam 10000) at every position and season",
+   "model": "L1",
+   "grid": {
+    "lam": [
+     3000,
+     10000,
+     30000,
+     100000,
+     300000
+    ]
+   }
+  },
+  {
+   "code": "L2b",
+   "added": "after L2's first results",
+   "why": "L2 chose the top of its grid (lam 3000) in most RB, WR and TE seasons",
+   "model": "L2",
+   "grid": {
+    "lam": [
+     1000,
+     3000,
+     10000,
+     30000,
+     100000
+    ]
+   }
+  },
+  {
+   "code": "A2b",
+   "added": "after A1/A2's first results",
+   "why": "the GLMs lost 4-13% with the weakest penalties of the grid exploding through the log link",
+   "model": "A2",
+   "grid": {
+    "power": [
+     1.2,
+     1.5,
+     1.8
+    ],
+    "alpha": [
+     1.0,
+     10.0,
+     100.0
+    ]
+   }
+  },
+  {
+   "code": "A4",
+   "added": "re-run after a bug",
+   "why": "the first run's between-player variance estimate was biased below 0 (no effect at any position); fixed (the sampling noise of an n-weighted variance of means is within x groups / rows) and centred on the band's mean residual, as A3 centres on the position's",
+   "model": "as registered"
+  },
+  {
+   "code": "M3",
+   "added": "engine changed before its first run",
+   "why": "LightGBM refuses monotone constraints with the l1 objective",
+   "model": "scikit-learn histogram boosting, absolute error, the same rate, column share, bins and grid"
+  }
+ ]
 }

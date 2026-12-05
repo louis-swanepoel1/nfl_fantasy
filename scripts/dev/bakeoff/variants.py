@@ -547,6 +547,21 @@ class MixedNested(Mixed):
 for _c in (Gbm, GbmRes, GbmMono, ExtraTrees, Mlp, MlpEmbed, Parts, Tweedie, Hurdle, Mixed, MixedNested):
     register(_c())
 
+class Wave2(object):
+    """A second-wave copy of a variant: the grid from the registry's second_wave entry, its own name on disk."""
+
+    def __new__(cls, base, code):
+        spec = next(e for e in REG["second_wave"] if e["code"] == code)
+        v = base()
+        v.name = code
+        v.grid = lambda pos, g=grid_of(spec): g
+        return v
+
+
+register(Wave2(Ridge, "L1b"))
+register(Wave2(Lad, "L2b"))
+register(Wave2(Tweedie, "A2b"))
+
 import post as _post  # noqa: E402
 
 POST = {c: (lambda pos, c=c: _post.run_post(c, pos)) for c in ("A3", "A4", "H3", "H3c", "E", "NESTED")}
