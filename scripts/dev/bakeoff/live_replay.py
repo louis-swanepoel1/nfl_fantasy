@@ -2,7 +2,7 @@
 build makes them, through fs_live, with only what was known before the decisive Sunday build.
 
     python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11     # .cache/champcheck/live/rows_<season>_<week>.json.gz
-    python3 scripts/dev/bakeoff/live_replay.py next 2026 11        # week + 1 and neutral rows from week 11's build
+    python3 scripts/dev/bakeoff/live_replay.py next 2026 8 10      # week + 1 and neutral rows from each week's build
 
 For each week: facts = fs_build.load (cache only) truncated at `now` (Facts.truncated with kickoff = now: later weeks,
 the week's post-game records and its pre-game records dated at or after now are gone); `now` = the week's first
@@ -97,33 +97,39 @@ def build_rows(season, weeks, log=print):
     return meta
 
 
-def build_next(season, week, log=print):
-    """Week + 1 rows from week's build (no statuses) and each row on a neutral game, as the live page needs them."""
+def build_next(season, weeks, log=print):
+    """For each build week w: week w + 1's rows (no statuses) and each row on a neutral game, as the live page
+    needs them (Future lineups: next week; later weeks: (next week + neutral) / 2)."""
     import fs_build
     import fs_live as L
     reg = L.registry()
     facts = fs_build.load([season], fetch=False)
     U = L.cache_universe()
-    now = sunday_now(facts, season, week)
-    trunc = facts.truncated(season, week, kickoff=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
-    t = time.time()
-    nx = L.next_week_rows(U, season, week, facts=trunc, reg=reg, now=now)
-    t_next = time.time() - t
-    lg = L.league_values(nx)
     cols = {p: keep_cols(p) for p in POS}
-    rows, neut = {}, {}
-    t = time.time()
-    for p in POS:
-        j = L.join(nx, p, reg)
-        rows[p] = slim(j, cols[p], p)
-        neut[p] = slim([L.neutral(r, lg, reg) for r in j], cols[p], p)
-    t_neu = time.time() - t
-    info = {"now": now.isoformat(), "next_s": round(t_next, 1), "join_neutral_s": round(t_neu, 1),
-            "rows": {p: len(v) for p, v in rows.items()}, "peak_gb": round(peak_gb(), 2)}
-    (LIVE / f"next_{season}_{week + 1}.json.gz").write_bytes(
-        gzip.compress(json.dumps({"meta": info, "rows": rows, "neutral": neut}).encode()))
-    log(json.dumps(info), flush=True)
-    return info
+    out = {}
+    for week in weeks:
+        f = LIVE / f"next_{season}_{week}.json.gz"
+        if f.exists():
+            continue
+        now = sunday_now(facts, season, week)
+        trunc = facts.truncated(season, week, kickoff=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        t = time.time()
+        nx = L.next_week_rows(U, season, week, facts=trunc, reg=reg, now=now)
+        t_next = time.time() - t
+        lg = L.league_values(nx)
+        rows, neut = {}, {}
+        t = time.time()
+        for p in POS:
+            j = L.join(nx, p, reg)
+            rows[p] = slim(j, cols[p], p)
+            neut[p] = slim([L.neutral(r, lg, reg) for r in j], cols[p], p)
+        t_neu = time.time() - t
+        info = {"build_week": week, "now": now.isoformat(), "next_s": round(t_next, 1), "join_neutral_s": round(t_neu, 1),
+                "rows": {p: len(v) for p, v in rows.items()}, "peak_gb": round(peak_gb(), 2)}
+        f.write_bytes(gzip.compress(json.dumps({"meta": info, "rows": rows, "neutral": neut}).encode()))
+        out[week] = info
+        log(json.dumps(info), flush=True)
+    return out
 
 
 if __name__ == "__main__":
@@ -132,6 +138,7 @@ if __name__ == "__main__":
         a, b = int(sys.argv[3]), int(sys.argv[4] if len(sys.argv) > 4 else sys.argv[3])
         build_rows(season, list(range(a, b + 1)))
     elif cmd == "next":
-        build_next(season, int(sys.argv[3]))
+        a, b = int(sys.argv[3]), int(sys.argv[4] if len(sys.argv) > 4 else sys.argv[3])
+        build_next(season, list(range(a, b + 1)))
     else:
         raise SystemExit(__doc__)

@@ -2,6 +2,7 @@
 (export_live.py) on the live rows (live_replay.py) and compares them with the offline walk-forward numbers.
 
     python3 scripts/dev/bakeoff/live_score.py 2026 8 11       # .cache/champcheck/live/score_<season>.json
+    python3 scripts/dev/bakeoff/live_score.py next 2026 8 10  # next week and later weeks from each build
 
 score_linear(m, row)  L2: max(b + sum beta * clip((x or fill - mu) / sd, +-clip), 0)
 score_trees(m, row)   M1: the flat trees; a gap follows the split's missing direction
@@ -162,5 +163,62 @@ def main(season, w0, w1):
     return out
 
 
+def load_export(pos, season, w):
+    f = CC / "export" / f"{pos}_{season}_{w}.json.gz"
+    return json.loads(gzip.decompress(f.read_bytes())) if f.exists() else None
+
+
+def next_weeks(season, w0, w1):
+    """From each build week w: next week (w + 1) and the later-week value ((next + neutral) / 2, held for w + 2),
+    for the champion and each replayable candidate, scored on the points actually scored where they are graded."""
+    out = {}
+    for w in range(w0, w1 + 1):
+        f = CC / "live" / f"next_{season}_{w}.json.gz"
+        if not f.exists():
+            continue
+        N = json.loads(gzip.decompress(f.read_bytes()))
+        for pos in ("RB", "WR", "TE"):
+            exp = load_export(pos, season, w)
+            if exp is None:
+                continue
+            nxt = score_week(exp, N["rows"][pos])
+            neu = score_week(exp, N["neutral"][pos])
+            keys = ["champ"] + [k for c in exp["candidates"] if c in ("E4", "E6") for k in (c, c + "+s")]
+            res = {"rows": len(nxt)}
+            for tgt, label in ((w + 1, "next"), (w + 2, "later")):
+                h = load_export(pos, season, tgt)
+                H = h["hist"]["rows"] if h else {}
+                for k in keys:
+                    val = {pid: (nxt[pid][k] if label == "next" else (nxt[pid][k] + neu.get(pid, nxt[pid])[k]) / 2.0)
+                           for pid in nxt}
+                    both = [pid for pid in val if pid in H]
+                    res[f"{label}_{k}"] = {"mean": _mean(list(val.values())), "graded": len(both),
+                                           "mae": _mean([abs(val[p] - H[p]["y"]) for p in both]),
+                                           "bias": _mean([val[p] - H[p]["y"] for p in both])}
+            for k in keys:
+                d = [neu[p][k] - nxt[p][k] for p in nxt if p in neu]
+                res[f"neutral_minus_next_{k}"] = {"mean": _mean(d), "max_abs": max(map(abs, d)) if d else None}
+            res["corr_next_champ_vs_cands"] = {k: _corr([nxt[p]["champ"] for p in nxt], [nxt[p][k] for p in nxt])
+                                               for k in keys if k != "champ"}
+            out[f"{pos}_{w}"] = res
+            print(pos, w, json.dumps({k: (round(v["mae"], 3) if isinstance(v, dict) and v.get("mae") is not None else None)
+                                      for k, v in res.items() if k.startswith(("next_", "later_"))}), flush=True)
+    (CC / "live" / f"next_score_{season}.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
+def _corr(a, b):
+    n = len(a)
+    if n < 3:
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
+    sa = sum((x - ma) ** 2 for x in a) ** 0.5
+    sb = sum((x - mb) ** 2 for x in b) ** 0.5
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sa * sb) if sa and sb else None
+
+
 if __name__ == "__main__":
-    main(int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))
+    if sys.argv[1] == "next":
+        next_weeks(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
+    else:
+        main(int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))

@@ -561,7 +561,13 @@ tests.test_fs_scheme`.
   - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB E3 E6`; ties: `score.py pairs RB E3 E2 E6`; export: `export.py WR L2`, `export.py WR M1`; report: `report.py`.
 
 ## Phase 4 (the champion check)
-- **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/` (check `champcheck.py`, export `export_live.py`, stdlib scorer `live_score.py`), tests `tests/test_bakeoff_live.py`, report `reports/foundation_champion_check.md`, cache `.cache/champcheck/`.
-- **Step 0 (done):** review corrections added to `reports/foundation_bakeoff.md` (and its source `reports/foundation_bakeoff_text.md`), section "Review corrections (5 Dec 2026)".
-- **Next step:** step 1, rebuild end to end.
-- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`, then the step's command listed here.
+- **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`: `champcheck.py` (rebuild, paths, views, mean), `live_replay.py` (live rows through fs_live; stdlib), `export_live.py` (members as data; numpy), `live_score.py` (stdlib scorer); tests `tests/test_bakeoff_live.py`; report `reports/foundation_champion_check.md`; cache `.cache/champcheck/` (logs in `logs/`).
+- **Step 0 (done, daa3fa1):** review corrections in `reports/foundation_bakeoff.md` (source `reports/foundation_bakeoff_text.md`).
+- **Step 1 (running):** fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
+- **Steps 2-4 (running):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`.
+- **Step 5-6 (running):** live rows 2026 W8-11 written (`live/rows_*`), exports (`export/`), next-week rows (`live/next_*`).
+- **Resume (each restartable; finished units/files are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`
+  - refits: `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py refit $p & done; wait` then `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py post $p; done; .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py same`
+  - analysis: `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py analyse`
+  - live: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11`, `... next 2026 8 10`; `.cache/venv/bin/python scripts/dev/bakeoff/export_live.py 2026 8 11`; `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_score.py 2026 8 11` and `... next 2026 8 10` (`.cache/champcheck/nonumpy/numpy.py` raises ImportError).
