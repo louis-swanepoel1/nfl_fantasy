@@ -25,12 +25,10 @@ MAHOMES = "00-0033873"
 
 
 def load_champ():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("fs_champ_under_test", FSG / "champ.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    """The group module as the store's own discovery loads it, so a run with other group tests (which also call
+    `FS.discover()`) registers each feature once."""
+    FS.discover()
+    return sys.modules["fsg_champ"]
 
 
 CH = load_champ()
