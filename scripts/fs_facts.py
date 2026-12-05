@@ -22,7 +22,9 @@ Sources (class, known):
     ngs_pass, ngs_rush, ngs_rec            game   Next Gen Stats (weekly rows only; week 0 = season totals dropped)
     injuries      report    (s, w); utc = kickoff - 24 h (the final report: Friday for Sunday, the day before at latest)
     rosters       roster_prev (s, w): visible from week w + 1 only (the week's own status is game-day)
-    bio           static    (s, 1), utc 1 Aug: birth date, height, weight, college, entry and rookie year, draft club/no.
+    bio           static    (s, w) of the player's first REG roster row, utc = his team's kickoff that week - 24 h:
+                            birth date, height, weight, position, college, entry and rookie year, draft club/no.; a
+                            value that changes in season is a new record from the week it first appears
     depth         snapshot  one chart per team-week, one shape for both formats (below)
     draft         static    (draft season, 1), utc 1 May: round, pick, team, position, college, age (no career outcomes)
     combine       static    (season, 1), utc 15 Mar: height, weight, 40, bench, vertical, broad, cone, shuttle
@@ -413,7 +415,19 @@ BIO_KEEP = ("birth_date", "height", "weight", "college", "entry_year", "rookie_y
             "full_name", "position")
 
 
-def roster_rows(head, rows, files, season):
+def _roster_utc(games: Games, season, week, t) -> str:
+    """When a weekly roster row of (season, week, team) can be read: the team's kickoff that week - 24 h (as the
+    weekly depth charts and the final report); a team without a game that week (bye), the week's first kickoff - 24 h."""
+    g = games.game(season, week, t)
+    if g is None:
+        kos = [x["_ko"] for (s, w, _), x in games.by_team.items() if s == int(season) and w == int(week)]
+        if not kos:
+            return f"{int(season)}-08-01T00:00:00Z"
+        return iso(min(kos) - REPORT_LEAD)
+    return iso(g["_ko"] - REPORT_LEAD)
+
+
+def roster_rows(head, rows, files, season, games: Games):
     """(rosters records, bio records). A week's status is known from the next week on (`roster_prev`)."""
     drop = [h for h in head if h not in ROSTER_KEEP]
     recs = _records(head, rows, drop=drop, rename={"gsis_id": "pid", "status_description_abbr": "status_abbr",
@@ -427,19 +441,36 @@ def roster_rows(head, rows, files, season):
         r["known"] = (int(r["season"]), int(r["week"]))
         files.stamp(season, "ros", r["pid"], r["week"], r.get("team"), r.get("status"), r.get("status_abbr"))
         out.append(r)
-    bio, seen = [], set()
+    # Bio: each player's earliest regular-season row, known in that week (utc before his team's kickoff that week,
+    # as the weekly depth charts and reports); a value that changes later (weight, position, ...) gets a new record
+    # from the week it first appears, so an earlier week never sees it.
+    by_pid: dict = {}
+    gi, wi = hix.get("game_type"), hix.get("week")
     for row in rows:
         g = row[hix["gsis_id"]] if "gsis_id" in hix else ""
-        if g in ("", "NA") or g in seen:
+        if g in ("", "NA") or gi is None or row[gi] != "REG" or wi is None or not row[wi].isdigit():
             continue
-        seen.add(g)
-        b = {"pid": g, "season": season, "known": (season, 1), "utc": f"{season}-08-01T00:00:00Z"}
-        for k in BIO_KEEP:
-            if k in hix:
-                x = val(row[hix[k]])
-                if x is not None:
-                    b["name" if k == "full_name" else k] = x
-        bio.append(b)
+        by_pid.setdefault(g, []).append(row)
+    bio = []
+    for g, prs in by_pid.items():
+        prs.sort(key=lambda row: int(row[wi]))
+        last = None
+        for row in prs:
+            vals = {}
+            for k in BIO_KEEP:
+                if k in hix:
+                    x = val(row[hix[k]])
+                    if x is not None:
+                        vals["name" if k == "full_name" else k] = x
+            if vals == last:
+                continue
+            last = vals
+            w = int(row[wi])
+            b = {"pid": g, "season": season, "week": w, "known": (season, w),
+                 "utc": _roster_utc(games, season, w, row[hix["team"]] if "team" in hix else "")}
+            b.update(vals)
+            files.stamp(season, "bio", g, w, sorted(vals.items()))
+            bio.append(b)
     return out, bio
 
 
@@ -642,7 +673,7 @@ def load(seasons, sources=None, history=True, cache_dir=None, fetch=True, log=No
             def ro(s=s):
                 h, rr = files.csv(f"roster_weekly_{s}.csv", f"{NFLVERSE}/weekly_rosters/roster_weekly_{s}.csv")
                 if h:
-                    a, b = roster_rows(h, rr, files, s)
+                    a, b = roster_rows(h, rr, files, s, games)
                     acc["rosters"] += a
                     acc["bio"] += b
             timed("rosters", ro)

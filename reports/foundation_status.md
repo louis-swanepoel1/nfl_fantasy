@@ -28,6 +28,7 @@
   - Nits: banned tokens `sl`, `fpros` and the word `fantasypros`; `audit` flags `read_table("lb")`; unindexed `records()` is cached on the view as a tuple (`test_nits`).
 - **For job 2 (facts):** `Facts(stamps={season: str}, loader_version="<facts code version>")`; every `pregame`/`report`/`snapshot` record needs `utc` (ISO with an offset or `Z`; date-only refused: choose a conservative time); post-game classes need `known >= (season, week)` when the record has those fields. `AsOf.records(source)` without `by` returns a tuple.
 - **Decisions:** the module docstring of `scripts/features_store.py` (15 items; 13-15 new with the review fixes).
+- **Review fixes (5 Dec 2026, in progress):** 1 bio dating done (earliest REG row, known in that week, utc kickoff - 24 h, a new record per in-season change; `TestBio`); 2 depth for unplayed weeks, 3 `final` on reports, 4 nits next.
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`. Not in any CI list yet (a later phase wires it in).
 
 ## Owner's answers on the design's questions (option cards, 5 Dec 2026)

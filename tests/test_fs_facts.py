@@ -178,6 +178,52 @@ class TestAsOf(Base):
             self.assertEqual(u, max(d for d in dts if d < ko), w)
 
 
+class TestBio(Base):
+    """Bio is dated by the player's earliest regular-season roster row, and a value that changes in season is visible
+    only from the week it first appears (the fixture lists Kelce's and Mahomes's Week 6 row first)."""
+
+    def roster(self, edit):
+        files = F.Files(FIX, fetch=False)
+        games = F.Games(*files.csv("games.csv"))
+        head, rows = files.csv("roster_weekly_2025.csv")
+        h = {k: i for i, k in enumerate(head)}
+        rows = edit(head, h, [list(r) for r in rows])
+        return F.roster_rows(head, rows, files, 2025, games)[1]
+
+    def test_bio_known_from_first_regular_week(self):
+        bio = {r["pid"]: r for r in self.facts.rows("bio")}
+        for pid in (MAHOMES, KELCE, BUTKER):
+            self.assertEqual(bio[pid]["known"], (2025, 4), pid)
+            self.assertLess(bio[pid]["utc"], self.ko["2025_04_BAL_KC"])
+            self.assertIsNone(FS.AsOf(self.facts, 2025, 3, "2025-12-31T00:00:00Z").latest("bio", "pid", pid))
+            self.assertIsNotNone(self.view(4, "2025_04_BAL_KC").latest("bio", "pid", pid))
+
+    def test_postseason_late_joiner_and_changes(self):
+        def edit(head, h, rows):
+            post = list(next(r for r in rows if r[h["gsis_id"]] == MAHOMES))
+            post[h["week"]], post[h["game_type"]], post[h["weight"]] = "19", "WC", "999"
+            rows.insert(0, post)                                        # a postseason row first in the file
+            for r in rows:
+                if r[h["gsis_id"]] == KELCE and r[h["week"]] == "6":
+                    r[h["weight"]], r[h["position"]] = "270", "WR"       # changed in Week 6
+            return [r for r in rows if not (r[h["gsis_id"]] == BUTKER and r[h["week"]] == "4")]   # joined Week 5
+        bio = self.roster(edit)
+        by = {}
+        for b in bio:
+            by.setdefault(b["pid"], []).append(b)
+        self.assertEqual([(b["known"], b["weight"]) for b in by[MAHOMES]], [((2025, 4), 230)])
+        self.assertEqual([(b["known"], b["weight"], b["position"]) for b in by[KELCE]],
+                         [((2025, 4), 260, "TE"), ((2025, 6), 270, "WR")])
+        self.assertEqual([b["known"] for b in by[BUTKER]], [(2025, 5)])
+        facts = FS.Facts()
+        F.add(facts, "bio", "static", bio)
+        ko = {g["game_id"]: g["kickoff_utc"] for g in self.facts.rows("schedule")}
+        self.assertEqual(FS.AsOf(facts, 2025, 5, ko[KC5]).latest("bio", "pid", KELCE)["weight"], 260)
+        self.assertEqual(FS.AsOf(facts, 2025, 6, ko["2025_06_DET_KC"]).latest("bio", "pid", KELCE)["weight"], 270)
+        self.assertIsNone(FS.AsOf(facts, 2025, 4, ko["2025_04_BAL_KC"]).latest("bio", "pid", BUTKER))
+        self.assertIsNotNone(FS.AsOf(facts, 2025, 5, ko[KC5]).latest("bio", "pid", BUTKER))
+
+
 class TestBlocked(Base):
     def test_blocked_game_fields_raise(self):
         v = self.view(5, KC5)
