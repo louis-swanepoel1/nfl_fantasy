@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-05T07:59:39Z",
+ "last_build": "2026-12-05T09:00:25Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -292,7 +292,7 @@
    "own_pts": 17.3,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 3.6,
     "p25": 9.7,
@@ -434,7 +434,7 @@
    "own_pts": 18.4,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 4.7,
     "p25": 10.9,
@@ -798,7 +798,7 @@
    "own_pts": 9.9,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 3.0,
     "p25": 5.9,
@@ -1175,7 +1175,7 @@
    "own_pts": 9.5,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 2.7,
     "p25": 5.5,
@@ -1204,7 +1204,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1581,7 +1581,7 @@
    "own_pts": 6.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 0.0,
     "p25": 2.7,
@@ -1589,7 +1589,7 @@
     "p75": 10.1,
     "p90": 15.9
    },
-   "sleeper_pts": 8.4,
+   "sleeper_pts": 8.3,
    "slot": "BN",
    "suggested": "bench",
    "team": "MIA",
@@ -1610,7 +1610,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -1986,7 +1986,7 @@
    "own_pts": 13.4,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2394,7 +2394,7 @@
    "own_pts": 8.9,
    "p_play": 0.921,
    "pos": "RB",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 0.8,
     "p25": 4.8,
@@ -2777,7 +2777,7 @@
    "own_pts": 10.0,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 3.7,
     "p25": 7.0,
@@ -3087,7 +3087,7 @@
    "own_pts": 9.1,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 0.3,
     "p25": 4.0,
@@ -3481,7 +3481,7 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 3.7,
     "p25": 7.3,
@@ -3892,7 +3892,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-05T07:59:39Z",
+   "published_at": "2026-12-05T09:00:25Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -3908,6 +3908,6 @@
   }
  },
  "season": 2026,
- "updates": 34,
+ "updates": 35,
  "week": 13
 }
