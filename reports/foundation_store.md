@@ -12,7 +12,8 @@ then the parts a season at a time (`fs_build.build`, the memo cleared between se
 - **Wall time 652 s (10.9 min)**: facts 56 s (fs_facts 2019-26, play-by-play, game and scheme facts), then 66-98 s a
   season. 105 parts written, 0 skipped. `features_store.py validate`: ok.
 - **Peak memory 2.88 GB** (the whole process; facts for 2019-26 held once).
-- **Size:** 96 MB on disk: pw 89 MB, tw 3.6 MB, gm 56 KB, labels 0.9 MB, manifest 2.8 MB.
+- **Size:** 96 MB on disk: pw 89 MB, tw 3.5 MB, gm 56 KB, labels 0.9 MB, manifest 2.8 MB (after the clean-up of
+  section 3).
 
 Seconds per season and part (the first pw part of a season also holds the season's universe, about 10 s):
 
@@ -44,12 +45,12 @@ Rows a season (pw 2026: the champion's rows end at calibrate's LAST_WEEK, Week 1
 | tw | 512 | 544 | 542 | 544 | 544 | 544 | 544 |
 | gm | 256 | 272 | 271 | 272 | 272 | 272 | 272 |
 
-MB on disk a season (gzip):
+MB on disk a season (gzip, after the clean-up):
 
 | table | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
 |---|---|---|---|---|---|---|---|
-| pw | 12.54 | 14.45 | 14.43 | 14.13 | 14.06 | 14.34 | 8.63 |
-| tw | 0.47 | 0.50 | 0.54 | 0.54 | 0.54 | 0.55 | 0.43 |
+| pw | 12.51 | 14.41 | 14.39 | 14.10 | 14.03 | 14.30 | 8.60 |
+| tw | 0.47 | 0.50 | 0.54 | 0.54 | 0.54 | 0.54 | 0.42 |
 | gm | 0.01 | 0.01 | 0.01 | 0.01 | 0.01 | 0.01 | 0.01 |
 
 ## 2. Per group and season: columns and non-null share
@@ -63,17 +64,26 @@ the column applies to (pw). First season: the earliest season in which some colu
 | pw cross | 6 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 2020 |
 | pw legacy | 81 | 0.90 | 0.92 | 0.92 | 0.92 | 0.92 | 0.92 | 0.87 | 2020 |
 | pw player | 1486 | 0.90 | 0.91 | 0.91 | 0.91 | 0.91 | 0.90 | 0.89 | 2020 |
-| pw role | 170 | 0.94 | 0.94 | 0.94 | 0.94 | 0.94 | 0.93 | 0.93 | 2020 |
+| pw role | 161 | 0.93 | 0.94 | 0.94 | 0.94 | 0.94 | 0.93 | 0.92 | 2020 |
 | pw scheme_player | 37 | 0.63 | 0.64 | 0.79 | 0.89 | 0.90 | 0.89 | 0.90 | 2020 |
 | pw unplayed | 1 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 2020 |
 | tw game_team | 16 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.90 | 2020 |
-| tw role_team | 63 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 2020 |
+| tw role_team | 60 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 2020 |
 | tw scheme_def | 57 | 0.70 | 0.71 | 0.88 | 0.97 | 0.94 | 0.96 | 0.96 | 2020 |
 | tw scheme_off | 31 | 0.29 | 0.29 | 0.74 | 0.97 | 0.97 | 0.97 | 0.97 | 2020 |
 | tw scheme_oracle | 7 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.14 | 2020 |
 | tw team | 141 | 0.97 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 2020 |
 | tw team_def | 209 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 0.99 | 2020 |
 | gm game | 22 | 0.92 | 0.92 | 0.92 | 0.92 | 0.92 | 0.92 | 0.87 | 2020 |
+
+Every group has values from 2020. Columns that start later (manifest `first_season`):
+- FTN charting from 2022: `d_ftn_*` (14 columns; `_ps` from 2023), `t_ftn_*` (22), `p_ftn_*` (10). Hence the low
+  2020-21 shares of scheme_off (0.29) and scheme_player/scheme_def (0.63-0.71); 2022 is partial for `_ps`.
+- `t_proe_ps` from 2021 (no 2019 `pbp_agg`, section 9); legacy `om_ppg_prev` from 2021 (the champion's history
+  starts in 2020).
+- 2026: tw and gm hold the unplayed Weeks 14-18 (lines and some game facts not yet published), hence game_team 0.90
+  and game 0.87; scheme_oracle 0.14 (no 2026 participation; the oracle is unusable anyway); legacy 0.87 (Week 1
+  rows are a larger share of 2026's 11 weeks).
 
 ## 3. Per position: usable columns, all-null, constant and duplicate columns (2020-26 together)
 
@@ -189,9 +199,10 @@ group is not rebuilt (its values are the champion's rows, frozen per week; T6 an
   of those. The sign is the opposite of a leak (a leak of this week's game would correlate positively with
   `y_pts`). The player group is clean on T1 and T2 (section 5; job 4) and PFR is read with its one-week lag.
 - K `a_ros_res`, `a_ros_res_n` (-0.158 -> -0.025), `a_ros_act` (+0.235 -> +0.132): a kicker's roster status in his
-  team's last roster week (class roster_prev: week w - 1's weekly roster, published before Week w). Kicker rows
-  include kickers who are injured or released but still on the universe (stat line with 0 points), so whether he
-  was active last week carries much of the signal; a week older it is stale. This is the expected decay of
+  team's last roster week (class roster_prev: week w - 1's weekly roster, published before Week w). Of 537
+  labelled 2025 K rows, 29 were not active in that roster week (reserve list or other); they average 3.5-4.6 points
+  (15 of the 29 played) against 8.0 for the active ones, so the correlation rests on those few rows, and a week
+  older the status points at other rows. This is the expected decay of
   availability information, not hindsight (the own week's roster status is blocked by `BlockedField`).
 
 **Null when a week staler (not scored), by construction:** the pre-game facts of the row's own week, which a row a
@@ -229,11 +240,11 @@ the QB rows' `vol` (no longer registered at QB; e.g. 2025: 376,331 -> 375,427, 9
 | | Design | Built | Verdict |
 |---|---|---|---|
 | Size a season | about 6 MB (pw 550 columns) | 12.5-14.5 MB a full season (pw 1,840 columns, 8-9k rows) | **over, 2.4x**: the pw table has 3.4x the columns the design assumed (every metric at 7 windows, every source); values compress to about 0.9 bytes each |
-| Size 2020-26 | 42 MB | 96 MB (pw 89, tw 3.6, gm 0.06, labels 0.9, manifest 2.8) | over, explained above |
+| Size 2020-26 | 42 MB | 96 MB (pw 89, tw 3.5, gm 0.06, labels 0.9, manifest 2.8) | over, explained above |
 | Facts, cold, per season | <= 3 min | 56-68 s for all of 2019-26 at once (every fact module's per-season cache warm; play-by-play passes 1-3 s a season cold, job 5) | met |
 | Features per season | <= 4 min | 66-98 s | met |
 | Whole history, cold | <= 45 min | 10.9 min (2020-26) | met |
-| Peak memory | (3.7: readers load a season at a time) | build 2.88 GB; `matrix("WR", 2020-26, every column)` (WR) | see 11 |
+| Peak memory | (3.7: readers load a season at a time) | build 2.88 GB; `matrix("WR", 2020-26, all 1,732 columns)` 2.46 GB for two copies (11) | fits a 7 GB runner |
 
 **Restated budget (what Phase 3 and a CI runner need):**
 - **Disk:** about 15 MB a full season for the built store (pw 14.5, tw 0.55, labels 0.13), about 100 MB for 2020-26
@@ -341,7 +352,11 @@ M = FS.matrix("WR", range(2020, 2027), cols, impute="fold_mean", train=lambda r:
 y = FS.read_labels(range(2020, 2027), ["y_pts"])   # joined on (season, week, pid); never an input
 ```
 
-(WREXAMPLE)
+**Worked example** (`python3 scripts/dev/fs_store_report.py wr`): WR, 2020-26, every usable column at WR (1,732:
+pw 1,190, t_ 248, o_ 266, g_ 22, x_ 6): 20,969 rows. `impute="none"` 11.1 s; `impute="fold_mean"` with training rows
+2020-25 15.5 s; peak 2.46 GB for the two matrices held at once (pure-Python lists; an offline reader converts each
+column to a float32 array, about 145 MB for this one). No manifest column sets `na_flag`, so `fold_mean` adds no
+`__na` indicators; Phase 3 adds missing-value indicators itself if a candidate wants them.
 
 ## 12. Notes for Phase 3
 
