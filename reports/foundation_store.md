@@ -165,7 +165,41 @@ with a stat line but off the active roster scores little; it is below the bar an
 
 ### 4.2 Second screen: one week staler (2025, every non-legacy group)
 
-(T9STALE)
+`python3 scripts/dev/fs_store_report.py stale 2025` (430 s, peak 3.82 GB). Each 2025 Week w row (w >= 2) is
+recomputed, every non-legacy group, from facts truncated as of Week w - 1's first kickoff (`Facts.truncated(2025,
+w - 1, kickoff)`): the row loses last week's games and every pre-game record of its own week. Joined as `matrix()`
+joins (t_ by team, o_ by opponent, g_ by game) and compared with the stored values on the same rows. The legacy
+group is not rebuilt (its values are the champion's rows, frozen per week; T6 and T1 cover it).
+
+| position | columns scored both ways | median fall in abs rho | falls 0.05-0.10 | **falls 0.10+** | null when a week staler |
+|---|---|---|---|---|---|
+| QB | 1,528 | 0.003 | 79 | 0 | 78 |
+| RB | 1,638 | 0.004 | 41 | 0 | 83 |
+| WR | 1,570 | 0.002 | 35 | **6** | 83 |
+| TE | 1,512 | 0.004 | 15 | 0 | 83 |
+| K | 500 | 0.000 | 8 | **3** | 48 |
+| DEF | 489 | 0.000 | 2 | 0 | 41 |
+
+**Flagged (falls 0.10+), each explained, none removed:**
+- WR `p_rush_pts_per_car_l1` (-0.240 -> -0.081), `p_yds_per_car_l1` (-0.264 -> -0.122), `p_ybc_per_car_l1` (-0.260 ->
+  -0.123), `p_pfr_rushing_yards_before_contact_l1` (-0.201 -> -0.069), `p_rushing_epa_l1` (-0.136 -> -0.031),
+  `p_yaco_per_car_l1` (-0.111 -> +0.010). A receiver's rushing efficiency in his last game, on the ~300 2025 WR rows
+  with a carry in it. One week staler the l1 window is a different game (another ~300 rows), so the two
+  correlations share almost no rows; the standard error of their difference is about 0.08, and the falls are 1.3-2
+  of those. The sign is the opposite of a leak (a leak of this week's game would correlate positively with
+  `y_pts`). The player group is clean on T1 and T2 (section 5; job 4) and PFR is read with its one-week lag.
+- K `a_ros_res`, `a_ros_res_n` (-0.158 -> -0.025), `a_ros_act` (+0.235 -> +0.132): a kicker's roster status in his
+  team's last roster week (class roster_prev: week w - 1's weekly roster, published before Week w). Kicker rows
+  include kickers who are injured or released but still on the universe (stat line with 0 points), so whether he
+  was active last week carries much of the signal; a week older it is stale. This is the expected decay of
+  availability information, not hindsight (the own week's roster status is blocked by `BlockedField`).
+
+**Null when a week staler (not scored), by construction:** the pre-game facts of the row's own week, which a row a
+week staler cannot have: this week's injury report and everything built on it (`a_rep_*`, `a_nw_r_*`, `a_mate_*`,
+`a_room_*`, `q_swap`, `t_ol_core_out`, `t_ol_core_q`), the row's own game from the schedule (`g_*`: lines, kickoff
+slot, roof, surface, division, climate; `t_g_*`: the team's side of the line, rest, travel) and the head coach of the
+row's game (`t_rb1_share_hc`, `_n`). All are class pregame, report or static, dated before kickoff; T1 (section 5)
+checks they are dated so.
 
 ## 5. T1 on a real cached season, every group
 
