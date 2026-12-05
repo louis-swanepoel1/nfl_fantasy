@@ -320,8 +320,12 @@ backtest on history overstates what a live build knows wherever they apply:
 2. **As-played weather and roof** in the legacy columns `wind`, `cold` (as-played) and `dome` (a retractable roof's
    actual state): the champion's own train/serve difference, stored as it is for parity. The store's own `g_*`
    climate and roof columns never read the row's game (job 6).
-3. **The final report is always there in history** (`a_report_final` 1 on every history row with a line; no mid-week
-   practice-only lines). Live builds before Friday see mid-week lines and Sleeper's statuses (job 9 merges them).
+3. **The final report is always there in history** (`a_report_final` 1 on history rows; no mid-week practice-only
+   lines). Exception: a team-week whose final report lists nobody has no
+   line to read, so it reads "not yet" (`a_report_final` 0, report columns null): 2020 Wk 1 MIN, 2022 Wks 2 and 12
+   JAX and Wk 7 CHI, 2023 Wk 5 ATL, 2024 Wk 1 DEN (12-20 rows each). Live, job 9's merged report carries a
+   team record, so an empty final report there reads as final; history and live differ on these rows (avail.py
+   is job 8's file; not changed here). Live builds before Friday see mid-week lines and Sleeper's statuses (job 9 merges them).
    Recommended (job 8): score on the final report, and rebuild history with the view's cutoff at kickoff - 72 h to
    measure the live gap separately.
 4. **PFR is a week fresher offline.** PFR is class lag1 (known the week after), and every history week has it; live,

@@ -498,11 +498,19 @@ tests.test_fs_scheme`.
   `python3 scripts/fs_live.py parity 2026 12 --last-week 12`, `python3 scripts/fs_live.py time 2026 13 [--now ISO]`.
 
 ## Phase 2 job 10 (Full build and store report)
-- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`.
-- **Item 1, job 9's leftovers (done):** the CLI (`features_store.main`) calls `fs_build.build` (memo cleared a season
-  at a time; `test_fs_live.TestBuildSeasons.test_cli_builds_through_fs_build`); `fs_facts_game`'s `dr` stamp is
-  `[latest week, games]`, not the `how` text (`test_fs_team.TestLoader.test_dr_stamp_ignores_how_the_aggregate_was_read`);
-  `vol` is no longer registered at QB (`champ.QB_NEVER`: matrix.week_rows makes `vol` for the skill group only, so the
-  QB fill chains that name it always find None; `test_fs_champ.TestColumns.test_vol_not_registered_at_qb`).
+- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`. Deliverable `reports/foundation_store.md`.
+- **Item 1, job 9's leftovers (done, 15d0e8d):** the CLI (`features_store.main`) calls `fs_build.build` (memo cleared
+  a season at a time; `test_fs_live.TestBuildSeasons.test_cli_builds_through_fs_build`); `fs_facts_game`'s `dr` stamp
+  is `[latest week, games]`, not the `how` text (`test_fs_team.TestLoader.test_dr_stamp_ignores_how_the_aggregate_was_read`);
+  `vol` no longer registered at QB (`champ.QB_NEVER`: matrix.week_rows makes `vol` for the skill group only;
+  `test_fs_champ.TestColumns.test_vol_not_registered_at_qb`).
+- **Item 2, build (done):** `.cache/fstore` emptied, `python3 scripts/features_store.py build 2020-2026` 652 s, peak
+  2.88 GB, 105 parts, 96 MB; labels written (`fs_facts.write_labels(range(2020, 2027))`). Clean-up (7d716e4):
+  role.py stores one count per shared denominator (12 columns); role/role_team rebuilt (188 s).
+- **Done in the report:** sections 1-3, 4.1, 6-12. T6 clean every season. T9 first screen: 0 flags.
+- **Remaining:** T1 for every group on 2025 (`scripts/dev/fs_store_report.py t1 2025`, about 5 min a group) -> section
+  5; T9 stale screen (`... stale 2025`) -> 4.2; the WR matrix example (`... wr`) -> 11; regenerate section 2's table
+  after the role rebuild (`... parts`); then mark Phase 2 complete here.
 - **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`.
-  The build is resumable (fresh parts are skipped): `python3 scripts/features_store.py build 2020-2026`.
+  The build is resumable (fresh parts are skipped): `python3 scripts/features_store.py build 2020-2026`. The report's
+  numbers: `python3 scripts/dev/fs_store_report.py {parts|screen|stale 2025|t1 2025|wr|sources} --out FILE`.
