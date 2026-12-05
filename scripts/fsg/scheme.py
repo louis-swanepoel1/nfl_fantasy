@@ -924,6 +924,18 @@ def oracle(view, row):
     return out
 
 
+# The estimate's out-of-sample quality on 2023-2025 tw rows with 40+ labelled plays to date, against the oracle's
+# season-to-date truth (python3 scripts/fs_facts_scheme.py quality 2023 2024 2025; 5 Dec 2026, 1,471 rows). RIDGE and
+# FTN_MIN_SEASONS were chosen after seeing 2020-25 results, so these are a little optimistic. The estimate adds under
+# 0.05 of R^2 over the prior (sh1: it loses); it is stored all the same (the owner's rule) and the fit decides.
+FS.describe_group("scheme_def", estimate_quality={
+    "seasons": "2023-2025", "rows": 1471,
+    "d_man_est": {"r2": 0.209, "corr": 0.468}, "d_man_prior": {"r2": 0.193, "corr": 0.451},
+    "d_sh1_est": {"r2": 0.132, "corr": 0.401}, "d_sh1_prior": {"r2": 0.218, "corr": 0.487},
+    "r2_gain_over_prior": {"man": 0.016, "sh1": -0.086}})
+FS.describe_group("scheme_oracle", note="diagnostic only: in-season coverage labels as if published weekly "
+                  "(never true); usable = false, matrix() refuses them")
+
 FS.interaction("x_cov_edge", "(p_ppt_man_d - p_ppt_zone_d) * o_man_best")
 FS.interaction("x_cov_edge_tps", "(p_tps_man_d - p_tps_zone_d) * o_man_best")
 FS.interaction("x_sh_edge", "(p_ppt_sh1_d - p_ppt_sh2_d) * o_sh1_best")
