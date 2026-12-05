@@ -18,7 +18,8 @@ Groups (table tw, one row per team and scheduled game):
                       role_team's t_rb_tgt_sh / t_rb_car_sh and are not repeated)
             t_state_* season state: win share this season and last, point differential a game (season, last 4),
                       the current streak (+ wins, - losses)                      (results)
-            t_qbr_*   the team's passers' ESPN QBR (play-weighted), EPA a QBR play, pass EPA a QBR play (qbr)
+            t_qbr_*   the team's passers' ESPN QBR (play-weighted), EPA a QBR play, pass EPA a QBR play; t_qbr_n
+                      the QBR plays behind them (qbr)
   team_def  d_dr_*    `def_rates.DefRates` (the research module, wrapped): what the defense allowed, shrunk to the
                       league (log ratio, or difference for EPA), windows l4, l8 (its default), s, ps; d_dr_n_<w>
                       the (weighted) games behind each
@@ -57,7 +58,7 @@ Decisions (the simplest reading where the design left a choice):
  5. Fantasy points allowed use nflverse's `fantasy_points_ppr` (full PPR, the league's skill-position scoring
     without its distance-weighted kicking): a store fact, not Sleeper's line (that is the label).
  6. Linemen: snap-count positions T, G, C, OT, OG, OL. Report names match snap names through `sources.norm_name`
-    (or the gsis id when both have it).
+    (or the gsis id when both have it); a lineman is keyed by gsis id, else PFR id, else name.
  7. QBR: ESPN's weekly file (2006+); a team-game's value is the play-weighted mean over its passers.
 Standard library only.
 """
@@ -281,7 +282,8 @@ def mix(view, row):
 @FS.feature("team", names(QBR, SHORT_W, "t_qbr_n", ("s", "ps")), table="tw", sources=["qbr", "team_stats"],
             classes=["game"])
 def qbr(view, row):
-    return rates(QBR, team_games(view, row["team"]), row["season"], SHORT_W, "t_qbr_n", ("s", "ps"))
+    return rates(QBR, team_games(view, row["team"]), row["season"], SHORT_W, "t_qbr_n", ("s", "ps"),
+                 n_field="qb_plays")
 
 
 @FS.feature("team", list(STATE), table="tw", sources=["results", "team_stats"], classes=["game"])
@@ -317,7 +319,7 @@ def _ol_core(view, team):
                 if r.get("team") == team and r.get("position") in OL_POS and (r.get("offense_snaps") or 0) > 0]
         m = {}
         for r in rows:
-            k = r.get("pid") or norm_name(r.get("player", ""))
+            k = r.get("pid") or r.get("pfr_id") or norm_name(r.get("player", ""))
             m[k] = m.get(k, 0) + r["offense_snaps"]
             tot.setdefault(k, [0, r.get("player", ""), r.get("pid")])[0] += r["offense_snaps"]
         per.append((g, m, sum(m.values())))
