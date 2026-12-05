@@ -60,7 +60,15 @@
   (QB 989, RB 1,957, WR 3,217, TE 1,871, K 585, DEF 544), tw 544, gm 272. Columns: pw 1,881 (QB 1,129, RB 1,296,
   WR 1,208, TE 1,191, K 28, DEF 5), tw 528, gm 22, x 7. Parts 15 MB gzipped (player 11.6 MB), manifest 1.3 MB.
   `FS.validate()` clean.
-- **Remaining:** item 2 (`scripts/fs_live.py`, tests, T7, timings), item 3 (`scripts/fsg/cross.py`, tests), item 4
-  (fold the per-job status files into this one).
+- **Done (item 3, cross-group interactions):** `scripts/fsg/cross.py` (group `cross`, pw RB/WR/TE, status_dependent):
+  `q_cov_ypa_man_d`, `q_cov_ypa_zone_d`, `q_cov_sack_blitz_d`, `q_cov_n_man`, `q_cov_n_zone` (the team's expected QB's
+  coverage splits: player.py's expected QB, replaced from the chart when the final report rules him out; scheme.py's
+  `qb_hist` of him) and `q_swap`; interactions `x_cov_edge_share` = (p_ppt_man_d - p_ppt_zone_d) * o_man_best *
+  p_target_share_h4 and `x_q_cov` = (q_cov_ypa_man_d - q_cov_ypa_zone_d) * o_man_best (RB/WR/TE; job 7's `x_qb_cov`
+  stays on the QB's row). `tests/test_fs_cross.py` (11 tests: hand cases, interactions, T1/T2); breaking the final
+  check or the swap fails them. Built for 2025 through the CLI (pw_2025__cross, 6 columns).
+- **In progress (item 2):** `scripts/fs_live.py` and `tests/test_fs_live.py` (16 tests pass) written; T7 on 2025
+  Week 10 run (exceptions: legacy columns only, see the final block); 2026 Week 13 and timings next.
+- **Remaining:** item 2's T7 for 2026 and timings, item 4 (fold the per-job status files into this one).
 - **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`;
   then the next remaining item.
