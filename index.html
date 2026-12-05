@@ -957,7 +957,13 @@ const rowPts = (p, starter) => {
 // still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
 // and the suggestions use; coverage audit P2, 4 Dec 2026). The page keeps no threshold of its own. His number carries
 // an asterisk wherever it shows; his opened row has the one line with the chance and the listing (doubtLine).
-const inDoubt = p => !!p && !playedP(p) && p.in_doubt === true;
+// A board from before the flag (no in_doubt key) falls back to the old page rule: listed, or under 95% to play.
+const inDoubt = p => {
+  if (!p || playedP(p)) return false;
+  if (p.in_doubt !== undefined) return p.in_doubt === true;
+  const st = p.injury && p.injury.status, c = p.p_play;
+  return isNum(c) ? c > 0 && (c < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
+};
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
 // The asterisk in words, in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for
 // each player"): his own chance and his starred number, "* 92% to play; 10.7 is his healthy number". The chance is
@@ -1233,7 +1239,7 @@ function renderWeek(b) {
   // A late swap is only useful while both he and his backup are still to play.
   // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
   // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
-  // The words (.say) are for seasoned managers: the decision, then the numbers, at most two
+  // The words (.say) are for seasoned managers: the decision, then the numbers (none on an auto-sub, 5 Dec 2026), at most two
   // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
   // An auto-sub's line of kickoffs gives his sub's too: the deadline in the words is the earlier one.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
@@ -1242,7 +1248,7 @@ function renderWeek(b) {
   const autoN = ls.filter(s => s.kind === "auto_sub").length;
   const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>${s.kind === "auto_sub" && s.sub ? ` · auto-sub <b>${esc(s.sub.name)}</b>` : ""}
       <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>
-      <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
+      <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No starters in doubt still to play.</p>`;
   const subMeta = autoN ? (() => { const e = ls.find(s => s.kind === "auto_sub");
     return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`

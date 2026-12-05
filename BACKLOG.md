@@ -408,6 +408,7 @@ Opus, plain fixes, in order:
 - **P2 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups:
   - [ ] `with_without.in_doubt` (key teammate in doubt, display only) still keeps its own rule: Questionable or Doubtful with a chance strictly between 0 and 1. Move it to `status.in_doubt` if the extra with/without computation for unlisted teammates under 95% is affordable.
   - [ ] Waivers' own copies of "in doubt" (second wave, `waivers.py`, not touched here) should read `status.in_doubt` too.
+  - [ ] The Waivers view's This week tile stars a target on its own test (`index.html` `addsCard`, `wkDoubt`: Questionable or Doubtful only). Second wave: write the target's `in_doubt` (`status.in_doubt`) and read it there.
 - **P3 done 4 Dec** (archived in `reports/backlog_archive.md`). Follow-ups from its review:
     - [ ] A later bench player projected None or ≤0 isn't a backup, yet the card says "no later bench cover". Reword it as "only X (no projection)".
     - [ ] A bench K/DEF close call can show a clamped 0.0 cost (`KDEF_KEEP` in `_fill` vs raw sums in `_lineup_total`).

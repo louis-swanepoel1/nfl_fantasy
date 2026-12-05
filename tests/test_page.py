@@ -1206,8 +1206,8 @@ class Page(unittest.TestCase):
 
     def test_the_page_reads_the_boards_in_doubt_flag(self):
         """Coverage audit P2 (4 Dec 2026): one "in doubt" rule (status.in_doubt), written by the build as
-        players[].in_doubt, which the auto-subs and the suggestions also read. The page keeps no threshold:
-        a player the board flags is starred whatever his chance, one it doesn't flag is not."""
+        players[].in_doubt, which the auto-subs and the suggestions also read. The flag decides: a player the
+        board flags is starred whatever his chance, one it doesn't flag is not."""
         b, q, bn, ok = self.doubt_board()
         model.stamp_in_doubt(b["players"])
         row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
@@ -1216,13 +1216,20 @@ class Page(unittest.TestCase):
         self.render(b, "in doubt from the board", {"noLeague": True,
             "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
         html = (ROOT / "index.html").read_text()
-        self.assertNotIn("0.95", html, "the page keeps no in-doubt threshold of its own")
-        old = 'const inDoubt = p => !!p && !playedP(p) && p.in_doubt === true;'
+        old = '  if (p.in_doubt !== undefined) return p.in_doubt === true;'
         self.assertEqual(html.count(old), 1)
+        # A page that ignores the flag (its old rule only) stars nobody here, so the smoke test fails.
         out = self.run_smoke(b, "in doubt recomputed (broken)", {"noLeague": True, "count": {f"{row(ok)} > summary .ast": 1}},
-                             page=lambda h: h.replace(old, 'const inDoubt = p => !!p && !playedP(p) && /^(Questionable|Doubtful)$/.test((p.injury || {}).status || "");'),
-                             stamp=False)
+                             page=lambda h: h.replace(old, '  if (false) return false;'), stamp=False)
         self.assertNotEqual(out.returncode, 0)
+        # A board from before the flag (review, 5 Dec 2026): the page falls back to its old rule, listed
+        # or under 95% to play, and the smoke test checks the rows on that rule.
+        for p in b["players"]:
+            p.pop("in_doubt", None)
+        ok.update(p_play=0.92, injury={})
+        bn.update(p_play=1.0, injury={})
+        self.render(b, "in doubt, older board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
 
     def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
         """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest
