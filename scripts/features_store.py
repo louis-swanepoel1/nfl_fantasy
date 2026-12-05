@@ -11,15 +11,17 @@ functions of the facts known before a row's kickoff: each is `f(view, row) -> {n
     python scripts/features_store.py validate [--root DIR]
 
 Public API (what the facts job, the group jobs and the bake-off call):
-    Facts().add(source, cls, rows)               dated records; rows carry known=(season, week) [+ utc]
-    @feature(group, names, positions, sources, classes, ...)   register a feature function (scripts/fsg/*.py)
-    interaction("x_name", "a * b")                an x_* formula, computed after the join
+    Facts(stamps, loader_version).add(source, cls, rows)   rows carry known=(season, week) [+ utc, any ISO offset]
+    @feature(group, names, positions, sources, classes, ..., legacy=False)   register a feature (scripts/fsg/*.py)
+    interaction("x_name", "a * b")                an x_* formula over pw, t_*, o_* and g_* columns, after the join
     @universe("pw")                               the rows a table has for a season (tw/gm default from schedule)
-    AsOf(facts, season, week, kickoff_utc)        records / player_games / team_games / latest / this_week / report / game
+    AsOf(facts, season, week, kickoff_utc)        records / player_games / team_games / latest / this_week / report /
+                                                  game; `view.memo`, a cache scoped to the Facts object
     build(facts, seasons, groups=None, ...)       write .cache/fstore/{table}_{season}__{group}.jsonl.gz + manifest.json
-    read_table(table, season, cols=None)          (ids, {col: values}); only the asked-for columns are parsed
+    read_table(table, season, cols=None)          (ids, {col: values}); only current parts, only asked-for columns
     matrix(pos, seasons, cols, impute="none"|"fold_mean", train=None, fill=None)
     truncation_check / poison_check / audit / validate     tests T1, T2, T5, T8 as functions (job 10 reuses them)
+    fresh_registry(fsg_dir)                       a registry from freshly executed group modules (T1/T2 use it)
 
 Decisions (where the design left a choice; the simplest reading, recorded here and in the status report):
  1. `known` is the (season, week) the fact belongs to. A fact is visible to a row of (season, week) when its
@@ -27,11 +29,16 @@ Decisions (where the design left a choice; the simplest reading, recorded here a
     its source's class is pre-game (`pregame`, `report`, `snapshot`, `static`) and it carries `utc` strictly
     before the row's kickoff. Lagged classes (`lag1`, `ftn`, `season_after`) are lagged by the facts loader
     setting `known` later (e.g. FTN of a Thursday game: known = week + 1; participation: (season, 99)).
+    `Facts.add` refuses a post-game record (`game`, `lag1`, `ftn`, `season_after`) whose `known` is before its own
+    `season`/`week`, and a `pregame`/`report`/`snapshot` record without `utc` (it could never be seen).
  2. One file per (table, season, group): `{table}_{season}__{group}.jsonl.gz`. That is what makes the build
-    resumable per (season, group) and lets group jobs build in parallel. `read_table` merges the parts by key.
-    Labels and benchmarks (written by the facts job) use `{table}_{season}.jsonl.gz`, which `read_table` reads too.
+    resumable per (season, group) and lets group jobs build in parallel. `read_table` merges the parts by key,
+    reading a part only when its group is in the manifest with the same hash (a renamed, removed or stale group's
+    file is never read; `build` deletes parts of groups no longer registered, and `matrix` refuses a column no
+    current part holds). Labels and benchmarks (written by the facts job) use `{table}_{season}.jsonl.gz`.
  3. A part is fresh (skipped) when its header's `registry_hash` (the group's hash: store version, every
-    feature's metadata and function source) and `facts_through` match and its key line equals the universe's.
+    feature's metadata, its function's source and its module's whole file) and `facts_through` (the facts
+    loader's `loader_version` and the seasons' stamps) match and its key line equals the universe's.
  4. `built` in the header is the facts stamp, not the wall clock, and gzip's mtime is 0, so an interrupted and
     restarted build writes byte-identical files. Writes are atomic (temp file, then rename).
  5. The header adds `group` and `cov` (non-null share per position) to the design's fields, so the manifest's
@@ -39,19 +46,32 @@ Decisions (where the design left a choice; the simplest reading, recorded here a
  6. Line 2 holds the key columns and the table's other id columns.
  7. A pw column not applicable to a row's position is stored as null there; `matrix` refuses it for that position.
  8. `x_*` formulas are arithmetic strings over column names (+ - * /, min, max, abs), kept in the manifest as
-    data; a null input or a division by zero gives null.
- 9. `fold_mean` needs `train` (a predicate on the row's ids) or a `fill` from an export; the fill is the mean of
-    the training rows only, 0.0 when a column has no training value. `__na` indicators come with `fold_mean`.
-10. Banned names are matched as substrings (`ecr`, `rank`, `dyn`, `adp`, `sleeper`, `proj`), as the design's
-    T5 says: a depth-chart order has to be named e.g. `a_depth_ord`.
+    data; a null input or a division by zero gives null. Columns resolve by the design's joins: a tw `d_*` is
+    refused directly (in a formula or a matrix) and reached as the opponent's `o_*`.
+ 9. `fold_mean` needs `train` (a predicate on the row's ids) or a `fill` from an export covering every column
+    (a missing one raises unless `train` is given); the fill is the mean of the training rows only, 0.0 when a
+    column has no training value. `__na` indicators come with `fold_mean`.
+10. Banned names are matched as substrings (`ecr`, `rank`, `dyn`, `adp`, `sleeper`, `proj`, `fantasypros`) and as
+    whole tokens (`sl`, `fpros`), as the design's T5 says: a depth-chart order has to be named e.g. `a_depth_ord`,
+    a slot share `p_slot_share`.
 11. The default tw/gm universe reads the facts source `schedule` (fields game_id, home, away, kickoff_utc);
     pw has no default: a group module registers it with `@universe("pw")` (the champion-parity job).
 12. The CLI loads facts with `fs_facts.load(seasons) -> Facts` (the facts job provides it, history seasons included).
+13. Every `utc` (and every kickoff) is stored as `YYYY-MM-DDTHH:MM:SSZ`, seconds floored. A date without a time
+    or a time without an offset is refused: the loader chooses a conservative time.
+14. T1 and T2 compare the stored value (one full-season compute, as `build`) with each kickoff slot's rows
+    recomputed from facts that slot may not see removed (T1) or poisoned (T2: numbers 1e6, booleans and statuses
+    flipped, other text altered; `known`, `utc`, `season`, `week` and indexed ids kept). Each side runs on
+    freshly executed group modules and an empty memo, so a module-level cache can't hide a leak; a feature that
+    caches uses `view.memo`.
+15. A `legacy=True` feature (the champion-parity group) keeps the champion's own names (`om_`, `nw_`, `def_`; not
+    `x_`, `y_`, `bm_`, `o_`) and full precision; other columns are rounded to 5 significant digits.
 Standard library only."""
 from __future__ import annotations
 
 import argparse
 import ast
+import datetime as _dt
 import bisect
 import gzip
 import hashlib
@@ -81,25 +101,80 @@ IDS = {"pw": ("pos", "team", "opp", "game_id", "home", "sleeper_id", "in_champ")
        "gm": ("season", "week", "home_team", "away_team", "kickoff_utc"), "lb": (), "bm": ()}
 ENTITY = {"pw": ("p", "q", "a", "k"), "tw": ("t", "d"), "gm": ("g",)}
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
-BANNED_WORDS = ("ecr", "rank", "dyn", "adp", "sleeper", "proj")
+BANNED_WORDS = ("ecr", "rank", "dyn", "adp", "sleeper", "proj", "fantasypros")
+BANNED_TOKENS = frozenset({"sl", "fpros"})   # whole `_`-separated tokens: p_sl_pts is Sleeper's projection
 BANNED_SOURCES = frozenset({"lb", "bm", "labels", "benchmarks"})
 BANNED_IMPORTS = ("ecr_hist", "read_labels", "read_benchmarks")
+BANNED_READ_RE = re.compile(r"""read_(?:table|part|header)\s*\(\s*["'](?:lb|bm)["']|["'](?:lb|bm)_\d{4}""")
 POISON = 1e6
 _FACT_FIELDS = frozenset({"known", "utc", "season", "week"})
+POST_GAME = frozenset({"game", "lag1", "ftn", "season_after"})   # never known before the week the record is about
+TIMED = frozenset({"pregame", "report", "snapshot"})             # same-week classes: every record carries `utc`
+RESERVED = ("x_", "y_", "bm_", "o_")                             # never a stored legacy name
 
 
 def banned_name(name: str) -> bool:
-    return any(w in name for w in BANNED_WORDS)
+    return any(w in name for w in BANNED_WORDS) or any(t in BANNED_TOKENS for t in name.split("_"))
+
+
+_DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_UTC_CACHE: dict = {}
+
+
+def canon_utc(v) -> str:
+    """One UTC format for every time the store compares: `YYYY-MM-DDTHH:MM:SSZ` (seconds floored). ISO strings with
+    `Z` or any offset are converted; a date without a time, a time without an offset, or anything unparseable is
+    refused (the loader picks a conservative time, e.g. the next day 00:00Z for a date-only scrape)."""
+    if isinstance(v, str):
+        hit = _UTC_CACHE.get(v)
+        if hit is not None:
+            return hit
+    out = None
+    if isinstance(v, _dt.datetime):
+        t = v
+    elif isinstance(v, str) and not _DATE_ONLY.match(v.strip()):
+        text = v.strip()
+        if text[-1:] in ("Z", "z"):
+            text = text[:-1] + "+00:00"
+        try:
+            t = _dt.datetime.fromisoformat(text)
+        except ValueError:
+            t = None
+    else:
+        t = None
+    if t is None:
+        raise ValueError(f"utc {v!r}: not an ISO time with a time of day")
+    if t.tzinfo is None:
+        raise ValueError(f"utc {v!r}: no UTC offset (naive times are ambiguous)")
+    out = t.astimezone(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(v, str):
+        _UTC_CACHE[v] = out
+    return out
+
+
+def _visible(cls, r, cut, kickoff) -> bool:
+    """The as-of rule restated directly (no bisect), for T1 and T2: is record `r` visible to a row at `cut` whose
+    game kicks off at `kickoff` (canonical UTC; "" = no kickoff, so nothing of the week; None = every pre-game
+    record of the week)?"""
+    if r["known"] < cut:
+        return True
+    if r["known"] > cut or cls not in SAME_WEEK:
+        return False
+    return kickoff is None or bool(kickoff and r.get("utc")) and r["utc"] < kickoff
 
 
 # ---------------------------------------------------------------------------------------------- facts
 class Facts:
-    """Dated records per source. `add` copies and sorts; the indexes serve the view's accessors."""
+    """Dated records per source. `add` validates, copies and sorts; the indexes serve the view's accessors.
+    `memo` is a cache scoped to this object (a truncated or poisoned copy starts empty): the one legitimate place
+    for a feature to cache across rows (`view.memo`)."""
     INDEX = ("pid", "team", "game_id")
 
-    def __init__(self, stamps: dict | None = None):
+    def __init__(self, stamps: dict | None = None, loader_version: str = ""):
         self._src: dict = {}
         self.stamps = dict(stamps or {})   # {season: str}: what the loader read, for the resume check
+        self.loader_version = str(loader_version)   # the facts loader's code version, also in `facts_through`
+        self.memo: dict = {}
 
     def add(self, source: str, cls: str, rows, index=INDEX):
         if cls not in CLASSES:
@@ -113,6 +188,16 @@ class Facts:
             if not (isinstance(k, (list, tuple)) and len(k) == 2):
                 raise ValueError(f"{source}: a record without known=(season, week): {r}")
             r["known"] = (int(k[0]), int(k[1]))
+            if cls in POST_GAME and r.get("season") is not None and r.get("week") is not None \
+                    and r["known"] < (int(r["season"]), int(r["week"])):
+                raise ValueError(f"{source}: a {cls} record known {r['known']} before its own week: {r}")
+            if r.get("utc") is not None:
+                try:
+                    r["utc"] = canon_utc(r["utc"])
+                except ValueError as e:
+                    raise ValueError(f"{source}: {e}") from None
+            elif cls in TIMED:
+                raise ValueError(f"{source}: a {cls} record without utc (the view could never show it): {r}")
             recs.append(r)
         recs.sort(key=lambda r: (r["known"], r.get("utc") or ""))
         idx = {}
@@ -136,45 +221,51 @@ class Facts:
         return list(self._src[source]["all"][0]) if source in self._src else []
 
     def through(self, season: int) -> str:
-        return json.dumps({str(s): v for s, v in sorted(self.stamps.items()) if int(s) <= season}, sort_keys=True)
+        return json.dumps({"loader": self.loader_version,
+                           "stamps": {str(s): v for s, v in sorted(self.stamps.items()) if int(s) <= season}},
+                          sort_keys=True)
+
+    def fork(self) -> "Facts":
+        """The same records with an empty memo (the clean side of T1/T2)."""
+        out = Facts(self.stamps, self.loader_version)
+        out._src = self._src
+        return out
 
     def _derive(self, fn):
-        out = Facts(self.stamps)
+        out = Facts(self.stamps, self.loader_version)
         for s, d in self._src.items():
-            rows = [x for x in (fn(d["cls"], r) for r in d["all"][0]) if x is not None]
+            rows = [x for x in (fn(d["cls"], r, d["index"]) for r in d["all"][0]) if x is not None]
             out.add(s, d["cls"], rows, d["index"])
         return out
 
-    def truncated(self, season: int, week: int) -> "Facts":
-        """T1: every record of week >= w removed, pre-game classes of week w kept."""
-        cut = (season, week)
-
-        def keep(cls, r):
-            if r["known"] < cut or (r["known"] == cut and cls in SAME_WEEK):
-                return r
-            return None
-        return self._derive(keep)
+    def truncated(self, season: int, week: int, kickoff: str | None = None) -> "Facts":
+        """T1: every record a row at (season, week) kicking off at `kickoff` must not see is removed: week > w, the
+        week's post-game classes, and (given `kickoff`) the week's pre-game records not dated before it."""
+        cut, ko = (season, week), (canon_utc(kickoff) if kickoff else kickoff)
+        return self._derive(lambda cls, r, _i: r if _visible(cls, r, cut, ko) else None)
 
     def poisoned(self, season: int, week: int, kickoff: str, status_field="status") -> "Facts":
-        """T2: every number of a record a row at (season, week, kickoff) must not see becomes 1e6; its status flips."""
-        cut = (season, week)
+        """T2: in every record a row at (season, week, kickoff) must not see, every number becomes 1e6, every
+        boolean flips, the status flips (Out <-> Active) and every other text field is altered. `known`, `utc`,
+        `season`, `week` and the indexed ids are kept, so a back door still finds the record and reads poison."""
+        cut, ko = (season, week), (canon_utc(kickoff) if kickoff else "")
 
-        def bad(cls, r):
-            if r["known"] > cut:
-                return True
-            if r["known"] < cut:
-                return False
-            return not (cls in SAME_WEEK and r.get("utc") and r["utc"] < kickoff)
-
-        def poison(cls, r):
-            if not bad(cls, r):
+        def poison(cls, r, index):
+            if _visible(cls, r, cut, ko):
                 return r
             r = dict(r)
             for k, v in r.items():
-                if k not in _FACT_FIELDS and isinstance(v, (int, float)) and not isinstance(v, bool):
+                if k in _FACT_FIELDS or k in index:
+                    continue
+                if isinstance(v, bool):
+                    r[k] = not v
+                elif isinstance(v, (int, float)):
                     r[k] = POISON
-            if isinstance(r.get(status_field), str):
-                r[status_field] = "Active" if r[status_field] == "Out" else "Out"
+                elif isinstance(v, str):
+                    if k == status_field:
+                        r[k] = "Active" if v == "Out" else "Out"
+                    else:
+                        r[k] = "~poison~" + v[::-1]
             return r
         return self._derive(poison)
 
@@ -192,12 +283,20 @@ def _n_before(keys: list, cut: tuple) -> int:
 
 
 class AsOf:
-    """The facts as they stood before a row's kickoff. Every accessor goes through `_select`."""
+    """The facts as they stood before a row's kickoff. Every accessor goes through `_select`. `memo` is the facts'
+    cache (scoped to the Facts object, so a truncated or poisoned copy starts empty); key it by group and by what the
+    value depends on, including the as-of point when the value reads the view."""
 
     def __init__(self, facts: Facts, season: int, week: int, kickoff_utc: str = ""):
         self._facts = facts
-        self.season, self.week, self.kickoff = int(season), int(week), kickoff_utc or ""
+        self.season, self.week = int(season), int(week)
+        self.kickoff = canon_utc(kickoff_utc) if kickoff_utc else ""
         self._cut = (self.season, self.week)
+        self._all: dict = {}
+
+    @property
+    def memo(self) -> dict:
+        return self._facts.memo
 
     def _select(self, source, rows, keys):
         lo = _n_before(keys, self._cut)
@@ -207,12 +306,16 @@ class AsOf:
             out = out + [r for r in rows[lo:hi] if r.get("utc") and r["utc"] < self.kickoff]
         return out
 
-    def records(self, source: str, by: str | None = None, value=None) -> list:
+    def records(self, source: str, by: str | None = None, value=None):
+        """The visible records, oldest first: a list, or (without `by`) a tuple cached on the view (no copy per call)."""
         d = self._facts._src.get(source)
         if d is None:
-            return []
+            return [] if by is not None else ()
         if by is None:
-            return self._select(source, *d["all"])
+            hit = self._all.get(source)
+            if hit is None:
+                hit = self._all[source] = tuple(self._select(source, *d["all"]))
+            return hit
         if by not in d["idx"]:
             raise KeyError(f"{source} is not indexed by {by}")
         hit = d["idx"][by].get(value)
@@ -243,18 +346,24 @@ class AsOf:
 # ---------------------------------------------------------------------------------------------- registry
 class Feature:
     __slots__ = ("group", "names", "table", "positions", "sources", "classes", "status_dependent", "na_flag",
-                 "usable", "nullable", "fill", "fn", "src_hash")
+                 "usable", "nullable", "fill", "legacy", "fn", "src_hash")
 
     def applies(self, pos) -> bool:
         return self.positions is None or pos in self.positions
 
 
 def _src_hash(fn) -> str:
+    """The function's source and its module's whole file: a change to a helper the function calls rebuilds."""
     try:
         src = inspect.getsource(fn)
     except (OSError, TypeError):
         src = repr(fn)
-    return hashlib.sha256(src.encode()).hexdigest()[:16]
+    h = hashlib.sha256(src.encode())
+    try:
+        h.update(Path(inspect.getsourcefile(fn)).read_bytes())
+    except (OSError, TypeError):
+        h.update(b"<no module file>")
+    return h.hexdigest()[:16]
 
 
 class Registry:
@@ -266,7 +375,9 @@ class Registry:
         self._names: dict = {}
 
     def feature(self, group, names, positions=None, sources=(), classes=(), status_dependent=False, table="pw",
-                na_flag=False, usable=True, nullable=True, fill="fold_mean"):
+                na_flag=False, usable=True, nullable=True, fill="fold_mean", legacy=False):
+        """`legacy=True` (the champion-parity group): names keep the champion's own prefixes (`om_`, `nw_`, `def_`)
+        and values are stored at full precision; the name rules for banned words still apply."""
         if table not in TABLES:
             raise ValueError(f"{group}: unknown table {table!r}")
         if not NAME_RE.match(group):
@@ -283,7 +394,10 @@ class Registry:
                 raise ValueError(f"bad feature name {n!r}")
             if banned_name(n):
                 raise ValueError(f"{n}: a banned name (ranks, Sleeper, projections)")
-            if n.split("_")[0] not in ENTITY[table]:
+            if legacy:
+                if n.startswith(RESERVED) or "__" in n:
+                    raise ValueError(f"{n}: a legacy name may not start with {RESERVED} (they route the join)")
+            elif n.split("_")[0] not in ENTITY[table]:
                 raise ValueError(f"{n}: entity prefix must be one of {ENTITY[table]} on table {table}")
             if n in self._names:
                 raise ValueError(f"{n}: registered twice ({self._names[n]} and {group})")
@@ -295,6 +409,7 @@ class Registry:
             f.sources, f.classes = tuple(sources), tuple(classes)
             f.status_dependent, f.na_flag, f.usable, f.nullable, f.fill = (
                 bool(status_dependent), bool(na_flag), bool(usable), bool(nullable), fill)
+            f.legacy = bool(legacy)
             f.src_hash = _src_hash(fn)
             for n in names:
                 self._names[n] = group
@@ -331,7 +446,7 @@ class Registry:
         h = hashlib.sha256(f"v{STORE_VERSION}".encode())
         for f in sorted(self.by(group), key=lambda f: f.names[0]):
             h.update(json.dumps([f.names, f.table, sorted(f.positions or []), f.sources, f.classes, f.status_dependent,
-                                 f.na_flag, f.usable, f.nullable, f.fill, f.src_hash]).encode())
+                                 f.na_flag, f.usable, f.nullable, f.fill, f.legacy, f.src_hash]).encode())
         return h.hexdigest()[:16]
 
     def rows(self, facts, season) -> dict:
@@ -364,10 +479,8 @@ def default_universe(facts: Facts, season: int) -> dict:
     return {"pw": [], "tw": tw, "gm": gm}
 
 
-def discover(registry: Registry | None = None, path: Path | None = None) -> list[str]:
-    """Import every scripts/fsg/*.py (no shared list to edit). A module that imports a banned reader is refused."""
-    path = Path(path or FSG_DIR)
-    loaded = []
+def _group_files(path: Path) -> list:
+    out = []
     for p in sorted(path.glob("*.py")):
         if p.name.startswith("_"):
             continue
@@ -375,14 +488,68 @@ def discover(registry: Registry | None = None, path: Path | None = None) -> list
         bad = [b for b in BANNED_IMPORTS if b in src]
         if bad:
             raise ImportError(f"{p.name} uses {', '.join(bad)}: ranks, labels and benchmarks never reach a feature")
+        out.append(p)
+    return out
+
+
+def _exec_module(name, p):
+    spec = importlib.util.spec_from_file_location(name, p)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def discover(registry: Registry | None = None, path: Path | None = None) -> list[str]:
+    """Import every scripts/fsg/*.py into the global REGISTRY (no shared list to edit). A module that imports a
+    banned reader is refused."""
+    path = Path(path or FSG_DIR)
+    loaded = []
+    for p in _group_files(path):
         name = "fsg_" + p.stem
         if name not in sys.modules:
-            spec = importlib.util.spec_from_file_location(name, p)
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[name] = mod
-            spec.loader.exec_module(mod)
+            _exec_module(name, p)
         loaded.append(p.stem)
     return loaded
+
+
+_GROUP_GLOBALS = ("REGISTRY", "feature", "interaction", "universe", "describe_group")
+_FRESH = [0]
+
+
+def _in_dir(mod, path: Path) -> bool:
+    f = getattr(mod, "__file__", None)
+    try:
+        return bool(f) and Path(f).resolve().parent == path
+    except (OSError, ValueError):
+        return False
+
+
+def fresh_registry(fsg_dir=None) -> Registry:
+    """A new Registry from freshly executed group modules: module-level state (a cache a feature filled from an
+    earlier run) starts empty. Every module loaded from the directory (helpers included) is set aside while the
+    group modules run and put back after, so the global REGISTRY and `discover`'s modules are untouched. T1 and T2
+    run each side of the comparison on one of these."""
+    path = Path(fsg_dir or FSG_DIR).resolve()
+    reg = Registry()
+    g = globals()
+    saved = {k: g[k] for k in _GROUP_GLOBALS}
+    old = {n: m for n, m in list(sys.modules.items()) if _in_dir(m, path)}
+    for n in old:
+        del sys.modules[n]
+    _FRESH[0] += 1
+    g.update(REGISTRY=reg, feature=reg.feature, interaction=reg.interaction, universe=reg.universe,
+             describe_group=reg.describe_group)
+    try:
+        for p in _group_files(path):
+            _exec_module(f"fsgfresh{_FRESH[0]}_{p.stem}", p)
+    finally:
+        g.update(saved)
+        for n, m in list(sys.modules.items()):
+            if _in_dir(m, path):
+                del sys.modules[n]
+        sys.modules.update(old)
+    return reg
 
 
 # ---------------------------------------------------------------------------------------------- formulas
@@ -409,31 +576,59 @@ def _formula_names(formula: str) -> set:
     return names
 
 
-def eval_formula(formula: str, values: dict):
-    def ev(n):
+def compile_formula(formula: str):
+    """A function of {name: value} for an x_* formula, compiled once (a null input or a division by zero gives null)."""
+    hit = _COMPILED.get(formula)
+    if hit is not None:
+        return hit
+    _formula_names(formula)   # refuses anything but numbers, names, + - * /, min, max, abs
+
+    def build(n):
         if isinstance(n, ast.Expression):
-            return ev(n.body)
+            return build(n.body)
         if isinstance(n, ast.Constant):
-            return n.value
+            c = n.value
+            return lambda v: c
         if isinstance(n, ast.Name):
-            return values.get(n.id)
+            k = n.id
+            return lambda v: v.get(k)
         if isinstance(n, ast.UnaryOp):
-            v = ev(n.operand)
-            return None if v is None else -v
+            f = build(n.operand)
+
+            def neg(v):
+                x = f(v)
+                return None if x is None else -x
+            return neg
         if isinstance(n, ast.BinOp):
-            a, b = ev(n.left), ev(n.right)
-            if a is None or b is None or (isinstance(n.op, ast.Div) and b == 0):
-                return None
-            return _OPS[type(n.op)](a, b)
+            fa, fb, op, div = build(n.left), build(n.right), _OPS[type(n.op)], isinstance(n.op, ast.Div)
+
+            def binop(v):
+                x, y = fa(v), fb(v)
+                if x is None or y is None or (div and y == 0):
+                    return None
+                return op(x, y)
+            return binop
         if isinstance(n, ast.Call):
-            args = [ev(a) for a in n.args]
-            return None if any(a is None for a in args) else _FUNCS[n.func.id](*args)
+            fs, fn = [build(x) for x in n.args], _FUNCS[n.func.id]
+
+            def call(v):
+                args = [f(v) for f in fs]
+                return None if any(x is None for x in args) else fn(*args)
+            return call
         raise ValueError(type(n).__name__)
-    return ev(ast.parse(formula, mode="eval"))
+    out = _COMPILED[formula] = build(ast.parse(formula, mode="eval"))
+    return out
+
+
+_COMPILED: dict = {}
+
+
+def eval_formula(formula: str, values: dict):
+    return compile_formula(formula)(values)
 
 
 # ---------------------------------------------------------------------------------------------- compute
-def _clean(v, name):
+def _clean(v, name, legacy=False):
     if v is None:
         return None
     if isinstance(v, bool):
@@ -443,7 +638,7 @@ def _clean(v, name):
     if isinstance(v, float):
         if not math.isfinite(v):
             raise ValueError(f"{name}: {v} (no NaN or infinity in the store; use null)")
-        return float(f"{v:.5g}")
+        return v if legacy else float(f"{v:.5g}")
     raise ValueError(f"{name}: {type(v).__name__} is not a number")
 
 
@@ -470,7 +665,7 @@ def compute(facts: Facts, feats: list, rows: list, table: str) -> dict:
                 if extra:
                     raise ValueError(f"{f.group}: returned unregistered {sorted(extra)}")
             for n in f.names:
-                cols[n].append(_clean(out.get(n), n))
+                cols[n].append(_clean(out.get(n), n, f.legacy))
     return cols
 
 
@@ -522,12 +717,15 @@ def read_header(path):
         return json.loads(f.readline())
 
 
-def read_part(path, cols=None):
-    """(header, keys, {col: values}); only the lines of the asked-for columns are parsed."""
+def read_part(path, cols=None, accept=None):
+    """(header, keys, {col: values}); only the lines of the asked-for columns are parsed. `accept(header)` false:
+    (header, None, None) without reading further."""
     want = None if cols is None else set(cols)
     out = {}
     with gzip.open(path, "rt") as f:
         header = json.loads(f.readline())
+        if accept is not None and not accept(header):
+            return header, None, None
         keys = json.loads(f.readline())
         for line in f:
             name = line[2:line.index('"', 2)]
@@ -542,16 +740,40 @@ def parts(root, table, season) -> list[Path]:
     return ([one] if one.exists() else []) + sorted(root.glob(f"{table}_{season}__*.jsonl.gz"))
 
 
-def read_table(table, season, cols=None, root=None):
-    """(ids: {key or id col: list}, {col: list}) for one table-season, the group parts merged by key."""
+def _part_group(path: Path):
+    """(table, group) from a part's file name, or None for an ungrouped file (labels, benchmarks)."""
+    stem = path.name[:-len(".jsonl.gz")]
+    head, sep, group = stem.partition("__")
+    return (head.split("_")[0], group) if sep else None
+
+
+def read_table(table, season, cols=None, root=None, manifest=None):
+    """(ids: {key or id col: list}, {col: list}) for one table-season, the group parts merged by key. A group part
+    is read only when its group is in the manifest with the same hash: a renamed, removed or stale group's old file
+    is never read. Ungrouped files (labels, benchmarks) are read as they are."""
     root = Path(root or STORE)
     ps = parts(root, table, season)
     if not ps:
         return {}, {}
+    groups = None
+    if any(_part_group(p) for p in ps):
+        man = manifest
+        if man is None:
+            try:
+                man = load_manifest(root)
+            except (OSError, ValueError) as e:
+                raise ValueError(f"{root}: no readable manifest.json ({e}); run build") from None
+        groups = {g: m.get("hash") for g, m in man.get("groups", {}).items()}
+
+    def accept(h):
+        g = h.get("group")
+        return g is None or (g in groups and h.get("registry_hash") == groups[g])
     kcols = KEYS[table]
     base_ids, data, order = None, {}, None
     for p in ps:
-        _, keys, got = read_part(p, cols)
+        _, keys, got = read_part(p, cols, accept)
+        if keys is None:
+            continue
         ktup = list(zip(*(keys[k] for k in kcols)))
         if base_ids is None:
             base_ids, order = keys, ktup
@@ -563,7 +785,7 @@ def read_table(table, season, cols=None, root=None):
             pos = {k: i for i, k in enumerate(ktup)}
             for n, vals in got.items():
                 data[n] = [vals[pos[k]] if k in pos else None for k in order]
-    return base_ids, data
+    return (base_ids or {}), data
 
 
 def read_labels(seasons, cols=None, root=None):
@@ -598,7 +820,13 @@ def build(facts: Facts, seasons, groups=None, registry: Registry | None = None, 
     unknown = set(groups) - set(reg.groups())
     if unknown:
         raise ValueError(f"unknown groups: {sorted(unknown)}")
-    done = {"written": [], "skipped": []}
+    done = {"written": [], "skipped": [], "removed": []}
+    if root.exists():   # parts of groups (or group-tables) no longer registered: never read, now removed
+        for p in sorted(root.glob("*__*.jsonl.gz")):
+            tg = _part_group(p)
+            if tg and not reg.by(tg[1], tg[0]):
+                p.unlink()
+                done["removed"].append(p.name)
     for season in seasons:
         U = universe_fn(facts, season) if universe_fn else reg.rows(facts, season)
         through = facts.through(season)
@@ -647,17 +875,21 @@ def manifest_dict(reg: Registry, root) -> dict:
             feats[n] = {"group": f.group, "table": f.table, "positions": sorted(f.positions) if f.positions else "all",
                         "sources": list(f.sources), "classes": list(f.classes), "status_dependent": f.status_dependent,
                         "na_flag": f.na_flag, "usable": f.usable, "nullable": f.nullable, "fill": f.fill,
+                        "legacy": f.legacy,
                         "hash": f.src_hash, "first_season": first, "coverage": cov}
     for n, x in reg.inter.items():
-        missing = [d for d in x["deps"] if d not in feats]
-        if missing:
-            raise ValueError(f"{n}: formula reads unregistered {missing}")
+        metas = []
+        for d in x["deps"]:
+            try:
+                metas.append(feats[_resolve(d, feats)[0]])
+            except ValueError as e:
+                raise ValueError(f"{n}: formula reads {d}: {e}") from None
         pos = x["positions"]
         if pos is None:
-            sets = [set(feats[d]["positions"]) for d in x["deps"] if feats[d]["positions"] != "all"]
+            sets = [set(m["positions"]) for m in metas if m["positions"] != "all"]
             pos = sorted(set.intersection(*sets)) if sets else "all"
         feats[n] = {"group": "x", "table": "x", "formula": x["formula"], "deps": x["deps"], "positions": pos,
-                    "usable": all(feats[d]["usable"] for d in x["deps"]), "na_flag": False, "nullable": True,
+                    "usable": all(m["usable"] for m in metas), "na_flag": False, "nullable": True,
                     "fill": "fold_mean"}
     return {"v": STORE_VERSION, "groups": {g: {"hash": reg.group_hash(g), **reg.group_meta.get(g, {})}
                                            for g in reg.groups()},
@@ -680,93 +912,116 @@ def load_manifest(root=None) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- matrix
-def _source_of(name):
-    """(table, stored name, join) for a feature column: o_* is the opponent's d_*."""
-    e = name.split("_")[0]
-    if e == "t":
-        return "tw", name, "team"
-    if e == "o":
-        return "tw", "d_" + name[2:], "opp"
-    if e == "g":
-        return "gm", name, "game_id"
-    return "pw", name, None
+def _resolve(c, F) -> tuple:
+    """(manifest name, table, join) for a column a matrix or formula asks for, by the design's joins: a pw column
+    as it is; `t_*` (tw) through pw.team; `o_*` is the opponent's `d_*` through pw.opp; `g_*` (gm) through
+    pw.game_id. A tw `d_*` asked for directly is refused (it joins only as the opponent's `o_*`)."""
+    meta = F.get(c)
+    if meta is not None and meta.get("table") in TABLES:
+        t = meta["table"]
+        if t == "tw":
+            if not c.startswith("t_"):
+                raise ValueError(f"{c}: a defense column joins to a player's row only as the opponent's o_{c[2:]}")
+            return c, "tw", "team"
+        return c, t, ("game_id" if t == "gm" else None)
+    if c.startswith("o_"):
+        d = F.get("d_" + c[2:])
+        if d is not None and d.get("table") == "tw":
+            return "d_" + c[2:], "tw", "opp"
+    raise ValueError(f"{c}: not a feature in the manifest (labels and benchmarks are never inputs)")
 
 
 def matrix(pos, seasons, cols, impute="none", train=None, fill=None, root=None, manifest=None) -> dict:
     """One position's feature matrix: pw rows of that position joined to their team's t_*, the opponent's d_* (as o_*)
-    and the game's g_*, plus x_* formulas. Refuses unknown, unusable, label and not-applicable columns.
-    impute: "none" (nulls stay) or "fold_mean" (mean of the `train` rows, or the given `fill`; adds `<name>__na`
-    where the manifest says na_flag). Returns {"ids": {...}, "cols": [names], "X": {name: list}, "fill": {...}}."""
+    and the game's g_*, plus x_* formulas. Refuses unknown, unusable, label, not-applicable and unbuilt columns.
+    impute: "none" (nulls stay) or "fold_mean" (mean of the `train` rows; an exported `fill` must cover every column
+    unless `train` is given; adds `<name>__na` where the manifest says na_flag).
+    Returns {"ids": {...}, "cols": [names], "X": {name: list}, "fill": {...}}."""
     root = Path(root or STORE)
     man = manifest or load_manifest(root)
     F = man["features"]
-    need = set()
-    for c in cols:
-        stored = "d_" + c[2:] if c.startswith("o_") else c
-        meta = F.get(stored) if not c.startswith("x_") else F.get(c)
-        if c.startswith(("y_", "bm_")) or meta is None:
-            raise ValueError(f"{c}: not a feature in the manifest (labels and benchmarks are never inputs)")
+    need, meta_of = {}, {}
+
+    def want(c):
+        if c.startswith(("y_", "bm_")):
+            raise ValueError(f"{c}: labels and benchmarks are never inputs")
+        if c.startswith("x_"):
+            if c not in F:
+                raise ValueError(f"{c}: not a feature in the manifest")
+            meta = F[c]
+        else:
+            stored, t, join = _resolve(c, F)
+            meta = F[stored]
+            need[c] = (stored, t, join)
         if not meta.get("usable", False):
             raise ValueError(f"{c}: marked unusable (an oracle column or a label)")
         if meta["positions"] != "all" and pos not in meta["positions"]:
             raise ValueError(f"{c}: not applicable to {pos}")
+        meta_of[c] = meta
+        return meta
+    for c in cols:
+        meta = want(c)
         if c.startswith("x_"):
             for d in meta["deps"]:
-                need.add(d)
-        else:
-            need.add(c)
-    by_table = {"pw": set(), "tw": set(), "gm": set()}
-    for c in need:
-        t, stored, _ = _source_of(c)
-        by_table[t].add(stored)
+                if d not in meta_of:
+                    want(d)
+    by_table = {t: sorted({st for st, tt, _ in need.values() if tt == t}) for t in TABLES}
     ids_out = {k: [] for k in KEYS["pw"] + IDS["pw"]}
     raw = {c: [] for c in need}
     for s in seasons:
-        ids, pw = read_table("pw", s, sorted(by_table["pw"]), root)
+        ids, pw = read_table("pw", s, by_table["pw"], root, man)
         if not ids:
             continue
-        tw_ids, tw = read_table("tw", s, sorted(by_table["tw"]), root) if by_table["tw"] else ({}, {})
-        gm_ids, gm = read_table("gm", s, sorted(by_table["gm"]), root) if by_table["gm"] else ({}, {})
-        tw_i = {k: i for i, k in enumerate(zip(tw_ids.get("season", []), tw_ids.get("week", []), tw_ids.get("team", [])))}
-        gm_i = {k: i for i, k in enumerate(gm_ids.get("game_id", []))}
-        for i in range(len(ids["pid"])):
-            if ids["pos"][i] != pos:
-                continue
-            for k in ids_out:
-                ids_out[k].append(ids.get(k, [None] * len(ids["pid"]))[i])
-            for c in need:
-                t, stored, join = _source_of(c)
-                if t == "pw":
-                    v = pw.get(stored, [None] * len(ids["pid"]))[i]
-                elif t == "tw":
-                    j = tw_i.get((ids["season"][i], ids["week"][i], ids[join][i]))
-                    v = None if j is None else tw.get(stored, [None] * (j + 1))[j]
-                else:
-                    j = gm_i.get(ids["game_id"][i])
-                    v = None if j is None else gm.get(stored, [None] * (j + 1))[j]
-                raw[c].append(v)
+        sel = [i for i, p in enumerate(ids["pos"]) if p == pos]
+        for k in ids_out:
+            col = ids.get(k)
+            ids_out[k].extend([col[i] for i in sel] if col is not None else [None] * len(sel))
+        side = {}
+        for t in ("tw", "gm"):
+            if by_table[t]:
+                side[t] = read_table(t, s, by_table[t], root, man)
+        jidx = {}
+        if "tw" in side:
+            tw_i = {k: i for i, k in enumerate(zip(*(side["tw"][0].get(k, []) for k in KEYS["tw"])))}
+            for join in {j for _, t, j in need.values() if t == "tw"}:
+                se, wk, jc = ids["season"], ids["week"], ids[join]
+                jidx[join] = [tw_i.get((se[i], wk[i], jc[i])) for i in sel]
+        if "gm" in side:
+            gm_i = {k: i for i, k in enumerate(side["gm"][0].get("game_id", []))}
+            jidx["game_id"] = [gm_i.get(ids["game_id"][i]) for i in sel]
+        for c, (stored, t, join) in need.items():
+            col = (pw if t == "pw" else side[t][1]).get(stored)
+            if col is None:
+                raise ValueError(f"{c}: no current {t} part holds {stored} for {s} (stale or not built: run build)")
+            if t == "pw":
+                raw[c].extend([col[i] for i in sel])
+            else:
+                raw[c].extend([None if j is None else col[j] for j in jidx[join]])
     n = len(ids_out["pid"])
     X = {}
     for c in cols:
         if c.startswith("x_"):
-            f = F[c]["formula"]
-            X[c] = [eval_formula(f, {d: raw[d][i] for d in F[c]["deps"]}) for i in range(n)]
+            fn, deps = compile_formula(F[c]["formula"]), F[c]["deps"]
+            X[c] = [fn({d: raw[d][i] for d in deps}) for i in range(n)]
         else:
             X[c] = list(raw[c])
     out_cols, fills = list(cols), {}
     if impute == "fold_mean":
         if fill is None and train is None:
             raise ValueError("fold_mean needs `train` (which rows are the fold's training rows) or an exported `fill`")
+        if train is None:
+            missing = [c for c in cols if c not in fill]
+            if missing:
+                raise ValueError(f"fold_mean: the exported fill lacks {missing} and no `train` says which rows to use")
         mask = None if train is None else [bool(train({k: ids_out[k][i] for k in ids_out})) for i in range(n)]
         for c in cols:
             if fill is not None and c in fill:
                 m = fill[c]
             else:
-                tv = [v for i, v in enumerate(X[c]) if v is not None and (mask is None or mask[i])]
+                tv = [v for v, ok in zip(X[c], mask) if v is not None and ok]
                 m = sum(tv) / len(tv) if tv else 0.0
             fills[c] = m
-            stored = "d_" + c[2:] if c.startswith("o_") else c
-            if F[stored].get("na_flag"):
+            if meta_of[c].get("na_flag"):
                 X[c + "__na"] = [int(v is None) for v in X[c]]
                 out_cols.append(c + "__na")
             X[c] = [m if v is None else v for v in X[c]]
@@ -781,6 +1036,43 @@ def _rows_by_week(reg, facts, season, universe_fn):
     return {t: sorted(U.get(t, []), key=_keyfn(t)) for t in TABLES}
 
 
+def _ko(row):
+    k = row.get("kickoff_utc")
+    return canon_utc(k) if k else ""
+
+
+def _check(facts, side, registry, fresh, seasons, weeks, groups, universe_fn) -> dict:
+    """Stored values (one full-season compute, as `build` does it, on fresh group modules and an empty memo)
+    against each kickoff slot's rows recomputed from `side(facts, season, week, kickoff)` on fresh group modules."""
+    if fresh is None:
+        fresh = (lambda: registry) if registry is not None else fresh_registry
+    bad = {}
+    for s in seasons:
+        r0 = fresh()
+        gs = set(groups or r0.groups())
+        R = _rows_by_week(r0, facts, s, universe_fn)
+        base = facts.fork()
+        clean = {}
+        for t in TABLES:
+            feats = [f for f in r0.by(table=t) if f.group in gs]
+            if R[t] and feats:
+                clean[t] = compute(base, feats, R[t], t)
+        slots = sorted({(r["week"], _ko(r)) for t in clean for r in R[t]})
+        for w, ko in slots:
+            if weeks and w not in weeks:
+                continue
+            alt = side(facts, s, w, ko)
+            r1 = fresh()
+            for t in clean:
+                idx = [i for i, r in enumerate(R[t]) if r["week"] == w and _ko(r) == ko]
+                feats = [f for f in r1.by(table=t) if f.group in gs]
+                if not idx or not feats:
+                    continue
+                got = compute(alt, feats, [R[t][i] for i in idx], t)
+                _diff({n: [clean[t][n][i] for i in idx] for n in got}, got, bad)
+    return bad
+
+
 def _diff(a, b, into):
     for n in a:
         d = sum(1 for x, y in zip(a[n], b[n]) if x != y)
@@ -788,44 +1080,23 @@ def _diff(a, b, into):
             into[n] = into.get(n, 0) + d
 
 
-def truncation_check(facts, registry=None, seasons=None, weeks=None, groups=None, universe_fn=None) -> dict:
-    """T1: {column: rows that changed} when week w's rows are rebuilt from facts truncated at w. Empty = no leak."""
-    reg = registry or REGISTRY
-    groups = groups or reg.groups()
-    bad = {}
-    for s in seasons:
-        R = _rows_by_week(reg, facts, s, universe_fn)
-        for w in sorted({r["week"] for rs in R.values() for r in rs}):
-            if weeks and w not in weeks:
-                continue
-            tf = facts.truncated(s, w)
-            for t in TABLES:
-                rows = [r for r in R[t] if r["week"] == w]
-                feats = [f for f in reg.by(table=t) if f.group in groups]
-                if rows and feats:
-                    _diff(compute(facts, feats, rows, t), compute(tf, feats, rows, t), bad)
-    return bad
+def truncation_check(facts, registry=None, seasons=None, weeks=None, groups=None, universe_fn=None,
+                     fresh=None) -> dict:
+    """T1: {column: rows that changed} when each kickoff slot's rows are rebuilt from facts holding only what that
+    slot may see (week > w removed; the week's post-game classes and its pre-game records not dated before kickoff
+    removed). Empty = no leak. Each side runs on its own registry: `fresh()` if given; else, with no `registry`,
+    freshly executed scripts/fsg modules (`fresh_registry`), so a module-level cache can't carry the clean run's
+    values into the truncated one; else the given registry as it is (memo still per side)."""
+    return _check(facts, lambda f, s, w, ko: f.truncated(s, w, ko), registry, fresh, seasons, weeks, groups,
+                  universe_fn)
 
 
 def poison_check(facts, registry=None, seasons=None, weeks=None, groups=None, universe_fn=None,
-                 status_field="status") -> dict:
-    """T2: {column: rows that changed} when every later number becomes 1e6 and every later status flips."""
-    reg = registry or REGISTRY
-    groups = groups or reg.groups()
-    bad = {}
-    for s in seasons:
-        R = _rows_by_week(reg, facts, s, universe_fn)
-        slots = sorted({(r["week"], r.get("kickoff_utc", "")) for rs in R.values() for r in rs})
-        for w, ko in slots:
-            if weeks and w not in weeks:
-                continue
-            pf = facts.poisoned(s, w, ko, status_field)
-            for t in TABLES:
-                rows = [r for r in R[t] if r["week"] == w and r.get("kickoff_utc", "") == ko]
-                feats = [f for f in reg.by(table=t) if f.group in groups]
-                if rows and feats:
-                    _diff(compute(facts, feats, rows, t), compute(pf, feats, rows, t), bad)
-    return bad
+                 status_field="status", fresh=None) -> dict:
+    """T2: {column: rows that changed} when every record a slot may not see is poisoned (numbers 1e6, statuses
+    flipped, text altered). Registries as in `truncation_check`."""
+    return _check(facts, lambda f, s, w, ko: f.poisoned(s, w, ko, status_field), registry, fresh, seasons, weeks,
+                  groups, universe_fn)
 
 
 def audit(registry=None, fsg_dir=None, extra_banned=()) -> list[str]:
@@ -854,6 +1125,8 @@ def audit(registry=None, fsg_dir=None, extra_banned=()) -> list[str]:
         for b in BANNED_IMPORTS:
             if b in src:
                 out.append(f"{p.name}: uses {b}")
+        for m in BANNED_READ_RE.finditer(src):
+            out.append(f"{p.name}: reads labels or benchmarks ({m.group(0)})")
     return out
 
 

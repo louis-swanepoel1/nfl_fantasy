@@ -13,10 +13,21 @@
 - Phase 1 wrote no model or feature-store code and touched nothing outside `reports/foundation_*.md` and `scripts/dev/foundation_probes/`.
 
 ## Phase 2 job 1 (Core)
-- **Status:** complete. Files: `scripts/features_store.py`, `tests/fs_synth.py` (synthetic league, two toy groups, the planted leak), `tests/test_features_store.py` (23 tests: T1, T2, T3 leak by name and the `<` -> `<=` mutation, T5, T8, interrupted build byte-identical, reader, matrix join, formula, fold fill). All pass, numpy hidden included.
-- **Deliberate break:** `keys[mid] < cut` -> `<=` in `features_store._n_before` failed 8 tests (T1, T2, view tests, ...); restored.
-- **Decisions** (design ambiguities): listed in the module docstring of `scripts/features_store.py` (12 items: the as-of rule's `known` meaning, one file per (table, season, group), resume rule, deterministic `built`, header `group`/`cov`, x_* formulas as strings, `fold_mean` needs `train` or `fill`, substring ban, default tw/gm universe from `schedule`, `fs_facts.load(seasons)` for the CLI).
-- **Next:** job 2 (facts): `scripts/fs_facts.py` must provide `load(seasons) -> features_store.Facts` with sources added by `Facts.add(source, cls, rows)`, each row carrying `known=(season, week)` (+ `utc` for same-week pre-game classes), and a `schedule` source with game_id, season, week, home, away, kickoff_utc.
+- **Status:** complete, review findings fixed (5 Dec 2026). Files: `scripts/features_store.py`, `tests/fs_synth.py` (synthetic league, toy groups, the planted leaks, a scaled-up league), `tests/test_features_store.py` (38 tests). All pass, numpy hidden included.
+- **Review fixes (all done; each test failed with its fix reverted, then restored):**
+  1. Module-level caches can't defeat T1/T2: each side runs on `fresh_registry` (freshly executed group modules) and an empty memo; `view.memo` is the legitimate cache, scoped to the Facts object (`TestFreshModules`).
+  2. `fold_mean` with a `fill` lacking a column and no `train` raises (`test_fold_fill_without_train_must_cover_every_column`).
+  3. The group hash covers the module's whole file; `facts_through` carries `Facts(loader_version=...)` (`test_hash_covers_function_and_module_source`, `test_loader_version_rebuilds`).
+  4. `read_table` reads only parts whose group and hash match the manifest; `build` deletes parts of unregistered groups; `matrix` refuses a column no current part holds (`test_old_group_parts_never_read`).
+  5. One UTC format (`canon_utc`): offsets converted, date-only and naive times refused (`test_utc_canonical`).
+  6. `Facts.add` refuses post-game records known before their own week and pre-game/report/snapshot records without `utc` (`test_add_validates_known_and_utc`).
+  7. Formulas may read `o_*`; a direct `d_*` is refused in formulas and `matrix` (`test_formula_over_opponent_and_defense_refused`).
+  8. `matrix` fetches each column once per season and compiles formulas once: about 1.5 ms a column a season on 8,160 pw rows (`test_matrix_speed`, limit 25 ms).
+  9. `legacy=True` features keep the champion's names and full precision (`test_legacy_full_precision_and_own_names`).
+  10. T2 poisons text and booleans too; T1 removes same-week pre-game records not dated before kickoff (`test_text_leaks_caught`; hash test above).
+  - Nits: banned tokens `sl`, `fpros` and the word `fantasypros`; `audit` flags `read_table("lb")`; unindexed `records()` is cached on the view as a tuple (`test_nits`).
+- **For job 2 (facts):** `Facts(stamps={season: str}, loader_version="<facts code version>")`; every `pregame`/`report`/`snapshot` record needs `utc` (ISO with an offset or `Z`; date-only refused: choose a conservative time); post-game classes need `known >= (season, week)` when the record has those fields. `AsOf.records(source)` without `by` returns a tuple.
+- **Decisions:** the module docstring of `scripts/features_store.py` (15 items; 13-15 new with the review fixes).
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 -m unittest tests.test_features_store -v`. Not in any CI list yet (a later phase wires it in).
 
 ## Owner's answers on the design's questions (option cards, 5 Dec 2026)

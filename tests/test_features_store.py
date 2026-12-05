@@ -290,5 +290,235 @@ class TestMatrix(Base):
         self.assertEqual(again["fill"], m["fill"])
 
 
+
+CACHE_MODULE = """
+import features_store as FS
+import fs_synth as S
+S.register_toys(FS.REGISTRY)
+_CACHE = {{}}
+
+
+@FS.feature("toy_cache", ["p_cached_tgt"], positions=S.POSITIONS, sources=["player_stats"], classes=["game"])
+def cached(view, row):
+    store = {store}
+    if "by_pid" not in store:
+        by = store["by_pid"] = {{}}
+        for r in view._facts.rows("player_stats"):
+            by.setdefault(r["pid"], []).append(r)
+    rs = [r for r in store["by_pid"].get(row["pid"], []) if r["known"] {op} (view.season, view.week)]
+    return {{"p_cached_tgt": rs[-1]["tgt"] if rs else None}}
+"""
+
+
+def group_dir(d, name, text):
+    (Path(d) / f"{name}.py").write_text(text)
+    return d
+
+
+class TestFreshModules(Base):
+    """Fix 1: a module-level cache must not carry the clean run's values into the truncated or poisoned run."""
+
+    def checks(self, d):
+        fresh = lambda: FS.fresh_registry(d)   # noqa: E731
+        return (FS.truncation_check(self.facts, seasons=S.SEASONS, fresh=fresh),
+                FS.poison_check(self.facts, seasons=S.SEASONS, fresh=fresh))
+
+    def test_module_level_cache_leak_caught(self):
+        with tempfile.TemporaryDirectory() as d:
+            group_dir(d, "cachegrp", CACHE_MODULE.format(store="_CACHE", op="<="))
+            t1, t2 = self.checks(d)
+            self.assertIn("p_cached_tgt", t1)
+            self.assertIn("p_cached_tgt", t2)
+
+    def test_memo_cache_is_legitimate(self):
+        with tempfile.TemporaryDirectory() as d:
+            group_dir(d, "memogrp", CACHE_MODULE.format(store="view.memo.setdefault('toy_cache', {})", op="<"))
+            self.assertEqual(self.checks(d), ({}, {}))
+            group_dir(d, "memogrp", CACHE_MODULE.format(store="view.memo.setdefault('toy_cache', {})", op="<="))
+            t1, t2 = self.checks(d)
+            self.assertIn("p_cached_tgt", t1)
+            self.assertIn("p_cached_tgt", t2)
+
+    def test_fresh_registry_is_isolated(self):
+        before = (FS.REGISTRY, FS.feature, len(FS.REGISTRY.features))
+        with tempfile.TemporaryDirectory() as d:
+            group_dir(d, "cachegrp", CACHE_MODULE.format(store="_CACHE", op="<"))
+            a, b = FS.fresh_registry(d), FS.fresh_registry(d)
+            self.assertIsNot(a, b)
+            self.assertIn("toy_cache", a.groups())
+            self.assertIsNot(a.by("toy_cache")[0].fn, b.by("toy_cache")[0].fn)
+            self.assertEqual(a.group_hash("toy_cache"), b.group_hash("toy_cache"))
+        self.assertEqual(before, (FS.REGISTRY, FS.feature, len(FS.REGISTRY.features)))
+
+    def test_memo_scoped_to_facts(self):
+        v = FS.AsOf(self.facts, 2026, 2)
+        v.memo["k"] = 1
+        self.assertEqual(FS.AsOf(self.facts, 2026, 5).memo["k"], 1)
+        self.assertNotIn("k", self.facts.truncated(2026, 2).memo)
+        self.assertNotIn("k", self.facts.fork().memo)
+        self.facts.memo.clear()
+
+
+class TestReviewFixes(Base):
+    def test_fold_fill_without_train_must_cover_every_column(self):   # fix 2
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(self.facts, S.SEASONS, registry=self.reg, root=d)
+            with self.assertRaises(ValueError):
+                FS.matrix("RB", S.SEASONS, ["p_tgt_l4", "t_pass_l4"], impute="fold_mean", fill={"p_tgt_l4": 3.0},
+                          root=d)
+            m = FS.matrix("RB", S.SEASONS, ["p_tgt_l4", "t_pass_l4"], impute="fold_mean",
+                          fill={"p_tgt_l4": 3.0, "t_pass_l4": 30.0}, root=d)
+            self.assertEqual(m["fill"], {"p_tgt_l4": 3.0, "t_pass_l4": 30.0})
+
+    def test_hash_covers_function_and_module_source(self):   # fix 3 and 10
+        body = ("import features_store as FS\n\ndef _k():\n    return {k}\n\n\n"
+                "@FS.feature('hgrp', ['p_h'])\ndef h(view, row):\n    return {{'p_h': _k(){extra}}}\n")
+        with tempfile.TemporaryDirectory() as d:
+            def h(k, extra=""):
+                group_dir(d, "hgrp", body.format(k=k, extra=extra))
+                return FS.fresh_registry(d).group_hash("hgrp")
+            base = h(1)
+            self.assertEqual(base, h(1))
+            self.assertNotEqual(base, h(2))              # a helper changed
+            self.assertNotEqual(base, h(1, " + 1"))      # the function changed
+
+    def test_loader_version_rebuilds(self):   # fix 3
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(self.facts, S.SEASONS, registry=self.reg, root=d)
+            self.assertEqual(FS.build(self.facts, S.SEASONS, registry=self.reg, root=d)["written"], [])
+            f2 = self.facts.fork()
+            f2.loader_version = "2"
+            self.assertEqual(len(FS.build(f2, S.SEASONS, registry=self.reg, root=d)["written"]), 6)
+
+    def test_old_group_parts_never_read(self):   # fix 4
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(self.facts, S.SEASONS, registry=self.reg, root=d)
+            good = FS.read_table("pw", 2026, ["p_tgt_l4"], root=d)[1]["p_tgt_l4"]
+            h, keys, cols = FS.read_part(FS.part_path(d, "pw", 2026, "toy_player"))
+            h["group"] = "zz_old"
+            FS.write_table(FS.part_path(d, "pw", 2026, "zz_old"), h, keys, {"p_tgt_l4": [99.0] * h["n"]})
+            self.assertEqual(FS.read_table("pw", 2026, ["p_tgt_l4"], root=d)[1]["p_tgt_l4"], good)
+            m = FS.matrix("WR", [2026], ["p_tgt_l4"], root=d)
+            self.assertNotIn(99.0, m["X"]["p_tgt_l4"])
+            res = FS.build(self.facts, S.SEASONS, registry=self.reg, root=d)
+            self.assertEqual(res["removed"], ["pw_2026__zz_old.jsonl.gz"])
+            self.assertFalse(FS.part_path(d, "pw", 2026, "zz_old").exists())
+            # a registered group whose parts are stale (only another group rebuilt): not read, and matrix refuses
+            reg = toy_registry()
+            reg.feature("toy_team", ["t_one"], table="tw")(lambda v, r: {"t_one": 1})
+            FS.build(self.facts, S.SEASONS, ["toy_player"], registry=reg, root=d)
+            self.assertNotIn("t_pass_l4", FS.read_table("tw", 2026, root=d)[1])
+            with self.assertRaises(ValueError):
+                FS.matrix("WR", [2026], ["t_pass_l4"], root=d)
+
+    def test_utc_canonical(self):   # fix 5
+        self.assertEqual(FS.canon_utc("2026-09-21T17:00:00+00:00"), "2026-09-21T17:00:00Z")
+        self.assertEqual(FS.canon_utc("2026-09-21 19:00:00.75+02:00"), "2026-09-21T17:00:00Z")
+        for bad in ("2026-09-21", "2026-09-21T17:00:00", "Sunday", "", None, 5):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                FS.canon_utc(bad)
+        ko = "2026-09-21T17:00:00Z"
+        f = FS.Facts().add("injuries", "report", [
+            {"known": (2026, 3), "utc": "2026-09-21T17:00:00+00:00", "pid": "a", "status": "Out"},
+            {"known": (2026, 3), "utc": "2026-09-21T16:59:59+00:00", "pid": "b", "status": "Out"}])
+        v = FS.AsOf(f, 2026, 3, "2026-09-21T19:00:00+02:00")
+        self.assertEqual(v.kickoff, ko)
+        self.assertEqual([r["pid"] for r in v.this_week("injuries")], ["b"])   # the one at kickoff is not before it
+        with self.assertRaises(ValueError):
+            FS.Facts().add("injuries", "report", [{"known": (2026, 3), "utc": "2026-09-21", "pid": "a"}])
+
+    def test_add_validates_known_and_utc(self):   # fix 6
+        with self.assertRaises(ValueError):
+            FS.Facts().add("player_stats", "game", [{"known": (2026, 2), "season": 2026, "week": 3, "pid": "a"}])
+        with self.assertRaises(ValueError):
+            FS.Facts().add("injuries", "report", [{"known": (2026, 3), "pid": "a", "status": "Out"}])
+        FS.Facts().add("player_stats", "game", [{"known": (2026, 4), "season": 2026, "week": 3, "pid": "a"}])
+        FS.Facts().add("players", "static", [{"known": (0, 0), "pid": "a"}])
+
+    def test_formula_over_opponent_and_defense_refused(self):   # fix 7
+        reg = toy_registry()
+        reg.interaction("x_tgt_opp", "p_tgt_l4 * o_pa_s")
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(self.facts, S.SEASONS, registry=reg, root=d)
+            man = FS.load_manifest(d)["features"]
+            self.assertEqual(man["x_tgt_opp"]["positions"], sorted(S.POSITIONS))
+            m = FS.matrix("WR", S.SEASONS, ["p_tgt_l4", "o_pa_s", "x_tgt_opp"], root=d)
+            X = m["X"]
+            self.assertTrue(any(v is not None for v in X["x_tgt_opp"]))
+            for a, b, x in zip(X["p_tgt_l4"], X["o_pa_s"], X["x_tgt_opp"]):
+                self.assertEqual(x, None if a is None or b is None else a * b)
+            with self.assertRaises(ValueError):
+                FS.matrix("WR", S.SEASONS, ["d_pa_s"], root=d)
+        bad = toy_registry()
+        bad.interaction("x_own_def", "p_tgt_l4 * d_pa_s")
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            FS.build(self.facts, S.SEASONS, registry=bad, root=d)
+
+    def test_matrix_speed(self):   # fix 8
+        facts, reg = S.big_league()
+        cols = ["p_a", "p_b", "t_a", "o_b", "g_a", "x_ab"]
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(facts, [2026], registry=reg, root=d)
+            man = FS.load_manifest(d)
+            n = len(FS.read_table("pw", 2026, ["p_a"], root=d, manifest=man)[0]["pid"])
+            self.assertGreater(n, 8000)
+            best = min(_timed(lambda: FS.matrix("WR", [2026], cols, root=d, manifest=man)) for _ in range(3))
+            per_col_ms = best * 1000 / len(cols)
+            print(f"\n  matrix: {n} pw rows, {len(cols)} columns, {per_col_ms:.2f} ms a column a season",
+                  file=sys.stderr)
+            self.assertLess(per_col_ms, 25)   # target well under 5 ms; generous for slow CI machines
+            m = FS.matrix("WR", [2026], cols, root=d, manifest=man)
+            i = len(m["ids"]["pid"]) // 2
+            w = m["ids"]["week"][i]
+            self.assertEqual(m["X"]["x_ab"][i], w * 1.5 * (w + 0.25) - 2 * w)
+            self.assertEqual(m["X"]["g_a"][i], w / 4)
+
+    def test_legacy_full_precision_and_own_names(self):   # fix 9
+        reg = toy_registry()
+        v = 1.2345678912345678
+        reg.feature("legacy", ["om_tgt", "nw_r_inj", "def_x"], legacy=True)(
+            lambda view, r: {"om_tgt": v, "nw_r_inj": v / 3, "def_x": 2})
+        reg.feature("toy_round", ["p_round"])(lambda view, r: {"p_round": v})
+        for bad in ("om_sl_pts", "om_ecr_wk", "x_om", "o_om"):
+            with self.assertRaises(ValueError, msg=bad):
+                FS.Registry().feature("legacy", [bad], legacy=True)
+        with self.assertRaises(ValueError):
+            FS.Registry().feature("g", ["om_tgt"])
+        with tempfile.TemporaryDirectory() as d:
+            FS.build(self.facts, S.SEASONS, registry=reg, root=d)
+            self.assertEqual(FS.validate(d, reg), [])
+            m = FS.matrix("WR", [2026], ["om_tgt", "nw_r_inj", "def_x", "p_round"], root=d)
+            self.assertEqual(set(m["X"]["om_tgt"]), {v})
+            self.assertEqual(set(m["X"]["nw_r_inj"]), {v / 3})
+            self.assertEqual(set(m["X"]["p_round"]), {1.2346})
+
+    def test_text_leaks_caught(self):   # fix 10
+        reg = S.register_text_leaks(toy_registry())
+        t1 = FS.truncation_check(self.facts, reg, S.SEASONS)
+        t2 = FS.poison_check(self.facts, reg, S.SEASONS)
+        self.assertIn("a_leak_status", t1)    # a same-week listing posted after kickoff
+        self.assertIn("t_leak_home_next", t2)  # a later record's text field
+        self.assertIn("a_leak_status", t2)
+        self.assertEqual(set(t1) | set(t2), {"a_leak_status", "t_leak_home_next"})
+
+    def test_nits(self):
+        for n in ("p_sl_pts", "p_fantasypros_wk", "p_fpros_l4"):
+            with self.assertRaises(ValueError, msg=n):
+                FS.Registry().feature("g", [n])
+        FS.Registry().feature("g", ["p_slot_share"])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "lbgrp.py").write_text("import features_store as FS\nY = FS.read_table('lb', 2026)\n")
+            self.assertTrue(any("labels" in x for x in FS.audit(self.reg, fsg_dir=d)))
+        v = FS.AsOf(self.facts, 2026, 4, "2026-09-28T17:00:00Z")
+        self.assertIs(v.records("player_stats"), v.records("player_stats"))
+
+
+def _timed(fn):
+    import time
+    t = time.perf_counter()
+    fn()
+    return time.perf_counter() - t
+
+
 if __name__ == "__main__":
     unittest.main()

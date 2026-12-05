@@ -5,6 +5,8 @@
     reg = Registry(); register_toys(reg) # two toy groups (toy_player on pw, toy_team on tw and gm), one x_* formula,
                                          # and the pw universe
     register_leak(reg)                   # T3: a group that reads this week's targets through a back door
+    register_text_leaks(reg)             # T1/T2 on text: a post-kickoff status and next week's home team
+    big_league(...)                      # a scaled-up league (32 teams, 17 weeks) for matrix timings
 Standard library only."""
 import datetime as dt
 import random
@@ -133,3 +135,54 @@ def register_leak(reg):
         hit = [r["tgt"] for r in back if (r["season"], r["week"], r["pid"]) == (row["season"], row["week"], row["pid"])]
         return {"p_leak": hit[0] if hit else None}
     return reg
+
+
+def register_text_leaks(reg):
+    """Back doors through text fields: this week's last injury listing (posted after kickoff for some players)
+    and whether the team is at home next week (a later schedule record)."""
+    @reg.feature("toy_leak_status", ["a_leak_status"], positions=POSITIONS, sources=["injuries"], classes=["report"])
+    def leak_status(view, row):
+        hit = [r["status"] for r in view._facts.rows("injuries")
+               if (r["season"], r["week"], r["pid"]) == (row["season"], row["week"], row["pid"])]
+        return {"a_leak_status": STATUS_CODE.get(hit[-1], 0) if hit else 0}
+
+    @reg.feature("toy_leak_home", ["t_leak_home_next"], table="tw", sources=["schedule"], classes=["pregame"])
+    def leak_home(view, row):
+        hit = [r["home"] == row["team"] for r in view._facts.rows("schedule")
+               if (r["season"], r["week"]) == (row["season"], row["week"] + 1) and row["team"] in (r["home"], r["away"])]
+        return {"t_leak_home_next": int(hit[0]) if hit else None}
+    return reg
+
+
+def big_league(fs=FS, season=2026, teams=32, weeks=17, per_team=15):
+    """(facts, registry): a schedule of `teams` teams for `weeks` weeks and `per_team` players a team (about 8,000
+    pw rows), with cheap features that read no history (pw p_a, p_b; tw t_a, d_b; gm g_a; one x_* formula)."""
+    names = [f"T{i:02d}" for i in range(teams)]
+    sched = []
+    for w in range(1, weeks + 1):
+        ko = dt.datetime(season, 9, 7, 17) + dt.timedelta(days=7 * (w - 1))
+        order = names[w % teams:] + names[:w % teams]
+        for g in range(teams // 2):
+            home, away = order[g], order[-1 - g]
+            sched.append({"known": (season, w), "utc": _iso(ko - dt.timedelta(days=5)), "game_id": f"{season}_{w}_{g}",
+                          "season": season, "week": w, "home": home, "away": away, "kickoff_utc": _iso(ko)})
+    f = fs.Facts(stamps={season: "big"})
+    f.add("schedule", "pregame", sched)
+    reg = fs.Registry()
+
+    @reg.universe("pw")
+    def pw(facts, s):
+        rows = []
+        for g in facts.rows("schedule"):
+            for team, opp in ((g["home"], g["away"]), (g["away"], g["home"])):
+                for i in range(per_team):
+                    rows.append({"season": s, "week": g["week"], "team": team, "opp": opp, "game_id": g["game_id"],
+                                 "kickoff_utc": g["kickoff_utc"], "pid": f"{team}{i:02d}", "pos": POSITIONS[i % 4],
+                                 "home": int(team == g["home"]), "sleeper_id": None, "in_champ": 1})
+        return rows
+
+    reg.feature("big_p", ["p_a", "p_b"])(lambda v, r: {"p_a": r["week"] * 1.5, "p_b": len(r["pid"]) + r["week"]})
+    reg.feature("big_t", ["t_a", "d_b"], table="tw")(lambda v, r: {"t_a": r["week"] + 0.25, "d_b": r["week"] * 2})
+    reg.feature("big_g", ["g_a"], table="gm")(lambda v, r: {"g_a": r["week"] / 4})
+    reg.interaction("x_ab", "p_a * t_a - o_b")
+    return f, reg
