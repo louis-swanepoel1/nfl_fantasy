@@ -37,7 +37,8 @@ Decisions (the simplest reading where the brief left a choice):
     Values are the rows' raw values (None stays null): own_model.value() on the store's copies gives the champion's.
  4. Legacy `wind` and `cold` are the schedule's as-played weather in history (features.game_weather): the champion's
     own train/serve difference, stored as it is (parity), recorded under a pregame record by `features_store.Facts.add`
-    directly (fs_facts' blocked-field guard is for the facts it loads). Flagged for the bake-off.
+    directly (fs_facts' blocked-field guard is for the facts it loads). Flagged for the bake-off (with the other
+    columns listed below the decisions).
  5. Week 1 rows (in_champ = 0): every team with a Week 1 game gets
       - its players at QB, RB, WR and TE (the champion's skill positions) on its Week 1 roster (fs_facts `rosters`,
         nflverse weekly rosters; rookies included), position and team as that roster gives them. "On the roster" is
@@ -69,6 +70,19 @@ Decisions (the simplest reading where the brief left a choice):
     2020-26). A per-season fix needs a hook in features_store (e.g. `describe_group(group, season_hash=fn)` with
     fn(season) folded into the part's freshness check). The cached nflverse files behind the History are covered by
     the facts stamps (`facts_through`), not here. A build over other row files calls `use_config(reg, cfg)`.
+
+For Phase 3 (documented, not fixed: parity means storing the champion's values as they are):
+  - Legacy columns whose history value is not what was known before kickoff (train/serve differences):
+      wind, cold    as-played weather (games.csv); live reads a forecast
+      dome          a retractable roof's actual state; live gets the schedule's default
+      implied, spread, total, li, opp_implied   closing lines; live reads the line of the moment. Built on them:
+                    snap_x_imp, opp_x_imp, om_opp_x_imp, om_xpts_imp_q, om_xpts_imp_cq, om_k_imp2 and the K/DEF
+                    `model` column
+      xfp, yac, broken, drops, rz, gl   last week's value is always present in history; live it may be a week
+                    short (published late)
+  - `Champion.history` is a second copy of own_model_eval.history_from_cache, guarded only by the manual parity
+    run (`parity`); moving it to a shared module needs an edit outside this job.
+  - 2026 stops at calibrate's LAST_WEEK (today 11): later cached weeks enter only when that constant moves.
 Standard library only (the `parity` command imports the champion's numpy evaluator lazily, offline).
 """
 from __future__ import annotations

@@ -17,7 +17,7 @@
   Total 54,360 rows (the champion's count). Peak memory 0.8 GB; shared reference load 5 s.
 - **Week 1 rows:** see review fix 3 below (the first version's counts are its "before" column). `a_unplayed_before` is 0 on every history row, as it should be.
 - **Deliberate breaks (each restored):** no strip of stale champion fields fails `test_stale_champion_fields_are_rebuilt`; records dated after kickoff fail the parity tests.
-- **Decisions:** the module docstring of `scripts/fsg/champ.py` (7 items). Flag for Phase 3: legacy `wind`/`cold` are as-played weather in history (the champion's own train/serve difference).
+- **Decisions:** the module docstring of `scripts/fsg/champ.py` (7 items, then the Phase 3 list).
 - **Review fixes (5 Dec 2026):**
   1. *Rebuild hash.* The legacy group hash now folds in a sha256 of every row file the champion reads (packed seasons, the current season's cached weeks to LAST_WEEK) and the source of matrix.py, own_model.py, news.py, status.py, sources.py and every scripts/ module they import, transitively (`champ.use_config`, run at import for the default Config). Guard: `TestRowFilesRebuild.test_rewritten_rows_rebuild` (`vol` + 5 in the fixture's `rows_2025.json.gz` rebuilds and reads back + 5), `test_group_hash_covers_the_matrix_code`. Limitation: per group, not per season, so one season's file rebuilds every season's legacy part.
   2. *Live keys.* `week_rows_live` now keys through `Champion.keyed` (the name lookup included), so an id-less kicker gets his gsis live as in history. Guard: `TestLiveKeys.test_idless_kicker_same_key`.
@@ -34,5 +34,6 @@
 | 2026 | 504 | 670 | 95/141/222/148/32/32 | 154 | 0 | 381 of 381 |
 
   The 2025 miss is Bo Melton (the roster lists him DB; Sleeper, the champion's source, WR).
+  4. *Documented for Phase 3* (module docstring): history values not known before kickoff: `wind`, `cold` (as-played weather; live a forecast); `dome` (a retractable roof's actual state; live the schedule default); `implied`, `spread`, `total`, `li`, `opp_implied` (closing lines) and what is built on them (`snap_x_imp`, `opp_x_imp`, `om_opp_x_imp`, `om_xpts_imp_q`, `om_xpts_imp_cq`, `om_k_imp2`, K/DEF `model`); `xfp`, `yac`, `broken`, `drops`, `rz`, `gl` (last week always present in history, live may be a week short). `Champion.history` is a second copy of `own_model_eval.history_from_cache`, guarded only by the manual parity run (a shared module needs an edit outside this job). 2026 stops at calibrate's `LAST_WEEK` (11).
 - **Changes wanted in shared files (not made):** a per-(group, season) hook in `features_store` (e.g. `describe_group(group, season_hash=fn)` with fn(season) folded into `_fresh`), so a changed row file rebuilds only its season; and a group-level code-hash hook instead of champ.py folding into its features' `src_hash`.
 - **Resume / check:** `cd /home/user/nfl_fantasy/.claude/worktrees/fj3 && git pull -q origin claude/foundation-p2-j3 && python3 -m unittest tests.test_fs_champ -v`.
