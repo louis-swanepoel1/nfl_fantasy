@@ -36,3 +36,8 @@
 - **Q4 play callers:** use the hand-kept list, keep a dated copy in the ledger each week, fall back to the last game's caller.
 - **Q7 ties:** within 1 SE the simpler model wins (linear, then trees, then a blend).
 - **Q3, Q5, Q6:** not asked; the design's recommendations stand (store not committed; Week 1 rows built and scored separately; ledger explanations by input group).
+
+## Phase 2 job 2 (Facts)
+- **Status:** in progress. `scripts/fs_facts.py`: every loader (schedule, results, player and team stats, snaps, usage expected points, PFR x4, Next Gen Stats x3, injuries, weekly rosters, bio, depth charts in both formats, draft, combine), the blocked-field guard, labels `lb` and benchmarks `bm` writers. Runs on the real cache (2025: about 12 s without history).
+- **Remaining:** fixtures under `tests/fixtures/fs_facts/`, `tests/test_fs_facts.py`, the deliberate break, the real-season table.
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2 && python3 scripts/fs_facts.py check 2025 --no-history`.
