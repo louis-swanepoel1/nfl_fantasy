@@ -214,7 +214,32 @@ checks they are dated so.
 
 ## 5. T1 on a real cached season, every group
 
-(T1)
+`python3 scripts/dev/fs_store_report.py t1 2025` (the store's own checker, `features_store.truncation_check`, one
+group at a time, on freshly executed group modules each side). 2025, every kickoff slot of Weeks 1, 2, 10 and 18: each slot's rows rebuilt from facts holding
+only what that slot may see, compared with the full-season compute, every column. Facts load 49 s; 77
+min in all (most of each group's time is the per-slot truncated facts); peak 4.58 GB.
+
+| group | table | result | seconds |
+|---|---|---|---|
+| avail | pw | clean | 329 |
+| cross | pw | clean | 315 |
+| game | gm | clean | 320 |
+| game_team | tw | clean | 291 |
+| legacy | pw | clean | 297 |
+| player | pw | clean | 386 |
+| role | pw | clean | 285 |
+| role_team | tw | clean | 295 |
+| scheme_def | tw | clean | 297 |
+| scheme_off | tw | clean | 293 |
+| scheme_oracle | tw | clean | 310 |
+| scheme_player | pw | clean | 314 |
+| team | tw | clean | 326 |
+| team_def | tw | clean | 291 |
+| unplayed | pw | clean | 281 |
+
+**Clean for every group, `legacy` included: no column of any group changes when the facts the row may not see are
+removed.** T2 (poison) is not repeated here: on real data job 7 ran it for the scheme tw groups (2025 Weeks 1, 2, 4,
+9, 13, 18, clean); every group runs it on the synthetic league (or its fixture) in the unit tests.
 
 ## 6. T6: champion parity, every season
 
