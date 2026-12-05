@@ -1,0 +1,4 @@
+game_id,season,game_type,week,gameday,weekday,gametime,away_team,home_team
+2019_01_KC_JAX,2019,REG,1,2019-09-08,Sunday,13:00,KC,JAX
+2019_02_OAK_KC,2019,REG,2,2019-09-15,Sunday,16:25,KC,OAK
+2019_20_KC_TEN,2019,POST,20,2020-01-19,Sunday,15:05,TEN,KC
