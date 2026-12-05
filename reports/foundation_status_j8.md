@@ -1,6 +1,6 @@
 ## Phase 2 job 8 (Availability, news and room structure)
 - **Status:** complete, review findings fixed (5 Dec 2026). Files: `scripts/fsg/avail.py` (group `avail`, 76 pw
-  columns + the interaction `x_a_r_inj_shr`), `tests/test_fs_avail.py` (20 tests). No fixture files (the facts are
+  columns + the interaction `x_a_r_inj_shr`), `tests/test_fs_avail.py` (19 tests). No fixture files (the facts are
   built in the test).
 - **Tests:** `python3 -m unittest discover tests -p "test_fs*.py"` 109 OK and `tests.test_features_store` 38 OK, both
   also with numpy hidden. The group is reached through `FS.discover()` + `sys.modules["fsg_avail"]`.
