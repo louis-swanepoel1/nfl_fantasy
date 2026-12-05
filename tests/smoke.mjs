@@ -42,6 +42,16 @@ const srv = http.createServer((req, res) => {
 });
 
 const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?\d/;
+// Our weighting is never shown, on any view, folded text included (owner, 5 Dec 2026: "remove the "why 13.5 pts"
+// etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
+// table, no coefficient or points-per-SD list, no factor's % or points on a chip, no QB rating multiplier, no
+// component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
+const WEIGHTS = new RegExp([
+  String.raw`\bWhy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
+  String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change|Teammates out) [+−-]\d+(?:\.\d+)?%`,
+  String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
+  String.raw`Points-allowed tier`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\bdynasty\b`, String.raw`\bBuy low\b`, String.raw`\bSell high\b`,
+].join("|"), "i");
 const fail = [];
 await new Promise(r => srv.listen(0, r));
 const port = srv.address().port;
@@ -417,6 +427,26 @@ try {
       const txt = await page.$eval(`#${view}`, e => e.textContent.replace(/\s+/g, " "));
       if (!txt.trim()) fail.push(`${scheme}/${view}: blank view`);
       if (view !== "about" && SLEEPER.test(txt)) fail.push(`${scheme}/${view}: shows Sleeper's numbers ("${txt.match(SLEEPER)[0]}")`);
+      if (WEIGHTS.test(txt)) fail.push(`${scheme}/${view}: shows our weighting ("${txt.match(WEIGHTS)[0]}")`);
+      if (await page.$(`#${view} tr.whyrow, #${view} table.mini th + th + th`) && /<th>Factor<\/th>/.test(await page.$eval(`#${view}`, e => e.innerHTML)))
+        fail.push(`${scheme}/${view}: a factor table`);
+      // Traded or released players (def_gone, ol_gone) show on their own "No longer on" line, never under
+      // "Defenders out" / "Line starters out".
+      if (view === "week") {
+        const gone = [];
+        for (const p of board.players || []) {
+          for (const x of (p.qb_matchup && p.qb_matchup.def_gone) || []) gone.push(x.name);
+          for (const x of (p.def_card && p.def_card.defense && p.def_card.defense.def_gone) || []) gone.push(x.name);
+          for (const x of (p.def_card && p.def_card.opp_line && p.def_card.opp_line.ol_gone) || []) gone.push(x.name);
+        }
+        const outLis = await page.$$eval("#week .qbm li", els => els.map(e => e.textContent));
+        const goneTxt = (await page.$$eval("#week .qbm .gone", els => els.map(e => e.textContent))).join(" | ");
+        for (const n of gone.filter(Boolean)) {
+          if (outLis.some(t => t.includes(n))) fail.push(`${scheme}/week: ${n} (no longer on the team) is listed as out`);
+          if (txt.includes(n) && !goneTxt.includes(n)) fail.push(`${scheme}/week: ${n} (no longer on the team) has no "No longer on" line`);
+        }
+        if (gone.length && expect.goneShown && !/No longer on /.test(goneTxt)) fail.push(`${scheme}/week: no "No longer on" line`);
+      }
       // No "Low total" (or "High total") mark anywhere (owner, 4 Dec 2026: beside a game-script gain it confused;
       // the O/U tile has the total and the projection prices it).
       const lowTotal = txt.match(/\b(?:low|high)[ -]total\b/i);
@@ -911,11 +941,8 @@ try {
             await page.selectOption("#tc-pos", "ALL");
           }
           for (const k of ["ros", "keeper", "value"]) await page.click(`#trades [data-ts="${k}"]`);
-          const first = await page.$("#tc-body tr.pr");
-          if (first) {
-            await first.click();
-            if (!(await page.isVisible("#tc-body tr.whyrow"))) fail.push(`${scheme}/Trades: tapping a chart row doesn't show why`);
-          }
+          // No "tap a row for why" (its keeper weight, owner 5 Dec 2026): the row has no why to open.
+          if (await page.$("#tc-body tr.whyrow")) fail.push(`${scheme}/Trades: a chart row still opens a why`);
           const all = await page.$('#trades [data-tm="all"]');
           if (all) await all.click();
         }

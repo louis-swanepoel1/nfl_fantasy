@@ -314,7 +314,17 @@ class Page(unittest.TestCase):
                             "opp_factor": {"yds": 0.99, "td": 1.03, "int": 0.96, "sack": 1.08},
                             "def_out": [{"name": "Aidan Hutchinson", "pos": "DE", "status": "IR",
                                          "note": "Leads the team in pressures; out since Week 6"}],
-                            "notes": ["Detroit has allowed the fourth-most QB rushing yards over the last five games."]}
+                            # Traded away: its own line, never under "Defenders out".
+                            "def_gone": [{"name": "Kerby Joseph", "pos": "S", "status": "now with NYJ", "note": ""}],
+                            "notes": ["the spread moves his dropbacks by -0.1 once the total is in"]}
+        # An old board's weights (owner, 5 Dec 2026: none of them may render): factor table, chip %, QB rating,
+        # expert ranks.
+        old = next(p for p in b["players"] if p["pos"] in ("WR", "RB", "TE") and p.get("exp_pts") is not None)
+        old["matrix"] = {"intercept": 9.1, "factors": [{"factor": "implied", "label": "Team implied points", "value": 27.5, "points": 1.4}]}
+        old["adjustments"] = [{"label": "Game script", "pct": 6.1, "points": 0.4, "detail": "shootout, total 51.5"},
+                              {"label": "Injuries around him", "pct": 2.0, "points": 0.3, "detail": "+0.3 pts from teammates out"}]
+        old["qb"] = {"starter": "Jared Goff", "new_qb": False, "quality": 1.04, "pts_effect": 0.7, "good_pct": 70}
+        old["experts"] = {"weekly": "WR12", "ros": "WR15", "dynasty": "WR20"}
         b["accuracy"] = {"season": 2026, "weeks": "2-11", "source": "backtest", "positions": {
             "QB": {"n": 260, "ours_mae": 6.41, "sleeper_mae": 6.41, "own_mae": 6.67, "own_pct_better": -4.1, "pct_better": 0.0,
                    "design": "Sleeper's projection as is", "uses_sleeper": True},
@@ -358,9 +368,11 @@ class Page(unittest.TestCase):
                       "#week #compare details.row": len(b["players"]), "#week #compare .row.close-call": 2,
                       "#week #compare .span u": 1, "#waivers #adds details.row": 2, "#waivers #spikes details.row": 2,
                       "#waivers #adds .verdict": 2},
-            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects"], "#waivers": ["Slp", "beats your roster by enough"],
+            "goneShown": True,
+            "notext": {"#week": ["Slp", "Sleeper 22", "Sleeper projects", "19.5", "spread moves", "How it's built", "WR12", "+6.1%", "1.04×", "70th pct"], "#waivers": ["Slp", "beats your roster by enough"],
                        "#waivers #spikes details.row > summary": ["%", "sign"]},
-            "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call"],
+            "text": {"#week #compare": ["Your lineup", "Starters", "Bench", "Close call",
+                                        "Game script · shootout", "Injuries around him · teammates out", "QB Goff"],
                      "#about #benchmark": ["WR this season: ours 5.22 pts error vs Sleeper 5.33 (2.1% better)",
                                            "QB: we use Sleeper's number", "our own QB model is 4.1% less accurate so far"],
                      "#waivers #adds": ["Tampa Bay Buccaneers", "Drop"],
@@ -369,7 +381,8 @@ class Page(unittest.TestCase):
                      # Gamble rows (owner, 4 Dec 2026): closed, the name and team; the reason and signs opened.
                      '#waivers #spikes details.row[data-pid="31"] > summary': ["Jack Bech", "LV"],
                      '#waivers #spikes details.row[data-pid="31"] .rowbody': ["Snap share 72% last game, up from 51%; 2 more signs", "3 signs"],
-                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7"],
+                     "#week .qbm": ["vs DET defense", "Aidan Hutchinson", "Sacks 1.08×", "38.7",
+                                    "No longer on DET: Kerby Joseph (now with NYJ)"],
                      "#waivers #plan": ["Free Lima", "Fallback for #2", "Only if the Tampa claim fails", "$16", "contested $15",
                                         "What you end up with"]}})
 

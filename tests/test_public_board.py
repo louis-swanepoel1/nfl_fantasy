@@ -139,5 +139,27 @@ class Wiring(unittest.TestCase):
         self.assertIn("data/ledger_board.json", (ROOT / ".gitignore").read_text())
 
 
+class PageSource(unittest.TestCase):
+    """index.html never reads a weight, even from an old cached board (offline; the browser smoke test
+    checks the rendered text)."""
+    html = (ROOT / "index.html").read_text()
+
+    def test_no_weight_readers(self):
+        for s in ("p.matrix", ".factors", "mx.importance", "points_per_sd", "Why ${", "a.pct ", "a.pct)", "q.quality",
+                  "q.pts_effect", "q.own_pts", "d.total", "pts.pa", "notesFold(", "whyrow", "p.experts", "x.dynasty",
+                  "buy_low", "sell_high", "Built from"):
+            self.assertFalse(s in self.html, s)
+
+    def test_waivers_asterisk_reads_in_doubt(self):
+        self.assertEqual(len(re.findall(r"/\^\(Questionable\|Doubtful\)\$/", self.html)), 1,
+                         "only inDoubt's own fallback tests the listing")
+        self.assertIn("x.in_doubt !== undefined ? x.in_doubt === true", self.html)
+
+    def test_gone_line(self):
+        self.assertIn("goneLine(q.def_gone, q.opp)", self.html)
+        self.assertIn("goneLine(l.ol_gone, d.opp)", self.html)
+        self.assertIn("goneLine(df.def_gone, d.team)", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
