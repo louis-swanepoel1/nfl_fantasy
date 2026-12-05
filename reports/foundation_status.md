@@ -1,10 +1,10 @@
 # Foundation rebuild: status
 
-- **Phase:** 1, inventory and design: **complete** (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
+- **Phase:** 2, the feature store: **complete** (5 Dec 2026, branch `claude/foundation-p2`; see the job 10 block at the end and `reports/foundation_store.md`). Phase 1, inventory and design: complete (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
 - **Deliverable:** `reports/foundation_design.md`, sections 1-7 (inventory, scheme inputs, store schema, bake-off protocol, runtime plan, risks and questions, Phase 2 work list).
 - **Done:** all seven sections; probes in `scripts/dev/foundation_probes/` (participation coverage by season, play-caller list, scheme persistence, URL checks, cache coverage).
 - **Last commit:** "Foundation P1: section 7 and consistency pass" (see `git log -1`).
-- **Next step:** the owner reads section 6.1 (seven questions, each with a recommendation; Phases 2-3 build on the recommendations until he answers). Then Phase 2 starts with job 1 of section 7 on a new branch `claude/foundation-p2`, cut from this one.
+- **Next step:** Phase 3 (the bake-off): see "Phase 3 starts with" in the job 10 block at the end. (Phase 1's next step, the owner's answers on design 6.1, is recorded below.)
 
 ## Resume
 - Phase 1 needs no resuming. To revise the design: `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p1`, edit `reports/foundation_design.md`, commit only `reports/foundation_*.md` and `scripts/dev/foundation_probes/`, push `claude/foundation-p1`.
@@ -498,19 +498,35 @@ tests.test_fs_scheme`.
   `python3 scripts/fs_live.py parity 2026 12 --last-week 12`, `python3 scripts/fs_live.py time 2026 13 [--now ISO]`.
 
 ## Phase 2 job 10 (Full build and store report)
-- **Status:** in progress (5 Dec 2026). Branch `claude/foundation-p2`. Deliverable `reports/foundation_store.md`.
-- **Item 1, job 9's leftovers (done, 15d0e8d):** the CLI (`features_store.main`) calls `fs_build.build` (memo cleared
-  a season at a time; `test_fs_live.TestBuildSeasons.test_cli_builds_through_fs_build`); `fs_facts_game`'s `dr` stamp
-  is `[latest week, games]`, not the `how` text (`test_fs_team.TestLoader.test_dr_stamp_ignores_how_the_aggregate_was_read`);
-  `vol` no longer registered at QB (`champ.QB_NEVER`: matrix.week_rows makes `vol` for the skill group only;
-  `test_fs_champ.TestColumns.test_vol_not_registered_at_qb`).
-- **Item 2, build (done):** `.cache/fstore` emptied, `python3 scripts/features_store.py build 2020-2026` 652 s, peak
-  2.88 GB, 105 parts, 96 MB; labels written (`fs_facts.write_labels(range(2020, 2027))`). Clean-up (7d716e4):
-  role.py stores one count per shared denominator (12 columns); role/role_team rebuilt (188 s).
-- **Done in the report:** sections 1-3, 4.1, 6-12. T6 clean every season. T9 first screen: 0 flags.
-- **Remaining:** T1 for every group on 2025 (`scripts/dev/fs_store_report.py t1 2025`, about 5 min a group) -> section
-  5; T9 stale screen (`... stale 2025`) -> 4.2; the WR matrix example (`... wr`) -> 11; regenerate section 2's table
-  after the role rebuild (`... parts`); then mark Phase 2 complete here.
-- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`.
-  The build is resumable (fresh parts are skipped): `python3 scripts/features_store.py build 2020-2026`. The report's
-  numbers: `python3 scripts/dev/fs_store_report.py {parts|screen|stale 2025|t1 2025|wr|sources} --out FILE`.
+- **Status:** complete (5 Dec 2026). **Phase 2 is complete.** Branch `claude/foundation-p2`. Deliverable
+  `reports/foundation_store.md` (12 sections); its numbers come from `scripts/dev/fs_store_report.py`.
+- **Item 1, job 9's leftovers (15d0e8d):** the CLI (`features_store.main`) calls `fs_build.build` (memo cleared a
+  season at a time; `test_fs_live.TestBuildSeasons.test_cli_builds_through_fs_build`); `fs_facts_game`'s `dr` stamp is
+  `[latest week, games]`, not the `how` text (`test_fs_team.TestLoader.test_dr_stamp_ignores_how_the_aggregate_was_read`);
+  `vol` no longer registered at QB (`champ.QB_NEVER`: matrix.week_rows makes `vol` for the skill group only, so the
+  QB fill chains that name it always find None; `test_fs_champ.TestColumns.test_vol_not_registered_at_qb`).
+- **Build:** `.cache/fstore` emptied, `python3 scripts/features_store.py build 2020-2026`: 652 s, peak 2.88 GB, 105
+  parts, 96 MB; labels written (`fs_facts.write_labels(range(2020, 2027))`, 14 s). `validate`: ok.
+- **Clean-up (7d716e4):** role.py stores one count per shared denominator: `p_car_{tackle,guard,mid}_sh_*_n` ->
+  `p_car_end_sh_*_n`, `t_rb_tgt_sh_*_n` -> `t_deep_sh_*_n` (12 columns; `SHARED_N`, decision 6); role and role_team
+  rebuilt (188 s).
+- **Results:** T1 clean for all 15 groups on 2025 (Weeks 1, 2, 10, 18; 77 min, peak 4.6 GB); T6 clean 2020-26 (54,360
+  rows, max difference 0.0); T9: 0 columns beat the best champion input by 0.05; 9 fall 0.10+ a week staler (6 WR
+  last-game rushing-efficiency columns on ~300 rows, 3 K roster-status columns), each explained, none removed.
+  All-null 0 at every position. Report 12 lists the history/live differences for Phase 3, and one found here: a
+  team-week whose final report lists nobody reads "not yet" in history (6 team-weeks 2020-24; avail.py unchanged).
+- **Tests:** `python3 -m unittest discover tests -p "test_fs*.py"` 213 OK, `tests.test_features_store` 38 OK, both also
+  with numpy hidden.
+- **Phase 3 starts with** (design 4.1 and section 7's last line): write the registry file of 4.1 (variants and
+  grids, frozen); rebuild the champion at FIELDS_VERSION 13 and pass both controls (`champ` = 0, `champ_fs` to 1e-9)
+  before anything else. It reads features only through `features_store.matrix` (report section 11) and labels
+  through `features_store.read_labels`; benchmarks still need writing (`fs_facts.write_benchmarks`). Read report
+  section 12 first.
+- **Commands:**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p2`
+  - Build or refresh (resumable; fresh parts are skipped): `python3 scripts/features_store.py build 2020-2026`, then
+    `python3 -c "import sys; sys.path.insert(0, 'scripts'); import fs_facts as F; F.write_labels(range(2020, 2027))"`
+    and `python3 scripts/features_store.py validate`.
+  - Checks: `python3 scripts/fsg/champ.py parity 2020-2026` (T6); `python3 scripts/dev/fs_store_report.py t1 2025`
+    (T1, about 80 min); `... screen` and `... stale 2025` (T9); `... parts`, `... sources`, `... wr`.
+  - Tests: `python3 -m unittest discover tests -p "test_fs*.py" && python3 -m unittest tests.test_features_store`.

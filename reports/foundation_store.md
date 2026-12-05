@@ -3,6 +3,14 @@
 Design: `reports/foundation_design.md` (3.6 tests, 3.7 storage, 3.8 budgets). Status and resume:
 `reports/foundation_status.md`. Numbers: `scripts/dev/fs_store_report.py` (commands in each section).
 
+**In brief.** 2020-26 built cold in 10.9 min, peak 2.88 GB, 96 MB (the design's 6 MB a season was for a third of
+the columns: the real figure is about 15 MB a full season, section 7). 54,360 champion rows plus Week 1 rows; usable
+columns per position QB 1,650, RB 1,805, WR 1,732, TE 1,715, K 564, DEF 541. After the clean-up: all-null 0;
+constant 3-8 a position (live-only flags and three champion inputs that are 0 at WR/TE); exact duplicates 3-22 a
+position, each explained (section 3); 13 columns removed (`vol` at QB, always null there; 12 duplicate counts in role.py).
+T1 clean for every group on 2025; T6 clean every season (max difference 0.0); T9 flags 0 columns against the champion's
+best input and 9 on the staler screen, each explained, none a leak (section 4).
+
 ## 1. The build (2020-26, cold, every group)
 
 `python3 scripts/features_store.py build 2020-2026` with `.cache/fstore` emptied first (the source cache kept),
@@ -15,7 +23,8 @@ then the parts a season at a time (`fs_build.build`, the memo cleared between se
 - **Size:** 96 MB on disk: pw 89 MB, tw 3.5 MB, gm 56 KB, labels 0.9 MB, manifest 2.8 MB (after the clean-up of
   section 3).
 
-Seconds per season and part (the first pw part of a season also holds the season's universe, about 10 s):
+Seconds per season and part, first build (the first pw part of a season also holds the season's universe, about
+10 s; role and role_team before the clean-up, which rebuilt them in 188 s with the facts load):
 
 | part | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
 |---|---|---|---|---|---|---|---|
