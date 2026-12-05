@@ -10,6 +10,7 @@ One streaming pass a season over nflverse play-by-play (`.cache/pbp_raw/play_by_
     season_pass(header, rows, season=None) -> {"player": [...], "team": [...]}   the pass itself (rows = lists)
     season_facts(season, cache_dir=None, fetch=False, log=None) -> dict | None    the pass, cached per season
     add(facts, seasons, cache_dir=None, fetch=False, positions=None, log=None)    both sources into a Facts
+                                       (with `fetch`, the current season's file is refreshed when it lags the stats)
     python scripts/fs_facts_pbp.py check 2025 [--no-cache]                       time, peak memory, counts
 
 Counts (absent = 0; zeros are left out of a record to keep it small):
@@ -22,7 +23,9 @@ Counts (absent = 0; zeros are left out of a record to keep it small):
               car_mid over car_gap_n (carries with a run location)
     team      the same sums over the team's players, plus plays (pass and run plays), db (dropbacks), rush
               (designed runs: run plays that are not dropbacks), neu_db, neu_rush, pa (pass attempts, sacks out),
-              pa_trail, plays_i10; at `add` time, from positions: rb_car, rb_tgt, rb1_car (the top back's carries)
+              pa_trail, plays_i10; at `add` time, from positions: rb_car, rb_tgt, rb1_car (the top back's carries).
+              The team's `car` is every carry of decision 1, QB scrambles included: it is the denominator of
+              fsg/role.py's `t_rb_car_sh`.
 
 Decisions (the simplest reading where the design left a choice):
  1. Regular season only. A play counts when play_type is `pass` or `run` and it is not a two-point try; no_play
@@ -38,13 +41,19 @@ Decisions (the simplest reading where the design left a choice):
     any run location (scrambles mostly have none).
  5. Team codes are the store's (`fs_facts.team`: LAR -> LA, ...). The opponent is `defteam`.
  6. The RB group (rb_car, rb_tgt, rb1_car) needs positions, which play-by-play lacks: `add` takes `positions`
-    ({pid: position}), by default each player's latest `position` in the facts' `player_stats` (else `bio`).
-    Position RB only (FB out). A player's position is static for this purpose; it is attached at `add` time, so
-    the per-season cache holds only what the file says.
+    ({pid: position} or {(game_id, pid): position}; the game's key wins). By default (`positions_from`) the position
+    on his `player_stats` line of that game, i.e. as of that week; a carry without a stats line falls back to his
+    latest `bio` position. Position RB only (FB out). Positions are attached at `add` time, so the per-season cache
+    holds only what the file says.
  7. Cache: `.cache/fs_role/pbp_role_{season}.json.gz`, keyed by the source file's name, size and modified time and
-    VERSION. A stale or unreadable cache is recomputed. This module writes only its own folder; the source files
-    are read as they are. A missing season is fetched only with `fetch=True`, through `sources.Fetcher` (the .csv.gz
-    file into the cache root); offline (the default) it is skipped and reported.
+    VERSION. A stale or unreadable cache is recomputed. This module writes only its own folder and, when fetching,
+    the cache root's play_by_play_{season}.csv.gz; when a season has more than one file, the newest wins. A missing
+    season is fetched only with `fetch=True`, through `sources.Fetcher`; offline (the default) it is skipped and
+    reported.
+ 7b. Refresh: the current season (the latest in the facts' `player_stats`) is refetched (with `fetch=True`) when its
+    file's latest week is before the stats' latest played week, at most once every REFRESH_AGE seconds (nflverse
+    publishes play-by-play after the stats). Finished seasons are never refetched. A season still behind is
+    logged; fsg/role.py then nulls the windows holding the games it lacks (its decision 2b).
  8. Facts stamps: `add` appends each season's cache key to `facts.stamps[season]`, so store parts rebuild when a
     season's play-by-play changes.
  9. Laterals are ignored (the original receiver or rusher keeps the play).
@@ -72,6 +81,7 @@ NEU_LO, NEU_HI = 0.20, 0.80
 TWO_MIN = 120
 PBP_URL = NFLVERSE + "/pbp/play_by_play_{season}.csv.gz"
 FIRST = 2019
+REFRESH_AGE = 6 * 3600
 
 COLS = ("season_type", "season", "week", "game_id", "posteam", "defteam", "play_type", "two_point_attempt", "down",
         "yardline_100", "half_seconds_remaining", "wp", "score_differential", "qb_dropback", "pass_attempt", "sack",
@@ -221,26 +231,47 @@ def pass_file(path, season=None) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- files and cache
-def source_path(season, cache_dir=None, fetch=False, log=None) -> Path | None:
-    """The season's play-by-play file in the cache (pbp_raw/, else the cache root), fetched when `fetch`."""
-    d = Path(cache_dir or CACHE)
-    for p in (d / "pbp_raw" / f"play_by_play_{season}.csv.gz", d / f"play_by_play_{season}.csv.gz",
-              d / f"play_by_play_{season}.csv"):
-        if p.exists():
-            return p
-    if not fetch:
-        return None
-    p = d / f"play_by_play_{season}.csv.gz"
+def _download(season, d: Path, log=None) -> bool:
+    """Fetch the season's file into the cache root through `sources.Fetcher` (always a fresh download)."""
     try:
         from sources import Fetcher
-        Fetcher(d)._csv(None, PBP_URL.format(season=season), max_age=float("inf"))
+        Fetcher(d)._csv(None, PBP_URL.format(season=season), max_age=0)
     except UnicodeDecodeError:
         pass   # the Fetcher writes the gzip as served, then tries to read it as text: the file is fine
     except Exception as e:  # noqa: BLE001  (404 or no network: the season is absent)
         if log:
             log(f"play-by-play {season}: {e}")
+        return False
+    return (d / f"play_by_play_{season}.csv.gz").exists()
+
+
+def source_path(season, cache_dir=None, fetch=False, log=None) -> Path | None:
+    """The season's play-by-play file in the cache (pbp_raw/ or the cache root; the newest when both), fetched when
+    `fetch` and absent."""
+    d = Path(cache_dir or CACHE)
+    found = [p for p in (d / "pbp_raw" / f"play_by_play_{season}.csv.gz", d / f"play_by_play_{season}.csv.gz",
+                         d / f"play_by_play_{season}.csv") if p.exists()]
+    if found:
+        return max(found, key=lambda p: p.stat().st_mtime)
+    if not fetch or not _download(season, d, log):
         return None
-    return p if p.exists() else None
+    return d / f"play_by_play_{season}.csv.gz"
+
+
+def last_week(d: dict) -> int:
+    """The latest week in a season's pass (0 when empty)."""
+    return max((r["week"] for r in d.get("team", ())), default=0)
+
+
+def refresh(season, need_week, cache_dir=None, log=None) -> bool:
+    """Decision 7b: refetch the season's file unless the cache root's copy is younger than REFRESH_AGE."""
+    d = Path(cache_dir or CACHE)
+    root = d / f"play_by_play_{season}.csv.gz"
+    if root.exists() and time.time() - root.stat().st_mtime < REFRESH_AGE:
+        return False
+    if log:
+        log(f"play-by-play {season}: refetching for Week {need_week}")
+    return _download(season, d, log)
 
 
 def _src_key(p: Path) -> dict:
@@ -252,9 +283,20 @@ def cache_path(season, cache_dir=None) -> Path:
     return Path(cache_dir or CACHE) / "fs_role" / f"pbp_role_{season}.json.gz"
 
 
-def season_facts(season, cache_dir=None, fetch=False, log=None, use_cache=True) -> dict | None:
+def season_facts(season, cache_dir=None, fetch=False, log=None, use_cache=True, need_week=None) -> dict | None:
     """{"key": source key, "player": [...], "team": [...]} for one season, from the role cache when its key matches
-    the source file, else from one pass (then cached). None when the season's file is absent."""
+    the source file, else from one pass (then cached). None when the season's file is absent. `need_week` (the
+    current season's latest played week): with `fetch`, a file that stops before it is refreshed (decision 7b)."""
+    d = _season_facts(season, cache_dir, fetch, log, use_cache)
+    if need_week and (d is None or last_week(d) < need_week):
+        if fetch and d is not None and refresh(season, need_week, cache_dir, log):
+            d = _season_facts(season, cache_dir, False, log, use_cache)
+        if log and d is not None and last_week(d) < need_week:
+            log(f"play-by-play {season}: Weeks to {last_week(d)}, stats to {need_week}; later games have none")
+    return d
+
+
+def _season_facts(season, cache_dir, fetch, log, use_cache):
     src = source_path(season, cache_dir, fetch, log)
     if src is None:
         return None
@@ -281,21 +323,34 @@ def season_facts(season, cache_dir=None, fetch=False, log=None, use_cache=True) 
 
 # ---------------------------------------------------------------------------------------------- into the store
 def positions_from(facts) -> dict:
-    """{pid: position}: each player's latest `position` in player_stats, else in bio."""
+    """Decision 6: {(game_id, pid): position on his player_stats line of that game} plus {pid: latest bio
+    position} for carries without a stats line."""
     out = {}
-    for src in ("bio", "player_stats"):   # player_stats last, so it wins
-        for r in facts.rows(src):
-            p = r.get("position")
-            if r.get("pid") and isinstance(p, str):
-                out[r["pid"]] = p
+    for r in facts.rows("bio"):
+        p = r.get("position")
+        if r.get("pid") and isinstance(p, str):
+            out[r["pid"]] = p
+    for r in facts.rows("player_stats"):
+        p = r.get("position")
+        if r.get("pid") and r.get("game_id") and isinstance(p, str):
+            out[(r["game_id"], r["pid"])] = p
     return out
+
+
+def _pos(positions, r):
+    return positions.get((r["game_id"], r["pid"])) or positions.get(r["pid"])
+
+
+def latest_played(facts) -> tuple | None:
+    """(season, week) of the latest player_stats line in the facts, or None."""
+    return max((r["known"] for r in facts.rows("player_stats")), default=None)
 
 
 def rb_group(players: list, teams: list, positions: dict) -> list:
     """Team records with rb_car, rb_tgt and rb1_car (the top back's carries) from the player records."""
     agg = {}
     for r in players:
-        if positions.get(r["pid"]) in RB_POS:
+        if _pos(positions, r) in RB_POS:
             a = agg.setdefault((r["game_id"], r["team"]), [0, 0, 0])
             a[0] += r.get("car", 0)
             a[1] += r.get("tgt", 0)
@@ -323,10 +378,11 @@ def add(facts, seasons, cache_dir=None, fetch=False, positions=None, log=None, t
     """Add `pbp_player` and `pbp_team` (class game) for `seasons` through `fs_facts.add` (the guarded add). Returns
     the seasons that had no play-by-play. `timings` (a dict) receives {season: seconds}."""
     positions = positions if positions is not None else positions_from(facts)
+    cur = latest_played(facts)
     pl, tm, absent = [], [], []
     for s in sorted({int(x) for x in seasons}):
         t0 = time.time()
-        d = season_facts(s, cache_dir, fetch, log)
+        d = season_facts(s, cache_dir, fetch, log, need_week=cur[1] if cur and cur[0] == s else None)
         if timings is not None:
             timings[s] = time.time() - t0
         if d is None:

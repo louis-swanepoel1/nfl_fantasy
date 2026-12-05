@@ -1,15 +1,20 @@
 """fsg/role.py: play-by-play role detail (design: reports/foundation_design.md 1.3, 1.5, 3.3; job 5 of section 7).
 
-Reads the facts `pbp_player` and `pbp_team` (scripts/fs_facts_pbp.py), plus `player_stats` and `snaps` (which games
-a player played) and `schedule` (head coaches). Groups:
+Reads the facts `pbp_player` and `pbp_team` (scripts/fs_facts_pbp.py), plus `player_stats` (which games a player
+played), `team_stats` (which games a team played) and `schedule` (head coaches). Groups:
 
   role       (pw) a player's role mix: target depth and location, end zone, inside-10 and inside-5, third and fourth
              down, two-minute, neutral and trailing shares of his team's targets and carries, run gaps; his team's
              trailing-pass share in his last games (`p_trail_*`); the dropped RB inputs (`p_role_*`: carry and
              RB-target share, targets per opportunity, carry-share volatility, third-down and two-minute touch
-             shares over research_rb's six-game window)
+             shares over research_rb's six-game window); `p_role_pbp_missing_l4` / `_s`: his played games (last 4,
+             this season) that have no play-by-play yet
   role_team  (tw) the offence's neutral pass rate, trailing-pass share, inside-10 plays, end-zone targets, depth,
-             RB target and carry shares, the top back's carry share (team and head coach: `t_rb1_share_*`)
+             RB target and carry shares, the top back's carry share (team and head coach: `t_rb1_share_*`);
+             `t_pbp_missing_l4` / `_s`: the team's played games without play-by-play. `t_rb_car_sh` and
+             `t_rb1_share` divide by carries as play-by-play counts them: the team's `car` includes QB scrambles
+             (and every other run play with a rusher, kneels out), so the backs' share is of all carries, not of
+             designed runs
 
 Names: `p_pbp_adot` is the mean air yards of his targets *that carry air yards* (play-by-play's `air_yards`;
 `tgt_ay / tgt_ay_n`). It is not the player group's `p_adot` (nflverse's receiving air yards over *all* his
@@ -22,9 +27,15 @@ played); `_n` (the denominator behind the rate: targets, carries, team plays or 
 Decisions (the simplest reading where the design left a choice):
  1. A rate over a window is pooled (sum of numerators / sum of denominators), never a mean of per-game rates;
     a per-game count (`_g`) is the mean over games played. No denominator -> null, `_n` = 0.
- 2. Games played: every game with a `player_stats` record, positive offensive snaps or a `pbp_player` record, that
-    has a `pbp_team` record for his team (a game without play-by-play is outside every window). A played game
-    without targets or carries counts as zeros.
+ 2. Games played: the player group's rule (fsg/player.py decision 1, as own_model.History): a game he played is a
+    weekly stats line (`player_stats`); a team's played games are its `team_stats` lines. A `pbp_player` record of
+    a game without his stats line is not read (it still counts in his team's totals). A played game without
+    targets or carries counts as zeros.
+ 2b. A played game without play-by-play (the season's file not yet refreshed, or a game missing from it) keeps its
+    place: windows are never shifted past it. A window holding such a game is null (value and `_n`): l4 and s
+    (and ps) when any of their games lacks it, h4 when one of the last 4 does (older ones are left out of its
+    sums), `p_trail_*` and `p_role_*` when one of their games does. `p_role_pbp_missing_l4` / `_s` and
+    `t_pbp_missing_l4` / `_s` count those games (3.4: not yet published -> null, with a flag).
  3. Receiving metrics on RB, WR and TE rows; rushing metrics on QB and RB rows; `p_trail_*` on all four; `p_role_*`
     on RB rows only. A column is null on other positions (the store's rule 7).
  4. `p_role_*` keep research_rb's window: his last 6 games this season, or, with fewer than 4 this season, his last
@@ -93,13 +104,26 @@ def _get(rec, k):
     return rec.get(k, 0)
 
 
+def _missing(g):
+    """A played game without play-by-play (decision 2b): its team record is None."""
+    return g[2] is None
+
+
+def _whole(gs):
+    """[(1, game)] over the games, or None when one lacks play-by-play."""
+    return None if any(_missing(g) for g in gs) else [(1.0, g) for g in gs]
+
+
 def _windows(games, season):
-    """{window: [(weight, game)]} over games (oldest first), each game (season, own record, team record)."""
+    """{window: [(weight, game)] or None (decision 2b)} over games (oldest first), each game (season, own record,
+    team record or None)."""
     n = len(games)
-    return {"l4": [(1.0, g) for g in games[-4:]],
-            "s": [(1.0, g) for g in games if g[0] == season],
-            "ps": [(1.0, g) for g in games if g[0] == season - 1],
-            "h4": [(0.5 ** ((n - 1 - i) / HALF_LIFE), g) for i, g in enumerate(games)]}
+    l4 = _whole(games[-4:])
+    return {"l4": l4,
+            "s": _whole([g for g in games if g[0] == season]),
+            "ps": _whole([g for g in games if g[0] == season - 1]),
+            "h4": None if l4 is None else [(0.5 ** ((n - 1 - i) / HALF_LIFE), g) for i, g in enumerate(games)
+                                           if not _missing(g)]}
 
 
 def _rates(metrics, games, season, own_of, team_of):
@@ -107,6 +131,11 @@ def _rates(metrics, games, season, own_of, team_of):
     win = _windows(games, season)
     for name, num, den, kind in metrics:
         for w, gs in win.items():
+            if gs is None:
+                out[f"{name}_{w}"] = None
+                if w in N_WINDOWS:
+                    out[f"{name}_{w}_n"] = None
+                continue
             a = b = 0.0
             for wt, g in gs:
                 a += wt * _get(own_of(g), num)
@@ -118,22 +147,19 @@ def _rates(metrics, games, season, own_of, team_of):
 
 
 def played_games(view, pid):
-    """[(season, week, game_id, team, own pbp record or {}, team pbp record)], oldest first: decision 2."""
+    """[(season, week, game_id, team, own pbp record or {}, team pbp record or None)], oldest first: decisions 2
+    and 2b (None: the game has no play-by-play for his team)."""
     own = {r["game_id"]: r for r in view.records("pbp_player", "pid", pid)}
     played = {}
     for r in view.records("player_stats", "pid", pid):
         if r.get("game_id"):
             played.setdefault(r["game_id"], (r["season"], r["week"], r.get("team")))
-    for r in view.records("snaps", "pid", pid):
-        if r.get("game_id") and (r.get("offense_snaps") or 0) > 0:
-            played.setdefault(r["game_id"], (r["season"], r["week"], r.get("team")))
-    for gid, r in own.items():
-        played[gid] = (r["season"], r["week"], r["team"])
     out = []
     for gid, (s, w, t) in played.items():
+        if gid in own:
+            t = own[gid]["team"]
         tr = [x for x in view.records("pbp_team", "game_id", gid) if x["team"] == t]
-        if tr:
-            out.append((s, w, gid, t, own.get(gid, {}), tr[0]))
+        out.append((s, w, gid, t, own.get(gid, {}), tr[0] if tr else None))
     out.sort(key=lambda g: (g[0], g[1]))
     return out
 
@@ -146,44 +172,59 @@ def _games(view, row):
     return hit
 
 
+SRC = ["pbp_player", "pbp_team", "player_stats"]
 _OWN = lambda g: g[1]   # noqa: E731
 _TEAM = lambda g: g[2]  # noqa: E731
 
 
-@FS.feature("role", names(RECV), positions=RECV_POS, sources=["pbp_player", "pbp_team", "player_stats", "snaps"],
+@FS.feature("role", names(RECV), positions=RECV_POS, sources=SRC,
             classes=["game"])
 def receiving(view, row):
     return _rates(RECV, _games(view, row), row["season"], _OWN, _TEAM)
 
 
-@FS.feature("role", names(RUSH), positions=RUSH_POS, sources=["pbp_player", "pbp_team", "player_stats", "snaps"],
+@FS.feature("role", names(RUSH), positions=RUSH_POS, sources=SRC,
             classes=["game"])
 def rushing(view, row):
     return _rates(RUSH, _games(view, row), row["season"], _OWN, _TEAM)
 
 
 @FS.feature("role", ["p_trail_l1", "p_trail_l4", "p_trail_l4_n"], positions=ALL_POS,
-            sources=["pbp_player", "pbp_team", "player_stats", "snaps"], classes=["game"])
+            sources=SRC, classes=["game"])
 def trailing(view, row):
     """His team's share of pass attempts thrown while trailing by 9+, in his last game and his last 4 (rule 3's
     reason: a game whose volume came from chasing)."""
     games = _games(view, row)
     out = {}
     for name, gs in (("l1", games[-1:]), ("l4", games[-4:])):
+        if any(_missing(g) for g in gs):
+            out[f"p_trail_{name}"] = None
+            continue
         a = sum(g[2].get("pa_trail", 0) for g in gs)
         b = sum(g[2].get("pa", 0) for g in gs)
         out[f"p_trail_{name}"] = a / b if b else None
-    out["p_trail_l4_n"] = sum(g[2].get("pa", 0) for g in games[-4:])
+    out["p_trail_l4_n"] = None if any(_missing(g) for g in games[-4:]) else sum(g[2].get("pa", 0) for g in games[-4:])
     return out
 
 
-@FS.feature("role", list(ROLE), positions=["RB"], sources=["pbp_player", "pbp_team", "player_stats", "snaps"],
+@FS.feature("role", ["p_role_pbp_missing_l4", "p_role_pbp_missing_s"], positions=ALL_POS, sources=SRC,
+            classes=["game"])
+def pbp_missing(view, row):
+    """His played games without play-by-play (decision 2b): in his last 4, and this season."""
+    games = _games(view, row)
+    return {"p_role_pbp_missing_l4": sum(1 for g in games[-4:] if _missing(g)),
+            "p_role_pbp_missing_s": sum(1 for g in games if g[0] == row["season"] and _missing(g))}
+
+
+@FS.feature("role", list(ROLE), positions=["RB"], sources=SRC,
             classes=["game"])
 def rb_role(view, row):
     """research_rb's dropped inputs (decision 4)."""
     games, s = _games(view, row), row["season"]
     cur = [g for g in games if g[0] == s][-6:]
     win = cur if len(cur) >= 4 else [g for g in games if g[0] >= s - 1][-6:]
+    if any(_missing(g) for g in win):   # decision 2b
+        return {**{k: None for k in ROLE}, "p_role_l6_n": len(win)}
     shs = [g[1].get("car", 0) / g[2]["rb_car"] for g in win if g[2].get("rb_car", 0) > 0]
     rts = [g[1].get("tgt", 0) / g[2]["rb_tgt"] for g in win if g[2].get("rb_tgt", 0) > 0]
     tgt = sum(g[1].get("tgt", 0) for g in win)
@@ -203,10 +244,34 @@ def rb_role(view, row):
 TEAM_M = [(n, num, den, "game" if den is None else "own") for n, num, den in TEAM]
 
 
-@FS.feature("role_team", names(TEAM_M), table="tw", sources=["pbp_team"], classes=["game"])
+def team_games(view, team):
+    """[(season, pbp_team record or None, the same)], oldest first: every game with a team_stats line (decisions 2,
+    2b), memo per as-of week."""
+    key = ("role_tgames", team, view.season, view.week)
+    hit = view.memo.get(key)
+    if hit is None:
+        pbp = {r["game_id"]: r for r in view.records("pbp_team", "team", team)}
+        seen = {}
+        for r in view.records("team_stats", "team", team):
+            if r.get("game_id"):
+                seen.setdefault(r["game_id"], (r["season"], r["week"]))
+        hit = view.memo[key] = [(s, pbp.get(gid), pbp.get(gid))
+                                for gid, (s, w) in sorted(seen.items(), key=lambda x: x[1])]
+    return hit
+
+
+@FS.feature("role_team", names(TEAM_M), table="tw", sources=["pbp_team", "team_stats"], classes=["game"])
 def team_role(view, row):
-    games = [(r["season"], r, r) for r in view.records("pbp_team", "team", row["team"])]
-    return _rates(TEAM_M, games, row["season"], _OWN, _OWN)
+    return _rates(TEAM_M, team_games(view, row["team"]), row["season"], _OWN, _OWN)
+
+
+@FS.feature("role_team", ["t_pbp_missing_l4", "t_pbp_missing_s"], table="tw", sources=["pbp_team", "team_stats"],
+            classes=["game"])
+def team_pbp_missing(view, row):
+    """The team's played games without play-by-play (decision 2b): its last 4, and this season."""
+    games = team_games(view, row["team"])
+    return {"t_pbp_missing_l4": sum(1 for g in games[-4:] if _missing(g)),
+            "t_pbp_missing_s": sum(1 for g in games if g[0] == row["season"] and _missing(g))}
 
 
 def _coach(rec, team):
@@ -225,6 +290,8 @@ def _coach_table(view):
     cut = (view.season, view.week)
     coach = {}
     for g in view.records("schedule"):
+        # Redundant, kept for clarity: a game of the row's own week maps a coach to a pbp_team record the view
+        # cannot see (class game), so `<=` here would change nothing (no test can tell them apart).
         if g["known"] < cut:
             coach[(g["game_id"], g.get("home"))] = g.get("home_coach")
             coach[(g["game_id"], g.get("away"))] = g.get("away_coach")
