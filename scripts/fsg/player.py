@@ -109,7 +109,8 @@ Decisions (where the job left a choice; the simplest reading):
     p_exp = season - rookie year (else entry year, else draft year); p_undrafted = 1 when bio or draft says he
     has a record but no pick. Text fields (college, position detail) are not stored.
 11. Only offensive and return stats are windowed (QB RB WR TE rows); defensive, kicking and punting S1 columns
-    belong to the K/DEF phase. A source's columns are registered only at the positions it publishes (2019-26
+    belong to the K/DEF phase; return stats and special-teams TDs are registered at RB WR TE (punt return yards
+    at RB WR), the positions where they are ever non-zero in 2019-26. A source's columns are registered only at the positions it publishes (2019-26
     data: NGS passing QB only, NGS rushing RB only, NGS receiving WR and TE only; PFR passing QB, PFR receiving
     RB WR TE).
 12. Speed: one state per player in `view.memo`, extended game by game with the games the view can see (never a
@@ -160,11 +161,12 @@ _RUSH = ("carries rushing_yards rushing_tds rushing_fumbles_lost rushing_first_d
 _RECV = ("targets receptions receiving_yards receiving_tds receiving_fumbles_lost receiving_air_yards "
          "receiving_yards_after_catch receiving_first_downs receiving_epa receiving_2pt_conversions receiving_10 "
          "receiving_16 receiving_20 receiving_40 target_share air_yards_share wopr")
-_MISC = ("fantasy_points_ppr fantasy_points fumbles_lost_total special_teams_tds punt_returns punt_return_yards "
-         "kickoff_returns kickoff_return_yards")
+_MISC = "fantasy_points_ppr fantasy_points fumbles_lost_total"
+_RET = "special_teams_tds punt_returns kickoff_returns kickoff_return_yards"   # never non-zero for a QB, 2019-26
 # (tag, positions, fields): a per-game mean at every window
 MEANS = (
-    ("st", QB, _PASS), ("st", ALL, _RUSH), ("st", REC, _RECV), ("st", ALL, _MISC),
+    ("st", QB, _PASS), ("st", ALL, _RUSH), ("st", REC, _RECV), ("st", ALL, _MISC), ("st", REC, _RET),
+    ("st", ("RB", "WR"), "punt_return_yards"),                                     # never non-zero for a TE either
     ("sn", ALL, "offense_snaps offense_pct st_snaps st_pct"),
     ("ep", QB, "pass_attempt pass_air_yards pass_completions_exp pass_yards_gained_exp pass_touchdown_exp "
                "pass_first_down_exp pass_interception_exp pass_fantasy_points_exp pass_fantasy_points_diff"),
@@ -578,10 +580,10 @@ def _level_form(st, season, pos) -> dict:
         out[f"p_form_ewt{hl}"] = OM._ew([g["tgt"] for _, g in r16], hl, wts, 0.0, 1.0)
         out[f"p_form_ewc{hl}"] = OM._ew([g["car"] for _, g in r16], hl, wts, 0.0, 1.0)
     l2 = [g["pts"] for _, g in past[-2:]]
-    out["p_form_dev2"] = (sum(l2) / len(l2) - shr) if l2 else 0.0
+    out["p_form_dev2"] = (sum(l2) / len(l2) - shr) if l2 else None
     o_all = [g["tgt"] + g["car"] for _, g in r16]
-    out["p_form_odev2"] = (sum(o_all[-2:]) / len(o_all[-2:]) - sum(o_all) / len(o_all)) if o_all else 0.0
-    out["p_form_hot"] = float(sum((1 if g["pts"] > shr else -1) for _, g in past[-3:])) if past else 0.0
+    out["p_form_odev2"] = (sum(o_all[-2:]) / len(o_all[-2:]) - sum(o_all) / len(o_all)) if o_all else None
+    out["p_form_hot"] = float(sum((1 if g["pts"] > shr else -1) for _, g in past[-3:])) if past else None
     for k, v in OM.level_fields(past, season, pos).items():
         out["p_lvl_" + k[3:]] = v
     r24 = past[-24:]
@@ -600,7 +602,7 @@ def _level_form(st, season, pos) -> dict:
 LEVEL_NAMES = (["p_lvl_shr", "p_lvl_shr_k1", "p_lvl_shr_k0"]
                + [f"p_form_{a}{hl}" for hl in OM.FORM_HL for a in ("ewp", "ewt", "ewc")]
                + ["p_form_dev2", "p_form_odev2", "p_form_hot"]
-               + ["p_lvl_" + k for k in ("pl", "car", "o16", "ppo", "rel", "pl_rel", "top", "hiue")]
+               + ["p_lvl_" + k for k in ("pl", "car", "o16", "ppo", "rel", "pl_rel")]
                + ["p_form_kal" + str(r).replace(".", "") for r in OM.KAL_RATIOS]
                + ["p_form_kal_ad", "p_form_kalo", "p_form_kalo_ad"])
 
@@ -759,6 +761,9 @@ for _pos, (_names, _tags) in _columns().items():
 _register(TEAM_NAMES[:2], ALL, ["player_stats"], ["game"])
 _register(TEAM_NAMES[2:], REC, ["player_stats"], ["game"])
 _register(LEVEL_NAMES, ALL, ["player_stats"], ["game"])
-_register(PROFILE_NAMES, ALL, ["bio", "draft", "combine"], ["static"])
+_register(["p_lvl_top", "p_lvl_hiue"], tuple(p for p in REC if p in OM.LEVEL_TOP and p in OM.HIUE), ["player_stats"],
+          ["game"])   # own_model has no QB thresholds: 0 on every QB row
+_register([n for n in PROFILE_NAMES if n != "p_cmb_bench"], ALL, ["bio", "draft", "combine"], ["static"])
+_register(["p_cmb_bench"], REC, ["combine"], ["static"])   # QBs don't bench at the combine (null on every QB row)
 FS.describe_group(GROUP, job=4, windows=list(WINDOWS), means=len(MEAN_IX), rates=len(RATE_IX), counts=len(KEYS),
                   career_seasons=CAREER_SEASONS, prefix=PREFIX)

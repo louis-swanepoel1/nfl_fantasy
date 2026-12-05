@@ -268,6 +268,14 @@ class TestHand(unittest.TestCase):
         self.assertEqual(early["p_targets_ps"], 6)
         self.assertEqual(early["p_targets_l1"], 10)
 
+    def test_career_capped_at_three_seasons(self):
+        """P3 played 2023 week 1 (20 targets) and 2025 week 1 (10): on a 2026 row `c` is 2024-26, h4 every game."""
+        p3 = compute(self.facts.fork(), hand_rows(self.facts, 2026, 5, pids=(("00-P3", "WR"),)))[0]
+        self.assertEqual((p3["p_targets_c"], p3["p_games_c_n"], p3["p_den_targets_c_n"]), (10, 1, 10))
+        self.assertEqual((p3["p_targets_ps"], p3["p_games_ps_n"]), (10, 1))
+        self.assertAlmostEqual(p3["p_targets_h4"], (10 + 0.5 ** 0.25 * 20) / (1 + 0.5 ** 0.25), places=3)
+        self.assertEqual(P.CAREER_SEASONS, 3)
+
     def test_half_life_weights(self):
         vals = [7, 5, 3, 10, 8, 6, 4, 2]                       # latest first
         for w, hl in (("h2", 2.0), ("h4", 4.0)):
@@ -319,6 +327,8 @@ class TestHand(unittest.TestCase):
             self.assertEqual(p2[f"p_games_{w}_n"], 0)
             self.assertEqual(p2[f"p_snap_{w}_n"], 0)
             self.assertEqual(p2[f"p_receiving_epa_{w}_n"], 0)
+        for n in ("p_form_dev2", "p_form_odev2", "p_form_hot"):   # 3.4: no history is unknown, not 0
+            self.assertIsNone(p2[n], n)
         self.assertEqual(p2["p_gwt"], 0)
         self.assertEqual(p2["p_rookie"], 1)
         self.assertEqual(p2["p_exp"], 0)
