@@ -1,0 +1,35 @@
+{
+  "name": "foundation_ranks",
+  "frozen": "2026-12-05, before any variant was fitted",
+  "question": "What do the dated expert ranks add on top of the bake-off's rank-free blends at RB and TE? A test only; nothing is adopted.",
+  "winners": {"RB": "E3", "TE": "E6"},
+  "rows": "exactly the bake-off's: in_champ == 1, y_played == 1, y_pts not null, 2021-26, rolling origin",
+  "rank_columns": {
+    "wk": ["ecr_wk_l", "ecr_wk_l2", "ecr_wk_inv", "ecr_wk_na", "rk_wk_none"],
+    "ros": ["ecr_ros_l", "ecr_ros_l2", "ecr_ros_inv", "ecr_ros_na", "rk_ros_none"],
+    "pre": ["ecr_pre_l", "ecr_pre_na", "ecr_pre_fade", "rk_pre_none"],
+    "esh": ["om_rb_esh (RB only)"],
+    "rule": "latest scrape dated strictly before the game's date, within ecr_hist.MAX_AGE; no usable scrape = null + rk_*_none = 1; never a later scrape",
+    "fill": "linear fits: training mean (the bake-off's Prep); stack and residual layers: null -> 0 with the _none flag; trees: gaps as gaps"
+  },
+  "control": "the harness rebuilds the stored winner from its stored members (RB E3: the same three context stacks, members from E3's stored meta; TE E6: the plain average of champion, L2, M1) and must match the stored numbers exactly (0 difference); the stored winner's score must equal the bake-off results file",
+  "variants": {
+    "R1": {"RB": "E3's recipe (LAD simplex stack per side of the lead / early / low splits, last 6,000 rows, weekly, averaged) with a free intercept and free coefficients on the rank columns (null -> 0) in every stack fit",
+           "TE": "E6's members (champion, L2, M1) in one walk-forward LAD simplex stack (weekly, last 6,000 rows) with a free intercept and free coefficients on the rank columns",
+           "reference": "R1-0: the same stack with the intercept only (no ranks), so the rank part is R1 against R1-0"},
+    "R2": {"members": "L2 and M1 refitted with the rank columns added to F1 (L2r, M1r), each season on the hyperparameters the rank-free member chose (tuned on earlier seasons), the member's own refit schedule (L2 weekly, M1 every 4 weeks)",
+           "RB": "E3's recipe with E3's stored member picks, L2 -> L2r and M1 -> M1r wherever they enter: M1 directly; A3, A4 and H3 recomputed on L2r (they are built on L2's residuals); L5, L3, H1 and H5 unchanged (rank-free fits of their own)",
+           "TE": "(champion + L2r + M1r) / 3"},
+    "R3": {"member": "a rank-only member: LAD (ADMM, penalty 3, ramp weights, refit weekly, rows with a weekly scrape from 2020) on a linear spline in weekly log rank (knots at log 2, 4, 8, 16, 32), the not-ranked flag, and at RB om_rb_esh; null where no weekly scrape, where the blend reads it as the mean of the row's other members",
+           "RB": "E3's recipe with R3 as a sixth member", "TE": "(champion + L2 + M1 + R3) / 4"},
+    "R4": {"model": "winner + a walk-forward LAD fit (ADMM, penalty 10, ramp weights, refit weekly) of the winner's residual on the rank columns (training-mean fill), on earlier graded rows that have a winner number (2021 on); fewer than 300 such rows -> no correction",
+           "reference": "R4-0: the same with the intercept only (a walk-forward median shift), so the rank part is R4 against R4-0"}
+  },
+  "checks": {
+    "which_rank": "R4 refitted with one group at a time (wk, ros, pre, esh) and R1 with weekly only",
+    "freshness": "R4 and R1 with every rank forced to be at least 3 days old (scrape dated on or before game day - 3)",
+    "views": "with vs without a weekly rank; RB starters (om_lead) vs backups; returners; teammate out; QB change; RB against the matrix"
+  },
+  "grading": "d = |rank-free winner miss| - |variant miss| per row; per season mean and SE clustered by team-game (also by game id alone); pooled with seasons weighted equally; won or tied = season z >= -1",
+  "second_wave": {}
+}
