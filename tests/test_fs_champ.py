@@ -241,6 +241,32 @@ class TestParity(unittest.TestCase):
         self.assertIsNone(CH._record(v, ids[0]))
 
 
+class TestLiveKeys(unittest.TestCase):
+    """week_rows_live keys rows with the history's rule: an id-less kicker gets the same key live and in history."""
+
+    def test_idless_kicker_same_key(self):
+        import copy
+        import types
+        from unittest import mock
+        c = CH.Champion(cfg())
+        rows = json.loads((FIX / f"matrix_rows_{S}_05.json").read_text())
+        for r in rows:
+            if r["pos"] == "K":
+                r["sleeper_id"] = None
+                r.pop("gsis", None)
+        hist = c.keyed(c.rebuild(copy.deepcopy(rows)))
+        U = types.SimpleNamespace(id_map=c.ids(), _own_history=c.history())
+        stub = types.ModuleType("matrix")
+        stub.week_rows = lambda U, s, w, **kw: copy.deepcopy(rows)
+        with mock.patch.dict(sys.modules, {"matrix": stub}):
+            live = CH.week_rows_live(U, S, 5, champ=c)
+        kh = next(r["pid"] for r in hist if r["pos"] == "K")
+        kl = next(r["pid"] for r in live if r["pos"] == "K")
+        self.assertFalse(kh.startswith("noid:"), kh)
+        self.assertEqual(kl, kh)
+        self.assertEqual(sorted(r["pid"] for r in live), sorted(r["pid"] for r in hist))
+
+
 def week1_facts():
     """The champion's rows plus last season's lines and Week 1 charts (synthetic records)."""
     facts = FS.Facts(stamps={S: "fix"}, loader_version="fix")

@@ -29,7 +29,8 @@ Decisions (the simplest reading where the brief left a choice):
  2. Key pid: the gsis id (the row's own, else the DynastyProcess map of its sleeper_id, as the champion's gsis_of);
     a defense is DEF_<team>. A row with neither (7 kickers in 2025 with no Sleeper id) takes the gsis of the one
     player of that name on that team in the season's stats, else `noid:<name>:<team>`. Its values are still computed
-    with no gsis, as the champion does.
+    with no gsis, as the champion does. `week_rows_live` keys its rows with the same `Champion.keyed` (the live id
+    map in place of the cache's), so live and history keys agree.
  3. Columns: per position, the champion's inputs (own_model.FEATURES) plus everything its number reads from the row:
     the fill chains (FALLBACK: vol, om_opp_x_imp, ...), snap_x_imp's and om_k_imp2's stand-ins (snap4, implied) and
     the QB-downgrade layer's qb_good_delta at RB/WR/TE. Each column is registered for the positions that use it.
@@ -147,6 +148,7 @@ class Champion:
         self.cfg = cfg or Config()
         self._hist = self._ids = self._games = None
         self.names = defaultdict(set)   # (season, display name, team) -> gsis ids (a row without a gsis)
+        self._named = set()             # seasons read into self.names
 
     # -- inputs, as the champion's offline path reads them
     def schedule(self) -> list:
@@ -164,8 +166,6 @@ class Champion:
                     with p.open(newline="") as fh:
                         seasons[s] = [{k: r.get(k, "") for k in HIST_KEEP} for r in csv.DictReader(fh)
                                       if r["position"] in SRC.PLAYER_POSITIONS]
-                for r in seasons[s]:
-                    self.names[(s, r["player_display_name"], r["team"])].add(r["player_id"])
                 p = cache / f"snap_counts_{s}.csv"
                 if p.exists():
                     with p.open(newline="") as fh:
@@ -175,6 +175,18 @@ class Champion:
             h.news = news.News.from_cache(cache, self.cfg.hist_seasons)
             self._hist = h
         return self._hist
+
+    def name_ids(self, s: int, name, team) -> set:
+        """gsis ids of the players called `name` on `team` in season s's stats (the cached file, the History's rows)."""
+        if s not in self._named:
+            self._named.add(s)
+            p = self.cfg.cache / f"stats_player_week_{s}.csv"
+            if p.exists():
+                with p.open(newline="") as fh:
+                    for r in csv.DictReader(fh):
+                        if r["position"] in SRC.PLAYER_POSITIONS:
+                            self.names[(s, r["player_display_name"], r["team"])].add(r["player_id"])
+        return self.names.get((s, name, team), set())
 
     def ids(self) -> dict:
         """sleeper_id -> gsis (DynastyProcess), as the champion's gsis_of."""
@@ -229,15 +241,16 @@ class Champion:
         """The champion's rows of season s at FIELDS_VERSION 13, with `pid`."""
         return self.keyed(self.rebuild(self.base_rows(s)))
 
-    def keyed(self, rows: list) -> list:
+    def keyed(self, rows: list, gsis_of=None) -> list:
+        """Set `pid` (decision 2); the one key rule for history and live (`gsis_of` defaults to the cache's map)."""
+        gsis_of = gsis_of or self.gsis_of
         for r in rows:
             if r.get("pos") == "DEF":
                 r["pid"] = "DEF_" + r["team"]
                 continue
-            g = self.gsis_of(r)
+            g = gsis_of(r)
             if not g:
-                self.history()
-                found = self.names.get((r["season"], r.get("name"), r.get("team")), set())
+                found = self.name_ids(r["season"], r.get("name"), r.get("team"))
                 g = next(iter(found)) if len(found) == 1 else f"noid:{r.get('name')}:{r.get('team')}"
             r["pid"] = g
         seen = set()
@@ -278,9 +291,7 @@ def week_rows_live(U, s: int, w: int, champ: Champion | None = None, **kw) -> li
         for k in STRIP & set(r):
             del r[k]
     OM.ensure_fields(rows, OM.history_for(U), gs)
-    for r in rows:
-        r["pid"] = "DEF_" + r["team"] if r.get("pos") == "DEF" else (gs(r) or f"noid:{r.get('name')}:{r.get('team')}")
-    return rows
+    return champ.keyed(rows, gs)
 
 
 # ---------------------------------------------------------------------------------------------- facts and universe
