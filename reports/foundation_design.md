@@ -212,3 +212,120 @@ Nothing free labels 2026 coverage. Three layers, from most to least certain, wit
 
 ### 2.5 What to expect, plainly
 The defense-on-QB effect has a true SD of 2.1 points before game information and 0.6 after our inputs (`reports/research_2026_11_30.md`); 207 defensive-rate tests added at most +0.16%. Scheme is a narrower effect than "how good is this defense": it moves points *between* receivers on the same offence. The first version (`cov_edge`, 2023+ only) was not a champion input. A fair prior is a small gain concentrated on receivers with a large measured split (a few dozen a week) and near zero elsewhere. That is a reason to build it carefully and let the fit weigh it, not a reason to skip it.
+
+---
+
+## 3. Feature store schema
+
+### 3.1 Layout
+
+```
+scripts/features_store.py        the public API: registry, AsOf view, build, read, write, live rows, matrix
+scripts/fs_facts.py              facts layer: one loader per source -> dated records, cached per season
+scripts/fsg/<group>.py           one module per feature group (a job owns its files; parallel-safe)
+.cache/fstore/facts/{source}_{season}.json.gz      facts, per source and season
+.cache/fstore/{table}_{season}.jsonl.gz            feature tables: pw, tw, gm
+.cache/fstore/lb_{season}.jsonl.gz                 labels (the target and its parts)
+.cache/fstore/manifest.json                        the registry as data, with coverage and build stamps
+tests/test_features_store.py, tests/test_fs_<group>.py
+```
+Everything is standard library. numpy may be used by offline readers (Phase 3), never by the store itself: the live build computes the coming week's rows with the same code.
+
+### 3.2 Tables and keys
+
+| Table | One row per | Key | Other id columns | Holds |
+|---|---|---|---|---|
+| `pw` player-week | Player and scheduled game | `season`, `week`, `pid` | `pos`, `team`, `opp`, `game_id`, `home`, `sleeper_id`, `in_champ` | `p_*` (the player), `q_*` (his team's expected QB, as his context), `a_*` (availability and news) |
+| `tw` team-week | Team and scheduled game | `season`, `week`, `team` | `opp`, `game_id` | `t_*` (as an offence), `d_*` (as a defense), coaching (`t_opc_*`, `d_dpc_*`), `t_state_*` |
+| `gm` game | Game | `game_id` | `season`, `week`, `home_team`, `away_team`, `kickoff_utc` | `g_*`: lines, rest, roof, surface, weather bands, referee crew rates |
+| `lb` labels | Player and game played or missed | `season`, `week`, `pid` | — | `y_pts` (league scoring on Sleeper's stat line, as `actuals.py`), `y_played`, and the parts: targets, receptions, yards, TDs by type, carries, pass attempts, completions, INTs, fumbles, snaps, snap share |
+| `bm` benchmarks | As `lb` | `season`, `week`, `pid` | — | The champion's walk-forward number, Sleeper's projection, the matrix's number. **Never joined into a feature matrix** (the reader refuses) |
+
+- `pid` is the gsis id (`00-00xxxxx`); a team defense is `DEF_<team>`. `sleeper_id` is carried for the join to labels and the live board.
+- **Row universe:** exactly the champion's rows (`matrix.week_rows`, Weeks 2–18, 2020–26: acceptance is an equal key set), plus Week 1 rows built by the same roster rule from last season's finishers and the depth chart, flagged `in_champ = 0`. The bake-off scores `in_champ = 1` rows only; Week 1 is reported separately (the champion has no Week 1 number).
+- **Joins** (done by `features_store.matrix`): `pw.team → tw` gives `t_*`; `pw.opp → tw` gives the opponent's `d_*`, renamed `o_*`; `pw.game_id → gm`. Interactions `x_*` are computed after the join from registry formulas (so they are never stored twice).
+- **History seasons:** facts are loaded from **2018** (coverage, PFR) and **2019** (stats, snaps, injuries, depth charts, usage expected points), so 2020 rows and every early-season row have a real last-season window. Feature rows are written for 2020–2026.
+
+### 3.3 Names
+
+`<entity>_<metric>_<window>`, lower case, ASCII.
+
+| Part | Values |
+|---|---|
+| Entity | `p` player, `q` his team's expected QB, `a` availability and news, `t` his team's offence, `o` the opposing defense (stored as `d` on the team table), `g` game, `x` interaction, `k` kicker, `y` label |
+| Window | `l1`, `l2`, `l4`, `l8` last n games he played; `s` season to date; `ps` last season; `c` career (from 2018/19); `h2`, `h4` exponentially weighted, half-life in games; `kf` Kalman level; `d` suffix = a deviation from the league or from his own overall |
+| Companions | `<name>_n` the count behind a rate (games, targets, plays); `<group>_src` where the value came from (0 measured, 1 estimated, 2–3 carried, 4 league prior; per group, listed in the manifest) |
+
+A rate is stored **raw** (with its `_n`) and, where the champion uses a shrunk form, also shrunk with the champion's constant (`_shr`), so the champion's inputs can be rebuilt exactly from the store and the fit can prefer either.
+
+### 3.4 Missing, not yet published, not applicable
+
+| Case | Stored as | Example |
+|---|---|---|
+| Unknown: no history | `null`, `_n = 0` | A rookie's last-season windows |
+| Not yet published at that time | `null`, `_src` ≥ 1 | This season's coverage labels; FTN for last week on a Thursday row |
+| Not applicable to the position | Column absent from that position's matrix (manifest `positions`) | Carries windows for a kicker |
+| A real zero | `0` | No carries last game, he played |
+| Did not play that game | The game is skipped by `l*` windows (games he played); `a_miss`, `a_back`, `a_gp_s` say so | — |
+
+The store never imputes. `features_store.matrix(pos, seasons, cols, impute=...)` fills inside the model's own training fold: `"none"` (trees take the gap), `"fold_mean"` (the mean of the training rows of that fold, never the test rows) with an added `<name>__na` indicator when the manifest says `na_flag`. The fill and the standardising constants are part of the fitted model and are exported with it (section 5).
+
+### 3.5 Point-in-time: how it is enforced
+
+1. **Every fact carries `known`**, a (season, week) from its source's rule, and for dated sources a UTC time:
+
+| Class | Rule | Sources |
+|---|---|---|
+| `game` | Known from the week after the game (and only when `History.played` says its stats are published) | S1–S5, S10, S12, S21 QBR |
+| `lag1` | As `game`, but live it may be a week late: the newest week is treated as missing unless its file's modified time is before the build | S11 PFR |
+| `ftn` | Week w usable from w+1, or w+2 for a Thursday game or one within 3 days; live, `date_pulled` before kickoff | S14 |
+| `season_after` | Known from Week 1 of the next season | S13 participation |
+| `report` | The row's own week, final report; live, the more serious of the report and Sleeper's status (`status.py`) | S6, S18 statuses |
+| `roster_prev` | Earlier weeks only | S7 |
+| `snapshot` | The latest snapshot dated before kickoff (2025+); the week's chart (2020–24) | S8 |
+| `pregame` | Known before kickoff: schedule, roof, surface, rest, lines, play caller, referee | S9, S15, S21 officials |
+| `static` | Known once it exists: draft, combine, birth date | S16 |
+
+2. **Feature functions never see the facts.** Each is `f(view, row) -> {name: value}` where `view = AsOf(facts, season, week, kickoff_utc)`. Every accessor of the view (`player_games`, `team_games`, `plays`, `report`, `depth`, `caller`, ...) filters on `known`. A function that wants a later fact has no way to ask for one.
+3. **The registry** (`@feature(group, names, positions, sources, classes, status_dependent)`) is the single list of what exists. `manifest.json` is the registry written out with, per feature: first season with data, share of non-null rows by season and position, the fill, `na_flag`, `usable` (false for oracle columns and labels), and a hash of the function's source.
+4. **Three fields from the facts are blocked by name** in `fs_facts.py`: `games.csv` `away_qb_id`/`home_qb_id`/`*_qb_name`, `temp`/`wind` (as played) for any row's own game, and a roster status of the row's own week.
+
+### 3.6 Tests (offline, standard library, in the deploy gate's list once Phase 5 wires in)
+
+| # | Test | Fails when |
+|---|---|---|
+| T1 | **Truncation invariance.** Build week w's rows from all facts, and again from facts with every record of week ≥ w removed (pre-game classes of week w kept). Compare every column | Any feature reads its own game or a later one |
+| T2 | **Poison.** Replace every stat of week ≥ w with a sentinel (10⁶), flip every later status. Rows must not change | A feature reaches facts by index or through a cache built without the view |
+| T3 | **A planted leak must fail.** The test registers a group that returns this week's targets (through a back door the test opens) and asserts T1 reports it by name. A second case changes the view's `<` to `<=` (as `scripts/dev/mutate.py` does) and asserts T1 fails | The leak tests stop biting |
+| T4 | **Publish lag.** A Thursday row is unchanged when FTN week w−1 is removed. "Measured this season" coverage columns are null on every in-season row. PFR's newest week is ignored when its file is older than the game | A lagged source is read as if it were on time |
+| T5 | **Banned inputs.** No registry name is in `own_model.RANK_FIELDS` or `SLEEPER_FIELDS`, or matches `ecr`, `rank`, `dyn`, `adp`, `sleeper`, `proj`; no group lists a banned source; no `fsg` module imports `ecr_hist`, the labels reader or the benchmark reader; `matrix()` refuses `usable = false` columns | A rank, Sleeper's projection, a label or an oracle column can reach a model |
+| T6 | **Champion parity.** The store's copies of the champion's inputs equal `own_model` rows (FIELDS_VERSION 13) to 1e-9 on a fixture week, and `y_pts` equals the rows' `actual` | The store drifts from the model it must beat |
+| T7 | **Live parity.** For a finished week, rows built through the live entry point with facts as they stood (truncated, nflverse report) equal the stored rows, except groups marked `status_dependent`, which are listed | The live path and the history path differ |
+| T8 | **Schema.** Every stored column is in the manifest and the reverse; no NaN or infinity; nulls only where the manifest allows; the registry hash in each file matches | Silent schema drift |
+| T9 | **Too good to be true** (on real cached data: warn-only in CI, mandatory in the Phase 2 report). For each feature: its rank correlation with `y_pts`, and the same after rebuilding it one week staler. Flag any feature whose correlation beats the best champion input's by 0.05+, or falls by 0.10+ when one week staler | A leak the structural tests can't see (a source that is itself hindsighted) |
+
+Tests run on a **synthetic league** (4 teams, 6 weeks, 2 seasons, generated in the test) so they need no network, and T1/T2/T9 also run on one real cached season in the live-data suite.
+
+### 3.7 Storage format and size
+
+- **Columnar JSON lines, gzip.** Line 1 is a header (`{"v", "table", "season", "registry_hash", "built", "n", "facts_through"}`); line 2 the key columns; then one line a column: `["p_tgt_l4", [3.25, null, ...]]`. A reader that wants 40 columns parses 40 lines, not the file. Numbers are rounded to 5 significant digits.
+- **Size (estimate):** `pw` about 8,000 rows × 550 columns a season = 4.4 M values; `tw` 544 × 270; `gm` 272 × 30. At about 5.5 bytes a value that is 25 MB raw, **about 6 MB gzipped a season, 42 MB for 2020–26**; facts about 60 MB more (they replace nothing in `.cache`, they are derived). For comparison the cached champion rows (174 fields, row dictionaries) are 32 MB.
+- **Memory:** a pure-Python list of 4.4 M floats is about 140 MB a season, so readers load a season and a column list at a time. Offline readers convert each column to a float32 array.
+- **Where it lives:** `.cache/fstore/` (rebuildable from free sources). Whether finished seasons are also committed is the owner's call (section 6, Q3).
+
+### 3.8 Build time budget
+
+| Step | Budget | How |
+|---|---|---|
+| Facts, cold, per season | ≤ 3 minutes (play-by-play and participation dominate) | One pass a source; cached per season keyed on the source's modified time; a finished season is never re-read |
+| Features, per season | ≤ 4 minutes | Per-player and per-team prefix arrays, so a window is a subtraction, not a rescan |
+| Whole history 2018–26, cold | ≤ 45 minutes, resumable per (season, group) | `python scripts/features_store.py build 2020-2026 [--groups ...]` skips files whose header hash matches |
+| A new week of the current season | ≤ 90 seconds | Only the current season's facts refresh |
+| Live: the coming week's rows | ≤ 30 seconds in a full build; ≤ 10 seconds in a team-news build | The fast path reuses the facts and recomputes only `status_dependent` groups |
+
+### 3.9 How the live build reads the same features
+
+- `features_store.live_rows(U, season, week, statuses) -> rows` calls the same registry on the same facts loaders, with the view's cutoff at "now" and the status overlay the board already uses (`matrix.merge_live_report`). There is no second implementation.
+- The exported model names its features and the registry hash it was trained on. At load the runtime checks every feature exists; a missing one takes the export's fill and adds a line to `inp.warnings`. A hash mismatch is a warning on the page, not a crash.
+- **Next week's rows** (Future lineups) use the same call with `week + 1`: this week's games are simply not in the facts yet, as today. The store adds `a_unplayed_before` (team games scheduled but not yet published before the row's week), so a model can know its inputs are a week stale.
+- **Statuses in history vs live:** history has the final report only. Live rows before the final report carry `a_report_final = 0`; the chance of playing stays outside the points model, as today (value = chance × value if he plays).
