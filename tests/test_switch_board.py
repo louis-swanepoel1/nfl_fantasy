@@ -524,10 +524,12 @@ class LineupLine(unittest.TestCase):
                                   if backup else {"backup": None, "text": "No bench player kicks off after Ladd McConkey."})}]
             return SG.week_late_swap(b)[0]
         for st in ("Questionable", "questionable", "Questionable (Knee)", None, ""):
-            self.assertEqual(swap(st)["text"], "Questionable McConkey: Warren is your late swap", st)
+            # No listing: in doubt on his chance alone (status.in_doubt, audit P2), never called Questionable.
+            who = "McConkey in doubt" if not st else "Questionable McConkey"
+            self.assertEqual(swap(st)["text"], f"{who}: Warren is your late swap", st)
             # The why has the card's shape, never a line of kickoff times: the action, then his numbers.
             self.assertEqual(swap(st)["why"], "If McConkey sits, swap in Warren at FLEX. McConkey 9.7 healthy.", st)
-            self.assertEqual(swap(st, backup=False)["text"], "Questionable McConkey: no later backup on your bench", st)
+            self.assertEqual(swap(st, backup=False)["text"], f"{who}: no later backup on your bench", st)
         x = swap("Day-To-Day")
         self.assertEqual(x["text"], "McConkey in doubt: Warren is your late swap")
         self.assertEqual(x["why"], "If McConkey sits, swap in Warren at FLEX (listed 'Day-To-Day': check news). McConkey 9.7 healthy.")

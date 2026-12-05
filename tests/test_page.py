@@ -19,6 +19,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import fixtures  # noqa: E402
 from model import build_board  # noqa: E402
+import model  # noqa: E402
 
 
 def _browser_ready() -> bool:
@@ -115,8 +116,22 @@ class Page(unittest.TestCase):
                 raise RuntimeError("Node + Playwright are required for the page smoke test")
             raise unittest.SkipTest("Node + Playwright not installed")
 
-    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None) -> None:
+    @staticmethod
+    def as_built(board: dict, stamp: bool = True) -> dict:
+        """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
+        status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
+        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them)."""
+        if stamp and isinstance(board, dict):
+            from model import stamp_in_doubt
+            stamp_in_doubt(board.get("players"))
+        return board
+
+    def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
+               stamp: bool = True) -> None:
         """extra: more files under data/ (e.g. "teams.json", "boards/4.json") as JSON-able objects."""
+        self.as_built(board, stamp)
+        for obj in (extra or {}).values():
+            self.as_built(obj, stamp)
         with tempfile.TemporaryDirectory() as site:
             shutil.copy(ROOT / "index.html", site)
             (Path(site) / "data").mkdir()
@@ -549,9 +564,11 @@ class Page(unittest.TestCase):
                                      "notext": {"#late-swap": ["Late swap", "swap in", "Sleeper", "mobile app", "inactive",
                                                                "after the first lock"]}})
 
-    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120):
+    def run_smoke(self, board: dict, label: str, expect: dict | None = None, page=None, timeout: int = 120,
+                  stamp: bool = True):
         """The smoke test's own result (render() asserts it passes): for checks that must fail.
         page: a function that breaks index.html on purpose (its text in, the broken text out)."""
+        self.as_built(board, stamp)
         with tempfile.TemporaryDirectory() as site:
             html = (ROOT / "index.html").read_text()
             if page:
@@ -773,7 +790,7 @@ class Page(unittest.TestCase):
 
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {
-        "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}${sv ?", "<b>${n1(shownPts(p))}</b>${sv ?"), r"is in doubt but his number has no asterisk"),
+        "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}</span>`;", "<b>${n1(shownPts(p))}</b></span>`;"), r"is in doubt but his number has no asterisk"),
         "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
         "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
         "a chip repeating the tiles": (("const m = adjMark(a);", "const m = a.detail;"), r"repeats the spread or total from the tiles"),
@@ -787,7 +804,7 @@ class Page(unittest.TestCase):
                                                   r"separate \"Team implied\" tile"),
         "no total under the team's points": (('`<span class="nw">O/U ${isNum(t) ? t : "–"}</span>`', '"Game"'), r"line tile lacks O/U"),
         "the Ours line back": (("  return `${head}\n", '  return `<div class="meta">Ours <b>${n1(p.exp_pts)}</b> · own model</div>${head}\n'), r"row has an \"Ours\" line"),
-        "the chance spelled out on the closed row": (('${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;', '<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
+        "the chance spelled out on the closed row": (('${AST}</span>`;', '${AST}<small>${Math.round(p.p_play * 100)}% to play</small></span>`;'),
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
@@ -986,16 +1003,17 @@ class Page(unittest.TestCase):
         self.assertIn("2", P["6"]["slot_value"]["subs_ok"])     # the board says Bravo could be his sub too
         P["6"]["slot_value"]["subs_ok"] = []     # nobody else could cover Foxtrot: the whole cover goes
         total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != "6") + 13.0
-        # He is in doubt: his row leads with his healthy 11.2*, the 13.0 the total counts small under it
-        # ("with Hotel 13.0") and his sub named; the sub's bench row says who he covers (smoke.mjs adds up every
+        # He is in doubt: his row leads with his healthy 11.2* and his sub named (the 13.0 the total counts is
+        # not shown: owner, 5 Dec 2026, "Remove the numbers of the auto sub"); the sub's bench row says who he covers (smoke.mjs adds up every
         # board's expected points against its total, which carries the mark).
         self.render(b, "auto-sub slot", {"text": {"#grp-start": [f"{total:.1f} pts*"],
-                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "with Hotel 13.0", "Auto-sub: R. Hotel"],
-                                                  '#compare details.row[data-pid="6"] .slotline': ["With R. Hotel as auto-sub this spot is worth 13.0."],
+                                                  '#compare details.row[data-pid="6"] > summary': ["11.2*", "Auto-sub: R. Hotel"],
                                                   '#compare details.row[data-pid="8"] > summary': ["10.0", "Auto-sub for Q. Foxtrot"],
                                                   "#compare .close-call": ["India", "Bravo"]},
-                                         "count": {"#compare .slotline": 1},
-                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."]}})
+                                         # No auto-sub numbers on the row (owner, 5 Dec 2026): the 13.0 is counted, never shown.
+                                         "count": {"#compare .slotline": 0},
+                                         "notext": {"#compare .close-call": ["Foxtrot", "Hotel"], "#compare .chip": ["Jr."],
+                                                    '#compare details.row[data-pid="6"]': ["13.0", "with Hotel"]}})
         # Bravo (10.8) could be Foxtrot's sub once he is benched: starting Hotel (10.0) for him costs
         # Foxtrot's slot nothing, so Hotel is a close call with Bravo on the plain numbers (-0.8).
         P["6"]["slot_value"]["subs_ok"] = ["2"]
@@ -1025,7 +1043,7 @@ class Page(unittest.TestCase):
         b["late_swap"] = [{"kind": "auto_sub", "player_id": q["id"], "name": q["name"], "kickoff_utc": q.get("kickoff_utc"),
                            "slot": starter_slot, "auto_subs_used": 1, "auto_subs_allowed": 2, "in_suggested_lineup": True,
                            "sub": {"player_id": sub["id"], "name": sub["name"], "kickoff_utc": sub.get("kickoff_utc")},
-                           "text": f"Auto-sub: {sub['name'].split()[1]} (8.0). {q['name'].split()[1]} 40% to play; with {sub['name'].split()[-1]} 9.9."}]
+                           "text": f"Auto-sub {sub['name'].split()[1]} for {q['name'].split()[1]} by Sun 20:00."}]   # no numbers (5 Dec 2026)
         b["suggestions"] = {}
         return b, q, sub
 
@@ -1043,20 +1061,18 @@ class Page(unittest.TestCase):
                 total = sum(P[l["player_id"]]["exp_pts"] or 0 for l in b["lineup"] if l["player_id"] != q["id"]) + 9.9
                 row, srow = f'#compare details.row[data-pid="{q["id"]}"]', f'#compare details.row[data-pid="{sub["id"]}"]'
                 self.render(b, f"rows add up ({slot})", {
-                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
-                             f"{row} .slotline": ["as auto-sub this spot is worth 9.9."],
+                    "text": {"#grp-start": [f"{total:.1f} pts*"], f"{row} > summary": ["12.7*", "Auto-sub: "], f"{row} .doubt": ["40% to play"],
                              f"{srow} > summary": ["8.0", "Auto-sub for "]},
-                    "count": {"#compare .slotline": 1, "#compare #grp-bench": 1},
-                    "notext": {"#compare .chip": ["Jr."], f"{row} .slotline": ["alone"]}})
+                    "count": {"#compare #grp-bench": 1},
+                    "notext": {"#compare .chip": ["Jr."], f"{row} > summary": ["9.9"], "#compare": ["spot is worth"]}})
         # His sub has kicked off (the pair is locked in): the slot still counts, the sub's row is his score.
         now = datetime.now(timezone.utc)
         iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         b, q, sub = self.slot_board("TE", "TE")
         sub.update(locked=True, game_state="final", actual_pts=6.4)
-        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub. "
-                                                      f"With {sub['name'].split()[-1]} 9.9 if set (5.1 alone).")
+        b["late_swap"][0].update(locked_in=True, text=f"{sub['name'].split()[1]} is locked in as {q['name'].split()[1]}'s auto-sub.")
         self.render(b, "rows add up (sub played)", {
-            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", f"with {sub['name'].split()[-1]} 9.9", "Auto-sub: "],
+            "text": {f'#compare details.row[data-pid="{q["id"]}"] > summary': ["12.7*", "Auto-sub: "],
                      f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["6.4", "Final"],
                      "#late-swap": ["Auto-subs", "is locked in as"]},
             "notext": {f'#compare details.row[data-pid="{sub["id"]}"] > summary': ["Auto-sub for"],
@@ -1190,6 +1206,33 @@ class Page(unittest.TestCase):
 
     ELIG = {"QB": ["QB", "SUPER_FLEX"], "RB": ["RB", "FLEX", "WRRB_FLEX", "SUPER_FLEX"], "WR": ["WR", "FLEX", "WRRB_FLEX", "REC_FLEX", "SUPER_FLEX"],
             "TE": ["TE", "FLEX", "REC_FLEX", "SUPER_FLEX"], "K": ["K"], "DEF": ["DEF"]}
+
+    def test_the_page_reads_the_boards_in_doubt_flag(self):
+        """Coverage audit P2 (4 Dec 2026): one "in doubt" rule (status.in_doubt), written by the build as
+        players[].in_doubt, which the auto-subs and the suggestions also read. The flag decides: a player the
+        board flags is starred whatever his chance, one it doesn't flag is not."""
+        b, q, bn, ok = self.doubt_board()
+        model.stamp_in_doubt(b["players"])
+        row = lambda p: f'#compare details.row[data-pid="{p["id"]}"]'  # noqa: E731
+        ok.update(p_play=0.92, injury={}, in_doubt=True)        # Okonkwo: 92%, unlisted, flagged by the build
+        bn.update(in_doubt=False)                                # the build says not in doubt: no star
+        self.render(b, "in doubt from the board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
+        html = (ROOT / "index.html").read_text()
+        old = '  if (p.in_doubt !== undefined) return p.in_doubt === true;'
+        self.assertEqual(html.count(old), 1)
+        # A page that ignores the flag (its old rule only) stars nobody here, so the smoke test fails.
+        out = self.run_smoke(b, "in doubt recomputed (broken)", {"noLeague": True, "count": {f"{row(ok)} > summary .ast": 1}},
+                             page=lambda h: h.replace(old, '  if (false) return false;'), stamp=False)
+        self.assertNotEqual(out.returncode, 0)
+        # A board from before the flag (review, 5 Dec 2026): the page falls back to its old rule, listed
+        # or under 95% to play, and the smoke test checks the rows on that rule.
+        for p in b["players"]:
+            p.pop("in_doubt", None)
+        ok.update(p_play=0.92, injury={})
+        bn.update(p_play=1.0, injury={})
+        self.render(b, "in doubt, older board", {"noLeague": True,
+            "count": {f"{row(ok)} > summary .ast": 1}, "notext": {f"{row(bn)} > summary": ["*"]}}, stamp=False)
 
     def mark_board(self, chance: float = 0.61, short: float = 0.8, ceiling: float = 2.5):
         """doubt_board with its bench player in doubt a close call: `short` expected points under the weakest

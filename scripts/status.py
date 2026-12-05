@@ -111,6 +111,13 @@ IR_SLOT_ALWAYS = ("IR", "PUP", "NFI")
 
 # A teammate with a chance of playing under this is expected out this week (rule 3).
 OUT_NOW_P = 0.5
+# A player with a chance of playing under this, listed or not, is in doubt (in_doubt).
+IN_DOUBT_P = 0.95
+# An unlisted starter in doubt who misses less often than this gets the star only: no "no cover"
+# card and no "check news" suggestion (slight_doubt; review, 5 Dec 2026).
+SLIGHT_MISS = 0.10
+# A bench player with no listing and at least this chance is a sound sub or backup (sub_sound).
+SUB_SOUND_P = 0.5
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +316,46 @@ def practice(text) -> str:
     if "full" in p:
         return "full"
     return "none"
+
+
+# ---------------------------------------------------------------------------
+# Rule 5 and the page's asterisk: a player in doubt
+# ---------------------------------------------------------------------------
+def in_doubt(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
+    """One definition of "in doubt" (coverage audit P2, 4 Dec 2026): the page's asterisk and
+    healthy number, rule 5's auto-subs and late swaps, and the "check news" suggestion all read it
+    (the board writes it per player as players[].in_doubt).
+    - A chance of playing of 0, or a status that rules him out, is not in doubt: he is out.
+      `hurt` (model.hurt_pending: Sleeper's Out left over from the game he was hurt in, with the
+      hurt family's chance above 0) overrides the status.
+    - With a chance: under IN_DOUBT_P (95%) whether listed or not (a learned chance from practice
+      or the depth chart counts like a listing), or any listing at all (Questionable, Doubtful,
+      a string nobody has named).
+    - Without one: Questionable, Doubtful or an unknown listing (category)."""
+    if p_play is not None and p_play <= 0:
+        return False
+    if hurt:
+        return True
+    if is_out_now(status):
+        return False
+    if p_play is not None:
+        return p_play < IN_DOUBT_P or category(status) != HEALTHY
+    return category(status) in (QUESTIONABLE, DOUBTFUL)
+
+
+def slight_doubt(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
+    """In doubt only on a learned chance just under IN_DOUBT_P: no listing, not hurt_pending, and a
+    miss chance under SLIGHT_MISS (Okonkwo at 92%). He keeps the page's star and can still get an
+    auto-sub when one is spare, but no "nobody can cover him" card and no "check news" line."""
+    return (in_doubt(status, p_play, hurt) and not hurt and category(status) == HEALTHY
+            and p_play is not None and 1 - p_play < SLIGHT_MISS)
+
+
+def sub_sound(status=None, p_play: float | None = None, hurt: bool = False) -> bool:
+    """A sound sub or late-swap backup (rule 5): no listing, not hurt_pending, and at least SUB_SOUND_P
+    to play (no chance known counts as sound). The 95% bar is for starters (in_doubt); a bench player
+    at 70% unlisted is still a sound sub, ranked on his expected points (exp_pts, already x chance)."""
+    return not hurt and category(status) == HEALTHY and (p_play is None or p_play >= SUB_SOUND_P)
 
 
 # ---------------------------------------------------------------------------

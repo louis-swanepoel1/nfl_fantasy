@@ -954,13 +954,15 @@ const rowPts = (p, starter) => {
 };
 
 // A player in doubt (owner, 2 Dec 2026: "Make it an asterisk or something if player is questionable"): his game is
-// still to come and he has a listing with a chance of playing, or a chance under 95% with none. His number carries
+// still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
+// and the suggestions use; coverage audit P2, 4 Dec 2026). The page keeps no threshold of its own. His number carries
 // an asterisk wherever it shows; his opened row has the one line with the chance and the listing (doubtLine).
+// A board from before the flag (no in_doubt key) falls back to the old page rule: listed, or under 95% to play.
 const inDoubt = p => {
   if (!p || playedP(p)) return false;
+  if (p.in_doubt !== undefined) return p.in_doubt === true;
   const st = p.injury && p.injury.status, c = p.p_play;
-  if (isNum(c)) return c > 0 && (c < 0.95 || !!st);
-  return /^(Questionable|Doubtful)$/.test(st || "");
+  return isNum(c) ? c > 0 && (c < 0.95 || !!st) : /^(Questionable|Doubtful)$/.test(st || "");
 };
 const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</span></span>`;
 // The asterisk in words, in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown for
@@ -993,7 +995,7 @@ function projCell(p, sv, subName) {
   if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
   const v = p.exp_pts;
   if (playedP(p)) return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : "<b>–</b>"}</span>`;
-  if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}${sv ? `<small>with ${esc(by || "sub")} ${n1(sv.pts)}</small>` : ""}</span>`;
+  if (inDoubt(p) && isNum(v)) return `<span class="v q"><b>${n1(shownPts(p))}</b>${AST}</span>`;
   if (sv && n1(sv.pts) !== n1(v)) return `<span class="v"><b>${n1(sv.pts)}</b><small>${n1(v)} alone</small></span>`;
   return `<span class="v">${isNum(v) ? `<b>${n1(v)}</b>` : '<b class="meta">kept</b>'}</span>`;
 }
@@ -1169,7 +1171,9 @@ function renderWeek(b) {
     if (sv && subName) chips.push(chip(`Auto-sub: ${esc(subName)}`, "acc"));
     if (kind === "bench" && subFor[p.id] && !done) chips.push(chip(`Auto-sub for ${esc(noSuffix(subFor[p.id].name))}`, "acc"));
     // Opened, his row says how the big number is made up (the Auto-subs card below has the action).
-    const slotLine = sv && subName ? `<div class="meta slotline">With ${esc(subName)} as auto-sub this spot is worth <b>${n1(sv.pts)}</b>.</div>` : "";
+    // No auto-sub numbers on the row (owner, 5 Dec 2026: "How can you add two scores to determine the outcome? Two
+    // different players. Remove the numbers of the auto sub."): the chip names his sub, nothing more.
+    const slotLine = "";
     if (kind === "start" && closeTo[p.id]) chips.push(chip("Close call", "warn"));
     // The close-call chip compares expected points. A player in doubt's row shows his healthy number, so his
     // chip says which points it compares ("-0.8 exp vs J. Daniels"; the slot gives way to keep it on one line).
@@ -1196,7 +1200,7 @@ function renderWeek(b) {
   // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
   const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
-  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub shows “with &lt;sub&gt;” small under his number: what his spot is worth, his own points when he's active and his sub's when he isn't, each by its chance; his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and each adjustment's effect on his number. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
+  note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (a listing, or under 95% to play): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and each adjustment's effect on his number. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
 
   // QB changes (board.qb_changes, scripts/qb_changes.py): only the teams that touch this board's
@@ -1235,7 +1239,7 @@ function renderWeek(b) {
   // A late swap is only useful while both he and his backup are still to play.
   // An auto-sub (Sleeper's AutoSubs, scripts/model._auto_subs) likewise, while he and his sub are;
   // a pair "locked in" (his sub has kicked off, he hasn't) stays until he kicks off.
-  // The words (.say) are for seasoned managers: the decision, then the numbers, at most two
+  // The words (.say) are for seasoned managers: the decision, then the numbers (none on an auto-sub, 5 Dec 2026), at most two
   // sentences and 140 characters (model.SAY_MAX; the smoke test holds every item to it).
   // An auto-sub's line of kickoffs gives his sub's too: the deadline in the words is the earlier one.
   const ls = (b.late_swap || []).filter(s => !playedP(P[s.player_id] || { kickoff_utc: s.kickoff_utc })
@@ -1244,7 +1248,7 @@ function renderWeek(b) {
   const autoN = ls.filter(s => s.kind === "auto_sub").length;
   const swaps = ls.length ? ls.map(s => `<div class="item"><b>${esc(s.name)}</b>${s.kind === "auto_sub" && s.sub ? ` · auto-sub <b>${esc(s.sub.name)}</b>` : ""}
       <div class="meta">Kicks off ${when(s.kickoff_utc)} SAST${s.kind === "auto_sub" && s.sub && s.sub.kickoff_utc && !s.locked_in ? ` · sub ${short(s.sub.kickoff_utc)}` : ""}</div>
-      <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No questionable starters still to play.</p>`;
+      <div class="say">${esc(s.text)}</div></div>`).join("") : `<p class="empty">No starters in doubt still to play.</p>`;
   const subMeta = autoN ? (() => { const e = ls.find(s => s.kind === "auto_sub");
     return isNum(e.auto_subs_used) && isNum(e.auto_subs_allowed) ? `${e.auto_subs_used} of ${e.auto_subs_allowed} used` : `${autoN} set`; })() : "";
   const swapCard = ls.length ? `<section class="card" id="late-swap"><div class="ch"><h2>${autoN ? "Auto-subs" : "Late swap"}</h2><span class="meta">${autoN ? subMeta : `${ls.length} to watch`}</span></div>${swaps}</section>`
