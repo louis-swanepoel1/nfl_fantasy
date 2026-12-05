@@ -80,6 +80,34 @@ capital already carries most of what the experts knew about them.
 (This walk's "with ranks" RB reads −0.16% where CLAUDE.md had −0.63%: same rows, a later champion with the
 median fit; the table compares like with like.) `data/own_switch.json` records RB and WR as owner overrides.
 
+Against Sleeper's projection (the How this works benchmark, `reports/own_model.json`, refreshed): RB −0.98%
+(z −1.6), WR +2.16% (z 4.7), TE +3.53% (z 4.9), all positions +1.43% (z 5.1).
+
+The player effect (a player's own residuals; OFF, under test) was re-walked on the no-ranks champion
+(`reports/research_player_effect.json`, pack repacked): WR +0.46% (z 4.3), RB +0.38% (z 2.8), TE +0.24%
+(z 1.5). It is our own data and now recovers part of the loss: a phase-2 candidate (the owner decides).
+
+## Live check (5 Dec 2026, Week 13, roster 11)
+
+Two fast builds two minutes apart, the old code against the new (both on a cached median fit; QB, K, DEF
+identical). The biggest moves:
+
+| Player | Pos | With ranks | Without |
+|---|---|---:|---:|
+| Chase Brown | RB | 14.7 | 12.2 |
+| Ladd McConkey | WR | 11.0 | 9.4 |
+| Caleb Douglas | WR | 7.9 | 6.4 |
+| George Pickens | WR | 11.4 | 10.0 |
+| DeVonta Smith | WR | 7.6 | 8.7 |
+| Travis Etienne Jr. | RB | 5.3 | 6.2 |
+| Chig Okonkwo | TE | 9.2 | 8.4 |
+| Rome Odunze | WR | 10.2 | 9.8 |
+
+Matchup odds 33% → 30%. Keepers: the verdict is unchanged ("Keep DeVonta Smith only"); prospect WR
+projections move (Stribling 28.8 → 17.4, Douglas 84.4 → 88.6 next-season points). The fast build after a
+full build warns nothing; a fast build before any full build serves the mean fit + shift and says so (the
+median-fit cache keys on the new inputs).
+
 ## 4. Keeper prospect WR without the dynasty rank
 
 Held out 2023–25 (each target season from earlier ones), error in expected points above replacement, the
