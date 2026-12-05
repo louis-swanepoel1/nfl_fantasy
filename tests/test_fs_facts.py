@@ -285,6 +285,47 @@ class TestDepthFormats(unittest.TestCase):
         self.assertEqual({r["slot"] for r in a}, {"QB", "TE", "K"})
 
 
+class TestDepthUnplayed(unittest.TestCase):
+    """A snapshot that is the last before several kickoffs (every unplayed week) serves each of those weeks."""
+
+    def test_latest_chart_serves_every_later_week(self):
+        head, rows = F.Files(FIX, fetch=False).csv("games.csv")
+        games = F.Games(head, rows)
+        snaps = [{"dt": "2025-09-20T07:00:00Z", "team": "KC", "player_name": "Patrick Mahomes", "gsis_id": MAHOMES,
+                  "pos_grp": "3WR 1TE", "pos_abb": "QB", "pos_rank": "1"}]   # before Week 4: KC's latest chart
+        recs = F.depth_snapshots(snaps, games, 2025)
+        self.assertEqual(sorted(r["week"] for r in recs), [4, 5, 6])
+        self.assertTrue(all(r["utc"] == "2025-09-20T07:00:00Z" and r["known"] == (2025, r["week"]) for r in recs))
+        facts = F.add(FS.Facts(), "depth", "snapshot", recs)
+        for w, gid in ((5, KC5), (6, "2025_06_DET_KC")):
+            ko = games.by_id[gid]["_ko"]
+            self.assertEqual(len(FS.AsOf(facts, 2025, w, F.iso(ko)).this_week("depth", "team", "KC")), 1, w)
+
+
+class TestReviewNits(Base):
+    def test_injury_reports_are_final(self):
+        rs = self.facts.rows("injuries")
+        self.assertTrue(rs)
+        self.assertTrue(all(r["final"] == 1 for r in rs))
+
+    def test_roster_status_guarded_by_field_in_any_source(self):
+        r = dict(self.facts.rows("rosters")[0])
+        self.assertIn("roster_status", r)
+        self.assertNotIn("status", r)                 # plain `status` is a report's
+        for cls in ("report", "snapshot", "pregame", "static", "game"):
+            with self.assertRaises(F.BlockedField):
+                F.add(FS.Facts(), "team_moves", cls, [dict(r, utc="2025-10-01T00:00:00Z")])
+        with self.assertRaises(F.BlockedField):
+            F.add(FS.Facts(), "team_moves", "roster_prev", [dict(r, known=(r["season"], r["week"] - 1))])
+        F.add(FS.Facts(), "team_moves", "roster_prev", [r])
+
+    def test_draft_team_codes_are_the_stores(self):
+        dr = {r["pid"]: r for r in self.facts.rows("draft")}
+        self.assertEqual(dr[MAHOMES]["team"], "KC")
+        self.assertEqual({r["team"] for r in dr.values()}, {"KC", "CAR"})     # the file says KAN
+        self.assertEqual((F.PFR_TEAM["GNB"], F.PFR_TEAM["LVR"], F.PFR_TEAM["SFO"]), ("GB", "LV", "SF"))
+
+
 class TestLabels(unittest.TestCase):
     def test_y_pts_equals_champion_actual(self):
         rows, _ = F.labels(2025, cache_dir=FIX, fetch=False)

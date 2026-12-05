@@ -20,13 +20,16 @@ Sources (class, known):
     usage_ep      game      ffopportunity ep_weekly (expected points from usage)
     pfr_pass, pfr_rush, pfr_rec, pfr_def   lag1   PFR advanced stats (2018+)
     ngs_pass, ngs_rush, ngs_rec            game   Next Gen Stats (weekly rows only; week 0 = season totals dropped)
-    injuries      report    (s, w); utc = kickoff - 24 h (the final report: Friday for Sunday, the day before at latest)
-    rosters       roster_prev (s, w): visible from week w + 1 only (the week's own status is game-day)
+    injuries      report    (s, w); utc = kickoff - 24 h (the final report: Friday for Sunday, the day before at latest);
+                            `final` = 1 (the live layer writes 0 on a mid-week report, so `a_report_final` can be built)
+    rosters       roster_prev (s, w): visible from week w + 1 only (the week's own status is game-day); the status
+                            fields are `roster_status` and `roster_status_abbr` (never plain `status`: that is a report's)
     bio           static    (s, w) of the player's first REG roster row, utc = his team's kickoff that week - 24 h:
                             birth date, height, weight, position, college, entry and rookie year, draft club/no.; a
                             value that changes in season is a new record from the week it first appears
     depth         snapshot  one chart per team-week, one shape for both formats (below)
-    draft         static    (draft season, 1), utc 1 May: round, pick, team, position, college, age (no career outcomes)
+    draft         static    (draft season, 1), utc 1 May: round, pick, team (PFR codes mapped to the store's: KAN -> KC),
+                            position, college, age (no career outcomes)
     combine       static    (season, 1), utc 15 Mar: height, weight, 40, bench, vertical, broad, cone, shuttle
 
 Never a fact: expert ranks of any kind, Sleeper's projection (only in `bm`, written by `write_benchmarks`), labels.
@@ -36,8 +39,8 @@ else `add` raises.
 Blocked fields (design 3.5, item 4), enforced by `add` (BlockedField):
   - `away_qb_id`, `home_qb_id`, `*_qb_name`, `temp`, `wind` may only sit in a post-game class (`results`, known from the
     week after the game): a same-week record (pregame, report, snapshot, static) carrying one raises.
-  - a roster status may only sit in `rosters`, class `roster_prev`, known no earlier than its own week: anything else
-    raises, so the row's own week's status can never be read.
+  - a roster status (`roster_status`, `roster_status_abbr`, in any source) may only sit in class `roster_prev`, known
+    no earlier than its own week: anything else raises, so the row's own week's status can never be read.
 
 Decisions (where the design left a choice; the simplest reading):
  1. History: every source from 2019 (PFR from 2018) through max(seasons) when `history` (career windows then don't
@@ -47,11 +50,14 @@ Decisions (where the design left a choice; the simplest reading):
  3. Same-week times are conservative constants before kickoff (`LINES_LEAD`, `REPORT_LEAD`): only the row's own
     game needs to see them, and a time too late only hides a record from an earlier game of the same week.
  4. The schedule record carries its lines, coaches and referee and is known in its own week (as the synthetic
-    league), utc = kickoff - 90 min: a row sees its own game's line, never a later week's game.
+    league), utc = kickoff - 90 min: a row sees its own game's line, never a later week's game. `spread`/`total`
+    are games.csv's closing lines, while a live build reads the line of the moment: an accepted history-vs-live
+    risk (history is a little sharper than what a live row can know).
  5. Depth charts, one shape {season, week, team, game_id, pid, name, group (offense/defense/special), slot, depth}:
     2019-24 weekly files (depth_team) with utc = kickoff - 24 h; 2025+ dated snapshots (pos_rank): the team's last
     snapshot dated before its kickoff that week, utc = that snapshot's time. Slots PK -> K, HB -> RB.
- 6. PFR (`lag1`) is known as `game` offline; the live lag (newest week possibly missing) is the live job's.
+ 6. PFR (`lag1`) is known as `game` offline (from the next week), so offline it is a week fresher than live, where
+    the newest week is often not yet published; the live lag is the live job's.
  7. Snaps and PFR join to gsis through DynastyProcess's PFR id; snaps fall back to name + team + week in that
     season's player stats (as `own_model.History`). Unmatched rows keep `pid` absent.
  8. Draft picks keep only what is known on draft day (career outcomes `w_av`, `allpro`, `games`, ... are hindsight).
@@ -97,9 +103,11 @@ XFP_URL = "https://github.com/ffverse/ffopportunity/releases/download/latest-dat
 IDMAP_URL = "https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv"
 NGS_URL = NFLVERSE + "/nextgen_stats/ngs_{kind}.csv.gz"
 TEAM_FIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS"}
+PFR_TEAM = {"GNB": "GB", "KAN": "KC", "NOR": "NO", "NWE": "NE", "SFO": "SF", "TAM": "TB", "LVR": "LV", "SDG": "SD",
+            "RAM": "LA", "RAI": "OAK", "PHO": "ARI"}   # draft_picks.csv (PFR) -> the store's (nflverse) codes
 
 BLOCKED_GAME = frozenset({"away_qb_id", "home_qb_id", "away_qb_name", "home_qb_name", "temp", "wind"})
-ROSTER_SOURCE = "rosters"
+ROSTER_STATUS = frozenset({"roster_status", "roster_status_abbr"})   # the roster's status fields, whatever the source
 
 # source -> class (the order is the load order)
 CLASS = {
@@ -162,7 +170,7 @@ def check(source: str, cls: str, rows: list) -> list:
             bad = BLOCKED_GAME.intersection(r)
             if bad:
                 raise BlockedField(f"{source}: {sorted(bad)} in a {cls} record: the row's own game could read it")
-        if source == ROSTER_SOURCE:
+        if source == "rosters" or not ROSTER_STATUS.isdisjoint(r):
             if cls != "roster_prev":
                 raise BlockedField(f"{source}: roster status must be class roster_prev, not {cls}")
             k = r.get("known")
@@ -404,6 +412,7 @@ def injury_rows(head, rows, games, files, season):
         g = games.by_id[r["game_id"]]
         r["known"] = (int(r["season"]), int(r["week"]))
         r["utc"] = iso(g["_ko"] - REPORT_LEAD)
+        r["final"] = 1          # the week's final report (the live layer writes 0 for a mid-week one)
         files.stamp(season, "inj", r.get("pid"), r["week"], r.get("status"), r.get("practice"), r.get("injury"))
         out.append(r)
     return out
@@ -430,8 +439,8 @@ def _roster_utc(games: Games, season, week, t) -> str:
 def roster_rows(head, rows, files, season, games: Games):
     """(rosters records, bio records). A week's status is known from the next week on (`roster_prev`)."""
     drop = [h for h in head if h not in ROSTER_KEEP]
-    recs = _records(head, rows, drop=drop, rename={"gsis_id": "pid", "status_description_abbr": "status_abbr",
-                                                   "full_name": "name"},
+    recs = _records(head, rows, drop=drop, rename={"gsis_id": "pid", "status": "roster_status",
+                                                   "status_description_abbr": "roster_status_abbr", "full_name": "name"},
                     where=lambda r, h: r[h["game_type"]] == "REG" and r[h["gsis_id"]] not in ("", "NA"))
     hix = {h: i for i, h in enumerate(head)}
     out = []
@@ -439,7 +448,8 @@ def roster_rows(head, rows, files, season, games: Games):
         r.pop("game_type", None)
         r["team"] = team(r.get("team"))
         r["known"] = (int(r["season"]), int(r["week"]))
-        files.stamp(season, "ros", r["pid"], r["week"], r.get("team"), r.get("status"), r.get("status_abbr"))
+        files.stamp(season, "ros", r["pid"], r["week"], r.get("team"), r.get("roster_status"),
+                    r.get("roster_status_abbr"))
         out.append(r)
     # Bio: each player's earliest regular-season row, known in that week (utc before his team's kickoff that week,
     # as the weekly depth charts and reports); a value that changes later (weight, position, ...) gets a new record
@@ -503,28 +513,27 @@ def depth_weekly(raw: list, games: Games) -> list:
 
 
 def depth_snapshots(raw: list, games: Games, season: int) -> list:
-    """2025+ dated snapshots -> the one shape: each team-week's last snapshot dated before its kickoff."""
+    """2025+ dated snapshots -> the one shape: each team-week's last snapshot dated before its kickoff. One snapshot
+    can be the last before several kickoffs (every unplayed week takes the latest chart), so it is written once
+    per week it serves."""
     dts = {}
     for r in raw:
         dts.setdefault(team(r["team"]), set()).add(FS.canon_utc(r["dt"]))
-    chosen = {}   # (team, utc) -> (week, game)
+    chosen = {}   # (team, utc) -> [(week, game), ...]
     for t, ds in dts.items():
         ds = sorted(ds)
         for w, g in games.team_games(season, t):
             ko = iso(g["_ko"])
             before = [d for d in ds if d < ko]
             if before:
-                chosen[(t, before[-1])] = (w, g)
+                chosen.setdefault((t, before[-1]), []).append((w, g))
     out = []
     for r in raw:
         t = team(r["team"])
         d = FS.canon_utc(r["dt"])
-        hit = chosen.get((t, d))
-        if hit is None:
-            continue
-        w, g = hit
-        out.append(_depth_rec(season, w, t, g, r.get("gsis_id"), r.get("player_name"), _group(r.get("pos_grp")),
-                              (r.get("pos_abb") or "").strip(), r.get("pos_rank"), d))
+        for w, g in chosen.get((t, d), ()):
+            out.append(_depth_rec(season, w, t, g, r.get("gsis_id"), r.get("player_name"), _group(r.get("pos_grp")),
+                                  (r.get("pos_abb") or "").strip(), r.get("pos_rank"), d))
     return out
 
 
@@ -554,6 +563,8 @@ def draft_rows(head, rows, first, last):
                     where=lambda r, h: r[h["season"]].isdigit() and int(r[h["season"]]) <= last)
     for r in recs:
         s = int(r["season"])
+        if "team" in r:
+            r["team"] = team(PFR_TEAM.get(r["team"], r["team"]))
         r["known"] = (s, 1)
         r["utc"] = f"{s}-05-01T00:00:00Z"
     return recs
