@@ -20,10 +20,35 @@ except ImportError:      # the deploy gate hides numpy
 
 
 class TestStdlibScorer(unittest.TestCase):
-    def test_imports_no_numpy(self):
-        self.assertNotIn("numpy", getattr(LS, "__dict__", {}))
-        src = (ROOT / "scripts" / "dev" / "bakeoff" / "live_score.py").read_text()
-        self.assertNotIn("import numpy", src)
+    def test_scores_with_numpy_hidden(self):
+        """The scorer runs in a fresh interpreter where `import numpy` fails, and never loads numpy."""
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "numpy.py").write_text("raise ImportError('numpy hidden')\n")
+            code = ("import sys; sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
+                    "import live_score as LS\n"
+                    "m = {'b': 1.0, 'clip': 6.0, 'cols': [['a', 0.0, 0.0, 1.0, 2.0]]}\n"
+                    "t = {'init': 0.0, 'cols': ['a'], 'trees': [[[0, 0.5, False, 1, 2], [-1, 1.0], [-1, 3.0]]]}\n"
+                    "assert LS.score_linear(m, {'a': 1.0}) == 3.0\n"
+                    "assert LS.score_trees(t, {'a': 1.0}) == 3.0\n"
+                    "assert 'numpy' not in sys.modules, 'numpy loaded'\n"
+                    "print('ok')\n") % (str(ROOT / "scripts"), str(ROOT / "scripts" / "dev" / "bakeoff"))
+            env = dict(__import__("os").environ, PYTHONPATH=d)
+            r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            self.assertEqual(r.stdout.strip(), "ok")
+
+    def test_nan_inf_read_as_missing(self):
+        m = {"b": 5.0, "clip": 6.0, "cols": [["a", 2.0, 1.0, 0.5, 1.0]]}
+        gap = LS.score_linear(m, {"a": None})
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(LS.score_linear(m, {"a": bad}), gap)
+        t = {"init": 0.0, "cols": ["x"], "trees": [[[0, 3.0, True, 1, 2], [-1, 1.0], [-1, 4.0]]]}
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(LS.score_trees(t, {"x": bad}), LS.score_trees(t, {"x": None}))
+        self.assertEqual(LS.score_trees(t, {"x": None}), 1.0)            # the split's missing direction (left)
+        self.assertEqual(LS.score_trees(t, {"x": 5.0}), 4.0)
 
     def test_linear_fill_clip_floor(self):
         m = {"b": 5.0, "clip": 6.0, "cols": [["a", 2.0, 1.0, 0.5, 1.0], ["b", 0.0, 0.0, 1.0, -2.0]]}

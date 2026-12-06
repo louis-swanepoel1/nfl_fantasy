@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -25,18 +26,29 @@ ROOT = SCRIPTS.parent
 CC = ROOT / ".cache" / "champcheck"
 
 
+def _num(v):
+    """A usable number, else None: a gap, NaN or +-Infinity reads as missing (LightGBM treats NaN as missing; the
+    linear member then takes its fill)."""
+    if v is None:
+        return None
+    try:
+        return v if math.isfinite(v) else None
+    except TypeError:
+        return None
+
+
 def score_linear(m, row):
     v = m["b"]
     clip = m["clip"]
     for c, fill, mu, sd, beta in m["cols"]:
-        xv = row.get(c)
+        xv = _num(row.get(c))
         z = ((fill if xv is None else xv) - mu) / sd
         v += beta * (clip if z > clip else -clip if z < -clip else z)
     return v if v > 0.0 else 0.0
 
 
 def score_trees(m, row):
-    x = [row.get(c) for c in m["cols"]]
+    x = [_num(row.get(c)) for c in m["cols"]]
     v = m["init"]
     for t in m["trees"]:
         n = t[0]
