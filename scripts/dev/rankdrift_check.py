@@ -9,7 +9,8 @@ Reads the last full build's saved state (.cache/blend_facts_<season>_<week>.pkl)
 own this-week rows) and the same own_model numbers (the champion member from the copy), in a scratch cache so the
 real copies are never touched, with the real expert-rank provider (the history, the ledger if LEDGER_DIR is set,
 and the live file in .cache):
-  pre   a full build just before the week's first kickoff (nothing locked)
+  pre   for each kickoff time among the games locked at --full, a build 5 minutes before it (nothing locked; run
+        as a replay, live off, since the live rank file in the cache was fetched later than that)
   full  a full build at --full (games kicked off by then locked)
   fast  a fast build at --fast from the full build's copy (the same locks)
 Prints and writes (--out) per position: rows whose this-week number differs by more than 0.01 between full and
@@ -67,13 +68,12 @@ def main(argv=None):
             sid = str(sid)
             positions[sid], mv[sid] = p, entry(float(k["m"]["champ"]))
             kick[sid], team[sid] = r.get("kickoff_utc"), r.get("team")
-    first = min(_t(k) for k in kick.values() if k)
     sw = {p: True for p in BL.POSITIONS}
 
-    def run(now, fast, cache, locked):
+    def run(now, fast, cache, locked, live=True):
         pv = {s: dict(e) for s, e in mv.items() if team[s] in locked}
         t0 = time.time()
-        out = BL.apply(None, a.season, a.week, now, locked, mv, pv, {}, live=True, fast=fast, cache_dir=cache,
+        out = BL.apply(None, a.season, a.week, now, locked, mv, pv, {}, live=live, fast=fast, cache_dir=cache,
                        switch=sw, rows_fn=lambda: {"this": rows["this"], "neutral": rows["neutral"], "next": {}},
                        fast_fn=lambda: {"this": rows["this"], "neutral": rows["neutral"]}, positions=positions)
         return out, round(time.time() - t0, 1)
@@ -85,9 +85,14 @@ def main(argv=None):
     with tempfile.TemporaryDirectory() as d:
         pre_dir, run_dir = Path(d) / "pre", Path(d) / "run"
         pre_dir.mkdir(), run_dir.mkdir()
-        t_pre, t_full, t_fast = first - timedelta(minutes=5), _t(a.full), _t(a.fast)
-        (pmv, _, _, pwarn, _), pre_s = run(t_pre, False, pre_dir, set())
+        t_full, t_fast = _t(a.full), _t(a.fast)
         lk = locked_at(t_full)
+        pmv, pwarn, pre_s = {}, [], 0.0
+        for ko in sorted({kick[s] for s in kick if kick[s] and team[s] in lk}):
+            (o, _, _, w, _), sec = run(_t(ko) - timedelta(minutes=5), False, pre_dir, set(), live=False)
+            pmv.update({s: o[s] for s in o if kick.get(s) == ko})
+            pwarn += w
+            pre_s += sec
         (fmv, fpv, _, fwarn, fsum), full_s = run(t_full, False, run_dir, lk)
         (smv, spv, _, swarn, ssum), fast_s = run(t_fast, True, run_dir, lk)
     res.update(seconds={"pre": pre_s, "full": full_s, "fast": fast_s}, locked_teams=sorted(lk),
@@ -112,6 +117,9 @@ def main(argv=None):
             moved = [abs(x[sid]["healthy"] - pre["healthy"]) > 0.01 or x[sid].get("recipe") != pre.get("recipe")
                      for x in (fpv, spv)]
             b["kicked_off_moved"] += any(moved)
+            if any(moved) and len(b["examples"]) < 8:
+                b["examples"].append(["kicked off", sid, pre.get("recipe"), pre["healthy"], fpv[sid].get("recipe"),
+                                      fpv[sid]["healthy"], spv[sid]["healthy"]])
     res["by_pos"] = by
     print(json.dumps(res, indent=1, default=str))
     if a.out:
