@@ -145,6 +145,38 @@ class Adjustments(unittest.TestCase):
         self.assertIn("likely blowout", adj["Game script"]["detail"])
         self.assertLess(adj["Matchup"]["pct"], 0)
 
+    def test_teammates_out_named(self):
+        """Owner, 6 Dec 2026: the injuries line names the teammates the factors counted, in the
+        matrix's order, capped at four with a count of the rest; Doubtful and reserve lists in words."""
+        f = [{"factor": "vacated", "points": 1.2, "value": 1.2}, {"factor": "rec_out", "points": 0.3, "value": 0.2}]
+        vac = [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
+               {"name": "Brian Thomas", "pos": "WR", "status": "IR"},
+               {"name": "C Tight", "pos": "TE", "status": "Doubtful"},
+               {"name": "D Back", "pos": "RB", "status": "Sus"},
+               {"name": "E Wide", "pos": "WR", "status": "PUP"},
+               {"name": "F Wide", "pos": "WR", "status": "NA"}]
+        a = model.adjustments(f, 15.0, {"vac_out": vac})[0]
+        self.assertEqual(a["label"], "Injuries around him")
+        self.assertEqual(a["out"], [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
+                                    {"name": "Brian Thomas", "pos": "WR", "status": "IR"},
+                                    {"name": "C Tight", "pos": "TE", "status": "Doubtful"},
+                                    {"name": "D Back", "pos": "RB", "status": "Suspended"}])
+        self.assertEqual(a["out_more"], 2)
+        self.assertIn("teammates out", a["detail"])
+        two = model.adjustments(f, 15.0, {"vac_out": vac[:2]})[0]
+        self.assertEqual(len(two["out"]), 2)
+        self.assertNotIn("out_more", two)
+
+    def test_questionable_never_named_and_no_names_keeps_text(self):
+        f = [{"factor": "vacated", "points": 0.8, "value": 0.8}]
+        a = model.adjustments(f, 12.0, {"vac_out": [{"name": "Q Guy", "pos": "WR", "status": "Questionable"}]})[0]
+        self.assertNotIn("out", a)
+        self.assertEqual(a["detail"], "+0.8 pts from teammates out")
+        self.assertEqual(model.adjustments(f, 12.0, {}), [{**a}])
+        self.assertEqual(model.adjustments([{"factor": "vacated", "points": 0.0, "value": 0.0}], 12.0,
+                                           {"vac_out": [{"name": "A", "pos": "WR", "status": "Out"}]}), [],
+                         "no effect, no line")
+
     def test_no_situational_factors_no_adjustments(self):
         self.assertEqual(model.adjustments([{"factor": "sleeper", "points": 5, "value": 20}], 20.0, {}), [])
 

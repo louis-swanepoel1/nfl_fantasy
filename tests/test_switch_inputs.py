@@ -253,6 +253,50 @@ class Vacated(unittest.TestCase):
         self.assertEqual(M.vacated(d, {"wr1": ("Out", None)}, 5)["AAA"], (0.0, 0.0, []))
 
 
+class VacatedWho(unittest.TestCase):
+    """Owner, 6 Dec 2026: the teammates out are named on the player's card. vacated_who lists exactly
+    the teammates vacated counted (its `gone`) who held targets or carries, largest share first."""
+    @staticmethod
+    def data():
+        d = team_data()
+        names = {"wr1": ("Wide One", "WR"), "wr2": ("Wide Two", "WR"), "rb1": ("Back One", "RB"), "rb2": ("Back Two", "RB")}
+        for rows in d.by_team_week.values():
+            for r in rows:
+                r["player_display_name"], r["position"] = names[r["player_id"]]
+        return d
+
+    def who(self, report, d=None, live=None):
+        d = d or self.data()
+        gone = M.vacated(d, report, 5)["AAA"][2]
+        return M.vacated_who(d, report, 5, "AAA", gone, live)
+
+    def test_exactly_the_counted_teammates(self):
+        report = {"wr1": ("Out", None), "rb1": ("Doubtful", None), "wr2": ("Questionable", None)}
+        got = self.who(report)
+        self.assertEqual([x["gsis"] for x in got], ["wr1", "rb1"], "questionable wr2 is not counted, so not named")
+        self.assertEqual([x["name"] for x in got], ["Wide One", "Back One"])
+        self.assertEqual(got[0]["status"], "Out")
+        self.assertAlmostEqual(got[0]["tgt"], 0.5)
+        self.assertAlmostEqual(got[1]["car"], 0.8)
+        self.assertEqual({x["gsis"] for x in got}, set(M.vacated(self.data(), report, 5)["AAA"][2]))
+
+    def test_other_team_and_no_usage_are_not_named(self):
+        d = self.data()
+        d.last_team["wr1"] = "BBB"          # traded away before this week: vacated doesn't count him
+        self.assertEqual(self.who({"wr1": ("Out", None)}, d), [])
+        d = self.data()
+        for rows in d.by_team_week.values():
+            for r in rows:
+                if r["player_id"] == "rb2":
+                    r["carries"] = "0"
+        self.assertEqual(self.who({"rb2": ("Out", None)}, d), [], "counted but held nothing: nothing to name")
+
+    def test_live_status_words(self):
+        got = self.who({"wr1": ("Out", None)}, live=lambda g: "IR")
+        self.assertEqual(got[0]["status"], "IR")
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: None)[0]["status"], "Out")
+
+
 # ---------------------------------------------------------------------------
 # S6: rule 3's "out this week" in the matrix rows
 # ---------------------------------------------------------------------------

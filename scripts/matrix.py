@@ -310,6 +310,29 @@ def vacated(d, report: dict, week: int) -> dict:
     return out
 
 
+def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=None) -> list[dict]:
+    """Display only (no model reads it): the teammates `vacated` counted for `team` (its `gone`), each
+    with name, position, status and the share of the team's targets and carries he held over the
+    same four team games; only those who held some. live_status(gsis): a more specific status to
+    show (Sleeper's "IR" where the merged report says "Out"), or None for the report's."""
+    weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
+    tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
+    tc = sum(d.team[(team, w)]["car"] for w in weeks) or 1.0
+    tg, ca, who = defaultdict(float), defaultdict(float), {}
+    for w in weeks:
+        for r in d.by_team_week.get((team, w), []):
+            if r["player_id"] in gone:
+                tg[r["player_id"]] += num(r["targets"]); ca[r["player_id"]] += num(r["carries"])
+                who[r["player_id"]] = (r.get("player_display_name") or "", r.get("position") or "")
+    out = []
+    for g in gone:
+        if g not in who or (tg[g] <= 0 and ca[g] <= 0):
+            continue
+        st = (live_status(g) if live_status else None) or (report.get(g) or (None, None))[0]
+        out.append({"gsis": g, "name": who[g][0], "pos": who[g][1], "status": st, "tgt": tg[g] / tt, "car": ca[g] / tc})
+    return out
+
+
 def committee(ctx: Ctx, team: str, week: int) -> float:
     """1 when the team's top RB has under 55% of RB carries over its last four games."""
     d = ctx.cur
@@ -660,7 +683,20 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         tstate = {}
     allowed = opp_allowed(d, U.scoring, w)
     vac = vacated(d, report, w)
-    absent = off_report_absences(ctx, report) if not live else (lambda g, t: None)
+    who_cache = {}
+
+    def vac_out(team, gsis, exp_carries):
+        """Live display: the counted teammates behind this row's vacated and rec_out, largest share
+        first, as {name, pos, status} (no shares). Targets feed both; carries only a row with carries."""
+        if team not in who_cache:
+            def sl_status(g):
+                st = (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
+                return st if AV.expected_out(st) else None
+            who_cache[team] = vacated_who(d, report, w, team, vac.get(team, (0, 0, []))[2], sl_status)
+        rel = [(max(x["tgt"], x["car"] if exp_carries > 0 else 0.0), x) for x in who_cache[team] if x["gsis"] != gsis]
+        rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
+        return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
+    absent =off_report_absences(ctx, report) if not live else (lambda g, t: None)
     implied_all = []
     for t in games:
         sp_, to_, _ = d.lines(t, w)
@@ -774,6 +810,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 pass
         if row["recent"] is None and pos == "QB":
             continue
+        if live and pos in SKILL + ("QB",):     # display only: who the injuries-around-him factors counted
+            row["vac_out"] = vac_out(team, gsis, x["exp_carries"] if pos in SKILL else 0.0)
         if pos == "QB":
             row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
             if moved_from:
@@ -1348,6 +1386,8 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         }
         if r.get("p_basis"):
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
+        if r.get("vac_out"):
+            out[r["sleeper_id"]]["vac_out"] = r["vac_out"]    # display: teammates out (model.adjustments)
         if switched:
             out[r["sleeper_id"]]["fit"] = own_model.fit_label(m_)   # the ledger's own_fit
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)

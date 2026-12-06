@@ -1762,6 +1762,21 @@ ADJ_GROUPS = {
 }
 
 
+TEAMMATES_OUT_SHOWN = 4
+
+
+def _teammates_out(m: dict | None) -> list[dict]:
+    """The teammates the injuries-around-him factors counted (matrix.vacated_who, carried on the
+    value as `vac_out`, largest share first), as {name, pos, status in words}: no shares."""
+    out = []
+    for x in (m or {}).get("vac_out") or []:
+        if not isinstance(x, dict) or not x.get("name") or not AV.expected_out(x.get("status")):
+            continue
+        words = AV.reason(x.get("status"))
+        out.append({"name": str(x["name"]), "pos": str(x.get("pos") or ""), "status": words[:1].upper() + words[1:]})
+    return out
+
+
 def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
     """The matrix's situational factors as percentages of the projection
     without them, e.g. "Game script +9% (shootout: total 55.5)"."""
@@ -1773,7 +1788,7 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
         base = healthy - p
         if base <= 0 or abs(p) < 0.05 or not any(k in pts for k in keys):
             continue
-        detail = ""
+        detail, extra = "", {}
         if label == "Game script":
             tot, spr = vals.get("total"), vals.get("spread")
             bits = []
@@ -1789,11 +1804,16 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
             detail = f"opponent allows {vals['opp_allowed']:.2f}x average to the position"
         elif label == "Injuries around him":
             detail = f"{p:+.1f} pts from teammates out"
+            named = _teammates_out(m)     # who they are (owner, 6 Dec 2026); none named: the text alone
+            if named:
+                extra["out"] = named[:TEAMMATES_OUT_SHOWN]
+                if len(named) > TEAMMATES_OUT_SHOWN:
+                    extra["out_more"] = len(named) - TEAMMATES_OUT_SHOWN
         elif label == "QB change":
             detail = next((f["label"] for f in factors if f["factor"] == "qb_change"), "")
         elif label == "Weather" and "wind" in vals:
             detail = f"wind {vals['wind']:.0f} mph"
-        out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail})
+        out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail, **extra})
         if label == "Weather" and (m or {}).get("wind_dir_deg") is not None:
             # Where the wind comes from (degrees, 0 = north; Open-Meteo): the page draws the arrow.
             out[-1]["wind_dir_deg"] = int(round(m["wind_dir_deg"])) % 360
