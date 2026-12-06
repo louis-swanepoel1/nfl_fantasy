@@ -201,3 +201,83 @@ Both are unchanged within noise. The refit itself takes 94.6 s at WR (61.7 s of 
 - No midweek replay of earlier 2026 weeks with the new exports.
 - The two parts were not tested with other lean shapes. The shape is the research's, as briefed.
 - The WR low-QB-starter gap to the champion (−2.24%) is still open.
+
+## Review fixes (7 Dec 2026, `reports/blendfix_review.md`)
+
+### B1 (permanent part): every walk-forward week carries its own inputs tag
+- `train_blend.extend` now writes `"inputs": {"extra": [...]}` into each week entry it adds (WR and TE; RB reads no
+  extra inputs, so its entries are unchanged). Older code doesn't write that field.
+- One check, `blend_model.wf_input_problem(st, pos)`, reads the file's tag and every week's. A week added by older code
+  is named ("N week(s) were added without WR's extra inputs ... (older code extended it): 2026|13") and the file is
+  refused. It is called by `train_blend.check_inputs` (every fit and `extend`), `train_weekly.check_wf_inputs`
+  (the preflight) and now the verify step too (the store the run just extended).
+- `blend-train`: the local commit was rebuilt as **77de5da** (replacing 94aaeb5, same parent 40c7f7d, still a
+  fast-forward of `origin/blend-train`, not pushed). Only `wf/WR.json.gz` and `wf/TE.json.gz` change: every week
+  entry (all 96 at each position came from `extend` with the extras) gained its tag; the series are byte-for-byte
+  the same numbers. Exports don't depend on the files' bytes. The new code's preflight on it gives
+  `{'RB': [13], 'WR': [13], 'TE': [13]}`, todo=true; parity through `fit` on it is unchanged (WR 2026 W12: L2 vs file
+  5.2e-13, E4 2.6e-13; TE: L2 5.3e-13, E6 2.1e-13, R3 1.6e-13; M1 0.0).
+- With this, the "push first, merge later" order of B1 now fails loudly after the merge instead of mixing designs:
+  the week old code added has no tag. The merge-then-push order is still the one to follow.
+
+### S1: the lean on next week's rows (and its half share in later weeks), scored
+`scripts/dev/blendfix/next_lean.py`. Rows: the rolling-origin later-weeks history (`review.py later`,
+`reports/foundation_champion_check.md` 8d): at every build week w = 2..16 of 2021–26, next week's rows built
+point-in-time and scored by members fitted before w; graded where he played week w + h for the same team.
+Base = the shipped next-week number (the later recipe: RB E6, WR E4, TE E6, + the median shift as of w, the week's
+real constant: the stored recs had the first row's, wrong in 27 WR and 9 TE weeks, which this corrects); later weeks
+= (next + neutral) / 2. Lean = next week leaned through `blend_model.lean_weight`/`lean` on week w + 1's implied
+total; later weeks = (leaned next + neutral) / 2; neutral never leans. Identical rows, paired, SE clustered by target
+team-game, seasons at equal weight; the control (base vs base) is exactly 0.
+
+**Lines:** the history has only nflverse's closing line for week w + 1. The store keeps no line as it stood a week
+ahead, so the live build's look-ahead line was not what was scored. Lines move toward the extremes by kickoff, so the
+live w is a little smaller than the scored one. **Members:** the Phase 4 members (WR and TE L2 without part B's
+inputs, worth +0.02% at WR on this week's rows); the lean is a pull toward the champion, so this is a fair proxy.
+
+| Position, view | Rows (leaned) | Control | Lean vs unleaned | Seasons + | 2021 .. 2026 % | 2026 | Extreme-line rows | Top 12 RB/TE, 24 WR | Sound |
+|---|---|---|---|---|---|---|---|---|---|
+| RB next week | 6010 (2676) | +0.0000 | +0.07% (z +1.8) | 6/6 | +0.08 +0.03 +0.04 +0.06 +0.17 +0.02 | +0.02% (z +0.1) | +0.15% (z +1.8) | +0.24% (z +2.4) | pass |
+| RB later weeks (w+2..w+5) | 16654 (7290) | +0.0000 | −0.00% (z −0.3) | 2/6 | −0.02 +0.06 +0.02 −0.01 −0.05 −0.02 | −0.02% (z −0.5) | −0.01% (z −0.4) | −0.02% (z −0.7) | pass |
+| WR next week | 10201 (4480) | +0.0000 | +0.07% (z +2.1) | 5/6 | +0.32 −0.01 +0.05 +0.04 +0.01 +0.02 | +0.02% (z +0.2) | +0.16% (z +2.1) | +0.18% (z +2.5) | pass |
+| WR later weeks (w+2..w+5) | 28390 (12178) | +0.0000 | +0.03% (z +2.0) | 4/6 | +0.14 +0.00 +0.02 −0.00 +0.02 −0.02 | −0.02% (z −0.6) | +0.06% (z +1.9) | +0.04% (z +1.9) | pass |
+| TE next week | 6091 (2659) | +0.0000 | +0.04% (z +1.1) | 4/6 | +0.11 +0.01 −0.00 −0.03 +0.08 +0.04 | +0.04% (z +0.4) | +0.08% (z +1.1) | +0.10% (z +1.3) | pass |
+| TE later weeks (w+2..w+5) | 17047 (7221) | +0.0000 | +0.01% (z +0.7) | 3/6 | +0.06 −0.02 +0.03 −0.01 −0.01 +0.00 | +0.00% (z +0.2) | +0.02% (z +0.7) | +0.06% (z +2.1) | pass |
+
+**Decision: next week keeps the lean** (`LEAN_KINDS` stays `("this", "next")`). It passes the sound-and-not-harmful
+path at every position (pooled, 2026 and extreme-line-row z all ≥ −1), next week and later weeks alike; it passes
+the 2-SE path nowhere (≤ 0.07%, under the 0.5% floor). Later weeks are consistent as they are: `later_weeks` averages
+next week's (leaned) number with the neutral one, which is what was scored. RB later weeks are level (−0.00%, z −0.3,
+2026 z −0.5): on watch with the four-graded-week full check.
+
+### S2: the ledger tells a leaned number from an unleaned one
+- `blend_live.KEEP` adds `median_raw` and `lean`; `merged` writes them into the values entry, `model.build_board`
+  into `p["matrix"]` (never published: `public_board` strips it), and `ledger.update` records `lean` and
+  `median_raw` on blend entries.
+- `grade_ledger.lean_vs_raw` grades the published number against `median_raw` on blend rows that played with
+  w > 0 (paired, clustered by team-game), and the scorecard gets a "line lean on its own" table. Entries from before
+  this change have neither field: they are left out of that table and grade as before.
+
+### S3: the overlay refuses a newer export without the extra inputs
+`train_weekly.check_export` (the overlay's check) now runs `check_export_inputs` after the loader's checks, and
+`overlay` catches its `SystemExit`, so data/models' export is kept with a plain reason ("kept (2026, 13) (branch
+(2026, 14) refused: SystemExit: WR: the new export lacks the input columns [...] (fitted without the extra inputs:
+refit it with the current code))").
+
+### S4: the matrices step's null-share check has its test
+`test_matrices_step_refuses_mostly_empty_extra_columns`: a stub matrix whose first extra column is 50% empty passes,
+60% is refused ("mostly empty"), a missing column is refused. Replacing the check with `if False:` fails it.
+
+### Tests and checks
+- New: `test_a_week_extended_without_the_inputs_is_refused`, `test_extend_tags_each_week_with_its_inputs`
+  (`tests/test_blend_extra_train.py`); `test_preflight_refuses_a_week_extended_by_older_code`, verify refusing an
+  untagged week, `test_overlay_refuses_a_newer_export_fitted_without_the_extra_inputs`,
+  `test_matrices_step_refuses_mostly_empty_extra_columns` (`tests/test_train_workflow.py`); the ledger recording
+  `lean`/`median_raw` and `test_lean_graded_apart_and_old_entries_still_grade` (`tests/test_blend_live.py`).
+- `scripts/dev/gate.py --no-numpy`: 2,312 tests OK (54 skipped). Numpy suites (`test_blend_lean`,
+  `test_blend_extra_train`, `test_fs_champ`, `test_train_workflow`, `test_blend_live`, `test_blend_model`,
+  `test_ledger`): 260 OK (1 skipped).
+- Parity (`parity_new.py` on `bt`'s retagged files, 2026 W12): identical to the table above.
+- Live Week 13, a fast build from the saved state (the round's A+B copy): wherever own_model's number and the line
+  were unchanged, every served number equals the reviewed fast build's (this week 356 of 356, next week 201 of 201;
+  the other rows moved with team news since). S1 changes no number. `data/trade_values_history.json` reverted.
