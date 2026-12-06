@@ -9,10 +9,26 @@
 - **RB: E6+s is the practical choice; E3+s is better but costly.** E3+s beats E6+s by 0.21% (z 2.0), but needs nine models, two of them with per-player state, and was not replayed live. Both still trail the matrix (by 0.7–0.9%).
 - **TE: E6+s, as a sound-and-not-harmful change only.** It passes the paths on paper (+0.93%, z 4.1, 6/6), but the honest-selection figure for TE is +0.14% and it is slightly worse a week ahead (3 weeks, small sample). The shift itself is the solid part (+0.31%, z 8.0).
 - The median shift helps every candidate a little (+0.08% to +0.34%) and fixes the calibration. Use it everywhere.
+- **Read with the review corrections below**: the RB gain does not reach starters (E6+s is level or worse on each week's top 12/24 and lead backs), TE's gain sits in TEs projected under 6, and the shift alone does not pass 2-SE at RB/WR.
+
+## Review corrections (independent review, 6 Dec 2026)
+
+The review recomputed every headline number and confirmed it. It found these gaps; the tables below are fixed in place and nothing earlier is deleted.
+
+1. **RB starters.** E6+s on each week's top 12 RBs (champion ∪ candidate, graded): pooled −0.17% (z −0.3), 2026 −2.56% (z −1.5). Top 24: −0.29% (z −0.7), 2026 −1.58% (z −1.3). Lead backs: −0.34% (z −0.9). E3+s on the top 12: +0.56% (2026 +0.07%); top 24: +0.17% (2026 −0.29%). So E6+s's gain is in backups and low numbers; on the RBs a lineup actually turns on it is level to slightly worse, and clearly worse in 2026. This weakens "E6+s now" (section 9 is updated).
+2. **TE.** E6+s on each week's top 12 TEs: −0.25% (z −0.5), negative in 4 of 6 seasons. The gain sits in TEs the champion projects under 6 (+1.42%, z 5.2). QB-change subset in 2026: −2.85% (z −1.1). Next week (section 6): −1.6% (z −1.08), already under the sound path's −1 bar on that (small, three-origin) sample. WR E4+s is fine on starters (top 12 +0.54%, top 24 +0.77%).
+3. **The shift alone.** At RB and WR the shift on the candidate does **not** pass the 2-SE path: E4 +0.08% (z 1.7), E6 +0.10% (z 1.8), positive in 4 of 6 seasons, 2026 slightly negative (−0.02% to −0.04%). Unshifted RB and WR were already about 50% under the number in 2026 (RB E6 49.6%, WR E4 49.7%). At TE the shift is clear (+0.31%, z 8.0). TE's fallback "a median shift on the champion" is worth **+0.009%** (z 2.6, positive in 2 of 6 seasons): nothing.
+4. **Mean recipe.** The tested recipe is the **unshifted** candidate + the champion's mean−median gap for the row. RB E6 on it is z 1.85 (not ≥ 2). On the shifted candidate RB E6+s + gap falls to +0.71% (z 1.6), WR E4+s + gap +2.22% (z 5.4), TE E6+s + gap +0.80% (z 2.0). Pinned: `mean_pts` = max(unshifted candidate + (champion mean − champion median), 0).
+5. **Disclosures.**
+   - In the live replay the champion's rows (the legacy columns every candidate also reads) come from `fs_live.cache_universe()`, which `now` does not bound. Champion and candidates run the same code on both sides, so "identical" there checks the plumbing, not point-in-time independence.
+   - `data/qb_upgrade_params.json` (the QB-upgrade layer) is fitted on 2020–26 through 2026 Week 11: in-sample for the champion, and for the third of E6 that is the champion.
+   - "Seasons won or tied" counts z ≥ −1 as a tie. TE E1's 6/6 is 4 wins and 2 ties; the per-season signs are in the new section B table.
+   - "TE +2.5% worse next week" (section 6) is unshifted E6; E6+s is −1.6% (z −1.08).
+   - **Found in this follow-up:** the next-week rows of section 6 (`fs_live.next_week_rows` from build week w) carry the champion's legacy columns for week w + 1 built from the full cache, so they already include week w's game (e.g. `om_ppg`, `om_g`, `om_shr` equal the week w + 1 Sunday rows exactly). The store columns are point-in-time; the legacy ones are not. Section 6's numbers are therefore optimistic for both sides; the rolling-origin test (section E) rebuilds them without the leak.
 
 ## 1. Decision table
 
-Gain = fall in absolute error against the champion (no ranks), pooled over 2021–26 with seasons weighted equally. z = gain over its SE, **clustered by team-game** (CLAUDE.md; phase 3 clustered by game). Seasons = seasons won or tied (z ≥ −1). The no-change control scored exactly 0 (gain 0.0, z 0.0) at every position. Live gap = MAE of the live-built number minus the offline number on the same 2026 Week 8–11 rows. Export = gzipped data files beyond the champion; build = added work per live build.
+Gain = fall in absolute error against the champion (no ranks), pooled over 2021–26 with seasons weighted equally. z = gain over its SE, **clustered by team-game** (CLAUDE.md; phase 3 clustered by game). Seasons = seasons won or tied, where a tie is any season with z ≥ −1 (so 6/6 can include losing seasons within 1 SE). The no-change control scored exactly 0 (gain 0.0, z 0.0) at every position. Live gap = MAE of the live-built number minus the offline number on the same 2026 Week 8–11 rows. Export = gzipped data files beyond the champion; build = added work per live build.
 
 ### RB (7,630 rows; champion MAE 4.608)
 
@@ -24,6 +40,15 @@ Gain = fall in absolute error against the champion (no ranks), pooled over 2021�
 | E6+s | +1.25% | 4.9 | 6/6 | +1.17% (z 1.5) | pass | pass | −0.94% (z −2.0) | −0.06% | as E6 + one constant | as E6 |
 
 Direct: E3 over E6 +0.21% (z 2.1); E3+s over E6+s +0.21% (z 2.0); the shift on E3 +0.10% (z 2.4), on E6 +0.10% (z 1.8). Against Sleeper: E3+s +0.48% (z 0.8), E6+s +0.27% (z 0.5).
+
+**Starters (review correction 1).** Gain on the champion on each week's top 12 / top 24 RBs (champion ∪ candidate) and lead backs; 2026 in brackets:
+
+| Candidate | Top 12 a week | Top 24 a week | Lead backs |
+|---|---|---|---|
+| E3 | +0.58% (z 1.3) [+0.15%] | +0.21% (z 0.6) [−0.34%] | +0.06% (z 0.2) [−0.07%] |
+| E3+s | +0.56% (z 1.2) [+0.07%] | +0.17% (z 0.5) [−0.29%] | +0.05% (z 0.2) [+0.12%] |
+| E6 | −0.03% (z −0.1) [−2.40%] | −0.15% (z −0.4) [−1.61%] | −0.22% (z −0.6) [−0.97%] |
+| E6+s | −0.17% (z −0.3) [−2.56%, z −1.5] | −0.29% (z −0.7) [−1.58%, z −1.3] | −0.34% (z −0.9) [−0.86%] |
 
 ### WR (12,918 rows; champion MAE 4.617)
 
@@ -45,7 +70,7 @@ Direct, team-game clusters: E3 over E4 +0.09% (z 1.04); E3+s over E4+s +0.13% (z
 | E1 | +0.70% | 2.6 | 6/6 | +1.18% (z 1.8) | pass | pass | +1.55% (z 3.3) | not replayed | champion + L3, A3 (per-player state), H1/H5, M1 | weekly fit of 5 models; state |
 | E1+s | +1.04% | 3.9 | 6/6 | +1.59% (z 2.4) | pass | pass | +1.66% (z 3.5) | not replayed | + one constant | as E1 |
 
-Direct: the shift on E6 +0.31% (z 8.0), on E1 +0.34% (z 8.8); E6+s against E1+s −0.11% (z −0.9). **Caveat:** "pass" here is on paper. TE's honest selection (each season picks what was best before it) gave only +0.14% (z 0.5); E6 is a second-wave pick. The shift was named as the Phase 4 fix before it was tested, and it fixes a measured bias (56% of results under the number), so E6+s is a sound-and-not-harmful case, not a clean 2-SE win.
+Direct: the shift on E6 +0.31% (z 8.0), on E1 +0.34% (z 8.8); E6+s against E1+s −0.11% (z −0.9). **Caveat:** "pass" here is on paper. TE's honest selection (each season picks what was best before it) gave only +0.14% (z 0.5); E6 is a second-wave pick. The shift was named as the Phase 4 fix before it was tested, and it fixes a measured bias (56% of results under the number), so E6+s is a sound-and-not-harmful case, not a clean 2-SE win. **Review correction 2:** on each week's top 12 TEs E6+s is −0.25% (z −0.5, negative in 4 of 6 seasons); the gain is in TEs projected under 6 (+1.42%); QB-change rows in 2026 −2.85% (z −1.1); next week −1.6% (z −1.08). The shift on the champion alone is +0.009%.
 
 **How the paths were read.** 2-SE: pooled z > 2, gain ≥ 0.5% of the error, won or tied in 4+ seasons, 2026 gain ≥ 0. Sound: pooled, 2026 and targeted-rows z all ≥ −1; the targeted rows are the lineup-decision rows (section 3). Every candidate passes both. The 0.5% bar is met everywhere (TE E6 at 0.63% is the closest).
 
@@ -179,11 +204,13 @@ The page's sums (team totals, win %, ranges, league odds) use the mean. The cham
 |---|---|---|---|
 | Champion's mean (reference) | 0, bias −0.09 | 0, bias −0.01 | 0, bias +0.04 |
 | The candidate's median as the mean | −1.1% (z −1.8) / −1.8% (z −2.6); bias −1.3 | −1.1% (z −2.1) / −0.7% (z −1.5); bias −1.3 | −3.2% (z −4.3) / −2.4% (z −3.4); bias −0.9 |
-| **Candidate + the champion's mean−median gap** (per row) | **+1.1% (z 2.8, 6/6) / +0.8% (z 1.9, 5/6)**; bias +0.04 / −0.02 | **+2.3% (z 5.7, 5/6) / +2.5% (z 7.2, 6/6)**; bias +0.06 / +0.10 | **+0.8% (z 2.0, 4/6) / +0.4% (z 0.8, 4/6)**; bias +0.04 / +0.11 |
+| **Candidate (unshifted) + the champion's mean−median gap** (per row) | **+1.1% (z 2.8, 6/6) / +0.8% (z 1.85, 5/6)**; bias +0.04 / −0.02 | **+2.3% (z 5.7, 5/6) / +2.5% (z 7.2, 6/6)**; bias +0.06 / +0.10 | **+0.8% (z 2.0, 4/6) / +0.4% (z 0.8, 4/6)**; bias +0.04 / +0.11 |
 | Candidate × the champion's mean/median ratio | +0.2% (z 0.4) / +0.1% (z 0.1) | +0.4% (z 0.8) / +1.1% (z 2.5) | −0.1% (z −0.2) / −0.9% (z −1.4) |
 | Candidate + walk-forward mean shift (one constant a week) | +2.4% (z 5.4, 6/6) / +2.1% (z 4.1, 6/6) | +2.7% (z 6.5, 6/6) / +2.9% (z 7.9, 6/6) | +0.6% (z 1.2, 5/6) / +0.8% (z 1.4, 5/6) |
 
-**Proposal (report only).** Mean = candidate + the champion's own mean−median gap for that row. It beats the champion's mean at every position (z 2.0–7.2 for the recommended candidates), keeps each player's upside skew (a high-ceiling player's mean sits above his median, as today), and costs nothing: the champion already computes both numbers. The constant mean shift scores higher at RB and WR, but it gives every player the same skew; the ranges need a per-player one. A mean-loss twin of the blend (ridge + squared-error trees) was not built: the two cheap options already beat the champion's mean.
+**Review correction 4.** The row above uses the **unshifted** candidate. On the shifted candidate: RB E6+s + gap +0.71% (z 1.6), RB E3+s + gap +1.04% (z 2.75), WR E4+s + gap +2.22% (z 5.4), TE E6+s + gap +0.80% (z 2.0); the shift makes the mean biased low (−0.06 to −0.24 points). RB E6's z is 1.85, under 2.
+
+**Proposal (report only).** Mean = max(**unshifted** candidate + the champion's own mean−median gap for that row, 0). The median shift applies to the median only. It beats the champion's mean at every position (z 2.0–7.2 for the recommended candidates), keeps each player's upside skew (a high-ceiling player's mean sits above his median, as today), and costs nothing: the champion already computes both numbers. The constant mean shift scores higher at RB and WR, but it gives every player the same skew; the ranges need a per-player one. A mean-loss twin of the blend (ridge + squared-error trees) was not built: the two cheap options already beat the champion's mean.
 
 ## 5. Live replay (step 5)
 
@@ -201,7 +228,7 @@ On the same rows the live candidates beat the champion's 4.911 (RB), 4.689 (WR) 
 
 **Every history-vs-live difference found.**
 1. **Depth-chart snapshots** (`a_depth_ord`, `a_depth_n`, `a_depth_chg`, `a_depth_new`, `a_room_n`): history reads the last snapshot before the player's own kickoff; a build at `now` cannot see snapshots taken after it. Weeks 9 and 10 (built at 13:30 UTC) differ on 7–49 rows per position-week; Weeks 8 and 11 (built at 17:00) on 0–4. Size: mean move of the blend 0.00–0.03 points, largest 0.51 (RB), MAE effect within ±0.06%.
-2. **Nothing else differs**: the other ~1,700 columns per row, the report finality (100% of rows final by Sunday morning) and the champion's number are identical.
+2. **Nothing else differs**: the other ~1,700 columns per row, the report finality (100% of rows final by Sunday morning) and the champion's number are identical. *Review correction 5:* the champion's rows (the legacy columns) come from `cache_universe()` on both sides and `now` does not bound them, so this agreement is a plumbing check, not independent evidence that the legacy columns are point-in-time; and the QB-upgrade layer's parameters are fitted through 2026 Week 11 (in-sample for the champion and E6's champion third).
 3. **Not testable here, so not in the gap:** Sleeper's live statuses (history has none; P3 bounds the report-and-status column set at 0.35–0.56% of L2's gain), lines earlier than closing (P3 bounds lines at ≤ 0.2%), and a midweek build (before the final report). These are the same for the champion.
 4. **A diagnostic that failed on purpose** (`STRICT=1`): also hiding the week's pre-game records dated after `now` hides the schedule rows of every later game (they are dated at kickoff), so most rows lose their team, opponent and game columns. A live build has the schedule, so this is not the replay; but it shows the cost of a row with no game: E6/E4 then move 0.1–0.4 points on average (MAE −0.55% RB, +0.23% WR, +0.18% TE). Phase 5 must never score a row whose game columns are missing without saying so.
 
@@ -221,7 +248,8 @@ The live page also needs next week (Future lineups) and a neutral-game value (we
 
 - **Sane numbers.** Next-week candidates correlate 0.95–0.99 with the champion's next-week numbers. The neutral game moves the candidates less than the champion (mean change −0.02 to −0.14 points against −0.03 to −0.35): the blends lean less on the lines.
 - **Under-projection a week ahead is shared.** Both models sit 0.3–2.5 points under the result on graded rows a week or two ahead (returns and role news not yet known); the candidates are 0.1–0.9 points less biased.
-- **TE is worse a week ahead** (+2.5% next week, +1.7% later; 3 origins, small samples, not significant). Watch it.
+- **TE is worse a week ahead** (+2.5% next week, +1.7% later; 3 origins, small samples, not significant). Watch it. *Review correction 5:* those are unshifted E6; E6+s is −1.6% next week (z −1.08) and −0.8% later (z −0.5), paired and clustered by team-week. RB E6+s +0.6% (z 0.4), WR E4+s +0.8% (z 0.6) next week.
+- *Found in the follow-up:* these next-week rows carry week w + 1's legacy columns built from the full cache (week w's game included), so this table is optimistic for every model. Section E is the leak-free rolling-origin test.
 - This is three origins, not a rolling-origin test of `later_weeks`. A full one needs next-week and neutral rows for every week 2021–26 (about 15 s a week through fs_live, ~40 minutes); not run.
 
 **What Phase 5 must build for the page:**
