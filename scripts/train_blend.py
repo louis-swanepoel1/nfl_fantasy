@@ -407,7 +407,9 @@ def fit_m1(I, s, w):
     prm = {"objective": "regression_l1", "learning_rate": 0.03, "num_leaves": g["leaves"],
            "min_data_in_leaf": g["min_leaf"], "feature_fraction": 0.5, "max_bin": 63, "verbose": -1,
            "num_threads": 1, "seed": 1}
-    b = lgb.train(prm, lgb.Dataset(M.X[tr], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
+    keep = m1_columns(I)        # the matrix's columns M1 reads (indices), in matrix order
+    Xm = M.X[:, keep] if len(keep) < M.X.shape[1] else M.X
+    b = lgb.train(prm, lgb.Dataset(Xm[tr], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
     trees = []
     for ti in b.dump_model()["tree_info"]:
         rows = []
@@ -416,8 +418,21 @@ def fit_m1(I, s, w):
     used = sorted({n[0] for t in trees for n in t if n[0] >= 0})
     remap = {c: i for i, c in enumerate(used)}
     trees = [[[remap[n[0]], float(n[1]), n[2], n[3], n[4]] if n[0] >= 0 else [-1, float(n[1])] for n in t] for t in trees]
-    return {"kind": "trees", "init": 0.0, "cols": [M.cols[i] for i in used], "trees": trees,
+    return {"kind": "trees", "init": 0.0, "cols": [M.cols[keep[i]] for i in used], "trees": trees,
             "fit": {"rows": int(tr.sum()), "fit_week": fw, "params": g}}
+
+
+# The members that read the position's extra inputs (blend_model.INPUT_EXTRA). L2 only (blendfix round,
+# reports/blendfix_round.md): with them in M1 too, WR loses on the starters with a weak expected starter (z -3.1);
+# in L2 alone they gain at WR (+0.02%, z 2.5) and are level at TE. M1 reads the matrix without them, which is
+# exactly the column set and order it was fitted on before (its numbers are unchanged).
+EXTRA_MEMBERS = ("L2",)
+
+
+def m1_columns(I):
+    """Indices of the matrix columns M1 reads: all but the position's extra inputs (EXTRA_MEMBERS)."""
+    drop = set() if "M1" in EXTRA_MEMBERS else set(BM.INPUT_EXTRA.get(I.pos, ()))
+    return [j for j, c in enumerate(I.M.cols) if c not in drop]
 
 
 def fit_l3(I, s, w):

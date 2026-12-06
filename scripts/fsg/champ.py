@@ -150,8 +150,8 @@ def _needs(pos: str) -> list:
 NEEDS = {p: _needs(p) for p in OM.POSITIONS}
 # The blend's expected-starter quality inputs (blendfix round, reports/blendfix_round.md; owner, 6 Dec 2026: "misses
 # things like lines, qb quality"). The champion computes qb_good (his quality index), om_qvol (his team-volume
-# index) and om_newqb (a first start for the team) on every skill row but reads them at RB only; the blend's WR
-# members read them too, with two interactions made from the champion's own fields (qb_good x the conditional
+# index) and om_newqb (a first start for the team) on every skill row but reads them at RB only; the blend's WR and
+# TE members read them too, with two interactions made from the champion's own fields (qb_good x the conditional
 # target share, qb_good x the expected targets). Not champion inputs: own_model.FEATURES and NEEDS are unchanged.
 # The list per position is blend_model.INPUT_EXTRA (one place: the weekly job's checks read it too).
 BLEND_EXTRA = BM.INPUT_EXTRA
