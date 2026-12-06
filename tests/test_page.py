@@ -228,7 +228,7 @@ class Page(unittest.TestCase):
                      {"name": "Brian Thomas Jr. With A Rather Long Suffix", "pos": "WR", "status": "IR"}]},
             {"label": "Weather", "pct": -2, "tone": "meh", "detail": "wind 21 mph"}]
         skill[1]["adjustments"] = [
-            {"label": "Injuries around him", "pct": 0, "tone": "meh", "detail": "teammates out",
+            {"label": "Injuries around him", "pct": 2, "tone": "meh", "detail": "teammates out",
              "out": [{"name": f"Teammate Number {i}", "pos": "WR", "status": s} for i, s in
                      enumerate(("Out", "Doubtful", "Suspended", "PUP"))], "out_more": 2}]
         skill[0]["qb"] = {"starter": "Fernando Mendoza", "new_qb": True, "quality": 0.85, "player_delta": -1.2}

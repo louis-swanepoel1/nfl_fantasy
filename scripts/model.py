@@ -1815,7 +1815,10 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
             detail = next((f["label"] for f in factors if f["factor"] == "qb_change"), "")
         elif label == "Weather" and "wind" in vals:
             detail = f"wind {vals['wind']:.0f} mph"
-        out.append({"label": label, "pct": round(100 * p / base, 1), "points": round(p, 1), "detail": detail, **extra})
+        pct = round(100 * p / base, 1)
+        if int(round(pct)) == 0:
+            continue      # the page shows a whole percent: no "0%" chip, names included (display.public_board)
+        out.append({"label": label, "pct": pct, "points": round(p, 1), "detail": detail, **extra})
         if label == "Weather" and (m or {}).get("wind_dir_deg") is not None:
             # Where the wind comes from (degrees, 0 = north; Open-Meteo): the page draws the arrow.
             out[-1]["wind_dir_deg"] = int(round(m["wind_dir_deg"])) % 360

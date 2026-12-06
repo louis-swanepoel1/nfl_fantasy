@@ -180,6 +180,16 @@ class Adjustments(unittest.TestCase):
                                             {"factor": "rec_out", "points": 0.0, "value": 0.0}], 12.0, {}), [],
                          "nobody out (inputs 0): a fitted offset is not teammates out")
 
+    def test_no_zero_percent_chip(self):
+        """The page shows each group's whole percent: a group that rounds to 0% is left out, its
+        teammates' names included (a QB showed "Injuries around him 0%" in orange with names)."""
+        f = [{"factor": "rec_out", "points": -0.08, "value": 0.1}, {"factor": "opp_allowed", "points": 0.6, "value": 1.1}]
+        adj = model.adjustments(f, 20.0, {"vac_out": [{"name": "A Wide", "pos": "WR", "status": "Out"}]})
+        self.assertEqual([a["label"] for a in adj], ["Matchup"])
+        self.assertEqual([a["label"] for a in model.adjustments([{"factor": "wind", "points": -0.11, "value": 12.0}], 20.0, {})], [])
+        kept = model.adjustments([{"factor": "wind", "points": -0.11, "value": 12.0}], 10.0, {})
+        self.assertEqual([a["pct"] for a in kept], [-1.1], "-1.1% rounds to -1: shown")
+
     def test_no_situational_factors_no_adjustments(self):
         self.assertEqual(model.adjustments([{"factor": "sleeper", "points": 5, "value": 20}], 20.0, {}), [])
 
