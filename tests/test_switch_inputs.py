@@ -296,6 +296,12 @@ class VacatedWho(unittest.TestCase):
         self.assertEqual(got[0]["status"], "IR")
         self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: None)[0]["status"], "Out")
 
+    def test_status_is_the_more_serious(self):
+        """The more serious of the report's and Sleeper's (status.severity), not Sleeper's whenever it has one."""
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: "Questionable")[0]["status"], "Out")
+        self.assertEqual(self.who({"wr1": ("Doubtful", None)}, live=lambda g: "Out")[0]["status"], "Out")
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: "Doubtful")[0]["status"], "Out")
+
 
 # ---------------------------------------------------------------------------
 # S6: rule 3's "out this week" in the matrix rows

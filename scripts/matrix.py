@@ -322,8 +322,9 @@ def zero_points(m: dict | None, names=ADJ_GROUPS["Injuries around him"]) -> dict
 def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=None) -> list[dict]:
     """Display only (no model reads it): the teammates `vacated` counted for `team` (its `gone`), each
     with name, position, status and the share of the team's targets and carries he held over the
-    same four team games; only those who held some. live_status(gsis): a more specific status to
-    show (Sleeper's "IR" where the merged report says "Out"), or None for the report's."""
+    same four team games; only those who held some. live_status(gsis): Sleeper's status now, or None.
+    The status shown is the more serious of the report's and Sleeper's (status.more_serious), Sleeper's
+    on a tie (newer and more specific: "IR" where the report says "Out")."""
     weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
     tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
     tc = sum(d.team[(team, w)]["car"] for w in weeks) or 1.0
@@ -337,7 +338,7 @@ def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=N
     for g in gone:
         if g not in who or (tg[g] <= 0 and ca[g] <= 0):
             continue
-        st = (live_status(g) if live_status else None) or (report.get(g) or (None, None))[0]
+        st = AV.more_serious(live_status(g) if live_status else None, (report.get(g) or (None, None))[0])
         out.append({"gsis": g, "name": who[g][0], "pos": who[g][1], "status": st, "tgt": tg[g] / tt, "car": ca[g] / tc})
     return out
 
@@ -700,8 +701,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         teammate's target share + carries x carry share). Targets feed both; carries only a row with carries."""
         if team not in who_cache:
             def sl_status(g):
-                st = (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
-                return st if AV.expected_out(st) else None
+                return (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
             who_cache[team] = vacated_who(d, report, w, team, vac.get(team, (0, 0, []))[2], sl_status)
         rel = [(x["tgt"] * exp_targets + x["car"] * exp_carries, x) for x in who_cache[team] if x["gsis"] != gsis]
         rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
