@@ -680,6 +680,36 @@ class Driver(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr[-2000:])
         self.assertIn("['fsg_champ'] {2026: 9}", p.stdout)
 
+    def test_matrices_step_refuses_mostly_empty_extra_columns(self):
+        """Review S4: the matrices step refuses a matrix whose extra input columns are over 50% empty (and one
+        without them), so a store that lost the inputs never reaches the fits."""
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed (the deploy gate)")
+        import blend_model as BM
+        extra = list(BM.INPUT_EXTRA["WR"])
+
+        def mat(nan_share, cols=None):
+            cols = cols or ["a"] + extra
+            X = np.ones((10, len(cols)))
+            X[: int(10 * nan_share), 1] = np.nan          # the first extra column
+            return SimpleNamespace(X=X, ci={c: i for i, c in enumerate(cols)})
+
+        def run(m):
+            fake = SimpleNamespace(build=lambda p, out=None: None, Mat=lambda p, root=None: m)
+            with mock.patch.dict(sys.modules, {"data": fake}):
+                return TW.step("matrices", 2026, 12)
+
+        out = run(mat(0.5))                                    # half empty: allowed
+        self.assertEqual(out["WR"]["extra_null"][extra[0]], 0.5)
+        with self.assertRaises(SystemExit) as e:
+            run(mat(0.6))
+        self.assertIn("mostly empty", str(e.exception))
+        with self.assertRaises(SystemExit) as e:
+            run(mat(0.0, ["a"] + extra[1:]))
+        self.assertIn("lacks the input columns", str(e.exception))
+
     def test_every_train_blend_call_uses_the_job_matrix(self):
         calls = []
         fake = SimpleNamespace(
@@ -936,6 +966,26 @@ class Driver(unittest.TestCase):
             self.assertEqual(sorted((main / f"blend_{p}").iterdir()), before[p])
             self.assertEqual(TW.check_export(main / f"blend_{p}", p, (2026, 14)), [])   # main's still loads
         self.assertFalse(any(p.name.startswith(".blend_") for p in main.iterdir()))
+
+    def test_overlay_refuses_a_newer_export_fitted_without_the_extra_inputs(self):
+        """Review S3: an old-style WR/TE export (no extra input columns) newer than data/models is refused with a
+        plain reason, never served with the inputs silently off."""
+        import blend_model as BM
+        main, branch = self.d / "main", self.d / "branch"
+        for p in TW.POSITIONS:
+            _real_export(main, p, 2026, 13, "main")
+            _real_export(branch, p, 2026, 14, "branch")
+        e = json.loads((branch / "blend_WR" / "export.json").read_text())
+        e["columns"] = [c for c in e["columns"] if c not in BM.INPUT_EXTRA["WR"]]
+        BM.save({**e, "members": {n: json.loads((branch / "blend_WR" / f"{n}.json").read_text())
+                                  for n in ("champ", "L2")}}, branch / "blend_WR")
+        with self.assertRaises(SystemExit):
+            TW.check_export(branch / "blend_WR", "WR", (2026, 14))
+        out = TW.overlay(branch, main, build=(2026, 14))
+        self.assertTrue(out["WR"].startswith("kept (2026, 13)"), out["WR"])
+        self.assertIn("lacks the input columns", out["WR"])
+        self.assertEqual(_tag(main, "WR"), "main")
+        self.assertTrue(out["RB"].startswith("branch") and out["TE"].startswith("branch"), out)
 
     def test_overlay_skips_an_export_dated_after_the_builds_week(self):
         main, branch = self.d / "main", self.d / "branch"

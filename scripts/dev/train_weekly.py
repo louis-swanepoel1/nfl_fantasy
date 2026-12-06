@@ -367,7 +367,8 @@ def check_export_inputs(pos: str, exp: dict) -> None:
     import blend_model as BM
     miss = [c for c in BM.INPUT_EXTRA.get(pos, ()) if c not in set(exp.get("columns") or ())]
     if miss:
-        raise SystemExit(f"{pos}: the new export lacks the input columns {miss}")
+        raise SystemExit(f"{pos}: the new export lacks the input columns {miss} (fitted without the extra inputs: "
+                         f"refit it with the current code)")
 
 
 def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = None) -> dict:
@@ -602,12 +603,14 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
 def check_export(path: Path, pos: str, build=None) -> list[str]:
     """The live loader's acceptance checks on an export folder that isn't data/models yet (blend_live.load_models
     reads data/models only): blend_model.load with the same expect (position, today's champion_version) and the
-    build's (season, week) when known. Raises on a refusal; returns the loader's warnings. The test
-    `test_check_export_matches_the_live_loader` keeps the two in step."""
+    build's (season, week) when known, then the inputs check (check_export_inputs: an export fitted without the
+    position's extra inputs would serve with them silently off). Raises on a refusal; returns the loader's
+    warnings. The test `test_check_export_matches_the_live_loader` keeps the two in step."""
     import blend_model as BM
     warn = []
     BM.load(Path(path), build=None if build is None else (int(build[0]), int(build[1])), warnings=warn,
             expect={"pos": pos, "champion_version": "current"})
+    check_export_inputs(pos, json.loads((Path(path) / "export.json").read_text()))
     return warn
 
 
@@ -662,7 +665,7 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
                 shutil.rmtree(tmp)
             shutil.copytree(Path(branch_models) / f"blend_{p}", tmp)
             check_export(tmp, p, build)
-        except Exception as e:  # noqa: BLE001
+        except (Exception, SystemExit) as e:  # noqa: BLE001  (SystemExit: the inputs check's plain refusal)
             shutil.rmtree(tmp, ignore_errors=True)
             out[p] = f"kept {m} (branch {b} refused: {type(e).__name__}: {str(e)[:160]})"
             continue
