@@ -93,7 +93,7 @@
    }
   ]
  },
- "last_build": "2026-12-06T08:49:33Z",
+ "last_build": "2026-12-06T11:31:48Z",
  "players": {
   "11539": {
    "adjustments": [],
@@ -156,7 +156,7 @@
    "own_pts": 8.6,
    "p_play": 0.964,
    "pos": "K",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 1.7,
     "p25": 4.8,
@@ -185,17 +185,11 @@
      "points": -0.1
     },
     {
-     "detail": "-0.1 pts from teammates out",
-     "label": "Injuries around him",
-     "pct": -0.4,
-     "points": -0.1
-    },
-    {
      "detail": "wind 10 mph",
      "label": "Weather",
      "pct": -2.0,
      "points": -0.3,
-     "wind_dir_deg": 62
+     "wind_dir_deg": 52
     }
    ],
    "exp_pts": 16.4,
@@ -299,7 +293,7 @@
    "own_pts": 16.9,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 3.3,
     "p25": 9.4,
@@ -307,7 +301,7 @@
     "p75": 24.0,
     "p90": 31.4
    },
-   "sleeper_pts": 16.8,
+   "sleeper_pts": 16.7,
    "slot": "BN",
    "suggested": "bench",
    "team": "CHI",
@@ -330,7 +324,19 @@
     {
      "detail": "-0.1 pts from teammates out",
      "label": "Injuries around him",
-     "pct": -0.5,
+     "out": [
+      {
+       "name": "Antonio Williams",
+       "pos": "WR",
+       "status": "Out"
+      },
+      {
+       "name": "Luke McCaffrey",
+       "pos": "WR",
+       "status": "Out"
+      }
+     ],
+     "pct": -0.7,
      "points": -0.1
     },
     {
@@ -441,7 +447,7 @@
    "own_pts": 18.0,
    "p_play": 0.971,
    "pos": "QB",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 4.3,
     "p25": 10.4,
@@ -449,7 +455,7 @@
     "p75": 25.6,
     "p90": 32.8
    },
-   "sleeper_pts": 19.7,
+   "sleeper_pts": 19.4,
    "slot": "QB",
    "suggested": "start",
    "team": "WAS",
@@ -458,17 +464,24 @@
   "11620": {
    "adjustments": [
     {
-     "detail": "+0.6 pts from teammates out",
+     "detail": "+0.7 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 6.0,
-     "points": 0.6
+     "out": [
+      {
+       "name": "Colston Loveland",
+       "pos": "TE",
+       "status": "Out"
+      }
+     ],
+     "pct": 7.3,
+     "points": 0.7
     },
     {
      "detail": "wind 10 mph",
      "label": "Weather",
      "pct": -1.7,
      "points": -0.2,
-     "wind_dir_deg": 62
+     "wind_dir_deg": 52
     }
    ],
    "exp_pts": 9.7,
@@ -812,7 +825,7 @@
    "own_pts": 9.7,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 2.9,
     "p25": 5.8,
@@ -820,7 +833,7 @@
     "p75": 15.7,
     "p90": 21.4
    },
-   "sleeper_pts": 12.8,
+   "sleeper_pts": 12.6,
    "slot": "WR",
    "suggested": "start",
    "team": "CHI",
@@ -835,17 +848,29 @@
      "points": 0.1
     },
     {
-     "detail": "+0.5 pts from teammates out",
+     "detail": "+0.6 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 5.0,
-     "points": 0.5
+     "out": [
+      {
+       "name": "Kimani Vidal",
+       "pos": "RB",
+       "status": "Out"
+      },
+      {
+       "name": "Derius Davis",
+       "pos": "WR",
+       "status": "Out"
+      }
+     ],
+     "pct": 6.3,
+     "points": 0.6
     },
     {
-     "detail": "wind 8 mph",
+     "detail": "wind 9 mph",
      "label": "Weather",
-     "pct": -0.9,
+     "pct": -1.2,
      "points": -0.1,
-     "wind_dir_deg": 163
+     "wind_dir_deg": 165
     }
    ],
    "exp_pts": 9.4,
@@ -1005,6 +1030,12 @@
       "value": 0.0
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": -0.12,
+      "value": 8.6
+     },
+     {
       "factor": "total",
       "label": "Game total vs 44",
       "points": 0.12,
@@ -1015,12 +1046,6 @@
       "label": "om_t_pass_rate_x",
       "points": -0.11,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": -0.1,
-      "value": 8.2
      },
      {
       "factor": "om_yrs",
@@ -1189,7 +1214,7 @@
    "own_pts": 9.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 2.7,
     "p25": 5.5,
@@ -1218,7 +1243,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "TE",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": null,
    "sleeper_pts": null,
    "slot": "BN",
@@ -1241,17 +1266,24 @@
      "points": -0.1
     },
     {
-     "detail": "+0.2 pts from teammates out",
+     "detail": "+0.3 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 3.7,
-     "points": 0.2
+     "out": [
+      {
+       "name": "Malik Washington",
+       "pos": "WR",
+       "status": "IR"
+      }
+     ],
+     "pct": 5.6,
+     "points": 0.3
     },
     {
-     "detail": "wind 3 mph",
+     "detail": "wind 4 mph",
      "label": "Weather",
-     "pct": 1.6,
+     "pct": 0.9,
      "points": 0.1,
-     "wind_dir_deg": 3
+     "wind_dir_deg": 319
     }
    ],
    "exp_pts": 6.4,
@@ -1441,12 +1473,6 @@
       "value": 9.0
      },
      {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": 0.09,
-      "value": 3.2
-     },
-     {
       "factor": "yac",
       "label": "Rush yards after contact/carry",
       "points": -0.09,
@@ -1475,6 +1501,12 @@
       "label": "om_b_rook_ramp",
       "points": 0.06,
       "value": 0.0
+     },
+     {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": 0.05,
+      "value": 4.2
      },
      {
       "factor": "opp_allowed",
@@ -1587,7 +1619,7 @@
     ],
     "intercept": 6.5
    },
-   "mean_pts": 8.1,
+   "mean_pts": 8.0,
    "name": "Caleb Douglas",
    "opp": "DEN",
    "own_fit": "median",
@@ -1595,15 +1627,15 @@
    "own_pts": 6.4,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 0.4,
-    "p25": 3.2,
+    "p25": 3.1,
     "p50": 6.4,
-    "p75": 11.1,
-    "p90": 16.9
+    "p75": 11.0,
+    "p90": 16.8
    },
-   "sleeper_pts": 8.4,
+   "sleeper_pts": 8.3,
    "slot": "BN",
    "suggested": "bench",
    "team": "MIA",
@@ -1624,7 +1656,7 @@
    "own_pts": null,
    "p_play": null,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -1641,16 +1673,17 @@
   "7525": {
    "adjustments": [
     {
-     "detail": "opponent allows 0.90x average to the position",
-     "label": "Matchup",
-     "pct": -0.4,
-     "points": -0.1
-    },
-    {
-     "detail": "+0.7 pts from teammates out",
+     "detail": "+0.8 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 5.3,
-     "points": 0.7
+     "out": [
+      {
+       "name": "Dallas Goedert",
+       "pos": "TE",
+       "status": "Out"
+      }
+     ],
+     "pct": 6.2,
+     "points": 0.8
     },
     {
      "detail": "wind 8 mph",
@@ -2000,7 +2033,7 @@
    "own_pts": 13.4,
    "p_play": 0.632,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 0.0,
     "p25": 0.0,
@@ -2016,7 +2049,7 @@
      "p90": 25.9
     }
    },
-   "sleeper_pts": 15.7,
+   "sleeper_pts": 15.8,
    "slot": "FLEX",
    "suggested": "start",
    "team": "PHI",
@@ -2031,10 +2064,17 @@
      "points": 0.2
     },
     {
-     "detail": "+0.4 pts from teammates out",
+     "detail": "+0.6 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 5.1,
-     "points": 0.4
+     "out": [
+      {
+       "name": "Tyler Shough",
+       "pos": "QB",
+       "status": "Out"
+      }
+     ],
+     "pct": 7.2,
+     "points": 0.6
     }
    ],
    "exp_pts": 8.2,
@@ -2408,7 +2448,7 @@
    "own_pts": 8.9,
    "p_play": 0.921,
    "pos": "RB",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 0.8,
     "p25": 4.8,
@@ -2437,10 +2477,32 @@
      "points": -0.1
     },
     {
-     "detail": "+0.4 pts from teammates out",
+     "detail": "+0.5 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 4.1,
-     "points": 0.4
+     "out": [
+      {
+       "name": "KaVontae Turpin",
+       "pos": "WR",
+       "status": "Out"
+      },
+      {
+       "name": "Jonathan Mingo",
+       "pos": "WR",
+       "status": "Out"
+      },
+      {
+       "name": "Jake Ferguson",
+       "pos": "TE",
+       "status": "Out"
+      },
+      {
+       "name": "Tyler Goodson",
+       "pos": "RB",
+       "status": "IR"
+      }
+     ],
+     "pct": 5.2,
+     "points": 0.5
     },
     {
      "detail": "wind 9 mph",
@@ -2791,7 +2853,7 @@
    "own_pts": 10.3,
    "p_play": 1.0,
    "pos": "WR",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 3.8,
     "p25": 7.2,
@@ -2816,7 +2878,19 @@
     {
      "detail": "+0.4 pts from teammates out",
      "label": "Injuries around him",
-     "pct": 4.6,
+     "out": [
+      {
+       "name": "Antonio Williams",
+       "pos": "WR",
+       "status": "Out"
+      },
+      {
+       "name": "Luke McCaffrey",
+       "pos": "WR",
+       "status": "Out"
+      }
+     ],
+     "pct": 5.3,
      "points": 0.4
     }
    ],
@@ -3101,7 +3175,7 @@
    "own_pts": 8.9,
    "p_play": 0.921,
    "pos": "TE",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 0.1,
     "p25": 3.7,
@@ -3109,21 +3183,14 @@
     "p75": 13.1,
     "p90": 19.2
    },
-   "sleeper_pts": 10.5,
+   "sleeper_pts": 10.2,
    "slot": "TE",
    "suggested": "start",
    "team": "WAS",
    "vol_pts": 8.4
   },
   "9224": {
-   "adjustments": [
-    {
-     "detail": "-0.2 pts from teammates out",
-     "label": "Injuries around him",
-     "pct": -1.4,
-     "points": -0.2
-    }
-   ],
+   "adjustments": [],
    "exp_pts": 12.2,
    "frozen": false,
    "healthy_pts": 12.2,
@@ -3389,6 +3456,12 @@
       "value": 12.49
      },
      {
+      "factor": "wind",
+      "label": "Wind (mph)",
+      "points": 0.03,
+      "value": 12.1
+     },
+     {
       "factor": "opp_allowed",
       "label": "Opponent's points allowed to position (x avg)",
       "points": 0.03,
@@ -3405,12 +3478,6 @@
       "label": "Back from an injury absence (report or reserve list)",
       "points": -0.03,
       "value": 0.0
-     },
-     {
-      "factor": "wind",
-      "label": "Wind (mph)",
-      "points": 0.02,
-      "value": 9.5
      },
      {
       "factor": "total",
@@ -3487,7 +3554,7 @@
     ],
     "intercept": 7.49
    },
-   "mean_pts": 13.8,
+   "mean_pts": 13.7,
    "name": "Chase Brown",
    "opp": "CLE",
    "own_fit": "median",
@@ -3495,13 +3562,13 @@
    "own_pts": 12.2,
    "p_play": 1.0,
    "pos": "RB",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
-    "p10": 3.8,
-    "p25": 7.4,
+    "p10": 3.7,
+    "p25": 7.3,
     "p50": 12.2,
-    "p75": 18.3,
-    "p90": 25.0
+    "p75": 18.2,
+    "p90": 24.9
    },
    "sleeper_pts": 12.1,
    "slot": "BN",
@@ -3887,7 +3954,7 @@
       "factor": "wind",
       "label": "Wind (mph)",
       "points": 0.04,
-      "value": 8.2
+      "value": 8.6
      },
      {
       "factor": "def_nq_late",
@@ -3906,7 +3973,7 @@
    "own_pts": 8.8,
    "p_play": 1.0,
    "pos": "DEF",
-   "published_at": "2026-12-06T08:49:33Z",
+   "published_at": "2026-12-06T11:31:48Z",
    "range": {
     "p10": 2.0,
     "p25": 5.0,
@@ -3922,6 +3989,6 @@
   }
  },
  "season": 2026,
- "updates": 40,
+ "updates": 41,
  "week": 13
 }
