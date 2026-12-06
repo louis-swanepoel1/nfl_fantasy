@@ -719,6 +719,26 @@ class TestWalkForward(unittest.TestCase):
         self.assertEqual(ch[9], 4.25)                       # filled where empty
         self.assertEqual(ch[8], 1.0)                        # the matrix's own number kept
 
+    def test_guards_refused_without_the_week_before(self):
+        """N1 of the second review: `guards` follows fit's completeness rule, so a stale matrix (the default root
+        without last week) never writes a profile of the wrong weeks."""
+        T, np, inp = self.toy()
+        real = T.Inputs
+        T.Inputs = lambda pos, root=None: inp
+        try:
+            for wk, gap, msg in ((5, False, "rebuild the store rows"),      # no 2026 week 4 rows in the matrix
+                                 (4, True, "extend TE 2026 2")):            # a walk-forward series gap
+                with tempfile.TemporaryDirectory() as d:
+                    BM.save(te_export(season=2026, week=wk), BM.model_path("TE", d))
+                    before = {f.name: f.read_bytes() for f in BM.model_path("TE", d).iterdir()}
+                    if gap:
+                        inp._wf["E6"][6] = np.nan
+                    with self.assertRaisesRegex(T.WalkForwardGap, msg):
+                        T.add_guards(2026, wk, ["TE"], out=d)
+                    self.assertEqual({f.name: f.read_bytes() for f in BM.model_path("TE", d).iterdir()}, before)
+        finally:
+            T.Inputs = real
+
     def test_units_on_another_matrix_refused(self):
         T, np, inp = self.toy()
         import run as R
@@ -729,6 +749,86 @@ class TestWalkForward(unittest.TestCase):
                 inp.units("L2")                             # row 5 is a 2026 row: the matrix moved
         finally:
             R.load_unit = real
+
+@unittest.skipUnless(HAVE_NUMPY, "the training job needs numpy and scipy (offline only)")
+class TestInfluence(unittest.TestCase):
+    """S1 of the second review: the per-column guard's influence scan equals re-scoring every row with the column
+    scaled (the scorer itself), with own_model's number (the champion) held."""
+
+    def toy(self):
+        import numpy as np
+        import train_blend as T
+
+        class M:
+            pass
+        rng = np.random.default_rng(3)
+        m = M()
+        n = 48
+        m.n = n
+        m.season = np.array([2026] * n)
+        m.week = np.repeat(np.arange(1, 5), n // 4)
+        m.pid = np.array([f"p{i % 3}" for i in range(n)])
+        m.team = np.array(["AAA"] * n)
+        m.cols = ["a", "b", "c", "om_g", "om_lead", "om_yrs", "vol"]
+        m.ci = {c: j for j, c in enumerate(m.cols)}
+        X = np.column_stack([rng.normal(0.5, 1.0, n), rng.normal(0, 1, n), rng.normal(4, 1, n), rng.uniform(0, 8, n),
+                             rng.uniform(0, 1, n), rng.uniform(0, 5, n), rng.normal(1, 1, n)]).astype(np.float32)
+        X[::7, 0] = np.nan                                  # gaps: the fill and the trees' missing direction
+        X[::5, 6] = np.nan
+        m.X = X
+        m.legacy, m.L = [], np.zeros((n, 0))
+        inp = object.__new__(T.Inputs)
+        inp.pos, inp.M, inp._wf, inp._store = "RB", m, {}, None
+        R = np.column_stack([np.log(rng.integers(1, 40, n)), np.zeros(n), rng.uniform(0, 1, n)])
+        R[::4, 0] = np.nan
+        inp._ranks = (R, ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"])
+        exp = rb_export()
+        exp["members"]["A4"]["state"] = {"p1": [6.0, 2.0], "p2": [1.0, 3.0]}
+        exp["members"]["A4"]["k"] = {"0": [5.0, 0.2], "1": [8.0, 0.1], "2": [10.0, 0.5]}
+        return T, np, inp, exp
+
+    def brute(self, T, np, inp, exp, rec, c, f):
+        model = BM.load(exp, build=None)
+        idx = np.arange(inp.M.n)
+        rows = T.hist_rows(inp, idx)
+        state = model.state_check(rows)[0]
+        tot = 0.0
+        for r in rows:
+            mem, cm = model.member_numbers(r, None, state)
+            ch = (mem["champ"], cm)
+            a = model.score_row(r, rec, ch, state=state)["median"]
+            r2 = dict(r, **{c: r[c] * f if r.get(c) is not None else None})
+            b = model.score_row(r2, rec, ch, state=state)["median"]
+            tot += abs(b - a)
+        return tot / len(rows)
+
+    def test_scan_equals_rescoring_and_holds_the_champion(self):
+        T, np, inp, exp = self.toy()
+        got = T.influence(inp, 2026, 5, exp)
+        self.assertNotIn("c", got["this_week"])            # read only by the champion: no influence
+        for rec in BM.RECIPES:
+            for c in ("a", "b", "om_g", "om_lead", "om_yrs", "vol", "ecr_wk_l", "ecr_wk_na"):
+                want = max(self.brute(T, np, inp, exp, rec, c, f) for f in T.INFLUENCE_FACTORS)
+                self.assertAlmostEqual(got[rec].get(c, 0.0), want, places=9, msg=(rec, c))
+        self.assertGreater(got["this_week"]["a"], 0)
+        self.assertGreater(got["this_week"]["ecr_wk_l"], 0)
+
+    def test_influential_profile_and_determinism(self):
+        T, np, inp, exp = self.toy()
+        g = T.influential(inp, 2026, 5, exp, top=3, floor=0.0)
+        self.assertEqual(g["weeks"], [[2026, 1], [2026, 2], [2026, 3], [2026, 4]])
+        for rec, top in g["top"].items():
+            self.assertLessEqual(len(top), 3)
+            self.assertEqual([v for _, v in top], sorted((v for _, v in top), reverse=True))
+        self.assertEqual(set(g["cols"]), {c for v in g["top"].values() for c, _ in v})
+        a = g["cols"]["a"]
+        x = inp.M.X[:, 0].astype(float)
+        self.assertAlmostEqual(a[2], float(np.quantile(x[~np.isnan(x)], 0.005)), places=3)
+        self.assertAlmostEqual(a[4], float(np.mean([np.nanmean(np.abs(x[inp.M.week == k])) for k in range(1, 5)])),
+                               places=3)
+        self.assertEqual(json.dumps(g, sort_keys=True), json.dumps(T.influential(inp, 2026, 5, exp, top=3, floor=0.0),
+                                                                   sort_keys=True))
+
 
 if __name__ == "__main__":
     unittest.main()

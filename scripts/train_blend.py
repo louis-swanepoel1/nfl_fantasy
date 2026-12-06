@@ -308,7 +308,8 @@ def check_coverage(I, s, w):
     if weeks:
         lines.append("run, in order: " + "; ".join(f"train_blend.py extend {I.pos} {a} {b}" for a, b in weeks[:6])
                      + (" ..." if len(weeks) > 6 else ""))
-    raise WalkForwardGap(f"{I.pos} fit as of {s} week {w}: walk-forward inputs incomplete: " + " | ".join(lines))
+    raise WalkForwardGap(f"{I.pos} as of {s} week {w}: walk-forward inputs incomplete (pass --root .cache/blend/mat "
+                         f"if the matrix there is newer): " + " | ".join(lines))
 
 
 # ----------------------------------------------------------------------------------------------- hyperparameters
@@ -697,8 +698,7 @@ def input_profile(I, s, w, cols, weeks=GUARD_WEEKS):
     guard; the weekly mean and SD are for the build log (a mean rule trips on 16-23 columns of every history week:
     rare events, trends and ratio columns with heavy tails; reports/foundation_wirein.md)."""
     M = I.M
-    have = sorted({(int(a), int(b)) for a, b in zip(M.season, M.week) if (int(a), int(b)) < (int(s), int(w))})
-    keep = have[-weeks:]
+    keep = guard_weeks(M, s, w, weeks)
     ci = {c: j for j, c in enumerate(M.cols)}
     masks = [(M.season == a) & (M.week == b) for a, b in keep]
     allm = np.any(masks, axis=0) if masks else np.zeros(M.n, bool)
@@ -756,12 +756,223 @@ def output_band(I, s, w, sd=GUARD_SD):
     return out
 
 
-def guards(I, s, w, cols):
-    return {"inputs": input_profile(I, s, w, cols), "output": output_band(I, s, w)}
+INFLUENCE_FACTORS = (10.0, 0.01)   # the units changes the scan applies to one column at a time (x10, /100)
+INFLUENCE_TOP = 15                 # columns kept per recipe, by influence
+INFLUENCE_MIN = 0.02               # ... with at least this mean absolute change in the recipe's median (points)
+
+
+def guard_weeks(M, s, w, weeks=GUARD_WEEKS):
+    """The last `weeks` (season, week)s with matrix rows before (s, w): the input profile's weeks."""
+    have = sorted({(int(a), int(b)) for a, b in zip(M.season, M.week) if (int(a), int(b)) < (int(s), int(w))})
+    return have[-weeks:]
+
+
+def col_values(I, c):
+    """One column over every matrix row, as the live rows carry it: the rank columns from the ranks file, the
+    store's (and legacy) columns from the matrix (what input_profile reads). None if the matrix lacks it."""
+    M = I.M
+    if c in BM.RANK_COLS[I.pos]:
+        Rr, rcols = I.ranks()
+        if c in rcols:
+            return Rr[:, rcols.index(c)].astype(float)
+    j = M.ci.get(c)
+    return None if j is None else M.X[:, j].astype(float)
+
+
+def _week_stats(v):
+    """(mean, mean |x|, share null) of one week's values, or None with no value."""
+    n = len(v)
+    v = v[~np.isnan(v)]
+    if not len(v):
+        return None
+    return float(v.mean()), float(np.abs(v).mean()), 1.0 - len(v) / n
+
+
+def column_profile(I, keep, cols):
+    """{col: [mean of weekly means, SD of weekly means, 0.5% and 99.5% quantiles, mean of weekly mean |x|]} over
+    the weeks `keep`: what blend_live.column_guard compares each influential column's live week with."""
+    M = I.M
+    masks = [(M.season == a) & (M.week == b) for a, b in keep]
+    allm = np.any(masks, axis=0) if masks else np.zeros(M.n, bool)
+    out = {}
+    for c in cols:
+        x = col_values(I, c)
+        if x is None:
+            continue
+        st = [t for t in (_week_stats(x[m]) for m in masks) if t is not None]
+        v = x[allm]
+        v = v[~np.isnan(v)]
+        if len(st) < 2 or not len(v):
+            continue
+        lo, hi = np.quantile(v, [0.005, 0.995])
+        means = [t[0] for t in st]
+        out[c] = [_r(np.mean(means), 4), _r(np.std(means, ddof=1), 3), _r(lo, 4), _r(hi, 4),
+                  _r(np.mean([t[1] for t in st]), 4)]
+    return out
+
+
+def influence(I, s, w, exp, keep=None, factors=INFLUENCE_FACTORS):
+    """{recipe: {col: mean |change in the recipe's median|}} over the guard weeks' rows when one input column at a
+    time is multiplied by each of `factors` (the larger of the two). The champion is held at its unchanged number:
+    live, it is own_model's own number, which the blend's rows do not feed. Exact (the scorer's own member
+    functions), but only the members that read the column are re-scored."""
+    M = I.M
+    keep = keep if keep is not None else guard_weeks(M, s, w)
+    idx = np.where(np.any([(M.season == a) & (M.week == b) for a, b in keep], axis=0))[0] if keep else []
+    rows = hist_rows(I, idx)
+    model = BM.load(exp, build=None)
+    mems = model.members
+    sc = model.store_cols
+    state, _, _ = model.state_check(rows)
+    pids = [str(r.get("pid")) if state else None for r in rows]
+    X = [dict(zip(sc, BM._f32([BM._num(r.get(c)) for c in sc]))) for r in rows]
+    base = [model.member_numbers(r, None, state) for r in rows]
+    n = len(rows)
+    if not n:
+        return {rec: {} for rec in BM.RECIPES}
+    med0 = {rec: [model.from_members(m, cm, r, rec)[rec]["median"] for (m, cm), r in zip(base, rows)]
+            for rec in BM.RECIPES}
+    # linear members: each column's term per row (the scorer's sum, term by term) and the uncalibrated total
+    lin = {}
+    for name, m in mems.items():
+        if m["kind"] != "linear":
+            continue
+        terms = {}
+        tot = np.full(n, float(m["b"]))
+        clip = m["clip"]
+        for c, fill, mu, sd, beta in m["cols"]:
+            xv = np.array([fill if x.get(c) is None else x[c] for x in X], float)
+            t = beta * np.clip((xv - mu) / sd, -clip, clip)
+            terms[c] = (t, fill, mu, sd, beta)
+            tot = tot + t
+        pl = m.get("player")
+        if pl:
+            c, mu, sd = pl["slope_col"]
+            xs = np.array([0.0 if x.get(c) is None else (x[c] - mu) / sd for x in X])
+            tot = tot + np.array([pl["intercept"].get(p, 0.0) + pl["slope"].get(p, 0.0) * z for p, z in zip(pids, xs)])
+        lin[name] = (tot, terms)
+    # tree members: each tree's leaf per row, and which trees split on each column
+    trees = {}
+    for name, m in mems.items():
+        if m["kind"] != "trees":
+            continue
+        cols = m["cols"]
+        xs_all = [[x.get(c) for c in cols] for x in X]
+        uses, leaf = {}, []
+        for ti, t in enumerate(m["trees"]):
+            for node in t:
+                if node[0] >= 0:
+                    uses.setdefault(cols[node[0]], set()).add(ti)
+            leaf.append([_leaf(t, xs) for xs in xs_all])
+        tot = [m["init"] + sum(leaf[ti][i] for ti in range(len(leaf))) for i in range(n)]
+        trees[name] = (cols, xs_all, {c: sorted(v) for c, v in uses.items()}, leaf, tot)
+    rank_cols = {"ecr_wk_l", "ecr_wk_na", "om_rb_esh"}
+    split_cols = {"om_lead", "om_g"}
+    cand = sorted(set(exp.get("columns") or []) | set(sc)          # the split columns are in the export's list
+                  | (set(BM.RANK_COLS[I.pos]) if any(m["kind"] == "rank" for m in mems.values()) else set()))
+    out = {rec: {} for rec in BM.RECIPES}
+    for c in cand:
+        best = {rec: 0.0 for rec in BM.RECIPES}
+        for f in factors:
+            new = [dict(m) for m, _ in base]
+            touched = set()
+            for name, (tot, terms) in lin.items():
+                m = mems[name]
+                d = np.zeros(n)
+                if c in terms:
+                    t, fill, mu, sd, beta = terms[c]
+                    xv = np.array([fill if x.get(c) is None else float(np.float32(x[c] * f)) for x in X])
+                    d = beta * np.clip((xv - mu) / sd, -m["clip"], m["clip"]) - t
+                pl = m.get("player")
+                if pl and pl["slope_col"][0] == c:
+                    _, mu, sd = pl["slope_col"]
+                    for i, x in enumerate(X):
+                        if x.get(c) is not None:
+                            d[i] += pl["slope"].get(pids[i], 0.0) * (float(np.float32(x[c] * f)) - x[c]) / sd
+                for i in np.nonzero(d)[0]:
+                    new[i][name] = BM._calibrated(m.get("calib"), float(tot[i] + d[i]))
+                    touched.add(int(i))
+            for name, (cols, xs_all, uses, leaf, tot) in trees.items():
+                if c not in uses:
+                    continue
+                j = cols.index(c)
+                for i, xs in enumerate(xs_all):
+                    if xs[j] is None:
+                        continue
+                    xs2 = list(xs)
+                    xs2[j] = float(np.float32(xs[j] * f))
+                    d = sum(_leaf(mems[name]["trees"][ti], xs2) - leaf[ti][i] for ti in uses[c])
+                    if d:
+                        v = tot[i] + d
+                        new[i][name] = v if v > 0.0 else 0.0
+                        touched.add(i)
+            rows2 = None
+            if c in rank_cols or c in split_cols:
+                rows2 = [dict(r, **{c: (r[c] * f if BM._num(r.get(c)) is not None else r.get(c))}) for r in rows]
+                touched |= set(range(n))
+            for name, m in mems.items():
+                if m["kind"] == "rank" and c in rank_cols:
+                    for i in range(n):
+                        new[i][name] = BM.score_rank(m, rows2[i])
+            for name, m in mems.items():
+                if m["kind"] != "credibility":
+                    continue
+                for i in list(touched) if m["band_col"] != c else range(n):
+                    x = X[i] if m["band_col"] != c or X[i].get(c) is None else dict(X[i], **{c: float(np.float32(X[i][c] * f))})
+                    new[i][name] = BM.score_credibility(m, x, pids[i], new[i].get(m["base"]))
+                    touched.add(i)
+            for rec in BM.RECIPES:
+                tot_d = 0.0
+                for i in touched:
+                    a = med0[rec][i]
+                    if a is None:
+                        continue
+                    b = model.from_members(new[i], base[i][1], rows2[i] if rows2 else rows[i], rec)[rec]["median"]
+                    tot_d += abs((b if b is not None else 0.0) - a)
+                best[rec] = max(best[rec], tot_d / n)
+        for rec in BM.RECIPES:
+            if best[rec] > 0:
+                out[rec][c] = best[rec]
+    return out
+
+
+def _leaf(t, xs):
+    """One tree's leaf value for a row's values (blend_model.score_trees, one tree)."""
+    nd = t[0]
+    while nd[0] >= 0:
+        xv = xs[nd[0]]
+        left = (nd[2] if nd[2] is not None else 0.0 <= nd[1]) if xv is None else xv <= nd[1]
+        nd = t[nd[3] if left else nd[4]]
+    return nd[1]
+
+
+def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
+    """The per-column guard's part of the export: {"weeks", "factors", "top": {recipe: [[col, influence]...]},
+    "cols": {col: column_profile's stats}} for the `top` most influential columns of each recipe (at least `floor`
+    points of mean absolute change)."""
+    keep = guard_weeks(I.M, s, w)
+    inf = influence(I, s, w, exp, keep)
+    tops = {}
+    for rec, d in inf.items():
+        ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))[:top]
+        tops[rec] = [[c, _r(v, 3)] for v, c in ranked]
+    cols = sorted({c for v in tops.values() for c, _ in v})
+    return {"weeks": [list(k) for k in keep], "factors": list(INFLUENCE_FACTORS),
+            "fields": ["mean", "sd_weekly", "q005", "q995", "mean_abs"], "top": tops,
+            "cols": column_profile(I, keep, cols)}
+
+
+def guards(I, s, w, cols, exp=None):
+    out = {"inputs": input_profile(I, s, w, cols), "output": output_band(I, s, w)}
+    if exp is not None:
+        out["columns"] = influential(I, s, w, exp)
+    return out
 
 
 def add_guards(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
-    """Add the drift guards to the exports already in `out` (no refit: members and recipes keep their bytes)."""
+    """Add the drift guards to the exports already in `out` (no refit: members and recipes keep their bytes).
+    Refused (WalkForwardGap, nothing written) under fit's completeness rule (check_coverage): a matrix with no
+    graded rows for the week before w, or walk-forward series with a gap, would profile the wrong weeks."""
     res = {}
     for pos in positions:
         path = BM.model_path(pos, out)
@@ -769,7 +980,8 @@ def add_guards(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
         if (exp.get("season"), exp.get("week")) != (int(s), int(w)):
             raise ValueError(f"{path} is as of {exp.get('season')} week {exp.get('week')}, not {s} week {w}")
         I = Inputs(pos, root)
-        exp["guards"] = guards(I, s, w, exp["columns"])
+        check_coverage(I, s, w)
+        exp["guards"] = guards(I, s, w, exp["columns"], exp)
         write(exp, path)
         res[pos] = {"cols": len(exp["guards"]["inputs"]["cols"]), "output": exp["guards"]["output"]}
     return res
@@ -818,7 +1030,7 @@ def fit(pos, s, w, root=None, I=None):
            "champion_version": BM.champion_version(pos, OM), "members": mem, "recipes": rec,
            "mean_rule": "max(unshifted number + champion mean - champion median, 0)"}
     t = time.time()
-    exp["guards"] = guards(I, s, w, exp["columns"])
+    exp["guards"] = guards(I, s, w, exp["columns"], exp)
     timings["guards"] = round(time.time() - t, 2)
     log(pos, s, w, "fitted", f"{time.time() - t0:.1f}s", json.dumps(timings))
     return exp, timings
