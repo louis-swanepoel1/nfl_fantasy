@@ -263,6 +263,8 @@ def main() -> None:
     if not args.replay:
         (out.parent / LEDGER_BOARD).write_text(json.dumps(page_board(board), indent=1))
     t_owner = time.monotonic() - t0
+    if getattr(ctx, "blend_summary", None):      # the model blend's counts and cost (build log only)
+        print(f"model blend: {json.dumps(ctx.blend_summary, default=str)}")
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: "
           f"Week {board['week']}, {len(board['players'])} players "
           f"(data {t_gather:.0f}s, owner's board {t_owner - t_gather:.0f}s)")

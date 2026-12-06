@@ -461,19 +461,26 @@ class Blend:
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True):
-        mem, cm = self.member_numbers(row, champ, state)
+    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None):
+        """The recipes from member numbers already in hand (member_numbers'; or a full build's, kept for a fast
+        build with a fresh champion): {"members", "champ_mean", each recipe's {"recipe", "series", "unshifted",
+        "median", "mean"}, and the chosen recipe's at the top}. `row` is read only by the RB stack's splits."""
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
         out = {"members": mem, "champ_mean": cm}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
-            res = {"recipe": which, "unshifted": v, "median": None, "mean": None}
+            res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
             if v is not None:
                 res["median"] = max(v + spec["shift"], 0.0)
                 res["mean"] = max(v + gap, 0.0) if gap is not None else None
             out[name] = res
         top = out[recipe]
         out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"])
+        return out
+
+    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True):
+        mem, cm = self.member_numbers(row, champ, state)
+        out = self.from_members(mem, cm, row, recipe, ranked_rule)
         if series:
             ser = {}
             for name in RECIPES:
