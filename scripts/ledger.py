@@ -84,7 +84,7 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
             entry["own_model"] = "blend"
             entry["recipe"] = recipe
             # The line lean (blend_model.lean_weight) and the blend's median before it, so a leaned number can
-            # be graded apart (grade_ledger.lean_vs_raw); entries from before 7 Dec 2026 have neither.
+            # be graded apart (grade_ledger.lean_vs_raw); entries from before 6 Dec 2026 have neither.
             if (p.get("matrix") or {}).get("lean") is not None:
                 entry["lean"] = p["matrix"]["lean"]
                 entry["median_raw"] = p["matrix"].get("median_raw")

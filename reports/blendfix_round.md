@@ -202,7 +202,7 @@ Both are unchanged within noise. The refit itself takes 94.6 s at WR (61.7 s of 
 - The two parts were not tested with other lean shapes. The shape is the research's, as briefed.
 - The WR low-QB-starter gap to the champion (−2.24%) is still open.
 
-## Review fixes (7 Dec 2026, `reports/blendfix_review.md`)
+## Review fixes (6 Dec 2026, `reports/blendfix_review.md`)
 
 ### B1 (permanent part): every walk-forward week carries its own inputs tag
 - `train_blend.extend` now writes `"inputs": {"extra": [...]}` into each week entry it adds (WR and TE; RB reads no
