@@ -586,12 +586,14 @@ tests.test_fs_scheme`.
 ## Phase 5 job 1 (the model package; 6 Dec 2026)
 - **Branch:** `claude/foundation-p5`, worktree `.claude/worktrees/foundation`. Spec: the owner's decisions of 6 Dec 2026 (WR E4+s; TE E6 + the weekly-rank member + shift; RB E3 + rank member + shift this week if its replay holds, E6+s later weeks; QB/K/DEF unchanged; mean = unshifted + the champion's mean - median, floored at 0).
 - **Files:** `scripts/train_blend.py` (weekly training job; numpy, LightGBM; offline), `scripts/blend_model.py` (scorer; standard library), `tests/test_blend_model.py`, `scripts/dev/bakeoff/wirein.py` (shipped-recipe tables, Wednesday ranks, offline dump; numpy), `scripts/dev/bakeoff/wirein_live.py` (live replay; stdlib), report `reports/foundation_wirein.md`. Work files in `.cache/blend/` (exports, `parity.json`, `recipes.json`, `midweek.json`, `replay_*.json`, logs).
-- **Done:** training job and scorer; first parity week exact (members ≤ 1e-12, trees 0); tests 28 OK (2 skip without numpy/scipy); shipped-recipe tables (`wirein.py recipes`).
-- **In progress:** parity 2026 W2-11 + 2025 W2-18 (background); Wednesday-ranks check; RB replay.
+- **Done:** training job and scorer; current exports in `data/models/` (as of 2026 W12); parity 81 position-weeks (2026 W2-11, 2025 W2-18) trees 0, linear/recipes <= 7.3e-12; shipped-recipe tables (WR +2.37%, TE +1.80%, RB +2.13% vs champion, 6/6 seasons); live replay RB/TE/WR 2026 W8-11; later weeks through the scorer; report `reports/foundation_wirein.md` (job 1 section); tests 29.
+- **Verdict for the owner:** RB E3+R3+s holds on Sunday builds (live = offline) but not midweek (Wednesday vs E3+s -3.4%, z -2.7; Thursday rows also negative). Options (a) ship as specified, (b) freshness gate (needs a registered test), (c) E3+s / E6+s for RB this week. Not decided here.
+- **Next:** job 2 wires `blend_model` into own_model/model (API in the report); the walk-forward `extend` step for the weekly job is designed, not built.
 - **Last commit:** see `git log -1 claude/foundation-p5`.
 - **Resume (each restartable; finished exports and parity rows are skipped):**
   - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
   - parity: `.cache/venv/bin/python -c "import sys; sys.path.insert(0,'scripts'); import train_blend as T; T.parity([(2026,w) for w in range(2,12)] + [(2025,w) for w in range(2,19)], ['WR','TE','RB'])"`
   - tables: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py recipes`, `... midweek`, `... offline`
   - replay: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/wirein_live.py replay 2026 8 11 RB TE WR`
+  - later weeks: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py later`; current exports: `.cache/venv/bin/python scripts/train_blend.py current 2026 12`
   - tests: `python3 -m unittest tests.test_blend_model` and `.cache/venv/bin/python -m unittest tests.test_blend_model`
