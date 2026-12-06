@@ -15,6 +15,7 @@ by the build). The owner's decisions of 6 Dec 2026 (reports/foundation_wirein.md
     .cache/venv/bin/python scripts/train_blend.py freeze [POS ...]                    # once: units -> keyed series
     .cache/venv/bin/python scripts/train_blend.py extend POS SEASON WEEK              # after a week's games
     .cache/venv/bin/python scripts/train_blend.py check POS SEASON WEEK               # walk-forward coverage only
+    .cache/venv/bin/python scripts/train_blend.py guards SEASON WEEK [POS ...]        # add the drift guards, no refit
 
 An export "as of (season, week)" is fitted on graded rows before that week, exactly as the bake-off's walk-forward
 fitted the number for that week: each member at its registered refit (L2, the champion, R3m and A4's state weekly;
@@ -680,6 +681,100 @@ def bakeoff_registry_hash():
 
 
 # ----------------------------------------------------------------------------------------------- export
+# ----------------------------------------------------------------------------------------------- drift guards
+GUARD_WEEKS = 8          # the input profile: the last 8 weeks with rows before the export's week
+GUARD_SD = 4.0           # the output band: the walk-forward weekly statistic's mean +- 4 SD
+
+
+def _r(x, k=6):
+    return None if x is None or not np.isfinite(x) else float(f"{float(x):.{k}g}")
+
+
+def input_profile(I, s, w, cols, weeks=GUARD_WEEKS):
+    """{"weeks": [[s, w]...], "fields": [...], "cols": {col: [mean of weekly means, SD of weekly means, 0.5% and
+    99.5% quantiles of the rows, null share]}} over the last `weeks` (season, week)s with matrix rows before (s, w):
+    what a live build's rows of one week are compared with (blend_live.input_guard). The quantiles carry the
+    guard; the weekly mean and SD are for the build log (a mean rule trips on 16-23 columns of every history week:
+    rare events, trends and ratio columns with heavy tails; reports/foundation_wirein.md)."""
+    M = I.M
+    have = sorted({(int(a), int(b)) for a, b in zip(M.season, M.week) if (int(a), int(b)) < (int(s), int(w))})
+    keep = have[-weeks:]
+    ci = {c: j for j, c in enumerate(M.cols)}
+    masks = [(M.season == a) & (M.week == b) for a, b in keep]
+    allm = np.any(masks, axis=0) if masks else np.zeros(M.n, bool)
+    out = {}
+    for c in sorted(cols):
+        j = ci.get(c)
+        if j is None:
+            continue
+        x = M.X[:, j].astype(float)
+        means = []
+        for m in masks:
+            v = x[m]
+            v = v[~np.isnan(v)]
+            if len(v):
+                means.append(v.mean())
+        v = x[allm]
+        null = float(np.isnan(v).mean()) if len(v) else None
+        v = v[~np.isnan(v)]
+        lo, hi = (np.quantile(v, [0.005, 0.995]) if len(v) else (None, None))
+        out[c] = [_r(np.mean(means), 4) if means else None, _r(np.std(means, ddof=1), 3) if len(means) > 1 else None,
+                  _r(lo, 4) if lo is not None else None, _r(hi, 4) if hi is not None else None,
+                  _r(null, 3) if null is not None else None]
+    return {"weeks": [list(k) for k in keep], "fields": ["mean", "sd_weekly", "q005", "q995", "null"], "cols": out}
+
+
+def output_band(I, s, w, sd=GUARD_SD):
+    """{recipe: {"mean_diff": [lo, hi], "mad": [lo, hi], "weeks", "centre"}}: each week's mean of (recipe - champion)
+    and mean |recipe - champion| over the position's rows, walk-forward (target seasons, weeks before (s, w)), and
+    the band mean +- `sd` SD that a live build's week must sit in (blend_live.output_guard)."""
+    M = I.M
+    st = stored_numbers(I)
+    ch = I.wf("champ")
+    out = {}
+    for rec, p in (("this_week", st["ship"]), ("later", st.get("later", st["ship"]))):
+        ok = ~np.isnan(p) & ~np.isnan(ch) & np.isin(M.season, TARGETS)
+        ok &= (M.season < s) | ((M.season == s) & (M.week < w))
+        md, mad = [], []
+        for a, b in sorted({(int(x), int(y)) for x, y in zip(M.season[ok], M.week[ok])}):
+            k = ok & (M.season == a) & (M.week == b)
+            if k.sum() < 20:
+                continue
+            d = p[k] - ch[k]
+            md.append(d.mean())
+            mad.append(np.abs(d).mean())
+        if len(md) < 4:
+            continue
+        band = {}
+        for name, v in (("mean_diff", md), ("mad", mad)):
+            mu, sg = float(np.mean(v)), float(np.std(v, ddof=1))
+            band[name] = [_r(mu - sd * sg), _r(mu + sd * sg)]
+            band[name + "_range"] = [_r(min(v)), _r(max(v))]
+        band["centre"] = [_r(np.mean(md)), _r(np.mean(mad))]
+        band["weeks"] = len(md)
+        out[rec] = band
+    return out
+
+
+def guards(I, s, w, cols):
+    return {"inputs": input_profile(I, s, w, cols), "output": output_band(I, s, w)}
+
+
+def add_guards(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
+    """Add the drift guards to the exports already in `out` (no refit: members and recipes keep their bytes)."""
+    res = {}
+    for pos in positions:
+        path = BM.model_path(pos, out)
+        exp = BM._read(path)
+        if (exp.get("season"), exp.get("week")) != (int(s), int(w)):
+            raise ValueError(f"{path} is as of {exp.get('season')} week {exp.get('week')}, not {s} week {w}")
+        I = Inputs(pos, root)
+        exp["guards"] = guards(I, s, w, exp["columns"])
+        write(exp, path)
+        res[pos] = {"cols": len(exp["guards"]["inputs"]["cols"]), "output": exp["guards"]["output"]}
+    return res
+
+
 def fit(pos, s, w, root=None, I=None):
     """The export as of (s, w): every member and the recipes fitted on graded rows before week w."""
     I = I or Inputs(pos, root)
@@ -722,6 +817,9 @@ def fit(pos, s, w, root=None, I=None):
            "bakeoff_registry": bakeoff_registry_hash(),
            "champion_version": BM.champion_version(pos, OM), "members": mem, "recipes": rec,
            "mean_rule": "max(unshifted number + champion mean - champion median, 0)"}
+    t = time.time()
+    exp["guards"] = guards(I, s, w, exp["columns"])
+    timings["guards"] = round(time.time() - t, 2)
     log(pos, s, w, "fitted", f"{time.time() - t0:.1f}s", json.dumps(timings))
     return exp, timings
 
@@ -1061,6 +1159,11 @@ def main(argv=None):
     ec.add_argument("pos")
     ec.add_argument("season", type=int)
     ec.add_argument("week", type=int)
+    g = sub.add_parser("guards")
+    g.add_argument("season", type=int)
+    g.add_argument("week", type=int)
+    g.add_argument("pos", nargs="*", default=["RB", "WR", "TE"])
+    g.add_argument("--root")
     k = sub.add_parser("check")
     k.add_argument("pos")
     k.add_argument("season", type=int)
@@ -1085,6 +1188,8 @@ def main(argv=None):
         print(write(exp, export_path(x.pos, x.season, x.week, x.out)))
     elif x.cmd == "parity":
         parity([(x.season, w) for w in range(x.w0, x.w1 + 1)], x.pos)
+    elif x.cmd == "guards":
+        print(json.dumps(add_guards(x.season, x.week, x.pos, root=x.root), indent=1))
     elif x.cmd == "current":
         print(json.dumps(current(x.season, x.week, x.pos, root=x.root), indent=1))
 
