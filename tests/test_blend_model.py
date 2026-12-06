@@ -22,6 +22,11 @@ import ecr_hist as H  # noqa: E402
 
 try:
     import numpy  # noqa: F401
+    HAVE_NP = True
+except ImportError:
+    HAVE_NP = False
+try:
+    import numpy  # noqa: F401,F811
     import scipy  # noqa: F401
     HAVE_NUMPY = True
 except ImportError:
@@ -624,6 +629,7 @@ class TestTrainingJob(unittest.TestCase):
             self.assertEqual(ws[1], [0.5, 0.5])                    # 250 rows (under 300): equal weights
 
 
+@unittest.skipUnless(HAVE_NP, "the tree export (dev/bakeoff/export.py) needs numpy")
 class TestTreeExport(unittest.TestCase):
     def test_categorical_split_refused(self):
         sys.path.insert(0, str(ROOT / "scripts" / "dev" / "bakeoff"))
