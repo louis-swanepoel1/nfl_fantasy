@@ -297,3 +297,185 @@ out[pid]["this_week"], out[pid]["later"], out[pid]["series"]    # every recipe a
 - **ECR keys.** Rows carry `pid` = the store's gsis id (the per-player state needs it). `ecr_hist.provider()` (the live build's ranks) is keyed by Sleeper id, so job 2 passes `key=` returning the row's Sleeper id; only the research source `feats.source()` keys by gsis. The coverage guards (ranks and state, above) turn a mismatch into the rank-free recipe or unknown-player scoring plus a warning, never silent numbers.
 - **Determinism** (byte-identical refits, exports and `extend` files) is proven on this machine only: the same numpy, scipy and LightGBM builds, one thread. Another machine or library version may differ in the last bits.
 - **Phase 4's later-weeks table** carries the first-row shift bug above. Its conclusions stand (the shift is about −0.1), but its numbers are slightly off on four weeks.
+
+## Phase 5 job 2: the live build (6 Dec 2026)
+
+**Verdict first.** The blend is wired into the live values behind `data/blend_switch.json`, shipped **off**. With it off the board is byte-identical to before. With it on (checked locally, live, 2026 Week 13), every RB, WR and TE number on the board comes from the blend with no warning and no fallback. The fast (team-news) build adds 0.1 s. A full build adds about 107 s and peaks at 4.3 GB (2.2 GB without the blend).
+
+### What is wired, and where
+| File | Function | Change |
+|---|---|---|
+| `scripts/blend_live.py` (new) | `healthy`, `finish`, `apply` | `healthy` is the one function for the blended healthy value per (position, kind): `this` (recipe `this_week`), `next` and `neutral` (recipe `later`). `apply` puts it into the three values dicts every view reads. |
+| `scripts/model.py` | `blend_values` (new), `build_board` (one call after next week's values), `with_without_rows` | `build_board` calls `blend_values` once per build on the shared Ctx (`shared(ctx, ("blend", wk))`), so it runs once for every team's board. It replaces `ctx.matrix_values`, `ctx.pregame_values` and `ctx.next_values`. `p["matrix"]["recipe"]` goes to the ledger only. `with_without_rows` rescales own_model's what-if numbers by blend ÷ own (exactly 1.0 when off). |
+| `scripts/blend_model.py` | `Blend.from_members` (split out of `score_row`) | Recipes from member numbers already in hand. The numbers are identical; this is what the fast build uses. Each recipe result also names its `series`. |
+| `scripts/ledger.py` | `update` | A blended entry records `own_model: "blend"` and `recipe` (for example `"E4+s"`). No member number or rank is recorded. |
+| `scripts/grade_ledger.py` | rows, `grade` | Blend rows are graded as their own model (`by_model[pos]["blend"]`). |
+| `scripts/build_board.py` | `main` | Prints the blend's counts and cost to the build log. |
+| `data/blend_switch.json` (new) | | Each of RB, WR and TE is `false`. |
+| `scripts/dev/blend_check.py` (new) | | The live check below. |
+
+`matrix.py` is not changed.
+
+**What a blended entry changes.** Only `healthy` (the shifted median), `mean`, `value` (= healthy × the row's own chance of playing), `neutral` (the blend's mean on a neutral game) and `recipe` change.
+- Everything else stays own_model's: `p_play`, `p_basis`, `status`, the factor table, `own` and `base`.
+- So the chance of playing, absence pricing (`waivers.priced_ros`), return curves, ranges and the QB layers act on top exactly as before.
+- `Ctx.live_values`, `Ctx.skill_ros_live`/`ros_live`, `later_weeks`, Future lineups, waivers and trades read the same dicts. There is no second path.
+- The factor table stays own_model's (it explains `own_pts`). It is ledger-only anyway: `public_board` strips `matrix`.
+
+**Spec mapping**
+- **WR:** E4+s for every number.
+- **TE:** this week R3+s (the rank member on every build; E6+s only when there is no usable scrape). Next week and the neutral game use E6+s, the export's `later` recipe.
+- **RB this week:** R3+s when the latest weekly scrape is at most 3 days before the game's date (`add_ranks(max_age_days=3)`), else E3+s. **RB next and later weeks:** E6+s.
+- **Mean:** the unshifted blend + own_model's mean − median for that row, floored at 0.
+- **The champion member** is the board's own healthy own_model median and mean, before the chance of playing:
+  - `matrix_values` for this week;
+  - `pregame_values` for games under way;
+  - `next_values` for next week.
+- **On a neutral game** the board has no own_model median, so the export's champion member is used on the neutral row's legacy columns. Job 1's later-weeks test scored it the same way.
+
+**Rows.** `fs_build.load([season])`, then:
+- `fs_live.live_rows` for this week (keyed by gsis `pid`; the RB universe per team is passed whole to `add_ranks`, on copies, with `key=sleeper_id`);
+- `fs_live.neutral` on each row;
+- `fs_live.next_week_rows` for next week.
+
+The champion rows take `matrix.without_statuses(sleeper, locked_teams)`. A team whose game has kicked off therefore reads the pre-game report. Its healthy blend value is the pre-kickoff one in both the `pregame` and `now` entries (`fs_live.live_facts` already keeps the pre-game report for kicked-off teams).
+
+### Switch off: identical board
+- **Replay.** `build_board.py --replay 12` with the code before this job (ce61f4a, extracted to the scratchpad) and with this branch, on the same cache: the boards are identical except `sources.Sleeper.fetched_at` (the fetch time).
+- **Offline.** `test_blend_live.Board.test_switch_off_board_identical_to_no_blend_step`: build_board on the fixture league with the blend step against the step removed gives the same JSON. `SwitchOff.test_off_returns_the_same_values_and_loads_nothing`: the same objects are returned and no rows or ranks are loaded.
+
+### Fail soft, owner first
+Every failure leaves that position on own_model and adds one plain line to `inp.warnings`. The board is never failed.
+
+| Failure | What happens |
+|---|---|
+| Export missing or unreadable | The position falls back. |
+| Export refused: in sample, another season, champion version, columns missing from the live rows | The position falls back. |
+| Export stale (more than one week old) and not in sample | Used, with the scorer's warning. |
+| Facts or rows fail, or the memory guard trips (< 3.5 GB free) | The last full build's copy is used if one exists for this week and exports, with a warning naming its time. Otherwise all switched positions fall back. |
+| Rank key space wrong | The rank-free recipe, with a warning (blend_model's guard). |
+| Per-player state guard trips | The scorer's warning. |
+| Coverage: the blend serves under 80% of a position's own_model values | That position falls back for that dict (this week or next week). |
+| A single player with no blend row (no game columns, not in the rows) | He keeps own_model's number. A count line is added. |
+
+- **Registry hash.** The legacy group's hash folds every module that `matrix.py` and `own_model.py` import, transitively. That now includes `model.py` and `blend_live.py`, so any code edit moves it. Following design 3.9 (`fs_live.check_export`: a warning, never an error), a moved registry hash is **not** a refusal. It is recorded as `summary.registry_changed` in the build log. Refusals come from the champion version and the column list. **For the chief of staff:** decide whether this deserves a page warning.
+
+### Cost (local, 4 cores, live 2026 Week 13, owner's board only)
+| Build | Data | Owner's board | Total | Peak memory | Blend step |
+|---|---|---|---|---|---|
+| Full, switch off | 108.5 s | 194.2 s | 302.7 s | 2.19 GB | n/a |
+| Full, switch on | 91.7 s | 241.3 s | 333.0 s | **4.29 GB** | 107.1 s (facts and rows 105.2 s, scoring 1.7 s) |
+| Fast (`FAST_BUILD=1`), switch on | 89.9 s | 81.3 s | 171.2 s | 1.90 GB | **0.1 s** |
+
+- **Fast path by design:** a fast build loads no facts. It reads the full build's private copy (`.cache/blend_live_<season>_<week>.json`, 136 KB) and re-finishes each recipe with today's own_model numbers as the champion member. So team news moves own_model, and through it the blend.
+  - The other members, including the rank member, are the full build's.
+  - The copy is refused for another week or a changed export.
+  - Over 30 hours old, it warns (as `next_values` does).
+  - Without a copy, the fast build stays on own_model with a warning.
+  - Fast vs full on the same morning: max difference 0.0 on the checked rows.
+- **Full builds** (04:10 daily, 16:10 Mon–Sat): about +107 s and +2.1 GB peak, inside a 7 GB runner.
+
+### Data refresh (step 6)
+- `calibrate.LAST_WEEK` is now `{2026: 12}`. This constant is read only by the offline calibration (`calibrate.load_rows`, not re-run) and by the store's champion rows. **No live or published champion number changes.**
+- The store was rebuilt for 2026 (all 15 parts) and the legacy group for 2020–25 (its hash moved). Labels were rewritten. The cache already held Week 12 complete (fetched 4 Dec), and the store build refreshed it.
+- **Matrices:** rebuilt into `.cache/blend/mat` (RB 11,608 rows, 8,923 graded).
+- **`extend` 2026 W12:** RB 87, WR 150 and TE 100 graded rows; no walk-forward gap.
+- **`current 2026 13`:** the exports in `data/models` are now "fitted on graded rows before 2026 week 13". They load cleanly for a Week 13 build, with no warning.
+- The validator still calls legacy parts "stale" whenever a module in the champion's code closure is edited (see Registry hash above). Their content does not depend on those edits.
+
+### Live check (switch on, local, not committed on; 2026 Week 13, Sunday morning)
+- **Warnings:** none. No fallback.
+- **Coverage:** 100% at every position.
+  - This week: WR 182 (all E4+s); TE 104 (all R3+s); RB 105 (98 R3+s, 7 E3+s).
+  - Games under way (Thursday): WR 15; TE 7 (R3+s); RB 7, **all E3+s**. Thursday's scrape is more than 3 days before the game, so the gate works.
+  - Next week: WR 198, TE 112 and RB 111 (E6+s at TE and RB).
+- **Sanity:** no NaN or negative values in any dict. Future lineups and waivers ran. The page smoke test (`tests/test_page`, the live board as `data/board.json`) passed: 49 tests, OK.
+
+**The owner's roster**
+
+| Player | Pos | Today | Blend | Recipe | Mean today → blend | Next week today → blend | Chance of playing |
+|---|---|---|---|---|---|---|---|
+| Chase Brown | RB | 12.17 | 12.23 | R3+s | 13.76 → 13.94 | 11.69 → 11.81 | 1.0 |
+| Travis Etienne Jr. | RB | 8.86 | 9.20 | R3+s | 10.33 → 10.80 | 8.90 → 9.47 | 0.92 |
+| Chig Okonkwo | TE | 8.89 | 8.53 | R3+s | 10.51 → 10.21 | 8.42 → 7.53 | 0.92 |
+| DeVonta Smith | WR | 13.40 | 13.39 | E4+s | 14.39 → 14.51 | 14.23 → 14.32 | 0.63 |
+| George Pickens | WR | 10.26 | 13.80 | E4+s | 13.53 → 17.20 | bye | 1.0 |
+| Rome Odunze | WR | 9.69 | 11.59 | E4+s | 11.49 → 13.52 | 10.38 → 10.74 | 1.0 |
+| Ladd McConkey | WR | 9.43 | 7.55 | E4+s | 11.07 → 9.32 | 10.22 → 7.19 | 1.0 |
+| Caleb Douglas | WR | 6.44 | 9.08 | E4+s | 8.08 → 10.85 | 7.46 → 8.24 | 1.0 |
+
+QB, K and DEF are unchanged (Daniels 18.0, Williams 16.9, Bates 8.6, TB 8.8).
+
+**Matchup:** my mean 109.7 → 115.5, win 30% → 32%.
+
+**Sample of about 30 a position** (the 12 highest by own_model's number, then spread): `.cache/blend/check_on/check.json`.
+
+| | Rows | Blend − today, mean | Mean absolute difference | Largest | Top 6 |
+|---|---|---|---|---|---|
+| RB | 30 | −0.36 | 1.01 | −4.3 | Gibbs, McCaffrey, Robinson, Irving, Cook, Hubbard (two swap places) |
+| WR | 27 | −0.09 | 1.24 | −4.4 | JSN, Nacua, Chase, Lamb, St. Brown, London |
+| TE | 29 | −0.25 | 0.57 | −2.9 | McBride, Kittle, Fannin, Likely, Kelce, LaPorta |
+
+**Pre-existing, not from the blend.** The public board's weekly wrap names past challenger experiments in text ("remove ecr_wk_l, ...", "remove om_rb_esh, ..."). These are names, not values, and they appear with the switch off too. No rank value, member or series reaches the public board (tested).
+
+### Tests (`tests/test_blend_live.py`, 35, standard library, numpy hidden)
+- **Switch off:** the same objects come back, nothing is loaded, and the fixture board is identical. A missing or broken switch file reads as off. The committed switch is off.
+- **Switch on, with synthetic exports and rows:**
+  - this week, games under way, next week, the neutral game and the mean each equal the scorer's numbers, with the right champion;
+  - value = healthy × chance of playing;
+  - QB, K, DEF and unswitched positions are untouched;
+  - `Ctx.skill_ros_live` reads the blended this-week, next-week and neutral numbers;
+  - the with/without ratio.
+- **RB and TE ranks:** RB is ranked at scrape ages of 2 and 3 days and rank-free at 4 and 6; TE is ranked at every age.
+- **Each fallback warns and keeps own_model:**
+  - missing export;
+  - in-sample export;
+  - stale export (warns, still used);
+  - champion version refused;
+  - export column missing from the rows;
+  - registry moved (noted only);
+  - rows fail;
+  - memory guard;
+  - coverage guard;
+  - one player with no row;
+  - rank key space wrong;
+  - own_model not the champion.
+- **Fast build:**
+  - reuses members with today's champion and loads no rows;
+  - with no copy, falls back;
+  - an old copy warns;
+  - a changed export refuses the copy;
+  - a failed full build reads the copy.
+- **Whitelist:** `merged` reads only `KEEP`. The blended dicts add only `recipe`. A scan of the public board finds no member, series or rank column. **Deliberately injecting `members` or `ecr_wk_l` fails the scan.** Copying the scorer's output whole into the values also fails it (checked by hand, then restored). The ledger records `own_model: "blend"` and the recipe only, and is unchanged when off. The grader splits out blend rows.
+- **Breaking a rule by hand fails a test:** RB's gate set to `None` (1 failure); value not multiplied by the chance of playing (3 failures).
+- **Suites run:**
+  - `scripts/dev/gate.py --no-numpy --extra tests.test_blend_live tests.test_blend_model`: 1,905 tests OK (43 skipped).
+  - The venv: blend, live-blend and bake-off tests, 132 OK.
+  - `tests.test_page` on the live board: 49 OK.
+
+### For job 3
+1. **CI lists:** add `tests.test_blend_live` and `tests.test_blend_model` to `OFFLINE_TESTS` in `.github/workflows/board.yml`. Both run with numpy hidden and no network.
+2. **Board build:**
+   - Only a full build with a switch on loads the facts. It calls `fs_build.load([season], fetch=True)`.
+   - The Actions `.cache` must hold the facts' sources: play-by-play history, depth charts, rosters, injuries, schedules, play callers and participation. On a cold cache the first full build downloads them. Measure that once.
+   - The private copy `.cache/blend_live_<season>_<week>.json` must persist between full builds and fast builds, as `next_values_*` does (`actions/cache` already covers `.cache`).
+   - Peak memory with the blend is 4.3 GB.
+3. **Weekly training workflow** (Tuesday, after the week is graded; numpy, scipy, scikit-learn, LightGBM, single thread):
+   1. Refresh the nflverse caches.
+   2. Set `calibrate.LAST_WEEK` to the last played week. It is a hand-edited constant today; the workflow should set it.
+   3. `features_store.py build <season>`, plus `build 2020-<season-1> --groups legacy` whenever the legacy hash moved.
+   4. `fs_facts.write_labels([season])`.
+   5. `data.build(pos, out=".cache/blend/mat")` for RB, WR and TE.
+   6. `train_blend.py extend POS S W --root .cache/blend/mat` for each position.
+   7. `train_blend.py current S W+1 --root .cache/blend/mat`.
+   8. Commit `data/models/`.
+
+   It needs, carried between runs: `.cache/fstore`, `.cache/blend/wf/*.json.gz` (the keyed walk-forward file, now through 2026 W12; it must never be lost), `.cache/bakeoff/champ.json.gz`, and the tuning units for a new season.
+   - Wall time here: store about 3 min, matrices about 3 min, extend about 2 min, current about 2 min. Peak about 2 GB.
+4. **Turning the switch on** is the owner's call (`data/blend_switch.json`). Ledger grading of the blend starts the first week it publishes.
+
+### Open
+- **Registry-hash churn**, above: decide whether a moved hash should warn on the page.
+- **TE and RB rank-member exports:**
+  - `R3m` is refitted weekly.
+  - Exports more than one week old warn but still serve. A missed Tuesday therefore leaves the blend on last week's fit with a page warning. It is not refused unless the export is in sample.

@@ -601,3 +601,24 @@ tests.test_fs_scheme`.
   - later weeks: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py later`; current exports: `.cache/venv/bin/python scripts/train_blend.py current 2026 12`
   - extend proof: `.cache/venv/bin/python scripts/train_blend.py extend-check RB 2026 11` (and WR, TE; `.cache/blend/extend_check_*.json`); coverage: `... train_blend.py check RB 2026 12`
   - tests: `python3 -m unittest tests.test_blend_model` (numpy hidden: `PYTHONPATH=<dir with a numpy.py that raises ImportError>`) and `.cache/venv/bin/python -m unittest tests.test_blend_model tests.test_bakeoff tests.test_bakeoff_live tests.test_bakeoff_ranks`; `python3 scripts/dev/gate.py --no-numpy`
+
+## Phase 5 job 2 (the live build; 6 Dec 2026)
+- **Branch:** `claude/foundation-p5`, worktree `.claude/worktrees/foundation`. Report: `reports/foundation_wirein.md`, "Phase 5 job 2".
+- **Done:**
+  - `scripts/blend_live.py`, `model.blend_values`, and the ledger and grader fields, behind `data/blend_switch.json` (**off**).
+  - Switch-off proof: replay W12 identical except the fetch time; fixture board identical.
+  - Data refresh: `calibrate.LAST_WEEK` {2026: 12}; store 2026 plus legacy 2020-25; matrices in `.cache/blend/mat`; `extend` W12; exports as of 2026 W13.
+  - Live check with the switch on: 100% coverage, no warnings. Full +107 s, peak 4.3 GB; fast +0.1 s.
+  - `tests/test_blend_live.py`: 35 tests.
+  - Gate `--no-numpy` (+ blend tests): 1,905 OK.
+  - `tests.test_page` on the live board: 49 OK.
+- **Owed to job 3:**
+  - `tests.test_blend_live` and `tests.test_blend_model` in `OFFLINE_TESTS`.
+  - The facts' sources in the Actions cache.
+  - The weekly training workflow (steps in the report).
+- **Next:** job 3 (CI), then the owner's switch.
+- **Last commit:** `git log -1 claude/foundation-p5`.
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
+  - Live check: `python3 scripts/dev/blend_check.py --switch on [--fast]` (output in `.cache/blend/check/`).
+  - Tests: `python3 -m unittest tests.test_blend_live`; `python3 scripts/dev/gate.py --no-numpy --extra tests.test_blend_live tests.test_blend_model`.
+  - Weekly refresh: see the report's "For job 3", item 3.
