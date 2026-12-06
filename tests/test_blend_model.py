@@ -351,6 +351,62 @@ class TestRanks(unittest.TestCase):
         self.assertEqual(BM.rank_before({"gameday": "2026-11-09"}, "2026-11-12T00:00:00+00:00"), "2026-11-09")
 
 
+class TestScrapeInHand(unittest.TestCase):
+    """A scrape counts from when a build first had it (the ledger's first_seen), not from the day after its date;
+    the game-date rule (scrape dated strictly before the game's date) stays."""
+
+    def ecr(self, seen_fri=None, seen_sun=None):
+        packed = {"wk": {"2026-11-03": {"RB": {"f1": 2.0, "f2": 1.0}}}, "ros": {}, "pre": {}}
+        e = H.ECR(packed, {"f1": "p1", "f2": "p2"}, key_space="sleeper")
+        e.add("wk", "2026-11-06", "RB", {"p1": 1.0, "p2": 2.0}, seen=seen_fri)    # Friday's scrape
+        e.add("wk", "2026-11-08", "RB", {"p1": 2.0, "p2": 1.0}, seen=seen_sun)    # Sunday's
+        return e
+
+    def rows(self):
+        return [{"pid": p, "season": 2026, "week": 10, "team": "KC", "gameday": "2026-11-08"} for p in ("p1", "p2")]
+
+    def test_friday_evening_build_gets_fridays_scrape(self):
+        rows = BM.add_ranks(self.rows(), self.ecr(seen_fri="2026-11-06T14:05:00Z"), "RB", now="2026-11-06T22:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], 0.0)                     # Friday's rank 1
+        rows = BM.add_ranks(self.rows(), self.ecr(seen_fri="2026-11-06T14:05:00Z"), "RB", now="2026-11-06T12:00:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))           # not seen yet: Tuesday's
+
+    def test_without_a_sighting_the_day_after(self):
+        rows = BM.add_ranks(self.rows(), self.ecr(), "RB", now="2026-11-06T22:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))
+        rows = BM.add_ranks(self.rows(), self.ecr(), "RB", now="2026-11-07T04:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], 0.0)
+
+    def test_game_date_rule_stays(self):
+        e = self.ecr(seen_fri="2026-11-06T14:05:00Z", seen_sun="2026-11-08T09:00:00Z")
+        rows = BM.add_ranks(self.rows(), e, "RB", now="2026-11-08T16:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], 0.0)                     # Friday's, never game day's
+        nxt = [dict(r, gameday="2026-11-09") for r in self.rows()]             # a Monday game: Sunday's is in hand
+        rows = BM.add_ranks(nxt, e, "RB", now="2026-11-08T16:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))
+
+    def test_earliest_sighting_kept(self):
+        e = self.ecr(seen_fri="2026-11-06T20:00:00Z")
+        e.add("wk", "2026-11-06", "RB", {"p1": 1.0}, seen="2026-11-06T14:00:00Z")
+        e.add("wk", "2026-11-06", "RB", {"p1": 1.0}, seen="2026-11-07T14:00:00Z")
+        self.assertEqual(e.seen[("wk", "RB", "2026-11-06")], "2026-11-06T14:00:00Z")
+
+    def test_provider_reads_first_seen(self):
+        with tempfile.TemporaryDirectory() as d:          # 2030: no history scrape near it
+            led = Path(d, "ledger", "2030")
+            led.mkdir(parents=True)
+            (led / "signals_week_10.json").write_text(json.dumps({"ecr": {"2030-11-08": {
+                "first_seen": "2030-11-08T14:05:00Z", "ranks": {"p1": ["RB", 1.0, None], "p2": ["RB", 2.0, None]}}}}))
+            e = H.provider(cache_dir=Path(d), ledger_dir=Path(d, "ledger"))
+            self.assertEqual(e.key_space, "sleeper")
+            self.assertEqual(e.seen[("wk", "RB", "2030-11-08")], "2030-11-08T14:05:00Z")
+            rows = [{"pid": p, "season": 2030, "week": 10, "team": "KC", "gameday": "2030-11-10"} for p in ("p1", "p2")]
+            out = BM.add_ranks(copy.deepcopy(rows), e, "RB", now="2030-11-08T22:10:00Z")
+            self.assertAlmostEqual(out[0]["ecr_wk_l"], 0.0)
+            out = BM.add_ranks(copy.deepcopy(rows), e, "RB", now="2030-11-08T12:10:00Z")
+            self.assertIsNone(out[0]["ecr_wk_l"])
+
+
 class TestRankKey(unittest.TestCase):
     """A key in the wrong id space must not read as "not on the page" for everyone (the ranked recipe with the rank
     member at its floor): the coverage guard switches ranks off for the call and warns."""

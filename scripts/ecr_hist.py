@@ -26,7 +26,7 @@ import json
 import math
 import sys
 from bisect import bisect_left
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -191,6 +191,7 @@ class ECR:
 
     def __init__(self, packed: dict, fp2sl: dict, key_space: str | None = None):
         self.key_space = key_space      # the id the lookups are keyed by: "sleeper" (provider) or "gsis"
+        self.seen: dict[tuple, str] = {}  # (kind, pos, date) -> when a build first had the scrape (UTC, ISO)
         self.ranks = {"wk": {}, "ros": {}}
         for kind in ("wk", "ros"):
             for d, by_pos in (packed.get(kind) or {}).items():
@@ -209,10 +210,25 @@ class ECR:
             return {k[2:]: v for k, v in rk.items()}
         return {fp2sl[k]: v for k, v in rk.items() if k in fp2sl}
 
-    def scrape(self, kind: str, pos: str, before: str) -> str | None:
-        """The latest scrape date strictly before `before` (YYYY-MM-DD), within MAX_AGE days."""
+    def available(self, kind: str, pos: str, d: str, at) -> bool:
+        """Was scrape d in hand at time `at` (a build's time)? A scrape with a recorded first sighting (the
+        ledger's first_seen, the live file's fetch time) counts from that moment, so a Friday-evening build has
+        Friday's scrape; one without (the history) only from the day after its date."""
+        if at is None:
+            return True
+        at = _utc(at)
+        seen = self.seen.get((kind, pos, d))
+        if seen:
+            return _utc(seen) <= at
+        return d < at.date().isoformat()
+
+    def scrape(self, kind: str, pos: str, before: str, at=None) -> str | None:
+        """The latest scrape date strictly before `before` (YYYY-MM-DD; the game's date), within MAX_AGE days of
+        it, and (with `at`, the build's time) already in hand at that time (`available`)."""
         ds = self.dates.get(kind, {}).get(pos) or []
         i = bisect_left(ds, before)
+        while i and not self.available(kind, pos, ds[i - 1], at):
+            i -= 1
         if not i:
             return None
         d = ds[i - 1]
@@ -220,25 +236,35 @@ class ECR:
             return None
         return d
 
-    def rank(self, kind: str, pos: str, key: str, before: str) -> tuple[int | None, str | None]:
-        d = self.scrape(kind, pos, before)
+    def rank(self, kind: str, pos: str, key: str, before: str, at=None) -> tuple[int | None, str | None]:
+        d = self.scrape(kind, pos, before, at)
         if not d:
             return None, None
         return self.ranks[kind][pos][d].get(key), d
 
-    def add(self, kind: str, d: str, pos: str, ecr_by_id: dict) -> None:
-        """One more scrape, keyed by Sleeper id (the live file, the ledger's recorded scrapes)."""
+    def _seen(self, kind: str, pos: str, d: str, seen) -> None:
+        if seen:
+            old = self.seen.get((kind, pos, d))
+            if old is None or _utc(seen) < _utc(old):
+                self.seen[(kind, pos, d)] = seen
+
+    def add(self, kind: str, d: str, pos: str, ecr_by_id: dict, seen: str | None = None) -> None:
+        """One more scrape, keyed by Sleeper id (the live file, the ledger's recorded scrapes). seen: when a
+        build first had it (the earliest sighting is kept)."""
         if pos == "DEF":
             ecr_by_id = {SLEEPER_DEF.get(k, k): v for k, v in ecr_by_id.items()}
         if d in self.ranks[kind].get(pos, {}):
+            self._seen(kind, pos, d, seen)
             return
+        self._seen(kind, pos, d, seen)
         self.ranks[kind].setdefault(pos, {})[d] = ordinal(ecr_by_id)
         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
 
-    def add_packed(self, packed: dict, fp2sl: dict) -> None:
+    def add_packed(self, packed: dict, fp2sl: dict, seen: str | None = None) -> None:
         for kind in ("wk", "ros"):
             for d, by_pos in (packed.get(kind) or {}).items():
                 for pos, ecr in by_pos.items():
+                    self._seen(kind, pos, d, seen)
                     if d not in self.ranks[kind].get(pos, {}):
                         self.ranks[kind].setdefault(pos, {})[d] = self._ids(ordinal(ecr), pos, fp2sl)
                         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
@@ -246,13 +272,14 @@ class ECR:
             self.pre.setdefault(int(s), {"date": rec["date"],
                                          **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}})
 
-    def features(self, key: str | None, pos: str, season: int, before: str, games: float = 0.0) -> dict:
+    def features(self, key: str | None, pos: str, season: int, before: str, games: float = 0.0, at=None) -> dict:
         """Fields for one row. None = no scrape at all (season not covered): the factor is missing,
-        not "unranked". games: his games this season (the preseason rank fades with them)."""
+        not "unranked". games: his games this season (the preseason rank fades with them). at: the build's
+        time (weekly and ROS scrapes must be in hand then; see `available`)."""
         cap = CAP.get(pos, 60)
         out = dict.fromkeys(FIELDS)
         for kind in ("wk", "ros"):
-            r, d = self.rank(kind, pos, key, before) if key else (None, self.scrape(kind, pos, before))
+            r, d = self.rank(kind, pos, key, before, at) if key else (None, self.scrape(kind, pos, before, at))
             if d:
                 lr = math.log(min(r or cap, cap))
                 out.update({f"ecr_{kind}_l": lr, f"ecr_{kind}_l2": lr * lr, f"ecr_{kind}_inv": math.exp(-lr),
@@ -298,14 +325,24 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
                         if v is not None and pos:
                             by.setdefault((kind, pos), {})[pid] = v
                 for (kind, pos), v in by.items():
-                    e.add(kind, avail, pos, v)
+                    e.add(kind, avail, pos, v, seen=sc.get("first_seen"))
                 e.sources.append(f"ledger {d}")
     live = cache_dir / "db_fpecr_latest.csv"
     if live.exists() and fp2sl:
         fk = first_kickoffs(schedule) if schedule else {}
-        e.add_packed(pack_rows(live_rows(live), fk), fp2sl)
+        fetched = datetime.fromtimestamp(live.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=fetched)
         e.sources.append("live file")
     return e
+
+
+def _utc(t) -> datetime:
+    """A time (datetime or ISO text, Z or offset; naive = UTC) as an aware UTC datetime."""
+    if isinstance(t, str):
+        t = datetime.fromisoformat(t.strip().replace("Z", "+00:00"))
+    if isinstance(t, date) and not isinstance(t, datetime):
+        t = datetime(t.year, t.month, t.day)
+    return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
 
 
 def live_rows(path: Path) -> list[dict]:

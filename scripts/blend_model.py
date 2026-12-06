@@ -489,8 +489,9 @@ def game_date(row):
 
 
 def rank_before(row, now=None):
-    """The date a scrape must be strictly before: the game's date, or the build's own date if earlier (a scrape
-    dated today may not be published yet)."""
+    """The date a scrape must be strictly before when nothing says when it was first seen: the game's date, or
+    the build's own date if earlier. add_ranks itself uses the game's date plus ECR.available (a scrape counts
+    from its recorded first sighting; one with none from the day after its date), which reduces to this."""
     gd = game_date(row)
     if gd is None:
         return None
@@ -520,9 +521,11 @@ class Ranked(list):
 
 def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
     """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
-    copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR, or anything with its `scrape`,
-    `features`): the latest weekly scrape dated strictly before the game's date (and before the build's date),
-    within ecr_hist.MAX_AGE. These values feed the model only; they are never stored with the features or shown.
+    copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR): the latest weekly scrape dated
+    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time):
+    a scrape the ledger recorded counts from its `first_seen` (the live file from its fetch time), so a
+    Friday-evening build gets that day's scrape; one with no sighting (the history) from the day after its date.
+    These values feed the model only; they are never stored with the features or shown.
 
     Key convention. Rows carry `pid` = the feature store's player id (gsis), which the export's per-player state
     uses. `key(row)` must return the row's id in the ECR object's own key space:
@@ -547,10 +550,10 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
     for r in rows:
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
             r[c] = None
-        before = rank_before(r, now) if ecr is not None else None
+        before = game_date(r) if ecr is not None else None
         if before is None or pos not in ("RB", "TE"):
             continue
-        d = ecr.scrape("wk", pos, before)
+        d = ecr.scrape("wk", pos, before, at=now)
         if d is None:
             continue
         if max_age_days is not None:
@@ -563,7 +566,7 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
             cov["no_key"] += 1
             continue
         cov["keyed"] += 1
-        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0)
+        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=now)
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
             r[c] = f.get(c)
         if f.get("ecr_wk_na") == 0.0:
