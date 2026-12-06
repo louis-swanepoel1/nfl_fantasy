@@ -573,6 +573,81 @@ From `reports/foundation_wirein_review2.md`. The switch stays off.
   | N4 check removed | 1 |
   | champion not held in the scan | 1 |
 
+### Third-review fixes (SF1, SF2, SF3, N-d, N-b; 6 Dec 2026)
+From `reports/foundation_wirein_review3.md`. The switch stays off. Scripts of the checks: `.cache/blend/rev4/` (`hist_scan2.py`, `live_grid.py`, `next_scan.py`, `mg.py`).
+
+**SF1. The mean test needs a real shift.** It now trips only when the live mean is more than 10 weekly SDs from the profile's **and** more than `COL_MEAN_REL` = 0.25 of the profile's mean |x| away. The weekly SD comes from 8 weekly means and is tiny for share columns, so 10 SDs alone was a few per cent of the level.
+- History (2022–26, every week from Week 3 against its 8 weeks before, 222 position-weeks): no trip. The worst week by SDs is 7.82 (WR `a_room_best_act_sh`, 2025 W18), a shift of 5.8% of the level. Among weeks over 5 SDs the largest shift is 17.7% (RB `om_b_snap_jump`, 2024 W3, 5.0 SDs). Both bars together: worst 0.62 of the way (RB `a_room_best_act_sh`, 2024 W18: 6.2 SDs, 15%).
+- Live Week 13: TE `a_room_best_act_sh` is 6.72 SDs out but a shift of 12% of the level (0.48 of the combined bar).
+- ×2 and ÷3 are caught where they were before (RB 5 of 6 each, WR and TE 6 of 6; the misses below are the same columns as the review's).
+
+**SF2. A column stuck at one value, or half gone null.** Two tests added to `column_guard`, and the export's per-column profile gains two fields (`sd_within`, the mean of the weekly within-week SDs, and `null`, the mean weekly null share; `train_blend.COLUMN_FIELDS`):
+- *Spread:* trips when the live within-week SD is under 1/3 of the profile's or over 4 times it. The high side is 4 rather than 3: RB `o_qbr_s` (opponent QBR, about 16 games a week) reached 2.77 times in 2023 W3 on clean data. The high side catches nothing in the grid that the scale test misses.
+- *Near-constant columns:* a column whose within-week SD is under 5% of its mean |x| gets no spread test. Two columns qualify, RB `om_qvol` (3.0%; its live SD was 0.00001 in 2023 W3 because it is legitimately constant early in a season) and WR `p_ybc_per_car_l1_shr` (1.2%, a shrunk league average). The next smallest is RB `t_rb1_share_hc` at 9.7%. A stuck value can't move these two much, since every value already sits within a few per cent of the level.
+- *Null share:* an influential column's null share up by more than `COL_NULL_JUMP` = 0.3 trips (the all-column input guard's bar stays 0.6). This test runs before the "under 20 values, skipped" rule, so a column gone wholly null trips too.
+- *Rank columns:* their null share is read only on the rows with a usable scrape (`ecr_wk_na` set), in the profile and live alike. A row without a scrape takes the rank-free recipe by design. With RB's 3-day rule and the build moved to 1–5 Dec, RB has no ranks at all: both rank columns are skipped and nothing trips. TE is ranked on 104 of 104 rows. Ranks missing where the row has a scrape do trip.
+- *History (222 position-weeks), no trip.* The worst week on each test, as a share of its bar:
+
+  | Test | Worst history week | Share of the bar |
+  |---|---|---|
+  | inside the range | RB `t_rb1_share_hc` 2026 W3 (0.898) | 0.41 |
+  | mean (both bars) | RB `a_room_best_act_sh` 2024 W18 | 0.62 |
+  | scale | RB `om_b_snap_jump` 2026 W3 (×1.73) | 0.50 |
+  | spread | RB `o_qbr_s` 2026 W10 (low side, ÷2.32) | 0.77 |
+  | null-share rise | RB `a_depth_ord` 2022 W11 (+0.136) | 0.45 |
+
+- Live 2026 Week 13 (saved state, ranks added): no trip. Worst share of a bar: spread 0.62 (RB `o_qbr_s`), mean 0.48 (TE `a_room_best_act_sh`), null 0.29 (RB `a_depth_ord`), inside 0.20, scale 0.15.
+- *Corruption grid* (saved Week 13 rows, ranks added, the top 6 this-week columns per position, one at a time; caught by the column guard or the input guard; the blend move is with own_model held, mean and largest single row):
+
+  | Pos | ÷100 | ×10 | ×2 | ÷3 | sign flip | the week's median | one value (the mode) | +2 SD | half null |
+  |---|---|---|---|---|---|---|---|---|---|
+  | RB | 6/6 | 6/6 | 5/6 (`om_rb_esh` 0.17, 0.63) | 5/6 (`a_room_act_sh` 0.19, 0.56) | 6/6 | 6/6 | 6/6 | 5/6 (`a_room_act_sh` 0.25, 0.50) | 6/6 |
+  | WR | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 5/6 (`a_room_n` 0.10, 0.31) | 6/6 |
+  | TE | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 |
+
+  The largest move among the misses is 0.25 points on average (RB `a_room_act_sh` +2 SD) and 0.63 on one row (RB `om_rb_esh` ×2). The review's uncaught 0.94 (constant) and 0.27 (half null) are now caught.
+
+**SF3.** `_refresh_fast` returns `(models, why)` before the rebuild when no export loads, so a fast build after a full build that refused every export shows only the fallback lines. Tested.
+
+**N-d. Missing columns are checked per position.** `_full` compared every position's export with the first switched-on position's rows, and skipped the check for all of them when that position had no rows. `_refresh_fast` used the last position's rows for all. Each position's export is now compared with its own rows (a position with no rows is left to the coverage rule). Tested on both paths.
+
+**N-b. Next week's rows are checked too** (full builds; a fast build keeps the full build's next-week members). They are checked against the same this-week profile. The like-for-like history exists: `.cache/champcheck/later/next_*` holds next-week rows built point-in-time at every build week 2021–26 (`live_replay.build_later`, `fs_live.next_week_rows`).
+- Scan: 2022–26, build weeks 3–16, against the profile of the 8 weeks before the build week, 210 position-builds.
+- The only trips are the null shares of the three status columns (`a_room_act_sh`, `a_room_best_act_sh`, `a_room_n`). They are wholly None on next week's rows by design, because those rows carry no statuses. So the null share is not read for the store's status-dependent columns (`status_dependent_cols`, from the registry; if the registry can't be read, no null share is read on next week's rows).
+- With that: no trip. Worst share of a bar: spread 0.82, null 0.54, mean 0.50, inside 0.44, scale 0.39.
+- Caveat: those history rows' legacy columns are week w + 1's from the full cache, one game fresher than live. The range and scale tests barely notice that.
+- A trip sends the whole position to own_model with the same line, as the output guard does for next week.
+- *Neutral rows are not checked.* They are this week's rows with the game columns set to a neutral game (`fs_live.neutral`), so their store inputs are the ones the this-week check has just read. Their champion comes from the rows' legacy columns, the same fault the review's N-a notes for own_model's own neutral number.
+
+**Guards rewritten:** `train_blend.py guards 2026 13 --root .cache/blend/mat`. Two runs are byte-identical; only `export.json` changes (about +0.3 KB a position), and the member files are unchanged.
+
+**Tests.**
+- `tests.test_blend_live`: 83 (was 71). SF1: 1. SF2: 6, plus the committed-export check updated to 7 fields. SF3: 1. N-d: 2. N-b: 2.
+- `tests.test_blend_model`: 62 (was 61); the profile's spread and null share (rank columns on rows with a scrape): 1.
+- Mutations, each in a scratch copy; every one fails tests:
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | relative floor removed | 1 |
+  | spread test removed / low side / high side | 3 / 2 / 1 |
+  | near-constant exemption removed | 1 |
+  | null test removed | 2 |
+  | rank null share read on every row | 1 |
+  | SF3 early return removed | 1 |
+  | full: columns from the first position | 1 |
+  | fast: columns from the last position | 1 |
+  | profile: rank null share on every row / SD with ddof 1 | 1 / 1 |
+  | next-week check not called | 2 |
+  | next week: status columns' null share read / registry gone and null read | 2 / 1 |
+  | `no_null` ignored | 2 |
+
+**Live check** (switch on in process, 2026 Week 13, Sunday; network open). A full build (`blend_check.py --switch on`) and then a fast build (`--fast`) both run with **no warning and no fallback**, 100% valued: this week RB 105, WR 182, TE 104; next week 111, 198, 112; no bad row or value.
+- Column guard, this week: RB checked 23 columns, WR 15, TE 16; none tripped.
+- Column guard, next week: RB 18, WR 12, TE 13; none tripped. Skipped as wholly None: the status columns (by design, as in history) and the rank columns (next week has none).
+- The fast build rebuilt its rows (`fast_rows: true`). The blend step took 87.1 s at a 4.45 GB peak on the full build, and 11.8 s at 2.54 GB on the fast build.
+
+**Suites:** venv `tests.test_blend_live tests.test_blend_model`: 145 OK. `scripts/dev/gate.py --no-numpy`: 77 modules, 2,282 tests OK (48 skipped). An earlier run while the reviewer's `board.yml` edit was in progress failed one `tests.test_train_workflow` test; it passes on the committed tree.
+
 ### For job 3
 1. **CI lists:** add `tests.test_blend_live` and `tests.test_blend_model` to `OFFLINE_TESTS` in `.github/workflows/board.yml`. Both run with numpy hidden and no network.
 2. **Board build:**

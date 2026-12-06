@@ -84,13 +84,15 @@ LIVE_DIFFERENT = {"implied", "opp_implied", "spread", "total", "li", "snap_x_imp
 
 # Per-column guard (export "guards.columns", train_blend.influential): each export's most influential input columns
 # (the largest mean change in the blend when one column is x10 or /100 on the 8 guard weeks, own_model's number held),
-# checked one by one on this week's rows, the expert-rank columns included (after they are added), lines and PFR
-# included (their scale is the same live as in history; only their timing differs). A column trips on any of:
-# under COL_INSIDE of its values inside the profile's 0.5-99.5% range; its mean more than COL_MEAN_SD weekly SDs
-# from the profile's; its mean |x| more than a factor e^COL_SCALE (3) away from the profile's. Fitted on 2022-26
-# history (every week from Week 3 against its 8 weeks before, the exports' 53 influential columns): worst week
-# inside 0.898 (RB t_rb1_share_hc, 2026 W3), 7.82 SDs (WR a_room_best_act_sh, 2025 W18), scale factor 1.73
-# (log 0.549, RB om_b_snap_jump, 2026 W3). x10 and /100 on any one of them move the scale log by 2.13 or more.
+# checked one by one on this week's rows and (full builds) next week's, the expert-rank columns included (after they
+# are added), lines and PFR included (their scale is the same live as in history; only their timing differs). A
+# column trips on any of: its null share up by over COL_NULL_JUMP; under COL_INSIDE of its values inside the
+# profile's 0.5-99.5% range; its mean more than COL_MEAN_SD weekly SDs AND COL_MEAN_REL of mean |x| from the
+# profile's; its mean |x| more than a factor e^COL_SCALE (3) away; its within-week SD under COL_SPREAD_LO or over
+# COL_SPREAD_HI times the profile's. Fitted on 2022-26 history (every week from Week 3 against its 8 weeks before,
+# 222 position-weeks; reports/foundation_wirein.md, third-review fixes): no trip; worst share of each bar: inside
+# 0.41, mean 0.62, scale 0.50, spread 0.77 (RB o_qbr_s), null 0.45. Next week's rows (210 point-in-time builds):
+# none but the status columns' nulls (by design; not read). x10 and /100 move the scale log by 2.13 or more.
 COL_INSIDE = 0.75
 COL_MEAN_SD = 10.0
 COL_SCALE = math.log(3.0)
