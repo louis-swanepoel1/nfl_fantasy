@@ -213,19 +213,18 @@ def refit_member(code, pos, M, RM):
 KNOTS = np.log([2.0, 4.0, 8.0, 16.0, 32.0])
 
 
-def r3_basis(R, cols, pos):
+def r3_basis(R, cols, pos, esh=True):
     l = R[:, cols.index("ecr_wk_l")]
     B = [l] + [np.maximum(l - k, 0.0) for k in KNOTS] + [R[:, cols.index("ecr_wk_na")]]
-    if pos == "RB":
+    if pos == "RB" and esh:
         B.append(R[:, cols.index("om_rb_esh")])
     return np.column_stack(B)
 
 
-def rank_member(pos, M, R, cols, lam=3.0):
+def rank_member(pos, M, R, cols, lam=3.0, name="R3m", esh=True):
     """R3m: points on the weekly rank alone (null where there is no weekly scrape)."""
     import engines as E
-    name = "R3m"
-    X = r3_basis(R, cols, pos)
+    X = r3_basis(R, cols, pos, esh)
     has = ~np.isnan(X[:, 0])
     for s in D.TARGETS:
         if unit(name, pos, s).exists():
@@ -352,8 +351,8 @@ def variants(pos, only=None):
     jobs["R2"] = r2
 
     # R3: the rank-only member as one more member
-    def r3(M):
-        rm = preds("R3m", pos, M)
+    def r3(M, member="R3m"):
+        rm = preds(member, pos, M)
         P3 = dict(P)
         mem3 = {s: list(v) + ["R3m"] for s, v in mem.items()}
         fill = np.full(M.n, np.nan)          # no weekly scrape: the mean of the row's other members (neutral)
@@ -363,6 +362,14 @@ def variants(pos, only=None):
         P3["R3m"] = np.where(np.isnan(rm), fill, rm)
         return blend(pos, M, mem3, P3)
     jobs["R3"] = r3
+
+    # second wave (R3 is the variant that gains): its freshness check and, at RB, without the backfield share
+    def r3x(M, member, Rx, esh):
+        rank_member(pos, M, Rx, cols, name=member, esh=esh)
+        return r3(M, member)
+    jobs["R3.age3"] = lambda M: r3x(M, "R3m.age3", Ra, True)
+    if pos == "RB":
+        jobs["R3.noesh"] = lambda M: r3x(M, "R3m.noesh", R_, False)
 
     # second wave (after seeing TE's first numbers): R2 and R3 with the same walk-forward median shift as R4-0, so
     # their rank part is measured against R4-0 apart from the blends' known calibration (they sit above the median)
@@ -380,7 +387,7 @@ def variants(pos, only=None):
         if name == "R2" and not (have("L2r", pos) and have("M1r", pos)):
             log("R2", pos, "waits for members")
             continue
-        if name == "R3" and not have("R3m", pos):
+        if name.startswith("R3") and not name.startswith("R3s") and not have("R3m", pos):
             log("R3", pos, "waits for the member")
             continue
         if name in ("R2s", "R3s") and not have(name[:2], pos):

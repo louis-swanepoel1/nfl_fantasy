@@ -63,6 +63,7 @@
   },
   "grading": "d = |rank-free winner miss| - |variant miss| per row; per season mean and SE clustered by team-game (also by game id alone); pooled with seasons weighted equally; won or tied = season z >= -1",
   "second_wave": {
-    "R2s, R3s": "added 6 Dec after TE's first numbers showed the intercept-only shift (R4-0) gains +0.29%: R2 and R3 followed by the same walk-forward median shift, scored against R4-0, to separate the rank content from calibration"
+    "R2s, R3s": "added 6 Dec after TE's first numbers showed the intercept-only shift (R4-0) gains +0.29%: R2 and R3 followed by the same walk-forward median shift, scored against R4-0, to separate the rank content from calibration",
+    "R3.age3, R3.noesh": "added 6 Dec after R3 showed the largest gain: R3 with its rank-only member refitted on ranks at least 3 days old (both positions), and at RB without om_rb_esh, to say which part and how fresh"
   }
 }
