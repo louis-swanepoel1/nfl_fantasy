@@ -35,7 +35,7 @@ import status as AV  # noqa: E402
 import kdef  # noqa: E402
 import later_weeks  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
-from model import SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
+from model import ADJ_GROUPS, SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
 from sources import FIRST_SEASON, ROOT, SLEEPER_TO_NFLVERSE_TEAM, Fetcher, kickoff_utc, num  # noqa: E402
 
 NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if k in ("LAR",)}
@@ -308,6 +308,15 @@ def vacated(d, report: dict, week: int) -> dict:
         gone = [g for g in absent if d.last_team.get(g) == team]
         out[team] = (min(0.6, sum(tg[g] for g in gone) / tt), min(0.6, sum(ca[g] for g in gone) / tc), gone)
     return out
+
+
+def zero_points(m: dict | None, names=ADJ_GROUPS["Injuries around him"]) -> dict:
+    """Display only (model.adjustments): each of these linear inputs' points at input 0, i.e. with
+    nobody out, in the fitted model `m` (beta, mu, sd per name). {} without a fitted model."""
+    if not m or not m.get("names"):
+        return {}
+    return {n: m["beta"][i + 1] * (0.0 - m["mu"][i]) / m["sd"][i]
+            for i, n in enumerate(m["names"]) if n in names and m["sd"][i]}
 
 
 def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=None) -> list[dict]:
@@ -1074,6 +1083,15 @@ class Models:
             self._offsets[key] = {k: statistics.median(v) for k, v in res.items() if len(v) >= 30}
         return self._offsets[key]
 
+    def model_of(self, r: dict, design: str) -> dict | None:
+        """The fitted model `predict` ran this row on (None for a raw design or before a fit)."""
+        sp = spec(design, r["pos"], self.helped)
+        if sp[0] == "raw":
+            return None
+        key, _positions, names = sp
+        names = [n for n in names if n not in self.drop.get(group_of(r["pos"]), set())]
+        return self.fitted.get((key, tuple(names)))
+
     def predict(self, r: dict, design: str) -> tuple[float | None, list[dict], float]:
         """(value if he plays, factor contributions, intercept)."""
         sp = spec(design, r["pos"], self.helped)
@@ -1390,6 +1408,10 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
         if r.get("vac_out"):
             out[r["sleeper_id"]]["vac_out"] = r["vac_out"]    # display: teammates out (model.adjustments)
+        try:   # display: the injuries-around-him inputs' points with nobody out (model.adjustments)
+            out[r["sleeper_id"]]["inj_zero"] = zero_points(m_ if switched else models.model_of(r, design))
+        except Exception:  # noqa: BLE001  (no reference: the chip is left out)
+            pass
         if switched:
             out[r["sleeper_id"]]["fit"] = own_model.fit_label(m_)   # the ledger's own_fit
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)

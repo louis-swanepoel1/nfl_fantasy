@@ -155,7 +155,7 @@ class Adjustments(unittest.TestCase):
                {"name": "D Back", "pos": "RB", "status": "Sus"},
                {"name": "E Wide", "pos": "WR", "status": "PUP"},
                {"name": "F Wide", "pos": "WR", "status": "NA"}]
-        a = model.adjustments(f, 15.0, {"vac_out": vac})[0]
+        a = model.adjustments(f, 15.0, {"vac_out": vac, "inj_zero": {"vacated": 0.0, "rec_out": 0.0}})[0]
         self.assertEqual(a["label"], "Injuries around him")
         self.assertEqual(a["out"], [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
                                     {"name": "Brian Thomas", "pos": "WR", "status": "IR"},
@@ -163,16 +163,16 @@ class Adjustments(unittest.TestCase):
                                     {"name": "D Back", "pos": "RB", "status": "Suspended"}])
         self.assertEqual(a["out_more"], 2)
         self.assertIn("teammates out", a["detail"])
-        two = model.adjustments(f, 15.0, {"vac_out": vac[:2]})[0]
+        two = model.adjustments(f, 15.0, {"vac_out": vac[:2], "inj_zero": {"vacated": 0.0, "rec_out": 0.0}})[0]
         self.assertEqual(len(two["out"]), 2)
         self.assertNotIn("out_more", two)
 
     def test_questionable_never_named_and_no_names_keeps_text(self):
         f = [{"factor": "vacated", "points": 0.8, "value": 0.8}]
-        a = model.adjustments(f, 12.0, {"vac_out": [{"name": "Q Guy", "pos": "WR", "status": "Questionable"}]})[0]
+        a = model.adjustments(f, 12.0, {"vac_out": [{"name": "Q Guy", "pos": "WR", "status": "Questionable"}], "inj_zero": {"vacated": 0.0, "rec_out": 0.0}})[0]
         self.assertNotIn("out", a)
         self.assertEqual(a["detail"], "+0.8 pts from teammates out")
-        self.assertEqual(model.adjustments(f, 12.0, {}), [{**a}])
+        self.assertEqual(model.adjustments(f, 12.0, {"inj_zero": {"vacated": 0.0, "rec_out": 0.0}}), [{**a}])
         self.assertEqual(model.adjustments([{"factor": "vacated", "points": 0.0, "value": 0.0}], 12.0,
                                            {"vac_out": [{"name": "A", "pos": "WR", "status": "Out"}]}), [],
                          "no effect, no line")
@@ -180,11 +180,34 @@ class Adjustments(unittest.TestCase):
                                             {"factor": "rec_out", "points": 0.0, "value": 0.0}], 12.0, {}), [],
                          "nobody out (inputs 0): a fitted offset is not teammates out")
 
+    def test_injuries_measured_against_nobody_out(self):
+        """The injuries group's effect is relative to input 0 (nobody out), not the average input:
+        a small vacancy that the factor table prices below average shows as a gain, and the
+        factors themselves are untouched. No reference, no chip."""
+        f = [{"factor": "vacated", "points": -0.4, "value": 0.1}, {"factor": "rec_out", "points": -0.2, "value": 0.0}]
+        before = [dict(x) for x in f]
+        zero = {"vacated": -0.9, "rec_out": -0.2}            # the points at input 0 (matrix.zero_points)
+        a = model.adjustments(f, 14.5, {"inj_zero": zero, "vac_out": [{"name": "A Wide", "pos": "WR", "status": "Out"}]})[0]
+        self.assertEqual(a["label"], "Injuries around him")
+        self.assertEqual(a["points"], 0.5)                    # -0.6 - (-1.1)
+        self.assertAlmostEqual(a["pct"], round(100 * 0.5 / 14.0, 1))
+        self.assertEqual(a["out"][0]["name"], "A Wide")
+        self.assertEqual(f, before, "the factor table is unchanged")
+        self.assertEqual(model.adjustments(f, 14.5, {}), [], "no reference: not shown")
+
+    def test_zero_points(self):
+        m = {"names": ["vacated", "li", "rec_out"], "mu": [0.3, 0.0, 0.1], "sd": [0.2, 1.0, 0.05], "beta": [10.0, 2.0, 1.0, -0.5]}
+        z = M.zero_points(m)
+        self.assertEqual(set(z), {"vacated", "rec_out"})
+        self.assertAlmostEqual(z["vacated"], 2.0 * (0 - 0.3) / 0.2)
+        self.assertAlmostEqual(z["rec_out"], -0.5 * (0 - 0.1) / 0.05)
+        self.assertEqual(M.zero_points(None), {})
+
     def test_no_zero_percent_chip(self):
         """The page shows each group's whole percent: a group that rounds to 0% is left out, its
         teammates' names included (a QB showed "Injuries around him 0%" in orange with names)."""
         f = [{"factor": "rec_out", "points": -0.08, "value": 0.1}, {"factor": "opp_allowed", "points": 0.6, "value": 1.1}]
-        adj = model.adjustments(f, 20.0, {"vac_out": [{"name": "A Wide", "pos": "WR", "status": "Out"}]})
+        adj = model.adjustments(f, 20.0, {"vac_out": [{"name": "A Wide", "pos": "WR", "status": "Out"}], "inj_zero": {"rec_out": 0.0}})
         self.assertEqual([a["label"] for a in adj], ["Matchup"])
         self.assertEqual([a["label"] for a in model.adjustments([{"factor": "wind", "points": -0.11, "value": 12.0}], 20.0, {})], [])
         kept = model.adjustments([{"factor": "wind", "points": -0.11, "value": 12.0}], 10.0, {})

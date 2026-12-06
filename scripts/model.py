@@ -1785,6 +1785,15 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
     out = []
     for label, keys in ADJ_GROUPS.items():
         p = sum(pts.get(k, 0.0) for k in keys)
+        if label == "Injuries around him":
+            # Measured against nobody out, not the average input: the factors' points less their points
+            # at input 0 (matrix.zero_points, carried as `inj_zero`). Display only: the projection and
+            # its factor table are unchanged. So a teammate out with a small share never reads as a cost
+            # for being below the average vacancy. Without that reference the group isn't shown.
+            zero = (m or {}).get("inj_zero")
+            if not isinstance(zero, dict):
+                continue
+            p -= sum(zero.get(k, 0.0) for k in keys)
         base = healthy - p
         if base <= 0 or abs(p) < 0.05 or not any(k in pts for k in keys):
             continue
