@@ -316,6 +316,42 @@ Recomputed here (`review.py subsets` → `.cache/champcheck/review_subsets.json`
 
 **What it says.** RB: E3/E3+s are level-to-positive on starters (top 12 +0.6%, top 24 +0.2%, lead backs +0.1%); E6/E6+s are level-to-negative (top 24 −0.3%, lead backs −0.3%) and clearly negative in 2026 (−1.6% to −2.6%). WR: every candidate gains on starters; E3 is the only one over 2 SE there (top 12 +1.01%, z 2.2; top 24 +0.93%, z 2.5), E4/E4+s +0.5% to +0.9% (z 0.9–1.9). TE: every candidate is slightly negative on the top 12 (−0.2% to −0.3%, positive in only 2–3 seasons) and positive on the top 24 (+0.6%, z 1.4–1.8): the gain is in the TE2/streamer range, not the TEs a lineup starts every week.
 
+## 8b. Follow-up C: trailing-window shift
+
+Named before running (`review.py trail` → `.cache/champcheck/review_trail.json`): **expanding** = every earlier graded row (Phase 4's shift); **last2** = only earlier rows inside the last two seasons (season s−2 from week w on, all of s−1, s before w); **decay1** = every earlier row, weighted median with weight 0.5^(age in seasons) (half-life one season). Same 300-row minimum, same floor at 0. Team-game clusters.
+
+| Position, base / window | Shifted vs champion | The shift's own gain (vs unshifted) | Seasons + | 2026 | vs expanding | Under the number, all / 2026 | 2026 constant |
+|---|---|---|---|---|---|---|---|
+| RB E6 / expanding | +1.250% (z 4.9) | +0.104% (z 1.8) | 4/6 | −0.026% | – | 48.3% / 48.0% | −0.14 to −0.13 |
+| RB E6 / last2 | +1.249% (z 4.9) | +0.103% (z 2.1) | 4/6 | −0.037% | −0.001% (z −0.0) | 49.0% / 49.2% | −0.08 to +0.00 |
+| RB E6 / decay1 | +1.247% (z 4.9) | +0.101% (z 2.1) | 4/6 | −0.019% | −0.003% (z −0.2) | 49.1% / 49.2% | −0.09 to −0.03 |
+| RB E3 / expanding | +1.458% (z 6.0) | +0.102% (z 2.4) | 4/6 | −0.016% | – | 49.2% / 48.9% | −0.15 to −0.13 |
+| RB E3 / last2 | +1.456% (z 6.0) | +0.101% (z 2.7) | 4/6 | −0.020% | −0.001% (z −0.1) | 49.5% / 49.5% | −0.11 to −0.03 |
+| RB E3 / decay1 | +1.451% (z 6.0) | +0.095% (z 2.6) | 4/6 | −0.010% | −0.007% (z −0.7) | 49.5% / 49.3% | −0.10 to −0.06 |
+| RB champ / expanding | +0.021% (z 0.9) | +0.021% (z 0.9) | 3/6 | +0.000% | – | 48.1% / 46.6% | +0.00 to +0.00 |
+| RB champ / last2 | +0.023% (z 1.0) | +0.023% (z 1.0) | 3/6 | +0.027% | +0.002% (z 0.3) | 48.4% / 47.3% | +0.00 to +0.11 |
+| RB champ / decay1 | +0.016% (z 0.7) | +0.016% (z 0.7) | 3/6 | +0.024% | −0.005% (z −0.8) | 48.4% / 47.3% | +0.00 to +0.06 |
+| WR E4 / expanding | +2.374% (z 9.5) | +0.082% (z 1.7) | 4/6 | −0.039% | – | 48.8% / 48.4% | −0.14 to −0.13 |
+| WR E4 / last2 | +2.368% (z 9.4) | +0.076% (z 1.7) | 4/6 | −0.014% | −0.005% (z −0.5) | 49.3% / 49.0% | −0.07 to −0.04 |
+| WR E4 / decay1 | +2.366% (z 9.5) | +0.073% (z 1.7) | 4/6 | −0.036% | −0.008% (z −0.9) | 49.3% / 48.5% | −0.12 to −0.07 |
+| WR E3 / expanding | +2.497% (z 11.4) | +0.116% (z 2.5) | 5/6 | −0.027% | – | 48.8% / 47.7% | −0.17 to −0.16 |
+| WR E3 / last2 | +2.494% (z 11.4) | +0.114% (z 2.8) | 5/6 | −0.003% | −0.003% (z −0.2) | 49.3% / 48.9% | −0.09 to −0.05 |
+| WR E3 / decay1 | +2.485% (z 11.4) | +0.105% (z 2.6) | 5/6 | −0.024% | −0.012% (z −1.2) | 49.3% / 48.5% | −0.14 to −0.08 |
+| WR champ / expanding | +0.052% (z 1.9) | +0.052% (z 1.9) | 2/6 | +0.000% | – | 48.5% / 47.3% | +0.00 to +0.00 |
+| WR champ / last2 | +0.052% (z 2.0) | +0.052% (z 2.0) | 4/6 | +0.003% | +0.001% (z 0.1) | 48.9% / 48.7% | +0.00 to +0.13 |
+| WR champ / decay1 | +0.045% (z 1.9) | +0.045% (z 1.9) | 2/6 | −0.007% | −0.006% (z −1.0) | 48.8% / 47.8% | +0.00 to +0.02 |
+| TE E6 / expanding | +0.935% (z 4.1) | +0.307% (z 8.0) | 6/6 | +0.307% | – | 49.8% / 49.6% | −0.10 to −0.09 |
+| TE E6 / last2 | +0.918% (z 4.1) | +0.290% (z 8.0) | 6/6 | +0.325% | −0.017% (z −3.8) | 50.2% / 49.8% | −0.11 to −0.09 |
+| TE E6 / decay1 | +0.915% (z 4.1) | +0.288% (z 7.9) | 6/6 | +0.295% | −0.019% (z −5.1) | 50.1% / 49.6% | −0.10 to −0.08 |
+| TE E1 / expanding | +1.042% (z 3.9) | +0.340% (z 8.8) | 6/6 | +0.417% | – | 50.0% / 51.7% | −0.10 to −0.09 |
+| TE E1 / last2 | +1.021% (z 3.8) | +0.319% (z 8.7) | 6/6 | +0.417% | −0.021% (z −4.2) | 50.2% / 52.2% | −0.11 to −0.08 |
+| TE E1 / decay1 | +1.023% (z 3.9) | +0.322% (z 8.7) | 6/6 | +0.396% | −0.019% (z −4.2) | 50.1% / 52.1% | −0.11 to −0.08 |
+| TE champ / expanding | +0.009% (z 2.6) | +0.009% (z 2.6) | 2/6 | +0.000% | – | 49.1% / 50.2% | +0.00 to +0.00 |
+| TE champ / last2 | +0.006% (z 1.8) | +0.006% (z 1.8) | 1/6 | +0.000% | −0.002% (z −1.7) | 49.1% / 50.2% | +0.00 to +0.00 |
+| TE champ / decay1 | +0.010% (z 2.5) | +0.010% (z 2.5) | 2/6 | +0.000% | +0.001% (z 1.8) | 49.1% / 50.2% | +0.00 to +0.00 |
+
+**What it says.** The window barely matters. At RB and WR the trailing windows are level with the expanding one (−0.001% to −0.012%, |z| ≤ 1.2) and calibrate slightly closer to 50% (49.0–49.5% under, against 48.3–49.2%); none makes the shift pass 2-SE at RB/WR (its own gain stays +0.07% to +0.12%, 4–5 of 6 seasons, 2026 −0.00% to −0.04%). At TE the expanding window is best (trailing −0.017% to −0.021%, z −3.8 to −5.1: tiny but consistent). The shift on the champion stays worth nothing at every position (+0.006% to +0.05%). **Keep the expanding window**; the shift is a TE fix, and at RB/WR it is optional (a calibration nicety worth +0.1%, not a 2-SE gain).
+
 ## 9. Recommendation
 
 - **WR: E4+s.** It ties E3 (−0.01%, z −0.1), is +2.37% (z 9.5) on the champion and +1.98% on the matrix, every season, every subset ≥ −0.5%, and the live replay matches to 0.02%. Two plain files, no champion, no state. E3+s is +0.13% better than E4+s (z 1.4, not 2 SE), at the cost of eight models and per-player state: not worth it.
