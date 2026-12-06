@@ -23,6 +23,27 @@ import waivers  # noqa: E402
 from model import Ctx, build_board, role, season_share  # noqa: E402
 
 
+# These suites test the board's rules on synthetic inputs, offline. The model blend has its own suites
+# (tests.test_blend_live, tests.test_blend_model); with its switch on, a board built here would go and load the
+# blend's real source files (on a runner: downloads, minutes a test). So the switch is off for this module.
+def setUpModule():
+    import tempfile
+    import blend_live
+    global _BLEND_OFF
+    d = tempfile.TemporaryDirectory()
+    off = Path(d.name) / "blend_switch.json"
+    off.write_text('{"positions": {"RB": false, "WR": false, "TE": false}}')
+    p = mock.patch.object(blend_live, "SWITCH", off)
+    p.start()
+    _BLEND_OFF = (d, p)
+
+
+def tearDownModule():
+    d, p = _BLEND_OFF
+    p.stop()
+    d.cleanup()
+
+
 def board(**kw):
     return build_board(fixtures.inputs(**kw))
 

@@ -25,6 +25,26 @@ from model import Ctx, build_board, shared  # noqa: E402
 
 UTC = timezone.utc
 
+# These suites test the board's rules on synthetic inputs, offline. The model blend has its own suites
+# (tests.test_blend_live, tests.test_blend_model); with its switch on, a board built here would go and load the
+# blend's real source files (on a runner: downloads, minutes a test). So the switch is off for this module.
+def setUpModule():
+    import tempfile
+    import blend_live
+    global _BLEND_OFF
+    d = tempfile.TemporaryDirectory()
+    off = Path(d.name) / "blend_switch.json"
+    off.write_text('{"positions": {"RB": false, "WR": false, "TE": false}}')
+    p = mock.patch.object(blend_live, "SWITCH", off)
+    p.start()
+    _BLEND_OFF = (d, p)
+
+
+def tearDownModule():
+    d, p = _BLEND_OFF
+    p.stop()
+    d.cleanup()
+
 
 def _move_game(inp, week: int, team: str, gameday: str, weekday: str, gametime: str) -> None:
     """Move a team's game in the fixture schedule (e.g. to a Thursday that's already been played)."""
