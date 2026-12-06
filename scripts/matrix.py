@@ -685,15 +685,16 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     vac = vacated(d, report, w)
     who_cache = {}
 
-    def vac_out(team, gsis, exp_carries):
-        """Live display: the counted teammates behind this row's vacated and rec_out, largest share
-        first, as {name, pos, status} (no shares). Targets feed both; carries only a row with carries."""
+    def vac_out(team, gsis, exp_targets, exp_carries):
+        """Live display: the counted teammates behind this row's vacated and rec_out, as {name, pos,
+        status} (no shares), ordered by the volume each frees for him (his expected targets x the
+        teammate's target share + carries x carry share). Targets feed both; carries only a row with carries."""
         if team not in who_cache:
             def sl_status(g):
                 st = (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
                 return st if AV.expected_out(st) else None
             who_cache[team] = vacated_who(d, report, w, team, vac.get(team, (0, 0, []))[2], sl_status)
-        rel = [(max(x["tgt"], x["car"] if exp_carries > 0 else 0.0), x) for x in who_cache[team] if x["gsis"] != gsis]
+        rel = [(x["tgt"] * exp_targets + x["car"] * exp_carries, x) for x in who_cache[team] if x["gsis"] != gsis]
         rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
         return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
     absent =off_report_absences(ctx, report) if not live else (lambda g, t: None)
@@ -811,7 +812,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if row["recent"] is None and pos == "QB":
             continue
         if live and pos in SKILL + ("QB",):     # display only: who the injuries-around-him factors counted
-            row["vac_out"] = vac_out(team, gsis, x["exp_carries"] if pos in SKILL else 0.0)
+            row["vac_out"] = (vac_out(team, gsis, max(x["exp_targets"], 1e-6), max(x["exp_carries"], 0.0)) if pos in SKILL
+                              else vac_out(team, gsis, 1.0, 0.0))   # a QB: rec_out, the targets out
         if pos == "QB":
             row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
             if moved_from:

@@ -176,6 +176,9 @@ class Adjustments(unittest.TestCase):
         self.assertEqual(model.adjustments([{"factor": "vacated", "points": 0.0, "value": 0.0}], 12.0,
                                            {"vac_out": [{"name": "A", "pos": "WR", "status": "Out"}]}), [],
                          "no effect, no line")
+        self.assertEqual(model.adjustments([{"factor": "vacated", "points": -0.13, "value": 0.0},
+                                            {"factor": "rec_out", "points": 0.0, "value": 0.0}], 12.0, {}), [],
+                         "nobody out (inputs 0): a fitted offset is not teammates out")
 
     def test_no_situational_factors_no_adjustments(self):
         self.assertEqual(model.adjustments([{"factor": "sleeper", "points": 5, "value": 20}], 20.0, {}), [])

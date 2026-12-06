@@ -1788,6 +1788,8 @@ def adjustments(factors: list[dict], healthy: float, m: dict) -> list[dict]:
         base = healthy - p
         if base <= 0 or abs(p) < 0.05 or not any(k in pts for k in keys):
             continue
+        if label == "Injuries around him" and not any(vals.get(k) for k in keys):
+            continue      # nobody counted out: a fitted offset, not teammates out (owner, 6 Dec 2026)
         detail, extra = "", {}
         if label == "Game script":
             tot, spr = vals.get("total"), vals.get("spread")
