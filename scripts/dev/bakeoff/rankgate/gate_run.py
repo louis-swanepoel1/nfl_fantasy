@@ -1,10 +1,10 @@
 """Rank gate test runner (offline; numpy, scipy from .cache/venv). Registry: rankgate/registry.json.
 
-    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/run.py inputs RB TE    # scrape dates + rank columns per state
-    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/run.py members RB TE   # R3m (control) and R3m_f, every state
-    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/run.py stacks RB       # RB stack weights: G0 (control), G3, G4
-    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/run.py score RB TE     # variants x states -> results.json
-    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/run.py tables          # results.json -> tables.md
+    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/gate_run.py inputs RB TE    # scrape dates + rank columns per state
+    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/gate_run.py members RB TE   # R3m (control) and R3m_f, every state
+    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/gate_run.py stacks RB       # RB stack weights: G0 (control), G3, G4
+    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/gate_run.py score RB TE     # variants x states -> results.json
+    .cache/venv/bin/python scripts/dev/bakeoff/rankgate/gate_run.py tables          # results.json -> tables.md
 
 Reads .cache/bakeoff, .cache/bakeoff_ranks, .cache/champcheck and .cache/blend (read only); writes only
 .cache/rankgate/. Every number for week w is fitted on rows before w. Files on disk are reused, so a stopped run

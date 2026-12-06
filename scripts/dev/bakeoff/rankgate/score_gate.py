@@ -1,12 +1,12 @@
 """Rank gate test: every variant in every build state, scored against the rank-free base and the champion.
-Called by run.py (`score`, `tables`). Writes .cache/rankgate/results.json and tables.md."""
+Called by gate_run.py (`score`, `tables`). Writes .cache/rankgate/results.json and tables.md."""
 from __future__ import annotations
 
 import json
 
 import numpy as np
 
-import run as RN
+import gate_run as RN
 
 VARIANTS = ("G0", "G1", "G2", "G3", "G4")
 VIEW_STATES = ("final", "midweek", "thursday", "missed")
