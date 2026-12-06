@@ -200,6 +200,7 @@ class ECR:
         self.dates = {kind: {pos: sorted(v) for pos, v in by.items()} for kind, by in self.ranks.items()}
         self.pre = {}
         self.sources: list[str] = []
+        self.live_fetched: str | None = None   # the live file's fetch time (provider): a live build has it in hand
         for s, rec in (packed.get("pre") or {}).items():
             self.pre[int(s)] = {"date": rec["date"],
                                 **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}}
@@ -261,11 +262,12 @@ class ECR:
         self.ranks[kind].setdefault(pos, {})[d] = dict(ecr_by_id) if ranked else ordinal(ecr_by_id)
         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
 
-    def add_packed(self, packed: dict, fp2sl: dict, seen: str | None = None) -> None:
+    def add_packed(self, packed: dict, fp2sl: dict, seen=None) -> None:
+        """seen: when a build first had these scrapes (ISO text), or a function of the scrape date giving it."""
         for kind in ("wk", "ros"):
             for d, by_pos in (packed.get(kind) or {}).items():
                 for pos, ecr in by_pos.items():
-                    self._seen(kind, pos, d, seen)
+                    self._seen(kind, pos, d, seen(d) if callable(seen) else seen)
                     if d not in self.ranks[kind].get(pos, {}):
                         self.ranks[kind].setdefault(pos, {})[d] = self._ids(ordinal(ecr), pos, fp2sl)
                         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
@@ -367,9 +369,20 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
     if live.exists() and fp2sl:
         fk = first_kickoffs(schedule) if schedule else {}
         fetched = datetime.fromtimestamp(live.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=fetched)
+        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=lambda d: live_seen(d, fetched))
+        e.live_fetched = fetched
         e.sources.append("live file")
     return e
+
+
+def live_seen(d: str, fetched: str) -> str:
+    """When the live file's scrape dated d was first in hand: the file's modification time is its LATEST fetch
+    (the cache refetches it every 12 hours, the same scrape included), so it is only an upper bound; a scrape
+    with no recorded sighting counts from the day after its date (`ECR.available`, the history's rule). The
+    earlier of the two. (rankdrift round, 6 Dec 2026: each refetch had pushed the Friday scrape's sighting to the
+    refetch time, after the build's own start and after Sunday's kickoffs.)"""
+    nxt = (date.fromisoformat(d) + timedelta(days=1)).isoformat() + "T00:00:00Z"
+    return min(fetched, nxt, key=_utc)
 
 
 def _utc(t) -> datetime:

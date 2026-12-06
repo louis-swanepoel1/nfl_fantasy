@@ -634,6 +634,24 @@ def rank_before(row, now=None):
     return gd
 
 
+def rank_at(row, now):
+    """The time a row's ranks are read as of: the build's time, but never after the row's kickoff (the ranks of a
+    game are those in hand before it starts, so a game under way or over keeps its pre-kickoff ranks and recipe on
+    every later build). None (no time) stays None."""
+    if now is None:
+        return None
+    t = now
+    if isinstance(t, str):
+        t = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    t = t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    ko = row.get("kickoff_utc")
+    if ko:
+        k = datetime.fromisoformat(str(ko).replace("Z", "+00:00"))
+        k = k.astimezone(timezone.utc) if k.tzinfo else k.replace(tzinfo=timezone.utc)
+        t = min(t, k)
+    return t
+
+
 COVERAGE_MIN = 0.30      # share of rows (with a usable scrape and a key) that must match a rank record
 COVERAGE_ROWS = 8        # ... checked on calls with at least this many such rows
 COVERAGE_ANY = 3         # ... and a call with at least this many such rows and no match at all is refused too
@@ -653,7 +671,8 @@ class Ranked(list):
 def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
     """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
     copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR): the latest weekly scrape dated
-    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time):
+    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time; for a
+    game that has kicked off, at its kickoff: rank_at):
     a scrape the ledger recorded counts from its `first_seen` (the live file from its fetch time), so a
     Friday-evening build gets that day's scrape; one with no sighting (the history) from the day after its date.
     These values feed the model only; they are never stored with the features or shown.
@@ -684,7 +703,8 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
         before = game_date(r) if ecr is not None else None
         if before is None or pos not in ("RB", "TE"):
             continue
-        d = ecr.scrape("wk", pos, before, at=now)
+        at = rank_at(r, now)
+        d = ecr.scrape("wk", pos, before, at=at)
         if d is None:
             continue
         if max_age_days is not None:
@@ -697,7 +717,7 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
             cov["no_key"] += 1
             continue
         cov["keyed"] += 1
-        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=now)
+        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=at)
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
             r[c] = f.get(c)
         if f.get("ecr_wk_na") == 0.0:
@@ -742,5 +762,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}"
 
 
-__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
+__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
            "rank_before", "RANK_COLS", "FORMAT", "save"]
