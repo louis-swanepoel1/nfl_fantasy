@@ -304,6 +304,20 @@ def apply_spec(spec, members, row):
     raise ExportMismatch(f"unknown recipe kind {spec['kind']!r}")
 
 
+STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
+STATE_ROWS = 8           # ... checked on calls with at least this many rows
+STATE_ANY = 3            # ... and a call with at least this many rows and no pid known at all is refused too
+
+
+class Scored(dict):
+    """Blend.score's result: {pid: numbers}, plus `warnings` (text the caller must show) and `checks` (counts)."""
+
+    def __init__(self, items, warnings, checks):
+        super().__init__(items)
+        self.warnings = warnings
+        self.checks = checks
+
+
 class Blend:
     def __init__(self, exp):
         self.exp = exp
@@ -312,11 +326,19 @@ class Blend:
         self.recipes = exp["recipes"]
         self.store_cols = sorted({c for n, m in self.members.items() if m["kind"] in ("linear", "trees", "credibility")
                                   for c in _member_cols(m)})
+        keys = set()
+        for m in self.members.values():
+            if m["kind"] == "credibility":
+                keys |= set(m["state"])
+            if m.get("player"):
+                keys |= set(m["player"]["intercept"]) | set(m["player"]["slope"])
+        self.state_keys = keys          # the per-player state's ids (the store's gsis ids, as fitted)
 
-    def member_numbers(self, row, champ=None):
+    def member_numbers(self, row, champ=None, state=True):
         """{member: number or None} for one row. champ: an optional (median, mean) to use as the champion (the
-        board's own numbers); else the export's champion."""
-        pid = str(row.get("pid"))
+        board's own numbers); else the export's champion. state False: the per-player state is not read (every
+        player scored as an unknown one, as the members were fitted to treat him)."""
+        pid = str(row.get("pid")) if state else None
         vals = _f32([_num(row.get(c)) for c in self.store_cols])
         x = dict(zip(self.store_cols, vals))
         out = {}
@@ -350,8 +372,8 @@ class Blend:
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None):
-        mem, cm = self.member_numbers(row, champ)
+    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True):
+        mem, cm = self.member_numbers(row, champ, state)
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
         out = {"members": mem, "champ_mean": cm}
         for name in RECIPES:
@@ -375,16 +397,38 @@ class Blend:
             out["series"] = ser
         return out
 
-    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None):
+    def state_check(self, rows):
+        """(use the per-player state?, warnings, counts). The state (A4's residual sums, H1's intercepts and
+        slopes) is keyed by the id space it was fitted in, the store's gsis id. Rows keyed otherwise (Sleeper ids)
+        would all read as unknown players without a word; under STATE_MIN of the call's rows known (from
+        STATE_ROWS rows, or none known from STATE_ANY), the state is not used for the call and a warning says so."""
+        if not self.state_keys:
+            return True, [], {"rows": len(rows), "known": None}
+        n = len(rows)
+        hit = sum(1 for r in rows if str(r.get("pid")) in self.state_keys)
+        chk = {"rows": n, "known": hit, "share": round(hit / n, 4) if n else None}
+        if (n >= STATE_ROWS and hit / n < STATE_MIN) or (n >= STATE_ANY and hit == 0):
+            chk["state_off"] = True
+            return False, [f"{self.pos} blend: only {hit} of {n} rows have a pid the per-player state knows (under "
+                           f"{STATE_MIN:.0%}; it is keyed by the store's gsis id): the rows' pid is likely in the wrong "
+                           f"id space; every player is scored as an unknown one"], chk
+        return True, [], chk
+
+    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None, warnings=None):
         """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}.
         ranked_rule: optional row -> bool, the caller's choice of recipe per row (e.g. a scrape-age gate): False
         makes that row take the rank-free recipe even with a rank; True (or no rule) takes the ranked recipe
-        when the row has a rank. Every series is returned either way."""
+        when the row has a rank. Every series is returned either way. The result is a dict with `.warnings` (also appended
+        to `warnings` if given) that the caller must show, and `.checks`."""
         if recipe not in RECIPES:
             raise ValueError(f"recipe must be one of {RECIPES}")
         champ = champ or {}
-        return {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule)
-                for r in rows}
+        state, warn, chk = self.state_check(rows)
+        out = {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule, state)
+               for r in rows}
+        if warnings is not None:
+            warnings.extend(warn)
+        return Scored(out, warn, {"state": chk})
 
 
 # ----------------------------------------------------------------------------------------------- ranks
@@ -522,5 +566,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}.json.gz"
 
 
-__all__ = ["ExportMismatch", "load", "add_ranks", "Ranked", "champion_version", "Blend", "model_path", "game_date",
+__all__ = ["ExportMismatch", "load", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
            "rank_before", "RANK_COLS", "FORMAT"]

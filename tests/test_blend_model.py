@@ -370,6 +370,46 @@ class TestRankKey(unittest.TestCase):
         self.assertIn('key_space="sleeper"', inspect.getsource(H.provider))
 
 
+class TestStateIds(unittest.TestCase):
+    """The per-player state (A4, H1) is keyed by the store's gsis id: rows keyed otherwise must not quietly score
+    every player as unknown."""
+
+    def export(self):
+        exp = rb_export()
+        exp["members"]["A4"]["state"] = {f"g{i}": [6.0, 2.0] for i in range(10)}
+        exp["members"]["H1"]["player"]["intercept"] = {f"g{i}": 0.5 for i in range(10)}
+        exp["members"]["H1"]["player"]["slope"] = {}
+        return exp
+
+    def rows(self, ids):
+        return [dict(ROW, pid=p, om_yrs=5.0, vol=1.0) for p in ids]
+
+    def test_state_used_when_ids_match(self):
+        o = BM.load(self.export()).score(self.rows([f"g{i}" for i in range(10)]))
+        self.assertEqual(o.warnings, [])
+        self.assertAlmostEqual(o["g0"]["members"]["A4"], 4.0 + 2.0 / 12.0 * (3.0 - 0.5), places=12)
+        self.assertAlmostEqual(o["g0"]["members"]["H1"], 2.0 + 1.0 + 0.5, places=12)
+
+    def test_wrong_id_space_scores_unknown_players_and_warns(self):
+        warn = []
+        ids = [f"g{i}" for i in range(2)] + [f"s{i}" for i in range(8)]       # 2 of 10 known: under 30%
+        o = BM.load(self.export()).score(self.rows(ids), warnings=warn)
+        self.assertEqual(len(warn), 1)
+        self.assertEqual(o.warnings, warn)
+        self.assertTrue(o.checks["state"]["state_off"])
+        self.assertEqual(o["g0"]["members"]["A4"], 4.0)                    # the base, as for an unknown player
+        self.assertAlmostEqual(o["g0"]["members"]["H1"], 3.0, places=12)    # no intercept
+        o = BM.load(self.export()).score(self.rows(["s1", "s2", "s3"]))     # a small call, none known
+        self.assertEqual(len(o.warnings), 1)
+
+    def test_some_unknown_players_are_normal(self):
+        ids = [f"g{i}" for i in range(3)] + [f"rookie{i}" for i in range(7)]   # 30%: kept
+        o = BM.load(self.export()).score(self.rows(ids))
+        self.assertEqual(o.warnings, [])
+        self.assertAlmostEqual(o["g0"]["members"]["H1"], 3.5, places=12)
+        self.assertAlmostEqual(o["rookie0"]["members"]["H1"], 3.0, places=12)
+
+
 class TestRankedRule(unittest.TestCase):
     def test_caller_rule_chooses_the_recipe_per_row(self):
         m = BM.load(te_export())
