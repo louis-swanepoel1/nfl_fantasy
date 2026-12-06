@@ -1,8 +1,8 @@
 {
  "note": "Per position: true makes the board use the model blend (scripts/blend_live.py, data/models/blend_<pos>/) for that position's value if he plays, this week, next week and later weeks; false keeps scripts/own_model.py's. QB, K and DEF are never blended. Owner's decisions, 6 Dec 2026: WR E4+s; TE the blend with the weekly-rank member, shifted; RB this week the full blend with the rank member only when the weekly scrape is at most 3 days before the game's date, else the rank-free blend, and E6+s for next and later weeks. Evidence: reports/foundation_wirein.md.",
  "positions": {
-  "RB": false,
-  "WR": false,
-  "TE": false
+  "RB": true,
+  "WR": true,
+  "TE": true
  }
 }
