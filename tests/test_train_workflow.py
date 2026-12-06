@@ -509,17 +509,24 @@ class Driver(unittest.TestCase):
         (cache / "bakeoff" / "E3").mkdir(parents=True)
         (cache / "bakeoff" / "champ.json.gz").write_bytes(b"c")
         (cache / "bakeoff" / "E3" / "RB_2026_final.npz").write_bytes(b"e")
+        (cache / "fstore").mkdir()
+        for n in ("lb_2025.jsonl.gz", "bm_2025.jsonl.gz", "pw_2025__legacy.jsonl.gz", "manifest.json"):
+            (cache / "fstore" / n).write_bytes(n.encode())
         TW.save_store(branch, cache, models)
         self.assertTrue((branch / "wf" / "RB.json.gz").exists())
         self.assertTrue((branch / "models" / "blend_WR" / "export.json").exists())
+        self.assertEqual(sorted(p.name for p in (branch / "fstore").iterdir()), ["bm_2025.jsonl.gz", "lb_2025.jsonl.gz"])
         fresh = self.d / "fresh"
         got = TW.restore_store(branch, fresh)
-        self.assertEqual(len(got), 5)
+        self.assertEqual(len(got), 7)
         self.assertEqual((fresh / "bakeoff" / "champ.json.gz").read_bytes(), b"c")
+        self.assertEqual((fresh / "fstore" / "bm_2025.jsonl.gz").read_bytes(), b"bm_2025.jsonl.gz")
         self.assertEqual(TW.wf_weeks("TE", 2026, fresh / "blend" / "wf"), {2})
+        before = sorted(str(p) for p in branch.rglob("*"))
         (cache / "bakeoff" / "champ.json.gz").unlink()
         with self.assertRaises(SystemExit):
             TW.save_store(branch, cache, models)          # a missing store is never saved over the branch's
+        self.assertEqual(sorted(str(p) for p in branch.rglob("*")), before)
 
     def test_overlay_takes_the_branch_only_when_newer(self):
         main, branch = self.d / "main", self.d / "branch"

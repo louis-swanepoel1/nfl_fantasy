@@ -17,9 +17,11 @@ recorded per step, reports/foundation_training_job.md):
                 404 for a file nflverse has not published is skipped). Files are replaced atomically.
                 Then: every `matrix_rows_<S>_<ww>.json` for weeks 2..W must be in the cache (the board builds
                 write them; the champion's rows are made from them) and the stats must reach week W.
-    store       features_store build S (every group), then build 2020..S-1 --groups legacy (the legacy hash folds
-                in the current season's row files, so it moves every week)
-    labels      fs_facts.write_labels([S])
+    store       features_store build 2020-S, every group, one facts load: parts still fresh are skipped. Each week
+                that rewrites season S's parts and every season's legacy part (the legacy hash folds in the current
+                season's row files up to LAST_WEEK, so it moves every week); with no store (an evicted cache) it
+                builds everything
+    labels      fs_facts.write_labels([S]), plus any earlier season whose label table is missing
     matrices    dev/bakeoff/data.build(pos, out=.cache/blend/mat) for RB, WR, TE
     extend      train_blend extend POS S w --root .cache/blend/mat, for every week w <= W not yet in the keyed
                 walk-forward file (.cache/blend/wf), in order (one week normally; more after missed runs)
@@ -59,13 +61,16 @@ FIRST = 2020
 STEPS = ("refresh", "store", "labels", "matrices", "extend", "current", "verify")
 LAST_REG_WEEK = 18
 
-# The stores that must survive between weekly runs, kept on the data branch (never in an Actions cache, which is
-# evicted after 7 days unused or when the repository passes 10 GB): {path under .cache: path on the branch}.
-# wf: the keyed walk-forward series (losing it means refitting every week from the bake-off's units);
-# bakeoff/champ.json.gz: the champion's walk-forward numbers the matrices read; bakeoff/E3/RB_2026_final.npz:
-# RB's family picks per season (train_blend.picks).
-STORES = {"blend/wf": "wf", "bakeoff/champ.json.gz": "bakeoff/champ.json.gz",
-          "bakeoff/E3/RB_2026_final.npz": "bakeoff/E3/RB_2026_final.npz"}
+# The stores that must survive between weekly runs, kept on the data branch (never only in an Actions cache, which
+# is evicted after 7 days unused or when the repository passes 10 GB): (path under .cache, path on the branch, the
+# files of a folder). wf: the keyed walk-forward series (losing it means refitting every week from the bake-off's
+# units); fstore lb/bm: the label and benchmark tables (past seasons' are never rebuilt here: the benchmarks carry
+# the bake-off's champion and matrix columns); bakeoff/champ.json.gz: the champion's walk-forward numbers the matrices
+# read; bakeoff/E3/RB_2026_final.npz: RB's family picks per season (train_blend.picks). About 9 MB in all.
+STORES = (("blend/wf", "wf", ("*.json.gz",)),
+          ("fstore", "fstore", ("lb_*.jsonl.gz", "bm_*.jsonl.gz")),
+          ("bakeoff/champ.json.gz", "bakeoff/champ.json.gz", None),
+          ("bakeoff/E3/RB_2026_final.npz", "bakeoff/E3/RB_2026_final.npz", None))
 
 for _p in (SCRIPTS, SCRIPTS / "dev", SCRIPTS / "dev" / "bakeoff", SCRIPTS / "dev" / "bakeoff" / "ranks"):
     if str(_p) not in sys.path:
@@ -304,17 +309,15 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
     pin_last_week(s, w)
     if name == "store":
         import features_store as FS
-        rc = FS.main(["build", str(s)])
+        rc = FS.main(["build", f"{FIRST}-{s}"])
         if rc:
-            raise SystemExit(f"features_store build {s}: exit {rc}")
-        if s > FIRST:
-            rc = FS.main(["build", f"{FIRST}-{s - 1}", "--groups", "legacy"])
-            if rc:
-                raise SystemExit(f"features_store build {FIRST}-{s - 1} legacy: exit {rc}")
+            raise SystemExit(f"features_store build {FIRST}-{s}: exit {rc}")
         return {}
     if name == "labels":
+        import features_store as FS
         import fs_facts as FF
-        return {"written": [str(p) for p in FF.write_labels([s])]}
+        seasons = [x for x in range(FIRST, s) if not FS.part_path(FS.STORE, "lb", x).exists()] + [s]
+        return {"written": [str(p) for p in FF.write_labels(seasons)]}
     if name == "matrices":
         import data as D
         for p in POSITIONS:
@@ -395,19 +398,22 @@ def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
 
 
 # ---------------------------------------------------------------------------------------------- the data branch
+def _store_files(src: Path, patterns) -> list[Path]:
+    return sorted({f for pat in patterns for f in src.glob(pat) if f.is_file()})
+
+
 def restore_store(branch_dir: Path, cache: Path = CACHE) -> list[str]:
     """Copies the data branch's stores into .cache (what is there replaces the cache's copy)."""
     got = []
-    for local, remote in STORES.items():
+    for local, remote, patterns in STORES:
         src, dst = Path(branch_dir) / remote, cache / local
         if not src.exists():
             continue
-        if src.is_dir():
+        if patterns:
             dst.mkdir(parents=True, exist_ok=True)
-            for f in sorted(src.iterdir()):
-                if f.is_file():
-                    shutil.copy2(f, dst / f.name)
-                    got.append(str(dst / f.name))
+            for f in _store_files(src, patterns):
+                shutil.copy2(f, dst / f.name)
+                got.append(str(dst / f.name))
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
@@ -416,22 +422,23 @@ def restore_store(branch_dir: Path, cache: Path = CACHE) -> list[str]:
 
 
 def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, summary: Path | None = None) -> list:
-    """Copies the stores and data/models into the data branch's folder (models/ mirrors data/models/)."""
+    """Copies the stores and data/models into the data branch's folder (models/ mirrors data/models/). Refuses
+    (nothing copied) when a store is missing or empty."""
     b = Path(branch_dir)
+    plan = []
+    for local, remote, patterns in STORES:
+        src = cache / local
+        files = _store_files(src, patterns) if patterns and src.is_dir() else ([src] if src.is_file() else [])
+        if not files:
+            raise SystemExit(f"{src} missing or empty: nothing saved")
+        plan += [(f, (b / remote / f.name) if patterns else b / remote) for f in files]
+    if not (models / "blend_RB" / "export.json").exists():
+        raise SystemExit(f"{models}: no exports: nothing saved")
     put = []
-    for local, remote in STORES.items():
-        src, dst = cache / local, b / remote
-        if not src.exists():
-            raise SystemExit(f"{src} missing: nothing saved")
-        if src.is_dir():
-            dst.mkdir(parents=True, exist_ok=True)
-            for f in sorted(src.glob("*.json.gz")):
-                shutil.copy2(f, dst / f.name)
-                put.append(str(dst / f.name))
-        else:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            put.append(str(dst))
+    for f, dst in plan:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, dst)
+        put.append(str(dst))
     if (b / "models").exists():
         shutil.rmtree(b / "models")
     shutil.copytree(models, b / "models")
