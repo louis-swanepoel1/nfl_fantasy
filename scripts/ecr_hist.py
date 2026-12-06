@@ -304,13 +304,29 @@ def add_ledger(e: "ECR", ledger_dir: Path | None, id_map: dict | None = None) ->
     got = []
     if not ledger_dir or not Path(ledger_dir).exists():
         return got
+    recs = []
     for f in sorted(Path(ledger_dir).glob("*/signals_week_*.json")):
         try:
-            rec = json.loads(f.read_text())
+            recs.append(json.loads(f.read_text()))
         except (OSError, ValueError):
             continue
+    # A scrape is recorded once in each week's file that saw it, each with that file's own first sighting. It is
+    # one scrape: added once, dated by its earliest sighting, so a later week's file never makes an old rank look
+    # fresh (the RB 3-day rule and the age limits read this date).
+    first = {}
+    for rec in recs:
         for d, sc in (rec.get("ecr") or {}).items():
-            avail = max(d, (sc.get("first_seen") or d)[:10])
+            fs = sc.get("first_seen") or d
+            if d not in first or fs < first[d]:
+                first[d] = fs
+    done = set()
+    for rec in recs:
+        for d, sc in (rec.get("ecr") or {}).items():
+            if d in done:
+                continue
+            done.add(d)
+            seen = first[d]
+            avail = max(d, seen[:10])
             by = {}
             for pid, (pos, wk, ros) in (sc.get("ranks") or {}).items():
                 for kind, v in (("wk", wk), ("ros", ros)):
@@ -318,12 +334,12 @@ def add_ledger(e: "ECR", ledger_dir: Path | None, id_map: dict | None = None) ->
                         by.setdefault((kind, pos), {})[pid] = v
             for (kind, pos), v in by.items():
                 if id_map is None or pos == "DEF":
-                    e.add(kind, avail, pos, v, seen=sc.get("first_seen"))
+                    e.add(kind, avail, pos, v, seen=seen)
                     continue
                 # ranked over every recorded Sleeper id first (as the live build ranks them), then re-keyed: a
                 # player without a mapped id leaves a gap, never moves the others up
                 rk = {id_map[k]: r for k, r in ordinal(v).items() if id_map.get(k)}
-                e.add(kind, avail, pos, rk, seen=sc.get("first_seen"), ranked=True)
+                e.add(kind, avail, pos, rk, seen=seen, ranked=True)
             e.sources.append(f"ledger {d}")
             got.append(d)
     return got

@@ -87,6 +87,16 @@ class LedgerRanks(unittest.TestCase):
         self.assertAlmostEqual(self.inv(src, "g1", "2026-12-06"), 1 / 4)     # still Friday's
         self.assertAlmostEqual(self.inv(src, "g1", "2026-12-07"), 1.0)       # Monday: the 6th's sighting is before
 
+    def test_a_scrape_recorded_again_by_a_later_week_keeps_its_first_date(self):
+        # Week 14's file records Friday 4 Dec's scrape again, sighted on the 9th: still one scrape, dated the 4th
+        _signals(self.led, 14, {"2026-12-04": ("2026-12-09T05:00:00Z", {
+            "s3": ("RB", 1.0, None), "s2": ("RB", 2.0, None), "s1": ("RB", 3.0, None)})})
+        e = H.ECR({"wk": {}, "ros": {}, "pre": {}}, {})
+        got = H.add_ledger(e, self.led)
+        self.assertEqual(got, ["2026-12-04"])
+        self.assertEqual(e.scrape("wk", "RB", "2026-12-10"), "2026-12-04")
+        self.assertNotIn("2026-12-09", e.ranks["wk"]["RB"])
+
     def test_the_live_build_and_training_read_the_same_scrape(self):
         live = H.ECR(PACK, {"f1": "s1", "f2": "s2", "f3": "s3"}, key_space="sleeper")
         H.add_ledger(live, self.led)

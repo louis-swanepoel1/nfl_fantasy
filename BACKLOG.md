@@ -418,7 +418,7 @@ The blend is merged behind `data/blend_switch.json`, all off. Before a switch go
 - [ ] Time a blend-on board build on a runner; watch the repository's Actions cache against 10 GB (about 6.1 GB a week off, 9.5–10.8 on).
 - [ ] Scheme columns (`o_man_est`, `o_sh1_est`, `o_man_best` and their formulas) drift on every cold rebuild because nflverse republishes past play-by-play; freeze the finished seasons' files (`fs_facts_scheme.py`).
 - [ ] Store `matrix_rows_*` on `blend-train` so training doesn't depend on the board's cache.
-- [ ] The ledger re-dates a scrape each time a later week's file records it, so an old weekly rank can look fresh (27 Nov usable to 11 Dec); check against the RB 3-day rule and fix in `ecr_hist.py`.
+- [x] The ledger re-dated a scrape each time a later week's file recorded it, so an old weekly rank could look fresh under the RB 3-day rule (final review, confirmed). Fixed 6 Dec: `ecr_hist.add_ledger` adds each scrape once, dated by its earliest sighting (`tests/test_rank_ledger.py`).
 - [ ] 2027: tuning choices and RB family picks are needed before the first fit; the preflight says so.
 - [ ] Owner option: skip the test gate on scheduled builds when the same commit already passed (about 430 Actions minutes a month).
 - [ ] Column guard: an input outside each position's influential list isn't checked one by one (largest effect 0.2 points); neutral (later-weeks) rows aren't checked separately.
