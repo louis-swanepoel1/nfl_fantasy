@@ -116,6 +116,8 @@ def affected(M, name):
         return np.nan_to_num(col(M, "t_g_home")) == 1
     if name == "away":
         return np.nan_to_num(col(M, "t_g_home")) == 0
+    if name == "any_gap":
+        return affected(M, "listed_q") | affected(M, "qb_change") | affected(M, "wind")
     if name == "all":
         return np.ones(M.n, bool)
     raise KeyError(name)

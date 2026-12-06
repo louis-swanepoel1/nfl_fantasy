@@ -23,7 +23,7 @@ import numpy as np
 import common2 as C
 from refit2 import SEEDS, VARIANTS
 
-GAP_ROWS = {"q": "listed_q", "c": "qb_change", "w": "wind", "qbm1": "all"}
+GAP_ROWS = {"q": "listed_q", "c": "qb_change", "w": "wind", "qbm1": "all", "u": "any_gap"}
 
 
 def rb_weights(I):

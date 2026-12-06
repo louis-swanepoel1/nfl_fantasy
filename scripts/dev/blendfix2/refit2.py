@@ -44,6 +44,9 @@ VARIANTS = {
     # the combined forms (registered after the per-gap choices, before scoring): each gap's chosen L2 form at once
     "combo_WR": {"l2": ["qd_x", "qbd_x", "qsw_x", "w15_x"], "free_cols": {"qd_x": 0.01}},
     "combo_TE": {"l2": ["qd_x", "qbd_x", "qsw_x", "w15_x"], "free_cols": {"qd_x": 0.01, "w15_x": 0.01}},
+    # registered after combo_TE failed the sound check on the QB-change starters (z -1.2), before scoring: TE
+    # without the QB-change columns
+    "combo_TE2": {"l2": ["qd_x", "w15_x"], "free_cols": {"qd_x": 0.01, "w15_x": 0.01}},
     # the WR low-QB-tercile starters: the starter-quality inputs in the tree member
     "qbm1": {"m1all": True},
 }
