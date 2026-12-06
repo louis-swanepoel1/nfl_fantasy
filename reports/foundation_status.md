@@ -563,9 +563,11 @@ tests.test_fs_scheme`.
 ## Phase 4 (the champion check)
 - **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`: `champcheck.py` (rebuild, paths, views, mean), `live_replay.py` (live rows through fs_live; stdlib), `export_live.py` (members as data; numpy), `live_score.py` (stdlib scorer); tests `tests/test_bakeoff_live.py`; report `reports/foundation_champion_check.md`; cache `.cache/champcheck/` (logs in `logs/`).
 - **Step 0 (done, daa3fa1):** review corrections in `reports/foundation_bakeoff.md` (source `reports/foundation_bakeoff_text.md`).
-- **Step 1 (running):** fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
-- **Steps 2-4 (running):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`.
-- **Step 5-6 (running):** live rows 2026 W8-11 written (`live/rows_*`), exports (`export/`), next-week rows (`live/next_*`).
+- **Step 1 (done except the member refits):** fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
+- **Steps 2-4 (done):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`; tables in the report.
+- **Steps 5-6 (done):** live replay 2026 W8-11 (gap within 0.06%; only depth snapshots differ), next week and later weeks from W8-10 builds. First replay used STRICT truncation by mistake (kept under `.cache/champcheck/live/strict/` as a diagnostic).
+- **Report:** `reports/foundation_champion_check.md` written; section 2.1 (member refits) to fill when `champcheck.py same` has run.
+- **Next step:** let the refits finish, run `post` + `same`, fill section 2.1, commit.
 - **Resume (each restartable; finished units/files are skipped):**
   - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`
   - refits: `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py refit $p & done; wait` then `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py post $p; done; .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py same`
