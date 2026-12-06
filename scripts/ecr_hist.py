@@ -369,20 +369,37 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
     if live.exists() and fp2sl:
         fk = first_kickoffs(schedule) if schedule else {}
         fetched = datetime.fromtimestamp(live.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=lambda d: live_seen(d, fetched))
+        rec = cache_dir / LIVE_SEEN
+        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=lambda d: live_seen(d, fetched, rec))
         e.live_fetched = fetched
         e.sources.append("live file")
     return e
 
 
-def live_seen(d: str, fetched: str) -> str:
-    """When the live file's scrape dated d was first in hand: the file's modification time is its LATEST fetch
-    (the cache refetches it every 12 hours, the same scrape included), so it is only an upper bound; a scrape
-    with no recorded sighting counts from the day after its date (`ECR.available`, the history's rule). The
-    earlier of the two. (rankdrift round, 6 Dec 2026: each refetch had pushed the Friday scrape's sighting to the
-    refetch time, after the build's own start and after Sunday's kickoffs.)"""
-    nxt = (date.fromisoformat(d) + timedelta(days=1)).isoformat() + "T00:00:00Z"
-    return min(fetched, nxt, key=_utc)
+LIVE_SEEN = "ecr_live_seen.json"    # in the cache: scrape date -> the first fetch that held it
+
+
+def live_seen(d: str, fetched: str, record: Path | None = None) -> str:
+    """When the live file's scrape dated d was first in hand. The file's modification time is its LATEST fetch
+    (the cache refetches it every 12 hours, the same scrape included), so the first fetch that held each scrape
+    date is recorded beside it (`LIVE_SEEN`) and kept across refetches; the earlier of that and this fetch
+    counts. A scrape is never dated before a fetch that held it: the day-after-its-date guess could put a
+    scrape first seen after a kickoff into that game (second review, 6 Dec 2026). The ledger's own first
+    sighting, when earlier, still wins in `ECR._seen`."""
+    known = {}
+    if record is not None:
+        try:
+            known = json.loads(Path(record).read_text())
+        except (OSError, ValueError):
+            known = {}
+    first = min(known[d], fetched, key=_utc) if isinstance(known.get(d), str) else fetched
+    if record is not None and known.get(d) != first:
+        known[d] = first
+        try:
+            Path(record).write_text(json.dumps(known, sort_keys=True))
+        except OSError:
+            pass
+    return first
 
 
 def _utc(t) -> datetime:

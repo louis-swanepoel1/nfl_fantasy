@@ -119,8 +119,21 @@ class SameInputsSameNumber(Run):
 
 class LiveFileSighting(unittest.TestCase):
     def test_a_refetch_does_not_make_an_old_scrape_new(self):
-        self.assertEqual(H.live_seen("2026-12-04", "2026-12-06T21:19:35Z"), "2026-12-05T00:00:00Z")
-        self.assertEqual(H.live_seen("2026-12-04", "2026-12-04T14:14:25Z"), "2026-12-04T14:14:25Z")
+        """The first fetch that held a scrape is recorded and kept; a later refetch doesn't move it."""
+        with tempfile.TemporaryDirectory() as d:
+            rec = Path(d) / H.LIVE_SEEN
+            self.assertEqual(H.live_seen("2026-12-04", "2026-12-04T14:14:25Z", rec), "2026-12-04T14:14:25Z")
+            self.assertEqual(H.live_seen("2026-12-04", "2026-12-06T21:19:35Z", rec), "2026-12-04T14:14:25Z")
+            self.assertEqual(H.live_seen("2026-12-05", "2026-12-06T21:19:35Z", rec), "2026-12-06T21:19:35Z")
+
+    def test_a_scrape_is_never_dated_before_a_fetch_that_held_it(self):
+        """Saturday's scrape first fetched on Sunday after a kickoff must not count from Sunday 00:00
+        (second review, 6 Dec 2026): it would reach a game already under way."""
+        self.assertEqual(H.live_seen("2026-10-10", "2026-10-11T19:00:00Z"), "2026-10-11T19:00:00Z")
+        with tempfile.TemporaryDirectory() as d:
+            rec = Path(d) / H.LIVE_SEEN
+            rec.write_text("not json")                       # a broken record is ignored, never trusted
+            self.assertEqual(H.live_seen("2026-10-10", "2026-10-11T19:00:00Z", rec), "2026-10-11T19:00:00Z")
 
     def test_provider_dates_the_live_file_by_the_earlier_rule(self):
         with tempfile.TemporaryDirectory() as d:
@@ -134,10 +147,16 @@ class LiveFileSighting(unittest.TestCase):
             with mock.patch.object(H, "TRAINING", d / "none"), mock.patch.object(H, "PACKED", d / "none"), \
                     mock.patch.object(H, "load", lambda p=None: {"wk": {}, "ros": {}, "pre": {}}):
                 e = H.provider(cache_dir=d)
+                first = e.seen[("wk", "RB", "2030-11-08")]
+                mt2 = t("2030-11-11T09:00:00Z").timestamp()          # a refetch of the same scrape
+                os.utime(live, (mt2, mt2))
+                e2 = H.provider(cache_dir=d)
         self.assertEqual(e.live_fetched, "2030-11-10T21:19:35Z")
-        self.assertEqual(e.seen[("wk", "RB", "2030-11-08")], "2030-11-09T00:00:00Z")
-        # a Sunday build before the refetch still has Friday's scrape
-        self.assertEqual(e.scrape("wk", "RB", "2030-11-10", at="2030-11-10T17:55:00Z"), "2030-11-08")
+        self.assertEqual(first, "2030-11-10T21:19:35Z")              # no sighting recorded: the fetch, never earlier
+        self.assertEqual(e2.live_fetched, "2030-11-11T09:00:00Z")
+        self.assertEqual(e2.seen[("wk", "RB", "2030-11-08")], first)  # the refetch keeps the first sighting
+        # a game that kicked off before the first fetch never gets that scrape
+        self.assertIsNone(e2.scrape("wk", "RB", "2030-11-10", at="2030-11-10T17:55:00Z"))
 
 
 class FrozenAtKickoff(Run):
