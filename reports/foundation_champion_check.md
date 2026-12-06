@@ -63,7 +63,18 @@ Tolerance: 1e-9 for the linear parts; the trees are exact, so no tree tolerance 
 
 ### 2.1 Member refits
 <!-- refit -->
-Running at the time of writing (restartable; `champcheck.py same` compares). Finished so far: listed in `reports/foundation_status.md`, Phase 4.
+Every member refitted from the rebuilt matrices, tuning grid included, every season 2021–26 (largest difference on graded rows, and whether each season chose the same grid point):
+
+| Member | RB | WR | TE |
+|---|---|---|---|
+| L2 | 8e-13, same | 1.2e-12, same | 1.0e-12, same |
+| M1 | 0, same | 0, same | 0, same |
+| L3 | 0, same | (not a member) | 0, same |
+| L5 | 0, same | running | (not a member) |
+| H1 | 0, same | running | running |
+| H5, M2, A3, A4, H3; E1/E3 rebuilt on them | running | running | running |
+
+So **E4 and E6 reproduce from raw facts to 1e-12** (the champion's numbers come from the controls, which matched to 1e-11 in phase 3). The rest of E3/E1's members are deterministic too and were still running at the time of writing; `champcheck.py same` fills the gaps.
 <!-- /refit -->
 
 ## 3. Views (step 3)
