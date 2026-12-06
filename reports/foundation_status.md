@@ -1,6 +1,6 @@
 # Foundation rebuild: status
 
-- **Phase:** 2, the feature store: **complete** (5 Dec 2026, branch `claude/foundation-p2`; see the job 10 block at the end and `reports/foundation_store.md`). Phase 1, inventory and design: complete (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
+- **Phase:** 4, the champion check: **complete** (6 Dec 2026, branch `claude/foundation-p4`; see the Phase 4 block at the end and `reports/foundation_champion_check.md`). Earlier: phase 2, the feature store: **complete** (5 Dec 2026, branch `claude/foundation-p2`; see the job 10 block at the end and `reports/foundation_store.md`). Phase 1, inventory and design: complete (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
 - **Deliverable:** `reports/foundation_design.md`, sections 1-7 (inventory, scheme inputs, store schema, bake-off protocol, runtime plan, risks and questions, Phase 2 work list).
 - **Done:** all seven sections; probes in `scripts/dev/foundation_probes/` (participation coverage by season, play-caller list, scheme persistence, URL checks, cache coverage).
 - **Last commit:** "Foundation P1: section 7 and consistency pass" (see `git log -1`).
@@ -563,11 +563,12 @@ tests.test_fs_scheme`.
 ## Phase 4 (the champion check)
 - **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`: `champcheck.py` (rebuild, paths, views, mean), `live_replay.py` (live rows through fs_live; stdlib), `export_live.py` (members as data; numpy), `live_score.py` (stdlib scorer); tests `tests/test_bakeoff_live.py`; report `reports/foundation_champion_check.md`; cache `.cache/champcheck/` (logs in `logs/`).
 - **Step 0 (done, daa3fa1):** review corrections in `reports/foundation_bakeoff.md` (source `reports/foundation_bakeoff_text.md`).
-- **Step 1 (done except the member refits):** fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
+- **Step 1 (done):** member refits and blends reproduce to 1.2e-12 (`refit_compare.json`); fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
 - **Steps 2-4 (done):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`; tables in the report.
 - **Steps 5-6 (done):** live replay 2026 W8-11 (gap within 0.06%; only depth snapshots differ), next week and later weeks from W8-10 builds. First replay used STRICT truncation by mistake (kept under `.cache/champcheck/live/strict/` as a diagnostic).
-- **Report:** `reports/foundation_champion_check.md` written; section 2.1 (member refits) to fill when `champcheck.py same` has run.
-- **Next step:** let the refits finish, run `post` + `same`, fill section 2.1, commit.
+- **Report:** `reports/foundation_champion_check.md` complete.
+- **Status:** Phase 4 complete (6 Dec 2026). Tests: `tests.test_bakeoff_live` 7 OK (2 skip with numpy hidden).
+- **Next step:** the owner's decision per position (report section 9); then Phase 5 (wire in) per report section 6's list.
 - **Resume (each restartable; finished units/files are skipped):**
   - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`
   - refits: `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py refit $p & done; wait` then `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py post $p; done; .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py same`

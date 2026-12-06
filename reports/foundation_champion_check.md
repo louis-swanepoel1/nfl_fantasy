@@ -57,24 +57,25 @@ Direct: the shift on E6 +0.31% (z 8.0), on E1 +0.34% (z 8.8); E6+s against E1+s 
 | Bake-off matrices rebuilt from the store (`data.py` build into a second root) | RB, WR, TE: **every array identical** (inputs, legacy columns, labels, ids, champion and benchmark numbers) |
 | Blends rebuilt from member units with the frozen member lists (E1, E3 by LAD stack, E4, E6) | **max difference 0.0** at RB, WR, TE |
 | Members exported per week and re-scored with numpy (2026 W8–11, 12 position-weeks) | L2 ≤ 7e-13; trees **0** (LightGBM single-thread, fixed seed: exact); champion (from store legacy columns) ≤ 1.6e-12 against the stored champion |
-| Members refitted from the rebuilt matrices into `.cache/champcheck/refit` (tune + final, every season) | see section 2.1 |
+| Members refitted from the rebuilt matrices into `.cache/champcheck/refit` (tune + final, every season), blends rebuilt on them | **≤ 1.2e-12**, same grid points (section 2.1) |
 
 Tolerance: 1e-9 for the linear parts; the trees are exact, so no tree tolerance was needed.
 
 ### 2.1 Member refits
 <!-- refit -->
-Every member refitted from the rebuilt matrices, tuning grid included, every season 2021–26 (largest difference on graded rows, and whether each season chose the same grid point):
+Every member refitted from the rebuilt matrices, tuning grid included, every season 2021–26; then the blends rebuilt on the refitted members with the frozen member lists. Largest difference from the stored numbers on graded rows (no row over 1e-9; every season chose the same grid point):
 
-| Member | RB | WR | TE |
+| | RB | WR | TE |
 |---|---|---|---|
-| L2 | 8e-13, same | 1.2e-12, same | 1.0e-12, same |
-| M1 | 0, same | 0, same | 0, same |
-| L3 | 0, same | (not a member) | 0, same |
-| L5 | 0, same | running | (not a member) |
-| H1 | 0, same | running | running |
-| H5, M2, A3, A4, H3; E1/E3 rebuilt on them | running | running | running |
+| L2 | 8e-13 | 1.2e-12 | 1.0e-12 |
+| L3 / L5 | 0 / 0 | – / 0 | 0 / – |
+| M1 / M2 | 0 / – | 0 / 0 | 0 / – |
+| H1 / H5 | 0 / 0 | 0 / – | 0 / 0 |
+| A3 / A4 / H3 (on L2) | 9e-13 / 8e-13 / 9e-13 | 1.1e-12 / 1.2e-12 / 1.1e-12 | 1.0e-12 / – / 1.0e-12 |
+| E1 / E3 | 2e-13 / 2e-13 | 3e-13 / 8e-13 | 2e-13 / 2e-13 |
+| E4 / E6 | 4e-13 / 3e-13 | 6e-13 / 4e-13 | 5e-13 / 3e-13 |
 
-So **E4 and E6 reproduce from raw facts to 1e-12** (the champion's numbers come from the controls, which matched to 1e-11 in phase 3). The rest of E3/E1's members are deterministic too and were still running at the time of writing; `champcheck.py same` fills the gaps.
+**Every candidate reproduces from raw facts to 1e-12.** L1 (the ridge whose tuning H1 reads) was refitted too. The champion's numbers are the controls' (matched to 1e-11 in phase 3); the store-based champion used in the live replay matched the stored champion to 1.6e-12.
 <!-- /refit -->
 
 ## 3. Views (step 3)
