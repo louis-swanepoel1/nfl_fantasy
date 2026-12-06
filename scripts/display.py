@@ -10,7 +10,8 @@ excluding city, i.e. buccaneers. Also, in schedules there's LA. I need it to be 
   public on GitHub Pages) may carry. Owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all
   locations. It basically gives our entire weighting system away. That should not be displayed
   anywhere in the app". It strips every weight, coefficient and per-factor contribution (factor
-  tables, adjustment % and points, component internals) from a copy; the in-process board, and the
+  tables, adjustment points, component internals) from a copy; an adjustment keeps only its effect
+  as a whole percent and a tone (owner, 6 Dec 2026); the in-process board, and the
   private ledger copy the build writes beside it (`LEDGER_BOARD`), keep them for grading.
 """
 from __future__ import annotations
@@ -49,8 +50,22 @@ STRIP_ANY = frozenset({"factors", "top_factors", "coef", "coefs", "coefficients"
                        "points_per_sd"})
 # On a player row (a dict with "pos"): the factor table and the component models' internals.
 STRIP_PLAYER = frozenset({"matrix", "vol_pts", "own_pts"})
-# An adjustment chip keeps its label and plain fact, never its % or points.
-ADJ_KEEP = ("label", "detail", "wind_dir_deg")
+# An adjustment chip keeps its label, its plain fact and its effect on this week's number as a whole
+# percent with a tone (owner, 6 Dec 2026: "should have a colour for affect (green = good, red = bad,
+# orange = meh?) and the affected %. That type of indicators are fine. The whole model and weighting
+# just shouldn't show"), never its points, a factor's weight or a signed amount inside the text.
+# "out": the teammates out behind "Injuries around him" (owner, 6 Dec 2026), each only as name,
+# position and status words; "out_more": how many more there are.
+ADJ_KEEP = ("label", "detail", "wind_dir_deg", "out", "out_more")
+OUT_KEEP = ("name", "pos", "status")
+# The groups whose percent is shown (model.ADJ_GROUPS), and the one tone threshold: "good" at +3% or
+# more, "bad" at -3% or less, "meh" between.
+ADJ_PCT_LABELS = frozenset({"Game script", "Matchup", "Injuries around him", "Weather", "QB change"})
+TONE_PCT = 3
+
+
+def adj_tone(pct: int) -> str:
+    return "good" if pct >= TONE_PCT else "bad" if pct <= -TONE_PCT else "meh"
 # His quarterback's rating and its effect in points; the QB card's component internals and the
 # sentences that walk through its arithmetic; the DEF card's per-component points and totals.
 STRIP_QB = frozenset({"quality", "pts_effect", "player_delta", "good_pct", "basis"})
@@ -63,8 +78,29 @@ STRIP_DEF_CARD = frozenset({"total", "raw_total", "points", "pa_tiers", "notes"}
 _AMOUNT = re.compile(r"[+−-]?\d+(?:\.\d+)?\s?(?:%|pts?\b)(?:\s+from\b)?\s*")
 
 
+def _plain_out(lst) -> list:
+    """The named teammates: strings only (a name, a position, a status word), no share or weight."""
+    out = []
+    for x in lst if isinstance(lst, list) else []:
+        if isinstance(x, dict):
+            e = {k: _AMOUNT.sub("", x[k]).strip() for k in OUT_KEEP if isinstance(x.get(k), str)}
+            if e.get("name"):
+                out.append(e)
+    return out
+
+
 def _plain_adj(a: dict) -> dict:
     out = {k: a[k] for k in ADJ_KEEP if k in a}
+    if "out" in out:
+        out["out"] = _plain_out(out["out"])
+        if not out["out"]:
+            out.pop("out")
+    if "out_more" in out and not (type(out["out_more"]) is int and out["out_more"] > 0 and "out" in out):
+        out.pop("out_more")
+    pct = a.get("pct")
+    if a.get("label") in ADJ_PCT_LABELS and isinstance(pct, (int, float)) and not isinstance(pct, bool) and pct == pct:
+        out["pct"] = int(round(pct))
+        out["tone"] = adj_tone(out["pct"])
     d = out.get("detail")
     if isinstance(d, str):
         head, sep, tail = d.partition(": ")

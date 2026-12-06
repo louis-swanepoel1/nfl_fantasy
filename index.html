@@ -184,6 +184,7 @@ a.klink { display: inline-flex; align-items: center; min-height: 44px; color: va
 
 /* ---- Chips, flags, tiles ---- */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.outnames { margin: 2px 0 4px; overflow-wrap: anywhere; }
 .chip { display: inline-block; font-size: var(--fs-xs); line-height: 1.5; font-weight: 650; border-radius: 6px; padding: 1px 7px;
   background: var(--info-bg); color: var(--info); max-width: 100%; overflow-wrap: anywhere; }
 .chip.up, .chip.good { background: var(--good-bg); color: var(--good); }
@@ -1391,20 +1392,38 @@ function windMark(a) {
   const from = ((Number(a.wind_dir_deg) % 360) + 360) % 360, to = (from + 180) % 360;
   return `<span role="img" aria-label="wind ${mph[1]} mph from the ${COMPASS[Math.round(from / 45) % 8]}"><span class="windarrow" aria-hidden="true" style="display:inline-block;transform:rotate(${to}deg)">↑</span> ${mph[1]} mph</span>`;
 }
-// Situational adjustments (game script, matchup, injuries around him, weather) and his quarterback: the plain fact
-// only. No %, points or up/down colour: those are the factor's weight (owner, 5 Dec 2026: "remove the "why 13.5 pts"
-// etc from all locations. It basically gives our entire weighting system away").
+// Situational adjustments (game script, matchup, injuries around him, weather, QB change) and his quarterback: the
+// plain fact, and the group's effect on this week's number as a signed whole percent coloured by its tone (owner,
+// 6 Dec 2026: "green = good, red = bad, orange = meh ... and the affected %"). Never its points or a factor's
+// weight (owner, 5 Dec 2026). An old board without pct/tone shows the plain chip as before.
+const ADJ_TONE = { good: "good", bad: "bad", meh: "warn" };
+const signedPct = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}%`;
+// The teammates out behind "Injuries around him" (owner, 6 Dec 2026): "Parker Washington (WR, Out)".
+function outNames(a) {
+  const L = (Array.isArray(a.out) ? a.out : []).filter(x => x && x.name)
+    .map(x => `${esc(x.name)} (${[x.pos, x.status].filter(Boolean).map(esc).join(", ")})`.replace(/ \(\)$/, ""));
+  if (!L.length) return "";
+  const more = Number.isInteger(a.out_more) && a.out_more > 0 ? ` +${a.out_more} more` : "";
+  return `<div class="meta outnames">Teammates out: ${L.join(", ")}${more}</div>`;
+}
 function adjLine(p) {
-  const chips = (p.adjustments || []).filter(a => a && a.label).map(a => {
-    const m = adjMark(a);
+  let names = "";
+  // After kickoff the row shows only what he scored: no effect chips and no names.
+  const chips = (playedP(p) ? [] : (p.adjustments || [])).filter(a => a && a.label).map(a => {
+    const injuries = String(a.label).toLowerCase() === "injuries around him";
+    const named = injuries ? outNames(a) : "";
+    if (named) names += named;
+    const m = named ? "" : adjMark(a);
     const w = String(a.label || "").toLowerCase() === "weather" ? windMark(a) : "";   // the arrow, when the board has a direction
-    return w || m ? `<span class="chip">${esc(a.label)} <span class="meta">· ${w || esc(m)}</span></span>` : "";
+    const tone = ADJ_TONE[a.tone], pc = isNum(a.pct) && tone ? ` ${signedPct(Number(a.pct))}` : "";
+    const tail = w || m ? ` <span class="meta">· ${w || esc(m)}</span>` : "";
+    return pc || tail ? `<span class="chip${pc ? " " + tone : ""}">${esc(a.label)}${pc}${tail}</span>` : "";
   }).filter(Boolean);
   // His quarterback, on a receiver's or back's row only (a QB's own row never rates himself).
   const q = p.pos === "QB" ? null : p.qb;
   const last = n => String(n || "").replace(/,? (?:Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(/[.\s]+/).filter(Boolean).pop() || "";
   const qb = q && q.starter ? `<div class="meta qbline">QB ${esc(last(q.starter))}${q.new_qb ? " · new starter" : ""}</div>` : "";
-  return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + qb + teamState(p.team_state, p.team);
+  return (chips.length ? `<div class="chips">${chips.join("")}</div>` : "") + names + qb + teamState(p.team_state, p.team);
 }
 
 // His NFL team's situation (display only).
@@ -2155,7 +2174,7 @@ function renderAbout(b) {
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
-  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p></section>`
+  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
     + model + bench + notes
     + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
 }

@@ -19,6 +19,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import bid_value  # noqa: E402
 import fixtures  # noqa: E402
 import model  # noqa: E402
+import status as AV  # noqa: E402
 import waivers  # noqa: E402
 
 ME, WK = 1, fixtures.WEEK
@@ -78,6 +79,23 @@ class NoFlipFlop(unittest.TestCase):
         for key in ("targets", "second_look", "spikes"):
             self.assertNotIn("Free Lima", names(self.after.get(key)), key)
         self.assertNotIn("Free Lima", repr(self.after.get("plan")))
+
+
+class InDoubtFlag(unittest.TestCase):
+    """Each target row carries in_doubt by the shared rule (status.in_doubt on his listing and this
+    week's chance), the page's and the smoke test's one source; display only."""
+
+    def test_every_target_follows_the_shared_rule(self):
+        inp = fixtures.inputs()
+        inp.sleeper_players = copy.deepcopy(inp.sleeper_players)
+        inp.sleeper_players["20"]["injury_status"] = "Questionable"
+        w = model.build_board(inp)["waivers"]
+        self.assertTrue(w["targets"])
+        for t in w["targets"]:
+            self.assertIs(t["in_doubt"], AV.in_doubt(t.get("injury"), t.get("this_week_p_play")), t["name"])
+        lima = next(t for t in w["targets"] if t["name"] == "Free Lima")
+        self.assertTrue(lima["in_doubt"], "Questionable: in doubt")
+        self.assertFalse(next(t for t in w["targets"] if t["name"] != "Free Lima")["in_doubt"])
 
 
 class PlayoffWeighting(unittest.TestCase):

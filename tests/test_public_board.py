@@ -86,9 +86,11 @@ class PublicBoard(unittest.TestCase):
         self.assertEqual(p["exp_pts"], 12.3)
         self.assertEqual(p["healthy_pts"], 13.5, "the projection itself stays")
         for a in p["adjustments"]:
-            self.assertNotIn("pct", a)
             self.assertNotIn("points", a)
             self.assertNotRegex(a.get("detail", ""), r"\d\s?(%|pts)")
+        # Owner, 6 Dec 2026: the effect as a whole percent and a tone pass; the points never do.
+        self.assertEqual([(a["pct"], a["tone"]) for a in p["adjustments"]],
+                         [(6, "good"), (2, "meh"), (-13, "bad"), (-3, "bad")])
         self.assertEqual([a["detail"] for a in p["adjustments"]],
                          ["total 47.5, favoured by 3.5", "teammates out", "B in for C", "wind 13 mph"])
         self.assertEqual(p["adjustments"][3]["wind_dir_deg"], 90)
@@ -118,7 +120,8 @@ class PublicBoard(unittest.TestCase):
             for f in (Path(d) / "4.json", Path(d) / "store" / "4.json"):
                 text = f.read_text()
                 self.assertNotIn('"factors"', text)
-                self.assertNotIn('"pct"', text)
+                self.assertNotIn('"points": 0.4', text)
+                self.assertNotIn('"intercept"', text)
 
 
     def test_kept_last_good_board_is_cleaned(self):
@@ -130,7 +133,7 @@ class PublicBoard(unittest.TestCase):
             self.assertEqual(LB.last_good(4, Path(d) / "site", store), "2026-12-04T04:10:00Z")
             text = (Path(d) / "site" / "4.json").read_text()
             self.assertNotIn('"factors"', text)
-            self.assertNotIn('"pct"', text)
+            self.assertNotIn('"points"', text)
             self.assertIn("factors", (store / "4.json").read_text(), "the store copy is only read")
 
 
@@ -149,6 +152,45 @@ class PublicBoard(unittest.TestCase):
             with mock.patch.object(Path, "write_text", fail):
                 self.assertIsNone(LB.last_good(4, site, None))
             self.assertFalse((site / "4.json").exists())
+
+class AdjustmentEffects(unittest.TestCase):
+    """Owner, 6 Dec 2026: each adjustment shows its effect (% and a green/orange/red tone) and the
+    teammates out by name; never its points, a factor's entry, a share or a weight."""
+    def pub(self, a):
+        return display.public_board({"players": [{"id": "1", "pos": "WR", "adjustments": [a]}]})["players"][0]["adjustments"][0]
+
+    def test_tone_threshold(self):
+        for pct, tone in ((3.0, "good"), (2.6, "good"), (2.4, "meh"), (0.0, "meh"), (-2.4, "meh"), (-2.6, "bad"), (-9, "bad")):
+            a = self.pub({"label": "Matchup", "pct": pct, "points": 0.5, "detail": "opponent allows 1.10x average"})
+            self.assertEqual(a["tone"], tone, pct)
+            self.assertIsInstance(a["pct"], int)
+            self.assertNotIn("points", a)
+
+    def test_leaks_fail(self):
+        """A leaked points, per-factor entry or share inside an adjustment or a named teammate is dropped."""
+        a = self.pub({"label": "Injuries around him", "pct": 4.2, "points": 0.6, "detail": "+0.6 pts from teammates out",
+                      "factors": [{"factor": "vacated", "points": 0.6}], "share": 0.31, "weight": 1.2,
+                      "out": [{"name": "Parker Washington", "pos": "WR", "status": "Out", "share": 0.22, "tgt": 0.2,
+                               "points": 0.4}, {"name": "B Back", "pos": "RB", "status": "IR 0.3 pts"}, {"pos": "TE"}],
+                      "out_more": 2})
+        self.assertEqual(set(a), {"label", "detail", "pct", "tone", "out", "out_more"})
+        self.assertEqual(a["out"], [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
+                                    {"name": "B Back", "pos": "RB", "status": "IR"}])
+        self.assertEqual(a["detail"], "teammates out")
+        for x in a["out"]:
+            for v in x.values():
+                self.assertIsInstance(v, str)
+                self.assertNotRegex(v, r"\d")
+
+    def test_count_only_with_names_and_old_chip(self):
+        self.assertNotIn("out_more", self.pub({"label": "Injuries around him", "pct": 1, "out_more": 3}))
+        self.assertNotIn("out_more", self.pub({"label": "Injuries around him", "pct": 1, "out": [{"name": "A"}], "out_more": 0.4}))
+        old = self.pub({"label": "Injuries around him", "detail": "+0.4 pts from teammates out"})
+        self.assertEqual(old, {"label": "Injuries around him", "detail": "teammates out"}, "an old chip: no pct, no tone")
+
+    def test_other_labels_keep_no_percent(self):
+        self.assertEqual(self.pub({"label": "Something new", "pct": 9.0, "detail": "x"}), {"label": "Something new", "detail": "x"})
+
 
 class Wiring(unittest.TestCase):
     def test_build_board_publishes_public_and_keeps_ledger_copy(self):
@@ -174,7 +216,7 @@ class PageSource(unittest.TestCase):
     html = (ROOT / "index.html").read_text()
 
     def test_no_weight_readers(self):
-        for s in ("p.matrix", ".factors", "mx.importance", "points_per_sd", "Why ${", "a.pct ", "a.pct)", "q.quality",
+        for s in ("p.matrix", ".factors", "mx.importance", "points_per_sd", "Why ${", "a.points", "q.quality",
                   "q.pts_effect", "q.own_pts", "d.total", "pts.pa", "notesFold(", "whyrow", "p.experts", "x.dynasty",
                   "buy_low", "sell_high", "Built from"):
             self.assertFalse(s in self.html, s)
