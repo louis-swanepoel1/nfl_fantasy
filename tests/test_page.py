@@ -1362,7 +1362,7 @@ class Page(unittest.TestCase):
         w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
         l.update(proj=5.5, healthy=12.0, doubt=f"Out: 46% back by Week {w['week']}")
         t = b["waivers"]["targets"][0]
-        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4, in_doubt=True)   # in_doubt: status.in_doubt
         return b, w, l, t
 
     def test_future_and_waiver_rows_show_the_healthy_number_in_doubt(self):
@@ -1378,7 +1378,7 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words)
         # An older board (no healthy on the row, no this_week_healthy): the priced numbers, still marked.
-        del l["healthy"], t["this_week_healthy"]
+        del l["healthy"], t["this_week_healthy"], t["in_doubt"]
         self.render(b, "healthy number (other rows, old board)", {"noLeague": True,
             "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1*"]}})
 
@@ -1394,7 +1394,7 @@ class Page(unittest.TestCase):
         w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
         l.update(proj=5.5, healthy=12.0, chance=0.46, doubt=f"Out: 46% back by Week {w['week']}")
         t = b["waivers"]["targets"][0]
-        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4, in_doubt=True)   # in_doubt: status.in_doubt
         gs = next(p for p in b["players"] if p.get("id") and p["id"] != bn["id"] and p.get("exp_pts"))
         gs["adjustments"] = [{"label": "Game script", "pct": 3.2, "points": 0.4, "detail": "low total, total 38.5, favoured by 4.5"}]
         for x in b["future"]["weeks"]:
