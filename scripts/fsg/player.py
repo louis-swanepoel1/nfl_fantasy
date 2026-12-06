@@ -119,6 +119,13 @@ Decisions (where the job left a choice; the simplest reading):
     (rows out of order), or a record of another source newly visible for a game already in it (a lagged source
     such as PFR published after the game's S1 line). Every column of a row is computed once (`_row`) and each
     registered function returns its slice.
+13. A played game a source hasn't published yet (`AsOf.published`: no record of that game and none of a later
+    game) is not one of that source's games: l1/l4 read each quantity's last n games among those where every
+    source it reads is published (S1 always is), and h2/h4 neither decay nor add it for those quantities. Live,
+    nflverse publishes the stats on game night and snap counts, PFR, expected points and NGS a day or more later,
+    so a next-week row built in between read the snap share of the game just played as null (and its rates and
+    counts as empty); now it reads the last game with snaps, as a history row (every source caught up) does. A
+    game a source lacks while it has published a later one is a game with no records (decision 1), as before.
 Standard library only."""
 from __future__ import annotations
 
@@ -142,6 +149,7 @@ W_HALF = (("h2", 2.0), ("h4", 4.0))
 WINDOWS = W_GAMES + tuple(w for w, _ in W_HALF)
 LAST = (("l1", 1), ("l4", 4))
 RECENT = max(n for _w, n in LAST)
+UNPUB_SPARE = 4            # games kept beyond RECENT, so l4 still finds 4 games behind unpublished ones (decision 13)
 CAREER_SEASONS = 3
 
 # tag: (facts source, column prefix, count name, class, positions where the source publishes)
@@ -218,6 +226,7 @@ DERIVED = {
     ("st", "_dropbacks"): _lin((1, "attempts"), (1, "sacks_suffered")),
 }
 BASE: dict = {}            # derived product field -> the published field it weights
+WTAG: dict = {}            # derived product field (tag, name) -> the source of its weight
 
 
 def _wavg(tag, pos, fields, weight, wtag=None):
@@ -228,6 +237,7 @@ def _wavg(tag, pos, fields, weight, wtag=None):
         d = f"_{f}_x_{weight}"
         DERIVED[(tag, d)] = _prod(f, wtag, weight)
         BASE[d] = f
+        WTAG[(tag, d)] = wtag
         out.append((SRC[tag][1] + f, pos, (tag, d), (wtag, weight)))
     return out
 
@@ -334,6 +344,12 @@ RATE_N = {f"p_{name}": KEY_NAMES[kj] for name, _p, _a, _b, kj, _k in RATE_IX}   
 N_COLS = {f"p_{name}_{w}": f"{KEY_NAMES[kj]}_{w}_n" for name, _p, _a, _b, kj, _k in RATE_IX for w in WINDOWS}
 NF, NR, NK, NT = len(FIELDS), len(RATE_IX), len(KEYS), len(TAGS)
 _BY_TAG = {t: [(i, f) for i, (tg, f) in enumerate(FIELDS) if tg == t] for t in TAGS}
+# decision 13: the other sources each quantity reads (S1 is published with the game by definition)
+F_DEPS = [frozenset({tg, WTAG.get((tg, f), tg)} - {"st"}) for tg, f in FIELDS]
+R_DEPS = [F_DEPS[a] | F_DEPS[b] for _n, _p, a, b, _kj, _k in RATE_IX]
+K_DEPS = [frozenset({nt} - {"st"}) | F_DEPS[di] | (F_DEPS[ni] if ni is not None else frozenset())
+          for nt, ni, di in KEY_IX]
+T_DEPS = [frozenset({t} - {"st"}) for t in TAGS]
 _DECAY = [(w, 0.5 ** (1.0 / hl)) for w, hl in W_HALF]
 
 
@@ -404,7 +420,9 @@ class _EW:
         self.E, self.W = [0.0] * NF, [0.0] * NF
         self.EN, self.ED, self.EK = [0.0] * NR, [0.0] * NR, [0.0] * NK
 
-    def add(self, v, rc, kc):
+    def add(self, v, rc, kc, u=frozenset()):
+        if u:
+            return self._add_masked(v, rc, kc, u)
         d, E, W = self.d, self.E, self.W
         for i, x in enumerate(v):
             E[i] *= d
@@ -425,19 +443,47 @@ class _EW:
             if y is not None:
                 EK[j] += y
 
+    def _add_masked(self, v, rc, kc, u):
+        """Decision 13: a game whose source `u` hasn't published is not one of that source's games: every value
+        reading it neither decays nor adds."""
+        d = self.d
+        for i, x in enumerate(v):
+            if F_DEPS[i] & u:
+                continue
+            self.E[i] *= d
+            self.W[i] *= d
+            if x is not None:
+                self.E[i] += x
+                self.W[i] += 1.0
+        for j, p in enumerate(rc):
+            if R_DEPS[j] & u:
+                continue
+            self.EN[j] *= d
+            self.ED[j] *= d
+            if p is not None:
+                self.EN[j] += p[0]
+                self.ED[j] += p[1]
+        for j, y in enumerate(kc):
+            if K_DEPS[j] & u:
+                continue
+            self.EK[j] *= d
+            if y is not None:
+                self.EK[j] += y
+
 
 class _State:
-    __slots__ = ("n", "last", "seasons", "ew", "recent", "past40", "teams", "qbs", "gids", "seen")
+    __slots__ = ("n", "last", "seasons", "ew", "recent", "past40", "teams", "qbs", "gids", "seen", "unpub")
 
     def __init__(self):
         self.n, self.last = 0, None
         self.seasons = {}
         self.ew = [_EW(d) for _w, d in _DECAY]
-        self.recent = []      # last RECENT (v, rc, kc, pres)
+        self.recent = []      # last RECENT + UNPUB_SPARE ((v, rc, kc, pres), unpublished source tags)
         self.past40 = []      # last 40 ((season, week), own_model game dict)
         self.teams = {}       # (team, season) -> games
         self.qbs = {}         # (team, qb pid) -> [games, targets]
         self.gids, self.seen = set(), {}   # games in it; records of each other source read so far
+        self.unpub = set()    # (source tag, game id): a game in it that source had not published (decision 13)
 
 
 def _game_qb(view, rec):
@@ -463,15 +509,17 @@ def _extend(view, st, new, lists):
         gid = rec.get("game_id")
         others = {t: look[t][gid] for t in OTHER if gid in look[t]}
         g = _vec(rec, others)
+        u = frozenset(t for t in OTHER if t not in others and not view.published(SRC[t][0], gid))
+        st.unpub.update((t, gid) for t in u)
         s = int(rec["season"])
         acc = st.seasons.get(s)
         if acc is None:
             acc = st.seasons[s] = _Acc()
         acc.add(*g)
         for e in st.ew:
-            e.add(*g[:3])
-        st.recent.append(g)
-        if len(st.recent) > RECENT:
+            e.add(*g[:3], u)
+        st.recent.append((g, u))
+        if len(st.recent) > RECENT + UNPUB_SPARE:
             st.recent.pop(0)
         st.past40.append(((s, int(rec["week"])), OM._game(rec)))
         if len(st.past40) > 40:
@@ -486,11 +534,14 @@ def _extend(view, st, new, lists):
         st.last = rec
 
 
-def _stale(st, games, lists) -> bool:
+def _stale(view, st, games, lists) -> bool:
     """The state can't be extended to these visible records: fewer games than it holds (out of order), a different
-    game history, or a newly visible record of another source for a game already in it (a lagged source)."""
+    game history, a newly visible record of another source for a game already in it (a lagged source), or a game
+    in it that a source had not published and now has (decision 13)."""
     n = len(games)
     if n < st.n or (st.n and games[st.n - 1] is not st.last):
+        return True
+    if st.unpub and any(view.published(SRC[t][0], gid) for t, gid in st.unpub):
         return True
     for t in OTHER:
         k, lst = st.seen.get(t, 0), lists[t]
@@ -505,7 +556,7 @@ def _state(view, pid):
     lists = {t: view.player_games(pid, SRC[t][0]) for t in OTHER}
     memo = view.memo.setdefault(("fsg_player", "state"), {})
     st = memo.get(pid)
-    if st is None or _stale(st, games, lists):
+    if st is None or _stale(view, st, games, lists):
         st = memo[pid] = _State()
     _extend(view, st, games[st.n:], lists)
     st.seen = {t: len(lists[t]) for t in OTHER}
@@ -541,17 +592,53 @@ def _prior(view, season):
     return out
 
 
+def _last_n(recent, n):
+    """Decision 13: sums over each quantity's last n games among those where every source it reads is published."""
+    acc = _Acc()
+    S, C, RN, RD, K, T = acc.S, acc.C, acc.RN, acc.RD, acc.K, acc.T
+    tf, tr, tk, tt = [0] * NF, [0] * NR, [0] * NK, [0] * NT
+    for (v, rc, kc, pres), u in reversed(recent):
+        for i, x in enumerate(v):
+            if tf[i] < n and not F_DEPS[i] & u:
+                tf[i] += 1
+                if x is not None:
+                    S[i] += x
+                    C[i] += 1
+        for j, p in enumerate(rc):
+            if tr[j] < n and not R_DEPS[j] & u:
+                tr[j] += 1
+                if p is not None:
+                    RN[j] += p[0]
+                    RD[j] += p[1]
+        for j, y in enumerate(kc):
+            if tk[j] < n and not K_DEPS[j] & u:
+                tk[j] += 1
+                if y is not None:
+                    K[j] += y
+        for k, b in enumerate(pres):
+            if tt[k] < n and not T_DEPS[k] & u:
+                tt[k] += 1
+                if b:
+                    T[k] += 1
+    return acc
+
+
 def _windows(st, season):
     """{w: (S, C, RN, RD, K, T)} for the game windows."""
     out = {}
-    acc = _Acc()
     rec = st.recent
-    marks = dict((k, w) for w, k in LAST)
-    for back in range(1, RECENT + 1):
-        if back <= len(rec):
-            acc.add(*rec[-back])
-        if back in marks:
-            out[marks[back]] = (list(acc.S), list(acc.C), list(acc.RN), list(acc.RD), list(acc.K), list(acc.T))
+    if any(u for _g, u in rec):
+        for w, n in LAST:
+            a = _last_n(rec, n)
+            out[w] = (a.S, a.C, a.RN, a.RD, a.K, a.T)
+    else:
+        acc = _Acc()
+        marks = dict((k, w) for w, k in LAST)
+        for back in range(1, RECENT + 1):
+            if back <= len(rec):
+                acc.add(*rec[-back][0])
+            if back in marks:
+                out[marks[back]] = (list(acc.S), list(acc.C), list(acc.RN), list(acc.RD), list(acc.K), list(acc.T))
     empty = _Acc()
     car = _Acc()
     for s in range(season - CAREER_SEASONS + 1, season + 1):

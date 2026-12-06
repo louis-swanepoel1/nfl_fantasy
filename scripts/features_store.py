@@ -335,6 +335,50 @@ class AsOf:
     def team_games(self, team, source="team_stats"):
         return self.records(source, "team", team)
 
+    def published(self, source, game_id) -> bool:
+        """Has `source` published game `game_id`, as this view sees it? Yes when the view holds a record of that game,
+        or of a game kicking off after it (the source has caught up past it: a game it lacks then simply has no
+        records, as in the history, e.g. an NGS week with no qualifying rusher). No when it holds neither. Live, a
+        source published after the stats (snap counts, PFR, expected points, NGS) leaves a played game unpublished
+        until its file catches up; offline every source has caught up by the next week. A game with no id or no
+        known kickoff, or a source not indexed by game, counts as published (no way to tell)."""
+        d = self._facts._src.get(source)
+        if game_id is None or (d is not None and "game_id" not in d["idx"]):
+            return True
+        if d is None:
+            return False
+        memo = self._facts.memo
+        key = ("fs_published", source, game_id, self._cut, self.kickoff)
+        hit = memo.get(key)
+        if hit is None:
+            if self.records(source, "game_id", game_id):
+                hit = True
+            else:
+                ko, last = self._kickoff_of(game_id), self._last_kickoff(source)
+                hit = ko is None or (last is not None and last > ko)
+            memo[key] = hit
+        return hit
+
+    def _kickoff_of(self, game_id):
+        g = self.game(game_id)
+        return g.get("kickoff_utc") if g else None
+
+    def _last_kickoff(self, source):
+        """The latest kickoff among the games of the source's newest visible records (memo per as-of point)."""
+        key = ("fs_last_ko", source, self._cut, self.kickoff)
+        memo = self._facts.memo
+        if key not in memo:
+            rows, keys = self._facts._src[source]["all"]
+            i = _n_before(keys, self._cut) - 1
+            newest = keys[i] if i >= 0 else None
+            gids = set()
+            while i >= 0 and keys[i] == newest:
+                gids.add(rows[i].get("game_id"))
+                i -= 1
+            kos = [ko for ko in (self._kickoff_of(g) for g in gids if g is not None) if ko]
+            memo[key] = max(kos) if kos else None
+        return memo[key]
+
     def report(self, pid, source="injuries"):
         """This week's latest report published before kickoff, or None."""
         rs = self.this_week(source, "pid", pid)

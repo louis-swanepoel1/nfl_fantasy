@@ -57,7 +57,11 @@ Decisions (the simplest reading where the design left a choice):
  1. A team's games are its `team_stats` lines (as role_team). A game without a source's record (PFR not yet
     published, a season's play-by-play aggregate missing) is left out of that source's metrics in the window: the
     window stays the team's last n games, it is not shifted, and the family's `_n` counts what was used. A window
-    with nothing is null.
+    with nothing is null. The exception is a game the source hasn't published yet (`AsOf.published`: no record of
+    it and none of a later game; live, PFR, QBR and the play-by-play aggregates can trail the stats by a day or
+    more): it is not one of that source's games, so the last-n windows (l1 l4 l8) of a metric reading it shift to
+    the last n games it has published, as a history row (every source caught up) reads them. `UNPUB` lists each
+    source's per-game fields.
  2. Only this season and last are read (no window reaches further), except the off-report table of def_absences,
     which learns from every earlier season in the facts.
  3. def_rates: the facts `def_game` (fs_facts_game.py) visible to the row rebuild `DefRates` exactly as the research
@@ -169,18 +173,36 @@ def pooled(gs, num, den):
     return (a / b if b > 0 else None), use
 
 
+def _published(games, num, den):
+    """Decision 1: the games where neither field's source is unpublished."""
+    return [g for g in games if not (g.get("_unpub") and (num in g["_unpub"] or den in g["_unpub"]))]
+
+
+def _metric_windows(W, games, season, num, den):
+    """W with each last-n window rebuilt over the games the metric's sources have published (decision 1)."""
+    if not any(g.get("_unpub") for g in games):
+        return W
+    pub = _published(games, num, den)
+    if len(pub) == len(games):
+        return W
+    last = [w for w in W if w not in ("s", "ps")]
+    return {**W, **windows(pub, season, last)}
+
+
 def rates(metrics, games, season, wins, n_name=None, n_wins=(), n_field=None):
     """Columns for `metrics` at `wins`; `n_name`_<w>: games with the first metric's fields (or the sum of
     `n_field` over them) for `n_wins`."""
     W = windows(games, season, wins)
     out = {}
     for name, num, den in metrics:
-        for w, gs in W.items():
-            out[f"{name}_{w}"] = pooled(gs, num, den)[0]
+        Wm = _metric_windows(W, games, season, num, den)
+        for w in wins:
+            out[f"{name}_{w}"] = pooled(Wm[w], num, den)[0]
     if n_name:
         _, num, den = metrics[0]
+        Wm = _metric_windows(W, games, season, num, den)
         for w in n_wins:
-            use = pooled(W[w], num, den)[1]
+            use = pooled(Wm[w], num, den)[1]
             out[f"{n_name}_{w}"] = sum(g[n_field] for g in use) if n_field else len(use)
     return out
 
@@ -201,6 +223,23 @@ def _score(view, gid, team):
     if r.get("away") == team:
         return r.get("away_score"), r.get("home_score")
     return None, None
+
+
+# decision 1: each source's per-game fields in team_games / def_games (a game it hasn't published leaves them out)
+_QBR_F = ("qbr_w", "qbr_epa", "qbr_pass", "qb_plays")
+UNPUB = {"results": ("pts", "pts_against", "pts_both"), "def_game": ("dr", "dr_plays"),
+         "proe_team": ("proe_sum", "proe_n"), "pfr_pass": ("prs", "hit", "hurry", "db_pfr"),
+         "pfr_rush": ("ybc", "ybc_car"), "qbr": _QBR_F,
+         "player_stats": tuple(f"{k}_{p}" for k in ("tgt", "car", "pts") for p in POS) + ("tgt_pos", "car_pos",
+                                                                                          "pts_pos")}
+D_UNPUB = {"results": ("pts_against",), "player_stats": tuple(f"pa_{p}" for p in POS), "qbr": _QBR_F,
+           "pbp_team": ("tgt", "tgt_beh", "tgt_short", "tgt_mid", "tgt_deep", "tgt_left", "tgt_middle", "tgt_right",
+                        "tgt_loc_n", "tgt_ez", "tgt_ay", "tgt_ay_n")}
+
+
+def _unpub(view, gid, table):
+    """The fields of the sources that haven't published game gid (decision 1); empty in the history."""
+    return frozenset(f for src, fs in table.items() if not view.published(src, gid) for f in fs)
 
 
 def _plays(ts):
@@ -256,6 +295,7 @@ def team_games(view, team):
             g["pts_pos"] = sum(g[f"pts_{p}"] for p in POS)
         qb = [r for r in view.records("qbr", "team", team) if r.get("game_id") == gid]
         _qbr_fields(g, qb)
+        g["_unpub"] = _unpub(view, gid, UNPUB)
         out.append(g)
     out.sort(key=lambda g: (g["season"], g["week"]))
     view.memo[key] = out
@@ -585,6 +625,7 @@ def def_games(view, team):
                   "tgt_loc_n", "tgt_ez", "tgt_ay", "tgt_ay_n"):
             g[f] = pb[0].get(f, 0) if pb else None
         _qbr_fields(g, [r for r in view.records("qbr", "game_id", gid) if r.get("team") not in (None, team)])
+        g["_unpub"] = _unpub(view, gid, D_UNPUB)
         out.append(g)
     view.memo[key] = out
     return out
