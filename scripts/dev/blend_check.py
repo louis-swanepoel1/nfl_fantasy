@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blend_check.py: Phase 5 job 2's live check of the model blend (scripts/blend_live.py), a dev tool.
 
-    python3 scripts/dev/blend_check.py --switch on [--fast] [--out DIR] [--sample 30]
+    python3 scripts/dev/blend_check.py --switch on [--fast] [--out DIR] [--sample 30] [--force-out ID,ID]
 
 Builds the owner's board live (build_board.gather + model.build_board, as scripts/build_board.py does, without the
 other teams' boards), with data/blend_switch.json overridden in process (`--switch on|off`; the file is not
@@ -9,7 +9,10 @@ touched). Writes DIR/board.json (public, for tests/test_page.py) and DIR/check.j
 step, the build's warnings, the blend's summary, and per player own_model's healthy number (today's) against the
 board's (the blend's where switched on), with the recipe, for the owner's roster and a sample of `--sample`
 players per position (the highest own_model numbers first, then every k-th). --fast sets FAST_BUILD=1 (the
-team-news path: it reuses the last full build's copies). Standard library only.
+team-news path: it rebuilds this week's rows from the last full build's saved state). --force-out rules those
+Sleeper ids Out in the build's player table before anything is valued (a forced team-news check: run a full build
+without it, then --fast with it, then a full build with it, and compare their teammates, listed in check.json's
+"forced"). Standard library only.
 """
 from __future__ import annotations
 
@@ -36,6 +39,7 @@ def main(argv=None):
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--out", type=Path, default=ROOT / ".cache" / "blend" / "check")
     ap.add_argument("--sample", type=int, default=30)
+    ap.add_argument("--force-out", default="")
     a = ap.parse_args(argv)
     os.environ["FAST_BUILD"] = "1" if a.fast else "0"
     import blend_live as BL
@@ -47,6 +51,10 @@ def main(argv=None):
     tim = {}
     t0 = time.time()
     inputs = BB.gather()
+    forced = [x for x in a.force_out.split(",") if x]
+    for sid in forced:
+        sp_ = inputs.sleeper_players.setdefault(sid, {})
+        sp_.update(injury_status="Out", injury_body_part="Ankle")
     tim["gather_s"] = round(time.time() - t0, 1)
     tim["gather_peak_gb"] = peak_gb()
     t = time.time()
@@ -73,6 +81,12 @@ def main(argv=None):
         ids.sort(key=lambda s: -(raw[s].get("healthy") or 0))
         k = max(1, len(ids) // max(1, a.sample - 12))
         pick |= set(ids[:12]) | set(ids[12::k][:a.sample - 12])
+    mates = {}
+    for sid in forced:
+        team = (sp.get(sid) or {}).get("team")
+        mates[sid] = sorted(s for s, x in sp.items() if team and x.get("team") == team and s != sid
+                            and x.get("position") in BL.POSITIONS and s in raw)
+        pick |= set(mates[sid]) | {sid}
     rows = []
     for sid in sorted(pick, key=lambda s: ((sp.get(s) or {}).get("position") or "", -(raw.get(s, {}).get("healthy") or 0))):
         e0, e1 = raw.get(sid), mv.get(sid)
@@ -92,7 +106,7 @@ def main(argv=None):
               (not math.isfinite(e[k]) or e[k] < 0)]
     out = {"switch": a.switch, "fast": a.fast, "week": wk, "timings": tim, "warnings": board.get("warnings"),
            "summary": getattr(ctx, "blend_summary", None), "bad_rows": bad, "bad_values": allbad[:20],
-           "rows": rows, "future": bool(board.get("future")), "waivers": bool((board.get("waivers") or {}).get("targets")),
+           "forced": mates, "rows": rows, "future": bool(board.get("future")), "waivers": bool((board.get("waivers") or {}).get("targets")),
            "lineup": [(x.get("slot"), x.get("name")) for x in (board.get("lineup") or {}).get("starters", [])]
            if isinstance(board.get("lineup"), dict) else None}
     (a.out / "check.json").write_text(json.dumps(out, indent=1, default=str))

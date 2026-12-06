@@ -9,11 +9,13 @@ from __future__ import annotations
 import copy
 import json
 import math
+import re
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +122,7 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_apply(self, switch=None, rows=None, mv=None, pv=None, nv=None, fast=False, now=NOW, ranks=None,
-                  rows_fn=None, locked=()):
+                  rows_fn=None, locked=(), fast_fn=None):
         switch = {"RB": True, "WR": True, "TE": True} if switch is None else switch
         mv = values() if mv is None else mv
         nv = values(h=8.0) if nv is None else nv
@@ -128,7 +130,7 @@ class Base(unittest.TestCase):
         rows = rows_for() if rows is None else rows
         return BL.apply(None, S, W, now, set(locked), mv, pv, nv, live=True, fast=fast, cache_dir=self.cache,
                         switch=switch, rows_fn=rows_fn or (lambda: rows), ecr_fn=lambda: ranks or ecr(),
-                        positions=dict(POS_OF))
+                        positions=dict(POS_OF), fast_fn=fast_fn)
 
 
 class SwitchOff(Base):
@@ -234,10 +236,10 @@ class SwitchOn(Base):
         self.assertAlmostEqual(r["weekly"][W + 2], round(LW.later_value(out_nv["1"]["mean"], out_mv["1"]["neutral"],
                                                                         out_mv["1"]["mean"]), 1), places=6)
 
-    def test_with_without_ratio(self):
+    def test_with_without_shift(self):
         out, *_ = self.run_apply()
-        self.assertAlmostEqual(BL.ratio(out["1"]), out["1"]["healthy"] / out["1"]["own"])
-        self.assertEqual(BL.ratio(values()["1"]), 1.0)
+        self.assertAlmostEqual(BL.shift(out["1"]), out["1"]["healthy"] - out["1"]["own"])
+        self.assertEqual(BL.shift(values()["1"]), 0.0)                    # not blended: no shift
 
 
 class Fallbacks(Base):
@@ -252,22 +254,38 @@ class Fallbacks(Base):
         mv = values()
         out, _, _, warn, _ = self.run_apply(mv=mv)
         self.assert_own(out, mv, "TE")
-        self.assertTrue(any("TE shows our own model alone" in w for w in warn), warn)
+        self.assertIn("TE numbers use the earlier model this build: the new model's weekly file is missing or "
+                      "unreadable.", warn)
         self.assertNotEqual(out["1"], mv["1"])                   # WR still blended
 
     def test_in_sample_and_other_season_exports_refused(self):
         write_exports(self.root, week=W + 1)                     # fitted on rows that include this week
         mv = values()
-        out, _, _, warn, _ = self.run_apply(mv=mv)
+        out, _, _, warn, summ = self.run_apply(mv=mv)
         self.assertEqual(out, mv)
-        self.assertEqual(sum("own model alone" in w for w in warn), 3, warn)
+        self.assertEqual(sum("use the earlier model" in w for w in warn), 3, warn)
+        self.assertTrue(any("in sample" in x for x in summ["log"]), summ["log"])
 
     def test_stale_export_warns_but_is_used(self):
         write_exports(self.root, week=W - 2)
         mv = values()
         out, _, _, warn, _ = self.run_apply(mv=mv)
         self.assertNotEqual(out["1"], mv["1"])
-        self.assertTrue(any("2 weeks old" in w for w in warn), warn)
+        self.assertIn("WR numbers come from the new model as fitted 2 weeks ago: its weekly refit hasn't run since.", warn)
+
+    def test_export_two_missed_fits_still_served_three_refused(self):
+        """blend_model.MAX_MISSED_FITS = 2: an export as of W-3 (two weekly fits missed) serves with a warning; one
+        as of W-4 (three missed) is refused and the position stays on own_model."""
+        write_exports(self.root, week=W - 3)
+        mv = values()
+        out, _, _, warn, _ = self.run_apply(mv=mv)
+        self.assertNotEqual(out["1"], mv["1"])
+        self.assertIn("WR numbers come from the new model as fitted 3 weeks ago: its weekly refit hasn't run since.", warn)
+        write_exports(self.root, week=W - 4)
+        out, _, _, warn, summ = self.run_apply(mv=mv)
+        self.assertEqual(out, mv)
+        self.assertIn("WR numbers use the earlier model this build: the new model's weekly file is out of date.", warn)
+        self.assertTrue(any("weekly fits behind" in x for x in summ["log"]), summ["log"])
 
     def test_registry_change_is_noted_not_refused(self):
         """Design 3.9: a registry hash that moved (any edit in the champion's code closure) is noted, never an
@@ -281,9 +299,11 @@ class Fallbacks(Base):
     def test_champion_of_another_version_refused(self):
         with mock.patch.object(BM, "champion_version", lambda pos, OM=None: "cv2"):
             mv = values()
-            out, _, _, warn, _ = self.run_apply(mv=mv)
+            out, _, _, warn, summ = self.run_apply(mv=mv)
         self.assertEqual(out, mv)
-        self.assertTrue(all("champion_version" in w for w in warn if "alone" in w), warn)
+        self.assertEqual(len(warn), 3, warn)
+        self.assertTrue(all("doesn't match this week or this code" in w for w in warn), warn)
+        self.assertTrue(any("champion_version" in x for x in summ["log"]), summ["log"])
 
     def test_rows_missing_an_export_column_refused(self):
         rows = rows_for()
@@ -292,9 +312,10 @@ class Fallbacks(Base):
                 for r in rows[k][p]:
                     r.pop("b")
         mv = values()
-        out, _, _, warn, _ = self.run_apply(mv=mv, rows=rows)
+        out, _, _, warn, summ = self.run_apply(mv=mv, rows=rows)
         self.assertEqual(out, mv)
-        self.assertTrue(any("not in the rows' column list" in w for w in warn), warn)
+        self.assertTrue(any("not in the rows' column list" in x for x in summ["log"]), summ["log"])
+        self.assertEqual(len(warn), 3, warn)
 
     def test_rows_unavailable(self):
         def boom():
@@ -302,8 +323,8 @@ class Fallbacks(Base):
         mv = values()
         out, pv, nv, warn, _ = self.run_apply(mv=mv, rows_fn=boom)
         self.assertEqual(out, mv)
-        self.assertEqual(len(warn), 1)
-        self.assertIn("RB, WR and TE show our own model alone", warn[0])
+        self.assertEqual(warn, ["RB, WR and TE numbers use the earlier model this build: the new model hit an "
+                                "unexpected error."])
 
     def test_memory_guard(self):
         with mock.patch.object(BL, "_avail_gb", lambda: 1.0):
@@ -311,14 +332,15 @@ class Fallbacks(Base):
             out, _, _, warn, _ = BL.apply(object(), S, W, NOW, set(), mv, {}, {}, live=True, cache_dir=self.cache,
                                           switch={"RB": False, "WR": True, "TE": False}, positions=dict(POS_OF))
         self.assertEqual(out, mv)
-        self.assertIn("GB of memory free", warn[0])
+        self.assertEqual(warn, ["WR numbers use the earlier model this build: there wasn't enough memory to load the "
+                                "player data it needs."])
 
     def test_coverage_guard(self):
         sids = [s for s in POS_OF if POS_OF[s] == "WR"]
         mv = values()
         out, _, _, warn, _ = self.run_apply(mv=mv, rows=rows_for([sids[0]] + [s for s in POS_OF if POS_OF[s] != "WR"]))
         self.assert_own(out, mv, "WR")
-        self.assertTrue(any(f"covers only 1 of {len(sids)} WR" in w for w in warn), warn)
+        self.assertIn("WR numbers use the earlier model this build: it could value too few of the players.", warn)
         self.assertNotEqual(out["4"], mv["4"])                   # TE fully covered: blended
 
     def test_a_player_without_a_row_keeps_own_model(self):
@@ -329,20 +351,23 @@ class Fallbacks(Base):
         try:
             rows = rows_for()
             rows["this"]["WR"] = [r for r in rows["this"]["WR"] if r["sleeper_id"] != "1"]   # no game this week
-            out, _, _, warn, _ = self.run_apply(mv=mv, rows=rows)
+            out, _, _, warn, summ = self.run_apply(mv=mv, rows=rows)
         finally:
             for s in extra:
                 POS_OF.pop(s)
         self.assertEqual(out["1"], mv["1"])
         self.assertNotEqual(out["2"], mv["2"])
-        self.assertTrue(any(w.startswith("1 of 17 WR projections show our own model alone") for w in warn), warn)
+        self.assertTrue(any("1 of 17 projections have no blend row" in x for x in summ["log"]), summ["log"])
+        self.assertEqual(warn, [])                               # one player: the log only
 
     def test_rank_key_space_wrong_takes_rank_free_and_warns(self):
         bad = H.ECR({"wk": {"2026-10-09": {"TE": {"zz": 1.0}, "RB": {"zz": 1.0}}}, "ros": {}, "pre": {}},
                     {"zz": "nobody"}, key_space="sleeper")
-        out, _, _, warn, _ = self.run_apply(ranks=bad)
+        out, _, _, warn, summ = self.run_apply(ranks=bad)
         self.assertEqual(out["5"]["recipe"], "E3+s")          # RB (3 rows: the guard's floor)
-        self.assertTrue(any("RB ranks off" in w for w in warn), warn)
+        self.assertIn("RB numbers this week use the new model without the experts' weekly rankings: the rankings "
+                      "couldn't be matched to players.", warn)
+        self.assertTrue(any("RB ranks off" in x for x in summ["log"]), summ["log"])
 
     def test_own_model_not_switched_keeps_entry(self):
         mv = values()
@@ -351,33 +376,89 @@ class Fallbacks(Base):
         self.assertEqual(out["1"], mv["1"])
 
 
+TOL = 0.01      # a fast build's number against a full build on the same news (the rows are the same: 0 in practice)
+OUT_SID = "1"   # the WR ruled out between the full and the fast build (team AAA: WRs 2, 3, TE 4, RB 5 are his mates)
+
+
+def mates(sid=OUT_SID):
+    team = fixtures.PLAYERS[sid][2]
+    return [s for s in POS_OF if s != sid and fixtures.PLAYERS[s][2] == team]
+
+
+def news_rows(sid=OUT_SID):
+    """This week's rows after the news: his teammates' share column `a` rises (the vacated targets), as the
+    status-dependent and champion columns do on a rebuild."""
+    rows = rows_for()
+    for k in ("this", "neutral"):
+        for p in BL.POSITIONS:
+            for r in rows[k][p]:
+                if r["sleeper_id"] in mates(sid):
+                    r["a"] += 1.0
+    return rows
+
+
+def news_values(sid=OUT_SID):
+    """own_model after the news: he is ruled out, his teammates' numbers rise."""
+    mv = values()
+    mv[sid] = entry(3.0, p_play=0.0)
+    for s in mates(sid):
+        mv[s] = entry(mv[s]["healthy"] + 2.0)
+    return mv
+
+
 class FastBuild(Base):
-    def test_fast_reuses_members_with_todays_champion(self):
-        full_mv = values()
-        self.run_apply(mv=full_mv)                               # the full build writes the copy
-        news = values()
-        news["1"] = entry(3.0, p_play=0.0)                       # team news: own_model moved, ruled out
+    def full_on(self, rows, mv):
+        """A full build on these rows and values (no copy written)."""
+        return BL.apply(None, S, W, NOW, set(), mv, {}, values(h=8.0), live=False, switch={p: True for p in BL.POSITIONS},
+                        rows_fn=lambda: rows, ecr_fn=lambda: ecr(), positions=dict(POS_OF))[0]
+
+    def test_team_news_moves_wr_rb_and_te_as_a_full_build_does(self):
+        """Item 1 of the job 2 review: a WR ruled out between the full build and the fast build. The fast build
+        rebuilds this week's rows with today's statuses and scores them: his teammates (WR, TE, RB) move up, as far
+        as a full build on the same news moves them (within TOL)."""
+        before = self.run_apply()[0]                             # the morning's full build writes the copy
+        news = news_rows()
 
         def boom():
-            raise AssertionError("a fast build loads no rows")
-        out, _, _, warn, _ = self.run_apply(mv=news, fast=True, now=NOW + timedelta(hours=5), rows_fn=boom)
+            raise AssertionError("a fast build loads no facts")
+        fast, _, _, warn, summ = self.run_apply(mv=news_values(), fast=True, now=NOW + timedelta(hours=5),
+                                                rows_fn=boom, fast_fn=lambda: {"this": news["this"],
+                                                                               "neutral": news["neutral"]})
         self.assertEqual(warn, [])
-        want = BL.apply(None, S, W, NOW, set(), news, {}, values(h=8.0), live=False, switch={"WR": True},
-                        rows_fn=lambda: rows_for(), ecr_fn=lambda: ecr(), positions=dict(POS_OF))[0]
-        self.assertAlmostEqual(out["1"]["healthy"], want["1"]["healthy"])
-        self.assertEqual(out["1"]["value"], 0.0)
-        self.assertAlmostEqual(out["4"]["healthy"], self.run_apply(mv=news)[0]["4"]["healthy"])
+        self.assertTrue(summ["fast_rows"])
+        full = self.full_on(news, news_values())
+        for sid in mates():
+            self.assertGreater(fast[sid]["healthy"], before[sid]["healthy"] + 0.1, sid)       # the right direction
+            self.assertAlmostEqual(fast[sid]["healthy"], full[sid]["healthy"], delta=TOL)     # as far as a full build
+            self.assertAlmostEqual(fast[sid]["neutral"], full[sid]["neutral"], delta=TOL)
+        self.assertEqual({POS_OF[s] for s in mates()}, {"WR", "TE", "RB"})
+        self.assertEqual(fast[OUT_SID]["value"], 0.0)
+
+    def test_rebuild_failure_refinishes_the_copy_and_says_so(self):
+        """Without the saved player data the fast build re-finishes the full build's members with today's own_model
+        (the champion member): a WR (no champion member) can't move, so the page says the news is only in part."""
+        before = self.run_apply()[0]
+        out, _, _, warn, summ = self.run_apply(mv=news_values(), fast=True, now=NOW + timedelta(hours=5))
+        self.assertFalse(summ["fast_rows"])
+        self.assertEqual(out["2"]["healthy"], before["2"]["healthy"])                 # WR: E4 has no champion
+        self.assertGreater(out["4"]["healthy"], before["4"]["healthy"])               # TE: through the champion
+        self.assertTrue(any(w.startswith("Team news since the full build of") and "only in part" in w for w in warn),
+                        warn)
+        self.assertTrue(any("fast rebuild failed" in x for x in summ["log"]), summ["log"])
 
     def test_fast_without_a_copy_falls_back(self):
         mv = values()
         out, _, _, warn, _ = self.run_apply(mv=mv, fast=True)
         self.assertEqual(out, mv)
-        self.assertIn("no full build's blend", warn[0])
+        self.assertEqual(warn, ["RB, WR and TE numbers use the earlier model this build: there is no earlier full build "
+                                "of this week to start from."])
 
     def test_old_copy_warns(self):
         self.run_apply()
-        out, _, _, warn, _ = self.run_apply(fast=True, now=NOW + timedelta(hours=31))
-        self.assertTrue(any("from the full build of" in w for w in warn), warn)
+        rows = rows_for()
+        out, _, _, warn, _ = self.run_apply(fast=True, now=NOW + timedelta(hours=31),
+                                            fast_fn=lambda: {"this": rows["this"], "neutral": rows["neutral"]})
+        self.assertTrue(any("over 30 hours ago" in w for w in warn), warn)
         self.assertNotEqual(out["1"], values()["1"])
 
     def test_copy_for_another_week_or_export_refused(self):
@@ -385,21 +466,94 @@ class FastBuild(Base):
         write_exports(self.root, week=W - 1)                     # the weekly fit ran since
         out, _, _, warn, _ = self.run_apply(fast=True)
         self.assertEqual(out, values())
-        self.assertIn("export changed", warn[0])
+        self.assertEqual(warn, ["RB, WR and TE numbers use the earlier model this build: the new model's weekly file "
+                                "changed since the last full build."])
 
     def test_failed_full_build_reads_the_copy(self):
         self.run_apply()
 
         def boom():
             raise MemoryError()
-        out, _, _, warn, _ = self.run_apply(rows_fn=boom)
+        out, _, _, warn, summ = self.run_apply(rows_fn=boom)
         self.assertNotEqual(out["1"], values()["1"])
-        self.assertTrue(any("failed this build" in w for w in warn), warn)
+        self.assertTrue(any("reuse the new model's full build of" in w for w in warn), warn)
+        self.assertTrue(any("MemoryError" in x for x in summ["log"]), summ["log"])
+
+    def test_failed_full_build_with_an_old_copy_is_flagged_stale(self):
+        self.run_apply()
+
+        def boom():
+            raise OSError("facts")
+        _, _, _, warn, _ = self.run_apply(rows_fn=boom, now=NOW + timedelta(hours=31))
+        self.assertTrue(any("over 30 hours ago" in w for w in warn), warn)
 
     def test_copy_stays_private(self):
         self.run_apply()
         f = next(self.cache.glob("blend_live_*.json"))
         self.assertTrue(f.name.startswith("blend_live_2026_05"))
+
+
+class FastState(Base):
+    """The full build's saved state for a fast build (save_fast_state / load_fast_state) and the rebuild's rows."""
+
+    def facts(self):
+        import features_store as FS
+        f = FS.Facts({S: "stamp1"}, "loader1")
+        f.add("injuries", "report", [{"known": (S, W), "pid": "00-0000001", "team": "AAA", "status": "Out",
+                                      "utc": "2026-10-09T12:00:00Z"}])
+        f.add("snaps", "game", [{"known": (S, W - 1), "season": S, "week": W - 1, "pid": "00-0000001", "team": "AAA"}])
+        f.add("ngs_rec", "game", [{"known": (S, W - 1), "season": S, "week": W - 1, "pid": "00-0000001"}])
+        return f
+
+    def save(self, build_id="b1", week=W):
+        reg = type("R", (), {"features": [type("F", (), {"status_dependent": True, "legacy": False,
+                                                          "sources": ["snaps"]})()]})()
+        res = {"registry_hash": "reg1", "tables": {"pw": {"rows": [], "cols": {}}}, "facts": object()}
+        return BL.save_fast_state(BL.fast_state_path(self.cache, S, week), self.facts(), res, reg, S, week, build_id)
+
+    def test_round_trip_keeps_only_the_sources_a_rebuild_reads(self):
+        self.save()
+        with mock.patch("fs_build.loader_version", lambda: "loader1"):
+            st = BL.load_fast_state(BL.fast_state_path(self.cache, S, W), S, W, "b1")
+        self.assertEqual(sorted(st["facts"].sources()), ["injuries", "snaps"])       # not ngs_rec
+        self.assertNotIn("facts", st["prev"])
+        self.assertEqual(st["stamps"], {S: "stamp1"})
+
+    def test_refused_for_another_build_week_or_loader(self):
+        self.save()
+        p = BL.fast_state_path(self.cache, S, W)
+        with mock.patch("fs_build.loader_version", lambda: "loader1"):
+            for bid, wk in (("b2", W), ("b1", W + 1)):
+                with self.assertRaises(BL.Unavailable):
+                    BL.load_fast_state(p if wk == W else BL.fast_state_path(self.cache, S, wk), S, wk, bid)
+        with mock.patch("fs_build.loader_version", lambda: "loader2"), self.assertRaises(BL.Unavailable):
+            BL.load_fast_state(p, S, W, "b1")
+        with mock.patch("fs_build.loader_version", lambda: "loader1"), mock.patch.object(BL, "_avail_gb", lambda: 1.0), \
+                self.assertRaises(BL.Unavailable):
+            BL.load_fast_state(p, S, W, "b1")
+
+    def test_only_this_weeks_state_is_kept(self):
+        self.save(week=W - 1)
+        self.save()
+        self.assertEqual([f.name for f in self.cache.glob("blend_facts_*.pkl")], ["blend_facts_2026_05.pkl"])
+
+    def test_rebuild_reads_todays_champion_rows_on_the_full_builds_universe(self):
+        """fs_live.fast_rows gets the fresh champion rows and the full build's pw rows, less any player the
+        champion no longer lists; a player new since the full build is left out (he keeps own_model's number)."""
+        got = {}
+
+        def fake_fast(prev, U, season, week, statuses=None, facts=None, reg=None, champ_rows=None, now=None,
+                      pw_rows=None, champ=None):
+            got.update(statuses=statuses, champ_rows=champ_rows, pw=[r["pid"] for r in pw_rows], facts=facts)
+            return {"tables": {}}
+        state = {"prev": {"tables": {"pw": {"rows": [{"pid": "a"}, {"pid": "b"}]}}}, "facts": "F"}
+        with mock.patch.object(fs_live, "fast_rows", fake_fast), mock.patch.object(fs_live, "registry", lambda r=None: "R"), \
+                mock.patch.object(BL, "_kinds_from", lambda res, reg, kinds=("this", "neutral"): {"this": {}, "neutral": {}}):
+            BL.fast_rows(None, S, W, {"x": {"injury_status": "Out"}}, NOW, state,
+                         champ_rows=[{"pid": "a"}, {"pid": "c"}])
+        self.assertEqual(got["pw"], ["a"])
+        self.assertEqual(got["facts"], "F")
+        self.assertEqual(got["statuses"], {"x": {"injury_status": "Out"}})
 
 
 class Whitelist(Base):
@@ -511,6 +665,332 @@ class Board(Base):
         g = G.grade(rows)["by_model"]["WR"]
         self.assertEqual(g["blend"]["n"], 2)
         self.assertEqual(g["own_model"]["n"], 2)
+
+
+# ---------------------------------------------------------------------------------------------- guards
+def guarded(rows, cols=("a", "b", "c", "om_g", "om_lead"), band=None):
+    """An export's guards from these rows: each column's range and null share, and an output band."""
+    prof = {}
+    for c in cols:
+        vals = [r[c] for r in rows if r.get(c) is not None]
+        prof[c] = [sum(vals) / len(vals), 0.1, min(vals), max(vals), 1 - len(vals) / len(rows)]
+    out = band or {"mean_diff": [-50.0, 50.0], "mad": [0.0, 50.0]}
+    return {"inputs": {"weeks": [[S, W - 1]], "cols": prof}, "output": {"this_week": out, "later": out}}
+
+
+def add_guards(root, pos, guards):
+    for p in pos:
+        exp = BM._read(BM.model_path(p, root))
+        exp["guards"] = guards
+        BM.save(exp, BM.model_path(p, root))
+
+
+class Guards(Base):
+    def wide(self, n=40, k=30):
+        """n rows of k columns c0..c{k-1}, values 0..n-1."""
+        return [{f"c{j}": float(i) for j in range(k)} for i in range(n)]
+
+    def model(self, rows, k=30):
+        prof = {f"c{j}": [19.5, 1.0, 0.0, 39.0, 0.0] for j in range(k)}
+        prof["g_total"] = [44.0, 1.0, 38.0, 52.0, 0.0]
+        return type("M", (), {"exp": {"guards": {"inputs": {"cols": prof}}}})()
+
+    def test_input_guard_passes_rows_like_its_history(self):
+        rows = self.wide()
+        ok, det = BL.input_guard(self.model(rows), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["out_of_range"], 0)
+
+    def test_a_column_gone_null_trips(self):
+        rows = self.wide()
+        for r in rows:
+            r["c3"] = None
+        ok, det = BL.input_guard(self.model(rows), rows, W)
+        self.assertFalse(ok)
+        self.assertEqual(det["null_jumps"][0][0], "c3")
+
+    def test_many_columns_out_of_range_trip_a_few_do_not(self):
+        for k, want in ((BL.GUARD_OUT_COLS, False), (BL.GUARD_OUT_COLS - 1, True)):
+            rows = self.wide()
+            for r in rows:
+                for j in range(k):
+                    r[f"c{j}"] *= 100.0                  # a feed changed its units
+            ok, det = BL.input_guard(self.model(rows), rows, W)
+            self.assertEqual(ok, want, (k, det["out_of_range"]))
+
+    def test_columns_legitimately_different_live_are_not_read(self):
+        rows = self.wide()
+        for r in rows:
+            r["g_total"] = None                          # lines not out yet: not a fault
+        self.assertTrue(BL.input_guard(self.model(rows), rows, W)[0])
+
+    def test_early_weeks_and_exports_without_a_profile_pass(self):
+        rows = self.wide()
+        for r in rows:
+            r["c3"] = None
+        self.assertTrue(BL.input_guard(self.model(rows), rows, BL.GUARD_FROM_WEEK - 1)[0])
+        self.assertTrue(BL.input_guard(type("M", (), {"exp": {}})(), rows, W)[0])
+
+    def test_output_guard_band(self):
+        m = type("M", (), {"exp": {"guards": {"output": {"this_week": {"mean_diff": [-0.5, 0.5], "mad": [0.2, 1.5]}}}}})()
+        pairs = [(10.0 + (0.8 if i % 2 else -0.8), 10.0) for i in range(30)]
+        self.assertTrue(BL.output_guard(m, pairs, "this_week")[0])                          # mean 0, mad 0.8
+        self.assertFalse(BL.output_guard(m, [(b + 1.0, o) for b, o in pairs], "this_week")[0])  # mean +1
+        self.assertFalse(BL.output_guard(m, [(o + 3.0 * (1 if i % 2 else -1), o) for i, (_, o) in enumerate(pairs)],
+                                         "this_week")[0])                                    # mad 3
+        self.assertTrue(BL.output_guard(m, [(o, o) for _, o in pairs], "this_week")[0])     # no change is never a fault
+
+    def test_apply_falls_back_on_a_column_gone_null(self):
+        rows = rows_for()
+        add_guards(self.root, BL.POSITIONS, guarded(rows["this"]["WR"] + rows["this"]["RB"] + rows["this"]["TE"]))
+        for r in rows["this"]["WR"]:
+            r["a"] = None
+        mv = values()
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            out, _, _, warn, summ = self.run_apply(mv=mv, rows=rows)
+        self.assertEqual([out[s] for s in POS_OF if POS_OF[s] == "WR"], [mv[s] for s in POS_OF if POS_OF[s] == "WR"])
+        self.assertEqual(warn, ["WR numbers use the earlier model this build: its player data looks unusual (a data "
+                                "feed may have changed)."])
+        self.assertNotEqual(out["4"], mv["4"])                   # TE's rows are fine: blended
+        self.assertTrue(any("WR input guard" in x for x in summ["log"]), summ["log"])
+
+    def test_apply_falls_back_on_numbers_far_from_own_model(self):
+        rows = rows_for()
+        g = guarded(rows["this"]["TE"])
+        add_guards(self.root, ["RB", "WR"], g)
+        add_guards(self.root, ["TE"], dict(g, output={"this_week": {"mean_diff": [-0.01, 0.01], "mad": [0.0, 0.01]},
+                                                     "later": {"mean_diff": [-50.0, 50.0], "mad": [0.0, 50.0]}}))
+        mv = values()
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            out, _, nv, warn, summ = self.run_apply(mv=mv)
+        self.assertEqual(out["4"], mv["4"])
+        self.assertEqual(nv["4"], values(h=8.0)["4"])            # the whole position, next week too
+        self.assertEqual(warn, ["TE numbers use the earlier model this build: its numbers moved unusually far from the "
+                                "earlier model's."])
+        self.assertNotEqual(out["1"], mv["1"])
+
+    def test_committed_exports_carry_both_guards(self):
+        for p in BL.POSITIONS:
+            exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))
+            g = exp.get("guards") or {}
+            cols = g.get("inputs", {}).get("cols", {})
+            self.assertGreater(len(cols), 0.95 * len(exp["columns"]), p)
+            self.assertTrue(all(len(v) == 5 for v in cols.values()), p)
+            for rec in ("this_week", "later"):
+                b = g["output"][rec]
+                self.assertLess(b["mean_diff"][0], b["centre"][0])
+                self.assertLess(b["centre"][0], b["mean_diff"][1])
+                self.assertLess(b["centre"][1], b["mad"][1])
+
+
+# ---------------------------------------------------------------------------------------------- plain words
+JARGON = re.compile(r"export|member|champion|ECR|recipe|registry|gsis|\bpid\b|blend|Error|Exception|\.json|\.pkl|_")
+
+
+class PlainWords(Base):
+    """Item 5 of the job 2 review: the page's lines carry no exception text, file or column names or jargon."""
+
+    def collect(self):
+        warn = []
+
+        def run(**kw):
+            warn.extend(self.run_apply(**kw)[3])
+
+        def boom():
+            raise OSError("store facts missing at /x/fs/part_2026.json.gz")
+        run(fast=True)                                           # no copy yet
+        run(rows_fn=boom)
+        with mock.patch.object(BL, "_avail_gb", lambda: 1.0):
+            warn.extend(BL.apply(object(), S, W, NOW, set(), values(), {}, {}, live=True, cache_dir=self.cache,
+                                 switch={"WR": True}, positions=dict(POS_OF))[3])
+        bad = H.ECR({"wk": {"2026-10-09": {"TE": {"zz": 1.0}, "RB": {"zz": 1.0}}}, "ros": {}, "pre": {}},
+                    {"zz": "nobody"}, key_space="sleeper")
+        run(ranks=bad)
+        run(rows=rows_for([s for s in POS_OF if POS_OF[s] != "WR"] + ["1"]))   # one WR of six: too few
+        run()                                                    # writes the copy
+        write_exports(self.root, week=W - 1)                     # the weekly fit ran since
+        run(fast=True)
+        write_exports(self.root)
+        run()
+        run(fast=True, now=NOW + timedelta(hours=31))            # rebuild fails, old copy
+        run(rows_fn=boom)                                        # failed full build, reads the copy
+        with mock.patch.object(BM, "champion_version", lambda pos, OM=None: "cv2"):
+            run()
+        for wk in (W - 2, W - 4, W + 1):
+            write_exports(self.root, week=wk)
+            run()
+        write_exports(self.root)
+        rows = rows_for()
+        for k in BL.KINDS:
+            for p in BL.POSITIONS:
+                for r in rows[k][p]:
+                    r.pop("b")
+        run(rows=rows)
+        rows = rows_for()
+        add_guards(self.root, BL.POSITIONS, guarded(rows["this"]["WR"] + rows["this"]["RB"] + rows["this"]["TE"],
+                                                    band={"mean_diff": [-0.01, 0.01], "mad": [0.0, 0.01]}))
+        for r in rows["this"]["WR"]:
+            r["a"] = None
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            run(rows=rows)
+        run(fast=True, rows=rows)
+        import shutil
+        shutil.rmtree(BM.model_path("TE", self.root))
+        run()
+        warn.append(BL.fallback_line(["RB", "WR", "TE"], "failed"))            # model.blend_values' own line
+        return warn
+
+    def test_no_warning_carries_jargon(self):
+        warn = self.collect()
+        self.assertGreaterEqual(len(set(warn)), 20, warn)
+        bad = [w for w in warn if JARGON.search(w)]
+        self.assertEqual(bad, [])
+        self.assertTrue(all(w.endswith(".") and w[0].isupper() for w in warn), warn)
+
+    def test_the_scan_catches_jargon(self):
+        for w in ("Model blend unavailable (OSError: x)", "RB export is 3 weeks old", "ecr_wk_l missing",
+                  "champion version moved"):
+            self.assertTrue(JARGON.search(w), w)
+
+
+# ---------------------------------------------------------------------------------------------- with/without
+class WithWithout(Base):
+    """Item 2: own_model's what-ifs move to the blend's number by the blend's shift, not a ratio. Only matrix.live
+    (the what-if source) is faked; with_without.compute, rows_for and the shift are the real ones."""
+
+    def run_rows(self, blended):
+        import matrix
+        import with_without as WW
+        import test_with_without as TW
+        mv = TW.vals()
+        if blended:                                              # a backup: own 0.1, the blend 1.6
+            mv["11"].update(own=0.1, healthy=1.6, value=1.6, recipe="E3+s")
+        players = [{"id": "11", "team": "AAA", "bye": False, "healthy_pts": mv["11"]["healthy"],
+                    "exp_pts": mv["11"]["value"], "p_play": 1.0, "injury": {"status": None}}]
+        ctx = SimpleNamespace(matrix_values=mv, cur=TW.team_data(TW.SHARES))
+        inp = SimpleNamespace(matrix=SimpleNamespace(id_map=TW.IDS), injury_source="sleeper", season=2026,
+                              sleeper_players=TW.SP)
+
+        def run(force, only):
+            out = "Out" in force.values()
+            return {pid: {"healthy": (4.0 if out else 0.1) if pid == "11" else 10.0,
+                          "value": (4.0 if out else 0.1) if pid == "11" else 10.0, "p_play": 1.0} for pid in only}
+        with mock.patch.object(matrix, "live", lambda U, s, w, sp, only=None, force=None: (run(force, only), {})):
+            model.with_without_rows(ctx, inp, 5, players, set(), [])
+        self.assertTrue(WW.MIN_GAP > 0)
+        return players[0]["with_without"][0]
+
+    def test_backup_gets_sane_numbers(self):
+        r = self.run_rows(True)
+        self.assertAlmostEqual(r["if_plays"], 1.6)               # 0.1 + 1.5: the row's own number
+        self.assertAlmostEqual(r["if_sits"], 5.5)                # 4.0 + 1.5 (a ratio gave 64)
+        self.assertEqual(r["row_assumes"], "plays")
+
+    def test_switch_off_unchanged(self):
+        r = self.run_rows(False)
+        self.assertEqual((r["if_sits"], r["if_plays"]), (4.0, 0.1))
+
+    def test_shifted_floors_at_zero_and_scales_by_the_chance(self):
+        v = {"healthy": 2.0, "value": 1.0, "p_play": 0.5}
+        self.assertEqual(BL.shifted(v, -3.0, True), 0.0)
+        self.assertEqual(BL.shifted(v, 1.0, False), 1.5)
+        self.assertEqual(BL.shifted(v, 0.0, False), 1.0)
+
+
+# ---------------------------------------------------------------------------------------------- other teams
+class OtherTeams(Base):
+    """Item 8: every league member's board builds from the shared Ctx with the switch on; the blend runs once."""
+
+    def test_other_teams_boards_build_with_the_switch_on(self):
+        import league_boards as LB
+        calls = {"n": 0}
+        real = BL.apply
+
+        def counting(*a, **k):
+            calls["n"] += 1
+            return real(*a, **k)
+        inp = fixtures.league_inputs()
+        inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": self.cache})(), "id_map": {}})()
+        sw = {p: True for p in BL.POSITIONS}
+        with tempfile.TemporaryDirectory() as d, mock.patch("matrix.live", side_effect=fake_live), \
+                mock.patch.object(BL, "load_switch", lambda path=None: sw), \
+                mock.patch.object(BL, "facts_rows", lambda *a, **k: rows_for()), \
+                mock.patch.object(BL, "apply", counting), \
+                mock.patch("ecr_hist.provider", lambda *a, **k: ecr()), \
+                mock.patch.dict("os.environ", {"FAST_BUILD": "0"}):
+            inp.all_teams = True
+            ctx = model.Ctx(inp)
+            owner = model.build_board(inp, ctx)
+            status = LB.build_others(inp, ctx, Path(d) / "boards", 1, list(inp.warnings), 60.0, store=Path(d) / "store",
+                                     log=lambda *_: None)
+            other = json.loads((Path(d) / "boards" / "2.json").read_text())
+        self.assertTrue(status[2]["built"], status)
+        self.assertEqual(calls["n"], 1)                          # once, on the shared Ctx
+        self.assertTrue(any((p.get("matrix") or {}).get("recipe") for p in owner["players"]))
+        self.assertEqual([t for t in FORBIDDEN if t in json.dumps(other)], [])
+        self.assertFalse(any("earlier model" in w for w in other.get("warnings", [])), other.get("warnings"))
+        mine = {p["id"]: p for p in other["players"]}
+        self.assertTrue(set(fixtures.RIVAL_ROSTER) & set(mine))
+
+    def test_a_failure_is_cached_for_every_team(self):
+        calls = {"n": 0}
+
+        def boom(*a, **k):
+            calls["n"] += 1
+            raise RuntimeError("late failure")
+        inp = fixtures.inputs()
+        inp.matrix = type("U", (), {"f": type("F", (), {"cache_dir": self.cache})(), "id_map": {}})()
+        ctx = SimpleNamespace(matrix_values=values(), pregame_values={}, next_values=values(h=8.0))
+        with mock.patch.object(BL, "apply", boom), mock.patch.object(BL, "load_switch", lambda path=None: {"WR": True}):
+            for _ in range(3):
+                w = []
+                model.blend_values(ctx, inp, W, NOW, set(), w)
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(w, ["WR numbers use the earlier model this build: the new model hit an unexpected error."])
+        self.assertEqual(ctx.matrix_values, values())
+
+
+# ---------------------------------------------------------------------------------------------- grader, display
+class Grader(unittest.TestCase):
+    def rows(self):
+        out = []
+        for i in range(12):
+            b = i < 8
+            out.append({"pos": "WR", "own_model": True, "blend": b, "own_fit": "median", "projection": 10.0,
+                        "actual": 9.0 + (i % 3), "played": i != 7, "cluster": f"c{i // 2}", "week": 13,
+                        "sleeper": None, "healthy_pts": 10.0 if b else None, "own_pts": 12.0})
+        return out
+
+    def test_blend_rows_leave_the_own_model_buckets(self):
+        import grade_ledger as G
+        g = G.grade(self.rows())["by_model"]["WR"]
+        self.assertEqual(g["blend"]["n"], 8)
+        self.assertEqual(g["own_model"]["n"], 4)
+        self.assertEqual(g["own_model (median)"]["n"], 4)       # not 12
+
+    def test_blend_against_own_on_the_same_rows(self):
+        import grade_ledger as G
+        b = G.grade(self.rows())["blend_vs_own"]["WR"]
+        played = [r for r in self.rows() if r["blend"] and r["played"]]
+        self.assertEqual(b["n"], len(played))
+        self.assertAlmostEqual(b["mae_blend"], round(sum(abs(10.0 - r["actual"]) for r in played) / len(played), 2))
+        self.assertAlmostEqual(b["mae_own"], round(sum(abs(12.0 - r["actual"]) for r in played) / len(played), 2))
+        self.assertGreater(b["diff"], 0)                         # the blend closer here
+        md = G.markdown({"grade": G.grade(self.rows()), "season": 2026, "built_at": "x", "ledger_source": "x",
+                         "evidence": [], "jumps": [], "rows": [], "sleeper_note": "", "pending": [], "decisions": {},
+                         "findings": []})
+        self.assertIn("The blend against our own model", md)
+
+
+class DisplayStrip(unittest.TestCase):
+    def test_challenger_rows_lose_their_raw_input_lists(self):
+        b = {"wrap": {"challengers": {"table": [{"pos": "RB", "challenger": "-expert_weekly",
+                                                 "change": "remove ecr_wk_l, ecr_wk_inv", "gain_pct": 0.1}],
+                                      "shadow": [{"pos": "WR", "change": "remove om_rb_esh"}]}}}
+        pub = json.dumps(public_board(b))
+        for t in ("ecr_wk_l", "om_rb_esh", "\"change\""):
+            self.assertNotIn(t, pub)
+        self.assertIn("-expert_weekly", pub)
 
 
 if __name__ == "__main__":

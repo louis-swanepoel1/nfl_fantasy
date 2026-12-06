@@ -1180,14 +1180,19 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
         return
     import blend_live as BL
     live = inp.injury_source == "sleeper"
-    try:
-        mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), lambda: BL.apply(
-            inp.matrix, inp.season, wk, now, locked_teams, ctx.matrix_values, ctx.pregame_values, ctx.next_values,
-            sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
-            cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule))
-    except Exception as e:  # noqa: BLE001  (owner first: never fails the board)
-        warnings.append(f"Model blend unavailable ({type(e).__name__}): our own model alone this build")
-        return
+    mv0, pv0, nv0 = ctx.matrix_values, ctx.pregame_values, ctx.next_values
+
+    def run():
+        try:
+            return BL.apply(
+                inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
+                sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
+                cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule)
+        except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
+            on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
+            return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
+                                                                      "fallback": on}
+    mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
     ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
     ctx.blend_summary = summary
     warnings.extend(w for w in notes if w not in warnings)
@@ -1218,8 +1223,8 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
         if p["id"] not in raw or p["team"] in locked_teams or p.get("bye") or "healthy_pts" not in p:
             continue
         healthy = _shows_healthy(p)
-        k = BL.ratio(ctx.matrix_values.get(p["id"]))   # own_model's what-ifs, on the blend's scale (1.0 off)
-        rows = WW.rows_for(raw[p["id"]], lambda v: (v["healthy"] if healthy else v["value"]) * k,
+        d = BL.shift(ctx.matrix_values.get(p["id"]))   # own_model's what-ifs moved to the blend's number (0 off)
+        rows = WW.rows_for(raw[p["id"]], lambda v: BL.shifted(v, d, healthy),
                            p["healthy_pts"] if healthy else p.get("exp_pts"))
         if rows:
             p["with_without"] = rows
