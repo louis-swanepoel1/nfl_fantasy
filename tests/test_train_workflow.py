@@ -430,6 +430,8 @@ class Train(unittest.TestCase):
 
     def test_schedule_tuesday_and_manual_inputs(self):
         crons = [c["cron"] for c in self.wf["on"]["schedule"]]
+        self.assertEqual([c.split()[4] for c in crons], ["2", "3"])     # Tuesday, and Wednesday's catch-up
+        self.assertEqual(len({c.rsplit(" ", 1)[0] for c in crons}), 1)   # same time and months
         minute, hour, dom, month, dow = crons[0].split()
         self.assertEqual(dow, "2")
         self.assertEqual(month, "9-12")                 # the last fit (as of Week 17) is in December

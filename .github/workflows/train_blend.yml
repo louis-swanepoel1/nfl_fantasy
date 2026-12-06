@@ -15,6 +15,9 @@ on:
     # (GitHub may start it late; the job takes ~15-50 minutes, see the report.) The preflight finds the graded week
     # itself (games.csv) and stops in about a minute when the exports are already up to date.
     - cron: "17 13 * 9-12 2"
+    # Wednesday catch-up, same time: when Tuesday's run stopped because nflverse hadn't published (check_inputs:
+    # "re-run later") or failed. Up to date, the preflight stops it in about a minute (no libraries, no caches).
+    - cron: "17 13 * 9-12 3"
   workflow_dispatch:
     inputs:
       season:
