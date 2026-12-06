@@ -75,17 +75,31 @@ def backfield(rows: list[dict], team_key) -> None:
             m["om_rb_esh"] = x / tot if tot > 0 else 0.0
 
 
-def source():
-    """ecr_hist's ECR on the committed history, keyed by gsis id (the store's player id)."""
+def source(ledger_dir=None, id_csv=None, packed=None):
+    """ecr_hist's ECR keyed by gsis id (the store's player id): the committed history plus every scrape the
+    prediction ledger recorded since (ecr_hist.add_ledger, the live build's own method: dated by the later of the
+    scrape date and its first sighting, read strictly before the game's date), so training rows after the pack's
+    last scrape carry the ranks live scoring served. ledger_dir: default $LEDGER_DIR (train_blend.yml sets it to a
+    read-only copy of the ledger branch); none -> the history only."""
+    import os
     import ecr_hist as H
-    packed = H.load(H.TRAINING)
-    fp2g = {}
-    with (ROOT / ".cache" / "db_playerids.csv").open(newline="") as fh:
+    packed = packed if packed is not None else H.load(H.TRAINING)
+    fp2g, sl2g = {}, {}
+    with Path(id_csv or ROOT / ".cache" / "db_playerids.csv").open(newline="") as fh:
         for r in csv.DictReader(fh):
-            f, g = r.get("fantasypros_id"), r.get("gsis_id")
-            if f not in (None, "", "NA") and g not in (None, "", "NA"):
+            f, g, s = r.get("fantasypros_id"), r.get("gsis_id"), r.get("sleeper_id")
+            if g in (None, "", "NA"):
+                continue
+            if f not in (None, "", "NA"):
                 fp2g[f] = g
-    return H.ECR(packed, fp2g, key_space="gsis")
+            if s not in (None, "", "NA"):
+                sl2g[s] = g
+    e = H.ECR(packed, fp2g, key_space="gsis")
+    e.sources.append("history")
+    if ledger_dir is None and os.environ.get("LEDGER_DIR"):
+        ledger_dir = Path(os.environ["LEDGER_DIR"])
+    H.add_ledger(e, ledger_dir, id_map=sl2g)
+    return e
 
 
 def gamedays():

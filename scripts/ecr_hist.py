@@ -248,16 +248,17 @@ class ECR:
             if old is None or _utc(seen) < _utc(old):
                 self.seen[(kind, pos, d)] = seen
 
-    def add(self, kind: str, d: str, pos: str, ecr_by_id: dict, seen: str | None = None) -> None:
+    def add(self, kind: str, d: str, pos: str, ecr_by_id: dict, seen: str | None = None, ranked: bool = False) -> None:
         """One more scrape, keyed by Sleeper id (the live file, the ledger's recorded scrapes). seen: when a
-        build first had it (the earliest sighting is kept)."""
+        build first had it (the earliest sighting is kept). ranked: the values are already ranks within the whole
+        page (kept as they are, gaps included)."""
         if pos == "DEF":
             ecr_by_id = {SLEEPER_DEF.get(k, k): v for k, v in ecr_by_id.items()}
         if d in self.ranks[kind].get(pos, {}):
             self._seen(kind, pos, d, seen)
             return
         self._seen(kind, pos, d, seen)
-        self.ranks[kind].setdefault(pos, {})[d] = ordinal(ecr_by_id)
+        self.ranks[kind].setdefault(pos, {})[d] = dict(ecr_by_id) if ranked else ordinal(ecr_by_id)
         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
 
     def add_packed(self, packed: dict, fp2sl: dict, seen: str | None = None) -> None:
@@ -293,6 +294,41 @@ class ECR:
         return out
 
 
+def add_ledger(e: "ECR", ledger_dir: Path | None, id_map: dict | None = None) -> list[str]:
+    """Every scrape the prediction ledger recorded (<season>/signals_week_*.json, keyed by Sleeper id), added to
+    `e`, dated by the later of the scrape date and the day a build first saw it (first_seen, also kept as the
+    sighting time). One method for the live build (provider: Sleeper ids) and the training rows
+    (dev/bakeoff/ranks/feats.source: id_map Sleeper -> gsis; ranks are taken over every recorded Sleeper id
+    first, so the same player has the same rank in both; one without a mapped id is left out; a defense keeps its
+    team code). Returns the scrape dates added (also appended to e.sources)."""
+    got = []
+    if not ledger_dir or not Path(ledger_dir).exists():
+        return got
+    for f in sorted(Path(ledger_dir).glob("*/signals_week_*.json")):
+        try:
+            rec = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        for d, sc in (rec.get("ecr") or {}).items():
+            avail = max(d, (sc.get("first_seen") or d)[:10])
+            by = {}
+            for pid, (pos, wk, ros) in (sc.get("ranks") or {}).items():
+                for kind, v in (("wk", wk), ("ros", ros)):
+                    if v is not None and pos:
+                        by.setdefault((kind, pos), {})[pid] = v
+            for (kind, pos), v in by.items():
+                if id_map is None or pos == "DEF":
+                    e.add(kind, avail, pos, v, seen=sc.get("first_seen"))
+                    continue
+                # ranked over every recorded Sleeper id first (as the live build ranks them), then re-keyed: a
+                # player without a mapped id leaves a gap, never moves the others up
+                rk = {id_map[k]: r for k, r in ordinal(v).items() if id_map.get(k)}
+                e.add(kind, avail, pos, rk, seen=sc.get("first_seen"), ranked=True)
+            e.sources.append(f"ledger {d}")
+            got.append(d)
+    return got
+
+
 def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, schedule: list[dict] | None = None):
     """The ECR lookups a build uses: the committed history (data/training/ecr_hist.json.gz, else the
     local pack), plus every scrape the prediction ledger recorded since (signals_week_*.json, dated
@@ -310,23 +346,7 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
             fp2sl = fp_to_sleeper(csv.DictReader(fh))
     e = ECR(packed, fp2sl, key_space="sleeper")
     e.sources.append("history")
-    ledger_dir = ledger_dir or (Path(os.environ["LEDGER_DIR"]) if os.environ.get("LEDGER_DIR") else None)
-    if ledger_dir and Path(ledger_dir).exists():
-        for f in sorted(Path(ledger_dir).glob("*/signals_week_*.json")):
-            try:
-                rec = json.loads(f.read_text())
-            except (OSError, ValueError):
-                continue
-            for d, sc in (rec.get("ecr") or {}).items():
-                avail = max(d, (sc.get("first_seen") or d)[:10])
-                by = {}
-                for pid, (pos, wk, ros) in (sc.get("ranks") or {}).items():
-                    for kind, v in (("wk", wk), ("ros", ros)):
-                        if v is not None and pos:
-                            by.setdefault((kind, pos), {})[pid] = v
-                for (kind, pos), v in by.items():
-                    e.add(kind, avail, pos, v, seen=sc.get("first_seen"))
-                e.sources.append(f"ledger {d}")
+    add_ledger(e, ledger_dir or (Path(os.environ["LEDGER_DIR"]) if os.environ.get("LEDGER_DIR") else None))
     live = cache_dir / "db_fpecr_latest.csv"
     if live.exists() and fp2sl:
         fk = first_kickoffs(schedule) if schedule else {}

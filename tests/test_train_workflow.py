@@ -390,6 +390,17 @@ class Train(unittest.TestCase):
         self.assertEqual(run["env"]["WEEK"], "${{ steps.pre.outputs.week }}")
 
 
+    def test_training_ranks_read_the_ledger_read_only(self):
+        i_l, led = step_named(self.wf, "train", "Expert-rank scrapes from the prediction ledger")
+        i_run, run = step_named(self.wf, "train", "Train")
+        self.assertLess(i_l, i_run)
+        self.assertEqual(run["env"]["LEDGER_DIR"], "../ledger")
+        self.assertIn("git fetch -q --depth 1 origin ledger", led["run"])
+        self.assertIn("git archive FETCH_HEAD", led["run"])
+        self.assertIn("exit 1", led["run"])                 # no ledger: fail, never train unranked weeks
+        self.assertNotIn("worktree", led["run"])
+        self.assertNotRegex(self.text, r"git\b[^\n]*\bpush[^\n]*\bledger")
+
 # ---------------------------------------------------------------------------------------------- the driver
 def _games(path, rows):
     with open(path, "w", newline="") as fh:

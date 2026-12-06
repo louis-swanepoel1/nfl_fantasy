@@ -140,6 +140,20 @@ jobs:
           python scripts/dev/train_weekly.py restore-store ../blend-train
           if [ -d ../blend-train/models ]; then python scripts/dev/train_weekly.py overlay ../blend-train/models; fi
 
+      # The prediction ledger's recorded expert-rank scrapes, read only (an archive of its signals files: no worktree,
+      # nothing here can push to it). The rank member's training rows after the history pack's last scrape
+      # (data/training/ecr_hist.json.gz, 27 Nov 2026) read the same scrapes the live build served
+      # (ecr_hist.add_ledger through ranks/feats.source, LEDGER_DIR below). Without them those rows are unranked,
+      # and `extend` would keep that gap, so a missing ledger fails the job.
+      - name: Expert-rank scrapes from the prediction ledger (read only)
+        if: steps.pre.outputs.todo == 'true'
+        run: |
+          rm -rf ../ledger && mkdir -p ../ledger
+          git fetch -q --depth 1 origin ledger || { echo "::error::no ledger branch: training ranks would stop at the history pack"; exit 1; }
+          git archive FETCH_HEAD -- ':(glob)*/signals_week_*.json' > ../ledger.tar
+          tar -x -C ../ledger -f ../ledger.tar
+          ls ../ledger/*/signals_week_*.json
+
       # refresh, store, labels, matrices, extend, current, verify (scripts/dev/train_weekly.py), for the season and
       # graded week the preflight found.
       - name: Train
@@ -148,6 +162,7 @@ jobs:
           SEASON: ${{ steps.pre.outputs.season }}
           WEEK: ${{ steps.pre.outputs.week }}
           FORCE: ${{ inputs.force }}
+          LEDGER_DIR: ../ledger
         run: |
           [[ "$SEASON" =~ ^[0-9]{4}$ && "$WEEK" =~ ^[0-9]{1,2}$ ]] || { echo "bad preflight output"; exit 1; }
           args="--season $SEASON --week $WEEK"
