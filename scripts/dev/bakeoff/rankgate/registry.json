@@ -1,0 +1,35 @@
+{
+  "name": "foundation_rankgate",
+  "frozen": "2026-12-06, before any variant was fitted or scored",
+  "question": "Which rule for using the weekly-rank member at RB (and whether TE needs one) is best or level in every build state? A test only; nothing is adopted.",
+  "rows": "the bake-off's graded rows (in_champ, played, points not null), Weeks 2-18 of 2021-26 (2026 to Week 11), rolling origin",
+  "bases": {
+    "RB": "E3+s (E3's context stacks, then champcheck.shift)",
+    "TE": "E6+s"
+  },
+  "champion": "M.champ (own_model's median on the legacy columns)",
+  "rank_member": "R3m as the ranks test registered it (LAD, penalty 3, ramp weights, weekly refit, linear spline in weekly log rank, knots log 2/4/8/16/32, not-ranked flag, RB om_rb_esh). Fitted on training rows' backtest (final-state) ranks. In any build state the week's fitted member is applied to the rank inputs that state reads.",
+  "fresh": {
+    "own_week": "the scrape is dated strictly after the last game date (league-wide, regular season) of week w-1 of the row's season",
+    "age3": "game date - scrape date <= 3 days",
+    "scrape": "the weekly-rank scrape a row reads = ecr_hist.ECR.scrape('wk', pos, before) with before = the state's date (strictly before, within MAX_AGE 10 days); none = no rank, the base recipe"
+  },
+  "variants": {
+    "G0": "always the rank member: the shipped recipe (ranked rows R3+s, rows without a weekly rank the base). RB R3 = E3's stacks with R3m as a sixth member; TE R3 = (champion + L2 + M1 + R3m) / 4. Shift = champcheck.shift of R3.",
+    "G1": "per row: R3+s when the scrape the row reads is fresh by own_week; else the base. No refit.",
+    "G2": "per row: R3+s when the scrape is fresh by age3; else the base. No refit.",
+    "G3": "G1's gate, with the rank member R3m_f fitted only on training rows whose (final-state) scrape is fresh by own_week; the ranked series rebuilt with R3m_f in place of R3m (RB: stack weights refitted walk-forward exactly as G0's, all rows, R3m_f filled with the mean of the other members where it is null; TE: plain average of four) and shifted by its own champcheck.shift.",
+    "G4": "an age-aware member, used on every ranked row. Bins by age3 (fresh / stale). RB: E3's stacks with R3m as two columns, R3m_fresh (R3m on fresh rows, the fill elsewhere) and R3m_stale (R3m on stale rows, the fill elsewhere); stack weights learned walk-forward exactly as G0's on the backtest rows (their final-state bins). TE: (1 - a_bin) * E6 + a_bin * R3m, a_bin per bin chosen weekly on every earlier graded target-season row of that bin (grid 0, 0.05, ..., 1, minimum absolute error, last 6,000 rows, under 300 rows -> 0.25 = G0's weight). Then champcheck.shift of the series. Rows without a weekly rank: the base."
+  },
+  "build_states": {
+    "final": "every row reads the latest scrape dated strictly before its game date (the backtest)",
+    "midweek": "Wednesday 16:10 UTC of the game week (the week's first Sunday - 4 days, as wirein.wednesday_before): the latest scrape dated strictly before min(game date, that Wednesday). Rank columns as wirein.midweek_ranks (om_rb_esh recomputed on them). Gate and member read these.",
+    "thursday": "rows whose game is on a Thursday, as the Thursday build sees them: the latest scrape strictly before the game date (= the final state's scrape for those rows)",
+    "missed_check": "a check for the chosen rule only (all variants reported): the game week's latest scrape (the latest one dated after week w-1's last game) is absent, so the row reads the latest scrape dated before it (within MAX_AGE of the game date)"
+  },
+  "shift_in_states": "each series' walk-forward shift constant is learned on the backtest's graded history and applied unchanged in every state (an export carries it)",
+  "scoring": "paired |error| gain in % of the reference's MAE; per season, SE clustered by team-game; pooled with seasons at equal weight; won or tied = season z >= -1. Each variant vs the base and vs the champion, in each state. Views: pooled, per season, 2026, top 12 and top 24 a week (decision_rows on the union of the pair), backups (om_lead < 0.5). Operational: the worst state's gain vs the base.",
+  "control": "G0 re-scored in the final state must equal the wire-in report's 'ship vs E3+s' / 'ship vs E6+s' (recipes.json) and G0's midweek figures must equal midweek.json; R3m refitted here must equal the stored R3m; R3 rebuilt from the stack weights must equal the stored R3. A variant against itself scores 0.",
+  "choice": "the rule best or level (within 1 SE) vs the base in every state; ties go to the simpler rule (G0 < G1 = G2 < G3 < G4 in complexity; G1 and G2 are both per-row choices of existing recipes)",
+  "second_wave": {}
+}
