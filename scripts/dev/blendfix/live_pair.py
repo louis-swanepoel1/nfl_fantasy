@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blendfix round: the live Week-N check of the line lean and the WR inputs (a dev tool; reports/blendfix_round.md).
 
-    python3 scripts/dev/blendfix/live_pair.py OUT.json --models DIR --cache DIR [--no-lean] [--fast]
+    python3 scripts/dev/blendfix/live_pair.py OUT.json --models DIR --cache DIR [--no-lean] [--fast] [--alt-models DIR]
 
 Builds the owner's board as scripts/dev/blend_check.py does (build_board.gather + model.build_board, every blend
 position on in process), with the blend's exports read from --models (blend_model.MODELS) and the blend step's
@@ -10,6 +10,11 @@ shared cache, so a check never replaces the copies a real fast build reads. --no
 numbers before the lean). Writes every RB/WR/TE player's this-week and next-week healthy number and mean, the
 recipe, the line lean's weight and implied total, and the blend step's summary (seconds, peak memory). Restore
 data/trade_values_history.json afterwards if the build rewrote it (git checkout). Standard library only.
+
+--alt-models DIR: the same rows (one build: same statuses, lines and own_model numbers) are also scored with the
+exports in DIR, and every RB/WR/TE player's this-week and next-week median is written four ways from the same
+champion: "alt" and "main" exports, each without and with the lean ("four" in OUT.json; blend_live.finish, the
+build's own function). Live data moving between two builds can't then pass for a model change.
 """
 from __future__ import annotations
 
@@ -31,6 +36,7 @@ def main(argv=None):
     ap.add_argument("--cache", type=Path, required=True)
     ap.add_argument("--no-lean", action="store_true")
     ap.add_argument("--fast", action="store_true")
+    ap.add_argument("--alt-models", type=Path)
     a = ap.parse_args(argv)
     os.environ["FAST_BUILD"] = "1" if a.fast else "0"
     import blend_live as BL
@@ -44,6 +50,18 @@ def main(argv=None):
     real = BL.apply
     BL.apply = lambda *x, **k: real(*x, **dict(k, cache_dir=a.cache))
     BL.load_switch = lambda path=None: {p: True for p in BL.POSITIONS}
+    cap = {}
+    if a.alt_models:
+        real_score = BL._score
+
+        def spy(rows, models, ecr, champs, now, kinds, rep, week, positions=BL.POSITIONS):
+            out = real_score(rows, models, ecr, champs, now, kinds, rep, week, positions)
+            if "this" in kinds and "next" in kinds and "main" not in cap:
+                alt = {p: BM.load(BM.model_path(p, a.alt_models), build=None) for p in models}
+                cap.update(main=(out, dict(models)), alt=(real_score(rows, alt, ecr, champs, now, kinds, BL.Report(),
+                                                                     week, positions), alt), champs=champs)
+            return out
+        BL._score = spy
     t0 = time.time()
     inputs = BB.gather()
     ctx = model.Ctx(inputs)
@@ -70,7 +88,29 @@ def main(argv=None):
                     out[sid][f"{kind}_w"] = BM.lean_weight(imp, k.get("pos")) if not a.no_lean else 0.0
     except Exception as e:  # noqa: BLE001
         print("no copy:", e)
-    res = {"week": board["week"], "lean": not a.no_lean, "models": str(a.models), "fast": a.fast,
+    four = {}
+    if cap:
+        for kind in ("this", "next"):
+            for sid in out:
+                c = cap["champs"][kind].get(sid)
+                if c is None:
+                    continue
+                cell = {}
+                for tag in ("alt", "main"):
+                    scored, models = cap[tag]
+                    k = scored[kind].get(sid)
+                    if not k or k["pos"] not in models:
+                        continue
+                    mem = dict(k["m"], champ=c[0])
+                    x0 = {kk: v for kk, v in k["x"].items() if kk != BM.LEAN_COL}
+                    for lean, x in (("raw", x0), ("lean", k["x"])):
+                        f = BL.finish(models[k["pos"]], dict(mem), c[1], x, kind)
+                        if f:
+                            cell[f"{tag}_{lean}"] = round(f["median"], 3)
+                            cell[f"{tag}_{lean}_mean"] = round(f["mean"], 3)
+                cell["own"] = round(c[0], 3)
+                four.setdefault(kind, {})[sid] = cell
+    res = {"week": board["week"], "lean": not a.no_lean, "four": four, "models": str(a.models), "fast": a.fast,
            "total_s": round(time.time() - t0, 1), "summary": getattr(ctx, "blend_summary", None),
            "warnings": board.get("warnings"), "players": out}
     a.out.write_text(json.dumps(res, indent=1, default=str))
