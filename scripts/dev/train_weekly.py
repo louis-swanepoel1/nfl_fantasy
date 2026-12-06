@@ -346,10 +346,38 @@ def family_pick_seasons(npz: Path) -> set[int]:
     return {int(k) for k in meta["members"]}
 
 
+def check_wf_inputs(pos: str, wf_dir: Path | None = None) -> None:
+    """The walk-forward file must have been fitted with the position's extra input columns (blend_model.INPUT_EXTRA:
+    its "inputs" tag, and every week entry's: blend_model.wf_input_problem). Raises SystemExit naming the fix otherwise: extending it would mix two
+    input designs in the shift and the stacks (train_blend.extend refuses too)."""
+    import blend_model as BM
+    st = _wf_state(pos, wf_dir)
+    if st is None:
+        return
+    why = BM.wf_input_problem(st, pos)
+    if why:
+        f = Path(wf_dir or WF) / f"{pos}.json.gz"
+        raise SystemExit(f"{f}: {why}: rebuild it from scratch "
+                         f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md) and save it to the "
+                         f"training branch")
+
+
+def check_export_inputs(pos: str, exp: dict) -> None:
+    """A new export must read the position's extra input columns (verify step): raises SystemExit otherwise."""
+    import blend_model as BM
+    miss = [c for c in BM.INPUT_EXTRA.get(pos, ()) if c not in set(exp.get("columns") or ())]
+    if miss:
+        raise SystemExit(f"{pos}: the new export lacks the input columns {miss} (fitted without the extra inputs: "
+                         f"refit it with the current code)")
+
+
 def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = None) -> dict:
-    """Preflight: {pos: weeks to extend}. Raises SystemExit with the fix when a store is missing or the season isn't
-    set up (frozen choices, RB family picks), before any download or fit."""
+    """Preflight: {pos: weeks to extend}. Raises SystemExit with the fix when a store is missing, fitted without
+    the position's extra inputs, or the season isn't set up (frozen choices, RB family picks), before any download
+    or fit."""
     todo = {p: todo_weeks(p, season, week, wf_dir) for p in POSITIONS}
+    for p in POSITIONS:
+        check_wf_inputs(p, wf_dir)
     e3 = Path(e3 or CACHE / "bakeoff" / "E3" / "RB_2026_final.npz")
     if not e3.exists():
         raise SystemExit(f"{e3}: no RB family picks: {SEED}")
@@ -416,10 +444,22 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
         seasons = [x for x in range(FIRST, s) if not FS.part_path(FS.STORE, "lb", x).exists()] + [s]
         return {"written": [str(p) for p in FF.write_labels(seasons)]}
     if name == "matrices":
+        import blend_model as BM
         import data as D
+        import numpy as np
+        out = {}
         for p in POSITIONS:
             D.build(p, out=MAT)
-        return {}
+            M = D.Mat(p, MAT)
+            want = BM.INPUT_EXTRA.get(p, ())
+            miss = [c for c in want if c not in M.ci]
+            if miss:
+                raise SystemExit(f"{p} matrix lacks the input columns {miss}: the store's legacy group didn't make them")
+            null = {c: round(float(np.isnan(M.X[:, M.ci[c]]).mean()), 4) for c in want}
+            if any(v > 0.5 for v in null.values()):
+                raise SystemExit(f"{p} matrix: input columns mostly empty {null}")
+            out[p] = {"extra_null": null}
+        return out
     if name == "extend":
         import train_blend as T
         done = {}
@@ -441,6 +481,8 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
             got = export_week(p)
             if got != (s, w + 1):
                 raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
+            check_export_inputs(p, json.loads((MODELS / f"blend_{p}" / "export.json").read_text()))
+            check_wf_inputs(p)          # the store this run extended: one input design in every week
         rep = BL.Report()
         models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
         if why:
@@ -561,12 +603,14 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
 def check_export(path: Path, pos: str, build=None) -> list[str]:
     """The live loader's acceptance checks on an export folder that isn't data/models yet (blend_live.load_models
     reads data/models only): blend_model.load with the same expect (position, today's champion_version) and the
-    build's (season, week) when known. Raises on a refusal; returns the loader's warnings. The test
-    `test_check_export_matches_the_live_loader` keeps the two in step."""
+    build's (season, week) when known, then the inputs check (check_export_inputs: an export fitted without the
+    position's extra inputs would serve with them silently off). Raises on a refusal; returns the loader's
+    warnings. The test `test_check_export_matches_the_live_loader` keeps the two in step."""
     import blend_model as BM
     warn = []
     BM.load(Path(path), build=None if build is None else (int(build[0]), int(build[1])), warnings=warn,
             expect={"pos": pos, "champion_version": "current"})
+    check_export_inputs(pos, json.loads((Path(path) / "export.json").read_text()))
     return warn
 
 
@@ -621,7 +665,7 @@ def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
                 shutil.rmtree(tmp)
             shutil.copytree(Path(branch_models) / f"blend_{p}", tmp)
             check_export(tmp, p, build)
-        except Exception as e:  # noqa: BLE001
+        except (Exception, SystemExit) as e:  # noqa: BLE001  (SystemExit: the inputs check's plain refusal)
             shutil.rmtree(tmp, ignore_errors=True)
             out[p] = f"kept {m} (branch {b} refused: {type(e).__name__}: {str(e)[:160]})"
             continue

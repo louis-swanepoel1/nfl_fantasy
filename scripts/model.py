@@ -1187,7 +1187,8 @@ def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: se
             return BL.apply(
                 inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
                 sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
-                cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule)
+                cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule,
+                published=getattr(inp, "published", None))
         except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
             on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
             return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
@@ -1421,6 +1422,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
         if m.get("recipe"):
             p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
+            if m.get("lean") is not None:         # its line lean's weight and the median before it (ledger)
+                p["matrix"]["lean"], p["matrix"]["median_raw"] = m["lean"], m.get("median_raw")
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)

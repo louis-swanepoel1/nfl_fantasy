@@ -555,10 +555,18 @@ def _games(path, rows):
                         "home_score": "20" if done else ""})
 
 
-def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026)):
+def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026), inputs=None):
+    """A keyed walk-forward file; inputs: its extra-inputs tag (default: the position's current
+    blend_model.INPUT_EXTRA, as a rebuilt file carries; () for none, as the bake-off's frozen units)."""
+    import blend_model as BM
     Path(d).mkdir(parents=True, exist_ok=True)
     params = {n: {str(s): "k" for s in seasons} for n in TW.CHOSEN}
-    st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": {} for s, w in weeks}, "params": params}
+    extra = list(BM.INPUT_EXTRA.get(pos, ())) if inputs is None else list(inputs)
+    week = {"inputs": {"extra": extra}} if extra else {}         # each week's own tag, as extend writes it
+    st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": dict(week) for s, w in weeks},
+          "params": params}
+    if extra:
+        st["inputs"] = {"extra": extra}
     (Path(d) / f"{pos}.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
 
 
@@ -595,7 +603,7 @@ def _branch(d, wf_weeks=range(2, 13), export=(2026, 13), seasons=(2025, 2026), p
 def _real_export(models, pos, season, week, tag="x"):
     """A small export the live loader accepts (blend_model.save; today's champion_version), tagged in its L2 bias."""
     import blend_model as BM
-    cols = ["a", "b", "c"]
+    cols = ["a", "b", "c"] + list(BM.INPUT_EXTRA.get(pos, ()))
     lin = {"kind": "linear", "b": 1.0, "clip": 6.0, "cols": [["a", 0.25, 0.0, 2.0, 4.0]], "calib": None, "tag": tag}
     champ = {"kind": "champion", "names": ["c"], "mu": [0.0], "sd": [1.0], "beta": [2.0, 1.0],
              "beta_mean": [3.0, 1.0], "calib": None, "qb_layer": False}
@@ -671,6 +679,36 @@ class Driver(unittest.TestCase):
         p = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, timeout=120)
         self.assertEqual(p.returncode, 0, p.stderr[-2000:])
         self.assertIn("['fsg_champ'] {2026: 9}", p.stdout)
+
+    def test_matrices_step_refuses_mostly_empty_extra_columns(self):
+        """Review S4: the matrices step refuses a matrix whose extra input columns are over 50% empty (and one
+        without them), so a store that lost the inputs never reaches the fits."""
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed (the deploy gate)")
+        import blend_model as BM
+        extra = list(BM.INPUT_EXTRA["WR"])
+
+        def mat(nan_share, cols=None):
+            cols = cols or ["a"] + extra
+            X = np.ones((10, len(cols)))
+            X[: int(10 * nan_share), 1] = np.nan          # the first extra column
+            return SimpleNamespace(X=X, ci={c: i for i, c in enumerate(cols)})
+
+        def run(m):
+            fake = SimpleNamespace(build=lambda p, out=None: None, Mat=lambda p, root=None: m)
+            with mock.patch.dict(sys.modules, {"data": fake}):
+                return TW.step("matrices", 2026, 12)
+
+        out = run(mat(0.5))                                    # half empty: allowed
+        self.assertEqual(out["WR"]["extra_null"][extra[0]], 0.5)
+        with self.assertRaises(SystemExit) as e:
+            run(mat(0.6))
+        self.assertIn("mostly empty", str(e.exception))
+        with self.assertRaises(SystemExit) as e:
+            run(mat(0.0, ["a"] + extra[1:]))
+        self.assertIn("lacks the input columns", str(e.exception))
 
     def test_every_train_blend_call_uses_the_job_matrix(self):
         calls = []
@@ -782,6 +820,45 @@ class Driver(unittest.TestCase):
             TW.preflight(b, 2026, 13)
         self.assertIn("no RB family picks", str(e.exception))
 
+    def test_preflight_refuses_a_walk_forward_file_fitted_without_the_extra_inputs(self):
+        """blendfix round: WR's members read the expected starter's quality columns; a file fitted without them
+        (the old design) must be rebuilt, never extended (two designs in one shift)."""
+        import blend_model as BM
+        self.assertTrue(BM.INPUT_EXTRA.get("WR"))
+        b = _branch(self.d / "b")
+        with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
+            self.assertTrue(TW.preflight(b, 2026, 13)["todo"])
+            _wf(b / "wf", "WR", [(2026, w) for w in range(2, 13)], (2025, 2026), inputs=())
+            with self.assertRaises(SystemExit) as e:
+                TW.preflight(b, 2026, 13)
+            self.assertIn("rebuild_wf.py", str(e.exception))
+            _wf(b / "wf", "RB", [(2026, w) for w in range(2, 13)], (2025, 2026), inputs=("qb_good",))
+            with self.assertRaises(SystemExit):
+                TW.check_wf_inputs("RB", b / "wf")     # a tag the position doesn't read is refused too
+
+    def test_preflight_refuses_a_week_extended_by_older_code(self):
+        """Review B1: older code extending a tagged file keeps the file's tag but writes a week entry without its
+        own; the preflight names the week and refuses the file."""
+        b = _branch(self.d / "b")
+        f = b / "wf" / "WR.json.gz"
+        st = json.loads(gzip.decompress(f.read_bytes()))
+        st["weeks"]["2026|13"] = {"source": "extend", "rows": 5}
+        f.write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
+        with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
+            with self.assertRaises(SystemExit) as e:
+                TW.preflight(b, 2026, 14)
+        self.assertIn("2026|13", str(e.exception))
+        self.assertIn("older code", str(e.exception))
+
+    def test_verify_needs_the_extra_inputs_in_a_new_export(self):
+        import blend_model as BM
+        cols = list(BM.INPUT_EXTRA["WR"]) + ["a"]
+        TW.check_export_inputs("WR", {"columns": cols})
+        TW.check_export_inputs("RB", {"columns": ["a"]})
+        with self.assertRaises(SystemExit) as e:
+            TW.check_export_inputs("WR", {"columns": cols[1:]})
+        self.assertIn(cols[0], str(e.exception))
+
     def test_preflight_nothing_to_fit_outside_the_season_window(self):
         with mock.patch.object(TW, "fresh_games", side_effect=AssertionError("no download needed")):
             for w in (0, 1, 17, 18):
@@ -890,6 +967,26 @@ class Driver(unittest.TestCase):
             self.assertEqual(TW.check_export(main / f"blend_{p}", p, (2026, 14)), [])   # main's still loads
         self.assertFalse(any(p.name.startswith(".blend_") for p in main.iterdir()))
 
+    def test_overlay_refuses_a_newer_export_fitted_without_the_extra_inputs(self):
+        """Review S3: an old-style WR/TE export (no extra input columns) newer than data/models is refused with a
+        plain reason, never served with the inputs silently off."""
+        import blend_model as BM
+        main, branch = self.d / "main", self.d / "branch"
+        for p in TW.POSITIONS:
+            _real_export(main, p, 2026, 13, "main")
+            _real_export(branch, p, 2026, 14, "branch")
+        e = json.loads((branch / "blend_WR" / "export.json").read_text())
+        e["columns"] = [c for c in e["columns"] if c not in BM.INPUT_EXTRA["WR"]]
+        BM.save({**e, "members": {n: json.loads((branch / "blend_WR" / f"{n}.json").read_text())
+                                  for n in ("champ", "L2")}}, branch / "blend_WR")
+        with self.assertRaises(SystemExit):
+            TW.check_export(branch / "blend_WR", "WR", (2026, 14))
+        out = TW.overlay(branch, main, build=(2026, 14))
+        self.assertTrue(out["WR"].startswith("kept (2026, 13)"), out["WR"])
+        self.assertIn("lacks the input columns", out["WR"])
+        self.assertEqual(_tag(main, "WR"), "main")
+        self.assertTrue(out["RB"].startswith("branch") and out["TE"].startswith("branch"), out)
+
     def test_overlay_skips_an_export_dated_after_the_builds_week(self):
         main, branch = self.d / "main", self.d / "branch"
         for p in TW.POSITIONS:
@@ -948,9 +1045,20 @@ class Driver(unittest.TestCase):
         models = self.d / "models"
         for p in TW.POSITIONS:
             _real_export(models, p, 2026, 13)
-        with mock.patch.object(TW, "MODELS", models), mock.patch.object(BM, "MODELS", models):
+        wf = self.d / "wf"
+        with mock.patch.object(TW, "MODELS", models), mock.patch.object(BM, "MODELS", models), \
+                mock.patch.object(TW, "WF", wf):
             out = TW.step("verify", 2026, 12)
             self.assertTrue(all(out[p]["loaded"] for p in TW.POSITIONS), out)
+            _wf(wf, "WR", [(2026, w) for w in range(2, 13)], (2025, 2026))
+            TW.step("verify", 2026, 12)
+            st = json.loads(gzip.decompress((wf / "WR.json.gz").read_bytes()))
+            st["weeks"]["2026|12"].pop("inputs")                # week 12 extended by older code
+            (wf / "WR.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
+            with self.assertRaises(SystemExit) as e:
+                TW.step("verify", 2026, 12)
+            self.assertIn("2026|12", str(e.exception))
+            (wf / "WR.json.gz").unlink()
             e = json.loads((models / "blend_TE" / "export.json").read_text())
             e["champion_version"] = "stale"
             (models / "blend_TE" / "export.json").write_text(json.dumps(e))

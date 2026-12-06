@@ -38,10 +38,33 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 FORMAT = 1
+# The expected starter's quality inputs the blend's members read beyond the champion's own (blendfix round,
+# reports/blendfix_round.md): stored by scripts/fsg/champ.py (BLEND_EXTRA), required by the weekly training job in
+# the matrix, the walk-forward file's tag and every new export of the position (train_blend, train_weekly verify).
+# L2 reads them (train_blend.EXTRA_MEMBERS); M1 doesn't.
+_QB_EXTRA = ("qb_good", "om_qvol", "om_newqb", "qbq_x_tsh", "qbq_x_xtgt")
+INPUT_EXTRA = {"WR": _QB_EXTRA, "TE": _QB_EXTRA}
 RANK_COLS = {"RB": ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
 RECIPES = ("this_week", "later")
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
+
+
+def wf_input_problem(st, pos):
+    """Why a keyed walk-forward file (train_blend's store) doesn't match the position's extra inputs, or None.
+    The file carries {"inputs": {"extra": [...]}}, and so does every week entry `extend` wrote: a week added by
+    older code (which writes no such field) is named, so a file holding two input designs is refused, never used."""
+    want = list(INPUT_EXTRA.get(pos, ()))
+    have = list(((st or {}).get("inputs") or {}).get("extra", ()))
+    if have != want:
+        return f"fitted with extra inputs {have}, {pos} now reads {want}"
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if list(((e or {}).get("inputs") or {}).get("extra", ())) != want),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) were added without {pos}'s extra inputs {want} (older code extended it): "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    return None
 
 
 class ExportMismatch(ValueError):
@@ -397,6 +420,41 @@ def apply_spec(spec, members, row):
     raise ExportMismatch(f"unknown recipe kind {spec['kind']!r}")
 
 
+# The line lean (owner, 6 Dec 2026; reports/research_blend_lines.md (c) c_imp, reports/blendfix_round.md): as the
+# team's implied total gets extreme, the served number leans toward the champion's, whose line slope matches the
+# data's (the blend's is a quarter of it for starters). w = LEAN_MAX x clip((|implied - LEAN_CENTRE| - LEAN_DEAD) /
+# LEAN_SPAN, 0, 1): 0 within 3 points of 22, 0.5 from 12 points away. Applied to the median and the mean alike, for
+# this week's and next week's game (each on its own implied total); never on a neutral game, nor without a line.
+LEAN_POS = ("RB", "WR", "TE")
+LEAN_COL = "implied"     # the row's team implied total (the champion's own column; equal to t_g_implied in history)
+LEAN_CENTRE = 22.0
+LEAN_DEAD = 3.0
+LEAN_SPAN = 9.0
+LEAN_MAX = 0.5
+
+
+def lean_weight(implied, pos=None):
+    """The champion's weight in the served number for a game with this team implied total (0 when it is missing,
+    not finite, or the position isn't leaned)."""
+    v = _num(implied)
+    if v is None or (pos is not None and pos not in LEAN_POS):
+        return 0.0
+    t = (abs(v - LEAN_CENTRE) - LEAN_DEAD) / LEAN_SPAN
+    return LEAN_MAX * (0.0 if t <= 0.0 else 1.0 if t >= 1.0 else t)
+
+
+def lean(median, mean, champ_median, champ_mean, w):
+    """(median, mean) leaned toward the champion by weight w; a missing champion number leaves its side as it is.
+    Floored at 0 (both sides already are, so this only guards rounding)."""
+    if not w:
+        return median, mean
+    if median is not None and champ_median is not None:
+        median = max((1.0 - w) * median + w * champ_median, 0.0)
+    if mean is not None and champ_mean is not None:
+        mean = max((1.0 - w) * mean + w * champ_mean, 0.0)
+    return median, mean
+
+
 STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
 STATE_ROWS = 8           # ... checked on calls with at least this many rows
 STATE_ANY = 3            # ... and a call with at least this many rows and no pid known at all is refused too
@@ -466,26 +524,34 @@ class Blend:
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None):
+    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None, implied=None):
         """The recipes from member numbers already in hand (member_numbers'; or a full build's, kept for a fast
-        build with a fresh champion): {"members", "champ_mean", each recipe's {"recipe", "series", "unshifted",
-        "median", "mean"}, and the chosen recipe's at the top}. `row` is read only by the RB stack's splits."""
+        build with a fresh champion): {"members", "champ_mean", "lean", each recipe's {"recipe", "series",
+        "unshifted", "median", "mean", "median_raw", "mean_raw"}, and the chosen recipe's at the top}. `row` is read
+        only by the RB stack's splits. implied: the game's team implied total for the line lean (LEAN_*; None: no
+        lean, as on a neutral game); "median_raw"/"mean_raw" are the numbers before it."""
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
-        out = {"members": mem, "champ_mean": cm}
+        w = lean_weight(implied, self.pos)
+        out = {"members": mem, "champ_mean": cm, "lean": w}
         for name in RECIPES:
             spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
             if v is not None:
                 res["median"] = max(v + spec["shift"], 0.0)
                 res["mean"] = max(v + gap, 0.0) if gap is not None else None
+            res["median_raw"], res["mean_raw"] = res["median"], res["mean"]
+            res["median"], res["mean"] = lean(res["median"], res["mean"], mem.get("champ"), cm, w)
             out[name] = res
         top = out[recipe]
-        out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"])
+        out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"],
+                   median_raw=top["median_raw"])
         return out
 
-    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True):
+    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True, lean=False):
+        """lean True: the line lean on the row's own implied total (LEAN_COL), as the live build serves this week's
+        and next week's game; False (the default, the walk-forward series' and parity's): no lean."""
         mem, cm = self.member_numbers(row, champ, state)
-        out = self.from_members(mem, cm, row, recipe, ranked_rule)
+        out = self.from_members(mem, cm, row, recipe, ranked_rule, implied=row.get(LEAN_COL) if lean else None)
         if series:
             ser = {}
             for name in RECIPES:
@@ -516,20 +582,21 @@ class Blend:
         return True, [], chk
 
     def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None, warnings=None,
-              build=None):
+              build=None, lean=False):
         """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}.
         ranked_rule: optional row -> bool, the caller's choice of recipe per row (e.g. a scrape-age gate): False
         makes that row take the rank-free recipe even with a rank; True (or no rule) takes the ranked recipe
         when the row has a rank. Every series is returned either way. The result is a dict with `.warnings` (also appended
         to `warnings` if given) that the caller must show, and `.checks`. build: the build's (season, week),
-        checked as in load (needed when the Blend is kept across builds)."""
+        checked as in load (needed when the Blend is kept across builds). lean: score_row's (default off)."""
         if recipe not in RECIPES:
             raise ValueError(f"recipe must be one of {RECIPES}")
         champ = champ or {}
         bw = build_check(self.exp, build) if build is not None and tuple(build) != tuple(self.build or ()) else []
         state, warn, chk = self.state_check(rows)
         warn = bw + warn
-        out = {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule, state)
+        out = {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule, state,
+                                                 lean)
                for r in rows}
         if warnings is not None:
             warnings.extend(warn)
@@ -567,6 +634,24 @@ def rank_before(row, now=None):
     return gd
 
 
+def rank_at(row, now):
+    """The time a row's ranks are read as of: the build's time, but never after the row's kickoff (the ranks of a
+    game are those in hand before it starts, so a game under way or over keeps its pre-kickoff ranks and recipe on
+    every later build). None (no time) stays None."""
+    if now is None:
+        return None
+    t = now
+    if isinstance(t, str):
+        t = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    t = t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    ko = row.get("kickoff_utc")
+    if ko:
+        k = datetime.fromisoformat(str(ko).replace("Z", "+00:00"))
+        k = k.astimezone(timezone.utc) if k.tzinfo else k.replace(tzinfo=timezone.utc)
+        t = min(t, k)
+    return t
+
+
 COVERAGE_MIN = 0.30      # share of rows (with a usable scrape and a key) that must match a rank record
 COVERAGE_ROWS = 8        # ... checked on calls with at least this many such rows
 COVERAGE_ANY = 3         # ... and a call with at least this many such rows and no match at all is refused too
@@ -586,7 +671,8 @@ class Ranked(list):
 def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
     """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
     copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR): the latest weekly scrape dated
-    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time):
+    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time; for a
+    game that has kicked off, at its kickoff: rank_at):
     a scrape the ledger recorded counts from its `first_seen` (the live file from its fetch time), so a
     Friday-evening build gets that day's scrape; one with no sighting (the history) from the day after its date.
     These values feed the model only; they are never stored with the features or shown.
@@ -617,7 +703,8 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
         before = game_date(r) if ecr is not None else None
         if before is None or pos not in ("RB", "TE"):
             continue
-        d = ecr.scrape("wk", pos, before, at=now)
+        at = rank_at(r, now)
+        d = ecr.scrape("wk", pos, before, at=at)
         if d is None:
             continue
         if max_age_days is not None:
@@ -630,7 +717,7 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=No
             cov["no_key"] += 1
             continue
         cov["keyed"] += 1
-        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=now)
+        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=at)
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
             r[c] = f.get(c)
         if f.get("ecr_wk_na") == 0.0:
@@ -675,5 +762,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}"
 
 
-__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
+__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
            "rank_before", "RANK_COLS", "FORMAT", "save"]

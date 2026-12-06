@@ -148,6 +148,7 @@ def player_rows(season: int, week: int, rec: dict, stats: dict, scoring: dict, n
                      "own_pts": e.get("own_pts"), "mean_pts": e.get("mean_pts"),
                      "own_model": on_own_model(e), "own_fit": e.get("own_fit"), "published_at": e.get("published_at"),
                      "blend": e.get("own_model") == "blend", "recipe": e.get("recipe"),
+                     "lean": e.get("lean"), "median_raw": e.get("median_raw"),
                      "slot": e.get("slot"), "suggested": e.get("suggested"), "frozen": bool(e.get("frozen")),
                      # Not frozen after kickoff: he had left the board (dropped) before his game.
                      "left_roster": not e.get("frozen"),
@@ -201,6 +202,22 @@ def blend_vs_own(rows: list[dict]) -> dict:
             "z": None if d.get("z") is None else round(d["z"], 2)}
 
 
+def lean_vs_raw(rows: list[dict]) -> dict:
+    """The line lean on its own: the blend's published value if he plays (healthy_pts, leaned) against its median
+    before the lean (median_raw), on blend rows that played with a lean weight over 0. Entries without the fields
+    (before they were recorded) are left out. Difference = the unleaned error − the leaned (+ = the lean helped)."""
+    pr = [r for r in rows if r.get("blend") and r.get("played") and (r.get("lean") or 0) > 0
+          and r.get("median_raw") is not None and r.get("healthy_pts") is not None]
+    if not pr:
+        return {"n": 0}
+    cl = [r["cluster"] for r in pr]
+    d = ST.paired_diff([r["median_raw"] - r["actual"] for r in pr], [r["healthy_pts"] - r["actual"] for r in pr], cl)
+    return {"n": len(pr), "n_clusters": len(set(cl)), "mae_leaned": round(d["loss_b"], 2),
+            "mae_raw": round(d["loss_a"], 2), "diff": round(d["mean"], 3),
+            "se": None if d.get("se") is None else round(d["se"], 3),
+            "z": None if d.get("z") is None else round(d["z"], 2)}
+
+
 def grade(rows: list[dict]) -> dict:
     """Overall, per position, per week, per position x model (matrix / own_model)."""
     by = lambda key: {k: summarize([r for r in rows if key(r) == k])  # noqa: E731
@@ -224,8 +241,10 @@ def grade(rows: list[dict]) -> dict:
            if any(r.get("blend") and r["pos"] == pos for r in rows)}
     if bvo:
         bvo["all"] = blend_vs_own(rows)
+    lean = {pos: lean_vs_raw([r for r in rows if r["pos"] == pos]) for pos in POSITIONS
+            if any((r.get("lean") or 0) > 0 and r["pos"] == pos for r in rows)}
     return {"overall": summarize(rows), "positions": pos_order(by(lambda r: r["pos"])),
-            "weeks": by(lambda r: r["week"]), "by_model": model, "blend_vs_own": bvo,
+            "weeks": by(lambda r: r["week"]), "by_model": model, "blend_vs_own": bvo, "lean_vs_raw": lean,
             "median_positions": summarize([r for r in rows if r["pos"] in MEDIAN_POS]),
             "weeks_graded": sorted({r["week"] for r in rows})}
 
@@ -436,6 +455,18 @@ def markdown(res: dict) -> str:
         for pos, b in g["blend_vs_own"].items():
             if b.get("n"):
                 L.append(f"| {pos} | {b['n']} | {b['n_clusters']} | {_f(b['mae_blend'], 2)} | {_f(b['mae_own'], 2)} | "
+                         f"{_f(b['diff'], 2, True)} | {_f(b['se'], 2)} | {_f(b['z'], 1)} |")
+        L.append("")
+    if g.get("lean_vs_raw"):
+        L += ["### The line lean on its own (same rows)", "",
+              "Blend rows that played with a lean weight over 0: the published value if he plays against the blend's "
+              "median before the lean. Difference = the unleaned error − the leaned (+ = the lean helped); SE "
+              "clustered by team-game.", "",
+              "| Position | rows | games | leaned MAE | unleaned MAE | difference | SE | z |",
+              "|---|---|---|---|---|---|---|---|"]
+        for pos, b in g["lean_vs_raw"].items():
+            if b.get("n"):
+                L.append(f"| {pos} | {b['n']} | {b['n_clusters']} | {_f(b['mae_leaned'], 2)} | {_f(b['mae_raw'], 2)} | "
                          f"{_f(b['diff'], 2, True)} | {_f(b['se'], 2)} | {_f(b['z'], 1)} |")
         L.append("")
     if res.get("jumps"):

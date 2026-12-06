@@ -101,6 +101,29 @@ def wf_key(s, w, pid):
     return f"{int(s)}|{int(w)}|{pid}"
 
 
+def wf_inputs(st) -> tuple:
+    """The extra input columns (blend_model.INPUT_EXTRA) the walk-forward file's numbers were fitted with: its
+    "inputs" tag ({"extra": [...]}); a file without one (the bake-off's frozen units) has none."""
+    return tuple((st or {}).get("inputs", {}).get("extra", ()))
+
+
+def check_inputs(I):
+    """Raises WalkForwardGap when the matrix lacks the position's extra input columns or the walk-forward file was
+    fitted without them (its numbers would mix two designs in the shift and the stacks)."""
+    want = tuple(BM.INPUT_EXTRA.get(I.pos, ()))
+    if not want:
+        return
+    miss = [c for c in want if c not in I.M.ci]
+    if miss:
+        raise WalkForwardGap(f"{I.pos}: the matrix lacks the input columns {miss}: rebuild the feature store's legacy "
+                             f"group and the matrices (train_weekly.py steps store, matrices)")
+    st = I.store()
+    why = BM.wf_input_problem(st, I.pos) if st is not None else None
+    if why:
+        raise WalkForwardGap(f"{I.pos}: the walk-forward file {I.wf_file()} was {why}: rebuild it from scratch "
+                             f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md)")
+
+
 class Inputs:
     """Everything one position's fits read: the matrix, the legacy values, the rank columns, the walk-forward series.
     wf_dir: where the keyed walk-forward file lives (default .cache/blend/wf); without that file, the bake-off's
@@ -384,7 +407,9 @@ def fit_m1(I, s, w):
     prm = {"objective": "regression_l1", "learning_rate": 0.03, "num_leaves": g["leaves"],
            "min_data_in_leaf": g["min_leaf"], "feature_fraction": 0.5, "max_bin": 63, "verbose": -1,
            "num_threads": 1, "seed": 1}
-    b = lgb.train(prm, lgb.Dataset(M.X[tr], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
+    keep = m1_columns(I)        # the matrix's columns M1 reads (indices), in matrix order
+    Xm = M.X[:, keep] if len(keep) < M.X.shape[1] else M.X
+    b = lgb.train(prm, lgb.Dataset(Xm[tr], label=M.y[tr], weight=wt), num_boost_round=g["trees"])
     trees = []
     for ti in b.dump_model()["tree_info"]:
         rows = []
@@ -393,8 +418,21 @@ def fit_m1(I, s, w):
     used = sorted({n[0] for t in trees for n in t if n[0] >= 0})
     remap = {c: i for i, c in enumerate(used)}
     trees = [[[remap[n[0]], float(n[1]), n[2], n[3], n[4]] if n[0] >= 0 else [-1, float(n[1])] for n in t] for t in trees]
-    return {"kind": "trees", "init": 0.0, "cols": [M.cols[i] for i in used], "trees": trees,
+    return {"kind": "trees", "init": 0.0, "cols": [M.cols[keep[i]] for i in used], "trees": trees,
             "fit": {"rows": int(tr.sum()), "fit_week": fw, "params": g}}
+
+
+# The members that read the position's extra inputs (blend_model.INPUT_EXTRA). L2 only (blendfix round,
+# reports/blendfix_round.md): with them in M1 too, WR loses on the starters with a weak expected starter (z -3.1);
+# in L2 alone they gain at WR (+0.02%, z 2.5) and are level at TE. M1 reads the matrix without them, which is
+# exactly the column set and order it was fitted on before (its numbers are unchanged).
+EXTRA_MEMBERS = ("L2",)
+
+
+def m1_columns(I):
+    """Indices of the matrix columns M1 reads: all but the position's extra inputs (EXTRA_MEMBERS)."""
+    drop = set() if "M1" in EXTRA_MEMBERS else set(BM.INPUT_EXTRA.get(I.pos, ()))
+    return [j for j, c in enumerate(I.M.cols) if c not in drop]
 
 
 def fit_l3(I, s, w):
@@ -965,12 +1003,15 @@ def _leaf(t, xs):
 def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
     """The per-column guard's part of the export: {"weeks", "factors", "top": {recipe: [[col, influence]...]},
     "cols": {col: column_profile's stats}} for the `top` most influential columns of each recipe (at least `floor`
-    points of mean absolute change)."""
+    points of mean absolute change), plus the position's extra inputs (blend_model.INPUT_EXTRA) at that floor."""
     keep = guard_weeks(I.M, s, w)
     inf = influence(I, s, w, exp, keep)
     tops = {}
+    extra = set(BM.INPUT_EXTRA.get(I.pos, ()))
     for rec, d in inf.items():
-        ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))[:top]
+        ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))
+        # the top columns, plus the position's extra inputs wherever influential (blendfix round)
+        ranked = ranked[:top] + [(v, c) for v, c in ranked[top:] if c in extra]
         tops[rec] = [[c, _r(v, 3)] for v, c in ranked]
     cols = sorted({c for v in tops.values() for c, _ in v})
     return {"weeks": [list(k) for k in keep], "factors": list(INFLUENCE_FACTORS),
@@ -1007,6 +1048,7 @@ def fit(pos, s, w, root=None, I=None):
     """The export as of (s, w): every member and the recipes fitted on graded rows before week w."""
     I = I or Inputs(pos, root)
     check_coverage(I, s, w)
+    check_inputs(I)
     t0 = time.time()
     mem = {}
     timings = {}
@@ -1293,6 +1335,8 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
     sha = hashlib.sha256(dump(exp)).hexdigest()[:16]
     st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
                         "series": sorted(out)}
+    if BM.INPUT_EXTRA.get(pos):                 # the week's own inputs tag (blend_model.wf_input_problem)
+        st["weeks"][tag]["inputs"] = {"extra": list(BM.INPUT_EXTRA[pos])}
     _write_store(I, st)
     log(pos, s, w, "extended", len(idx), "rows", sorted(out))
     return st["weeks"][tag]

@@ -252,6 +252,58 @@ class TestParity(unittest.TestCase):
         self.assertIsNone(CH._record(v, ids[0]))
 
 
+class TestBlendExtra(unittest.TestCase):
+    """blendfix round: the expected starter's quality columns the blend's WR members read (blend_model.INPUT_EXTRA)
+    are stored at WR too, with the two interactions, without touching the champion's own inputs."""
+
+    def test_registered_for_the_blend_not_the_champion(self):
+        import blend_model as BM
+        reg = FS.fresh_registry(FSG)
+        for pos in ("WR", "TE"):
+            have = {n for f in reg.by("legacy") if f.applies(pos) for n in f.names}
+            for n in BM.INPUT_EXTRA[pos]:
+                self.assertIn(n, have)
+                self.assertIn(pos, CH.POS_OF[n])
+                self.assertNotIn(n, OM.FEATURES[pos])          # the champion's inputs are unchanged
+            self.assertNotIn("qb_good", CH.NEEDS[pos])
+        self.assertEqual(CH.POS_OF["qbq_x_tsh"], frozenset({"WR", "TE"}))
+        self.assertIs(CH.BLEND_EXTRA, BM.INPUT_EXTRA)
+        self.assertNotIn("RB", BM.INPUT_EXTRA)               # RB's rows had them already, as champion inputs
+        for p in ("QB", "K", "DEF"):
+            have = {n for f in reg.by("legacy") if f.applies(p) for n in f.names}
+            self.assertFalse(have & {"qbq_x_tsh", "qbq_x_xtgt"}, p)
+
+    def test_derived_field(self):
+        r = {"qb_good": -0.2, "om_tsh_c": 0.25, "om_xtgt_cq": 8.0}
+        self.assertAlmostEqual(CH.field(r, "qbq_x_tsh"), -0.05)
+        self.assertAlmostEqual(CH.field(r, "qbq_x_xtgt"), -1.6)
+        self.assertIsNone(CH.field(dict(r, qb_good=None), "qbq_x_tsh"))
+        self.assertIsNone(CH.field({"qb_good": 0.1}, "qbq_x_xtgt"))
+        self.assertIsNone(CH.field(dict(r, om_tsh_c="x"), "qbq_x_tsh"))
+        self.assertEqual(CH.field(r, "qb_good"), -0.2)
+
+    def test_records_carry_them_at_wr_and_te_only(self):
+        rows = json.loads((FIX / f"matrix_rows_{S}_05.json").read_text())
+        c = CH.Champion(cfg())
+        keyed = c.keyed(c.rebuild(rows))
+        src = {r["pid"]: r for r in keyed}
+        recs, ids = c.records(keyed)
+        pos = {i["pid"]: i["pos"] for i in ids}
+        wr = [r for r in recs if pos[r["pid"]] in ("WR", "TE")]
+        self.assertTrue({pos[r["pid"]] for r in wr} == {"WR", "TE"})
+        for r in wr:
+            for n in ("qb_good", "om_qvol", "om_newqb", "qbq_x_tsh", "qbq_x_xtgt"):
+                self.assertIn(n, r, n)
+            row = src[r["pid"]]
+            self.assertAlmostEqual(r["qbq_x_tsh"], row["qb_good"] * row["om_tsh_c"])
+            self.assertAlmostEqual(r["qbq_x_xtgt"], row["qb_good"] * row["om_xtgt_cq"])
+        for r in recs:
+            if pos[r["pid"]] not in ("WR", "TE"):
+                self.assertNotIn("qbq_x_tsh", r)
+            if pos[r["pid"]] in ("QB", "K", "DEF"):
+                self.assertNotIn("qb_good", r)
+
+
 class TestLiveKeys(unittest.TestCase):
     """week_rows_live keys rows with the history's rule: an id-less kicker gets the same key live and in history."""
 

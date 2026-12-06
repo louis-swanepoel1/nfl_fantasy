@@ -55,9 +55,12 @@ SWITCH = ROOT / "data" / "blend_switch.json"
 POSITIONS = ("RB", "WR", "TE")
 KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
+LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
-KEEP = ("median", "mean", "recipe")      # all that leaves the scorer for the board
+KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
+# weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
+ROW_KEEP = SPLIT_COLS + ("implied",)     # ... and the line lean's implied total (blend_model.LEAN_COL; a test pins it)
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
@@ -206,7 +209,7 @@ def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) ->
     for r in rows:
         pid = str(r.get("pid"))
         mem, cm = model.member_numbers(r, champ.get(pid), state)
-        x = {c: r.get(c) for c in SPLIT_COLS}
+        x = {c: r.get(c) for c in ROW_KEEP}
         res = finish(model, mem, cm, x, kind)
         if res:
             out[pid] = dict(res, _m=mem, _cm=cm, _x=x)
@@ -226,16 +229,21 @@ def ranked_rows(model, rows, kind, ecr=None, now=None, warnings=None) -> list:
 
 
 def finish(model, mem, cm, x, kind) -> dict | None:
-    """{"median", "mean", "recipe"} from member numbers (a fresh champion may replace mem["champ"] and cm), or
-    None when the recipe has no finite number."""
-    o = model.from_members(mem, cm, x, RECIPE[kind])
+    """{"median", "mean", "recipe", "median_raw", "lean"} from member numbers (a fresh champion may replace
+    mem["champ"] and cm), or None when the recipe has no finite number. This week's and next week's game take the
+    line lean (blend_model.lean_weight) on the game's implied total kept in x; a neutral game never does.
+    "median_raw" is the number before the lean (the output guard's: its band is the unleaned walk-forward's)."""
+    import blend_model as BM
+    implied = x.get(BM.LEAN_COL) if kind in LEAN_KINDS else None
+    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied)
     top = o[RECIPE[kind]]
     med, mean = top["median"], top["mean"]
     if not _finite(med):
         return None
     if not _finite(mean):
         mean = med
-    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s"}
+    raw = top["median_raw"] if _finite(top.get("median_raw")) else med
+    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"]}
 
 
 # ---------------------------------------------------------------------------------------------- rows
@@ -543,6 +551,9 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
         out["value"] = round(med * (e.get("p_play") or 0.0), 2)
         out["mean"] = round(max(mean, 0.0), 2)
         out["recipe"] = str(b["recipe"])
+        if _finite(b.get("lean")):              # the line lean's weight and the median before it (ledger)
+            out["lean"] = round(float(b["lean"]), 4)
+            out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
     return out
@@ -572,13 +583,18 @@ def shifted(v: dict, d: float, healthy: bool) -> float:
 
 # ---------------------------------------------------------------------------------------------- the build
 def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, live=True, fast=False,
-          cache_dir=None, schedule=None, switch=None, rows_fn=None, ecr_fn=None, positions=None, fast_fn=None):
+          cache_dir=None, schedule=None, switch=None, rows_fn=None, ecr_fn=None, positions=None, fast_fn=None,
+          published=None):
     """(matrix_values, pregame_values, next_values, page warnings, summary) with the blend's numbers for the
     positions switched on; the inputs themselves are never changed. With every position off the three dicts
     are returned as they came (the same objects) and nothing is loaded. positions: {Sleeper id: position}
     (default: sleeper_players' "position"), which decides a player's switch and his position's coverage.
     rows_fn / ecr_fn / fast_fn: tests' sources of rows ({kind: {pos: rows}}), ranks and a fast build's rows
-    ({"this", "neutral"}). summary["log"] holds the technical detail for the build log."""
+    ({"this", "neutral"}). summary["log"] holds the technical detail for the build log.
+    published: {Sleeper id: prediction-ledger entry} (model.Inputs.published). A player whose game has kicked off
+    keeps the number published before his kickoff in pregame_values (frozen_entry): the ledger's entry first, as
+    model.use_published does for the page; without one, the re-run on pre-kickoff inputs (statuses left out,
+    ranks as of his kickoff: blend_model.rank_at)."""
     switch = load_switch() if switch is None else switch
     on = [p for p in POSITIONS if switch.get(p)]
     if not on:
@@ -629,7 +645,8 @@ def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, li
     _output_guards(models, kept, mv, nv, positions, rep, summary)
     out = {}
     for name, vals, kind in (("mv", mv, "this"), ("pv", pv, "this"), ("nv", nv, "next")):
-        out[name] = _merge_kind(vals, kept, kind, models, summary, rep, name, positions)
+        out[name] = _merge_kind(vals, kept, kind, models, summary, rep, name, positions,
+                                published if name == "pv" else None)
     summary["seconds"] = round(time.time() - t0, 1)
     summary["peak_gb"] = _peak_gb()
     return out["mv"], out["pv"], out["nv"], rep.page, summary
@@ -659,7 +676,7 @@ def _output_guards(models, kept, mv, nv, positions, rep, summary):
                     continue
                 b = _entry_blend(kept, kind, models, sid, e, p)
                 if b:
-                    pairs.append((b["median"], champ_of(e)[0]))
+                    pairs.append((b["median_raw"], champ_of(e)[0]))     # before the line lean: the band's basis
             ok, det = output_guard(models[p], pairs, recipe)
             summary["output_guard"][f"{p}:{kind}"] = det
             if not ok:
@@ -669,9 +686,26 @@ def _output_guards(models, kept, mv, nv, positions, rep, summary):
                 break
 
 
-def _merge_kind(vals, kept, kind, models, summary, rep, name, positions):
+def frozen_entry(e: dict | None) -> dict | None:
+    """What a ledger entry published before the player's kickoff (ledger.pregame) says his blend number was:
+    {"blend": KEEP's fields} when the blend published it (a recipe recorded), {"blend": None} when own_model did
+    (the page showed own_model's number, so his pre-kickoff value stays own_model's), None without such an entry
+    (the caller re-runs on pre-kickoff inputs)."""
+    import ledger
+    e = ledger.pregame(e)
+    if not e or not _finite(e.get("healthy_pts")):
+        return None
+    if not e.get("recipe"):
+        return {"blend": None}
+    med = float(e["healthy_pts"])
+    return {"blend": {"median": med, "mean": float(e["mean_pts"]) if _finite(e.get("mean_pts")) else med,
+                      "recipe": e["recipe"], "lean": e.get("lean"), "median_raw": e.get("median_raw")}}
+
+
+def _merge_kind(vals, kept, kind, models, summary, rep, name, positions, published=None):
     """vals with the blend's numbers for each player whose position the blend serves; the copy's members are
-    re-finished with the entry's own champion. A position covering under MIN_SHARE stays own_model."""
+    re-finished with the entry's own champion. A position covering under MIN_SHARE stays own_model. published
+    (pregame_values only): the ledger's entries; one published before kickoff stands (frozen_entry)."""
     if not vals:
         return vals
     neut = kept["neutral"] if kind == "this" else {}
@@ -682,7 +716,11 @@ def _merge_kind(vals, kept, kind, models, summary, rep, name, positions):
             continue
         t = tally.setdefault(p, [0, 0, {}])
         t[0] += 1
-        b = _entry_blend(kept, kind, models, sid, e, p)
+        fz = frozen_entry((published or {}).get(sid))
+        if fz is not None and fz["blend"] is None:      # own_model's number was published: it stays
+            t[1] += 1
+            continue
+        b = fz["blend"] if fz is not None else _entry_blend(kept, kind, models, sid, e, p)
         if b:
             t[1] += 1
             t[2][b["recipe"]] = t[2].get(b["recipe"], 0) + 1
@@ -729,9 +767,22 @@ def _ecr(ecr_fn, schedule, rep):
         return None
 
 
+def rank_time(now, ecr, live):
+    """The time a build reads its expert ranks as of: its own time, or for a live build the later of that and the
+    live rank file's fetch (ecr_hist.provider's live_fetched). A build holds every file it fetched; its `now` is
+    taken at its start, before the fetch, so without this the build that fetched a new scrape couldn't see it while
+    a fast build from its copy could (rankdrift round, 6 Dec 2026). A replay (live False) keeps its own time."""
+    f = getattr(ecr, "live_fetched", None) if live else None
+    if not f or now is None:
+        return now
+    t = datetime.fromisoformat(f.replace("Z", "+00:00"))
+    n = now.astimezone(timezone.utc) if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    return max(n, t)
+
+
 def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS) -> dict:
     """{kind: {sid: {"m", "x", "pos"} or {"mean", "pos"} (neutral)}} for the positions in `models`; a position whose
-    this-week rows trip the input guard is left out (and removed from `models`)."""
+    this-week rows trip the input guard is left out (and removed from `models`). now: the ranks' time (rank_time)."""
     out = {k: {} for k in kinds}
     for p in positions:
         m = models.get(p)
@@ -818,7 +869,7 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
             del models[p]
     ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
     t = time.time()
-    scored = _score(rows, models, ecr, _champs(mv, pv, nv), now, KINDS, rep, wk)
+    scored = _score(rows, models, ecr, _champs(mv, pv, nv), rank_time(now, ecr, live), KINDS, rep, wk)
     for p in on:
         if p not in models and p not in why:
             why[p] = "inputs"
@@ -856,7 +907,8 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             if miss:
                 raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
         ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
-        scored = _score(rows, models, ecr, _champs(mv, pv, {}), now, ("this", "neutral"), rep, wk)
+        scored = _score(rows, models, ecr, _champs(mv, pv, {}), rank_time(now, ecr, True), ("this", "neutral"), rep,
+                        wk)
         for kind in ("this", "neutral"):
             keep_other = {s: v for s, v in kept[kind].items() if v.get("pos") not in models}
             kept[kind] = {**keep_other, **scored[kind]}

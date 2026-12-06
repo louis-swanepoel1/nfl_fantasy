@@ -200,6 +200,7 @@ class ECR:
         self.dates = {kind: {pos: sorted(v) for pos, v in by.items()} for kind, by in self.ranks.items()}
         self.pre = {}
         self.sources: list[str] = []
+        self.live_fetched: str | None = None   # the live file's fetch time (provider): a live build has it in hand
         for s, rec in (packed.get("pre") or {}).items():
             self.pre[int(s)] = {"date": rec["date"],
                                 **{pos: self._ids(ordinal(v), pos, fp2sl) for pos, v in rec.items() if pos != "date"}}
@@ -261,11 +262,12 @@ class ECR:
         self.ranks[kind].setdefault(pos, {})[d] = dict(ecr_by_id) if ranked else ordinal(ecr_by_id)
         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
 
-    def add_packed(self, packed: dict, fp2sl: dict, seen: str | None = None) -> None:
+    def add_packed(self, packed: dict, fp2sl: dict, seen=None) -> None:
+        """seen: when a build first had these scrapes (ISO text), or a function of the scrape date giving it."""
         for kind in ("wk", "ros"):
             for d, by_pos in (packed.get(kind) or {}).items():
                 for pos, ecr in by_pos.items():
-                    self._seen(kind, pos, d, seen)
+                    self._seen(kind, pos, d, seen(d) if callable(seen) else seen)
                     if d not in self.ranks[kind].get(pos, {}):
                         self.ranks[kind].setdefault(pos, {})[d] = self._ids(ordinal(ecr), pos, fp2sl)
                         self.dates.setdefault(kind, {})[pos] = sorted(self.ranks[kind][pos])
@@ -367,9 +369,37 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
     if live.exists() and fp2sl:
         fk = first_kickoffs(schedule) if schedule else {}
         fetched = datetime.fromtimestamp(live.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=fetched)
+        rec = cache_dir / LIVE_SEEN
+        e.add_packed(pack_rows(live_rows(live), fk), fp2sl, seen=lambda d: live_seen(d, fetched, rec))
+        e.live_fetched = fetched
         e.sources.append("live file")
     return e
+
+
+LIVE_SEEN = "ecr_live_seen.json"    # in the cache: scrape date -> the first fetch that held it
+
+
+def live_seen(d: str, fetched: str, record: Path | None = None) -> str:
+    """When the live file's scrape dated d was first in hand. The file's modification time is its LATEST fetch
+    (the cache refetches it every 12 hours, the same scrape included), so the first fetch that held each scrape
+    date is recorded beside it (`LIVE_SEEN`) and kept across refetches; the earlier of that and this fetch
+    counts. A scrape is never dated before a fetch that held it: the day-after-its-date guess could put a
+    scrape first seen after a kickoff into that game (second review, 6 Dec 2026). The ledger's own first
+    sighting, when earlier, still wins in `ECR._seen`."""
+    known = {}
+    if record is not None:
+        try:
+            known = json.loads(Path(record).read_text())
+        except (OSError, ValueError):
+            known = {}
+    first = min(known[d], fetched, key=_utc) if isinstance(known.get(d), str) else fetched
+    if record is not None and known.get(d) != first:
+        known[d] = first
+        try:
+            Path(record).write_text(json.dumps(known, sort_keys=True))
+        except OSError:
+            pass
+    return first
 
 
 def _utc(t) -> datetime:
