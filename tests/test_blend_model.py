@@ -249,6 +249,34 @@ class TestRefusals(unittest.TestCase):
         with self.assertRaises(BM.ExportMismatch):
             load_(exp)
 
+    def test_saved_folder_round_trip_and_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = BM.save(te_export(), Path(d, "blend_TE"))
+            self.assertEqual(sorted(x.name for x in f.iterdir()),
+                             ["L2.json", "M1.json", "R3m.json", "champ.json", "export.json"])
+            first = {x.name: x.read_bytes() for x in f.iterdir()}
+            self.assertEqual(json.dumps(BM._read(f), sort_keys=True), json.dumps(te_export(), sort_keys=True))
+            self.assertEqual(load_(f).score([ROW])["p1"]["median"], load_(te_export()).score([ROW])["p1"]["median"])
+            BM.save(json.loads(json.dumps(te_export())), f)                     # same export: same bytes
+            self.assertEqual({x.name: x.read_bytes() for x in f.iterdir()}, first)
+            self.assertNotIn(b"\x1f\x8b", first["M1.json"][:2])               # uncompressed: git deltas it
+            exp = te_export()
+            del exp["members"]["R3m"]
+            exp["recipes"]["this_week"] = exp["recipes"]["later"]
+            BM.save(exp, f)                                                    # a member dropped: its file goes
+            self.assertFalse(Path(f, "R3m.json").exists())
+
+    def test_saved_folder_integrity(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = BM.save(te_export(), Path(d, "blend_TE"))
+            raw = Path(f, "L2.json").read_bytes()
+            Path(f, "L2.json").write_bytes(raw.replace(b'"b":1.0', b'"b":2.0'))  # a member from another fit
+            with self.assertRaises(BM.ExportMismatch):
+                load_(f)
+            Path(f, "L2.json").unlink()
+            with self.assertRaises(BM.ExportMismatch):
+                load_(f)
+
     def test_load_from_gzip_file(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d, "blend_TE.json.gz")

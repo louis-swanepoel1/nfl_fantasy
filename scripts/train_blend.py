@@ -11,7 +11,7 @@ by the build). The owner's decisions of 6 Dec 2026 (reports/foundation_wirein.md
 
     .cache/venv/bin/python scripts/train_blend.py fit POS SEASON WEEK [--out DIR]   # one export
     .cache/venv/bin/python scripts/train_blend.py parity SEASON W0 W1 [POS ...]       # exports + parity table
-    .cache/venv/bin/python scripts/train_blend.py current SEASON WEEK                 # data/models/blend_<pos>.json.gz
+    .cache/venv/bin/python scripts/train_blend.py current SEASON WEEK                 # data/models/blend_<pos>/
     .cache/venv/bin/python scripts/train_blend.py freeze [POS ...]                    # once: units -> keyed series
     .cache/venv/bin/python scripts/train_blend.py extend POS SEASON WEEK              # after a week's games
     .cache/venv/bin/python scripts/train_blend.py check POS SEASON WEEK               # walk-forward coverage only
@@ -35,7 +35,8 @@ deterministic (sorted keys, gzip mtime 0).
 Rows come from the bake-off matrix (`--root`, default .cache/bakeoff: built from the feature store by
 scripts/dev/bakeoff/data.py and proven identical to a fresh build in Phase 4). The rank columns come from
 scripts/ecr_hist.py through the ranks test's feats (never the store). Deterministic: same inputs, byte-identical
-export (sorted keys, gzip mtime 0, single-threaded fits, fixed seeds).
+export (sorted keys, gzip mtime 0, single-threaded fits, fixed seeds). The live exports are folders, one uncompressed
+file per member (blend_model.save), so git deltas them and block members do not change between blocks.
 """
 from __future__ import annotations
 
@@ -699,7 +700,11 @@ def dump(exp):
 
 
 def write(exp, path):
+    """A .json.gz path: one gzip file (work files in .cache/blend/exports); otherwise a folder (blend_model.save:
+    one uncompressed file per member, what data/models holds so git can delta it)."""
     path = Path(path)
+    if not path.name.endswith(".gz"):
+        return BM.save(exp, path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(dump(exp))
@@ -826,12 +831,12 @@ def _pick(o, name):
 
 
 def current(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
-    """The exports the live build would read this week: data/models/blend_<pos>.json.gz."""
+    """The exports the live build would read this week: data/models/blend_<pos>/ (blend_model.save)."""
     sizes = {}
     for pos in positions:
         exp, tm = fit(pos, s, w, root)
-        p = write(exp, Path(out) / f"blend_{pos}.json.gz")
-        sizes[pos] = {"kb": round(p.stat().st_size / 1024, 1), "fit_s": tm}
+        p = write(exp, BM.model_path(pos, out))
+        sizes[pos] = {"kb": round(sum(f.stat().st_size for f in p.glob("*.json")) / 1024, 1), "fit_s": tm}
     return sizes
 
 

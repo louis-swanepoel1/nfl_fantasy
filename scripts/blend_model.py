@@ -2,7 +2,7 @@
 the weekly training job (scripts/train_blend.py), and turns feature rows into numbers.
 
     import blend_model as BM
-    model = BM.load("data/models/blend_RB.json.gz", build=(season, week), expect={"registry_hash": ..., ...})
+    model = BM.load(BM.model_path("RB"), build=(season, week), expect={"registry_hash": ..., ...})
     BM.add_ranks(rows, ecr, "RB", now=build_time)        # RB/TE this week only; never shown, never stored
     out = model.score(rows)                               # {pid: {"median", "mean", "recipe", "members", ...}}
     nxt = model.score(next_rows, recipe="later")          # next week, a neutral game, rest of season
@@ -82,10 +82,62 @@ def champion_version(pos, OM=None) -> str:
 
 
 # ----------------------------------------------------------------------------------------------- loading
+MANIFEST = "export.json"
+
+
+def _jbytes(obj):
+    """Deterministic, uncompressed JSON (sorted keys, compact, one trailing newline): git can delta it."""
+    return (json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def save(exp, folder):
+    """An export as a folder git can store cheaply: one uncompressed file per member (members refitted only at the
+    4-week block, such as the trees, keep identical bytes between blocks) and export.json with everything else plus
+    each member file's sha256 (written last; `load` checks them). Deterministic: same export, same bytes. Files of
+    members the export no longer has are removed."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    sums = {}
+    for name, m in exp["members"].items():
+        b = _jbytes(m)
+        sums[name] = hashlib.sha256(b).hexdigest()
+        _atomic(folder / f"{name}.json", b)
+    man = {k: v for k, v in exp.items() if k != "members"}
+    man["member_files"] = sums
+    for f in folder.glob("*.json"):
+        if f.name != MANIFEST and f.stem not in sums:
+            f.unlink()
+    _atomic(folder / MANIFEST, _jbytes(man))
+    return folder
+
+
+def _atomic(path, data):
+    if path.exists() and path.read_bytes() == data:
+        return
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
+
 def _read(src):
     if isinstance(src, dict):
         return src
     p = Path(src)
+    if p.is_dir():
+        man = json.loads((p / MANIFEST).read_bytes())
+        sums = man.pop("member_files", None)
+        if not isinstance(sums, dict):
+            raise ExportMismatch(f"{p / MANIFEST}: no member_files list")
+        exp = dict(man, members={})
+        for name, sha in sums.items():
+            f = p / f"{name}.json"
+            if not f.exists():
+                raise ExportMismatch(f"{f} missing")
+            raw = f.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != sha:
+                raise ExportMismatch(f"{f} does not match the manifest's sha256 (a partial or mixed write)")
+            exp["members"][name] = json.loads(raw)
+        return exp
     raw = p.read_bytes()
     return json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
 
@@ -607,8 +659,9 @@ def _ranked(rows, cov, out, warnings):
 
 
 def model_path(pos, root=None):
-    return Path(root or MODELS) / f"blend_{pos}.json.gz"
+    """The live export's folder (see `save`)."""
+    return Path(root or MODELS) / f"blend_{pos}"
 
 
 __all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
-           "rank_before", "RANK_COLS", "FORMAT"]
+           "rank_before", "RANK_COLS", "FORMAT", "save"]
