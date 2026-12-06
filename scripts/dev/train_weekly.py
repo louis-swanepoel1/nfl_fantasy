@@ -66,9 +66,13 @@ LAST_REG_WEEK = 18
 # files of a folder). wf: the keyed walk-forward series (losing it means refitting every week from the bake-off's
 # units); fstore lb/bm: the label and benchmark tables (past seasons' are never rebuilt here: the benchmarks carry
 # the bake-off's champion and matrix columns); bakeoff/champ.json.gz: the champion's walk-forward numbers the matrices
-# read; bakeoff/E3/RB_2026_final.npz: RB's family picks per season (train_blend.picks). About 9 MB in all.
+# read; bakeoff/E3/RB_2026_final.npz: RB's family picks per season (train_blend.picks); defrates_pbp_<season>.json:
+# each season's defensive-rate aggregate of play-by-play (fs_facts_game reads it while it covers the weeks needed),
+# frozen so a lost cache doesn't rebuild history from nflverse's republished play-by-play (every 2023 game's
+# aggregate differs between the Dec 2 and Dec 6 files: reports/foundation_training_job.md). About 10 MB in all.
 STORES = (("blend/wf", "wf", ("*.json.gz",)),
           ("fstore", "fstore", ("lb_*.jsonl.gz", "bm_*.jsonl.gz")),
+          (".", "facts", ("defrates_pbp_*.json",)),
           ("bakeoff/champ.json.gz", "bakeoff/champ.json.gz", None),
           ("bakeoff/E3/RB_2026_final.npz", "bakeoff/E3/RB_2026_final.npz", None))
 

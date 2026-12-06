@@ -356,6 +356,10 @@ class Train(unittest.TestCase):
         _, save = step_named(self.wf, "train", "Save the training cache")
         self.assertIn("success()", save["if"])
         self.assertTrue(save["with"]["key"].startswith("train-"))
+        self.assertEqual(save["with"]["path"], tc["with"]["path"])      # same paths, or the entry never restores
+        self.assertIn(".cache/fstore", tc["with"]["path"].split())
+        self.assertNotIn(".cache", tc["with"]["path"].split())          # never the whole folder: the board's is restored
+        self.assertEqual(bc["with"]["path"], ".cache")
 
 
 # ---------------------------------------------------------------------------------------------- the driver
@@ -512,13 +516,17 @@ class Driver(unittest.TestCase):
         (cache / "fstore").mkdir()
         for n in ("lb_2025.jsonl.gz", "bm_2025.jsonl.gz", "pw_2025__legacy.jsonl.gz", "manifest.json"):
             (cache / "fstore" / n).write_bytes(n.encode())
+        (cache / "defrates_pbp_2025.json").write_bytes(b"d")
+        (cache / "stats_player_week_2025.csv").write_bytes(b"s")       # not a store
         TW.save_store(branch, cache, models)
+        self.assertEqual(sorted(p.name for p in (branch / "facts").iterdir()), ["defrates_pbp_2025.json"])
         self.assertTrue((branch / "wf" / "RB.json.gz").exists())
         self.assertTrue((branch / "models" / "blend_WR" / "export.json").exists())
         self.assertEqual(sorted(p.name for p in (branch / "fstore").iterdir()), ["bm_2025.jsonl.gz", "lb_2025.jsonl.gz"])
         fresh = self.d / "fresh"
         got = TW.restore_store(branch, fresh)
-        self.assertEqual(len(got), 7)
+        self.assertEqual(len(got), 8)
+        self.assertEqual((fresh / "defrates_pbp_2025.json").read_bytes(), b"d")
         self.assertEqual((fresh / "bakeoff" / "champ.json.gz").read_bytes(), b"c")
         self.assertEqual((fresh / "fstore" / "bm_2025.jsonl.gz").read_bytes(), b"bm_2025.jsonl.gz")
         self.assertEqual(TW.wf_weeks("TE", 2026, fresh / "blend" / "wf"), {2})

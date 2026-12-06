@@ -64,11 +64,28 @@ jobs:
 
       # Caches are a speed-up only: either may be missing (evicted after 7 days unused or when the repository's
       # caches pass 10 GB) and the job then downloads and rebuilds what it needs (the cold path).
-      # The training cache: last week's feature store, play-by-play history and the facts' derived files.
+      # The training cache: the feature store and the facts' sources the board's cache lacks (play-by-play history,
+      # participation, FTN, depth charts, PFR, Next Gen Stats, ...), with their derived caches. The same path list
+      # restores and saves (a cache entry's version is a hash of its paths).
       - name: Restore the training cache
         uses: actions/cache/restore@v4
         with:
-          path: .cache
+          path: |
+            .cache/fstore
+            .cache/fs_role
+            .cache/fs_scheme
+            .cache/pbp_raw
+            .cache/play_by_play_*.csv.gz
+            .cache/pbp_participation_*.csv
+            .cache/ftn_charting_*.csv
+            .cache/depth_charts_*.csv
+            .cache/advstats_week_*.csv
+            .cache/ep_weekly_*.csv
+            .cache/ngs_*.csv.gz
+            .cache/qbr_week_level.csv
+            .cache/all_playcallers.csv
+            .cache/draft_picks.csv
+            .cache/combine.csv
           key: train-${{ github.run_id }}
           restore-keys: train-
 
@@ -129,7 +146,22 @@ jobs:
         if: success()
         uses: actions/cache/save@v4
         with:
-          path: .cache
+          path: |
+            .cache/fstore
+            .cache/fs_role
+            .cache/fs_scheme
+            .cache/pbp_raw
+            .cache/play_by_play_*.csv.gz
+            .cache/pbp_participation_*.csv
+            .cache/ftn_charting_*.csv
+            .cache/depth_charts_*.csv
+            .cache/advstats_week_*.csv
+            .cache/ep_weekly_*.csv
+            .cache/ngs_*.csv.gz
+            .cache/qbr_week_level.csv
+            .cache/all_playcallers.csv
+            .cache/draft_picks.csv
+            .cache/combine.csv
           key: train-${{ github.run_id }}
 
       # The run's step timings, and on a branch other than main the exports, for a look (nothing is committed).
