@@ -78,6 +78,12 @@ def _cmp(M, a, b, mask=None):
 
 def shipped(pos, M):
     """{name: numbers}: the shipped recipe, its pieces and references."""
+    if pos == "WR":   # E4+s everywhere, no rank member
+        e4 = (C.unit_preds("L2", pos, M, C.STORED) + C.unit_preds("M1", pos, M, C.STORED)) / 2.0   # as champcheck
+        out = {"champ": M.champ, "E4": e4, "E4+s": C.shift(M, e4)}
+        out["ship"] = out["E4+s"]
+        out["ship_unshifted"] = e4
+        return out, np.ones(M.n, dtype=bool)
     st = {n: C.unit_preds(n, pos, M, C.STORED) for n in (("E6",) if pos == "TE" else ("E3", "E6"))}
     r3 = ranks_preds("R3", pos, M)
     r3s_ranks = ranks_preds("R3s", pos, M)
@@ -92,20 +98,22 @@ def shipped(pos, M):
     return out, has
 
 
-def recipes():
-    res = {}
-    for pos in ("TE", "RB"):
+def recipes(positions=("TE", "RB", "WR")):
+    f = OUT / "recipes.json"
+    res = json.loads(f.read_text()) if f.exists() else {}
+    for pos in positions:
         M = C.team_game(D.Mat(pos))
         P, has = shipped(pos, M)
-        free = "E6+s" if pos == "TE" else "E3+s"
+        free = {"TE": "E6+s", "RB": "E3+s", "WR": "E4"}[pos]   # WR: the shift's own gain over E4
         wd = weekday(M)
         k = M.graded & np.isin(M.season, T)
         r = {"rows": int(k.sum()), "ranked_share": float(has[k].mean()),
              "mae": {n: float(np.nanmean(np.abs(p[k] - M.y[k]))) for n, p in P.items()}}
-        for name in ("ship", "R3+s", "R3s (ranks test)", "R3", free):
+        for name in (("ship", "E4") if pos == "WR" else ("ship", "R3+s", "R3s (ranks test)", "R3", free)):
             r[f"{name} vs champion"] = _cmp(M, M.champ, P[name])
         r[f"ship vs {free}"] = _cmp(M, P[free], P["ship"])
-        r[f"ship vs R3+s (ranked rows only differ)"] = _cmp(M, P["R3+s"], P["ship"])
+        if pos != "WR":
+            r["ship vs R3+s (ranked rows only differ)"] = _cmp(M, P["R3+s"], P["ship"])
         for n in (12, 24):
             m = C.decision_rows(M, [M.champ, P["ship"]], {pos: n})
             r[f"top{n}: ship vs champion"] = _cmp(M, M.champ, P["ship"], m)
@@ -115,7 +123,8 @@ def recipes():
         r["Thursday: ship vs champion"] = _cmp(M, M.champ, P["ship"], thu)
         r[f"Thursday: ship vs {free}"] = _cmp(M, P[free], P["ship"], thu)
         r[f"not Thursday: ship vs {free}"] = _cmp(M, P[free], P["ship"], ~thu)
-        r[f"no weekly scrape: ship vs {free}"] = _cmp(M, P[free], P["ship"], ~has)
+        if pos != "WR":
+            r[f"no weekly scrape: ship vs {free}"] = _cmp(M, P[free], P["ship"], ~has)
         if pos == "RB":
             r["ship vs E6+s"] = _cmp(M, P["E6+s"], P["ship"])
         kk = k & ~np.isnan(P["ship"])
@@ -317,7 +326,7 @@ def offline(season=2026, w0=2, w1=11):
         M = D.Mat(pos)
         out = {}
         if pos == "WR":
-            e4 = C.unit_preds("E4", pos, M, C.STORED)
+            e4 = (C.unit_preds("L2", pos, M, C.STORED) + C.unit_preds("M1", pos, M, C.STORED)) / 2.0   # as champcheck
             P = {"champ": M.champ, "ship": C.shift(M, e4), "E4+s": C.shift(M, e4)}
         else:
             P, _ = shipped(pos, M)
