@@ -348,17 +348,16 @@ def family_pick_seasons(npz: Path) -> set[int]:
 
 def check_wf_inputs(pos: str, wf_dir: Path | None = None) -> None:
     """The walk-forward file must have been fitted with the position's extra input columns (blend_model.INPUT_EXTRA:
-    its "inputs" tag, train_blend.wf_inputs). Raises SystemExit naming the fix otherwise: extending it would mix two
+    its "inputs" tag, and every week entry's: blend_model.wf_input_problem). Raises SystemExit naming the fix otherwise: extending it would mix two
     input designs in the shift and the stacks (train_blend.extend refuses too)."""
     import blend_model as BM
     st = _wf_state(pos, wf_dir)
     if st is None:
         return
-    want = list(BM.INPUT_EXTRA.get(pos, ()))
-    have = list((st.get("inputs") or {}).get("extra", ()))
-    if have != want:
+    why = BM.wf_input_problem(st, pos)
+    if why:
         f = Path(wf_dir or WF) / f"{pos}.json.gz"
-        raise SystemExit(f"{f}: fitted with extra inputs {have}, {pos} now reads {want}: rebuild it from scratch "
+        raise SystemExit(f"{f}: {why}: rebuild it from scratch "
                          f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md) and save it to the "
                          f"training branch")
 
@@ -482,6 +481,7 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
             if got != (s, w + 1):
                 raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
             check_export_inputs(p, json.loads((MODELS / f"blend_{p}" / "export.json").read_text()))
+            check_wf_inputs(p)          # the store this run extended: one input design in every week
         rep = BL.Report()
         models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
         if why:

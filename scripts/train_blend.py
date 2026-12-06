@@ -118,9 +118,9 @@ def check_inputs(I):
         raise WalkForwardGap(f"{I.pos}: the matrix lacks the input columns {miss}: rebuild the feature store's legacy "
                              f"group and the matrices (train_weekly.py steps store, matrices)")
     st = I.store()
-    if st is not None and wf_inputs(st) != want:
-        raise WalkForwardGap(f"{I.pos}: the walk-forward file {I.wf_file()} was fitted with extra inputs "
-                             f"{list(wf_inputs(st))}, the position now reads {list(want)}: rebuild it from scratch "
+    why = BM.wf_input_problem(st, I.pos) if st is not None else None
+    if why:
+        raise WalkForwardGap(f"{I.pos}: the walk-forward file {I.wf_file()} was {why}: rebuild it from scratch "
                              f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md)")
 
 
@@ -1335,6 +1335,8 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
     sha = hashlib.sha256(dump(exp)).hexdigest()[:16]
     st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
                         "series": sorted(out)}
+    if BM.INPUT_EXTRA.get(pos):                 # the week's own inputs tag (blend_model.wf_input_problem)
+        st["weeks"][tag]["inputs"] = {"extra": list(BM.INPUT_EXTRA[pos])}
     _write_store(I, st)
     log(pos, s, w, "extended", len(idx), "rows", sorted(out))
     return st["weeks"][tag]

@@ -50,6 +50,23 @@ ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
 
 
+def wf_input_problem(st, pos):
+    """Why a keyed walk-forward file (train_blend's store) doesn't match the position's extra inputs, or None.
+    The file carries {"inputs": {"extra": [...]}}, and so does every week entry `extend` wrote: a week added by
+    older code (which writes no such field) is named, so a file holding two input designs is refused, never used."""
+    want = list(INPUT_EXTRA.get(pos, ()))
+    have = list(((st or {}).get("inputs") or {}).get("extra", ()))
+    if have != want:
+        return f"fitted with extra inputs {have}, {pos} now reads {want}"
+    bad = sorted((k for k, e in ((st or {}).get("weeks") or {}).items()
+                  if list(((e or {}).get("inputs") or {}).get("extra", ())) != want),
+                 key=lambda k: tuple(int(x) for x in k.split("|")))
+    if bad:
+        return (f"{len(bad)} week(s) were added without {pos}'s extra inputs {want} (older code extended it): "
+                f"{', '.join(bad[:6])}{' ...' if len(bad) > 6 else ''}")
+    return None
+
+
 class ExportMismatch(ValueError):
     """The export does not fit the rows or the code it would score (versions, columns, format)."""
 
