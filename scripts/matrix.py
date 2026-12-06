@@ -343,6 +343,21 @@ def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=N
     return out
 
 
+def vac_named(who: list[dict], gsis: str, pos: str, exp_targets: float = 0.0, exp_carries: float = 0.0) -> list[dict]:
+    """Display only: the counted teammates (vacated_who) behind a row's vacated and rec_out, as
+    {name, pos, status} (no shares), the row's own player left out, ordered by the volume each frees
+    for him: his expected targets x the teammate's target share + carries x carry share (targets
+    count at least a little, so a back with no expected targets still names a receiver out). A QB's
+    list (rec_out) reads the targets out only; a teammate who frees nothing for him isn't named."""
+    if pos == "QB":
+        et, ec = 1.0, 0.0
+    else:
+        et, ec = max(exp_targets or 0.0, 1e-6), max(exp_carries or 0.0, 0.0)
+    rel = [(x["tgt"] * et + x["car"] * ec, x) for x in who if x.get("gsis") != gsis]
+    rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
+    return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
+
+
 def committee(ctx: Ctx, team: str, week: int) -> float:
     """1 when the team's top RB has under 55% of RB carries over its last four games."""
     d = ctx.cur
@@ -695,17 +710,13 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     vac = vacated(d, report, w)
     who_cache = {}
 
-    def vac_out(team, gsis, exp_targets, exp_carries):
-        """Live display: the counted teammates behind this row's vacated and rec_out, as {name, pos,
-        status} (no shares), ordered by the volume each frees for him (his expected targets x the
-        teammate's target share + carries x carry share). Targets feed both; carries only a row with carries."""
+    def vac_out(team, gsis, pos, exp_targets=0.0, exp_carries=0.0):
+        """Live display: vac_named on the team's counted teammates (vacated_who), once per team."""
         if team not in who_cache:
             def sl_status(g):
                 return (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
             who_cache[team] = vacated_who(d, report, w, team, vac.get(team, (0, 0, []))[2], sl_status)
-        rel = [(x["tgt"] * exp_targets + x["car"] * exp_carries, x) for x in who_cache[team] if x["gsis"] != gsis]
-        rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
-        return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
+        return vac_named(who_cache[team], gsis, pos, exp_targets, exp_carries)
     absent = off_report_absences(ctx, report) if not live else (lambda g, t: None)
     implied_all = []
     for t in games:
@@ -821,8 +832,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         if row["recent"] is None and pos == "QB":
             continue
         if live and pos in SKILL + ("QB",):     # display only: who the injuries-around-him factors counted
-            row["vac_out"] = (vac_out(team, gsis, max(x["exp_targets"], 1e-6), max(x["exp_carries"], 0.0)) if pos in SKILL
-                              else vac_out(team, gsis, 1.0, 0.0))   # a QB: rec_out, the targets out
+            row["vac_out"] = (vac_out(team, gsis, pos, x["exp_targets"], x["exp_carries"]) if pos in SKILL
+                              else vac_out(team, gsis, pos))   # a QB: rec_out, the targets out
         if pos == "QB":
             row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
             if moved_from:
