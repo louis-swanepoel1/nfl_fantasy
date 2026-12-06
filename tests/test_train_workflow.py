@@ -52,10 +52,14 @@ def _strip_comment(line: str) -> str:
     return line.rstrip()
 
 
-def _scalar(v: str):
+def _scalar(v: str, n=None):
     v = v.strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
         return v[1:-1]
+    if v[:1] in "'\"":
+        raise YamlError(f"line {n}: unclosed quote: {v[:60]}")
+    if not v.startswith(("[", "{")) and re.search(r":(\s|$)", v):
+        raise YamlError(f"line {n}: a colon and space inside a plain scalar (quote it): {v[:60]}")
     if v.startswith("[") and v.endswith("]"):
         return [_scalar(x) for x in v[1:-1].split(",") if x.strip()]
     if v.startswith("{") and v.endswith("}"):
@@ -78,6 +82,12 @@ def load_yaml(text: str):
     for n, line in enumerate(raw, 1):
         if "\t" in line[: len(line) - len(line.lstrip())]:
             raise YamlError(f"line {n}: tab in indentation")
+        rest = line
+        while "${{" in rest:                    # every expression closes on its line (GitHub fails it at run time)
+            rest = rest[rest.index("${{") + 3:]
+            if "}}" not in rest or ("${{" in rest and rest.index("${{") < rest.index("}}")):
+                raise YamlError(f"line {n}: unclosed ${{{{ expression")
+            rest = rest[rest.index("}}") + 2:]
     lines = []      # (indent, text, line number, raw); block-scalar lines are kept raw and marked
     i = 0
     while i < len(raw):
@@ -120,7 +130,7 @@ def _value(lines, k, ind, rest):
     if rest is not None and rest[:1] in ("|", ">"):
         return lines[k][1], k + 1
     if rest:
-        return _scalar(rest), k
+        return _scalar(rest, lines[k - 1][2]), k
     if k < len(lines) and lines[k][0] is not None and (
             lines[k][0] > ind or (lines[k][0] == ind and lines[k][1].startswith("- "))):
         return _parse(lines, k, lines[k][0])
@@ -156,7 +166,7 @@ def _seq(lines, k, ind):
             v, k = _map(lines, k, ind + 2)
             out.append(v)
             continue
-        out.append(_scalar(body))
+        out.append(_scalar(body, lines[k][2]))
         k += 1
     return out, k
 
@@ -178,6 +188,14 @@ def step_named(wf: dict, job: str, prefix: str) -> tuple[int, dict]:
 
 # ---------------------------------------------------------------------------------------------- the reader
 class YamlSubset(unittest.TestCase):
+    def test_colons_and_expressions_that_are_fine(self):
+        doc = load_yaml("a: b:c\nb: 'x: y'\nc: \"${{ a }}: ${{ b }}\"\nd: https://x.y/z\ne: ${{ a && 'b' }}\n"
+                        "f: {k: v}\n")
+        self.assertEqual(doc["a"], "b:c")
+        self.assertEqual(doc["b"], "x: y")
+        self.assertEqual(doc["d"], "https://x.y/z")
+        self.assertEqual(doc["f"], {"k": "v"})
+
     def test_reads_the_shapes_workflows_use(self):
         doc = load_yaml("a: 1\nb:\n  - x\n  - name: y\n    run: |\n      echo 1\n      # kept\n    if: c == 'd'  # note\n"
                         "c: [p, q]\nd: >-\n  one\n  two\ne: 'q # not a comment'\n")
@@ -190,7 +208,9 @@ class YamlSubset(unittest.TestCase):
         self.assertEqual(doc["e"], "q # not a comment")
 
     def test_refuses_broken_indentation_tabs_and_duplicates(self):
-        for bad in ("a:\n  b: 1\n   c: 2\n", "a:\n\tb: 1\n", "a: 1\na: 2\n", "a:\n  - x\n    y: 1\n  z\n"):
+        for bad in ("a:\n  b: 1\n   c: 2\n", "a:\n\tb: 1\n", "a: 1\na: 2\n", "a:\n  - x\n    y: 1\n  z\n",
+                    "name: Blend: switch\n", "- name: a: b\n", "if: ${{ inputs.x\n", "a: ${{ x }} and ${{ y\n",
+                    "a:\n  run: |\n    echo ${{ github.sha\n", "a: 'open\n", "- 'x\n"):
             with self.assertRaises(YamlError, msg=bad):
                 load_yaml(bad)
 
@@ -209,6 +229,8 @@ class WorkflowsParse(unittest.TestCase):
         try:
             import yaml
         except ImportError:
+            if os.environ.get("REQUIRE_PYYAML"):         # the numpy job installs it: a skip there is a failure
+                raise
             self.skipTest("PyYAML not installed (the subset reader above is the CI check)")
         for p in (BOARD, TRAIN):
             ref = yaml.safe_load(p.read_text())
@@ -394,6 +416,9 @@ class Board(unittest.TestCase):
     def test_numpy_job_installs_the_training_libraries(self):
         run = " ".join(str(s.get("run", "")) for s in steps(self.wf, "numpy-tests"))
         self.assertIn("-r requirements-train.txt", run)
+        self.assertRegex(run, r"pip install [^\n]*\bpyyaml==[\d.]+")           # the agreement test runs there
+        _, t = step_named(self.wf, "numpy-tests", "Offline tests with numpy")
+        self.assertEqual(t["env"]["REQUIRE_PYYAML"], "1")
 
 
 # ---------------------------------------------------------------------------------------------- train_blend.yml
