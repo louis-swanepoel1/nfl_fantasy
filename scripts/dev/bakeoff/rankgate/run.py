@@ -136,7 +136,7 @@ def load_inputs(pos):
 
 
 def _date_arr(a):
-    return np.array([np.datetime64(x) if x else np.datetime64("NaT") for x in a], dtype="datetime64[D]")
+    return np.array([np.datetime64(x) if x else np.datetime64("NaT", "D") for x in a], dtype="datetime64[D]")
 
 
 def gates(pos, I):
