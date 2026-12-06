@@ -577,3 +577,8 @@ tests.test_fs_scheme`.
   - analysis: `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py analyse`
   - review follow-up: `review.py subsets`, `review.py trail`; `live_replay.py midweek 2026 8 11` + `live_score.py midweek 2026 8 11`; `live_replay.py later 2026,2025,2024,2023,2022,2021` + `review.py later export RB|WR|TE` + `review.py later score` (outputs `.cache/champcheck/review_*.json`, `later/`, `live/midweek_score_2026.json`)
   - live: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11`, `... next 2026 8 10`; `.cache/venv/bin/python scripts/dev/bakeoff/export_live.py 2026 8 11`; `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_score.py 2026 8 11` and `... next 2026 8 10` (`.cache/champcheck/nonumpy/numpy.py` raises ImportError).
+## Ranks test (RB, TE; 6 Dec 2026)
+- **Done.** Branch `claude/foundation-ranks`, worktree `.claude/worktrees/ranks`. Code `scripts/dev/bakeoff/ranks/` (registry `registry.json`, frozen before any fit), test `tests/test_bakeoff_ranks.py`, report `reports/foundation_ranks.md`. Outputs only in `.cache/bakeoff_ranks/`; `.cache/bakeoff/` and the store are read only.
+- **Result:** controls exact (E3, E6 rebuilt with 0 difference). A rank-only member in the blend (R3) adds RB +0.69% (z 3.3), TE +0.98% (z 8.2); members refitted with ranks (R2) RB +0.45%, TE +0.43%; stack-layer ranks (R1) and a residual fix (R4) add nothing. Ranks at least 3 days old lose RB's gain and half of TE's. Nothing adopted.
+- **Last commit:** see `git log -1 claude/foundation-ranks`.
+- **Resume:** `cd .claude/worktrees/ranks && scripts/dev/bakeoff/ranks/go.sh` (finished units are skipped).
