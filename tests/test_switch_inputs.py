@@ -253,6 +253,94 @@ class Vacated(unittest.TestCase):
         self.assertEqual(M.vacated(d, {"wr1": ("Out", None)}, 5)["AAA"], (0.0, 0.0, []))
 
 
+class VacatedWho(unittest.TestCase):
+    """Owner, 6 Dec 2026: the teammates out are named on the player's card. vacated_who lists exactly
+    the teammates vacated counted (its `gone`) who held targets or carries, largest share first."""
+    @staticmethod
+    def data():
+        d = team_data()
+        names = {"wr1": ("Wide One", "WR"), "wr2": ("Wide Two", "WR"), "rb1": ("Back One", "RB"), "rb2": ("Back Two", "RB")}
+        for rows in d.by_team_week.values():
+            for r in rows:
+                r["player_display_name"], r["position"] = names[r["player_id"]]
+        return d
+
+    def who(self, report, d=None, live=None):
+        d = d or self.data()
+        gone = M.vacated(d, report, 5)["AAA"][2]
+        return M.vacated_who(d, report, 5, "AAA", gone, live)
+
+    def test_exactly_the_counted_teammates(self):
+        report = {"wr1": ("Out", None), "rb1": ("Doubtful", None), "wr2": ("Questionable", None)}
+        got = self.who(report)
+        self.assertEqual([x["gsis"] for x in got], ["wr1", "rb1"], "questionable wr2 is not counted, so not named")
+        self.assertEqual([x["name"] for x in got], ["Wide One", "Back One"])
+        self.assertEqual(got[0]["status"], "Out")
+        self.assertAlmostEqual(got[0]["tgt"], 0.5)
+        self.assertAlmostEqual(got[1]["car"], 0.8)
+        self.assertEqual({x["gsis"] for x in got}, set(M.vacated(self.data(), report, 5)["AAA"][2]))
+
+    def test_other_team_and_no_usage_are_not_named(self):
+        d = self.data()
+        d.last_team["wr1"] = "BBB"          # traded away before this week: vacated doesn't count him
+        self.assertEqual(self.who({"wr1": ("Out", None)}, d), [])
+        d = self.data()
+        for rows in d.by_team_week.values():
+            for r in rows:
+                if r["player_id"] == "rb2":
+                    r["carries"] = "0"
+        self.assertEqual(self.who({"rb2": ("Out", None)}, d), [], "counted but held nothing: nothing to name")
+
+    def test_live_status_words(self):
+        got = self.who({"wr1": ("Out", None)}, live=lambda g: "IR")
+        self.assertEqual(got[0]["status"], "IR")
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: None)[0]["status"], "Out")
+
+    WHO = [{"gsis": "wr1", "name": "Wide One", "pos": "WR", "status": "Out", "tgt": 0.30, "car": 0.0},
+           {"gsis": "rb1", "name": "Back One", "pos": "RB", "status": "IR", "tgt": 0.05, "car": 0.70},
+           {"gsis": "te1", "name": "Tight One", "pos": "TE", "status": "Doubtful", "tgt": 0.15, "car": 0.0}]
+
+    def test_vac_named_leaves_out_the_row_itself(self):
+        got = M.vac_named(self.WHO, "rb1", "RB", 3.0, 15.0)
+        self.assertNotIn("Back One", [x["name"] for x in got])
+        self.assertEqual(got[0], {"name": "Wide One", "pos": "WR", "status": "Out"}, "names, positions and statuses only")
+
+    def test_vac_named_orders_by_the_volume_freed_for_him(self):
+        # A back with 15 carries and 2 targets: the back out frees 0.05x2 + 0.7x15 = 10.6, the WR 0.6, the TE 0.3.
+        self.assertEqual([x["name"] for x in M.vac_named(self.WHO, "rb2", "RB", 2.0, 15.0)], ["Back One", "Wide One", "Tight One"])
+        # A receiver with 8 targets and no carries: the WR 2.4, the TE 1.2, the back 0.4.
+        self.assertEqual([x["name"] for x in M.vac_named(self.WHO, "wr2", "WR", 8.0, 0.0)], ["Wide One", "Tight One", "Back One"])
+        # One who frees nothing for him is not named.
+        who = self.WHO + [{"gsis": "rb3", "name": "Carry Only", "pos": "RB", "status": "Out", "tgt": 0.0, "car": 0.2}]
+        self.assertNotIn("Carry Only", [x["name"] for x in M.vac_named(who, "wr2", "WR", 8.0, 0.0)])
+
+    def test_vac_named_qb_reads_targets_only(self):
+        # rec_out is the targets out: the back's carries don't count for his QB, whatever is passed.
+        self.assertEqual([x["name"] for x in M.vac_named(self.WHO, "qb1", "QB", 0.0, 30.0)], ["Wide One", "Tight One", "Back One"])
+        who = [{"gsis": "rb3", "name": "Carry Only", "pos": "RB", "status": "Out", "tgt": 0.0, "car": 0.6}]
+        self.assertEqual(M.vac_named(who, "qb1", "QB", 0.0, 30.0), [])
+
+    def test_live_passes_vac_out_through(self):
+        """matrix.live carries a row's vac_out onto the value model.adjustments reads."""
+        named = [{"name": "Wide One", "pos": "WR", "status": "Out"}]
+        row = {"sleeper_id": "s1", "pos": "WR", "p_play": 1.0, "vol": 9.0, "vac_out": named}
+        models = types.SimpleNamespace(predict=lambda r, d: (10.0, [], 5.0), model_of=lambda r, d: None,
+                                       fitted={}, importance=lambda c: {})
+        with mock.patch.object(M, "load_selection", return_value=({}, {})), \
+                mock.patch.object(M, "_live_models", return_value=(models, None, {})), \
+                mock.patch.object(M, "week_rows", return_value=[row, {**row, "sleeper_id": "s2", "vac_out": []}]), \
+                mock.patch.object(M, "_layers", side_effect=lambda r, v, c: (v, c)):
+            out, _ = M.live(None, 2026, 14)
+        self.assertEqual(out["s1"]["vac_out"], named)
+        self.assertNotIn("vac_out", out["s2"])
+
+    def test_status_is_the_more_serious(self):
+        """The more serious of the report's and Sleeper's (status.severity), not Sleeper's whenever it has one."""
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: "Questionable")[0]["status"], "Out")
+        self.assertEqual(self.who({"wr1": ("Doubtful", None)}, live=lambda g: "Out")[0]["status"], "Out")
+        self.assertEqual(self.who({"wr1": ("Out", None)}, live=lambda g: "Doubtful")[0]["status"], "Out")
+
+
 # ---------------------------------------------------------------------------
 # S6: rule 3's "out this week" in the matrix rows
 # ---------------------------------------------------------------------------

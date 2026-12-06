@@ -218,10 +218,19 @@ class Page(unittest.TestCase):
         self.assertGreater(lined, 3)  # floor-ceiling bars in the suggested lineup rows
         # Situational adjustments and the player's quarterback on roster cards.
         skill = [p for p in b["players"] if p["pos"] in ("WR", "TE", "RB")]
+        # The public form (display.public_board): a whole percent and a tone (owner, 6 Dec 2026), and the
+        # teammates out by name behind Injuries around him; the next card's has more than four.
         skill[0]["adjustments"] = [
-            {"label": "Game script", "pct": 4.1, "points": 0.6, "detail": "shootout, total 55.5, underdog by 3.5"},
-            {"label": "Matchup", "pct": -6.3, "points": -0.9, "detail": "opponent allows 0.88x average to the position"},
-            {"label": "Weather", "pct": -2.0, "points": -0.3, "detail": "wind 21 mph"}]
+            {"label": "Game script", "pct": 4, "tone": "good", "detail": "shootout, total 55.5, underdog by 3.5"},
+            {"label": "Matchup", "pct": -6, "tone": "bad", "detail": "opponent allows 0.88x average to the position"},
+            {"label": "Injuries around him", "pct": 9, "tone": "good", "detail": "teammates out",
+             "out": [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
+                     {"name": "Brian Thomas Jr. With A Rather Long Suffix", "pos": "WR", "status": "IR"}]},
+            {"label": "Weather", "pct": -2, "tone": "meh", "detail": "wind 21 mph"}]
+        skill[1]["adjustments"] = [
+            {"label": "Injuries around him", "pct": 2, "tone": "meh", "detail": "teammates out",
+             "out": [{"name": f"Teammate Number {i}", "pos": "WR", "status": s} for i, s in
+                     enumerate(("Out", "Doubtful", "Suspended", "PUP"))], "out_more": 2}]
         skill[0]["qb"] = {"starter": "Fernando Mendoza", "new_qb": True, "quality": 0.85, "player_delta": -1.2}
         skill[1]["qb"] = {"starter": "Patrick Mahomes", "new_qb": False, "quality": 1.12, "player_delta": None}
         skill[0]["team_state"] = {"playoff_prob": 0.34, "eliminated": False, "clinched": False, "seed_locked": False,
@@ -770,7 +779,11 @@ class Page(unittest.TestCase):
                          {"code": "injury", "level": "medium", "text": "Questionable (Back). Ranked on his healthy role"}],
                   adjustments=[{"label": "Game script", "pct": 7.6, "points": 1.2, "detail": "shootout, total 47.5, underdog by 3"},
                                {"label": "Matchup", "pct": 3.0, "points": 0.4, "detail": "opponent allows 1.52x average to the position"},
-                               {"label": "Weather", "pct": -0.9, "points": -0.1, "detail": "wind 8 mph", "wind_dir_deg": 225}],
+                               {"label": "Weather", "pct": -0.9, "points": -0.1, "detail": "wind 8 mph", "wind_dir_deg": 225},
+                               # The public form (owner, 6 Dec 2026): a whole percent, a tone and the teammates out.
+                               {"label": "Injuries around him", "pct": 9, "tone": "good", "detail": "teammates out",
+                                "out": [{"name": "Parker Washington", "pos": "WR", "status": "Out"},
+                                        {"name": "Brian Thomas", "pos": "WR", "status": "IR"}]}],
                   qb={"starter": "J.Daniels", "new_qb": False, "quality": 0.84, "good_pct": 52, "pts_effect": 0.4})
         b["late_swap"], b["suggestions"] = [], {}
         self.qb_row, self.wr_row = (f'#compare details.row[data-pid="{p["id"]}"]' for p in (qb, wr))
@@ -788,8 +801,9 @@ class Page(unittest.TestCase):
                      f"{w} > summary .nm": ["vs TEN"], f"{w} > summary .pts": ["12.1*"], f"{w} .doubt": ["* 72% to play; 12.1 is his healthy number · Questionable (Back)"],
                      f"{w} .rowbody > .tiles": ["Team 22.3", "O/U 47.5"],
                      # Plain facts only: no factor %, points, QB rating or percentile (owner, 5 Dec 2026).
-                     f"{w} .rowbody": ["Game script · shootout", "Matchup · 1.52× allowed", "Weather · ↑ 8 mph", "QB Daniels"],
-                     "#about": ["* on a number = in doubt", "his team's implied points and the game's total (O/U)"]},
+                     f"{w} .rowbody": ["Game script · shootout", "Matchup · 1.52× allowed", "Weather · ↑ 8 mph", "QB Daniels",
+                                       "Injuries around him +9%", "Teammates out: Parker Washington (WR, Out), Brian Thomas (WR, IR)"],
+                     "#about": ["* on a number = in doubt", "green helps by 3% or more", "his team's implied points and the game's total (O/U)"]},
             "count": {f"{w} > summary .ast": 1, f"{w} .rowbody .qbline": 1, f"{q} .rowbody > .tiles .tile": 2,
                       f'{q} .rowbody .tile [aria-label="Team implied 26.5 points, over/under 47.5"]': 1,
                       f'{w} .rowbody .tile [aria-label="Team implied 22.3 points, over/under 47.5"]': 1,
@@ -803,12 +817,42 @@ class Page(unittest.TestCase):
                        f"{w} .rowbody": ["if active", "if he", "total 47.5", "underdog by", "opponent allows", "wind", "quality", "Ours", "SAST", "Ranked on his healthy role"],
                        f"{w} > summary": ["to play", "WR ·"]}})
 
+    def played_board(self) -> dict:
+        b = self.concise_board()
+        P = {p["id"]: p for p in b["players"]}
+        P[self.wr_row.split('"')[1]].update(locked=True, game_state="final", actual_pts=14.2, injury={}, flags=[],
+                                            p_play=1.0, exp_pts=12.1)
+        return b
+
+    def test_teammates_out_not_named_after_kickoff(self):
+        """After kickoff the row shows only what he scored (CLAUDE.md): no effect chips and no names
+        (owner, 6 Dec 2026)."""
+        b = self.played_board()
+        w = self.wr_row
+        self.render(b, "effects after kickoff",
+                    {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington", "Injuries around him",
+                                                                    "Game script", "Matchup", "Weather"]}})
+
+    def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
+        """Broken on purpose: chips on a played row must fail the smoke test's own check."""
+        old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
+        html = (ROOT / "index.html").read_text()
+        self.assertEqual(html.count(old), 1)
+        out = self.run_smoke(self.played_board(), "effects after kickoff (broken)", {"noLeague": True},
+                             page=lambda h: h.replace(old, "const chips = ((p.adjustments || []))"))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"still shows effect chips")
+
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {
         "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}</span>`;", "<b>${n1(shownPts(p))}</b></span>`;"), r"is in doubt but his number has no asterisk"),
         "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
         "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
-        "a chip repeating the tiles": (("const m = adjMark(a);", "const m = a.detail;"), r"repeats the spread or total from the tiles"),
+        "a chip repeating the tiles": (('const m = named ? "" : adjMark(a);', "const m = a.detail;"), r"repeats the spread or total from the tiles"),
+        # Owner, 6 Dec 2026: each adjustment's effect in its tone's colour, and the teammates out by name.
+        "an effect without its colour": (('const ADJ_TONE = { good: "good", bad: "bad", meh: "warn" };', 'const ADJ_TONE = { good: "info", bad: "info", meh: "info" };'),
+                                         r"chip isn't coloured"),
+        "the teammates out not named": (("if (named) names += named;", ""), r"injuries line is \[\]"),
         "the QB rated on his own row": (('const q = p.pos === "QB" ? null : p.qb;', "const q = p.qb;"), r"own row rates his quarterback"),
         "NFL playoff odds": (("`Playoff odds ${Math.round(t.playoff_prob * 100)}%`", "`NFL playoff odds ${Math.round(t.playoff_prob * 100)}%`"), r"row says \"NFL playoff odds\""),
         "a tile for points if he plays": (('[[n1(p.recent_pts), "Avg pts L4"], line]', '[[n1(p.recent_pts), "Avg pts L4"], line, [n1(p.healthy_pts), "Pts if he plays"]]'), r"row says \"if he plays\""),
@@ -1318,7 +1362,7 @@ class Page(unittest.TestCase):
         w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
         l.update(proj=5.5, healthy=12.0, doubt=f"Out: 46% back by Week {w['week']}")
         t = b["waivers"]["targets"][0]
-        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4, in_doubt=True)   # in_doubt: status.in_doubt
         return b, w, l, t
 
     def test_future_and_waiver_rows_show_the_healthy_number_in_doubt(self):
@@ -1334,7 +1378,7 @@ class Page(unittest.TestCase):
                 self.assertNotEqual(out.returncode, 0, what)
                 self.assertRegex(out.stderr + out.stdout, words)
         # An older board (no healthy on the row, no this_week_healthy): the priced numbers, still marked.
-        del l["healthy"], t["this_week_healthy"]
+        del l["healthy"], t["this_week_healthy"], t["in_doubt"]
         self.render(b, "healthy number (other rows, old board)", {"noLeague": True,
             "text": {f'#adds details.row[data-pid="{t["player_id"]}"] .rowbody .tiles': ["6.1*"]}})
 
@@ -1350,7 +1394,7 @@ class Page(unittest.TestCase):
         w["total"] = round(w["total"] - l["proj"] + 5.5, 1)
         l.update(proj=5.5, healthy=12.0, chance=0.46, doubt=f"Out: 46% back by Week {w['week']}")
         t = b["waivers"]["targets"][0]
-        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4)
+        t.update(injury="Questionable", this_week=6.1, this_week_healthy=8.4, in_doubt=True)   # in_doubt: status.in_doubt
         gs = next(p for p in b["players"] if p.get("id") and p["id"] != bn["id"] and p.get("exp_pts"))
         gs["adjustments"] = [{"label": "Game script", "pct": 3.2, "points": 0.4, "detail": "low total, total 38.5, favoured by 4.5"}]
         for x in b["future"]["weeks"]:

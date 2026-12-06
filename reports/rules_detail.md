@@ -723,3 +723,8 @@ Old lines kept word for word when a rule was reworded, newest last.
 
 ### 5 Dec 2026 (model type: best accuracy wins; owner)
 - **Standard library only** at runtime; numpy offline only. Small, explainable models, but the page never shows weights or factor contributions (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically gives our entire weighting system away"); the private ledger keeps them for grading.
+
+### 6 Dec 2026 (effect indicators allowed on the page; owner)
+Replaced in the working agreement by "The page never shows the model: no weights, per-factor points or factor table ... Effect indicators are allowed":
+- The page never shows weights or factor contributions (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically gives our entire weighting system away"); the private ledger keeps them for grading.
+- **Standard library only** at runtime. Offline fitting may use numpy, scikit-learn and LightGBM (private venv). The live model is whatever wins on accuracy, any type (owner, 5 Dec 2026: "Best accuracy wins"); trees or blends are exported as data and run on the standard library. The page never shows weights or factor contributions (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically gives our entire weighting system away"); the private ledger keeps them for grading.

@@ -35,7 +35,7 @@ import status as AV  # noqa: E402
 import kdef  # noqa: E402
 import later_weeks  # noqa: E402
 from actuals import played, score, week_stats  # noqa: E402
-from model import SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
+from model import ADJ_GROUPS, SKILL, Ctx, Inputs, ramp_share, season_share  # noqa: E402
 from sources import FIRST_SEASON, ROOT, SLEEPER_TO_NFLVERSE_TEAM, Fetcher, kickoff_utc, num  # noqa: E402
 
 NFLVERSE_TO_SLEEPER_TEAM = {v: k for k, v in SLEEPER_TO_NFLVERSE_TEAM.items() if k in ("LAR",)}
@@ -308,6 +308,54 @@ def vacated(d, report: dict, week: int) -> dict:
         gone = [g for g in absent if d.last_team.get(g) == team]
         out[team] = (min(0.6, sum(tg[g] for g in gone) / tt), min(0.6, sum(ca[g] for g in gone) / tc), gone)
     return out
+
+
+def zero_points(m: dict | None, names=ADJ_GROUPS["Injuries around him"]) -> dict:
+    """Display only (model.adjustments): each of these linear inputs' points at input 0, i.e. with
+    nobody out, in the fitted model `m` (beta, mu, sd per name). {} without a fitted model."""
+    if not m or not m.get("names"):
+        return {}
+    return {n: m["beta"][i + 1] * (0.0 - m["mu"][i]) / m["sd"][i]
+            for i, n in enumerate(m["names"]) if n in names and m["sd"][i]}
+
+
+def vacated_who(d, report: dict, week: int, team: str, gone: list, live_status=None) -> list[dict]:
+    """Display only (no model reads it): the teammates `vacated` counted for `team` (its `gone`), each
+    with name, position, status and the share of the team's targets and carries he held over the
+    same four team games; only those who held some. live_status(gsis): Sleeper's status now, or None.
+    The status shown is the more serious of the report's and Sleeper's (status.more_serious), Sleeper's
+    on a tie (newer and more specific: "IR" where the report says "Out")."""
+    weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
+    tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
+    tc = sum(d.team[(team, w)]["car"] for w in weeks) or 1.0
+    tg, ca, who = defaultdict(float), defaultdict(float), {}
+    for w in weeks:
+        for r in d.by_team_week.get((team, w), []):
+            if r["player_id"] in gone:
+                tg[r["player_id"]] += num(r["targets"]); ca[r["player_id"]] += num(r["carries"])
+                who[r["player_id"]] = (r.get("player_display_name") or "", r.get("position") or "")
+    out = []
+    for g in gone:
+        if g not in who or (tg[g] <= 0 and ca[g] <= 0):
+            continue
+        st = AV.more_serious(live_status(g) if live_status else None, (report.get(g) or (None, None))[0])
+        out.append({"gsis": g, "name": who[g][0], "pos": who[g][1], "status": st, "tgt": tg[g] / tt, "car": ca[g] / tc})
+    return out
+
+
+def vac_named(who: list[dict], gsis: str, pos: str, exp_targets: float = 0.0, exp_carries: float = 0.0) -> list[dict]:
+    """Display only: the counted teammates (vacated_who) behind a row's vacated and rec_out, as
+    {name, pos, status} (no shares), the row's own player left out, ordered by the volume each frees
+    for him: his expected targets x the teammate's target share + carries x carry share (targets
+    count at least a little, so a back with no expected targets still names a receiver out). A QB's
+    list (rec_out) reads the targets out only; a teammate who frees nothing for him isn't named."""
+    if pos == "QB":
+        et, ec = 1.0, 0.0
+    else:
+        et, ec = max(exp_targets or 0.0, 1e-6), max(exp_carries or 0.0, 0.0)
+    rel = [(x["tgt"] * et + x["car"] * ec, x) for x in who if x.get("gsis") != gsis]
+    rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
+    return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
 
 
 def committee(ctx: Ctx, team: str, week: int) -> float:
@@ -660,6 +708,15 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         tstate = {}
     allowed = opp_allowed(d, U.scoring, w)
     vac = vacated(d, report, w)
+    who_cache = {}
+
+    def vac_out(team, gsis, pos, exp_targets=0.0, exp_carries=0.0):
+        """Live display: vac_named on the team's counted teammates (vacated_who), once per team."""
+        if team not in who_cache:
+            def sl_status(g):
+                return (sleeper_players or {}).get(U.to_sleeper.get(g) or "", {}).get("injury_status")
+            who_cache[team] = vacated_who(d, report, w, team, vac.get(team, (0, 0, []))[2], sl_status)
+        return vac_named(who_cache[team], gsis, pos, exp_targets, exp_carries)
     absent = off_report_absences(ctx, report) if not live else (lambda g, t: None)
     implied_all = []
     for t in games:
@@ -774,6 +831,9 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                 pass
         if row["recent"] is None and pos == "QB":
             continue
+        if live and pos in SKILL + ("QB",):     # display only: who the injuries-around-him factors counted
+            row["vac_out"] = (vac_out(team, gsis, pos, x["exp_targets"], x["exp_carries"]) if pos in SKILL
+                              else vac_out(team, gsis, pos))   # a QB: rec_out, the targets out
         if pos == "QB":
             row.update(qb_factors(U, s, w, gsis, team, row["recent"]))
             if moved_from:
@@ -1033,6 +1093,15 @@ class Models:
                     res[(r["pos"], calib_bin(v))].append(r["actual"] - v)
             self._offsets[key] = {k: statistics.median(v) for k, v in res.items() if len(v) >= 30}
         return self._offsets[key]
+
+    def model_of(self, r: dict, design: str) -> dict | None:
+        """The fitted model `predict` ran this row on (None for a raw design or before a fit)."""
+        sp = spec(design, r["pos"], self.helped)
+        if sp[0] == "raw":
+            return None
+        key, _positions, names = sp
+        names = [n for n in names if n not in self.drop.get(group_of(r["pos"]), set())]
+        return self.fitted.get((key, tuple(names)))
 
     def predict(self, r: dict, design: str) -> tuple[float | None, list[dict], float]:
         """(value if he plays, factor contributions, intercept)."""
@@ -1348,6 +1417,12 @@ def live(U: Universe, season: int, week: int, sleeper_players: dict | None = Non
         }
         if r.get("p_basis"):
             out[r["sleeper_id"]]["p_basis"] = r["p_basis"]    # hurt_this_week: the chance's source
+        if r.get("vac_out"):
+            out[r["sleeper_id"]]["vac_out"] = r["vac_out"]    # display: teammates out (model.adjustments)
+        try:   # display: the injuries-around-him inputs' points with nobody out (model.adjustments)
+            out[r["sleeper_id"]]["inj_zero"] = zero_points(m_ if switched else models.model_of(r, design))
+        except Exception:  # noqa: BLE001  (no reference: the chip is left out)
+            pass
         if switched:
             out[r["sleeper_id"]]["fit"] = own_model.fit_label(m_)   # the ledger's own_fit
     rows = sum(m.get("n", 0) for m in models.fitted.values() if m)
