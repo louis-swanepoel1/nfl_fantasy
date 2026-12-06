@@ -1,0 +1,679 @@
+"""The blend's scorer: standard library only (the build has no numpy). Reads one export per position, written by
+the weekly training job (scripts/train_blend.py), and turns feature rows into numbers.
+
+    import blend_model as BM
+    model = BM.load(BM.model_path("RB"), build=(season, week), expect={"registry_hash": ..., ...})
+    BM.add_ranks(rows, ecr, "RB", now=build_time, key=lambda r: r["sleeper_id"], warnings=w)   # RB/TE; see add_ranks
+    out = model.score(rows)                               # {pid: {"median", "mean", "recipe", "members", ...}}
+    nxt = model.score(next_rows, recipe="later")          # next week, a neutral game, rest of season
+
+Recipes (the owner's decisions of 6 Dec 2026; reports/foundation_wirein.md):
+  WR   this week and later: (L2 + M1) / 2 + shift.
+  TE   this week: (champion + L2 + M1 + rank member) / 4 + shift; no usable weekly scrape: the rank-free recipe
+       (champion + L2 + M1) / 3 + its own shift. Later weeks: the rank-free recipe.
+  RB   this week: the context stacks over [champion, the season's members, rank member] + shift; no usable scrape:
+       the rank-free stacks + their own shift. Later weeks: (champion + L2 + M1) / 3 + its own shift.
+  median = max(number + shift, 0); mean = max(unshifted number + champion mean - champion median, 0).
+
+Member kinds:
+  linear       b + sum beta * clip((x or fill - mu) / sd, +-clip) [+ the player's intercept and slope], then the
+               champion's median calibration if the export has one, floored at 0 (L2, L3, H1, H5)
+  trees        LightGBM's trees as flat lists; a gap follows the split's missing direction (M1)
+  champion     own_model's ridge (mean) and median coefficients on own_model.value of the legacy columns, then the
+               QB-upgrade layer where own_model applies it
+  credibility  A4: the base member + the player's credibility-weighted mean residual (Buhlmann, by experience band)
+  rank         the weekly expert rank alone (a linear spline in log rank, the not-ranked flag, RB the backfield share)
+Missing values: None, NaN and +-Infinity all read as missing. Store columns are rounded to float32 first, as the
+training matrix held them; legacy columns (the champion) and rank columns are read at full precision.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import math
+from array import array
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+FORMAT = 1
+RANK_COLS = {"RB": ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
+RECIPES = ("this_week", "later")
+ROOT = Path(__file__).resolve().parent.parent
+MODELS = ROOT / "data" / "models"
+
+
+class ExportMismatch(ValueError):
+    """The export does not fit the rows or the code it would score (versions, columns, format)."""
+
+
+def _num(v):
+    """A usable float, else None (None, NaN, +-Infinity, text)."""
+    if v is None or isinstance(v, bool):
+        return None if v is None else float(v)
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _f32(vals):
+    """Round a list of floats/None to float32 (the training matrix's precision), keeping None."""
+    idx = [i for i, v in enumerate(vals) if v is not None]
+    if idx:
+        a = array("f", [vals[i] for i in idx])
+        for j, i in enumerate(idx):
+            vals[i] = a[j]
+    return vals
+
+
+def champion_version(pos, OM=None) -> str:
+    """The champion code the export was fitted against: own_model's inputs and fit constants for the position and
+    the QB-upgrade parameters. A change to any of them makes the champion member (and the stacks) stale."""
+    if OM is None:
+        import own_model as OM
+    spec = {"fields": OM.FIELDS_VERSION, "features": list(OM.FEATURES[pos]), "ridge": OM.RIDGE.get(pos, 1.0),
+            "mode": OM.FIT_MODE.get(pos), "lad": [OM.LAD_ITERS, OM.LAD_EPS], "calib": [OM.CALIB_MODE, list(OM.CALIB_EDGES),
+                                                                                    OM.CALIB_MIN, pos in OM.CALIB_POS],
+            "layer": pos in OM.QB_LAYER_POS, "params": OM.layer_params() if pos in OM.QB_LAYER_POS else None}
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+# ----------------------------------------------------------------------------------------------- loading
+MANIFEST = "export.json"
+
+
+def _jbytes(obj):
+    """Deterministic, uncompressed JSON (sorted keys, compact, one trailing newline): git can delta it."""
+    return (json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def save(exp, folder):
+    """An export as a folder git can store cheaply: one uncompressed file per member (members refitted only at the
+    4-week block, such as the trees, keep identical bytes between blocks) and export.json with everything else plus
+    each member file's sha256 (written last; `load` checks them). Deterministic: same export, same bytes. Files of
+    members the export no longer has are removed."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    sums = {}
+    for name, m in exp["members"].items():
+        b = _jbytes(m)
+        sums[name] = hashlib.sha256(b).hexdigest()
+        _atomic(folder / f"{name}.json", b)
+    man = {k: v for k, v in exp.items() if k != "members"}
+    man["member_files"] = sums
+    for f in folder.glob("*.json"):
+        if f.name != MANIFEST and f.stem not in sums:
+            f.unlink()
+    _atomic(folder / MANIFEST, _jbytes(man))
+    return folder
+
+
+def _atomic(path, data):
+    if path.exists() and path.read_bytes() == data:
+        return
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
+
+def _read(src):
+    if isinstance(src, dict):
+        return src
+    p = Path(src)
+    if p.is_dir():
+        man = json.loads((p / MANIFEST).read_bytes())
+        sums = man.pop("member_files", None)
+        if not isinstance(sums, dict):
+            raise ExportMismatch(f"{p / MANIFEST}: no member_files list")
+        exp = dict(man, members={})
+        for name, sha in sums.items():
+            f = p / f"{name}.json"
+            if not f.exists():
+                raise ExportMismatch(f"{f} missing")
+            raw = f.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != sha:
+                raise ExportMismatch(f"{f} does not match the manifest's sha256 (a partial or mixed write)")
+            exp["members"][name] = json.loads(raw)
+        return exp
+    raw = p.read_bytes()
+    return json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
+
+
+def _member_cols(m):
+    k = m["kind"]
+    if k in ("linear", "trees"):
+        out = [c[0] if isinstance(c, list) else c for c in m["cols"]]
+        if m.get("player"):
+            out.append(m["player"]["slope_col"][0])
+        return out
+    if k == "champion":
+        return list(m["names"])
+    if k == "credibility":
+        return [m["band_col"]]
+    return []
+
+
+_REQUIRED = object()
+MAX_MISSED_FITS = 2      # an export this many weekly fits behind the build is still served (with a warning)
+
+
+def build_check(exp, build):
+    """Warnings for scoring `exp` in a build for (season, week); raises ExportMismatch when it must not be used.
+    An export "as of (s, w)" is fitted on graded rows before week w, so it serves builds of week w (and, until
+    the next weekly fit, week w + 1). It is refused for a build of an earlier week (its rows include that week
+    or later: in sample, e.g. a --replay build with the current export) and for another season; one or two weekly
+    fits missed (2 or 3 weeks old), it is used with a warning; more than MAX_MISSED_FITS missed, it is refused."""
+    if build is None:
+        return []
+    bs, bw = int(build[0]), int(build[1])
+    es, ew = exp.get("season"), exp.get("week")
+    if es is None or ew is None:
+        raise ExportMismatch("export has no (season, week): cannot check it against the build")
+    es, ew = int(es), int(ew)
+    if es != bs:
+        raise ExportMismatch(f"export fitted for season {es}, build is season {bs}: fit an export for {bs}")
+    if ew > bw:
+        raise ExportMismatch(f"export fitted on graded rows before {es} week {ew}, which include week {bw}: in sample "
+                             f"for a week {bw} build; use the export fitted for week {bw}")
+    missed = bw - ew - 1
+    if missed > MAX_MISSED_FITS:
+        raise ExportMismatch(f"export fitted for {es} week {ew} is {missed} weekly fits behind a week {bw} build "
+                             f"(more than {MAX_MISSED_FITS}): refused")
+    if missed >= 1:
+        return [f"{exp.get('pos')} blend export is {bw - ew} weeks old (fitted for week {ew}, build week {bw}): the "
+                f"weekly fit has not run"]
+    return []
+
+
+def load(src, expect=None, build=_REQUIRED, warnings=None):
+    """An export as a Blend. build: the build's (season, week), required (None only for offline checks on
+    history rows): see build_check. expect (all optional): registry_hash, store_manifest, champion_version
+    ("current" = computed from own_model now), columns (the column names the caller's rows are built from), pos.
+    Any mismatch raises ExportMismatch: the build must then say so and fall back, never score silently. Warnings
+    (a stale export) are on Blend.warnings and appended to `warnings` if given."""
+    if build is _REQUIRED:
+        raise TypeError("load() needs build=(season, week) of the build (None only for offline checks)")
+    exp = _read(src)
+    if exp.get("format") != FORMAT:
+        raise ExportMismatch(f"export format {exp.get('format')!r}, scorer format {FORMAT}")
+    pos = exp.get("pos")
+    if pos not in RANK_COLS:
+        raise ExportMismatch(f"unknown position {pos!r}")
+    have = set(exp.get("columns") or [])
+    for name, m in exp["members"].items():
+        miss = [c for c in _member_cols(m) if c not in have]
+        if miss:
+            raise ExportMismatch(f"member {name} reads columns not in the export's list: {miss[:5]}")
+    for rname in RECIPES:
+        r = exp["recipes"].get(rname)
+        if r is None:
+            raise ExportMismatch(f"recipe {rname} missing")
+        for spec in (r.values() if "kind" not in r else [r]):
+            bad = [n for n in spec["members"] if n not in exp["members"]]
+            if bad:
+                raise ExportMismatch(f"recipe {rname} names members the export lacks: {bad}")
+    expect = expect or {}
+    if expect.get("pos") and expect["pos"] != pos:
+        raise ExportMismatch(f"export is {pos}, expected {expect['pos']}")
+    for k in ("registry_hash", "store_manifest"):
+        if expect.get(k) is not None and expect[k] != exp.get(k):
+            raise ExportMismatch(f"{k}: export {exp.get(k)!r}, now {expect[k]!r}")
+    cv = expect.get("champion_version")
+    if cv is not None:
+        cv = champion_version(pos) if cv == "current" else cv
+        if cv != exp.get("champion_version"):
+            raise ExportMismatch(f"champion_version: export {exp.get('champion_version')!r}, now {cv!r}")
+    if expect.get("columns") is not None:
+        avail = set(expect["columns"])
+        miss = sorted(have - avail)
+        if miss:
+            raise ExportMismatch(f"{len(miss)} export columns are not in the rows' column list: {miss[:5]}")
+    warn = build_check(exp, build)
+    if warnings is not None:
+        warnings.extend(warn)
+    b = Blend(exp)
+    b.build, b.warnings = build, warn
+    return b
+
+
+# ----------------------------------------------------------------------------------------------- members
+def _calibrated(cal, v):
+    """engines.shift_apply for one number: floor, the median calibration's offset, floor."""
+    v = v if v > 0.0 else 0.0
+    if not cal:
+        return v
+    off = _calib_value(cal, v) - v
+    if off != 0:
+        v = v + off
+        return v if v > 0.0 else 0.0
+    return v
+
+
+def _calib_value(cal, v):
+    """own_model.calib_value (step and knot modes), on the export's JSON form."""
+    if cal.get("mode", "step") == "step":
+        b = sum(1 for e in cal.get("edges", (3, 5, 7, 9, 12, 15, 20)) if v >= e)
+        return v + (cal.get("offsets") or {}).get(str(b), 0.0)
+    ks = cal.get("knots") or []
+    if not ks:
+        return v
+    if v <= ks[0][0]:
+        return v + ks[0][1] - ks[0][0]
+    if v >= ks[-1][0]:
+        return v + ks[-1][1] - ks[-1][0]
+    lo, hi = 0, len(ks)
+    while lo < hi:                      # bisect_right on the knots' x
+        mid = (lo + hi) // 2
+        if v < ks[mid][0]:
+            hi = mid
+        else:
+            lo = mid + 1
+    (x0, y0), (x1, y1) = ks[lo - 1], ks[lo]
+    return y0 + (y1 - y0) * (v - x0) / (x1 - x0)
+
+
+def score_linear(m, x, pid=None):
+    v = m["b"]
+    clip = m["clip"]
+    for c, fill, mu, sd, beta in m["cols"]:
+        xv = x.get(c)
+        z = ((fill if xv is None else xv) - mu) / sd
+        v += beta * (clip if z > clip else -clip if z < -clip else z)
+    pl = m.get("player")
+    if pl:
+        c, mu, sd = pl["slope_col"]
+        xv = x.get(c)
+        xs = 0.0 if xv is None else (xv - mu) / sd
+        v += pl["intercept"].get(pid, 0.0) + pl["slope"].get(pid, 0.0) * xs
+    return _calibrated(m.get("calib"), v)
+
+
+def score_trees(m, x):
+    xs = [x.get(c) for c in m["cols"]]
+    v = m["init"]
+    for t in m["trees"]:
+        n = t[0]
+        while n[0] >= 0:
+            xv = xs[n[0]]
+            if xv is None:
+                left = n[2] if n[2] is not None else 0.0 <= n[1]
+            else:
+                left = xv <= n[1]
+            n = t[n[3] if left else n[4]]
+        v += n[1]
+    return v if v > 0.0 else 0.0
+
+
+def score_champion(m, row, pos):
+    """(median, mean) of the champion from the legacy columns at full precision."""
+    import own_model as OM
+    r = dict(row, pos=pos)
+    vals = [OM.value(r, n) for n in m["names"]]
+    out = []
+    for beta, cal in ((m["beta"], m.get("calib")), (m["beta_mean"], None)):
+        v = beta[0]
+        for x, mu, sd, b in zip(vals, m["mu"], m["sd"], beta[1:]):
+            v += b * (x - mu) / sd
+        v = v if v > 0.0 else 0.0
+        if cal:
+            off = _calib_value(cal, v) - v
+            if off != 0:
+                v = max(v + off, 0.0)
+        if m.get("qb_layer"):
+            import qb_quality as Q
+            v *= Q.qb_upgrade_adj(pos, v, r, OM.layer_params())[0]
+        out.append(v)
+    return out[0], out[1]
+
+
+def score_credibility(m, x, pid, base):
+    if base is None:
+        return None
+    y = x.get(m["band_col"])
+    y = m["band_fill"] if y is None else y
+    lo, hi = m["band_edges"]
+    band = 0 if y <= lo else 1 if y <= hi else 2
+    k = m["k"].get(str(band))
+    st = m["state"].get(pid)
+    if k is None or not st or not st[1]:
+        return base
+    sw, sn = st
+    v = base + sn / (sn + k[0]) * (sw / sn - k[1])
+    return v if v > 0.0 else 0.0
+
+
+def rank_basis(m, row):
+    """[log rank, the spline's hinges, not ranked, (backfield share)] or None with no usable weekly scrape."""
+    lr = _num(row.get("ecr_wk_l"))
+    if lr is None:
+        return None
+    b = [lr] + [max(lr - k, 0.0) for k in m["knots"]] + [_num(row.get("ecr_wk_na"))]
+    if m.get("esh"):
+        b.append(_num(row.get("om_rb_esh")))
+    return b
+
+
+def score_rank(m, row):
+    b = rank_basis(m, row)
+    if b is None:
+        return None
+    v = m["b"]
+    clip = m["clip"]
+    for xv, (c, fill, mu, sd, beta) in zip(b, m["cols"]):
+        z = ((fill if xv is None else xv) - mu) / sd
+        v += beta * (clip if z > clip else -clip if z < -clip else z)
+    return v if v > 0.0 else 0.0
+
+
+# ----------------------------------------------------------------------------------------------- recipes
+def _split(rule, row, members):
+    import own_model as OM
+    if rule == "lead":
+        return OM.value(row, "om_lead") >= 0.5
+    if rule == "early":
+        return OM.value(row, "om_g") < 4
+    if rule == "low":
+        c = members.get("champ")
+        return (0.0 if c is None else c) < 6.0
+    raise ExportMismatch(f"unknown split {rule!r}")
+
+
+def apply_spec(spec, members, row):
+    """The unshifted number of one recipe spec, or None when a member is missing."""
+    vals = [members.get(n) for n in spec["members"]]
+    if any(v is None for v in vals):
+        return None
+    if spec["kind"] == "mean":
+        return sum(vals) / len(vals)
+    if spec["kind"] == "stack":
+        parts = []
+        for rule, (wt, wf) in zip(spec["splits"], spec["weights"]):
+            w = wt if _split(rule, row, members) else wf
+            parts.append(sum(a * b for a, b in zip(w, vals)))
+        return sum(parts) / len(parts)
+    raise ExportMismatch(f"unknown recipe kind {spec['kind']!r}")
+
+
+STATE_MIN = 0.30         # share of a call's rows whose pid the per-player state knows, below which it is not used
+STATE_ROWS = 8           # ... checked on calls with at least this many rows
+STATE_ANY = 3            # ... and a call with at least this many rows and no pid known at all is refused too
+
+
+class Scored(dict):
+    """Blend.score's result: {pid: numbers}, plus `warnings` (text the caller must show) and `checks` (counts)."""
+
+    def __init__(self, items, warnings, checks):
+        super().__init__(items)
+        self.warnings = warnings
+        self.checks = checks
+
+
+class Blend:
+    def __init__(self, exp):
+        self.exp = exp
+        self.pos = exp["pos"]
+        self.members = exp["members"]
+        self.recipes = exp["recipes"]
+        self.build, self.warnings = None, []
+        self.store_cols = sorted({c for n, m in self.members.items() if m["kind"] in ("linear", "trees", "credibility")
+                                  for c in _member_cols(m)})
+        keys = set()
+        for m in self.members.values():
+            if m["kind"] == "credibility":
+                keys |= set(m["state"])
+            if m.get("player"):
+                keys |= set(m["player"]["intercept"]) | set(m["player"]["slope"])
+        self.state_keys = keys          # the per-player state's ids (the store's gsis ids, as fitted)
+
+    def member_numbers(self, row, champ=None, state=True):
+        """{member: number or None} for one row. champ: an optional (median, mean) to use as the champion (the
+        board's own numbers); else the export's champion. state False: the per-player state is not read (every
+        player scored as an unknown one, as the members were fitted to treat him)."""
+        pid = str(row.get("pid")) if state else None
+        vals = _f32([_num(row.get(c)) for c in self.store_cols])
+        x = dict(zip(self.store_cols, vals))
+        out = {}
+        cm = None
+        order = sorted(self.members, key=lambda n: self.members[n]["kind"] == "credibility")
+        for n in order:
+            m = self.members[n]
+            k = m["kind"]
+            if k == "linear":
+                out[n] = score_linear(m, x, pid)
+            elif k == "trees":
+                out[n] = score_trees(m, x)
+            elif k == "champion":
+                out[n], cm = champ if champ is not None else score_champion(m, row, self.pos)
+            elif k == "credibility":
+                out[n] = score_credibility(m, x, pid, out.get(m["base"]))
+            elif k == "rank":
+                out[n] = score_rank(m, row)
+            else:
+                raise ExportMismatch(f"unknown member kind {k!r}")
+        return out, cm
+
+    def _recipe(self, name, members, row, ranked_rule=None):
+        r = self.recipes[name]
+        if "kind" in r:
+            spec, which = r, "plain"
+        elif members.get("R3m") is not None and (ranked_rule is None or ranked_rule(row)):
+            spec, which = r["ranked"], "ranked"
+        else:
+            spec, which = r["unranked"], "unranked"
+        v = apply_spec(spec, members, row)
+        return spec, which, v
+
+    def from_members(self, mem, cm, row, recipe="this_week", ranked_rule=None):
+        """The recipes from member numbers already in hand (member_numbers'; or a full build's, kept for a fast
+        build with a fresh champion): {"members", "champ_mean", each recipe's {"recipe", "series", "unshifted",
+        "median", "mean"}, and the chosen recipe's at the top}. `row` is read only by the RB stack's splits."""
+        gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
+        out = {"members": mem, "champ_mean": cm}
+        for name in RECIPES:
+            spec, which, v = self._recipe(name, mem, row, ranked_rule)
+            res = {"recipe": which, "series": spec["series"], "unshifted": v, "median": None, "mean": None}
+            if v is not None:
+                res["median"] = max(v + spec["shift"], 0.0)
+                res["mean"] = max(v + gap, 0.0) if gap is not None else None
+            out[name] = res
+        top = out[recipe]
+        out.update(median=top["median"], mean=top["mean"], unshifted=top["unshifted"], recipe=top["recipe"])
+        return out
+
+    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None, state=True):
+        mem, cm = self.member_numbers(row, champ, state)
+        out = self.from_members(mem, cm, row, recipe, ranked_rule)
+        if series:
+            ser = {}
+            for name in RECIPES:
+                r = self.recipes[name]
+                for spec in (r.values() if "kind" not in r else [r]):
+                    v = apply_spec(spec, mem, row)
+                    if v is not None:
+                        ser[spec["series"]] = v
+                        ser[spec["series"] + "+s"] = max(v + spec["shift"], 0.0)
+            out["series"] = ser
+        return out
+
+    def state_check(self, rows):
+        """(use the per-player state?, warnings, counts). The state (A4's residual sums, H1's intercepts and
+        slopes) is keyed by the id space it was fitted in, the store's gsis id. Rows keyed otherwise (Sleeper ids)
+        would all read as unknown players without a word; under STATE_MIN of the call's rows known (from
+        STATE_ROWS rows, or none known from STATE_ANY), the state is not used for the call and a warning says so."""
+        if not self.state_keys:
+            return True, [], {"rows": len(rows), "known": None}
+        n = len(rows)
+        hit = sum(1 for r in rows if str(r.get("pid")) in self.state_keys)
+        chk = {"rows": n, "known": hit, "share": round(hit / n, 4) if n else None}
+        if (n >= STATE_ROWS and hit / n < STATE_MIN) or (n >= STATE_ANY and hit == 0):
+            chk["state_off"] = True
+            return False, [f"{self.pos} blend: only {hit} of {n} rows have a pid the per-player state knows (under "
+                           f"{STATE_MIN:.0%}; it is keyed by the store's gsis id): the rows' pid is likely in the wrong "
+                           f"id space; every player is scored as an unknown one"], chk
+        return True, [], chk
+
+    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None, warnings=None,
+              build=None):
+        """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}.
+        ranked_rule: optional row -> bool, the caller's choice of recipe per row (e.g. a scrape-age gate): False
+        makes that row take the rank-free recipe even with a rank; True (or no rule) takes the ranked recipe
+        when the row has a rank. Every series is returned either way. The result is a dict with `.warnings` (also appended
+        to `warnings` if given) that the caller must show, and `.checks`. build: the build's (season, week),
+        checked as in load (needed when the Blend is kept across builds)."""
+        if recipe not in RECIPES:
+            raise ValueError(f"recipe must be one of {RECIPES}")
+        champ = champ or {}
+        bw = build_check(self.exp, build) if build is not None and tuple(build) != tuple(self.build or ()) else []
+        state, warn, chk = self.state_check(rows)
+        warn = bw + warn
+        out = {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule, state)
+               for r in rows}
+        if warnings is not None:
+            warnings.extend(warn)
+        return Scored(out, warn, {"state": chk})
+
+
+# ----------------------------------------------------------------------------------------------- ranks
+def game_date(row):
+    """The game's date (ET) as YYYY-MM-DD: the row's `gameday`, else its kickoff in UTC less 5 hours (every NFL
+    kickoff falls on the same Eastern date that way, daylight time or not)."""
+    gd = row.get("gameday")
+    if gd:
+        return str(gd)[:10]
+    ko = row.get("kickoff_utc")
+    if not ko:
+        return None
+    t = datetime.fromisoformat(str(ko).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return (t.astimezone(timezone.utc) - timedelta(hours=5)).date().isoformat()
+
+
+def rank_before(row, now=None):
+    """The date a scrape must be strictly before when nothing says when it was first seen: the game's date, or
+    the build's own date if earlier. add_ranks itself uses the game's date plus ECR.available (a scrape counts
+    from its recorded first sighting; one with none from the day after its date), which reduces to this."""
+    gd = game_date(row)
+    if gd is None:
+        return None
+    if now is not None:
+        if isinstance(now, str):
+            now = datetime.fromisoformat(now.replace("Z", "+00:00"))
+        nd = (now.astimezone(timezone.utc) if now.tzinfo else now).date().isoformat()
+        return min(gd, nd)
+    return gd
+
+
+COVERAGE_MIN = 0.30      # share of rows (with a usable scrape and a key) that must match a rank record
+COVERAGE_ROWS = 8        # ... checked on calls with at least this many such rows
+COVERAGE_ANY = 3         # ... and a call with at least this many such rows and no match at all is refused too
+
+
+class Ranked(list):
+    """add_ranks's result: the rows (a list), plus `coverage` (counts) and `warnings` (text the caller must show:
+    the build's warnings list). A non-empty `warnings` with `coverage["fallback"]` True means the ranks were
+    switched off for every row."""
+
+    def __init__(self, rows, coverage, warnings):
+        super().__init__(rows)
+        self.coverage = coverage
+        self.warnings = warnings
+
+
+def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
+    """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
+    copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR): the latest weekly scrape dated
+    strictly before the game's date, within ecr_hist.MAX_AGE of it, that the build had at `now` (its time):
+    a scrape the ledger recorded counts from its `first_seen` (the live file from its fetch time), so a
+    Friday-evening build gets that day's scrape; one with no sighting (the history) from the day after its date.
+    These values feed the model only; they are never stored with the features or shown.
+
+    Key convention. Rows carry `pid` = the feature store's player id (gsis), which the export's per-player state
+    uses. `key(row)` must return the row's id in the ECR object's own key space:
+      ecr_hist.provider() (the live build: history + ledger + live file)  -> Sleeper id
+      dev/bakeoff/ranks/feats.source() (research, the training columns)   -> gsis id (the default key: the pid)
+    so a live build passes key=lambda r: r["sleeper_id"] (or its gsis -> Sleeper map).
+
+    Three outcomes per row:
+      no usable scrape (none in range, or no key for the row)  -> None: the rank-free recipe for that row;
+      a scrape exists and the key is on it                     -> the rank, ecr_wk_na 0;
+      a scrape exists and the key is not on it                 -> "not on the page" (ecr_wk_na 1, log of the cap):
+                                                                  a real input, the ranked recipe.
+    The third is only right when the key space matches. Coverage guard: among rows with a usable scrape and a
+    key, when the share on the page is under COVERAGE_MIN (checked from COVERAGE_ROWS such rows; a call with
+    COVERAGE_ANY or more and no match at all counts too), the keys are taken to be in the wrong space: every
+    row's rank inputs are set to None (the rank-free recipe) and a warning is returned (Ranked.warnings, and
+    appended to `warnings` if given). The training rows match 71-100% a week (RB median 87%).
+    max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more
+    than this many days before the game counts as no usable scrape, so the row takes the rank-free recipe."""
+    key = key or (lambda r: r.get("pid"))
+    cov = {"rows": len(rows), "scrape": 0, "no_key": 0, "keyed": 0, "matched": 0, "fallback": False}
+    for r in rows:
+        for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
+            r[c] = None
+        before = game_date(r) if ecr is not None else None
+        if before is None or pos not in ("RB", "TE"):
+            continue
+        d = ecr.scrape("wk", pos, before, at=now)
+        if d is None:
+            continue
+        if max_age_days is not None:
+            gd = game_date(r)
+            if (datetime.fromisoformat(gd) - datetime.fromisoformat(d)).days > max_age_days:
+                continue
+        cov["scrape"] += 1
+        k = key(r)
+        if k is None or str(k) in ("", "None", "nan"):
+            cov["no_key"] += 1
+            continue
+        cov["keyed"] += 1
+        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0, at=now)
+        for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
+            r[c] = f.get(c)
+        if f.get("ecr_wk_na") == 0.0:
+            cov["matched"] += 1
+    out = []
+    n, m = cov["keyed"], cov["matched"]
+    cov["share"] = round(m / n, 4) if n else None
+    if (n >= COVERAGE_ROWS and m / n < COVERAGE_MIN) or (n >= COVERAGE_ANY and m == 0):
+        cov["fallback"] = True
+        for r in rows:
+            for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
+                r[c] = None
+        space = getattr(ecr, "key_space", None)
+        out.append(f"{pos} ranks off: {m} of {n} rows matched a weekly rank record "
+                   f"(under {COVERAGE_MIN:.0%}; ECR keyed by {space or 'an unstated id'}): the row keys are likely "
+                   f"in the wrong id space; every row takes the rank-free recipe")
+        return _ranked(rows, cov, out, warnings)
+    if cov["no_key"]:
+        out.append(f"{pos} ranks: {cov['no_key']} of {cov['scrape']} rows have no rank key; they take the "
+                   f"rank-free recipe")
+    if pos == "RB":
+        teams = defaultdict(list)
+        for r in rows:
+            if r.get("ecr_wk_l") is not None:
+                teams[(r.get("season"), r.get("week"), r.get("team"))].append(r)
+        for mates in teams.values():
+            inv = [(m.get("ecr_wk_inv") or 0.0) * (1.0 - (m.get("ecr_wk_na") or 0.0)) for m in mates]
+            tot = sum(inv)
+            for mt, v in zip(mates, inv):
+                mt["om_rb_esh"] = v / tot if tot > 0 else 0.0
+    return _ranked(rows, cov, out, warnings)
+
+
+def _ranked(rows, cov, out, warnings):
+    if warnings is not None:
+        warnings.extend(out)
+    return Ranked(rows, cov, out)
+
+
+def model_path(pos, root=None):
+    """The live export's folder (see `save`)."""
+    return Path(root or MODELS) / f"blend_{pos}"
+
+
+__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
+           "rank_before", "RANK_COLS", "FORMAT", "save"]

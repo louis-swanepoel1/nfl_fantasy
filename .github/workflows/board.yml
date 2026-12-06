@@ -117,6 +117,14 @@ env:
     tests.test_delivery tests.test_drop_rank
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
     tests.test_public_board tests.test_display
+    tests.test_blend_model tests.test_blend_live tests.test_features_store tests.test_fs_champ
+    tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_rank_ledger
+  # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
+  # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,
+  # never in the deploy gate of a scheduled build. The local gate (scripts/dev/gate.py) runs both lists.
+  TRAIN_TESTS: >-
+    tests.test_fs_team tests.test_fs_avail tests.test_fs_player tests.test_fs_scheme tests.test_fs_cross
+    tests.test_fs_role
 
 jobs:
   # Team-news crons only (minute other than 10): build only inside a window that no other
@@ -168,12 +176,83 @@ jobs:
           FAST_BUILD: "0"
         run: python -m unittest $OFFLINE_TESTS -v
 
+      # Is any position on the model blend (data/blend_switch.json)? Off: none of the blend's steps below runs.
+      # The build's own reader decides (blend_live.load_switch: only JSON true is on), so the two never disagree.
+      - name: Blend switch
+        id: blend
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import sys
+          sys.path.insert(0, "scripts")
+          try:
+              import blend_live
+              on = any(blend_live.load_switch().values())
+          except Exception:
+              on = False
+          print(f"on={'true' if on else 'false'}")
+          EOF
+
+      # The data cache: restored here, saved at the end of the job (successful runs only) under a new key.
       - name: Restore data cache (Sleeper players fetched at most once a day)
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .cache
           key: data-${{ github.run_id }}
           restore-keys: data-
+
+      # The facts' source files only the blend reads (history play-by-play, participation, FTN, Next Gen Stats, QBR,
+      # play callers and the scheme/role caches; ~165 MB compressed) have their own cache entry, keyed by the UTC
+      # day and saved at most once a day by a full build, so the data cache (saved by every build) never carries
+      # them. Full builds with the blend on restore the newest; fast builds read the fast-build state instead.
+      - name: Today (UTC), for the blend's source files
+        id: day
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Restore the blend's source files (full builds, blend on)
+        id: blendsrc
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .blend_src
+          key: blend-src-${{ steps.day.outputs.day }}
+          restore-keys: blend-src-
+      - name: Put the blend's source files in the cache folder
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        run: |
+          if [ -d .blend_src ]; then cp -a .blend_src/. .cache/ && rm -rf .blend_src; fi
+
+      # The blend's fast-build state (.cache/blend_facts_<season>_<week>.pkl, ~310 MB) has its own cache entry,
+      # saved by full builds only and restored by fast builds only, so the data cache doesn't carry it and fast
+      # team-news builds never upload it. Its key names the season, week and run; the newest wins. A state that
+      # doesn't match the full build's member copy is refused by blend_live (page line, own path).
+      - name: Restore the blend's fast-build state (fast builds, blend on)
+        if: env.FAST_BUILD == '1' && steps.blend.outputs.on == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .blend_facts
+          key: blend-facts-${{ github.run_id }}
+          restore-keys: blend-facts-
+      - name: Put the fast-build state in the cache folder
+        if: env.FAST_BUILD == '1' && steps.blend.outputs.on == 'true'
+        run: |
+          if ls .blend_facts/blend_facts_*.pkl >/dev/null 2>&1; then mv .blend_facts/blend_facts_*.pkl .cache/; fi
+
+      # The blend's weekly exports: train_blend.yml commits them to the "blend-train" branch (as the ledger, not
+      # main, so no extra deploys). A position takes the branch's export when it is as of a later week than the
+      # checkout's data/models (a tie keeps main's), not after this build's week (from the cached schedule, as the
+      # build picks it), and the live loader accepts it (blend_model.load: hashes, members, champion_version);
+      # otherwise main's stays and the log says why. Blend on only; a failure keeps data/models as checked out.
+      - name: Blend exports from the training branch (blend on)
+        if: steps.blend.outputs.on == 'true'
+        continue-on-error: true
+        run: |
+          if git fetch -q --depth 1 origin blend-train; then
+            rm -rf ../blend-train && mkdir -p ../blend-train
+            git archive FETCH_HEAD models | tar -x -C ../blend-train
+            python3 scripts/dev/train_weekly.py overlay ../blend-train/models
+          else
+            echo "no blend-train branch yet: data/models as checked out"
+          fi
 
       # The prediction ledger (branch "ledger"), checked out next to the repo: the
       # weekly wrap grades what was published and logs challenger decisions there.
@@ -243,6 +322,48 @@ jobs:
         with:
           path: _site
 
+      # Caches, last (successful runs only, as actions/cache's own post step did). The fast-build state leaves
+      # .cache first so the data cache never carries it; only a full build saves it, under its own key.
+      - name: Keep the blend's fast-build state out of the data cache
+        id: facts
+        run: |
+          rm -rf .blend_facts && mkdir -p .blend_facts
+          f=$(ls .cache/blend_facts_*.pkl 2>/dev/null | head -n 1)
+          if [ -n "$f" ]; then
+            mv .cache/blend_facts_*.pkl .blend_facts/
+            n=$(basename "$f" .pkl)
+            echo "key=${n//_/-}-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save the blend's fast-build state (full builds only)
+        if: env.FAST_BUILD != '1' && steps.facts.outputs.key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .blend_facts
+          key: ${{ steps.facts.outputs.key }}
+      # The blend's source files leave .cache too (any build: nothing is there with the blend off, and an old data
+      # cache entry that still carries them sheds them); only a full build with the blend on saves them, once a day.
+      - name: Keep the blend's source files out of the data cache
+        id: src
+        run: |
+          rm -rf .blend_src && mkdir -p .blend_src
+          shopt -s nullglob
+          for f in .cache/pbp_raw .cache/fs_role .cache/fs_scheme .cache/pbp_participation_* .cache/ftn_charting_* \
+                   .cache/ngs_* .cache/qbr_week_level.csv* .cache/all_playcallers.csv*; do
+            if [ -e "$f" ]; then mv "$f" .blend_src/; fi
+          done
+          echo "n=$(ls -A .blend_src | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Save the blend's source files (once a day, full builds)
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true' && steps.blendsrc.outputs.cache-hit != 'true' && steps.src.outputs.n != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: .blend_src
+          key: blend-src-${{ steps.day.outputs.day }}
+      - name: Save data cache
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: data-${{ github.run_id }}
+
   deploy:
     # Only main deploys; pull requests run the same build and tests.
     # (Explicit result check: a skipped gate job would otherwise skip this one too.)
@@ -283,7 +404,7 @@ jobs:
         run: python -m unittest tests.test_week11 tests.test_waivers -v
 
   # Pull requests and pushes only (never a scheduled or team-news run): the same offline
-  # modules with numpy installed, so the tests that skip without it (leakage and
+  # modules (OFFLINE_TESTS, plus the feature store's TRAIN_TESTS) with numpy installed, so the tests that skip without it (leakage and
   # point-in-time guards, research-harness parity) run somewhere. Any skip for a missing
   # numpy fails this job. Nothing waits for it: the deploy path stays standard library only.
   numpy-tests:
@@ -297,13 +418,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install numpy (tests only)
-        run: python -m pip install --quiet numpy
+      # numpy and the training job's pinned libraries (scipy, scikit-learn, LightGBM; numpy pinned there too): the
+      # blend's training tests (tests.test_blend_model) skip without scipy, and a skip naming numpy fails this job.
+      # PyYAML: the workflow files are also checked against a real YAML parser here (REQUIRE_PYYAML: no skip).
+      - name: Install numpy and the training libraries (tests only)
+        run: python -m pip install --quiet numpy pyyaml==6.0.2 -r requirements-train.txt
       - name: Offline tests with numpy (a numpy skip fails)
+        env:
+          REQUIRE_PYYAML: "1"
         run: |
           python - <<'EOF'
           import os, sys, unittest
-          suite = unittest.defaultTestLoader.loadTestsFromNames(os.environ["OFFLINE_TESTS"].split())
+          suite = unittest.defaultTestLoader.loadTestsFromNames(os.environ["OFFLINE_TESTS"].split() + os.environ["TRAIN_TESTS"].split())
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           missing = [f"{t}: {why}" for t, why in result.skipped if "numpy" in why.lower()]
           for m in missing:

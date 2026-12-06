@@ -3,8 +3,8 @@
 
     python3 scripts/dev/gate.py [--tree DIR] [--no-numpy] [--extra tests.mod ...] [--only tests.mod ...]
 
-The list is read from the tree's .github/workflows/board.yml (the unittest line that starts with
-tests.test_offline). Prints the "Ran N tests" line, OK or FAILED, and the failing tests only
+The list is read from the tree's .github/workflows/board.yml: OFFLINE_TESTS (the deploy gate) and TRAIN_TESTS
+(the feature store's suites, run by the numpy job only), so the local gate runs everything CI runs. Prints the "Ran N tests" line, OK or FAILED, and the failing tests only
 (kind, name, last line of the traceback). Exit 0 only when every test passed.
 Standard library only. See scripts/dev/README.md."""
 import argparse
@@ -46,21 +46,33 @@ PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy")
 BUILD_VARS = ("FAST_BUILD", "OTHER_TEAMS_BUDGET", "LEDGER_DIR")   # the build's switches never reach the tests (as in CI)
 
 
-def gate_list(yml_text: str) -> list[str]:
-    """The deploy gate's offline test modules: the workflow's OFFLINE_TESTS list (a folded `>-` block),
-    or else the `python -m unittest` line naming tests.test_offline."""
+LISTS = ("OFFLINE_TESTS", "TRAIN_TESTS")   # the deploy gate's list, then the numpy job's extra (feature store) list
+
+
+def env_list(yml_text: str, name: str) -> list[str]:
+    """The test modules of one workflow env list (a folded `>-` block, or inline after `NAME:`)."""
     lines = yml_text.splitlines()
     for i, line in enumerate(lines):
-        if line.strip().startswith("OFFLINE_TESTS:"):
+        if line.strip().startswith(name + ":"):
             ind = len(line) - len(line.lstrip())
             mods = [t for t in line.split(":", 1)[1].split() if t.startswith("tests.")]
             for nxt in lines[i + 1:]:
                 if not nxt.strip() or len(nxt) - len(nxt.lstrip()) <= ind:
                     break
                 mods += [t for t in nxt.split() if t.startswith("tests.")]
-            if mods:
-                return mods
-    for line in lines:
+            return mods
+    return []
+
+
+def gate_list(yml_text: str) -> list[str]:
+    """Every offline test module CI runs: the workflow's OFFLINE_TESTS list (the deploy gate) and its TRAIN_TESTS
+    list (the numpy job only), in that order; or else the `python -m unittest` line naming tests.test_offline."""
+    mods = []
+    for name in LISTS:
+        mods += [m for m in env_list(yml_text, name) if m not in mods]
+    if mods:
+        return mods
+    for line in yml_text.splitlines():
         if "python -m unittest" in line and "tests.test_offline" in line.split():
             return [t for t in line.split("python -m unittest", 1)[1].split() if t.startswith("tests.")]
     return []

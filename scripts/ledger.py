@@ -77,6 +77,12 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
         if entry["matrix"]:
             entry["matrix"] = {k: entry["matrix"].get(k) for k in MATRIX_KEYS}
         entry["own_model"] = switch.get(p.get("pos")) if switch else None
+        # The model blend (blend_live): "blend" and the recipe that made the number ("E4+s", "R3+s" ...).
+        # Only the recipe's name: no member number or rank is kept here.
+        recipe = (p.get("matrix") or {}).get("recipe")
+        if recipe:
+            entry["own_model"] = "blend"
+            entry["recipe"] = recipe
         entry["published_at"] = board.get("generated_at")
         # Frozen once his game has started: later builds can't rewrite history.
         entry["frozen"] = bool(ko and ko <= now)

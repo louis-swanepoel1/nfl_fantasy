@@ -1,0 +1,906 @@
+"""blend_live.py: the blend's healthy value in the live build (Phase 5 job 2; reports/foundation_wirein.md).
+
+One function gives an RB's, WR's or TE's value if he plays, for each kind of week the board values:
+    this     this week's game        recipe "this_week" (WR E4+s; TE R3+s, the weekly-rank member always;
+                                     RB R3+s when the latest weekly scrape is at most 3 days before the game's
+                                     date, else E3+s)
+    next     next week's game        recipe "later" (WR E4+s; TE and RB E6+s)
+    neutral  a neutral game          recipe "later" (the other half of the weeks after next)
+`apply` puts those numbers into the values every consumer already reads (model.Ctx.matrix_values,
+pregame_values and next_values, matrix.live's layout), so the board, Ctx.live_values, Ctx.ros_live,
+later_weeks, Future lineups, waivers and trades follow with no second path:
+    healthy  the blend's median (shifted)                  value  healthy x the row's chance of playing
+    mean     unshifted blend + own_model's mean - median, floored at 0 (sums, rest of season)
+    neutral  the blend's mean on a neutral game            recipe the series that made the number ("E4+s")
+Everything else in an entry (chance of playing, its basis, status, own_model's factor table and own number,
+the volume model's base) is own_model's as before, so the chance of playing, absence pricing, return curves,
+ranges and the QB layers apply on top exactly as today. Only `healthy`, `mean`, `value`, `neutral` and
+`recipe` change (KEEP is the whitelist): no member, series, rank column or backfield share leaves this module.
+
+Switch: data/blend_switch.json, per position (RB, WR, TE); all off = nothing loaded, the values untouched.
+QB, K and DEF never pass through here.
+
+Fail soft, owner first: any failure for a position (no, refused or out-of-date weekly file, facts or rows
+unavailable, the memory guard, too few rows blended, inputs or outputs outside their history) leaves that position
+on own_model and adds one plain-words line to the board's warnings (`Report`: the page gets plain words, the build
+log gets the technical detail). A single row the blend can't score keeps own_model's number.
+
+Builds.
+  full  loads the feature store's facts (fs_build.load, about a minute and 3 GB), makes this week's and next week's
+        rows (fs_live) and scores them. It keeps two private copies in the cache (rank-derived numbers never leave
+        .cache): blend_live_<season>_<week>.json (every member number, 140 KB) and blend_facts_<season>_<week>.pkl
+        (the sources the status-dependent and champion features read, plus this week's rows: about 310 MB,
+        pickle, standard library).
+  fast  (FAST_BUILD=1, team news before kickoff) loads the second copy (about 3 s, 1.3 GB) and rebuilds this week's
+        rows with today's statuses through fs_live.fast_rows (the status-dependent features and the champion's
+        columns recomputed on fresh champion rows; every other column is the full build's): the same rows a full
+        build would make (0 columns differ, 2026 Week 13 with a top WR forced Out). It then scores them with the
+        export and today's own_model numbers as the champion member, and refreshes the weekly ranks. Next week's
+        rows are the full build's (they carry no statuses). If that rebuild fails, the full build's members are
+        re-finished with today's champion (team news then moves the blend only through own_model), with a warning.
+Standard library only."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import pickle
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SWITCH = ROOT / "data" / "blend_switch.json"
+POSITIONS = ("RB", "WR", "TE")
+KINDS = ("this", "next", "neutral")
+RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
+RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
+KEEP = ("median", "mean", "recipe")      # all that leaves the scorer for the board
+SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
+CACHE_STALE = timedelta(hours=30)
+MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
+MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
+MIN_SHARE = 0.80                         # a position whose values the blend covers less than this stays on own_model
+FAST_STATE_VERSION = 1
+
+# Input guard (export "guards.inputs", train_blend.input_profile): the live rows of one position-week against the
+# profile of the 8 weeks before the export's week. Fitted on 2022-26 history (every week from Week 3, each against
+# the 8 weeks before it): at most 6 columns a week have under half their values inside the profile's 0.5-99.5%
+# range (trend counts, rare events), and no column's null share rises by more than 0.48.
+GUARD_FROM_WEEK = 3                      # weeks 1-2: the profile is last season's (dozens of columns move by design)
+GUARD_INSIDE = 0.5                       # a column is out of range when under half its live values sit inside
+GUARD_OUT_COLS = 25                      # a gross shift: this many columns out of range at once
+GUARD_NULL_JUMP = 0.6                    # ... or one column's null share up by more than this
+GUARD_MIN_ROWS = 20
+# Columns legitimately different live (reports/foundation_store.md section 12, the history-vs-live list): lines of
+# the moment against closing lines and what is built on them, forecast against as-played weather, PFR a week late,
+# mid-week reports and Sleeper's statuses, the live-only flags, the ranks (scrape age), and the formulas built on them.
+LIVE_DIFFERENT_PREFIX = ("g_", "t_g_", "a_rep", "a_report", "a_unplayed", "p_role_pbp_missing", "t_pbp_missing",
+                         "ecr_", "x_", "p_pfr", "p_den_pfr", "p_den_targets_w_pfr", "o_pfr")
+LIVE_DIFFERENT = {"implied", "opp_implied", "spread", "total", "li", "snap_x_imp", "opp_x_imp", "om_opp_x_imp",
+                  "om_xpts_imp_q", "om_xpts_imp_cq", "om_k_imp2", "wind", "cold", "dome", "xfp", "yac", "broken",
+                  "drops", "rz", "gl", "om_rb_esh"}
+
+# Per-column guard (export "guards.columns", train_blend.influential): each export's most influential input columns
+# (the largest mean change in the blend when one column is x10 or /100 on the 8 guard weeks, own_model's number held),
+# checked one by one on this week's rows and (full builds) next week's, the expert-rank columns included (after they
+# are added), lines and PFR included (their scale is the same live as in history; only their timing differs). A
+# column trips on any of: its null share up by over COL_NULL_JUMP; under COL_INSIDE of its values inside the
+# profile's 0.5-99.5% range; its mean more than COL_MEAN_SD weekly SDs AND COL_MEAN_REL of mean |x| from the
+# profile's; its mean |x| more than a factor e^COL_SCALE (3) away; its within-week SD under COL_SPREAD_LO or over
+# COL_SPREAD_HI times the profile's. Fitted on 2022-26 history (every week from Week 3 against its 8 weeks before,
+# 222 position-weeks; reports/foundation_wirein.md, third-review fixes): no trip; worst share of each bar: inside
+# 0.41, mean 0.62, scale 0.50, spread 0.77 (RB o_qbr_s), null 0.45. Next week's rows (210 point-in-time builds):
+# none but the status columns' nulls (by design; not read). x10 and /100 move the scale log by 2.13 or more.
+COL_INSIDE = 0.75
+COL_MEAN_SD = 10.0
+COL_SCALE = math.log(3.0)
+COL_MEAN_REL = 0.25        # ... and the mean shift over this share of the profile's mean |x| (SF1, third review)
+COL_SPREAD_LO = 1.0 / 3.0  # the within-week SD under this times the profile's (a column stuck at one value) ...
+COL_SPREAD_HI = 4.0        # ... or over this times it
+COL_SPREAD_MIN_CV = 0.05   # a column whose within-week SD is under this share of its mean |x| is near-constant: no spread test
+COL_NULL_JUMP = 0.3        # an influential column's null share up by more than this (input_guard's bar is 0.6, all columns)
+RANK_KNOWN = "ecr_wk_na"   # set on every row with a usable scrape: a rank column's null share is read on those rows
+
+# Plain words for the page (no file, member or column names; the build log keeps the detail).
+REASON = {
+    "file_missing": "the new model's weekly file is missing or unreadable",
+    "file_mismatch": "the new model's weekly file doesn't match this week or this code",
+    "file_old": "the new model's weekly file is out of date",
+    "no_rows": "the player data it needs couldn't be loaded",
+    "memory": "there wasn't enough memory to load the player data it needs",
+    "no_copy": "there is no earlier full build of this week to start from",
+    "copy_changed": "the new model's weekly file changed since the last full build",
+    "inputs": "its player data looks unusual (a data feed may have changed)",
+    "output": "its numbers moved unusually far from the earlier model's",
+    "failed": "the new model hit an unexpected error",
+    "coverage": "it could value too few of the players",
+}
+
+
+class Unavailable(RuntimeError):
+    """The blend can't serve this build. `code` is a REASON key; the message is the technical detail."""
+
+    def __init__(self, msg, code="no_rows"):
+        super().__init__(msg)
+        self.code = code
+
+
+class Report:
+    """The build's notes: `page` (plain words, the board's warnings) and `log` (technical, the build log)."""
+
+    def __init__(self):
+        self.page, self.log = [], []
+
+    def warn(self, text):
+        if text not in self.page:
+            self.page.append(text)
+
+    def note(self, text):
+        self.log.append(text)
+
+
+def _names(ps) -> str:
+    ps = list(ps)
+    return ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " and " + ps[-1]
+
+
+def fallback_line(ps, code, where="") -> str:
+    """'RB numbers use the earlier model this build: the new model's weekly file is out of date.'"""
+    return f"{_names(ps)} numbers use the earlier model{where} this build: {REASON.get(code, REASON['failed'])}."
+
+
+def load_switch(path: Path | None = None) -> dict:
+    """{pos: bool} for RB, WR and TE; a missing or unreadable file is all off."""
+    try:
+        pos = json.loads(Path(path or SWITCH).read_text()).get("positions") or {}
+    except (OSError, ValueError, AttributeError):
+        pos = {}
+    return {p: pos.get(p) is True for p in POSITIONS}
+
+
+def _avail_gb() -> float | None:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1024 / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def _peak_gb() -> float | None:
+    try:
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 / 1024
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _finite(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def export_sha(pos: str) -> str | None:
+    import blend_model as BM
+    try:
+        return hashlib.sha256((BM.model_path(pos) / BM.MANIFEST).read_bytes()).hexdigest()[:16]
+    except OSError:
+        return None
+
+
+# ---------------------------------------------------------------------------------------------- one function
+def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) -> dict:
+    """THE blended healthy value: {row pid: {"median", "mean", "recipe", "_m", "_x"}} for one position's rows of
+    one kind (this / next / neutral). champ: {pid: (median, mean)}, own_model's healthy numbers (the champion
+    member); a row without one uses the export's champion (the neutral game). Rows are copied (add_ranks writes
+    into them). "_m" (members) and "_x" (split columns) are for the private fast-build copy only (finish).
+    warnings receives the scorer's technical lines (rank coverage, per-player state)."""
+    rows = ranked_rows(model, rows, kind, ecr, now, warnings)
+    state, warn, _ = model.state_check(rows)
+    if warnings is not None:
+        warnings.extend(warn)
+    champ = champ or {}
+    out = {}
+    for r in rows:
+        pid = str(r.get("pid"))
+        mem, cm = model.member_numbers(r, champ.get(pid), state)
+        x = {c: r.get(c) for c in SPLIT_COLS}
+        res = finish(model, mem, cm, x, kind)
+        if res:
+            out[pid] = dict(res, _m=mem, _cm=cm, _x=x)
+    return out
+
+
+def ranked_rows(model, rows, kind, ecr=None, now=None, warnings=None) -> list:
+    """Copies of the rows with this week's expert-rank columns added (RB and TE, kind "this"), as the scorer reads
+    them: what `healthy` scores and what the per-column guard checks."""
+    import blend_model as BM
+    rows = [dict(r) for r in rows]
+    pos = model.pos
+    if kind == "this" and BM.RANK_COLS.get(pos):
+        BM.add_ranks(rows, ecr, pos, now=now, key=lambda r: r.get("sleeper_id"),
+                     max_age_days=RANK_MAX_AGE.get(pos), warnings=warnings)
+    return rows
+
+
+def finish(model, mem, cm, x, kind) -> dict | None:
+    """{"median", "mean", "recipe"} from member numbers (a fresh champion may replace mem["champ"] and cm), or
+    None when the recipe has no finite number."""
+    o = model.from_members(mem, cm, x, RECIPE[kind])
+    top = o[RECIPE[kind]]
+    med, mean = top["median"], top["mean"]
+    if not _finite(med):
+        return None
+    if not _finite(mean):
+        mean = med
+    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s"}
+
+
+# ---------------------------------------------------------------------------------------------- rows
+def _need_sources(reg) -> set:
+    """The fact sources a fast rebuild reads: the status-dependent and champion features' own, plus what the live
+    overlay and the universe read (fs_live.live_facts, week_universe)."""
+    need = {"injuries", "depth", "schedule", "rosters", "bio"}
+    for f in reg.features:
+        if f.status_dependent or f.legacy:
+            need |= set(f.sources)
+    return need
+
+
+def fast_state_path(cache_dir, season, wk) -> Path:
+    return Path(cache_dir) / f"blend_facts_{season}_{wk:02d}.pkl"
+
+
+def save_fast_state(path, facts, res, reg, season, wk, build_id) -> dict:
+    """The fast build's starting point: the facts a fast rebuild reads and this week's result (pickle, protocol 5,
+    written atomically; other weeks' files removed). Returns {"mb", "s"}."""
+    import features_store as FS
+    t = time.time()
+    sub = FS.Facts(facts.stamps, facts.loader_version)
+    need = _need_sources(reg)
+    sub._src = {k: v for k, v in facts._src.items() if k in need}
+    state = {"version": FAST_STATE_VERSION, "season": int(season), "week": int(wk), "build_id": build_id,
+             "loader_version": facts.loader_version, "stamps": dict(facts.stamps),
+             "registry_hash": res.get("registry_hash"), "facts": sub,
+             "prev": {k: v for k, v in res.items() if k != "facts"}}
+    path = Path(path)
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "wb") as fh:
+        pickle.dump(state, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, path)
+    for old in path.parent.glob("blend_facts_*.pkl"):
+        if old != path:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+    return {"mb": round(path.stat().st_size / 1e6, 1), "s": round(time.time() - t, 1)}
+
+
+def load_fast_state(path, season, wk, build_id) -> dict:
+    """The full build's saved state for (season, week), refused (Unavailable) for another state format
+    (FAST_STATE_VERSION: code deployed between the full build and this one) or week, another full build than the
+    member copy's, or another facts loader. Its age needs no check: the build id is the copy's `saved_at`, which
+    _read_copy already flags over 30 hours."""
+    import fs_build
+    p = Path(path)
+    if not p.exists():
+        raise Unavailable(f"{p.name} missing", "no_copy")
+    gb = _avail_gb()
+    if gb is not None and gb < MIN_AVAIL_FAST_GB:
+        raise Unavailable(f"only {gb:.1f} GB of memory free (the saved facts need {MIN_AVAIL_FAST_GB:g})", "memory")
+    with open(p, "rb") as fh:          # our own cache file, written by save_fast_state
+        st = pickle.load(fh)
+    if st.get("version") != FAST_STATE_VERSION or (st.get("season"), st.get("week")) != (int(season), int(wk)):
+        raise Unavailable(f"{p.name}: version {st.get('version')} for {st.get('season')} week {st.get('week')}",
+                          "no_copy")
+    if st.get("build_id") != build_id:
+        raise Unavailable(f"{p.name} is from the full build of {st.get('build_id')}, the members from {build_id}",
+                          "no_copy")
+    if st.get("loader_version") != fs_build.loader_version():
+        raise Unavailable(f"{p.name}: facts loader {st.get('loader_version')}, now {fs_build.loader_version()}",
+                          "no_copy")
+    return st
+
+
+def _kinds_from(res, reg, kinds=("this", "neutral")) -> dict:
+    import fs_live as L
+    out = {k: {} for k in kinds}
+    lg = L.league_values(res) if "neutral" in kinds else None
+    for p in POSITIONS:
+        rows = L.join(res, p, reg)
+        if "this" in kinds:
+            out["this"][p] = rows
+        if "neutral" in kinds:
+            out["neutral"][p] = [L.neutral(r, lg, reg) for r in rows]
+    return out
+
+
+def facts_rows(U, season, wk, statuses, now, next_week=True, keep=None, build_id=None, rep=None) -> dict:
+    """{kind: {pos: [joined rows]}} from the feature store's facts: this week's (statuses merged where the
+    game hasn't kicked off), each of them on a neutral game, and next week's (no statuses). keep: where to save the
+    fast build's state (save_fast_state); a failure there is logged, never raised."""
+    import fs_build
+    import fs_live as L
+    gb = _avail_gb()
+    if gb is not None and gb < MIN_AVAIL_GB:
+        raise Unavailable(f"only {gb:.1f} GB of memory free (the feature rows need {MIN_AVAIL_GB:g})", "memory")
+    reg = L.registry()
+    facts = fs_build.load([season], fetch=True)
+    res = L.live_rows(U, season, wk, statuses, facts=facts, reg=reg, now=now)
+    if keep is not None:
+        try:
+            info = save_fast_state(keep, facts, res, reg, season, wk, build_id)
+            if rep is not None:
+                rep.note(f"fast-build state saved: {info}")
+        except Exception as e:  # noqa: BLE001  (the fast build then re-finishes the members only)
+            if rep is not None:
+                rep.note(f"fast-build state not saved: {type(e).__name__}: {e}")
+    out = _kinds_from(res, reg)
+    out["next"] = {}
+    del res
+    if next_week:
+        nx = L.next_week_rows(U, season, wk, facts=facts, reg=reg, now=now)
+        for p in POSITIONS:
+            out["next"][p] = L.join(nx, p, reg)
+        del nx
+    del facts
+    return out
+
+
+def fast_rows(U, season, wk, statuses, now, state, champ_rows=None) -> dict:
+    """{"this": {pos: rows}, "neutral": {pos: rows}}: this week's rows rebuilt from the full build's saved state
+    with today's statuses (fs_live.fast_rows on fresh champion rows). A player the full build had no row for is
+    left out (he keeps own_model's number); one the champion no longer lists is dropped, as a full build would."""
+    import fs_live as L
+    reg = L.registry()
+    if champ_rows is None:
+        champ_rows = L.champion_rows(U, season, wk, statuses)
+    fresh = {r.get("pid") for r in champ_rows if r.get("pid")}
+    prev = state["prev"]
+    pw = [r for r in prev["tables"]["pw"]["rows"] if r.get("pid") in fresh]
+    res = L.fast_rows(prev, U, season, wk, statuses, facts=state["facts"], reg=reg, champ_rows=champ_rows, now=now,
+                      pw_rows=pw)
+    return _kinds_from(res, reg)
+
+
+# ---------------------------------------------------------------------------------------------- guards
+def _live_different(c) -> bool:
+    return c in LIVE_DIFFERENT or c.startswith(LIVE_DIFFERENT_PREFIX)
+
+
+def input_guard(model, rows, week) -> tuple[bool, dict]:
+    """(ok, detail): this week's rows of one position against the export's input profile. Trips on a gross shift:
+    GUARD_OUT_COLS or more columns with under GUARD_INSIDE of their live values inside the profile's 0.5-99.5%
+    range, or any column whose null share rose by more than GUARD_NULL_JUMP. Columns legitimately different live
+    (LIVE_DIFFERENT) are not read; weeks before GUARD_FROM_WEEK are not checked. An export without a profile passes."""
+    prof = ((getattr(model, "exp", None) or {}).get("guards") or {}).get("inputs") or {}
+    cols = prof.get("cols") or {}
+    if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
+        return True, {"checked": 0}
+    out_cols, null_cols = [], []
+    n = len(rows)
+    for c, (mu, sd, lo, hi, null) in cols.items():
+        if _live_different(c):
+            continue
+        vals = [r.get(c) for r in rows]
+        vals = [float(v) for v in vals if _finite(v)]
+        if null is not None and (1.0 - len(vals) / n) - null > GUARD_NULL_JUMP:
+            null_cols.append((c, round(1.0 - len(vals) / n, 2), null))
+        if lo is None or hi is None or len(vals) < GUARD_MIN_ROWS:
+            continue
+        tol = 1e-3 * max(1.0, abs(lo), abs(hi))     # the profile keeps 4 significant digits
+        inside = sum(lo - tol <= v <= hi + tol for v in vals) / len(vals)
+        if inside < GUARD_INSIDE:
+            out_cols.append((c, round(inside, 2), round(sum(vals) / len(vals), 4), mu, sd))
+    ok = len(out_cols) < GUARD_OUT_COLS and not null_cols
+    return ok, {"checked": len(cols), "out_of_range": len(out_cols), "examples": out_cols[:6], "null_jumps": null_cols[:6]}
+
+
+def status_dependent_cols() -> set | None:
+    """The store's columns computed from injury statuses (fs_live's fast path recomputes them): None on next week's
+    rows by design (next week's rows carry no statuses). None if the registry can't be read."""
+    try:
+        import fs_live as L
+        return {n for f in L.registry().features for n in f.names if f.status_dependent}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
+    """(ok, detail): this week's rows of one position (expert ranks added) against the export's per-column profile
+    of its most influential columns, one column at a time (COL_* above): the share inside the range, the mean
+    (COL_MEAN_SD weekly SDs and COL_MEAN_REL of mean |x|), the scale, the within-week spread and the null share.
+    The null share is read first: a rank column's among the rows with a usable scrape (RANK_KNOWN; none: not
+    read); then a column with under GUARD_MIN_ROWS values is skipped. Weeks before GUARD_FROM_WEEK are not
+    checked. An export without the profile passes; an older profile without the spread and null fields skips
+    those two tests. no_null: columns whose null share is not read (True: none is), for next week's rows."""
+    import blend_model as BM
+    cols = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("columns") or {}).get("cols")) or {}
+    if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
+        return True, {"checked": 0}
+    rank = set(BM.RANK_COLS.get(getattr(model, "pos", None)) or ())
+    known = [r for r in rows if _finite(r.get(RANK_KNOWN))] if rank else rows
+    trips, skipped, checked = [], [], 0
+    for c in sorted(cols):
+        st = list(cols[c]) + [None] * (7 - len(cols[c]))
+        mu, sd, lo, hi, mabs, sdw, null = st[:7]
+        why = []
+        base = known if c in rank else rows
+        if null is not None and len(base) >= GUARD_MIN_ROWS and no_null is not True and c not in no_null:
+            live_null = sum(not _finite(r.get(c)) for r in base) / len(base)
+            if live_null - null > COL_NULL_JUMP:
+                why.append(f"null share {live_null:.2f} vs {null}")
+        vals = [float(r[c]) for r in rows if _finite(r.get(c))]
+        if len(vals) < GUARD_MIN_ROWS:
+            if why:
+                trips.append((c, "; ".join(why)))
+            else:
+                skipped.append(c)
+            continue
+        checked += 1
+        if lo is not None and hi is not None:
+            tol = 1e-3 * max(1.0, abs(lo), abs(hi))
+            inside = sum(lo - tol <= v <= hi + tol for v in vals) / len(vals)
+            if inside < COL_INSIDE:
+                why.append(f"{inside:.2f} inside {lo}..{hi}")
+        mean = sum(vals) / len(vals)
+        if (mu is not None and sd and abs(mean - mu) > COL_MEAN_SD * sd
+                and (not mabs or abs(mean - mu) > COL_MEAN_REL * mabs)):
+            why.append(f"mean {mean:.4g} vs {mu} +- {COL_MEAN_SD:g} x {sd}")
+        if mabs:
+            la = sum(abs(v) for v in vals) / len(vals)
+            if la <= 0 or abs(math.log(la / mabs)) > COL_SCALE:
+                why.append(f"mean |x| {la:.4g} vs {mabs}")
+        if sdw and mabs and sdw >= COL_SPREAD_MIN_CV * mabs:      # a near-constant column has no spread to test
+            sdl = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals))
+            if sdl < sdw * COL_SPREAD_LO or sdl > sdw * COL_SPREAD_HI:
+                why.append(f"within-week SD {sdl:.4g} vs {sdw}")
+        if why:
+            trips.append((c, "; ".join(why)))
+    return not trips, {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
+
+
+def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
+    """(ok, detail): pairs [(blend median, own_model median)] of one position-week; the mean of blend - own and the
+    mean absolute difference must sit inside the export's walk-forward band for the recipe (train_blend.output_band:
+    each history week's statistic, mean +- 4 SD). An export without a band passes."""
+    band = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("output") or {}).get(recipe)) or {}
+    if not band or len(pairs) < GUARD_MIN_ROWS:
+        return True, {"checked": False}
+    d = [b - o for b, o in pairs]
+    md = sum(d) / len(d)
+    mad = sum(abs(x) for x in d) / len(d)
+    lo1, hi1 = band["mean_diff"]
+    lo2, hi2 = band["mad"]
+    ok = lo1 <= md <= hi1 and mad <= hi2       # a small difference is never a fault
+    return ok, {"mean_diff": round(md, 3), "mad": round(mad, 3), "band_mean_diff": [lo1, hi1], "band_mad": [lo2, hi2],
+                "rows": len(d)}
+
+
+# ---------------------------------------------------------------------------------------------- models
+def load_models(positions, season, wk, rep=None) -> tuple[dict, dict]:
+    """({pos: Blend}, {pos: REASON code}) for the positions switched on. Refused (that position stays on own_model):
+    another position or format, an export in sample, of another season or more than blend_model.MAX_MISSED_FITS
+    weekly fits behind (blend_model.build_check), a champion member that is not today's own_model
+    (champion_version); any export column the live rows lack is refused by the caller once the rows are built
+    (missing_cols), so a build with no usable export never loads them. A registry hash that differs
+    (the store's code changed since the weekly fit: the legacy group's hash folds in every module matrix.py and
+    own_model.py import) is not a refusal (design 3.9: fs_live.check_export warns, never errors); it is noted on
+    the model (`registry_changed`) for the build log. An export a fit or two behind is served with a page line."""
+    import blend_model as BM
+    import fs_live as L
+    rep = rep or Report()
+    models, why = {}, {}
+    try:
+        reg = L.registry_hash()
+    except Exception:  # noqa: BLE001
+        reg = None
+    for p in positions:
+        try:
+            w = []
+            expect = {"pos": p, "champion_version": "current"}
+            m = BM.load(BM.model_path(p), expect=expect, build=(season, wk), warnings=w)
+            for x in w:
+                rep.note(f"{p}: {x}")
+            missed = int(wk) - int(m.exp["week"]) - 1
+            if missed >= 1:
+                rep.warn(f"{p} numbers come from the new model as fitted {missed + 1} weeks ago: its weekly refit "
+                         f"hasn't run since.")
+            m.registry_changed = reg is not None and m.exp.get("registry_hash") != reg
+            models[p] = m
+        except Exception as e:  # noqa: BLE001
+            msg = f"{type(e).__name__}: {e}"
+            code = ("file_old" if "weekly fits behind" in msg else
+                    "file_mismatch" if isinstance(e, BM.ExportMismatch) else "file_missing")
+            why[p] = code
+            rep.note(f"{p} not loaded ({code}): {msg}")
+    return models, why
+
+
+def missing_cols(model, cols) -> list:
+    """The export's columns the live rows (column names `cols`) lack; the rank columns are added later."""
+    import blend_model as BM
+    return sorted(set(model.exp.get("columns") or []) - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
+
+
+# ---------------------------------------------------------------------------------------------- merge
+def champ_of(e: dict | None):
+    """own_model's healthy (median, mean) from a values entry, or None where own_model didn't publish it."""
+    if not e or e.get("fit") is None or not _finite(e.get("healthy")):
+        return None
+    return (float(e["healthy"]), float(e["mean"]) if _finite(e.get("mean")) else float(e["healthy"]))
+
+
+def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
+    """A copy of one values entry with the blend's numbers (only KEEP's fields are read from `b`)."""
+    out = dict(e)
+    if b:
+        med, mean = float(b["median"]), float(b["mean"])
+        out["healthy"] = round(med, 2)
+        out["value"] = round(med * (e.get("p_play") or 0.0), 2)
+        out["mean"] = round(max(mean, 0.0), 2)
+        out["recipe"] = str(b["recipe"])
+    if neutral and out.get("neutral") is not None:
+        out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
+    return out
+
+
+def shift(e: dict | None) -> float:
+    """The blend's healthy number minus own_model's for one values entry (0.0 where the blend didn't serve it):
+    with_without's what-if numbers (own_model's) move by this to the scale of the number the row shows."""
+    if not e or not e.get("recipe") or not _finite(e.get("own")) or not _finite(e.get("healthy")):
+        return 0.0
+    return float(e["healthy"]) - float(e["own"])
+
+
+def shifted(v: dict, d: float, healthy: bool) -> float:
+    """One what-if entry (matrix.live's) on the row's scale: if he plays, own_model's number + d floored at 0; the
+    expected number, that times the entry's chance of playing. d = 0 returns the entry's own number."""
+    if not d:
+        return v["healthy"] if healthy else v["value"]
+    h = max(float(v["healthy"]) + d, 0.0)
+    if healthy:
+        return h
+    p = v.get("p_play")
+    if not _finite(p):
+        p = (v["value"] / v["healthy"]) if _finite(v.get("healthy")) and v["healthy"] > 0 else 0.0
+    return h * p
+
+
+# ---------------------------------------------------------------------------------------------- the build
+def apply(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players=None, live=True, fast=False,
+          cache_dir=None, schedule=None, switch=None, rows_fn=None, ecr_fn=None, positions=None, fast_fn=None):
+    """(matrix_values, pregame_values, next_values, page warnings, summary) with the blend's numbers for the
+    positions switched on; the inputs themselves are never changed. With every position off the three dicts
+    are returned as they came (the same objects) and nothing is loaded. positions: {Sleeper id: position}
+    (default: sleeper_players' "position"), which decides a player's switch and his position's coverage.
+    rows_fn / ecr_fn / fast_fn: tests' sources of rows ({kind: {pos: rows}}), ranks and a fast build's rows
+    ({"this", "neutral"}). summary["log"] holds the technical detail for the build log."""
+    switch = load_switch() if switch is None else switch
+    on = [p for p in POSITIONS if switch.get(p)]
+    if not on:
+        return mv, pv, nv, [], None
+    t0 = time.time()
+    rep = Report()
+    if positions is None:
+        positions = {sid: sp.get("position") for sid, sp in (sleeper_players or {}).items() if isinstance(sp, dict)}
+    summary = {"positions": on, "fast": bool(fast), "counts": {}, "recipes": {}, "log": rep.log}
+    path = Path(cache_dir) / f"blend_live_{season}_{wk:02d}.json" if (live and cache_dir) else None
+    fpath = fast_state_path(cache_dir, season, wk) if (live and cache_dir) else None
+    models = why_m = None
+    try:
+        if fast and live:
+            kept, why = _read_copy(path, season, wk, now)
+            if kept is not None:
+                models, why_m = _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on, kept,
+                                              fpath, schedule, ecr_fn, fast_fn, rep, summary)
+        else:
+            build_id = _iso(now)
+            kept, why = _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, on, schedule,
+                              rows_fn, ecr_fn, rep, summary, fpath, build_id), None
+            models, why_m = kept.pop("_models"), dict(kept["why"])
+            if path is not None:
+                _write_copy(path, season, wk, build_id, kept)
+    except Exception as e:  # noqa: BLE001
+        code = e.code if isinstance(e, Unavailable) else "failed"
+        rep.note(f"blend build failed: {type(e).__name__}: {e}")
+        kept, why = None, code
+        if path is not None and not fast:     # a failed full build reads the last full build's copy
+            kept, _ = _read_copy(path, season, wk, now)
+            if kept is not None:
+                rep.warn(f"{_names(on)} numbers reuse the new model's full build of {kept['_saved_sast']} SAST: this "
+                         f"build couldn't update it ({REASON.get(code, REASON['failed'])}).")
+                models = why_m = None
+    if kept is None:
+        rep.warn(fallback_line(on, why))
+        return mv, pv, nv, rep.page, dict(summary, fallback=on, why=why)
+    if kept.get("_stale"):
+        rep.warn(f"{_names(on)} numbers start from the new model's full build of {kept['_saved_sast']} SAST, over 30 "
+                 f"hours ago.")
+    if models is None:
+        models, why_m = load_models([p for p in on if p in kept["pos"]], season, wk, rep=rep)
+    for p in on:
+        if p not in kept["pos"] or p in why_m:
+            rep.warn(fallback_line([p], why_m.get(p) or kept.get("why", {}).get(p) or "no_rows"))
+    summary["registry_changed"] = sorted(p for p, m in models.items() if getattr(m, "registry_changed", False))
+    _output_guards(models, kept, mv, nv, positions, rep, summary)
+    out = {}
+    for name, vals, kind in (("mv", mv, "this"), ("pv", pv, "this"), ("nv", nv, "next")):
+        out[name] = _merge_kind(vals, kept, kind, models, summary, rep, name, positions)
+    summary["seconds"] = round(time.time() - t0, 1)
+    summary["peak_gb"] = _peak_gb()
+    return out["mv"], out["pv"], out["nv"], rep.page, summary
+
+
+def _entry_blend(kept, kind, models, sid, e, p):
+    k = kept[kind].get(sid)
+    if not k or k.get("pos") != p or p not in models:
+        return None
+    c = champ_of(e)
+    if c is None:
+        return None
+    mem = dict(k["m"])
+    mem["champ"] = c[0]
+    return finish(models[p], mem, c[1], k["x"], kind)
+
+
+def _output_guards(models, kept, mv, nv, positions, rep, summary):
+    """A position whose this-week or next-week blend sits outside its history band against own_model falls back
+    (removed from `models`) with a page line."""
+    summary["output_guard"] = {}
+    for p in list(models):
+        for kind, vals, recipe in (("this", mv, "this_week"), ("next", nv, "later")):
+            pairs = []
+            for sid, e in (vals or {}).items():
+                if positions.get(sid) != p or not isinstance(e, dict):
+                    continue
+                b = _entry_blend(kept, kind, models, sid, e, p)
+                if b:
+                    pairs.append((b["median"], champ_of(e)[0]))
+            ok, det = output_guard(models[p], pairs, recipe)
+            summary["output_guard"][f"{p}:{kind}"] = det
+            if not ok:
+                rep.note(f"{p} output guard ({kind}): {det}")
+                rep.warn(fallback_line([p], "output"))
+                del models[p]
+                break
+
+
+def _merge_kind(vals, kept, kind, models, summary, rep, name, positions):
+    """vals with the blend's numbers for each player whose position the blend serves; the copy's members are
+    re-finished with the entry's own champion. A position covering under MIN_SHARE stays own_model."""
+    if not vals:
+        return vals
+    neut = kept["neutral"] if kind == "this" else {}
+    new, tally = {}, {}
+    for sid, e in vals.items():
+        p = positions.get(sid) if isinstance(e, dict) else None
+        if p not in models or champ_of(e) is None:
+            continue
+        t = tally.setdefault(p, [0, 0, {}])
+        t[0] += 1
+        b = _entry_blend(kept, kind, models, sid, e, p)
+        if b:
+            t[1] += 1
+            t[2][b["recipe"]] = t[2].get(b["recipe"], 0) + 1
+            nb = neut.get(sid)
+            new[sid] = (b, nb if nb and nb.get("pos") == p else None)
+    out = dict(vals)
+    for p, (n, hit, rec) in tally.items():
+        summary["counts"][f"{name}:{p}"] = [hit, n]
+        summary["recipes"][f"{name}:{p}"] = rec
+        if n and hit / n < MIN_SHARE:
+            rep.note(f"{p} coverage {hit} of {n} ({name})")
+            rep.warn(fallback_line([p], "coverage", " for next week" if kind == "next" else ""))
+            continue
+        if hit < n and name == "mv":
+            rep.note(f"{p}: {n - hit} of {n} projections have no blend row and keep own_model's number")
+        for sid, (b, nb) in new.items():
+            if positions.get(sid) == p:
+                out[sid] = merged(vals[sid], {k: b[k] for k in KEEP}, nb)
+    return out
+
+
+
+def _champs(mv, pv, nv) -> dict:
+    champs = {"this": {}, "next": {}}
+    for vals, kind in ((mv, "this"), (pv, "this"), (nv, "next")):
+        for sid, e in (vals or {}).items():
+            c = champ_of(e)
+            if c is not None:
+                champs[kind].setdefault(sid, c)
+    return champs
+
+
+def _ecr(ecr_fn, schedule, rep):
+    try:
+        if ecr_fn is not None:
+            return ecr_fn()
+        import ecr_hist
+        from sources import CACHE
+        return ecr_hist.provider(CACHE, schedule=schedule)
+    except Exception as e:  # noqa: BLE001  (then every row takes the rank-free recipe)
+        rep.note(f"expert-rank history unavailable: {type(e).__name__}: {e}")
+        rep.warn("RB and TE numbers this week use the new model without the experts' weekly rankings: the "
+                 "rankings couldn't be read.")
+        return None
+
+
+def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS) -> dict:
+    """{kind: {sid: {"m", "x", "pos"} or {"mean", "pos"} (neutral)}} for the positions in `models`; a position whose
+    this-week rows trip the input guard is left out (and removed from `models`)."""
+    out = {k: {} for k in kinds}
+    for p in positions:
+        m = models.get(p)
+        if m is None:
+            continue
+        if "this" in kinds:
+            this = rows.get("this", {}).get(p) or []
+            ok, det = input_guard(m, this, week)
+            if det.get("checked"):
+                rep.note(f"{p} input guard: {json.dumps(det, default=str)}")
+            if ok:
+                ok, det = column_guard(m, ranked_rows(m, [r for r in this if r.get("sleeper_id")], "this", ecr, now),
+                                       week)
+                if det.get("checked"):
+                    rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
+            if not ok:
+                rep.warn(fallback_line([p], "inputs"))
+                del models[p]
+                continue
+        if "next" in kinds and rows.get("next", {}).get(p):
+            # next week's rows against the same this-week profile (2022-26 history: next-week rows built point-in-
+            # time at every build week from Week 3, no trip but the status columns' nulls, which are by design)
+            sdep = status_dependent_cols()
+            ok, det = column_guard(m, [r for r in rows["next"][p] if r.get("sleeper_id")], week,
+                                   no_null=True if sdep is None else sdep)
+            if det.get("checked"):
+                rep.note(f"{p} column guard (next week): {json.dumps(det, default=str)}")
+            if not ok:
+                rep.warn(fallback_line([p], "inputs"))
+                del models[p]
+                continue
+        for kind in kinds:
+            prs = rows.get(kind, {}).get(p) or []
+            sid_of = {str(r.get("pid")): str(r.get("sleeper_id")) for r in prs if r.get("sleeper_id")}
+            ch = {} if kind == "neutral" else {pid: champs[kind][s] for pid, s in sid_of.items() if s in champs[kind]}
+            tech = []
+            res = healthy(m, [r for r in prs if str(r.get("pid")) in sid_of], kind, ch, ecr, now, tech)
+            _scorer_lines(p, tech, rep)
+            for pid, o in res.items():
+                sid = sid_of[pid]
+                if kind == "neutral":
+                    out["neutral"][sid] = {"mean": o["mean"], "pos": p}
+                else:
+                    out[kind][sid] = {"m": dict(o["_m"]), "x": o["_x"], "pos": p}
+    return out
+
+
+def _scorer_lines(p, tech, rep):
+    """The scorer's technical lines to the log, with one plain page line per kind of fault."""
+    for t in tech:
+        rep.note(f"{p}: {t}")
+        if "ranks off" in t:
+            rep.warn(f"{p} numbers this week use the new model without the experts' weekly rankings: the rankings "
+                     f"couldn't be matched to players.")
+        elif "per-player state" in t:
+            rep.warn(f"{p} numbers use the new model without its per-player adjustments this build: the player ids "
+                     f"didn't match.")
+
+
+def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, on, schedule, rows_fn, ecr_fn,
+          rep, summary, fpath, build_id) -> dict:
+    """The full build: rows, models and ranks, every member number (the copy a fast build reuses)."""
+    models, why = load_models(on, season, wk, rep=rep)
+    if not models:          # every export refused: don't pay for the player data (about 95 s, 2 GB, the pickle)
+        rep.note("no usable model file: player data not loaded")
+        return {"pos": [], "why": why, **{k: {} for k in KINDS}, "exports": {}, "_models": models}
+    t = time.time()
+    statuses = None
+    if live and sleeper_players:
+        import matrix as M
+        statuses = M.without_statuses(sleeper_players, set(locked_teams or ()))   # kicked off: the pre-game report
+    rows = (rows_fn or (lambda: facts_rows(U, season, wk, statuses, now, next_week=bool(nv), keep=fpath,
+                                           build_id=build_id, rep=rep)))()
+    summary["rows_s"] = round(time.time() - t, 1)
+    for p in list(models):
+        first = (rows.get("this", {}).get(p) or [])[:1]
+        if not first:           # no rows for this position: its coverage rule says so later
+            continue
+        miss = missing_cols(models[p], set(first[0]))
+        if miss:
+            why[p] = "file_mismatch"
+            rep.note(f"{p} not loaded (file_mismatch): {len(miss)} export columns are not in the rows' column list: "
+                     f"{miss[:5]}")
+            del models[p]
+    ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+    t = time.time()
+    scored = _score(rows, models, ecr, _champs(mv, pv, nv), now, KINDS, rep, wk)
+    for p in on:
+        if p not in models and p not in why:
+            why[p] = "inputs"
+    kept = {"pos": [p for p in on if p in models], "why": why, **scored,
+            "exports": {p: export_sha(p) for p in on if p in models}}
+    summary["score_s"] = round(time.time() - t, 1)
+    kept["_models"] = models
+    return kept
+
+
+def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on, kept, fpath, schedule, ecr_fn,
+                  fast_fn, rep, summary):
+    """A fast build: this week's rows rebuilt from the full build's saved state with today's statuses and scored
+    (fresh ranks, today's champion), replacing the copy's this-week and neutral members. On failure the copy's
+    members stay (re-finished with today's champion), with a page line. Returns (models, why)."""
+    t = time.time()
+    models, why = load_models([p for p in on if p in kept["pos"]], season, wk, rep=rep)
+    if not models:      # the full build used no export (or this one refuses them all): apply's fallback lines say so
+        summary["fast_rows"] = False
+        return models, why
+    try:
+        if fast_fn is not None:
+            rows = fast_fn()
+        else:
+            import matrix as M
+            st = load_fast_state(fpath, season, wk, kept.get("saved_at"))    # its age: the copy's 30 h flag
+            rep.note(f"fast-build state: full build {st['build_id']}, facts {st['stamps'].get(season)}, loaded "
+                     f"{time.time() - t:.1f} s")
+            statuses = M.without_statuses(sleeper_players or {}, set(locked_teams or ()))
+            rows = fast_rows(U, season, wk, statuses, now, st)
+            del st
+        for p in list(models):
+            first = (rows.get("this", {}).get(p) or [])[:1]
+            miss = missing_cols(models[p], set(first[0])) if first else []
+            if miss:
+                raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
+        ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
+        scored = _score(rows, models, ecr, _champs(mv, pv, {}), now, ("this", "neutral"), rep, wk)
+        for kind in ("this", "neutral"):
+            keep_other = {s: v for s, v in kept[kind].items() if v.get("pos") not in models}
+            kept[kind] = {**keep_other, **scored[kind]}
+        for p in on:
+            if p in kept["pos"] and p not in models and p not in why:
+                why[p] = "inputs"
+        summary["fast_rows"] = True
+    except Exception as e:  # noqa: BLE001
+        rep.note(f"fast rebuild failed, members re-finished: {type(e).__name__}: {e}")
+        rep.warn(f"Team news since the full build of {kept['_saved_sast']} SAST reaches {_names(on)} numbers only in "
+                 f"part this build: the saved player data couldn't be reused.")
+        summary["fast_rows"] = False
+    summary["fast_s"] = round(time.time() - t, 1)
+    return models, why
+
+
+def _write_copy(path: Path, season, wk, build_id, kept) -> None:
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"season": season, "week": wk, "saved_at": build_id, **kept},
+                                  separators=(",", ":"), default=str))
+        os.replace(tmp, path)
+    except Exception:  # noqa: BLE001  (a fast build then says it has no copy)
+        pass
+
+
+def _read_copy(path, season, wk, now):
+    """(the last full build's copy, None) or (None, REASON code)."""
+    try:
+        kept = json.loads(Path(path).read_text())
+        saved = datetime.fromisoformat(kept["saved_at"].replace("Z", "+00:00"))
+    except Exception:  # noqa: BLE001
+        return None, "no_copy"
+    if (kept.get("season"), kept.get("week")) != (season, wk):
+        return None, "no_copy"
+    stale = [p for p in kept.get("pos", []) if kept.get("exports", {}).get(p) != export_sha(p)]
+    if stale:
+        return None, "copy_changed"
+    kept["_stale"] = now is not None and now - saved > CACHE_STALE
+    from sources import sast
+    kept["_saved_sast"] = sast(saved)
+    return kept, None
+
+
+def _iso(t) -> str:
+    t = t or datetime.now(timezone.utc)
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

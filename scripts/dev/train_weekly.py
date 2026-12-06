@@ -1,0 +1,709 @@
+#!/usr/bin/env python3
+"""train_weekly.py: the blend's weekly training sequence, one command (.github/workflows/train_blend.yml).
+
+    python scripts/dev/train_weekly.py run [--season S --week W] [--force] [--steps a,b] [--report FILE]
+    python scripts/dev/train_weekly.py week                    # prints "S W": the last graded week (games.csv)
+    python scripts/dev/train_weekly.py preflight DIR [--season S --week W] [--force]   # todo/season/week (stdlib)
+    python scripts/dev/train_weekly.py restore-store DIR       # the data branch's stores -> .cache
+    python scripts/dev/train_weekly.py save-store DIR          # .cache -> the data branch's stores (+ data/models)
+    python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
+                                                               # exports where newer and accepted by the live loader
+
+W is the last graded week (every regular-season game of week W has a result); the job fits the exports as of
+week W + 1, the ones the live build reads that week. Steps, each in its own process (wall time and peak memory
+recorded per step, reports/foundation_training_job.md):
+
+    refresh     the current season's sources the facts loader reads, downloaded again (nflverse stats, snaps,
+                injuries, rosters, depth charts, PFR, Next Gen Stats, xFP, play-by-play, FTN, schedule, ids, QBR,
+                play callers; Sleeper's stat lines for weeks 1..W, the labels). A failed download fails the job (a
+                404 for a file nflverse has not published is skipped). Files are replaced atomically.
+                Then: every `matrix_rows_<S>_<ww>.json` for weeks 2..W must be in the cache (the board builds
+                write them; the champion's rows are made from them) and the stats must reach week W.
+    store       features_store build 2020-S, every group, one facts load: parts still fresh are skipped. Each week
+                that rewrites season S's parts and every season's legacy part (the legacy hash folds in the current
+                season's row files up to LAST_WEEK, so it moves every week); with no store (an evicted cache) it
+                builds everything
+    labels      fs_facts.write_labels([S]), plus any earlier season whose label table is missing
+    matrices    dev/bakeoff/data.build(pos, out=.cache/blend/mat) for RB, WR, TE
+    extend      train_blend extend POS S w --root .cache/blend/mat, for every week w <= W not yet in the keyed
+                walk-forward file (.cache/blend/wf), in order (one week normally; more after missed runs)
+    current     train_blend current S W+1 --root .cache/blend/mat  (writes data/models/blend_<pos>/)
+    verify      each new export as of (S, W + 1) through the live loader itself (blend_live.load_models for a week
+                W + 1 build: position, format, member hashes, build week, champion_version)
+
+calibrate.LAST_WEEK. The champion's row universe (scripts/fsg/champ.py) reads calibrate.py's LAST_WEEK from its
+source text. Each step process pins it to {S: W} in memory (`pin_last_week`: the text any reader sees, as if the
+constant had been edited by hand), and checks that the champion's Config sees it. No file is edited.
+
+Preflight (`preflight`, standard library, before the libraries and caches): the graded week, the season window
+(graded weeks 2..16: the league's last week is 17), the data branch's walk-forward store and the season's frozen
+choices and RB family picks. A missing store or an unset season fails at once with the fix; nothing to fit or up to
+date exits 0 with todo=false, and the workflow skips every later step. `run` repeats the store and season checks
+before its first step.
+
+Nothing is committed here: the workflow commits data/models and the stores only after `run` exits 0, so a failed or
+partial run never publishes a half-written export. Exit 0 with "up to date" (and no step run) when the exports are
+already as of (S, W + 1) and the walk-forward file covers W, unless --force.
+
+Offline numpy/scipy/scikit-learn/LightGBM (requirements-train.txt); the network for `refresh`."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "scripts"
+CACHE = ROOT / ".cache"
+MAT = CACHE / "blend" / "mat"
+WF = CACHE / "blend" / "wf"
+MODELS = ROOT / "data" / "models"
+POSITIONS = ("RB", "WR", "TE")
+FIRST = 2020
+STEPS = ("refresh", "store", "labels", "matrices", "extend", "current", "verify")
+# The last week an export serves: the league's last fantasy week (playoffs end in Week 17; model.LAST_REG_WEEK).
+# A fit as of week 18 serves nothing, so the last graded week that trains is 16.
+LAST_FIT_WEEK = 17
+SEED = ("seed the blend-train branch first (reports/foundation_training_job.md, first run, step 1: "
+        "`train_weekly.py save-store` from a checkout with the walk-forward store)")
+CHOSEN = ("L2", "M1", "L3", "L1", "H5")     # train_blend.CHOSEN: the members whose grid point a season freezes
+
+# The stores that must survive between weekly runs, kept on the data branch (never only in an Actions cache, which
+# is evicted after 7 days unused or when the repository passes 10 GB): (path under .cache, path on the branch, the
+# files of a folder). wf: the keyed walk-forward series (losing it means refitting every week from the bake-off's
+# units); fstore lb/bm: the label and benchmark tables (past seasons' are never rebuilt here: the benchmarks carry
+# the bake-off's champion and matrix columns); bakeoff/champ.json.gz: the champion's walk-forward numbers the matrices
+# read; bakeoff/E3/RB_2026_final.npz: RB's family picks per season (train_blend.picks); defrates_pbp_<season>.json:
+# each season's defensive-rate aggregate of play-by-play (fs_facts_game reads it while it covers the weeks needed),
+# frozen so a lost cache doesn't rebuild history from nflverse's republished play-by-play (every 2023 game's
+# aggregate differs between the Dec 2 and Dec 6 files: reports/foundation_training_job.md). About 10 MB in all.
+STORES = (("blend/wf", "wf", ("*.json.gz",)),
+          ("fstore", "fstore", ("lb_*.jsonl.gz", "bm_*.jsonl.gz")),
+          (".", "facts", ("defrates_pbp_*.json",)),
+          ("bakeoff/champ.json.gz", "bakeoff/champ.json.gz", None),
+          ("bakeoff/E3/RB_2026_final.npz", "bakeoff/E3/RB_2026_final.npz", None))
+
+for _p in (SCRIPTS, SCRIPTS / "dev", SCRIPTS / "dev" / "bakeoff", SCRIPTS / "dev" / "bakeoff" / "ranks"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+# ---------------------------------------------------------------------------------------------- the graded week
+def graded_week(games_csv: Path, season: int | None = None) -> tuple[int, int]:
+    """(season, last week whose regular-season games all have a result). The season defaults to the latest one with
+    a finished regular-season game."""
+    by = {}
+    with games_csv.open(newline="") as fh:
+        for g in csv.DictReader(fh):
+            if g.get("game_type") != "REG":
+                continue
+            s, w = int(g["season"]), int(g["week"])
+            done = (g.get("result") or g.get("home_score") or "").strip() != ""
+            by.setdefault(s, {}).setdefault(w, []).append(done)
+    if season is None:
+        played = [s for s, ws in by.items() if any(any(v) for v in ws.values())]
+        if not played:
+            raise SystemExit(f"{games_csv}: no finished regular-season game")
+        season = max(played)
+    last = 0
+    for w in sorted(by.get(season, {})):
+        if all(by[season][w]):
+            last = w
+        else:
+            break
+    return season, last
+
+
+# ---------------------------------------------------------------------------------------------- LAST_WEEK pin
+def pin_last_week(season: int, week: int) -> None:
+    """calibrate.py's LAST_WEEK as {season: week} for every reader of its source text in this process (champ.py
+    reads it with ast through Path.read_text, at import and in each Config). Call it before anything imports the
+    champion's module; `check_pinned` confirms it after the step."""
+    import ast
+    from pathlib import Path as _P
+    target = (SCRIPTS / "calibrate.py").resolve()
+    orig = getattr(_P.read_text, "_pinned", None) or _P.read_text
+
+    def read_text(self, *a, **k):
+        text = orig(self, *a, **k)
+        try:
+            same = self.name == "calibrate.py" and self.resolve() == target
+        except OSError:
+            same = False
+        if same:
+            text, n = re.subn(r"^LAST_WEEK\s*=.*$", f"LAST_WEEK = {{{int(season)}: {int(week)}}}", text, count=1,
+                              flags=re.M)
+            if n != 1:
+                raise RuntimeError("calibrate.py has no LAST_WEEK line to pin")
+        return text
+    read_text._pinned = orig
+    _P.read_text = read_text
+    seen = [ast.literal_eval(n.value) for n in ast.parse(target.read_text()).body
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "LAST_WEEK"]
+    if seen != [{int(season): int(week)}]:
+        raise RuntimeError(f"LAST_WEEK pin failed: {seen}")
+    if "calibrate" in sys.modules:
+        sys.modules["calibrate"].LAST_WEEK = {int(season): int(week)}
+
+
+def unpin() -> None:
+    """Undo pin_last_week (tests)."""
+    from pathlib import Path as _P
+    orig = getattr(_P.read_text, "_pinned", None)
+    if orig is not None:
+        _P.read_text = orig
+
+
+def check_pinned(season: int, week: int) -> list[str]:
+    """The champion's module copies loaded in this process, each confirmed to see the pinned LAST_WEEK."""
+    seen = []
+    for name in ("fsg_champ", "champ"):
+        m = sys.modules.get(name)
+        if m is None:
+            continue
+        got = m.Config().last_week
+        if got.get(int(season)) != int(week):
+            raise RuntimeError(f"LAST_WEEK pin not seen by {name}: {got}")
+        seen.append(name)
+    return seen
+
+
+# ---------------------------------------------------------------------------------------------- refresh
+def refresh_list(season: int, week: int) -> list[tuple[str, str, bool]]:
+    """[(cache file name, url, required)] for the current season's sources. `required` False: a 404 (not
+    published yet) is skipped."""
+    import fs_facts as FF
+    import fs_facts_game as FG
+    import fs_facts_pbp as FP
+    import fs_facts_scheme as FSC
+    from sources import NFLVERSE
+    s = int(season)
+    out = [
+        (f"stats_player_week_{s}.csv", f"{NFLVERSE}/stats_player/stats_player_week_{s}.csv", True),
+        (f"stats_team_week_{s}.csv", f"{NFLVERSE}/stats_team/stats_team_week_{s}.csv", True),
+        (f"snap_counts_{s}.csv", f"{NFLVERSE}/snap_counts/snap_counts_{s}.csv", True),
+        (f"injuries_{s}.csv", f"{NFLVERSE}/injuries/injuries_{s}.csv", True),
+        (f"roster_weekly_{s}.csv", f"{NFLVERSE}/weekly_rosters/roster_weekly_{s}.csv", True),
+        (f"depth_charts_{s}.csv", f"{NFLVERSE}/depth_charts/depth_charts_{s}.csv", True),
+        (f"ep_weekly_{s}.csv", FF.XFP_URL.format(season=s), False),
+        (f"play_by_play_{s}.csv.gz", FP.PBP_URL.format(season=s), True),
+        (f"ftn_charting_{s}.csv", FSC.FTN_URL.format(season=s), False),
+        (f"pbp_participation_{s}.csv", FSC.PART_URL.format(season=s), False),
+        ("games.csv", FF.GAMES_URL, True),
+        ("db_playerids.csv", FF.IDMAP_URL, True),
+        ("all_playcallers.csv", FSC.CALLERS_URL, False),
+        (FG.QBR_FILE, FG.QBR_URL, False),
+    ]
+    out += [(f"advstats_week_{k}_{s}.csv", f"{NFLVERSE}/pfr_advstats/advstats_week_{k}_{s}.csv", False)
+            for k in ("pass", "rush", "rec", "def")]
+    out += [(f"ngs_{k}.csv.gz", FF.NGS_URL.format(kind=k), False) for k in ("passing", "rushing", "receiving")]
+    return out
+
+
+def _atomic_write(path: Path, body: bytes) -> None:
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_bytes(body)
+    os.replace(tmp, path)
+
+
+def refresh(season: int, week: int, cache: Path = CACHE) -> dict:
+    """Downloads the current season's sources again (refresh_list) and Sleeper's stat lines for weeks 1..week.
+    Raises on any failure of a required file; returns {"files", "mb", "skipped"}."""
+    import urllib.error
+    from sources import SLEEPER, Fetcher, _get, iso, _now
+    cache.mkdir(parents=True, exist_ok=True)
+    n, mb, skipped = 0, 0.0, []
+    for name, url, required in refresh_list(season, week):
+        try:
+            body, headers = _get(url)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and not required:
+                skipped.append(name)
+                continue
+            raise RuntimeError(f"refresh {name}: {e}") from e
+        except Exception as e:  # noqa: BLE001  (no network, a timeout: the job fails, the cached copy stays)
+            raise RuntimeError(f"refresh {name}: {type(e).__name__}: {e}") from e
+        if not body:
+            raise RuntimeError(f"refresh {name}: empty body")
+        if name.startswith("play_by_play_") and (cache / "pbp_raw" / name).exists():
+            (cache / "pbp_raw" / name).unlink()          # the facts loader reads the newest copy; keep one
+        _atomic_write(cache / name, body)
+        if not name.endswith(".gz"):
+            (cache / (name + ".meta.json")).write_text(json.dumps({"fetched_at": iso(_now()),
+                                                                   "last_modified": headers.get("Last-Modified")}))
+        n += 1
+        mb += len(body) / 1e6
+    f = Fetcher(cache)
+    for w in range(1, int(week) + 1):
+        path = f"/stats/nfl/{int(season)}/{w}?season_type=regular"
+        body, _ = _get(SLEEPER.rsplit("/v1", 1)[0] + path)
+        recs = json.loads(body)
+        if not recs:
+            raise RuntimeError(f"Sleeper has no stat lines for {season} week {w}")
+        _atomic_write(f.root_cache_file(path), body)
+        n += 1
+        mb += len(body) / 1e6
+    return {"files": n, "mb": round(mb, 1), "skipped": skipped}
+
+
+def fresh_games(cache: Path = CACHE) -> Path:
+    """games.csv downloaded again (the graded week is read from it before anything else runs)."""
+    import fs_facts as FF
+    from sources import _get
+    body, _ = _get(FF.GAMES_URL)
+    cache.mkdir(parents=True, exist_ok=True)
+    _atomic_write(cache / "games.csv", body)
+    return cache / "games.csv"
+
+
+def check_inputs(season: int, week: int, cache: Path = CACHE) -> None:
+    """The champion's row files for weeks 2..week, and nflverse's stats through week (else not graded yet)."""
+    miss = [w for w in range(2, int(week) + 1) if not (cache / f"matrix_rows_{season}_{w:02d}.json").exists()]
+    if miss:
+        raise SystemExit(f"matrix_rows_{season}_WW.json missing for weeks {miss}: the board builds write them; "
+                         f"restore the board's data cache (or build that week's board) first")
+    last = 0
+    with (cache / f"stats_player_week_{season}.csv").open(newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("season_type", "REG") == "REG" and str(r.get("season")) == str(season):
+                last = max(last, int(r["week"]))
+    if last < int(week):
+        raise SystemExit(f"nflverse's player stats reach {season} week {last}, not week {week}: not graded yet; "
+                         f"re-run later")
+
+
+# ---------------------------------------------------------------------------------------------- state
+def wf_weeks(pos: str, season: int, wf_dir: Path | None = None) -> set[int]:
+    import gzip
+    f = Path(wf_dir or WF) / f"{pos}.json.gz"
+    if not f.exists():
+        return set()
+    st = json.loads(gzip.decompress(f.read_bytes()))
+    return {int(k.split("|")[1]) for k in st.get("weeks", {}) if int(k.split("|")[0]) == int(season)}
+
+
+def export_week(pos: str, models: Path | None = None):
+    f = Path(models or MODELS) / f"blend_{pos}" / "export.json"
+    if not f.exists():
+        return None
+    d = json.loads(f.read_text())
+    return int(d["season"]), int(d["week"])
+
+
+def _wf_state(pos: str, wf_dir: Path | None = None) -> dict | None:
+    import gzip
+    f = Path(wf_dir or WF) / f"{pos}.json.gz"
+    return json.loads(gzip.decompress(f.read_bytes())) if f.exists() else None
+
+
+def todo_weeks(pos: str, season: int, week: int, wf_dir: Path | None = None) -> list[int]:
+    """The weeks 2..week the keyed walk-forward file lacks, from the first gap on (extend's order). Raises
+    SystemExit, naming the fix, when there is no store (seed or restore it) or the season was never set up (its
+    frozen tuning choices are missing: a new season needs its tuning run and family picks first)."""
+    st = _wf_state(pos, wf_dir)
+    f = Path(wf_dir or WF) / f"{pos}.json.gz"
+    if st is None:
+        raise SystemExit(f"{f}: no walk-forward store: {SEED}, or restore it (restore-store)")
+    s = str(int(season))
+    unset = [n for n in CHOSEN if s not in st.get("params", {}).get(n, {})]
+    if unset:
+        raise SystemExit(f"{f}: season {s} isn't set up (no frozen {', '.join(unset)} choice): a new season needs "
+                         f"its tuning units and RB family picks, then `train_blend.py freeze` "
+                         f"(reports/foundation_training_job.md, new season); nothing to train until then")
+    have = {int(k.split("|")[1]) for k in st.get("weeks", {}) if k.split("|")[0] == s}
+    missing = [x for x in range(2, int(week) + 1) if x not in have]
+    return list(range(min(missing), int(week) + 1)) if missing else []
+
+
+def _npy_text(raw: bytes) -> str:
+    """A 0-d unicode .npy array's text (standard library: the preflight runs before the libraries install)."""
+    import ast
+    if raw[:6] != b"\x93NUMPY":
+        raise ValueError("not an .npy file")
+    n, off = (int.from_bytes(raw[8:10], "little"), 10) if raw[6] == 1 else (int.from_bytes(raw[8:12], "little"), 12)
+    head = ast.literal_eval(raw[off:off + n].decode("latin1"))
+    if not str(head["descr"]).lstrip("<|=").startswith("U") or head["shape"] != ():
+        raise ValueError(f"not a 0-d unicode array: {head}")
+    return raw[off + n:].decode("utf-32-le").rstrip("\x00")
+
+
+def family_pick_seasons(npz: Path) -> set[int]:
+    """The seasons RB's E3 family picks cover (train_blend.picks reads the same meta), standard library."""
+    import zipfile
+    with zipfile.ZipFile(npz) as z:
+        meta = json.loads(_npy_text(z.read("meta.npy")))
+    return {int(k) for k in meta["members"]}
+
+
+def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = None) -> dict:
+    """Preflight: {pos: weeks to extend}. Raises SystemExit with the fix when a store is missing or the season isn't
+    set up (frozen choices, RB family picks), before any download or fit."""
+    todo = {p: todo_weeks(p, season, week, wf_dir) for p in POSITIONS}
+    e3 = Path(e3 or CACHE / "bakeoff" / "E3" / "RB_2026_final.npz")
+    if not e3.exists():
+        raise SystemExit(f"{e3}: no RB family picks: {SEED}")
+    if int(season) not in family_pick_seasons(e3):
+        raise SystemExit(f"{e3}: no RB family picks for {season}: run the bake-off's member choice for it first "
+                         f"(reports/foundation_training_job.md, new season)")
+    return todo
+
+
+def fit_window(week: int) -> bool:
+    """A graded week whose next week an export serves: 2..LAST_FIT_WEEK - 1."""
+    return 2 <= int(week) < LAST_FIT_WEEK
+
+
+def up_to_date(season: int, week: int, wf_dir: Path | None = None, models=None) -> bool:
+    """Every export as of (season, week + 1) (the newest of `models`' folders) and the walk-forward file through week."""
+    dirs = [Path(m) for m in (models or [MODELS])]
+    want = (int(season), int(week) + 1)
+    return all(max((e for e in (export_week(p, d) for d in dirs) if e), default=None) == want
+               and not todo_weeks(p, season, week, wf_dir) for p in POSITIONS)
+
+
+def preflight(branch: Path, season=None, week=None, force=False, games=None) -> dict:
+    """Before the libraries, caches or downloads (train_blend.yml): what the run would do, from games.csv and the
+    data branch alone. {"todo": bool, "season", "week", "why"}. Raises SystemExit (job fails at once) when the branch
+    has no walk-forward store or the season isn't set up."""
+    b = Path(branch)
+    if season is None or week is None:
+        s0, w0 = graded_week(Path(games) if games else fresh_games(), season)
+        season, week = season or s0, week or w0
+    season, week = int(season), int(week)
+    out = {"season": season, "week": week}
+    if not fit_window(week):
+        return {**out, "todo": False, "why": f"{season} week {week}: nothing to fit (graded weeks 2.."
+                                             f"{LAST_FIT_WEEK - 1} only; the league's last week is {LAST_FIT_WEEK})"}
+    if not (b / "wf").is_dir():
+        raise SystemExit(f"{b}: the training branch has no walk-forward store (wf/): {SEED}")
+    todo = ready(season, week, b / "wf", b / "bakeoff" / "E3" / "RB_2026_final.npz")
+    if not force and up_to_date(season, week, b / "wf", [b / "models", MODELS]):
+        return {**out, "todo": False, "why": f"up to date: exports as of {season} week {week + 1}, walk-forward "
+                                             f"file through week {week}"}
+    return {**out, "todo": True, "why": f"training as of {season} week {week + 1}; walk-forward weeks to add: "
+                                        f"{ {p: w for p, w in todo.items() if w} or 'none (refit)'}"}
+
+
+# ---------------------------------------------------------------------------------------------- steps
+def step(name: str, season: int, week: int, force: bool = False) -> dict:
+    """One step, in this process (called by `run` in a child process)."""
+    s, w = int(season), int(week)
+    if name == "refresh":
+        out = refresh(s, w)
+        check_inputs(s, w)
+        return out
+    pin_last_week(s, w)
+    if name == "store":
+        import features_store as FS
+        rc = FS.main(["build", f"{FIRST}-{s}"])
+        if rc:
+            raise SystemExit(f"features_store build {FIRST}-{s}: exit {rc}")
+        return {}
+    if name == "labels":
+        import features_store as FS
+        import fs_facts as FF
+        seasons = [x for x in range(FIRST, s) if not FS.part_path(FS.STORE, "lb", x).exists()] + [s]
+        return {"written": [str(p) for p in FF.write_labels(seasons)]}
+    if name == "matrices":
+        import data as D
+        for p in POSITIONS:
+            D.build(p, out=MAT)
+        return {}
+    if name == "extend":
+        import train_blend as T
+        done = {}
+        for p in POSITIONS:
+            weeks = [w] if force else todo_weeks(p, s, w)
+            I = T.Inputs(p, MAT)
+            for x in weeks:
+                T.extend(p, s, x, root=MAT, I=I, force=force)
+            done[p] = weeks
+        return {"weeks": done}
+    if name == "current":
+        import train_blend as T
+        return {"sizes": T.current(s, w + 1, list(POSITIONS), root=MAT)}
+    if name == "verify":
+        # The live loader itself (blend_live.load_models, as a week W + 1 build calls it: position, format, members,
+        # the build week, champion_version): an export the board would refuse is never committed.
+        import blend_live as BL
+        for p in POSITIONS:
+            got = export_week(p)
+            if got != (s, w + 1):
+                raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
+        rep = BL.Report()
+        models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
+        if why:
+            raise SystemExit(f"the live loader refuses {why}: " + "; ".join(rep.log))
+        return {p: {"loaded": p in models, "registry_changed": bool(getattr(models[p], "registry_changed", False))}
+                for p in POSITIONS} | {"log": rep.log, "page": rep.page}
+    raise SystemExit(f"unknown step {name}")
+
+
+def run_child(name: str, season: int, week: int, force: bool) -> dict:
+    """The step in a child process: (seconds, peak RSS in GB, exit code)."""
+    cmd = [sys.executable, str(Path(__file__).resolve()), "_step", name, str(season), str(week)] + (
+        ["--force"] if force else [])
+    t = time.time()
+    p = subprocess.Popen(cmd, cwd=str(ROOT))
+    _, status, ru = os.wait4(p.pid, 0)
+    p.returncode = os.waitstatus_to_exitcode(status)
+    return {"step": name, "s": round(time.time() - t, 1), "peak_gb": round(ru.ru_maxrss / 1024 / 1024, 2),
+            "rc": p.returncode}
+
+
+def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
+    if report and Path(report).exists():
+        Path(report).unlink()                 # never leave an earlier run's report for this one's commit
+    if season is None or week is None:
+        s0, w0 = graded_week(fresh_games(), season)
+        season, week = season or s0, week or w0
+    season, week = int(season), int(week)
+    if not fit_window(week):
+        log(f"{season} week {week}: nothing to fit (graded weeks 2..{LAST_FIT_WEEK - 1} only)")
+        return 0
+    if "extend" in steps or set(steps) == set(STEPS):
+        ready(season, week)                  # a missing store or an unset season stops here, before any download
+    if not force and set(steps) == set(STEPS) and up_to_date(season, week):
+        log(f"up to date: exports as of {season} week {week + 1}, walk-forward file through week {week}")
+        return 0
+    log(f"training as of {season} week {week + 1} (last graded week {week})")
+    res, t0 = [], time.time()
+    for name in steps:
+        log(f"step {name}")
+        r = run_child(name, season, week, force)
+        res.append(r)
+        log(f"step {name}: {r['s']} s, peak {r['peak_gb']} GB, exit {r['rc']}")
+        if r["rc"]:
+            break
+    ok = all(r["rc"] == 0 for r in res) and len(res) == len(steps)
+    summary = {"season": season, "week": week, "fit_week": week + 1, "ok": ok, "steps": res,
+               "total_s": round(time.time() - t0, 1), "peak_gb": max((r["peak_gb"] for r in res), default=0.0)}
+    print("\n| step | seconds | peak GB | exit |\n|---|---|---|---|")
+    for r in res:
+        print(f"| {r['step']} | {r['s']} | {r['peak_gb']} | {r['rc']} |")
+    print(f"| total | {summary['total_s']} | {summary['peak_gb']} | {'ok' if ok else 'FAILED'} |")
+    if report:
+        Path(report).parent.mkdir(parents=True, exist_ok=True)
+        Path(report).write_text(json.dumps(summary, indent=1) + "\n")
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------------------------------------- the data branch
+def current_season() -> int:
+    import protocol as P
+    return int(P.CURRENT)
+
+
+def _store_files(src: Path, patterns) -> list[Path]:
+    return sorted({f for pat in patterns for f in src.glob(pat) if f.is_file()})
+
+
+def restore_store(branch_dir: Path, cache: Path = CACHE) -> list[str]:
+    """Copies the data branch's stores into .cache (what is there replaces the cache's copy)."""
+    got = []
+    for local, remote, patterns in STORES:
+        src, dst = Path(branch_dir) / remote, cache / local
+        if not src.exists():
+            continue
+        if patterns:
+            dst.mkdir(parents=True, exist_ok=True)
+            for f in _store_files(src, patterns):
+                shutil.copy2(f, dst / f.name)
+                got.append(str(dst / f.name))
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            got.append(str(dst))
+    return got
+
+
+def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, summary: Path | None = None) -> list:
+    """Copies the stores and data/models into the data branch's folder (models/ mirrors data/models/). Refuses
+    (nothing copied) when a store is missing or empty."""
+    b = Path(branch_dir)
+    plan = []
+    for local, remote, patterns in STORES:
+        src = cache / local
+        files = _store_files(src, patterns) if patterns and src.is_dir() else ([src] if src.is_file() else [])
+        if remote == "facts":                     # finished seasons only: the current one is recomputed weekly
+            files = [f for f in files if int(re.sub(r"\D", "", f.stem) or 0) < current_season()]
+        if not files:
+            raise SystemExit(f"{src} missing or empty: nothing saved")
+        plan += [(f, (b / remote / f.name) if patterns else b / remote) for f in files]
+    if not (models / "blend_RB" / "export.json").exists():
+        raise SystemExit(f"{models}: no exports: nothing saved")
+    put = []
+    for f, dst in plan:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, dst)
+        put.append(str(dst))
+    if (b / "models").exists():
+        shutil.rmtree(b / "models")
+    shutil.copytree(models, b / "models")
+    put.append(str(b / "models"))
+    if summary and Path(summary).exists():
+        shutil.copy2(summary, b / "last_run.json")
+        put.append(str(b / "last_run.json"))
+    return put
+
+
+def check_export(path: Path, pos: str, build=None) -> list[str]:
+    """The live loader's acceptance checks on an export folder that isn't data/models yet (blend_live.load_models
+    reads data/models only): blend_model.load with the same expect (position, today's champion_version) and the
+    build's (season, week) when known. Raises on a refusal; returns the loader's warnings. The test
+    `test_check_export_matches_the_live_loader` keeps the two in step."""
+    import blend_model as BM
+    warn = []
+    BM.load(Path(path), build=None if build is None else (int(build[0]), int(build[1])), warnings=warn,
+            expect={"pos": pos, "champion_version": "current"})
+    return warn
+
+
+def build_week(cache: Path = CACHE, now=None):
+    """(season, week) a board build would serve now (build_board.pick_week on the cached schedule, games.csv), or
+    None when the schedule isn't there."""
+    from datetime import datetime, timezone
+    f = cache / "games.csv"
+    if not f.exists():
+        return None
+    try:
+        from build_board import pick_week
+        from sources import FIRST_SEASON, kickoff_utc
+        now = now or datetime.now(timezone.utc)
+        with f.open(newline="") as fh:          # the build's schedule (Fetcher.schedule_all): REG, FIRST_SEASON on
+            reg = [g for g in csv.DictReader(fh) if g.get("game_type") == "REG" and int(g["season"]) >= FIRST_SEASON]
+        seasons = sorted({int(g["season"]) for g in reg})
+        if not seasons:
+            return None
+        # the season of the next game (or the last one played): the league's season during the year
+        nxt = [g for g in reg if kickoff_utc(g).timestamp() > now.timestamp() - 4 * 3600]
+        season = min(int(g["season"]) for g in nxt) if nxt else seasons[-1]
+        return season, pick_week([g for g in reg if int(g["season"]) == season], now)
+    except Exception as e:  # noqa: BLE001  (no week: the loader's other checks still run)
+        log(f"build week unknown ({type(e).__name__}: {e})")
+        return None
+
+
+def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
+    """data/models takes the data branch's export of a position when the branch's is as of a later (season, week)
+    (a tie keeps data/models: an export committed to main wins) and the live loader accepts it (check_export, with
+    the build's (season, week) when known: an export dated after the build's week is in sample there and skipped).
+    Any refusal or error keeps data/models' export. Returns {pos: "branch ..." | "kept ..."}."""
+    out = {}
+    for p in POSITIONS:
+        m = export_week(p, models)
+        try:
+            b = export_week(p, Path(branch_models))
+        except Exception as e:  # noqa: BLE001
+            out[p] = f"kept {m} (branch export unreadable: {type(e).__name__})"
+            continue
+        if b is None or (m is not None and b <= m):
+            out[p] = f"kept {m}"
+            continue
+        if build is not None and b > (int(build[0]), int(build[1])):
+            out[p] = f"kept {m} (branch {b} is after the build's week {tuple(build)})"
+            continue
+        dst = models / f"blend_{p}"
+        tmp = models / f".blend_{p}.new"
+        try:
+            if tmp.exists():
+                shutil.rmtree(tmp)
+            shutil.copytree(Path(branch_models) / f"blend_{p}", tmp)
+            check_export(tmp, p, build)
+        except Exception as e:  # noqa: BLE001
+            shutil.rmtree(tmp, ignore_errors=True)
+            out[p] = f"kept {m} (branch {b} refused: {type(e).__name__}: {str(e)[:160]})"
+            continue
+        if dst.exists():
+            shutil.rmtree(dst)
+        os.replace(tmp, dst)
+        out[p] = f"branch {b}"
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--season", type=int)
+    r.add_argument("--week", type=int, help="the last graded week (default: from games.csv)")
+    r.add_argument("--force", action="store_true", help="re-extend week W and refit even when up to date")
+    r.add_argument("--steps", default=",".join(STEPS))
+    r.add_argument("--report", default=str(CACHE / "blend" / "train_weekly.json"))
+    sub.add_parser("week")
+    pf = sub.add_parser("preflight", help="what a run would do, from games.csv and the data branch only (stdlib)")
+    pf.add_argument("branch")
+    pf.add_argument("--season", type=int)
+    pf.add_argument("--week", type=int)
+    pf.add_argument("--force", action="store_true")
+    for c in ("restore-store", "save-store"):
+        sub.add_parser(c).add_argument("dir")
+    ov = sub.add_parser("overlay")
+    ov.add_argument("dir")
+    ov.add_argument("--season", type=int)
+    ov.add_argument("--week", type=int, help="the build's week (default: from the cached schedule, as the build)")
+    k = sub.add_parser("_step")
+    k.add_argument("name")
+    k.add_argument("season", type=int)
+    k.add_argument("week", type=int)
+    k.add_argument("--force", action="store_true")
+    a = ap.parse_args(argv)
+    if a.cmd == "run":
+        steps = tuple(x for x in a.steps.split(",") if x)
+        bad = [x for x in steps if x not in STEPS]
+        if bad:
+            raise SystemExit(f"unknown steps {bad}; steps are {', '.join(STEPS)}")
+        return run(a.season, a.week, a.force, steps, a.report)
+    if a.cmd == "preflight":
+        r = preflight(Path(a.branch), a.season, a.week, a.force)
+        log(r["why"])
+        lines = [f"todo={'true' if r['todo'] else 'false'}", f"season={r['season']}", f"week={r['week']}"]
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a") as fh:
+                fh.write("\n".join(lines) + "\n")
+        else:
+            print("\n".join(lines))
+        return 0
+    if a.cmd == "week":
+        s, w = graded_week(fresh_games())
+        print(s, w)
+        return 0
+    if a.cmd == "restore-store":
+        for f in restore_store(Path(a.dir)):
+            log("restored", f)
+        return 0
+    if a.cmd == "overlay":
+        if not Path(a.dir).is_dir():
+            log(f"{a.dir}: no exports on the data branch; data/models kept")
+            return 0
+        build = (a.season, a.week) if a.season and a.week else build_week()
+        log(f"build week {build}" if build else "build week unknown: the loader's other checks only")
+        for p, how in overlay(Path(a.dir), build=build).items():
+            log(f"blend_{p}: {how}")
+        return 0
+    if a.cmd == "save-store":
+        rep = CACHE / "blend" / "train_weekly.json"
+        for f in save_store(Path(a.dir), summary=rep):
+            log("saved", f)
+        return 0
+    out = step(a.name, a.season, a.week, a.force)
+    if a.name != "refresh":
+        out = {**(out or {}), "last_week_pin_seen_by": check_pinned(a.season, a.week)}
+    log(a.name, json.dumps(out, default=str)[:2000])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

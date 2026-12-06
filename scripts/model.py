@@ -1170,6 +1170,34 @@ def next_week_values(inp: Inputs, wk: int, now: datetime) -> tuple[dict, list[st
     return kept["values"], notes
 
 
+def blend_values(ctx: Ctx, inp: Inputs, wk: int, now: datetime, locked_teams: set, warnings: list) -> None:
+    """The model blend (scripts/blend_live.py; switch data/blend_switch.json, per position RB/WR/TE): each
+    switched position's value if he plays, this week (before kickoff where his game is under way), next week and
+    on a neutral game, put into ctx.matrix_values, pregame_values and next_values, the values every view reads.
+    Once per build on the shared Ctx. Any failure leaves own_model's values and says so; with every position
+    off nothing is loaded and the values are untouched."""
+    if inp.matrix is None or not (ctx.matrix_values or ctx.next_values):
+        return
+    import blend_live as BL
+    live = inp.injury_source == "sleeper"
+    mv0, pv0, nv0 = ctx.matrix_values, ctx.pregame_values, ctx.next_values
+
+    def run():
+        try:
+            return BL.apply(
+                inp.matrix, inp.season, wk, now, locked_teams, mv0, pv0, nv0,
+                sleeper_players=inp.sleeper_players, live=live, fast=live and os.environ.get("FAST_BUILD") == "1",
+                cache_dir=getattr(getattr(inp.matrix, "f", None), "cache_dir", None), schedule=inp.schedule)
+        except Exception as e:  # noqa: BLE001  (owner first: never fails the board; cached, so no team re-runs it)
+            on = [p for p, v in BL.load_switch().items() if v] or list(BL.POSITIONS)
+            return mv0, pv0, nv0, [BL.fallback_line(on, "failed")], {"error": f"{type(e).__name__}: {e}",
+                                                                      "fallback": on}
+    mv, pv, nv, notes, summary = shared(ctx, ("blend", wk), run)
+    ctx.matrix_values, ctx.pregame_values, ctx.next_values = mv, pv, nv
+    ctx.blend_summary = summary
+    warnings.extend(w for w in notes if w not in warnings)
+
+
 def _shows_healthy(p: dict) -> bool:
     """A row in doubt shows his healthy number (index.html shownPts reads players[].in_doubt)."""
     return player_in_doubt(p)
@@ -1181,6 +1209,7 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
     row shows. Computed once per build on the shared Ctx; nothing else reads it."""
     if inp.matrix is None or inp.injury_source != "sleeper" or not ctx.matrix_values:
         return
+    import blend_live as BL
     import matrix as M
     import with_without as WW
     try:
@@ -1194,7 +1223,8 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
         if p["id"] not in raw or p["team"] in locked_teams or p.get("bye") or "healthy_pts" not in p:
             continue
         healthy = _shows_healthy(p)
-        rows = WW.rows_for(raw[p["id"]], lambda v: v["healthy"] if healthy else v["value"],
+        d = BL.shift(ctx.matrix_values.get(p["id"]))   # own_model's what-ifs moved to the blend's number (0 off)
+        rows = WW.rows_for(raw[p["id"]], lambda v: BL.shifted(v, d, healthy),
                            p["healthy_pts"] if healthy else p.get("exp_pts"))
         if rows:
             p["with_without"] = rows
@@ -1341,6 +1371,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     if inp.matrix is not None and wk < LAST_REG_WEEK:
         ctx.next_values, notes = shared(ctx, ("next", wk), lambda: next_week_values(inp, wk, now_))
         warnings.extend(notes)
+    blend_values(ctx, inp, wk, now_, locked_teams, warnings)
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
     # Return timelines (scripts/returns.py), league-wide, made once for every board on this Ctx
     # (after locked_teams: who has played this week's game reads them).
@@ -1388,6 +1419,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         p["matrix"] = {"factors": m["factors"], "intercept": m["intercept"], "base": m["base"]}
         if m.get("fit"):
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
+        if m.get("recipe"):
+            p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)

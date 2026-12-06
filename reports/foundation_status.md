@@ -1,6 +1,6 @@
 # Foundation rebuild: status
 
-- **Phase:** 2, the feature store: **complete** (5 Dec 2026, branch `claude/foundation-p2`; see the job 10 block at the end and `reports/foundation_store.md`). Phase 1, inventory and design: complete (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
+- **Phase:** 4, the champion check: **complete** (6 Dec 2026, branch `claude/foundation-p4`; see the Phase 4 block at the end and `reports/foundation_champion_check.md`). Earlier: phase 2, the feature store: **complete** (5 Dec 2026, branch `claude/foundation-p2`; see the job 10 block at the end and `reports/foundation_store.md`). Phase 1, inventory and design: complete (branch `claude/foundation-p1`, worktree `.claude/worktrees/foundation`).
 - **Deliverable:** `reports/foundation_design.md`, sections 1-7 (inventory, scheme inputs, store schema, bake-off protocol, runtime plan, risks and questions, Phase 2 work list).
 - **Done:** all seven sections; probes in `scripts/dev/foundation_probes/` (participation coverage by season, play-caller list, scheme persistence, URL checks, cache coverage).
 - **Last commit:** "Foundation P1: section 7 and consistency pass" (see `git log -1`).
@@ -539,3 +539,88 @@ tests.test_fs_scheme`.
   section 12 notes 16-18 (the T9 screen's filter is owed: `scripts/dev/fs_store_report.py` is outside the store's
   files; efficiency/career drift in 2025-26; `a_depth_ord` stronger from dated depth snapshots, not a leak).
 - **Tests:** 214 (`test_fs*.py`) and 38 (`tests.test_features_store`) OK.
+
+## Phase 3 (the bake-off)
+- **Branch:** `claude/foundation-p3`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`, tests `tests/test_bakeoff.py` (numpy; skipped where numpy is hidden), registry `reports/registry/foundation_bakeoff_20261205.json` (frozen before any candidate fit), report `reports/foundation_bakeoff.md`.
+- **Tools:** `.cache/venv` (numpy, scipy, scikit-learn, LightGBM; `python3 -m venv .cache/venv && .cache/venv/bin/pip install numpy scipy scikit-learn lightgbm`). Never imported by runtime code.
+- **Done:**
+  1. Setup: champion rows rebuilt at FIELDS_VERSION 13 (`.cache/own_model_rows.json.gz`), walk-forward numbers `.cache/bakeoff/champ.json.gz` (weekly and 4-week refits), `bm_{s}.jsonl.gz` written (`bm_champ`, `bm_sleeper`, `bm_matrix`), the T9 screen's grading filter (`scripts/dev/fs_store_report.py labels()`).
+  2. Registry frozen (commit 568c02c).
+  3. Harness: `run.py` (units in `.cache/bakeoff/<variant>/<pos>_<season>_<tune|final>.npz`, skipped when on disk), `engines.py`, `variants.py`, `post.py`, `score.py`, `views.py`, `go.sh`.
+  4. Controls pass: `champ` against itself 0; `champ_fs` within 1e-11 of the champion on all 31,414 graded rows (`.cache/bakeoff/controls_<pos>.json`).
+  5. Every family run (regularised linear, actuarial, hierarchical, machine learning, ensembles), ablations, history-against-live sensitivity, views, pairwise ties, nested selection, leak trace, export check. Report: `reports/foundation_bakeoff.md` (text in `reports/foundation_bakeoff_text.md`, tables rebuilt by `report.py`).
+  6. **Verdict:** QB keep the champion; RB E3 (context stack, +1.36%, z 5.7; cheaper E6 +1.15%); WR E4 (average of L2 and M1, +2.29%, z 9.2); TE E6 (champion + L2 + M1, +0.63%, z 2.8; weak).
+- **Status:** complete (5 Dec 2026). Not run: M3/M4 beyond QB, M5 at RB/WR, M6 beyond QB, H4, weekly L3/M1 at WR, blends on weekly trees, a median shift after the blend, `mean_pts`.
+- **Next step (Phase 4):** a median shift after each blend (the blends sit above the median: 52-56% of results under the number); blends with weekly trees; then the export job for the winners.
+- **Optional leftovers:** `scripts/dev/bakeoff/chain.sh WR "M1" "" --weekly`; `POSITIONS="RB WR" scripts/dev/bakeoff/go.sh "M5 M3 M4"`; then `scripts/dev/bakeoff/go.sh "E E56 NESTED"`, `score.py`, `report.py`.
+- **Resume (everything is restartable; finished units are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p3`
+  - If `.cache/bakeoff/mat_<pos>.npz` is missing: `python3 scripts/dev/bakeoff/setup_champ.py && python3 scripts/dev/bakeoff/data.py build`
+  - Controls: `scripts/dev/bakeoff/go.sh controls`
+  - A batch: `scripts/dev/bakeoff/go.sh "L1 L2 A3 A4 H3 H3c M1 A1 A2 H1 H2 L3 L5 L6 A5 A6 M2 M5 M6 M3 M4"` (four positions in parallel, logs in `.cache/bakeoff/logs/`, failures in `logs/failed.log`); `POSITIONS=RB scripts/dev/bakeoff/go.sh H5` (the three positions in one process); then `scripts/dev/bakeoff/go.sh "E NESTED"`.
+  - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB E3 E6`; ties: `score.py pairs RB E3 E2 E6`; export: `export.py WR L2`, `export.py WR M1`; report: `report.py`.
+
+## Phase 4 (the champion check)
+- **Branch:** `claude/foundation-p4`, worktree `.claude/worktrees/foundation`. Code `scripts/dev/bakeoff/`: `champcheck.py` (rebuild, paths, views, mean), `live_replay.py` (live rows through fs_live; stdlib), `export_live.py` (members as data; numpy), `live_score.py` (stdlib scorer); tests `tests/test_bakeoff_live.py`; report `reports/foundation_champion_check.md`; cache `.cache/champcheck/` (logs in `logs/`).
+- **Step 0 (done, daa3fa1):** review corrections in `reports/foundation_bakeoff.md` (source `reports/foundation_bakeoff_text.md`).
+- **Step 1 (done):** member refits and blends reproduce to 1.2e-12 (`refit_compare.json`); fresh store build of 2026 = stored, all 15 parts, 0 cells (`store_compare_2026.json`); mats rebuilt from the store = stored, every array (`mat_compare.json`); blend recipes with frozen members = stored E1/E3/E4/E6 exactly; member refits into `.cache/champcheck/refit` (restartable).
+- **Steps 2-4 (done):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`; tables in the report.
+- **Steps 5-6 (done):** live replay 2026 W8-11 (gap within 0.06%; only depth snapshots differ), next week and later weeks from W8-10 builds. First replay used STRICT truncation by mistake (kept under `.cache/champcheck/live/strict/` as a diagnostic).
+- **Report:** `reports/foundation_champion_check.md` complete.
+- **Status:** Phase 4 complete (6 Dec 2026), review follow-up done (6 Dec): report corrections, starter subsets (8a), trailing-window shift (8b), midweek replay (8c), rolling-origin later weeks 2021-26 (8d), scorer NaN/Inf guard + subprocess no-numpy test. Tests: `tests.test_bakeoff_live` 8 OK (2 skip with numpy hidden).
+- **Found in the follow-up:** section 6's next-week rows had empty team/opponent/game columns (`Facts.truncated` drops week w+1's schedule) and legacy columns that already held week w's game; superseded by 8d (`live_replay.next_facts`).
+- **Updated recommendation (report section 9):** WR E4+s everywhere; RB not E6+s this week (starters level to worse) - E3+s if its cost is accepted, else the champion this week - and E6+s for later weeks / rest of season; TE E6+s everywhere on the sound path; QB champion; mean = unshifted candidate + champion's mean-median gap; expanding shift window.
+- **Next step:** the owner's decision per position (report section 9); then Phase 5 (wire in) per report section 6's list (item 6 added by the review).
+- **Resume (each restartable; finished units/files are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`
+  - refits: `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py refit $p & done; wait` then `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py post $p; done; .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py same`
+  - analysis: `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py analyse`
+  - review follow-up: `review.py subsets`, `review.py trail`; `live_replay.py midweek 2026 8 11` + `live_score.py midweek 2026 8 11`; `live_replay.py later 2026,2025,2024,2023,2022,2021` + `review.py later export RB|WR|TE` + `review.py later score` (outputs `.cache/champcheck/review_*.json`, `later/`, `live/midweek_score_2026.json`)
+  - live: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11`, `... next 2026 8 10`; `.cache/venv/bin/python scripts/dev/bakeoff/export_live.py 2026 8 11`; `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_score.py 2026 8 11` and `... next 2026 8 10` (`.cache/champcheck/nonumpy/numpy.py` raises ImportError).
+## Ranks test (RB, TE; 6 Dec 2026)
+- **Done.** Branch `claude/foundation-ranks`, worktree `.claude/worktrees/ranks`. Code `scripts/dev/bakeoff/ranks/` (registry `registry.json`, frozen before any fit), test `tests/test_bakeoff_ranks.py`, report `reports/foundation_ranks.md`. Outputs only in `.cache/bakeoff_ranks/`; `.cache/bakeoff/` and the store are read only.
+- **Result:** controls exact (E3, E6 rebuilt with 0 difference). A rank-only member in the blend (R3) adds RB +0.69% (z 3.3), TE +0.98% (z 8.2); members refitted with ranks (R2) RB +0.45%, TE +0.43%; stack-layer ranks (R1) and a residual fix (R4) add nothing. Ranks at least 3 days old lose RB's gain and half of TE's. Nothing adopted.
+- **Last commit:** see `git log -1 claude/foundation-ranks`.
+- **Resume:** `cd .claude/worktrees/ranks && scripts/dev/bakeoff/ranks/go.sh` (finished units are skipped).
+
+## Phase 5 job 1 (the model package; 6 Dec 2026)
+- **Branch:** `claude/foundation-p5`, worktree `.claude/worktrees/foundation`. Spec: the owner's decisions of 6 Dec 2026 (WR E4+s; TE E6 + the weekly-rank member + shift; RB E3 + rank member + shift this week if its replay holds, E6+s later weeks; QB/K/DEF unchanged; mean = unshifted + the champion's mean - median, floored at 0).
+- **Files:** `scripts/train_blend.py` (weekly training job; numpy, LightGBM; offline), `scripts/blend_model.py` (scorer; standard library), `tests/test_blend_model.py`, `scripts/dev/bakeoff/wirein.py` (shipped-recipe tables, Wednesday ranks, offline dump; numpy), `scripts/dev/bakeoff/wirein_live.py` (live replay; stdlib), report `reports/foundation_wirein.md`. Work files in `.cache/blend/` (exports, `parity.json`, `recipes.json`, `midweek.json`, `replay_*.json`, logs).
+- **Done:** training job and scorer; current exports in `data/models/` (as of 2026 W12); parity 81 position-weeks (2026 W2-11, 2025 W2-18) trees 0, linear/recipes <= 7.3e-12; shipped-recipe tables (WR +2.37%, TE +1.80%, RB +2.13% vs champion, 6/6 seasons); live replay RB/TE/WR 2026 W8-11; later weeks through the scorer; report `reports/foundation_wirein.md` (job 1 section); tests 29.
+- **Verdict for the owner:** RB E3+R3+s holds on Sunday builds (live = offline) but not midweek (replay Wednesday vs E3+s -3.4%, z -2.7; full-history Wednesday ranks vs E3+s -2.38%, z -7.4, 0/6 seasons; Thursday rows also negative). Options (a) ship as specified, (b) freshness gate (needs a registered test), (c) E3+s / E6+s for RB this week. Not decided here.
+- **Review fixes (6 Dec 2026, after the independent review; `reports/foundation_wirein.md`, "Review corrections and fixes"):** (1) rank key convention + coverage guard in `add_ranks` (under 30% of keyed rows matched: ranks off for the call + warning; no key = rank-free); (2) per-player state id guard in `Blend.score` (under 30% known: state off + warning); (3) `load(build=(season, week))` required: in-sample or other-season exports refused, >1 week old warns; (4) `train_blend.py freeze/extend/check/extend-check`: keyed walk-forward file `.cache/blend/wf/<pos>.json.gz` (units + frozen hyperparameter choices), `fit` refuses on any coverage gap (`WalkForwardGap`); 2026 W11 rebuilt from scratch twice byte-identical, next exports byte-identical (RB: 67 A4 sums differ by <= 3.4e-13); refits as of W12 from the keyed file equal `data/models` byte for byte; (5) scrapes count from the ledger's `first_seen` (live file: fetch time) at the build's time, game-date rule kept, MAX_AGE from the game date (2026 W8-11 replays unchanged); `score(ranked_rule=)` for a caller's per-row rule (no gate implemented); (6) reports corrected (Phase 4 shift bug: 49 position-weeks, corrected 8d numbers; RB Thursday negative 6/6; reviewer's notes for job 2); (7) exports are folders of uncompressed JSON per member (`data/models/blend_<pos>/`, sha-checked): ~315 KB/week repo growth vs 664 KB; (8) `flat_tree` refuses categorical splits; determinism proven on this machine only.
+- **Tests:** `tests.test_blend_model` 58 (numpy hidden: 49 run, 9 skip); bake-off tests 31 OK in the venv; `scripts/dev/gate.py --no-numpy` 1,812 OK (34 skipped).
+- **Owed to job 3:** add `tests.test_blend_model` to the offline suites in `.github/workflows/board.yml`.
+- **Next:** job 2 wires `blend_model` into own_model/model (API and reviewer's notes in the report). A 2026 W12/13 run needs the caches refreshed through W12, the store and the matrices rebuilt (matrices into `.cache/blend/mat`), then `extend POS 2026 12 --root .cache/blend/mat` and `current 2026 13 --root .cache/blend/mat` (steps in the report).
+- **Last commit:** see `git log -1 claude/foundation-p5`.
+- **Resume (each restartable; finished exports and parity rows are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
+  - parity: `.cache/venv/bin/python -c "import sys; sys.path.insert(0,'scripts'); import train_blend as T; T.parity([(2026,w) for w in range(2,12)] + [(2025,w) for w in range(2,19)], ['WR','TE','RB'])"`
+  - tables: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py recipes`, `... midweek`, `... offline`
+  - replay: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/wirein_live.py replay 2026 8 11 RB TE WR`
+  - later weeks: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py later`; current exports: `.cache/venv/bin/python scripts/train_blend.py current 2026 12`
+  - extend proof: `.cache/venv/bin/python scripts/train_blend.py extend-check RB 2026 11` (and WR, TE; `.cache/blend/extend_check_*.json`); coverage: `... train_blend.py check RB 2026 12`
+  - tests: `python3 -m unittest tests.test_blend_model` (numpy hidden: `PYTHONPATH=<dir with a numpy.py that raises ImportError>`) and `.cache/venv/bin/python -m unittest tests.test_blend_model tests.test_bakeoff tests.test_bakeoff_live tests.test_bakeoff_ranks`; `python3 scripts/dev/gate.py --no-numpy`
+
+## Phase 5 job 2 (the live build; 6 Dec 2026)
+- **Branch:** `claude/foundation-p5`, worktree `.claude/worktrees/foundation`. Report: `reports/foundation_wirein.md`, "Phase 5 job 2".
+- **Done:**
+  - `scripts/blend_live.py`, `model.blend_values`, and the ledger and grader fields, behind `data/blend_switch.json` (**off**).
+  - Switch-off proof: replay W12 identical except the fetch time; fixture board identical.
+  - Data refresh: `calibrate.LAST_WEEK` {2026: 12}; store 2026 plus legacy 2020-25; matrices in `.cache/blend/mat`; `extend` W12; exports as of 2026 W13.
+  - Live check with the switch on: 100% coverage, no warnings. Full +107 s, peak 4.3 GB; fast +0.1 s.
+  - `tests/test_blend_live.py`: 35 tests.
+  - Gate `--no-numpy` (+ blend tests): 1,905 OK.
+  - `tests.test_page` on the live board: 49 OK.
+- **Review fixes (6 Dec 2026; report, "Review fixes"):** (1) fast builds rebuild this week's rows from the full build's saved state (`.cache/blend_facts_*.pkl`, 311 MB) with today's statuses: forced news (Gibbs, Smith-Njigba Out) moves 20 teammates exactly as a full build (0.00); fast build 174 s, 2.54 GB, blend step 12.8 s; (2) with/without additive (blend − own, floored); (3) input profile and output band in each export, guards fall back on a gross shift (25+ columns out of range or a null rise > 0.6; output outside the walk-forward band), exports re-written as of W13 with guards (no refit); (4) 2 missed weekly fits warn, a third refuses; (5) page lines in plain words, detail to the build log; (6) grader: blend out of the own_model buckets, `blend_vs_own`; (7) failure cached on the shared Ctx, stale flag on a reused copy, challenger `change` stripped; (8) other teams' boards with the switch on, with/without unmocked. Tests: `test_blend_live` 61; gate `--no-numpy` 1,931 OK; venv 158 OK; `test_page` on the switched-on board 49 OK.
+- **Owed to job 3:**
+  - `tests.test_blend_live` and `tests.test_blend_model` in `OFFLINE_TESTS`.
+  - The facts' sources in the Actions cache; **time the cold-cache facts download on a fresh runner** (a hard-failure risk if the job times out).
+  - `.cache` entries that must persist: `blend_live_*.json`, `blend_facts_*.pkl`, `next_values_*`, the facts' sources.
+  - The weekly training workflow (steps in the report; `fit` now writes the guards).
+- **Next:** job 3 (CI), then the owner's switch.
+- **Last commit:** `git log -1 claude/foundation-p5`.
+- **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
+  - Live check: `python3 scripts/dev/blend_check.py --switch on [--fast] [--force-out ID,ID]` (output in `.cache/blend/check/`; the review-fix runs in `.cache/blend/j2fix/`).
+  - Tests: `python3 -m unittest tests.test_blend_live`; `python3 scripts/dev/gate.py --no-numpy --extra tests.test_blend_live tests.test_blend_model`.
+  - Weekly refresh: see the report's "For job 3", item 3.

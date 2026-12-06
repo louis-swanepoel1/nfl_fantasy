@@ -105,10 +105,10 @@ def group_of(man, c):
 def labels(root):
     y = {}
     for s in SEASONS:
-        ids, cols = FS.read_table("lb", s, ["y_pts"], root)
-        for se, wk, pid, v in zip(ids.get("season", []), ids.get("week", []), ids.get("pid", []),
-                                   cols.get("y_pts", [])):
-            if v is not None:
+        ids, cols = FS.read_table("lb", s, ["y_pts", "y_played"], root)   # the grading filter (report 12, note 16)
+        for se, wk, pid, v, pl in zip(ids.get("season", []), ids.get("week", []), ids.get("pid", []),
+                                       cols.get("y_pts", []), cols.get("y_played", [])):
+            if v is not None and pl == 1:
                 y[(se, wk, pid)] = v
     return y
 
