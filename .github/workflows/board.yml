@@ -177,13 +177,16 @@ jobs:
         run: python -m unittest $OFFLINE_TESTS -v
 
       # Is any position on the model blend (data/blend_switch.json)? Off: none of the blend's steps below runs.
+      # The build's own reader decides (blend_live.load_switch: only JSON true is on), so the two never disagree.
       - name: Blend switch
         id: blend
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'EOF'
-          import json
+          import sys
+          sys.path.insert(0, "scripts")
           try:
-              on = any(json.load(open("data/blend_switch.json"))["positions"].values())
+              import blend_live
+              on = any(blend_live.load_switch().values())
           except Exception:
               on = False
           print(f"on={'true' if on else 'false'}")
@@ -215,7 +218,9 @@ jobs:
 
       # The blend's weekly exports: train_blend.yml commits them to the "blend-train" branch (as the ledger, not
       # main, so no extra deploys). A position takes the branch's export when it is as of a later week than the
-      # checkout's data/models (a tie keeps main's). Blend on only; a failure keeps data/models as checked out.
+      # checkout's data/models (a tie keeps main's), not after this build's week (from the cached schedule, as the
+      # build picks it), and the live loader accepts it (blend_model.load: hashes, members, champion_version);
+      # otherwise main's stays and the log says why. Blend on only; a failure keeps data/models as checked out.
       - name: Blend exports from the training branch (blend on)
         if: steps.blend.outputs.on == 'true'
         continue-on-error: true

@@ -134,11 +134,18 @@ jobs:
           key: data-${{ github.run_id }}
           restore-keys: data-
 
+      # The branch's exports replace data/models where newer and accepted by the live loader for the week they
+      # serve (W + 1), so a commit never copies main's older exports over the branch's.
       - name: Stores from the training branch
         if: steps.pre.outputs.todo == 'true'
+        env:
+          SEASON: ${{ steps.pre.outputs.season }}
+          WEEK: ${{ steps.pre.outputs.week }}
         run: |
           python scripts/dev/train_weekly.py restore-store ../blend-train
-          if [ -d ../blend-train/models ]; then python scripts/dev/train_weekly.py overlay ../blend-train/models; fi
+          if [ -d ../blend-train/models ]; then
+            python scripts/dev/train_weekly.py overlay ../blend-train/models --season "$SEASON" --week "$((WEEK + 1))"
+          fi
 
       # The prediction ledger's recorded expert-rank scrapes, read only (an archive of its signals files: no worktree,
       # nothing here can push to it). The rank member's training rows after the history pack's last scrape

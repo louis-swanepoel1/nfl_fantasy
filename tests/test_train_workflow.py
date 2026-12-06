@@ -275,7 +275,7 @@ class Board(unittest.TestCase):
     def test_every_blend_step_waits_for_the_switch(self):
         i_sw, sw = step_named(self.wf, "build", "Blend switch")
         self.assertEqual(sw["id"], "blend")
-        self.assertIn("data/blend_switch.json", sw["run"])
+        self.assertIn("blend_live.load_switch()", sw["run"])
         for s in steps(self.wf, "build"):
             name = str(s.get("name", ""))
             if ("blend" in name.lower() or "fast-build" in name) and name not in (
@@ -285,6 +285,29 @@ class Board(unittest.TestCase):
         _, ov = step_named(self.wf, "build", "Blend exports from the training branch")
         self.assertEqual(ov.get("continue-on-error"), "true")
         self.assertIn("train_weekly.py overlay", ov["run"])
+
+    def test_the_switch_step_reads_the_switch_as_the_build_does(self):
+        """Only JSON true is on (blend_live.load_switch); a string "true" or 1 would run the blend steps for nothing."""
+        import blend_live as BL
+        _, sw = step_named(self.wf, "build", "Blend switch")
+        code = re.search(r"<<'EOF'\n(.*?)\nEOF", sw["run"], re.S).group(1)
+        with tempfile.TemporaryDirectory() as d:
+            for doc, want in (({"positions": {"RB": True}}, "true"), ({"positions": {"RB": "true", "WR": 1}}, "false"),
+                              ({"positions": {"QB": True}}, "false"), ("not json", "false"), (None, "false")):
+                tree = Path(d, "t")
+                if tree.exists():
+                    import shutil
+                    shutil.rmtree(tree)
+                (tree / "scripts").mkdir(parents=True)
+                (tree / "data").mkdir()
+                (tree / "scripts" / "blend_live.py").write_text((ROOT / "scripts" / "blend_live.py").read_text())
+                if doc is not None:
+                    (tree / "data" / "blend_switch.json").write_text(doc if isinstance(doc, str) else json.dumps(doc))
+                p = subprocess.run([sys.executable, "-"], input=code, text=True, cwd=tree, capture_output=True,
+                                   timeout=60)
+                self.assertEqual(p.stdout.strip(), f"on={want}", (doc, p.stderr[-500:]))
+                if doc is not None:
+                    self.assertEqual(any(BL.load_switch(tree / "data" / "blend_switch.json").values()), want == "true")
 
     def test_numpy_job_installs_the_training_libraries(self):
         run = " ".join(str(s.get("run", "")) for s in steps(self.wf, "numpy-tests"))
@@ -445,6 +468,29 @@ def _branch(d, wf_weeks=range(2, 13), export=(2026, 13), seasons=(2025, 2026), p
             _export(b / "models", p, *export)
     _npz(b / "bakeoff" / "E3" / "RB_2026_final.npz", picks)
     return b
+
+
+
+def _real_export(models, pos, season, week, tag="x"):
+    """A small export the live loader accepts (blend_model.save; today's champion_version), tagged in its L2 bias."""
+    import blend_model as BM
+    cols = ["a", "b", "c"]
+    lin = {"kind": "linear", "b": 1.0, "clip": 6.0, "cols": [["a", 0.25, 0.0, 2.0, 4.0]], "calib": None, "tag": tag}
+    champ = {"kind": "champion", "names": ["c"], "mu": [0.0], "sd": [1.0], "beta": [2.0, 1.0],
+             "beta_mean": [3.0, 1.0], "calib": None, "qb_layer": False}
+    mean = {"kind": "mean", "members": ["champ", "L2"], "shift": 0.0, "series": "E6"}
+    exp = {"format": BM.FORMAT, "pos": pos, "season": season, "week": week, "columns": cols, "registry_hash": "r",
+           "store_manifest": "m", "champion_version": BM.champion_version(pos),
+           "members": {"champ": champ, "L2": lin}, "recipes": {"this_week": mean, "later": mean}}
+    d = Path(models) / f"blend_{pos}"
+    if d.exists():
+        import shutil
+        shutil.rmtree(d)
+    BM.save(exp, d)
+
+
+def _tag(models, pos):
+    return json.loads((Path(models) / f"blend_{pos}" / "L2.json").read_text()).get("tag")
 
 
 class Driver(unittest.TestCase):
@@ -686,18 +732,115 @@ class Driver(unittest.TestCase):
 
     def test_overlay_takes_the_branch_only_when_newer(self):
         main, branch = self.d / "main", self.d / "branch"
-        _export(main, "RB", 2026, 13, "main")
-        _export(branch, "RB", 2026, 14, "branch")
-        _export(main, "WR", 2026, 14, "main")
-        _export(branch, "WR", 2026, 14, "branch")         # a tie keeps main's
-        _export(branch, "TE", 2026, 14, "branch")         # main has none
-        out = TW.overlay(branch, main)
-        self.assertTrue(out["RB"].startswith("branch"))
+        _real_export(main, "RB", 2026, 13, "main")
+        _real_export(branch, "RB", 2026, 14, "branch")
+        _real_export(main, "WR", 2026, 14, "main")
+        _real_export(branch, "WR", 2026, 14, "branch")    # a tie keeps main's
+        _real_export(branch, "TE", 2026, 14, "branch")    # main has none
+        out = TW.overlay(branch, main, build=(2026, 14))
+        self.assertTrue(out["RB"].startswith("branch"), out)
         self.assertTrue(out["WR"].startswith("kept"))
         self.assertTrue(out["TE"].startswith("branch"))
-        self.assertEqual((main / "blend_RB" / "L2.json").read_text(), "branch")
-        self.assertEqual((main / "blend_WR" / "L2.json").read_text(), "main")
+        self.assertEqual(_tag(main, "RB"), "branch")
+        self.assertEqual(_tag(main, "WR"), "main")
         self.assertFalse(any(p.name.startswith(".blend_") for p in main.iterdir()))
+
+    def test_overlay_keeps_main_when_the_live_loader_refuses_the_branch(self):
+        main, branch = self.d / "main", self.d / "branch"
+        for p in TW.POSITIONS:
+            _real_export(main, p, 2026, 13, "main")
+            _real_export(branch, p, 2026, 14, "branch")
+        m = branch / "blend_RB" / "L2.json"                 # a corrupted member file: sha256 mismatch
+        m.write_text(m.read_text().replace("0.25", "0.26"))
+        e = json.loads((branch / "blend_WR" / "export.json").read_text())
+        e["champion_version"] = "an older champion"           # own_model changed since the fit
+        (branch / "blend_WR" / "export.json").write_text(json.dumps(e))
+        (branch / "blend_TE" / "export.json").write_text("{not json")
+        before = {p: sorted((main / f"blend_{p}").iterdir()) for p in TW.POSITIONS}
+        out = TW.overlay(branch, main, build=(2026, 14))
+        self.assertIn("refused: ExportMismatch", out["RB"])
+        self.assertIn("does not match the manifest", out["RB"])
+        self.assertIn("champion_version", out["WR"])
+        self.assertIn("unreadable", out["TE"])
+        for p in TW.POSITIONS:
+            self.assertTrue(out[p].startswith("kept (2026, 13)"), out[p])
+            self.assertEqual(_tag(main, p), "main")
+            self.assertEqual(sorted((main / f"blend_{p}").iterdir()), before[p])
+            self.assertEqual(TW.check_export(main / f"blend_{p}", p, (2026, 14)), [])   # main's still loads
+        self.assertFalse(any(p.name.startswith(".blend_") for p in main.iterdir()))
+
+    def test_overlay_skips_an_export_dated_after_the_builds_week(self):
+        main, branch = self.d / "main", self.d / "branch"
+        for p in TW.POSITIONS:
+            _real_export(main, p, 2026, 13, "main")
+            _real_export(branch, p, 2026, 15, "branch")      # e.g. a --week 14 build after Tuesday's fit for 15
+        out = TW.overlay(branch, main, build=(2026, 14))
+        for p in TW.POSITIONS:
+            self.assertIn("after the build's week", out[p])
+            self.assertEqual(_tag(main, p), "main")
+        out = TW.overlay(branch, main, build=None)            # week unknown: the loader's other checks only
+        self.assertTrue(all(v.startswith("branch") for v in out.values()), out)
+
+    def test_overlay_cli_takes_the_build_week_and_logs(self):
+        main, branch = self.d / "main", self.d / "branch"
+        _real_export(main, "RB", 2026, 13, "main")
+        _real_export(branch, "RB", 2026, 15, "branch")
+        with mock.patch.object(TW, "MODELS", main), mock.patch("builtins.print") as pr:
+            self.assertEqual(TW.main(["overlay", str(branch), "--season", "2026", "--week", "14"]), 0)
+        said = " ".join(str(a) for c in pr.call_args_list for a in c.args)
+        self.assertIn("build week (2026, 14)", said)
+        self.assertIn("blend_RB: kept (2026, 13) (branch (2026, 15) is after the build's week", said)
+
+    def test_build_week_is_the_boards_pick_week(self):
+        from datetime import datetime, timezone
+        g = self.d / "games.csv"
+        with open(g, "w", newline="") as fh:
+            w = csv.DictWriter(fh, ["season", "game_type", "week", "gameday", "gametime"])
+            w.writeheader()
+            for s, wk, day in ((2026, 13, "2026-12-06"), (2026, 14, "2026-12-13"), (2027, 1, "2027-09-09"),
+                               (2026, 1, "2026-09-10")):
+                w.writerow({"season": s, "game_type": "REG", "week": wk, "gameday": day, "gametime": "13:00"})
+        self.assertEqual(TW.build_week(self.d, datetime(2026, 12, 8, tzinfo=timezone.utc)), (2026, 14))
+        self.assertEqual(TW.build_week(self.d, datetime(2026, 12, 6, 12, tzinfo=timezone.utc)), (2026, 13))
+        self.assertEqual(TW.build_week(self.d, datetime(2027, 2, 1, tzinfo=timezone.utc)), (2027, 1))
+        self.assertIsNone(TW.build_week(self.d / "none"))
+
+    def test_check_export_matches_the_live_loader(self):
+        """overlay's check_export passes blend_model.load what blend_live.load_models passes it."""
+        import blend_live as BL
+        import blend_model as BM
+        seen = []
+
+        def fake(src, expect=None, build=None, warnings=None):
+            seen.append((Path(src).name, expect, build))
+            raise BM.ExportMismatch("stop")
+        with mock.patch.object(BM, "load", fake):
+            BL.load_models(["TE"], 2026, 14)
+            with self.assertRaises(BM.ExportMismatch):
+                TW.check_export(self.d / "blend_TE", "TE", (2026, 14))
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[0], seen[1])
+
+    def test_verify_applies_the_live_loaders_checks(self):
+        """S4: verify refuses what the board would refuse (champion_version included), so it is never committed."""
+        import blend_model as BM
+        models = self.d / "models"
+        for p in TW.POSITIONS:
+            _real_export(models, p, 2026, 13)
+        with mock.patch.object(TW, "MODELS", models), mock.patch.object(BM, "MODELS", models):
+            out = TW.step("verify", 2026, 12)
+            self.assertTrue(all(out[p]["loaded"] for p in TW.POSITIONS), out)
+            e = json.loads((models / "blend_TE" / "export.json").read_text())
+            e["champion_version"] = "stale"
+            (models / "blend_TE" / "export.json").write_text(json.dumps(e))
+            with self.assertRaises(SystemExit) as e:
+                TW.step("verify", 2026, 12)
+            self.assertIn("TE", str(e.exception))
+            self.assertIn("champion_version", str(e.exception))
+            _real_export(models, "TE", 2026, 13)
+            with self.assertRaises(SystemExit):
+                TW.step("verify", 2026, 13)               # as of 13, not 14
+
 
 
 if __name__ == "__main__":

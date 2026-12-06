@@ -6,7 +6,8 @@
     python scripts/dev/train_weekly.py preflight DIR [--season S --week W] [--force]   # todo/season/week (stdlib)
     python scripts/dev/train_weekly.py restore-store DIR       # the data branch's stores -> .cache
     python scripts/dev/train_weekly.py save-store DIR          # .cache -> the data branch's stores (+ data/models)
-    python scripts/dev/train_weekly.py overlay DIR/models      # data/models <- the branch's exports where newer
+    python scripts/dev/train_weekly.py overlay DIR/models [--season S --week W]  # data/models <- the branch's
+                                                               # exports where newer and accepted by the live loader
 
 W is the last graded week (every regular-season game of week W has a result); the job fits the exports as of
 week W + 1, the ones the live build reads that week. Steps, each in its own process (wall time and peak memory
@@ -27,7 +28,8 @@ recorded per step, reports/foundation_training_job.md):
     extend      train_blend extend POS S w --root .cache/blend/mat, for every week w <= W not yet in the keyed
                 walk-forward file (.cache/blend/wf), in order (one week normally; more after missed runs)
     current     train_blend current S W+1 --root .cache/blend/mat  (writes data/models/blend_<pos>/)
-    verify      blend_model.load of each new export as of (S, W + 1) (standard library, as the live build)
+    verify      each new export as of (S, W + 1) through the live loader itself (blend_live.load_models for a week
+                W + 1 build: position, format, member hashes, build week, champion_version)
 
 calibrate.LAST_WEEK. The champion's row universe (scripts/fsg/champ.py) reads calibrate.py's LAST_WEEK from its
 source text. Each step process pins it to {S: W} in memory (`pin_last_week`: the text any reader sees, as if the
@@ -432,16 +434,19 @@ def step(name: str, season: int, week: int, force: bool = False) -> dict:
         import train_blend as T
         return {"sizes": T.current(s, w + 1, list(POSITIONS), root=MAT)}
     if name == "verify":
-        import blend_model as BM
-        out = {}
+        # The live loader itself (blend_live.load_models, as a week W + 1 build calls it: position, format, members,
+        # the build week, champion_version): an export the board would refuse is never committed.
+        import blend_live as BL
         for p in POSITIONS:
             got = export_week(p)
             if got != (s, w + 1):
                 raise SystemExit(f"{p}: export as of {got}, not ({s}, {w + 1})")
-            warn = []
-            BM.load(BM.model_path(p), build=(s, w + 1), warnings=warn, expect={"pos": p})
-            out[p] = {"warnings": warn}
-        return out
+        rep = BL.Report()
+        models, why = BL.load_models(list(POSITIONS), s, w + 1, rep)
+        if why:
+            raise SystemExit(f"the live loader refuses {why}: " + "; ".join(rep.log))
+        return {p: {"loaded": p in models, "registry_changed": bool(getattr(models[p], "registry_changed", False))}
+                for p in POSITIONS} | {"log": rep.log, "page": rep.page}
     raise SystemExit(f"unknown step {name}")
 
 
@@ -553,26 +558,77 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
     return put
 
 
-def overlay(branch_models: Path, models: Path = MODELS) -> dict:
+def check_export(path: Path, pos: str, build=None) -> list[str]:
+    """The live loader's acceptance checks on an export folder that isn't data/models yet (blend_live.load_models
+    reads data/models only): blend_model.load with the same expect (position, today's champion_version) and the
+    build's (season, week) when known. Raises on a refusal; returns the loader's warnings. The test
+    `test_check_export_matches_the_live_loader` keeps the two in step."""
+    import blend_model as BM
+    warn = []
+    BM.load(Path(path), build=None if build is None else (int(build[0]), int(build[1])), warnings=warn,
+            expect={"pos": pos, "champion_version": "current"})
+    return warn
+
+
+def build_week(cache: Path = CACHE, now=None):
+    """(season, week) a board build would serve now (build_board.pick_week on the cached schedule, games.csv), or
+    None when the schedule isn't there."""
+    from datetime import datetime, timezone
+    f = cache / "games.csv"
+    if not f.exists():
+        return None
+    try:
+        from build_board import pick_week
+        from sources import FIRST_SEASON, kickoff_utc
+        now = now or datetime.now(timezone.utc)
+        with f.open(newline="") as fh:          # the build's schedule (Fetcher.schedule_all): REG, FIRST_SEASON on
+            reg = [g for g in csv.DictReader(fh) if g.get("game_type") == "REG" and int(g["season"]) >= FIRST_SEASON]
+        seasons = sorted({int(g["season"]) for g in reg})
+        if not seasons:
+            return None
+        # the season of the next game (or the last one played): the league's season during the year
+        nxt = [g for g in reg if kickoff_utc(g).timestamp() > now.timestamp() - 4 * 3600]
+        season = min(int(g["season"]) for g in nxt) if nxt else seasons[-1]
+        return season, pick_week([g for g in reg if int(g["season"]) == season], now)
+    except Exception as e:  # noqa: BLE001  (no week: the loader's other checks still run)
+        log(f"build week unknown ({type(e).__name__}: {e})")
+        return None
+
+
+def overlay(branch_models: Path, models: Path = MODELS, build=None) -> dict:
     """data/models takes the data branch's export of a position when the branch's is as of a later (season, week)
-    (a tie keeps data/models: an export committed to main wins). Returns {pos: "branch" | "kept"}; a branch without
-    a readable export for a position keeps data/models'."""
+    (a tie keeps data/models: an export committed to main wins) and the live loader accepts it (check_export, with
+    the build's (season, week) when known: an export dated after the build's week is in sample there and skipped).
+    Any refusal or error keeps data/models' export. Returns {pos: "branch ..." | "kept ..."}."""
     out = {}
     for p in POSITIONS:
-        b = export_week(p, Path(branch_models))
         m = export_week(p, models)
-        if b is not None and (m is None or b > m):
-            dst = models / f"blend_{p}"
-            tmp = models / f".blend_{p}.new"
+        try:
+            b = export_week(p, Path(branch_models))
+        except Exception as e:  # noqa: BLE001
+            out[p] = f"kept {m} (branch export unreadable: {type(e).__name__})"
+            continue
+        if b is None or (m is not None and b <= m):
+            out[p] = f"kept {m}"
+            continue
+        if build is not None and b > (int(build[0]), int(build[1])):
+            out[p] = f"kept {m} (branch {b} is after the build's week {tuple(build)})"
+            continue
+        dst = models / f"blend_{p}"
+        tmp = models / f".blend_{p}.new"
+        try:
             if tmp.exists():
                 shutil.rmtree(tmp)
             shutil.copytree(Path(branch_models) / f"blend_{p}", tmp)
-            if dst.exists():
-                shutil.rmtree(dst)
-            os.replace(tmp, dst)
-            out[p] = f"branch {b}"
-        else:
-            out[p] = f"kept {m}"
+            check_export(tmp, p, build)
+        except Exception as e:  # noqa: BLE001
+            shutil.rmtree(tmp, ignore_errors=True)
+            out[p] = f"kept {m} (branch {b} refused: {type(e).__name__}: {str(e)[:160]})"
+            continue
+        if dst.exists():
+            shutil.rmtree(dst)
+        os.replace(tmp, dst)
+        out[p] = f"branch {b}"
     return out
 
 
@@ -591,8 +647,12 @@ def main(argv=None) -> int:
     pf.add_argument("--season", type=int)
     pf.add_argument("--week", type=int)
     pf.add_argument("--force", action="store_true")
-    for c in ("restore-store", "save-store", "overlay"):
+    for c in ("restore-store", "save-store"):
         sub.add_parser(c).add_argument("dir")
+    ov = sub.add_parser("overlay")
+    ov.add_argument("dir")
+    ov.add_argument("--season", type=int)
+    ov.add_argument("--week", type=int, help="the build's week (default: from the cached schedule, as the build)")
     k = sub.add_parser("_step")
     k.add_argument("name")
     k.add_argument("season", type=int)
@@ -628,7 +688,9 @@ def main(argv=None) -> int:
         if not Path(a.dir).is_dir():
             log(f"{a.dir}: no exports on the data branch; data/models kept")
             return 0
-        for p, how in overlay(Path(a.dir)).items():
+        build = (a.season, a.week) if a.season and a.week else build_week()
+        log(f"build week {build}" if build else "build week unknown: the loader's other checks only")
+        for p, how in overlay(Path(a.dir), build=build).items():
             log(f"blend_{p}: {how}")
         return 0
     if a.cmd == "save-store":
