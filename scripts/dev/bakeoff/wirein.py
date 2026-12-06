@@ -310,5 +310,28 @@ def midweek():
     return res
 
 
+def offline(season=2026, w0=2, w1=11):
+    """The stored (offline) numbers of every graded row of the weeks, for the standard-library replay:
+    .cache/blend/offline_<pos>_<season>.json {week: {pid: {...}}}."""
+    for pos in ("RB", "WR", "TE"):
+        M = D.Mat(pos)
+        out = {}
+        if pos == "WR":
+            e4 = C.unit_preds("E4", pos, M, C.STORED)
+            P = {"champ": M.champ, "ship": C.shift(M, e4), "E4+s": C.shift(M, e4)}
+        else:
+            P, _ = shipped(pos, M)
+            e6 = C.unit_preds("E6", pos, M, C.STORED)
+            P["E6+s"] = C.shift(M, e6)
+        cm = np.load(C.CC / f"champ_mean_{pos}.npy")
+        for w in range(w0, w1 + 1):
+            idx = np.where(M.test(season, w))[0]
+            out[w] = {str(M.pid[i]): {"y": float(M.y[i]), "team": str(M.team[i]), "champ_mean": float(cm[i]),
+                                      **{n: (None if np.isnan(p[i]) else float(p[i])) for n, p in P.items()}}
+                      for i in idx}
+        (OUT / f"offline_{pos}_{season}.json").write_text(json.dumps(out))
+        print(pos, "offline", sum(len(v) for v in out.values()), flush=True)
+
+
 if __name__ == "__main__":
-    {"recipes": recipes, "midweek": midweek}[sys.argv[1]]()
+    {"recipes": recipes, "midweek": midweek, "offline": offline}[sys.argv[1]]()

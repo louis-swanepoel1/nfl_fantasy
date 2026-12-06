@@ -582,3 +582,16 @@ tests.test_fs_scheme`.
 - **Result:** controls exact (E3, E6 rebuilt with 0 difference). A rank-only member in the blend (R3) adds RB +0.69% (z 3.3), TE +0.98% (z 8.2); members refitted with ranks (R2) RB +0.45%, TE +0.43%; stack-layer ranks (R1) and a residual fix (R4) add nothing. Ranks at least 3 days old lose RB's gain and half of TE's. Nothing adopted.
 - **Last commit:** see `git log -1 claude/foundation-ranks`.
 - **Resume:** `cd .claude/worktrees/ranks && scripts/dev/bakeoff/ranks/go.sh` (finished units are skipped).
+
+## Phase 5 job 1 (the model package; 6 Dec 2026)
+- **Branch:** `claude/foundation-p5`, worktree `.claude/worktrees/foundation`. Spec: the owner's decisions of 6 Dec 2026 (WR E4+s; TE E6 + the weekly-rank member + shift; RB E3 + rank member + shift this week if its replay holds, E6+s later weeks; QB/K/DEF unchanged; mean = unshifted + the champion's mean - median, floored at 0).
+- **Files:** `scripts/train_blend.py` (weekly training job; numpy, LightGBM; offline), `scripts/blend_model.py` (scorer; standard library), `tests/test_blend_model.py`, `scripts/dev/bakeoff/wirein.py` (shipped-recipe tables, Wednesday ranks, offline dump; numpy), `scripts/dev/bakeoff/wirein_live.py` (live replay; stdlib), report `reports/foundation_wirein.md`. Work files in `.cache/blend/` (exports, `parity.json`, `recipes.json`, `midweek.json`, `replay_*.json`, logs).
+- **Done:** training job and scorer; first parity week exact (members ≤ 1e-12, trees 0); tests 28 OK (2 skip without numpy/scipy); shipped-recipe tables (`wirein.py recipes`).
+- **In progress:** parity 2026 W2-11 + 2025 W2-18 (background); Wednesday-ranks check; RB replay.
+- **Last commit:** see `git log -1 claude/foundation-p5`.
+- **Resume (each restartable; finished exports and parity rows are skipped):**
+  - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
+  - parity: `.cache/venv/bin/python -c "import sys; sys.path.insert(0,'scripts'); import train_blend as T; T.parity([(2026,w) for w in range(2,12)] + [(2025,w) for w in range(2,19)], ['WR','TE','RB'])"`
+  - tables: `.cache/venv/bin/python scripts/dev/bakeoff/wirein.py recipes`, `... midweek`, `... offline`
+  - replay: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/wirein_live.py replay 2026 8 11 RB TE WR`
+  - tests: `python3 -m unittest tests.test_blend_model` and `.cache/venv/bin/python -m unittest tests.test_blend_model`
