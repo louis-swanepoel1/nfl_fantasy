@@ -457,7 +457,7 @@ try {
       const SLOTW = /\bslots?\b/i;
       if (SLOTW.test(txt)) fail.push(`${scheme}/${view}: says "slot" ("…${txt.slice(Math.max(0, txt.search(SLOTW) - 40), txt.search(SLOTW) + 30)}…")`);
       if (view === "waivers") {
-        // A waiver row's This week tile: a player in doubt (Questionable or Doubtful) shows his number if he
+        // A waiver row's This week tile: a player in doubt (t.in_doubt, status.in_doubt) shows his number if he
         // plays with the asterisk (this_week_healthy; an older board: this_week), anyone else this_week.
         {
           const tiles = await page.$$eval("#adds details.row", els => els.map(e => {
@@ -470,7 +470,10 @@ try {
           for (const r of tiles) {
             const t = TG[r.pid];
             if (!t || r.v === null || typeof t.this_week !== "number") continue;
-            const d = /^(Questionable|Doubtful)$/.test(t.injury || "");
+            // In doubt: the board's flag (status.in_doubt), else the page's fallback: listed or under 95% to play.
+            const d = typeof t.in_doubt === "boolean" ? t.in_doubt
+              : typeof t.this_week_p_play === "number" ? t.this_week_p_play > 0 && (t.this_week_p_play < 0.95 || !!t.injury)
+              : /^(Questionable|Doubtful)$/.test(t.injury || "");
             const want = d ? `${(typeof t.this_week_healthy === "number" ? t.this_week_healthy : t.this_week).toFixed(1)}* in doubt` : t.this_week.toFixed(1);
             if (r.v !== want) fail.push(`${scheme}/waivers: ${r.name}'s This week tile shows "${r.v}", not "${want}"`);
             // Starred, opened: the asterisk in words (owner, 4 Dec 2026), "* 72% to play; 8.4 is his healthy number":
