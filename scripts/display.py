@@ -100,7 +100,19 @@ def _strip(obj, parent_key=None):
         drop |= {"quality_delta"}
     elif parent_key == "second_look":
         drop |= {"note"}                       # "blended with the other factors (...): 8.6"
+    elif parent_key == "challengers":          # the wrap's challenger table: "remove ecr_wk_l, ..." names inputs
+        return _drop_key({k: _strip(v, k) for k, v in obj.items() if k not in drop}, "change")
     return {k: _strip(v, k) for k, v in obj.items() if k not in drop}
+
+
+def _drop_key(obj, key):
+    """obj with `key` removed at every depth (the challenger rows' raw input lists: the page shows the
+    challenger's group name, never the inputs)."""
+    if isinstance(obj, list):
+        return [_drop_key(v, key) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _drop_key(v, key) for k, v in obj.items() if k != key}
+    return obj
 
 
 def public_board(board):
