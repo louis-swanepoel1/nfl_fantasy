@@ -3,6 +3,7 @@
 
     python3 scripts/dev/bakeoff/live_score.py 2026 8 11       # .cache/champcheck/live/score_<season>.json
     python3 scripts/dev/bakeoff/live_score.py next 2026 8 10  # next week and later weeks from each build
+    python3 scripts/dev/bakeoff/live_score.py midweek 2026 8 11  # Wednesday states against the Sunday build
 
 score_linear(m, row)  L2: max(b + sum beta * clip((x or fill - mu) / sd, +-clip), 0)
 score_trees(m, row)   M1: the flat trees; a gap follows the split's missing direction
@@ -219,6 +220,79 @@ def next_weeks(season, w0, w1):
     return out
 
 
+def _se_cluster(d, cl):
+    n = len(d)
+    m = sum(d) / n
+    g = {}
+    for x, c in zip(d, cl):
+        g[c] = g.get(c, 0.0) + x - m
+    G = len(g)
+    return m, ((G / (G - 1)) * sum(v * v for v in g.values())) ** 0.5 / n if G > 1 else None
+
+
+def midweek(season, w0, w1):
+    """Midweek states against the Sunday-morning build: `mid` (Wednesday 16:10 UTC, no report) and `midst` (the
+    same with synthetic Sleeper statuses through fast_rows). Per position: how far each number moves from Sunday
+    (mean and max absolute), MAE on the graded rows in each state, and the candidate's extra loss over the
+    champion's from Sunday to the state (paired per row, clustered by team-week)."""
+    out = {}
+    for pos in ("RB", "WR", "TE"):
+        acc = {}
+        for w in range(w0, w1 + 1):
+            exp = load_export(pos, season, w)
+            if exp is None:
+                continue
+            H = exp["hist"]["rows"]
+            st = {}
+            for name in ("rows", "mid", "midst"):
+                f = CC / "live" / f"{name}_{season}_{w}.json.gz"
+                if f.exists():
+                    st[name] = score_week(exp, json.loads(gzip.decompress(f.read_bytes()))["rows"][pos])
+            if len(st) < 3:
+                continue
+            team = {r["pid"]: r.get("team") for r in
+                    json.loads(gzip.decompress((CC / "live" / f"rows_{season}_{w}.json.gz").read_bytes()))["rows"][pos]}
+            c = next(x for x in exp["candidates"] if x in ("E4", "E6"))    # the replayable candidate
+            keys = ["champ", "L2", "M1", c, c + "+s"]
+            both = [p for p in H if all(p in v for v in st.values())]
+            for p in both:
+                a = acc.setdefault("rows", [])
+                a.append({"w": w, "cl": f"{w}-{team.get(p)}", "y": H[p]["y"],
+                          **{f"{k}|{n}": st[n][p][k] for k in keys for n in st}})
+            acc["keys"] = keys
+        rows = acc.get("rows", [])
+        if not rows:
+            continue
+        keys = acc["keys"]
+        res = {"rows": len(rows)}
+        for k in keys:
+            r = {}
+            for n in ("rows", "mid", "midst"):
+                r[f"mae_{n}"] = _mean([abs(x[f"{k}|{n}"] - x["y"]) for x in rows])
+            for n in ("mid", "midst"):
+                d = [abs(x[f"{k}|{n}"] - x[f"{k}|rows"]) for x in rows]
+                r[f"move_{n}"] = {"mean_abs": _mean(d), "max": max(d), "share_over_0.5": _mean([v > 0.5 for v in d])}
+            res[k] = r
+        for k in keys[1:]:
+            for n in ("mid", "midst"):
+                d = [(abs(x[f"{k}|{n}"] - x["y"]) - abs(x[f"{k}|rows"] - x["y"]))
+                     - (abs(x[f"champ|{n}"] - x["y"]) - abs(x[f"champ|rows"] - x["y"])) for x in rows]
+                m, se = _se_cluster(d, [x["cl"] for x in rows])
+                res[k][f"extra_loss_vs_champ_{n}"] = {"mean": m, "se": se, "z": m / se if se else None}
+                d2 = [abs(x[f"champ|{n}"] - x["y"]) - abs(x[f"{k}|{n}"] - x["y"]) for x in rows]
+                m2, se2 = _se_cluster(d2, [x["cl"] for x in rows])
+                res[k][f"gain_vs_champ_{n}"] = {"pct": 100 * m2 / res["champ"][f"mae_{n}"], "z": m2 / se2 if se2 else None}
+            d2 = [abs(x["champ|rows"] - x["y"]) - abs(x[f"{k}|rows"] - x["y"]) for x in rows]
+            m2, se2 = _se_cluster(d2, [x["cl"] for x in rows])
+            res[k]["gain_vs_champ_rows"] = {"pct": 100 * m2 / res["champ"]["mae_rows"], "z": m2 / se2 if se2 else None}
+        out[pos] = res
+        print(pos, json.dumps({k: ({kk: (round(vv, 3) if isinstance(vv, float) else vv) for kk, vv in v.items()
+                                    if kk.startswith("mae")} if isinstance(v, dict) else v) for k, v in res.items()}),
+              flush=True)
+    (CC / "live" / f"midweek_score_{season}.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
 def _corr(a, b):
     n = len(a)
     if n < 3:
@@ -232,5 +306,7 @@ def _corr(a, b):
 if __name__ == "__main__":
     if sys.argv[1] == "next":
         next_weeks(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
+    elif sys.argv[1] == "midweek":
+        midweek(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
     else:
         main(int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))

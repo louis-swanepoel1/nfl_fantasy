@@ -352,6 +352,35 @@ Named before running (`review.py trail` → `.cache/champcheck/review_trail.json
 
 **What it says.** The window barely matters. At RB and WR the trailing windows are level with the expanding one (−0.001% to −0.012%, |z| ≤ 1.2) and calibrate slightly closer to 50% (49.0–49.5% under, against 48.3–49.2%); none makes the shift pass 2-SE at RB/WR (its own gain stays +0.07% to +0.12%, 4–5 of 6 seasons, 2026 −0.00% to −0.04%). At TE the expanding window is best (trailing −0.017% to −0.021%, z −3.8 to −5.1: tiny but consistent). The shift on the champion stays worth nothing at every position (+0.006% to +0.05%). **Keep the expanding window**; the shift is a TE fix, and at RB/WR it is optional (a calibration nicety worth +0.1%, not a 2-SE gain).
 
+## 8c. Follow-up D: the midweek replay
+
+**How.** 2026 Weeks 8–11, `now` = Wednesday 16:10 UTC (the regular build after the waiver run). Two states against the Sunday-morning build of section 5: **Wed, no report**: the week's nflverse report removed from both the store's facts and the champion's rows (`live_replay.no_report`, `champion_rows_midweek`): every row has `a_report_final` = 0 and every report column null (checked: 0 rows listed); **Wed + statuses**: the same, plus synthetic Sleeper statuses (Out/Doubtful/Questionable, a hashed half of the players the final report later listed: 18–36 a week) through the status-merged path (`fs_live.fast_rows`, champion rows with `sleeper_players`; Sleeper's projection read from the cache). RB is E6 (E3 cannot be replayed: section 5). Same exports and graded rows as section 5 (RB 298, WR 517, TE 336). `live_replay.py midweek 2026 8 11`, `live_score.py midweek 2026 8 11` → `.cache/champcheck/live/midweek_score_2026.json`.
+
+| Position, number | MAE Sun / Wed / Wed+st | Move from Sunday, mean / max: Wed | Wed+st | Gain on the champion Sun → Wed → Wed+st | Extra loss over the champion's, Wed (z) | Wed+st (z) |
+|---|---|---|---|---|---|---|
+| RB champ | 4.911 / 5.014 / 4.964 | 0.35 / 9.00 | 0.27 / 8.95 | – | – | – |
+| RB L2 | 4.942 / 4.975 / 4.972 | 0.37 / 2.25 | 0.21 / 3.23 | −0.62% → +0.77% → −0.16% | −0.069 (−2.0) | −0.023 (−0.9) |
+| RB M1 | 5.011 / 5.003 / 5.011 | 0.40 / 3.16 | 0.16 / 3.82 | −2.03% → +0.22% → −0.94% | −0.111 (−2.6) | −0.053 (−2.0) |
+| RB E6 | 4.894 / 4.938 / 4.920 | 0.34 / 4.79 | 0.20 / 5.33 | +0.36% → +1.51% → +0.88% | −0.058 (−2.3) | −0.026 (−1.6) |
+| RB E6+s | 4.893 / 4.940 / 4.923 | 0.33 / 4.79 | 0.20 / 5.33 | +0.37% → +1.47% → +0.83% | −0.055 (−2.3) | −0.023 (−1.4) |
+| WR champ | 4.689 / 4.715 / 4.715 | 0.19 / 3.26 | 0.15 / 1.61 | – | – | – |
+| WR L2 | 4.584 / 4.583 / 4.600 | 0.32 / 1.92 | 0.14 / 1.43 | +2.24% → +2.81% → +2.43% | −0.028 (−1.6) | −0.010 (−0.9) |
+| WR M1 | 4.616 / 4.686 / 4.619 | 0.68 / 2.59 | 0.09 / 1.55 | +1.55% → +0.63% → +2.03% | +0.043 (+1.1) | −0.023 (−2.0) |
+| WR E4 | 4.582 / 4.601 / 4.590 | 0.45 / 1.69 | 0.10 / 1.49 | +2.28% → +2.43% → +2.64% | −0.008 (−0.3) | −0.018 (−1.8) |
+| WR E4+s | 4.586 / 4.598 / 4.597 | 0.45 / 1.69 | 0.10 / 1.49 | +2.18% → +2.49% → +2.50% | −0.015 (−0.6) | −0.016 (−1.6) |
+| TE champ | 2.694 / 2.678 / 2.694 | 0.11 / 2.39 | 0.08 / 1.99 | – | – | – |
+| TE L2 | 2.700 / 2.735 / 2.703 | 0.17 / 0.84 | 0.08 / 1.02 | −0.19% → −2.11% → −0.35% | +0.051 (+3.5) | +0.004 (+0.5) |
+| TE M1 | 2.710 / 2.765 / 2.715 | 0.21 / 0.71 | 0.02 / 0.59 | −0.59% → −3.24% → −0.79% | +0.071 (+3.3) | +0.005 (+0.6) |
+| TE E6 | 2.683 / 2.708 / 2.689 | 0.13 / 1.03 | 0.06 / 1.17 | +0.41% → −1.11% → +0.19% | +0.041 (+3.5) | +0.006 (+1.1) |
+| TE E6+s | 2.666 / 2.687 / 2.672 | 0.13 / 1.03 | 0.05 / 1.17 | +1.05% → −0.35% → +0.81% | +0.038 (+3.2) | +0.006 (+1.1) |
+
+Extra loss = (candidate's Wednesday error − its Sunday error) − (the champion's), per row, clustered by team-week; + = the candidate degrades more than the champion.
+
+**What it says, plainly.**
+- **RB and WR: the candidates do not degrade more than the champion midweek; they degrade less.** With no report the champion loses 0.10 points of MAE at RB (its largest single move is 9 points: a player the Sunday report ruled out) against 0.04 for E6/E6+s; E6+s's gain on the champion grows from +0.4% (Sunday) to +1.5% (Wednesday). WR: champion +0.026, E4+s +0.012; the gain stays +2.2% to +2.5%. With statuses both sides come most of the way back.
+- **TE: the candidates degrade more.** With no report E6+s loses 0.021 points of MAE while the champion gains 0.016 (z +3.2 for the difference; L2 and M1 alike), and E6+s's gain on the champion falls from +1.05% to −0.35%. With statuses it is back to +0.8% (difference z +1.1). TE's members lean on the report columns more than the champion does; on a Wednesday build without statuses TE E6+s is no better than the champion.
+- Four weeks of one season; the TE effect is about 0.02 points a row. The live board always has Sleeper's statuses, so the Wed+statuses column is the realistic midweek state; the no-report column is the floor.
+
 ## 9. Recommendation
 
 - **WR: E4+s.** It ties E3 (−0.01%, z −0.1), is +2.37% (z 9.5) on the champion and +1.98% on the matrix, every season, every subset ≥ −0.5%, and the live replay matches to 0.02%. Two plain files, no champion, no state. E3+s is +0.13% better than E4+s (z 1.4, not 2 SE), at the cost of eight models and per-player state: not worth it.
