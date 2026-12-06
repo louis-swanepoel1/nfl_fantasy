@@ -280,11 +280,93 @@ class Board(unittest.TestCase):
             name = str(s.get("name", ""))
             if ("blend" in name.lower() or "fast-build" in name) and name not in (
                     "Blend switch", "Keep the blend's fast-build state out of the data cache",
-                    "Save the blend's fast-build state (full builds only)"):
+                    "Save the blend's fast-build state (full builds only)",
+                    "Keep the blend's source files out of the data cache"):
                 self.assertIn("steps.blend.outputs.on == 'true'", s.get("if", ""), name)
         _, ov = step_named(self.wf, "build", "Blend exports from the training branch")
         self.assertEqual(ov.get("continue-on-error"), "true")
         self.assertIn("train_weekly.py overlay", ov["run"])
+
+    def _shell(self, step, cwd, out=None):
+        env = dict(os.environ, GITHUB_OUTPUT=str(out or Path(cwd, "gh_out")))
+        p = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=cwd, env=env, capture_output=True, text=True,
+                           timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return Path(env["GITHUB_OUTPUT"]).read_text() if Path(env["GITHUB_OUTPUT"]).exists() else ""
+
+    def test_blend_source_files_have_their_own_daily_entry(self):
+        """S3: the blend's source files leave the data cache; a full build with the blend on saves them once a day
+        and restores them; nothing the board's own builds read moves (pregame lines, blend_live copies, the
+        board's play-by-play, the wrap, next week's values)."""
+        i_day, day = step_named(self.wf, "build", "Today (UTC)")
+        i_r, r = step_named(self.wf, "build", "Restore the blend's source files")
+        i_put, put = step_named(self.wf, "build", "Put the blend's source files")
+        i_build, _ = step_named(self.wf, "build", "Build data/board.json")
+        i_restore, _ = step_named(self.wf, "build", "Restore data cache")
+        i_mv, mv = step_named(self.wf, "build", "Keep the blend's source files out")
+        i_sv, sv = step_named(self.wf, "build", "Save the blend's source files")
+        i_data, data = step_named(self.wf, "build", "Save data cache")
+        self.assertLess(i_restore, i_r)                 # on top of the data cache
+        self.assertTrue(i_day < i_r < i_put < i_build < i_mv < i_sv < i_data)
+        for s in (day, r, put):
+            self.assertEqual(s["if"], "env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'")
+        self.assertEqual(r["id"], "blendsrc")
+        self.assertEqual(r["with"], {"path": ".blend_src", "key": "blend-src-${{ steps.day.outputs.day }}",
+                                     "restore-keys": "blend-src-"})
+        self.assertEqual(sv["if"], "env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true' && "
+                                   "steps.blendsrc.outputs.cache-hit != 'true' && steps.src.outputs.n != '0'")
+        self.assertEqual(sv["with"], {"path": ".blend_src", "key": "blend-src-${{ steps.day.outputs.day }}"})
+        self.assertNotIn("if", mv)
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d, ".cache")
+            (c / "pbp_raw").mkdir(parents=True)
+            (c / "pbp_raw" / "play_by_play_2023.csv.gz").write_text("h")
+            (c / "fs_scheme").mkdir()
+            moved = ["pbp_participation_2024.csv", "pbp_participation_2024.csv.meta.json", "ftn_charting_2025.csv",
+                     "ngs_passing.csv.gz", "qbr_week_level.csv", "qbr_week_level.csv.meta.json", "all_playcallers.csv"]
+            kept = ["sleeper_proj_pregame_2026_13.json", "blend_live_2026_13.json", "play_by_play_2026.csv.gz",
+                    "wrap_2026_12.json", "next_values_2026_14.json", "matrix_rows_2026_12.json", "games.csv",
+                    "depth_charts_2026.csv", "players_nfl.json"]
+            for n in moved + kept:
+                (c / n).write_text(n)
+            out = self._shell(mv, d)
+            self.assertIn("n=", out)
+            self.assertEqual(sorted(p.name for p in c.iterdir()), sorted(kept))
+            self.assertEqual(sorted(p.name for p in Path(d, ".blend_src").iterdir()),
+                             sorted(moved + ["pbp_raw", "fs_scheme"]))
+            self.assertNotIn("n=0", out)
+            self._shell(put, d)                          # the next full build: back in place
+            self.assertTrue((c / "pbp_raw" / "play_by_play_2023.csv.gz").exists())
+            self.assertFalse(Path(d, ".blend_src").exists())
+            out = self._shell(mv, d, Path(d, "o2"))
+            c2 = Path(d, "clean", ".cache")
+            c2.mkdir(parents=True)
+            (c2 / "board.json").write_text("{}")
+            out = self._shell(mv, c2.parent, Path(d, "o3"))
+            self.assertIn("n=0", out)                    # blend off: nothing moves, nothing to save
+            self.assertEqual([p.name for p in c2.iterdir()], ["board.json"])
+
+    def test_data_cache_saved_on_success_only_and_unchanged(self):
+        """The data cache: same key and path as before, saved only by a successful run (default success()), fast
+        builds included (their pregame projection lines and blend_live copies are what later builds read)."""
+        _, data = step_named(self.wf, "build", "Save data cache")
+        self.assertNotIn("if", data)
+        self.assertEqual(data["uses"], "actions/cache/save@v4")
+        self.assertEqual(data["with"], {"path": ".cache", "key": "data-${{ github.run_id }}"})
+        _, restore = step_named(self.wf, "build", "Restore data cache")
+        self.assertEqual(restore["with"], {"path": ".cache", "key": "data-${{ github.run_id }}", "restore-keys": "data-"})
+        for s in steps(self.wf, "build"):
+            if "cache/save" in str(s.get("uses", "")):
+                self.assertNotIn("always()", str(s.get("if", "")), s.get("name"))
+                self.assertNotIn("failure()", str(s.get("if", "")), s.get("name"))
+                self.assertNotIn("continue-on-error", s, s.get("name"))
+
+    def test_board_permissions_unchanged(self):
+        self.assertEqual(self.wf["permissions"], {"contents": "read", "pages": "write", "id-token": "write"})
+        self.assertEqual(self.wf["jobs"]["build"]["permissions"],
+                         {"contents": "write", "pages": "write", "id-token": "write"})
+        pushes = re.findall(r"git\b[^\n]*\bpush\b[^\n]*", BOARD.read_text())
+        self.assertEqual(pushes, ["git push -q origin ledger"])
 
     def test_the_switch_step_reads_the_switch_as_the_build_does(self):
         """Only JSON true is on (blend_live.load_switch); a string "true" or 1 would run the blend steps for nothing."""
@@ -360,11 +442,23 @@ class Train(unittest.TestCase):
         self.assertIn("success()", c["if"])
         self.assertIn("github.ref == 'refs/heads/main'", c["if"])
         self.assertIn("git push -q origin blend-train", c["run"])
-        pushes = re.findall(r"git push[^\n]*", self.text)
+        # any push, however written (git -C dir push, HEAD:main, --force, a refspec): exactly one, to blend-train
+        pushes = re.findall(r"git\b[^\n]*\bpush\b[^\n]*", self.text)
         self.assertEqual(pushes, ["git push -q origin blend-train"])
+        self.assertEqual(re.findall(r"refs/heads/\S*", self.text), ["refs/heads/main'"], "a ref other than the check")
+        self.assertNotIn("HEAD:", self.text)
+        self.assertNotRegex(self.text, r"git\b[^\n]*\b(?:update-ref|send-pack)\b")
         self.assertIn("train_weekly.py run", run["run"])
         self.assertNotIn("${{ inputs", run["run"])     # inputs reach the shell through env, never inline
-        self.assertIn("contents", self.wf["permissions"])
+        # exactly the write it needs, nothing wider (no actions, pages, id-token, packages ...), and no job widens it
+        self.assertEqual(self.wf["permissions"], {"contents": "write"})
+        self.assertNotIn("permissions", self.job)
+        # the ref check exactly as written: success on main and a preflight that found work (no `|| true`, no always)
+        self.assertEqual(c["if"], "success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'")
+        _, save = step_named(self.wf, "train", "Save the training cache")
+        self.assertEqual(save["if"], "success() && steps.pre.outputs.todo == 'true'")
+        self.assertNotIn("|| true", c["run"])
+        self.assertNotIn("continue-on-error", c)
 
     def test_stores_come_from_the_branch_and_overlay_runs_before_training(self):
         i_rs, _ = step_named(self.wf, "train", "Stores from the training branch")

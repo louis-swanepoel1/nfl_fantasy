@@ -200,6 +200,27 @@ jobs:
           key: data-${{ github.run_id }}
           restore-keys: data-
 
+      # The facts' source files only the blend reads (history play-by-play, participation, FTN, Next Gen Stats, QBR,
+      # play callers and the scheme/role caches; ~165 MB compressed) have their own cache entry, keyed by the UTC
+      # day and saved at most once a day by a full build, so the data cache (saved by every build) never carries
+      # them. Full builds with the blend on restore the newest; fast builds read the fast-build state instead.
+      - name: Today (UTC), for the blend's source files
+        id: day
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Restore the blend's source files (full builds, blend on)
+        id: blendsrc
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .blend_src
+          key: blend-src-${{ steps.day.outputs.day }}
+          restore-keys: blend-src-
+      - name: Put the blend's source files in the cache folder
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true'
+        run: |
+          if [ -d .blend_src ]; then cp -a .blend_src/. .cache/ && rm -rf .blend_src; fi
+
       # The blend's fast-build state (.cache/blend_facts_<season>_<week>.pkl, ~310 MB) has its own cache entry,
       # saved by full builds only and restored by fast builds only, so the data cache doesn't carry it and fast
       # team-news builds never upload it. Its key names the season, week and run; the newest wins. A state that
@@ -319,6 +340,24 @@ jobs:
         with:
           path: .blend_facts
           key: ${{ steps.facts.outputs.key }}
+      # The blend's source files leave .cache too (any build: nothing is there with the blend off, and an old data
+      # cache entry that still carries them sheds them); only a full build with the blend on saves them, once a day.
+      - name: Keep the blend's source files out of the data cache
+        id: src
+        run: |
+          rm -rf .blend_src && mkdir -p .blend_src
+          shopt -s nullglob
+          for f in .cache/pbp_raw .cache/fs_role .cache/fs_scheme .cache/pbp_participation_* .cache/ftn_charting_* \
+                   .cache/ngs_* .cache/qbr_week_level.csv* .cache/all_playcallers.csv*; do
+            if [ -e "$f" ]; then mv "$f" .blend_src/; fi
+          done
+          echo "n=$(ls -A .blend_src | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Save the blend's source files (once a day, full builds)
+        if: env.FAST_BUILD != '1' && steps.blend.outputs.on == 'true' && steps.blendsrc.outputs.cache-hit != 'true' && steps.src.outputs.n != '0'
+        uses: actions/cache/save@v4
+        with:
+          path: .blend_src
+          key: blend-src-${{ steps.day.outputs.day }}
       - name: Save data cache
         uses: actions/cache/save@v4
         with:
