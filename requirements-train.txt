@@ -1,0 +1,12 @@
+# The blend's weekly training job (.github/workflows/train_blend.yml, scripts/train_blend.py) and the numpy-tests
+# job in board.yml. Never needed by the board build (standard library only). Pinned to the versions of the local
+# training venv (.cache/venv, `pip freeze`, 6 Dec 2026) on which the exports were proven byte-identical across
+# refits; change them together and re-run the determinism check (reports/foundation_training_job.md).
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+joblib==1.6.0
+threadpoolctl==3.8.0
+narwhals==2.30.0
+cloudpickle==3.1.3

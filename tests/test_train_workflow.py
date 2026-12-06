@@ -1,0 +1,541 @@
+"""The blend's CI wiring and weekly training job (offline, standard library).
+
+- Both workflow files parse (a small YAML-subset reader below: CI has no PyYAML; with PyYAML installed the files
+  are also checked against it).
+- Every module in OFFLINE_TESTS exists; the new suites are on it.
+- board.yml: the fast-build pickle has its own cache entry, saved by full builds only and restored by fast builds
+  only; the data cache never carries it; every blend step is gated on the switch.
+- train_blend.yml: Tuesday schedule, timeout, pinned libraries, commits only on success and only from main, to the
+  training branch; never calls train_blend.py without --root.
+- scripts/dev/train_weekly.py: graded week, walk-forward gaps, the LAST_WEEK pin, --root on every train_blend
+  call, refresh failures, the data branch's stores and the newer-export overlay.
+"""
+import csv
+import gzip
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+
+import train_weekly as TW  # noqa: E402
+
+BOARD = ROOT / ".github" / "workflows" / "board.yml"
+TRAIN = ROOT / ".github" / "workflows" / "train_blend.yml"
+
+
+# ---------------------------------------------------------------------------------------------- YAML subset
+class YamlError(ValueError):
+    pass
+
+
+def _strip_comment(line: str) -> str:
+    q = None
+    for i, c in enumerate(line):
+        if q:
+            if c == q:
+                q = None
+        elif c in "'\"":
+            q = c
+        elif c == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i].rstrip()
+    return line.rstrip()
+
+
+def _scalar(v: str):
+    v = v.strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+        return v[1:-1]
+    if v.startswith("[") and v.endswith("]"):
+        return [_scalar(x) for x in v[1:-1].split(",") if x.strip()]
+    if v.startswith("{") and v.endswith("}"):
+        out = {}
+        for part in v[1:-1].split(","):
+            if part.strip():
+                k, _, x = part.partition(":")
+                out[k.strip()] = _scalar(x)
+        return out
+    return v
+
+
+_KEY = re.compile(r"^([A-Za-z0-9_.\-/]+|\"[^\"]+\"|'[^']+'):(?:\s+(.*))?$")
+
+
+def load_yaml(text: str):
+    """The block-style YAML subset GitHub workflows use: mappings, sequences, plain/quoted/flow scalars, `|` and `>`
+    block scalars. Raises YamlError on a tab, an odd indent or a line that fits nowhere."""
+    raw = text.splitlines()
+    for n, line in enumerate(raw, 1):
+        if "\t" in line[: len(line) - len(line.lstrip())]:
+            raise YamlError(f"line {n}: tab in indentation")
+    lines = []      # (indent, text, line number, raw); block-scalar lines are kept raw and marked
+    i = 0
+    while i < len(raw):
+        s = _strip_comment(raw[i])
+        if not s.strip():
+            i += 1
+            continue
+        ind = len(s) - len(s.lstrip())
+        lines.append((ind, s.strip(), i + 1))
+        m = re.search(r":\s*([|>][-+]?)$", s)
+        if m:
+            block, j = [], i + 1
+            while j < len(raw) and (not raw[j].strip() or len(raw[j]) - len(raw[j].lstrip()) > ind):
+                block.append(raw[j])
+                j += 1
+            while block and not block[-1].strip():
+                block.pop()
+            cut = min((len(b) - len(b.lstrip()) for b in block if b.strip()), default=0)
+            body = [b[cut:] for b in block]
+            lines.append((None, ("\n" if m.group(1)[0] == "|" else " ").join(body), i + 2))
+            i = j
+            continue
+        i += 1
+    node, k = _parse(lines, 0, lines[0][0] if lines else 0)
+    if k != len(lines):
+        raise YamlError(f"line {lines[k][2]}: unexpected indentation")
+    return node
+
+
+def _parse(lines, k, ind):
+    if k >= len(lines):
+        return None, k
+    if lines[k][1].startswith("- ") or lines[k][1] == "-":
+        return _seq(lines, k, ind)
+    return _map(lines, k, ind)
+
+
+def _value(lines, k, ind, rest):
+    """The value after `key:` on line k-1 (already consumed): inline, a block scalar, or a nested node."""
+    if rest is not None and rest[:1] in ("|", ">"):
+        return lines[k][1], k + 1
+    if rest:
+        return _scalar(rest), k
+    if k < len(lines) and lines[k][0] is not None and (
+            lines[k][0] > ind or (lines[k][0] == ind and lines[k][1].startswith("- "))):
+        return _parse(lines, k, lines[k][0])
+    return None, k
+
+
+def _map(lines, k, ind):
+    out = {}
+    while k < len(lines) and lines[k][0] == ind and not lines[k][1].startswith("- "):
+        m = _KEY.match(lines[k][1])
+        if not m:
+            raise YamlError(f"line {lines[k][2]}: not a key: {lines[k][1][:60]}")
+        key = _scalar(m.group(1))
+        if key in out:
+            raise YamlError(f"line {lines[k][2]}: duplicate key {key}")
+        out[key], k = _value(lines, k + 1, ind, m.group(2))
+    if k < len(lines) and lines[k][0] is not None and lines[k][0] > ind:
+        raise YamlError(f"line {lines[k][2]}: unexpected indentation")
+    return out, k
+
+
+def _seq(lines, k, ind):
+    out = []
+    while k < len(lines) and lines[k][0] == ind and (lines[k][1].startswith("- ") or lines[k][1] == "-"):
+        body = lines[k][1][2:].strip() if lines[k][1] != "-" else ""
+        if not body:
+            v, k = _parse(lines, k + 1, lines[k + 1][0]) if k + 1 < len(lines) else (None, k + 1)
+            out.append(v)
+            continue
+        if _KEY.match(body):
+            # a mapping that starts on the dash line: re-read it as a mapping at the dash's indent + 2
+            lines = lines[:k] + [(ind + 2, body, lines[k][2])] + lines[k + 1:]
+            v, k = _map(lines, k, ind + 2)
+            out.append(v)
+            continue
+        out.append(_scalar(body))
+        k += 1
+    return out, k
+
+
+def workflow(path: Path) -> dict:
+    return load_yaml(path.read_text())
+
+
+def steps(wf: dict, job: str) -> list[dict]:
+    return wf["jobs"][job]["steps"]
+
+
+def step_named(wf: dict, job: str, prefix: str) -> tuple[int, dict]:
+    for i, s in enumerate(steps(wf, job)):
+        if str(s.get("name", "")).startswith(prefix):
+            return i, s
+    raise AssertionError(f"{job}: no step named {prefix!r}")
+
+
+# ---------------------------------------------------------------------------------------------- the reader
+class YamlSubset(unittest.TestCase):
+    def test_reads_the_shapes_workflows_use(self):
+        doc = load_yaml("a: 1\nb:\n  - x\n  - name: y\n    run: |\n      echo 1\n      # kept\n    if: c == 'd'  # note\n"
+                        "c: [p, q]\nd: >-\n  one\n  two\ne: 'q # not a comment'\n")
+        self.assertEqual(doc["a"], "1")
+        self.assertEqual(doc["b"][0], "x")
+        self.assertEqual(doc["b"][1]["run"], "echo 1\n# kept")
+        self.assertEqual(doc["b"][1]["if"], "c == 'd'")
+        self.assertEqual(doc["c"], ["p", "q"])
+        self.assertEqual(doc["d"], "one two")
+        self.assertEqual(doc["e"], "q # not a comment")
+
+    def test_refuses_broken_indentation_tabs_and_duplicates(self):
+        for bad in ("a:\n  b: 1\n   c: 2\n", "a:\n\tb: 1\n", "a: 1\na: 2\n", "a:\n  - x\n    y: 1\n  z\n"):
+            with self.assertRaises(YamlError, msg=bad):
+                load_yaml(bad)
+
+
+class WorkflowsParse(unittest.TestCase):
+    def test_both_workflows_parse(self):
+        for p in (BOARD, TRAIN):
+            wf = workflow(p)
+            self.assertIn("on", wf, p.name)
+            self.assertTrue(wf["jobs"], p.name)
+            for name, job in wf["jobs"].items():
+                for s in job.get("steps", []):
+                    self.assertTrue("uses" in s or "run" in s, f"{p.name} {name}: {s}")
+
+    def test_pyyaml_agrees_where_installed(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML not installed (the subset reader above is the CI check)")
+        for p in (BOARD, TRAIN):
+            ref = yaml.safe_load(p.read_text())
+            mine = workflow(p)
+            self.assertEqual(sorted(ref[True if True in ref else "on"]), sorted(mine["on"]), p.name)
+            self.assertEqual(sorted(ref["jobs"]), sorted(mine["jobs"]), p.name)
+            for j in ref["jobs"]:
+                self.assertEqual([s.get("name") for s in ref["jobs"][j].get("steps", [])],
+                                 [s.get("name") for s in mine["jobs"][j].get("steps", [])], f"{p.name} {j}")
+                self.assertEqual([str(s.get("if")) for s in ref["jobs"][j].get("steps", []) if "if" in s],
+                                 [str(s.get("if")) for s in mine["jobs"][j].get("steps", []) if "if" in s])
+
+
+# ---------------------------------------------------------------------------------------------- board.yml
+class Board(unittest.TestCase):
+    def setUp(self):
+        self.wf = workflow(BOARD)
+
+    def test_every_offline_module_exists_and_the_blend_suites_run(self):
+        mods = self.wf["env"]["OFFLINE_TESTS"].split()
+        self.assertEqual(len(mods), len(set(mods)))
+        for m in mods:
+            self.assertTrue((ROOT / (m.replace(".", "/") + ".py")).exists(), m)
+        for m in ("tests.test_blend_model", "tests.test_blend_live", "tests.test_features_store",
+                  "tests.test_fs_live", "tests.test_fs_champ", "tests.test_train_workflow"):
+            self.assertIn(m, mods)
+
+    def test_the_build_job_saves_no_cache_through_the_combined_action(self):
+        for s in steps(self.wf, "build"):
+            self.assertFalse(str(s.get("uses", "")).startswith("actions/cache@"), s.get("name"))
+
+    def test_pickle_saved_by_full_builds_only_and_never_in_the_data_cache(self):
+        i_move, move = step_named(self.wf, "build", "Keep the blend's fast-build state out")
+        i_pkl, pkl = step_named(self.wf, "build", "Save the blend's fast-build state")
+        i_data, data = step_named(self.wf, "build", "Save data cache")
+        self.assertLess(i_move, i_pkl)
+        self.assertLess(i_move, i_data)
+        self.assertEqual(pkl["uses"], "actions/cache/save@v4")
+        self.assertIn("env.FAST_BUILD != '1'", pkl["if"])
+        self.assertEqual(pkl["with"]["path"], ".blend_facts")
+        self.assertIn("mv .cache/blend_facts_*.pkl .blend_facts/", move["run"])
+        self.assertNotIn("if", move)                  # always moved out, fast builds included
+        self.assertEqual(data["with"]["path"], ".cache")
+        self.assertEqual(data["with"]["key"], "data-${{ github.run_id }}")
+        # the main cache restores before the build, as before; the live tests still find this run's entry
+        i_restore, restore = step_named(self.wf, "build", "Restore data cache")
+        self.assertEqual(restore["uses"], "actions/cache/restore@v4")
+        self.assertEqual(restore["with"]["restore-keys"], "data-")
+        i_build, _ = step_named(self.wf, "build", "Build data/board.json")
+        self.assertLess(i_restore, i_build)
+        self.assertLess(i_build, i_move)
+
+    def test_pickle_restored_by_fast_builds_with_the_blend_on_only(self):
+        i_r, r = step_named(self.wf, "build", "Restore the blend's fast-build state")
+        i_p, p = step_named(self.wf, "build", "Put the fast-build state")
+        i_build, _ = step_named(self.wf, "build", "Build data/board.json")
+        self.assertEqual(r["uses"], "actions/cache/restore@v4")
+        for s in (r, p):
+            self.assertIn("env.FAST_BUILD == '1'", s["if"])
+            self.assertIn("steps.blend.outputs.on == 'true'", s["if"])
+        self.assertEqual(r["with"]["restore-keys"], "blend-facts-")
+        self.assertLess(i_p, i_build)
+
+    def test_every_blend_step_waits_for_the_switch(self):
+        i_sw, sw = step_named(self.wf, "build", "Blend switch")
+        self.assertEqual(sw["id"], "blend")
+        self.assertIn("data/blend_switch.json", sw["run"])
+        for s in steps(self.wf, "build"):
+            name = str(s.get("name", ""))
+            if ("blend" in name.lower() or "fast-build" in name) and name not in (
+                    "Blend switch", "Keep the blend's fast-build state out of the data cache",
+                    "Save the blend's fast-build state (full builds only)"):
+                self.assertIn("steps.blend.outputs.on == 'true'", s.get("if", ""), name)
+        _, ov = step_named(self.wf, "build", "Blend exports from the training branch")
+        self.assertEqual(ov.get("continue-on-error"), "true")
+        self.assertIn("train_weekly.py overlay", ov["run"])
+
+    def test_numpy_job_installs_the_training_libraries(self):
+        run = " ".join(str(s.get("run", "")) for s in steps(self.wf, "numpy-tests"))
+        self.assertIn("-r requirements-train.txt", run)
+
+
+# ---------------------------------------------------------------------------------------------- train_blend.yml
+class Train(unittest.TestCase):
+    def setUp(self):
+        self.wf = workflow(TRAIN)
+        self.job = self.wf["jobs"]["train"]
+        self.text = TRAIN.read_text()
+
+    def test_schedule_tuesday_and_manual_inputs(self):
+        crons = [c["cron"] for c in self.wf["on"]["schedule"]]
+        self.assertEqual(len(crons), 1)
+        minute, hour, dom, month, dow = crons[0].split()
+        self.assertEqual(dow, "2")
+        self.assertTrue(10 <= int(hour) <= 15, hour)   # after nflverse's overnight release, before 16:10's build
+        self.assertNotEqual(minute, "0")
+        self.assertEqual(set(self.wf["on"]["workflow_dispatch"]["inputs"]), {"season", "week", "force"})
+
+    def test_timeout_python_threads_and_pinned_libraries(self):
+        self.assertTrue(30 <= int(self.job["timeout-minutes"]) <= 180)
+        self.assertEqual(self.wf["concurrency"]["group"], "train-blend")
+        _, py = step_named(self.wf, "train", "Set up Python")
+        self.assertEqual(py["with"]["python-version"], "3.13")
+        _, inst = step_named(self.wf, "train", "Install the training libraries")
+        self.assertIn("pip install --quiet -r requirements-train.txt", inst["run"])
+        self.assertEqual(self.job["env"]["OMP_NUM_THREADS"], "1")
+        req = [ln for ln in (ROOT / "requirements-train.txt").read_text().splitlines() if ln and not ln.startswith("#")]
+        self.assertTrue(all(re.fullmatch(r"[a-z\-]+==[\d.]+", ln) for ln in req), req)
+        self.assertTrue({"numpy", "scipy", "scikit-learn", "lightgbm"} <= {ln.split("==")[0] for ln in req})
+
+    def test_every_train_blend_call_passes_root(self):
+        calls = re.findall(r"train_blend\.py[^\n]*", self.text)
+        for c in calls:
+            self.assertIn("--root .cache/blend/mat", c)
+        src = (ROOT / "scripts" / "dev" / "train_weekly.py").read_text()
+        self.assertNotIn("guards", src)               # review N1: guards without --root reads stale matrices
+        calls = re.findall(r"T\.(?:extend|current|fit|Inputs|guards)\([^\n]*", src)
+        self.assertGreaterEqual(len(calls), 3)
+        for c in calls:
+            self.assertIn("MAT", c)
+
+    def test_commits_only_after_a_successful_run_on_main_to_the_training_branch(self):
+        i_run, run = step_named(self.wf, "train", "Train")
+        i_c, c = step_named(self.wf, "train", "Commit the exports")
+        self.assertLess(i_run, i_c)
+        self.assertIn("success()", c["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", c["if"])
+        self.assertIn("git push -q origin blend-train", c["run"])
+        pushes = re.findall(r"git push[^\n]*", self.text)
+        self.assertEqual(pushes, ["git push -q origin blend-train"])
+        self.assertIn("train_weekly.py run", run["run"])
+        self.assertNotIn("${{ inputs", run["run"])     # inputs reach the shell through env, never inline
+        self.assertIn("contents", self.wf["permissions"])
+
+    def test_stores_come_from_the_branch_and_overlay_runs_before_training(self):
+        i_rs, _ = step_named(self.wf, "train", "Stores from the training branch")
+        i_run, _ = step_named(self.wf, "train", "Train")
+        self.assertLess(i_rs, i_run)
+        i_bc, bc = step_named(self.wf, "train", "Restore the board's data cache")
+        i_tc, tc = step_named(self.wf, "train", "Restore the training cache")
+        self.assertLess(i_tc, i_bc)                    # the board's fresher files land on top
+        self.assertLess(i_bc, i_rs)                    # the branch's stores land last
+        for s in (bc, tc):
+            self.assertEqual(s["uses"], "actions/cache/restore@v4")
+        _, save = step_named(self.wf, "train", "Save the training cache")
+        self.assertIn("success()", save["if"])
+        self.assertTrue(save["with"]["key"].startswith("train-"))
+
+
+# ---------------------------------------------------------------------------------------------- the driver
+def _games(path, rows):
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, ["season", "game_type", "week", "result", "home_score"])
+        w.writeheader()
+        for s, wk, done in rows:
+            w.writerow({"season": s, "game_type": "REG", "week": wk, "result": "3" if done else "",
+                        "home_score": "20" if done else ""})
+
+
+def _wf(d, pos, weeks):
+    Path(d).mkdir(parents=True, exist_ok=True)
+    st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": {} for s, w in weeks}, "params": {}}
+    (Path(d) / f"{pos}.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
+
+
+def _export(models, pos, season, week, tag="x"):
+    d = Path(models) / f"blend_{pos}"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "export.json").write_text(json.dumps({"season": season, "week": week, "pos": pos, "tag": tag}))
+    (d / "L2.json").write_text(tag)
+
+
+class Driver(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = Path(self.tmp.name)
+
+    def tearDown(self):
+        TW.unpin()
+        self.tmp.cleanup()
+
+    def test_graded_week_is_the_last_week_with_every_game_finished(self):
+        g = self.d / "games.csv"
+        _games(g, [(2025, 1, True), (2026, 11, True), (2026, 12, True), (2026, 12, True), (2026, 13, True),
+                   (2026, 13, False), (2026, 14, False)])
+        self.assertEqual(TW.graded_week(g), (2026, 12))
+        self.assertEqual(TW.graded_week(g, 2025), (2025, 1))
+
+    def test_todo_weeks_from_the_first_gap(self):
+        _wf(self.d, "RB", [(2026, w) for w in range(2, 12)] + [(2025, 18)])
+        self.assertEqual(TW.todo_weeks("RB", 2026, 11, self.d), [])
+        self.assertEqual(TW.todo_weeks("RB", 2026, 12, self.d), [12])
+        self.assertEqual(TW.todo_weeks("RB", 2026, 14, self.d), [12, 13, 14])
+        _wf(self.d, "WR", [(2026, w) for w in (2, 3, 5)])
+        self.assertEqual(TW.todo_weeks("WR", 2026, 6, self.d), [4, 5, 6])
+        with self.assertRaises(SystemExit):
+            TW.todo_weeks("TE", 2026, 12, self.d)       # no store: restore it, never refit blind
+
+    def test_up_to_date_needs_every_export_and_the_walk_forward_week(self):
+        models, wf = self.d / "models", self.d / "wf"
+        for p in TW.POSITIONS:
+            _export(models, p, 2026, 13)
+            _wf(wf, p, [(2026, w) for w in range(2, 13)])
+        with mock.patch.object(TW, "MODELS", models), mock.patch.object(TW, "WF", wf):
+            self.assertTrue(TW.up_to_date(2026, 12))
+            self.assertFalse(TW.up_to_date(2026, 13))
+            _export(models, "TE", 2026, 12)
+            self.assertFalse(TW.up_to_date(2026, 12))
+
+    def test_pin_last_week_changes_what_readers_see_and_nothing_on_disk(self):
+        cal = ROOT / "scripts" / "calibrate.py"
+        before = cal.read_bytes()
+        TW.pin_last_week(2026, 15)
+        self.assertRegex(cal.read_text(), r"(?m)^LAST_WEEK = \{2026: 15\}$")
+        self.assertEqual(cal.read_bytes(), before)
+        other = self.d / "calibrate.py"
+        other.write_text("LAST_WEEK = {2026: 3}\n")
+        self.assertEqual(other.read_text(), "LAST_WEEK = {2026: 3}\n")   # another file of that name: untouched
+        TW.unpin()
+        self.assertEqual(cal.read_bytes(), before)
+
+    def test_pin_reaches_the_champion_config_in_a_fresh_process(self):
+        code = ("import sys; sys.path[:0] = ['scripts', 'scripts/dev']\n"
+                "import train_weekly as TW\nTW.pin_last_week(2026, 9)\n"
+                "import features_store as FS\nFS.discover()\n"
+                "print(TW.check_pinned(2026, 9), sys.modules['fsg_champ'].Config().last_week)\n")
+        p = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, timeout=120)
+        self.assertEqual(p.returncode, 0, p.stderr[-2000:])
+        self.assertIn("['fsg_champ'] {2026: 9}", p.stdout)
+
+    def test_every_train_blend_call_uses_the_job_matrix(self):
+        calls = []
+        fake = SimpleNamespace(
+            Inputs=lambda pos, root=None, wf_dir=None: calls.append(("Inputs", pos, root)) or pos,
+            extend=lambda pos, s, w, root=None, wf_dir=None, I=None, force=False:
+                calls.append(("extend", pos, s, w, root, force)),
+            current=lambda s, w, positions=(), out=None, root=None: calls.append(("current", s, w, root)) or {})
+        with mock.patch.dict(sys.modules, {"train_blend": fake}), \
+                mock.patch.object(TW, "todo_weeks", lambda p, s, w: [w - 1, w]):
+            TW.step("extend", 2026, 12)
+            TW.step("extend", 2026, 12, force=True)
+            TW.step("current", 2026, 12)
+        self.assertTrue(calls)
+        for c in calls:
+            root = c[2] if c[0] == "Inputs" else c[4] if c[0] == "extend" else c[3]
+            self.assertEqual(Path(root), TW.MAT, c)
+        ext = [c for c in calls if c[0] == "extend"]
+        self.assertEqual([(c[3], c[5]) for c in ext[:3]], [(11, False), (12, False), (11, False)])
+        self.assertIn(("current", 2026, 13, TW.MAT), calls)          # fitted as of the week after the graded one
+
+    def test_refresh_fails_on_a_required_file_and_keeps_the_old_copy(self):
+        (self.d / "stats_player_week_2026.csv").write_text("old")
+
+        def get(url, tries=4):
+            if "stats_player_week" in url:
+                raise urllib.error.URLError("down")
+            raise urllib.error.HTTPError(url, 404, "nf", {}, None)
+        with mock.patch("sources._get", get), mock.patch.object(TW, "refresh_list", lambda s, w: [
+                ("ftn_charting_2026.csv", "u/ftn", False),
+                ("stats_player_week_2026.csv", "u/stats_player_week", True)]):
+            with self.assertRaises(RuntimeError):
+                TW.refresh(2026, 12, self.d)
+        self.assertEqual((self.d / "stats_player_week_2026.csv").read_text(), "old")
+
+    def test_refresh_needs_sleeper_lines_for_every_graded_week(self):
+        def get(url, tries=4):
+            return (b"[]" if url.endswith("/3?season_type=regular") else b'[{"player_id": "1"}]'), {}
+        with mock.patch("sources._get", get), mock.patch.object(TW, "refresh_list", lambda s, w: []):
+            self.assertEqual(TW.refresh(2026, 2, self.d)["files"], 2)
+            with self.assertRaises(RuntimeError):
+                TW.refresh(2026, 3, self.d)
+
+    def test_refresh_list_covers_the_current_season_sources(self):
+        names = {n for n, _, _ in TW.refresh_list(2026, 12)}
+        for n in ("stats_player_week_2026.csv", "snap_counts_2026.csv", "injuries_2026.csv", "roster_weekly_2026.csv",
+                  "depth_charts_2026.csv", "play_by_play_2026.csv.gz", "games.csv", "advstats_week_rec_2026.csv"):
+            self.assertIn(n, names)
+
+    def test_check_inputs_needs_row_files_and_stats_through_the_week(self):
+        with open(self.d / "stats_player_week_2026.csv", "w") as fh:
+            fh.write("season,week,season_type\n2026,11,REG\n")
+        for w in range(2, 13):
+            (self.d / f"matrix_rows_2026_{w:02d}.json").write_text("[]")
+        with self.assertRaises(SystemExit):
+            TW.check_inputs(2026, 12, self.d)           # stats stop at week 11
+        with open(self.d / "stats_player_week_2026.csv", "a") as fh:
+            fh.write("2026,12,REG\n")
+        TW.check_inputs(2026, 12, self.d)
+        (self.d / "matrix_rows_2026_07.json").unlink()
+        with self.assertRaises(SystemExit):
+            TW.check_inputs(2026, 12, self.d)
+
+    def test_store_round_trip_through_the_branch(self):
+        cache, branch, models = self.d / "cache", self.d / "branch", self.d / "models"
+        for p in TW.POSITIONS:
+            _wf(cache / "blend" / "wf", p, [(2026, 2)])
+            _export(models, p, 2026, 13)
+        (cache / "bakeoff" / "E3").mkdir(parents=True)
+        (cache / "bakeoff" / "champ.json.gz").write_bytes(b"c")
+        (cache / "bakeoff" / "E3" / "RB_2026_final.npz").write_bytes(b"e")
+        TW.save_store(branch, cache, models)
+        self.assertTrue((branch / "wf" / "RB.json.gz").exists())
+        self.assertTrue((branch / "models" / "blend_WR" / "export.json").exists())
+        fresh = self.d / "fresh"
+        got = TW.restore_store(branch, fresh)
+        self.assertEqual(len(got), 5)
+        self.assertEqual((fresh / "bakeoff" / "champ.json.gz").read_bytes(), b"c")
+        self.assertEqual(TW.wf_weeks("TE", 2026, fresh / "blend" / "wf"), {2})
+        (cache / "bakeoff" / "champ.json.gz").unlink()
+        with self.assertRaises(SystemExit):
+            TW.save_store(branch, cache, models)          # a missing store is never saved over the branch's
+
+    def test_overlay_takes_the_branch_only_when_newer(self):
+        main, branch = self.d / "main", self.d / "branch"
+        _export(main, "RB", 2026, 13, "main")
+        _export(branch, "RB", 2026, 14, "branch")
+        _export(main, "WR", 2026, 14, "main")
+        _export(branch, "WR", 2026, 14, "branch")         # a tie keeps main's
+        _export(branch, "TE", 2026, 14, "branch")         # main has none
+        out = TW.overlay(branch, main)
+        self.assertTrue(out["RB"].startswith("branch"))
+        self.assertTrue(out["WR"].startswith("kept"))
+        self.assertTrue(out["TE"].startswith("branch"))
+        self.assertEqual((main / "blend_RB" / "L2.json").read_text(), "branch")
+        self.assertEqual((main / "blend_WR" / "L2.json").read_text(), "main")
+        self.assertFalse(any(p.name.startswith(".blend_") for p in main.iterdir()))
+
+
+if __name__ == "__main__":
+    unittest.main()
