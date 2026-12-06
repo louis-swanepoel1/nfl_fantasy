@@ -55,9 +55,11 @@ SWITCH = ROOT / "data" / "blend_switch.json"
 POSITIONS = ("RB", "WR", "TE")
 KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
+LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
 KEEP = ("median", "mean", "recipe")      # all that leaves the scorer for the board
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
+ROW_KEEP = SPLIT_COLS + ("implied",)     # ... and the line lean's implied total (blend_model.LEAN_COL; a test pins it)
 CACHE_STALE = timedelta(hours=30)
 MIN_AVAIL_GB = 3.5                       # the facts load needs about 3 GB
 MIN_AVAIL_FAST_GB = 2.0                  # the fast build's saved facts need about 1.3 GB
@@ -206,7 +208,7 @@ def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) ->
     for r in rows:
         pid = str(r.get("pid"))
         mem, cm = model.member_numbers(r, champ.get(pid), state)
-        x = {c: r.get(c) for c in SPLIT_COLS}
+        x = {c: r.get(c) for c in ROW_KEEP}
         res = finish(model, mem, cm, x, kind)
         if res:
             out[pid] = dict(res, _m=mem, _cm=cm, _x=x)
@@ -226,16 +228,21 @@ def ranked_rows(model, rows, kind, ecr=None, now=None, warnings=None) -> list:
 
 
 def finish(model, mem, cm, x, kind) -> dict | None:
-    """{"median", "mean", "recipe"} from member numbers (a fresh champion may replace mem["champ"] and cm), or
-    None when the recipe has no finite number."""
-    o = model.from_members(mem, cm, x, RECIPE[kind])
+    """{"median", "mean", "recipe", "median_raw", "lean"} from member numbers (a fresh champion may replace
+    mem["champ"] and cm), or None when the recipe has no finite number. This week's and next week's game take the
+    line lean (blend_model.lean_weight) on the game's implied total kept in x; a neutral game never does.
+    "median_raw" is the number before the lean (the output guard's: its band is the unleaned walk-forward's)."""
+    import blend_model as BM
+    implied = x.get(BM.LEAN_COL) if kind in LEAN_KINDS else None
+    o = model.from_members(mem, cm, x, RECIPE[kind], implied=implied)
     top = o[RECIPE[kind]]
     med, mean = top["median"], top["mean"]
     if not _finite(med):
         return None
     if not _finite(mean):
         mean = med
-    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s"}
+    raw = top["median_raw"] if _finite(top.get("median_raw")) else med
+    return {"median": med, "mean": mean, "recipe": f"{top['series']}+s", "median_raw": raw, "lean": o["lean"]}
 
 
 # ---------------------------------------------------------------------------------------------- rows
@@ -659,7 +666,7 @@ def _output_guards(models, kept, mv, nv, positions, rep, summary):
                     continue
                 b = _entry_blend(kept, kind, models, sid, e, p)
                 if b:
-                    pairs.append((b["median"], champ_of(e)[0]))
+                    pairs.append((b["median_raw"], champ_of(e)[0]))     # before the line lean: the band's basis
             ok, det = output_guard(models[p], pairs, recipe)
             summary["output_guard"][f"{p}:{kind}"] = det
             if not ok:
