@@ -407,6 +407,7 @@ def later(season=2026, w0=2, w1=10):
                     if o:
                         rec["old_champ"], rec["old_cand"] = o["champ"], o[cand]
                     recs.append(rec)
+        (OUT / f"later_recs_{pos}_{season}.json").write_text(json.dumps(recs))
         r = {"rows": len(recs)}
         both = [x for x in recs if "old_cand" in x]
         r["same as Phase 4's records"] = {
