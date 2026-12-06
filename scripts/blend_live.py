@@ -397,14 +397,24 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
     return ok, {"checked": len(cols), "out_of_range": len(out_cols), "examples": out_cols[:6], "null_jumps": null_cols[:6]}
 
 
-def column_guard(model, rows, week) -> tuple[bool, dict]:
+def status_dependent_cols() -> set | None:
+    """The store's columns computed from injury statuses (fs_live's fast path recomputes them): None on next week's
+    rows by design (next week's rows carry no statuses). None if the registry can't be read."""
+    try:
+        import fs_live as L
+        return {n for f in L.registry().features for n in f.names if f.status_dependent}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
     """(ok, detail): this week's rows of one position (expert ranks added) against the export's per-column profile
     of its most influential columns, one column at a time (COL_* above): the share inside the range, the mean
     (COL_MEAN_SD weekly SDs and COL_MEAN_REL of mean |x|), the scale, the within-week spread and the null share.
     The null share is read first: a rank column's among the rows with a usable scrape (RANK_KNOWN; none: not
     read); then a column with under GUARD_MIN_ROWS values is skipped. Weeks before GUARD_FROM_WEEK are not
     checked. An export without the profile passes; an older profile without the spread and null fields skips
-    those two tests."""
+    those two tests. no_null: columns whose null share is not read (True: none is), for next week's rows."""
     import blend_model as BM
     cols = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("columns") or {}).get("cols")) or {}
     if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
@@ -417,7 +427,7 @@ def column_guard(model, rows, week) -> tuple[bool, dict]:
         mu, sd, lo, hi, mabs, sdw, null = st[:7]
         why = []
         base = known if c in rank else rows
-        if null is not None and len(base) >= GUARD_MIN_ROWS:
+        if null is not None and len(base) >= GUARD_MIN_ROWS and no_null is not True and c not in no_null:
             live_null = sum(not _finite(r.get(c)) for r in base) / len(base)
             if live_null - null > COL_NULL_JUMP:
                 why.append(f"null share {live_null:.2f} vs {null}")
@@ -735,6 +745,18 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
                                        week)
                 if det.get("checked"):
                     rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
+            if not ok:
+                rep.warn(fallback_line([p], "inputs"))
+                del models[p]
+                continue
+        if "next" in kinds and rows.get("next", {}).get(p):
+            # next week's rows against the same this-week profile (2022-26 history: next-week rows built point-in-
+            # time at every build week from Week 3, no trip but the status columns' nulls, which are by design)
+            sdep = status_dependent_cols()
+            ok, det = column_guard(m, [r for r in rows["next"][p] if r.get("sleeper_id")], week,
+                                   no_null=True if sdep is None else sdep)
+            if det.get("checked"):
+                rep.note(f"{p} column guard (next week): {json.dumps(det, default=str)}")
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]

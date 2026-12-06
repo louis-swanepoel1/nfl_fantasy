@@ -854,6 +854,48 @@ class Guards(Base):
         self.assertTrue(any("WR column guard" in x and '["a", ' in x for x in summ["log"]), summ["log"])
         self.assertNotEqual(out["4"], mv["4"])          # TE has no per-column profile: blended
 
+    def next_week_setup(self):
+        """WR's per-column profile on "a" (both weeks' rows alike) and a status column ("a_room_n": this week's rows
+        carry it; next week's rows, without statuses, don't)."""
+        rows = rows_for()
+        for r in rows["this"]["WR"]:
+            r["a_room_n"] = 3.0 + int(r["sleeper_id"]) % 3
+        vals = [r["a"] for r in rows["this"]["WR"]]
+        rv = [r["a_room_n"] for r in rows["this"]["WR"]]
+        mu, ra = sum(vals) / len(vals), sum(rv) / len(rv)
+        cprof = {"a": [mu, 0.1, min(vals), max(vals), mu, 0.0, 0.0],
+                 "a_room_n": [ra, 0.1, min(rv), max(rv), ra, 0.0, 0.0]}
+        add_guards(self.root, ["WR"], dict(guarded(rows["this"]["WR"]), columns={"cols": cprof}))
+        return rows
+
+    def test_next_week_rows_are_checked_too(self):
+        """Item 5 of the third review: a fault reaching only next week's rows is caught; the position falls back."""
+        rows = self.next_week_setup()
+        mv = values()
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            out, _, nv, warn, summ = self.run_apply(mv=mv, rows=rows)
+            self.assertEqual(warn, [])                   # a status column None next week: by design, not a fault
+            self.assertTrue(any("WR column guard (next week)" in x for x in summ["log"]), summ["log"])
+            for r in rows["next"]["WR"]:
+                r["a"] *= 10.0
+            out, _, nv, warn, summ = self.run_apply(mv=mv, rows=rows)
+        wrs = [s for s in POS_OF if POS_OF[s] == "WR"]
+        self.assertEqual([out[s] for s in wrs], [mv[s] for s in wrs])
+        self.assertEqual([nv[s] for s in wrs], [values(h=8.0)[s] for s in wrs])
+        self.assertEqual(warn, [BL.fallback_line(["WR"], "inputs")])
+        self.assertNotEqual(out["4"], mv["4"])          # TE: blended
+
+    def test_next_week_null_share_reads_only_columns_not_built_from_statuses(self):
+        rows = self.next_week_setup()
+        for r in rows["next"]["WR"]:
+            r["a"] = None                                # a column gone null next week only: a fault
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            warn = self.run_apply(rows=rows)[3]
+            self.assertEqual(warn, [BL.fallback_line(["WR"], "inputs")])
+            with mock.patch.object(BL, "status_dependent_cols", lambda: None):   # registry unreadable: no null test
+                self.assertEqual(self.run_apply(rows=rows)[3], [])
+        self.assertIn("a_room_n", BL.status_dependent_cols())
+
     def test_rank_columns_are_checked_once_added(self):
         """The expert-rank columns exist only after the ranks are added: the guard reads them there."""
         rows = rows_for()
