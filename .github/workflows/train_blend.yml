@@ -8,12 +8,13 @@ name: Train the model blend (weekly)
 
 on:
   schedule:
-    # Tuesday 13:17 UTC (15:17 SAST), September to January. Monday night's game ends about 04:00 UTC Tuesday;
+    # Tuesday 13:17 UTC (15:17 SAST), September to December (the last fit is as of Week 17, the league's last week,
+    # after Week 16's games; January has nothing to fit and the preflight would stop it anyway). Monday night's game ends about 04:00 UTC Tuesday;
     # nflverse publishes its stats and play-by-play overnight, and the 04:10 board build has refreshed the board's
     # data cache by then. Before Tuesday's 16:10 build (the first to read the new exports) and Wednesday's.
-    # (GitHub may start it late; the job takes ~15-50 minutes, see the report.) The job finds the graded week
-    # itself (games.csv) and stops at once when the exports are already up to date.
-    - cron: "17 13 * 1,9-12 2"
+    # (GitHub may start it late; the job takes ~15-50 minutes, see the report.) The preflight finds the graded week
+    # itself (games.csv) and stops in about a minute when the exports are already up to date.
+    - cron: "17 13 * 9-12 2"
   workflow_dispatch:
     inputs:
       season:
@@ -51,8 +52,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The must-not-lose stores live on the "blend-train" branch, not in a cache: the keyed walk-forward file
+      # (.cache/blend/wf; losing it means a full refit from the bake-off's units), the champion's walk-forward
+      # numbers and RB's family picks. The branch's exports replace data/models where newer. No branch: the job
+      # stops here (it could never commit: without a walk-forward store the run fails).
+      - name: Check out the training branch
+        run: |
+          git config user.name "board-bot"
+          git config user.email "board-bot@users.noreply.github.com"
+          if ! git fetch -q origin blend-train:blend-train; then
+            echo "::error::no blend-train branch: seed it first (reports/foundation_training_job.md, first run, step 1)"
+            exit 1
+          fi
+          git worktree add -q ../blend-train blend-train
+
+      # Preflight, before the libraries, caches and downloads (the runner's own python3, standard library): the
+      # graded week (games.csv), the season window (graded weeks 2..16), the branch's walk-forward store and the
+      # season's frozen choices and RB family picks. A missing store or an unset season fails here, in about a
+      # minute; nothing to fit or up to date sets todo=false and every later step is skipped (no cache saved).
+      - name: Preflight
+        id: pre
+        env:
+          SEASON: ${{ inputs.season }}
+          WEEK: ${{ inputs.week }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          args=""
+          if [ -n "$SEASON" ]; then [[ "$SEASON" =~ ^[0-9]{4}$ ]] || { echo "bad season"; exit 1; }; args="$args --season $SEASON"; fi
+          if [ -n "$WEEK" ]; then [[ "$WEEK" =~ ^[0-9]{1,2}$ ]] || { echo "bad week"; exit 1; }; args="$args --week $WEEK"; fi
+          if [ "$FORCE" = "true" ]; then args="$args --force"; fi
+          python3 scripts/dev/train_weekly.py preflight ../blend-train $args
+
       # The Python of the local training venv (3.13), so the libraries are the same builds.
       - name: Set up Python
+        if: steps.pre.outputs.todo == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -60,6 +93,7 @@ jobs:
           cache-dependency-path: requirements-train.txt
 
       - name: Install the training libraries (pinned)
+        if: steps.pre.outputs.todo == 'true'
         run: python -m pip install --quiet -r requirements-train.txt
 
       # Caches are a speed-up only: either may be missing (evicted after 7 days unused or when the repository's
@@ -68,6 +102,7 @@ jobs:
       # participation, FTN, depth charts, PFR, Next Gen Stats, ...), with their derived caches. The same path list
       # restores and saves (a cache entry's version is a hash of its paths).
       - name: Restore the training cache
+        if: steps.pre.outputs.todo == 'true'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -92,48 +127,37 @@ jobs:
       # The board's newest data cache, on top (read only): this season's files as of the last board build, and the
       # champion's weekly row files (matrix_rows_<season>_<week>.json), which only the board builds write.
       - name: Restore the board's data cache (read only)
+        if: steps.pre.outputs.todo == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache
           key: data-${{ github.run_id }}
           restore-keys: data-
 
-      # The must-not-lose stores live on the "blend-train" branch, not in a cache: the keyed walk-forward file
-      # (.cache/blend/wf; losing it means a full refit from the bake-off's units), the champion's walk-forward
-      # numbers and RB's family picks. The branch's exports replace data/models where newer.
-      - name: Check out the training branch
-        run: |
-          git config user.name "board-bot"
-          git config user.email "board-bot@users.noreply.github.com"
-          if git fetch -q origin blend-train:blend-train; then
-            git worktree add -q ../blend-train blend-train
-          else
-            git worktree add -q --detach ../blend-train
-            (cd ../blend-train && git checkout -q --orphan blend-train && git rm -rfq . && printf '# Blend training\nWeekly exports and walk-forward stores (.github/workflows/train_blend.yml).\n' > README.md)
-          fi
       - name: Stores from the training branch
+        if: steps.pre.outputs.todo == 'true'
         run: |
           python scripts/dev/train_weekly.py restore-store ../blend-train
           if [ -d ../blend-train/models ]; then python scripts/dev/train_weekly.py overlay ../blend-train/models; fi
 
-      # refresh, store, labels, matrices, extend, current, verify (scripts/dev/train_weekly.py). Exits 0 at once
-      # when the exports are already as of the week after the graded one.
+      # refresh, store, labels, matrices, extend, current, verify (scripts/dev/train_weekly.py), for the season and
+      # graded week the preflight found.
       - name: Train
+        if: steps.pre.outputs.todo == 'true'
         env:
-          SEASON: ${{ inputs.season }}
-          WEEK: ${{ inputs.week }}
+          SEASON: ${{ steps.pre.outputs.season }}
+          WEEK: ${{ steps.pre.outputs.week }}
           FORCE: ${{ inputs.force }}
         run: |
-          args=""
-          if [ -n "$SEASON" ]; then [[ "$SEASON" =~ ^[0-9]{4}$ ]] || { echo "bad season"; exit 1; }; args="$args --season $SEASON"; fi
-          if [ -n "$WEEK" ]; then [[ "$WEEK" =~ ^[0-9]{1,2}$ ]] || { echo "bad week"; exit 1; }; args="$args --week $WEEK"; fi
+          [[ "$SEASON" =~ ^[0-9]{4}$ && "$WEEK" =~ ^[0-9]{1,2}$ ]] || { echo "bad preflight output"; exit 1; }
+          args="--season $SEASON --week $WEEK"
           if [ "$FORCE" = "true" ]; then args="$args --force"; fi
           python scripts/dev/train_weekly.py run $args
 
       # Only a run that finished every step (verify included) commits, and only from main: a failed or partial
       # run never publishes a half-written export.
       - name: Commit the exports and stores to the training branch
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'
         run: |
           python scripts/dev/train_weekly.py save-store ../blend-train
           cd ../blend-train
@@ -143,7 +167,7 @@ jobs:
           git push -q origin blend-train
 
       - name: Save the training cache
-        if: success()
+        if: success() && steps.pre.outputs.todo == 'true'
         uses: actions/cache/save@v4
         with:
           path: |

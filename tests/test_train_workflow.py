@@ -300,9 +300,9 @@ class Train(unittest.TestCase):
 
     def test_schedule_tuesday_and_manual_inputs(self):
         crons = [c["cron"] for c in self.wf["on"]["schedule"]]
-        self.assertEqual(len(crons), 1)
         minute, hour, dom, month, dow = crons[0].split()
         self.assertEqual(dow, "2")
+        self.assertEqual(month, "9-12")                 # the last fit (as of Week 17) is in December
         self.assertTrue(10 <= int(hour) <= 15, hour)   # after nflverse's overnight release, before 16:10's build
         self.assertNotEqual(minute, "0")
         self.assertEqual(set(self.wf["on"]["workflow_dispatch"]["inputs"]), {"season", "week", "force"})
@@ -362,6 +362,34 @@ class Train(unittest.TestCase):
         self.assertEqual(bc["with"]["path"], ".cache")
 
 
+    def test_preflight_runs_first_and_gates_every_heavy_step(self):
+        names = [str(s.get("name", s.get("uses", ""))) for s in self.job["steps"]]
+        i_br, br = step_named(self.wf, "train", "Check out the training branch")
+        i_pre, pre = step_named(self.wf, "train", "Preflight")
+        self.assertEqual(pre["id"], "pre")
+        self.assertLess(i_br, i_pre)
+        # no branch: fail at once, naming the seeding step; never an empty orphan branch
+        self.assertIn("exit 1", br["run"])
+        self.assertIn("seed", br["run"])
+        self.assertNotIn("--orphan", self.text)
+        # the preflight is standard library: the runner's own python3, before Python is set up or anything restored
+        self.assertIn("python3 scripts/dev/train_weekly.py preflight ../blend-train", pre["run"])
+        self.assertNotIn("if", pre)
+        self.assertNotIn("${{ inputs", pre["run"])
+        for i, s in enumerate(self.job["steps"]):
+            if i <= i_pre:
+                self.assertNotIn("actions/setup-python", str(s.get("uses", "")), names[i])
+                self.assertNotIn("actions/cache", str(s.get("uses", "")), names[i])
+                continue
+            if names[i].startswith("Upload the run report"):
+                self.assertEqual(s["if"], "always()")
+                continue
+            self.assertIn("steps.pre.outputs.todo == 'true'", str(s.get("if", "")), names[i])
+        _, run = step_named(self.wf, "train", "Train")
+        self.assertEqual(run["env"]["SEASON"], "${{ steps.pre.outputs.season }}")
+        self.assertEqual(run["env"]["WEEK"], "${{ steps.pre.outputs.week }}")
+
+
 # ---------------------------------------------------------------------------------------------- the driver
 def _games(path, rows):
     with open(path, "w", newline="") as fh:
@@ -372,9 +400,10 @@ def _games(path, rows):
                         "home_score": "20" if done else ""})
 
 
-def _wf(d, pos, weeks):
+def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026)):
     Path(d).mkdir(parents=True, exist_ok=True)
-    st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": {} for s, w in weeks}, "params": {}}
+    params = {n: {str(s): "k" for s in seasons} for n in TW.CHOSEN}
+    st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": {} for s, w in weeks}, "params": params}
     (Path(d) / f"{pos}.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
 
 
@@ -383,6 +412,28 @@ def _export(models, pos, season, week, tag="x"):
     d.mkdir(parents=True, exist_ok=True)
     (d / "export.json").write_text(json.dumps({"season": season, "week": week, "pos": pos, "tag": tag}))
     (d / "L2.json").write_text(tag)
+
+
+def _npz(path, seasons):
+    """An .npz with a 0-d unicode `meta` as np.savez writes it (header v1), written without numpy."""
+    import zipfile
+    text = json.dumps({"members": {str(s): ["L2", "M1"] for s in seasons}})
+    head = "{'descr': '<U%d', 'fortran_order': False, 'shape': (), }" % len(text)
+    head += " " * (63 - (10 + len(head)) % 64) + "\n"
+    raw = b"\x93NUMPY\x01\x00" + len(head).to_bytes(2, "little") + head.encode("latin1") + text.encode("utf-32-le")
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("meta.npy", raw)
+
+
+def _branch(d, wf_weeks=range(2, 13), export=(2026, 13), seasons=(2025, 2026), picks=(2025, 2026)):
+    b = Path(d)
+    for p in TW.POSITIONS:
+        _wf(b / "wf", p, [(2026, w) for w in wf_weeks], seasons)
+        if export:
+            _export(b / "models", p, *export)
+    _npz(b / "bakeoff" / "E3" / "RB_2026_final.npz", picks)
+    return b
 
 
 class Driver(unittest.TestCase):
@@ -536,6 +587,91 @@ class Driver(unittest.TestCase):
         with self.assertRaises(SystemExit):
             TW.save_store(branch, cache, models)          # a missing store is never saved over the branch's
         self.assertEqual(sorted(str(p) for p in branch.rglob("*")), before)
+
+    # ---- preflight (M2): before the libraries, caches or downloads
+    def test_preflight_stops_at_once_without_a_store(self):
+        with self.assertRaises(SystemExit) as e:
+            TW.preflight(self.d / "empty", 2026, 13)
+        self.assertIn("seed the blend-train branch", str(e.exception))
+        b = _branch(self.d / "b")
+        (b / "wf" / "WR.json.gz").unlink()
+        with self.assertRaises(SystemExit) as e:
+            TW.preflight(b, 2026, 13)
+        self.assertIn("seed the blend-train branch", str(e.exception))
+        (b / "bakeoff" / "E3" / "RB_2026_final.npz").unlink()
+        _wf(b / "wf", "WR", [(2026, 2)])
+        with self.assertRaises(SystemExit) as e:
+            TW.preflight(b, 2026, 13)
+        self.assertIn("no RB family picks", str(e.exception))
+
+    def test_preflight_nothing_to_fit_outside_the_season_window(self):
+        with mock.patch.object(TW, "fresh_games", side_effect=AssertionError("no download needed")):
+            for w in (0, 1, 17, 18):
+                r = TW.preflight(self.d / "no-branch-needed", 2026, w)
+                self.assertFalse(r["todo"], w)
+                self.assertIn("nothing to fit", r["why"])
+        g = self.d / "games.csv"
+        _games(g, [(2026, w, True) for w in range(1, 19)])
+        self.assertFalse(TW.preflight(self.d / "x", games=g)["todo"])     # after Week 18: off-season
+        _games(g, [(2027, 1, True), (2027, 2, False)])
+        r = TW.preflight(self.d / "x", games=g)
+        self.assertEqual((r["season"], r["week"], r["todo"]), (2027, 1, False))   # before Week 2
+
+    def test_preflight_new_season_not_set_up_stops_with_the_fix(self):
+        b = _branch(self.d / "b")
+        with self.assertRaises(SystemExit) as e:
+            TW.preflight(b, 2027, 3)
+        self.assertIn("season 2027 isn't set up", str(e.exception))
+        b2 = _branch(self.d / "b2", seasons=(2026, 2027), picks=(2026,))
+        with self.assertRaises(SystemExit) as e:
+            TW.preflight(b2, 2027, 3)
+        self.assertIn("no RB family picks for 2027", str(e.exception))
+        b3 = _branch(self.d / "b3", wf_weeks=(), seasons=(2026, 2027), picks=(2026, 2027))
+        r = TW.preflight(b3, 2027, 3, games=None)
+        self.assertTrue(r["todo"])                      # set up, no weeks yet: extend from week 2
+
+    def test_preflight_up_to_date_and_todo(self):
+        b = _branch(self.d / "b")
+        with mock.patch.object(TW, "MODELS", self.d / "main_models"):
+            self.assertFalse(TW.preflight(b, 2026, 12)["todo"])          # exports as of 13, wf through 12
+            self.assertTrue(TW.preflight(b, 2026, 12, force=True)["todo"])
+            r = TW.preflight(b, 2026, 13)
+            self.assertTrue(r["todo"])
+            self.assertIn("'RB': [13]", r["why"])
+            # main's newer export counts too (the overlay keeps the newest)
+            for p in TW.POSITIONS:
+                _export(self.d / "main_models", p, 2026, 14)
+            _branch(self.d / "b", wf_weeks=range(2, 14))
+            self.assertFalse(TW.preflight(b, 2026, 13)["todo"])
+
+    def test_preflight_cli_writes_the_step_outputs(self):
+        b = _branch(self.d / "b")
+        out = self.d / "gh_out"
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}), \
+                mock.patch.object(TW, "MODELS", self.d / "none"):
+            self.assertEqual(TW.main(["preflight", str(b), "--season", "2026", "--week", "13"]), 0)
+        self.assertEqual(out.read_text(), "todo=true\nseason=2026\nweek=13\n")
+
+    def test_family_pick_seasons_reads_numpys_npz(self):
+        _npz(self.d / "a.npz", (2021, 2026))
+        self.assertEqual(TW.family_pick_seasons(self.d / "a.npz"), {2021, 2026})
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed (the hand-written file above is the check)")
+        meta = json.dumps({"members": {"2024": ["L2"], "2026": ["M1", "L3"]}})
+        np.savez(self.d / "b.npz", meta=np.array(meta), idx=np.arange(3))
+        self.assertEqual(TW.family_pick_seasons(self.d / "b.npz"), {2024, 2026})
+
+    def test_run_checks_the_store_before_any_step(self):
+        with mock.patch.object(TW, "WF", self.d / "nowf"), \
+                mock.patch.object(TW, "run_child", side_effect=AssertionError("no step may run")):
+            with self.assertRaises(SystemExit):
+                TW.run(2026, 13, report=None)
+
+    def test_last_fit_week_is_the_leagues_last_week(self):
+        m = re.search(r"^LAST_REG_WEEK = (\d+)", (ROOT / "scripts" / "model.py").read_text(), re.M)
+        self.assertEqual(int(m.group(1)), TW.LAST_FIT_WEEK)
 
     def test_overlay_takes_the_branch_only_when_newer(self):
         main, branch = self.d / "main", self.d / "branch"
