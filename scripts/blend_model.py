@@ -413,12 +413,14 @@ def rank_before(row, now=None):
     return gd
 
 
-def add_ranks(rows, ecr, pos, now=None, key=None):
+def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None):
     """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row in place, from
     `ecr` (scripts/ecr_hist.ECR or anything with its `features`): the latest weekly scrape dated strictly before the
     game's date (and before the build's date), within ecr_hist.MAX_AGE. No usable scrape: None, and the blend takes
     the rank-free recipe for that row. key(row) -> the ECR key (default the row's pid). These values feed the model
-    only; they are never stored with the features or shown."""
+    only; they are never stored with the features or shown.
+    max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more than
+    this many days before the game counts as no usable scrape, so the row takes the rank-free recipe."""
     key = key or (lambda r: r.get("pid"))
     for r in rows:
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
@@ -427,6 +429,11 @@ def add_ranks(rows, ecr, pos, now=None, key=None):
         if before is None or pos not in ("RB", "TE"):
             continue
         k = key(r)
+        if max_age_days is not None:
+            d = ecr.scrape("wk", pos, before)
+            gd = game_date(r)
+            if d is None or (datetime.fromisoformat(gd) - datetime.fromisoformat(d)).days > max_age_days:
+                continue
         f = ecr.features(None if k is None else str(k), pos, int(r.get("season") or before[:4]), before, 0.0)
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
             r[c] = f.get(c)

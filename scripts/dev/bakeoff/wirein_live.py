@@ -104,7 +104,7 @@ def replay(pos, season, w0, w1):
             if not all(pid in per[s] for s in per):
                 continue
             r = {"w": w, "pid": pid, "y": o["y"], "cl": f"{w}-{o['team']}",
-                 "off_champ": o["champ"], "off_ship": o["ship"], "off_free": o.get("E3+s") or o.get("E6+s") or o.get("E4+s"),
+                 "off_champ": o["champ"], "off_ship": o["ship"], "off_free": o.get({"RB": "E3+s", "TE": "E6+s", "WR": "E4+s"}[pos]),
                  "off_E6s": o.get("E6+s")}
             for st, sc in per.items():
                 x = sc[pid]
@@ -123,11 +123,13 @@ def replay(pos, season, w0, w1):
             continue
         s = {}
         for k in ("champ", "ship", "free", "E6s"):
-            lv = [abs(r[f"{st}_{k}"] - r["y"]) for r in recs if r.get(f"{st}_{k}") is not None]
+            lv = [abs(r[f"{st}_{k}"] - r["y"]) for r in recs if r.get(f"{st}_{k}") is not None
+                  and r.get(f"off_{k}") is not None]
             s[f"mae_{k}"] = _mean(lv)
         if st == "sun":
             for k in ("champ", "ship", "free", "E6s"):
-                ov = [abs(r[f"off_{k}"] - r["y"]) for r in recs if r.get(f"off_{k}") is not None]
+                ov = [abs(r[f"off_{k}"] - r["y"]) for r in recs if r.get(f"off_{k}") is not None
+                      and r.get(f"sun_{k}") is not None]
                 s[f"mae_offline_{k}"] = _mean(ov)
                 d = [abs(r[f"sun_{k}"] - r[f"off_{k}"]) for r in recs if r.get(f"off_{k}") is not None]
                 s[f"move_{k}"] = {"mean": _mean(d), "max": max(d) if d else None}

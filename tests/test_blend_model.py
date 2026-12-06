@@ -287,6 +287,12 @@ class TestRanks(unittest.TestCase):
         rows = BM.add_ranks(self.rows("2026-11-09"), None, "RB")
         self.assertTrue(all(r["ecr_wk_l"] is None for r in rows))
 
+    def test_optional_freshness_gate(self):
+        rows = BM.add_ranks(self.rows("2026-11-09"), self.ecr(), "RB", now="2026-11-08T16:10:00Z", max_age_days=3)
+        self.assertTrue(all(r["ecr_wk_l"] is None for r in rows))          # the 5th's scrape is 4 days old
+        rows = BM.add_ranks(self.rows("2026-11-08"), self.ecr(), "RB", max_age_days=3)
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))           # 3 days: kept
+
     def test_backfield_share(self):
         rows = BM.add_ranks(self.rows("2026-11-07"), self.ecr(), "RB")
         inv = [0.5, 1.0, 1.0 / 3.0]                               # ordinal ranks 2, 1, 3

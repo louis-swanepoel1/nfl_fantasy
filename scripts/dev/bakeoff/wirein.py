@@ -333,5 +333,92 @@ def offline(season=2026, w0=2, w1=11):
         print(pos, "offline", sum(len(v) for v in out.values()), flush=True)
 
 
+def later(season=2026, w0=2, w1=10):
+    """Next week and later weeks from each build week w through blend_model (recipe "later": WR E4+s, TE and RB
+    E6+s; a future week has no weekly rank). Rows as review.py later builds them (week w + 1's store columns from
+    next_week_rows on live_replay.next_facts; the champion's legacy columns from week w with w + 1's game; neutral =
+    fs_live.neutral on week w's row). Checked against Phase 4's rolling-origin records for the same rows."""
+    import blend_model as BM
+    import fs_live as L
+    import review as RV
+    import score as S
+    reg = L.registry()
+    res = {}
+    for pos in ("RB", "WR", "TE"):
+        M = D.Mat(pos)
+        RV.LEGACY = tuple(M.legacy)
+        names = list(M.cols)
+        lgi = {c: j for j, c in enumerate(M.legacy)}
+        key = {(int(s), int(w), str(p)): i for i, (s, w, p) in enumerate(zip(M.season, M.week, M.pid))}
+        cand = RV.LATER_CANDS[pos] + "+s"
+        old = {}
+        f_old = RV.LATER / f"recs_{pos}.json"
+        if f_old.exists():
+            for r in json.loads(f_old.read_text()):
+                if r["s"] == season:
+                    old[(r["w"], r["h"], r["pid"])] = r
+        recs = []
+        for w in range(w0, w1 + 1):
+            fe = OUT / "exports" / f"blend_{pos}_{season}_{w}.json.gz"
+            fn = RV.LATER / f"next_{season}_{w}.json.gz"
+            if not (fe.exists() and fn.exists()):
+                print("skip", pos, w, fe.exists(), fn.exists(), flush=True)
+                continue
+            model = BM.load(fe)
+            N = json.loads(gzip.decompress(fn.read_bytes()))
+            wk = np.where((M.season == season) & (M.week == w))[0]
+            wrow = {}
+            for i in wk:
+                d = RV._row(M, i, names)
+                d.update({k: (None if np.isnan(M.L[i, j]) else float(M.L[i, j])) for k, j in lgi.items()})
+                d.update(pos=pos, team=str(M.team[i]), opp=str(M.opp[i]))
+                wrow[str(M.pid[i])] = d
+            oa = {}
+            for d in wrow.values():
+                if d.get("opp_allowed") is not None:
+                    oa.setdefault(d["opp"], d["opp_allowed"])
+            nxt = {r["pid"]: r for r in N["rows"][pos]}
+            pids = [p for p in nxt if p in wrow]
+            rg = [dict(RV.regame(nxt[p], wrow[p], oa.get(nxt[p].get("opp"))), pid=p) for p in pids]
+            ne = [dict(L.neutral(wrow[p], N["league"], reg), pid=p) for p in pids]
+            s1 = model.score(rg, recipe="later", series=False)
+            s0 = model.score(ne, recipe="later", series=False)
+            for p in pids:
+                team1 = nxt[p].get("team")
+                n1, n0 = s1[p], s0[p]
+                for h in (1, 2, 3, 4, 5):
+                    i = key.get((season, w + h, p))
+                    if i is None or w + h > 17 or not M.graded[i] or str(M.team[i]) != team1:
+                        continue
+                    rec = {"w": w, "h": h, "pid": p, "y": float(M.y[i]), "cl": f"{season}-{w + h}-{M.team[i]}"}
+                    for k, a, b in (("champ", n1["members"]["champ"], n0["members"]["champ"]),
+                                    ("cand", n1["median"], n0["median"]), ("mean", n1["mean"], n0["mean"])):
+                        rec[k] = a if h == 1 else 0.5 * (a + b)
+                    o = old.get((w, h, p))
+                    if o:
+                        rec["old_champ"], rec["old_cand"] = o["champ"], o[cand]
+                    recs.append(rec)
+        r = {"rows": len(recs)}
+        both = [x for x in recs if "old_cand" in x]
+        r["same as Phase 4's records"] = {
+            "rows": len(both), "max_abs_cand": max((abs(x["cand"] - x["old_cand"]) for x in both), default=None),
+            "max_abs_champ": max((abs(x["champ"] - x["old_champ"]) for x in both), default=None)}
+        for label, hs in (("next week", (1,)), ("weeks w+2..w+5", (2, 3, 4, 5))):
+            rs = [x for x in recs if x["h"] in hs]
+            if not rs:
+                continue
+            y = np.array([x["y"] for x in rs])
+            ea = np.abs(np.array([x["champ"] for x in rs]) - y)
+            eb = np.abs(np.array([x["cand"] for x in rs]) - y)
+            g, se = S.cluster_mean(ea - eb, np.array([x["cl"] for x in rs]))
+            r[label] = {"n": len(rs), "mae_champ": float(ea.mean()), "mae_cand": float(eb.mean()),
+                        "pct": float(100 * g / ea.mean()), "z": float(g / se) if se else None,
+                        "bias_cand": float(np.mean(np.array([x["cand"] for x in rs]) - y))}
+        res[pos] = r
+        print(pos, json.dumps(r), flush=True)
+    (OUT / f"later_{season}.json").write_text(json.dumps(res, indent=1))
+    return res
+
+
 if __name__ == "__main__":
-    {"recipes": recipes, "midweek": midweek, "offline": offline}[sys.argv[1]]()
+    {"recipes": recipes, "midweek": midweek, "offline": offline, "later": later}[sys.argv[1]]()
