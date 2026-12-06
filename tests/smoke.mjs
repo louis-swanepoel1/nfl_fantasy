@@ -73,6 +73,20 @@ const PL = Object.fromEntries((board.players || []).map(p => [String(p.id), p]))
 const played = p => !!p && (!!p.locked || p.game_state === "live" || p.game_state === "final"
   || (isFinite(BUILT) && !!p.kickoff_utc && Date.parse(p.kickoff_utc) > BUILT && Date.parse(p.kickoff_utc) <= Date.now()));
 const playedIds = (board.players || []).filter(played).map(p => String(p.id));
+// What the page draws of one suggestion (index.html renderSuggestions): a waiver item (one that carries
+// kickoff_utc) goes stale on its own deadline, not on its players' kickoffs, and then shows its
+// after_kickoff words or nothing (suggestions.waiver_item); any other item is gone once a player it names
+// has kicked off. Null: not drawn. Every count of a view's suggestions reads this, so the smoke expects
+// what the rule says in every state (before, during and after a slate).
+const shownSugg = x => {
+  if (!x || !x.text) return null;
+  if ("kickoff_utc" in x) {
+    if (!played({ kickoff_utc: x.kickoff_utc })) return x;
+    const a = x.after_kickoff ? { ...x, ...x.after_kickoff } : null;
+    return a && a.text ? a : null;
+  }
+  return (x.players || []).some(id => played(PL[String(id)])) ? null : x;
+};
 
 // Range bars shaded by likelihood (owner, 2 Dec 2026: "Colour on the bar indicating likelihood?"). Each bar
 // (.span > i, with its median tick b) is masked by a linear-gradient: strongest at the median's position
@@ -1022,10 +1036,12 @@ try {
       }
       // Suggestions (board.suggestions): at most 3, 44px rows, none when empty.
       const key = view;
-      const sg = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || [])
-        .filter(x => x && x.text && !(x.players || []).some(id => played(PL[String(id)]))).length;
+      const sgTexts = ((board.suggestions || {})[key] || (key === "coming" ? (board.suggestions || {}).byes : null) || [])
+        .map(shownSugg).filter(Boolean).slice(0, 3).map(x => x.text);
+      const sg = sgTexts.length;
       const cardSel = `#${view} > #sugg-${view}`;
       const card = await page.$$eval(cardSel, els => els.map(e => ({ n: e.querySelectorAll("details.sg").length,
+        texts: [...e.querySelectorAll("details.sg > summary b")].map(b => b.textContent),
         shown: [...e.querySelectorAll("details.sg")].filter(d => d.offsetParent !== null).length,
         more: [...e.querySelectorAll(".sg-more")].filter(b => b.offsetParent !== null).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }) })));
       // The view's decision, which starts on the first screen (three quarters of the window's height).
@@ -1039,6 +1055,7 @@ try {
       for (const c of card) {
         const n = Math.min(sg, 3);
         if (c.n !== n) fail.push(`${scheme}/${view}: Suggestions shows ${c.n} items, expected ${n}`);
+        else if (c.texts.join("\n") !== sgTexts.join("\n")) fail.push(`${scheme}/${view}: Suggestions shows ${JSON.stringify(c.texts)}, expected ${JSON.stringify(sgTexts)}`);
         // All of them show, with no "more" control, unless the view's decision would then start below the
         // first screen; only then the first shows and "N more" (44px or more) opens the rest. Not folded
         // where it should be: the first-screen check below fails. A view with no such rule never folds.
