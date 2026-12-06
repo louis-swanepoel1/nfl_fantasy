@@ -94,6 +94,12 @@ LIVE_DIFFERENT = {"implied", "opp_implied", "spread", "total", "li", "snap_x_imp
 COL_INSIDE = 0.75
 COL_MEAN_SD = 10.0
 COL_SCALE = math.log(3.0)
+COL_MEAN_REL = 0.25        # ... and the mean shift over this share of the profile's mean |x| (SF1, third review)
+COL_SPREAD_LO = 1.0 / 3.0  # the within-week SD under this times the profile's (a column stuck at one value) ...
+COL_SPREAD_HI = 4.0        # ... or over this times it
+COL_SPREAD_MIN_CV = 0.05   # a column whose within-week SD is under this share of its mean |x| is near-constant: no spread test
+COL_NULL_JUMP = 0.3        # an influential column's null share up by more than this (input_guard's bar is 0.6, all columns)
+RANK_KNOWN = "ecr_wk_na"   # set on every row with a usable scrape: a rank column's null share is read on those rows
 
 # Plain words for the page (no file, member or column names; the build log keeps the detail).
 REASON = {
@@ -393,33 +399,53 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
 
 def column_guard(model, rows, week) -> tuple[bool, dict]:
     """(ok, detail): this week's rows of one position (expert ranks added) against the export's per-column profile
-    of its most influential columns, one column at a time (COL_INSIDE, COL_MEAN_SD, COL_SCALE above). A column with
-    under GUARD_MIN_ROWS values is skipped (the null-share rule of input_guard covers a column gone null); weeks
-    before GUARD_FROM_WEEK are not checked. An export without the profile passes."""
+    of its most influential columns, one column at a time (COL_* above): the share inside the range, the mean
+    (COL_MEAN_SD weekly SDs and COL_MEAN_REL of mean |x|), the scale, the within-week spread and the null share.
+    The null share is read first: a rank column's among the rows with a usable scrape (RANK_KNOWN; none: not
+    read); then a column with under GUARD_MIN_ROWS values is skipped. Weeks before GUARD_FROM_WEEK are not
+    checked. An export without the profile passes; an older profile without the spread and null fields skips
+    those two tests."""
+    import blend_model as BM
     cols = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("columns") or {}).get("cols")) or {}
     if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
         return True, {"checked": 0}
+    rank = set(BM.RANK_COLS.get(getattr(model, "pos", None)) or ())
+    known = [r for r in rows if _finite(r.get(RANK_KNOWN))] if rank else rows
     trips, skipped, checked = [], [], 0
     for c in sorted(cols):
-        mu, sd, lo, hi, mabs = cols[c]
+        st = list(cols[c]) + [None] * (7 - len(cols[c]))
+        mu, sd, lo, hi, mabs, sdw, null = st[:7]
+        why = []
+        base = known if c in rank else rows
+        if null is not None and len(base) >= GUARD_MIN_ROWS:
+            live_null = sum(not _finite(r.get(c)) for r in base) / len(base)
+            if live_null - null > COL_NULL_JUMP:
+                why.append(f"null share {live_null:.2f} vs {null}")
         vals = [float(r[c]) for r in rows if _finite(r.get(c))]
         if len(vals) < GUARD_MIN_ROWS:
-            skipped.append(c)
+            if why:
+                trips.append((c, "; ".join(why)))
+            else:
+                skipped.append(c)
             continue
         checked += 1
-        why = []
         if lo is not None and hi is not None:
             tol = 1e-3 * max(1.0, abs(lo), abs(hi))
             inside = sum(lo - tol <= v <= hi + tol for v in vals) / len(vals)
             if inside < COL_INSIDE:
                 why.append(f"{inside:.2f} inside {lo}..{hi}")
         mean = sum(vals) / len(vals)
-        if mu is not None and sd and abs(mean - mu) > COL_MEAN_SD * sd:
+        if (mu is not None and sd and abs(mean - mu) > COL_MEAN_SD * sd
+                and (not mabs or abs(mean - mu) > COL_MEAN_REL * mabs)):
             why.append(f"mean {mean:.4g} vs {mu} +- {COL_MEAN_SD:g} x {sd}")
         if mabs:
             la = sum(abs(v) for v in vals) / len(vals)
             if la <= 0 or abs(math.log(la / mabs)) > COL_SCALE:
                 why.append(f"mean |x| {la:.4g} vs {mabs}")
+        if sdw and mabs and sdw >= COL_SPREAD_MIN_CV * mabs:      # a near-constant column has no spread to test
+            sdl = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals))
+            if sdl < sdw * COL_SPREAD_LO or sdl > sdw * COL_SPREAD_HI:
+                why.append(f"within-week SD {sdl:.4g} vs {sdw}")
         if why:
             trips.append((c, "; ".join(why)))
     return not trips, {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
@@ -756,11 +782,11 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
     rows = (rows_fn or (lambda: facts_rows(U, season, wk, statuses, now, next_week=bool(nv), keep=fpath,
                                            build_id=build_id, rep=rep)))()
     summary["rows_s"] = round(time.time() - t, 1)
-    cols = set()
-    for r in (rows.get("this", {}).get(on[0]) or [])[:1]:
-        cols = set(r)
-    for p in list(models) if cols else ():
-        miss = missing_cols(models[p], cols)
+    for p in list(models):
+        first = (rows.get("this", {}).get(p) or [])[:1]
+        if not first:           # no rows for this position: its coverage rule says so later
+            continue
+        miss = missing_cols(models[p], set(first[0]))
         if miss:
             why[p] = "file_mismatch"
             rep.note(f"{p} not loaded (file_mismatch): {len(miss)} export columns are not in the rows' column list: "
@@ -786,6 +812,9 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
     members stay (re-finished with today's champion), with a page line. Returns (models, why)."""
     t = time.time()
     models, why = load_models([p for p in on if p in kept["pos"]], season, wk, rep=rep)
+    if not models:      # the full build used no export (or this one refuses them all): apply's fallback lines say so
+        summary["fast_rows"] = False
+        return models, why
     try:
         if fast_fn is not None:
             rows = fast_fn()
@@ -797,15 +826,11 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             statuses = M.without_statuses(sleeper_players or {}, set(locked_teams or ()))
             rows = fast_rows(U, season, wk, statuses, now, st)
             del st
-        cols = set()
-        for p in models:
-            for r in (rows.get("this", {}).get(p) or [])[:1]:
-                cols = set(r)
-        if cols:
-            for p in list(models):
-                miss = missing_cols(models[p], cols)
-                if miss:
-                    raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
+        for p in list(models):
+            first = (rows.get("this", {}).get(p) or [])[:1]
+            miss = missing_cols(models[p], set(first[0])) if first else []
+            if miss:
+                raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
         ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
         scored = _score(rows, models, ecr, _champs(mv, pv, {}), now, ("this", "neutral"), rep, wk)
         for kind in ("this", "neutral"):

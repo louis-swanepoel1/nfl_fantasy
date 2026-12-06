@@ -866,13 +866,107 @@ class Guards(Base):
                                 "feed may have changed)."])
         self.assertTrue(any("TE column guard" in x and "ecr_wk_na" in x for x in summ["log"]), summ["log"])
 
+    # Third review: SF1 (the mean test's relative floor) and SF2 (within-week spread, null share)
+    SD40 = math.sqrt((40 ** 2 - 1) / 12.0)         # the within-week SD of wide()'s values 0..39
+
+    def col7(self, cols=("c0",), pos="WR", **over):
+        """A 7-field profile of rows like wide(): mean 19.5, weekly SD 1, range 0..39, mean |x| 19.5, within-week
+        SD SD40, null share 0; `over` replaces fields by name."""
+        names = ["mean", "sd_weekly", "q005", "q995", "mean_abs", "sd_within", "null"]
+        base = dict(zip(names, [19.5, 1.0, 0.0, 39.0, 19.5, self.SD40, 0.0]))
+        base.update(over)
+        prof = {c: [base[n] for n in names] for c in cols}
+        return type("M", (), {"pos": pos, "exp": {"guards": {"columns": {"cols": prof}}}})()
+
+    def test_mean_shift_needs_both_ten_sds_and_the_relative_floor(self):
+        """SF1: a tight weekly SD (8 weekly means) must not trip on a small real drift: the mean test trips only
+        past COL_MEAN_SD weekly SDs AND COL_MEAN_REL of the profile's mean |x|."""
+        m = self.col7(sd_weekly=0.1, q005=-100.0, q995=200.0)
+        rows = self.wide()
+        for r in rows:
+            r["c0"] += 3.0                               # 30 weekly SDs, but 15% of mean |x|
+        ok, det = BL.column_guard(m, rows, W)
+        self.assertTrue(ok, det)
+        for r in rows:
+            r["c0"] += 3.0                               # 60 weekly SDs and 31% of mean |x|
+        ok, det = BL.column_guard(m, rows, W)
+        self.assertFalse(ok, det)
+        self.assertIn("mean 25.5", det["tripped"][0][1])
+
+    def test_a_column_stuck_at_one_value_trips(self):
+        """SF2 (a): every value the week's median (inside the range, mean and scale unchanged) trips the spread test."""
+        rows = self.wide()
+        self.assertTrue(BL.column_guard(self.col7(), rows, W)[0])
+        for r in rows:
+            r["c0"] = 19.5
+        ok, det = BL.column_guard(self.col7(), rows, W)
+        self.assertFalse(ok, det)
+        self.assertIn("within-week SD", det["tripped"][0][1])
+        self.assertNotIn("inside", det["tripped"][0][1])
+        self.assertNotIn("mean |x|", det["tripped"][0][1])
+
+    def test_a_column_spread_too_wide_trips(self):
+        rows = [{"c0": 19.5 + 5.0 * (i - 19.5)} for i in range(40)]      # same mean, 5 x the spread
+        ok, det = BL.column_guard(self.col7(q005=None, q995=None, mean_abs=40.0), rows, W)
+        self.assertFalse(ok, det)
+        self.assertIn("within-week SD", det["tripped"][0][1])
+        rows = [{"c0": 19.5 + 3.5 * (i - 19.5)} for i in range(40)]      # 3.5 x: under COL_SPREAD_HI
+        self.assertTrue(BL.column_guard(self.col7(q005=None, q995=None, mean_abs=40.0), rows, W)[0])
+
+    def test_a_near_constant_column_has_no_spread_test(self):
+        """A column whose within-week SD is tiny against its level (a league-average shrink) may be constant."""
+        rows = [{"c0": 3.33} for _ in range(40)]
+        m = self.col7(mean=3.33, q005=3.2, q995=3.6, mean_abs=3.33, sd_within=0.04)        # SD / level 0.012
+        self.assertTrue(BL.column_guard(m, rows, W)[0])
+        m = self.col7(mean=3.33, q005=3.2, q995=3.6, mean_abs=3.33, sd_within=0.4)         # SD / level 0.12
+        self.assertFalse(BL.column_guard(m, rows, W)[0])
+
+    def test_an_influential_column_half_null_trips(self):
+        """SF2 (b): a null-share rise over COL_NULL_JUMP trips (input_guard's all-column bar is 0.6); a column wholly
+        null trips too, though it has too few values for the other tests."""
+        for nulls, want in ((10, True), (20, False), (40, False)):
+            rows = self.wide()
+            for r in rows[:nulls]:
+                r["c0"] = None
+            ok, det = BL.column_guard(self.col7(), rows, W)
+            self.assertEqual(ok, want, (nulls, det))
+            if not want:
+                self.assertIn("null share", det["tripped"][0][1])
+            self.assertTrue(BL.input_guard(self.model(rows), rows, W)[0] or nulls == 40)
+
+    def test_rank_columns_null_share_is_read_on_rows_with_a_scrape(self):
+        """RB's ranks are None when the scrape is over 3 days old (or the row's game is): not a fault. A rank column
+        None where the row has a usable scrape is."""
+        m = self.col7(cols=("ecr_wk_l",), pos="RB", mean=3.6, sd_weekly=0.08, q005=0.0, q995=4.5, mean_abs=3.6,
+                      sd_within=0.9)
+        rows = [{"ecr_wk_l": 2.0 + (i % 10) * 0.25, "ecr_wk_na": 0.0} for i in range(40)]
+        self.assertTrue(BL.column_guard(m, rows, W)[0])
+        absent = [{"ecr_wk_l": None, "ecr_wk_na": None} for _ in range(40)]            # no fresh scrape at all
+        ok, det = BL.column_guard(m, absent, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["skipped"], ["ecr_wk_l"])
+        part = [dict(r) if i < 25 else {"ecr_wk_l": None, "ecr_wk_na": None} for i, r in enumerate(rows)]
+        self.assertTrue(BL.column_guard(m, part, W)[0])                                 # later games: no scrape yet
+        half = [dict(r, ecr_wk_l=None) if i % 2 else dict(r) for i, r in enumerate(rows)]
+        ok, det = BL.column_guard(m, half, W)
+        self.assertFalse(ok, det)
+        self.assertIn("null share", det["tripped"][0][1])
+
+    def test_old_profiles_without_spread_and_null_still_work(self):
+        rows = self.wide()
+        for r in rows:
+            r["c0"] = 19.5
+        self.assertTrue(BL.column_guard(self.col_model(("c0",)), rows, W)[0])          # 5 fields: no spread test
+
     def test_committed_exports_carry_the_column_guard(self):
         for p in BL.POSITIONS:
             exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))
             g = exp["guards"]["columns"]
             self.assertEqual(sorted(g["top"]), ["later", "this_week"])
             self.assertGreaterEqual(len(g["cols"]), 10, p)
-            self.assertTrue(all(len(v) == 5 and v[4] for v in g["cols"].values()), p)
+            self.assertEqual(g["fields"], ["mean", "sd_weekly", "q005", "q995", "mean_abs", "sd_within", "null"])
+            self.assertTrue(all(len(v) == 7 and v[4] and v[5] is not None and 0.0 <= v[6] <= 1.0
+                                for v in g["cols"].values()), p)
             self.assertEqual(set(g["cols"]), {c for v in g["top"].values() for c, _ in v})
 
     def test_committed_exports_carry_both_guards(self):
@@ -920,6 +1014,47 @@ class NoUsableExport(Base):
         out, _, _, warn, summ = Base.run_apply(self, rows=rows)
         self.assertEqual(out, values())
         self.assertEqual(warn, [BL.fallback_line([p], "file_mismatch") for p in BL.POSITIONS])
+
+    def test_fast_build_after_a_full_build_with_no_usable_export_says_one_thing(self):
+        """SF3 of the third review: the full build used no export (its copy has no position and no saved player
+        data); the fast build that follows gives only the fallback lines, not "team news ... only in part"."""
+        write_exports(self.root, week=W - 4)                     # three weekly fits missed: refused
+        full = BL.apply(None, S, W, NOW, set(), values(), {}, values(h=8.0), live=True, cache_dir=self.cache,
+                        switch={"RB": True, "WR": True, "TE": True}, ecr_fn=ecr, positions=dict(POS_OF))
+        self.assertEqual(full[3], [BL.fallback_line([p], "file_old") for p in BL.POSITIONS])
+        self.assertEqual(list(self.cache.glob("blend_facts_*.pkl")), [])
+        out, _, _, warn, summ = BL.apply(None, S, W, NOW + timedelta(hours=3), set(), values(), {}, values(h=8.0),
+                                         live=True, fast=True, cache_dir=self.cache,
+                                         switch={"RB": True, "WR": True, "TE": True}, ecr_fn=ecr,
+                                         positions=dict(POS_OF))
+        self.assertEqual(out, values())
+        self.assertEqual(warn, [BL.fallback_line([p], "file_old") for p in BL.POSITIONS])
+        self.assertFalse(any("only in part" in w for w in warn), warn)
+        self.assertFalse(any("fast rebuild failed" in x for x in summ["log"]), summ["log"])
+
+    def test_missing_columns_checked_per_position_on_a_full_build(self):
+        """Note of the third review: the first switched-on position (RB) has no rows; WR's rows lacking an export
+        column still refuse WR (the check used to read RB's rows only, and skip every position)."""
+        rows = rows_for()
+        rows["this"]["RB"] = []
+        for r in rows["this"]["WR"]:
+            r.pop("b")
+        out, _, _, warn, summ = Base.run_apply(self, rows=rows)
+        self.assertIn(BL.fallback_line(["WR"], "file_mismatch"), warn)
+        self.assertTrue(any("WR not loaded (file_mismatch)" in x for x in summ["log"]), summ["log"])
+        self.assertNotEqual(out["4"], values()["4"])            # TE: blended
+
+    def test_missing_columns_checked_per_position_on_a_fast_build(self):
+        """The fast path read the column list from the last position's rows: RB's rebuilt rows lacking a column
+        passed when TE's had it."""
+        self.run_apply()
+        rows = rows_for()
+        for r in rows["this"]["RB"]:
+            r.pop("b")
+        out, _, _, warn, summ = self.run_apply(fast=True, now=NOW + timedelta(hours=2),
+                                               fast_fn=lambda: {"this": rows["this"], "neutral": rows["neutral"]})
+        self.assertFalse(summ["fast_rows"])
+        self.assertTrue(any("RB: rebuilt rows lack" in x for x in summ["log"]), summ["log"])
 
 
 # ---------------------------------------------------------------------------------------------- plain words

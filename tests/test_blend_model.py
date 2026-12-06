@@ -829,6 +829,27 @@ class TestInfluence(unittest.TestCase):
         self.assertEqual(json.dumps(g, sort_keys=True), json.dumps(T.influential(inp, 2026, 5, exp, top=3, floor=0.0),
                                                                    sort_keys=True))
 
+    def test_profile_spread_and_null_share(self):
+        """SF2 of the third review: the within-week SD (mean of the weekly population SDs) and the null share (mean
+        of the weekly shares); a rank column's null share is read on the rows with a usable scrape only."""
+        T, np, inp, exp = self.toy()
+        R, rc = inp._ranks
+        R = R.copy()
+        R[::4, 1] = np.nan                                  # no usable scrape on these rows: the rank is None there
+        inp._ranks = (R, rc)
+        keep = [[2026, k] for k in range(1, 5)]
+        prof = T.column_profile(inp, keep, ["a", "ecr_wk_l"])
+        x = inp.M.X[:, 0].astype(float)
+        wk = [x[inp.M.week == k] for k in range(1, 5)]
+        self.assertAlmostEqual(prof["a"][5], float(np.mean([np.std(v[~np.isnan(v)]) for v in wk])), places=3)
+        self.assertAlmostEqual(prof["a"][6], float(np.mean([np.isnan(v).mean() for v in wk])), places=3)
+        self.assertGreater(prof["a"][6], 0.0)
+        self.assertEqual(prof["ecr_wk_l"][6], 0.0)          # None only where there was no scrape
+        R[1::4, 0] = np.nan                                 # ... and now also on rows with one
+        prof = T.column_profile(inp, keep, ["ecr_wk_l"])
+        self.assertAlmostEqual(prof["ecr_wk_l"][6], 1 / 3, places=3)
+        self.assertEqual(len(prof["ecr_wk_l"]), len(T.COLUMN_FIELDS))
+
 
 if __name__ == "__main__":
     unittest.main()

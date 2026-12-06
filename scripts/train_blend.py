@@ -779,35 +779,51 @@ def col_values(I, c):
     return None if j is None else M.X[:, j].astype(float)
 
 
-def _week_stats(v):
-    """(mean, mean |x|, share null) of one week's values, or None with no value."""
-    n = len(v)
+RANK_KNOWN = "ecr_wk_na"     # a rank column's null share is read on the rows with a usable scrape (this one set)
+COLUMN_FIELDS = ["mean", "sd_weekly", "q005", "q995", "mean_abs", "sd_within", "null"]
+
+
+def _week_stats(v, known=None):
+    """(mean, mean |x|, within-week SD, share null) of one week's values, or None with no value. The share null is
+    among the rows where `known` is true (a rank column: the rows with a usable scrape), None when there are none."""
+    k = np.ones(len(v), bool) if known is None else known
+    nk = int(k.sum())
+    null = float(np.isnan(v[k]).mean()) if nk else None
     v = v[~np.isnan(v)]
     if not len(v):
         return None
-    return float(v.mean()), float(np.abs(v).mean()), 1.0 - len(v) / n
+    return float(v.mean()), float(np.abs(v).mean()), float(v.std()), null
 
 
 def column_profile(I, keep, cols):
-    """{col: [mean of weekly means, SD of weekly means, 0.5% and 99.5% quantiles, mean of weekly mean |x|]} over
-    the weeks `keep`: what blend_live.column_guard compares each influential column's live week with."""
+    """{col: [mean of weekly means, SD of weekly means, 0.5% and 99.5% quantiles, mean of weekly mean |x|, mean of
+    weekly within-week SDs, mean weekly null share]} over the weeks `keep`: what blend_live.column_guard compares
+    each influential column's live week with (COLUMN_FIELDS). A rank column's null share is among the rows with a
+    usable scrape (RANK_KNOWN not null): a row without one takes the rank-free recipe by design."""
     M = I.M
     masks = [(M.season == a) & (M.week == b) for a, b in keep]
     allm = np.any(masks, axis=0) if masks else np.zeros(M.n, bool)
+    known = None
+    if BM.RANK_COLS.get(I.pos):
+        kv = col_values(I, RANK_KNOWN)
+        known = None if kv is None else ~np.isnan(kv)
     out = {}
     for c in cols:
         x = col_values(I, c)
         if x is None:
             continue
-        st = [t for t in (_week_stats(x[m]) for m in masks) if t is not None]
+        kn = known if c in BM.RANK_COLS[I.pos] else None
+        st = [t for t in (_week_stats(x[m], None if kn is None else kn[m]) for m in masks) if t is not None]
         v = x[allm]
         v = v[~np.isnan(v)]
         if len(st) < 2 or not len(v):
             continue
         lo, hi = np.quantile(v, [0.005, 0.995])
         means = [t[0] for t in st]
+        nulls = [t[3] for t in st if t[3] is not None]
         out[c] = [_r(np.mean(means), 4), _r(np.std(means, ddof=1), 3), _r(lo, 4), _r(hi, 4),
-                  _r(np.mean([t[1] for t in st]), 4)]
+                  _r(np.mean([t[1] for t in st]), 4), _r(np.mean([t[2] for t in st]), 4),
+                  _r(np.mean(nulls), 3) if nulls else None]
     return out
 
 
@@ -958,7 +974,7 @@ def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
         tops[rec] = [[c, _r(v, 3)] for v, c in ranked]
     cols = sorted({c for v in tops.values() for c, _ in v})
     return {"weeks": [list(k) for k in keep], "factors": list(INFLUENCE_FACTORS),
-            "fields": ["mean", "sd_weekly", "q005", "q995", "mean_abs"], "top": tops,
+            "fields": COLUMN_FIELDS, "top": tops,
             "cols": column_profile(I, keep, cols)}
 
 
