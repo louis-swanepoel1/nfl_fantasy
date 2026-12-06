@@ -44,11 +44,12 @@ const srv = http.createServer((req, res) => {
 const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?\d/;
 // Our weighting is never shown, on any view, folded text included (owner, 5 Dec 2026: "remove the "why 13.5 pts"
 // etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
-// table, no coefficient or points-per-SD list, no factor's % or points on a chip, no QB rating multiplier, no
+// table, no coefficient or points-per-SD list, no factor's points or decimal % on a chip (its whole % with a tone is
+// shown: owner, 6 Dec 2026), no QB rating multiplier, no
 // component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
 const WEIGHTS = new RegExp([
   String.raw`\b[Ww]hy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
-  String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change|Teammates out) [+−-]\d+(?:\.\d+)?%`,
+  String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change) [+−-]\d+\.\d+%`, String.raw`Teammates out:? [+−-]\d`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
   String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
 ].join("|"));   // case-sensitive: a challenger named "matchup" in the Wrap model check is not a chip
@@ -703,6 +704,8 @@ try {
             posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
             chips: [...b.querySelectorAll(".chip")].map(flat), qbline: b.querySelectorAll(".qbline").length,
+            adj: [...b.querySelectorAll(".chips .chip")].map(c => ({ t: flat(c), cls: c.className })),
+            outn: [...b.querySelectorAll(".outnames")].map(flat),
             ww: [...b.querySelectorAll(".ww")].map(flat), wwSum: s.querySelectorAll(".ww").length + (/\bsits \d/.test(flat(s)) ? 1 : 0) };
         }));
         // An opened lineup row inverts its badge (no chevron): the slot's background turns its text colour.
@@ -725,6 +728,26 @@ try {
           if (r.posLine) fail.push(`${scheme}/week: ${r.name}'s row, opened, still has the position · matchup · kickoff line`);
           if (/% to play/.test(r.sum)) fail.push(`${scheme}/week: ${r.name}'s closed row spells out his chance instead of the asterisk`);
           if (p.pos === "QB" && (r.qbline || /quality|\bQB:? [A-Z][\w.'-]+ \d\.\d\d×/.test(r.body))) fail.push(`${scheme}/week: QB ${r.name}'s own row rates his quarterback`);
+          // Each adjustment's effect (owner, 6 Dec 2026): "Matchup +8%" in its tone's colour (good green, meh orange,
+          // bad red); an old board without a tone shows no percent. Injuries around him names the teammates out,
+          // "Teammates out: Parker Washington (WR, Out)", and never after kickoff.
+          const TONE = { good: "good", meh: "warn", bad: "bad" };
+          for (const a of p.adjustments || []) {
+            if (!a || !a.label) continue;
+            const c = r.adj.find(x => x.t.startsWith(a.label));
+            if (a.tone && num(a.pct)) {
+              const want = `${a.label} ${a.pct > 0 ? "+" : a.pct < 0 ? "−" : ""}${Math.abs(Math.round(a.pct))}%`;
+              if (!c || !c.t.startsWith(want)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip is "${c ? c.t : "missing"}", not "${want}"`);
+              else if (!c.cls.split(" ").includes(TONE[a.tone])) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip isn't coloured ${a.tone} (${c.cls})`);
+            } else if (c && new RegExp(`^${a.label} [+−-]?\\d+%`).test(c.t)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip shows a percent without a tone`);
+            const names = (a.out || []).filter(x => x && x.name);
+            if (names.length && !played(p)) {
+              const want = "Teammates out: " + names.map(x => `${x.name} (${[x.pos, x.status].filter(Boolean).join(", ")})`).join(", ") + (a.out_more > 0 ? ` +${a.out_more} more` : "");
+              if (!r.outn.includes(want)) fail.push(`${scheme}/week: ${r.name}'s injuries line is ${JSON.stringify(r.outn)}, not "${want}"`);
+            }
+          }
+          if (played(p) && r.outn.length) fail.push(`${scheme}/week: played ${r.name} still names teammates out`);
+          if (!(p.adjustments || []).some(a => a && (a.out || []).length) && r.outn.length) fail.push(`${scheme}/week: ${r.name} names teammates out without the field`);
           const again = r.chips.find(c => /\btotal \d|favoured by|underdog by|O\/U|opponent allows|\bwind\b/i.test(c));
           if (again) fail.push(`${scheme}/week: ${r.name}'s chip "${again}" repeats the spread or total from the tiles, or is a sentence`);
           const hasLine = num(p.implied) || num(p.total);
