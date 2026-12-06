@@ -117,9 +117,14 @@ env:
     tests.test_delivery tests.test_drop_rank
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules
     tests.test_public_board tests.test_display
-    tests.test_blend_model tests.test_blend_live tests.test_features_store tests.test_fs_avail tests.test_fs_champ
-    tests.test_fs_cross tests.test_fs_facts tests.test_fs_live tests.test_fs_player tests.test_fs_role
-    tests.test_fs_scheme tests.test_fs_team tests.test_train_workflow
+    tests.test_blend_model tests.test_blend_live tests.test_features_store tests.test_fs_champ
+    tests.test_fs_facts tests.test_fs_live tests.test_train_workflow
+  # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
+  # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,
+  # never in the deploy gate of a scheduled build. The local gate (scripts/dev/gate.py) runs both lists.
+  TRAIN_TESTS: >-
+    tests.test_fs_team tests.test_fs_avail tests.test_fs_player tests.test_fs_scheme tests.test_fs_cross
+    tests.test_fs_role
 
 jobs:
   # Team-news crons only (minute other than 10): build only inside a window that no other
@@ -355,7 +360,7 @@ jobs:
         run: python -m unittest tests.test_week11 tests.test_waivers -v
 
   # Pull requests and pushes only (never a scheduled or team-news run): the same offline
-  # modules with numpy installed, so the tests that skip without it (leakage and
+  # modules (OFFLINE_TESTS, plus the feature store's TRAIN_TESTS) with numpy installed, so the tests that skip without it (leakage and
   # point-in-time guards, research-harness parity) run somewhere. Any skip for a missing
   # numpy fails this job. Nothing waits for it: the deploy path stays standard library only.
   numpy-tests:
@@ -377,7 +382,7 @@ jobs:
         run: |
           python - <<'EOF'
           import os, sys, unittest
-          suite = unittest.defaultTestLoader.loadTestsFromNames(os.environ["OFFLINE_TESTS"].split())
+          suite = unittest.defaultTestLoader.loadTestsFromNames(os.environ["OFFLINE_TESTS"].split() + os.environ["TRAIN_TESTS"].split())
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           missing = [f"{t}: {why}" for t, why in result.skipped if "numpy" in why.lower()]
           for m in missing:

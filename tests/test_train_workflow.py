@@ -228,7 +228,7 @@ class Board(unittest.TestCase):
         self.wf = workflow(BOARD)
 
     def test_every_offline_module_exists_and_the_blend_suites_run(self):
-        mods = self.wf["env"]["OFFLINE_TESTS"].split()
+        mods = self.wf["env"]["OFFLINE_TESTS"].split() + self.wf["env"]["TRAIN_TESTS"].split()
         self.assertEqual(len(mods), len(set(mods)))
         for m in mods:
             self.assertTrue((ROOT / (m.replace(".", "/") + ".py")).exists(), m)

@@ -179,18 +179,45 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("FAST_BUILD", env)
         self.assertNotIn("OTHER_TEAMS_BUDGET", env)
 
+    def _env_list(self, name: str) -> list[str]:
+        m = re.search(rf"^  {name}: >-\n((?:    .+\n)+)", self.text, re.M)
+        self.assertIsNotNone(m, f"workflow-level env {name}")
+        return m.group(1).split()
+
     def test_offline_list_is_written_once_and_every_test_module_runs(self):
-        m = re.search(r"^  OFFLINE_TESTS: >-\n((?:    .+\n)+)", self.text, re.M)
-        self.assertIsNotNone(m, "workflow-level env OFFLINE_TESTS")
-        mods = m.group(1).split()
-        self.assertEqual(len(mods), len(set(mods)))
-        for mod in mods:
-            self.assertTrue((ROOT / (mod.replace(".", "/") + ".py")).exists(), mod)
+        mods = self._env_list("OFFLINE_TESTS")
+        train = self._env_list("TRAIN_TESTS")
+        for lst in (mods, train):
+            self.assertEqual(len(lst), len(set(lst)))
+            for mod in lst:
+                self.assertTrue((ROOT / (mod.replace(".", "/") + ".py")).exists(), mod)
+        self.assertEqual(set(mods) & set(train), set(), "a module in both lists")
         self.assertIn("tests.test_ci_gate", mods)
-        # No job spells out its own list: the gate and the numpy job both read the variable.
+        # The switch's guards stay in the deploy gate (fast): blend_live.apply's early return and the workflows.
+        for m in ("tests.test_blend_live", "tests.test_blend_model", "tests.test_train_workflow",
+                  "tests.test_features_store", "tests.test_fs_live", "tests.test_fs_champ", "tests.test_fs_facts"):
+            self.assertIn(m, mods)
+        # The feature store's slow suites run in the numpy job only (pull requests and pushes).
+        self.assertEqual(set(train), {f"tests.test_fs_{k}" for k in ("team", "avail", "player", "scheme", "cross",
+                                                                     "role")})
+        # No job spells out its own list: the gate reads OFFLINE_TESTS, the numpy job reads both.
         self.assertEqual(self.text.count("tests.test_offline"), 1)
         self.assertIn("python -m unittest $OFFLINE_TESTS", self.jobs["build"])
+        self.assertNotIn("TRAIN_TESTS", self.jobs["build"])
         self.assertIn('os.environ["OFFLINE_TESTS"].split()', self.jobs["numpy-tests"])
+        self.assertIn('os.environ["TRAIN_TESTS"].split()', self.jobs["numpy-tests"])
+        # ... and the local gate runs both.
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import gate
+        self.assertEqual(gate.gate_list(self.text), mods + train)
+
+    def test_local_gate_reads_both_lists(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import gate
+        yml = ("env:\n  OFFLINE_TESTS: >-\n    tests.test_offline tests.test_a\n    tests.test_b\n"
+               "  TRAIN_TESTS: >-\n    tests.test_c\njobs:\n  x:\n    run: python -m unittest $OFFLINE_TESTS\n")
+        self.assertEqual(gate.gate_list(yml), ["tests.test_offline", "tests.test_a", "tests.test_b", "tests.test_c"])
+        self.assertEqual(gate.env_list(yml, "TRAIN_TESTS"), ["tests.test_c"])
 
     def test_numpy_job_runs_on_pull_requests_and_pushes_only(self):
         nj = self.jobs["numpy-tests"]
@@ -229,7 +256,7 @@ class Workflow(unittest.TestCase):
                     f"    @unittest.skip({reason!r})\n"
                     "    def test_skipped(self):\n        pass\n")
                 p = subprocess.run([sys.executable, "-"], input=code, text=True, cwd=d, capture_output=True,
-                                   env=dict(os.environ, OFFLINE_TESTS=mod), timeout=60)
+                                   env=dict(os.environ, OFFLINE_TESTS=mod, TRAIN_TESTS=""), timeout=60)
                 self.assertEqual(p.returncode, want, (reason, p.stdout, p.stderr))
 
     def test_live_tests_off_the_deploy_path(self):
