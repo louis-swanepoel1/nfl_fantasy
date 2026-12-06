@@ -194,3 +194,39 @@ The live scrape can be a few days old. With every rank forced to be at least 3 d
 - `scripts/dev/bakeoff/ranks/go.sh`: columns, controls, members, variants, tables. It is resumable; units on disk are skipped.
 - Outputs: `.cache/bakeoff_ranks/` (units per variant, `control_*.json`, `tables.md`, `results.json`, `masks_*.npz`).
 - Tests: `python3 -m unittest tests.test_bakeoff_ranks`. 10 tests; 3 are skipped with numpy hidden.
+
+## Review corrections (6 Dec 2026, independent review)
+
+Every headline number was recomputed and matches. No row of 15,331 uses a scrape dated on or after its game day (48 rows checked by hand). The form of R3 was registered before any fit. These points correct or add to the text above.
+
+**Freshness (corrects the section above).** The "at least 3 days old" run is not a proxy for live use. Scrapes are dated Fridays. The live file lands by about 01:00Z Saturday and the build refetches it within 12 hours, so a Saturday or Sunday build reads this Friday's scrape, the same age as the backtest; a Thursday build reads last Friday's, also the same. The 3-day run models a missed Friday file.
+
+Scrape age on graded rows (RB; TE similar) and R3's gain there:
+
+| Rows | Share | RB R3 | TE R3 |
+|---|---|---|---|
+| Age 1-2 days (Saturday, Sunday) | 76% | +1.15% (z 5.2) | +0.87% (z 6.7) |
+| Monday (3 days) | 7% | -0.02% | +2.42% (z 5.0) |
+| Thursday (6 days, last Friday's scrape) | 6% | -2.05% (z -1.8) | +0.54% |
+| Week 18 (8-9 days, no Week 18 scrape) | 6% | -1.47% (z -1.3) | +1.39% |
+
+The whole RB gain sits on Saturday and Sunday rows.
+
+**Starters, by the base projection each week (R3 / R2):**
+
+| Group | RB R3 | RB R2 | TE R3 | TE R2 |
+|---|---|---|---|---|
+| Top 12 | +0.09% (z 0.3) | -0.21% (z -1.1) | +0.13% (z 0.7) | +0.12% (z 1.0) |
+| Top 24 | +0.21% (z 0.7) | -0.14% (z -1.0) | +0.25% (z 1.7) | +0.19% (z 1.9) |
+| Rank 25+ | +1.06% (z 3.6) | +0.90% (z 5.1) | +1.72% (z 9.2) | +0.67% (z 5.9) |
+| Lead back / lead TE | +0.21% (z 0.8) | -0.09% (z -0.7) | +0.57% (z 3.9) | +0.33% (z 3.3) |
+
+2026, top 24, R3: RB -0.00%, TE +0.44%. The gain is mostly outside fantasy starters: it helps waivers and depth more than lineups.
+
+**RB is declining.** In every recipe tried the per-season gain falls from about 1.2-1.7% in 2021 to 0.0-0.2% in 2026. A forward-looking RB figure of about +0.3% is more honest than +0.69%. The gap to the matrix closes to level (z 0.4), not ahead.
+
+**Sensitivity of R3's form (after the fact, not registered).** TE: +0.97-0.98% across penalties and knots; linear log rank +0.73%; the fixed member weight matters (0.10: +0.47%, 0.25 registered: +0.98%, 0.40: +1.27%), so the registered form is conservative. TE's rank-only member alone beats E6 by +0.59% (z 1.3). RB: fixed weight 0.2 gives +0.59% (z 6.0); linear log rank only +0.34% (z 1.9); a stack gated to scrapes at most 3 days old +0.78% (2026 +0.00%). None of these is to be tuned on these seasons; register before pursuing.
+
+**Not auditable from the cache:** the commit dates behind the git-history versions' dating (max of scrape and commit). Keep that input with the pack.
+
+**Realistic live gain.** TE: about +0.9-1.0% pooled and on 2026; starters +0.1-0.6%. RB: about +0.3-0.7% pooled, 0-0.2% on recent seasons; starters about 0.
