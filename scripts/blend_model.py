@@ -38,6 +38,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 FORMAT = 1
+# The expected starter's quality inputs the blend's members read beyond the champion's own (blendfix round,
+# reports/blendfix_round.md): stored by scripts/fsg/champ.py (BLEND_EXTRA), required by the weekly training job in
+# the matrix, the walk-forward file's tag and every new export of the position (train_blend, train_weekly verify).
+INPUT_EXTRA = {"WR": ("qb_good", "om_qvol", "om_newqb", "qbq_x_tsh", "qbq_x_xtgt")}
 RANK_COLS = {"RB": ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
 RECIPES = ("this_week", "later")
 ROOT = Path(__file__).resolve().parent.parent

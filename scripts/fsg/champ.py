@@ -94,6 +94,7 @@ import datetime as _dt
 import gzip
 import hashlib
 import json
+import math
 import re
 import sys
 from collections import defaultdict
@@ -103,6 +104,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+import blend_model as BM  # noqa: E402
 import features_store as FS  # noqa: E402
 import own_model as OM  # noqa: E402
 import sources as SRC  # noqa: E402
@@ -146,8 +148,31 @@ def _needs(pos: str) -> list:
 
 
 NEEDS = {p: _needs(p) for p in OM.POSITIONS}
-LEGACY = sorted({n for v in NEEDS.values() for n in v})
-POS_OF = {n: frozenset(p for p in OM.POSITIONS if n in NEEDS[p]) for n in LEGACY}
+# The blend's expected-starter quality inputs (blendfix round, reports/blendfix_round.md; owner, 6 Dec 2026: "misses
+# things like lines, qb quality"). The champion computes qb_good (his quality index), om_qvol (his team-volume
+# index) and om_newqb (a first start for the team) on every skill row but reads them at RB only; the blend's WR
+# members read them too, with two interactions made from the champion's own fields (qb_good x the conditional
+# target share, qb_good x the expected targets). Not champion inputs: own_model.FEATURES and NEEDS are unchanged.
+# The list per position is blend_model.INPUT_EXTRA (one place: the weekly job's checks read it too).
+BLEND_EXTRA = BM.INPUT_EXTRA
+DERIVED = {"qbq_x_tsh": ("qb_good", "om_tsh_c"), "qbq_x_xtgt": ("qb_good", "om_xtgt_cq")}   # a product of two fields
+STORED = {p: NEEDS[p] + [n for n in BLEND_EXTRA.get(p, ()) if n not in NEEDS[p]] for p in OM.POSITIONS}
+LEGACY = sorted({n for v in STORED.values() for n in v})
+POS_OF = {n: frozenset(p for p in OM.POSITIONS if n in STORED[p]) for n in LEGACY}
+
+
+def field(r: dict, n: str):
+    """A stored field of a champion row: its own value, or a DERIVED product (None when a factor is missing)."""
+    if n not in DERIVED:
+        return r.get(n)
+    a, b = (r.get(c) for c in DERIVED[n])
+    if a is None or b is None:
+        return None
+    try:
+        v = float(a) * float(b)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
 
 
 # ---------------------------------------------------------------------------------------------- config
@@ -306,8 +331,8 @@ class Champion:
             g = games[(s, w, t)]
             ko = g["ko"]
             rec = {"known": (s, w), "utc": ko - LEAD, "season": s, "week": w, "pid": r["pid"]}
-            for n in NEEDS.get(r.get("pos"), ()):
-                v = r.get(n)
+            for n in STORED.get(r.get("pos"), ()):
+                v = field(r, n)
                 if v is not None:
                     rec[n] = v
             recs.append(rec)

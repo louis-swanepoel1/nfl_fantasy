@@ -101,6 +101,29 @@ def wf_key(s, w, pid):
     return f"{int(s)}|{int(w)}|{pid}"
 
 
+def wf_inputs(st) -> tuple:
+    """The extra input columns (blend_model.INPUT_EXTRA) the walk-forward file's numbers were fitted with: its
+    "inputs" tag ({"extra": [...]}); a file without one (the bake-off's frozen units) has none."""
+    return tuple((st or {}).get("inputs", {}).get("extra", ()))
+
+
+def check_inputs(I):
+    """Raises WalkForwardGap when the matrix lacks the position's extra input columns or the walk-forward file was
+    fitted without them (its numbers would mix two designs in the shift and the stacks)."""
+    want = tuple(BM.INPUT_EXTRA.get(I.pos, ()))
+    if not want:
+        return
+    miss = [c for c in want if c not in I.M.ci]
+    if miss:
+        raise WalkForwardGap(f"{I.pos}: the matrix lacks the input columns {miss}: rebuild the feature store's legacy "
+                             f"group and the matrices (train_weekly.py steps store, matrices)")
+    st = I.store()
+    if st is not None and wf_inputs(st) != want:
+        raise WalkForwardGap(f"{I.pos}: the walk-forward file {I.wf_file()} was fitted with extra inputs "
+                             f"{list(wf_inputs(st))}, the position now reads {list(want)}: rebuild it from scratch "
+                             f"(scripts/dev/blendfix/rebuild_wf.py; reports/blendfix_round.md)")
+
+
 class Inputs:
     """Everything one position's fits read: the matrix, the legacy values, the rank columns, the walk-forward series.
     wf_dir: where the keyed walk-forward file lives (default .cache/blend/wf); without that file, the bake-off's
@@ -965,12 +988,15 @@ def _leaf(t, xs):
 def influential(I, s, w, exp, top=INFLUENCE_TOP, floor=INFLUENCE_MIN):
     """The per-column guard's part of the export: {"weeks", "factors", "top": {recipe: [[col, influence]...]},
     "cols": {col: column_profile's stats}} for the `top` most influential columns of each recipe (at least `floor`
-    points of mean absolute change)."""
+    points of mean absolute change), plus the position's extra inputs (blend_model.INPUT_EXTRA) at that floor."""
     keep = guard_weeks(I.M, s, w)
     inf = influence(I, s, w, exp, keep)
     tops = {}
+    extra = set(BM.INPUT_EXTRA.get(I.pos, ()))
     for rec, d in inf.items():
-        ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))[:top]
+        ranked = sorted(((v, c) for c, v in d.items() if v >= floor), key=lambda t: (-t[0], t[1]))
+        # the top columns, plus the position's extra inputs wherever influential (blendfix round)
+        ranked = ranked[:top] + [(v, c) for v, c in ranked[top:] if c in extra]
         tops[rec] = [[c, _r(v, 3)] for v, c in ranked]
     cols = sorted({c for v in tops.values() for c, _ in v})
     return {"weeks": [list(k) for k in keep], "factors": list(INFLUENCE_FACTORS),
@@ -1006,6 +1032,7 @@ def add_guards(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
 def fit(pos, s, w, root=None, I=None):
     """The export as of (s, w): every member and the recipes fitted on graded rows before week w."""
     I = I or Inputs(pos, root)
+    check_inputs(I)
     check_coverage(I, s, w)
     t0 = time.time()
     mem = {}

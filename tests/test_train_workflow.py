@@ -555,10 +555,16 @@ def _games(path, rows):
                         "home_score": "20" if done else ""})
 
 
-def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026)):
+def _wf(d, pos, weeks, seasons=(2021, 2022, 2023, 2024, 2025, 2026), inputs=None):
+    """A keyed walk-forward file; inputs: its extra-inputs tag (default: the position's current
+    blend_model.INPUT_EXTRA, as a rebuilt file carries; () for none, as the bake-off's frozen units)."""
+    import blend_model as BM
     Path(d).mkdir(parents=True, exist_ok=True)
     params = {n: {str(s): "k" for s in seasons} for n in TW.CHOSEN}
     st = {"format": 1, "pos": pos, "series": {}, "weeks": {f"{s}|{w}": {} for s, w in weeks}, "params": params}
+    extra = list(BM.INPUT_EXTRA.get(pos, ())) if inputs is None else list(inputs)
+    if extra:
+        st["inputs"] = {"extra": extra}
     (Path(d) / f"{pos}.json.gz").write_bytes(gzip.compress(json.dumps(st).encode(), mtime=0))
 
 
@@ -595,7 +601,7 @@ def _branch(d, wf_weeks=range(2, 13), export=(2026, 13), seasons=(2025, 2026), p
 def _real_export(models, pos, season, week, tag="x"):
     """A small export the live loader accepts (blend_model.save; today's champion_version), tagged in its L2 bias."""
     import blend_model as BM
-    cols = ["a", "b", "c"]
+    cols = ["a", "b", "c"] + list(BM.INPUT_EXTRA.get(pos, ()))
     lin = {"kind": "linear", "b": 1.0, "clip": 6.0, "cols": [["a", 0.25, 0.0, 2.0, 4.0]], "calib": None, "tag": tag}
     champ = {"kind": "champion", "names": ["c"], "mu": [0.0], "sd": [1.0], "beta": [2.0, 1.0],
              "beta_mean": [3.0, 1.0], "calib": None, "qb_layer": False}
@@ -781,6 +787,31 @@ class Driver(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             TW.preflight(b, 2026, 13)
         self.assertIn("no RB family picks", str(e.exception))
+
+    def test_preflight_refuses_a_walk_forward_file_fitted_without_the_extra_inputs(self):
+        """blendfix round: WR's members read the expected starter's quality columns; a file fitted without them
+        (the old design) must be rebuilt, never extended (two designs in one shift)."""
+        import blend_model as BM
+        self.assertTrue(BM.INPUT_EXTRA.get("WR"))
+        b = _branch(self.d / "b")
+        with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
+            self.assertTrue(TW.preflight(b, 2026, 13)["todo"])
+            _wf(b / "wf", "WR", [(2026, w) for w in range(2, 13)], (2025, 2026), inputs=())
+            with self.assertRaises(SystemExit) as e:
+                TW.preflight(b, 2026, 13)
+            self.assertIn("rebuild_wf.py", str(e.exception))
+            _wf(b / "wf", "RB", [(2026, w) for w in range(2, 13)], (2025, 2026), inputs=("qb_good",))
+            with self.assertRaises(SystemExit):
+                TW.check_wf_inputs("RB", b / "wf")     # a tag the position doesn't read is refused too
+
+    def test_verify_needs_the_extra_inputs_in_a_new_export(self):
+        import blend_model as BM
+        cols = list(BM.INPUT_EXTRA["WR"]) + ["a"]
+        TW.check_export_inputs("WR", {"columns": cols})
+        TW.check_export_inputs("RB", {"columns": ["a"]})
+        with self.assertRaises(SystemExit) as e:
+            TW.check_export_inputs("WR", {"columns": cols[1:]})
+        self.assertIn(cols[0], str(e.exception))
 
     def test_preflight_nothing_to_fit_outside_the_season_window(self):
         with mock.patch.object(TW, "fresh_games", side_effect=AssertionError("no download needed")):
