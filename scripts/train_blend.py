@@ -1047,8 +1047,8 @@ def add_guards(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
 def fit(pos, s, w, root=None, I=None):
     """The export as of (s, w): every member and the recipes fitted on graded rows before week w."""
     I = I or Inputs(pos, root)
-    check_inputs(I)
     check_coverage(I, s, w)
+    check_inputs(I)
     t0 = time.time()
     mem = {}
     timings = {}
