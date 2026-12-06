@@ -12,14 +12,25 @@ by the build). The owner's decisions of 6 Dec 2026 (reports/foundation_wirein.md
     .cache/venv/bin/python scripts/train_blend.py fit POS SEASON WEEK [--out DIR]   # one export
     .cache/venv/bin/python scripts/train_blend.py parity SEASON W0 W1 [POS ...]       # exports + parity table
     .cache/venv/bin/python scripts/train_blend.py current SEASON WEEK                 # data/models/blend_<pos>.json.gz
+    .cache/venv/bin/python scripts/train_blend.py freeze [POS ...]                    # once: units -> keyed series
+    .cache/venv/bin/python scripts/train_blend.py extend POS SEASON WEEK              # after a week's games
+    .cache/venv/bin/python scripts/train_blend.py check POS SEASON WEEK               # walk-forward coverage only
 
 An export "as of (season, week)" is fitted on graded rows before that week, exactly as the bake-off's walk-forward
 fitted the number for that week: each member at its registered refit (L2, the champion, R3m and A4's state weekly;
 M1, L3, H1, H5 at the 4-week block's first week), the hyperparameters each season chose on its tuning seasons, the
 stack weights on the last 6,000 earlier graded rows of the members' own walk-forward numbers, the shift constant on
-every earlier graded row of the recipe's own walk-forward numbers. Those walk-forward numbers are the bake-off's
-stored units (.cache/bakeoff, .cache/bakeoff_ranks); `extend` appends a newly graded week scored by the export that
-was fitted for it, so a later season carries on without them.
+every earlier graded row of the recipe's own walk-forward numbers.
+
+Walk-forward series. The bake-off's stored units (.cache/bakeoff, .cache/bakeoff_ranks) index matrix rows by
+position, so they are only valid on the matrix they were built on. `freeze` copies them once, keyed by (season,
+week, player), into .cache/blend/wf/<pos>.json.gz; from then on that keyed file is the only source (the matrix can
+be rebuilt with new weeks). Each week, once its games are in the store and the matrix is rebuilt, `extend POS S W`
+fits the export as of (S, W) (exactly the one the live build used that week), scores week W's graded rows with
+the scorer and appends every member and series the next fits read (members, unshifted recipe series). `fit`
+refuses (WalkForwardGap) when the series miss any graded row before its week, or when the matrix has no graded
+rows for the week before: never silently stale. Restartable (a week already in the file is skipped) and
+deterministic (sorted keys, gzip mtime 0).
 
 Rows come from the bake-off matrix (`--root`, default .cache/bakeoff: built from the feature store by
 scripts/dev/bakeoff/data.py and proven identical to a fresh build in Phase 4). The rank columns come from
@@ -76,16 +87,43 @@ def fw_of(w):
 
 
 # ----------------------------------------------------------------------------------------------- inputs
-class Inputs:
-    """Everything one position's fits read: the matrix, the legacy values, the rank columns, the walk-forward series."""
+class WalkForwardGap(RuntimeError):
+    """A fit's walk-forward inputs (or the matrix) do not cover every graded row before the fit week."""
 
-    def __init__(self, pos, root=None):
+
+WF_FORMAT = 1
+WF_NAMES = ("L2", "M1", "L3", "A4", "H1", "H5", "R3m", "E3", "E4", "E6", "R3")   # every series a fit can read
+
+
+def wf_key(s, w, pid):
+    return f"{int(s)}|{int(w)}|{pid}"
+
+
+class Inputs:
+    """Everything one position's fits read: the matrix, the legacy values, the rank columns, the walk-forward series.
+    wf_dir: where the keyed walk-forward file lives (default .cache/blend/wf); without that file, the bake-off's
+    units (valid only on the matrix they were built on)."""
+
+    def __init__(self, pos, root=None, wf_dir=None):
         self.pos = pos
         self.root = Path(root) if root else D.OUT
         self.M = D.Mat(pos, self.root)
+        self.wf_dir = Path(wf_dir) if wf_dir else WORK / "wf"
         self._legacy = None
         self._ranks = None
         self._wf = {}
+        self._store = None
+
+    def wf_file(self):
+        return self.wf_dir / f"{self.pos}.json.gz"
+
+    def store(self):
+        """The keyed walk-forward file ({"series": {name: {key: value}}, "weeks": {...}}), or None."""
+        if self._store is None and self.wf_file().exists():
+            self._store = json.loads(gzip.decompress(self.wf_file().read_bytes()))
+            if self._store.get("format") != WF_FORMAT or self._store.get("pos") != self.pos:
+                raise WalkForwardGap(f"{self.wf_file()}: format/position mismatch")
+        return self._store
 
     def legacy(self):
         if self._legacy is None:
@@ -94,18 +132,33 @@ class Inputs:
         return self._legacy
 
     def ranks(self):
-        """(R, cols): the weekly-rank columns of every matrix row (ranks/feats.py; built on first use)."""
+        """(R, cols): the weekly-rank columns of every matrix row (ranks/feats.py). The bake-off's file when it is
+        aligned with the matrix, else this job's own copy (.cache/blend/ranks/), built when the matrix changed
+        (the bake-off's files are never rewritten)."""
         if self._ranks is None:
             import feats as F
-            f = RANKS / f"rk_{self.pos}.npz"
-            if f.exists():
-                z = np.load(f)
-                ok = (np.array_equal(z["season"], self.M.season) and np.array_equal(z["week"], self.M.week)
-                      and np.array_equal(z["pid"], self.M.pid))
+            own = WORK / "ranks"
+            for d in (RANKS, own):
+                f = d / f"rk_{self.pos}.npz"
+                if f.exists():
+                    z = np.load(f)
+                    if (np.array_equal(z["season"], self.M.season) and np.array_equal(z["week"], self.M.week)
+                            and np.array_equal(z["pid"], self.M.pid)):
+                        self._ranks = z["R"], [str(c) for c in z["cols"]]
+                        break
             else:
-                ok = False
-            self._ranks = F.load(self.pos) if ok else F.build(self.pos)
+                keep = F.OUT
+                F.OUT = own
+                try:
+                    self._ranks = F.build(self.pos)
+                finally:
+                    F.OUT = keep
         return self._ranks
+
+    def ranked(self):
+        """Rows with a usable weekly scrape (R3m has a number exactly there)."""
+        Rr, cols = self.ranks()
+        return ~np.isnan(Rr[:, cols.index("ecr_wk_l")])
 
     def split(self, name):
         V, _ = self.legacy()
@@ -115,35 +168,47 @@ class Inputs:
             return V["om_g"] < 4
         return np.nan_to_num(self.M.champ, nan=0.0) < 6.0
 
-    # walk-forward series: the bake-off's stored units, plus weeks appended by `extend`
+    # walk-forward series: the keyed file (frozen units + weeks appended by `extend`), else the units
     def wf(self, name):
         if name not in self._wf:
             M = self.M
-            if name == "champ":
+            st = self.store()
+            if name == "champ":         # the champion's walk-forward number is a matrix column (built by data.py)
                 out = M.champ.copy()
-            elif name in ("R3m", "R3"):
+            elif st is not None:
                 out = np.full(M.n, np.nan)
-                for s in TARGETS:
-                    f = RANKS / name / f"{self.pos}_{s}.npz"
-                    if f.exists():
-                        z = np.load(f)
-                        out[z["idx"]] = z["pred"]
-            else:
-                out = np.full(M.n, np.nan)
-                for s in TARGETS:
-                    u = R.load_unit(name, self.pos, s, "final")
-                    if u is not None:
-                        out[u[0]] = next(iter(u[1].values()))
-            ext = WORK / "wf" / f"{self.pos}.json.gz"
-            if ext.exists():
-                key = {(int(s), int(w), str(p)): i for i, (s, w, p) in enumerate(zip(M.season, M.week, M.pid))}
-                for k, v in json.loads(gzip.decompress(ext.read_bytes())).get(name, {}).items():
-                    s, w, p = k.split("|")
-                    i = key.get((int(s), int(w), p))
-                    if i is not None and np.isnan(out[i]):
+                vals = st["series"].get(name, {})
+                for i, (s, w, p) in enumerate(zip(M.season, M.week, M.pid)):
+                    v = vals.get(wf_key(s, w, p))
+                    if v is not None:
                         out[i] = v
+            else:
+                out = self.units(name)
             self._wf[name] = out
         return self._wf[name]
+
+    def units(self, name):
+        """A series from the bake-off's stored units (indexed by matrix row: valid only on the matrix they were built
+        on; a unit that indexes past the matrix or into another season is refused)."""
+        M = self.M
+        out = np.full(M.n, np.nan)
+        for s in TARGETS:
+            if name in ("R3m", "R3"):
+                f = RANKS / name / f"{self.pos}_{s}.npz"
+                if not f.exists():
+                    continue
+                z = np.load(f)
+                idx, pred = z["idx"], z["pred"]
+            else:
+                u = R.load_unit(name, self.pos, s, "final")
+                if u is None:
+                    continue
+                idx, pred = u[0], next(iter(u[1].values()))
+            if len(idx) and (idx.max() >= M.n or np.any(M.season[idx] != s)):
+                raise WalkForwardGap(f"unit {name} {self.pos} {s} does not fit this matrix (rebuilt since the "
+                                     f"bake-off?): freeze before rebuilding the matrix")
+            out[idx] = pred
+        return out
 
     def r3_filled(self, mem=None):
         """R3m with a gap read as the mean of the row's other members (the ranks test's fill: the champion and the
@@ -174,6 +239,68 @@ def series_names(pos, season):
     if pos == "TE":
         return {"ranked": "R3", "unranked": "E6", "later": "E6"}
     return {"ranked": "R3", "unranked": "E3", "later": "E6"}
+
+
+def wf_needs(pos, s):
+    """The walk-forward series fit(pos, s, w) reads, each with whether only ranked rows need it."""
+    if pos == "WR":
+        return [("E4", False)]
+    if pos == "TE":
+        return [("E6", False), ("R3", False)]
+    fam = picks(pos, s)
+    out = [("champ", False), ("L2", False)] + [(n, False) for n in fam if n != "L2"]
+    return out + [("R3m", True), ("E3", False), ("R3", False), ("E6", False)]
+
+
+def coverage(I, s, w):
+    """{series: [(season, week, rows missing), ...]} over every graded target-season row before (s, w), plus
+    "matrix" when the matrix has no graded rows for the week before w (the store not rebuilt for it)."""
+    M = I.M
+    gaps = {}
+    prev = (s, w - 1) if w > 1 else (s - 1, None)
+    has_prev = M.graded & (M.season == prev[0]) & ((M.week == prev[1]) if prev[1] else True)
+    if not has_prev.any():
+        gaps["matrix"] = [(prev[0], prev[1], 0)]
+    base = M.graded & np.isin(M.season, TARGETS) & M.before(s, w)
+    for name, ranked_only in wf_needs(I.pos, s):
+        k = base & np.isnan(I.wf(name))
+        if ranked_only:
+            k &= I.ranked()
+        _gap(M, gaps, name, k)
+    if I.pos == "RB":           # R3m's fill (rows with no rank): the champion and the row's own season's picks
+        nor = base & np.isnan(I.wf("R3m"))
+        for t in TARGETS:
+            kt = nor & (M.season == t)
+            if kt.any():
+                for n in picks(I.pos, t):
+                    _gap(M, gaps, f"{n} (R3m fill)", kt & np.isnan(I.wf(n)))
+    return gaps
+
+
+def _gap(M, gaps, name, k):
+    if k.any():
+        sw = sorted(set(zip(M.season[k].tolist(), M.week[k].tolist())))
+        gaps.setdefault(name, []).extend((a, b, int((k & (M.season == a) & (M.week == b)).sum())) for a, b in sw)
+
+
+def check_coverage(I, s, w):
+    """Raises WalkForwardGap naming what is missing and what to run."""
+    gaps = coverage(I, s, w)
+    if not gaps:
+        return
+    lines = []
+    if "matrix" in gaps:
+        a, b, _ = gaps.pop("matrix")[0]
+        lines.append(f"the matrix has no graded rows for {a} week {b if b else '(last)'}: rebuild the store rows "
+                     f"and the matrix (scripts/dev/bakeoff/data.py) for it first")
+    weeks = sorted({(a, b) for v in gaps.values() for a, b, _ in v})
+    for name, v in sorted(gaps.items()):
+        lines.append(f"series {name} misses {sum(n for *_, n in v)} graded rows in {len(v)} weeks, first "
+                     f"{v[0][0]} W{v[0][1]}, last {v[-1][0]} W{v[-1][1]}")
+    if weeks:
+        lines.append("run, in order: " + "; ".join(f"train_blend.py extend {I.pos} {a} {b}" for a, b in weeks[:6])
+                     + (" ..." if len(weeks) > 6 else ""))
+    raise WalkForwardGap(f"{I.pos} fit as of {s} week {w}: walk-forward inputs incomplete: " + " | ".join(lines))
 
 
 # ----------------------------------------------------------------------------------------------- members
@@ -523,6 +650,7 @@ def bakeoff_registry_hash():
 def fit(pos, s, w, root=None, I=None):
     """The export as of (s, w): every member and the recipes fitted on graded rows before week w."""
     I = I or Inputs(pos, root)
+    check_coverage(I, s, w)
     t0 = time.time()
     mem = {}
     timings = {}
@@ -707,6 +835,155 @@ def current(s, w, positions=("RB", "WR", "TE"), out=MODELS, root=None):
     return sizes
 
 
+# ----------------------------------------------------------------------------------------------- walk-forward file
+def _dump_store(st):
+    return gzip.compress(json.dumps(st, sort_keys=True, separators=(",", ":")).encode(), mtime=0)
+
+
+def _write_store(I, st):
+    f = I.wf_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_bytes(_dump_store(st))
+    tmp.rename(f)
+    I._store, I._wf = None, {}
+    return f
+
+
+def freeze(pos, root=None, wf_dir=None, until=None):
+    """The bake-off's units, keyed by (season, week, player), into the keyed walk-forward file. Run on the matrix the
+    units were built on (before the matrix is rebuilt with a new week). until=(s, w): only rows before that week
+    (for a from-scratch rebuild of later weeks with `extend`)."""
+    I = Inputs(pos, root, wf_dir)
+    if I.wf_file().exists():
+        raise SystemExit(f"{I.wf_file()} exists; freeze writes it once (remove it by hand to redo)")
+    M = I.M
+    keep = np.ones(M.n, bool) if until is None else ((M.season < until[0]) | ((M.season == until[0]) & (M.week < until[1])))
+    series, weeks = {}, {}
+    names = sorted(set(WF_NAMES) | {n for t in TARGETS for n in picks("RB", t)})   # + earlier seasons' RB picks
+    for name in names:
+        p = I.units(name)
+        k = keep & ~np.isnan(p)
+        if not k.any():
+            continue
+        series[name] = {wf_key(a, b, c): float(v) for a, b, c, v in zip(M.season[k], M.week[k], M.pid[k], p[k])}
+        for a, b in set(zip(M.season[k].tolist(), M.week[k].tolist())):
+            weeks[f"{a}|{b}"] = {"source": "bake-off units"}
+    st = {"format": WF_FORMAT, "pos": pos, "series": series, "weeks": weeks}
+    f = _write_store(I, st)
+    log(pos, "froze", {n: len(v) for n, v in series.items()}, f)
+    return f
+
+
+def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
+    """Appends week (s, w)'s walk-forward numbers to the keyed file: the export as of (s, w) scores that week's
+    graded rows. Needs the week's games in the store and the matrix rebuilt. Restartable: a week already in the
+    file is skipped (force: recomputed). Returns the summary."""
+    I = I or Inputs(pos, root, wf_dir)
+    st = I.store()
+    if st is None:
+        raise WalkForwardGap(f"no keyed walk-forward file at {I.wf_file()}: run `train_blend.py freeze {pos}` first")
+    tag = f"{s}|{w}"
+    if tag in st["weeks"] and not force:
+        log(pos, s, w, "already in the walk-forward file")
+        return st["weeks"][tag]
+    M = I.M
+    idx = np.where(M.test(s, w))[0]
+    if not len(idx):
+        raise WalkForwardGap(f"{pos}: the matrix has no graded rows for {s} week {w}: rebuild the store rows and the "
+                             f"matrix for it first")
+    exp, _ = fit(pos, s, w, I=I)
+    model = BM.load(exp, build=(s, w))
+    rows = hist_rows(I, idx)
+    sc = model.score(rows)
+    if sc.warnings:
+        raise WalkForwardGap(f"{pos} {s} W{w}: " + "; ".join(sc.warnings))
+    rec = exp["recipes"]
+    specs = {}
+    for r in (rec["this_week"], rec["later"]):
+        for spec in (r.values() if "kind" not in r else [r]):
+            specs[spec["series"]] = spec
+    fam = (picks(pos, s) if pos == "RB" else ["L2", "M1"]) if "R3m" in exp["members"] else []
+    out = {}
+    for row in rows:
+        key = wf_key(s, w, row["pid"])
+        o = sc[row["pid"]]
+        mem = dict(o["members"])
+        for n, v in mem.items():
+            if n != "champ" and v is not None:
+                out.setdefault(n, {})[key] = float(v)
+        if fam and mem.get("R3m") is None:      # the ranks test's fill: the mean of the champion and the family
+            mem["R3m"] = sum(mem[n] for n in ["champ"] + fam) / (1 + len(fam))
+        for name, spec in specs.items():
+            v = BM.apply_spec(spec, mem, row)
+            if v is not None:
+                out.setdefault(name, {})[key] = float(v)
+    for name, vals in out.items():
+        st["series"].setdefault(name, {}).update(vals)
+    sha = hashlib.sha256(dump(exp)).hexdigest()[:16]
+    st["weeks"][tag] = {"source": "extend", "export_sha256": sha, "rows": int(len(idx)),
+                        "series": sorted(out)}
+    _write_store(I, st)
+    log(pos, s, w, "extended", len(idx), "rows", sorted(out))
+    return st["weeks"][tag]
+
+
+def _flat(x, path=""):
+    """Every number in a nested export, by path (for max-difference reports)."""
+    if isinstance(x, dict):
+        for k in sorted(x):
+            yield from _flat(x[k], f"{path}/{k}")
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _flat(v, f"{path}[{i}]")
+    elif isinstance(x, (int, float)) and not isinstance(x, bool):
+        yield path, float(x)
+
+
+def extend_check(pos, s, w, root=None):
+    """The `extend` proof on data already covered: two from-scratch rebuilds of week (s, w) (units frozen before
+    it, then `extend`) must be byte-identical; their numbers are compared with the bake-off's stored ones for that
+    week, and the export as of (s, w + 1) fitted from the rebuilt file with the one fitted from the frozen units."""
+    import shutil
+    base = WORK / "wf_check" / pos
+    files = []
+    for tag in ("a", "b"):
+        d = base / tag
+        if d.exists():
+            shutil.rmtree(d)
+        freeze(pos, root, d, until=(s, w))
+        extend(pos, s, w, root, d)
+        files.append(d / f"{pos}.json.gz")
+    res = {"byte_identical_rebuilds": files[0].read_bytes() == files[1].read_bytes(),
+           "sha256": hashlib.sha256(files[0].read_bytes()).hexdigest()[:16]}
+    ref = Inputs(pos, root)
+    new = Inputs(pos, root, base / "a")
+    M = ref.M
+    k = M.test(s, w)
+    diffs = {}
+    for name in sorted(new.store()["weeks"][f"{s}|{w}"]["series"]):
+        a, b = ref.wf(name)[k], new.wf(name)[k]
+        both = ~np.isnan(a) & ~np.isnan(b)
+        diffs[name] = {"rows": int(both.sum()), "only_stored": int((~np.isnan(a) & np.isnan(b)).sum()),
+                       "only_rebuilt": int((np.isnan(a) & ~np.isnan(b)).sum()),
+                       "max_abs": float(np.abs(a[both] - b[both]).max()) if both.any() else None,
+                       "exact": int((a[both] == b[both]).sum())}
+    res["week_vs_stored"] = diffs
+    e_ref, _ = fit(pos, s, w + 1, I=ref)
+    e_new, _ = fit(pos, s, w + 1, I=new)
+    fa, fb = dict(_flat(e_ref)), dict(_flat(e_new))
+    dif = {pth: abs(fa[pth] - fb.get(pth, float("nan"))) for pth in fa if fa[pth] != fb.get(pth)}
+    res["next_export"] = {"byte_identical": dump(e_ref) == dump(e_new), "numbers": len(fa),
+                          "numbers_differing": len(dif), "max_abs": max(dif.values()) if dif else 0.0,
+                          "worst": sorted(dif, key=dif.get)[-3:],
+                          "trees_identical": all(e_ref["members"][n] == e_new["members"][n]
+                                                 for n, m in e_ref["members"].items() if m["kind"] == "trees")}
+    out = WORK / f"extend_check_{pos}_{s}_{w}.json"
+    out.write_text(json.dumps(res, indent=1, sort_keys=True))
+    log(pos, json.dumps(res)[:400])
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -725,8 +1002,37 @@ def main(argv=None):
     c.add_argument("season", type=int)
     c.add_argument("week", type=int)
     c.add_argument("pos", nargs="*", default=["RB", "WR", "TE"])
+    f = sub.add_parser("freeze")
+    f.add_argument("pos", nargs="*", default=["RB", "WR", "TE"])
+    f.add_argument("--until", nargs=2, type=int)
+    f.add_argument("--wf-dir")
+    e = sub.add_parser("extend")
+    e.add_argument("pos")
+    e.add_argument("season", type=int)
+    e.add_argument("week", type=int)
+    e.add_argument("--wf-dir")
+    e.add_argument("--force", action="store_true")
+    ec = sub.add_parser("extend-check")
+    ec.add_argument("pos")
+    ec.add_argument("season", type=int)
+    ec.add_argument("week", type=int)
+    k = sub.add_parser("check")
+    k.add_argument("pos")
+    k.add_argument("season", type=int)
+    k.add_argument("week", type=int)
     x = ap.parse_args(argv)
-    if x.cmd == "fit":
+    if x.cmd == "freeze":
+        for pos in x.pos:
+            freeze(pos, wf_dir=x.wf_dir, until=tuple(x.until) if x.until else None)
+    elif x.cmd == "extend":
+        print(json.dumps(extend(x.pos, x.season, x.week, wf_dir=x.wf_dir, force=x.force)))
+    elif x.cmd == "extend-check":
+        extend_check(x.pos, x.season, x.week)
+    elif x.cmd == "check":
+        I = Inputs(x.pos)
+        gaps = coverage(I, x.season, x.week)
+        print(json.dumps(gaps) if gaps else "covered")
+    elif x.cmd == "fit":
         exp, _ = fit(x.pos, x.season, x.week, x.root)
         print(write(exp, export_path(x.pos, x.season, x.week, x.out)))
     elif x.cmd == "parity":

@@ -540,5 +540,78 @@ class TestTrainingJob(unittest.TestCase):
             self.assertEqual(ws[1], [0.5, 0.5])                    # 250 rows (under 300): equal weights
 
 
+@unittest.skipUnless(HAVE_NUMPY, "the training job needs numpy and scipy (offline only)")
+class TestWalkForward(unittest.TestCase):
+    """fit refuses when its walk-forward inputs miss a graded row before the fit week, or the matrix lacks the week
+    before; the keyed walk-forward file is read by (season, week, player)."""
+
+    def toy(self):
+        import numpy as np
+        import train_blend as T
+
+        class M:
+            pass
+        m = M()
+        m.season = np.array([2025] * 4 + [2026] * 6)
+        m.week = np.array([1, 1, 2, 2, 1, 1, 2, 2, 3, 3])
+        m.pid = np.array([f"p{i % 2}" for i in range(10)])
+        m.y = np.arange(10.0)
+        m.played = np.ones(10)
+        m.graded = np.ones(10, bool)
+        m.n = 10
+        m.champ = np.ones(10)
+        m.before = lambda s, w: m.graded & ((m.season < s) | ((m.season == s) & (m.week < w)))
+        m.test = lambda s, w: m.graded & (m.season == s) & (m.week == w)
+        inp = object.__new__(T.Inputs)
+        inp.pos, inp.M, inp._wf, inp._store, inp._ranks = "TE", m, {}, None, None
+        inp.wf_dir = Path(tempfile.mkdtemp())
+        full = np.arange(10.0)
+        inp._wf = {"E6": full.copy(), "R3": full.copy()}
+        return T, np, inp
+
+    def test_covered(self):
+        T, np, inp = self.toy()
+        self.assertEqual(T.coverage(inp, 2026, 4), {})
+        T.check_coverage(inp, 2026, 4)
+
+    def test_gap_refused_with_the_weeks_to_extend(self):
+        T, np, inp = self.toy()
+        inp._wf["R3"][6] = np.nan                         # 2026 week 2, one row
+        self.assertEqual(T.coverage(inp, 2026, 4), {"R3": [(2026, 2, 1)]})
+        self.assertEqual(T.coverage(inp, 2026, 2), {})      # the fit for week 2 does not read week 2
+        with self.assertRaisesRegex(T.WalkForwardGap, r"extend TE 2026 2"):
+            T.check_coverage(inp, 2026, 4)
+        with self.assertRaises(T.WalkForwardGap):           # fit checks before fitting anything
+            T.fit("TE", 2026, 4, I=inp)
+
+    def test_matrix_without_the_week_before_refused(self):
+        T, np, inp = self.toy()
+        self.assertIn("matrix", T.coverage(inp, 2026, 5))   # no 2026 week 4 rows: the store was not rebuilt
+        with self.assertRaisesRegex(T.WalkForwardGap, "rebuild the store rows"):
+            T.fit("TE", 2026, 5, I=inp)
+
+    def test_keyed_file_read_by_key(self):
+        T, np, inp = self.toy()
+        inp._wf = {}
+        st = {"format": T.WF_FORMAT, "pos": "TE", "weeks": {},
+              "series": {"E6": {T.wf_key(2026, 3, "p1"): 7.5, T.wf_key(2030, 1, "p1"): 1.0}}}
+        T._write_store(inp, st)
+        e6 = inp.wf("E6")
+        self.assertEqual(e6[9], 7.5)                        # 2026 week 3, p1
+        self.assertEqual(int(np.isnan(e6).sum()), 9)
+        a = T._dump_store(st)
+        self.assertEqual(a, T._dump_store(json.loads(json.dumps(st))))
+
+    def test_units_on_another_matrix_refused(self):
+        T, np, inp = self.toy()
+        import run as R
+        real = R.load_unit
+        R.load_unit = lambda name, pos, s, kind: (np.array([0, 5]), {"{}": np.array([1.0, 2.0])}, {}) if s == 2025 else None
+        try:
+            with self.assertRaises(T.WalkForwardGap):
+                inp.units("L2")                             # row 5 is a 2026 row: the matrix moved
+        finally:
+            R.load_unit = real
+
 if __name__ == "__main__":
     unittest.main()
