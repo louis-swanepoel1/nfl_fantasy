@@ -506,6 +506,73 @@ Before the fixes:
   - The venv: blend, live-blend and bake-off tests, 132 OK.
   - `tests.test_page` on the live board: 49 OK.
 
+### Second-review fixes (S1, S2, N1, N4; 6 Dec 2026)
+From `reports/foundation_wirein_review2.md`. The switch stays off.
+
+**S1. A per-column guard on each export's most influential columns.**
+- *Which columns* (`train_blend.influence`, `influential`). On the 8 guard weeks' rows (2026 W5–12), each input column in turn is multiplied by 10 and by 1/100, and the rows are re-scored. Only the members that read the column are re-scored, with the scorer's own functions; a test checks the result against a full re-score. A column's influence is the larger mean absolute change in the recipe's median. Kept: the top 15 per recipe (`this_week`, `later`) with at least 0.02 points. That gives RB 23 columns, WR 15 and TE 16.
+- *own_model's number is held fixed in the scan.* Live, the champion member is own_model's own number, which the blend's rows don't feed. Falling back to own_model can't help with a column that moves only own_model. That is why the review's RB `snap4`, `om_shr`, `recent` and `om_b_kal` and TE `om_lead` are not on the list. With own_model held, they move the blend by only 0.01–0.10 points (RB ranks 59–1,082 of about 1,800); the review's 0.5–0.9 came through the champion member.
+- *Columns that were exempt are included and checked like the others*: the ranks `ecr_wk_l` and `om_rb_esh`, the lines `om_opp_x_imp`, `om_xpts_imp_cq`, `snap_x_imp` and `opp_x_imp`, and PFR `p_pfr_rushing_yards_before_contact_h4`.
+  - Lines and PFR differ live only in timing: lines of the moment against closing lines, and PFR a week later. Their scale is the same.
+  - The rank columns exist only after `add_ranks`, so the guard reads the rows with the ranks added (`blend_live.ranked_rows`, the same function `healthy` uses). The history side comes from the ranks file the fits read.
+  - No influential column had to be skipped.
+- *Rule* (`blend_live.column_guard`, after the existing input guard, on full and fast builds, from Week 3). A column trips on any of three tests:
+  - under 75% of its live values inside the profile's 0.5–99.5% range;
+  - its live mean more than 10 weekly SDs from the profile's mean;
+  - its mean |x| more than a factor of 3 from the profile's (|log ratio| > ln 3).
+
+  A trip leaves the position on own_model with the existing line ("its player data looks unusual (a data feed may have changed)"); the column and the numbers go to the build log. A column with under 20 live values is skipped; the null-share rule covers a column that has gone null.
+- *Thresholds from history* (2022–26, every week from Week 3, each against its own 8 weeks before, the exports' 54 columns; 222 position-weeks): **no week trips.** The worst week on each test:
+
+  | Test | Worst history week | Bar |
+  |---|---|---|
+  | share inside the range | 0.898 (RB `t_rb1_share_hc`, 2026 W3) | 0.75 |
+  | mean in weekly SDs | 7.82 (WR `a_room_best_act_sh`, 2025 W18) | 10 |
+  | scale, \|log ratio\| | 0.549, a factor of 1.73 (RB `om_b_snap_jump`, 2026 W3) | 1.10, a factor of 3 |
+
+  Live 2026 Week 13 rows (from the saved state, ranks added) against the committed profiles: nothing trips (RB 23 columns checked, WR 15, TE 16). The worst clean scale log is 0.17.
+- *Corruption* (live Week 13 rows, one column at a time, ×10 and ÷100). Every one of the 54 columns is caught at RB, WR and TE, 108 of 108 cases, and the scale test alone catches each one (|log ratio| ≥ 2.13). The old input guard caught none of them. A ÷100 often stays inside the range (inside share 1.0) and leaves a mean near 0 within 10 SDs (for example RB `om_b_snap_jump`: 0.23 SD), so the range and mean tests alone would miss it.
+
+  | Position | Columns | ×10 caught | ÷100 caught |
+  |---|---|---|---|
+  | RB | 23 | 23 | 23 |
+  | WR | 15 | 15 | 15 |
+  | TE | 16 | 16 | 16 |
+
+- *Residual.* A units change in a column below the top 15 is not checked one by one. Each such column moves the blend at most 0.19 (RB), 0.20 (WR) or 0.06 points (TE) on the guard weeks.
+- *Export size:* `export.json` grows by about 2 KB a position (RB 134.7 → 136.8 KB, WR 127.3 → 129.0, TE 126.0 → 127.8). The member files are unchanged, and two runs are byte-identical.
+
+**S2.** A full build calls `load_models` first. When every export is refused, it skips the facts load and the pickle and returns each position's reason. The column check against the rows now runs after the rows (`missing_cols`, shared with the fast path) and still refuses that position as `file_mismatch`. `load_models` lost its `row_cols` argument.
+
+**N1.** `add_guards` (the `guards` command) runs fit's completeness rule (`check_coverage`) first: no graded rows for week w − 1, or a gap in a walk-forward series, raises `WalkForwardGap`, and nothing is written. The message now says to pass `--root .cache/blend/mat`.
+
+**N4.**
+- The state's version and week check stays. A code deploy between a full build and a fast build keeps the same build id, so this check is the only one that catches a changed state format. It is now tested (version bumped; the same build's file under another week's name).
+- The fast path's own 30-hour flag is removed. It read the same timestamp as the copy's `saved_at`, which `_read_copy` already flags.
+
+**Live check** (switch on in process, 2026 Week 13, Sunday; network open).
+- `blend_check.py --switch on --fast` run first fell back with "the new model's weekly file changed since the last full build". That is correct: the re-written exports refuse the old copy.
+- A full build (`--switch on`) and then the fast build both run with **no warning and no fallback**: 100% coverage (this week RB 105, WR 182, TE 104; next week 111, 198, 112), and no bad row or value.
+- Column guard: RB 23 columns checked, WR 15, TE 16, none tripped. The fast build rebuilt its rows (`fast_rows: true`).
+- Time and memory: full build 97.7 s, peak 4.45 GB; fast build 13.5 s, peak 2.54 GB (unchanged).
+
+**Suites:** `scripts/dev/gate.py --no-numpy`: 76 modules, 2,223 tests OK (46 skipped). The venv: `tests.test_blend_live tests.test_blend_model`, 132 OK.
+
+**Tests.**
+- `tests.test_blend_live`: 71 (was 61). Column guard: 7, of which 1 checks the committed exports. S2: 2. N4: 1.
+- `tests.test_blend_model`: 61 (was 58). The scan matches a full re-score and holds the champion: 1. Profile and determinism: 1. N1: 1.
+- Mutations, each in a scratch copy and then thrown away; every one fails tests:
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | column guard always passes | 4 |
+  | column guard not called | 2 |
+  | scale test removed | 2 |
+  | S2 order reverted | 1 |
+  | N1 check removed | 1 |
+  | N4 check removed | 1 |
+  | champion not held in the scan | 1 |
+
 ### For job 3
 1. **CI lists:** add `tests.test_blend_live` and `tests.test_blend_model` to `OFFLINE_TESTS` in `.github/workflows/board.yml`. Both run with numpy hidden and no network.
 2. **Board build:**
@@ -523,7 +590,7 @@ Before the fixes:
    7. `train_blend.py current S W+1 --root .cache/blend/mat`.
    8. Commit `data/models/`.
 
-   `fit` and `current` now also write the drift guards (about 4 s a position); `guards S W` adds them to existing exports without a refit.
+   `fit` and `current` now also write the drift guards, the per-column scan included (about 20 s for TE, 75 s for RB and WR); `guards S W --root .cache/blend/mat` adds them to existing exports without a refit, and refuses a matrix without last week's graded rows (always pass `--root`).
 
    It needs, carried between runs: `.cache/fstore`, `.cache/blend/wf/*.json.gz` (the keyed walk-forward file, now through 2026 W12; it must never be lost), `.cache/bakeoff/champ.json.gz`, and the tuning units for a new season.
    - Wall time here: store about 3 min, matrices about 3 min, extend about 2 min, current about 2 min. Peak about 2 GB.
