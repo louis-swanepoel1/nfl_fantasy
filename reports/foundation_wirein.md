@@ -300,13 +300,60 @@ out[pid]["this_week"], out[pid]["later"], out[pid]["series"]    # every recipe a
 
 ## Phase 5 job 2: the live build (6 Dec 2026)
 
-**Verdict first.** The blend is wired into the live values behind `data/blend_switch.json`, shipped **off**. With it off the board is byte-identical to before. With it on (checked locally, live, 2026 Week 13), every RB, WR and TE number on the board comes from the blend with no warning and no fallback. The fast (team-news) build adds 0.1 s. A full build adds about 107 s and peaks at 4.3 GB (2.2 GB without the blend).
+**Verdict first.** The blend is wired into the live values behind `data/blend_switch.json`, shipped **off**. With it off the board is byte-identical to before. With it on (checked locally, live, 2026 Week 13), every RB, WR and TE number on the board comes from the blend with no warning and no fallback. After the review fixes, a team-news (fast) build rebuilds this week's rows with today's statuses: it adds 12.8 s and peaks at 2.5 GB (whole fast build 174 s), and its numbers equal a full build's on the same news (0.00 on every forced teammate). A full build adds about 98 s and peaks at 4.4 GB (2.2 GB without the blend).
+
+### Review fixes (6 Dec 2026)
+The independent review confirmed: off gives the same board; on gives 100% coverage, nothing leaks to the public board, and ranges are rebuilt around the new number. Its findings, and what was done:
+
+| # | Finding | Fix | Test (fails with the fix removed) |
+|---|---|---|---|
+| 1 | Team-news (fast) builds didn't carry news into the blend: only the champion member was refreshed, so a WR (no champion member) never moved, and RB/TE moved 25–45% of a full build's change | **(a) fitted.** The full build saves `.cache/blend_facts_<season>_<week>.pkl` (pickle: the 11 sources the status-dependent and champion features read, plus this week's result; 311 MB, 3.6 s). A fast build loads it (3.3 s), makes fresh champion rows with today's statuses, runs `fs_live.fast_rows` on the full build's universe, refreshes the weekly ranks and scores. Keyed by week, the full build's id (the member copy's `saved_at`) and the facts loader version; the season's facts stamp is logged; over 30 h old it warns. Any failure re-finishes the copy's members with a page line (the old path). (b) was not needed and not built | `FastBuild.test_team_news_moves_wr_rb_and_te_as_a_full_build_does` (TOL 0.01), `test_rebuild_failure_refinishes_the_copy_and_says_so`, `FastState` (4) |
+| 2 | with/without scaled by blend ÷ own, unbounded (48 of 363 rows outside [0.5, 2], up to 16.5×) | Additive: own_model's what-if + (blend − own), floored at 0; the expected number is that × the what-if's chance of playing. Off: exactly the old numbers | `WithWithout` (3, `matrix.live` the only fake): a backup with own 0.1 and blend 1.6 shows 5.5 / 1.6, not 64 |
+| 3 | No guard against silent drift (the registry hash moves on every code edit) | Input profile and output band in each export (below); a trip leaves that position on own_model with a page line | `Guards` (9) |
+| 4 | Stale exports served forever | Served with a warning for 1 or 2 missed weekly fits, refused after (`blend_model.MAX_MISSED_FITS`) | `test_export_two_missed_fits_still_served_three_refused` |
+| 5 | Jargon and exception text on the page | `blend_live.Report`: page lines in plain words, the technical detail in `summary["log"]` (the build log) | `PlainWords`: 23 distinct page lines from every fallback, none with `export`, `member`, `champion`, `ECR`, `recipe`, `blend`, an exception name, a file name or `_` |
+| 6 | Grader counted blend rows as own_model | Blend rows leave the `own_model (fit)` buckets and `n_own`; `blend_vs_own` per position: MAE each, difference, SE clustered by team-game, and a scorecard table | `Grader` (2) |
+| 7 | A failure after the try re-ran for every team; a failed full build reusing an old copy had no stale flag; raw input names in `wrap.challengers[*].change` | `model.blend_values` caches a failure on the shared Ctx; the copy's 30 h flag applies on that path; `display._strip` drops `change` under `wrap.challengers` (the page never read it) | `OtherTeams.test_a_failure_is_cached_for_every_team`, `FastBuild.test_failed_full_build_with_an_old_copy_is_flagged_stale`, `DisplayStrip` |
+| 8 | No test of other teams' boards with the switch on; with/without mocked | Owner's board plus the other team's from the shared Ctx, the blend run once | `OtherTeams.test_other_teams_boards_build_with_the_switch_on`, `WithWithout` |
+
+**Forced team news (live, 2026 Week 13, Sunday 10:13 UTC).** A full build; then a fast build with Jahmyr Gibbs (RB, DET) and Jaxon Smith-Njigba (WR, SEA) ruled Out in the player table (`blend_check.py --fast --force-out 9221,9488`); then a full build with the same news. "Before" is the first full build (blank: the player was not in that build's sample).
+
+| Out | Teammate | Pos | own before | own after | blend before | fast blend | full blend | fast − full |
+|---|---|---|---|---|---|---|---|---|
+| Gibbs | Amon-Ra St. Brown | WR | 18.32 | 20.08 | 17.53 | 17.96 | 17.96 | 0.00 |
+| Gibbs | Jameson Williams | WR | | 12.61 | | 12.53 | 12.53 | 0.00 |
+| Gibbs | Isaac TeSlaa | WR | 4.02 | 4.40 | 3.50 | 3.89 | 3.89 | 0.00 |
+| Gibbs | Sam LaPorta | TE | 10.44 | 11.30 | 9.71 | 9.98 | 9.98 | 0.00 |
+| Gibbs | Sione Vaki | RB | | 14.04 | | 10.37 | 10.37 | 0.00 |
+| Smith-Njigba | Cooper Kupp | WR | | 11.65 | | 8.20 | 8.20 | 0.00 |
+| Smith-Njigba | Rashid Shaheed | WR | | 8.60 | | 11.39 | 11.39 | 0.00 |
+| Smith-Njigba | Tory Horton | WR | | 5.85 | | 6.27 | 6.27 | 0.00 |
+| Smith-Njigba | AJ Barner | TE | 9.17 | 11.38 | 7.73 | 8.50 | 8.50 | 0.00 |
+| Smith-Njigba | Zach Charbonnet | RB | | 15.73 | | 13.38 | 13.38 | 0.00 |
+| Smith-Njigba | Emanuel Wilson | RB | | 13.97 | | 9.36 | 9.36 | 0.00 |
+| Smith-Njigba | Jadarian Price | RB | 6.45 | 7.21 | 6.22 | 6.76 | 6.76 | 0.00 |
+
+Every teammate in both lists (20) matches the full build to 0.00. Fast against full on the same morning without news: at most 0.01 (rounding) over 96 sampled rows. With the fix the WRs move (St. Brown +0.43, TeSlaa +0.39); before it, a WR could not move on a fast build at all.
+
+**Ranks on a fast build:** the rank lookup is re-read (`ecr_hist.provider`, cache and ledger only), so a newer scrape seen since the full build counts.
+
+**Guards** (`train_blend.input_profile`, `output_band`; `blend_live.input_guard`, `output_guard`):
+- *Inputs.* Per used column, over the 8 weeks before the export's week: mean of weekly means, their SD, the 0.5% and 99.5% quantiles, null share (4 significant digits). The brief's example rule (live mean more than 4 SD of the weekly means away; null share up 0.2) trips on 16–23 columns in **every** history week (rare events such as international games, trend counts, heavy-tailed ratios), so it was not used. The guard instead trips when **25 or more** columns have under half their live values inside the profile's range, or any column's null share rises by **more than 0.6**. On 2022–26 history (each week from Week 3 against its 8 weeks before) the worst week had 6 such columns and a null rise of 0.48, so history never trips. It runs from Week 3 (weeks 1–2 compare with last season). Not read: lines and what is built on them (`g_*`, `t_g_*`, `implied`, `spread`, `total`, `li`, `opp_implied`, `snap_x_imp`, `opp_x_imp`, `om_opp_x_imp`, `om_xpts_imp_q`, `om_xpts_imp_cq`, `om_k_imp2`), weather (`wind`, `cold`, `dome`), PFR a week late (`p_pfr*`, `p_den_pfr*`, `p_den_targets_w_pfr*`, `o_pfr*`, `xfp`, `yac`, `broken`, `drops`, `rz`, `gl`), mid-week reports (`a_rep*`, `a_report*`), live-only flags (`a_unplayed*`, `p_role_pbp_missing*`, `t_pbp_missing*`), ranks (`ecr_*`, `om_rb_esh`) and formulas (`x_*`). Live Week 13: RB 1 column out of range of 1,799, WR 0, TE 0; no null rise.
+- *Outputs.* Per recipe, each history week's mean of (blend − champion) and mean absolute difference (walk-forward, 2021–26, 96 weeks); the band is mean ± 4 SD. A position trips when its week's mean difference is outside the band or its mean absolute difference is above the top. Bands and live Week 13:
+
+| | mean difference band | live | mean abs. difference ceiling | live |
+|---|---|---|---|---|
+| RB this week / next | −1.15 to 0.89 / −0.93 to 0.61 | −0.26 / 0.04 | 2.03 / 1.42 | 1.01 / 1.02 |
+| WR this week / next | −1.50 to 1.19 | 0.21 / 0.47 | 1.75 | 1.05 / 1.14 |
+| TE this week / next | −0.76 to 0.41 / −0.60 to 0.40 | −0.26 / −0.19 | 0.93 / 0.77 | 0.49 / 0.36 |
+
+- The exports were re-written with `train_blend.py guards 2026 13 --root .cache/blend/mat` (no refit: members and recipes keep their bytes; two runs byte-identical). `fit` now adds the guards itself (about 4 s a position). `export.json` grows from 39 KB to about 130 KB a position (36 KB gzipped): about +100 KB of repository growth a week on top of the 315 KB.
 
 ### What is wired, and where
 | File | Function | Change |
 |---|---|---|
 | `scripts/blend_live.py` (new) | `healthy`, `finish`, `apply` | `healthy` is the one function for the blended healthy value per (position, kind): `this` (recipe `this_week`), `next` and `neutral` (recipe `later`). `apply` puts it into the three values dicts every view reads. |
-| `scripts/model.py` | `blend_values` (new), `build_board` (one call after next week's values), `with_without_rows` | `build_board` calls `blend_values` once per build on the shared Ctx (`shared(ctx, ("blend", wk))`), so it runs once for every team's board. It replaces `ctx.matrix_values`, `ctx.pregame_values` and `ctx.next_values`. `p["matrix"]["recipe"]` goes to the ledger only. `with_without_rows` rescales own_model's what-if numbers by blend ÷ own (exactly 1.0 when off). |
+| `scripts/model.py` | `blend_values` (new), `build_board` (one call after next week's values), `with_without_rows` | `build_board` calls `blend_values` once per build on the shared Ctx (`shared(ctx, ("blend", wk))`), so it runs once for every team's board. It replaces `ctx.matrix_values`, `ctx.pregame_values` and `ctx.next_values`. `p["matrix"]["recipe"]` goes to the ledger only. `with_without_rows` moves own_model's what-if numbers by blend − own, floored at 0 (exactly the old numbers when off). |
 | `scripts/blend_model.py` | `Blend.from_members` (split out of `score_row`) | Recipes from member numbers already in hand. The numbers are identical; this is what the fast build uses. Each recipe result also names its `series`. |
 | `scripts/ledger.py` | `update` | A blended entry records `own_model: "blend"` and `recipe` (for example `"E4+s"`). No member number or rank is recorded. |
 | `scripts/grade_ledger.py` | rows, `grade` | Blend rows are graded as their own model (`by_model[pos]["blend"]`). |
@@ -345,14 +392,16 @@ The champion rows take `matrix.without_statuses(sleeper, locked_teams)`. A team 
 - **Offline.** `test_blend_live.Board.test_switch_off_board_identical_to_no_blend_step`: build_board on the fixture league with the blend step against the step removed gives the same JSON. `SwitchOff.test_off_returns_the_same_values_and_loads_nothing`: the same objects are returned and no rows or ranks are loaded.
 
 ### Fail soft, owner first
-Every failure leaves that position on own_model and adds one plain line to `inp.warnings`. The board is never failed.
+Every failure leaves that position on own_model and adds one plain line to `inp.warnings` (no file, column or exception names; the technical detail goes to the build log as `summary["log"]`). The board is never failed; a failure is cached on the shared Ctx, so other teams' boards don't re-run it.
 
 | Failure | What happens |
 |---|---|
 | Export missing or unreadable | The position falls back. |
-| Export refused: in sample, another season, champion version, columns missing from the live rows | The position falls back. |
-| Export stale (more than one week old) and not in sample | Used, with the scorer's warning. |
-| Facts or rows fail, or the memory guard trips (< 3.5 GB free) | The last full build's copy is used if one exists for this week and exports, with a warning naming its time. Otherwise all switched positions fall back. |
+| Export refused: in sample, another season, champion version, columns missing from the live rows, more than 2 weekly fits missed | The position falls back. |
+| Export 1 or 2 weekly fits behind | Used, with a page line. |
+| Input guard or output guard trips | The position falls back. |
+| Facts or rows fail, or the memory guard trips (< 3.5 GB free) | The last full build's copy is used if one exists for this week and exports, with a warning naming its time (and the 30 h flag). Otherwise all switched positions fall back. |
+| Fast build: the saved state is missing, refused or fails (< 2 GB free, another week or full build, another facts loader) | The copy's members are re-finished with today's own_model, with a page line that team news is only in part. |
 | Rank key space wrong | The rank-free recipe, with a warning (blend_model's guard). |
 | Per-player state guard trips | The scorer's warning. |
 | Coverage: the blend serves under 80% of a position's own_model values | That position falls back for that dict (this week or next week). |
@@ -364,16 +413,16 @@ Every failure leaves that position on own_model and adds one plain line to `inp.
 | Build | Data | Owner's board | Total | Peak memory | Blend step |
 |---|---|---|---|---|---|
 | Full, switch off | 108.5 s | 194.2 s | 302.7 s | 2.19 GB | n/a |
-| Full, switch on | 91.7 s | 241.3 s | 333.0 s | **4.29 GB** | 107.1 s (facts and rows 105.2 s, scoring 1.7 s) |
-| Fast (`FAST_BUILD=1`), switch on | 89.9 s | 81.3 s | 171.2 s | 1.90 GB | **0.1 s** |
+| Full, switch on (before the fixes) | 91.7 s | 241.3 s | 333.0 s | 4.29 GB | 107.1 s |
+| Fast, switch on (before the fixes: members re-finished only) | 89.9 s | 81.3 s | 171.2 s | 1.90 GB | 0.1 s |
+| **Full, switch on (after)** | 107.9 s | 212.0 s | 319.9 s | **4.44 GB** | 97.8 s (rows 95.0 s incl. saving the fast state 3.6 s, scoring 2.5 s) |
+| **Fast, switch on (after)** | 88.6 s | 85.5 s | **174.1 s** | **2.54 GB** | **12.8 s** (state 3.3 s, champion rows, `fast_rows`, scoring) |
 
-- **Fast path by design:** a fast build loads no facts. It reads the full build's private copy (`.cache/blend_live_<season>_<week>.json`, 136 KB) and re-finishes each recipe with today's own_model numbers as the champion member. So team news moves own_model, and through it the blend.
-  - The other members, including the rank member, are the full build's.
-  - The copy is refused for another week or a changed export.
-  - Over 30 hours old, it warns (as `next_values` does).
-  - Without a copy, the fast build stays on own_model with a warning.
-  - Fast vs full on the same morning: max difference 0.0 on the checked rows.
-- **Full builds** (04:10 daily, 16:10 Mon–Sat): about +107 s and +2.1 GB peak, inside a 7 GB runner.
+- **Fast path (corrected):** a fast build loads no facts from the sources. It reads the full build's member copy (`.cache/blend_live_<season>_<week>.json`, 136 KB) and the saved state (`.cache/blend_facts_<season>_<week>.pkl`, 311 MB), rebuilds this week's rows with today's statuses and scores them. Team news therefore reaches every member through the rows (the status-dependent features and the champion's columns), as on a full build, not only through own_model. Next week's members stay the full build's (next week's rows carry no statuses).
+  - Both files are refused for another week, a changed export or another full build; over 30 hours old, a page line says so.
+  - Without a member copy, the fast build stays on own_model with a page line; without the saved state, it re-finishes the copy's members (the old path) with a page line.
+  - Budget held: the fast build stays under 5 minutes (174 s) and 4.5 GB (2.54 GB).
+- **Full builds** (04:10 daily, 16:10 Mon–Sat): about +98 s and +2.2 GB peak (4.44 GB), inside a 7 GB runner; plus 311 MB written to `.cache`.
 
 ### Data refresh (step 6)
 - `calibrate.LAST_WEEK` is now `{2026: 12}`. This constant is read only by the offline calibration (`calibrate.load_rows`, not re-run) and by the store's champion rows. **No live or published champion number changes.**
@@ -384,7 +433,7 @@ Every failure leaves that position on own_model and adds one plain line to `inp.
 - The validator still calls legacy parts "stale" whenever a module in the champion's code closure is edited (see Registry hash above). Their content does not depend on those edits.
 
 ### Live check (switch on, local, not committed on; 2026 Week 13, Sunday morning)
-- **Warnings:** none. No fallback.
+- **Warnings:** none. No fallback. (Re-run after the review fixes in `.cache/blend/j2fix/`: the same coverage and recipes, no warnings, no NaN or negative values; guards as above.)
 - **Coverage:** 100% at every position.
   - This week: WR 182 (all E4+s); TE 104 (all R3+s); RB 105 (98 R3+s, 7 E3+s).
   - Games under way (Thursday): WR 15; TE 7 (R3+s); RB 7, **all E3+s**. Thursday's scrape is more than 3 days before the game, so the gate works.
@@ -418,7 +467,11 @@ QB, K and DEF are unchanged (Daniels 18.0, Williams 16.9, Bates 8.6, TB 8.8).
 
 **Pre-existing, not from the blend.** The public board's weekly wrap names past challenger experiments in text ("remove ecr_wk_l, ...", "remove om_rb_esh, ..."). These are names, not values, and they appear with the switch off too. No rank value, member or series reaches the public board (tested).
 
-### Tests (`tests/test_blend_live.py`, 35, standard library, numpy hidden)
+### Tests (`tests/test_blend_live.py`, 61 after the review fixes, standard library, numpy hidden)
+- After the fixes: the 35 below (messages now plain words, detail checked in the log) plus 26 for the fixes (table above). Each new guard was removed by hand and its test failed (input guard: 4 tests; output guard: 2; missed fits: 1; additive shift: 2; challenger strip: 1; fast rows ignored: 1; failure cache: 1; grader split: 1); then restored.
+- Suites: `scripts/dev/gate.py --no-numpy --extra tests.test_blend_live tests.test_blend_model`: 1,931 OK (43 skipped). The venv: blend, live-blend and bake-off tests (incl. rank gate), 158 OK. `tests.test_page` on the switched-on live board: 49 OK (1 skipped).
+
+Before the fixes:
 - **Switch off:** the same objects come back, nothing is loaded, and the fixture board is identical. A missing or broken switch file reads as off. The committed switch is off.
 - **Switch on, with synthetic exports and rows:**
   - this week, games under way, next week, the neutral game and the mean each equal the scorer's numbers, with the right champion;
@@ -457,9 +510,9 @@ QB, K and DEF are unchanged (Daniels 18.0, Williams 16.9, Bates 8.6, TB 8.8).
 1. **CI lists:** add `tests.test_blend_live` and `tests.test_blend_model` to `OFFLINE_TESTS` in `.github/workflows/board.yml`. Both run with numpy hidden and no network.
 2. **Board build:**
    - Only a full build with a switch on loads the facts. It calls `fs_build.load([season], fetch=True)`.
-   - The Actions `.cache` must hold the facts' sources: play-by-play history, depth charts, rosters, injuries, schedules, play callers and participation. On a cold cache the first full build downloads them. Measure that once.
-   - The private copy `.cache/blend_live_<season>_<week>.json` must persist between full builds and fast builds, as `next_values_*` does (`actions/cache` already covers `.cache`).
-   - Peak memory with the blend is 4.3 GB.
+   - **Hard-failure risk: the cold-cache facts download on a fresh Actions runner has never been timed.** The Actions `.cache` must hold the facts' sources: play-by-play history 2019 on, depth charts, rosters, injuries, schedules, PFR from 2018, participation and play callers. On a cold cache the first full build downloads them inside the build; time it once on a fresh runner (and the job's timeout) before the switch goes on. A failure there falls back softly, but a timeout kills the job.
+   - `.cache` entries that must persist (`actions/cache` already covers `.cache`): `blend_live_<season>_<week>.json` and `blend_facts_<season>_<week>.pkl` (311 MB; only the current week's is kept) between full and fast builds; `next_values_*` as before; the facts' source files above. The cache's 10 GB limit holds them.
+   - Peak memory with the blend: full 4.44 GB, fast 2.54 GB.
 3. **Weekly training workflow** (Tuesday, after the week is graded; numpy, scipy, scikit-learn, LightGBM, single thread):
    1. Refresh the nflverse caches.
    2. Set `calibrate.LAST_WEEK` to the last played week. It is a hand-edited constant today; the workflow should set it.
@@ -470,12 +523,13 @@ QB, K and DEF are unchanged (Daniels 18.0, Williams 16.9, Bates 8.6, TB 8.8).
    7. `train_blend.py current S W+1 --root .cache/blend/mat`.
    8. Commit `data/models/`.
 
+   `fit` and `current` now also write the drift guards (about 4 s a position); `guards S W` adds them to existing exports without a refit.
+
    It needs, carried between runs: `.cache/fstore`, `.cache/blend/wf/*.json.gz` (the keyed walk-forward file, now through 2026 W12; it must never be lost), `.cache/bakeoff/champ.json.gz`, and the tuning units for a new season.
    - Wall time here: store about 3 min, matrices about 3 min, extend about 2 min, current about 2 min. Peak about 2 GB.
 4. **Turning the switch on** is the owner's call (`data/blend_switch.json`). Ledger grading of the blend starts the first week it publishes.
 
 ### Open
-- **Registry-hash churn**, above: decide whether a moved hash should warn on the page.
-- **TE and RB rank-member exports:**
-  - `R3m` is refitted weekly.
-  - Exports more than one week old warn but still serve. A missed Tuesday therefore leaves the blend on last week's fit with a page warning. It is not refused unless the export is in sample.
+- **Registry-hash churn**, above: decide whether a moved hash should warn on the page. (The drift guards now cover what the hash could not.)
+- **Exports a fit or two behind** serve with a page line; a third missed fit refuses (falls back).
+- **The saved fast-build state is a pickle** of our own cache file. It is only ever read from `.cache`, written by the same code; a changed facts loader refuses it.

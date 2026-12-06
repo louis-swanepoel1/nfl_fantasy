@@ -716,7 +716,7 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             import matrix as M
             st = load_fast_state(fpath, season, wk, kept.get("saved_at"))
             age = now - datetime.fromisoformat(st["build_id"].replace("Z", "+00:00")) if now else None
-            rep.note(f"fast-build state: full build {st['build_id']}, facts {st['stamps']}, loaded "
+            rep.note(f"fast-build state: full build {st['build_id']}, facts {st['stamps'].get(season)}, loaded "
                      f"{time.time() - t:.1f} s")
             statuses = M.without_statuses(sleeper_players or {}, set(locked_teams or ()))
             rows = fast_rows(U, season, wk, statuses, now, st)

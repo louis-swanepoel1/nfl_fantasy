@@ -612,13 +612,15 @@ tests.test_fs_scheme`.
   - `tests/test_blend_live.py`: 35 tests.
   - Gate `--no-numpy` (+ blend tests): 1,905 OK.
   - `tests.test_page` on the live board: 49 OK.
+- **Review fixes (6 Dec 2026; report, "Review fixes"):** (1) fast builds rebuild this week's rows from the full build's saved state (`.cache/blend_facts_*.pkl`, 311 MB) with today's statuses: forced news (Gibbs, Smith-Njigba Out) moves 20 teammates exactly as a full build (0.00); fast build 174 s, 2.54 GB, blend step 12.8 s; (2) with/without additive (blend − own, floored); (3) input profile and output band in each export, guards fall back on a gross shift (25+ columns out of range or a null rise > 0.6; output outside the walk-forward band), exports re-written as of W13 with guards (no refit); (4) 2 missed weekly fits warn, a third refuses; (5) page lines in plain words, detail to the build log; (6) grader: blend out of the own_model buckets, `blend_vs_own`; (7) failure cached on the shared Ctx, stale flag on a reused copy, challenger `change` stripped; (8) other teams' boards with the switch on, with/without unmocked. Tests: `test_blend_live` 61; gate `--no-numpy` 1,931 OK; venv 158 OK; `test_page` on the switched-on board 49 OK.
 - **Owed to job 3:**
   - `tests.test_blend_live` and `tests.test_blend_model` in `OFFLINE_TESTS`.
-  - The facts' sources in the Actions cache.
-  - The weekly training workflow (steps in the report).
+  - The facts' sources in the Actions cache; **time the cold-cache facts download on a fresh runner** (a hard-failure risk if the job times out).
+  - `.cache` entries that must persist: `blend_live_*.json`, `blend_facts_*.pkl`, `next_values_*`, the facts' sources.
+  - The weekly training workflow (steps in the report; `fit` now writes the guards).
 - **Next:** job 3 (CI), then the owner's switch.
 - **Last commit:** `git log -1 claude/foundation-p5`.
 - **Resume:** `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p5`
-  - Live check: `python3 scripts/dev/blend_check.py --switch on [--fast]` (output in `.cache/blend/check/`).
+  - Live check: `python3 scripts/dev/blend_check.py --switch on [--fast] [--force-out ID,ID]` (output in `.cache/blend/check/`; the review-fix runs in `.cache/blend/j2fix/`).
   - Tests: `python3 -m unittest tests.test_blend_live`; `python3 scripts/dev/gate.py --no-numpy --extra tests.test_blend_live tests.test_blend_model`.
   - Weekly refresh: see the report's "For job 3", item 3.
