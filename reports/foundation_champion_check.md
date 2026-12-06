@@ -238,6 +238,8 @@ On the same rows the live candidates beat the champion's 4.911 (RB), 4.689 (WR) 
 
 ## 6. Later weeks (step 6)
 
+> **Superseded by section 8d.** The next-week rows below had empty team, opponent and game columns and leaked week w's game into the legacy columns; the rolling-origin test in 8d rebuilds them point-in-time. Kept as the record of what was run.
+
 The live page also needs next week (Future lineups) and a neutral-game value (weeks after next = (next week + neutral) / 2). From the Week 8, 9 and 10 builds, `fs_live.next_week_rows` and `fs_live.neutral` gave the rows and the same exports scored them (champion through the same path, for a fair comparison). Graded on the points actually scored:
 
 | | Next week: champion | Next week: candidate (+s) | Later week (w + 2): champion | Later: candidate (+s) |
@@ -380,6 +382,43 @@ Extra loss = (candidate's Wednesday error − its Sunday error) − (the champio
 - **RB and WR: the candidates do not degrade more than the champion midweek; they degrade less.** With no report the champion loses 0.10 points of MAE at RB (its largest single move is 9 points: a player the Sunday report ruled out) against 0.04 for E6/E6+s; E6+s's gain on the champion grows from +0.4% (Sunday) to +1.5% (Wednesday). WR: champion +0.026, E4+s +0.012; the gain stays +2.2% to +2.5%. With statuses both sides come most of the way back.
 - **TE: the candidates degrade more.** With no report E6+s loses 0.021 points of MAE while the champion gains 0.016 (z +3.2 for the difference; L2 and M1 alike), and E6+s's gain on the champion falls from +1.05% to −0.35%. With statuses it is back to +0.8% (difference z +1.1). TE's members lean on the report columns more than the champion does; on a Wednesday build without statuses TE E6+s is no better than the champion.
 - Four weeks of one season; the TE effect is about 0.02 points a row. The live board always has Sleeper's statuses, so the Wed+statuses column is the realistic midweek state; the no-report column is the floor.
+
+## 8d. Follow-up E: rolling-origin later weeks, 2021–26
+
+**Two faults found in section 6's next-week rows, fixed here.** (1) `Facts.truncated(season, w)` drops every record of week w + 1, including its schedule, so the store's team, opponent and game columns of the next-week rows were **all empty** (0% non-null; the Sunday rows have 92–100%); the champion still had the lines through its legacy columns. (2) Those legacy columns were the champion's week w + 1 rows from the full cache, which already include week w's game. Section 6's table is therefore not usable; this section replaces it.
+
+**How (named before scoring).** Every build week w = 2..16 of 2021–26 (90 builds, `live_replay.py later`, 12–36 s each). Week w + 1's rows: `fs_live.next_week_rows` on `next_facts` = the facts truncated at w plus week w + 1's schedule, play callers and bios (lines are posted a week ahead); the store columns come from these rows (point-in-time; the opponent's columns as of w). The champion's legacy columns are week w's own (the Sunday row, from the store), with week w + 1's game: implied, li, spread, total, rest and weather from w + 1; the opponent's points allowed to the position as of w (from week w's rows that faced him; his w + 1 value if he was on bye); the x-implied products rescaled by the implied ratio; `vol` and the QB inputs kept from week w (as `later_weeks.neutral_row` keeps them). This is the research's "own direct" (`reports/research_later_weeks.md`). Neutral = `fs_live.neutral` on week w's row. Next week = the members on that row; weeks w + 2 .. w + 5 = (next + neutral) / 2, graded where he played for the same team (≤ Week 17). Members fitted before each w exactly as the walk-forward (`review.py later export`: L2 weekly, M1 at its block's refit, champion); shift constant as of w. The champion is scored through the same path. Paired, clustered by target team-week, seasons at equal weight. 89% of next-week rows have a week-w row (the rest were on bye or new in week w, and are left out). `review.py later score` → `.cache/champcheck/review_later.json`.
+
+| Position, view | Candidate vs champion | Seasons + | 2026 | 2021 · 22 · 23 · 24 · 25 · 26 (%) | Rows |
+|---|---|---|---|---|---|
+| RB next week: E6 | +0.97% (z 3.5) | 6/6 | +1.20% (z 1.5) | +1.3 · +0.6 · +0.9 · +0.7 · +1.1 · +1.2 | 6,010 |
+| RB next week: E6+s | +1.00% (z 3.5) | 6/6 | +1.02% (z 1.2) | +1.4 · +0.7 · +1.2 · +0.7 · +1.0 · +1.0 | 6,010 |
+| RB next week: E6+s, w + 1 legacy (leaks week w) | +0.04% (z 0.1) | 3/6 | −0.06% (z −0.1) | +0.9 · −0.7 · +0.9 · −1.6 · +0.8 · −0.1 | 6,010 |
+| RB weeks w + 2..w + 5: E6 | +1.83% (z 8.8) | 6/6 | +2.99% (z 5.4) | +2.9 · +1.0 · +0.7 · +1.1 · +1.9 · +3.0 | 16,654 |
+| RB weeks w + 2..w + 5: E6+s | +1.77% (z 8.5) | 6/6 | +2.62% (z 4.8) | +3.1 · +0.9 · +1.0 · +0.9 · +1.8 · +2.6 | 16,654 |
+| RB weeks w + 2..w + 5: E6+s, w + 1 legacy (leaks week w) | +0.94% (z 4.3) | 5/6 | +2.19% (z 3.8) | +1.9 · −0.2 · +0.1 · +0.1 · +1.1 · +2.2 | 16,654 |
+| RB weeks w + 2..w + 5: E6+s, next week held flat | +1.86% (z 8.2) | 6/6 | +3.09% (z 5.0) | +3.0 · +0.9 · +0.9 · +0.9 · +2.0 · +3.1 | 16,654 |
+| RB week w + 2: E6+s | +1.68% (z 6.2) | 6/6 | +1.08% (z 1.5) | +3.3 · +1.2 · +1.2 · +1.4 · +1.7 · +1.1 | 4,910 |
+| WR next week: E4 | +1.67% (z 5.7) | 6/6 | +1.91% (z 2.2) | +1.9 · +2.2 · +0.7 · +1.4 · +1.9 · +1.9 | 10,201 |
+| WR next week: E4+s | +1.85% (z 6.4) | 6/6 | +2.03% (z 2.4) | +2.1 · +2.3 · +1.1 · +1.4 · +2.2 · +2.0 | 10,201 |
+| WR next week: E4+s, w + 1 legacy (leaks week w) | +0.63% (z 2.0) | 3/6 | +1.97% (z 2.0) | +1.6 · −0.0 · −0.4 · −0.5 · +1.0 · +2.0 | 10,201 |
+| WR weeks w + 2..w + 5: E4 | +2.09% (z 8.4) | 6/6 | +2.56% (z 3.2) | +2.0 · +2.1 · +1.8 · +1.5 · +2.6 · +2.6 | 28,390 |
+| WR weeks w + 2..w + 5: E4+s | +2.18% (z 8.8) | 6/6 | +2.55% (z 3.3) | +2.1 · +2.2 · +2.0 · +1.5 · +2.8 · +2.5 | 28,390 |
+| WR weeks w + 2..w + 5: E4+s, w + 1 legacy (leaks week w) | +1.43% (z 5.8) | 6/6 | +2.00% (z 2.6) | +1.2 · +1.5 · +1.2 · +0.8 · +2.0 · +2.0 | 28,390 |
+| WR weeks w + 2..w + 5: E4+s, next week held flat | +1.95% (z 7.4) | 6/6 | +2.19% (z 2.6) | +2.0 · +2.0 · +1.6 · +1.4 · +2.6 · +2.2 | 28,390 |
+| WR week w + 2: E4+s | +2.45% (z 8.2) | 6/6 | +3.33% (z 3.9) | +2.7 · +1.8 · +2.5 · +1.8 · +2.6 · +3.3 | 8,359 |
+| TE next week: E6 | +0.43% (z 1.7) | 5/6 | +0.58% (z 0.9) | +0.8 · +0.4 · +1.0 · +0.2 · −0.3 · +0.6 | 6,091 |
+| TE next week: E6+s | +0.66% (z 2.6) | 5/6 | +0.73% (z 1.1) | +1.0 · +0.7 · +1.2 · +0.5 · −0.1 · +0.7 | 6,091 |
+| TE next week: E6+s, w + 1 legacy (leaks week w) | −0.63% (z −2.2) | 1/6 | −0.78% (z −1.0) | +0.4 · −0.6 · −0.7 · −1.4 · −0.7 · −0.8 | 6,091 |
+| TE weeks w + 2..w + 5: E6 | +0.91% (z 4.5) | 6/6 | +0.21% (z 0.3) | +1.1 · +0.8 · +0.9 · +1.6 · +0.8 · +0.2 | 17,047 |
+| TE weeks w + 2..w + 5: E6+s | +1.08% (z 5.4) | 6/6 | +0.30% (z 0.5) | +1.4 · +1.2 · +1.0 · +1.7 · +1.0 · +0.3 | 17,047 |
+| TE weeks w + 2..w + 5: E6+s, w + 1 legacy (leaks week w) | +0.61% (z 3.0) | 5/6 | −0.00% (z −0.0) | +0.9 · +0.8 · +0.4 · +1.1 · +0.4 · −0.0 | 17,047 |
+| TE weeks w + 2..w + 5: E6+s, next week held flat | +1.18% (z 5.3) | 6/6 | +0.49% (z 0.7) | +1.5 · +1.3 · +1.1 · +1.7 · +1.0 · +0.5 | 17,047 |
+| TE week w + 2: E6+s | +0.99% (z 4.0) | 5/6 | −0.18% (z −0.2) | +1.4 · +0.8 · +1.0 · +1.9 · +1.0 · −0.2 | 5,005 |
+
+Starters (each origin's top 24 RB / 36 WR / 12 TE by either next-week number), E+s vs the champion: RB next week +0.22% (z 0.5; 2026 −1.3%), later +1.69% (z 5.1); WR next +0.32% (z 0.7), later +1.33% (z 3.8); TE next +0.48% (z 1.0), later +0.85% (z 2.3).
+
+**What it says.** Built point-in-time, the candidates beat the champion a week and more ahead at every position: next week RB +1.0% (z 3.5), WR +1.9% (z 6.4), TE +0.7% (z 2.6); weeks w + 2..w + 5 RB +1.8% (z 8.5), WR +2.2% (z 8.8), TE +1.1% (z 5.4), each won in 5–6 of 6 seasons. All but TE next week (+0.66%, 2-SE but just over the 0.5% floor; TE w + 2 in 2026 −0.2%) pass the 2-SE path cleanly. **Section 6's "TE is worse a week ahead" was an artifact of the empty game columns and the leaked legacy** (with the leaked legacy TE is −0.6% next week here too). Among starters the gain a week ahead is small (+0.2% to +0.5%, z < 1; RB 2026 −1.3%) and grows further out (+0.9% to +1.7%). Caveats: the champion here is own_model on the same rows, not the board's `later_weeks` path itself (which builds next week from matrix rows); `vol` and the QB inputs are week w's; 11% of rows (bye or new in week w) are not tested.
 
 ## 9. Recommendation
 
