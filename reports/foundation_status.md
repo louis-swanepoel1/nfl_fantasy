@@ -567,10 +567,13 @@ tests.test_fs_scheme`.
 - **Steps 2-4 (done):** `champcheck.py analyse` -> `.cache/champcheck/analysis.json`; tables in the report.
 - **Steps 5-6 (done):** live replay 2026 W8-11 (gap within 0.06%; only depth snapshots differ), next week and later weeks from W8-10 builds. First replay used STRICT truncation by mistake (kept under `.cache/champcheck/live/strict/` as a diagnostic).
 - **Report:** `reports/foundation_champion_check.md` complete.
-- **Status:** Phase 4 complete (6 Dec 2026). Tests: `tests.test_bakeoff_live` 7 OK (2 skip with numpy hidden).
-- **Next step:** the owner's decision per position (report section 9); then Phase 5 (wire in) per report section 6's list.
+- **Status:** Phase 4 complete (6 Dec 2026), review follow-up done (6 Dec): report corrections, starter subsets (8a), trailing-window shift (8b), midweek replay (8c), rolling-origin later weeks 2021-26 (8d), scorer NaN/Inf guard + subprocess no-numpy test. Tests: `tests.test_bakeoff_live` 8 OK (2 skip with numpy hidden).
+- **Found in the follow-up:** section 6's next-week rows had empty team/opponent/game columns (`Facts.truncated` drops week w+1's schedule) and legacy columns that already held week w's game; superseded by 8d (`live_replay.next_facts`).
+- **Updated recommendation (report section 9):** WR E4+s everywhere; RB not E6+s this week (starters level to worse) - E3+s if its cost is accepted, else the champion this week - and E6+s for later weeks / rest of season; TE E6+s everywhere on the sound path; QB champion; mean = unshifted candidate + champion's mean-median gap; expanding shift window.
+- **Next step:** the owner's decision per position (report section 9); then Phase 5 (wire in) per report section 6's list (item 6 added by the review).
 - **Resume (each restartable; finished units/files are skipped):**
   - `cd /home/user/nfl_fantasy/.claude/worktrees/foundation && git pull -q origin claude/foundation-p4`
   - refits: `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py refit $p & done; wait` then `for p in RB WR TE; do .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py post $p; done; .cache/venv/bin/python scripts/dev/bakeoff/champcheck.py same`
   - analysis: `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py analyse`
+  - review follow-up: `review.py subsets`, `review.py trail`; `live_replay.py midweek 2026 8 11` + `live_score.py midweek 2026 8 11`; `live_replay.py later 2026,2025,2024,2023,2022,2021` + `review.py later export RB|WR|TE` + `review.py later score` (outputs `.cache/champcheck/review_*.json`, `later/`, `live/midweek_score_2026.json`)
   - live: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11`, `... next 2026 8 10`; `.cache/venv/bin/python scripts/dev/bakeoff/export_live.py 2026 8 11`; `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_score.py 2026 8 11` and `... next 2026 8 10` (`.cache/champcheck/nonumpy/numpy.py` raises ImportError).

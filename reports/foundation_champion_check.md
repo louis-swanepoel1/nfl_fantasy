@@ -4,12 +4,12 @@
 
 **Candidates.** RB: E3 (context stack) and E6 (champion + L2 + M1, plain average). WR: E4 (L2 + M1, plain average) and E3. TE: E6 and E1 (registered plain average). Each also with the walk-forward median shift (`+s`): each week, add the median miss (actual − number) of every earlier graded row, floored at 0. QB: keep the champion (section 7).
 
-**Short answer.**
-- **WR: adopt E4+s, or E3+s if the owner wants every last tenth.** Both pass the 2-SE path by a wide margin. E4+s is level with E3 (−0.01%, z −0.1) and is two plain files. The live replay matches the offline numbers to 0.02%.
-- **RB: E6+s is the practical choice; E3+s is better but costly.** E3+s beats E6+s by 0.21% (z 2.0), but needs nine models, two of them with per-player state, and was not replayed live. Both still trail the matrix (by 0.7–0.9%).
-- **TE: E6+s, as a sound-and-not-harmful change only.** It passes the paths on paper (+0.93%, z 4.1, 6/6), but the honest-selection figure for TE is +0.14% and it is slightly worse a week ahead (3 weeks, small sample). The shift itself is the solid part (+0.31%, z 8.0).
-- The median shift helps every candidate a little (+0.08% to +0.34%) and fixes the calibration. Use it everywhere.
-- **Read with the review corrections below**: the RB gain does not reach starters (E6+s is level or worse on each week's top 12/24 and lead backs), TE's gain sits in TEs projected under 6, and the shift alone does not pass 2-SE at RB/WR.
+**Short answer (updated after the review; section 9).**
+- **WR: E4+s everywhere** (this week, next week, later weeks). Passes 2-SE by a wide margin, gains on starters, holds midweek, and gains a week and more ahead in every season.
+- **RB: not E6+s for this week** (level to worse on starters, −1.6% to −2.6% in 2026). This week: E3+s if the owner accepts its cost, else keep the champion. **Later weeks and rest of season: E6+s** (+1.8%, z 8.5, every season, starters +1.7%).
+- **TE: E6+s everywhere, on the sound-and-not-harmful path.** Rolling origin it gains a week ahead (+0.66%) and later (+1.08%); this week the gain is in TEs under 6, and a Wednesday build without statuses loses it.
+- The median shift is a TE fix (+0.31%, z 8.0); at RB and WR it is a calibration nicety (+0.1%, not 2-SE). Keep the expanding window.
+- Evidence for the update: review corrections below and sections 8a–8d (starters, trailing shift, midweek replay, rolling-origin later weeks).
 
 ## Review corrections (independent review, 6 Dec 2026)
 
@@ -260,7 +260,8 @@ The live page also needs next week (Future lineups) and a neutral-game value (we
 3. The median-shift constant: needs each candidate's graded numbers by week (the ledger, or the fit job's walk-forward). Without history it is 0 (the unshifted blend, still better than the champion).
 4. `mean_pts` = candidate + the champion's (mean − median) for the row; ranges as today around it.
 5. A warning when a row has no game columns (section 5, item 4), and the cached full result for the team-news fast path.
-6. The page's factor table: a blend with trees has no per-factor list. The ledger can keep L2's contributions and the trees' gain per column privately (brief: the page shows no weights).
+6. (Review) Neutral games run on **this week's** row, as `later_weeks` says (section 6's replay ran them on next week's row). A live build has week w + 1's schedule; a replay must add it (`live_replay.next_facts`). Next week's legacy columns must be built with this week unplayed (CLAUDE.md rule 3), never from a cache that already holds this week's game.
+7. The page's factor table: a blend with trees has no per-factor list. The ledger can keep L2's contributions and the trees' gain per column privately (brief: the page shows no weights).
 
 ## 7. QB
 
@@ -420,13 +421,14 @@ Starters (each origin's top 24 RB / 36 WR / 12 TE by either next-week number), E
 
 **What it says.** Built point-in-time, the candidates beat the champion a week and more ahead at every position: next week RB +1.0% (z 3.5), WR +1.9% (z 6.4), TE +0.7% (z 2.6); weeks w + 2..w + 5 RB +1.8% (z 8.5), WR +2.2% (z 8.8), TE +1.1% (z 5.4), each won in 5–6 of 6 seasons. All but TE next week (+0.66%, 2-SE but just over the 0.5% floor; TE w + 2 in 2026 −0.2%) pass the 2-SE path cleanly. **Section 6's "TE is worse a week ahead" was an artifact of the empty game columns and the leaked legacy** (with the leaked legacy TE is −0.6% next week here too). Among starters the gain a week ahead is small (+0.2% to +0.5%, z < 1; RB 2026 −1.3%) and grows further out (+0.9% to +1.7%). Caveats: the champion here is own_model on the same rows, not the board's `later_weeks` path itself (which builds next week from matrix rows); `vol` and the QB inputs are week w's; 11% of rows (bye or new in week w) are not tested.
 
-## 9. Recommendation
+## 9. Recommendation (updated after the review, 6 Dec 2026)
 
-- **WR: E4+s.** It ties E3 (−0.01%, z −0.1), is +2.37% (z 9.5) on the champion and +1.98% on the matrix, every season, every subset ≥ −0.5%, and the live replay matches to 0.02%. Two plain files, no champion, no state. E3+s is +0.13% better than E4+s (z 1.4, not 2 SE), at the cost of eight models and per-player state: not worth it.
-- **RB: E6+s now; E3+s only if the owner accepts the export cost.** E3+s is better by 0.21% (z 2.0) and level among starters, but nine models with per-player state are a large Phase 5 job and it was not replayed. E6+s is +1.25% (z 4.9), replayed live with a −0.06% gap, but slightly worse than the champion for lead backs (−0.3%, z −0.9).
-- **TE: E6+s on the sound-and-not-harmful path, or wait.** +0.93% (z 4.1) on paper and a clear calibration fix; weak selection evidence and a slight week-ahead loss. If the owner prefers caution, adopt only a median shift on the champion (the same shift idea) and revisit TE after four graded weeks.
+- **WR: switch everything to E4+s** (this week, next week, later weeks, rest of season). +2.37% on the champion (z 9.5, 6/6), positive on starters (top 24 +0.77%), level with E3, no worse midweek than the champion (Wednesday +2.5%), and +1.9% next week / +2.2% later weeks rolling origin, every season. E3 is better on starters (top 12 +1.0%, z 2.2) but needs eight models and per-player state and was not replayed: not worth it now. The shift is optional at WR (+0.08%, z 1.7, does not pass 2-SE on its own); keep it for calibration.
+- **RB: do not switch this week's numbers to E6+s.** Its gain is in backups; on the backs a lineup turns on it is level to worse (top 24 −0.29%, lead backs −0.34%, 2026 −1.6% to −2.6%). Two choices for this week: **E3+s** (level-to-positive on starters: top 12 +0.56%, lead backs +0.05%; +1.46% overall), only if the owner accepts the Phase 5 cost (nine models, per-player state, and a live replay first); otherwise **keep the champion this week**. **For later weeks and rest of season, E6+s is clearly better** (weeks w + 2..w + 5 +1.8%, z 8.5, every season, starters +1.7%); next week it is +1.0% overall but only +0.2% on starters (2026 −1.3%), so next week follows this week's choice. Midweek E6+s holds up better than the champion.
+- **TE: switch everything to E6+s, on the sound-and-not-harmful path.** Rolling origin it is better a week ahead (+0.66%, z 2.6) and further out (+1.08%, z 5.4, 6/6): the earlier "worse a week ahead" was an artifact. This week +0.93% overall, but the gain is in TEs under 6 points (top 12 −0.25%, z −0.5; QB-change 2026 −2.85%, z −1.1), and on a Wednesday build without statuses it falls to −0.35% (with statuses +0.8%). Every z stays ≥ −1.1 and the shift is a real calibration fix (+0.31%, z 8.0), so the sound path holds; it should get the four-graded-week full check with the top-12, QB-change and midweek views. The fallback "shift on the champion" is worth nothing (+0.009%): if the owner wants caution, the alternative is nothing, not that.
 - **QB: keep the champion.**
-- **Mean:** candidate + the champion's mean−median gap.
+- **Mean:** `mean_pts` = max(**unshifted** candidate + the champion's mean − median for the row, 0); the shift applies to the median only. At RB this follows whichever median is chosen.
+- **Shift window:** keep the expanding window (trailing windows are level at RB/WR and slightly worse at TE).
 
 ## 10. Reproduce
 
@@ -434,4 +436,5 @@ Starters (each origin's top 24 RB / 36 WR / 12 TE by either next-week number), E
 - Rebuild: `python3 scripts/dev/bakeoff/champcheck.py store 2026` (after `features_store.py build 2026 --root .cache/champcheck/fstore`); `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py mat`; `... refit <POS>`; `... same`.
 - Paths, views, calibration, mean: `.cache/venv/bin/python scripts/dev/bakeoff/champcheck.py analyse` → `.cache/champcheck/analysis.json`.
 - Live: `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11` and `... next 2026 8 10`; `.cache/venv/bin/python scripts/dev/bakeoff/export_live.py 2026 8 11`; `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_score.py 2026 8 11` and `... next 2026 8 10`.
+- Review follow-up: `.cache/venv/bin/python scripts/dev/bakeoff/review.py subsets` (8a), `... review.py trail` (8c); midweek `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py midweek 2026 8 11` then `... live_score.py midweek 2026 8 11` (8c); later weeks `PYTHONPATH=.cache/champcheck/nonumpy python3 scripts/dev/bakeoff/live_replay.py later 2026,2025,2024,2023,2022,2021` (rows, ~45 min), `.cache/venv/bin/python scripts/dev/bakeoff/review.py later export RB` (and WR, TE; ~30 min each), `... review.py later score` (8d). All restartable.
 - Tests: `python3 -m unittest tests.test_bakeoff_live` (the scorer's tests run with numpy hidden; the walk-forward tests skip).
