@@ -20,6 +20,7 @@
 - **RB E3 live replay: it holds on Sunday morning and does not hold midweek.**
   - Sunday: live equals offline to 0.03% of MAE.
   - Wednesday: the stale weekly ranks make the ranked recipe lose to both rank-free recipes (vs E3+s −3.4%, z −2.7; vs E6+s −2.8%, z −2.1) and to the champion (−1.3%).
+  - The full 2021–26 history agrees: with Wednesday ranks, RB ship vs E3+s is −2.38% (z −7.4), and every season loses.
   - TE does not have this problem: its Wednesday ship still beats E6+s (+1.0%).
   - **Not decided here.** The owner chooses between three options:
     - (a) ship E3+R3+s for RB this week on every build;
@@ -114,7 +115,18 @@ Each export was refitted and scored with the scorer, then compared with the stor
 - Top 12: +0.02% vs E6+s; top 24: +0.07%.
 - Conclusion: TE's rank member keeps a small edge midweek.
 - File: `.cache/blend/midweek.json`.
-- RB midweek: MIDWEEK_RB
+**Midweek (Wednesday) ranks, RB.** The same setup; the stack weights are refitted per season. Controls are exact. Ranked share on Wednesday: 96.3%.
+
+| RB, gain in % (z) | Pooled | Seasons won or tied | Per season, 2021–26 |
+|---|---|---|---|
+| Wednesday ship vs champion | −0.89 (−2.2) | 3/6 | −1.4, −1.5, −0.8, −2.2, +0.4, −0.1 |
+| **Wednesday ship vs E3+s** | **−2.38 (−7.4)** | **0/6** | −2.4, −3.3, −2.2, −2.7, −1.7, −2.0 |
+| Wednesday ship vs the fresh ship | −3.08 (−10.5) | 0/6 | |
+| Top 12 a week: Wednesday ship vs E3+s | −2.94 (−4.1) | 2/6 | |
+| Top 24 a week: Wednesday ship vs E3+s | −3.05 (−5.9) | 0/6 | |
+
+- **RB's rank member hurts on a stale scrape, in every season.** This is the full-history version of the replay below.
+- TE's doesn't: its Wednesday ship still beats E6+s.
 
 ### RB E3 live replay (deliverable 5)
 **Setup**
