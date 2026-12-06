@@ -157,14 +157,15 @@ def _member_cols(m):
 
 
 _REQUIRED = object()
+MAX_MISSED_FITS = 2      # an export this many weekly fits behind the build is still served (with a warning)
 
 
 def build_check(exp, build):
     """Warnings for scoring `exp` in a build for (season, week); raises ExportMismatch when it must not be used.
     An export "as of (s, w)" is fitted on graded rows before week w, so it serves builds of week w (and, until
     the next weekly fit, week w + 1). It is refused for a build of an earlier week (its rows include that week
-    or later: in sample, e.g. a --replay build with the current export) and for another season; more than one
-    week old, it is used with a warning."""
+    or later: in sample, e.g. a --replay build with the current export) and for another season; one or two weekly
+    fits missed (2 or 3 weeks old), it is used with a warning; more than MAX_MISSED_FITS missed, it is refused."""
     if build is None:
         return []
     bs, bw = int(build[0]), int(build[1])
@@ -177,7 +178,11 @@ def build_check(exp, build):
     if ew > bw:
         raise ExportMismatch(f"export fitted on graded rows before {es} week {ew}, which include week {bw}: in sample "
                              f"for a week {bw} build; use the export fitted for week {bw}")
-    if bw - ew > 1:
+    missed = bw - ew - 1
+    if missed > MAX_MISSED_FITS:
+        raise ExportMismatch(f"export fitted for {es} week {ew} is {missed} weekly fits behind a week {bw} build "
+                             f"(more than {MAX_MISSED_FITS}): refused")
+    if missed >= 1:
         return [f"{exp.get('pos')} blend export is {bw - ew} weeks old (fitted for week {ew}, build week {bw}): the "
                 f"weekly fit has not run"]
     return []
