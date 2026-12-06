@@ -30,6 +30,9 @@ import blend_model as BM  # noqa: E402
 LIVE = ROOT / ".cache" / "champcheck" / "live"
 OUT = ROOT / ".cache" / "blend"
 STATES = {"sun": "rows", "wed": "mid", "wedst": "midst"}
+import os  # noqa: E402
+GATE = int(os.environ["RANK_MAX_AGE"]) if os.environ.get("RANK_MAX_AGE") else None   # informational only
+TAG = f"_gate{GATE}" if GATE is not None else ""
 
 
 def _mean(x):
@@ -94,7 +97,7 @@ def replay(pos, season, w0, w1):
             rows = L["rows"][pos]
             now = L["meta"]["now"]
             if BM.RANK_COLS[pos]:
-                BM.add_ranks(rows, src, pos, now=now)
+                BM.add_ranks(rows, src, pos, now=now, max_age_days=GATE)
             t = time.time()
             sc = model.score(rows)
             info[f"{w}_{st}"] = {"rows": len(rows), "score_s": round(time.time() - t, 3), "load_s": round(t_load, 3),
@@ -156,8 +159,8 @@ def replay(pos, season, w0, w1):
                      (abs(r[f"{st}_champ"] - r["y"]) - abs(r["sun_champ"] - r["y"])) for r in recs]
                 m, se = _se_cluster(d, [r["cl"] for r in recs])
                 res[st][f"extra loss over the champion's, {k}"] = {"mean": m, "z": m / se if se else None}
-    (OUT / f"replay_{pos}_{season}.json").write_text(json.dumps(res, indent=1))
-    (OUT / f"replay_recs_{pos}_{season}.json").write_text(json.dumps(recs))
+    (OUT / f"replay_{pos}_{season}{TAG}.json").write_text(json.dumps(res, indent=1))
+    (OUT / f"replay_recs_{pos}_{season}{TAG}.json").write_text(json.dumps(recs))
     return res
 
 
