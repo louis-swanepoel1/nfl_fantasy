@@ -4,9 +4,12 @@ build makes them, through fs_live, with only what was known before the decisive 
     python3 scripts/dev/bakeoff/live_replay.py rows 2026 8 11     # .cache/champcheck/live/rows_<season>_<week>.json.gz
     python3 scripts/dev/bakeoff/live_replay.py next 2026 8 10      # week + 1 and neutral rows from each week's build
 
-For each week: facts = fs_build.load (cache only) truncated at `now` (Facts.truncated with kickoff = now: later weeks,
-the week's post-game records and its pre-game records dated at or after now are gone); `now` = the week's first
-Sunday kickoff - 60 min (the Sunday-morning team-news build); fs_live.live_rows with no Sleeper statuses (Sleeper
+For each week: facts = fs_build.load (cache only) truncated at the week (Facts.truncated: later weeks and the week's
+post-game records are gone; the week's pre-game records stay, as the parity check T7 reads them); `now` = the week's
+first Sunday kickoff - 60 min (the Sunday-morning team-news build), which bounds finality and depth snapshots
+inside fs_live. STRICT=1 also drops the week's pre-game records dated at or after `now` (Facts.truncated with
+kickoff = now): that hides the schedule rows of every game after `now` (dated at kickoff), which a live build has,
+so it is a diagnostic, not the replay; fs_live.live_rows with no Sleeper statuses (Sleeper
 keeps no status history), so the nflverse report counts where its team's final report had ruled by `now`, else
 reads "not yet" (finality as live). Lines are what the cached schedule holds (closing lines: the live path reads
 the schedule of the moment; the cache cannot give an earlier one). Rows are fs_live.join's, per position, kept to
@@ -43,6 +46,13 @@ def sunday_now(facts, season, week, before_min=60):
     return first - dt.timedelta(minutes=before_min)
 
 
+def truncate(facts, season, week, now):
+    import os
+    if os.environ.get("STRICT") == "1":
+        return facts.truncated(season, week, kickoff=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return facts.truncated(season, week)
+
+
 def keep_cols(pos):
     """The columns the exports read: the store's usable columns at the position (the bake-off's F1) + legacy."""
     import features_store as FS
@@ -76,7 +86,7 @@ def build_rows(season, weeks, log=print):
             continue
         now = sunday_now(facts, season, w)
         t = time.time()
-        trunc = facts.truncated(season, w, kickoff=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        trunc = truncate(facts, season, w, now)
         t_tr = time.time() - t
         t = time.time()
         live = L.live_rows(U, season, w, None, facts=trunc, reg=reg, now=now)
@@ -112,7 +122,7 @@ def build_next(season, weeks, log=print):
         if f.exists():
             continue
         now = sunday_now(facts, season, week)
-        trunc = facts.truncated(season, week, kickoff=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        trunc = truncate(facts, season, week, now)
         t = time.time()
         nx = L.next_week_rows(U, season, week, facts=trunc, reg=reg, now=now)
         t_next = time.time() - t
