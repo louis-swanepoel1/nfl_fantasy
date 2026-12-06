@@ -402,6 +402,11 @@ def run(season=None, week=None, force=False, steps=STEPS, report=None) -> int:
 
 
 # ---------------------------------------------------------------------------------------------- the data branch
+def current_season() -> int:
+    import protocol as P
+    return int(P.CURRENT)
+
+
 def _store_files(src: Path, patterns) -> list[Path]:
     return sorted({f for pat in patterns for f in src.glob(pat) if f.is_file()})
 
@@ -433,6 +438,8 @@ def save_store(branch_dir: Path, cache: Path = CACHE, models: Path = MODELS, sum
     for local, remote, patterns in STORES:
         src = cache / local
         files = _store_files(src, patterns) if patterns and src.is_dir() else ([src] if src.is_file() else [])
+        if remote == "facts":                     # finished seasons only: the current one is recomputed weekly
+            files = [f for f in files if int(re.sub(r"\D", "", f.stem) or 0) < current_season()]
         if not files:
             raise SystemExit(f"{src} missing or empty: nothing saved")
         plan += [(f, (b / remote / f.name) if patterns else b / remote) for f in files]

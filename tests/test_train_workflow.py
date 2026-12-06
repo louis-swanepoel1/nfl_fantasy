@@ -517,6 +517,7 @@ class Driver(unittest.TestCase):
         for n in ("lb_2025.jsonl.gz", "bm_2025.jsonl.gz", "pw_2025__legacy.jsonl.gz", "manifest.json"):
             (cache / "fstore" / n).write_bytes(n.encode())
         (cache / "defrates_pbp_2025.json").write_bytes(b"d")
+        (cache / f"defrates_pbp_{TW.current_season()}.json").write_bytes(b"now")   # the current season: not frozen
         (cache / "stats_player_week_2025.csv").write_bytes(b"s")       # not a store
         TW.save_store(branch, cache, models)
         self.assertEqual(sorted(p.name for p in (branch / "facts").iterdir()), ["defrates_pbp_2025.json"])
