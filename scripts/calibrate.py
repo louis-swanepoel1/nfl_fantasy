@@ -41,7 +41,7 @@ from stats import cluster_mean, game_cluster, paired_diff  # noqa: E402
 
 OUT = ROOT / "reports" / "calibration.json"
 CURRENT = 2026
-LAST_WEEK = {2026: 11}            # weeks graded so far this season (complete in the cache)
+LAST_WEEK = {2026: 12}            # weeks graded so far this season (complete in the cache)
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
 FLOOR = 0.005                     # a promotion must also gain >= 0.5% of the error
 DRAFT_URL = "https://github.com/nflverse/nflverse-data/releases/download/draft_picks/draft_picks.csv"
