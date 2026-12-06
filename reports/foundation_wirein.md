@@ -221,7 +221,8 @@ TE holds in every state.
 import blend_model as BM
 model = BM.load(BM.model_path("RB"), expect={"pos": "RB", "registry_hash": ..., "store_manifest": ...,
                                               "champion_version": "current", "columns": available_names})
-BM.add_ranks(rows, ecr, "RB", now=build_utc, key=lambda r: gsis_id_of(r))   # RB/TE only; never stored or shown
+rk = BM.add_ranks(rows, ecr_hist.provider(), "RB", now=build_utc,             # RB/TE only; never stored or shown
+                  key=lambda r: r["sleeper_id"], warnings=inp.warnings)      # provider() is keyed by Sleeper id
 out = model.score(rows, recipe="this_week", champ={pid: (median, mean)})    # or recipe="later"
 out[pid]["median"], out[pid]["mean"], out[pid]["recipe"]        # "ranked" / "unranked" / "plain"
 out[pid]["this_week"], out[pid]["later"], out[pid]["series"]    # every recipe and series, e.g. series["E3+s"]
@@ -248,5 +249,5 @@ out[pid]["this_week"], out[pid]["later"], out[pid]["series"]    # every recipe a
 - **2027 needs new tuning units** (seasons 2025 and 2026) and new RB family picks. Until they exist, `picks` raises for 2027 rather than guessing.
 - **Data range.** The matrices and legacy rows stop at 2026 Week 11 (`LAST_WEEK`). The current exports are fitted on graded rows through Week 11. Each new week needs the store rows and the champion's legacy rows rebuilt first.
 - **H5 is pooled across RB, WR and TE.** An RB fit loads all three matrices; this sets the 1.97 GB peak.
-- **ECR keys.** Live rows carry Sleeper ids; the rank history keys by gsis id. Job 2 must pass `key=` mapping to the id the ECR source uses, or every row silently falls back to rank-free.
+- **ECR keys.** Rows carry `pid` = the store's gsis id (the per-player state needs it). `ecr_hist.provider()` (the live build's ranks) is keyed by Sleeper id, so job 2 passes `key=` returning the row's Sleeper id; only the research source `feats.source()` keys by gsis. A key in the wrong space would make every row "not on the page" (the ranked recipe with the rank member at its floor), so `add_ranks` has a coverage guard: under 30% of keyed rows on the page (from 8 rows; or none from 3), ranks are switched off for the call and a warning is returned, which the build must show.
 - **Phase 4's later-weeks table** carries the first-row shift bug above. Its conclusions stand (the shift is about −0.1), but its numbers are slightly off on four weeks.

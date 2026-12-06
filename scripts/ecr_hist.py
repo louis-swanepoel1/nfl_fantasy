@@ -189,7 +189,8 @@ def fp_to_sleeper(id_rows) -> dict:
 class ECR:
     """Point-in-time lookups: rank within position from the latest scrape before a date."""
 
-    def __init__(self, packed: dict, fp2sl: dict):
+    def __init__(self, packed: dict, fp2sl: dict, key_space: str | None = None):
+        self.key_space = key_space      # the id the lookups are keyed by: "sleeper" (provider) or "gsis"
         self.ranks = {"wk": {}, "ros": {}}
         for kind in ("wk", "ros"):
             for d, by_pos in (packed.get(kind) or {}).items():
@@ -280,7 +281,7 @@ def provider(cache_dir: Path | None = None, ledger_dir: Path | None = None, sche
     if ids.exists():
         with ids.open(newline="") as fh:
             fp2sl = fp_to_sleeper(csv.DictReader(fh))
-    e = ECR(packed, fp2sl)
+    e = ECR(packed, fp2sl, key_space="sleeper")
     e.sources.append("history")
     ledger_dir = ledger_dir or (Path(os.environ["LEDGER_DIR"]) if os.environ.get("LEDGER_DIR") else None)
     if ledger_dir and Path(ledger_dir).exists():

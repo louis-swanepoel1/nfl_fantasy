@@ -305,6 +305,84 @@ class TestRanks(unittest.TestCase):
         self.assertEqual(BM.rank_before({"gameday": "2026-11-09"}, "2026-11-12T00:00:00+00:00"), "2026-11-09")
 
 
+class TestRankKey(unittest.TestCase):
+    """A key in the wrong id space must not read as "not on the page" for everyone (the ranked recipe with the rank
+    member at its floor): the coverage guard switches ranks off for the call and warns."""
+
+    def ecr(self):
+        # ten backs on the 5th's page, keyed (after the id map) by Sleeper-style ids s0..s9
+        packed = {"wk": {"2026-11-05": {"RB": {f"f{i}": float(i + 1) for i in range(10)}}}, "ros": {}, "pre": {}}
+        return H.ECR(packed, {f"f{i}": f"s{i}" for i in range(10)}, key_space="sleeper")
+
+    def rows(self, n=12):
+        return [{"pid": f"g{i}", "sid": f"s{i}", "season": 2026, "week": 10, "team": "KC" if i < 6 else "BUF",
+                 "gameday": "2026-11-08"} for i in range(n)]
+
+    def test_wrong_key_space_falls_back_to_rank_free_and_warns(self):
+        warn = []
+        rows = BM.add_ranks(self.rows(), self.ecr(), "RB", warnings=warn)      # default key: the gsis pid
+        self.assertTrue(rows.coverage["fallback"])
+        self.assertEqual(rows.coverage["matched"], 0)
+        self.assertTrue(all(r[c] is None for r in rows for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh")))
+        self.assertEqual(len(warn), 1)
+        self.assertIn("rank-free", warn[0])
+        self.assertEqual(rows.warnings, warn)
+        o = BM.load(rb_export()).score([dict(r, a=1.0, b=0.0, c=4.0) for r in rows])
+        self.assertTrue(all(v["recipe"] == "unranked" for v in o.values()))
+
+    def test_right_key_space_keeps_not_on_the_page(self):
+        rows = BM.add_ranks(self.rows(), self.ecr(), "RB", key=lambda r: r["sid"])
+        self.assertFalse(rows.coverage["fallback"])
+        self.assertEqual(rows.warnings, [])
+        self.assertEqual(rows.coverage["matched"], 10)
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], 0.0)
+        # s10, s11 are not on a page that exists: a legitimate "not on the page" (the ranked recipe)
+        self.assertEqual(rows[10]["ecr_wk_na"], 1.0)
+        self.assertAlmostEqual(rows[11]["ecr_wk_l"], math.log(H.CAP["RB"]))
+
+    def test_low_share_falls_back_and_threshold_edges(self):
+        ecr = self.ecr()
+        # 2 of 10 keyed rows on the page (20%): off
+        rows = [dict(r, sid=(r["sid"] if i < 2 else f"x{i}")) for i, r in enumerate(self.rows(10))]
+        self.assertTrue(BM.add_ranks(rows, ecr, "RB", key=lambda r: r["sid"]).coverage["fallback"])
+        # 3 of 10 (30%): kept
+        rows = [dict(r, sid=(r["sid"] if i < 3 else f"x{i}")) for i, r in enumerate(self.rows(10))]
+        self.assertFalse(BM.add_ranks(rows, ecr, "RB", key=lambda r: r["sid"]).coverage["fallback"])
+        # a small call (3 rows) with no match at all: off; 1 of 3 matched: kept
+        rows = [dict(r, sid=f"x{i}") for i, r in enumerate(self.rows(3))]
+        self.assertTrue(BM.add_ranks(rows, ecr, "RB", key=lambda r: r["sid"]).coverage["fallback"])
+        rows = [dict(r, sid=(r["sid"] if i == 0 else f"x{i}")) for i, r in enumerate(self.rows(3))]
+        self.assertFalse(BM.add_ranks(rows, ecr, "RB", key=lambda r: r["sid"]).coverage["fallback"])
+
+    def test_no_key_is_missing_not_unranked(self):
+        rows = self.rows()
+        rows[0]["sid"] = None
+        out = BM.add_ranks(rows, self.ecr(), "RB", key=lambda r: r["sid"])
+        self.assertIsNone(out[0]["ecr_wk_l"])
+        self.assertIsNone(out[0]["ecr_wk_na"])
+        self.assertEqual(out.coverage["no_key"], 1)
+        self.assertEqual(len(out.warnings), 1)
+        self.assertAlmostEqual(out[1]["ecr_wk_l"], math.log(2.0))
+
+    def test_provider_and_research_key_spaces_are_stated(self):
+        self.assertEqual(self.ecr().key_space, "sleeper")
+        import inspect
+        self.assertIn('key_space="sleeper"', inspect.getsource(H.provider))
+
+
+class TestRankedRule(unittest.TestCase):
+    def test_caller_rule_chooses_the_recipe_per_row(self):
+        m = BM.load(te_export())
+        rows = [dict(ROW, pid="p1", ecr_wk_l=math.log(3.0), ecr_wk_na=0.0, age=1),
+                dict(ROW, pid="p2", ecr_wk_l=math.log(3.0), ecr_wk_na=0.0, age=5)]
+        o = m.score(rows, ranked_rule=lambda r: r["age"] <= 3)
+        self.assertEqual(o["p1"]["recipe"], "ranked")
+        self.assertEqual(o["p2"]["recipe"], "unranked")
+        self.assertAlmostEqual(o["p2"]["median"], (6.0 + 4.0 + 2.5) / 3 - 0.2, places=12)
+        self.assertIn("R3+s", o["p2"]["series"])                  # every series still returned
+        self.assertEqual(m.score(rows)["p2"]["recipe"], "ranked")
+
+
 class TestDeterminism(unittest.TestCase):
     def test_same_rows_same_numbers(self):
         m1, m2 = BM.load(te_export()), BM.load(json.loads(json.dumps(te_export())))

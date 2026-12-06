@@ -339,23 +339,23 @@ class Blend:
                 raise ExportMismatch(f"unknown member kind {k!r}")
         return out, cm
 
-    def _recipe(self, name, members, row):
+    def _recipe(self, name, members, row, ranked_rule=None):
         r = self.recipes[name]
         if "kind" in r:
             spec, which = r, "plain"
-        elif members.get("R3m") is not None:
+        elif members.get("R3m") is not None and (ranked_rule is None or ranked_rule(row)):
             spec, which = r["ranked"], "ranked"
         else:
             spec, which = r["unranked"], "unranked"
         v = apply_spec(spec, members, row)
         return spec, which, v
 
-    def score_row(self, row, recipe="this_week", champ=None, series=False):
+    def score_row(self, row, recipe="this_week", champ=None, series=False, ranked_rule=None):
         mem, cm = self.member_numbers(row, champ)
         gap = None if cm is None or mem.get("champ") is None else cm - mem["champ"]
         out = {"members": mem, "champ_mean": cm}
         for name in RECIPES:
-            spec, which, v = self._recipe(name, mem, row)
+            spec, which, v = self._recipe(name, mem, row, ranked_rule)
             res = {"recipe": which, "unshifted": v, "median": None, "mean": None}
             if v is not None:
                 res["median"] = max(v + spec["shift"], 0.0)
@@ -375,12 +375,16 @@ class Blend:
             out["series"] = ser
         return out
 
-    def score(self, rows, recipe="this_week", champ=None, series=True):
-        """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}."""
+    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None):
+        """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}.
+        ranked_rule: optional row -> bool, the caller's choice of recipe per row (e.g. a scrape-age gate): False
+        makes that row take the rank-free recipe even with a rank; True (or no rule) takes the ranked recipe
+        when the row has a rank. Every series is returned either way."""
         if recipe not in RECIPES:
             raise ValueError(f"recipe must be one of {RECIPES}")
         champ = champ or {}
-        return {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series) for r in rows}
+        return {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule)
+                for r in rows}
 
 
 # ----------------------------------------------------------------------------------------------- ranks
@@ -413,30 +417,88 @@ def rank_before(row, now=None):
     return gd
 
 
-def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None):
-    """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row in place, from
-    `ecr` (scripts/ecr_hist.ECR or anything with its `features`): the latest weekly scrape dated strictly before the
-    game's date (and before the build's date), within ecr_hist.MAX_AGE. No usable scrape: None, and the blend takes
-    the rank-free recipe for that row. key(row) -> the ECR key (default the row's pid). These values feed the model
-    only; they are never stored with the features or shown.
-    max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more than
-    this many days before the game counts as no usable scrape, so the row takes the rank-free recipe."""
+COVERAGE_MIN = 0.30      # share of rows (with a usable scrape and a key) that must match a rank record
+COVERAGE_ROWS = 8        # ... checked on calls with at least this many such rows
+COVERAGE_ANY = 3         # ... and a call with at least this many such rows and no match at all is refused too
+
+
+class Ranked(list):
+    """add_ranks's result: the rows (a list), plus `coverage` (counts) and `warnings` (text the caller must show:
+    the build's warnings list). A non-empty `warnings` with `coverage["fallback"]` True means the ranks were
+    switched off for every row."""
+
+    def __init__(self, rows, coverage, warnings):
+        super().__init__(rows)
+        self.coverage = coverage
+        self.warnings = warnings
+
+
+def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None, warnings=None):
+    """Adds the rank member's inputs (ecr_wk_l, ecr_wk_na, ecr_wk_inv; RB om_rb_esh) to each row IN PLACE (pass
+    copies if the rows are used elsewhere), from `ecr` (scripts/ecr_hist.ECR, or anything with its `scrape`,
+    `features`): the latest weekly scrape dated strictly before the game's date (and before the build's date),
+    within ecr_hist.MAX_AGE. These values feed the model only; they are never stored with the features or shown.
+
+    Key convention. Rows carry `pid` = the feature store's player id (gsis), which the export's per-player state
+    uses. `key(row)` must return the row's id in the ECR object's own key space:
+      ecr_hist.provider() (the live build: history + ledger + live file)  -> Sleeper id
+      dev/bakeoff/ranks/feats.source() (research, the training columns)   -> gsis id (the default key: the pid)
+    so a live build passes key=lambda r: r["sleeper_id"] (or its gsis -> Sleeper map).
+
+    Three outcomes per row:
+      no usable scrape (none in range, or no key for the row)  -> None: the rank-free recipe for that row;
+      a scrape exists and the key is on it                     -> the rank, ecr_wk_na 0;
+      a scrape exists and the key is not on it                 -> "not on the page" (ecr_wk_na 1, log of the cap):
+                                                                  a real input, the ranked recipe.
+    The third is only right when the key space matches. Coverage guard: among rows with a usable scrape and a
+    key, when the share on the page is under COVERAGE_MIN (checked from COVERAGE_ROWS such rows; a call with
+    COVERAGE_ANY or more and no match at all counts too), the keys are taken to be in the wrong space: every
+    row's rank inputs are set to None (the rank-free recipe) and a warning is returned (Ranked.warnings, and
+    appended to `warnings` if given). The training rows match 71-100% a week (RB median 87%).
+    max_age_days: optional freshness gate (not part of the tested recipe; off by default): a scrape dated more
+    than this many days before the game counts as no usable scrape, so the row takes the rank-free recipe."""
     key = key or (lambda r: r.get("pid"))
+    cov = {"rows": len(rows), "scrape": 0, "no_key": 0, "keyed": 0, "matched": 0, "fallback": False}
     for r in rows:
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
             r[c] = None
         before = rank_before(r, now) if ecr is not None else None
         if before is None or pos not in ("RB", "TE"):
             continue
-        k = key(r)
+        d = ecr.scrape("wk", pos, before)
+        if d is None:
+            continue
         if max_age_days is not None:
-            d = ecr.scrape("wk", pos, before)
             gd = game_date(r)
-            if d is None or (datetime.fromisoformat(gd) - datetime.fromisoformat(d)).days > max_age_days:
+            if (datetime.fromisoformat(gd) - datetime.fromisoformat(d)).days > max_age_days:
                 continue
-        f = ecr.features(None if k is None else str(k), pos, int(r.get("season") or before[:4]), before, 0.0)
+        cov["scrape"] += 1
+        k = key(r)
+        if k is None or str(k) in ("", "None", "nan"):
+            cov["no_key"] += 1
+            continue
+        cov["keyed"] += 1
+        f = ecr.features(str(k), pos, int(r.get("season") or before[:4]), before, 0.0)
         for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv"):
             r[c] = f.get(c)
+        if f.get("ecr_wk_na") == 0.0:
+            cov["matched"] += 1
+    out = []
+    n, m = cov["keyed"], cov["matched"]
+    cov["share"] = round(m / n, 4) if n else None
+    if (n >= COVERAGE_ROWS and m / n < COVERAGE_MIN) or (n >= COVERAGE_ANY and m == 0):
+        cov["fallback"] = True
+        for r in rows:
+            for c in ("ecr_wk_l", "ecr_wk_na", "ecr_wk_inv", "om_rb_esh"):
+                r[c] = None
+        space = getattr(ecr, "key_space", None)
+        out.append(f"{pos} ranks off: {m} of {n} rows matched a weekly rank record "
+                   f"(under {COVERAGE_MIN:.0%}; ECR keyed by {space or 'an unstated id'}): the row keys are likely "
+                   f"in the wrong id space; every row takes the rank-free recipe")
+        return _ranked(rows, cov, out, warnings)
+    if cov["no_key"]:
+        out.append(f"{pos} ranks: {cov['no_key']} of {cov['scrape']} rows have no rank key; they take the "
+                   f"rank-free recipe")
     if pos == "RB":
         teams = defaultdict(list)
         for r in rows:
@@ -445,14 +507,20 @@ def add_ranks(rows, ecr, pos, now=None, key=None, max_age_days=None):
         for mates in teams.values():
             inv = [(m.get("ecr_wk_inv") or 0.0) * (1.0 - (m.get("ecr_wk_na") or 0.0)) for m in mates]
             tot = sum(inv)
-            for m, v in zip(mates, inv):
-                m["om_rb_esh"] = v / tot if tot > 0 else 0.0
-    return rows
+            for mt, v in zip(mates, inv):
+                mt["om_rb_esh"] = v / tot if tot > 0 else 0.0
+    return _ranked(rows, cov, out, warnings)
+
+
+def _ranked(rows, cov, out, warnings):
+    if warnings is not None:
+        warnings.extend(out)
+    return Ranked(rows, cov, out)
 
 
 def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}.json.gz"
 
 
-__all__ = ["ExportMismatch", "load", "add_ranks", "champion_version", "Blend", "model_path", "game_date",
+__all__ = ["ExportMismatch", "load", "add_ranks", "Ranked", "champion_version", "Blend", "model_path", "game_date",
            "rank_before", "RANK_COLS", "FORMAT"]

@@ -85,7 +85,7 @@ def source():
             f, g = r.get("fantasypros_id"), r.get("gsis_id")
             if f not in (None, "", "NA") and g not in (None, "", "NA"):
                 fp2g[f] = g
-    return H.ECR(packed, fp2g)
+    return H.ECR(packed, fp2g, key_space="gsis")
 
 
 def gamedays():
