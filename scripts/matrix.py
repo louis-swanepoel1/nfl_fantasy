@@ -697,7 +697,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         rel = [(x["tgt"] * exp_targets + x["car"] * exp_carries, x) for x in who_cache[team] if x["gsis"] != gsis]
         rel = sorted([(k, x) for k, x in rel if k > 0], key=lambda t: -t[0])
         return [{"name": x["name"], "pos": x["pos"], "status": x["status"]} for _k, x in rel]
-    absent =off_report_absences(ctx, report) if not live else (lambda g, t: None)
+    absent = off_report_absences(ctx, report) if not live else (lambda g, t: None)
     implied_all = []
     for t in games:
         sp_, to_, _ = d.lines(t, w)
