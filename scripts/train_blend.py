@@ -385,15 +385,34 @@ def _calib(cal):
     return out
 
 
+# L2's per-column penalty multipliers (blendfix2 round, reports/blendfix2_round.md): a derived input of a rare event
+# whose registered form was fitted at a fraction of the one penalty ("free": lambda / 100). Every other column keeps
+# lambda. {pos: {column: multiplier}}.
+L2_PENALTY = {}
+
+
+def l2_penalty(M, P, lam, pos=None):
+    """The LAD-ridge penalty for L2's kept columns: lam, or a vector where L2_PENALTY names a column."""
+    mult = L2_PENALTY.get(pos or M.pos) or {}
+    if not mult:
+        return lam
+    v = np.array([float(mult.get(c, 1.0)) for c in M.cols])[P.keep]
+    return lam if np.all(v == 1.0) else lam * v
+
+
 def fit_l2(I, s, w):
     M = I.M
     import variants as VS
     lam = json.loads(choose(I, "L2", s))["lam"]
     tr = M.before(s, w)
     P, Z, _, y, wt = VS.VARIANTS["L2"].prep(M, tr, np.zeros(M.n, bool), s)
-    b, beta = E.lad(Z, y, wt, [lam], E.ridge(Z, y, wt, [4.0 * lam]))[0]
+    pen = l2_penalty(M, P, lam, I.pos)
+    b, beta = E.lad(Z, y, wt, [pen], E.ridge(Z, y, wt, [4.0 * pen]))[0]
+    params = {"lam": lam}
+    if L2_PENALTY.get(I.pos):
+        params["penalty"] = {c: float(v) for c, v in sorted(L2_PENALTY[I.pos].items())}
     return {"kind": "linear", "b": float(b), "clip": E.CLIP, "cols": _prep_cols(M.cols, P, beta), "calib": None,
-            "fit": {"rows": int(tr.sum()), "fit_week": w, "params": {"lam": lam}}}
+            "fit": {"rows": int(tr.sum()), "fit_week": w, "params": params}}
 
 
 def fit_m1(I, s, w):
