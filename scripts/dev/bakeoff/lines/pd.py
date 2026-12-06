@@ -78,10 +78,13 @@ def legacy_moved(V, idx, mv):
     out["implied"] = mv["imp"]
     out["spread"] = mv["sp"]
     out["total"] = mv["tot"] - 44.0
-    out["li"] = V["li"][idx] + np.log(mv["ratio"])
-    out["snap_x_imp"] = V["snap4"][idx] * mv["imp"]
+    if "li" in V:
+        out["li"] = V["li"][idx] + np.log(mv["ratio"])
+    if "snap4" in V:
+        out["snap_x_imp"] = V["snap4"][idx] * mv["imp"]
     for n in ("opp_x_imp", "om_xpts_imp_cq"):
-        out[n] = V[n][idx] * mv["ratio"]
+        if n in V:
+            out[n] = V[n][idx] * mv["ratio"]
     return {n: v for n, v in out.items() if n in V}
 
 

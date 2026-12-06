@@ -14,6 +14,7 @@ Variants:
   qb          + qb_good (expected starter's quality index - 1), om_qvol (his team-volume index), om_newqb, and
               qb_good x om_tsh_c, qb_good x om_xtgt_cq (both members).
   qb_l2       the qb columns in L2 only (M1 as base).
+  lines_qb    qb's columns in both members and L2's line columns at 1/100 of lambda.
 Writes .cache/blend_lines/refit_<pos>_<variant>.npz (L2, M1 per matrix row) and live_<pos>_<variant>.json.
 """
 from __future__ import annotations
@@ -69,17 +70,20 @@ def design(M, variant):
     if variant.startswith("lines_free"):
         mult[line_mask(M)] = 0.1 if variant == "lines_free10" else 0.01
         return X, X, mult
-    if variant in ("qb", "qb_l2"):
+    if variant in ("qb", "qb_l2", "lines_qb"):
         Xq = np.hstack([X, qb_extra(M).astype(np.float32)])
-        return Xq, (Xq if variant == "qb" else X), np.ones(Xq.shape[1])
+        mq = np.ones(Xq.shape[1])
+        if variant == "lines_qb":
+            mq[: X.shape[1]][line_mask(M)] = 0.01
+        return Xq, (Xq if variant != "qb_l2" else X), mq
     return X, X, mult
 
 
 def live_design(M, rows, variant):
     X = np.array([[np.nan if r.get(c) is None else float(r[c]) for c in M.cols] for r in rows], np.float32)
-    if variant in ("qb", "qb_l2"):
+    if variant in ("qb", "qb_l2", "lines_qb"):
         Xq = np.hstack([X, qb_extra_live(rows).astype(np.float32)])
-        return Xq, (Xq if variant == "qb" else X)
+        return Xq, (Xq if variant != "qb_l2" else X)
     return X, X
 
 
