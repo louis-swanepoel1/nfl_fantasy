@@ -17,7 +17,7 @@ import data as D  # noqa: E402
 import feats as F  # noqa: E402
 import harness as H  # noqa: E402
 
-MAIN = ["R1", "R1-0", "R2", "R3", "R4", "R4-0"]
+MAIN = ["R1", "R1-0", "R2", "R3", "R4", "R4-0", "R3.age3", "R3.noesh"]
 CHECKS = {"R4.wk": "R4-0", "R4.ros": "R4-0", "R4.pre": "R4-0", "R4.esh": "R4-0", "R4": "R4-0", "R4.age3": "R4-0",
           "R2s": "R4-0", "R3.age3": "R3", "R3.noesh": "R3", "R3s": "R4-0", "R1.wk": "R1-0", "R1": "R1-0", "R1.age3": "R1-0"}
 

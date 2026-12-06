@@ -559,3 +559,9 @@ tests.test_fs_scheme`.
   - Controls: `scripts/dev/bakeoff/go.sh controls`
   - A batch: `scripts/dev/bakeoff/go.sh "L1 L2 A3 A4 H3 H3c M1 A1 A2 H1 H2 L3 L5 L6 A5 A6 M2 M5 M6 M3 M4"` (four positions in parallel, logs in `.cache/bakeoff/logs/`, failures in `logs/failed.log`); `POSITIONS=RB scripts/dev/bakeoff/go.sh H5` (the three positions in one process); then `scripts/dev/bakeoff/go.sh "E NESTED"`.
   - Table: `.cache/venv/bin/python scripts/dev/bakeoff/score.py`; views: `.cache/venv/bin/python scripts/dev/bakeoff/views.py RB E3 E6`; ties: `score.py pairs RB E3 E2 E6`; export: `export.py WR L2`, `export.py WR M1`; report: `report.py`.
+
+## Ranks test (RB, TE; 6 Dec 2026)
+- **Done.** Branch `claude/foundation-ranks`, worktree `.claude/worktrees/ranks`. Code `scripts/dev/bakeoff/ranks/` (registry `registry.json`, frozen before any fit), test `tests/test_bakeoff_ranks.py`, report `reports/foundation_ranks.md`. Outputs only in `.cache/bakeoff_ranks/`; `.cache/bakeoff/` and the store are read only.
+- **Result:** controls exact (E3, E6 rebuilt with 0 difference). A rank-only member in the blend (R3) adds RB +0.69% (z 3.3), TE +0.98% (z 8.2); members refitted with ranks (R2) RB +0.45%, TE +0.43%; stack-layer ranks (R1) and a residual fix (R4) add nothing. Ranks at least 3 days old lose RB's gain and half of TE's. Nothing adopted.
+- **Last commit:** see `git log -1 claude/foundation-ranks`.
+- **Resume:** `cd .claude/worktrees/ranks && scripts/dev/bakeoff/ranks/go.sh` (finished units are skipped).
