@@ -41,6 +41,9 @@ VARIANTS = {
     "w_l2": {"l2": ["w15_x"]},
     "w_l2f": {"l2": ["w15_x"], "free": 0.01},
     "w_both": {"l2": ["w15_x"], "m1": ["w15_x"]},
+    # the combined forms (registered after the per-gap choices, before scoring): each gap's chosen L2 form at once
+    "combo_WR": {"l2": ["qd_x", "qbd_x", "qsw_x", "w15_x"], "free_cols": {"qd_x": 0.01}},
+    "combo_TE": {"l2": ["qd_x", "qbd_x", "qsw_x", "w15_x"], "free_cols": {"qd_x": 0.01, "w15_x": 0.01}},
     # the WR low-QB-tercile starters: the starter-quality inputs in the tree member
     "qbm1": {"m1all": True},
 }
@@ -65,6 +68,9 @@ def run(pos, variant):
     mult = np.ones(X2.shape[1])
     if l2c:
         mult[M.X.shape[1]:] = v.get("free", 1.0)
+        for j, c in enumerate(l2c):                 # per-column multipliers (the combined forms)
+            if c in v.get("free_cols", {}):
+                mult[M.X.shape[1] + j] = v["free_cols"][c]
     keep = list(range(M.X.shape[1])) if v.get("m1all") else TB.m1_columns(I)
     X1 = M.X[:, keep]
     if m1c:
