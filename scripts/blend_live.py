@@ -82,6 +82,19 @@ LIVE_DIFFERENT = {"implied", "opp_implied", "spread", "total", "li", "snap_x_imp
                   "om_xpts_imp_q", "om_xpts_imp_cq", "om_k_imp2", "wind", "cold", "dome", "xfp", "yac", "broken",
                   "drops", "rz", "gl", "om_rb_esh"}
 
+# Per-column guard (export "guards.columns", train_blend.influential): each export's most influential input columns
+# (the largest mean change in the blend when one column is x10 or /100 on the 8 guard weeks, own_model's number held),
+# checked one by one on this week's rows, the expert-rank columns included (after they are added), lines and PFR
+# included (their scale is the same live as in history; only their timing differs). A column trips on any of:
+# under COL_INSIDE of its values inside the profile's 0.5-99.5% range; its mean more than COL_MEAN_SD weekly SDs
+# from the profile's; its mean |x| more than a factor e^COL_SCALE (3) away from the profile's. Fitted on 2022-26
+# history (every week from Week 3 against its 8 weeks before, the exports' 53 influential columns): worst week
+# inside 0.898 (RB t_rb1_share_hc, 2026 W3), 7.82 SDs (WR a_room_best_act_sh, 2025 W18), scale factor 1.73
+# (log 0.549, RB om_b_snap_jump, 2026 W3). x10 and /100 on any one of them move the scale log by 2.13 or more.
+COL_INSIDE = 0.75
+COL_MEAN_SD = 10.0
+COL_SCALE = math.log(3.0)
+
 # Plain words for the page (no file, member or column names; the build log keeps the detail).
 REASON = {
     "file_missing": "the new model's weekly file is missing or unreadable",
@@ -176,12 +189,7 @@ def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) ->
     member); a row without one uses the export's champion (the neutral game). Rows are copied (add_ranks writes
     into them). "_m" (members) and "_x" (split columns) are for the private fast-build copy only (finish).
     warnings receives the scorer's technical lines (rank coverage, per-player state)."""
-    import blend_model as BM
-    rows = [dict(r) for r in rows]
-    pos = model.pos
-    if kind == "this" and BM.RANK_COLS.get(pos):
-        BM.add_ranks(rows, ecr, pos, now=now, key=lambda r: r.get("sleeper_id"),
-                     max_age_days=RANK_MAX_AGE.get(pos), warnings=warnings)
+    rows = ranked_rows(model, rows, kind, ecr, now, warnings)
     state, warn, _ = model.state_check(rows)
     if warnings is not None:
         warnings.extend(warn)
@@ -195,6 +203,18 @@ def healthy(model, rows, kind, champ=None, ecr=None, now=None, warnings=None) ->
         if res:
             out[pid] = dict(res, _m=mem, _cm=cm, _x=x)
     return out
+
+
+def ranked_rows(model, rows, kind, ecr=None, now=None, warnings=None) -> list:
+    """Copies of the rows with this week's expert-rank columns added (RB and TE, kind "this"), as the scorer reads
+    them: what `healthy` scores and what the per-column guard checks."""
+    import blend_model as BM
+    rows = [dict(r) for r in rows]
+    pos = model.pos
+    if kind == "this" and BM.RANK_COLS.get(pos):
+        BM.add_ranks(rows, ecr, pos, now=now, key=lambda r: r.get("sleeper_id"),
+                     max_age_days=RANK_MAX_AGE.get(pos), warnings=warnings)
+    return rows
 
 
 def finish(model, mem, cm, x, kind) -> dict | None:
@@ -252,8 +272,10 @@ def save_fast_state(path, facts, res, reg, season, wk, build_id) -> dict:
 
 
 def load_fast_state(path, season, wk, build_id) -> dict:
-    """The full build's saved state for (season, week), refused (Unavailable) for another week, another full build
-    than the member copy's, or another facts loader."""
+    """The full build's saved state for (season, week), refused (Unavailable) for another state format
+    (FAST_STATE_VERSION: code deployed between the full build and this one) or week, another full build than the
+    member copy's, or another facts loader. Its age needs no check: the build id is the copy's `saved_at`, which
+    _read_copy already flags over 30 hours."""
     import fs_build
     p = Path(path)
     if not p.exists():
@@ -369,6 +391,40 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
     return ok, {"checked": len(cols), "out_of_range": len(out_cols), "examples": out_cols[:6], "null_jumps": null_cols[:6]}
 
 
+def column_guard(model, rows, week) -> tuple[bool, dict]:
+    """(ok, detail): this week's rows of one position (expert ranks added) against the export's per-column profile
+    of its most influential columns, one column at a time (COL_INSIDE, COL_MEAN_SD, COL_SCALE above). A column with
+    under GUARD_MIN_ROWS values is skipped (the null-share rule of input_guard covers a column gone null); weeks
+    before GUARD_FROM_WEEK are not checked. An export without the profile passes."""
+    cols = ((((getattr(model, "exp", None) or {}).get("guards") or {}).get("columns") or {}).get("cols")) or {}
+    if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
+        return True, {"checked": 0}
+    trips, skipped, checked = [], [], 0
+    for c in sorted(cols):
+        mu, sd, lo, hi, mabs = cols[c]
+        vals = [float(r[c]) for r in rows if _finite(r.get(c))]
+        if len(vals) < GUARD_MIN_ROWS:
+            skipped.append(c)
+            continue
+        checked += 1
+        why = []
+        if lo is not None and hi is not None:
+            tol = 1e-3 * max(1.0, abs(lo), abs(hi))
+            inside = sum(lo - tol <= v <= hi + tol for v in vals) / len(vals)
+            if inside < COL_INSIDE:
+                why.append(f"{inside:.2f} inside {lo}..{hi}")
+        mean = sum(vals) / len(vals)
+        if mu is not None and sd and abs(mean - mu) > COL_MEAN_SD * sd:
+            why.append(f"mean {mean:.4g} vs {mu} +- {COL_MEAN_SD:g} x {sd}")
+        if mabs:
+            la = sum(abs(v) for v in vals) / len(vals)
+            if la <= 0 or abs(math.log(la / mabs)) > COL_SCALE:
+                why.append(f"mean |x| {la:.4g} vs {mabs}")
+        if why:
+            trips.append((c, "; ".join(why)))
+    return not trips, {"checked": checked, "tripped": trips[:6], "n_tripped": len(trips), "skipped": skipped[:6]}
+
+
 def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
     """(ok, detail): pairs [(blend median, own_model median)] of one position-week; the mean of blend - own and the
     mean absolute difference must sit inside the export's walk-forward band for the recipe (train_blend.output_band:
@@ -387,11 +443,12 @@ def output_guard(model, pairs, recipe) -> tuple[bool, dict]:
 
 
 # ---------------------------------------------------------------------------------------------- models
-def load_models(positions, season, wk, row_cols=None, rep=None) -> tuple[dict, dict]:
+def load_models(positions, season, wk, rep=None) -> tuple[dict, dict]:
     """({pos: Blend}, {pos: REASON code}) for the positions switched on. Refused (that position stays on own_model):
     another position or format, an export in sample, of another season or more than blend_model.MAX_MISSED_FITS
     weekly fits behind (blend_model.build_check), a champion member that is not today's own_model
-    (champion_version), and, on a full build, any export column the live rows lack. A registry hash that differs
+    (champion_version); any export column the live rows lack is refused by the caller once the rows are built
+    (missing_cols), so a build with no usable export never loads them. A registry hash that differs
     (the store's code changed since the weekly fit: the legacy group's hash folds in every module matrix.py and
     own_model.py import) is not a refusal (design 3.9: fs_live.check_export warns, never errors); it is noted on
     the model (`registry_changed`) for the build log. An export a fit or two behind is served with a page line."""
@@ -407,8 +464,6 @@ def load_models(positions, season, wk, row_cols=None, rep=None) -> tuple[dict, d
         try:
             w = []
             expect = {"pos": p, "champion_version": "current"}
-            if row_cols is not None:
-                expect["columns"] = set(row_cols) | set(BM.RANK_COLS[p]) | {"ecr_wk_inv"}
             m = BM.load(BM.model_path(p), expect=expect, build=(season, wk), warnings=w)
             for x in w:
                 rep.note(f"{p}: {x}")
@@ -425,6 +480,12 @@ def load_models(positions, season, wk, row_cols=None, rep=None) -> tuple[dict, d
             why[p] = code
             rep.note(f"{p} not loaded ({code}): {msg}")
     return models, why
+
+
+def missing_cols(model, cols) -> list:
+    """The export's columns the live rows (column names `cols`) lack; the rank columns are added later."""
+    import blend_model as BM
+    return sorted(set(model.exp.get("columns") or []) - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
 
 
 # ---------------------------------------------------------------------------------------------- merge
@@ -639,9 +700,15 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
         if m is None:
             continue
         if "this" in kinds:
-            ok, det = input_guard(m, rows.get("this", {}).get(p) or [], week)
+            this = rows.get("this", {}).get(p) or []
+            ok, det = input_guard(m, this, week)
             if det.get("checked"):
                 rep.note(f"{p} input guard: {json.dumps(det, default=str)}")
+            if ok:
+                ok, det = column_guard(m, ranked_rows(m, [r for r in this if r.get("sleeper_id")], "this", ecr, now),
+                                       week)
+                if det.get("checked"):
+                    rep.note(f"{p} column guard: {json.dumps(det, default=str)}")
             if not ok:
                 rep.warn(fallback_line([p], "inputs"))
                 del models[p]
@@ -677,6 +744,10 @@ def _scorer_lines(p, tech, rep):
 def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, on, schedule, rows_fn, ecr_fn,
           rep, summary, fpath, build_id) -> dict:
     """The full build: rows, models and ranks, every member number (the copy a fast build reuses)."""
+    models, why = load_models(on, season, wk, rep=rep)
+    if not models:          # every export refused: don't pay for the player data (about 95 s, 2 GB, the pickle)
+        rep.note("no usable model file: player data not loaded")
+        return {"pos": [], "why": why, **{k: {} for k in KINDS}, "exports": {}, "_models": models}
     t = time.time()
     statuses = None
     if live and sleeper_players:
@@ -688,7 +759,13 @@ def _full(U, season, wk, now, locked_teams, mv, pv, nv, sleeper_players, live, o
     cols = set()
     for r in (rows.get("this", {}).get(on[0]) or [])[:1]:
         cols = set(r)
-    models, why = load_models(on, season, wk, row_cols=cols or None, rep=rep)
+    for p in list(models) if cols else ():
+        miss = missing_cols(models[p], cols)
+        if miss:
+            why[p] = "file_mismatch"
+            rep.note(f"{p} not loaded (file_mismatch): {len(miss)} export columns are not in the rows' column list: "
+                     f"{miss[:5]}")
+            del models[p]
     ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None
     t = time.time()
     scored = _score(rows, models, ecr, _champs(mv, pv, nv), now, KINDS, rep, wk)
@@ -714,23 +791,19 @@ def _refresh_fast(U, season, wk, now, locked_teams, mv, pv, sleeper_players, on,
             rows = fast_fn()
         else:
             import matrix as M
-            st = load_fast_state(fpath, season, wk, kept.get("saved_at"))
-            age = now - datetime.fromisoformat(st["build_id"].replace("Z", "+00:00")) if now else None
+            st = load_fast_state(fpath, season, wk, kept.get("saved_at"))    # its age: the copy's 30 h flag
             rep.note(f"fast-build state: full build {st['build_id']}, facts {st['stamps'].get(season)}, loaded "
                      f"{time.time() - t:.1f} s")
             statuses = M.without_statuses(sleeper_players or {}, set(locked_teams or ()))
             rows = fast_rows(U, season, wk, statuses, now, st)
             del st
-            if age is not None and age > CACHE_STALE:
-                kept["_stale"] = True
         cols = set()
         for p in models:
             for r in (rows.get("this", {}).get(p) or [])[:1]:
                 cols = set(r)
         if cols:
-            import blend_model as BM
             for p in list(models):
-                miss = sorted(set(models[p].exp.get("columns") or []) - cols - set(BM.RANK_COLS[p]) - {"ecr_wk_inv"})
+                miss = missing_cols(models[p], cols)
                 if miss:
                     raise Unavailable(f"{p}: rebuilt rows lack {len(miss)} export columns, e.g. {miss[:5]}", "no_rows")
         ecr = _ecr(ecr_fn, schedule, rep) if any(p in models and p in ("RB", "TE") for p in on) else None

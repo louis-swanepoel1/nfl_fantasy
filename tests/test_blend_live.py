@@ -532,6 +532,20 @@ class FastState(Base):
                 self.assertRaises(BL.Unavailable):
             BL.load_fast_state(p, S, W, "b1")
 
+    def test_refused_for_another_state_format_or_week_in_the_file(self):
+        """N4 of the second review: the state's own version and week, not only the copy's build id."""
+        self.save()
+        p = BL.fast_state_path(self.cache, S, W)
+        with mock.patch("fs_build.loader_version", lambda: "loader1"):
+            BL.load_fast_state(p, S, W, "b1")
+            with mock.patch.object(BL, "FAST_STATE_VERSION", BL.FAST_STATE_VERSION + 1), \
+                    self.assertRaisesRegex(BL.Unavailable, "version"):
+                BL.load_fast_state(p, S, W, "b1")                # code deployed since the full build
+            moved = BL.fast_state_path(self.cache, S, W + 1)
+            p.rename(moved)                                      # same build id, another week's file name
+            with self.assertRaisesRegex(BL.Unavailable, f"week {W}"):
+                BL.load_fast_state(moved, S, W + 1, "b1")
+
     def test_only_this_weeks_state_is_kept(self):
         self.save(week=W - 1)
         self.save()
@@ -769,6 +783,98 @@ class Guards(Base):
                                 "earlier model's."])
         self.assertNotEqual(out["1"], mv["1"])
 
+    # S1 of the second review: one influential column changing its units
+    def col_model(self, cols=("c0", "c1")):
+        """The per-column profile of rows like wide(): values 0..39, mean 19.5, weekly SD 1, mean |x| 19.5."""
+        prof = {c: [19.5, 1.0, 0.0, 39.0, 19.5] for c in cols}
+        return type("M", (), {"exp": {"guards": {"columns": {"cols": prof}}}})()
+
+    def test_column_guard_passes_clean_rows(self):
+        rows = self.wide()
+        ok, det = BL.column_guard(self.col_model(), rows, W)
+        self.assertTrue(ok, det)
+        self.assertEqual(det["checked"], 2)
+
+    def test_one_influential_column_scaled_trips(self):
+        for f in (0.01, 10.0):                           # /100 (inside the range, small) and x10
+            rows = self.wide()
+            for r in rows:
+                r["c1"] *= f
+            ok, det = BL.column_guard(self.col_model(), rows, W)
+            self.assertFalse(ok, (f, det))
+            self.assertEqual([c for c, _ in det["tripped"]], ["c1"])
+            self.assertIn("mean |x|", det["tripped"][0][1])
+            # the input guard alone lets it through: one column out of range is under GUARD_OUT_COLS
+            self.assertTrue(BL.input_guard(self.model(rows), rows, W)[0])
+
+    def test_column_guard_each_rule(self):
+        rows = self.wide()
+        for r in rows:                                   # a shift: mean 29.5 (10 SDs + 0), range share 0.75
+            r["c0"] += 10.0
+        ok, det = BL.column_guard(self.col_model(("c0",)), rows, W)
+        self.assertTrue(ok, det)                         # exactly at the bars: not a fault
+        for r in rows:
+            r["c0"] += 0.5
+        ok, det = BL.column_guard(self.col_model(("c0",)), rows, W)
+        self.assertFalse(ok)
+        self.assertIn("inside", det["tripped"][0][1])
+        self.assertIn("mean 30", det["tripped"][0][1])
+
+    def test_column_guard_skips_sparse_columns_early_weeks_and_old_exports(self):
+        rows = self.wide()
+        for r in rows[5:]:
+            r["c1"] = None                               # 5 values: too few to judge (the null rule covers it)
+        for r in rows:
+            r["c0"] *= 0.01
+        ok, det = BL.column_guard(self.col_model(("c1",)), rows, W)
+        self.assertTrue(ok)
+        self.assertEqual(det["skipped"], ["c1"])
+        self.assertTrue(BL.column_guard(self.col_model(), rows, BL.GUARD_FROM_WEEK - 1)[0])
+        self.assertTrue(BL.column_guard(type("M", (), {"exp": {"guards": {}}})(), rows, W)[0])
+
+    def test_apply_falls_back_on_one_column_divided_by_100(self):
+        rows = rows_for()
+        g = guarded(rows["this"]["WR"])
+        vals = [r["a"] for r in rows["this"]["WR"]]
+        cprof = {"a": [sum(vals) / len(vals), 0.1, min(vals), max(vals), sum(abs(v) for v in vals) / len(vals)]}
+        add_guards(self.root, ["WR"], dict(g, columns={"cols": cprof}))
+        mv = values()
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            out, _, _, warn, summ = self.run_apply(mv=mv, rows=rows)
+            self.assertEqual(warn, [])                   # clean rows pass
+            self.assertNotEqual(out["1"], mv["1"])
+            for r in rows["this"]["WR"]:
+                r["a"] /= 100.0
+            out, _, nv, warn, summ = self.run_apply(mv=mv, rows=rows)
+        wrs = [s for s in POS_OF if POS_OF[s] == "WR"]
+        self.assertEqual([out[s] for s in wrs], [mv[s] for s in wrs])
+        self.assertEqual([nv[s] for s in wrs], [values(h=8.0)[s] for s in wrs])
+        self.assertEqual(warn, ["WR numbers use the earlier model this build: its player data looks unusual (a data "
+                                "feed may have changed)."])
+        self.assertTrue(any("WR column guard" in x and '["a", ' in x for x in summ["log"]), summ["log"])
+        self.assertNotEqual(out["4"], mv["4"])          # TE has no per-column profile: blended
+
+    def test_rank_columns_are_checked_once_added(self):
+        """The expert-rank columns exist only after the ranks are added: the guard reads them there."""
+        rows = rows_for()
+        exp = BM._read(BM.model_path("TE", self.root))
+        exp["guards"] = {"columns": {"cols": {"ecr_wk_na": [0.0, 0.1, 0.0, 1.0, 0.5]}}}   # ranked: 0 (not 0.5)
+        BM.save(exp, BM.model_path("TE", self.root))
+        with mock.patch.object(BL, "GUARD_MIN_ROWS", 1):
+            out, _, _, warn, summ = self.run_apply(rows=rows)
+        self.assertEqual(warn, ["TE numbers use the earlier model this build: its player data looks unusual (a data "
+                                "feed may have changed)."])
+        self.assertTrue(any("TE column guard" in x and "ecr_wk_na" in x for x in summ["log"]), summ["log"])
+
+    def test_committed_exports_carry_the_column_guard(self):
+        for p in BL.POSITIONS:
+            exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))
+            g = exp["guards"]["columns"]
+            self.assertEqual(sorted(g["top"]), ["later", "this_week"])
+            self.assertGreaterEqual(len(g["cols"]), 10, p)
+            self.assertTrue(all(len(v) == 5 and v[4] for v in g["cols"].values()), p)
+            self.assertEqual(set(g["cols"]), {c for v in g["top"].values() for c, _ in v})
+
     def test_committed_exports_carry_both_guards(self):
         for p in BL.POSITIONS:
             exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))
@@ -781,6 +887,39 @@ class Guards(Base):
                 self.assertLess(b["mean_diff"][0], b["centre"][0])
                 self.assertLess(b["centre"][0], b["mean_diff"][1])
                 self.assertLess(b["centre"][1], b["mad"][1])
+
+
+class NoUsableExport(Base):
+    """S2 of the second review: a full build checks the model files before it loads the player data."""
+
+    def test_player_data_not_loaded_when_every_export_is_refused(self):
+        calls = {"n": 0}
+
+        def loader(*a, **k):
+            calls["n"] += 1
+            return rows_for()
+        write_exports(self.root, week=W - 4)                     # three weekly fits missed: refused
+        with mock.patch.object(BL, "facts_rows", loader):
+            out, _, _, warn, summ = BL.apply(None, S, W, NOW, set(), values(), {}, values(h=8.0), live=True,
+                                             cache_dir=self.cache, switch={"RB": True, "WR": True, "TE": True},
+                                             ecr_fn=ecr, positions=dict(POS_OF))
+        self.assertEqual(calls["n"], 0)
+        self.assertEqual(out, values())
+        self.assertEqual(warn, [BL.fallback_line([p], "file_old") for p in BL.POSITIONS])
+        self.assertEqual(list(self.cache.glob("blend_facts_*.pkl")), [])
+        write_exports(self.root)                                 # a usable export: the data is loaded
+        with mock.patch.object(BL, "facts_rows", loader):
+            BL.apply(None, S, W, NOW, set(), values(), {}, values(h=8.0), live=True, cache_dir=self.cache,
+                     switch={"WR": True}, ecr_fn=ecr, positions=dict(POS_OF))
+        self.assertEqual(calls["n"], 1)
+
+    def test_rows_missing_an_export_column_still_refuse_that_position(self):
+        rows = rows_for()
+        for r in rows["this"]["RB"] + rows["this"]["WR"] + rows["this"]["TE"]:
+            r.pop("b")
+        out, _, _, warn, summ = Base.run_apply(self, rows=rows)
+        self.assertEqual(out, values())
+        self.assertEqual(warn, [BL.fallback_line([p], "file_mismatch") for p in BL.POSITIONS])
 
 
 # ---------------------------------------------------------------------------------------------- plain words
