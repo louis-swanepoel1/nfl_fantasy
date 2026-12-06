@@ -43,7 +43,16 @@ FORMAT = 1
 # the matrix, the walk-forward file's tag and every new export of the position (train_blend, train_weekly verify).
 # L2 reads them (train_blend.EXTRA_MEMBERS); M1 doesn't.
 _QB_EXTRA = ("qb_good", "om_qvol", "om_newqb", "qbq_x_tsh", "qbq_x_xtgt")
-INPUT_EXTRA = {"WR": _QB_EXTRA, "TE": _QB_EXTRA}
+# Derived inputs (blendfix2 round, reports/blendfix2_round.md): an event's flag times the player's level, the form
+# the audit found these effects take (they grow with the player). {pos: {name: (flag column, level column)}}. One
+# definition: the training matrix appends them from its own store columns (dev/bakeoff/data.build, float32 product)
+# and the scorer computes them from the row's two fields (derived_value, the same float32 rounding), so a live row
+# never needs them stored. A derived input is an extra input: it is in INPUT_EXTRA and every check on those applies.
+DERIVED_X = {}
+INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
+for _p, _d in DERIVED_X.items():
+    if _p not in INPUT_EXTRA:
+        INPUT_EXTRA[_p] = tuple(_d)
 RANK_COLS = {"RB": ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
 RECIPES = ("this_week", "later")
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,6 +99,26 @@ def _f32(vals):
         for j, i in enumerate(idx):
             vals[i] = a[j]
     return vals
+
+
+def derived_value(row, pos, name):
+    """A derived input (DERIVED_X) of one row: the float32 product of its two fields, each first rounded to float32
+    as the matrix holds them (so equal to the matrix's numpy float32 product); None when either is missing."""
+    a, b = (_num(row.get(c)) for c in DERIVED_X[pos][name])
+    if a is None or b is None:
+        return None
+    a, b = _f32([a, b])
+    v = _f32([a * b])[0]
+    return v if math.isfinite(v) else None
+
+
+def derive(rows, pos):
+    """Adds the position's derived inputs to each row IN PLACE (the guards read them like any column). Returns rows."""
+    names = DERIVED_X.get(pos) or {}
+    for r in rows:
+        for n in names:
+            r[n] = derived_value(r, pos, n)
+    return rows
 
 
 def champion_version(pos, OM=None) -> str:
@@ -491,7 +520,8 @@ class Blend:
         board's own numbers); else the export's champion. state False: the per-player state is not read (every
         player scored as an unknown one, as the members were fitted to treat him)."""
         pid = str(row.get("pid")) if state else None
-        vals = _f32([_num(row.get(c)) for c in self.store_cols])
+        der = DERIVED_X.get(self.pos) or {}
+        vals = _f32([derived_value(row, self.pos, c) if c in der else _num(row.get(c)) for c in self.store_cols])
         x = dict(zip(self.store_cols, vals))
         out = {}
         cm = None
@@ -762,5 +792,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}"
 
 
-__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
+__all__ = ["ExportMismatch", "load", "derive", "derived_value", "DERIVED_X", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date", "rank_at",
            "rank_before", "RANK_COLS", "FORMAT", "save"]

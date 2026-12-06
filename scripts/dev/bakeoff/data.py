@@ -32,7 +32,7 @@ SCHEME_GROUPS = ("scheme_player", "scheme_def", "scheme_off", "cross")
 # L4's penalty groups: the store's own groups, merged to nine
 PEN_GROUP = {"legacy": "legacy", "player": "player", "role": "role", "avail": "avail", "unplayed": "avail",
              "scheme_player": "scheme", "scheme_def": "scheme", "scheme_off": "scheme", "cross": "scheme",
-             "team": "team", "role_team": "team", "team_def": "opp", "game": "lines", "game_team": "lines", "x": "x"}
+             "team": "team", "role_team": "team", "team_def": "opp", "game": "lines", "game_team": "lines", "x": "x", "derived": "x"}
 
 
 def ramp_share(season, current, cur_weeks):
@@ -61,6 +61,29 @@ def col_group(man, c):
     return "x"
 
 
+def add_derived(X, cols, pos):
+    """(X, cols) with the position's derived inputs appended (blend_model.DERIVED_X: the float32 product of the two
+    store columns, NaN when either is missing), the definition the scorer reads live."""
+    import blend_model as BM
+    der = BM.DERIVED_X.get(pos) or {}
+    cols = list(cols)
+    new = []
+    for n, (a, b) in der.items():
+        if n in cols:
+            continue
+        ia, ib = cols.index(a), cols.index(b)
+        new.append((X[:, ia].astype(np.float32) * X[:, ib].astype(np.float32)).astype(np.float32))
+        cols.append(n)
+    if new:
+        X = np.column_stack([X] + new).astype(np.float32)
+    return X, cols
+
+
+def col_group_of(man, c, pos):
+    import blend_model as BM
+    return "derived" if c in (BM.DERIVED_X.get(pos) or {}) else col_group(man, c)
+
+
 def build(pos, out=None):
     """Writes mat_{pos}.npz to `out` (default OUT; a new week's matrix for the weekly blend job goes to its own
     folder, so the bake-off's files are never rewritten). The champion's walk-forward numbers are read from OUT."""
@@ -82,6 +105,7 @@ def build(pos, out=None):
     def arr(v, dt):
         return np.array([np.nan if x is None else x for x in v], dt)[idx]
     X = np.column_stack([arr(M["X"][c], np.float32) for c in cols])
+    X, cols = add_derived(X, cols, pos)
     L = np.column_stack([arr(M["X"][c], np.float64) for c in legacy])
     del M
     keys = [(ids["season"][i], ids["week"][i], ids["pid"][i]) for i in order]
@@ -110,7 +134,7 @@ def build(pos, out=None):
     dest.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         dest / f"mat_{pos}.npz", X=X, L=L, cols=np.array(cols), legacy=np.array(legacy),
-        groups=np.array([col_group(man, c) for c in cols]),
+        groups=np.array([col_group_of(man, c, pos) for c in cols]),
         season=np.array([k[0] for k in keys]), week=np.array([k[1] for k in keys]), pid=np.array([k[2] for k in keys]),
         team=np.array([ids["team"][i] or "" for i in order]), opp=np.array([ids["opp"][i] or "" for i in order]),
         game=np.array([ids["game_id"][i] or "" for i in order]),

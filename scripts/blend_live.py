@@ -531,7 +531,10 @@ def load_models(positions, season, wk, rep=None) -> tuple[dict, dict]:
 def missing_cols(model, cols) -> list:
     """The export's columns the live rows (column names `cols`) lack; the rank columns are added later."""
     import blend_model as BM
-    return sorted(set(model.exp.get("columns") or []) - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
+    want = set(model.exp.get("columns") or [])
+    der = BM.DERIVED_X.get(model.pos) or {}
+    want = (want - set(der)) | {c for n in want & set(der) for c in der[n]}     # a derived input: its two fields
+    return sorted(want - set(cols) - set(BM.RANK_COLS[model.pos]) - {"ecr_wk_inv"})
 
 
 # ---------------------------------------------------------------------------------------------- merge
@@ -788,6 +791,9 @@ def _score(rows, models, ecr, champs, now, kinds, rep, week, positions=POSITIONS
         m = models.get(p)
         if m is None:
             continue
+        for kind in kinds:      # the derived inputs (blend_model.DERIVED_X), before the guards read the rows
+            import blend_model as BM
+            BM.derive(rows.get(kind, {}).get(p) or [], p)
         if "this" in kinds:
             this = rows.get("this", {}).get(p) or []
             ok, det = input_guard(m, this, week)
