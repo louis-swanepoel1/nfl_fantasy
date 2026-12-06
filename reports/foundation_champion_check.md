@@ -273,6 +273,49 @@ Keep the champion. No challenger reached 1 SE in phase 3 (best +0.20%, z 0.5) an
 - **Memory:** a live build adds the store's facts (about 3 GB) to the board's own; CI has ~7 GB.
 - **The shift's history:** the constant is computed from the candidate's own past numbers; a model refit changes them, so the fit job must recompute it.
 
+## 8a. Follow-up B: starter subsets (verified)
+
+Recomputed here (`review.py subsets` → `.cache/champcheck/review_subsets.json`); the review's numbers reproduce exactly. Gain on the champion, team-game clusters. Top N = each week's top N at the position by the champion or the candidate (union), graded. Seasons: positive / z ≥ −1.
+
+| Position, candidate | View (rows) | Pooled | Seasons + / z≥−1 | 2026 | 2021 · 22 · 23 · 24 · 25 · 26 (%) |
+|---|---|---|---|---|---|
+| RB E3 | all rows (7,630) | +1.36% (z 5.6) | 6/6, 6/6 | +1.90% (z 2.5) | +0.9 · +1.6 · +1.1 · +0.4 · +2.2 · +1.9 |
+| RB E3 | top 12 a week (1,275) | +0.58% (z 1.3) | 4/6, 5/6 | +0.15% (z 0.1) | +2.6 · +0.9 · −0.2 · −1.4 · +1.1 · +0.1 |
+| RB E3 | top 24 a week (2,425) | +0.21% (z 0.6) | 3/6, 5/6 | −0.34% (z −0.4) | +1.1 · +0.7 · −0.3 · −0.8 · +0.8 · −0.3 |
+| RB E3 | lead backs (2,701) | +0.06% (z 0.2) | 3/6, 6/6 | −0.07% (z −0.1) | −0.3 · +0.5 · +0.1 · −0.5 · +0.6 · −0.1 |
+| RB E3+s | all rows (7,630) | +1.46% (z 6.0) | 6/6, 6/6 | +1.89% (z 2.6) | +1.0 · +1.8 · +1.4 · +0.5 · +2.1 · +1.9 |
+| RB E3+s | top 12 a week (1,275) | +0.56% (z 1.2) | 4/6, 5/6 | +0.07% (z 0.1) | +2.6 · +0.9 · −0.1 · −1.5 · +1.1 · +0.1 |
+| RB E3+s | top 24 a week (2,425) | +0.17% (z 0.5) | 3/6, 5/6 | −0.29% (z −0.4) | +1.1 · +0.6 · −0.5 · −0.8 · +0.8 · −0.3 |
+| RB E3+s | lead backs (2,701) | +0.05% (z 0.2) | 3/6, 6/6 | +0.12% (z 0.2) | −0.3 · +0.5 · −0.2 · −0.5 · +0.7 · +0.1 |
+| RB E6 | all rows (7,630) | +1.15% (z 4.5) | 6/6, 6/6 | +1.20% (z 1.5) | +1.1 · +1.6 · +0.9 · +0.2 · +1.7 · +1.2 |
+| RB E6 | top 12 a week (1,306) | −0.03% (z −0.1) | 3/6, 4/6 | −2.40% (z −1.4) | +3.0 · +1.4 · −0.3 · −2.3 · +0.2 · −2.4 |
+| RB E6 | top 24 a week (2,445) | −0.15% (z −0.4) | 3/6, 4/6 | −1.61% (z −1.4) | +1.6 · +0.8 · −0.6 · −1.3 · +0.1 · −1.6 |
+| RB E6 | lead backs (2,701) | −0.22% (z −0.6) | 3/6, 5/6 | −0.97% (z −0.9) | +0.2 · +0.6 · −0.3 · −0.9 · +0.0 · −1.0 |
+| RB E6+s | all rows (7,630) | +1.25% (z 4.9) | 6/6, 6/6 | +1.17% (z 1.5) | +1.3 · +1.9 · +1.2 · +0.3 · +1.6 · +1.2 |
+| RB E6+s | top 12 a week (1,306) | −0.17% (z −0.3) | 3/6, 4/6 | −2.56% (z −1.5) | +2.8 · +1.2 · −0.4 · −2.5 · +0.0 · −2.6 |
+| RB E6+s | top 24 a week (2,445) | −0.29% (z −0.7) | 3/6, 3/6 | −1.58% (z −1.3) | +1.4 · +0.6 · −1.0 · −1.3 · +0.0 · −1.6 |
+| RB E6+s | lead backs (2,701) | −0.34% (z −0.9) | 2/6, 5/6 | −0.86% (z −0.8) | −0.0 · +0.4 · −0.7 · −1.0 · +0.0 · −0.9 |
+| WR E4 | all rows (12,918) | +2.29% (z 9.3) | 6/6, 6/6 | +2.55% (z 3.6) | +2.8 · +1.5 · +1.6 · +1.7 · +3.6 · +2.6 |
+| WR E4 | top 12 a week (1,391) | +0.66% (z 1.1) | 4/6, 5/6 | +0.82% (z 0.5) | +2.0 · +2.8 · −0.7 · +0.7 · −1.6 · +0.8 |
+| WR E4 | top 24 a week (2,637) | +0.86% (z 1.9) | 4/6, 6/6 | +2.30% (z 1.9) | +1.7 · +1.5 · −0.8 · +0.8 · −0.4 · +2.3 |
+| WR E4+s | all rows (12,918) | +2.37% (z 9.5) | 6/6, 6/6 | +2.51% (z 3.6) | +2.9 · +1.8 · +1.6 · +1.7 · +3.7 · +2.5 |
+| WR E4+s | top 12 a week (1,391) | +0.54% (z 0.9) | 4/6, 5/6 | +0.72% (z 0.4) | +1.5 · +2.9 · −0.8 · +0.4 · −1.6 · +0.7 |
+| WR E4+s | top 24 a week (2,637) | +0.77% (z 1.7) | 4/6, 6/6 | +2.18% (z 1.8) | +1.6 · +1.6 · −1.1 · +0.6 · −0.3 · +2.2 |
+| WR E3 | all rows (12,918) | +2.38% (z 11.1) | 6/6, 6/6 | +2.51% (z 3.9) | +2.9 · +1.5 · +1.9 · +1.8 · +3.6 · +2.5 |
+| WR E3 | top 12 a week (1,335) | +1.01% (z 2.2) | 5/6, 6/6 | +1.48% (z 1.1) | +2.0 · +2.0 · −0.5 · +1.1 · +0.1 · +1.5 |
+| WR E3 | top 24 a week (2,562) | +0.93% (z 2.5) | 5/6, 6/6 | +2.29% (z 2.3) | +1.4 · +0.9 · −0.5 · +0.9 · +0.5 · +2.3 |
+| TE E6 | all rows (7,701) | +0.63% (z 2.8) | 6/6, 6/6 | +1.05% (z 1.8) | +1.4 · +0.1 · +0.5 · +0.4 · +0.3 · +1.1 |
+| TE E6 | top 12 a week (1,269) | −0.17% (z −0.3) | 2/6, 6/6 | +0.47% (z 0.4) | +0.7 · −0.6 · −0.9 · −0.1 · −0.8 · +0.5 |
+| TE E6 | top 24 a week (2,410) | +0.62% (z 1.8) | 5/6, 6/6 | +1.15% (z 1.2) | +1.2 · −0.0 · +0.6 · +0.2 · +0.6 · +1.2 |
+| TE E6+s | all rows (7,701) | +0.93% (z 4.1) | 6/6, 6/6 | +1.36% (z 2.3) | +1.7 · +0.5 · +0.7 · +0.7 · +0.6 · +1.4 |
+| TE E6+s | top 12 a week (1,269) | −0.25% (z −0.5) | 2/6, 5/6 | +0.45% (z 0.4) | +0.6 · −0.6 · −1.1 · −0.2 · −0.7 · +0.5 |
+| TE E6+s | top 24 a week (2,410) | +0.56% (z 1.6) | 4/6, 6/6 | +1.21% (z 1.3) | +1.2 · −0.0 · +0.4 · −0.0 · +0.6 · +1.2 |
+| TE E1 | all rows (7,701) | +0.70% (z 2.6) | 4/6, 6/6 | +1.18% (z 1.8) | +1.5 · −0.0 · +0.8 · +0.9 · −0.1 · +1.2 |
+| TE E1 | top 12 a week (1,279) | −0.28% (z −0.5) | 3/6, 5/6 | +0.14% (z 0.1) | +0.4 · −1.8 · −0.1 · +1.0 · −1.5 · +0.1 |
+| TE E1 | top 24 a week (2,423) | +0.60% (z 1.4) | 4/6, 6/6 | +1.37% (z 1.3) | +1.0 · −0.4 · +1.1 · +0.8 · −0.2 · +1.4 |
+
+**What it says.** RB: E3/E3+s are level-to-positive on starters (top 12 +0.6%, top 24 +0.2%, lead backs +0.1%); E6/E6+s are level-to-negative (top 24 −0.3%, lead backs −0.3%) and clearly negative in 2026 (−1.6% to −2.6%). WR: every candidate gains on starters; E3 is the only one over 2 SE there (top 12 +1.01%, z 2.2; top 24 +0.93%, z 2.5), E4/E4+s +0.5% to +0.9% (z 0.9–1.9). TE: every candidate is slightly negative on the top 12 (−0.2% to −0.3%, positive in only 2–3 seasons) and positive on the top 24 (+0.6%, z 1.4–1.8): the gain is in the TE2/streamer range, not the TEs a lineup starts every week.
+
 ## 9. Recommendation
 
 - **WR: E4+s.** It ties E3 (−0.01%, z −0.1), is +2.37% (z 9.5) on the champion and +1.98% on the matrix, every season, every subset ≥ −0.5%, and the live replay matches to 0.02%. Two plain files, no champion, no state. E3+s is +0.13% better than E4+s (z 1.4, not 2 SE), at the cost of eight models and per-player state: not worth it.
