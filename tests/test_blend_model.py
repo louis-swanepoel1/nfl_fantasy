@@ -1,0 +1,374 @@
+"""The blend scorer (scripts/blend_model.py), standard library only: hand-built exports with every member kind and
+recipe, missing values, the rank fallback, version and column refusals, the rank dating rule, determinism. Runs
+with numpy hidden. The training job's own checks (scripts/train_blend.py) skip where numpy is missing."""
+from __future__ import annotations
+
+import copy
+import gzip
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import blend_model as BM  # noqa: E402
+import ecr_hist as H  # noqa: E402
+
+try:
+    import numpy  # noqa: F401
+    import scipy  # noqa: F401
+    HAVE_NUMPY = True
+except ImportError:
+    HAVE_NUMPY = False
+
+
+def linear(cols, b=1.0, calib=None, player=None):
+    m = {"kind": "linear", "b": b, "clip": 6.0, "cols": cols, "calib": calib}
+    if player:
+        m["player"] = player
+    return m
+
+
+def champion(names, beta, beta_mean):
+    n = len(names)
+    return {"kind": "champion", "names": names, "mu": [0.0] * n, "sd": [1.0] * n, "beta": beta,
+            "beta_mean": beta_mean, "calib": None, "qb_layer": False}
+
+
+# one tree on `a`: a <= 0.5 -> 1.0 else 3.0; a gap goes right; a second tree on `b` with no missing direction
+TREES = {"kind": "trees", "init": 0.0, "cols": ["a", "b"],
+         "trees": [[[0, 0.5, False, 1, 2], [-1, 1.0], [-1, 3.0]],
+                   [[1, -0.25, None, 1, 2], [-1, 0.5], [-1, -0.5]]]}
+RANK = {"kind": "rank", "b": 10.0, "clip": 6.0, "knots": [math.log(2.0)], "esh": False,
+        "cols": [["ecr_wk_l", 0.0, 0.0, 1.0, -2.0], ["ecr_wk_l>2", 0.0, 0.0, 1.0, 0.0],
+                 ["ecr_wk_na", 0.0, 0.0, 1.0, -3.0]]}
+
+
+def te_export(**kw):
+    exp = {"format": BM.FORMAT, "pos": "TE", "season": 2026, "week": 8, "columns": ["a", "b", "c", "om_g", "om_lead"],
+           "registry_hash": "reg1", "store_manifest": "man1", "champion_version": "cv1",
+           "members": {"champ": champion(["c"], [2.0, 1.0], [3.0, 1.0]),
+                       "L2": linear([["a", 0.25, 0.0, 2.0, 4.0], ["b", 0.0, 1.0, 1.0, -1.0]]),
+                       "M1": TREES, "R3m": RANK},
+           "recipes": {"this_week": {"ranked": {"kind": "mean", "members": ["champ", "L2", "M1", "R3m"], "shift": 0.5,
+                                                "series": "R3"},
+                                     "unranked": {"kind": "mean", "members": ["champ", "L2", "M1"], "shift": -0.2,
+                                                  "series": "E6"}},
+                       "later": {"kind": "mean", "members": ["champ", "L2", "M1"], "shift": -0.2, "series": "E6"}}}
+    exp.update(kw)
+    return exp
+
+
+def rb_export():
+    """Stack recipe, a credibility member on L2, a player-effects linear member."""
+    exp = te_export(pos="RB")
+    exp["columns"] = exp["columns"] + ["om_yrs", "vol"]
+    m = exp["members"]
+    m["H1"] = linear([["a", 0.0, 0.0, 1.0, 1.0]], b=2.0,
+                     player={"intercept": {"p1": 0.5}, "slope": {"p1": 2.0}, "slope_col": ["vol", 1.0, 2.0]})
+    m["A4"] = {"kind": "credibility", "base": "L2", "band_col": "om_yrs", "band_fill": 3.0, "band_edges": [1.0, 3.0],
+               "k": {"0": None, "1": None, "2": [10.0, 0.5]}, "state": {"p1": [6.0, 2.0]}}
+    stack = {"kind": "stack", "members": ["champ", "L2", "H1"], "splits": ["lead", "early", "low"],
+             "weights": [[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0], [0.5, 0.5, 0.0]],
+                         [[0.2, 0.3, 0.5], [1.0, 0.0, 0.0]]], "shift": 0.1, "series": "E3"}
+    ranked = dict(stack, members=["champ", "L2", "H1", "R3m"], series="R3",
+                  weights=[[[0.25] * 4, [0.25] * 4], [[0.25] * 4, [0.25] * 4], [[0.0, 0.0, 0.0, 1.0], [0.25] * 4]])
+    exp["recipes"]["this_week"] = {"ranked": ranked, "unranked": stack}
+    return exp
+
+
+ROW = {"pid": "p1", "a": 1.0, "b": 0.0, "c": 4.0}
+
+
+class TestMembers(unittest.TestCase):
+    def setUp(self):
+        self.m = BM.load(te_export())
+
+    def test_linear_by_hand_fill_and_clip(self):
+        L2 = te_export()["members"]["L2"]
+        # 1 + 4 * (1 - 0) / 2 - 1 * (0 - 1) / 1 = 4
+        self.assertAlmostEqual(BM.score_linear(L2, {"a": 1.0, "b": 0.0}), 4.0, places=12)
+        # a missing -> fill 0.25: 1 + 4 * 0.125 + 1 = 2.5
+        self.assertAlmostEqual(BM.score_linear(L2, {"a": None, "b": 0.0}), 2.5, places=12)
+        # z clipped at +6: a = 100 -> 1 + 4 * 6 + 1 = 26
+        self.assertAlmostEqual(BM.score_linear(L2, {"a": 100.0, "b": 0.0}), 26.0, places=12)
+        # floored at 0
+        self.assertEqual(BM.score_linear(L2, {"a": -100.0, "b": 0.0}), 0.0)
+
+    def test_nan_and_infinity_read_as_missing(self):
+        for bad in (float("nan"), float("inf"), -float("inf"), None, "x"):
+            o = self.m.score([dict(ROW, a=bad)])["p1"]
+            self.assertAlmostEqual(o["members"]["L2"], 1 + 4 * 0.125 + 1, places=12, msg=repr(bad))
+            self.assertEqual(o["members"]["M1"], 3.0 - 0.5, msg=repr(bad))   # gap -> right (3.0); b=0 -> right (-0.5)
+
+    def test_trees_missing_direction(self):
+        self.assertEqual(BM.score_trees(TREES, {"a": 0.5, "b": -0.25}), 1.5)
+        self.assertEqual(BM.score_trees(TREES, {"a": 0.6, "b": -0.2}), 2.5)
+        # b missing with no missing direction reads as 0: 0 <= -0.25 is false -> right (-0.5)
+        self.assertEqual(BM.score_trees(TREES, {"a": 0.6, "b": None}), 2.5)
+        self.assertEqual(BM.score_trees(TREES, {"a": None, "b": -1.0}), 3.5)
+
+    def test_store_columns_rounded_to_float32(self):
+        """0.5000000001 is 0.5 in float32: it goes left, as the tree saw it in training."""
+        o = self.m.score([dict(ROW, a=0.5000000001)])["p1"]
+        self.assertEqual(o["members"]["M1"], 1.0 - 0.5)
+        o = self.m.score([dict(ROW, a=0.50001)])["p1"]
+        self.assertEqual(o["members"]["M1"], 3.0 - 0.5)
+
+    def test_champion_median_and_mean(self):
+        o = self.m.score([ROW])["p1"]
+        self.assertAlmostEqual(o["members"]["champ"], 2.0 + 4.0, places=12)
+        self.assertAlmostEqual(o["champ_mean"], 3.0 + 4.0, places=12)
+
+    def test_calibration_knots(self):
+        cal = {"mode": "interp", "knots": [[2.0, 3.0], [6.0, 5.0]]}
+        L = linear([["a", 0.0, 0.0, 10.0, 10.0]], b=0.0, calib=cal)              # v = a (no clip)
+        self.assertAlmostEqual(BM.score_linear(L, {"a": 4.0}), 4.0, places=12)     # between knots: 3 + 2 * 2/4
+        self.assertAlmostEqual(BM.score_linear(L, {"a": 1.0}), 2.0, places=12)     # below: + (3 - 2)
+        self.assertAlmostEqual(BM.score_linear(L, {"a": 8.0}), 7.0, places=12)     # above: - 1
+
+    def test_calibration_step_mode_json_keys(self):
+        cal = {"mode": "step", "offsets": {"2": 1.5}}                               # bin 2 = [5, 7)
+        L = linear([["a", 0.0, 0.0, 1.0, 1.0]], b=0.0, calib=cal)
+        self.assertAlmostEqual(BM.score_linear(L, {"a": 6.0}), 7.5, places=12)
+        self.assertAlmostEqual(BM.score_linear(L, {"a": 4.0}), 4.0, places=12)
+
+
+class TestRecipes(unittest.TestCase):
+    def test_ranked_mean_shift_and_mean(self):
+        m = BM.load(te_export())
+        row = dict(ROW, ecr_wk_l=math.log(3.0), ecr_wk_na=0.0)
+        o = m.score([row])["p1"]
+        r3 = 10.0 - 2.0 * math.log(3.0)
+        blend = (6.0 + 4.0 + 2.5 + r3) / 4
+        self.assertEqual(o["recipe"], "ranked")
+        self.assertAlmostEqual(o["members"]["R3m"], r3, places=12)
+        self.assertAlmostEqual(o["unshifted"], blend, places=12)
+        self.assertAlmostEqual(o["median"], blend + 0.5, places=12)
+        self.assertAlmostEqual(o["mean"], blend + (7.0 - 6.0), places=12)
+        # later weeks: the rank-free recipe even with a rank
+        self.assertAlmostEqual(o["later"]["median"], (6.0 + 4.0 + 2.5) / 3 - 0.2, places=12)
+
+    def test_missing_rank_takes_the_rank_free_recipe(self):
+        m = BM.load(te_export())
+        o = m.score([dict(ROW, ecr_wk_l=None, ecr_wk_na=None)])["p1"]
+        self.assertIsNone(o["members"]["R3m"])
+        self.assertEqual(o["recipe"], "unranked")
+        self.assertAlmostEqual(o["median"], (6.0 + 4.0 + 2.5) / 3 - 0.2, places=12)
+        o2 = m.score([dict(ROW, ecr_wk_l=float("nan"))])["p1"]
+        self.assertEqual(o2["recipe"], "unranked")
+
+    def test_floors(self):
+        exp = te_export()
+        exp["members"]["champ"] = champion(["c"], [20.0, 0.0], [-5.0, 0.0])   # mean far under the median
+        exp["recipes"]["later"]["shift"] = -50.0
+        m = BM.load(exp)
+        o = m.score([dict(ROW, c=1.0)], recipe="later")["p1"]
+        self.assertEqual(o["median"], 0.0)
+        self.assertEqual(o["mean"], 0.0)
+
+    def test_stack_splits_by_hand(self):
+        import own_model as OM
+        m = BM.load(rb_export())
+        row = dict(ROW, om_lead=1.0, om_g=2.0, om_yrs=5.0, vol=3.0)
+        o = m.score([row])["p1"]
+        champ, l2 = 6.0, 4.0
+        h1 = 2.0 + 1.0 + 0.5 + 2.0 * (3.0 - 1.0) / 2.0
+        self.assertAlmostEqual(o["members"]["H1"], h1, places=12)
+        lead = OM.value(row, "om_lead") >= 0.5
+        early = OM.value(row, "om_g") < 4
+        self.assertTrue(lead and early)
+        parts = [champ, h1, 1.0 * champ]           # lead: champ; early: H1; low (champ 6 is not < 6): champ
+        self.assertAlmostEqual(o["unshifted"], sum(parts) / 3, places=12)
+        self.assertAlmostEqual(o["median"], sum(parts) / 3 + 0.1, places=12)
+        self.assertEqual(o["recipe"], "unranked")
+        # a back who is not the lead, past week 4, with a low champion number
+        row2 = dict(ROW, c=-1.0, om_lead=0.0, om_g=9.0, om_yrs=5.0, vol=3.0)
+        o2 = m.score([row2])["p1"]
+        c2 = 1.0
+        parts2 = [l2, 0.5 * c2 + 0.5 * l2, 0.2 * c2 + 0.3 * l2 + 0.5 * h1]
+        self.assertAlmostEqual(o2["unshifted"], sum(parts2) / 3, places=12)
+
+    def test_credibility(self):
+        m = BM.load(rb_export())
+        row = dict(ROW, om_yrs=5.0, vol=3.0)
+        a4 = m.score([row])["p1"]["members"]["A4"]
+        self.assertAlmostEqual(a4, 4.0 + 2.0 / 12.0 * (6.0 / 2.0 - 0.5), places=12)
+        # band 1 (2 years) has no constant: the base; an unknown player: the base; a gap reads 3.0 (band 1)
+        self.assertEqual(m.score([dict(row, om_yrs=2.0)])["p1"]["members"]["A4"], 4.0)
+        self.assertEqual(m.score([dict(row, pid="p9")])["p9"]["members"]["A4"], 4.0)
+        self.assertEqual(m.score([dict(row, om_yrs=None)])["p1"]["members"]["A4"], 4.0)
+
+    def test_champion_override(self):
+        m = BM.load(te_export())
+        o = m.score([ROW], champ={"p1": (2.0, 2.5)})["p1"]
+        self.assertEqual(o["members"]["champ"], 2.0)
+        self.assertAlmostEqual(o["mean"], (2.0 + 4.0 + 2.5) / 3 + 0.5, places=12)
+
+
+class TestRefusals(unittest.TestCase):
+    def test_versions_and_columns(self):
+        exp = te_export()
+        BM.load(exp, expect={"registry_hash": "reg1", "store_manifest": "man1", "champion_version": "cv1",
+                             "columns": exp["columns"] + ["extra"], "pos": "TE"})
+        for exp2, kw in ((exp, {"registry_hash": "reg2"}), (exp, {"store_manifest": "x"}),
+                         (exp, {"champion_version": "cv2"}), (exp, {"columns": ["a", "b"]}), (exp, {"pos": "RB"}),
+                         (dict(exp, format=99), {}), (dict(exp, pos="QB"), {})):
+            with self.assertRaises(BM.ExportMismatch, msg=str(kw)):
+                BM.load(exp2, expect=kw)
+
+    def test_current_champion_version(self):
+        exp = te_export(champion_version="stale")
+        with self.assertRaises(BM.ExportMismatch):
+            BM.load(exp, expect={"champion_version": "current"})
+        BM.load(te_export(champion_version=BM.champion_version("TE")), expect={"champion_version": "current"})
+
+    def test_inconsistent_exports(self):
+        exp = te_export()
+        exp["columns"] = ["a", "c"]                         # L2 and M1 read b
+        with self.assertRaises(BM.ExportMismatch):
+            BM.load(exp)
+        exp = te_export()
+        exp["recipes"]["later"]["members"] = ["champ", "L9"]
+        with self.assertRaises(BM.ExportMismatch):
+            BM.load(exp)
+        exp = te_export()
+        del exp["recipes"]["later"]
+        with self.assertRaises(BM.ExportMismatch):
+            BM.load(exp)
+
+    def test_load_from_gzip_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d, "blend_TE.json.gz")
+            p.write_bytes(gzip.compress(json.dumps(te_export()).encode()))
+            self.assertEqual(BM.load(p).score([ROW])["p1"]["later"]["median"], BM.load(te_export()).score([ROW])["p1"]["later"]["median"])
+
+
+class TestRanks(unittest.TestCase):
+    """The rank member's inputs: the latest weekly scrape dated strictly before the game's date (and the build's)."""
+
+    def ecr(self):
+        packed = {"wk": {"2026-11-05": {"RB": {"f1": 2.0, "f2": 1.0, "f3": 9.0}},
+                         "2026-11-08": {"RB": {"f1": 1.0, "f2": 2.0}}}, "ros": {}, "pre": {}}
+        return H.ECR(packed, {"f1": "p1", "f2": "p2", "f3": "p3"})
+
+    def rows(self, gameday):
+        return [{"pid": p, "season": 2026, "week": 10, "team": "KC", "gameday": gameday} for p in ("p1", "p2", "p3")]
+
+    def test_scrape_on_game_day_never_used(self):
+        rows = BM.add_ranks(self.rows("2026-11-08"), self.ecr(), "RB")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))           # the 5th's rank (2nd), not the 8th's
+        self.assertAlmostEqual(rows[1]["ecr_wk_l"], math.log(1.0))
+
+    def test_scrape_after_game_day_never_used(self):
+        rows = BM.add_ranks(self.rows("2026-11-06"), self.ecr(), "RB")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))
+
+    def test_day_after_scrape_used(self):
+        rows = BM.add_ranks(self.rows("2026-11-09"), self.ecr(), "RB")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(1.0))
+        self.assertEqual(rows[2]["ecr_wk_na"], 1.0)                          # p3 not on the newer page
+
+    def test_build_date_bounds_too(self):
+        rows = BM.add_ranks(self.rows("2026-11-09"), self.ecr(), "RB", now="2026-11-08T16:10:00Z")
+        self.assertAlmostEqual(rows[0]["ecr_wk_l"], math.log(2.0))
+
+    def test_no_usable_scrape(self):
+        rows = BM.add_ranks(self.rows("2026-11-05"), self.ecr(), "RB")       # nothing before the 5th
+        self.assertTrue(all(r["ecr_wk_l"] is None and r["om_rb_esh"] is None for r in rows))
+        rows = BM.add_ranks(self.rows("2026-11-20"), self.ecr(), "RB")       # 12 days: past MAX_AGE
+        self.assertTrue(all(r["ecr_wk_l"] is None for r in rows))
+        rows = BM.add_ranks(self.rows("2026-11-09"), None, "RB")
+        self.assertTrue(all(r["ecr_wk_l"] is None for r in rows))
+
+    def test_backfield_share(self):
+        rows = BM.add_ranks(self.rows("2026-11-07"), self.ecr(), "RB")
+        inv = [0.5, 1.0, 1.0 / 3.0]                               # ordinal ranks 2, 1, 3
+        for r, v in zip(rows, inv):
+            self.assertAlmostEqual(r["om_rb_esh"], v / sum(inv))
+
+    def test_kickoff_date_eastern(self):
+        self.assertEqual(BM.game_date({"kickoff_utc": "2026-11-10T01:15:00Z"}), "2026-11-09")   # Monday night
+        self.assertEqual(BM.game_date({"kickoff_utc": "2026-11-08T14:30:00Z"}), "2026-11-08")   # London
+        self.assertEqual(BM.rank_before({"gameday": "2026-11-09"}, "2026-11-12T00:00:00+00:00"), "2026-11-09")
+
+
+class TestDeterminism(unittest.TestCase):
+    def test_same_rows_same_numbers(self):
+        m1, m2 = BM.load(te_export()), BM.load(json.loads(json.dumps(te_export())))
+        rows = [dict(ROW, pid=f"p{i}", a=0.1 * i, ecr_wk_l=math.log(1 + i), ecr_wk_na=0.0) for i in range(20)]
+        a = m1.score(copy.deepcopy(rows))
+        b = m2.score(list(reversed(copy.deepcopy(rows))))
+        self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(b, sort_keys=True))
+
+    def test_scores_with_numpy_hidden(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "numpy.py").write_text("raise ImportError('numpy hidden')\n")
+            code = ("import sys, json; sys.path.insert(0, %r)\n"
+                    "import blend_model as BM\n"
+                    "exp = json.loads(sys.stdin.read())\n"
+                    "o = BM.load(exp).score([{'pid': 'p1', 'a': 1.0, 'b': 0.0, 'c': 4.0}])\n"
+                    "assert 'numpy' not in sys.modules, 'numpy loaded'\n"
+                    "print(round(o['p1']['median'], 9))\n") % str(ROOT / "scripts")
+            r = subprocess.run([sys.executable, "-c", code], input=json.dumps(te_export()),
+                               env=dict(os.environ, PYTHONPATH=d), capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            self.assertEqual(float(r.stdout), round((6.0 + 4.0 + 2.5) / 3 - 0.2, 9))
+
+
+@unittest.skipUnless(HAVE_NUMPY, "the training job needs numpy and scipy (offline only)")
+class TestTrainingJob(unittest.TestCase):
+    def test_dump_is_byte_identical(self):
+        import train_blend as T
+        exp = rb_export()
+        self.assertEqual(T.dump(exp), T.dump(json.loads(json.dumps(exp))))
+        self.assertEqual(T.dump(exp)[:2], b"\x1f\x8b")
+
+    def test_shift_and_stack_weights_on_a_toy_matrix(self):
+        import numpy as np
+        import train_blend as T
+
+        class M:
+            pass
+        m = M()
+        m.n = 1000
+        rng = np.random.default_rng(1)
+        m.season = np.array([2021] * 500 + [2022] * 500)
+        m.week = np.tile(np.repeat(np.arange(2, 12), 50), 2)
+        m.pid = np.array([f"p{i % 50}" for i in range(1000)])
+        m.y = rng.gamma(2.0, 3.0, 1000)
+        m.graded = np.ones(1000, bool)
+        m.champ = m.y + rng.normal(0, 2, 1000)
+        m.before = lambda s, w: (m.season < s) | ((m.season == s) & (m.week < w))
+
+        class I:
+            pass
+        inp = I()
+        inp.M = m
+        inp.pos = "RB"
+        good = m.y + rng.normal(0, 0.5, 1000)
+        series = {"champ": m.champ, "good": good, "E3": good - 1.0}
+        inp.wf = lambda n: series[n]
+        inp.split = lambda n: m.week < 7
+        c, n = T.shift_const(inp, "E3", 2022, 5)
+        k = m.before(2022, 5)
+        self.assertEqual(n, int(k.sum()))
+        self.assertAlmostEqual(c, float(np.median((m.y - series["E3"])[k])))
+        self.assertEqual(T.shift_const(inp, "E3", 2021, 4), (0.0, 100))   # 300 rows or fewer: no shift
+        w = T.stack_weights(inp, ["good"], 2022, 5)
+        self.assertEqual(len(w), 3)
+        for ws in w:
+            for side in ws:
+                self.assertAlmostEqual(sum(side), 1.0, places=6)
+            self.assertGreater(ws[0][1], ws[0][0])                 # 400 rows: the better member carries the weight
+            self.assertEqual(ws[1], [0.5, 0.5])                    # 250 rows (under 300): equal weights
+
+
+if __name__ == "__main__":
+    unittest.main()
