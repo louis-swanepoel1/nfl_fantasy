@@ -736,3 +736,8 @@ Replaced by "Expert ranks: one use only" and "The blend" in CLAUDE.md. The old l
 - **No expert rankings, anywhere** (owner, 5 Dec 2026: "We need to remove expert rankings from our model. This would mean a rework, but I am serious about it."; `reports/remove_expert_ranks.md`). No FantasyPros rank (weekly, ROS, preseason, dynasty) or anything built from one is an input, a value, a keeper verdict, a bid, a trade tag or a page number; `own_model.RANK_FIELDS` is checked against every model's inputs. One model per position (`own_model.NEEDS` is empty). Cost, rolling origin 2021–26: RB −1.95%, WR −1.87%, TE −1.52% (all z ≤ −4.8); RB and WR now trail the matrix and stay on by the owner's rule. The ledger still records the scrapes (`signals_week_*.json`), display-free. Phase 2 replaces the lost information with our own point-in-time inputs.
 - **nflverse:** stats, snaps, injury reports, depth charts, schedules and lines, play-by-play. **Others:** PFR, ffopportunity, DynastyProcess IDs; FantasyPros ranks are recorded in the ledger only, never used (the old history pack `data/training/ecr_hist.json.gz` and `ecr_hist.py` are research only), Open-Meteo; NGS and participation tested, not inputs.
 - **Point-in-time or nothing.** Undatable features aren't fitted; no expert ranks (ledger record only); trending adds display only, recorded in the ledger.
+
+### 6 Dec 2026 (blend switches on for RB, WR and TE; owner)
+The old line, in full:
+
+- **The blend: new RB, WR and TE models behind a switch** (owner, 5 Dec 2026; `reports/foundation_bakeoff.md`, `foundation_champion_check.md`, `foundation_wirein.md`). `data/blend_switch.json`, per position, all off; turning one on is the owner's call. QB, K and DEF keep their models (no challenger beat QB).

@@ -411,6 +411,14 @@ Owner: "Another review should be for chris rodriguez jr type players. When tuten
 - **Fix (Opus job `defgone-round`):** a defender who has since played for another team (snap counts, point-in-time) or, in the live week, whom Sleeper lists on another team or as a free agent, is gone: absent with certainty, labelled "now with X" or "released", and kept apart from injury absences on the card. Check the DEF model's quick result before and after (sound path). Same class as rule 3's traded teammates on offense (audit item P5/M3).
 - [x] **Done 5 Dec (display and model, owner's rule)** (built: `def_absences.Absences.moved_to`, `_live_roster`, `def_components.History.ol_moved_to`; `reports/research_def_gone.md`). Gone defenders, and opposing linemen on the DEF card, now read "now with X" or "released" (p 1.0, source "roster"). The QB card says "… is no longer on TEN", apart from injured players. Counting them in the model inputs (`d_rush`, `d_cov`, `ol_out`, and the off-report learning, where they are 31% of the unlisted cases: 90.3% → 86.0%) failed the sound path on the DEF component model (pooled −0.019%, z −1.8; targeted z −1.6). The owner overrode it the same day: "It doesn't matter if it scored worse. It's a fact/truth". So `def_absences.GONE_IN_MODEL` is on, and gone players are in the inputs too.
 
+### Owner, 6 Dec 2026 (afternoon): the blend goes on
+- **"Yes, seed it"** (option card): the `blend-train` branch was pushed once PR 62 merged (training stores only, no code); its preflight says Week 13 is ready to fit on Tuesday.
+- **"What do you mean by turning on a position?"** Answered: each of RB, WR and TE has an on/off entry in `data/blend_switch.json`; off keeps the earlier model's numbers, on uses the new model for every number at that position, and any doubt falls back for that build with a page warning.
+- **"Turn it on across the board."** Done: RB, WR and TE are on. The chief of staff had suggested waiting for the training job's first runs on GitHub; the owner decided. So the items below that were "before a switch goes on" are now watch items for the first days:
+  - [ ] the first full build on GitHub with the blend on (time, memory, the page's warnings, `blend_<pos>` lines in the log);
+  - [ ] the first team-news build after it (it needs that full build's saved state; without it the page says team news is only partly reflected);
+  - [ ] Tuesday 8 Dec's training run (Week 14 exports on `blend-train`); one or two missed fits serve with a warning, a third falls back.
+
 ### Left by the blend wire-in (builders and four reviews, 6 Dec 2026; `reports/foundation_wirein.md`, `foundation_training_job.md`, the review reports)
 The blend is merged behind `data/blend_switch.json`, all off. Before a switch goes on:
 - [ ] Seed the `blend-train` branch from the dev machine's stores (`train_weekly.py save-store`); the training job stops in its preflight without it. Needs the owner's go-ahead to push that branch.

@@ -157,9 +157,9 @@ class SwitchOff(Base):
         bad.write_text(json.dumps({"positions": {"WR": True, "QB": True, "TE": "yes"}}))
         self.assertEqual(BL.load_switch(bad), {"RB": False, "WR": True, "TE": False})
 
-    def test_committed_switch_is_off(self):
-        """This job ships the switch off (the owner turns it on)."""
-        self.assertEqual(BL.load_switch(), {"RB": False, "WR": False, "TE": False})
+    def test_committed_switch_is_as_the_owner_set_it(self):
+        """RB, WR and TE on (owner, 6 Dec 2026: "Turn it on across the board"). A switch changes only on his word."""
+        self.assertEqual(BL.load_switch(), {"RB": True, "WR": True, "TE": True})
 
 
 class SwitchOn(Base):

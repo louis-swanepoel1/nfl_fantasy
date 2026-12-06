@@ -128,5 +128,17 @@ class BidTiers(unittest.TestCase):
                 self.assertGreaterEqual(sug, 0)
 
 
+
+class OneBidSentence(unittest.TestCase):
+    """The page's smoke test fails on "Worth $N to you" (the old bid sentence; one fact once, owner, 2 Dec 2026).
+    No build-side text may start a sentence that way either: the K/DEF switch's capped bid did, in a data state
+    the fixtures never reached (found on the first build with the blend on, 6 Dec 2026)."""
+
+    def test_no_waiver_text_reads_as_the_old_bid_sentence(self):
+        import re as _re
+        from pathlib import Path as _P
+        src = (_P(__file__).resolve().parents[1] / "scripts" / "waivers.py").read_text()
+        self.assertEqual(_re.findall(r"Worth \$\{[^}]*\}[^\"]{0,12} to you", src), [])
+
 if __name__ == "__main__":
     unittest.main()

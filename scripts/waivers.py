@@ -1522,7 +1522,7 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                              + (f"The bid beats every contested {pos} claim this season (those went for "
                                 f"${cont.get('median')}–${cont.get('max')}; uncontested ones ${uncont})."
                                 if bid >= want else
-                                f"Worth ${piv_imp['value_dollars']:.0f} to your lineup, so the bid stops there (contested "
+                                f"The bid stops at his worth to your lineup, ${piv_imp['value_dollars']:.0f} (contested "
                                 f"{pos} claims this season went for ${cont.get('median')}–${cont.get('max')}, uncontested "
                                 f"ones ${uncont}): it wins an uncontested claim, maybe not a bidding war."
                                 if piv_imp and bid >= cap_v else
