@@ -3,7 +3,7 @@ the weekly training job (scripts/train_blend.py), and turns feature rows into nu
 
     import blend_model as BM
     model = BM.load(BM.model_path("RB"), build=(season, week), expect={"registry_hash": ..., ...})
-    BM.add_ranks(rows, ecr, "RB", now=build_time)        # RB/TE this week only; never shown, never stored
+    BM.add_ranks(rows, ecr, "RB", now=build_time, key=lambda r: r["sleeper_id"], warnings=w)   # RB/TE; see add_ranks
     out = model.score(rows)                               # {pid: {"median", "mean", "recipe", "members", ...}}
     nxt = model.score(next_rows, recipe="later")          # next week, a neutral game, rest of season
 

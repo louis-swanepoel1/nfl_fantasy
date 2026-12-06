@@ -70,6 +70,8 @@ def flat_tree(node, out):
     if "leaf_value" in node:
         out.append([-1, node["leaf_value"]])
         return i
+    if node.get("decision_type", "<=") != "<=":         # a categorical split ("==") has no <= threshold to export
+        raise ValueError(f"tree split with decision_type {node.get('decision_type')!r}: only numeric '<=' is exported")
     out.append(None)
     le = flat_tree(node["left_child"], out)
     ri = flat_tree(node["right_child"], out)

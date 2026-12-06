@@ -624,6 +624,19 @@ class TestTrainingJob(unittest.TestCase):
             self.assertEqual(ws[1], [0.5, 0.5])                    # 250 rows (under 300): equal weights
 
 
+class TestTreeExport(unittest.TestCase):
+    def test_categorical_split_refused(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "dev" / "bakeoff"))
+        import export as X
+        leaf = {"leaf_value": 1.0}
+        num = {"split_feature": 0, "threshold": 0.5, "decision_type": "<=", "missing_type": "NaN", "default_left": True,
+               "left_child": leaf, "right_child": {"leaf_value": 2.0}}
+        out = []
+        X.flat_tree(num, out)
+        self.assertEqual(out[0], [0, 0.5, True, 1, 2])
+        with self.assertRaises(ValueError):
+            X.flat_tree(dict(num, decision_type="=="), [])
+
 @unittest.skipUnless(HAVE_NUMPY, "the training job needs numpy and scipy (offline only)")
 class TestWalkForward(unittest.TestCase):
     """fit refuses when its walk-forward inputs miss a graded row before the fit week, or the matrix lacks the week
