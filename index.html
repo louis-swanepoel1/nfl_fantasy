@@ -1407,11 +1407,11 @@ function outNames(a) {
   return `<div class="meta outnames">Teammates out: ${L.join(", ")}${more}</div>`;
 }
 function adjLine(p) {
-  const done = playedP(p);
   let names = "";
-  const chips = (p.adjustments || []).filter(a => a && a.label).map(a => {
+  // After kickoff the row shows only what he scored: no effect chips and no names.
+  const chips = (playedP(p) ? [] : (p.adjustments || [])).filter(a => a && a.label).map(a => {
     const injuries = String(a.label).toLowerCase() === "injuries around him";
-    const named = injuries && !done ? outNames(a) : "";   // after kickoff the row shows only what he scored
+    const named = injuries ? outNames(a) : "";
     if (named) names += named;
     const m = named ? "" : adjMark(a);
     const w = String(a.label || "").toLowerCase() === "weather" ? windMark(a) : "";   // the arrow, when the board has a direction

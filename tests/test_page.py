@@ -817,14 +817,31 @@ class Page(unittest.TestCase):
                        f"{w} .rowbody": ["if active", "if he", "total 47.5", "underdog by", "opponent allows", "wind", "quality", "Ours", "SAST", "Ranked on his healthy role"],
                        f"{w} > summary": ["to play", "WR ·"]}})
 
-    def test_teammates_out_not_named_after_kickoff(self):
-        """After kickoff the row shows what he scored: the injuries line names nobody (owner, 6 Dec 2026)."""
+    def played_board(self) -> dict:
         b = self.concise_board()
         P = {p["id"]: p for p in b["players"]}
+        P[self.wr_row.split('"')[1]].update(locked=True, game_state="final", actual_pts=14.2, injury={}, flags=[],
+                                            p_play=1.0, exp_pts=12.1)
+        return b
+
+    def test_teammates_out_not_named_after_kickoff(self):
+        """After kickoff the row shows only what he scored (CLAUDE.md): no effect chips and no names
+        (owner, 6 Dec 2026)."""
+        b = self.played_board()
         w = self.wr_row
-        wr = P[w.split('"')[1]]
-        wr.update(locked=True, game_state="final", actual_pts=14.2, injury={}, flags=[], p_play=1.0, exp_pts=12.1)
-        self.render(b, "teammates out after kickoff", {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington"]}})
+        self.render(b, "effects after kickoff",
+                    {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington", "Injuries around him",
+                                                                    "Game script", "Matchup", "Weather"]}})
+
+    def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
+        """Broken on purpose: chips on a played row must fail the smoke test's own check."""
+        old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
+        html = (ROOT / "index.html").read_text()
+        self.assertEqual(html.count(old), 1)
+        out = self.run_smoke(self.played_board(), "effects after kickoff (broken)", {"noLeague": True},
+                             page=lambda h: h.replace(old, "const chips = ((p.adjustments || []))"))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"still shows effect chips")
 
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {

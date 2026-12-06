@@ -732,7 +732,7 @@ try {
           // bad red); an old board without a tone shows no percent. Injuries around him names the teammates out,
           // "Teammates out: Parker Washington (WR, Out)", and never after kickoff.
           const TONE = { good: "good", meh: "warn", bad: "bad" };
-          for (const a of p.adjustments || []) {
+          for (const a of played(p) ? [] : p.adjustments || []) {   // a played row: checked below
             if (!a || !a.label) continue;
             const c = r.adj.find(x => x.t.startsWith(a.label));
             if (a.tone && num(a.pct)) {
@@ -741,12 +741,16 @@ try {
               else if (!c.cls.split(" ").includes(TONE[a.tone])) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip isn't coloured ${a.tone} (${c.cls})`);
             } else if (c && new RegExp(`^${a.label} [+−-]?\\d+%`).test(c.t)) fail.push(`${scheme}/week: ${r.name}'s ${a.label} chip shows a percent without a tone`);
             const names = (a.out || []).filter(x => x && x.name);
-            if (names.length && !played(p)) {
+            if (names.length) {
               const want = "Teammates out: " + names.map(x => `${x.name} (${[x.pos, x.status].filter(Boolean).join(", ")})`).join(", ") + (a.out_more > 0 ? ` +${a.out_more} more` : "");
               if (!r.outn.includes(want)) fail.push(`${scheme}/week: ${r.name}'s injuries line is ${JSON.stringify(r.outn)}, not "${want}"`);
             }
           }
           if (played(p) && r.outn.length) fail.push(`${scheme}/week: played ${r.name} still names teammates out`);
+          // After kickoff the row shows only what he scored (CLAUDE.md): no effect chip either.
+          const ADJ_LABELS = ["Game script", "Matchup", "Injuries around him", "Weather", "QB change"];
+          const effects = r.adj.filter(c => ADJ_LABELS.some(l => c.t.startsWith(l)));
+          if (played(p) && effects.length) fail.push(`${scheme}/week: played ${r.name} still shows effect chips (${effects.map(c => c.t).join("; ")})`);
           if (!(p.adjustments || []).some(a => a && (a.out || []).length) && r.outn.length) fail.push(`${scheme}/week: ${r.name} names teammates out without the field`);
           const again = r.chips.find(c => /\btotal \d|favoured by|underdog by|O\/U|opponent allows|\bwind\b/i.test(c));
           if (again) fail.push(`${scheme}/week: ${r.name}'s chip "${again}" repeats the spread or total from the tiles, or is a sentence`);
