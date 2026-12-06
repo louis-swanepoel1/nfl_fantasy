@@ -364,6 +364,11 @@ def variants(pos, only=None):
         return blend(pos, M, mem3, P3)
     jobs["R3"] = r3
 
+    # second wave (after seeing TE's first numbers): R2 and R3 with the same walk-forward median shift as R4-0, so
+    # their rank part is measured against R4-0 apart from the blends' known calibration (they sit above the median)
+    for nm in ("R2", "R3"):
+        jobs[nm + "s"] = (lambda nm: lambda M: resid_walk(M.season, M.week, M.y, preds(nm, pos, M), None, M.graded))(nm)
+
     # R1: rank columns in the stack layer (the slow ones last)
     jobs["R1-0"] = lambda M: blend(pos, M, mem, P, free_cols(M, R_, cols, ()), stacked=True)
     jobs["R1"] = lambda M: blend(pos, M, mem, P, free_cols(M, R_, cols), stacked=True)
@@ -377,6 +382,8 @@ def variants(pos, only=None):
             continue
         if name == "R3" and not have("R3m", pos):
             log("R3", pos, "waits for the member")
+            continue
+        if name in ("R2s", "R3s") and not have(name[:2], pos):
             continue
         run_variant(name, pos, fn)
 
