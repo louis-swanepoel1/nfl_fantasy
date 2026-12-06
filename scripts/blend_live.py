@@ -57,7 +57,8 @@ KINDS = ("this", "next", "neutral")
 RECIPE = {"this": "this_week", "next": "later", "neutral": "later"}
 LEAN_KINDS = ("this", "next")            # the line lean: a real game's implied total (never the neutral game)
 RANK_MAX_AGE = {"RB": 3, "TE": None}     # owner, 6 Dec 2026: RB's rank member only on a fresh scrape; TE always
-KEEP = ("median", "mean", "recipe")      # all that leaves the scorer for the board
+KEEP = ("median", "mean", "recipe", "median_raw", "lean")   # all that leaves the scorer for the board (the lean
+# weight and the number before it go to the ledger, so a leaned number can be graded apart: review S2)
 SPLIT_COLS = ("om_lead", "om_g")         # the RB stack's split columns (blend_model._split), kept for a fast build
 ROW_KEEP = SPLIT_COLS + ("implied",)     # ... and the line lean's implied total (blend_model.LEAN_COL; a test pins it)
 CACHE_STALE = timedelta(hours=30)
@@ -550,6 +551,9 @@ def merged(e: dict, b: dict | None, neutral: dict | None = None) -> dict:
         out["value"] = round(med * (e.get("p_play") or 0.0), 2)
         out["mean"] = round(max(mean, 0.0), 2)
         out["recipe"] = str(b["recipe"])
+        if _finite(b.get("lean")):              # the line lean's weight and the median before it (ledger)
+            out["lean"] = round(float(b["lean"]), 4)
+            out["median_raw"] = round(float(b["median_raw"]) if _finite(b.get("median_raw")) else med, 2)
     if neutral and out.get("neutral") is not None:
         out["neutral"] = round(max(float(neutral["mean"]), 0.0), 2)
     return out

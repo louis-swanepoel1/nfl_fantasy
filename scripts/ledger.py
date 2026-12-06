@@ -83,6 +83,11 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None) -> dict:
         if recipe:
             entry["own_model"] = "blend"
             entry["recipe"] = recipe
+            # The line lean (blend_model.lean_weight) and the blend's median before it, so a leaned number can
+            # be graded apart (grade_ledger.lean_vs_raw); entries from before 7 Dec 2026 have neither.
+            if (p.get("matrix") or {}).get("lean") is not None:
+                entry["lean"] = p["matrix"]["lean"]
+                entry["median_raw"] = p["matrix"].get("median_raw")
         entry["published_at"] = board.get("generated_at")
         # Frozen once his game has started: later builds can't rewrite history.
         entry["frozen"] = bool(ko and ko <= now)

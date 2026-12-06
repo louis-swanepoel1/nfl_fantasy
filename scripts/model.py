@@ -1421,6 +1421,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["matrix"]["fit"] = m["fit"]    # how our number was fitted (own_model.fit_label), for the ledger
         if m.get("recipe"):
             p["matrix"]["recipe"] = m["recipe"]   # the model blend's recipe (blend_live), for the ledger
+            if m.get("lean") is not None:         # its line lean's weight and the median before it (ledger)
+                p["matrix"]["lean"], p["matrix"]["median_raw"] = m["lean"], m.get("median_raw")
         p["sleeper_pts"] = None if m.get("sleeper") is None else round(m["sleeper"], 1)
         p["own_pts"] = None if m.get("own") is None else round(m["own"], 1)
         p["adjustments"] = adjustments(m["factors"], m["healthy"], m)

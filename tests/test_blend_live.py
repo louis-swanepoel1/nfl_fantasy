@@ -574,9 +574,10 @@ class Whitelist(Base):
     def test_merge_reads_only_the_whitelist(self):
         e = entry(10.0)
         leak = {"median": 11.0, "mean": 12.0, "recipe": "E4+s", "members": {"R3m": 1.0}, "ecr_wk_l": 0.3,
-                "series": {"R3": 2.0}, "_m": {"L2": 1.0}}
+                "series": {"R3": 2.0}, "_m": {"L2": 1.0}, "median_raw": 11.5, "lean": 0.2}
         out = BL.merged(e, {k: leak[k] for k in BL.KEEP})
-        self.assertEqual(set(out) - set(e), {"recipe"})
+        self.assertEqual(set(out) - set(e), {"recipe", "lean", "median_raw"})
+        self.assertEqual((out["lean"], out["median_raw"], out["healthy"]), (0.2, 11.5, 11.0))
         for k in ("members", "ecr_wk_l", "series", "_m"):
             self.assertNotIn(k, out)
 
@@ -584,7 +585,7 @@ class Whitelist(Base):
         out_mv, out_pv, out_nv, *_ = self.run_apply(pv={"1": entry(4.0)})
         for vals, src in ((out_mv, values()), (out_nv, values(h=8.0))):
             for sid, e in vals.items():
-                self.assertLessEqual(set(e) - set(src[sid]), {"recipe"}, sid)
+                self.assertLessEqual(set(e) - set(src[sid]), {"recipe", "lean", "median_raw"}, sid)
         self.assertEqual(leaks(out_mv), [])
 
     def test_the_scan_catches_a_deliberate_leak(self):
@@ -660,6 +661,13 @@ class Board(Base):
         e = next(v for k, v in rec["players"].items() if k in POS_OF and v.get("recipe"))
         self.assertEqual(e["own_model"], "blend")
         self.assertTrue(e["recipe"].endswith("+s"))
+        # Review S2: the lean's weight and the median before it, so a leaned number can be graded apart
+        for k, v in rec["players"].items():
+            if v.get("recipe"):
+                self.assertIn("lean", v, k)
+                self.assertIsNotNone(v["median_raw"], k)
+                if v["lean"] == 0:
+                    self.assertAlmostEqual(v["median_raw"], v["healthy_pts"], delta=0.051)
         self.assertEqual([t for t in FORBIDDEN if t in json.dumps(rec)], [])
 
     def test_ledger_unchanged_when_off(self):
@@ -1283,6 +1291,34 @@ class Grader(unittest.TestCase):
         self.assertEqual(g["blend"]["n"], 8)
         self.assertEqual(g["own_model"]["n"], 4)
         self.assertEqual(g["own_model (median)"]["n"], 4)       # not 12
+
+    def test_lean_graded_apart_and_old_entries_still_grade(self):
+        """Review S2: rows with the lean's weight grade the leaned number against the one before it; rows from
+        entries without the fields (before they were recorded) are left out of that table and grade as before."""
+        import grade_ledger as G
+        rows = self.rows()
+        for i, r in enumerate(rows[:4]):
+            r.update(lean=0.25, median_raw=11.0)        # leaned from 11 to the published 10
+        g = G.grade(rows)
+        lv = g["lean_vs_raw"]["WR"]
+        hit = [r for r in rows[:4] if r["played"]]
+        self.assertEqual(lv["n"], len(hit))
+        self.assertAlmostEqual(lv["mae_raw"], round(sum(abs(11.0 - r["actual"]) for r in hit) / len(hit), 2))
+        self.assertAlmostEqual(lv["mae_leaned"], round(sum(abs(10.0 - r["actual"]) for r in hit) / len(hit), 2))
+        self.assertEqual(g["by_model"]["WR"]["blend"]["n"], 8)
+        self.assertEqual(G.grade(self.rows())["lean_vs_raw"], {})        # old entries: no table, still graded
+        md = G.markdown({"grade": g, "season": 2026, "built_at": "x", "ledger_source": "x", "evidence": [],
+                         "jumps": [], "rows": [], "sleeper_note": "", "pending": [], "decisions": {}, "findings": []})
+        self.assertIn("The line lean on its own", md)
+        e = {"name": "X", "pos": "WR", "team": "A", "opp": "B", "kickoff_utc": "2026-11-29T18:00:00Z",
+             "exp_pts": 9.0, "healthy_pts": 9.0, "p_play": 1.0, "published_at": "2026-11-29T16:00:00Z",
+             "frozen": True, "own_model": "blend", "recipe": "E4+s"}
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+        for extra in ({}, {"lean": 0.1, "median_raw": 9.4}):
+            rs, _ = G.player_rows(2026, 12, {"players": {"x": {**e, **extra}}}, {"x": {"gp": 1, "rec": 3}},
+                                  {"rec": 1.0}, now)
+            self.assertEqual((rs[0]["lean"], rs[0]["median_raw"]), (extra.get("lean"), extra.get("median_raw")))
 
     def test_blend_against_own_on_the_same_rows(self):
         import grade_ledger as G
