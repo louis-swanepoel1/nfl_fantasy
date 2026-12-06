@@ -61,7 +61,9 @@ def col_group(man, c):
     return "x"
 
 
-def build(pos):
+def build(pos, out=None):
+    """Writes mat_{pos}.npz to `out` (default OUT; a new week's matrix for the weekly blend job goes to its own
+    folder, so the bake-off's files are never rewritten). The champion's walk-forward numbers are read from OUT."""
     import features_store as FS
     import fs_store_report as R
     sys.path.insert(0, str(SCRIPTS / "fsg"))
@@ -104,9 +106,10 @@ def build(pos):
     zero = np.array([(ch.get("|".join(map(str, k))) or [1, 1])[0] == 0.0 for k in keys])
     c1[zero] = 0.0
     c4[np.array([(ch.get("|".join(map(str, k))) or [1, 1])[1] == 0.0 for k in keys])] = 0.0
-    OUT.mkdir(parents=True, exist_ok=True)
+    dest = Path(out) if out else OUT
+    dest.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
-        OUT / f"mat_{pos}.npz", X=X, L=L, cols=np.array(cols), legacy=np.array(legacy),
+        dest / f"mat_{pos}.npz", X=X, L=L, cols=np.array(cols), legacy=np.array(legacy),
         groups=np.array([col_group(man, c) for c in cols]),
         season=np.array([k[0] for k in keys]), week=np.array([k[1] for k in keys]), pid=np.array([k[2] for k in keys]),
         team=np.array([ids["team"][i] or "" for i in order]), opp=np.array([ids["opp"][i] or "" for i in order]),

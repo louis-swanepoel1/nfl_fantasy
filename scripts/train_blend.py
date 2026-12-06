@@ -148,12 +148,12 @@ class Inputs:
                         self._ranks = z["R"], [str(c) for c in z["cols"]]
                         break
             else:
-                keep = F.OUT
-                F.OUT = own
+                keep = F.OUT, D.OUT
+                F.OUT, D.OUT = own, self.root       # feats.build reads D.Mat(pos) at D.OUT: this matrix
                 try:
                     self._ranks = F.build(self.pos)
                 finally:
-                    F.OUT = keep
+                    F.OUT, D.OUT = keep
         return self._ranks
 
     def ranked(self):
@@ -174,8 +174,14 @@ class Inputs:
         if name not in self._wf:
             M = self.M
             st = self.store()
-            if name == "champ":         # the champion's walk-forward number is a matrix column (built by data.py)
+            if name == "champ":         # a matrix column (data.py), filled from the keyed file where a new week lacks it
                 out = M.champ.copy()
+                if st is not None and "champ" in st["series"]:
+                    vals = st["series"]["champ"]
+                    for i in np.where(np.isnan(out))[0]:
+                        v = vals.get(wf_key(M.season[i], M.week[i], M.pid[i]))
+                        if v is not None:
+                            out[i] = v
             elif st is not None:
                 out = np.full(M.n, np.nan)
                 vals = st["series"].get(name, {})
@@ -304,6 +310,38 @@ def check_coverage(I, s, w):
     raise WalkForwardGap(f"{I.pos} fit as of {s} week {w}: walk-forward inputs incomplete: " + " | ".join(lines))
 
 
+# ----------------------------------------------------------------------------------------------- hyperparameters
+CHOSEN = ("L2", "M1", "L3", "L1", "H5")     # the members whose grid point a season chooses on its tuning seasons
+
+
+def _choose_units(I, name, s, Ms=None):
+    """The grid key a season chose on its tuning units (indexed by matrix row: valid on the bake-off's matrix)."""
+    if name != "H5":
+        return R.choose(name, I.pos, s, I.M)
+    import variants as VS
+    Ms = Ms or {p: (I.M if p == I.pos else D.Mat(p, I.root)) for p in VS.POOL}
+    tot = {}
+    for p in VS.POOL:
+        for ts in R.tune_seasons(s):
+            idx, preds, _ = R.load_unit("H5", p, ts, "tune")
+            for kx, v in preds.items():
+                tot[kx] = tot.get(kx, 0.0) + float(np.abs(v - Ms[p].y[idx]).sum())
+    return min(tot, key=tot.get)
+
+
+def choose(I, name, s, Ms=None):
+    """The season's grid key: the one the keyed walk-forward file froze (the tuning units index matrix rows, so
+    after a matrix rebuild they are not read again), else the units."""
+    st = I.store()
+    if st is not None:
+        k = st.get("params", {}).get(name, {}).get(str(s))
+        if k is None:
+            raise WalkForwardGap(f"{I.pos}: no frozen {name} choice for {s} in {I.wf_file()} (freeze recorded the "
+                                 f"seasons it had; a new season needs its tuning run first)")
+        return k
+    return _choose_units(I, name, s, Ms)
+
+
 # ----------------------------------------------------------------------------------------------- members
 def _prep_cols(cols, P, keep_beta):
     """[[column, fill, mean, sd, coefficient]] for the kept columns."""
@@ -325,7 +363,7 @@ def _calib(cal):
 def fit_l2(I, s, w):
     M = I.M
     import variants as VS
-    lam = json.loads(R.choose("L2", M.pos, s, M))["lam"]
+    lam = json.loads(choose(I, "L2", s))["lam"]
     tr = M.before(s, w)
     P, Z, _, y, wt = VS.VARIANTS["L2"].prep(M, tr, np.zeros(M.n, bool), s)
     b, beta = E.lad(Z, y, wt, [lam], E.ridge(Z, y, wt, [4.0 * lam]))[0]
@@ -337,7 +375,7 @@ def fit_m1(I, s, w):
     import lightgbm as lgb
     import export as X
     M = I.M
-    g = json.loads(R.choose("M1", M.pos, s, M))
+    g = json.loads(choose(I, "M1", s))
     fw = fw_of(w)
     tr = M.before(s, fw)
     wt = E.norm_w(D.ramp_weights(M.season[tr], M.week[tr], s))
@@ -361,7 +399,7 @@ def fit_l3(I, s, w):
     from sklearn.linear_model import ElasticNet
     import variants as VS
     M = I.M
-    g = json.loads(R.choose("L3", M.pos, s, M))
+    g = json.loads(choose(I, "L3", s))
     fw = fw_of(w)
     tr = M.before(s, fw)
     P, Z, _, y, wt = VS.VARIANTS["L3"].prep(M, tr, np.zeros(M.n, bool), s)
@@ -380,7 +418,7 @@ def fit_h1(I, s, w):
     fw = fw_of(w)
     tr = M.before(s, fw)
     P, Z, _, y, wt = VS.VARIANTS["L2"].prep(M, tr, np.zeros(M.n, bool), s)
-    lam = json.loads(R.choose("L1", M.pos, s, M))["lam"]
+    lam = json.loads(choose(I, "L1", s))["lam"]
     vname = "qb_own" if M.pos == "QB" else "vol"
     vcol = M.ci[vname]
     vmu, vsd = float(P.mu[vcol]), float(P.sd[vcol] or 1.0)
@@ -419,13 +457,7 @@ def fit_h5(I, s, w):
         Ms = {p: (I.M if p == I.pos else D.Mat(p, I.root)) for p in VS.POOL}
         common = [c for c in Ms["RB"].cols if c in Ms["WR"].ci and c in Ms["TE"].ci]
         cols = {p: [Ms[p].ci[c] for c in common] for p in VS.POOL}
-        tot = {}
-        for p in VS.POOL:
-            for ts in R.tune_seasons(s):
-                idx, preds, _ = R.load_unit("H5", p, ts, "tune")
-                for kx, v in preds.items():
-                    tot[kx] = tot.get(kx, 0.0) + float(np.abs(v - Ms[p].y[idx]).sum())
-        g = json.loads(min(tot, key=tot.get))
+        g = json.loads(choose(I, "H5", s, Ms))
         tr = {p: Ms[p].before(s, fw) for p in VS.POOL}
         seas = np.concatenate([Ms[p].season[tr[p]] for p in VS.POOL])
         week = np.concatenate([Ms[p].week[tr[p]] for p in VS.POOL])
@@ -874,7 +906,14 @@ def freeze(pos, root=None, wf_dir=None, until=None):
         series[name] = {wf_key(a, b, c): float(v) for a, b, c, v in zip(M.season[k], M.week[k], M.pid[k], p[k])}
         for a, b in set(zip(M.season[k].tolist(), M.week[k].tolist())):
             weeks[f"{a}|{b}"] = {"source": "bake-off units"}
-    st = {"format": WF_FORMAT, "pos": pos, "series": series, "weeks": weeks}
+    params = {}
+    for name in CHOSEN:
+        for t in TARGETS:
+            try:
+                params.setdefault(name, {})[str(t)] = _choose_units(I, name, t)
+            except (FileNotFoundError, TypeError, ValueError):
+                pass
+    st = {"format": WF_FORMAT, "pos": pos, "series": series, "weeks": weeks, "params": params}
     f = _write_store(I, st)
     log(pos, "froze", {n: len(v) for n, v in series.items()}, f)
     return f
@@ -915,7 +954,7 @@ def extend(pos, s, w, root=None, wf_dir=None, I=None, force=False):
         o = sc[row["pid"]]
         mem = dict(o["members"])
         for n, v in mem.items():
-            if n != "champ" and v is not None:
+            if v is not None:           # champ too: read only where the matrix's own champion column is empty
                 out.setdefault(n, {})[key] = float(v)
         if fam and mem.get("R3m") is None:      # the ranks test's fill: the mean of the champion and the family
             mem["R3m"] = sum(mem[n] for n in ["champ"] + fam) / (1 + len(fam))
@@ -1017,6 +1056,7 @@ def main(argv=None):
     e.add_argument("week", type=int)
     e.add_argument("--wf-dir")
     e.add_argument("--force", action="store_true")
+    e.add_argument("--root")
     ec = sub.add_parser("extend-check")
     ec.add_argument("pos")
     ec.add_argument("season", type=int)
@@ -1025,16 +1065,19 @@ def main(argv=None):
     k.add_argument("pos")
     k.add_argument("season", type=int)
     k.add_argument("week", type=int)
+    k.add_argument("--root")
+    f.add_argument("--root")
+    c.add_argument("--root")
     x = ap.parse_args(argv)
     if x.cmd == "freeze":
         for pos in x.pos:
-            freeze(pos, wf_dir=x.wf_dir, until=tuple(x.until) if x.until else None)
+            freeze(pos, x.root, wf_dir=x.wf_dir, until=tuple(x.until) if x.until else None)
     elif x.cmd == "extend":
-        print(json.dumps(extend(x.pos, x.season, x.week, wf_dir=x.wf_dir, force=x.force)))
+        print(json.dumps(extend(x.pos, x.season, x.week, x.root, wf_dir=x.wf_dir, force=x.force)))
     elif x.cmd == "extend-check":
         extend_check(x.pos, x.season, x.week)
     elif x.cmd == "check":
-        I = Inputs(x.pos)
+        I = Inputs(x.pos, x.root)
         gaps = coverage(I, x.season, x.week)
         print(json.dumps(gaps) if gaps else "covered")
     elif x.cmd == "fit":
@@ -1043,7 +1086,7 @@ def main(argv=None):
     elif x.cmd == "parity":
         parity([(x.season, w) for w in range(x.w0, x.w1 + 1)], x.pos)
     elif x.cmd == "current":
-        print(json.dumps(current(x.season, x.week, x.pos), indent=1))
+        print(json.dumps(current(x.season, x.week, x.pos, root=x.root), indent=1))
 
 
 if __name__ == "__main__":

@@ -699,6 +699,20 @@ class TestWalkForward(unittest.TestCase):
         a = T._dump_store(st)
         self.assertEqual(a, T._dump_store(json.loads(json.dumps(st))))
 
+    def test_frozen_choices_and_champion_fill(self):
+        T, np, inp = self.toy()
+        inp._wf = {}
+        inp.M.champ[9] = np.nan                            # a new week the matrix's champion column lacks
+        st = {"format": T.WF_FORMAT, "pos": "TE", "weeks": {}, "params": {"L2": {"2026": '{"lam": 7}'}},
+              "series": {"champ": {T.wf_key(2026, 3, "p1"): 4.25, T.wf_key(2026, 3, "p0"): 9.0}}}
+        T._write_store(inp, st)
+        self.assertEqual(T.choose(inp, "L2", 2026), '{"lam": 7}')   # never the row-indexed tuning units
+        with self.assertRaises(T.WalkForwardGap):
+            T.choose(inp, "L2", 2027)
+        ch = inp.wf("champ")
+        self.assertEqual(ch[9], 4.25)                       # filled where empty
+        self.assertEqual(ch[8], 1.0)                        # the matrix's own number kept
+
     def test_units_on_another_matrix_refused(self):
         T, np, inp = self.toy()
         import run as R
