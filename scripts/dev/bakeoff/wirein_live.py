@@ -85,7 +85,7 @@ def replay(pos, season, w0, w1):
             print("missing export", ef, flush=True)
             continue
         t = time.time()
-        model = BM.load(ef)
+        model = BM.load(ef, build=(season, w))
         t_load = time.time() - t
         O = off[str(w)]
         per = {}

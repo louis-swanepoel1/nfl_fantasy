@@ -28,6 +28,12 @@ except ImportError:
     HAVE_NUMPY = False
 
 
+def load_(src, **kw):
+    """BM.load for history-row checks (no build week)."""
+    kw.setdefault("build", None)
+    return BM.load(src, **kw)
+
+
 def linear(cols, b=1.0, calib=None, player=None):
     m = {"kind": "linear", "b": b, "clip": 6.0, "cols": cols, "calib": calib}
     if player:
@@ -88,7 +94,7 @@ ROW = {"pid": "p1", "a": 1.0, "b": 0.0, "c": 4.0}
 
 class TestMembers(unittest.TestCase):
     def setUp(self):
-        self.m = BM.load(te_export())
+        self.m = load_(te_export())
 
     def test_linear_by_hand_fill_and_clip(self):
         L2 = te_export()["members"]["L2"]
@@ -142,7 +148,7 @@ class TestMembers(unittest.TestCase):
 
 class TestRecipes(unittest.TestCase):
     def test_ranked_mean_shift_and_mean(self):
-        m = BM.load(te_export())
+        m = load_(te_export())
         row = dict(ROW, ecr_wk_l=math.log(3.0), ecr_wk_na=0.0)
         o = m.score([row])["p1"]
         r3 = 10.0 - 2.0 * math.log(3.0)
@@ -156,7 +162,7 @@ class TestRecipes(unittest.TestCase):
         self.assertAlmostEqual(o["later"]["median"], (6.0 + 4.0 + 2.5) / 3 - 0.2, places=12)
 
     def test_missing_rank_takes_the_rank_free_recipe(self):
-        m = BM.load(te_export())
+        m = load_(te_export())
         o = m.score([dict(ROW, ecr_wk_l=None, ecr_wk_na=None)])["p1"]
         self.assertIsNone(o["members"]["R3m"])
         self.assertEqual(o["recipe"], "unranked")
@@ -168,14 +174,14 @@ class TestRecipes(unittest.TestCase):
         exp = te_export()
         exp["members"]["champ"] = champion(["c"], [20.0, 0.0], [-5.0, 0.0])   # mean far under the median
         exp["recipes"]["later"]["shift"] = -50.0
-        m = BM.load(exp)
+        m = load_(exp)
         o = m.score([dict(ROW, c=1.0)], recipe="later")["p1"]
         self.assertEqual(o["median"], 0.0)
         self.assertEqual(o["mean"], 0.0)
 
     def test_stack_splits_by_hand(self):
         import own_model as OM
-        m = BM.load(rb_export())
+        m = load_(rb_export())
         row = dict(ROW, om_lead=1.0, om_g=2.0, om_yrs=5.0, vol=3.0)
         o = m.score([row])["p1"]
         champ, l2 = 6.0, 4.0
@@ -196,7 +202,7 @@ class TestRecipes(unittest.TestCase):
         self.assertAlmostEqual(o2["unshifted"], sum(parts2) / 3, places=12)
 
     def test_credibility(self):
-        m = BM.load(rb_export())
+        m = load_(rb_export())
         row = dict(ROW, om_yrs=5.0, vol=3.0)
         a4 = m.score([row])["p1"]["members"]["A4"]
         self.assertAlmostEqual(a4, 4.0 + 2.0 / 12.0 * (6.0 / 2.0 - 0.5), places=12)
@@ -206,7 +212,7 @@ class TestRecipes(unittest.TestCase):
         self.assertEqual(m.score([dict(row, om_yrs=None)])["p1"]["members"]["A4"], 4.0)
 
     def test_champion_override(self):
-        m = BM.load(te_export())
+        m = load_(te_export())
         o = m.score([ROW], champ={"p1": (2.0, 2.5)})["p1"]
         self.assertEqual(o["members"]["champ"], 2.0)
         self.assertAlmostEqual(o["mean"], (2.0 + 4.0 + 2.5) / 3 + 0.5, places=12)
@@ -215,39 +221,79 @@ class TestRecipes(unittest.TestCase):
 class TestRefusals(unittest.TestCase):
     def test_versions_and_columns(self):
         exp = te_export()
-        BM.load(exp, expect={"registry_hash": "reg1", "store_manifest": "man1", "champion_version": "cv1",
+        load_(exp, expect={"registry_hash": "reg1", "store_manifest": "man1", "champion_version": "cv1",
                              "columns": exp["columns"] + ["extra"], "pos": "TE"})
         for exp2, kw in ((exp, {"registry_hash": "reg2"}), (exp, {"store_manifest": "x"}),
                          (exp, {"champion_version": "cv2"}), (exp, {"columns": ["a", "b"]}), (exp, {"pos": "RB"}),
                          (dict(exp, format=99), {}), (dict(exp, pos="QB"), {})):
             with self.assertRaises(BM.ExportMismatch, msg=str(kw)):
-                BM.load(exp2, expect=kw)
+                load_(exp2, expect=kw)
 
     def test_current_champion_version(self):
         exp = te_export(champion_version="stale")
         with self.assertRaises(BM.ExportMismatch):
-            BM.load(exp, expect={"champion_version": "current"})
-        BM.load(te_export(champion_version=BM.champion_version("TE")), expect={"champion_version": "current"})
+            load_(exp, expect={"champion_version": "current"})
+        load_(te_export(champion_version=BM.champion_version("TE")), expect={"champion_version": "current"})
 
     def test_inconsistent_exports(self):
         exp = te_export()
         exp["columns"] = ["a", "c"]                         # L2 and M1 read b
         with self.assertRaises(BM.ExportMismatch):
-            BM.load(exp)
+            load_(exp)
         exp = te_export()
         exp["recipes"]["later"]["members"] = ["champ", "L9"]
         with self.assertRaises(BM.ExportMismatch):
-            BM.load(exp)
+            load_(exp)
         exp = te_export()
         del exp["recipes"]["later"]
         with self.assertRaises(BM.ExportMismatch):
-            BM.load(exp)
+            load_(exp)
 
     def test_load_from_gzip_file(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d, "blend_TE.json.gz")
             p.write_bytes(gzip.compress(json.dumps(te_export()).encode()))
-            self.assertEqual(BM.load(p).score([ROW])["p1"]["later"]["median"], BM.load(te_export()).score([ROW])["p1"]["later"]["median"])
+            self.assertEqual(load_(p).score([ROW])["p1"]["later"]["median"], load_(te_export()).score([ROW])["p1"]["later"]["median"])
+
+
+class TestBuildWeek(unittest.TestCase):
+    """te_export() is fitted for 2026 week 8 (graded rows before week 8)."""
+
+    def test_build_week_required(self):
+        with self.assertRaisesRegex(TypeError, r"build=\(season, week\)"):
+            BM.load(te_export())
+
+    def test_same_week_and_next_week_load_quietly(self):
+        for w in (8, 9):
+            warn = []
+            m = BM.load(te_export(), build=(2026, w), warnings=warn)
+            self.assertEqual(warn, [])
+            self.assertEqual(m.warnings, [])
+
+    def test_in_sample_export_refused(self):
+        for w in (7, 2):            # a --replay build of an earlier week: the export's rows include it
+            with self.assertRaises(BM.ExportMismatch, msg=w):
+                BM.load(te_export(), build=(2026, w))
+
+    def test_other_season_refused(self):
+        for b in ((2027, 1), (2025, 12)):
+            with self.assertRaises(BM.ExportMismatch, msg=b):
+                BM.load(te_export(), build=b)
+
+    def test_stale_export_warns(self):
+        warn = []
+        m = BM.load(te_export(), build=(2026, 10), warnings=warn)
+        self.assertEqual(len(warn), 1)
+        self.assertIn("2 weeks old", warn[0])
+        self.assertEqual(m.warnings, warn)
+
+    def test_score_checks_the_build_too(self):
+        m = BM.load(te_export(), build=(2026, 8))
+        with self.assertRaises(BM.ExportMismatch):
+            m.score([ROW], build=(2026, 6))
+        o = m.score([ROW], build=(2026, 11))
+        self.assertEqual(len(o.warnings), 1)
+        self.assertEqual(m.score([ROW], build=(2026, 8)).warnings, [])
 
 
 class TestRanks(unittest.TestCase):
@@ -327,7 +373,7 @@ class TestRankKey(unittest.TestCase):
         self.assertEqual(len(warn), 1)
         self.assertIn("rank-free", warn[0])
         self.assertEqual(rows.warnings, warn)
-        o = BM.load(rb_export()).score([dict(r, a=1.0, b=0.0, c=4.0) for r in rows])
+        o = load_(rb_export()).score([dict(r, a=1.0, b=0.0, c=4.0) for r in rows])
         self.assertTrue(all(v["recipe"] == "unranked" for v in o.values()))
 
     def test_right_key_space_keeps_not_on_the_page(self):
@@ -385,7 +431,7 @@ class TestStateIds(unittest.TestCase):
         return [dict(ROW, pid=p, om_yrs=5.0, vol=1.0) for p in ids]
 
     def test_state_used_when_ids_match(self):
-        o = BM.load(self.export()).score(self.rows([f"g{i}" for i in range(10)]))
+        o = load_(self.export()).score(self.rows([f"g{i}" for i in range(10)]))
         self.assertEqual(o.warnings, [])
         self.assertAlmostEqual(o["g0"]["members"]["A4"], 4.0 + 2.0 / 12.0 * (3.0 - 0.5), places=12)
         self.assertAlmostEqual(o["g0"]["members"]["H1"], 2.0 + 1.0 + 0.5, places=12)
@@ -393,18 +439,18 @@ class TestStateIds(unittest.TestCase):
     def test_wrong_id_space_scores_unknown_players_and_warns(self):
         warn = []
         ids = [f"g{i}" for i in range(2)] + [f"s{i}" for i in range(8)]       # 2 of 10 known: under 30%
-        o = BM.load(self.export()).score(self.rows(ids), warnings=warn)
+        o = load_(self.export()).score(self.rows(ids), warnings=warn)
         self.assertEqual(len(warn), 1)
         self.assertEqual(o.warnings, warn)
         self.assertTrue(o.checks["state"]["state_off"])
         self.assertEqual(o["g0"]["members"]["A4"], 4.0)                    # the base, as for an unknown player
         self.assertAlmostEqual(o["g0"]["members"]["H1"], 3.0, places=12)    # no intercept
-        o = BM.load(self.export()).score(self.rows(["s1", "s2", "s3"]))     # a small call, none known
+        o = load_(self.export()).score(self.rows(["s1", "s2", "s3"]))     # a small call, none known
         self.assertEqual(len(o.warnings), 1)
 
     def test_some_unknown_players_are_normal(self):
         ids = [f"g{i}" for i in range(3)] + [f"rookie{i}" for i in range(7)]   # 30%: kept
-        o = BM.load(self.export()).score(self.rows(ids))
+        o = load_(self.export()).score(self.rows(ids))
         self.assertEqual(o.warnings, [])
         self.assertAlmostEqual(o["g0"]["members"]["H1"], 3.5, places=12)
         self.assertAlmostEqual(o["rookie0"]["members"]["H1"], 3.0, places=12)
@@ -412,7 +458,7 @@ class TestStateIds(unittest.TestCase):
 
 class TestRankedRule(unittest.TestCase):
     def test_caller_rule_chooses_the_recipe_per_row(self):
-        m = BM.load(te_export())
+        m = load_(te_export())
         rows = [dict(ROW, pid="p1", ecr_wk_l=math.log(3.0), ecr_wk_na=0.0, age=1),
                 dict(ROW, pid="p2", ecr_wk_l=math.log(3.0), ecr_wk_na=0.0, age=5)]
         o = m.score(rows, ranked_rule=lambda r: r["age"] <= 3)
@@ -425,7 +471,7 @@ class TestRankedRule(unittest.TestCase):
 
 class TestDeterminism(unittest.TestCase):
     def test_same_rows_same_numbers(self):
-        m1, m2 = BM.load(te_export()), BM.load(json.loads(json.dumps(te_export())))
+        m1, m2 = load_(te_export()), load_(json.loads(json.dumps(te_export())))
         rows = [dict(ROW, pid=f"p{i}", a=0.1 * i, ecr_wk_l=math.log(1 + i), ecr_wk_na=0.0) for i in range(20)]
         a = m1.score(copy.deepcopy(rows))
         b = m2.score(list(reversed(copy.deepcopy(rows))))
@@ -437,7 +483,7 @@ class TestDeterminism(unittest.TestCase):
             code = ("import sys, json; sys.path.insert(0, %r)\n"
                     "import blend_model as BM\n"
                     "exp = json.loads(sys.stdin.read())\n"
-                    "o = BM.load(exp).score([{'pid': 'p1', 'a': 1.0, 'b': 0.0, 'c': 4.0}])\n"
+                    "o = BM.load(exp, build=None).score([{'pid': 'p1', 'a': 1.0, 'b': 0.0, 'c': 4.0}])\n"
                     "assert 'numpy' not in sys.modules, 'numpy loaded'\n"
                     "print(round(o['p1']['median'], 9))\n") % str(ROOT / "scripts")
             r = subprocess.run([sys.executable, "-c", code], input=json.dumps(te_export()),

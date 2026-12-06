@@ -2,7 +2,7 @@
 the weekly training job (scripts/train_blend.py), and turns feature rows into numbers.
 
     import blend_model as BM
-    model = BM.load("data/models/blend_RB.json.gz", expect={"registry_hash": ..., "columns": [...]})
+    model = BM.load("data/models/blend_RB.json.gz", build=(season, week), expect={"registry_hash": ..., ...})
     BM.add_ranks(rows, ecr, "RB", now=build_time)        # RB/TE this week only; never shown, never stored
     out = model.score(rows)                               # {pid: {"median", "mean", "recipe", "members", ...}}
     nxt = model.score(next_rows, recipe="later")          # next week, a neutral game, rest of season
@@ -104,10 +104,41 @@ def _member_cols(m):
     return []
 
 
-def load(src, expect=None):
-    """An export as a Blend. expect (all optional): registry_hash, store_manifest, champion_version ("current" =
-    computed from own_model now), columns (the column names the caller's rows are built from), pos. Any mismatch
-    raises ExportMismatch: the build must then say so and fall back, never score silently."""
+_REQUIRED = object()
+
+
+def build_check(exp, build):
+    """Warnings for scoring `exp` in a build for (season, week); raises ExportMismatch when it must not be used.
+    An export "as of (s, w)" is fitted on graded rows before week w, so it serves builds of week w (and, until
+    the next weekly fit, week w + 1). It is refused for a build of an earlier week (its rows include that week
+    or later: in sample, e.g. a --replay build with the current export) and for another season; more than one
+    week old, it is used with a warning."""
+    if build is None:
+        return []
+    bs, bw = int(build[0]), int(build[1])
+    es, ew = exp.get("season"), exp.get("week")
+    if es is None or ew is None:
+        raise ExportMismatch("export has no (season, week): cannot check it against the build")
+    es, ew = int(es), int(ew)
+    if es != bs:
+        raise ExportMismatch(f"export fitted for season {es}, build is season {bs}: fit an export for {bs}")
+    if ew > bw:
+        raise ExportMismatch(f"export fitted on graded rows before {es} week {ew}, which include week {bw}: in sample "
+                             f"for a week {bw} build; use the export fitted for week {bw}")
+    if bw - ew > 1:
+        return [f"{exp.get('pos')} blend export is {bw - ew} weeks old (fitted for week {ew}, build week {bw}): the "
+                f"weekly fit has not run"]
+    return []
+
+
+def load(src, expect=None, build=_REQUIRED, warnings=None):
+    """An export as a Blend. build: the build's (season, week), required (None only for offline checks on
+    history rows): see build_check. expect (all optional): registry_hash, store_manifest, champion_version
+    ("current" = computed from own_model now), columns (the column names the caller's rows are built from), pos.
+    Any mismatch raises ExportMismatch: the build must then say so and fall back, never score silently. Warnings
+    (a stale export) are on Blend.warnings and appended to `warnings` if given."""
+    if build is _REQUIRED:
+        raise TypeError("load() needs build=(season, week) of the build (None only for offline checks)")
     exp = _read(src)
     if exp.get("format") != FORMAT:
         raise ExportMismatch(f"export format {exp.get('format')!r}, scorer format {FORMAT}")
@@ -143,7 +174,12 @@ def load(src, expect=None):
         miss = sorted(have - avail)
         if miss:
             raise ExportMismatch(f"{len(miss)} export columns are not in the rows' column list: {miss[:5]}")
-    return Blend(exp)
+    warn = build_check(exp, build)
+    if warnings is not None:
+        warnings.extend(warn)
+    b = Blend(exp)
+    b.build, b.warnings = build, warn
+    return b
 
 
 # ----------------------------------------------------------------------------------------------- members
@@ -324,6 +360,7 @@ class Blend:
         self.pos = exp["pos"]
         self.members = exp["members"]
         self.recipes = exp["recipes"]
+        self.build, self.warnings = None, []
         self.store_cols = sorted({c for n, m in self.members.items() if m["kind"] in ("linear", "trees", "credibility")
                                   for c in _member_cols(m)})
         keys = set()
@@ -414,16 +451,20 @@ class Blend:
                            f"id space; every player is scored as an unknown one"], chk
         return True, [], chk
 
-    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None, warnings=None):
+    def score(self, rows, recipe="this_week", champ=None, series=True, ranked_rule=None, warnings=None,
+              build=None):
         """{pid: score_row(...)} for a list of row dicts (each with a `pid`). champ: {pid: (median, mean)}.
         ranked_rule: optional row -> bool, the caller's choice of recipe per row (e.g. a scrape-age gate): False
         makes that row take the rank-free recipe even with a rank; True (or no rule) takes the ranked recipe
         when the row has a rank. Every series is returned either way. The result is a dict with `.warnings` (also appended
-        to `warnings` if given) that the caller must show, and `.checks`."""
+        to `warnings` if given) that the caller must show, and `.checks`. build: the build's (season, week),
+        checked as in load (needed when the Blend is kept across builds)."""
         if recipe not in RECIPES:
             raise ValueError(f"recipe must be one of {RECIPES}")
         champ = champ or {}
+        bw = build_check(self.exp, build) if build is not None and tuple(build) != tuple(self.build or ()) else []
         state, warn, chk = self.state_check(rows)
+        warn = bw + warn
         out = {str(r.get("pid")): self.score_row(r, recipe, champ.get(str(r.get("pid"))), series, ranked_rule, state)
                for r in rows}
         if warnings is not None:
@@ -566,5 +607,5 @@ def model_path(pos, root=None):
     return Path(root or MODELS) / f"blend_{pos}.json.gz"
 
 
-__all__ = ["ExportMismatch", "load", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
+__all__ = ["ExportMismatch", "load", "build_check", "add_ranks", "Ranked", "Scored", "champion_version", "Blend", "model_path", "game_date",
            "rank_before", "RANK_COLS", "FORMAT"]

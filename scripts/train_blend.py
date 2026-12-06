@@ -657,7 +657,7 @@ def parity(seasons_weeks, positions, out=None, root=None):
             else:
                 exp, tfit = fit(pos, s, w, I=I)
                 write(exp, f)
-            model = BM.load(exp)
+            model = BM.load(exp, build=(s, w))
             rows = hist_rows(I, idx)
             t = time.time()
             sc = model.score(rows)

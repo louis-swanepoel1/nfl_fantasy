@@ -373,7 +373,7 @@ def later(season=2026, w0=2, w1=10):
             if not (fe.exists() and fn.exists()):
                 print("skip", pos, w, fe.exists(), fn.exists(), flush=True)
                 continue
-            model = BM.load(fe)
+            model = BM.load(fe, build=(season, w))
             N = json.loads(gzip.decompress(fn.read_bytes()))
             wk = np.where((M.season == season) & (M.week == w))[0]
             wrow = {}
