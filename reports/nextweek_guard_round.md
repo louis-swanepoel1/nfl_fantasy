@@ -93,3 +93,102 @@ State: stats for 16 teams in Week 13, snaps only for KC v LA. The full board pat
 - `.github/workflows/board.yml`: `tests.test_fs_unpublished` added to `OFFLINE_TESTS`.
 - `tests/test_fs_unpublished.py` (new), `tests/test_fs_team.py`.
 - **No change to** `scripts/blend_live.py`, `blend_model.py` or `fsg/champ.py`.
+
+## Corrections (7 Dec 2026, after the review)
+Two statements above are wrong (`reports/nextweek_guard_review.md`, S4):
+- **Which store parts rebuild.** Not only player and team: `player`, `team`, `team_def` and `cross` all change hash in this round (`cross` folds in player.py). After the review fixes below, `role` and `role_team` change too, so the next store build rebuilds six groups.
+- **"The live loader refreshes the play-by-play whenever it lags the stats."** That was true only across weeks. The loader compared weeks, so once the file held a week's Thursday game it counted as caught up until the next week's stats arrived. Sunday's games then read as having no play-by-play all week, and `fsg/role.py` nulled every window holding one. The section "Left as designed: `fsg/role.py`" therefore understated a live hole. The fixes below close it.
+
+## Review fixes (7 Dec 2026)
+These fix the review's should-fix findings S1–S4. History rows are unchanged.
+
+### S1. Play-by-play within a week
+- **(a) Game-level refresh** (`fs_facts_pbp.py`, decision 7b).
+  - With `fetch`, the current season's file is refetched when the stats hold a game it lacks (`missing_games`, `stats_games`). Before, it was refetched only when its last week was behind.
+  - There is at most one attempt every `REFRESH_AGE`, now 2 hours (was 6). The attempt time is kept in `.cache/play_by_play_{season}.refresh.json`, beside the file in the cache root. The Actions data cache, which every build saves, carries both.
+  - If a download brings the same bytes (nflverse hasn't published yet), the old modified time is put back. The role cache key, the season's pass and the store's stamps then stay as they were. So a lagging build costs one ~12 MB download every 2 hours and nothing more.
+  - Only full builds load facts and fetch. Fast team-news builds read the saved state and never download.
+- **(b) Role windows read the published games** (`fsg/role.py`, new decision 2c).
+  - A played game that play-by-play hasn't published is not one of its games: `AsOf.published("pbp_team", game)` finds no record of it and none of a later game. This is the rule the player and team groups already use. In `played_games` and `team_games` such a game is left out, so every window shifts, including `s`, `h4`, `p_trail_*` and `p_role_*`. It is not counted by the `*_pbp_missing_*` flags.
+  - Decision 2b is unchanged for true holes: a game missing from a file that has published a later game is still null and flagged.
+- **History parity.** I rebuilt groups `player`, `role`, `role_team` and `cross` for 2020–2026 twice into scratch roots, on the same facts (`fs_build.load(fetch=False)`). One build used the reviewed code (a893fa2), the other this branch. I used the reviewer's cell diff. The shared `.cache/fstore` was not written.
+  - 2020–2025: 0 differing cells in all 25 parts.
+  - 2026: 0 in `pw`. In `tw` (`role_team`), 70 rows differ. All are Week 14+ rows of the 14 teams whose Week 13 game play-by-play hadn't published in that cache. They now hold values where they were null. They have no labels and are never trained on.
+- **Week 12 replay** (the reviewer's script and caveats; in-sample exports; `om_qvol`/`qbq_*` null in the reconstruction in every variant, which is why the WR and TE column guards read "trip" in every variant, A included).
+
+  | Position | A complete: MAE | B late sources withheld: mean \|Δ vs A\| / MAE | B2 + play-by-play withheld, before: mean \|Δ\| / MAE | B2, after: mean \|Δ\| / MAE | after − before, error (SE) |
+  |---|---|---|---|---|---|
+  | RB (n 110) | 4.899 | 0.118 / 4.909 | 0.238 / 4.959 | **0.143 / 4.916** | −0.042 (0.025) |
+  | WR (n 192) | 4.108 | 0.164 / 4.127 | 0.201 / 4.147 | **0.180 / 4.145** | −0.002 (0.009) |
+  | TE (n 111) | 2.226 | 0.075 / 2.226 | 0.075 / 2.231 | **0.076 / 2.228** | −0.003 (0.006) |
+
+  - Null counts in the B2 rows, before → after: `p_trail_l4` 323 → 68 of 586 (complete: 67); `p_pbp_adot_s` 382 → 165 (160); `t_rb_car_sh_l4` and `t_neu_pass_rate_s` 24 → 0 of 32 (0).
+  - The complete rows, and the B rows (play-by-play complete), are identical under both codes.
+- **Live check** (the Sunday-night cache, copied twice into scratch folders. Each build ran `blend_check.py --switch on` in its own copy of the tree: before = a893fa2, after = this branch).
+  - Both builds: RB, WR and TE served (this week 105/182/104, next week 120/202/113), every column guard clean, no page warning.
+  - The after build refetched the play-by-play: 2 → 24 teams in Week 13; the stats cover 16. `refresh.json` records 7 games missing before the attempt.
+  - Next week's RB/WR/TE rows, teams that have played (224 rows), null counts:
+
+    | Column | Before | After, rule only (same facts) | After, rule + refresh | This week's rows |
+    |---|---|---|---|---|
+    | `p_trail_l4` | 128 | 0 | 0 | 0 |
+    | `p_pbp_adot_l4` | 135 | 10 | 13 | 10 |
+    | `p_pbp_adot_s` | 139 | 13 | 13 | 13 |
+    | `p_tgt_deep_sh_l4` | 135 | 10 | 13 | 10 |
+    | `p_role_csh_l6` | 197 | 165 | 165 | 165 |
+
+    Teams yet to play, and this week's rows, are unchanged in every variant.
+  - Output guard, next week, mean difference: RB 0.17 → 0.23, WR 0.53 → 0.54, TE −0.20 → −0.19, each inside its band.
+  - `data/trade_values_history.json` was written only in the scratch copies. The worktree is clean.
+
+### S2. A source that stops updating
+- `fs_build.freshness(facts)` runs at the end of every `fs_build.load`. For each late source it gives:
+  - its newest game;
+  - how many of the current season's played games (a stats line) kick off after it;
+  - how many days ago the oldest of those kicked off.
+- The sources checked: snaps, usage_ep, pfr_pass/rush/rec, ngs_pass/rush/rec, qbr, pbp_team, pbp_player, def_game and proe_team.
+- A source is **stale** when it lacks a game played more than `STALE_DAYS` = 8 days ago. The normal lag is hours to 5 days: in 2026, snap counts for Sunday's games came out on Friday.
+- The lags are kept on the facts (`facts.fs_fresh`). With `log`, they are logged as one summary line plus a `STALE` line per stale source. Without `log` (the live build calls `load` without one), they go to stderr only when a source is stale.
+- `fs_build.stale_warnings(facts)` words them for the page, one line per source name. For example: "Snap counts: no update for 9 days (newest: Week 12). The new model reads its older games, so its inputs from this source are out of date."
+- **Not wired to the page.** `blend_live.py` is another agent's file. The chief of staff adds this in `blend_live.facts_rows`, right after `facts = fs_build.load([season], fetch=True)`:
+  ```python
+  if rep is not None:
+      for line in fs_build.stale_warnings(facts):
+          rep.warn(line)
+  ```
+- In the live state today every late source is 7 games (0.3 days) behind. None is stale.
+
+### S3. The review's six uncaught breakages
+`tests/test_fs_unpublished.py` (deploy gate) now has `TestRulesPinned`. The fixture `unpub_facts` takes `n` weeks and `same_ko`. Each breakage was made in turn, run against `tests.test_fs_unpublished`, `tests.test_fs_team` and `tests.test_fs_player`, then reverted:
+
+| Breakage | Now |
+|---|---|
+| `UNPUB_SPARE = 0` | caught (2 tests: l4 reads 4 games behind an unpublished one) |
+| `_EW.add` ignores the mask | caught (the decayed h2/h4 snap count) |
+| `F_DEPS` without the weight's source | **rule removed**: no field has a weight from a third source (every `_wavg` weight is the field's own source or S1), so it changed nothing. `_wavg` now refuses such a weight, and a test checks that it does. |
+| `R_DEPS` one side only (either side) | caught (drops over targets, PFR unpublished; and the existing per-snap test) |
+| `D_UNPUB` off | caught (the target mix allowed, `d_tmix_deep_sh_l4`, over 5 weeks) |
+| `>` → `>=` in `published` | caught (two games at the same kickoff: the unpublished one shifts) |
+| `published` always true | caught (10 tests) |
+
+Play-by-play (`tests/test_fs_role.py`, TRAIN_TESTS, where the play-by-play tests live):
+- the refresh at game level;
+- an unchanged download keeps the key and waits;
+- an unpublished last game shifts every role window, so the Week 4 rows equal the Week 3 rows in every column;
+- a hole behind a published game still nulls.
+
+Breaking either `published` call in role.py fails a test.
+
+### Training job
+- **Group hashes that change against main:** `player`, `team`, `team_def`, `cross` (this round), plus `role` and `role_team` (this fix). Against the reviewed head, this fix changes `player` (the dead dependency removed), `cross`, `role` and `role_team`.
+- **Store-build time:** `role` + `role_team` over 2020–26 took 96 s here (plus a 45 s facts load the step already pays). The store step now rebuilds six groups: about 13 minutes locally, perhaps 17–22 on a runner. With the measured 15–35 minutes of training, that is well inside the 90-minute limit.
+- **`blend-train` needs nothing.** History rows are identical (parity above), so the keyed walk-forward file, the champion's numbers and RB's picks stay valid. There is no re-seed. The registry hash changes and is picked up by the next run, as before.
+- **Train and serve:** Tuesday–Friday rows still differ from history rows by what nflverse hasn't published. That gap is now smaller for the play-by-play columns too.
+
+### Files changed (review fixes)
+- `scripts/fs_facts_pbp.py`: decision 7b, `REFRESH_AGE`, `missing_games`, `_sha`, `refresh_mark`, `refresh`, `season_facts(need_games=)`, `stats_games`, and `add`'s call.
+- `scripts/fsg/role.py`: header and decisions 2b/2c, `played_games`, `team_games`.
+- `scripts/fsg/player.py`: `WTAG` removed, `F_DEPS` simplified, and `_wavg` refuses a weight from a third source.
+- `scripts/fs_build.py`: decision 5, `LATE_SOURCES`, `STALE_DAYS`, `freshness`, `fresh_lines`, `stale_warnings`, and the check at the end of `load`.
+- `tests/test_fs_unpublished.py` (`TestRulesPinned`, `TestFreshness`, the `n`/`same_ko` fixture) and `tests/test_fs_role.py` (refresh tests, 2b/2c tests).
+- No change to `blend_live.py`, `blend_model.py`, `train_blend.py`, `fsg/champ.py` or `board.yml` (both test modules are already in their lists).
