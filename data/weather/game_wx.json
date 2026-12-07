@@ -1,0 +1,231 @@
+{
+"calibration": {
+"temp": {
+"a": 0.0,
+"b": 1.0,
+"mae_cal": 3.33,
+"mae_raw": 3.33,
+"n": 23
+},
+"wind": {
+"a": 0.0,
+"b": 1.0,
+"mae_cal": 3.548,
+"mae_raw": 3.548,
+"n": 23
+}
+},
+"fetched": "2026-12-07T19:47:43Z",
+"games": {
+"2020_01_CLE_BAL": {
+"hour": "2020-09-13T17:00",
+"rain_mm": 0.1,
+"temp_f_raw": 72.9,
+"venue": "BAL00",
+"wind_raw": 4.9
+},
+"2020_03_KC_BAL": {
+"hour": "2020-09-29T00:00",
+"rain_mm": 0.0,
+"temp_f_raw": 70.7,
+"venue": "BAL00",
+"wind_raw": 11.8
+},
+"2020_05_CIN_BAL": {
+"hour": "2020-10-11T17:00",
+"rain_mm": 0.2,
+"temp_f_raw": 68.5,
+"venue": "BAL00",
+"wind_raw": 5.9
+},
+"2020_08_PIT_BAL": {
+"hour": "2020-11-01T18:00",
+"rain_mm": 1.0,
+"temp_f_raw": 52.3,
+"venue": "BAL00",
+"wind_raw": 8.1
+},
+"2020_11_TEN_BAL": {
+"hour": "2020-11-22T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 51.3,
+"venue": "BAL00",
+"wind_raw": 7.5
+},
+"2020_13_DAL_BAL": {
+"hour": "2020-12-09T01:00",
+"rain_mm": 0.0,
+"temp_f_raw": 35.1,
+"venue": "BAL00",
+"wind_raw": 10.0
+},
+"2020_15_JAX_BAL": {
+"hour": "2020-12-20T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 41.9,
+"venue": "BAL00",
+"wind_raw": 9.9
+},
+"2020_16_NYG_BAL": {
+"hour": "2020-12-27T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 36.1,
+"venue": "BAL00",
+"wind_raw": 4.6
+},
+"2021_02_KC_BAL": {
+"hour": "2021-09-20T00:00",
+"rain_mm": 0.0,
+"temp_f_raw": 68.7,
+"venue": "BAL00",
+"wind_raw": 5.1
+},
+"2021_05_IND_BAL": {
+"hour": "2021-10-12T00:00",
+"rain_mm": 0.0,
+"temp_f_raw": 67.5,
+"venue": "BAL00",
+"wind_raw": 1.9
+},
+"2021_06_LAC_BAL": {
+"hour": "2021-10-17T17:00",
+"rain_mm": 0.0,
+"temp_f_raw": 61.0,
+"venue": "BAL00",
+"wind_raw": 14.7
+},
+"2021_07_CIN_BAL": {
+"hour": "2021-10-24T17:00",
+"rain_mm": 0.0,
+"temp_f_raw": 60.3,
+"venue": "BAL00",
+"wind_raw": 7.4
+},
+"2021_09_MIN_BAL": {
+"hour": "2021-11-07T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 54.9,
+"venue": "BAL00",
+"wind_raw": 5.6
+},
+"2021_12_CLE_BAL": {
+"hour": "2021-11-29T01:00",
+"rain_mm": 0.1,
+"temp_f_raw": 39.4,
+"venue": "BAL00",
+"wind_raw": 4.8
+},
+"2021_15_GB_BAL": {
+"hour": "2021-12-19T21:00",
+"rain_mm": 0.0,
+"temp_f_raw": 41.7,
+"venue": "BAL00",
+"wind_raw": 12.0
+},
+"2021_17_LA_BAL": {
+"hour": "2022-01-02T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 64.4,
+"venue": "BAL00",
+"wind_raw": 8.9
+},
+"2021_18_PIT_BAL": {
+"hour": "2022-01-09T18:00",
+"rain_mm": 1.0,
+"temp_f_raw": 42.4,
+"venue": "BAL00",
+"wind_raw": 14.3
+},
+"2022_02_MIA_BAL": {
+"hour": "2022-09-18T17:00",
+"rain_mm": 0.0,
+"temp_f_raw": 80.2,
+"venue": "BAL00",
+"wind_raw": 5.4
+},
+"2022_04_BUF_BAL": {
+"hour": "2022-10-02T17:00",
+"rain_mm": 2.9,
+"temp_f_raw": 56.8,
+"venue": "BAL00",
+"wind_raw": 13.9
+},
+"2022_05_CIN_BAL": {
+"hour": "2022-10-10T00:00",
+"rain_mm": 0.0,
+"temp_f_raw": 51.6,
+"venue": "BAL00",
+"wind_raw": 4.3
+},
+"2022_07_CLE_BAL": {
+"hour": "2022-10-23T17:00",
+"rain_mm": 0.0,
+"temp_f_raw": 61.3,
+"venue": "BAL00",
+"wind_raw": 7.3
+},
+"2022_11_CAR_BAL": {
+"hour": "2022-11-20T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 34.7,
+"venue": "BAL00",
+"wind_raw": 14.7
+},
+"2022_13_DEN_BAL": {
+"hour": "2022-12-04T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 45.1,
+"venue": "BAL00",
+"wind_raw": 5.2
+},
+"2022_16_ATL_BAL": {
+"hour": "2022-12-24T18:00",
+"rain_mm": 0.0,
+"temp_f_raw": 19.2,
+"venue": "BAL00",
+"wind_raw": 13.7
+},
+"2022_17_PIT_BAL": {
+"hour": "2023-01-02T01:00",
+"rain_mm": 0.0,
+"temp_f_raw": 45.0,
+"venue": "BAL00",
+"wind_raw": 5.3
+},
+"2026_02_NO_BAL": {
+"hour": "2026-09-20T17:00",
+"rain_mm": 0.2,
+"temp_f_raw": 76.5,
+"venue": "BAL00",
+"wind_raw": 5.9
+},
+"2026_04_TEN_BAL": {
+"hour": "2026-10-04T17:00",
+"rain_mm": 0.3,
+"temp_f_raw": 62.8,
+"venue": "BAL00",
+"wind_raw": 7.0
+},
+"2026_07_CIN_BAL": {
+"hour": "2026-10-25T17:00",
+"rain_mm": 0.0,
+"temp_f_raw": 60.4,
+"venue": "BAL00",
+"wind_raw": 1.3
+},
+"2026_09_JAX_BAL": {
+"hour": "2026-11-06T01:00",
+"rain_mm": 1.5,
+"temp_f_raw": 65.7,
+"venue": "BAL00",
+"wind_raw": 8.6
+},
+"2026_10_LAC_BAL": {
+"hour": "2026-11-17T01:00",
+"rain_mm": 0.0,
+"temp_f_raw": 45.5,
+"venue": "BAL00",
+"wind_raw": 3.4
+}
+}
+}
