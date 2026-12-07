@@ -29,13 +29,16 @@ Registered (reports/registry/teammate_doubt.jsonl, before any result):
   idea "mix" (primary "mix_p_play"): every RB/WR/TE row whose team has a key teammate in doubt (doubt
      flips; the mate's own row excluded) becomes today + sum over its flipped mates of
      [p (plays) + (1 - p) (sits) - today], p the mate's served p_play. Against today's number (base).
-     Diagnostics: "mix_p_roles" (p = p_play_roles), "plays" (p = 1), "sits" (p = 0).
+     Diagnostics: "mix_p_roles" (p = p_play_roles), "plays" (p = 1), "sits" (p = 0), "oracle" (p = 1 if
+     the mate did play, else 0: uses the outcome, never adoptable; the most that knowing would gain).
   idea "hurt" (primary "hurt_mix"): rows whose team has a key teammate hurt-pending (hurt flips). The
      baseline is what a live board serves today, "sits" (Sleeper's left-over Out reaches the mates as a
      full absence); the change is the mix with the hurt family's chance that he plays this game
      (returns_fit.season_model on the seasons before, game 0: what matrix.hurt_this_week serves him).
-     Diagnostics: "hurt_plays" (p = 1), "hurt_today_report" (the base row: the final report's reading,
-     not available to a live board before the report rules).
+     Diagnostics: "hurt_plays" (p = 1), "hurt_threshold" (the leak fixed with no mix: plays when the
+     family's chance is 0.5 or more, else sits, as rule 3's out_now reads a chance), "hurt_today_report"
+     (the base row: the final report's reading, not available to a live board before the report rules),
+     "hurt_oracle" (as "oracle").
 Scoring: protocol.verdict per position, rows compared on identical rows (paired, SE clustered by
 team-game, seasons pooled with equal weights), absolute error against fantasy points scored; the control
 (today against itself) is exactly 0, and the hand-rolled walk equals own_model_eval.walk on every row.
@@ -59,8 +62,8 @@ import status as AV  # noqa: E402
 from sources import CACHE, ROOT  # noqa: E402
 
 SCRATCH = Path(os.environ.get("TD_SCRATCH") or CACHE / "research_teammate_doubt")
-OUT = ROOT / "reports" / "research_teammate_doubt.json"
-REG = P.REGISTRY_DIR / "teammate_doubt.jsonl"
+OUT = Path(os.environ.get("TD_OUT") or ROOT / "reports" / "research_teammate_doubt.json")
+REG = Path(os.environ.get("TD_REG") or P.REGISTRY_DIR / "teammate_doubt.jsonl")   # TD_*: smoke runs
 SKILL = ("RB", "WR", "TE")
 SOUND_MIX = ("A key teammate in doubt plays with a known chance; the player's expected number is the chance-"
              "weighted mix of his number with and without him, each state priced by the inputs the model already "
@@ -200,9 +203,9 @@ def main_check():
     t0 = time.time()
     reg = Registry(REG)
     for idea, prim, diags, spec in (
-            ("mix", "mix_p_play", ("mix_p_roles", "plays", "sits"),
+            ("mix", "mix_p_play", ("mix_p_roles", "plays", "sits", "oracle"),
              "rows with a key teammate in doubt (Q/D, 0<p<1): today + sum p*plays + (1-p)*sits - today, p = his p_play"),
-            ("hurt", "hurt_mix", ("hurt_plays", "hurt_today_report"),
+            ("hurt", "hurt_mix", ("hurt_plays", "hurt_threshold", "hurt_today_report", "hurt_oracle"),
              "rows with a key teammate hurt-pending: baseline sits (live today), change p_family*plays + (1-p)*sits")):
         if reg.primary(idea) is None:
             reg.register(idea, prim, spec, primary=True)
@@ -260,6 +263,10 @@ def main_check():
     for j, (fi, side, i) in enumerate(vmap):
         pair[(i, fi)][side] = vpred[j]
     fam = family_chance(flips)
+    for f in flips:      # did the mate play (the outcome; the oracle diagnostics only)
+        r0 = f["sits"][0]
+        j = bidx.get((r0["season"], r0["week"], f["mate"]["pos"], f["mate"]["gsis"], f["mate"]["name"]))
+        f["mate_played"] = bool(j is not None and base[j].get("played"))
 
     def build(kind, pfn):
         """today with each targeted row moved by its flips of `kind`: today + sum over its mates of
@@ -281,7 +288,7 @@ def main_check():
     p_roles = lambda f: float(f["mate"]["p_roles"])                # noqa: E731
     preds = {}
     for name, fn in (("mix_p_play", p_play), ("mix_p_roles", p_roles), ("plays", lambda f: 1.0),
-                     ("sits", lambda f: 0.0)):
+                     ("sits", lambda f: 0.0), ("oracle", lambda f: 1.0 if f["mate_played"] else 0.0)):
         preds[name], mask_doubt, _ = build("doubt", fn)
     # where today sits relative to the two states (doubt rows)
     pos_of = {}
@@ -296,6 +303,7 @@ def main_check():
                             "share_gap_over_1pt": float(np.mean([abs(g) >= 1 for g in gaps])) if gaps else None,
                             "today_equals_plays": float(np.mean(near)) if near else None,
                             "today_equals_sits": float(np.mean(near_s)) if near_s else None,
+                            "mate_played": float(np.mean([f["mate_played"] for f in flips if "doubt" in f["mate"]["kinds"]])),
                             "mate_p_play_mean": float(np.mean([f["mate"]["p_play"] for f in flips if "doubt" in f["mate"]["kinds"]]))}
     for st in ("Questionable", "Doubtful"):
         sub = [(a, g) for x in pos_of.values() for (a, g, m) in x if AV.category(m["status"]) == AV.category(st)]
@@ -344,7 +352,7 @@ def main_check():
     res["info"]["control_zero"] = all(not (ctl[p]["pooled"].get("gain") or 0) for p in SKILL + ("ALL",))
     log("control zero", res["info"]["control_zero"], json.dumps(res["info"]["doubt"]))
     res["mix"] = {}
-    for name in ("mix_p_play", "mix_p_roles", "plays", "sits"):
+    for name in ("mix_p_play", "mix_p_roles", "plays", "sits", "oracle"):
         res["mix"][name] = score(today, preds[name], mask_doubt, SOUND_MIX, "mix", name, name == "mix_p_play")
         log(line(name, res["mix"][name]))
 
@@ -357,12 +365,16 @@ def main_check():
     plays_h = today.copy()
     mask_h = np.zeros(D.n, bool)
     acc = defaultdict(lambda: [0.0, 0.0, 0.0, 0])
+    thr, orc = defaultdict(float), defaultdict(float)
+    thr_h, orc_h = today.copy(), today.copy()
     for (i, fi), v in pair.items():
         f = flips[fi]
         if "hurt" not in f["mate"]["kinds"] or "sits" not in v or "plays" not in v or np.isnan(today[i]):
             continue
         p = pf(f)
         a = acc[i]
+        thr[i] += (v["plays"] if p >= AV.OUT_NOW_P else v["sits"]) - today[i]
+        orc[i] += (v["plays"] if f["mate_played"] else v["sits"]) - today[i]
         a[0] += v["sits"] - today[i]
         a[1] += p * v["plays"] + (1 - p) * v["sits"] - today[i]
         a[2] += v["plays"] - today[i]
@@ -372,17 +384,21 @@ def main_check():
         sits_b[i] = today[i] + a[0]
         mix_h[i] = today[i] + a[1]
         plays_h[i] = today[i] + a[2]
+        thr_h[i] = today[i] + thr[i]
+        orc_h[i] = today[i] + orc[i]
     fp = [pf(f) for f in hurt_flips]
     res["info"]["hurt"] = {"rows": int(mask_h.sum()), "flips": len(hurt_flips),
                            "family_p_mean": float(np.mean(fp)) if fp else None,
-                           "also_doubt": sum("doubt" in f["mate"]["kinds"] for f in hurt_flips)}
+                           "also_doubt": sum("doubt" in f["mate"]["kinds"] for f in hurt_flips),
+                           "mate_played": float(np.mean([f["mate_played"] for f in hurt_flips])) if hurt_flips else None}
     st_count = defaultdict(int)
     for f in hurt_flips:
         st_count[AV.category(f["mate"]["status"]) or "none"] += 1
     res["info"]["hurt"]["final_status"] = dict(st_count)
     log("hurt", json.dumps(res["info"]["hurt"]))
     res["hurt"] = {}
-    for name, b in (("hurt_mix", mix_h), ("hurt_plays", plays_h), ("hurt_today_report", today)):
+    for name, b in (("hurt_mix", mix_h), ("hurt_plays", plays_h), ("hurt_threshold", thr_h),
+                    ("hurt_today_report", today), ("hurt_oracle", orc_h)):
         res["hurt"][name] = score(sits_b, b, mask_h, SOUND_HURT, "hurt", name, name == "hurt_mix")
         log(line(name, res["hurt"][name]))
     OUT.write_text(json.dumps(E._clean(res), indent=1, default=str) + "\n")
