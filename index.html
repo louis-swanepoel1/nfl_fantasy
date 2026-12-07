@@ -1276,9 +1276,9 @@ function lineTile(p) {
 
 // With / without a key teammate in doubt (players[].with_without, scripts/with_without.py; owner, 3 Dec 2026, on
 // Rodriguez and Tuten): opened row only, one line a teammate, "If Tuten sits 14.2 · plays 9.1 (Tuten 60% to play)".
-// Display only: the row's number stays; when it is the "sits" number while he may play, the line says so.
+// The row's number is the chance-weighted mix of the two (with_without.mix), so the line names neither as the row's.
 const wwLines = p => (Array.isArray(p.with_without) ? p.with_without : []).filter(w => isNum(w.if_sits) && isNum(w.if_plays))
-  .map(w => `<div class="meta ww">If ${esc(w.teammate)} sits ${n1(w.if_sits)} · plays ${n1(w.if_plays)} (${esc(w.teammate)} ${Math.round(w.chance * 100)}% to play${w.row_assumes === "sits" ? "; shown as if he sits" : ""})</div>`).join("");
+  .map(w => `<div class="meta ww">If ${esc(w.teammate)} sits ${n1(w.if_sits)} · plays ${n1(w.if_plays)} (${esc(w.teammate)} ${Math.round(w.chance * 100)}% to play)</div>`).join("");
 
 function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
