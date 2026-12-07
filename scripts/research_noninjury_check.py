@@ -104,12 +104,95 @@ def line(s):
             f"path {s['verdict']['path']} changed {s['rows_changed']}/{s['rows']} | {ss} | {sub}")
 
 
-def main():
+# Own chance only (registered before results, reports/research_noninjury_reasons.md): the split serves the
+# player's own p_play; teammates' roles read the pooled cell (p_play_roles). Rows: matrix.week_rows with the
+# code as served ("own" side) against the base side. Pass: every field but p_play, p_play_roles and qb_pfield
+# identical on every row (p_play_roles equal to base's p_play), the blend's champion columns identical, and
+# the points test exactly 0 at every position; the gain is then read on the served p_play alone.
+OWN_ONLY = ("p_play", "p_play_roles", "qb_pfield")
+CHANCE_POS = ("QB", "RB", "WR", "TE")
+
+
+def _ll(p, y):
+    p = min(max(p, 1e-3), 1 - 1e-3)
+    return -(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+
+def own_chance(base_rows, own_rows, U) -> dict:
+    """Brier and log loss of the served p_play against whether he played (rows with a known outcome,
+    QB/RB/WR/TE, rolling origin 2021-26: season Y's table is fitted on 2020..Y-1), base against own,
+    paired, SEs clustered by team-game. + = own better."""
+    from stats import game_cluster, paired_diff
+    opp = R.opponents(U)
+    by = defaultdict(lambda: {"a": [], "b": [], "la": [], "lb": [], "cl": [], "chg": []})
+    for a, b in zip(base_rows, own_rows):
+        if a["pos"] not in CHANCE_POS or a.get("played") is None or a["season"] < 2021:
+            continue
+        y = 1.0 if a["played"] else 0.0
+        pa = float(a["p_play"] if a.get("p_play") is not None else 1.0)
+        pb = float(b["p_play"] if b.get("p_play") is not None else 1.0)
+        cl = game_cluster(a["season"], a["week"], a.get("team"), opp.get((a["season"], a["week"], a.get("team"))))
+        for key in (a["season"], "ALL"):
+            d = by[key]
+            d["a"].append((pa - y) ** 2); d["b"].append((pb - y) ** 2)
+            d["la"].append(_ll(pa, y)); d["lb"].append(_ll(pb, y))
+            d["cl"].append(cl); d["chg"].append(abs(pa - pb) > 1e-9)
+    out = {}
+    for key, d in sorted(by.items(), key=lambda kv: str(kv[0])):
+        n = len(d["a"])
+        pb_, pl_ = paired_diff(d["a"], d["b"], d["cl"]), paired_diff(d["la"], d["lb"], d["cl"])
+        idx = [i for i, c in enumerate(d["chg"]) if c]
+        pc = paired_diff([d["a"][i] for i in idx], [d["b"][i] for i in idx], [d["cl"][i] for i in idx]) if idx else {}
+        out[str(key)] = {"n": n, "changed": len(idx),
+                         "brier_base": sum(d["a"]) / n, "brier_own": sum(d["b"]) / n, "brier_z": pb_.get("z"),
+                         "ll_base": sum(d["la"]) / n, "ll_own": sum(d["lb"]) / n, "ll_z": pl_.get("z"),
+                         "changed_brier_base": sum(d["a"][i] for i in idx) / max(len(idx), 1),
+                         "changed_brier_own": sum(d["b"][i] for i in idx) / max(len(idx), 1),
+                         "changed_brier_z": pc.get("z")}
+    return out
+
+
+def blend_columns() -> list:
+    """The blend's champion columns as the feature store keeps them (fsg.champ.LEGACY)."""
+    try:
+        from fsg import champ as FC
+        return list(FC.LEGACY)
+    except Exception as e:  # noqa: BLE001
+        log("fsg.champ unavailable:", e)
+        return []
+
+
+def zero_diff(base_rows, own_rows) -> dict:
+    """Every field on every row, own against base: which differ (OWN_ONLY are expected to), and
+    whether own's p_play_roles is base's p_play (the roles read exactly what they read before)."""
+    fields, roles_bad, cols = defaultdict(int), 0, blend_columns()
+    blend_bad = defaultdict(int)
+    for a, b in zip(base_rows, own_rows):
+        for k in set(a) | set(b):
+            x, y = a.get(k), b.get(k)
+            if x != y and not (isinstance(x, float) and isinstance(y, float) and abs(x - y) < 1e-9):
+                fields[k] += 1
+        ra = a.get("p_play")
+        rb = b.get("p_play_roles", b.get("p_play"))
+        if ra != rb and not (isinstance(ra, float) and isinstance(rb, float) and abs(ra - rb) < 1e-9):
+            roles_bad += 1
+        for c in cols:
+            x, y = a.get(c), b.get(c)
+            if x != y and not (isinstance(x, float) and isinstance(y, float) and abs(x - y) < 1e-9):
+                blend_bad[c] += 1
+    other = {k: v for k, v in fields.items() if k not in OWN_ONLY}
+    return {"rows": len(base_rows), "fields_differing": dict(fields), "other_fields_differing": other,
+            "roles_differ_from_base_p_play": roles_bad, "blend_columns": len(cols),
+            "blend_columns_present": sum(1 for c in cols if any(c in r for r in base_rows[:5000])),
+            "blend_columns_differing": dict(blend_bad)}
+
+
+def main(side="new", key="full_check"):
     t0 = time.time()
     hist = E.history_from_cache()
     ids = E.sleeper_to_gsis()
     base_rows = prepared("base", hist, ids)
-    new_rows = prepared("new", hist, ids)
+    new_rows = prepared(side, hist, ids)
     bk = {ident(r): i for i, r in enumerate(base_rows)}
     nk = {ident(r): i for i, r in enumerate(new_rows)}
     common = sorted(set(bk) & set(nk), key=lambda k: bk[k])
@@ -128,6 +211,9 @@ def main():
                 fields[k] += 1
     info["fields_differing"] = dict(sorted(fields.items(), key=lambda kv: -kv[1])[:40])
     log("fields differing", json.dumps(info["fields_differing"])[:800])
+    if side == "own":
+        info["zero_diff"] = zero_diff(base_rows, new_rows)
+        log("zero diff", json.dumps(info["zero_diff"])[:1200])
     lab_b = lab_for(base_rows)
     log(f"base walked ({time.time() - t0:.0f}s)")
     lab_n = lab_for(new_rows)
@@ -146,7 +232,13 @@ def main():
     pb = np.array([float(r.get("p_play") if r.get("p_play") is not None else 1.0) for r in new_rows])
     masks = {"targeted": targeted(U, D), "team_p_changed": team_changed(D, pa, pb),
              "own_p_changed": np.abs(pa - pb) > 1e-9}
-    res = {"protocol": __doc__.strip().split("\n\n")[1], "info": info, "positions": {}}
+    res = {"protocol": __doc__.strip().split("\n\n")[1], "side": side, "info": info, "positions": {}}
+    if side == "own":
+        res["own_chance"] = own_chance(base_rows, new_rows, U)
+        for k, d in res["own_chance"].items():
+            log(f"own chance {k}: n {d['n']} changed {d['changed']} brier {d['brier_base']:.5f} -> {d['brier_own']:.5f} "
+                f"(z {d['brier_z']}) ll {d['ll_base']:.5f} -> {d['ll_own']:.5f} (z {d['ll_z']}) "
+                f"changed rows brier {d['changed_brier_base']:.4f} -> {d['changed_brier_own']:.4f} (z {d['changed_brier_z']})")
     for pos in positions:
         res["positions"][pos] = score(lab_b, a, b, pos, masks)
         log(line(res["positions"][pos]))
@@ -158,7 +250,7 @@ def main():
     log("ALL", json.dumps(E._clean(res["ALL_QB_RB_WR_TE"]["pooled"])),
         json.dumps(E._clean(res["ALL_QB_RB_WR_TE"]["subsets"]))[:400])
     old = json.loads(R.OUT.read_text()) if R.OUT.exists() else {}
-    old["full_check"] = E._clean(res)
+    old[key] = E._clean(res)
     R.OUT.write_text(json.dumps(old, indent=1, default=str))
     log(f"wrote {R.OUT} ({time.time() - t0:.0f}s)")
 

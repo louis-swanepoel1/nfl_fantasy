@@ -4,6 +4,7 @@ mid-week", first open item; reports/research_noninjury_reasons.md). Offline; num
     python scripts/research_noninjury_reasons.py repro          # Brier / log loss, rolling origin 2021-26
     python scripts/research_noninjury_reasons.py rows [--side base|new]   # rebuild matrix rows into scratch
     python scripts/research_noninjury_reasons.py check          # own_model full check on the rebuilt rows
+    python scripts/research_noninjury_reasons.py own            # own chance only: zero-diff, points, chance gain
 
 Registered forms (before results):
   base    features.PlayProbability keyed status|practice (today's table)
@@ -236,9 +237,46 @@ def repack(seasons=range(2020, P.CURRENT)):
         print(f"repacked {y}: {len(rows)} rows; moved {dict(moved)}")
 
 
+def repack_own(seasons=range(2020, P.CURRENT)):
+    """Own chance only into data/training: on each packed row whose served chance moved in the rebuild
+    (base p_play -> own p_play), p_play_roles keeps the packed p_play (what teammates' roles read, as
+    before) and p_play takes the own value; qb_pfield follows p_play where it equalled it. A packed p_play
+    that had drifted from the rebuild's base (more than 0.001) is left alone. Nothing else moves."""
+    import matrix as MX
+
+    def k(r):
+        return (r["season"], r["week"], r["pos"], r.get("sleeper_id"), r.get("name"))
+    base = {k(r): r for r in load_side("base")}
+    own = {k(r): r for r in load_side("own")}
+    out = {}
+    for y in seasons:
+        path = MX.PACKED / f"rows_{y}.json.gz"
+        rows = json.loads(gzip.decompress(path.read_bytes()))
+        n = {"rows": len(rows), "moved": 0, "drifted": 0}
+        for r in rows:
+            b, o = base.get(k(r)), own.get(k(r))
+            if b is None or o is None or b.get("p_play") is None or o.get("p_play") is None:
+                continue
+            if abs(b["p_play"] - o["p_play"]) < 1e-9:
+                continue
+            if r.get("p_play") is None or abs(r["p_play"] - b["p_play"]) > 1e-3:
+                n["drifted"] += 1
+                continue
+            old = r["p_play"]
+            r["p_play_roles"] = old
+            r["p_play"] = round(o["p_play"], 3)
+            if r.get("qb_pfield") is not None and abs(r["qb_pfield"] - old) < 1e-9:
+                r["qb_pfield"] = r["p_play"]
+            n["moved"] += 1
+        path.write_bytes(gzip.compress(json.dumps(rows, separators=(",", ":")).encode(), 9))
+        out[y] = n
+        print(f"repacked {y}: {n}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("repro", "rows", "check", "repack"))
+    ap.add_argument("cmd", choices=("repro", "rows", "check", "own", "repack", "repack_own"))
     ap.add_argument("--side", default="both", help="base, new or own (own: rows with the code as served)")
     ap.add_argument("--seasons", default=None)
     a = ap.parse_args()
@@ -257,6 +295,14 @@ def main():
             build_rows(side, seasons)
     elif a.cmd == "repack":
         repack()
+    elif a.cmd == "repack_own":
+        res = repack_own()
+        old = json.loads(OUT.read_text()) if OUT.exists() else {}
+        old["repack_own"] = res
+        OUT.write_text(json.dumps(old, indent=1, default=str))
+    elif a.cmd == "own":     # own chance only: base against the rows as served (zero-diff, points, chance)
+        import research_noninjury_check as CK
+        CK.main(side="own", key="own_chance_only")
     else:
         import research_noninjury_check as CK
         CK.main()
