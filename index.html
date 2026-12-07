@@ -1283,8 +1283,10 @@ function playerDetail(p) {
   const skill = ["RB", "WR", "TE"].includes(p.pos);
   const done = playedP(p);
   const inj = p.injury || {};
-  // Injury news is for games still to come.
-  const injTxt = inj.status && !done ? `${injuryWords(p)}${inj.practice ? " · practice: " + esc(inj.practice) : ""}` : "";
+  // Injury news is for games still to come. practice_note (model.PracticeLines): which day's practice line it is,
+  // and "not counted" for a mid-week line the chance doesn't read; shown with or without a listing.
+  const prac = inj.practice_note ? esc(inj.practice_note) : inj.status && inj.practice ? "practice: " + esc(inj.practice) : "";
+  const injTxt = done ? "" : [inj.status ? injuryWords(p) : "", prac].filter(Boolean).join(" · ");
   // One line for a player in doubt or listed: his chance and the listing ("72% to play · Questionable (Back)").
   // A game under way or over: what we projected (the big number is what he scored).
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).
@@ -1292,8 +1294,9 @@ function playerDetail(p) {
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
     : !done && inDoubt(p) && isNum(p.p_play) ? `${Math.round(p.p_play * 100)}% to play` : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
+  // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
   const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
-    : doubt ? `<div class="meta doubt">${doubt}</div>` : "";
+    : doubt ? `<div class="meta ${chance || inj.status ? "doubt" : "prac"}">${doubt}</div>` : "";
   // The game line appears once, in one tile: his team's implied points over the total. No chip repeats them (adjLine).
   const line = lineTile(p);
   const tiles = (skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], line]
