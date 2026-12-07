@@ -882,6 +882,11 @@ def waivers_stash(b: dict) -> list[dict]:
     if not x:
         return []
     d = x.get("drop") or {}
+    # Never beside a plan step that adds him or drops the same player: advice never contradicts itself.
+    plan = (b.get("waivers") or {}).get("plan")
+    for s in (plan.get("steps") or []) if isinstance(plan, dict) else []:
+        if (s.get("add") or {}).get("id") == x.get("id") or (d.get("id") and (s.get("drop") or {}).get("id") == d["id"]):
+            return []
     text = f"Stash {short(x['name'])} as a keeper" + (f"; drop {short(d['name'])}" if d.get("name") else "")
     why = f"{x.get('line', '')}, adds {x.get('adds', 0):.1f} keeper pts for {ks.get('season', 'next season')}"
     if d.get("name"):

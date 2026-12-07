@@ -1105,6 +1105,11 @@ def free_agent_rows(cache: dict, rosters: list[dict], picks: list[dict], transac
 STASH_MAX = 5              # rows on the page
 STASH_MIN_ADD = 0.5        # season points of keeper value he must add, net of the drop
 STASH_SUGGEST_ADD = 3.0    # ... and for a suggestion (with no cost to this season's playoff odds)
+# The carryover (project) is fitted on players with 4+ games (keepers_fit.pairs). Below that it
+# extrapolates: from Weeks 1-13, RB/WR/TE with 1-3 games were projected 104 points next season and
+# scored 47 (2020-24, n 28; reports/keeper_stash_review.md). A carryover row needs this many games
+# before it is suggested as a stash; the prospect model (a row with `basis`) is fitted on any games.
+CARRY_MIN_GAMES = 4
 
 
 def stash_odds(mine: list[dict], row: dict, keep: int = 2, drop_id: str | None = None,

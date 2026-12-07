@@ -112,8 +112,9 @@ def board(rows, wv_playoff=0.01, gen="2026-12-07T10:00:00Z", run="2027-01-04T15:
                                          "last_run": {"run_utc": run}}}}
 
 
-def srow(kind="contender", adds=6.0, loss_weeks=None, drop=True):
-    r = {"id": "s1", "name": "Stash Wr", "pos": "WR", "kind": kind, "adds": adds, "round": 7, "p_worth": 0.3,
+def srow(kind="contender", adds=6.0, loss_weeks=None, drop=True, games=10, pid="s1"):
+    r = {"id": pid, "name": "Stash Wr", "pos": "WR", "kind": kind, "adds": adds, "round": 7, "p_worth": 0.3,
+         "games": games,
          "line": "7th-round keeper: 30% worth it", "_loss_weeks": loss_weeks or {}}
     if drop:
         r["drop"] = {"id": "d1", "name": "Bench Guy", "ros_cost": 0.0}
@@ -154,6 +155,39 @@ class Price(unittest.TestCase):
         self.assertTrue(b["waivers"]["keeper_stash"]["rows"][0].get("suggest"))
         text = suggestions.waivers_stash(b)[0]["text"]
         self.assertTrue(text.startswith("Stash ") and "drop" not in text, text)
+
+
+class FewGames(unittest.TestCase):
+    """A carryover projection on fewer than keepers.CARRY_MIN_GAMES games is outside the fit: never
+    suggested (the next qualifying row is); a prospect-model row (basis) is fitted on any games."""
+
+    def test_few_games_is_not_suggested_the_next_row_is(self):
+        b = board([srow(games=K.CARRY_MIN_GAMES - 1, pid="few"), srow(pid="ok")])
+        waivers.price_stashes(b)
+        rows = b["waivers"]["keeper_stash"]["rows"]
+        self.assertFalse(rows[0].get("suggest"))
+        self.assertTrue(rows[1].get("suggest"))
+        self.assertEqual(suggestions.waivers_stash(b)[0]["players"][0], "ok")
+
+    def test_a_prospect_row_on_few_games_can_be_suggested(self):
+        r = srow(games=2)
+        r["basis"] = "Prospect model (rookie, pick 90)"
+        b = board([r])
+        waivers.price_stashes(b)
+        self.assertTrue(b["waivers"]["keeper_stash"]["rows"][0].get("suggest"))
+
+
+class PlanClash(unittest.TestCase):
+    def test_no_stash_suggestion_beside_a_plan_step_with_the_same_drop_or_add(self):
+        for step in ({"add": {"id": "x9"}, "drop": {"id": "d1"}}, {"add": {"id": "s1"}, "drop": {"id": "zz"}}):
+            b = board([srow()])
+            waivers.price_stashes(b)
+            b["waivers"]["plan"] = {"steps": [step]}
+            self.assertEqual(suggestions.waivers_stash(b), [], step)
+        b = board([srow()])
+        waivers.price_stashes(b)
+        b["waivers"]["plan"] = {"steps": [{"add": {"id": "x9"}, "drop": {"id": "other"}}]}
+        self.assertEqual(len(suggestions.waivers_stash(b)), 1)
 
 
 class LastRun(unittest.TestCase):

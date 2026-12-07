@@ -1394,12 +1394,17 @@ def price_stashes(board: dict) -> None:
         r["drop"]["title_cost"] = round(sum(v * (WKK.wk_get(wv, w) or {}).get("title", 0.0) for w, v in (lw or {}).items()), 4)
     run = (ks.get("last_run") or {}).get("run_utc")
     gen = board.get("generated_at")
-    top = (ks.get("rows") or [None])[0]
-    if (top and top["kind"] == "contender" and top["adds"] >= keepers.STASH_SUGGEST_ADD
-            and (ks.get("open_spots") or (top.get("drop") and top["drop"].get("playoff_cost") is not None
-                                          and top["drop"]["playoff_cost"] < 0.005))
-            and (not run or not gen or gen < run)):
-        top["suggest"] = True
+    if run and gen and gen >= run:
+        return
+    # The first row (best option first) that passes every gate; a carryover projection on fewer than
+    # CARRY_MIN_GAMES games is outside the fit (keepers.CARRY_MIN_GAMES) and is never suggested.
+    for r in ks.get("rows") or []:
+        if (r.get("kind") == "contender" and (r.get("adds") or 0.0) >= keepers.STASH_SUGGEST_ADD
+                and (r.get("basis") or (r.get("games") or 0) >= keepers.CARRY_MIN_GAMES)
+                and (ks.get("open_spots") or (r.get("drop") and r["drop"].get("playoff_cost") is not None
+                                              and r["drop"]["playoff_cost"] < 0.005))):
+            r["suggest"] = True
+            break
 
 
 def mark_keepers(kc: dict | None, rows: list[dict], sps: dict) -> None:
