@@ -362,3 +362,92 @@ Under "Everything uses our own model" / the blend section:
     z −1.1; every form loses in 2025 and 2026), every derived input in M1 (3 seeds), the starter-quality inputs in
     WR M1 (−0.02%, low-QB starters −0.20%), the RB wind lean and the TE listed lean.
   - Still open: WR QB-change starters (leftover −2.8 points); a WR QB lean is the next test.
+
+## Review fixes (after `reports/blendfix2_review.md`)
+
+Code only: no refit, no new store, and the `bt` store is not retagged (the H5 pin lives in the code). Exports and
+walk-forward files are unchanged.
+
+**1. H5 pin (review S4; its own commit, 05392ff, cherry-picks cleanly onto main).**
+
+- `train_blend.h5_columns`: H5's shared columns are RB's, in RB's order, that WR and TE also have, minus every name
+  in `INPUT_EXTRA["WR"]` or `INPUT_EXTRA["TE"]` (the derived names included). With PR 64's or this branch's WR/TE
+  matrices that removes exactly `qb_good`, `om_qvol` and `om_newqb`, and the list is the old 1,634 columns in the old
+  order (sha `08d52cfe79d6bca5` on the old matrices, and on PR 64's and this branch's after the exclusion).
+- `H5_COLS_SHA` pins that list; `fit_h5` calls `check_h5_columns` before it fits, so any other change to the shared
+  set (a new store column in all three matrices) raises `WalkForwardGap` ("rebuild RB's walk-forward file on the
+  new set, then update the pin"), never a silent refit. RB's walk-forward tag carries no inputs, so the pin is the
+  check that names it.
+- **Proof.** `fit_h5(RB, 2026, 13)` on this branch's matrices (RB `.cache/blend/mat`, WR/TE `fix2/mat2_*`) and on
+  PR 64's (`fix2/mat_*`): 1,628 columns after the zero-variance drop, the same names and order as the shipped
+  `data/models/blend_RB/H5.json`, every number identical (largest difference 0.0, `b` 0.0). `extend RB 2026 12
+  --force` on scratch copies of the `bt` store (868ff03) with both matrix sets: every stored series of the week
+  (A4, E3, E6, H5, L2, L3, M1, R3, R3m, champ; 87 rows each) reproduced exactly (largest difference 0.0), every
+  other week untouched.
+- Tests (`tests/test_blend_extra_train.py`, `H5Pin`, numpy job): WR/TE extra inputs never enter the list (also a
+  new one added to `INPUT_EXTRA`), RB's order is kept, the pin refuses an added or reordered column, and `fit_h5`
+  refuses a changed shared set before fitting. Removing the exclusion or the check fails a test.
+- PR 64's `claude/nextweek-guard` changes no column names (its round report: values identical on history), so the
+  pin holds for Tuesday's run with it merged.
+
+**2. S1: an unread report no longer trips the input guard.** `blend_live._null_base`: a derived input whose event
+field is on the guard's live-different list (`a_rep_qd`, `wind`: `qd_x` and `w15_x` today) has its null share read
+only on the rows whose event field is known, in the input guard and the column guard alike. On the Week 13 rows:
+as built, pass; `a_rep_qd` nulled for every row (no report read), pass (was a trip on `qd_x` 1.0 vs 0.0); report
+read but `qd_x` never derived, still a trip (1.0 vs 0.0) at WR and TE. `qbd_x`/`qsw_x` (events not live-different)
+are read on every row, as before. Tests: `GuardsUnreadReport` (unread passes, read passes, broken trips in both
+guards, other events still read on every row); reverting the rule fails one.
+
+**3. S2: the neutral game carries no event of this week's.** `fs_live.neutral` sets `blend_model.NEUTRAL_GAME` on
+the row, and `derived_value` is None there, so `qd_x`, `qbd_x`, `qsw_x` and `w15_x` take the training fill (the
+mean, an average game) in every later week. The flat columns are untouched (decision 8). `live_replay.slim` keeps
+the flag for the dev replays.
+
+Week 13 saved state, neutral-game numbers (`scripts/dev/blendfix2/neutral_check.py`, full build, scratch cache):
+
+| | WR | TE | RB |
+|---|---|---|---|
+| PR 64 (main) → reviewed branch | 9 rows over 0.25; −0.48 to +0.15 (Tank Dell −0.48, Carnell Tate −0.48, Christian Watson −0.44) | 2 over 0.25; −0.41 to +0.12 (Dalton Schultz −0.41, Pat Freiermuth −0.38) | 0 |
+| reviewed → fixed | 11 over 0.25; −0.04 to +0.59 (Malik Nabers +0.59, Tank Dell +0.58, Carnell Tate +0.55) | 2 over 0.25; −0.03 to +0.45 (Freiermuth +0.45, Schultz +0.43) | 0 |
+| **PR 64 (main) → fixed** | **0 over 0.25; −0.08 to +0.18** | **0 over 0.25; −0.06 to +0.10** | 0 |
+
+This week's numbers: reviewed → fixed, 0 of 394 rows move (largest 0.00); PR 64 → fixed is the table under "Live
+Week 13" above (Juwan Johnson +0.71, Carnell Tate −0.48). Full vs fast after the fix: 0 rows differ, this week and
+the neutral game (and `rankdrift_check.py`: 0 differ, no kicked-off player moved, no warnings).
+
+Training's later-weeks history agrees with what is now served: the later-weeks evidence (`review.py later`,
+`wirein.later`, the job-1 test behind decision 8) builds its neutral rows through the same `fs_live.neutral`, so
+they carry the flag too, and its next-week replays (`live_replay.build_next`) already had `a_rep_qd` null (no
+statuses) there. The `later` recipe itself is fitted on each row's own game, where the derived inputs are that
+game's; no history row ever paired a derived input with another game.
+
+**The same carry-over in the flat columns (already merged, not fixed).** The neutral row keeps this week's 58
+status-dependent store columns that the RB/WR/TE members read (own listing, practice, body part, teammates out or
+returning, line injuries) and the flat `wind`/`cold`. Measured on the same state, as a check only:
+
+| Neutral rows, fixed code → variant | RB | WR | TE |
+|---|---|---|---|
+| status-dependent columns nulled (as next week's rows) | 41 over 0.25; −0.67 to +0.64 | 140 over 0.25; mean +0.41, up to +1.49 | 1 over 0.25; ±0.28 |
+| wind 8 mph, cold 0 | none over 0.25; −0.15 to +0.14 | none; −0.20 to +0.16 | ±0.03 |
+
+That is decision 8 ("weather and rest kept"), and the job-1 later-weeks test that adopted it built its neutral rows
+from week w's own rows, statuses included, so it is the validated design, not a train/serve gap. It is not the
+same small fix either: nulling the columns moves most WR rows (mean +0.41: the fill is not "not listed") and would
+also drop lasting absences (a teammate on IR). Left for the chief of staff: a measured test of "this week's
+one-week listings out of the neutral game, lasting absences kept" on the later-weeks history.
+
+**4. S3: `_score`'s derive step is tested.** `ScoreDerives`: a WR export whose L2 reads `qd_x` and whose input
+profile holds it; `_score` passes the guard, keeps WR, warns nothing, and the rows carry the computed values; the
+neutral kind scores the fill. Removing `BM.derive(...)` from `_score` fails it (and the S2 marker removals fail
+`NeutralGame`).
+
+**5. Dev hazard (N11).** `scripts/dev/blendfix2/common2.py` reads the base walk-forward files from blend-train
+77de5da (`git show 77de5da:wf/<pos>.json.gz`, extracted once to `.cache/blend/fix2/wf_base_77de5da/`; blob ids
+match), never from the `bt` worktree; `FIX2_WF` still overrides. A test asserts the pin.
+
+**Checks run with this code.** `scripts/dev/gate.py --no-numpy`: 2,354 tests OK (61 skipped); with numpy (OFFLINE +
+TRAIN): 2,354 OK (4 skipped). Parity (`parity_new.py` at 2026:12): WR L2 vs numpy 5.7e-14, M1 vs LightGBM 0, E4 vs
+file 2.8e-13; TE L2 3.0e-14, M1 0, E6 1.9e-13, R3 1.4e-13 (as before). Preflight on a copy of the `bt` store
+(868ff03): up to date; `--week 13` todo with weeks 13 to add; `--week 12 --force` todo. Verify on it: exports as of
+2026 W13, every export and walk-forward week carries the inputs, the live loader loads RB, WR and TE; the store's
+models equal the branch's `data/models`.
