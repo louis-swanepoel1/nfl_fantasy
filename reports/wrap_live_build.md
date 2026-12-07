@@ -56,8 +56,31 @@ wrap = {season, week, prev: <finished wrap, unchanged shape>, live: {
                       instead_of_pts, gain, state}]}}}
 ```
 
-## Example
-See "Live check" below (real Week 13, 7 Dec 2026).
+## Live check (real Week 13, Mon 7 Dec 2026, before Monday night)
+I ran `gather` + `build_board` on live data with `FAST_BUILD=1` and the ledger branch as `LEDGER_DIR`. The owner's board only.
+- **Cost:** the stat lines fetch took 0.6 s (1.8 MB from api.sleeper.app). Building the block took under 0.01 s. The earlier weeks' lines were already being read for the keepers and are now read once. No warnings. The live block is about 21 KB of JSON.
+- **Result:** `board.wrap = {season, week: 13, live, prev: week 12's wrap}`.
+  - **Matchup:** 102.1 v 63.7 against O-Bijan Kenobi, "leading". Pickens (MNF) is left. Pre-kickoff odds 32% (ledger decisions); now 100%.
+  - **Median:** 6th of 12, 9.0 over the cut.
+  - **Windows:** Sun 20:00 Early games 86.1 v 56.7 (expected 78.1 v 106.3); Sun 23:05 Late games 16.0 v 7.0; Tue 03:15 Monday night, to come.
+  - **Verdicts:** 6 of 8 final starters in range (4 in the middle half); Odunze over (driver "2 TDs"); Daniels under.
+  - **Drivers:** Etienne "124 yards" (17 carries v 7.7); Brown "4 carries"; Williams "3 passing TDs"; Okonkwo "12 yards"; Bucs "12 points allowed".
+  - **Lineup:** yours 102.1, ours 92.8, net +9.3 (Etienne for Brown +3.1, McConkey for Douglas +6.2), as in the mockup.
+- **Fixed after the check:** Daniels (9 snaps, 17%) first read "not hurt": a locked row keeps its pre-kickoff status (none), so the rule now reads Sleeper's status today (Out, ankle). With that he is `hurt`, with driver "9 snaps". A test covers it.
+- **Pending:** the 15-minute team-news builds were not timed separately. They add the same 0.6 s fetch and no model work.
+
+## Example (one player, trimmed)
+```json
+{"id": "11620", "name": "Rome Odunze", "pos": "WR", "team": "CHI", "started": true, "slot": "WR",
+ "state": "final", "kickoff_utc": "2026-12-06T18:00:00Z", "window": "2026-12-06T18:00:00Z", "pts": 33.9, "played": true,
+ "pre": {"exp_pts": 11.6, "healthy_pts": 11.6, "mean_pts": 13.5, "p_play": 1.0,
+         "range": {"p10": 3.8, "p25": 7.2, "p50": 11.6, "p75": 18.1, "p90": 23.9}, "suggested": "start", "source": "ledger"},
+ "verdict": "over", "band": null, "hurt": false,
+ "driver": {"k": "td", "label": "2 TDs", "gap": "up", "reason": "stat", "why": "2 TDs against the 0.3 we expected."},
+ "stats": [{"k": "snap", "label": "Snaps", "exp": 0.912, "act": 0.719, "fmt": "pct", "gap": "down", "impact": -2.5},
+           {"k": "tgt", "label": "Targets", "exp": 6.0, "act": 7.0, "fmt": "n0", "gap": null, "impact": 1.7},
+           {"k": "td", "label": "TDs", "exp": 0.3, "act": 2.0, "fmt": "n0", "gap": "up", "impact": 10.2}]}
+```
 
 ## Tests (`tests/test_wrap_live.py`, in the deploy gate's list)
 - Switch: before the first kickoff it is the last finished week; at and after the first kickoff it is this week; after the last game + 4 h the week is no longer under way. `compose` keeps `prev`. The suggestions read the finished wrap in both shapes. `attach` does nothing before the first kickoff. End to end, `build_board` on the fixtures nests the live week.
