@@ -9,8 +9,8 @@ Owner, 7 Dec: "Address the gaps. Add the parts not built to backlog, rank them t
 
 | # | Item | Kind | Time | Chance it helps | State |
 |---|---|---|---|---|---|
-| 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | Building |
-| 2 | Non-injury reasons in the final-report table: a no-status Friday DNP for rest or personal reasons plays 90%, injured 29% (Brier gain every season); full check, since it moves teammates' roles (§3 "Catching news mid-week") | Model | S–M | High (measured) | Building |
+| 1 | Mid-week news on the card: say which day's practice line it shows ("DNP Thursday; final report Friday"), and stop showing a cleared mid-week line as if it counted (§3 "Catching news mid-week") | Page | S | Owner asked (Etienne) | Built and reviewed 7 Dec (PR pending) |
+| 2 | Non-injury reasons in the final-report table: a no-status Friday DNP for rest or personal reasons plays 90%, injured 29% (Brier gain every season); full check, since it moves teammates' roles (§3 "Catching news mid-week") | Model | S–M | High (measured) | Split built; served to all readers it failed RB/TE 2026 (z −1.26) through teammates' roles, so it is off; now building it for the player's own chance only |
 | 3 | Points history on league scoring: return yards and the 40+/200-yard bonuses are missing from every points-history input (returns were 11% of RB/WR/TE points) (§6 M2) | Model | M | High | Queued |
 | 4 | A key teammate in doubt: the row's number becomes the chance-weighted mix of "if he sits" and "if he plays" (the display is built), and a hurt-pending teammate's mates stop being priced as if he were fully out (§3 "With and without a questionable teammate") | Model | M | Medium–high; dated (playoffs) | Queued |
 | 5 | Wind: fill the 2026 history hole (no wind for 84 of 128 outdoor games since Week 5; rows carry 8 mph), then a route that reaches lead backs for the RB wind gap (starters about 3.1 points high, z −3.3) (§3 blend items) | Data, then model | S + M | Medium (measured gap) | Queued |
@@ -127,8 +127,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - [ ] **Non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury related"): a no-status Friday DNP plays 90% resting or personal vs 29% injured (pooled 70%). Rolling origin 2021–26: Brier 0.1228 → 0.1204, every season; log loss 5 of 6. It changes training `p_play` (teammates' roles), so it needs a full check.
   - [ ] **Record nflverse's in-week practice lines in the ledger** (first seen, day), then fit the mid-week chance by day and reason, and Sleeper's mid-week Questionable (not an official designation; today read as a final Q, 42% with a DNP). After about 6 recorded weeks.
   - [ ] **A rest / personal / not-injury phrase rule in `news_text`**, so the signals collect; test with the other news-text signals.
-  - [ ] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
-  - [ ] **The card still shows a cleared mid-week line** (`model._status` reads the raw nflverse practice text; review, 5 Dec): show it as "not read: mid-week, not injury related" or drop it while `practice_midweek` is set on the row. `model.py`.
+  - [x] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
+  - [x] **The card still shows a cleared mid-week line** (`model._status` reads the raw nflverse practice text; review, 5 Dec): show it as "not read: mid-week, not injury related" or drop it while `practice_midweek` is set on the row. `model.py`.
   - [ ] **More Thu/Fri evening builds:** low value now (the 22:10 Friday build already follows the final report).
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] A body-part level across positions in the no-game-missed ladder: Brier +0.7% (z 2.5, 5 of 6 seasons); concussions 74% → 77% said against 83% back. Points test not run.
