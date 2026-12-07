@@ -13,14 +13,14 @@ changed; phase 2 does the build.
 | Base WR | **Swap + `om_ret`** (A + B) | +1.68% (z 9.1), 6/6, 2026 +2.31% (z 3.5); returners +8.0% (z 7.5). Passes the 2-SE path. A alone +1.29% (z 9.0), B alone +1.60% (z 8.7). |
 | Base TE | **No change** | A +0.00% (z 0.0) but 2026 z −1.09 (fails the sound path); A+B −0.03%. TEs don't return kicks (0.08% of TE points). |
 | Base QB, K, DEF | Nothing to do | Their inputs don't read `_game`'s points (QB uses the matrix's league-scored `recent` and `qb_proj`). |
-| Blend RB/WR/TE | **No separate input swap**; take the Base change through (rebuilt `om_*` columns and the champion) | The `p_fantasy_points_ppr_*` swap is a linear mix of columns the matrix already has, so the members barely move: WR ±0.0–0.2% with M1 noise, RB +0.00%, TE level. Carrying the Base change through the champion lean and the rebuilt `om_*` columns: RB +0.05% (z 2.0, sound, 6/6), WR: see table W2. |
+| Blend RB/WR/TE | **No separate input swap**; take the Base change through (rebuilt `om_*` columns and the champion) | The `p_fantasy_points_ppr_*` swap is a linear mix of columns the matrix already has, so the members barely move: WR ±0.0–0.2% with M1 noise, RB +0.00%, TE level. Carrying the Base change through the rebuilt `om_*` columns and the champion lean: RB +0.05% (z 2.0, 6/6), WR +0.11% (z 2.2, 6/6, on main's current K3 penalties); sound path, not 2-SE (table B2). |
 
 The whole gap is in the **Base model**: `own_model._game` scores history on nflverse PPR while the target is league
 points, so every level input under-rates returners. In the Blend the target is already league points and its 28
 return columns sit beside the PPR columns, so a linear member can (and does) rebuild league points itself.
 
 What the Blend still misses on returners (median actual − served, 40+ return yards a game: RB +1.46, WR +0.64) closes
-only a little through the Base change (RB → +1.32, WR → +0.5x). That is a Blend calibration question (the median member
+only a little through the Base change (RB → +1.32, WR → +0.40). That is a Blend calibration question (the median member
 shrinks a rare input), not a scoring one; it is noted for the research queue below.
 
 ## 1. Inputs built on standard PPR (file:line, main at 683bc5f)
@@ -133,7 +133,25 @@ by noise (202 rows > 0.5 points) without a gain.
 (B2) The Base change carried into the Blend: the matrix's `om_*` columns rebuilt on league points (`dump_om.py`;
 the rebuild of the PPR fields matches the store to 1e-6), the `p_` swap, and the champion's change through the lean.
 
-W2_TABLE
+| Form | Pos | Pooled (z) | W/T | 2021 .. 2026 % | 2026 (z) | Returners (z) | Bonus-heavy (z) | Top 24 / Top 12 | Sound |
+|---|---|---|---|---|---|---|---|---|---|
+| Champion lean only (Base A) | RB | +0.03% (1.9) | 6/6 | +0.02 −0.01 +0.01 +0.00 +0.10 +0.07 | +0.07% (1.1) | +0.11% (1.0) | −0.01% (−0.3) | Top 12 −0.03% (−1.3) | pass |
+| `om_*` rebuilt + `p_` swap + lean, L2 + M1 | RB | **+0.05% (2.0)** | 6/6 | −0.01 −0.02 +0.02 −0.02 +0.20 +0.10 | +0.10% (1.1) | +0.24% (1.8) | −0.03% (−0.7) | Top 12 −0.04% (−1.7) | pass |
+| Champion lean only (Base A+B) | WR | +0.05% (2.5) | 5/6 | +0.07 +0.02 +0.02 −0.03 +0.10 +0.10 | +0.10% (1.4) | +0.25% (2.3) | −0.01% (−0.3) | Top 12 −0.02% (−0.4) | pass |
+| `om_*` rebuilt + `p_` swap + lean, L2 + M1 | WR | +0.09% (1.9) | 6/6 | +0.06 +0.20 −0.03 +0.05 +0.17 +0.08 | +0.08% (0.4) | +0.63% (2.9) | −0.03% (−0.5) | +0.07% (1.2) / +0.03% | pass |
+| the same on main's L2 penalties (K3), L2 + M1 | WR | **+0.11% (2.2)** | 6/6 | +0.11 +0.20 −0.05 +0.06 +0.21 +0.12 | +0.12% (0.6) | +0.65% (2.8) | −0.02% (−0.3) | +0.09% (1.4) / +0.03% | pass* |
+| K3, L2 only | WR | +0.07% (3.0) | 5/6 | +0.11 −0.00 +0.02 −0.03 +0.13 +0.18 | +0.18% (2.1) | +0.31% (2.4) | +0.00% | +0.02% (0.6) | pass* |
+| K3 + `om_ret` in L2, L2 only | WR | +0.07% (3.2) | 5/6 | +0.11 +0.00 +0.02 −0.03 +0.15 +0.20 | +0.20% (2.2) | +0.34% (2.5) | +0.00% | +0.03% (0.6) | pass* |
+| K3 + `om_ret` in L2 and M1, L2 + M1 | WR | +0.12% (2.5) | 6/6 | +0.18 +0.22 −0.06 −0.05 +0.26 +0.17 | +0.17% (0.8) | +0.67% (2.8) | +0.00% | +0.11% (1.5) / +0.04% | pass* |
+
+Each passes the sound path on pooled, 2026 and the targeted rows; none reaches 0.5% (2-SE path), which is expected
+for an input the Blend half-had already. The K3 rows (main's current WR design) are measured against main moved
+onto K3 on the same refits; the K3 control (2026 blocks) equals wrwhy's `K3_talfree` refit exactly.
+\* One flag: **returners who start** (top 24 by either number) are 75 rows over six seasons; their raw MAE improves
+(6.22 → 6.07) but the season-pooled gain is −1.2% (z −1.6), driven by one thin season. CLAUDE.md's sound path names
+"targeted rows" z ≥ −1; the returners as a whole are +0.65% (z 2.8). Event subsets: `om_back` returners (after an
+absence, a different group) −0.35% (z −1.9) at WR L2 + M1, and a new team (n 30) moves ±1% with M1 noise; everything
+else z ≥ −1. RB: returner starters n 13, +0.9%.
 
 ## 4. Returners (targeted rows)
 
@@ -141,7 +159,15 @@ W2_TABLE
   (z 1.4–1.7, positive everywhere but TE).
 - Blend served number, median actual − served by return yards a game this season:
 
-RET_TABLE
+| Return yd/g this season | RB main | RB after (L2 + M1 + lean) | WR main | WR after (K3, L2 + M1 + lean) |
+|---|---|---|---|---|
+| none | −0.06 (5494) | −0.06 | −0.05 (9404) | −0.06 |
+| under 20 | +0.40 (1139) | +0.40 | +0.03 (1903) | +0.10 |
+| 20–40 | +0.71 (649) | +0.71 | +0.51 (767) | +0.53 |
+| 40+ | +1.46 (430) | +1.32 | +0.61 (979) | +0.40 |
+
+The Base model itself (served at RB/WR only when a Blend switch is off, and as the champion) closes most of its own
+returner bias (returners +3.7% / +8.0% of MAE).
 
 - Example check only (not tuned on): Shaheed 2026, 8 graded rows, 11.4 a game (5.9 from returns) against 9.7 served.
 
@@ -175,7 +201,8 @@ Blend model (RB/WR/TE):
    `FIELDS_VERSION`) so old and new files can't mix. Per CLAUDE.md, training files go to `blend-train` only after the
    code is on main.
 8. `om_ret` is a Base input at WR; in the Blend it would be a new matrix column (champ group). Measured as an L2 + M1
-   input (LF_ret below) — WR_RET_NOTE.
+   input: +0.12% (z 2.5) against +0.11% without it, and returner starters −1.8% (z −2.6). Not worth a new
+   matrix column: keep `om_ret` a Base input only (the Blend gets it through the champion).
 9. Not changed by this work: `fsg/team.py` (`t_mix_pts_*`, `o_pa_pts_*`), `fsg/avail.py` (`a_ret_gpts`,
    `a_hurt_d_pts`), `p_lvl_*`/`p_form_*`, `p_pts_per_opp/snap`: all are PPR-based Blend columns; B1 says the linear
    members don't need them re-scored. They can follow the same function later for the rule's sake, each a
@@ -202,4 +229,4 @@ Tests a build adds (offline, standard library, numpy hidden):
 ## Files
 `scripts/dev/lpts/`: `scoring_2026.json` (dated settings), `lpts_common.py` (league points and the window columns),
 `base_exp.py` (Base test), `refit.py` / `evaluate.py` (Blend refits and scoring), `lean_channel.py` (Base change
-through the champion lean), `dump_om.py` (rebuilt `om_*` fields). Caches: `.cache/lpts/`.
+through the champion lean), `dump_om.py` (rebuilt `om_*` fields). Result tables as printed: `reports/research_league_points/` (`base_exp.json`, `eval_*.md`, `lean_*.md`). Caches: `.cache/lpts/`.
