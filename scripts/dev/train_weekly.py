@@ -381,7 +381,7 @@ def check_export_penalty(pos: str, folder: Path) -> None:
         return
     why = BM.export_penalty_problem(pos, json.loads(f.read_text()))
     if why:
-        raise SystemExit(f"{pos}: the new export's {why}: refit it with the current code")
+        raise SystemExit(f"{pos}: the new export is refused: {why}: refit it with the current code")
 
 
 def ready(season: int, week: int, wf_dir: Path | None = None, e3: Path | None = None) -> dict:
