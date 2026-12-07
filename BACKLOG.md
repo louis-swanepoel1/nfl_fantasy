@@ -127,8 +127,8 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
   - [ ] **Non-injury reasons in the final-report table** (`practice_primary_injury` "Not injury related"): a no-status Friday DNP plays 90% resting or personal vs 29% injured (pooled 70%). Rolling origin 2021–26: Brier 0.1228 → 0.1204, every season; log loss 5 of 6. It changes training `p_play` (teammates' roles), so it needs a full check.
   - [ ] **Record nflverse's in-week practice lines in the ledger** (first seen, day), then fit the mid-week chance by day and reason, and Sleeper's mid-week Questionable (not an official designation; today read as a final Q, 42% with a DNP). After about 6 recorded weeks.
   - [ ] **A rest / personal / not-injury phrase rule in `news_text`**, so the signals collect; test with the other news-text signals.
-  - [x] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
-  - [x] **The card still shows a cleared mid-week line** (`model._status` reads the raw nflverse practice text; review, 5 Dec): show it as "not read: mid-week, not injury related" or drop it while `practice_midweek` is set on the row. `model.py`.
+  - [ ] **Say which day's practice line the card shows** ("DNP Thursday; final report Friday"): display, `model.py`.
+  - [ ] **The card still shows a cleared mid-week line** (`model._status` reads the raw nflverse practice text; review, 5 Dec): show it as "not read: mid-week, not injury related" or drop it while `practice_midweek` is set on the row. `model.py`.
   - [ ] **More Thu/Fri evening builds:** low value now (the 22:10 Friday build already follows the final report).
 - [ ] **Return timelines: follow-ups from the no-game-missed fit (1 Dec, `reports/returns.md`).** Measured while fitting the curve, not built:
   - [ ] A body-part level across positions in the no-game-missed ladder: Brier +0.7% (z 2.5, 5 of 6 seasons); concussions 74% → 77% said against 83% back. Points test not run.
