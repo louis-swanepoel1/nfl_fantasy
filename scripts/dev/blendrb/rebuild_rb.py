@@ -139,11 +139,20 @@ def control(mat, old_file, weeks):
     cache = {}
     for s, w in weeks:
         out, idx, kept = week_numbers(I, s, w, cache)
-        diffs = {n: max(abs(v - st["series"][n][k]) for k, v in vals.items() if k in st["series"].get(n, {}))
-                 for n, vals in out.items() if st["series"].get(n)}
-        print(s, w, len(idx), "rows; kept", kept, "max |refit - stored|:",
-              {n: float(f"{v:.3g}") for n, v in sorted(diffs.items())}, flush=True)
+        print(s, w, len(idx), "rows; kept", kept, "max |refit - stored|:", control_diffs(out, st["series"]),
+              flush=True)
     shutil.rmtree(d)
+
+
+def control_diffs(out, series):
+    """{series: largest |refit - stored| over this week's keys the old file holds, or "absent in old (n rows)" when
+    it holds none of them (a series the old file never wrote for the week: 2026 W12 has no H1; review N1)}."""
+    res = {}
+    for n, vals in sorted(out.items()):
+        old = series.get(n) or {}
+        d = [abs(v - old[k]) for k, v in vals.items() if k in old]
+        res[n] = float(f"{max(d):.3g}") if d else f"absent in old ({len(vals)} rows)"
+    return res
 
 
 if __name__ == "__main__":
