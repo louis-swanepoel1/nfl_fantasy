@@ -164,3 +164,79 @@ actual ~ served + own_model + input; own_model's hit rate when the input sides w
 - **The leftover the data shows is the reverse of Douglas's case.** The served number under-projects rookies
   (+0.23, z 4.3) and young players (age −0.25, z −4.4), on disagreement rows too. Douglas, a rookie the blend rated
   highly, was the exception.
+
+## 3. The registered forms, scored
+
+`refit.py` (L2 block refits; K0, main's design refitted, equals blendfix2's `combo_WR` exactly, max difference 0),
+`evaluate.py` (served as live: `final_eval.served`, whose re-serve of main's unleaned number equals
+`final_WR.npy`; control 0 everywhere), `pair.py` (L2 fitted as of 2026 W13 on every earlier graded row. K0
+reproduces the export's L2 on both rows, 8.43 and 9.27). 13,068 rows; 3,050 disagreement rows. Gains are the fall in
+MAE against main's served number, % (z).
+
+| Form | Pooled | W/T | 2021 .. 2026 | 2026 | Disagreement rows | Disagreement starters | Top 12 | Top 24 | 2-SE | Sound |
+|---|---|---|---|---|---|---|---|---|---|---|
+| control | +0.00% | 6/6 | 0 0 0 0 0 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| K1 `qbfree` | −0.00% (z −0.2) | 5/6 | +0.00 −0.07 +0.02 +0.02 −0.01 +0.01 | +0.01% | −0.06% (z −1.6) | −0.05% | +0.01% | +0.02% | fail | **fail** |
+| K2 `qblev` | −0.00% (z −0.3) | 5/6 | −0.00 −0.06 +0.02 −0.00 −0.01 +0.03 | +0.03% | −0.02% | −0.01% | +0.01% | +0.01% | fail | pass (level) |
+| K3 `talfree` | **+0.04% (z 1.6)** | **6/6** | +0.04 +0.08 +0.02 −0.05 +0.02 +0.15 | **+0.15% (z 2.4)** | +0.03% | −0.02% | −0.02% | +0.02% | fail | **pass** |
+| K4 `shgap` | −0.00% (z −0.6) | 4/6 | −0.00 −0.02 +0.00 −0.01 +0.00 +0.01 | +0.01% | −0.02% (z −2.1) | −0.01% | −0.01% | −0.01% | fail | fail |
+| K5 `effx` | −0.00% | 6/6 | +0.02 −0.01 −0.01 −0.00 +0.00 −0.00 | −0.00% | −0.00% | −0.01% | −0.01% | +0.00% | fail | pass (level) |
+| K6 `both` | **+0.06% (z 1.6)** | **6/6** | +0.04 +0.04 +0.08 −0.00 +0.01 +0.17 | **+0.17% (z 2.3)** | −0.03% | −0.05% | −0.02% | +0.07% (z 0.9) | fail | **pass** |
+| K7 `tal_lean` | −0.37% (z −4.0) | 1/6 | −0.60 −0.32 +0.18 −0.30 −0.72 −0.45 | −0.45% | −1.42% (z −3.9) | +0.02% | −0.10% | +0.04% | fail | fail |
+| K8 `qb_lean` | −0.08% (z −1.1) | 5/6 | −0.16 +0.05 +0.03 +0.10 −0.42 −0.09 | −0.09% | −0.10% | +0.65% (z 2.2) | +0.14% | +0.15% | fail | fail (pooled) |
+
+| Form | Low-QB starters | Starters with career 2+ above this season | Rows moved > 0.5 | Week 13 McConkey / Douglas (gap) |
+|---|---|---|---|---|
+| main | — | — | — | 7.69 / 7.77 (−0.08) |
+| K1 | +0.08% | +0.15% | 17 | 7.60 / 7.58 (+0.02) |
+| K2 | +0.06% | +0.04% | 8 | 7.66 / 7.62 (+0.04) |
+| K3 | +0.07% | +0.16% (z 1.4) | 124 | 7.76 / 7.68 (**+0.07**) |
+| K4 | −0.01% | −0.02% | 0 | 7.65 / 7.75 (−0.10) |
+| K5 | −0.01% | −0.03% | 7 | 7.69 / 7.77 (−0.08) |
+| K6 | +0.20% (z 1.2) | +0.30% (z 1.8) | 258 | 7.67 / 7.53 (**+0.14**) |
+| K7 | +0.20% | +0.27% | 2,127 | unchanged (Douglas's gap to own_model is 1.28, under 1.5) |
+| K8 | +0.27% | +0.28% | 1,609 | unchanged (Douglas already takes the 0.5 line lean) |
+
+**Verdicts.**
+- **Nothing passes the 2-SE path.** The best gain is 0.06% against a 0.5% bar.
+- **QB (owner's reason a):** freeing the QB columns (K1) fails on the disagreement rows (z −1.6). The QB × level input
+  (K2) is level, and the QB lean (K8) helps starters (+0.65% on disagreement starters, z 2.2) but costs pooled
+  (z −1.1, 2025 −0.42%). The data has nothing more to give the WR blend here: it already carries the QB more than
+  own_model does (section 2a).
+- **Talent (owner's reason b):** letting L2 use the long-view columns it already has (K3: last season's and career PPR a
+  game, career efficiency, career and last season's share, draft capital at λ/100) passes the sound path: +0.04%,
+  6/6 seasons, 2026 +0.15% (z 2.4). The other two talent forms, the share gap (K4, fails on disagreement rows) and the
+  efficiency × level input (K5), are level or worse. The rule-based lean toward own_model when the long view agrees
+  with it (K7) clearly loses (−0.37%, z −4.0).
+- **K6 (K1 + K3 + K5)** has the largest pooled gain among the forms that pass (+0.06%, z 1.6, 6/6, 2026 +0.17%, top 24
+  +0.07%) and flips the pair most (+0.14). Its parts: K3 carries the gain, K1 fails alone and K5 is level.
+- Both K3 and K6 flip Week 13 to McConkey, but only by 0.07–0.14 points. **No measured form would have made the
+  call clearly.** What decided the game was McConkey's 33% share, which no input before kickoff showed.
+
+## 4. What to build next
+
+1. **Full check of K3, then K6** (CLAUDE.md: before adopting anything that changes a fit; both are block-refit quick
+   checks). Rebuild the WR walk-forward with `scripts/dev/blendfix/rebuild_wf.py` and the penalty vector, serve it with
+   `final_eval.served` and compare against `final_WR.npy`. Adopt K3 if it holds the sound path; K6 only if its extra
+   +0.02% over K3 holds, since its QB part failed alone.
+   - **Wiring for K3** (no new input, no live code beyond the fit): add the six columns to
+     `train_blend.L2_PENALTY["WR"]` at 0.01 (`p_fantasy_points_ppr_ps`, `p_fantasy_points_ppr_c`, `p_ep_rec_eff_c`,
+     `p_ep_tgt_share_c`, `p_ep_tgt_share_ps`, `om_pick`). Then refit the WR export as of the current week
+     (`blendfix2/export2.py` pattern) and rebuild the bt store's WR walk-forward file. The export records the penalties
+     in its params. Add a test that breaking the multiplier fails (as `test_blend_derived` does for `qd_x`), and run
+     parity (`parity_new.py`).
+   - **K6 additionally:** the four QB columns at 0.01, and `effx` = (`p_ep_rec_eff_c` − 1) × `om_xpts_cq`, which is not
+     a flag × level product. It needs a new kind of `DERIVED_X` entry (offset 1) in `blend_model`, the matching
+     `data.add_derived` and `INPUT_EXTRA`, a matrix rebuild and the derived-input tests.
+2. **The role-news gap, not talent or the QB.** The case turned on a teammate's status (Washington on IR gave Douglas
+   +0.6) and on McConkey's healthy share (33% vs 17%). Round two's "played hurt" test already showed that cleaning the
+   hurt games loses. The open question is narrower: a player whose **healthy** games (70%+ snaps) show a share well
+   above his season share. Register it for the Tuesday research queue: input `share_healthy70 − share_s` × team
+   targets, tested on returners to a full snap load.
+3. **Rookies and young WRs are under-projected** on all rows and on disagreement rows (+0.23 a SD, z 4.3; age −0.25,
+   z −4.4). It runs against the anecdote and was found while looking, so it is a hypothesis, not a result. Next round:
+   register a rookie × level input and test it.
+4. **A post-kickoff quirk** (not this research's change): the blend's saved state after a team kicks off drops
+   Sleeper-only statuses for that team (Washington's IR), so a fast build or a re-score after kickoff would see a
+   different row (Douglas 7.27 instead of 7.77). The published number is protected by the pregame ledger. A replay
+   or wrap that re-scores from the saved state is not. Worth a guard or a note in `blend_live`.
