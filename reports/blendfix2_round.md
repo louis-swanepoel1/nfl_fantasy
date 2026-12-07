@@ -19,7 +19,22 @@ only where no in-model form passes.
 
 None passes the 2-SE path. Every adopted form passes the sound path on its gap's rows and starters.
 
-FINAL_SUMMARY
+**Combined, rebuilt from scratch and served as the live build serves it, against PR 64's served number:**
+
+| | Pooled | Seasons won/tied | 2026 | Any-gap rows | Any-gap starters | Top 12 | Top 24 | Sound |
+|---|---|---|---|---|---|---|---|---|
+| **WR** | **+0.04% (z 1.8)** | 6/6 | +0.02% (z 0.7) | +0.14% (z 1.2) | +0.69% (z 1.9) | +0.15% (z 2.1) | +0.13% (z 2.5) | pass |
+| **TE** | **+0.05% (z 1.1)** | 6/6 | +0.11% (z 0.9) | +0.25% (z 0.8) | +0.62% (z 1.0) | +0.11% (z 1.3) | +0.09% (z 1.5) | pass |
+| RB | unchanged | | | | | | | |
+
+- On the gaps' own starters: WR listed +1.48% (z 1.7), QB change +0.35%, wind +0.39%; TE listed +1.13% (z 2.0),
+  QB change +0.54%, wind −0.33% (z −0.3).
+- The leftover on WR listed starters falls from −2.72 to −2.05 points (z −4.1 → −3.1). The WR QB-change leftover
+  barely moves (−2.86 → −2.81): **the WR QB-change gap is not closed** (see "Leans").
+- Against the champion, WR goes from +2.38% to +2.42% and TE from +1.83% to +1.88%.
+- **Live Week 13:** no row moves by more than 1 point, at any position, this week or next. The largest moves are
+  TE QB-change rows (Juwan Johnson +0.71) and WR listed rows (Carnell Tate −0.48). Full and fast builds are
+  identical.
 
 ## What changed
 
@@ -44,8 +59,26 @@ FINAL_SUMMARY
 - **`scripts/fsg/champ.py`:** derived names are not stored in the feature store (they are computed).
 - **Tests:** `tests/test_blend_derived.py` (registry, forms, penalties, no RB input, threshold, product, float32
   parity, matrix append, scorer, `derive`, `missing_cols`, the QB-change lean); `tests/test_fs_champ.py` skips the
-  derived names. `board.yml` OFFLINE_TESTS gains `tests.test_blend_derived`.
-- **Exports, walk-forward files:** FINAL_EXPORTS
+  derived names. `board.yml` OFFLINE_- `tests/test_blend_derived.py` (16 tests, in OFFLINE_TESTS): the registry and its forms, the penalties, no
+  derived input at RB, not stored in the champion group, the threshold, the product and missing rule, float32
+  parity with the matrix, the matrix append, the scorer computing from the fields (never a stale stored value),
+  `derive`, `missing_cols`, and the QB-change lean (registration, the rule, the weight, the recipe and `finish`
+  this week only). Breaking a form, a penalty, the threshold, the rounding, the stored-value rule or the lean's
+  scope fails one of them.
+- `tests/test_fs_champ.py`: the stored-extras test skips the derived names and asserts they are not stored.
+- The existing walk-forward and export input checks (`test_train_workflow`, `test_blend_extra_train`) now cover the
+  derived names through `INPUT_EXTRA`.
+- `python3 scripts/dev/gate.py --no-numpy`: 2,339 tests OK (57 skipped).
+- OFFLINE_TESTS + TRAIN_TESTS with numpy: 2,339 tests OK (4 skipped). gains `tests.test_blend_derived`.
+- **Exports, walk-forward files:** `data/models/blend_WR/` and `blend_TE/` refitted as of 2026 W13 through
+  `train_blend.fit` with full guards (`scripts/dev/blendfix2/export2.py`): only L2.json and export.json change;
+  M1.json and champ.json are byte-identical. The walk-forward files were rebuilt from scratch on matrices with the
+  derived columns (`rebuild_wf.py`; WR 2021 → 2026 W12 in 19.5 minutes, TE in 10.4, on a shared machine), every week
+  tagged with the new input list. The store is a new local commit on `blend-train` (bt worktree), not pushed. The
+  old store is refused by the preflight (its input tag lacks the derived names), as is an export without them.
+- **Guards:** the derived inputs are in each export's input profile (the input guard). The per-column guard adds an
+  extra input only when its influence is over the floor; the derived inputs are rare events, so their mean
+  influence is under it, and they are not in that list (the five PR 64 inputs that qualify still are).
 
 ## Method
 
@@ -61,7 +94,8 @@ FINAL_SUMMARY
   or candidate) all at z ≥ −1. Selection rule: per gap and position, the sound-passing form with the largest
   pooled gain; an M1 form only if its 3-seed mean passes and beats the L2-only form.
 - The adopted forms were then rebuilt from scratch (the matrix with the derived columns, every week's export fitted
-  as the weekly job does, M1 at seed 1 on its schedule) and served through the live functions: FINAL_METHOD
+  as the weekly job does, M1 at seed 1 on its schedule) and served through the live functions: the WR and TE tables below ("The rebuilt history") reproduce
+  the block-refit research (WR +0.04% vs +0.03% from the blocks; TE +0.05% vs +0.05%).
 
 ## Remeasure: the gaps on PR 64's served number
 
@@ -134,7 +168,8 @@ qbm1 per seed: pooled −0.09% (z −2.1), −0.06%, −0.05%; low-QB starters �
 | combo_TE2: q_l2f + w_l2f (registered after combo_TE failed) | +0.04% (z 2.2) | 6/6 | +0.02% | QB rows +0.02% | QB starters −0.24% (z −1.2) | +0.06% | fail (QB-change starters) |
 | **combo_TE2 + QB-change lean (0.5)** | **+0.05% (z 1.0)** | **6/6** | **+0.09%** | QB rows +0.07%; any gap +0.26% | QB starters +0.50%; any gap +0.65% | +0.09% | **pass, adopted** |
 
-TE c_both and w_both: TE_EXTRA
+TE c_both and w_both: both fail as 3-seed means: c_both −0.03% (z −2.0); w_both −0.02% (z −1.3). Seed by seed, each
+has one passing seed and two failing (c_both seed 2 −0.07%, z −2.8; w_both seed 2 −0.06%, z −2.6).
 
 ### RB
 
@@ -148,7 +183,8 @@ TE c_both and w_both: TE_EXTRA
 | w_l2 | +0.00% | 5/6 | −0.00% (z −2.7) | −0.00% | +0.00% | fail |
 | w_l2f | +0.00% | 5/6 | −0.00% (z −2.5) | −0.01% | +0.01% | fail |
 | wind lean 0.5 (fallback) | −0.02% (z −0.7) | 3/6 | +0.00% | −0.93% (z −1.7) | +0.50% | fail |
-RB_EXTRA
+| q_both, 3-seed mean | −0.01% (z −1.0) | 4/6 | −0.04% (z −1.4) | −0.06% (z −2.0) | −0.04% | fail |
+| w_both, 3-seed mean | −0.01% (z −0.9) | 4/6 | −0.04% (z −1.4) | +0.01% | +0.01% | fail |
 
 The RB listed forms that pass are level (every number within ±0.01%), and RB's members are pooled with WR and TE
 in H5 on the columns all three matrices share, so a derived input at RB would join that pool too. Nothing was
@@ -192,19 +228,104 @@ information is real; the quarter-weight member is not the way to add it in this 
 - **Home:** at WR the starters' gap is gone on PR 64 (leftover +0.14, z 0.4; served vs champion +0.10%). All rows
   still show +0.20 (z 2.0), outside the starters. TE +0.37 (z 0.9), RB +0.58 (z 1.0) on starters. Nothing to do.
 - **Starter quality in M1 for the WR low-QB tercile (3 seeds):** fails (above). The low-QB-tercile starters trail
-  the champion by 2.24% on PR 64 and by FINAL_LOWQB after this round.
+  the champion by 2.24% on PR 64 and by 2.13% (adopted vs PR 64 on them: +0.11%, z 0.8) after this round.
 
 ## The rebuilt history and the combined result
 
-FINAL_RESULT
+Everything adopted, rebuilt from scratch and served through `blend_model.lean_weight_for` (the line lean, plus TE's
+QB-change lean on this week's rows), against PR 64's served number (`scripts/dev/blendfix2/final_eval.py`; tables
+in `.cache/blend/fix2/tables/WR_final.md`, `TE_final.md`).
+
+| WR (13,068 rows) | Pooled | 2021 .. 2026 | 2026 | Gap rows | Gap starters | Top 12 | Top 24 |
+|---|---|---|---|---|---|---|---|
+| control | +0.00% | 0 0 0 0 0 0 | 0 | 0 | 0 | 0 | 0 |
+| any gap | +0.04% (z 1.8) | +0.09 +0.12 +0.02 −0.01 +0.00 +0.02 | +0.02% | +0.14% (z 1.2) | +0.69% (z 1.9) | +0.15% (z 2.1) | +0.13% (z 2.5) |
+| listed | | | | +0.41% (z 1.3) | +1.48% (z 1.7) | | |
+| QB change | | | | +0.00% | +0.35% (z 0.7) | | |
+| wind | | | | +0.22% (z 1.9) | +0.39% (z 1.4) | | |
+| members alone (unleaned) | +0.04% (z 1.8) | | +0.03% | +0.13% | +0.76% (z 2.0) | +0.18% | +0.15% |
+
+| TE (7,801 rows) | Pooled | 2021 .. 2026 | 2026 | Gap rows | Gap starters | Top 12 | Top 24 |
+|---|---|---|---|---|---|---|---|
+| control | +0.00% | 0 0 0 0 0 0 | 0 | 0 | 0 | 0 | 0 |
+| any gap | +0.05% (z 1.1) | −0.07 +0.20 −0.01 −0.08 +0.13 +0.11 | +0.11% | +0.25% (z 0.8) | +0.62% (z 1.0) | +0.11% (z 1.3) | +0.09% (z 1.5) |
+| listed | | | | +0.51% (z 1.7) | +1.13% (z 2.0) | | |
+| QB change | | | | +0.08% | +0.54% (z 0.3) | | |
+| wind | | | | +0.22% (z 0.6) | −0.33% (z −0.3) | | |
+| members alone (unleaned) | +0.04% (z 2.2) | | +0.04% | +0.20% | +0.29% | +0.06% | +0.06% |
+
+Leftover on starters (points, given the number), PR 64 → this round:
+
+| | WR | TE |
+|---|---|---|
+| listed | −2.72 (z −4.1) → −2.05 (z −3.1) | −1.69 (z −1.3) → −1.49 (z −1.2) |
+| QB change | −2.86 (z −3.9) → −2.81 (z −3.9) | −0.51 → −0.27 |
+| wind | −0.92 → −0.79 | −0.10 → +0.06 |
+| home | +0.14 → +0.13 | +0.35 → +0.34 |
+
+Low-QB-tercile starters: WR −2.24% → −2.13% against the champion (z −2.1); TE +0.41% → +0.50%.
+
+**Parity** (`scripts/dev/blendfix/parity_new.py`, now reading the L2 penalty vector): the standard-library scorer
+against numpy's L2 and LightGBM's M1 at 2025 W7, 2026 W10 and 2026 W12, for both positions. Largest differences:
+L2 6e-14, M1 0, recipe (E4, E6, R3) against the walk-forward file 3e-13. The scorer computes the derived inputs
+from the row's fields, so this also checks the float32 product on real rows.
 
 ## Live Week 13
 
-LIVE
+One build (`live_pair.py --alt-models`), scored from the same rows with PR 64's exports (served as before: the
+line lean only) and the new ones (served with TE's QB-change lean).
+
+| Kind | RB | WR | TE |
+|---|---|---|---|
+| this week: rows, moved > 1, moved > 0.5, largest | 105, 0, 0, 0.00 | 182, 0, 0, 0.48 | 104, 0, 3, 0.71 |
+| next week | 98, 0, 0, 0.00 | 168, 0, 0, 0.12 | 96, 0, 0, 0.07 |
+
+**No row moves more than 1 point.** The largest movers and why:
+
+| Player | Before → after | Why |
+|---|---|---|
+| Juwan Johnson (TE, NO) | 4.18 → 4.89 | QB change for NO: the QB lean (w 0.5) toward own_model's 5.59 |
+| Kyle Pitts Sr. (TE, ATL) | 8.13 → 8.68 | QB change: lean toward 9.23 |
+| Zach Ertz (TE, PHI) | 2.51 → 3.06 | QB change: lean toward 3.61 |
+| Josh Oliver (TE, MIN) | 1.18 → 1.67 | QB change: lean toward 2.21 |
+| Hunter Henry (TE, NE) | 6.77 → 6.36 | QB change (quality index −0.12): lean toward 5.86 |
+| Carnell Tate (WR, TEN) | 12.09 → 11.61 | listed: `qd_x`, L2 12.82 → 11.86 |
+| Tank Dell (WR, HOU) | 7.63 → 7.16 | listed and wind 15.7 mph: L2 6.83 → 5.89 |
+| Christian Watson (WR, GB) | 12.93 → 12.50 | listed: L2 11.93 → 11.05 |
+| Malik Nabers (WR, NYG) | 13.55 → 13.13 | listed: L2 13.63 → 12.79 |
+
+Live rows with a non-zero derived input: WR listed 18, QB-quality change 129 (mostly tiny deltas), QB swapped 6,
+wind 13; TE listed 3, wind 7. WR L2 moves by −0.02 on average (SD 0.20), TE by +0.00 (SD 0.23); M1 is unchanged.
+
+- **Full vs fast** (`scripts/dev/rankdrift_check.py` on the saved state): RB 108, WR 182, TE 104 rows, 0 differ
+  (largest 0.0), every row served (RB E3/R3, WR E4, TE R3), no kicked-off player moved, no warnings.
+- **Blend step:** 78.9 s and 4.46 GB peak with the scoring doubled for the two-export check (PR 64's round: 85.1 s,
+  4.45 GB). The refit takes 101.5 s at WR (63.2 s of it guards) and 32.8 s at TE.
+- `data/trade_values_history.json` was reverted after each build.
+
+**Found while checking (not this round's change):** the first live build tonight (00:30 UTC Monday, after Sunday's
+games and before their stats are published) fell back to own_model at **every** blend position, RB included with
+its export untouched. Next week's column guard tripped on the last-game snap columns (`p_snap_offense_pct_l1`,
+`p_snap_offense_snaps_l1`: null share 0.32–0.34 against 0.00–0.002), because players who have just played have no
+published last game yet. The live check above was run with that null-share test off for next week's rows
+(`live_pair.py --next-null-off`); every other guard ran and none tripped. The production builds between Sunday's
+games and the stats' publication are probably falling back the same way; the fix belongs to the guard (treat the
+last-game columns as status-dependent for next week's rows while this week's games are unpublished), not to this
+round.
 
 ## Tests
 
-TESTS
+- `tests/test_blend_derived.py` (16 tests, in OFFLINE_TESTS): the registry and its forms, the penalties, no
+  derived input at RB, not stored in the champion group, the threshold, the product and missing rule, float32
+  parity with the matrix, the matrix append, the scorer computing from the fields (never a stale stored value),
+  `derive`, `missing_cols`, and the QB-change lean (registration, the rule, the weight, the recipe and `finish`
+  this week only). Breaking a form, a penalty, the threshold, the rounding, the stored-value rule or the lean's
+  scope fails one of them.
+- `tests/test_fs_champ.py`: the stored-extras test skips the derived names and asserts they are not stored.
+- The existing walk-forward and export input checks (`test_train_workflow`, `test_blend_extra_train`) now cover the
+  derived names through `INPUT_EXTRA`.
+- `python3 scripts/dev/gate.py --no-numpy`: 2,339 tests OK (57 skipped).
+- OFFLINE_TESTS + TRAIN_TESTS with numpy: 2,339 tests OK (4 skipped).
 
 ## Finding for the chief of staff (PR 64)
 
@@ -216,8 +337,28 @@ unchanged here).
 
 ## Not done
 
-NOTDONE
+- WR q_both and c_both (the listing and QB-change columns in M1 too) were not run: stopped for time after every
+  other M1 form failed on single seeds. TE and RB q/c/w both-member forms were run and all fail.
+- The WR QB-change gap is not closed: the in-model form passes but moves the starters' leftover only from −2.86 to
+  −2.81. The reference lean on WR QB-change rows did more for those starters (+2.07%, z 1.6, sound) but the brief
+  puts in-model forms first. Recommended next test once a few graded weeks are in: the WR QB lean on top of this
+  round's members.
+- The weekly expert rank at WR is not adopted (above).
+- RB's walk-forward file was not rebuilt for PR 64's new common columns (the H5 finding above).
+- No midweek replay of earlier 2026 weeks with the new exports.
+- The bt store commit is local only (as briefed).
 
 ## CLAUDE.md lines (for the chief of staff)
 
-CLAUDEMD
+Under "Everything uses our own model" / the blend section:
+
+- **Blend gaps worked in (Dec 2026, `reports/blendfix2_round.md`).** WR and TE L2 read derived inputs, an event
+  times the player's level (`blend_model.DERIVED_X`, computed by the matrix and the scorer alike): listed
+  Questionable/Doubtful (WR, TE; light penalty), the expected QB's quality change and a swapped QB (WR), wind 15+
+  mph (WR, TE). A TE row whose team's QB changed this week takes the line lean's full weight, 0.5, toward
+  own_model (`QB_LEAN_POS`). Sound path: WR +0.04% (z 1.8), TE +0.05% (z 1.1), every season level or better;
+  listed starters WR +1.5%, TE +1.1%. RB unchanged (its forms were level or failed 2026).
+  - Dropped: the weekly expert rank as a quarter-weight WR member (the registered fresh-scrape form fails 2026,
+    z −1.1; every form loses in 2025 and 2026), every derived input in M1 (3 seeds), the starter-quality inputs in
+    WR M1 (−0.02%, low-QB starters −0.20%), the RB wind lean and the TE listed lean.
+  - Still open: WR QB-change starters (leftover −2.8 points); a WR QB lean is the next test.

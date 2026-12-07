@@ -11,6 +11,8 @@ numbers before the lean). Writes every RB/WR/TE player's this-week and next-week
 recipe, the line lean's weight and implied total, and the blend step's summary (seconds, peak memory). Restore
 data/trade_values_history.json afterwards if the build rewrote it (git checkout). Standard library only.
 
+--next-null-off: next week's column guard skips the null shares (see the option's help); the rest of the guards run.
+
 --alt-models DIR: the same rows (one build: same statuses, lines and own_model numbers) are also scored with the
 exports in DIR, and every RB/WR/TE player's this-week and next-week median is written four ways from the same
 champion: "alt" and "main" exports, each without and with the lean ("four" in OUT.json; blend_live.finish, the
@@ -37,6 +39,9 @@ def main(argv=None):
     ap.add_argument("--no-lean", action="store_true")
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--alt-models", type=Path)
+    ap.add_argument("--next-null-off", action="store_true",
+                    help="next week's column guard skips every null share (a check run after Sunday's games, before "
+                         "their stats are published: last-game columns are null for players who have played)")
     a = ap.parse_args(argv)
     os.environ["FAST_BUILD"] = "1" if a.fast else "0"
     import blend_live as BL
@@ -50,6 +55,8 @@ def main(argv=None):
     real = BL.apply
     BL.apply = lambda *x, **k: real(*x, **dict(k, cache_dir=a.cache))
     BL.load_switch = lambda path=None: {p: True for p in BL.POSITIONS}
+    if a.next_null_off:
+        BL.status_dependent_cols = lambda: None
     cap = {}
     if a.alt_models:
         real_score = BL._score
