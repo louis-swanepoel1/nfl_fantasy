@@ -180,7 +180,8 @@ class Gate(unittest.TestCase):
                 "import unittest\nimport lib\nclass T(unittest.TestCase):\n"
                 "    def test_new_code(self):\n        self.assertEqual(lib.X, 2)\n")
             stale = subprocess.run([sys.executable, "-c", "import lib; print(lib.X)"], cwd=d, capture_output=True,
-                                   text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                                   text=True, env={**{k: v for k, v in os.environ.items() if k != "PYTHONPYCACHEPREFIX"},
+                                                   "PYTHONDONTWRITEBYTECODE": "1"})   # as a plain run (the gate sets a prefix)
             self.assertEqual(stale.stdout.strip(), "1", "the setup must leave a .pyc that Python would read")
             rc, report = G.run_tests(tree, ["tests.test_lib"], no_numpy=True)
             self.assertEqual(rc, 0, report)
