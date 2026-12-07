@@ -102,6 +102,9 @@ All done 27–28 Nov 2026; the owner's message and its tasks are in `reports/bac
 All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where the tokens go" (rules now in `CLAUDE.md`, Save tokens) are in `reports/backlog_archive.md` §2. Log new full checks in the report of each change.
 
 ## 3. Research queue (run weekly)
+- [ ] **The Wrap is about the week under way, and shows what hit (owner, 7 Dec 2026: "In wrap ui, when the first game of the new week kicks off, that whole page should only be about that week. Try not to get it too similar to the this week page. It should showcase the data of what happened and what metric \"hit\".").**
+  - Today: the Wrap reviews the last finished week (`wrap.review`, Week N player review, lineup calls, scenarios, model-check folds) until the next week's games are all done, so after the first kickoff it still shows the old week beside a live This week.
+  - To do: from the new week's first kickoff, the whole Wrap switches to that week. It is built from what happened (played games' stat lines against what we projected) and leads with which metrics hit: range hit or miss, targets, snaps, carries, TDs, the call that won or lost points. It should look unlike This week (no lineup rows with big projections). Mockups first for the owner's pick, then build and an independent review.
 - [ ] **Left by the teammate-in-doubt mix (plan row 4; research, build and independent review, 7 Dec 2026, `reports/teammate_doubt_review.md`).**
   - The evidence is on own_model, but RB/WR/TE are served by the Blend: the mix adds own_model's sits/plays gap to the Blend's number. Score it on the Blend at the 4-week check.
   - Next week's mix by `ros.p_back` has no rolling-origin test; it has its own switch (`with_without.MIX_NEXT`). Test it, or turn it off if it loses.
