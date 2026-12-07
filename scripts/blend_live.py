@@ -382,6 +382,19 @@ def _live_different(c) -> bool:
     return c in LIVE_DIFFERENT or c.startswith(LIVE_DIFFERENT_PREFIX)
 
 
+def _null_base(pos, c, rows) -> list:
+    """The rows a column's null share is read on. A derived input (blend_model.DERIVED_X) whose event field is live-
+    different (the week's report, the forecast wind) is missing wherever that field is, by design (an unread
+    report): its null share is read only on the rows whose event field is known, so a missing report never trips
+    it, while a derived input missing where both of its fields are known (broken, or never derived) still does
+    (blendfix2 review S1). Every other column: all the rows."""
+    import blend_model as BM
+    spec = (BM.DERIVED_X.get(pos) or {}).get(c)
+    if spec is None or not _live_different(spec[0]):
+        return rows
+    return [r for r in rows if _finite(r.get(spec[0]))]
+
+
 def input_guard(model, rows, week) -> tuple[bool, dict]:
     """(ok, detail): this week's rows of one position against the export's input profile. Trips on a gross shift:
     GUARD_OUT_COLS or more columns with under GUARD_INSIDE of their live values inside the profile's 0.5-99.5%
@@ -392,14 +405,17 @@ def input_guard(model, rows, week) -> tuple[bool, dict]:
     if not cols or int(week) < GUARD_FROM_WEEK or len(rows) < GUARD_MIN_ROWS:
         return True, {"checked": 0}
     out_cols, null_cols = [], []
-    n = len(rows)
+    pos = getattr(model, "pos", None)
     for c, (mu, sd, lo, hi, null) in cols.items():
         if _live_different(c):
             continue
         vals = [r.get(c) for r in rows]
         vals = [float(v) for v in vals if _finite(v)]
-        if null is not None and (1.0 - len(vals) / n) - null > GUARD_NULL_JUMP:
-            null_cols.append((c, round(1.0 - len(vals) / n, 2), null))
+        base = _null_base(pos, c, rows)
+        if null is not None and len(base) >= GUARD_MIN_ROWS:
+            share = sum(not _finite(r.get(c)) for r in base) / len(base)
+            if share - null > GUARD_NULL_JUMP:
+                null_cols.append((c, round(share, 2), null))
         if lo is None or hi is None or len(vals) < GUARD_MIN_ROWS:
             continue
         tol = 1e-3 * max(1.0, abs(lo), abs(hi))     # the profile keeps 4 significant digits
@@ -439,7 +455,7 @@ def column_guard(model, rows, week, no_null=()) -> tuple[bool, dict]:
         st = list(cols[c]) + [None] * (7 - len(cols[c]))
         mu, sd, lo, hi, mabs, sdw, null = st[:7]
         why = []
-        base = known if c in rank else rows
+        base = known if c in rank else _null_base(getattr(model, "pos", None), c, rows)
         if null is not None and len(base) >= GUARD_MIN_ROWS and no_null is not True and c not in no_null:
             live_null = sum(not _finite(r.get(c)) for r in base) / len(base)
             if live_null - null > COL_NULL_JUMP:

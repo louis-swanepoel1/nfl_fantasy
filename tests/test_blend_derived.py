@@ -129,6 +129,141 @@ class Live(unittest.TestCase):
             self.assertEqual(BL.missing_cols(m, {"a_flag", "c", "t_x"}), ["lvl"])
 
 
+N = 30
+W = 13
+
+
+def _rows(flag=None, lvl=5.0, qbd=0.0, derive=True):
+    rows = [{"pid": f"p{i}", "sleeper_id": f"s{i}", "a_rep_qd": flag if not callable(flag) else flag(i),
+             "om_xpts_cq": lvl + i * 0.1, "qb_good_delta": qbd, "q_swap": 0.0, "wind": 8.0} for i in range(N)]
+    return BM.derive(rows, "WR") if derive else rows
+
+
+def _guarded(inputs=None, columns=None):
+    return type("M", (), {"pos": "WR", "exp": {"guards": {"inputs": {"cols": inputs or {}},
+                                                       "columns": {"cols": columns or {}}}}})()
+
+
+class GuardsUnreadReport(unittest.TestCase):
+    """Review S1: a derived input whose event field is live-different (the week's report, the forecast wind) is
+    missing wherever that field is; an unread report must not trip the guards, a broken derived input must."""
+    PROF = {"qd_x": [0.3, 1.0, 0.0, 9.0, 0.0], "qbd_x": [0.0, 0.1, -0.5, 0.5, 0.0]}
+    COLS = {"qd_x": [0.3, 1.0, 0.0, 9.0, 0.3, 1.0, 0.0]}
+
+    def test_event_fields_are_live_different(self):
+        """The rule reads the guard's own live-different list: the listing and the wind are on it today."""
+        self.assertTrue(BL._live_different("a_rep_qd") and BL._live_different("wind"))
+        self.assertFalse(BL._live_different("qd_x") or BL._live_different("w15_x"))
+
+    def test_unread_report_passes(self):
+        rows = _rows(flag=None)                                     # no team's report read
+        self.assertTrue(all(r["qd_x"] is None for r in rows))
+        ok, det = BL.input_guard(_guarded(self.PROF), rows, W)
+        self.assertTrue(ok, det)
+        ok, det = BL.column_guard(_guarded(columns=self.COLS), rows, W)
+        self.assertTrue(ok, det)
+
+    def test_read_report_passes(self):
+        rows = _rows(flag=lambda i: 1.0 if i % 10 == 0 else 0.0)
+        self.assertTrue(BL.input_guard(_guarded(self.PROF), rows, W)[0])
+        self.assertTrue(BL.column_guard(_guarded(columns=self.COLS), rows, W)[0])
+
+    def test_broken_derived_input_still_trips(self):
+        """The report is read but the derived input is missing (never derived, or broken): a fault."""
+        rows = _rows(flag=0.0, derive=False)
+        ok, det = BL.input_guard(_guarded(self.PROF), rows, W)
+        self.assertFalse(ok)
+        self.assertIn("qd_x", [c for c, *_ in det["null_jumps"]])
+        ok, det = BL.column_guard(_guarded(columns=self.COLS), rows, W)
+        self.assertFalse(ok)
+        self.assertEqual(det["tripped"][0][0], "qd_x")
+
+    def test_other_event_fields_are_read_on_every_row(self):
+        """qbd_x's event (the expected QB's quality change) is not live-different: missing is a fault."""
+        rows = _rows(flag=0.0, qbd=None)
+        ok, det = BL.input_guard(_guarded(self.PROF), rows, W)
+        self.assertFalse(ok)
+        self.assertEqual([c for c, *_ in det["null_jumps"]], ["qbd_x"])
+
+
+class NeutralGame(unittest.TestCase):
+    """Review S2: a neutral game (the later weeks) carries no event of this week's: its derived inputs are missing
+    (the training fill, an average game); this week's and next week's rows keep theirs."""
+
+    def test_derived_value_on_a_neutral_row(self):
+        r = {"a_rep_qd": 1.0, "om_xpts_cq": 9.5, "wind": 20.0, "qb_good_delta": 0.2, "q_swap": 1.0}
+        for n in BM.DERIVED_X["WR"]:
+            self.assertIsNotNone(BM.derived_value(r, "WR", n), n)
+            self.assertIsNone(BM.derived_value(dict(r, **{BM.NEUTRAL_GAME: True}), "WR", n), n)
+
+    def test_fs_live_neutral_marks_the_row(self):
+        import features_store as FS
+        import fs_live as L
+        row = {"pos": "WR", "home": 1, "opp": "BBB", "game_id": "g", "a_rep_qd": 1.0, "om_xpts_cq": 9.5,
+               "wind": 20.0, "q_swap": 1.0, "qb_good_delta": 0.2}
+        n = L.neutral(row, {}, reg=FS.Registry())
+        self.assertIs(n[BM.NEUTRAL_GAME], True)
+        self.assertNotIn(BM.NEUTRAL_GAME, row)                       # the joined row itself is untouched
+        self.assertEqual((n["a_rep_qd"], n["wind"]), (1.0, 20.0))    # the flat columns are kept (decision 8)
+        for nm in BM.DERIVED_X["WR"]:
+            self.assertIsNone(BM.derived_value(n, "WR", nm))
+            self.assertIsNotNone(BM.derived_value(row, "WR", nm))
+
+    def test_scorer_takes_the_fill_on_a_neutral_row(self):
+        with mock.patch.dict(BM.DERIVED_X, {"WR": TEST}):
+            m = BM.Blend(_exp(["t_x"]))
+            r = {"a_flag": 1.0, "lvl": 9.5, "pid": "x"}
+            self.assertAlmostEqual(m.member_numbers(r, champ=(0.0, 0.0))[0]["L2"], 9.5, places=5)
+            mem, _ = m.member_numbers(dict(r, **{BM.NEUTRAL_GAME: True}), champ=(0.0, 0.0))
+            self.assertAlmostEqual(mem["L2"], 0.0, places=6)          # the fill (0.0 here), not this week's 9.5
+
+
+def _scoring_export():
+    """A WR export whose L2 reads qd_x and whose input profile holds it (as the shipped exports' do)."""
+    spec = {"kind": "mean", "members": ["champ", "L2"], "series": "E4", "shift": 0.0}
+    return {"pos": "WR", "recipes": {"this_week": spec, "later": spec},
+            "members": {"champ": {"kind": "champion"},
+                        "L2": {"kind": "linear", "b": 4.0, "clip": 6.0, "calib": None,
+                               "cols": [["qd_x", 0.0, 0.0, 1.0, 1.0]]}},
+            "guards": {"inputs": {"cols": {"qd_x": [0.3, 1.0, 0.0, 9.0, 0.0]}}}}
+
+
+class ScoreDerives(unittest.TestCase):
+    """Review S3: _score derives every kind's rows before the guards read them. Without it, every live week the
+    input guard sees the derived inputs 100% missing and drops the position to own_model."""
+
+    def test_score_derives_before_the_guard(self):
+        m = BM.Blend(_scoring_export())
+        this = _rows(flag=lambda i: 1.0 if i % 10 == 0 else 0.0, derive=False)
+        rows = {"this": {"WR": this}}
+        models, rep = {"WR": m}, BL.Report()
+        champs = {"this": {r["sleeper_id"]: (6.0, 6.5) for r in this}}
+        out = BL._score(rows, models, None, champs, None, ("this",), rep, W, positions=("WR",))
+        self.assertIn("WR", models, rep.page)                                 # the guard passed
+        self.assertEqual(rep.page, [])
+        for r in rows["this"]["WR"]:                                          # the rows carry the computed values
+            self.assertEqual(r["qd_x"], BM.derived_value(r, "WR", "qd_x"))
+        self.assertTrue(any(r["qd_x"] for r in rows["this"]["WR"]))
+        self.assertEqual(len(out["this"]), N)
+
+    def test_neutral_kind_scores_the_fill(self):
+        m = BM.Blend(_scoring_export())
+        this = _rows(flag=1.0, derive=False)
+        neut = [dict(r, **{BM.NEUTRAL_GAME: True}) for r in _rows(flag=1.0, derive=False)]
+        rows = {"this": {"WR": this}, "neutral": {"WR": neut}}
+        champs = {"this": {r["sleeper_id"]: (6.0, 6.5) for r in this}, "neutral": {}}
+        with mock.patch.object(BM.Blend, "member_numbers", autospec=True,
+                               side_effect=lambda self, row, champ=None, state=True: (
+                                   {"champ": 6.0, "L2": BM.score_linear(self.members["L2"], {
+                                       "qd_x": BM.derived_value(row, "WR", "qd_x")})}, 6.5)):
+            out = BL._score(rows, {"WR": m}, None, champs, None, ("this", "neutral"), BL.Report(), W,
+                            positions=("WR",))
+        for r in neut:
+            self.assertIsNone(r["qd_x"])
+            self.assertAlmostEqual(out["neutral"][r["sleeper_id"]]["mean"], (6.0 + 4.0) / 2 + 0.5)   # fill: L2 = b
+        self.assertAlmostEqual(out["this"]["s0"]["m"]["L2"], 4.0 + 5.0)                    # this week's: b + 1 x 5.0
+
+
 def _te(pos="TE"):
     spec = {"kind": "mean", "members": ["champ", "L2"], "series": "E6", "shift": 0.0}
     return BM.Blend({"pos": pos, "members": {}, "recipes": {"this_week": spec, "later": spec}})

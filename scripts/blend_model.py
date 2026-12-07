@@ -63,7 +63,12 @@ INPUT_EXTRA = {p: _QB_EXTRA + tuple(DERIVED_X.get(p, {})) for p in ("WR", "TE")}
 for _p, _d in DERIVED_X.items():
     if _p not in INPUT_EXTRA:
         INPUT_EXTRA[_p] = tuple(_d)
-RANK_COLS = {"RB": ["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
+# A neutral game (fs_live.neutral, the later weeks' average game) carries no event of its own: the row field
+# NEUTRAL_GAME set true makes every derived input missing there, so it takes the training fill (the mean, an average
+# game), as next week's unread listing does. This week's listing, wind or QB change is not Week 16's (blendfix2
+# review S2). The flat columns those events come from are kept on the neutral row (decision 8).
+NEUTRAL_GAME = "neutral_game"
+RANK_COLS = {"RB":["ecr_wk_l", "ecr_wk_na", "om_rb_esh"], "TE": ["ecr_wk_l", "ecr_wk_na"], "WR": []}
 RECIPES = ("this_week", "later")
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "data" / "models"
@@ -114,7 +119,9 @@ def _f32(vals):
 def derived_value(row, pos, name):
     """A derived input (DERIVED_X) of one row: flag x level in float32, each field first rounded to float32 as the
     matrix holds it (so equal to the matrix's numpy float32 product). A spec with a threshold turns the flag field
-    into 1 at or above it, else 0. None when either field is missing."""
+    into 1 at or above it, else 0. None when either field is missing, and on a neutral game (NEUTRAL_GAME)."""
+    if row.get(NEUTRAL_GAME):
+        return None
     fa, fb, thr = DERIVED_X[pos][name]
     a, b = _num(row.get(fa)), _num(row.get(fb))
     if a is None or b is None:
