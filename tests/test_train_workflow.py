@@ -620,6 +620,17 @@ def _real_export(models, pos, season, week, tag="x"):
     BM.save(exp, d)
 
 
+def _old_penalty(models, pos, penalty):
+    """Refit-free copy of an export whose L2 records other penalty multipliers (an export fitted before a penalty
+    change), saved through blend_model.save so the manifest still matches: only the penalty check can refuse it."""
+    import blend_model as BM
+    d = Path(models) / f"blend_{pos}"
+    e = json.loads((d / "export.json").read_text())
+    members = {n: json.loads((d / f"{n}.json").read_text()) for n in ("champ", "L2")}
+    members["L2"]["fit"]["params"]["penalty"] = penalty
+    BM.save({**e, "members": members}, d)
+
+
 def _tag(models, pos):
     return json.loads((Path(models) / f"blend_{pos}" / "L2.json").read_text()).get("tag")
 
@@ -995,6 +1006,22 @@ class Driver(unittest.TestCase):
         self.assertEqual(_tag(main, "WR"), "main")
         self.assertTrue(out["RB"].startswith("branch") and out["TE"].startswith("branch"), out)
 
+    def test_overlay_refuses_a_newer_export_fitted_with_other_penalties(self):
+        """Review should-fix 1 (gap-wr): a newer branch WR export whose L2 was fitted with other penalty multipliers
+        (e.g. before the long-view penalty) is refused by check_export and main's export kept."""
+        main, branch = self.d / "main", self.d / "branch"
+        for p in TW.POSITIONS:
+            _real_export(main, p, 2026, 13, "main")
+            _real_export(branch, p, 2026, 14, "branch")
+        _old_penalty(branch, "WR", {"qd_x": 0.01})
+        with self.assertRaises(SystemExit):
+            TW.check_export(branch / "blend_WR", "WR", (2026, 14))
+        out = TW.overlay(branch, main, build=(2026, 14))
+        self.assertTrue(out["WR"].startswith("kept (2026, 13)"), out["WR"])
+        self.assertIn("penalties", out["WR"])
+        self.assertEqual(_tag(main, "WR"), "main")
+        self.assertTrue(out["RB"].startswith("branch") and out["TE"].startswith("branch"), out)
+
     def test_overlay_skips_an_export_dated_after_the_builds_week(self):
         main, branch = self.d / "main", self.d / "branch"
         for p in TW.POSITIONS:
@@ -1077,6 +1104,24 @@ class Driver(unittest.TestCase):
             _real_export(models, "TE", 2026, 13)
             with self.assertRaises(SystemExit):
                 TW.step("verify", 2026, 13)               # as of 13, not 14
+
+    def test_verify_refuses_an_export_fitted_with_other_penalties(self):
+        """Review should-fix 2 (gap-wr): verify refuses a new WR export whose L2 records other penalty multipliers,
+        which the live loader alone would accept, so it is never committed as current."""
+        import blend_model as BM
+        models = self.d / "models"
+        for p in TW.POSITIONS:
+            _real_export(models, p, 2026, 13)
+        _old_penalty(models, "WR", {"qd_x": 0.01})
+        with mock.patch.object(TW, "MODELS", models), mock.patch.object(BM, "MODELS", models), \
+                mock.patch.object(TW, "WF", self.d / "wf"):
+            with self.assertRaises(SystemExit) as e:
+                TW.step("verify", 2026, 12)
+            self.assertIn("WR", str(e.exception))
+            self.assertIn("penalties", str(e.exception))
+            _real_export(models, "WR", 2026, 13)            # refitted with the current penalties: accepted
+            out = TW.step("verify", 2026, 12)
+            self.assertTrue(all(out[p]["loaded"] for p in TW.POSITIONS), out)
 
 
 

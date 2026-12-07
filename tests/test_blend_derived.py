@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -614,6 +615,33 @@ class PenaltyDesign(unittest.TestCase):
         P = type("P", (), {"keep": np.arange(len(cols))})()
         self.assertEqual(list(TB.l2_penalty(M, P, 100.0, "WR")), [100.0, 1.0, 1.0, 1.0, 100.0])
         self.assertEqual(TB.l2_penalty(M, P, 100.0, "QB"), 100.0)
+
+    def test_fit_l2_records_the_penalty_in_its_params(self):
+        """Review nit (train_blend.fit_l2): the export's L2 records the multipliers it was fitted with, which
+        export_penalty_problem reads; without them every new WR export would be refused."""
+        try:
+            import numpy as np
+            import train_blend as TB
+            import variants as VS
+        except ImportError:
+            self.skipTest("numpy")
+        cols = ["a", "qd_x", "om_pick"]
+        M = SimpleNamespace(pos="WR", cols=cols, n=4, before=lambda s, w: np.ones(4, bool))
+        P = SimpleNamespace(keep=np.ones(3, bool), fill=np.zeros(3), mu=np.zeros(3), sd=np.ones(3))
+        prep = SimpleNamespace(prep=lambda *a: (P, np.zeros((4, 3)), None, np.zeros(4), np.ones(4)))
+        for pos, has in (("WR", True), ("QB", False)):
+            I = SimpleNamespace(M=M, pos=pos)
+            with mock.patch.object(TB, "choose", lambda *a: '{"lam": 3.0}'), \
+                    mock.patch.dict(VS.VARIANTS, {"L2": prep}), \
+                    mock.patch.object(TB.E, "ridge", lambda *a: None), \
+                    mock.patch.object(TB.E, "lad", lambda *a, **k: [(0.5, np.zeros(3))]):
+                params = TB.fit_l2(I, 2026, 13)["fit"]["params"]
+            self.assertEqual(params["lam"], 3.0)
+            if has:
+                self.assertEqual(params["penalty"], BM.l2_penalty_of("WR"))
+                self.assertIsNone(BM.export_penalty_problem("WR", {"fit": {"params": params}}))
+            else:
+                self.assertNotIn("penalty", params)
 
 
 if __name__ == "__main__":
