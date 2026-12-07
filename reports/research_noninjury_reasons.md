@@ -6,12 +6,13 @@ fitted on 2020+ final injury reports) is keyed on status and final practice only
 "Rest", "Resting Veteran". The mid-week rule (`matrix.midweek_lines`, `reports/research_midweek_practice.md`)
 already uses the reason before the final report; this is the final-report version.
 
-**Decision: not adopted.** The chance itself is clearly better (Brier and log loss better in all six
-seasons), but the full check on our own model's points fails the sound path at RB and TE on 2026
-(z −1.26 each, the bar is −1). The split is in the code, fitted and tested, behind
-`PlayProbability.SPLIT = False`; live and training read exactly what they read before.
+**Decision (updated, section 5): adopted for the player's own chance only.** Fed to teammates' roles the
+split failed the sound path at RB and TE on 2026 (z −1.26 each, section 2), so it is not used there. Served
+as the player's own `p_play` (teammates' roles keep the pooled cell, `p_play_roles`), our model's inputs and
+points are exactly unchanged (0 rows differ) and the chance is better in all six seasons (Brier z 6.6, log
+loss z 7.0). `PlayProbability.SPLIT = True`; live and training read the same rule.
 
-Script: `scripts/research_noninjury_reasons.py` (`repro`, `rows`, `check`, `repack`) and
+Script: `scripts/research_noninjury_reasons.py` (`repro`, `rows`, `check`, `own`, `repack_own`) and
 `scripts/research_noninjury_check.py`. Numbers: `reports/research_noninjury_reasons.json`.
 
 ## Registered forms (written before any result)
@@ -118,7 +119,7 @@ only multiplies the blend's healthy value (`blend_live`).
 
 - `status.non_injury`, `status.reason_class` (the one reader; `matrix.non_injury` is an alias).
 - `features.reason_of(row)`; `PlayProbability` fits `status|practice|ni` and `|inj` cells (shrunk, K = 20),
-  `p(status, practice, reason=None)`; `SPLIT = False`.
+  `p(status, practice, reason=None)`; `SPLIT = False` at the time (on since section 5, own chance only).
 - `matrix.week_rows` collects each line's reason and passes it to `rows_out_now` and the row's `p_play`
   (a no-op while `SPLIT` is off).
 - `research_noninjury_reasons.py repack` would carry an adopted change into `data/training` (each packed
@@ -146,3 +147,74 @@ only multiplies the blend's healthy value (`blend_live`).
   known outcome, rolling origin 2021–26 (season Y's table fitted on 2020..Y−1), paired, SEs clustered by
   team-game; per season and on the rows whose chance moved. Adopted on the sound path when the chance is
   no worse pooled and on 2026 (z ≥ −1) and the points test is exactly 0.
+
+### Results
+
+**Same conditions on both sides.** A first rebuild showed `qb_ps`, `qb_av` and a few QB `qb_pfield` values
+moving on 3,000–5,000 QB rows from 2021 Week 6 on. That is not this change: a rebuild of the same week with
+the split off moves them too, and they follow the process's hash seed (`PYTHONHASHSEED` 2, 4, 5, 6, 7 give
+13–41 QB rows of 2021 Week 6 different; 0, 1 and 3 match). `qb_avail`/`qb_context` break a tie in set
+order somewhere (pre-existing; the earlier full check's "qb_av/qb_ps (51)" is the same noise). Both sides
+were therefore rebuilt with `PYTHONHASHSEED=0` (2020–26, 55,495 rows each, every row matched).
+
+**Zero-diff (rows as `matrix.week_rows` made them, and again after own_model's inputs were re-added):**
+
+| Check | Result |
+|---|---|
+| Rows compared | 55,495 (all keys matched) |
+| Fields differing | `p_play` only, on 5,353 rows (RB 1,447, WR 2,616, TE 1,290; QB, K, DEF 0) |
+| `p_play_roles` own vs base | 0 differ |
+| om_*, `vacated`, `rec_out`, `qb_av`, `qb_ps`, `vol`, every other field | 0 differ |
+| Blend's champion columns (`fsg.champ.LEGACY`, 81 of 83 on the rows; the other 2 are products of them) | 0 differ |
+
+**Points (own_model's walk, rolling origin 2021–26):** control exactly 0, second walk identical; own vs
+base **0.000% at every position and season** (QB 3,167, RB 7,397, WR 12,027, TE 5,467, K 2,771, DEF 2,910
+graded rows), targeted rows 0 (n 2,867), rows of a team whose chance moved 0 (n 21,421). The blend's inputs
+being identical, its healthy value is unchanged; the served `p_play` multiplies it (`blend_live`), as it does
+own_model's.
+
+**The served chance** (QB/RB/WR/TE rows with a known outcome; + = own better):
+
+| Season | Rows | Moved | Brier base → own | z | Log loss base → own | z | Moved rows: Brier |
+|---|---|---|---|---|---|---|---|
+| 2021 | 7,540 | 1,027 | 0.15712 → 0.15624 | 3.4 | 0.94981 → 0.94787 | 2.6 | 0.1118 → 0.1053 |
+| 2022 | 7,536 | 977 | 0.14511 → 0.14452 | 2.8 | 0.89920 → 0.89766 | 3.0 | 0.1055 → 0.1009 |
+| 2023 | 7,311 | 839 | 0.13064 → 0.12985 | 3.4 | 0.78525 → 0.78305 | 4.1 | 0.0797 → 0.0728 |
+| 2024 | 7,232 | 773 | 0.12877 → 0.12857 | 0.9 | 0.78965 → 0.78909 | 1.1 | 0.0486 → 0.0466 |
+| 2025 | 7,472 | 995 | 0.13375 → 0.13268 | 3.7 | 0.84426 → 0.84156 | 4.2 | 0.0910 → 0.0830 |
+| 2026 | 4,955 | 742 | 0.12503 → 0.12459 | 1.6 | 0.80369 → 0.80239 | 2.0 | 0.0797 → 0.0767 |
+| **All** | **42,046** | **5,353** | **0.13755 → 0.13687** | **6.6** | **0.84860 → 0.84686** | **7.0** | 0.0881 → 0.0828 (z 6.7) |
+
+(The rows' outcome is "had a stat line", so unlisted players who were cut or inactive count too; the levels
+are higher than section 1's report-line population, the gain is the same size.)
+
+### Decision
+
+**Adopted** on the sound path: a real, measured fact (a rest day is not an injury), better in every season,
+with our model's points exactly unchanged by construction and by check. `PlayProbability.SPLIT = True`.
+
+- **Own chance (`p_play`, the split):** the row's value (healthy × chance), lineup choice, auto-subs and
+  in-doubt, waivers, trades, league odds, ranges, the card, and with_without's teammate chance (a
+  probability that he plays, not a role input).
+- **Teammates' roles (the pooled cell):** `matrix.rows_out_now` (rule 3, `PlayProbability.p_roles`), the
+  row's `p_play_roles`, read by own_model's shares, conditional shares, mate-out flag and QB starter choice
+  (`own_model._p_roles`). `vacated` reads report statuses only. The hurt-this-week hook moves `p_play` alone,
+  after own_model's inputs (as before).
+- **Training:** `data/training/rows_2021..2025` repacked (`repack_own`): 4,607 rows take the served chance,
+  `p_play_roles` keeps the pooled one; nothing else moved (checked field by field; 2020 has no earlier
+  table and is unchanged). The current season's rows are rebuilt by the build. Fits in `data/models` that
+  read `p_play` (the range model's chance of sitting, `sim_fit`) were not refitted here; they read the new
+  chance at their next refit.
+- **Open:** the QB tie-break that depends on the hash seed (`qb_avail`/`qb_context`), above.
+
+### Code (own chance only)
+
+- `features.PlayProbability`: `SPLIT = True`; `p(status, practice, reason)` is the own chance,
+  `p_roles(status, practice)` the pooled cell for teammates' roles.
+- `matrix.week_rows`: `p_play` (own) and `p_play_roles` (roles) on every skill/QB row; an off-report absence
+  and the QB's `qb_avail` chance set both. `rows_out_now` reads `p_roles`; `p_play_roles` is in `PACK_KEYS`.
+- `own_model._p_roles(row)`: `p_play_roles`, else `p_play` (rows built before the field, where they are equal).
+- Tests: `tests/test_matrix.py` `ReasonSplit` (served live; rule 3 reads the pooled cell; own_model reads
+  the roles field; the week_rows wiring); `tests/test_switch_inputs.py` stubs give `p_roles`. Mutations
+  caught (5 of 5): own_model reading `p_play`; rule 3 reading the split; SPLIT off; `p_play_roles` reading
+  the split; `p_play` reading the pooled cell.
