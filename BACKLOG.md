@@ -500,6 +500,10 @@ The blend is merged behind `data/blend_switch.json`, all off. Before a switch go
 - [ ] Column guard: an input outside each position's influential list isn't checked one by one (largest effect 0.2 points); neutral (later-weeks) rows aren't checked separately.
 - [ ] TE full check after four graded weeks (top 12, QB change, midweek builds).
 
+### Found 7 Dec 2026 (row 2 builder): QB starter odds depend on Python's hash seed
+- [ ] `qb_ps`, `qb_av` and some QB `qb_pfield` values change between runs from 2021 Week 6 on: on 2021 Week 6, seeds 2, 4–7 give 13–41 QB rows different from seeds 0, 1, 3, split or not. Probably a tie broken in set order in `qb_avail` or `qb_context`. Make it deterministic (sort before choosing), then re-check that QB-dependent numbers are stable across seeds; the earlier "qb_av/qb_ps moved on 51 rows" in `reports/research_noninjury_reasons.md` was this noise.
+- [ ] The gate can fail on stale bytecode after a same-length edit (`features` `.pyc`): have `scripts/dev/gate.py` clear `__pycache__` or run with `PYTHONDONTWRITEBYTECODE=1`.
+
 ### Owner, 7 Dec 2026: names for the two models
 Owner: "But the blended model is still ours. We need the rename them so we know which model we are talking about. I wasn't aware of the split". Option card: "Base and Blend", "Words only".
 - [x] CLAUDE.md glossary (Base model = `own_model.py`; Blend model = `blend_*.py`; our model = whichever serves a position) and the page's How players are ranked say so.
