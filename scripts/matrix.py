@@ -290,12 +290,15 @@ def opp_allowed(d, scoring: dict, week: int, k: float = ALLOWED_K) -> dict:
     return {key: allowed_ratio(r, avg[key[1]], k) for key, r in recent.items() if avg.get(key[1])}
 
 
-def vacated(d, report: dict, week: int) -> dict:
+def vacated(d, report: dict, week: int, hurt: dict | None = None) -> dict:
     """Share of each team's targets and carries (last four team games) that
-    belonged to players expected out this week (status.py: ruled out or Doubtful)."""
+    belonged to players expected out this week (status.py: ruled out or Doubtful).
+    hurt: {gsis: chance} (hurt_chances): read by that chance, not the left-over status."""
     out = {}
+    hurt = hurt or {}
     teams = {t for (t, _w) in d.games if _w == week}
-    absent = [g for g, (st, _) in report.items() if AV.expected_out(st)]   # asked once, not per team
+    absent = [g for g, (st, _) in report.items()     # asked once, not per team
+              if (AV.likely_out(None, hurt[g]) if g in hurt else AV.expected_out(st))]
     for team in teams:
         weeks = [w for w in range(week - 1, 0, -1) if (team, w) in d.team][:4]
         tt = sum(d.team[(team, w)]["tgt"] for w in weeks) or 1.0
@@ -510,8 +513,47 @@ def _hurt_qb_starter(U, r: dict) -> tuple[bool, float | None]:
     return True, pts if pts is not None else r.get("recent")
 
 
+def hurt_returns(ctx: Ctx, sleeper_players: dict):
+    """returns.Returns for the hurt family on a live pass, or None (no parameters, no return model):
+    built once per week_rows and shared by hurt_chances (teammates' roles) and the hook."""
+    try:
+        import returns as RT
+        params = RT.load_params()
+        if not params:
+            return None
+        return RT.Returns(ctx, params, RT.live_statuses(ctx, sleeper_players))
+    except Exception:  # noqa: BLE001  (no return model: the chance stays the report's)
+        return None
+
+
+def hurt_chances(ctx: Ctx, cands, sleeper_players: dict, ret=None) -> dict:
+    """{gsis: the hurt family's chance he plays his team's next game} for the candidates in the state
+    (returns.Returns.this_week_hurt; Out or Doubtful by the row's merged status, RB/WR/TE/QB).
+    cands: dicts with gsis, team, pos, sleeper_id, status (a row, or a recent player before his row).
+    The one reader of the chance: the hook (his own p_play) and, before the rows, his teammates' roles
+    (week_rows: p_play_roles, rows_out_now, vacated; reports/research_teammate_doubt.md, the leak)."""
+    cand = [r for r in cands if r.get("pos") in SKILL + ("QB",) and r.get("gsis")
+            and AV.category(r.get("status")) in (AV.OUT, AV.DOUBTFUL)]
+    if not cand:
+        return {}
+    ret = ret if ret is not None else hurt_returns(ctx, sleeper_players)
+    if ret is None:
+        return {}
+    out = {}
+    for r in cand:
+        sp = sleeper_players.get(r.get("sleeper_id") or "") or {}
+        try:
+            p = ret.this_week_hurt(r["gsis"], r["team"], r["pos"], sp.get("injury_status"),
+                                   sp.get("injury_body_part"), sp.get("injury_notes"))
+        except Exception:  # noqa: BLE001
+            p = None
+        if p is not None:
+            out[r["gsis"]] = p
+    return out
+
+
 def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: dict | None = None,
-                   U: Universe | None = None) -> int:
+                   U: Universe | None = None, ret=None) -> int:
     """Live boards only, the one hook: this week's chance of playing for a player hurt in the game
     just played whose week's injury report has not ruled yet (returns.HURT), whatever the injury and
     position the family is served for (returns.HurtServed: the fit's table, adopted on calibration).
@@ -537,28 +579,15 @@ def hurt_this_week(ctx: Ctx, rows: list[dict], sleeper_players: dict, qb_field: 
     never above the next game's (returns.week_only_curve joins at the same 4).
     Marks the row p_basis "hurt". Returns how many rows moved.
     Never called for history, replays or the training rows (week_rows with live=False), so no
-    learned table moves; graded as a probability in reports/returns.md ("This week's chance")."""
-    cand = [r for r in rows if r.get("pos") in SKILL + ("QB",) and r.get("gsis")
-            and AV.category(r.get("status")) in (AV.OUT, AV.DOUBTFUL)]
-    if not cand:
-        return 0
-    try:
-        import returns as RT
-        params = RT.load_params()
-        if not params:
-            return 0
-        ret = RT.Returns(ctx, params, RT.live_statuses(ctx, sleeper_players))
-    except Exception:  # noqa: BLE001  (no return model: the chance stays the report's)
-        return 0
+    learned table moves; graded as a probability in reports/returns.md ("This week's chance").
+    The chance itself is hurt_chances' (ret: week_rows' shared returns.Returns); teammates' roles
+    read the same chance before the rows are built (week_rows)."""
+    chances = hurt_chances(ctx, rows, sleeper_players, ret)
     n = 0
-    for r in cand:
-        sp = sleeper_players.get(r.get("sleeper_id") or "") or {}
-        try:
-            p = ret.this_week_hurt(r["gsis"], r["team"], r["pos"], sp.get("injury_status"),
-                                   sp.get("injury_body_part"), sp.get("injury_notes"))
-        except Exception:  # noqa: BLE001
-            p = None
-        if p is None:
+    for r in rows:
+        p = chances.get(r.get("gsis")) if r.get("gsis") else None
+        if p is None or AV.category(r.get("status")) not in (AV.OUT, AV.DOUBTFUL) \
+                or r.get("pos") not in SKILL + ("QB",):
             continue
         if r["pos"] == "QB":
             starter, full = _hurt_qb_starter(U, r)
@@ -642,15 +671,21 @@ def midweek_lines(report: dict, inj_rows: list, week: int, kickoffs: dict, now) 
     return cleared
 
 
-def rows_out_now(recent_players: dict, report: dict, pplay, absent) -> set:
+def rows_out_now(recent_players: dict, report: dict, pplay, absent, hurt: dict | None = None) -> set:
     """Rule 3's "out this week" for the matrix rows: the gsis ids expected to miss this week.
     One definition (status.out_now): a status that rules him out, else a chance of playing under
     AV.OUT_NOW_P (Doubtful, Questionable after no practice). A player off the report who is
     missing games goes in with his chance of being back (`absent`: off_report_absences).
     recent_players: {gsis: his last stat row}; report: {gsis: (status, practice)};
     pplay: features.PlayProbability, read as teammates' roles read it (`p_roles`: the pooled cell, not
-    the reason split that prices his own chance; reports/research_noninjury_reasons.md, "Own chance only")."""
+    the reason split that prices his own chance; reports/research_noninjury_reasons.md, "Own chance only").
+    hurt: {gsis: chance} for players hurt in the game just played (hurt_chances): their left-over status
+    is not a ruling, so they count by that chance (status.likely_out(None, p))."""
+    hurt = hurt or {}
+
     def chance(g, last):
+        if g in hurt:
+            return g, None, hurt[g]
         st, pr = report.get(g, (None, None))
         p = pplay.p_roles(st, pr)
         back = absent(g, last["team"]) if st is None and p >= AV.OUT_NOW_P else None
@@ -663,7 +698,8 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     """One row per projectable player for (season, week): factors + actual.
     force: {gsis: "Out" | None} sets those players' report entries after Sleeper's merge, for the
     page's with/without line (scripts/with_without.py): "Out" rules him out, None clears his
-    listing (he plays). Display only: the board's own values never pass it."""
+    listing (he plays). The board's values are the chance-weighted mix of the two (with_without.mix,
+    model.teammate_doubt_mix); a forced player keeps his forced state for his teammates' roles."""
     inp = U.inputs(s, w)
     inp.id_map = U.id_map
     ctx = Ctx(inp, cache=U.cache)
@@ -707,7 +743,29 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
     except Exception:  # noqa: BLE001
         tstate = {}
     allowed = opp_allowed(d, U.scoring, w)
-    vac = vacated(d, report, w)
+    # Hurt in the game just played (live only): his left-over Out or Doubtful is not a ruling, so his
+    # teammates' roles read the hurt family's chance (rule 3's out_now, vacated, p_play_roles), the
+    # number his own row gets from the hook below. RB/WR/TE (the tested rows); a QB's receivers read
+    # qb_context. A teammate forced for the with/without line keeps the forced state.
+    recent_players = {}
+    for gsis, by_wk in d.rows.items():
+        # Any game this season: players back from a long injury (e.g. DeVonta Smith,
+        # Weeks 4-10) still get a row; whether he plays comes from the injury report.
+        wks = [k for k in by_wk if k < w]
+        if not wks:
+            continue
+        last = by_wk[max(by_wk)]
+        if last["position"] in SKILL + ("QB",):
+            recent_players[gsis] = last
+    hurt_ret, hurt = None, {}
+    if live and sleeper_players:
+        hurt_ret = hurt_returns(ctx, sleeper_players)
+        hurt = hurt_chances(ctx, [{"gsis": g, "team": last["team"], "pos": last["position"],
+                                   "sleeper_id": U.to_sleeper.get(g), "status": report.get(g, (None, None))[0]}
+                                  for g, last in recent_players.items()
+                                  if last["position"] in SKILL and g not in (force or {})],
+                            sleeper_players, hurt_ret) if hurt_ret is not None else {}
+    vac = vacated(d, report, w, hurt)
     who_cache = {}
 
     def vac_out(team, gsis, pos, exp_targets=0.0, exp_carries=0.0):
@@ -750,20 +808,10 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
 
     rows = []
     qb_field = {}
-    # Skill players and QBs: everyone with a game in the last four team weeks.
-    recent_players = {}
-    for gsis, by_wk in d.rows.items():
-        # Any game this season: players back from a long injury (e.g. DeVonta Smith,
-        # Weeks 4-10) still get a row; whether he plays comes from the injury report.
-        wks = [k for k in by_wk if k < w]
-        if not wks:
-            continue
-        last = by_wk[max(by_wk)]
-        if last["position"] in SKILL + ("QB",):
-            recent_players[gsis] = last
+    # Skill players and QBs: everyone with a game in the last four team weeks (recent_players, above).
     # Rule 3, conditional (model.NOISE_IF_BACK_ONLY): teammates expected out this week, set
     # before any role is computed.
-    d.out_now = rows_out_now(recent_players, report, pplay, absent)
+    d.out_now = rows_out_now(recent_players, report, pplay, absent, hurt)
     for gsis, last in recent_players.items():
         team, pos = last["team"], last["position"]
         moved_from = None
@@ -798,7 +846,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
                # His own chance reads the line's reason (rest vs injured); teammates' roles (own_model's
                # shares, its QB starter) read p_play_roles, the pooled cell (PlayProbability.p_roles).
                "p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None),
-               "p_play_roles": pplay.p_roles(status, practice)}
+               "p_play_roles": hurt[gsis] if gsis in hurt else pplay.p_roles(status, practice)}
         if gsis in midweek:
             row["practice_midweek"] = True       # a mid-week line, not read (midweek_lines)
         if status is None:
@@ -909,7 +957,7 @@ def week_rows(U: Universe, s: int, w: int, sleeper_players: dict | None = None,
         pass
     if live and sleeper_players:
         # After own_model's inputs: only his own chance moves (teammates read rule 3's out_now).
-        hurt_this_week(ctx, rows, sleeper_players, qb_field, U)
+        hurt_this_week(ctx, rows, sleeper_players, qb_field, U, hurt_ret)
     for r in rows:
         st = stats.get(r["sleeper_id"] or "", {})
         r["actual"] = score(st, U.scoring) if st else None

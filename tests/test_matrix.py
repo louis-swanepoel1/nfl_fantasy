@@ -495,7 +495,7 @@ class ReasonSplit(unittest.TestCase):
         import inspect
         src = inspect.getsource(M.week_rows)
         self.assertIn("reasons[r[\"gsis_id\"]] = F.reason_of(r)", src)
-        self.assertIn("rows_out_now(recent_players, report, pplay, absent)", src)
+        self.assertIn("rows_out_now(recent_players, report, pplay, absent, hurt)", src)
         self.assertIn('"p_play": pplay.p(status, practice, reasons.get(gsis) if practice else None)', src)
         self.assertIn('"p_play_roles": pplay.p_roles(status, practice)', src)
         self.assertIn("p_play=back, p_play_roles=back", src)
