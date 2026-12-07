@@ -81,7 +81,7 @@ Caveats:
    - Fields: the median (`own_pts`/`pts`), `mean_pts`, `healthy_pts` (if he plays). Floor and ceiling are re-read from the range table on the mixed mean, as for any row.
    - p_k is the mate's served `p_play` after `hurt_this_week`: `values[pid]["p_play"]`, the number his own card shows.
    - It applies only when the mate is in doubt by `with_without.in_doubt`, which already covers Q/D and `p_basis == "hurt"`. Ruled out (p = 0), healthy, locked teams and the mate himself are untouched.
-2. **Order in `model.py`.** Move the `WW.compute` call (today inside `with_without_rows`, display only) to just after the blend sets `ctx.matrix_values` (`_apply_blend`, around l. 1300), on the shared Ctx.
+2. **Order in `model.py`.** Move the `WW.compute` call (today inside `with_without_rows`, display only) to just after the blend sets `ctx.matrix_values` (`model.blend_values`, around l. 1291), on the shared Ctx.
    - Replace `ctx.matrix_values[pid]` with `WW.mix(...)`, so everything downstream (row number, lineup, auto-subs, matchup odds, league odds, waivers, trades) reads one number.
    - Keep the raw sits/plays entries for `with_without_rows`. The card's "X if <mate> sits · Y if he plays" line exists; `rows_for`'s `row_assumes` will be absent (the row is now neither). Drop the "shown as if he sits" wording.
    - Locked teams keep the pregame values (`ctx.pregame_values`, `ledger.pregame`).
