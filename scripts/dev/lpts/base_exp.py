@@ -12,6 +12,8 @@ own_model_exp.Runner (each week fitted on earlier weeks; paired, clustered by te
 Variants (registered here before any was scored, 7 Dec 2026):
   LC_refields  _game as is, history rebuilt by this script (must score exactly 0 against the control)
   LA_league    _game's points = model.total_points on the league's scoring_settings (the swap)
+  LAB_both     LA_league and LB_ret's om_ret together (registered after LA and LB were scored: a diagnostic, not a
+               primary)
   LB_ret       _game as is + om_ret beside: return points a game (kick/punt return yards and return TDs on league
                scoring), this season and last at PREV_W, one game of 0 as prior
 Targeted rows: returners (20+ return yards a game this season before the row) and bonus-heavy players (0.25+ 40-yard
@@ -106,7 +108,7 @@ def refields(R, mode, log=print):
         OM.add_fields(rs, hist, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
     extra = {"om_ret": [], "ret_ypg_s": [], "b40_pg": []}
     for r in rows:
-        g = r.get("_g")
+        g = r.get("gsis") or ids.get(r.get("sleeper_id") or "")   # add_fields pops its own "_g"
         past = hist.before(g, r["season"], r["week"]) if g else []
         cur = [x for (s, _), x in past if s == r["season"]]
         prev = [x for (s, _), x in past if s == r["season"] - 1]
@@ -152,7 +154,8 @@ def main():
     bonus = np.nan_to_num(cols["ppr"]["b40_pg"]) >= 0.25
     masks = {"returners (20+ return yd/g)": ret_ok, "bonus-heavy (0.25+ 40-yd plays/g)": bonus}
     for name, mode, fn in (("LC_refields", "ppr", None), ("LA_league", "league", None),
-                           ("LB_ret", "ppr", X.add(["om_ret"], positions))):
+                           ("LB_ret", "ppr", X.add(["om_ret"], positions)),
+                           ("LAB_both", "league", X.add(["om_ret"], positions))):
         ov = {k: v for k, v in cols[mode].items() if k in OM.NEW_FIELDS or k == "om_ret"}
         pred, _ = R.run(name, fn, override=ov, positions=positions)
         results[name] = {"all": tab(D, R.base, pred, positions)}
