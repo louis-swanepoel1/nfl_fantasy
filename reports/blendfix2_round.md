@@ -387,7 +387,7 @@ walk-forward files are unchanged.
 - Tests (`tests/test_blend_extra_train.py`, `H5Pin`, numpy job): WR/TE extra inputs never enter the list (also a
   new one added to `INPUT_EXTRA`), RB's order is kept, the pin refuses an added or reordered column, and `fit_h5`
   refuses a changed shared set before fitting. Removing the exclusion or the check fails a test.
-- PR 64's `claude/nextweek-guard` changes no column names (its round report: values identical on history), so the
+- `claude/nextweek-guard` changes no column names (its round report: values identical on history), so the
   pin holds for Tuesday's run with it merged.
 
 **2. S1: an unread report no longer trips the input guard.** `blend_live._null_base`: a derived input whose event
