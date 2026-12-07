@@ -506,7 +506,7 @@ Owner: "From the healthy lad games, him being projected higher because his share
 
 Owner: "It's not a lot of weeks left of waivers, and maybe it is worth it to get someone on waivers that could be kept for 7th round in next year's draft. Maybe someone who's available. That's something that could be real interesting."
 - Today: a waiver target's keeper value is part of his bid (`waivers.keeper_context`, `keepers.project`), and undrafted players cost round 7 (CLAUDE.md, Keepers), but Waivers has no list of free agents worth stashing as a keeper.
-- Built 7 Dec (PR 72, awaiting merge): the fold, the cheapest drop priced in playoff odds, one suggestion at most (4+ games). Review found the keeper carryover over-rated players with 1–3 games (projected 104, scored 47): fixed on `claude/keeper-fewgames` (season points / max(games, 4); +1.7% pooled, z 5.5; review ready), PR after PR 72.
+- Built and merged 7 Dec (PR 72): the fold, the cheapest drop priced in playoff odds, one suggestion at most (4+ games). The keeper carryover over-rated players with 1–3 games (projected 104, scored 47): fixed, season points / max(games, 4), +1.7% pooled (z 5.5), merged 7 Dec (PR 74).
 - [ ] Research queue: the few-games floor over-shrinks at early cuts (1–3-game raw bias −38 at Week 6, −22 at Week 9; players hurt early). Test a cut-dependent floor, e.g. max(games, min(4, team games × k)), and max(games, 6) with a carryover refit (+3.8%, z 6.3, but moves 4–5-game rows).
 - [ ] Once the few-games fix is merged, the stash suggestion's 4-game gate (`waivers.price_stashes`) is redundant: lift it or keep it as caution.
 

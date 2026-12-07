@@ -416,3 +416,6 @@ Plan row as it stood before PR 68 merged (7 Dec 2026):
 
 (7 Dec 2026, row 3 status changed)
 | 3 | Points history on league scoring: return yards and the 40+/200-yard bonuses are missing from every points-history input (returns were 11% of RB/WR/TE points) (§6 M2) | Model | M | High | Building (7 Dec): returners under-projected (RB 40+ return yards a game +1.46 median miss; Shaheed ~1.7 a game low) |
+
+(7 Dec 2026, PR 74 merged)
+- Built 7 Dec (PR 72, awaiting merge): the fold, the cheapest drop priced in playoff odds, one suggestion at most (4+ games). Review found the keeper carryover over-rated players with 1–3 games (projected 104, scored 47): fixed on `claude/keeper-fewgames` (season points / max(games, 4); +1.7% pooled, z 5.5; review ready), PR after PR 72.
