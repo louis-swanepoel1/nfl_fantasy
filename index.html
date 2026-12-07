@@ -1749,7 +1749,7 @@ function stashCard(w) {
       <div class="rowbody">
         <div class="tiles t3"><div class="tile"><b>${pct(x.p_worth)}</b><span>Beats the pick</span></div><div class="tile"><b>${n1(x.adds)}</b><span>Adds to keepers</span></div><div class="tile"><b>${isNum(x.proj_pts) ? Math.round(x.proj_pts) : "–"}</b><span>Proj Wk 1–14</span></div></div>
         <div class="meta">${kindTxt}</div>
-        <div class="meta">${esc(x.why || "")} · ${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games</div>
+        <div class="meta">${esc(x.why || "")} · ${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games${isNum(x.games) && x.games < 4 ? " (few games: a shaky projection)" : ""}</div>
         ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}
         ${x.drop ? `<div class="meta">Drop ${esc(d.name)}: ${n1(d.ros_cost)} lineup pts this season${po ? `, ${po}` : ""}.</div>` : `<div class="meta">${KS.open_spots ? "You have an open roster spot: no drop needed." : "No bench player can go without hurting your lineup."}</div>`}</div></details>`;
   };
