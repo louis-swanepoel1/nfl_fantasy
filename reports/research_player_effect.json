@@ -3082,21 +3082,21 @@
  "seconds": 443,
  "pack": {
   "file": "data/training/player_effect.json.gz",
-  "bytes": 32074,
+  "bytes": 33367,
   "through": [
    2026,
-   11
+   12
   ],
   "players": {
-   "WR": 243,
-   "RB": 140,
-   "TE": 114,
-   "QB": 74
+   "WR": 246,
+   "RB": 141,
+   "TE": 116,
+   "QB": 76
   },
   "graded_rows_without_gsis_skipped": 0,
   "runtime_vs_offline": {
    "season": 2026,
-   "rows_compared": 3805,
+   "rows_compared": 4288,
    "rows_without_gsis": 0,
    "max_abs_difference": 7e-05
   }
