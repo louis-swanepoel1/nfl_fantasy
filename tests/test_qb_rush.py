@@ -254,5 +254,46 @@ class Availability(unittest.TestCase):
             self.assertLessEqual(x["p_start"], x["p_field"] + 1e-9)
 
 
+
+class StarterTie(unittest.TestCase):
+    """Who started a team-game whose two QBs tie on dropbacks and plays (2021 W5 SEA: Wilson hurt, Smith on,
+    19 and 19). The answer used to be the first of a set's order, so qb_ps and qb_av followed the process's
+    hash seed (BACKLOG §3, 7 Dec 2026). Now: the man who dropped back first (qb_context's play-by-play order),
+    then the lower gsis id, whatever order the inputs come in."""
+
+    @staticmethod
+    def avail(order, first="Z-START"):
+        play_order = [first] + [q for q in ("A-RELIEF", "Z-START") if q != first]
+        ctx = C.QBContext({(2025, 5, "AAA"): {q: {"name": q, "db": 19, "epa": 0.0} for q in play_order}}, {}, {}, {})
+        rp = {2025: {"qb": {"5|AAA": {q: [19.0] + [0.0] * 14 for q in order}},
+                     "run": {"5|AAA": {q: [1.0] for q in reversed(order)}}}}
+        return A.Avail(ctx, A.games_from_qbproj(rp), {}, {})
+
+    def test_the_first_to_drop_back_started_in_any_input_order(self):
+        for order in (["A-RELIEF", "Z-START"], ["Z-START", "A-RELIEF"]):
+            av = self.avail(order)
+            qbs = av.games[(2025, 5, "AAA")]
+            self.assertEqual(qbs["A-RELIEF"], qbs["Z-START"])                     # a true tie: (19, 20) each
+            self.assertEqual(list(qbs), ["A-RELIEF", "Z-START"])                 # dict order never follows the input's
+            self.assertEqual(av.game_starter(2025, 5, "AAA", qbs), "Z-START", order)
+            for q in (dict(reversed(list(qbs.items()))), dict(qbs)):
+                self.assertEqual(av.game_starter(2025, 5, "AAA", q), "Z-START")
+
+    def test_game_dicts_never_follow_set_order(self):
+        ids = [f"QB-{i}" for i in range(8)]
+        rp = {2025: {"qb": {f"{w}|AAA": {q: [5.0] for q in reversed(ids)} for w in range(1, 9)},
+                     "run": {f"{w}|AAA": {q: [1.0] for q in ids} for w in range(8, 0, -1)}}}
+        games = A.games_from_qbproj(rp)
+        self.assertEqual(list(games), [(2025, w, "AAA") for w in range(1, 9)])   # sorted by "week|team"
+        self.assertTrue(all(list(v) == ids for v in games.values()))
+
+    def test_no_play_order_goes_to_the_lower_id(self):
+        av = self.avail(["Z-START", "A-RELIEF"])
+        av.ctx.games.clear()
+        qbs = av.games[(2025, 5, "AAA")]
+        for q in (qbs, dict(reversed(list(qbs.items())))):
+            self.assertEqual(av.game_starter(2025, 5, "AAA", q), "A-RELIEF")
+
+
 if __name__ == "__main__":
     unittest.main()
