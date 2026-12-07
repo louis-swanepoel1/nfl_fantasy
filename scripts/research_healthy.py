@@ -215,6 +215,7 @@ def read_games(out=OUT) -> list[dict]:
 
 # ------------------------------------------------------------------------------------------------ candidate inputs
 MIN_HEALTHY, MIN_HURT = 2, 1
+FULL_LOAD = 0.70        # H7: a past game at 70%+ of the snaps (known after that game, before the row's kickoff)
 CLIP = (-0.5, 1.0)
 
 
@@ -255,7 +256,11 @@ def row_inputs(prior: list[dict], rep_this_week: dict | None, mode: str = "pit")
     ok_h = len(healthy) >= MIN_HEALTHY and len(hurt) >= MIN_HURT
     ok_u = len(hurt) >= 2 and len(healthy) >= MIN_HEALTHY
     last8 = prior[-8:]
-    return {"lh": lh, "n_hurt8": float(sum(1 for g in last8 if g[mode])),
+    full = [g for g in prior if g["snap"] is not None and g["snap"] >= FULL_LOAD]
+    part = [g for g in prior if g["snap"] is not None and g["snap"] < FULL_LOAD]
+    ok_f = len(full) >= MIN_HEALTHY and len(part) >= 1
+    return {"gap_full": (_ratio(_share(full), sh_all) or 0.0) if ok_f else 0.0,
+            "lh": lh, "n_hurt8": float(sum(1 for g in last8 if g[mode])),
             "gap_h": (_ratio(sh_h, sh_all) or 0.0) if ok_h else 0.0,
             "gap_h4": (_ratio(sh_h4, sh_all) or 0.0) if ok_h else 0.0,
             "gap_u": (_ratio(sh_u, sh_all) or 0.0) if ok_u else 0.0,
@@ -302,7 +307,9 @@ def main(argv):
             res[mode] = {k: [r[k] for r in c] for k in c[0]}
         OUT.mkdir(parents=True, exist_ok=True)
         f = OUT / f"cands_{pos}.json.gz"
-        f.write_bytes(gzip.compress(json.dumps({"rows": rows, "cands": res}).encode()))
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(gzip.compress(json.dumps({"rows": rows, "cands": res}).encode()))
+        tmp.replace(f)
         print("wrote", f, len(rows))
     else:
         raise SystemExit(__doc__)

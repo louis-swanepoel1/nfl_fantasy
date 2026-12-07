@@ -34,3 +34,8 @@ weight, then served as live):
 Order: WR all; RB and TE H1, H2, H4, H5 (H3/H6 only if WR shows a gain). Targeted rows: (a) 2+ `pit` games in his last 8
 this season; (b) this week likely healthy (`lh` 1) and his last game was a `pit` game. Adoption: CLAUDE.md
 (2-SE path; sound path with pooled, 2026 and targeted-rows z ≥ −1).
+
+Added before scoring (7 Dec, after the labels showed McConkey's best 2026 game, Week 11, 38% share, was played while
+listed Questionable, and his low-snap Weeks 1 and 6 were unlisted):
+
+| H7 | `full` | `fl_x` = lh × gap_full × level; gap_full = clip(share in his past games at 70%+ snaps / share in all − 1) with 2+ such games and 1+ other (each past game's snaps are published before the row's kickoff, so the row stays point-in-time; the game's label is not) |

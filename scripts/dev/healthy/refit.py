@@ -38,6 +38,7 @@ NEW = {
     "hu_x": ("pit", lambda c, lv: (1 - c["lh"]) * c["gap_u"] * lv),
     "hs4_x": ("pit", lambda c, lv: c["lh"] * c["gap_h4"] * lv),
     "hsc_x": ("pit_carry", lambda c, lv: c["lh"] * c["gap_h"] * lv),
+    "fl_x": ("pit", lambda c, lv: c["lh"] * c["gap_full"] * lv),
     "gap_h": ("pit", lambda c, lv: c["gap_h"]),
     "gap_u": ("pit", lambda c, lv: c["gap_u"]),
     "lh": ("pit", lambda c, lv: c["lh"]),
@@ -52,6 +53,9 @@ VARIANTS = {
     "H4_carry": {"new": ["hsc_x"]},                         # H1 on the "listing still active" label
     "H5_hs_free": {"new": ["hs_x"], "free": True},          # H1 at lambda/100
     "H6_hs4": {"new": ["hs4_x"]},                           # last 4 healthy games instead of the season's
+    # registered 7 Dec before scoring, after the McConkey labels showed his best game was a listed one: the segment by
+    # snap load (past games at 70%+ snaps; each known before the row's kickoff), BACKLOG's "next idea"
+    "H7_full": {"new": ["fl_x"]},
 }
 
 
