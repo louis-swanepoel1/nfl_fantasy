@@ -142,6 +142,30 @@ def predictive(games, pos, lab="pit"):
             "best_w": float(best), "mean_gap": float(np.mean(h - a))}
 
 
+def predictive_full(games, pos, cut=H.FULL_LOAD, gate_full=False):
+    """The same check for the snap-load segment (H7): earlier games at 70%+ snaps vs all earlier games, in any game
+    (gate_full: only games he then played at 70%+, which is hindsight)."""
+    ea, eh = [], []
+    for (s, pid), gs in by_ps(games).items():
+        if gs[0]["pos"] != pos:
+            continue
+        for i, g in enumerate(gs):
+            prior = gs[:i]
+            full = [x for x in prior if x["snap"] is not None and x["snap"] >= cut]
+            part = [x for x in prior if x["snap"] is not None and x["snap"] < cut]
+            if len(full) < 2 or not part or (gate_full and not (g["snap"] or 0) >= cut):
+                continue
+            sa, sf, y = H._share(prior), H._share(full), H.usage(g)
+            if sa is None or sf is None or y is None:
+                continue
+            ea.append(abs(y - sa))
+            eh.append(abs(y - sf))
+    ea, eh = np.array(ea), np.array(eh)
+    d = ea - eh
+    return {"n": len(d), "mae_all": float(ea.mean()), "mae_healthy": float(eh.mean()),
+            "gain_pct": float(d.mean() / ea.mean()), "z": float(d.mean() / (d.std() / np.sqrt(len(d))))}
+
+
 def main():
     games = H.read_games()
     print("## The dip: hurt games vs his other games, same player-season (regulars)\n")
@@ -188,6 +212,14 @@ def main():
             r = predictive(games, pos, lab)
             print(f"| {pos} | {lab} | {r['n']} | {r['mae_all']:.4f} | {r['mae_healthy']:.4f} | {100 * r['gain_pct']:+.1f}% | "
                   f"{r['z']:+.1f} | {r['best_w']:.2f} | {r['mean_gap']:+.4f} |")
+    print("\n## The snap-load segment (H7): share in earlier 70%+-snap games vs all earlier games\n")
+    print("| Pos | Rows | MAE, all earlier games | 70%+ games only | gain | z | Hindsight: games he then played at 70%+ (gain, z) |"
+          "\n|---|---|---|---|---|---|---|")
+    for pos in H.POSITIONS:
+        r = predictive_full(games, pos)
+        q = predictive_full(games, pos, gate_full=True)
+        print(f"| {pos} | {r['n']} | {r['mae_all']:.4f} | {r['mae_healthy']:.4f} | {100 * r['gain_pct']:+.1f}% | {r['z']:+.1f} | "
+              f"{100 * q['gain_pct']:+.1f}% (z {q['z']:+.1f}, n {q['n']}) |")
 
 
 if __name__ == "__main__":
