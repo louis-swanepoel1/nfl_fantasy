@@ -194,6 +194,25 @@ class TrainingGuards(unittest.TestCase):
                     TW.check_champ_fields(f)
                 self.assertIn("setup_champ.py", str(e.exception))
 
+    def test_preflight_refuses_old_champ_numbers(self):
+        """Tuesday's preflight stops on the branch's champ.json.gz of another FIELDS_VERSION even when the walk-forward
+        files are current (review: removing the preflight's call must fail a test), and passes it at today's."""
+        import gzip
+        import json
+        import tempfile
+        sys.path.insert(0, str(ROOT / "scripts" / "dev"))
+        import train_weekly as TW
+        import test_train_workflow as TTW
+        b = TTW._branch(Path(tempfile.mkdtemp()) / "b")
+        champ = b / "bakeoff" / "champ.json.gz"
+        with mock.patch.object(TW, "up_to_date", lambda *a, **k: False):
+            champ.write_bytes(gzip.compress(json.dumps({"fields_version": OM.FIELDS_VERSION, "preds": {}}).encode()))
+            self.assertTrue(TW.preflight(b, 2026, 13)["todo"])
+            champ.write_bytes(gzip.compress(json.dumps({"fields_version": 13, "preds": {}}).encode()))
+            with self.assertRaises(SystemExit) as e:
+                TW.preflight(b, 2026, 13)
+            self.assertIn("setup_champ.py", str(e.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
