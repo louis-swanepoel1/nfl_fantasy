@@ -1567,6 +1567,78 @@ class Page(unittest.TestCase):
                                  page=lambda h, o=old, n=new: h.replace(o, n))
             self.assertNotEqual(out.returncode, 0, f"breaking the {name} went unnoticed")
 
+    def drop_kicked_board(self) -> dict:
+        """Mid-slate (the 6 Dec 20:12 team-news build): the plan's add still to play, the player it drops
+        on a game that kicked off after the build. The claim goes stale on its own deadline (the add's
+        kickoff, suggestions.waiver_item), not on its drop's, so the page keeps it; a lineup item naming
+        the drop ("Bench ...") is gone."""
+        import suggestions as SG
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=2))
+        gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
+        w = b["waivers"]
+        step = next(s for s in w["plan"]["steps"] if s.get("fallback_of") is None)
+        step["add"]["kickoff_utc"] = later
+        for t in w["targets"]:
+            if str(t["player_id"]) == str(step["add"]["id"]):
+                t["availability"] = {**t["availability"], "kickoff_utc": later}
+        drop = next(p for p in b["players"] if p["id"] == step["drop"]["id"])
+        drop.update(kickoff_utc=gone, game_state=None, locked=False)
+        b["suggestions"] = SG.suggestions(b)
+        claim = b["suggestions"]["waivers"][0]
+        self.assertEqual(claim["kickoff_utc"], later)
+        self.assertIn(drop["id"], claim["players"])
+        self.assertGreater(len(b["suggestions"]["waivers"]), 1)
+        return b
+
+    def test_waiver_claim_outlives_its_drops_kickoff(self):
+        """The smoke counts and reads a view's suggestions by the page's rule (index.html renderSuggestions):
+        a waiver item whose drop has kicked off stays (the 20:12 build's "Suggestions shows 3 items,
+        expected 1"); a lineup item about him is gone."""
+        b = self.drop_kicked_board()
+        claim = b["suggestions"]["waivers"][0]["text"]
+        gone_lineup = [x["text"] for x in b["suggestions"]["week"]
+                       if b["suggestions"]["waivers"][0]["players"][1] in (x.get("players") or [])]
+        self.render(b, "waiver claim after its drop's kickoff",
+                    {"text": {"#sugg-waivers": [claim]}, "notext": {"#sugg-week": gone_lineup} if gone_lineup else {}})
+
+    def test_waiver_suggestions_every_state(self):
+        """One list holding every state at once, more than 3 drawn: a claim whose drop kicked off (kept),
+        a claim past its deadline (its after-kickoff words), a stream past its deadline with none (hidden),
+        a claim with no deadline naming a kicked-off player (kept), then a fourth drawn item (cut by the
+        cap of 3). The page shows the first three it keeps, in order; the smoke expects exactly those."""
+        b = self.drop_kicked_board()
+        now = datetime.now(timezone.utc)
+        iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        gone, later = iso(now - timedelta(hours=1)), iso(now + timedelta(hours=3))
+        claim = b["suggestions"]["waivers"][0]
+        kicked = claim["players"][1]
+        b["suggestions"]["waivers"] = [
+            claim,
+            {"text": "Add Late now", "why": "Starts now.", "priority": 1, "kind": "claim", "players": ["20"],
+             "kickoff_utc": gone, "after_kickoff": {"text": "Claim Late at the next run", "why": "From next week."}},
+            {"text": "Stream Gone this week", "why": "This week only.", "priority": 2, "kind": "kdef", "players": [],
+             "kickoff_utc": gone},
+            {"text": "Claim Spare at the next run", "why": "Later weeks.", "priority": 2, "kind": "claim",
+             "players": ["20", kicked], "kickoff_utc": None},
+            {"text": "Next waiver run: soon", "why": "Daily runs.", "priority": 3, "kind": "timing"},
+            {"text": "Add Fresh now", "why": "Starts later.", "priority": 3, "kind": "claim", "players": [],
+             "kickoff_utc": later}]
+        self.render(b, "waiver suggestions in every state",
+                    {"text": {"#sugg-waivers": [claim["text"], "Claim Late at the next run", "Claim Spare at the next run"]},
+                     "notext": {"#sugg-waivers": ["Add Late now", "Stream Gone", "Next waiver run", "Add Fresh now"]}})
+
+    def test_smoke_counts_suggestions_by_the_pages_rule(self):
+        """Breaking the page's rule fails the smoke on the mid-slate board: a waiver item judged by its
+        players' kickoffs (the drop) is dropped, and the smoke's expected list says it should show."""
+        b = self.drop_kicked_board()
+        out = self.run_smoke(b, "waiver claim judged by its drop, broken", {},
+                             page=lambda h: h.replace('if ("kickoff_utc" in x) return', 'if (false) return'))
+        self.assertNotEqual(out.returncode, 0, "a waiver claim hidden on its drop's kickoff went unnoticed")
+        self.assertIn("Suggestions shows", out.stderr + out.stdout)
+
     def test_stale_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
