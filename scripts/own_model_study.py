@@ -247,7 +247,7 @@ RULE3_CACHE = CACHE / "own_model_rule3.json"
 
 def rule3_deltas(log=print) -> dict:
     """Rule 3, conditional (model.NOISE_IF_BACK_ONLY): for every skill row 2020-2026 on a team
-    with a teammate expected out (p_play < 0.5 in that week's rows: Out, Doubtful or an
+    with a teammate expected out (p_play_roles < 0.5 in that week's rows: Out, Doubtful or an
     off-report absence), the role recomputed with out_now = those teammates, against the role as
     the rows were built (out_now unknown = every inflated game is noise). Returns
     {"season|week|gsis": {"dvol": change in the volume model's points, "share": [old, new],
@@ -273,7 +273,9 @@ def rule3_deltas(log=print) -> dict:
     for (s, w), rs in sorted(by_sw.items()):
         gone = defaultdict(set)
         for r in rs:
-            if r.get("p_play") is not None and float(r["p_play"]) < 0.5 and gs(r):
+            # Teammates' roles read the pooled chance (p_play_roles; p_play may read the line's
+            # reason, reports/research_noninjury_reasons.md), as live rule 3 does.
+            if r.get("p_play") is not None and float(r.get("p_play_roles", r["p_play"])) < 0.5 and gs(r):
                 gone[r["team"]].add(gs(r))
         if not gone:
             continue

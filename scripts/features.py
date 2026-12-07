@@ -119,13 +119,42 @@ class DepthCharts:
         return best
 
 
+def reason_of(row: dict) -> str | None:
+    """The reason behind an nflverse report line: the practice line's (practice_primary_injury),
+    else the game-status line's (report_primary_injury); None when neither is given."""
+    for k in ("practice_primary_injury", "report_primary_injury"):
+        v = row.get(k)
+        if v and isinstance(v, str) and v.strip() and v != "NA":
+            return v
+    return None
+
+
 class PlayProbability:
-    """Chance a player plays, by injury status and final practice, learned
-    from 2020+ injury reports against who actually took snaps."""
+    """Chance a player plays, by injury status, final practice and the line's reason, learned
+    from 2020+ injury reports against who actually took snaps.
+
+    The reason splits each status|practice cell in two (status.reason_class): not an injury (rest,
+    personal: "ni") and injured ("inj"). A final-report no-status DNP plays about 90% of the time
+    when resting or away, 29% when injured (pooled 70%; reports/research_noninjury_reasons.md). A
+    reason cell is shrunk to its pooled cell with SHRINK pseudo-rows (raw counts), so a thin cell
+    reads close to the pooled one; a line with no known reason reads the pooled cell.
+
+    Served for the player's OWN chance only (7 Dec 2026, "Own chance only"): `p` with the line's
+    reason is his p_play (value = chance x value if he plays, lineups, auto-subs, waivers, trades,
+    league odds, the card). Every reader that turns a teammate's listing into "out for roles" (rule 3's
+    out_now, own_model's availability-weighted shares and starter choice, the row's p_play_roles) reads
+    `p_roles`, the pooled cell, so our model's inputs and points are exactly as before. The split fed
+    to teammates' roles failed the sound path at RB and TE on 2026 (z -1.26 each); as the player's own
+    chance it is better calibrated in all six seasons 2021-26 (Brier z 6.6).
+    """
+
+    SPLIT = True        # the reason split, own chance only (p; teammates read p_roles)
+    SHRINK = 20.0       # pseudo-rows of the pooled cell in a reason cell
 
     def __init__(self, seasons: dict[int, tuple[list[dict], set]], current: int):
         from model import season_share
-        tally = defaultdict(lambda: [0.0, 0.0])
+        self.split = self.SPLIT
+        tally = defaultdict(lambda: [0.0, 0.0, 0])
         for season, (reports, played) in seasons.items():
             w = season_share(season, current)
             seen = set()
@@ -134,23 +163,56 @@ class PlayProbability:
                 if key in seen or not r["report_status"] and not r["practice_status"]:
                     continue
                 seen.add(key)
+                y = 1.0 if (r["gsis_id"], int(r["week"])) in played else 0.0
                 k = self.key(r["report_status"], r["practice_status"])
-                tally[k][0] += w * (1.0 if (r["gsis_id"], int(r["week"])) in played else 0.0)
-                tally[k][1] += w
-        self.table = {k: round(a / b, 3) for k, (a, b) in tally.items() if b}
+                keys = [k]
+                rc = AV.reason_class(reason_of(r))
+                if rc:
+                    keys.append(f"{k}|{rc}")
+                for kk in keys:
+                    tally[kk][0] += w * y
+                    tally[kk][1] += w
+                    tally[kk][2] += 1
+        pooled = {k: a / b for k, (a, b, _) in tally.items() if b and k.count("|") == 1}
+        self.n = {k: n for k, (_, _, n) in tally.items()}
+        self.table = {}
+        for k, (a, b, n) in tally.items():
+            if not b:
+                continue
+            if k.count("|") == 1:
+                self.table[k] = round(a / b, 3)
+            else:
+                base = pooled[k.rsplit("|", 1)[0]]
+                self.table[k] = round((n * a / b + self.SHRINK * base) / (n + self.SHRINK), 3)
 
     @staticmethod
-    def key(status: str | None, practice: str | None) -> str:
-        return f"{status or 'none'}|{AV.practice(practice)}"
+    def key(status: str | None, practice: str | None, reason: str | None = None) -> str:
+        """The pooled cell "status|practice"; with a known reason, its split cell "status|practice|ni"
+        or "...|inj" (status.reason_class)."""
+        k = f"{status or 'none'}|{AV.practice(practice)}"
+        rc = AV.reason_class(reason)
+        return f"{k}|{rc}" if rc else k
 
-    def p(self, status: str | None, practice: str | None) -> float:
+    def p(self, status: str | None, practice: str | None, reason: str | None = None) -> float:
         """Chance he plays. No listing is 1; a status that rules him out (status.py: Out, a reserve
-        list, not with the team) is 0; the rest is the learned table, keyed on the raw status."""
+        list, not with the team) is 0; the rest is the learned table, keyed on the raw status, the
+        practice line and its reason (the reason's cell when fitted, else the pooled cell)."""
         if not status and not practice:
             return 1.0
         if AV.is_out_now(status):
             return 0.0
-        return self.table.get(self.key(status, practice), 0.95 if not status else 0.6)
+        pooled = self.key(status, practice)
+        if self.split and reason:
+            hit = self.table.get(self.key(status, practice, reason))
+            if hit is not None:
+                return hit
+        return self.table.get(pooled, 0.95 if not status else 0.6)
+
+    def p_roles(self, status: str | None, practice: str | None) -> float:
+        """A listed player's chance as his TEAMMATES' roles read it (rule 3's out_now, own_model's
+        shares through the row's p_play_roles): the pooled status|practice cell, never the reason's.
+        His own chance (`p` with the reason) is the split one."""
+        return self.p(status, practice)
 
 
 def pfr_advanced(f: Fetcher, season: int, current: int, pfr_to_gsis: dict[str, str]) -> dict[str, dict]:
