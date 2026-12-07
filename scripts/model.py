@@ -275,11 +275,14 @@ NOISE_IF_BACK_ONLY = True
 NOISE_IF_BACK_ONLY_POS = ("RB", "WR")
 
 
-def out_now_from_statuses(inp, d: "Data") -> set:
+def out_now_from_statuses(inp, d: "Data", hurt=()) -> set:
     """Rule 3's out_now for the board, by the one definition (status.out_now): gsis ids of players
     whose status this week rules them out or is Doubtful (Sleeper's statuses live; the nflverse
     report in a replay), plus, live, players no longer on the team they last played for this season
-    (traded or released: gone for good; the `gone` argument)."""
+    (traded or released: gone for good; the `gone` argument).
+    hurt: gsis ids for whom hurt_pending holds (hurt_pending_gsis): Sleeper's Out is left over from
+    the game, not a ruling, so they are not out for their teammates' roles or the gamble list's
+    "key mate out" (reports/research_teammate_doubt.md, the leak)."""
     if getattr(inp, "injury_source", None) == "sleeper":
         entries, moved = [], set()
         idm = getattr(inp, "id_map", None) or getattr(d, "id_map", None) or {}
@@ -296,7 +299,8 @@ def out_now_from_statuses(inp, d: "Data") -> set:
             g = idm.get(sid) or sp.get("gsis_id")
             if not g:
                 continue
-            entries.append((g, sp.get("injury_status"), None))
+            if g not in hurt:
+                entries.append((g, sp.get("injury_status"), None))
             if g in last and (nflverse_team(sp.get("team")) if sp.get("team") else None) != last[g][1]:
                 moved.add(g)
         return AV.out_now(entries, gone=moved)
@@ -1322,19 +1326,169 @@ def _shows_healthy(p: dict) -> bool:
     return player_in_doubt(p)
 
 
+def hurt_pending_gsis(ctx: Ctx, inp: Inputs) -> set:
+    """gsis ids of players hurt_pending holds for on this build's values (p_basis "hurt", chance above 0):
+    model.out_now_from_statuses skips them (their Out is left over from the game)."""
+    idm = getattr(getattr(inp, "matrix", None), "id_map", None) or getattr(inp, "id_map", None) or {}
+    return {idm[pid] for pid, v in (getattr(ctx, "matrix_values", None) or {}).items()
+            if isinstance(v, dict) and hurt_pending(v) and idm.get(pid)}
+
+
+def _raw_values(ctx: Ctx, key) -> dict:
+    """matrix.live's values for a shared key (("live", wk) or ("next", wk)), before the model blend:
+    the pass the with/without what-ifs come from, so the mix moves the row in own_model's units."""
+    got = ctx.__dict__.get("_shared", {}).get(key)
+    return got[0] if isinstance(got, tuple) and got and isinstance(got[0], dict) else {}
+
+
+def _ww_on(ctx: Ctx, inp: Inputs, values) -> bool:
+    import with_without as WW
+    return WW.MIX and inp.matrix is not None and inp.injury_source == "sleeper" and bool(values)
+
+
+def with_without_raw(ctx: Ctx, inp: Inputs, wk: int, locked_teams: set) -> dict:
+    """{Sleeper id: with_without entries} this week, once per build on the shared Ctx (with_without.compute:
+    matrix.live with the teammate forced Out and forced in). The doubts read the served values (after the
+    model blend, before the mix): his chance is his p_play after matrix.hurt_this_week."""
+    import matrix as M
+    import with_without as WW
+    mv = ctx.matrix_values
+    return shared(ctx, ("with_without", wk), lambda: WW.compute(
+        lambda force, only: M.live(inp.matrix, inp.season, wk, inp.sleeper_players, only=only, force=force)[0],
+        ctx.cur, inp.sleeper_players, mv, inp.matrix.id_map, wk, frozenset(locked_teams)))
+
+
+def teammate_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, locked_teams: set, warnings: list) -> None:
+    """A key teammate in doubt (BACKLOG plan row 4, reports/research_teammate_doubt.md): this week's value
+    of everyone on his team is the chance-weighted mix of "he sits" and "he plays" (with_without.mix, p =
+    the teammate's served p_play). Replaces ctx.matrix_values once, right after the model blend and before
+    anything reads it (row, lineup, auto-subs, matchup and league odds, waivers, trades). Shared by every
+    board on the Ctx, so it is mixed once. Live only; locked teams are not in the doubts (their players
+    keep pregame_values); a failure keeps the values and says so."""
+    import with_without as WW
+    if not _ww_on(ctx, inp, ctx.matrix_values):
+        return
+    try:
+        raw = with_without_raw(ctx, inp, wk, locked_teams)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Teammates in doubt not priced this week ({type(e).__name__}: {e})")
+        return
+    if not raw:
+        return
+    mv, base = ctx.matrix_values, _raw_values(ctx, ("live", wk))
+
+    def chance(e):
+        return (mv.get(e["teammate_id"]) or {}).get("p_play")
+
+    ctx.matrix_values = shared(ctx, ("ww_mix", wk), lambda: {
+        pid: (WW.mix(v, raw[pid], chance, base.get(pid)) if pid in raw else v) for pid, v in mv.items()})
+
+
+NEXT_WW_FILE = "next_ww_{season}_{week:02d}.json"   # next week's what-ifs, kept beside next_values_*
+
+
+def next_week_doubts(inp: Inputs, wk: int, now: datetime, by_team: dict) -> tuple[dict, list[str]]:
+    """Next week's with/without entries for this week's teammates in doubt (with_without.compute on
+    week + 1, by_team from this week), and warnings. Kept like next_week_values: a full build runs and
+    writes them to the Fetcher's cache; a fast team-news build (FAST_BUILD=1) reads the last full build's
+    copy and mixes on read (next_doubt_mix), so the cache never holds a mixed number and how fast a build
+    is never changes the model. No copy: next week is left unmixed and a warning says so."""
+    import matrix as M
+    import with_without as WW
+    cache_dir = getattr(getattr(inp.matrix, "f", None), "cache_dir", None)
+    path = Path(cache_dir) / NEXT_WW_FILE.format(season=inp.season, week=wk) if cache_dir else None
+    if os.environ.get("FAST_BUILD") != "1":
+        ent = WW.compute(
+            lambda force, only: M.live(inp.matrix, inp.season, wk + 1, inp.sleeper_players, only=only, force=force)[0],
+            None, inp.sleeper_players, {}, inp.matrix.id_map, wk + 1, by_team=by_team)
+        notes = []
+        if path:
+            try:
+                tmp = path.with_suffix(".tmp")
+                keep = ("p_play",) + WW.MIX_FIELDS     # all the mix reads
+                small = {pid: [{**{k: e[k] for k in ("teammate_id", "teammate", "chance")},
+                                **{st: {f: e[st].get(f) for f in keep} for st in ("sits", "plays")}} for e in es]
+                         for pid, es in ent.items()}
+                tmp.write_text(json.dumps({"season": inp.season, "week": wk, "saved_at": iso(now), "entries": small},
+                                          separators=(",", ":")))
+                os.replace(tmp, path)
+            except Exception as e:  # noqa: BLE001
+                notes.append(f"Next week's teammate-in-doubt numbers not kept for the fast builds ({type(e).__name__})")
+        return ent, notes
+    try:
+        kept = json.loads(path.read_text()) if path else None
+        ok = (kept["season"], kept["week"]) == (inp.season, wk) and isinstance(kept["entries"], dict)
+    except Exception:  # noqa: BLE001
+        ok = False
+    if not ok:
+        return {}, [f"Fast build: no full build's Week {wk + 1} numbers for teammates in doubt, so they are not priced there"]
+    return kept["entries"], []
+
+
+def next_doubt_mix(ctx: Ctx, inp: Inputs, wk: int, now: datetime, ret, warnings: list) -> None:
+    """Future lineups' next week (ctx.next_values) with the same mix (with_without.mix), p = the teammate's
+    chance of being back by that week (ros.p_back from waivers.ros_priced, the weeks his card reads; no
+    p_back and not expected out: 1). An Out or Doubtful teammate with no curve keeps today's reading.
+    Weeks after next are unchanged (later_weeks: a neutral game). Once per build on the shared Ctx."""
+    import waivers
+    import with_without as WW
+    from weekkeys import wk_get
+    if not _ww_on(ctx, inp, ctx.next_values) or ret is None:
+        return
+    raw = ctx.__dict__.get("_shared", {}).get(("with_without", wk))
+    if not raw:
+        return
+    by_team = {}
+    for pid, ents in raw.items():
+        for e in ents:
+            sp = inp.sleeper_players.get(pid) or {}
+            by_team.setdefault(nflverse_team(sp.get("team")), {})[e["teammate_id"]] = e
+    if not by_team:
+        return
+    mates = {}      # {team: [mate as doubts() gives it]} in the order this week used
+    for team, ms in by_team.items():
+        idm = inp.matrix.id_map
+        mates[team] = [{"pid": m, "gsis": idm.get(m), "name": e["teammate"], "chance": e["chance"]}
+                       for m, e in ms.items() if idm.get(m)]
+    try:
+        ent, notes = shared(ctx, ("next_ww", wk), lambda: next_week_doubts(inp, wk, now, mates))
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Teammates in doubt not priced for Week {wk + 1} ({type(e).__name__}: {e})")
+        return
+    warnings.extend(n for n in notes if n not in warnings)
+    if not ent:
+        return
+    nv, base = ctx.next_values, _raw_values(ctx, ("next", wk))
+
+    def p_back(mate):
+        sp = inp.sleeper_players.get(mate) or {}
+        try:
+            r = waivers.ros_priced(ctx, inp, mate, sp, ret)
+        except Exception:  # noqa: BLE001
+            return None
+        pb = wk_get((r or {}).get("p_back"), wk + 1)
+        if pb is not None:
+            return pb
+        return None if AV.expected_out(sp.get("injury_status")) else 1.0
+
+    def run():
+        chances = {m: p_back(m) for es in ent.values() for m in {e["teammate_id"] for e in es}}
+        return {pid: (WW.mix(v, ent[pid], lambda e: chances.get(e["teammate_id"]), base.get(pid))
+                      if pid in ent else v) for pid, v in nv.items()}
+    ctx.next_values = shared(ctx, ("next_ww_mix", wk), run)
+
+
 def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locked_teams: set, warnings: list) -> None:
-    """Display only (scripts/with_without.py): a player whose key teammate is in doubt gets his
+    """The card's line (scripts/with_without.py): a player whose key teammate is in doubt gets his
     this-week number if that teammate sits and if he plays (players[].with_without), in the unit his
-    row shows. Computed once per build on the shared Ctx; nothing else reads it."""
+    row shows. The row's own number is their chance-weighted mix (teammate_doubt_mix); the entries are
+    the ones the mix used (shared on the Ctx)."""
     if inp.matrix is None or inp.injury_source != "sleeper" or not ctx.matrix_values:
         return
     import blend_live as BL
-    import matrix as M
     import with_without as WW
     try:
-        raw = shared(ctx, ("with_without", wk), lambda: WW.compute(
-            lambda force, only: M.live(inp.matrix, inp.season, wk, inp.sleeper_players, only=only, force=force)[0],
-            ctx.cur, inp.sleeper_players, ctx.matrix_values, inp.matrix.id_map, wk, frozenset(locked_teams)))
+        raw = with_without_raw(ctx, inp, wk, locked_teams)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"With/without lines unavailable ({type(e).__name__}: {e})")
         return
@@ -1343,8 +1497,7 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
             continue
         healthy = _shows_healthy(p)
         d = BL.shift(ctx.matrix_values.get(p["id"]))   # own_model's what-ifs moved to the blend's number (0 off)
-        rows = WW.rows_for(raw[p["id"]], lambda v: BL.shifted(v, d, healthy),
-                           p["healthy_pts"] if healthy else p.get("exp_pts"))
+        rows = WW.rows_for(raw[p["id"]], lambda v: BL.shifted(v, d, healthy))
         if rows:
             p["with_without"] = rows
 
@@ -1356,16 +1509,43 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     ctx = ctx or Ctx(inp)
     d = ctx.cur
     wk = inp.week
-    if getattr(d, "out_now", None) is None:   # rule 3: teammates out this week (before any profile)
-        try:
-            d.out_now = out_now_from_statuses(inp, d)
-        except Exception:  # noqa: BLE001  (no statuses: the old rule)
-            d.out_now = None
     slots = LU.starting_slots(inp.league["roster_positions"])
     # One list for this board: sections called below (waivers, trades ...) append to inp.warnings, and a
     # private copy here lost every one of them (code review 30 Nov 2026). Each team has its own Inputs
     # and its own list (league_boards.team_inputs), so nothing leaks between boards.
     warnings = inp.warnings = list(inp.warnings)
+    # ---- decision matrix: every free signal, weighted by what has worked -------
+    ctx.matrix_values = {}
+    # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
+    # of playing and range known before kickoff. Sleeper's statuses now can carry what happened in
+    # the game (Strange, Week 12 of 2026: hurt in the game, ruled out, shown as 0 projected).
+    now_ = inp.now or datetime.now(timezone.utc)
+    locked_teams = {t for (t, w), g in d.games.items() if w == wk and g["kickoff"] <= now_}
+    ctx.pregame_values = {}
+    if inp.matrix is not None and inp.injury_source == "sleeper" and locked_teams:
+        import matrix as M
+        try:   # before live(): the QB context keeps the most serious status it has seen
+            ctx.pregame_values = shared(ctx, ("pregame", wk), lambda: M.live_pregame(
+                inp.matrix, inp.season, wk, inp.sleeper_players, locked_teams))
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Pre-kickoff projections for games under way unavailable ({type(e).__name__}: {e})")
+    if inp.matrix is not None:
+        import matrix as M
+        try:
+            # Sleeper's statuses are today's: only a live board may use them. A replay
+            # of a past week reads that week's nflverse report (point-in-time).
+            ctx.matrix_values, msum = shared(ctx, ("live", wk), lambda: M.live(
+                inp.matrix, inp.season, wk, inp.sleeper_players if inp.injury_source == "sleeper" else None))
+            ctx.matrix_summary = msum
+            # a median-fit position served by the mean fit + shift on this build (own_model.FIT_FALLBACK)
+            warnings.extend(w for w in (msum.get("own_fit_warnings") or []) if w not in warnings)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
+    if getattr(d, "out_now", None) is None:   # rule 3: teammates out this week (before any profile)
+        try:   # after the matrix pass: a player hurt in the game just played is not out (hurt_pending)
+            d.out_now = out_now_from_statuses(inp, d, hurt_pending_gsis(ctx, inp))
+        except Exception:  # noqa: BLE001  (no statuses: the old rule)
+            d.out_now = None
     try:
         km, dm = shared(ctx, "kdef", lambda: (kdef.KickerModel(ctx), kdef.DefenseModel(ctx)))
     except Exception as e:  # noqa: BLE001 - one section must not take the board down
@@ -1459,33 +1639,6 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
             p["ros"] = dm.ros(team, wk)
         players.append(p)
 
-    # ---- decision matrix: every free signal, weighted by what has worked -------
-    ctx.matrix_values = {}
-    # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
-    # of playing and range known before kickoff. Sleeper's statuses now can carry what happened in
-    # the game (Strange, Week 12 of 2026: hurt in the game, ruled out, shown as 0 projected).
-    now_ = inp.now or datetime.now(timezone.utc)
-    locked_teams = {t for (t, w), g in d.games.items() if w == wk and g["kickoff"] <= now_}
-    ctx.pregame_values = {}
-    if inp.matrix is not None and inp.injury_source == "sleeper" and locked_teams:
-        import matrix as M
-        try:   # before live(): the QB context keeps the most serious status it has seen
-            ctx.pregame_values = shared(ctx, ("pregame", wk), lambda: M.live_pregame(
-                inp.matrix, inp.season, wk, inp.sleeper_players, locked_teams))
-        except Exception as e:  # noqa: BLE001
-            warnings.append(f"Pre-kickoff projections for games under way unavailable ({type(e).__name__}: {e})")
-    if inp.matrix is not None:
-        import matrix as M
-        try:
-            # Sleeper's statuses are today's: only a live board may use them. A replay
-            # of a past week reads that week's nflverse report (point-in-time).
-            ctx.matrix_values, msum = shared(ctx, ("live", wk), lambda: M.live(
-                inp.matrix, inp.season, wk, inp.sleeper_players if inp.injury_source == "sleeper" else None))
-            ctx.matrix_summary = msum
-            # a median-fit position served by the mean fit + shift on this build (own_model.FIT_FALLBACK)
-            warnings.extend(w for w in (msum.get("own_fit_warnings") or []) if w not in warnings)
-        except Exception as e:  # noqa: BLE001
-            warnings.append(f"Decision matrix unavailable ({type(e).__name__}: {e}); using the volume model alone")
     # Next week from our own model run on that week's game (its lines are out a week ahead): the
     # future view's next week and the anchor for later weeks. A fast team-news build reads the last
     # full build's copy instead of running it (next_week_values), so the model is the same either way.
@@ -1494,6 +1647,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         ctx.next_values, notes = shared(ctx, ("next", wk), lambda: next_week_values(inp, wk, now_))
         warnings.extend(notes)
     blend_values(ctx, inp, wk, now_, locked_teams, warnings)
+    teammate_doubt_mix(ctx, inp, wk, locked_teams, warnings)   # the row's number: once, on the shared Ctx
     ctx.locked_teams = locked_teams   # Ctx.live_values: this week's entry is the pre-kickoff value
     # Return timelines (scripts/returns.py), league-wide, made once for every board on this Ctx
     # (after locked_teams: who has played this week's game reads them).
@@ -1502,6 +1656,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     except Exception as e:  # noqa: BLE001
         ret = None
         warnings.append(f"Return timelines unavailable ({type(e).__name__}: {e})")
+    next_doubt_mix(ctx, inp, wk, now_, ret, warnings)   # next week's rows, by the mate's ros.p_back
     absence_flags = {}
     for p in players:
         m_now = ctx.matrix_values.get(p["id"])
