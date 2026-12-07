@@ -30,6 +30,7 @@ import argparse
 import csv
 import json
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -405,7 +406,10 @@ def main(argv=None) -> None:
             FILL_PATH.parent.mkdir(parents=True, exist_ok=True)
             d["calibration"] = calibrate(d, games)
             FILL_PATH.write_text(json.dumps(d, sort_keys=True, indent=0))
-        res = fill(games, _fetch, data, max_requests=a.max_requests, on_progress=save)
+        def polite(url):   # one call a second: Open-Meteo's free tier counts per minute, hour and day
+            time.sleep(1.0)
+            return _fetch(url)
+        res = fill(games, polite, data, max_requests=a.max_requests, on_progress=save)
         save()
         print(json.dumps({**res, "calibration": data["calibration"]}, indent=1))
         if res["error"]:
