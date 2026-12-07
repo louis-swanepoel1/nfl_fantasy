@@ -42,7 +42,7 @@ LABELS = {
     "rush_yd": ("Rush yards", "rushing yards", "n0"),
     "fga": ("Kicks tried", "field-goal tries", "n0"), "fgm": ("Field goals", "field goals", "n0"),
     "xpm": ("Extra points", "extra points", "n0"),
-    "sack": ("Sacks", "sacks", "n0"), "int": ("INTs", "interceptions", "n0"), "fum_rec": ("Fumbles", "fumbles recovered", "n0"),
+    "sack": ("Sacks", "sacks", "n0"), "int": ("Interceptions", "interceptions", "n0"), "fum_rec": ("Fumbles", "fumbles recovered", "n0"),
     "pts_allow": ("Points allowed", "points allowed", "n0"),
 }
 # wrap.review's tolerances, extended to every stat shown: a gap counts once |got - expected| reaches this.
@@ -611,6 +611,9 @@ def from_board(board: dict, inp, values: dict, kickoffs: dict, now: datetime) ->
         v = values.get(p["id"]) or {}
         rows.append({**{k: p.get(k) for k in ("id", "name", "pos", "team", "range", "exp_pts", "mean_pts",
                                                "healthy_pts", "p_play", "injury", "bye")},
+                     # Listed now: Sleeper's status today (a locked row keeps its pre-kickoff status).
+                     "injury": {"status": AV.more_serious((p.get("injury") or {}).get("status"),
+                                                          (sp.get(p["id"]) or {}).get("injury_status"))},
                      "suggested_pre": sug if sug in ("start", "bench") else None,
                      "pregame_source": (p.get("pregame") or {}).get("source") if locked else None,
                      "vol": v.get("vol")})

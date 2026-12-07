@@ -266,6 +266,16 @@ class FromBoard(unittest.TestCase):
         self.assertTrue(warnings and "This week's wrap unavailable" in warnings[0])
 
 
+class ListedNow(unittest.TestCase):
+    def test_hurt_reads_sleepers_status_today_not_the_locked_row(self):
+        board, inp = board_inp(live_lines={"a": wr_line(1, 0, 0, snp=8, tm=64)})
+        inp.sleeper_players["a"]["injury_status"] = "Out"       # ruled out after the game; the row keeps None
+        WL.attach(board, inp, {"a": {"vol": {"snap": 0.9}}}, {"AAA": EARLY, "BBB": EARLY}, NOW, EARLY, [])
+        a = board["wrap"]["live"]["players"][0]
+        self.assertTrue(a["hurt"])
+        self.assertEqual(a["driver"]["reason"], "hurt")
+
+
 class SourceFailure(unittest.TestCase):
     def test_stat_lines_failure_is_a_warning(self):
         class F:
