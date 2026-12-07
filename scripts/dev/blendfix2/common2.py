@@ -2,7 +2,8 @@
 
 The base is PR 64's blend (claude/blend-lines): WR/TE L2 with the expected starter's quality inputs (the matrices
 built for that round, copied to .cache/blend/fix2/mat_<pos>), M1 without them, the line lean on the served number;
-its walk-forward history is the `bt` store (blend-train 77de5da, wf/). RB is unchanged by PR 64 (.cache/blend/mat).
+its walk-forward history is the `bt` store at blend-train 77de5da (wf/), read from that commit (base_wf), never from
+the mutable bt worktree (which now holds the round's new store). RB is unchanged by PR 64 (.cache/blend/mat).
 
 load(pos) -> (I, M, S): train_blend.Inputs on that matrix and walk-forward file; S as train_blend.stored_numbers
 (the shipped this-week number 'ship', unleaned, the champion 'champ', members), plus 'implied' and the leaned ship
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import os
 import pickle
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,16 +37,33 @@ import score as SC  # noqa: E402
 
 OUT = ROOT / ".cache" / "blend" / "fix2"
 MAT = {"WR": OUT / "mat_WR", "TE": OUT / "mat_TE", "RB": ROOT / ".cache" / "blend" / "mat"}
-WF = Path(os.environ.get("FIX2_WF", "/home/user/nfl_fantasy/.claude/worktrees/bt/wf"))
+BASE_COMMIT = "77de5da"     # blend-train: PR 64's walk-forward files (the base); FIX2_WF overrides with a folder
+WF = Path(os.environ["FIX2_WF"]) if os.environ.get("FIX2_WF") else OUT / f"wf_base_{BASE_COMMIT}"
 T = list(range(2021, 2027))
 LEVEL = {"WR": "om_xpts_cq", "RB": "om_xpts_cq", "TE": "om_xpts_q"}
 TOPS = (12, 24)
 
 
+def base_wf(pos, wf=None, commit=BASE_COMMIT):
+    """The base walk-forward folder holding <pos>.json.gz: FIX2_WF if set, else the file extracted once from the
+    store commit (git show <commit>:wf/<pos>.json.gz, the same object store as this checkout)."""
+    wf = Path(wf or WF)
+    f = wf / f"{pos}.json.gz"
+    if os.environ.get("FIX2_WF") or f.exists():
+        return wf
+    wf.mkdir(parents=True, exist_ok=True)
+    blob = subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:wf/{pos}.json.gz"], check=True,
+                          capture_output=True).stdout
+    tmp = f.with_suffix(".tmp")
+    tmp.write_bytes(blob)
+    tmp.rename(f)
+    return wf
+
+
 def load(pos):
     import train_blend as TB
     import blend_model as BM
-    I = TB.Inputs(pos, root=MAT[pos], wf_dir=WF)
+    I = TB.Inputs(pos, root=MAT[pos], wf_dir=base_wf(pos))
     M = I.M
     f = OUT / f"series_{pos}.pkl"
     if f.exists():

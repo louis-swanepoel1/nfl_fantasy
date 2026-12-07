@@ -264,6 +264,16 @@ class ScoreDerives(unittest.TestCase):
         self.assertAlmostEqual(out["this"]["s0"]["m"]["L2"], 4.0 + 5.0)                    # this week's: b + 1 x 5.0
 
 
+class DevBase(unittest.TestCase):
+    def test_research_base_is_pinned_to_the_store_commit(self):
+        """Review N11: the round's research base (PR 64's walk-forward files) is read from blend-train 77de5da,
+        never from the bt worktree, which now holds the new store."""
+        src = (ROOT / "scripts" / "dev" / "blendfix2" / "common2.py").read_text()
+        self.assertNotIn("worktrees/bt", src)
+        self.assertIn('BASE_COMMIT = "77de5da"', src)
+        self.assertIn('f"{commit}:wf/{pos}.json.gz"', src)
+
+
 def _te(pos="TE"):
     spec = {"kind": "mean", "members": ["champ", "L2"], "series": "E6", "shift": 0.0}
     return BM.Blend({"pos": pos, "members": {}, "recipes": {"this_week": spec, "later": spec}})
