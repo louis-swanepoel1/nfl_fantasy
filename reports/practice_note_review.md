@@ -120,3 +120,17 @@ Each rule was broken on a copy of `model.py`, then `tests.test_practice_note` wa
 - `REQUIRE_BROWSER=1 python -m unittest tests.test_page`: 55 tests OK (2 skipped), smoke included.
 - Mutation runs on a scratch copy (table above).
 - Week-13 replay of `PracticeLines` on the cached 2026 file with two refresh stamps.
+
+## Review fixes (7 Dec 2026)
+
+Each fix has a test that fails when the fix is reverted (checked by reverting each one on a copy).
+
+| Item | Fix | Test |
+| --- | --- | --- |
+| D1 | `practice_line_day` names no day when the refresh's ET hour is in `REPORT_WINDOW_ET` (15:00–20:59), for both mid-week and final lines (`model.py:1035`, `:1059`). | `test_refresh_during_report_window_names_no_day` (Thursday 21:30 UTC) |
+| D3 | `_report_row` prefers the row for his current team when the file has more than one, else the file's last row (`model.py:994`). | `ReportRowTest.test_current_team_row_wins` (two rows, both orders) |
+| D4 | nflverse's `practice_status` never marks an estimate: across 2020–26 the only values are Full, Limited, Did Not Participate, blank, and one "Note" in 2024. So a Thursday team's Monday line names no day (`model.py:1063`). Its Tuesday line is still named. The Wednesday line after a Monday-night game is left as it is (D2's watch list). | `test_thursday_team_monday_line_names_no_day` |
+| D5 | The `plines.note()` loop sits inside the `try`. A raising row adds "Practice-line days unavailable" to `warnings` and the board builds (`model.py:1680–1691`). | `BoardPracticeNoteTest.test_note_failure_is_soft` (`note` patched to raise) |
+| D6 | No code change. Test for the `day >= fin` guard (`model.py:1066`). | `test_stale_refresh_on_final_file_names_no_day` (Thursday 07:00 UTC, file with game statuses) |
+| Dead code | The `cleared → final = False` override is gone (`model.py:1127`). | n/a (dead code) |
+| Nit | An unlisted player who isn't in doubt gets his note in a neutral `.meta.prac` line, not `.meta.doubt` (`index.html:1299`). The smoke test reads either line and fails if such a note takes the in-doubt line (`tests/smoke.mjs:719`, `:806`). | `test_page.test_unlisted_practice_note_is_neutral` (deliberate break) |

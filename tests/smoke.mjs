@@ -716,7 +716,7 @@ try {
           const s = e.querySelector(":scope > summary"), b = e.querySelector(":scope > .rowbody"), flat = x => (x ? x.textContent : "").replace(/\s+/g, " ").trim();
           const opp = s.querySelector(".nm > .n + .opp");
           return { id: e.dataset.pid, name: e.querySelector(".n").textContent, opp: opp ? flat(opp) : null, sum: flat(s), body: flat(b),
-            sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt")),
+            sumChips: [...s.querySelectorAll(".chip")].map(flat), ast: s.querySelectorAll(".pts .ast").length, doubt: flat(b.querySelector(".doubt") || b.querySelector(":scope > .prac")), hasDoubt: !!b.querySelector(".doubt"),
             astx: b.querySelector(".astx") ? flat(b.querySelector(".astx")) : null,
             posLine: [...b.querySelectorAll(":scope > .meta")].some(m => /^(QB|RB|WR|TE|K|DEF) · /.test(flat(m))),
             lines: b.querySelectorAll(":scope > .tiles .tile .ln").length, tiles: [...b.querySelectorAll(":scope > .tiles .tile")].map(flat),
@@ -803,6 +803,7 @@ try {
           // board's note in the opened row, with or without a listing, in place of the raw practice text.
           const pn = !played(p) && p.injury && p.injury.practice_note;
           if (pn && !r.doubt.includes(pn)) fail.push(`${scheme}/week: ${r.name}'s opened row lacks his practice note ("${pn}"; "${r.doubt}")`);
+          if (pn && !d && !(p.injury && p.injury.status) && r.hasDoubt) fail.push(`${scheme}/week: ${r.name} is unlisted and not in doubt, but his practice note takes the in-doubt line`);
           if (pn && r.doubt.includes("practice: ")) fail.push(`${scheme}/week: ${r.name}'s opened row shows the raw practice line beside its note`);
           // The asterisk in words in his opened row (owner, 4 Dec 2026: "We need an asterisk explainer in the dropdown
           // for each player"): "* 92% to play; 10.7 is his healthy number", his own chance and his starred number.

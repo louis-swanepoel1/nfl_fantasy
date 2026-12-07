@@ -198,9 +198,7 @@ class Page(unittest.TestCase):
                                                   "#about": ["How players are ranked", "Accuracy against Sleeper"]},
                                          "notext": {"#wrap": ["Sleeper error"]}})
 
-    def test_practice_notes(self):
-        """Which day's practice line, and a mid-week line not counted (model.PracticeLines; owner, 5 Dec 2026):
-        the opened row shows the board's note, with or without a listing, never the raw practice text beside it."""
+    def practice_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         live = [p for p in b["players"] if p.get("exp_pts") is not None and not p.get("bye") and p["pos"] != "DEF"]
@@ -209,7 +207,22 @@ class Page(unittest.TestCase):
         listed["injury"].update(practice="Did Not Participate In Practice", practice_note="DNP Thursday; final report Friday")
         clear["injury"].update(practice="Did Not Participate In Practice",
                                practice_note="DNP Thursday, not injury related: not counted; final report Friday")
-        self.render(b, "practice notes")
+        clear.update(in_doubt=False, p_play=1.0)      # unlisted, not in doubt: his note alone, neutral
+        return b
+
+    def test_practice_notes(self):
+        """Which day's practice line, and a mid-week line not counted (model.PracticeLines; owner, 5 Dec 2026):
+        the opened row shows the board's note, with or without a listing, never the raw practice text beside it."""
+        self.render(self.practice_board(), "practice notes")
+
+    def test_unlisted_practice_note_is_neutral(self):
+        """Broken on purpose (review nit): an unlisted player's note in the in-doubt line must fail the smoke test."""
+        old = '"doubt" : "prac"'
+        self.assertEqual((ROOT / "index.html").read_text().count(old), 1)
+        out = self.run_smoke(self.practice_board(), "unlisted practice note (broken)",
+                             page=lambda h: h.replace(old, '"doubt" : "doubt"'))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"unlisted and not in doubt, but his practice note takes the in-doubt line")
 
     def test_matchup_board(self):
         """Win odds card and floor-ceiling bars (board.matchup, players[].range)."""
@@ -859,7 +872,7 @@ class Page(unittest.TestCase):
     # Each rule broken on purpose in index.html, and the smoke test's words for it.
     CONCISE_BREAKS = {
         "no asterisk on a player in doubt": (("<b>${n1(shownPts(p))}</b>${AST}</span>`;", "<b>${n1(shownPts(p))}</b></span>`;"), r"is in doubt but his number has no asterisk"),
-        "no chance line": ((': doubt ? `<div class="meta doubt">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
+        "no chance line": ((': doubt ? `<div class="meta ${chance || inj.status ? "doubt" : "prac"}">${doubt}</div>` : "";', ': "";'), r"row, opened, lacks his chance line"),
         "no opponent beside the name": (('<span class="n">${esc(p.name)}</span>${oppTag(p)}</span>${ch ?', '<span class="n">${esc(p.name)}</span></span>${ch ?'), r"shows \"nothing\" beside his name, not \"@TEN\""),
         "a chip repeating the tiles": (('const m = named ? "" : adjMark(a);', "const m = a.detail;"), r"repeats the spread or total from the tiles"),
         # Owner, 6 Dec 2026: each adjustment's effect in its tone's colour, and the teammates out by name.

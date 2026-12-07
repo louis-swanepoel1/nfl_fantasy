@@ -1294,8 +1294,9 @@ function playerDetail(p) {
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
     : !done && inDoubt(p) && isNum(p.p_play) ? `${Math.round(p.p_play * 100)}% to play` : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
+  // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
   const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
-    : doubt ? `<div class="meta doubt">${doubt}</div>` : "";
+    : doubt ? `<div class="meta ${chance || inj.status ? "doubt" : "prac"}">${doubt}</div>` : "";
   // The game line appears once, in one tile: his team's implied points over the total. No chip repeats them (adjLine).
   const line = lineTile(p);
   const tiles = (skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], line]
