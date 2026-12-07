@@ -189,6 +189,12 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         inputs.matrix = matrix.Universe(f, season, league)
     except Exception as e:  # noqa: BLE001
         warnings.append(f"Decision matrix data unavailable ({type(e).__name__}); using the volume model alone")
+    if inputs.matrix is not None and not replay:
+        try:   # played outdoor games the schedule left without wind: Open-Meteo's archive (scripts/game_wx.py)
+            import game_wx
+            game_wx.refresh(inputs.matrix.schedule, season)
+        except Exception as e:  # noqa: BLE001  (the rows then carry the flagged default)
+            warnings.append(f"Game weather fill unavailable ({type(e).__name__})")
     if inputs.matrix is not None and inputs.keeper_inputs:
         try:   # prospects' opportunity share (keepers.prospect_features), from nflverse weekly stats
             import keepers
