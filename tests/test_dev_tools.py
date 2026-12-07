@@ -173,7 +173,8 @@ class Gate(unittest.TestCase):
             src = tree / "lib.py"
             src.write_text("X = 1\n")
             st = src.stat()
-            py_compile.compile(str(src), cfile=str(tree / "__pycache__" / f"lib.{sys.implementation.cache_tag}.pyc"))
+            py_compile.compile(str(src), cfile=str(tree / "__pycache__" / f"lib.{sys.implementation.cache_tag}.pyc"),
+                               invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP)   # not hash-checked, even with SOURCE_DATE_EPOCH set
             src.write_text("X = 2\n")
             os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns))
             (tree / "tests" / "test_lib.py").write_text(
